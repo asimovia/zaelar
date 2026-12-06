@@ -2818,6 +2818,12 @@ DOMAINS: list[dict] = [
                                  "no file, an unknown fit or no row is refused",
             "ch": UNIT,
             "paths": ["tests/browser/unit/widgets/test_an_impossible_requirement_installs_only_on_his_answer.py"]},
+        # INI-083 F1 (after N6 any answered question of the row decided it: one about the colour, or his no).
+        {"id": "4.743", "title": "A central impossible requirement is decided only by his YES to the question that "
+                                 "declares it (`ask --decides <id>`), by identity: another question or his no installs "
+                                 "nothing",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/workers/test_a_requirement_is_decided_only_by_the_question_that_declares_it.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde

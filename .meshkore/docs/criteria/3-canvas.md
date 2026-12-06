@@ -210,6 +210,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  states what it was asked in `requirements.json` (never carried into the catalog), each requirement with its `fit`
  (`rails`, `degraded`, `impossible`); a central one that is impossible names in `decided` the `ask_id` of his answer
  about the substitute. The install door holds every draft to it: no file is refused, and the id must be a question
- of THIS row he answered (the row's record, `asker.answered`); with no row nothing central-impossible installs. —
- since 2026-12-06 (INI-083 N6) · nodes 4.742 · `widgets/acceptance.py` (`unfit`), `widgets/install.py`,
+ of THIS row that declares the requirement it decides (`ask --decides <id>`) and that he did not answer no (the
+ row's record, `asker.answered`, matched by identity); with no row nothing central-impossible installs. —
+ since 2026-12-06 (INI-083 N6, F1) · nodes 4.742, 4.743 · `widgets/acceptance.py` (`unfit`), `widgets/install.py`,
  `nucleo/circuit/asker.py`.

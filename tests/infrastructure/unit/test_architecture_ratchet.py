@@ -2384,3 +2384,6 @@ _TOTAL_MAX += 5    # INI-083 N7, measured: `kind.change_of` and the refusal that
 # read by the install door (`acceptance.unfit`), and the row's record of every answered question (`asker.answered`).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 7
 _TOTAL_MAX += 69   # measured
+_PACKAGE_CEILINGS["nucleo/cli"] += 6       # INI-083 F1: a worker's question declares the requirement it decides (`ask --decides`), takes the declared yes/no and records his no
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: the row's record keeps what each answered question decides and a declared no (`asker.keep`)
+_TOTAL_MAX += 24   # INI-083 F1 + A1, measured: the above, the door matching the requirement by identity (`acceptance.unfit`), and contactos keying an address that is one of his rows' cities as naming no one (`keys._cities`)

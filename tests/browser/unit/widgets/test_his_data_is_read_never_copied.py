@@ -158,3 +158,18 @@ def test_a_scan_cut_by_its_budget_says_so(tmp_path, his):
 def test_the_check_hands_every_field_declared_his(his):
     row = sentinel.rows("contactos", "contacts")[0]
     assert row["address"].startswith(sentinel.MARK) and row["phones"][0]["value"].startswith(sentinel.MARK)
+
+
+@pytest.mark.parametrize("city, street", [("Sevilla", "Calle de la Peña 3"), ("Los Angeles", "12 Elm Street"),
+                                          ("北京市", "北京市朝阳区建国路8号")])
+def test_an_address_that_is_a_city_of_his_rows_names_no_one(tmp_path, his, monkeypatch, city, street):
+    """INI-083 A1: an `address` equal to a `city` his rows name (the row's own field) is a locality many share, keyed
+    "" by its owner (`contactos/keys.address_key`); a draft naming his city installs, his street address is still his."""
+    from widgets import store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "data"))
+    rows = [{"contactId": "c1", "name": "Nora Ruiz", "address": city, "city": city},
+            {"contactId": "c2", "name": "Lola Vega", "address": street, "city": city}]
+    store.save("contactos", {"contacts": rows})
+    his["contacts"].extend(rows)
+    assert install.copied(_widget(tmp_path, _COPY % f"weather in {city}", []))[0] == ""
+    assert install.copied(_widget(tmp_path / "street", _COPY % street, []))[0].startswith("data.py:")

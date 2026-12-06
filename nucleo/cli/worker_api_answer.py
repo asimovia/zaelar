@@ -94,7 +94,7 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None, ch
         if row.get("waiting_for") == ledger.USER_ANSWER and row.get("deadline") and time.time() > float(row["deadline"]):
             return EXPIRED
         holds = (e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT) or (
-            (e.get("retained") or {}).get("action") and not changes)
+            (e.get("retained") or {}).get("action") and not changes) or e.get("decides")
         if text is not None and holds and decision(str(e.get("question") or ""), text, choice, e.get("options"),
                                                    corr_id) is None:
             return UNDECIDED
@@ -141,7 +141,9 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         _keep(uid, e)                          # recorded as answered; what follows may put the NEXT question there
         e["result"] = await asyncio.to_thread(mesh_jobs.answered, uid, e, text, choice)   # it may call the agent
         return True
-    said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if retained.get("action") else None
+    said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
+        retained.get("action") or e.get("decides")) else None
+    e["declined"] = bool(e.get("declined") or (e.get("decides") and said == "no"))   # a requirement he said no to
     if retained.get("action") and said == "no":
         e["declined"] = True
         _declined(uid, retained)               # his no ends the act's goal: never a shortfall the circuit retries

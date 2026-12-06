@@ -45,9 +45,10 @@ def _asked(folder: str, *reqs: dict) -> None:
 
 
 def _answer(uid: str, ask_id: str, answer: str = "") -> None:
-    """A question of row `uid`, kept as asker.ask keeps it; answered when `answer`."""
+    """A question of row `uid` that decides the live-traffic requirement (F1), kept as asker.ask keeps it; answered
+    when `answer`."""
     asker.keep(uid, {"ask_id": ask_id, "question": "the substitute instead?", "state": "answered" if answer else "pending",
-                     "answer": answer})
+                     "answer": answer, "decides": "live-traffic"})
 
 
 _LIVE = {"id": "live-traffic", "what": "live traffic on the route", "fit": "impossible", "central": True}
