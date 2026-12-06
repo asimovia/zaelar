@@ -4,6 +4,7 @@ the widget, so what it writes lands in a data container nobody else has.
 
     python -m widgets.check.child <id> <result.json> [--actions]     what level 1 measures
     python -m widgets.check.child <id> <result.json> --criteria      its acceptance criteria, on a container of their own
+    … --sentinel     its declared reads of his data answer the check's sentinel rows (`widgets/check/sentinel.py`)
 
 It writes what it measured to `<result.json>`; deciding what that means is the parent's job.
 """
@@ -183,5 +184,9 @@ if __name__ == "__main__":
     from loguru import logger
     logger.remove()
     _cap_memory()
+    if "--sentinel" in sys.argv:
+        from widgets import access
+        from widgets.check import sentinel
+        access.SOURCE = sentinel.Source
     got = criteria(sys.argv[1]) if "--criteria" in sys.argv else measure(sys.argv[1], "--actions" in sys.argv)
     json.dump(got, open(sys.argv[2], "w", encoding="utf-8"), default=str)

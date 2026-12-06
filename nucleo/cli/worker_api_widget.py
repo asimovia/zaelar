@@ -74,6 +74,49 @@ def _its_widget(rec, asked: str) -> tuple[str, str]:
     return wid, ""
 
 
+def _draft_text(folder: str) -> str:
+    """Every text file of the draft, its JSON also as the strings it decodes to (an escaped «ñ» is still his name)."""
+    import json
+    out = []
+    for base, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
+        for name in files:
+            with open(os.path.join(base, name), encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()                          # an image reads as noise: it carries no value of his
+            out.append(text)
+            if name.endswith(".json"):
+                try:
+                    out.append(json.dumps(json.loads(text), ensure_ascii=False))
+                except ValueError as e:                   # a JSON that does not parse is level 0's to say
+                    __import__("loguru").logger.debug(f"widget_build: {name} is not JSON ({e})")
+    return "\n".join(out)
+
+
+def _his_data_copied(rec, folder: str) -> str:
+    """Why the draft carries his data instead of reading it, or "" (INI-083, copied seed). A value this task was handed
+    of his records (`nucleo/workers/handed.py`) found in a file of the draft, by identity; or a task that read his data
+    building a widget that declares no read of it."""
+    import json
+    from nucleo.workers import handed
+    from widgets import access
+    wid = os.path.basename(folder)
+    by = {src: vals for src, vals in (handed.of(str(getattr(rec, "uid", "") or "")).get("by") or {}).items() if src != wid}
+    text = _draft_text(folder)
+    for src, vals in by.items():
+        hit = next((v for v in vals if v in text), "")
+        if hit:
+            return (f"the draft carries «{hit[:60]}», which this task read from his {src}: a widget shows his data by "
+                    "reading it (declared in `uses`, read with `access.of(...)`), never as a copy in its files")
+    try:
+        man = json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        man = {}                                          # the door's check says what is wrong with it
+    if by and not access.personal(man):
+        return (f"this task read his {', '.join(sorted(by))} and the widget declares no read of his data in `uses`: what "
+                "it shows of him comes from a declared read (contacts.read, agenda.read, messages.read, memory.read)")
+    return ""
+
+
 async def run(rec, payload: dict) -> dict:
     from widgets import check, install
     verb = str((payload or {}).get("verb") or "").strip()
@@ -93,6 +136,9 @@ async def run(rec, payload: dict) -> dict:
         report = await asyncio.to_thread(check.run, folder, None, shots)
         said = "\n".join(check.lines(report))
         return {"ok": True, "result": {"report": said, "shots": shots}} if report["ok"] else {"ok": False, "error": said}
+    copied = _his_data_copied(rec, folder)
+    if copied:
+        return {"ok": False, "error": copied}
     res = await asyncio.to_thread(install.install, folder, shots)
     if not res.get("ok"):
         return {"ok": False, "error": "\n".join([res["error"], *res.get("report", [])])}

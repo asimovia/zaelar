@@ -212,7 +212,25 @@ async def memory_recall(query: str = Body("", embed=True), k: int = Body(8, embe
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"recall falló: {e}")
     _taints_the_worker(x_zaelar_task.strip(), x_zaelar_token.strip(), out)
+    _hands_the_worker(x_zaelar_task.strip(), x_zaelar_token.strip(), out)
     return out
+
+
+def _hands_the_worker(task_id: str, token: str, out) -> None:
+    """INI-083 — what a verified worker session was handed of his memory goes on its row (`nucleo/workers/handed.py`):
+    the text of each line and who it is about, the values a widget it builds may read but never copy."""
+    rows = (out or {}).get("memories") if isinstance(out, dict) else None
+    if not task_id or not token or not rows:
+        return
+    try:
+        from nucleo import dispatch
+        from nucleo.workers import handed
+        rec = dispatch.get_record(task_id)
+        if rec is not None and dispatch.rec_token(rec) == token:
+            handed.note_memory(rec, rows)
+    except Exception as e:  # noqa: BLE001 — the read already happened; the install door reads what was kept
+        from loguru import logger
+        logger.debug(f"memory recall: handed values not kept ({e!r})")
 
 
 def _taints_the_worker(task_id: str, token: str, out) -> None:
