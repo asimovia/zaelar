@@ -43,7 +43,8 @@ One section of the standing rules of the engine. How to read and change a line: 
 - **CRIT-M3 · A late recall DEGRADES durable memory, never deletes it**; the memory row says whose fact it
  shows. — since 2026-09-24 · nodes 3.79, 3.33.
 - **CRIT-M4 · What the operator said survives a failing turn**, and a spoken correction reaches the pill it
- corrects. — since 2026-09-03 · ⚠ sin test.
+ corrects — and never across people: a pill stamped with one contact is never superseded by a pill stamped
+ with another (INI-084; an unstamped side is open). — since 2026-09-03 · nodes 1.3.
 - **CRIT-M5 · The whole prompt of every turn is on disk**, joined by trace; capture is never switched off. — since
  2026-09-20 · nodes 13.108.
 - **CRIT-M6 · The memory state is written only when it changes.** The live-session projection's change key is

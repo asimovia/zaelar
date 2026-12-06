@@ -96,6 +96,9 @@ DOMAINS: list[dict] = [
             "tests/memory/unit/test_writer_paraphrase.py",
             # V2-565: a spoken correction reaches the slotless pill it corrects (offer → whitelist → chokepoint).
             "tests/memory/unit/test_a_correction_reaches_the_pill_it_corrects.py",
+            # INI-084: a correction never crosses people — two pills stamped with different contacts are never
+            # superseded one by the other; the same contact is, an unstamped side is open.
+            "tests/memory/unit/test_a_correction_never_crosses_people.py",
             # V2-577: a widget event (delete/restore) supersedes the widget's prior anchored pills.
             "tests/memory/unit/test_a_widget_event_reaches_the_pills_it_outdates.py",
             # V2-601 T-06 (2026-09-05): la ingesta corre en UN solo loop — su asyncio.Lock no puede cruzar los

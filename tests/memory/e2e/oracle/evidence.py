@@ -114,6 +114,16 @@ def bindings(forbidden: list[dict], book: dict[str, str]) -> list[dict]:
     return out
 
 
+def tied(evidence: list[list[str]]) -> bool:
+    """Is any valid row of the evidence steps tied to a contact? An identity question whose rows are tied to nobody
+    is `unmeasurable` (INI-084): whose fact each is rests on words, and a correction across people could not be seen."""
+    from memory import db as _db
+    steps = {s for alt in evidence or [] for s in alt}
+    rows = _db.get_db().query("SELECT id, meta FROM memories WHERE valid=1 AND "
+                              "json_extract(meta,'$.contact_id') IS NOT NULL")
+    return any(_trace(_meta(r), int(r["id"]))["turn"] in steps for r in rows)
+
+
 def doubt(visible: bool, binds: list[dict]) -> str:
     """A question that should ask, scored by code: `asks` when every alternative is visible and no row of the
     ambiguous step is tied to one candidate; `guessed` otherwise."""
