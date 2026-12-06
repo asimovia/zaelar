@@ -96,27 +96,29 @@ _FTS_STOP = frozenset(
 #   · `own`      — everything except inbound messages (the operator-fact recall: turn recall, worker dossier).
 #   · `messages` — only inbound messages.
 #   · `all`      — own lane, then message lane; a message never outranks an own row.
-#   · `contacts` — only the directory's entities (`kind='contact'`, V2-854 F3): one pill per person of his address
-#     book. Thousands of them would win every own recall by volume, so they are out of `own` and `all` and are read
-#     only by the caller that asks WHO a description means (`nucleo.memory_agent.contacts.who`).
+#   · `record:<kind>` — only the entries of one declared record kind (`memory.record_kinds`, INI-084): one row per
+#     record a piece keeps (a person of his address book, …). Thousands of them would win every own recall by volume,
+#     so they are out of `own` and `all` and are read only by the caller that asks about those records.
 #   · `dialogue` — only the literal dialogue (`kind='conv'`, one row per turn, prompt composer F4): found by meaning,
 #     never competing with his facts — out of `own` and `all`, read by the caller that asks what was SAID.
 LANE_OWN = "own"
 LANE_MESSAGES = "messages"
 LANE_ALL = "all"
-LANE_CONTACTS = "contacts"
 LANE_DIALOGUE = "dialogue"
 #: The kinds that are NOT the operator's own memory: each has a lane of its own.
-_LANE_KIND = {LANE_MESSAGES: "msg", LANE_CONTACTS: "contact", LANE_DIALOGUE: "conv"}
+_LANE_KIND = {LANE_MESSAGES: "msg", LANE_DIALOGUE: "conv"}
 _VEC_LANE_OVERFETCH = 4     # vec0 KNN cannot take a JOIN (see vec_search_paraphrases): over-fetch, then filter
 
 
 def _lane_sql(lane: str, col: str = "kind") -> str:
     """The SQL condition that keeps a row in `lane` ('' for `all`). One home for the rule, read by every channel."""
+    from .. import record_kinds
     if lane == LANE_OWN:
-        return f"{col} NOT IN ({', '.join(repr(k) for k in _LANE_KIND.values())})"
+        return f"{col} NOT IN ({', '.join(repr(k) for k in _LANE_KIND.values())}) AND {record_kinds.not_entry_sql(col)}"
     if lane in _LANE_KIND:
         return f"{col} = '{_LANE_KIND[lane]}'"
+    if record_kinds.lane_kind(lane):
+        return f"{col} = '{record_kinds.lane_kind(lane)}'"
     return ""
 
 
@@ -173,6 +175,8 @@ def vec_search_paraphrases(query_vec: list[float], k: int = POOL_K, lane: str = 
 
 
 def fts_search(prompt: str, k: int = POOL_K, lane: str = "all") -> list[tuple[int, float]]:
+    from .. import record_kinds
+    record_kinds.fresh(lane)
     db = _db.get_db()
     if not db.fts_available:
         return []

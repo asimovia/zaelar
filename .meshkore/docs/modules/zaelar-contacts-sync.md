@@ -233,8 +233,9 @@ never a match. Readers:
 - the send worker's `find_contact` (`nucleo/request/send_contact.py`) returns the ranked rows with `confidence`,
   `match` and `unmatched`; the conversation he has open is still the first reading (`in_front`), and when it only
   SHARES part of the name it is the one to ask about first (`shares`). When no row carries his word, the people his
-  memory points at come back as `match: "deduced"`: a question naming them even when there is one (INI-084, «deduced
-  never authorizes»); once he names her so himself (`set_alias`), the next lookup finds her by his word.
+  memory points at come back as `match: "deduced"` (INI-084, «deduced never authorizes»): one person goes on to the
+  exit door's question, several are asked which; once he names her so himself (`set_alias`), the next lookup finds
+  her by his word.
   The label is not the guard. For a task, `find_contact` also notes on the task row how it resolved each person
   (`send_contact.keep`, slot `resolved`, each with the word it was asked for: `deduced` or `door`). The exit door
   (`exit_gate.gate`) asks before any act that leaves for a recipient the task only deduced, naming her, whatever rule
@@ -242,6 +243,16 @@ never a match. Readers:
   - A `door` answer lifts a deduction only for the same word. A lookup by the name the guess handed out does not.
   - His yes to that question writes her as `said` on the task (`send_contact.said`).
   - A recipient written by number, address or chat id is mapped to her contact (`subject_id`, `find_by_channel`).
+  - The door's question is led by one declared sentence, «I take «his word» to be «her name»» (`send_contact.shown`,
+    marked on the task). His yes to THAT question makes the word his on her card (`directory.learn` → `set_alias`,
+    learned, its guards on) when the word is his on the task and named one person (E2); the next task does not ask.
+    Two people deduced are never bound: his pick among them is `said` on the task only (`send_contact.chose`).
+
+**In his memory** (INI-084 PR-A): the card declares `contacts` its `record` (kind `contact`, hook `record.py`, hidden
+rows out); the engine's one sync (`nucleo/memory_agent/records.py`) keeps one entry per person, slot `contact:<id>`,
+in the lane `record:contact`, without a vector — the same rows as before, nothing rewritten. The card's save only marks
+it pending (a `last_seen` bump pays nothing); the first read of the lane writes it, as do REM and the engine's start.
+A book that cannot be read invalidates nothing: «unread» is not «emptied» (`widgets/rows.held`).
 
 **Which of the people who carry it** (2026-11-21, `directory.nearest`): the CLOSEST level any full match is on
 decides — his favorite (or alias, relation), then a message either way within 7 days, then within 40

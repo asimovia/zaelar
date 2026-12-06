@@ -17,6 +17,7 @@ import time
 from itertools import combinations
 
 from . import db as _db
+from . import record_kinds
 
 #: Rows the graph aggregation reads at most (newest first) — the window is bounded even when «all time» is asked.
 SCAN_CAP = 20000
@@ -29,8 +30,12 @@ CARDS_CAP, CARD_TEXT = 300, 280
 #: Seconds the window aggregation is reused (several calls for one screen — graph, then a concept page).
 _CACHE_S = 10.0
 
-_OWN_KINDS_SQL = "kind NOT IN ('concept','conv','msg','contact')"  # contacts: the directory's index (V2-854 F3)
 _cache: dict = {}
+
+
+def _own_sql() -> str:
+    """His own memory: no concept, dialogue or inbound message, and no piece's record entry."""
+    return f"kind NOT IN ('concept','conv','msg') AND {record_kinds.not_entry_sql()}"
 _cache_lock = threading.Lock()
 
 
@@ -53,9 +58,9 @@ def counts(week_s: int = 7 * 86400) -> dict:
         return int(r[0] or 0) if r else 0
 
     return {
-        "facts": one(f"SELECT COUNT(*) FROM memories WHERE valid=1 AND {_OWN_KINDS_SQL}"),
-        "facts_short": one(f"SELECT COUNT(*) FROM memories WHERE valid=1 AND level='short' AND {_OWN_KINDS_SQL}"),
-        "facts_week": one(f"SELECT COUNT(*) FROM memories WHERE valid=1 AND {_OWN_KINDS_SQL} AND created>=?",
+        "facts": one(f"SELECT COUNT(*) FROM memories WHERE valid=1 AND {_own_sql()}"),
+        "facts_short": one(f"SELECT COUNT(*) FROM memories WHERE valid=1 AND level='short' AND {_own_sql()}"),
+        "facts_week": one(f"SELECT COUNT(*) FROM memories WHERE valid=1 AND {_own_sql()} AND created>=?",
                           (since,)),
         "concepts": one("SELECT COUNT(*) FROM memories WHERE valid=1 AND kind='concept'"),
         "relations": one("SELECT COUNT(*) FROM edges"),
@@ -71,7 +76,8 @@ def per_day(days: int = 30) -> list[dict]:
     since = int(time.time()) - days * 86400
     rows = _db.get_db().query(
         "SELECT date(created,'unixepoch','localtime') d, SUM(kind='msg') m, SUM(kind!='msg') o FROM memories "
-        "WHERE valid=1 AND kind NOT IN ('concept','conv','contact') AND created>=? GROUP BY d ORDER BY d", (since,))
+        f"WHERE valid=1 AND kind NOT IN ('concept','conv') AND {record_kinds.not_entry_sql()} AND created>=? "
+        "GROUP BY d ORDER BY d", (since,))
     return [{"day": r["d"], "own": int(r["o"] or 0), "messages": int(r["m"] or 0)} for r in rows]
 
 
@@ -103,7 +109,7 @@ def _window(days: int, lanes: tuple[str, ...]) -> list[dict]:
         if hit and now - hit[0] < _CACHE_S:
             return hit[1]
     from memory.concepts import derive_concepts
-    where, args = ["valid=1", "kind NOT IN ('concept','conv','contact')"], []
+    where, args = ["valid=1", f"kind NOT IN ('concept','conv') AND {record_kinds.not_entry_sql()}"], []
     if "messages" not in lanes:
         where.append("kind != 'msg'")
     if days > 0:
@@ -187,7 +193,7 @@ def graph(*, days: int = 30, layers: str = "short,long", lanes: str = "own", bud
 
 def layer_counts(*, days: int = 30) -> dict:
     """The filter chips' numbers: rows of each layer/lane inside the window (COUNTs)."""
-    where, args = "valid=1 AND kind NOT IN ('concept','conv','contact')", []
+    where, args = f"valid=1 AND kind NOT IN ('concept','conv') AND {record_kinds.not_entry_sql()}", []
     if days and int(days) > 0:
         where += " AND created >= ?"; args.append(int(time.time()) - int(days) * 86400)
     r = _db.get_db().query_one(

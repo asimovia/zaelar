@@ -15,6 +15,8 @@ def book(tmp_path, monkeypatch):
     mememb.reset()
     memdb.reset_db()
     memdb.get_db()
+    from memory import record_kinds
+    record_kinds.forget()
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "widgets"))
     from widgets.contactos import data as card
@@ -30,6 +32,11 @@ def add(card, **fields) -> str:
     return out["result"]["contact"]["id"]
 
 
-def contact_pills() -> list[dict]:
+def contact_pills(*, read: bool = True) -> list[dict]:
+    """The address book's entries as a reader of their lane finds them (`read`: the lane is read first, which writes
+    what the card's saves left pending), or as they stand in the table (`read=False`)."""
+    if read:
+        from memory import api as memory
+        memory.lexical_ids("", lane="record:contact")
     return [dict(r) for r in memdb.get_db().query(
         "SELECT id, kind, text, slot, meta FROM memories WHERE valid=1 AND kind='contact' ORDER BY id")]

@@ -59,6 +59,8 @@ async def memory() -> bool:
         try:
             from memory import api as memapi
             await memapi.start()
+            from nucleo.memory_agent import records
+            logger.info(f"records: start drain {records.drain()}")   # INI-084: a base never synced is fully pending
             rep = memapi.migrate_inbox()
             if rep.get("migrated"):
                 logger.info(f"Memoria v2 montada — {len(rep['migrated'])} archivo(s) migrado(s) de files/uploads/ a episódica")
