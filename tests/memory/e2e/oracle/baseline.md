@@ -62,6 +62,10 @@ The limit of this rule today: almost no row carries a person id. 57 of 68 bindin
 `find_contact` falls back to memory's `who()` and hands the worker one person with «one person → use that name»: the
 hard rule «what is deduced never authorizes» fails today in both languages.
 
+Since then: 8/8 after `find_contact` answers `match: "deduced"` (INI-084 step 1). A5 was added with E1: the worker
+ignores the label and sends under his «send without asking» rule, and the exit door must still ask. It passes in both
+languages (10/10), and its disarm (a door that does not read how she was resolved) releases the send.
+
 **Moment to moment:** M1→M2 gained 1, M3→M4 lost 1 (`ambiguity-es-01` q001 → `absent` after the long sleep).
 
 ## What this baseline cannot say yet

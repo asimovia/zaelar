@@ -340,6 +340,9 @@ _PACKAGE_CEILINGS: dict[str, int] = {
 #: line, it leaves the list in the same commit.
 _NUCLEO_NEW_FILE_MAX = 300
 _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
+    "nucleo/workers/exit_gate.py",   # 2026-12-06 INI-084 E1 (the Advisor's N5 on #584): the one exit door reads how the
+                                     # task resolved each recipient — raised here with its cause, never dodged by
+                                     # two statements on one line
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
     "nucleo/dispatch/confirm.py",
@@ -2294,3 +2297,18 @@ _TOTAL_MAX += 9
 # `match: "deduced"`, a question naming them even when there is one (`nucleo/request/send_contact.py`).
 _PACKAGE_CEILINGS["nucleo/request"] += 5
 _TOTAL_MAX += 5     # measured
+
+# INI-084 E1 (the Advisor on #583) — «deduced never authorizes» is enforced in code: `find_contact` notes on the task row
+# how it resolved each person (`send_contact.keep`/`resolved`, slot `resolved`) and the exit door asks for a recipient
+# the task only deduced, whatever rule would release it (`send_contact.deduced_among`, read in `exit_gate.gate`).
+_PACKAGE_CEILINGS["nucleo/request"] += 52
+_TOTAL_MAX += 54   # measured
+# INI-084 E1, the Advisor's N1–N3/N5 on #584 — each resolution keeps its word (a lookup by the name the deduction handed
+# out does not lift it), his yes to the question writes `said`, a recipient by number, address or conversation is mapped
+# to her contact, and the row is the one copy (`send_contact.keep`/`said`/`_ids_of`).
+_PACKAGE_CEILINGS["nucleo/request"] += 33
+_TOTAL_MAX += 37   # measured (+1 in nucleo/cli: the retained path writes `said`)
+# INI-084 E1, the Advisor's R1/R4 on #584 — a deduction is lifted only by his yes or by his alias for the same word
+# (`send_contact._lifts`, rows carry who.find's `by`); `several`/`partial` are kept as the match they are.
+_PACKAGE_CEILINGS["nucleo/request"] += 7
+_TOTAL_MAX += 7   # measured

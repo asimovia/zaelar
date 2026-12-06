@@ -235,6 +235,13 @@ never a match. Readers:
   SHARES part of the name it is the one to ask about first (`shares`). When no row carries his word, the people his
   memory points at come back as `match: "deduced"`: a question naming them even when there is one (INI-084, «deduced
   never authorizes»); once he names her so himself (`set_alias`), the next lookup finds her by his word.
+  The label is not the guard. For a task, `find_contact` also notes on the task row how it resolved each person
+  (`send_contact.keep`, slot `resolved`, each with the word it was asked for: `deduced` or `door`). The exit door
+  (`exit_gate.gate`) asks before any act that leaves for a recipient the task only deduced, naming her, whatever rule
+  would release it (INI-084 E1).
+  - A `door` answer lifts a deduction only for the same word. A lookup by the name the guess handed out does not.
+  - His yes to that question writes her as `said` on the task (`send_contact.said`).
+  - A recipient written by number, address or chat id is mapped to her contact (`subject_id`, `find_by_channel`).
 
 **Which of the people who carry it** (2026-11-21, `directory.nearest`): the CLOSEST level any full match is on
 decides — his favorite (or alias, relation), then a message either way within 7 days, then within 40

@@ -24,6 +24,9 @@ async def _run_retained(e: dict, rec) -> dict:
         return moved
     from nucleo.workers import taint as _taint
     _taint.cleared(rec)        # his yes: what the session read before is behind his confirmation (§4a)
+    from nucleo.request import send_contact      # his yes named them: `said` by him on the task (INI-084 E1)
+    if str(retained.get("action")) == "widget_data":
+        send_contact.said(rec, retained.get("payload") or {})
     result: dict = {"ok": False, "error": "not run"}
     try:
         payload, refused = retained.get("payload") or {}, ""

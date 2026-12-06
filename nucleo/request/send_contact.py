@@ -9,6 +9,12 @@ from __future__ import annotations
 
 from loguru import logger
 
+#: How each person a task reaches was resolved, on the task row only (INI-084 E1): `{contact id: {how, word}}` — `door`
+#: (a row of his contacts carries his word), `deduced` (only his memory points at her, for that `word`) or `said` (his
+#: yes to the question that named her). Written by code, never by the model.
+SLOT = "resolved"
+DEDUCED, DOOR, SAID = "deduced", "door", "said"
+
 
 def _note(e: Exception) -> None:
     logger.debug(f"send_contact: {type(e).__name__}: {e}")
@@ -30,7 +36,7 @@ def find_contact(name: str) -> dict:
         got = who.find(q)
         match, unmatched = got["confidence"], list(got["unmatched"])
         for r in got["people"]:
-            row = dict(_dg._aka(r["contact"]), confidence=r["confidence"])
+            row = dict(_dg._aka(r["contact"]), confidence=r["confidence"], by=r.get("by") or "")
             row.pop("phone", None)                     # who and by which platforms; a number is nothing he asked for
             if r["missing"]:
                 row["not_in_the_name"] = list(r["missing"])
@@ -110,3 +116,89 @@ def _in_front(name: str) -> dict:
     except Exception as e:  # noqa: BLE001 — unread: the directory's rows alone, as before
         _note(e)
     return {}
+
+
+def keep(rec, got: dict) -> None:
+    """Note on the task how each person of this `find_contact` answer was resolved — its `match` (`one` is `door`;
+    `several`, `partial` and `deduced` as they are) — with the word it was asked for. A `deduced` is lifted only by his
+    yes (`said`, never lowered) or by the SAME word found on her row as HIS alias (`by: alias`): a lookup by the name
+    the guess handed out, or by a name the worker wrote on her row, does not lift it."""
+    res = (got or {}).get("result") or {}
+    match, word = str(res.get("match") or ""), _word(res.get("query"))
+    how = match if match in (DEDUCED, "several", "partial") else DOOR
+    held = resolved(rec)
+    for r in (r for r in res.get("people") or [] if isinstance(r, dict)):
+        cid, was = str(r.get("contact_id") or r.get("id") or ""), held.get(str(r.get("contact_id") or r.get("id") or ""))
+        if cid and (was or {}).get("how") != SAID and ((was or {}).get("how") != DEDUCED or _lifts(was, how, r, word)):
+            held[cid] = {"how": how, "word": word}
+    _put(rec, held)
+
+
+def _lifts(was: dict, how: str, row: dict, word: str) -> bool:
+    """Does this answer lift a deduction? Only his word on her row: the same word, matched by HIS alias."""
+    return how == DOOR and row.get("by") == "alias" and was.get("word") == word
+
+
+def said(rec, call: dict) -> None:
+    """His yes to the question that named them (the retained `widget_data` call he answered): every recipient of it
+    the task only deduced is now `said` by him, so a second act of the same task to her does not ask again (lasting,
+    on her row: E2)."""
+    from nucleo import on_his_behalf as _ob
+    wid, act, inner = _ob._resolve(call or {})
+    held = resolved(rec)
+    if not wid or not act or not any(v.get("how") == DEDUCED for v in held.values()):
+        return
+    channel = str(inner.get("platform") or inner.get("channel") or "")
+    hit = [cid for cid in _ids_of(wid, act, inner, channel) if (held.get(cid) or {}).get("how") == DEDUCED]
+    if hit:
+        _put(rec, {**held, **{cid: {**held[cid], "how": SAID} for cid in hit}})
+
+
+def resolved(rec) -> dict[str, dict]:
+    """`{contact id: {how, word}}` this task resolved — read from its row, the one copy."""
+    uid = str(getattr(rec, "uid", "") or "")
+    if not uid:
+        return {}
+    try:
+        from nucleo.circuit import ledger
+        got = ledger.store().artifact_get(uid, SLOT)
+    except Exception as e:  # noqa: BLE001 — unread: nothing was resolved for it here
+        _note(e)
+        return {}
+    return {str(k): dict(v) for k, v in got.items() if isinstance(v, dict)} if isinstance(got, dict) else {}
+
+
+def deduced_among(rec, wid: str, act: str, inner: dict, channel: str = "") -> list[str]:
+    """The contacts this act reaches that the task knows ONLY by deduction: a deduction informs and never authorizes
+    (INI-084 §8.1 rule 3) — the exit door asks him, naming them."""
+    held = resolved(rec)
+    if not any(v.get("how") == DEDUCED for v in held.values()):
+        return []
+    return [cid for cid in _ids_of(wid, act, inner, channel) if (held.get(cid) or {}).get("how") == DEDUCED]
+
+
+def _ids_of(wid: str, act: str, inner: dict, channel: str) -> list[str]:
+    """The contact each recipient this act declares (`who_of`) means: her id as written, the one person her name,
+    number or address means (`subject_id`), or the conversation her row holds (`find_by_channel`: a chat id)."""
+    from nucleo import on_his_behalf as _ob
+    from widgets import directory
+    out: list[str] = []
+    for w in _ob.who_of(wid, act, inner):
+        ids = [w, directory.subject_id(w, channel), str((directory.find_by_channel(channel, w) or {}).get("id") or "")]
+        out += [i for i in dict.fromkeys(ids) if i and i not in out]   # a name or number kept as is matches no id
+    return out
+
+
+def _word(q) -> str:
+    return " ".join(str(q or "").lower().split())
+
+
+def _put(rec, held: dict) -> None:
+    uid = str(getattr(rec, "uid", "") or "")
+    if not uid:
+        return
+    try:
+        from nucleo.circuit import ledger
+        ledger.store().artifact_put(uid, SLOT, held)
+    except Exception as e:  # noqa: BLE001 — unwritten: the exit door asks as it would with no note
+        _note(e)

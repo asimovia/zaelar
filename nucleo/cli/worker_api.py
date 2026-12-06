@@ -116,8 +116,10 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         from nucleo.workers import widget_card
         return widget_card.card(str((payload or {}).get("id") or (payload or {}).get("widget_id") or ""))
     if action == "find_contact":    # V2-931: a send's first step — whom his word names, with their channels
-        from nucleo.request import send_errand
-        return send_errand.find_contact(str((payload or {}).get("name") or (payload or {}).get("query") or ""))
+        from nucleo.request import send_contact, send_errand
+        got = send_errand.find_contact(str((payload or {}).get("name") or (payload or {}).get("query") or ""))
+        send_contact.keep(rec, got)                # how each person was resolved, on the task: the exit door reads it
+        return got
     if action == "confirm_send":    # V2-931: the worker read his answer as a yes to ITS retained send
         from nucleo.cli import worker_api_answer as _ans
         return await _ans.confirm_retained(rec)
