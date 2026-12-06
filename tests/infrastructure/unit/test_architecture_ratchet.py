@@ -2286,3 +2286,8 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 2
 # INI-083 #565, the Advisor's X1/R3 — look-alike rows are `not_a_row` (`refs.REASON`), and the last line of ours is
 # reset between tests (`route.reset`, autouse).
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9
+
+# INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
+# (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
+_TOTAL_MAX += 5   # measured
+_TOTAL_MAX += 2   # INI-083 H5 minor: the landing is read off the id field (`child._ids(value, field)`)
