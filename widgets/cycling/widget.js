@@ -4,7 +4,7 @@
 // recorded, a ride's page and the segment screens are in ./js. No network and no map library: data.py answers
 // everything through ctx.action, and the maps are OpenStreetMap tiles drawn as plain images.
 
-import { setT, tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, crumbs, light } from "./js/util.js";
+import { setT, tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, topbar, light } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
 import { S, renderRide, stopSensors, forgetRide, recorderOf } from "./js/ride.js";
 import { renderDetail } from "./js/detail.js";
@@ -96,17 +96,17 @@ export function render(el, data, ctx) {
   const kind = needs(N.view);
   const det = kind ? load(ctx, nav.repaint, d) : null;
   if (kind && !det) {
-    el.appendChild(txt("div", "hb-empty-state", tt("loading", null, "Loading…")));
+    el.appendChild(txt("div", "cy-card cy-muted", tt("loading", null, "Loading…")));
   } else if (det && det.missing) {
-    el.appendChild(crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: dash }]));
-    el.appendChild(txt("div", "hb-empty-state", tt("not_found", null, "It is no longer there.")));
+    el.appendChild(topbar(tt("back", null, "Back"), () => nav.go("menu"), dash));
+    el.appendChild(txt("div", "cy-card cy-muted", tt("not_found", null, "It is no longer there.")));
   } else if (N.view === "ride") { renderDetail(el, det, ctx, nav, d); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
   else if (N.view === "editor") { renderEditor(el, det, ctx, nav); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
   else if (N.view === "segment") { renderSegment(el, det, ctx, nav, d); shown = det.segment.name || ""; }
   else if (N.view === "segments") renderPicker(el, d, ctx, nav);
   else if (N.view === "ranking") { renderRanking(el, d, ctx, nav); shown = (N.local.ranking || {}).name || ""; }
   else if (N.view === "history") renderHistory(el, d, ctx, nav);
-  else if (N.view === "bikes") renderBikes(el, d, ctx, nav, crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: tt("bikes", null, "Bikes") }]));
+  else if (N.view === "bikes") renderBikes(el, d, ctx, nav, topbar(tt("back", null, "Back"), () => nav.go("menu"), tt("bikes", null, "Bikes")));
   else renderMenu(el, d, ctx, nav);
   enrich(d, ctx);
   reportShown(ctx, d, N.view === "ranking" ? "segment" : N.view, shown);
@@ -114,29 +114,35 @@ export function render(el, data, ctx) {
 
 // ── The menu ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// The target zone, compact as in the source: the title and what it is worked out from on the left, the numbers on
+// the right, the three presets under them.
 function zonePanel(el, d, ctx) {
   const z = d.zone || {}, def = z.defaults || {};
-  const p = txt("div", "hb-panel cy-panel");
-  p.appendChild(txt("div", "hb-panel-title", tt("zone_title", null, "Target heart-rate zone")));
-  p.appendChild(txt("div", "cy-note cy-left", tt("zone_sub", { age: z.age || 30, max: def.hr_max || dash }, "Age {age} · HR max {max} bpm")));
-  const row = txt("div", "cy-zone-row");
+  const p = txt("div", "cy-card cy-zone");
+  const head = txt("div", "cy-zone-head");
+  const left = txt("div");
+  left.appendChild(txt("h3", "cy-h3", tt("zone_title", null, "Target heart-rate zone")));
+  left.appendChild(txt("div", "cy-muted", tt("zone_sub", { age: z.age || 30, max: def.hr_max || dash }, "Age {age} · HR max {max} bpm")));
+  head.appendChild(left);
+  const vals = txt("div", "cy-zone-vals");
   const num = (val, label, key) => {
-    const f = txt("label", "hb-field cy-zfield");
-    f.appendChild(txt("span", "hb-label", label));
+    const f = txt("label", "cy-zone-val");
+    f.appendChild(txt("span", "cy-lbl", label));
     const i = document.createElement("input");
-    i.className = "hb-input"; i.type = "number"; i.inputMode = "numeric"; i.value = val != null ? String(val) : "";
+    i.type = "number"; i.inputMode = "numeric"; i.value = val != null ? String(val) : "";
     i.onchange = () => { const v = parseInt(i.value, 10); if (v) ctx.action("set_zone", { [key]: v }); };
     f.appendChild(i);
     return f;
   };
-  row.appendChild(num(z.min, tt("zone_min", null, "Min"), "min"));
-  row.appendChild(num(z.max, tt("zone_max", null, "Max"), "max"));
-  row.appendChild(num(z.age, tt("age", null, "Age"), "age"));
-  p.appendChild(row);
-  const pre = txt("div", "cy-chips");
+  vals.appendChild(num(z.min, tt("zone_min", null, "Min"), "min"));
+  vals.appendChild(num(z.max, tt("zone_max", null, "Max"), "max"));
+  vals.appendChild(num(z.age, tt("age", null, "Age"), "age"));
+  head.appendChild(vals);
+  p.appendChild(head);
+  const pre = txt("div", "cy-presets");
   [["z2", tt("z2", null, "Z2 Endurance")], ["z3", tt("z3", null, "Z3 Tempo")], ["z4", tt("z4", null, "Z4 Threshold")]].forEach(([k, label]) => {
     const on = def[k] && def[k].min === z.min && def[k].max === z.max;
-    pre.appendChild(btn("hb-btn hb-btn--sm " + (on ? "hb-btn--primary" : "hb-btn--secondary"), label, () => ctx.action("set_zone", { zone: k })));
+    pre.appendChild(btn("cy-pill" + (on ? " is-on" : ""), label, () => ctx.action("set_zone", { zone: k })));
   });
   p.appendChild(pre);
   el.appendChild(p);
@@ -157,23 +163,27 @@ function readyPanel(el, d, ctx) {
   const r = d.readiness;
   const fresh = r && r.computed_at && Date.now() - new Date(r.computed_at).getTime() < 30 * 60 * 1000;
   if (!fresh && !N.readyAsked) { N.readyAsked = true; Promise.resolve(ctx.action("readiness", {})).catch(() => {}); }
-  const p = txt("div", "hb-panel cy-panel");
-  const h = txt("div", "cy-title-row");
-  h.appendChild(txt("div", "hb-panel-title", tt("ready_q", null, "Ready to ride?")));
-  h.appendChild(btn("hb-iconbtn", "↻", async () => {
+  const p = txt("div", "cy-card cy-ready");
+  const h = txt("div", "cy-ready-head");
+  h.appendChild(txt("strong", null, tt("ready_q", null, "Ready to ride?")));
+  h.appendChild(btn("cy-link", "↻", async () => {
     let loc = {};
     try { const dev = await ctx.device(); const l = await dev.location({ precise: false }); if (l && !l.error) loc = { lat: l.lat, lng: l.lon }; } catch (_) {}
     ctx.action("readiness", { force: true, ...loc });
   }, tt("refresh", null, "Check again")));
   p.appendChild(h);
   if (!r) { p.appendChild(txt("div", "cy-note", tt("evaluating", null, "Checking…"))); el.appendChild(p); return; }
-  const grid = txt("div", "cy-ready");
+  const grid = txt("div", "cy-ready-grid");
   [["muscle", tt("legs", null, "Legs")], ["nutrition", tt("food", null, "Food")], ["weather", tt("weather", null, "Weather")]].forEach(([k, label]) => {
     const it = r[k] || { level: "gray", code: "no_data" };
-    const c = txt("div", "cy-ready-cell");
+    const c = txt("div", "cy-rd cy-rd-" + (it.level || "gray"));
     c.appendChild(light(it.level));
-    c.appendChild(txt("div", "cy-ready-t", label));
-    c.appendChild(txt("div", "cy-ready-l", (READY_CODES[it.code] || (() => dash))(it.params || {})));
+    const info = txt("div", "cy-rd-info");
+    info.appendChild(txt("div", "cy-rd-title", label));
+    const lbl = txt("div", "cy-rd-lbl", (READY_CODES[it.code] || (() => dash))(it.params || {}));
+    lbl.title = lbl.textContent;
+    info.appendChild(lbl);
+    c.appendChild(info);
     grid.appendChild(c);
   });
   p.appendChild(grid);
@@ -205,41 +215,49 @@ async function pickStrap(ctx, box, repaint) {
   }
 }
 
+// The strap as the source's banner at the foot of the menu: its name (or «none chosen») and what a tap does.
 function strapPanel(el, ctx, repaint) {
-  const strap = txt("div", "hb-panel cy-panel");
-  strap.appendChild(txt("div", "hb-panel-title", tt("strap", null, "Heart-rate strap")));
+  el.appendChild(txt("h3", "cy-h3", tt("strap", null, "Heart-rate strap")));
+  let ready = false;
+  const banner = btn("cy-strap", null, () => { if (ready) pickStrap(ctx, box, repaint); });
+  banner.appendChild(txt("span", "cy-strap-dot"));
+  const text = txt("span", "cy-strap-txt");
+  const name = txt("strong", null, tt("strap_none", null, "No heart-rate strap chosen")), sub = txt("span", "cy-muted", "");
+  text.appendChild(name); text.appendChild(sub);
+  banner.appendChild(text);
+  banner.disabled = true;
+  el.appendChild(banner);
   const box = txt("div", "cy-chips");
-  strap.appendChild(box);
+  el.appendChild(box);
   Promise.resolve(ctx.device()).then((dev) => dev.details()).then((i) => {
     const hr = i && i.sensors && i.sensors.heart_rate;
-    if (!(hr && hr.available)) { box.appendChild(txt("div", "cy-note", tt("strap_phone", null, "The strap connects through the phone app."))); return; }
+    if (!(hr && hr.available)) { sub.textContent = tt("strap_phone", null, "The strap connects through the phone app."); return; }
     const saved = hr.saved_strap ? (strapName() || tt("strap_saved_unnamed", null, "a saved strap")) : "";
-    box.appendChild(txt("span", "cy-note", saved ? tt("strap_is", { name: saved }, "Heart rate from {name}") : tt("strap_none", null, "No heart-rate strap chosen")));
-    box.appendChild(btn("hb-btn hb-btn--secondary", saved ? tt("strap_change", null, "Change") : tt("connect_strap", null, "Choose strap"), () => pickStrap(ctx, box, repaint)));
+    if (saved) { banner.classList.add("is-on"); name.textContent = tt("strap_is", { name: saved }, "Heart rate from {name}"); }
+    sub.textContent = saved ? tt("strap_change", null, "Change") : tt("connect_strap", null, "Choose strap");
+    banner.disabled = false; ready = true;
   }).catch(() => {});
-  el.appendChild(strap);
 }
 
-function rideRow(r, ctx, nav, full) {
-  const row = txt("div", "hb-card hb-card--interactive cy-ride");
+function rideRow(r, ctx, nav) {
+  const row = txt("div", "cy-card cy-hrow");
   const open = btn("cy-rowbtn", null, () => nav.go("ride", { ride: r.id }));
   const top = txt("div", "cy-row-top");
-  top.appendChild(txt("b", null, r.name || date(r.started_at, { weekday: "short", day: "numeric", month: "short" })));
+  top.appendChild(txt("strong", null, r.name || date(r.started_at, { weekday: "short", day: "numeric", month: "short" })));
   if (r.locality) top.appendChild(txt("span", "cy-muted", "· " + r.locality));
-  if (r.status === "active") top.appendChild(txt("span", "hb-badge hb-badge--accent", tt("active", null, "active")));
+  if (r.status === "active") top.appendChild(txt("span", "cy-hist-on", tt("active", null, "active")));
   open.appendChild(top);
   const bits = [fmtKm(r.distance_km || 0) + " km", fmtSec(r.duration_sec || 0)];
   if (r.avg_speed_kmh) bits.push(Number(r.avg_speed_kmh).toFixed(1) + " km/h");
-  if (full) bits.push(tt("hr_line", { avg: r.avg_hr || dash, max: r.max_hr || dash }, "HR avg {avg} · max {max}"));
-  open.appendChild(txt("div", "cy-muted", bits.join(" · ")));
+  open.appendChild(txt("div", "cy-row-sub", bits.join(" · ")));
   row.appendChild(open);
-  if (r.status !== "active") row.appendChild(confirmBtn("hb-iconbtn hb-iconbtn--danger", "🗑", () => ctx.action("delete_ride", { ride: String(r.id) }), tt("delete_ride", null, "Delete ride")));
+  if (r.status !== "active") row.appendChild(confirmBtn("cy-link cy-danger", "🗑", () => ctx.action("delete_ride", { ride: String(r.id) }), tt("delete_ride", null, "Delete ride")));
   return row;
 }
 
 function renderMenu(el, d, ctx, nav) {
   zonePanel(el, d, ctx);
-  const start = btn("hb-btn hb-btn--primary cy-start", tt("start", null, "▶ START RIDE"), async () => {
+  const start = btn("cy-cta", tt("start", null, "▶ START RIDE"), async () => {
     // Pre-flight, as the source did: without GPS a ride is useless, so a real fix is asked for first — a refused
     // permission and no signal are each said, instead of starting a ride that records nothing.
     N.local.gps = null;
@@ -256,9 +274,10 @@ function renderMenu(el, d, ctx, nav) {
   el.appendChild(start);
   // The bike this ride will be on: the one in use, changed here or by voice («today I'm on the electric»).
   const bk = txt("div", "cy-bikerow");
+  bk.setAttribute("data-strip", "1");
   bk.appendChild(txt("span", "cy-muted", tt("riding_on", null, "Bike")));
   bk.appendChild(bikePicker(d, ctx, { current: d.bike ? d.bike.id : null }));
-  bk.appendChild(btn("hb-btn hb-btn--ghost hb-btn--sm", tt("bikes", null, "Bikes"), () => nav.go("bikes")));
+  bk.appendChild(btn("cy-link cy-sm cy-acc", tt("bikes", null, "Bikes"), () => nav.go("bikes")));
   el.appendChild(bk);
   const gps = { none: tt("no_gps_here", null, "This screen has no GPS: start the ride from the phone."),
     probing: tt("gps_probing", null, "Looking for the GPS signal…"),
@@ -268,44 +287,55 @@ function renderMenu(el, d, ctx, nav) {
   readyPanel(el, d, ctx);
 
   const cols = txt("div", "cy-cols");
-  const rides = txt("div", "hb-panel cy-panel");
-  const rh = txt("div", "cy-title-row");
-  rh.appendChild(txt("div", "hb-panel-title", tt("rides", null, "Rides")));
-  if ((d.rides || []).length > 6) rh.appendChild(btn("hb-btn hb-btn--ghost hb-btn--sm", tt("see_all", null, "See all →"), () => nav.go("history")));
+  const rides = txt("section", "cy-col");
+  const rh = txt("div", "cy-col-head");
+  rh.appendChild(txt("h3", "cy-h3", tt("rides", null, "Rides")));
+  if ((d.rides || []).length > 6) rh.appendChild(btn("cy-link cy-sm", tt("see_all", null, "See all →"), () => nav.go("history")));
   rides.appendChild(rh);
-  for (const r of (d.rides || []).slice(0, 6)) rides.appendChild(rideRow(r, ctx, nav, false));
-  if (!(d.rides || []).length) rides.appendChild(txt("div", "cy-note", tt("no_rides", null, "No rides yet. Press Start ride.")));
+  for (const r of (d.rides || []).slice(0, 6)) rides.appendChild(rideRow(r, ctx, nav));
+  if (!(d.rides || []).length) rides.appendChild(txt("div", "cy-card cy-muted", tt("no_rides", null, "No rides yet. Press Start ride.")));
   cols.appendChild(rides);
 
-  const segs = txt("div", "hb-panel cy-panel");
-  const sh = txt("div", "cy-title-row");
-  sh.appendChild(txt("div", "hb-panel-title", tt("segments", null, "Segments")));
-  sh.appendChild(btn("hb-btn hb-btn--ghost hb-btn--sm", tt("create", null, "+ Create"), () => { N.local.redoSeg = null; nav.go("segments"); }));
+  const segs = txt("section", "cy-col");
+  const sh = txt("div", "cy-col-head");
+  sh.appendChild(txt("h3", "cy-h3", tt("segments", null, "Segments")));
+  sh.appendChild(btn("cy-link cy-sm cy-acc", tt("create", null, "+ Create"), () => { N.local.redoSeg = null; nav.go("segments"); }));
   segs.appendChild(sh);
-  const grid = txt("div", "cy-seggrid");
+  const scv = (n, u) => { const c = txt("div", "cy-scv"); c.appendChild(txt("span", "cy-scv-n", n)); c.appendChild(txt("span", "cy-scv-u", u)); return c; };
   for (const s of d.segments || []) {
-    const c = btn("hb-card hb-card--interactive cy-segcard", null, () => nav.go("segment", { segment: s.id }));
-    c.appendChild(txt("b", "cy-segcard-t", s.name || tt("segment", null, "Segment")));
+    const c = btn("cy-segcard", null, () => nav.go("segment", { segment: s.id }));
+    c.appendChild(txt("div", "cy-segcard-t", s.name || tt("segment", null, "Segment")));
     const v = txt("div", "cy-segcard-v");
-    v.appendChild(txt("span", null, ((s.distance_m || 0) / 1000).toFixed(2) + " km"));
-    v.appendChild(txt("span", null, tt("pr", null, "PR") + " " + (s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash)));
-    v.appendChild(txt("span", null, tt("tries", { n: s.attempts || 0 }, "{n} tries")));
+    v.appendChild(scv(((s.distance_m || 0) / 1000).toFixed(2), tt("km", null, "km")));
+    v.appendChild(scv(s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash, tt("pr", null, "PR")));
+    v.appendChild(scv(String(s.attempts || 0), tt("attempts", null, "attempts")));
     c.appendChild(v);
-    grid.appendChild(c);
+    segs.appendChild(c);
   }
-  segs.appendChild(grid);
-  if (!(d.segments || []).length) segs.appendChild(txt("div", "cy-note", tt("no_segments", null, "No segments yet: create one from a ride.")));
+  if (!(d.segments || []).length) segs.appendChild(txt("div", "cy-card cy-muted", tt("no_segments", null, "No segments yet: create one from a ride.")));
   cols.appendChild(segs);
   el.appendChild(cols);
 
   strapPanel(el, ctx, nav.repaint);
 }
 
+// Every ride, as the source's list: the day, one line of figures, the town and the heart rate under it.
 function renderHistory(el, d, ctx, nav) {
-  el.appendChild(crumbs([{ label: tt("crumb_menu", null, "Cycling"), go: () => nav.go("menu") }, { label: tt("rides", null, "Rides") }]));
+  el.appendChild(topbar(tt("back", null, "Back"), () => nav.go("menu"), tt("rides", null, "Rides")));
   const list = txt("div", "cy-list");
-  for (const r of d.rides || []) list.appendChild(rideRow(r, ctx, nav, true));
-  if (!(d.rides || []).length) list.appendChild(txt("div", "hb-empty-state", tt("no_rides_yet", null, "No rides recorded yet.")));
+  for (const r of d.rides || []) {
+    const row = txt("div", "cy-hist");
+    row.appendChild(txt("div", "cy-hist-time", date(r.started_at, { day: "numeric", month: "short" })));
+    const body = btn("cy-rowbtn", null, () => nav.go("ride", { ride: r.id }));
+    body.appendChild(txt("div", "cy-hist-desc", (r.name ? r.name + " · " : "") + fmtKm(r.distance_km || 0) + " km · " + fmtSec(r.duration_sec || 0) +
+      " · " + (r.avg_speed_kmh ? Number(r.avg_speed_kmh).toFixed(1) : dash) + " km/h"));
+    body.appendChild(txt("div", "cy-muted", (r.locality ? r.locality + " · " : "") + tt("hr_line", { avg: r.avg_hr || dash, max: r.max_hr || dash }, "HR avg {avg} · max {max}")));
+    row.appendChild(body);
+    row.appendChild(r.status === "active" ? txt("span", "cy-hist-on", tt("active", null, "active")) : txt("span"));
+    row.appendChild(r.status !== "active" ? confirmBtn("cy-link cy-danger", "🗑", () => ctx.action("delete_ride", { ride: String(r.id) }), tt("delete_ride", null, "Delete ride")) : txt("span"));
+    list.appendChild(row);
+  }
+  if (!(d.rides || []).length) list.appendChild(txt("div", "cy-card cy-muted", tt("no_rides_yet", null, "No rides recorded yet.")));
   el.appendChild(list);
 }
 

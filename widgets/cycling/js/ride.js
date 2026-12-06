@@ -3,7 +3,7 @@
 // reading goes on with the screen locked (ctx.device().activity()) and the missed samples arrive in one batch.
 // Three panes, as in the source: control (speed, time, distance, heart rate against his zone), map, ghost.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, stat } from "./util.js";
+import { tt, txt, btn, dash, fmtSec, fmtKm, fig, icon } from "./util.js";
 import { tileMap } from "./map.js";
 import * as G from "./ghost.js";
 import { bikePicker } from "./bikes.js";
@@ -118,12 +118,51 @@ function savedNotice(r) {
   return { text, until: Date.now() + 6000 };
 }
 
-function speedFig(v, cls) {
+// The speed as the source draws it: the whole kilometres huge, the tenth beside them at half the size.
+export function speedFig(v, cls, intCls = "cy-sp-int", decCls = "cy-sp-dec") {
   const f = txt("div", cls);
   const n = Math.max(0, Number(v) || 0);
-  f.appendChild(txt("span", "cy-sp-int", String(Math.floor(n))));
-  f.appendChild(txt("span", "cy-sp-dec", "." + Math.floor((n * 10) % 10)));
+  f.appendChild(txt("span", intCls, String(Math.floor(n))));
+  f.appendChild(txt("span", decCls, "." + Math.floor((n * 10) % 10)));
   return f;
+}
+
+const TAB_ICONS = {
+  control: [["p", "M12 2a10 10 0 0 0-10 10c0 2.4.85 4.6 2.27 6.32"], ["p", "M21.73 18.32A10 10 0 0 0 12 2"], ["p", "M12 12l4-3"], ["c", 12, 12, 1.5, true]],
+  map: [["p", "M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2-6-2z"], ["p", "M9 4v14M15 6v14"]],
+  ghost: [["p", "M12 2a8 8 0 0 0-8 8v11l3-2 3 2 2-2 3 2 2-2 3 2V10a8 8 0 0 0-8-8z"], ["c", 9.5, 11, 1, true], ["c", 14.5, 11, 1, true]],
+};
+const ZOOMS = [
+  ["far", "40km", [["c", 12, 12, 9], ["p", "M12 3v18M3 12h18"]]],
+  ["mid", "5km", [["c", 12, 12, 6], ["c", 12, 12, 2.5, true]]],
+  ["near", "200m", [["c", 12, 12, 3, true], ["p", "M12 5V3M12 21v-2M5 12H3M21 12h-2"]]],
+];
+
+// The GPS countdown and the end-of-ride question take the whole pane, as in the source: nothing else is drawn.
+function overlay(el, cur, ctx, repaint, tick, now) {
+  const ov = txt("div", "cy-overlay");
+  if (S.endPrompt) {
+    const box = txt("div", "cy-end-inner");
+    if (S.endPrompt === "main") {
+      box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
+      box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), async () => { S.endPrompt = null; await stopSensors(); const r = await ctx.action("stop", {}); forgetRide(); S.notice = savedNotice(r); }));
+      box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; repaint(); }));
+      box.appendChild(btn("cy-end-cancel", tt("keep_riding", null, "Keep riding"), () => { S.endPrompt = null; repaint(); }));
+    } else {
+      box.appendChild(txt("div", "cy-end-q", tt("discard_q", null, "Are you sure you want to discard it?")));
+      box.appendChild(txt("div", "cy-end-sub", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));
+      box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard_yes", null, "YES, DISCARD"), async () => { S.endPrompt = null; await stopSensors(); await ctx.action("discard", {}); forgetRide(); S.notice = { text: tt("discarded", null, "Ride discarded"), until: Date.now() + 5000 }; }));
+      box.appendChild(btn("cy-end-btn cy-end-save", tt("discard_no", null, "NO, GO BACK"), () => { S.endPrompt = "main"; repaint(); }));
+    }
+    ov.appendChild(box);
+  } else {
+    ov.appendChild(txt("div", "cy-cd-lbl", tt("calibrating", null, "Calibrating GPS")));
+    const num = txt("div", "cy-cd-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000)));
+    ov.appendChild(num);
+    ov.appendChild(txt("div", "cy-cd-hint", tt("dont_move", null, "Don't move until it starts")));
+    tick.push(() => { const s = Math.ceil((cur.countdown_until_ms - Date.now()) / 1000); if (s <= 0) repaint(); else num.textContent = String(s); });
+  }
+  el.appendChild(ov);
 }
 
 export function renderRide(el, d, ctx, repaint) {
@@ -132,32 +171,10 @@ export function renderRide(el, d, ctx, repaint) {
   ensureSensors(cur, ctx, repaint);
   const now = Date.now();
   const tick = [];                                // what moves every second without a data push
-
-  // ── overlays: the GPS countdown, the end-of-ride question ──
-  if (now < cur.countdown_until_ms) {
-    const ov = txt("div", "cy-overlay");
-    ov.appendChild(txt("div", "cy-ov-lbl", tt("calibrating", null, "Calibrating GPS")));
-    const num = txt("div", "cy-ov-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000)));
-    ov.appendChild(num);
-    ov.appendChild(txt("div", "cy-ov-hint", tt("dont_move", null, "Don't move until it starts")));
-    el.appendChild(ov);
-    tick.push(() => { const s = Math.ceil((cur.countdown_until_ms - Date.now()) / 1000); if (s <= 0) repaint(); else num.textContent = String(s); });
-  }
-  if (S.endPrompt) {
-    const ov = txt("div", "cy-overlay");
-    if (S.endPrompt === "main") {
-      ov.appendChild(txt("div", "cy-ov-q", tt("save_q", null, "Save the ride?")));
-      ov.appendChild(btn("hb-btn hb-btn--primary cy-big", tt("save", null, "SAVE"), async () => { S.endPrompt = null; await stopSensors(); const r = await ctx.action("stop", {}); forgetRide(); S.notice = savedNotice(r); }));
-      ov.appendChild(btn("hb-btn hb-btn--danger cy-big", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; repaint(); }));
-      ov.appendChild(btn("hb-btn hb-btn--ghost", tt("keep_riding", null, "Keep riding"), () => { S.endPrompt = null; repaint(); }));
-    } else {
-      ov.appendChild(txt("div", "cy-ov-q", tt("discard_q", null, "Are you sure you want to discard it?")));
-      ov.appendChild(txt("div", "cy-ov-hint", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));
-      ov.appendChild(btn("hb-btn hb-btn--danger hb-btn--solid cy-big", tt("discard_yes", null, "YES, DISCARD"), async () => { S.endPrompt = null; await stopSensors(); await ctx.action("discard", {}); forgetRide(); S.notice = { text: tt("discarded", null, "Ride discarded"), until: Date.now() + 5000 }; }));
-      ov.appendChild(btn("hb-btn hb-btn--secondary cy-big", tt("discard_no", null, "NO, GO BACK"), () => { S.endPrompt = "main"; repaint(); }));
-    }
-    el.appendChild(ov);
-  }
+  const run = () => {
+    clearInterval(el._cyTick);
+    if (tick.length) el._cyTick = setInterval(() => { if (!el.isConnected) { clearInterval(el._cyTick); return; } tick.forEach((f) => f()); }, 1000);
+  };
 
   // ── events (entering a segment, a PR, a rebuilt gap): each one said once on this screen ──
   const evs = cur.events || [];
@@ -165,9 +182,24 @@ export function renderRide(el, d, ctx, repaint) {
   if (S.seenEv === null || S.seenEv.ride !== cur.id) S.seenEv = { ride: cur.id, n: maxN };   // never replay the past
   const fresh = evs.filter((e) => e.n > S.seenEv.n);
   if (fresh.length) { S.seenEv.n = maxN; S.toast = { text: fresh.map(eventText).filter(Boolean).join(" · "), until: now + 5000 }; }
+
+  if (S.endPrompt || now < cur.countdown_until_ms) { overlay(el, cur, ctx, repaint, tick, now); run(); return; }
+
   if (S.toast && S.toast.until > now) {
     const t = txt("div", "cy-toast", S.toast.text); t.setAttribute("role", "status"); el.appendChild(t);
   }
+
+  const g = cur.ghost || {};
+  const tabs = txt("div", "cy-ridetabs");
+  tabs.setAttribute("role", "tablist");
+  [["control", tt("pane_control", null, "Ride")], ["map", tt("pane_map", null, "Map")], ["ghost", tt("pane_ghost", null, "Ghost")]].forEach(([k, label]) => {
+    const flag = k !== "ghost" || S.pane === "ghost" ? "" : (g.inside || []).length ? " is-blink" : g.approach ? " is-approach" : "";
+    const b = btn("cy-ridetab" + (S.pane === k ? " is-on" : "") + flag, null, () => { S.pane = k; repaint(); }, label);
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", S.pane === k ? "true" : "false");
+    const ico = txt("span", "cy-ridetab-ico"); ico.appendChild(icon(TAB_ICONS[k])); b.appendChild(ico);
+    tabs.appendChild(b);
+  });
+  el.appendChild(tabs);
 
   // ── where it is recorded ──
   const rec = recorderOf(cur);
@@ -176,113 +208,130 @@ export function renderRide(el, d, ctx, repaint) {
     : rec === "elsewhere" ? tt("elsewhere", null, "Recording on your other screen.")
       : S.error ? tt("no_sensors", { why: S.error }, "This screen cannot read the GPS ({why}).")
         : tt("waiting", null, "Waiting for the screen that records it.");
-  el.appendChild(txt("div", "cy-note", where));
-
-  const tabs = txt("div", "hb-tabs cy-tabs");
-  [["control", tt("pane_control", null, "Ride")], ["map", tt("pane_map", null, "Map")], ["ghost", tt("pane_ghost", null, "Ghost")]].forEach(([k, label]) => {
-    const inside = k === "ghost" && (cur.ghost.inside || []).length;
-    const b = btn("hb-tab" + (S.pane === k ? " is-on" : "") + (inside ? " cy-blink" : ""), label, () => { S.pane = k; repaint(); });
-    tabs.appendChild(b);
-  });
-  el.appendChild(tabs);
+  el.appendChild(txt("div", "cy-where", where));
 
   const elapsedNow = () => cur.paused || now < cur.countdown_until_ms ? cur.elapsed_s
     : cur.elapsed_s + Math.max(0, Math.floor((Date.now() - now) / 1000));
   if (S.pane === "control") paneControl(el, cur, ctx, repaint, tick, elapsedNow, d);
   else if (S.pane === "map") paneMap(el, cur, repaint, tick, elapsedNow);
   else paneGhost(el, cur, ctx, repaint, tick, d.segments || [], elapsedNow, d);
-
-  clearInterval(el._cyTick);
-  if (tick.length) el._cyTick = setInterval(() => { if (!el.isConnected) { clearInterval(el._cyTick); return; } tick.forEach((f) => f()); }, 1000);
+  run();
 }
 
-function endButtons(el, cur, ctx, repaint) {
-  const row = txt("div", "cy-row2");
-  row.appendChild(btn("hb-btn hb-btn--secondary cy-big", cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE"),
-    () => ctx.action(cur.paused ? "resume" : "pause", {})));
-  row.appendChild(btn("hb-btn hb-btn--danger cy-big", tt("end", null, "■ FINISH"), () => { S.endPrompt = "main"; repaint(); }));
-  el.appendChild(row);
-}
+const askEnd = (repaint) => () => { S.endPrompt = "main"; repaint(); };
 
+// The segment he is inside, over the speedometer: its clock, his PR and how far ahead or behind it he is.
 function ghostBanner(el, cur, tick) {
   const a = cur.ghost.active;
   if (!a) return;
-  const b = txt("div", "cy-ghost-banner");
-  b.appendChild(txt("span", "cy-gb-name", a.name || ""));
-  const tm = txt("span", "cy-gb-time", fmtSec((Date.now() - a.entered_ms) / 1000));
-  b.appendChild(tm);
+  const b = txt("div", "cy-gh");
+  const r1 = txt("div", "cy-gh-row");
+  r1.appendChild(txt("span", "cy-gh-flag", "🏁"));
+  r1.appendChild(txt("span", "cy-gh-name", a.name || ""));
+  b.appendChild(r1);
+  const r2 = txt("div", "cy-gh-row");
+  const tm = txt("span", "cy-gh-time", fmtSec((Date.now() - a.entered_ms) / 1000));
+  r2.appendChild(tm);
   let dl = null;
   if (a.pr_time_sec) {
-    b.appendChild(txt("span", "cy-gb-pr", tt("pr_short", { t: fmtSec(a.pr_time_sec) }, "PR {t}")));
-    dl = txt("span", "cy-gb-delta"); b.appendChild(dl);
+    r2.appendChild(txt("span", "cy-gh-pr", tt("pr_short", { t: fmtSec(a.pr_time_sec) }, "PR {t}")));
+    dl = txt("span", "cy-gh-delta"); r2.appendChild(dl);
   }
+  b.appendChild(r2);
   const upd = () => {
     const sec = (Date.now() - a.entered_ms) / 1000;
     tm.textContent = fmtSec(sec);
-    if (dl) { const dd = Math.round(sec - a.pr_time_sec); dl.textContent = (dd < 0 ? "−" : "+") + fmtSec(Math.abs(dd)); dl.className = "cy-gb-delta " + (dd < 0 ? "is-ahead" : "is-behind"); }
+    if (dl) { const dd = Math.round(sec - a.pr_time_sec); dl.textContent = (dd < 0 ? "−" : "+") + fmtSec(Math.abs(dd)); b.className = "cy-gh " + (dd < 0 ? "is-ahead" : "is-behind"); }
   };
   upd(); tick.push(upd);
   el.appendChild(b);
 }
 
 function paneControl(el, cur, ctx, repaint, tick, elapsedNow, d) {
-  ghostBanner(el, cur, tick);
+  const pane = txt("div", "cy-control");
+  ghostBanner(pane, cur, tick);
+
+  const top = txt("div", "cy-top");
+  const sp = txt("div", "cy-speedo" + (cur.paused ? " is-paused" : ""));
+  sp.appendChild(txt("div", "cy-lbl", cur.paused ? tt("paused", null, "⏸ paused") : tt("speed_kmh", null, "SPEED (km/h)")));
+  sp.appendChild(speedFig(cur.speed_kmh, "cy-speedo-num"));
+  top.appendChild(sp);
+  const right = txt("div", "cy-top-right");
+  right.appendChild(fig("cy-avg", tt("avg_kmh", null, "AVG (km/h)"), cur.avg_speed_kmh != null ? cur.avg_speed_kmh.toFixed(2) : dash));
+  right.appendChild(fig("cy-avg", tt("max_kmh", null, "MAX (km/h)"), cur.max_speed_kmh > 0 ? cur.max_speed_kmh.toFixed(2) : dash));
+  top.appendChild(right);
+  pane.appendChild(top);
+
+  const grid = txt("div", "cy-rgrid");
+  const tStat = fig("cy-rstat", tt("time", null, "TIME"), fmtSec(elapsedNow()));
+  grid.appendChild(tStat);
+  tick.push(() => tStat.set(fmtSec(elapsedNow())));
+  grid.appendChild(fig("cy-rstat", tt("dist", null, "DIST"), cur.has_location ? fmtKm(cur.distance_km) : dash, cur.has_location ? "km" : ""));
+  grid.appendChild(fig("cy-rstat", tt("alt", null, "ALT"), cur.altitude_m != null ? String(Math.round(cur.altitude_m)) : dash, cur.altitude_m != null ? "m" : ""));
+  pane.appendChild(grid);
+
+  // The heart rate against his zone: a number, a needle on the track, a word — never the colour alone; no strap is
+  // no reading.
+  const hr = txt("div", "cy-card cy-hrz cy-zone-" + cur.zone_status);
+  const head = txt("div", "cy-hrz-head");
+  const mini = txt("div", "cy-hr-mini");
+  mini.appendChild(txt("span", "cy-hr-ico", "♥"));
+  mini.appendChild(txt("span", "cy-hr-num", cur.heart_rate != null ? String(cur.heart_rate) : dash));
+  mini.appendChild(txt("span", "cy-hr-unit", cur.heart_rate != null ? tt("bpm", null, "bpm")
+    : cur.has_heart_rate ? tt("hr_waiting", null, "strap not sending") : tt("hr_none", null, "no heart-rate strap")));
+  head.appendChild(mini);
+  const word = { in: tt("zone_in", null, "in zone"), below: tt("zone_below", null, "push harder"), above: tt("zone_above", null, "ease off") }[cur.zone_status] || dash;
+  head.appendChild(txt("span", "cy-hrz-word", tt("zone_line", { min: cur.zone.min, max: cur.zone.max, word }, "zone {min}–{max} · {word}")));
+  hr.appendChild(head);
+  const track = txt("div", "cy-track");
+  if (cur.heart_rate != null) {
+    const needle = txt("i", "cy-needle");
+    needle.style.left = (50 + G.zonePosition(cur.heart_rate, cur.zone.min, cur.zone.max) * 25) + "%";
+    track.appendChild(needle);
+  }
+  hr.appendChild(track);
+  pane.appendChild(hr);
+
   const bk = txt("div", "cy-bikerow");                      // the bike this ride is on, changed here or by voice
+  bk.setAttribute("data-strip", "1");
   bk.appendChild(txt("span", "cy-muted", tt("riding_on", null, "Bike")));
   bk.appendChild(bikePicker(d, ctx, { current: cur.bike_id }));
-  el.appendChild(bk);
-  const big = txt("div", "cy-speed");
-  big.appendChild(txt("div", "cy-stat-lbl", tt("speed_kmh", null, "SPEED (km/h)")));
-  big.appendChild(speedFig(cur.speed_kmh, "cy-speed-val"));
-  if (cur.paused) big.appendChild(txt("div", "cy-note", tt("paused", null, "⏸ paused")));
-  el.appendChild(big);
-  const grid = txt("div", "cy-grid");
-  grid.appendChild(stat(cur.avg_speed_kmh != null ? cur.avg_speed_kmh.toFixed(2) : dash, tt("avg_kmh", null, "AVG (km/h)")));
-  grid.appendChild(stat(cur.max_speed_kmh > 0 ? cur.max_speed_kmh.toFixed(2) : dash, tt("max_kmh", null, "MAX (km/h)")));
-  const tStat = stat(fmtSec(elapsedNow()), tt("time", null, "TIME"));
-  grid.appendChild(tStat);
-  tick.push(() => { tStat.lastChild.textContent = fmtSec(elapsedNow()); });
-  grid.appendChild(stat(cur.has_location ? fmtKm(cur.distance_km) + " km" : dash, tt("dist", null, "DIST")));
-  grid.appendChild(stat(cur.altitude_m != null ? Math.round(cur.altitude_m) + " m" : dash, tt("alt", null, "ALT")));
-  el.appendChild(grid);
+  pane.appendChild(bk);
 
-  // The heart rate against his zone: a number, a bar, a word — never the colour alone; no strap is no reading.
-  const hr = txt("div", "cy-hr cy-zone-" + cur.zone_status);
-  const top = txt("div", "cy-hr-top");
-  top.appendChild(txt("span", "cy-hr-num", cur.heart_rate != null ? String(cur.heart_rate) : dash));
-  top.appendChild(txt("span", "cy-hr-unit", cur.heart_rate != null ? tt("bpm", null, "bpm")
-    : cur.has_heart_rate ? tt("hr_waiting", null, "strap not sending") : tt("hr_none", null, "no heart-rate strap")));
-  hr.appendChild(top);
-  const bar = txt("div", "cy-zbar");
-  const mark = txt("i", "cy-zmark");
-  mark.style.left = (50 + G.zonePosition(cur.heart_rate, cur.zone.min, cur.zone.max) * 20) + "%";
-  bar.appendChild(txt("b", "cy-zband"));
-  if (cur.heart_rate != null) bar.appendChild(mark);
-  hr.appendChild(bar);
-  const word = { in: tt("zone_in", null, "in zone"), below: tt("zone_below", null, "push harder"), above: tt("zone_above", null, "ease off") }[cur.zone_status] || dash;
-  hr.appendChild(txt("div", "cy-note", tt("zone_line", { min: cur.zone.min, max: cur.zone.max, word }, "zone {min}–{max} · {word}")));
-  el.appendChild(hr);
-  endButtons(el, cur, ctx, repaint);
+  const acts = txt("div", "cy-actions");
+  acts.setAttribute("data-strip", "1");
+  acts.appendChild(btn("cy-xl cy-pause", cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE"),
+    () => ctx.action(cur.paused ? "resume" : "pause", {})));
+  acts.appendChild(btn("cy-xl cy-end", tt("end", null, "■ FINISH"), askEnd(repaint)));
+  pane.appendChild(acts);
+  el.appendChild(pane);
 }
 
 function paneMap(el, cur, repaint, tick, elapsedNow) {
-  const zooms = txt("div", "hb-tabs cy-tabs");
-  [["far", tt("zoom_far", null, "Far"), 13], ["mid", tt("zoom_mid", null, "Mid"), 15], ["near", tt("zoom_near", null, "Near"), 18]].forEach(([k, label]) => {
-    zooms.appendChild(btn("hb-tab" + (S.zoom === k ? " is-on" : ""), label, () => { S.zoom = k; repaint(); }));
-  });
-  el.appendChild(zooms);
-  const box = txt("div", "cy-mapbox cy-mapbox-live");
-  el.appendChild(box);
+  const pane = txt("div", "cy-mappane");
+  const wrap = txt("div", "cy-mapwrap");
+  const box = txt("div", "cy-mapbox");
+  wrap.appendChild(box);
+  const zc = txt("div", "cy-zoomctl");
+  const zl = { far: tt("zoom_far", null, "Far"), mid: tt("zoom_mid", null, "Mid"), near: tt("zoom_near", null, "Near") };
+  for (const [k, label, shapes] of ZOOMS) {
+    const b = btn(S.zoom === k ? "is-on" : "", null, () => { S.zoom = k; repaint(); }, zl[k]);
+    b.appendChild(icon(shapes)); b.appendChild(txt("span", null, label));
+    zc.appendChild(b);
+  }
+  wrap.appendChild(zc);
+  const ov = txt("div", "cy-mapov");
+  ov.appendChild(fig("", tt("speed_short", null, "KM/H"), String(Math.round(cur.speed_kmh || 0)), "", "cy-ovbig"));
+  ov.appendChild(fig("cy-heart", tt("hr_short", null, "♥"), cur.heart_rate != null ? String(cur.heart_rate) : dash, "", "cy-ovbig"));
+  ov.appendChild(fig("", tt("dist", null, "DIST"), fmtKm(cur.distance_km), "", "cy-ovbig"));
+  const tStat = fig("", tt("time", null, "TIME"), fmtSec(elapsedNow()), "", "cy-ovbig");
+  ov.appendChild(tStat);
+  tick.push(() => tStat.set(fmtSec(elapsedNow())));
+  wrap.appendChild(ov);
+  pane.appendChild(wrap);
+  pane.appendChild(btn("cy-xl cy-end cy-wide", tt("end_route", null, "■ FINISH RIDE"), askEnd(repaint)));
+  el.appendChild(pane);
   const z = { far: 13, mid: 15, near: 18 }[S.zoom] || 15;
   tileMap(box, { lines: [{ pts: cur.route, cls: "cy-route" }], dots: cur.last ? [{ at: cur.last, cls: "cy-me", r: 8 }] : [],
     follow: cur.last ? { at: cur.last, z } : null, fitTo: cur.route }, "live:" + S.zoom + ":" + (cur.last || []).join(","));
-  const grid = txt("div", "cy-grid");
-  grid.appendChild(stat(String(Math.round(cur.speed_kmh || 0)), tt("speed_short", null, "KM/H")));
-  grid.appendChild(stat(cur.heart_rate != null ? String(cur.heart_rate) : dash, tt("hr_short", null, "♥")));
-  grid.appendChild(stat(fmtKm(cur.distance_km), tt("dist", null, "DIST")));
-  const tStat = stat(fmtSec(elapsedNow()), tt("time", null, "TIME"));
-  grid.appendChild(tStat);
-  tick.push(() => { tStat.lastChild.textContent = fmtSec(elapsedNow()); });
-  el.appendChild(grid);
-  el.appendChild(btn("hb-btn hb-btn--danger cy-big", tt("end_route", null, "■ FINISH RIDE"), () => { S.endPrompt = "main"; repaint(); }));
 }
