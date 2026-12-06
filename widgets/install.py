@@ -18,6 +18,8 @@ A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it w
      held to it). The refusal names the file and line and the holder, never the value; a scan cut by its budget is
      said in the receipt. What it does not cover: a lone value of a field that does not identify on its own (a full
      name with no other datum of that person) — the check's sentinel rows are what catch a widget that shows a copy;
+     and a value copied in ANOTHER form than it is stored («600 11 22 33» for «+34600112233»): an owner's key only
+     says whether a value identifies, the text is matched as stored;
   5. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
      installed, and answers what was installed and what this machine could not check.
 """
