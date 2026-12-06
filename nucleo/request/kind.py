@@ -82,3 +82,8 @@ def default_label(kind: str, request: str = "") -> str:
                "memory": ("label_memory", "Updating memory…"),
                "research": ("label_research", "Researching…")}.get(kind, ("label_generic", "Thinking…"))
     return _say(key, en)
+
+
+def change_of(widget: str) -> dict:
+    """The call that changes widget `widget` itself, named by its id: what a refusal of an act it does not have offers."""
+    return {"call": "start_task", "kind": CHANGE, "widget": widget}
