@@ -7,8 +7,13 @@ about Nora Lago — a real loss, read by nobody afterwards. Now the single write
 written by a door — `contacts.link_fact` → `directory.resolve`, one row or none) and refuses a correction across two
 contacts: both stay valid. The same contact supersedes as before.
 
+The refusal is not only a log line: it stays as data on the survivor (`meta.correction_refused`: which row wanted
+to correct which, and whose each is) and is emitted, so the step that settles it later and the observability read it.
+
 Open, said: a side the distiller left unstamped (a name that fits two rows, «Sam from work») is not read — the guard
-sees only what a door stamped, so that correction behaves as before.
+sees only what a door stamped, so that correction behaves as before. And a legitimate REASSIGNMENT («no, the one who
+owes me 20 € is the other Nora») is refused like any other crossing: both stay valid, contradictory, until the
+distiller's proposal says whether a correction changes the person or the content (INI-084 step 3).
 
 Varied: ES and EN, the three cases (same, different, unstamped), at the writer and through the real ingest path.
 """
@@ -22,6 +27,8 @@ from memory import queue as memqueue
 from memory import writer as memwriter
 from memory.writer import ops
 
+REASSIGN = {"es": ("Nora Vega le debe 20 €.", "No, la que le debe 20 € es Nora Lago."),
+            "en": ("Nora Vega owes him 20 €.", "No, the one who owes him 20 € is Nora Lago.")}
 TEXTS = {"es": ("Nora Vega le prestó una grapadora.", "Nora Lago le dejó un nivel de burbuja.",
                 "El sobre con los recibos es para Nora Vega."),
          "en": ("Nora Vega lent him a stapler.", "Nora Lago left him a spirit level.",
@@ -50,6 +57,12 @@ def _row(mid: int) -> dict:
     return memdb.get_db().query("SELECT id, valid, superseded_by FROM memories WHERE id=?", (mid,))[0]
 
 
+def _refused(mid: int) -> list:
+    import json
+    meta = memdb.get_db().query("SELECT meta FROM memories WHERE id=?", (mid,))[0]["meta"]
+    return json.loads(meta or "{}").get("correction_refused", [])
+
+
 def _pill(text: str, cid: str = "", supersedes=None) -> int:
     meta = {"source": "voice", "path": "llm", **({"contact_id": cid} if cid else {})}
     return memwriter.insert_memory(text, level="long", kind="fact", meta=meta, supersedes=supersedes)
@@ -70,6 +83,29 @@ def test_a_correction_across_two_people_is_refused_and_both_stay(fresh_db, lang)
     mid = _pill(new, "c1", supersedes=[old])
     assert _row(old)["valid"] == 1 and _row(old)["superseded_by"] is None, "her fact is not his correction's"
     assert _row(mid)["valid"] == 1
+    assert _refused(mid) == [{"target": old, "target_contact": "c2", "contact": "c1"}], "the refusal is data"
+
+
+def test_the_refusal_is_emitted(fresh_db, monkeypatch):
+    seen = []
+    import voice.observer
+    monkeypatch.setattr(voice.observer, "emit", lambda fam, text, **kw: seen.append((fam, kw.get("extra", {}))))
+    _vega, lago, new = TEXTS["en"]
+    old = _pill(lago, "c2")
+    mid = _pill(new, "c1", supersedes=[old])
+    assert ("memory", {"module": "memory.writer", "reason": "correction_crosses_people", "survivor": mid,
+                       "target": old, "contact": "c1", "target_contact": "c2"}) in seen
+
+
+@pytest.mark.parametrize("lang", sorted(REASSIGN))
+def test_a_reassignment_is_refused_today_open(fresh_db, lang):
+    """Open (said in the PR): «it was the other Nora» crosses people legitimately. Today's outcome, as it is: both
+    stay valid and contradictory, and the refusal is on record for the step that will tell person from content."""
+    before, after = REASSIGN[lang]
+    old = _pill(before, "c1")
+    mid = _pill(after, "c2", supersedes=[old])
+    assert _row(old)["valid"] == 1 and _row(mid)["valid"] == 1
+    assert _refused(mid)[0]["target"] == old
 
 
 @pytest.mark.parametrize("lang", sorted(TEXTS))

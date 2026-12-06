@@ -139,7 +139,10 @@ def _apply_correction_supersedes(db, survivor_id: int, targets: list[int] | None
 
     A correction never crosses people (INI-084): a target stamped with one contact is never superseded by a pill
     stamped with ANOTHER — the distiller proposes the id, and the stamps (`meta.contact_id`, written by a door) say
-    whose each fact is; both stay valid. An unstamped side is not read (open: the guard sees only what was stamped)."""
+    whose each fact is; both stay valid. The refusal is kept as data on the survivor (`meta.correction_refused`) and
+    emitted, so whoever settles it later reads which row wanted to correct which. Open: an unstamped side is not
+    read, and a legitimate REASSIGNMENT («it was the other Nora») is refused too — both stay, contradictory, until
+    the distiller says whether a correction changes the person or the content."""
     mine = _contact_of(db, survivor_id)
     for old in (targets or [])[:4]:
         try:
@@ -156,7 +159,7 @@ def _apply_correction_supersedes(db, survivor_id: int, targets: list[int] | None
             continue
         theirs = _contact_of(db, old)
         if mine and theirs and mine != theirs:
-            logger.info(f"memoria: corrección rechazada — #{old} es de {theirs}, #{survivor_id} de {mine} (INI-084)")
+            _refuse_correction(db, int(survivor_id), old, mine, theirs)
             continue
         db.execute("UPDATE memories SET valid=0, superseded_by=?, updated=?, invalidated_at=? WHERE id=?",
                    (int(survivor_id), now, now, old))
@@ -168,3 +171,20 @@ def _contact_of(db, mid: int) -> str:
     row = db.query_one("SELECT meta FROM memories WHERE id=?", (int(mid),))
     meta = json.loads(row["meta"] or "{}") if row and row["meta"] else {}
     return str(meta.get("contact_id") or "") if isinstance(meta, dict) else ""
+
+
+def _refuse_correction(db, survivor_id: int, old: int, mine: str, theirs: str) -> None:
+    """Keeps a refused cross-person correction as data on the survivor and emits it (never only a log line)."""
+    row = db.query_one("SELECT meta FROM memories WHERE id=?", (survivor_id,))
+    meta = json.loads(row["meta"] or "{}") if row and row["meta"] else {}
+    refused = [r for r in meta.get("correction_refused", []) if r.get("target") != old]
+    meta["correction_refused"] = refused + [{"target": old, "target_contact": theirs, "contact": mine}]
+    db.execute("UPDATE memories SET meta=? WHERE id=?", (json.dumps(meta, ensure_ascii=False), survivor_id))
+    logger.info(f"memoria: corrección rechazada — #{old} es de {theirs}, #{survivor_id} de {mine} (INI-084)")
+    try:
+        from voice.observer import emit
+        emit("memory", "corrección rechazada entre personas", role="system",
+             extra={"module": "memory.writer", "reason": "correction_crosses_people", "survivor": survivor_id,
+                    "target": old, "contact": mine, "target_contact": theirs})
+    except Exception as _swallowed:  # noqa: BLE001 — observability never breaks a write; the row keeps the fact
+        logger.debug(f"{__name__}: {_swallowed!r}")

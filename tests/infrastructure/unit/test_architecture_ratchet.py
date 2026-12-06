@@ -2317,3 +2317,7 @@ _TOTAL_MAX += 7   # measured
 # the contact each pill is stamped with and refuses a supersede across two (`memory/writer/ops._contact_of`).
 _PACKAGE_CEILINGS["memory"] += 16
 _TOTAL_MAX += 16   # measured
+# INI-084 X2 (the Advisor on #586) — a refused cross-person correction is kept as data on the survivor
+# (`meta.correction_refused`) and emitted, never only logged (`memory/writer/ops._refuse_correction`).
+_PACKAGE_CEILINGS["memory"] += 20
+_TOTAL_MAX += 20   # measured
