@@ -172,6 +172,11 @@ def install(folder: str, shots: str = "") -> dict:
         if why:
             return {"ok": False, "error": why, "report": check.lines(report)}
         current = paths.dir_for(wid)
+        gone = acceptance.lost(acceptance.read(current or ""), _criteria(report))
+        if gone:
+            return {"ok": False, "error": (f"what is installed never goes down: {', '.join(gone)} is met in the widget he "
+                                           "has and not in this draft — nothing was installed"),
+                    "report": check.lines(report)}
         base_p = os.path.join(folder, BASE)
         base = open(base_p, encoding="utf-8").read().strip() if os.path.isfile(base_p) else ""
         if base != revision(current or ""):
@@ -188,4 +193,6 @@ def install(folder: str, shots: str = "") -> dict:
     return {"ok": True, "widget": wid, "revision": installed_revision(wid), "previous_kept": kept,
             "criteria_met": sum(r["status"] == acceptance.MET for r in criteria),
             "slices_installed": f"{acceptance.installable(criteria)}/{slices}",
-            "unchecked": report["unchecked"], "report": check.lines(report)}
+            "unchecked": report["unchecked"], "report": check.lines(report),
+            **({"note": "the widget it replaced named no criterion by id: what it met was not compared this once"}
+               if gone is None else {})}

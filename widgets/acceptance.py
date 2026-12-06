@@ -113,6 +113,16 @@ def installable(rows: list[dict]) -> int:
     return k
 
 
+def lost(installed: list[dict], checked: list[dict]) -> list[str] | None:
+    """What is installed never goes down: the ids MET in the installed file that the draft drops or no longer meets.
+    None when the installed file names no criterion by id (made before slices): nothing to compare by, said once."""
+    before = [str(c["id"]) for c in installed if c.get("id") and c.get("status") == MET]
+    if installed and not any(c.get("id") for c in installed):
+        return None
+    now = {str(r.get("id")): r.get("status") for r in checked}
+    return [i for i in before if now.get(i) != MET]
+
+
 def done_when(widget_id: str) -> dict:
     """The end state of building `widget_id`: it carries criteria, none of them is anything but met, and the install
     door's receipt is on the row (`receipt`: what a check of the widget he already had cannot fake)."""

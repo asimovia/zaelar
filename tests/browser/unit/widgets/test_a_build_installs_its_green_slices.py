@@ -5,7 +5,9 @@ slices green together with every earlier one, and what a later slice does not do
 not met — the row's ending reads it there (H4).
 
 Varied: ES and EN criteria; slice 1 green with slice 2 not yet, slice 1 not green, a file without ids or slices, a
-slice over its budget, a gap between slices.
+slice over its budget, a gap between slices; a met criterion dropped or no longer met (refused: what is installed never
+goes down); a widget installed before slices (it still reads, its next draft says what to add, and installs once
+without the comparison, saying so).
 """
 from __future__ import annotations
 
@@ -74,3 +76,38 @@ def test_a_slice_over_its_budget_is_refused(tmp_path):
             for n in range(budgets.SLICE_CRITERIA + 1)]
     (folder / acceptance.FILE).write_text(json.dumps({"criteria": rows}), encoding="utf-8")
     assert f"a slice is at most {budgets.SLICE_CRITERIA}" in (acceptance.problem(str(folder)) or "")
+
+
+@pytest.mark.parametrize("lang", sorted(SAID))
+def test_what_is_installed_never_goes_down(task, lang):
+    first = _do(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(first, _criteria(lang))
+    assert _do(task, verb="install", folder=first)["ok"] is True                         # `counts` met, installed
+    one, _ = SAID[lang]
+    added = {"id": "added", "slice": 1, "criterion": one,
+             "check": {"action": "add", "payload": {"text": "eggs"}, "field": "count", "is": "1"}}
+    dropped = [added]                                                                     # `counts` is gone
+    slipped = [added, {**_criteria(lang, first_holds=False)[0], "slice": 2}]             # `counts` is there, not met
+    for criteria in (dropped, slipped):
+        _fill(first, criteria)
+        refused = _do(task, verb="install", folder=first)
+        assert refused["ok"] is False and "never goes down: counts" in refused["error"], refused
+
+
+def test_a_widget_installed_before_slices_still_reads_and_its_next_draft_says_what_to_add(task):
+    folder = _do(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, _criteria("en"))
+    assert _do(task, verb="install", folder=folder)["ok"] is True
+    p = os.path.join(paths.dir_for(WID), acceptance.FILE)
+    legacy = [{k: v for k, v in c.items() if k not in ("id", "slice")} for c in json.load(open(p, encoding="utf-8"))["criteria"]]
+    json.dump({"criteria": legacy}, open(p, "w", encoding="utf-8"))                       # made before slices
+    from nucleo.circuit import verify
+    assert [r["status"] for r in acceptance.rows(WID)] == ["met", "unmet"]
+    assert verify.check(acceptance.done_when(WID)["all"][0]) is True                    # its end state still reads
+    from widgets import install
+    again = install.draft(WID, os.path.join(os.path.dirname(folder), "next"))["folder"]
+    refused = install.install(again)
+    assert refused["ok"] is False and "its own `id`" in "\n".join(refused["report"]), refused   # what to add, said
+    _fill(again, _criteria("en"))
+    done = install.install(again)
+    assert done["ok"] is True and "not compared this once" in done["note"], done        # nothing to compare by
