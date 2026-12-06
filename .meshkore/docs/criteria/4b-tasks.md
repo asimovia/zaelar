@@ -54,8 +54,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  paths only (operator, 2026-11-22): the manager's ONE declared call, or the worker. `reply`, `send_to`, `send_draft`
  and `forward` declare `external.send`, so `classify` makes them ESCALATE — work, named to the manager without fields
  (C16); `start_task` alone opens the task, with the request the model words and his words kept as heard. Its worker finds the person by what already
- exists (`find_contact` over `widgets/contactos/who`, `widgets/refs.py`) — several or none is a question naming them,
- never a pick — and composes the text from his words; the send's confirmation is its step (C4: his rule, his own words
+ exists (`find_contact` over `widgets/contactos/who`, `widgets/refs.py`) — only `match: one` is a person to act on;
+ several, partial, none or `deduced` (people his memory points at when no row carries his word: a deduction never
+ authorizes, INI-084, node 2.1913) is a question naming them, never a pick — and composes the text from his words; the send's confirmation is its step (C4: his rule, his own words
  on the task, else it is asked ONCE, at the exit door, through the one asker — C13, C14), with the person, the channel and the text that will leave (a draft sent by name reads the draft's:
  the card's `confirm_values`); it leaves through the card's own act, and its row ends on the connector's receipt
  (`request/send_receipt`): an order with its own outbox row is read off THAT row, by the `ref` its answer carries
