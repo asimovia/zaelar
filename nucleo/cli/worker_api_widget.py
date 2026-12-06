@@ -74,56 +74,6 @@ def _its_widget(rec, asked: str) -> tuple[str, str]:
     return wid, ""
 
 
-def _draft_texts(folder: str):
-    """(file, its text) for every text file of the draft; a JSON file also as the strings it decodes to (an escaped
-    «ñ» is still his name)."""
-    import json
-    for base, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
-        for name in files:
-            with open(os.path.join(base, name), encoding="utf-8", errors="ignore") as fh:
-                text = fh.read()                          # an image reads as noise: it carries no value of his
-            rel = os.path.relpath(os.path.join(base, name), folder)
-            yield rel, text
-            if name.endswith(".json"):
-                try:
-                    yield rel, json.dumps(json.loads(text), ensure_ascii=False)
-                except ValueError as e:                   # a JSON that does not parse is level 0's to say
-                    __import__("loguru").logger.debug(f"widget_build: {name} is not JSON ({e})")
-
-
-def _his_data(rec, folder: str) -> tuple[str, list[str]]:
-    """(why the draft carries his data instead of reading it, what the door says beside it) — INI-083, copied seed. A
-    value this task was handed of his records (`nucleo/workers/handed.py`) found as a whole word in a file of the draft
-    is refused, naming the file and where the value came from, never the value (the answer is logged). A task that read
-    his data building a widget that declares no read of it is told so, and a cut record is said."""
-    import json
-    import re
-    from nucleo.workers import handed
-    from widgets import access
-    wid = os.path.basename(folder)
-    kept = handed.of(str(getattr(rec, "uid", "") or ""))
-    by = {src: vals for src, vals in (kept.get("by") or {}).items() if src != wid}
-    texts = list(_draft_texts(folder))
-    for src, vals in by.items():
-        for v in vals:
-            word = re.compile(r"(?<!\w)" + re.escape(v) + r"(?!\w)")
-            hit = next((f for f, text in texts if word.search(text)), "")
-            if hit:
-                return (f"{hit} carries a value this task read from his {src}: a widget shows his data by reading it "
-                        "(declared in `uses`, read with `access.of(...)`), never as a copy in its files"), []
-    try:
-        man = json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))
-    except (OSError, ValueError):
-        man = {}                                          # the door's check says what is wrong with it
-    said = [f"this task read his {', '.join(sorted(by))} and the widget declares no read of his data in `uses`: what "
-            "it shows of him should come from a declared read (contacts.read, agenda.read, messages.read, memory.read)"
-            ] if by and not access.personal(man) else []
-    if kept.get("cut"):
-        said.append(f"the record of what this task read stops at {handed.CAP} values: what it read after was not compared")
-    return "", said
-
-
 async def run(rec, payload: dict) -> dict:
     from widgets import check, install
     verb = str((payload or {}).get("verb") or "").strip()
@@ -143,12 +93,7 @@ async def run(rec, payload: dict) -> dict:
         report = await asyncio.to_thread(check.run, folder, None, shots)
         said = "\n".join(check.lines(report))
         return {"ok": True, "result": {"report": said, "shots": shots}} if report["ok"] else {"ok": False, "error": said}
-    copied, notices = _his_data(rec, folder)
-    if copied:
-        return {"ok": False, "error": copied}
-    res = await asyncio.to_thread(install.install, folder, shots)
-    if notices:
-        res["notices"] = notices
+    res = await asyncio.to_thread(install.install, folder, shots)    # the door holds every install to his data
     if not res.get("ok"):
         return {"ok": False, "error": "\n".join([res["error"], *res.get("report", [])])}
     import time

@@ -20,9 +20,17 @@ def rows(holder: str, collection: str) -> list[dict]:
     from widgets import rows as _rows
     cspec = _rows.spec(holder, collection)
     idf = str(cspec.get("id") or "id")
+    from widgets.access import his_fields
     named = [str(cspec.get("label") or "title"), "name"] + [str(f) for f in (cspec.get("fields") or []) if isinstance(f, str)]
-    fields = list(dict.fromkeys(named))
-    return [{**{f: f"{MARK} {f} {n}" for f in fields}, idf: f"{MARK}-{n}"} for n in range(1, ROWS + 1)]
+    flat = list(dict.fromkeys(named + [f for f in his_fields(cspec) if "." not in f]))
+    deep = [f.split(".", 1) for f in his_fields(cspec) if "." in f]       # `phones.value`: a list of rows, as stored
+
+    def row(n: int) -> dict:
+        r = {f: f"{MARK} {f} {n}" for f in flat}
+        for top, leaf in deep:
+            r[top] = [{leaf: f"{MARK} {top} {n}"}]
+        return {**r, idf: f"{MARK}-{n}"}
+    return [row(n) for n in range(1, ROWS + 1)]
 
 
 def lines(_query: str) -> list[str]:

@@ -109,8 +109,6 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
 
             # the widget DATA (§7.3: view_data), off-loop and with a timeout — not just the manifest.
             data = await run_widget_hook(wid, "view_data", q="")
-            from nucleo.workers import handed
-            handed.note_widget(rec, wid, None if data is MISSING else data)     # what a build may not copy into its files
             # V2-692c — BOUNDED (a 60 KB agenda answer was unreadable for the worker); V2-707 F1 — plus the
             # collections' structure, so a worker can express an operation nobody declared.
             from widgets import rows as _rows
@@ -206,9 +204,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
                         out[k] = res[k]
                 return out
             # Same ceiling as `read_widget`: some actions answer with the whole view.
-            from nucleo.workers import handed, widget_view as _wv
-            if act == "rows.list":
-                handed.note_widget(rec, wid, res)
+            from nucleo.workers import widget_view as _wv
             return {"ok": True, "result": {"widget": wid, "action": act, **_wv.bounded(wid, res)}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"widget_data falló: {e}"}
