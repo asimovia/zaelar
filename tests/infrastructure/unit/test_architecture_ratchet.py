@@ -2365,3 +2365,7 @@ _TOTAL_MAX += 67   # measured
 # INI-084 E2 (the Advisor's A3) — his pick among several deduced people is `said` on the task
 # (`worker_api_answer` → `send_contact.chose`).
 _PACKAGE_CEILINGS["nucleo/cli"] += 3
+# INI-083 N0 — the voice ladder has ONE reader (`provider_chain.table_chain`), called by the product and by the lab's
+# seed, so the lab never rebuilds a product ladder by hand.
+_PACKAGE_CEILINGS["nucleo/llm"] += 6
+_TOTAL_MAX += 6   # measured

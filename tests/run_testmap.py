@@ -7747,6 +7747,9 @@ DOMAINS: list[dict] = [
         # o sea casos imposibles por construcción que el tablero contaba como fallos del agente.
         {"id": "10.2", "title": "Fechas futuras (trinquete) + contrato de los casos de descubrimiento",
             "ch": UNIT, "paths": ["tests/use_cases/unit/test_dates_and_discovery.py"]},
+        {"id": "10.140", "title": "The lab seeds the ladders the product reads (voice + worker, lead rung included), "
+                                  "never its own list (INI-083 N0)",
+            "ch": UNIT, "paths": ["tests/use_cases/unit/test_the_lab_seeds_the_products_ladders.py"]},
         {"id": "10.131", "title": "One round is not a measurement: k/k on the same code, and a verdict on old "
                                   "code is STALE (V2-779 F2)",
             "ch": UNIT, "paths": ["tests/use_cases/unit/test_one_round_is_not_a_measurement.py"]},
