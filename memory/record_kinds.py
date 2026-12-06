@@ -24,6 +24,8 @@ import threading
 #: The prefix of a kind's lane name: `record:<kind>`.
 LANE_PREFIX = "record:"
 _KIND = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
+#: The importance every entry is written with: a piece's record, below his own facts.
+IMPORTANCE = 0.4
 #: The kv key the registry is kept under, in the database its entries live in.
 KV_KEY = "record.kinds"
 _owners: dict[str, str] = {}

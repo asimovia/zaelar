@@ -130,8 +130,7 @@ async def remember_external(item: dict, *, source: str = "external") -> dict:
     identity_dropped = False
     if slot and slot in _IDENTITY_SLOTS:
         slot, identity_dropped = None, True
-    meta = dict(item.get("meta") or {})
-    meta.setdefault("source", source)
+    meta = {**(item.get("meta") or {}), "source": source}   # the door's stamp: a caller never names its own source
     await remember({
         "text": text,
         "kind": kind,

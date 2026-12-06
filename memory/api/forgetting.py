@@ -143,17 +143,18 @@ def clear_slot_prefix(prefix: str) -> int:
     return len(ids)
 
 
-def unstamp_entries() -> int:
-    """Record entries written before the writer stopped stamping them (INI-084 T1) lose the health stamp and the pin:
-    a piece's line about someone else is never his health. Idempotent; the count it cleared."""
-    from .. import record_kinds
+def unstamp_not_his() -> int:
+    """Every row the writer stamped as his health that is not HIS word (`his_word_sql`: an entry, a message, a dialogue
+    row, a worker's fact) loses the stamp and the pin, and gets back the importance its writer gives it: the guard
+    had raised it to 0.95. Idempotent; the count it cleared (INI-084 T1, P1, U1)."""
+    from ..retriever.channels import his_word_sql
     db = _db.get_db()
-    ids = [r["id"] for r in db.query("SELECT id FROM memories WHERE json_extract(meta,'$.critical') IS NOT NULL "
-                                     f"AND NOT ({record_kinds.not_entry_sql()})")]
-    if ids:
-        ph = ",".join("?" * len(ids))
-        db.execute(f"UPDATE memories SET meta=json_remove(meta,'$.critical'), pinned=0 WHERE id IN ({ph})", ids)
-    return len(ids)
+    rows = db.query("SELECT id, kind FROM memories WHERE json_extract(meta,'$.critical') IS NOT NULL "
+                    f"AND NOT ({his_word_sql()})")
+    for r in rows:
+        db.execute("UPDATE memories SET meta=json_remove(meta,'$.critical'), pinned=0, importance=? WHERE id=?",
+                   (_writer.importance_of(r["kind"]), r["id"]))
+    return len(rows)
 
 
 def clear_slot(slot: str) -> int:

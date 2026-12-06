@@ -234,11 +234,11 @@ def critical_facts(limit: int = 8) -> list[str]:
     jaccard 0,30 / cobertura 0,50, y los que JAMÁS deben fundirse —«alérgico a los frutos secos» vs «alérgico al
     marisco», penicilina vs ibuprofeno— puntúan 0,25-0,33 / 0,50. **Ningún umbral los separa**, así que no hay
     umbral bueno: solo el enlace por procedencia."""
-    from ..retriever.channels import LANE_OWN, _lane_sql
+    from ..retriever.channels import his_word_sql
     try:
-        rows = _db.get_db().query(   # HIS lane only: a message he received, a dialogue row or a piece's record entry
-            "SELECT text, json_extract(meta,'$.raw') AS raw FROM memories "   # is someone else's fact (INI-084 T1)
-            f"WHERE valid=1 AND level IN ('mid','long') AND {_lane_sql(LANE_OWN)} "
+        rows = _db.get_db().query(   # HIS word only, the writer's own rule (INI-084 T1, P1, T2)
+            "SELECT text, json_extract(meta,'$.raw') AS raw FROM memories "
+            f"WHERE valid=1 AND level IN ('mid','long') AND {his_word_sql()} "
             "AND json_extract(meta,'$.critical')='health' ORDER BY (importance*weight) DESC, updated DESC LIMIT ?",
             # El margen se queda en *2, el de siempre: subirlo parecía necesario «para las copias que se van a
             # retirar» y NINGÚN caso lo respalda — las destiladas pesan 0,95 y las copias 0,7, así que las que
