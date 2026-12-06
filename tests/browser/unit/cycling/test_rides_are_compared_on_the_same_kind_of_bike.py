@@ -81,3 +81,78 @@ def test_deleting_a_bike_keeps_its_rides(cyc):
     db = cyc._load()
     assert db["bikes"] == [] and len(db["sessions"]) == 3 and all(s["bike_id"] is None for s in db["sessions"])
     assert cyc.view_data()["unassigned_rides"] == 3
+
+
+# ── The ghost is an accessory of the recording: no rivals is a normal state, and its failure never drops a sample ──
+
+import pytest  # noqa: E402
+
+from tests.browser.unit.cycling.conftest import ride_samples  # noqa: E402
+
+
+@pytest.fixture
+def clock(monkeypatch, cyc):
+    import time as _time
+    now = [1_800_000_000_000.0]
+    monkeypatch.setattr(_time, "time", lambda: now[0] / 1000.0)
+    return now
+
+
+def _ride_into_the_segment(cyc, seconds=40):
+    """Start a ride at the segment's start (41.4, 2.1) and send its batches: what the action answered, the view."""
+    cyc.apply_action("start", {})
+    cyc.apply_action("claim", {"owner": "phone"})
+    cur = cyc._load()["current"]
+    batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, seconds)
+    half = len(batch) // 2
+    r1 = cyc.apply_action("samples", {"owner": "phone", "samples": batch[:half]})     # enters the segment
+    r2 = cyc.apply_action("samples", {"owner": "phone", "samples": batch[half:]})     # is inside it, selected
+    return r1, r2, cyc.view_data()
+
+
+@pytest.mark.parametrize("rivals", ["none_of_this_kind", "unassigned_bike", "segment_without_attempts"])
+def test_a_segment_with_no_rival_is_recorded_like_any_other(cyc, clock, rivals):
+    pedal, ebike = _seed(cyc)
+    db = cyc._load()
+    if rivals == "none_of_this_kind":           # he rides the electric one where only pedal rides have passed
+        db["attempts"] = [a for a in db["attempts"] if a["session_id"] != 2]
+        cyc._save(db)
+        cyc.apply_action("set_bike", {"bike": str(ebike["id"])})
+    elif rivals == "unassigned_bike":           # no bike in use: nothing narrows the comparison
+        cyc._save(db)
+        cyc.apply_action("set_bike", {"unassigned": True})
+    else:                                       # a segment nobody has ridden yet
+        db["attempts"] = []
+        cyc._save(db)
+    r1, r2, v = _ride_into_the_segment(cyc)
+    assert r1.get("ok") and r2.get("ok"), (r1, r2)
+    cur = v["current"]
+    assert v["status"] == "running" and cur["distance_km"] > 0.15, cur["distance_km"]
+    assert [s["id"] for s in cur["ghost"]["inside"]] == [7] and cur["ghost"]["selected"] == 7
+    if rivals != "unassigned_bike":
+        assert cur["ghost"]["attempts"] == [] and cur["ghost"]["pr_polyline"] is None      # «no rivals of this kind»
+    else:
+        assert len(cur["ghost"]["attempts"]) == 3
+
+
+@pytest.mark.parametrize("broken", ["tick", "segment_ghost"])
+def test_a_ghost_that_fails_never_drops_a_sample(cyc, clock, monkeypatch, caplog, broken):
+    """Whatever breaks in the ghost — following the segments on a fix, or reading the rivals — the batch is taken,
+    the distance grows, the trackpoints are kept and the card still shows the ride. The failure is said with its
+    traceback once per step of that ride, not once per fix."""
+    from widgets.cycling import tracks
+    _seed(cyc)
+
+    def boom(*a, **k):
+        raise RuntimeError("ghost down")
+    monkeypatch.setattr(G, broken, boom)
+    monkeypatch.setattr(G, "_said", set())
+    with caplog.at_level("WARNING", logger="widgets.cycling"):
+        r1, r2, v = _ride_into_the_segment(cyc)
+    said = [r for r in caplog.records if "ghost step" in r.getMessage()]
+    assert said and all(r.exc_info for r in said), said
+    assert len({r.getMessage() for r in said}) == len(said), [r.getMessage() for r in said]
+    assert r1.get("ok") and r2.get("ok"), (r1, r2)
+    assert v["status"] == "running" and v["current"]["distance_km"] > 0.15, v
+    assert len(tracks.load(v["current"]["id"])) >= 5
+    assert v["current"]["ghost"]["attempts"] == []

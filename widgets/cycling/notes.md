@@ -119,3 +119,4 @@
   a finish against that kind's PR (`bikes.segments_for`). Store v2: `bikes`, `bike_pref`, `bike_id` per ride; v1 rides
   open unassigned. The ghost's data (`segment_ghost`, `pr_paths`) moved from data.py to ghost.py and `thin` to
   engine.py, to keep data.py under its shape.
+- 2026-12-06 — The ghost is an accessory of the recording: its steps on the sample path and in the view run through `ghost.aside` (a failure is logged and yields no rivals / no path; the batch, the distance and the track are kept). No rival to race — none of the kind in use, an unassigned bike, a segment nobody rode — is a normal state, never an error.
