@@ -1024,9 +1024,11 @@ unconfirmed is never done. `widgets/background.py` runs a widget's declared cycl
   refuses a stranger's. `nucleo/request/sign_in_wait.py` — a sign-in the engine cannot do parks the errand as ONE
   question through the asker and resumes the same row on the confirmed sign-in. `widgets/results/provenance.py` — a
   worker's result row needs a url or a known source, else `rejected` with its reason.
-- `widgets/directory.py` + `widgets/contactos/{model,groups,group_actions}.py` + `nucleo/memory_agent/contacts.py` +
+- `widgets/directory.py` + `widgets/contactos/{model,groups,group_actions,record}.py` + `nucleo/memory_agent/contacts.py` +
   `memory/rem/contacts.py` — who he means: one ranking by sound and closeness, filtered by the act; groups as rows
   with ids; contacts as structured memory with `who(description)`; REM links one person's records (never deletes).
+- `nucleo/memory_agent/records.py` + `memory/record_kinds.py` — a piece's records in memory: one entry per row a
+  collection declares as its `record`, synced on save, its kind registered (no vector, its own lane, never his recall).
 - `nucleo/events/` + `rules/subscriptions.py` — an event is routed by `nucleo/events/route.py`; a rule «when X
   arrives, do Y» is an `on_event` row served by one stream worker per stream; its topics, like every class a leaving
   act is decided by, are the event types `nucleo/events/vocabulary.py` declares once.

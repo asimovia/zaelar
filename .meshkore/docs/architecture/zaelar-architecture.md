@@ -650,7 +650,8 @@ only past the declared `clear_margin`, else one question with the closest three,
   from the card and mirrored to a WhatsApp group from its members' ids (`widgets/mensajeria/actions/groups.py`).
 - **Aliases** are allowed on the card, never required; a word that names a person is the person's (`set_alias`,
   source his/learned) and is refused as a card alias (`widgets/aliases.py`, one owner per word).
-- **Memory** (`nucleo/memory_agent/contacts.py`): each managed record is one structured pill in its own lane;
+- **Memory**: each managed record is one entry, declared by the card as its `record` (`widgets/contactos/record.py`,
+  synced by `nucleo/memory_agent/records.py`, lane `record:contact`); `nucleo/memory_agent/contacts.py`:
   `who(description)` returns contact ids with evidence; a fact about one person writes her relation and learned
   name once. **REM** (`memory/rem/contacts.py`) links one person's records that share an identifier and agree on the
   name — link, never delete; the rest are proposals.

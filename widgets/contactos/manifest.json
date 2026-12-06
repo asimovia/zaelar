@@ -375,6 +375,7 @@
   "collections": {
     "contacts": {
       "id": "contactId",
+      "record": {"kind": "contact", "by": "record", "hidden": "hidden"},
       "label": "name",
       "via": {
         "delete": "remove_contact",

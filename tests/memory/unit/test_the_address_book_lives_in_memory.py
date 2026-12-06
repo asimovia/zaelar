@@ -4,8 +4,9 @@ The class: contacts were not in memory at all, so «the girl from the guitar cou
 Indexing them naively breaks two other things: a pill is text a model reads (a phone number or an address must
 never be in it), and thousands of people would win every one of his own recalls by sheer volume. So the line is
 structured (names, kind, relation, groups, platforms — no number, no address, notes redacted), it lives in the
-`contacts` lane (out of `own` and `all`), a changed record supersedes its line, a record that leaves the book (or
-that he hid) has its line invalidated, and a pass that finds nothing changed writes nothing.
+`record:contact` lane (out of `own` and `all`), it follows the card's SAVE (INI-084: no reader waits for a sleep), a
+changed record supersedes its line, a record that leaves the book (or that he hid) has its line invalidated, a pass
+that finds nothing changed writes nothing, and a book that was never synced is drained in bounded passes.
 
 Two languages and two kinds on purpose (a person in Spanish, a company in English).
 """
@@ -14,7 +15,7 @@ from __future__ import annotations
 import json
 
 from memory import retriever
-from nucleo.memory_agent import contacts as mc
+from nucleo.memory_agent import records
 from tests.memory.unit._address_book import add, book, contact_pills  # noqa: F401 — `book` is the fixture
 
 
@@ -27,8 +28,7 @@ def _seed(card) -> tuple[str, str]:
 
 def test_each_record_is_one_structured_pill_without_a_number_or_an_address(book):
     lucia, acme = _seed(book)
-    rep = mc.sync()
-    assert rep["written"] == 2 and rep["pending"] == 0
+    assert records.sync() == {"written": 0, "removed": 0, "pending": 0}       # the save already wrote them
     pills = {p["slot"]: p for p in contact_pills()}
     assert set(pills) == {f"contact:{lucia}", f"contact:{acme}"}
     line = pills[f"contact:{lucia}"]["text"]
@@ -42,20 +42,17 @@ def test_each_record_is_one_structured_pill_without_a_number_or_an_address(book)
 
 def test_the_people_never_crowd_his_own_recall_and_are_found_in_their_lane(book):
     lucia, _ = _seed(book)
-    mc.sync()
     own = retriever.search("curso de guitarra Lucía", lane=retriever.LANE_OWN, limit=10)
     every = retriever.search("curso de guitarra Lucía", lane=retriever.LANE_ALL, limit=10)
     assert not [h for h in own + every if h["kind"] == "contact"], own + every
-    lane = retriever.search("curso de guitarra Lucía", lane=retriever.LANE_CONTACTS, limit=10, expand=False)
+    lane = retriever.search("curso de guitarra Lucía", lane="record:contact", limit=10, expand=False)
     assert lane and lane[0]["slot"] == f"contact:{lucia}" and {h["kind"] for h in lane} == {"contact"}
 
 
 def test_a_changed_record_supersedes_its_line_and_a_quiet_pass_writes_nothing(book):
     lucia, acme = _seed(book)
-    mc.sync()
-    assert mc.sync() == {"written": 0, "removed": 0, "pending": 0}
+    assert records.sync() == {"written": 0, "removed": 0, "pending": 0}
     book.apply_action("update_contact", {"contactId": lucia, "groups": "Familia"})
-    assert mc.sync()["written"] == 1
     pills = {p["slot"]: p["text"] for p in contact_pills()}
     assert "Familia" in pills[f"contact:{lucia}"] and "guitarra" not in pills[f"contact:{lucia}"]
     assert len(pills) == 2                                  # superseded, not added beside
@@ -63,21 +60,21 @@ def test_a_changed_record_supersedes_its_line_and_a_quiet_pass_writes_nothing(bo
 
 def test_a_record_he_hid_or_deleted_leaves_the_index(book):
     lucia, acme = _seed(book)
-    mc.sync()
     book.apply_action("hide_contact", {"contactId": lucia})
     book.apply_action("remove_contact", {"contactId": acme})
-    assert mc.sync()["removed"] == 2
     assert contact_pills() == []
 
 
-def test_a_large_book_is_indexed_closest_first_over_bounded_passes(book):
+def test_a_book_never_synced_is_indexed_closest_first_over_bounded_passes(book, monkeypatch):
+    """A base from before the sync (or a book written while the engine was down) is fully pending: bounded passes,
+    his circle first, and the start's drain reaches the end."""
+    monkeypatch.setattr(records, "touched", lambda widget: None)
     ids = [add(book, name=f"Persona Número{i:03d}") for i in range(7)]
     star = add(book, name="Zoe Marlowe", favorite=True)
-    rep = mc.sync(limit=3)
+    rep = records.sync(limit=3)
     assert rep == {"written": 3, "removed": 0, "pending": 5}
     assert f"contact:{star}" in {p["slot"] for p in contact_pills()}      # his circle first
-    while mc.sync(limit=3)["pending"]:
-        pass
+    assert records.drain()["pending"] == 0
     assert len(contact_pills()) == len(ids) + 1
 
 
@@ -86,7 +83,6 @@ def test_a_line_is_never_paid_an_embedding_nor_left_for_repair(book):
     from memory import db as memdb
     from memory.rem import repair
     _seed(book)
-    mc.sync()
     db = memdb.get_db()
     assert db.vec_available
     ids = [p["id"] for p in contact_pills()]
@@ -99,7 +95,6 @@ def test_a_name_that_is_a_number_or_an_address_never_reaches_a_line(book):
     """Some records are NAMED by their number or address (a chat nobody renamed, an entry made from a mail)."""
     only_number = add(book, name="+34 622 333 444")
     mixed = add(book, name="Pere Oms pere.oms@example.com", city="Reus")
-    mc.sync()
     pills = {p["slot"]: p for p in contact_pills()}
     assert f"contact:{only_number}" not in pills
     line = pills[f"contact:{mixed}"]["text"] + pills[f"contact:{mixed}"]["meta"]
