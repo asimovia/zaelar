@@ -8,7 +8,15 @@ import time
 from .. import store
 from . import identity, model
 
-phone_key = identity.phone_key
+
+def phone_key(v) -> str:
+    """A phone as an ACCOUNT (`identity.phone_key`: its last nine digits); "" for a text with a letter in it, in any
+    script: a phone is written with digits and separators only, so words around numbers («id 12345 label 2345») never
+    join into one."""
+    s = str(v or "")
+    return "" if any(ch.isalpha() for ch in s) else identity.phone_key(s)
+
+
 _CITIES: dict = {}
 
 

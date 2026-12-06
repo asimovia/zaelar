@@ -26,8 +26,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
-import unicodedata
 
 NET, CONNECTOR, ENGINE, LEGACY = "net:", "connector:", "engine:", "connector_families"
 MEMORY_READ = "memory.read"
@@ -71,10 +69,6 @@ def holders() -> set[str]:
     return set(_reads().values())
 
 
-#: What one scan of his data may take (`his_records`); past it the scan stops and says it was cut.
-SCAN_BUDGET_S = 1.0
-
-
 def his_fields(cspec: dict) -> list[str]:
     """The fields a holder's collection declares as HIS (`"his": ["name", "phones.value"]`): the values of his
     records. Nothing else of a row (a status, a group the widget ships) is his."""
@@ -92,82 +86,6 @@ def identifying(cspec: dict) -> dict[str, str]:
     if isinstance(raw, (list, tuple)):
         raw = {f: "" for f in raw}
     return {str(f): str(k or "") for f, k in raw.items() if isinstance(f, str) and f.strip()} if isinstance(raw, dict) else {}
-
-
-def fold(v) -> str:
-    """The door's comparable form of a text: marks stripped, case folded, its words joined by one space with what is no
-    letter or digit trimmed from their edges («Plaza  de Olavide,» and «plaza de olavide» are one value). What a value
-    compares by when its owner declares no key, and how a draft's text is read."""
-    s = "".join(ch for ch in unicodedata.normalize("NFD", str(v or "")) if unicodedata.category(ch) != "Mn")
-    return " ".join(t for t in (_trim(w) for w in s.lower().split()) if t)
-
-
-def _trim(w: str) -> str:
-    i, j = 0, len(w)
-    while i < j and not w[i].isalnum():
-        i += 1
-    while j > i and not w[j - 1].isalnum():
-        j -= 1
-    return w[i:j]
-
-
-def owner_key(holder: str, name: str):
-    """The holder's own key `module.function` (see `identifying`): value -> the form two values of it compare by, ""
-    when a value names nobody alone; asked through the one door to a widget's python (`hooks`). None when it declares
-    one it does not have: then every value of the field counts, by its text form (the door refuses more, never less)."""
-    from . import hooks
-    if not name:
-        return fold
-    mod, _, fn = name.rpartition(".")
-    if not hooks.has(holder, fn, module=mod or "data"):
-        __import__("loguru").logger.warning(f"access: {holder} declares the key {name} and has none")
-        return None
-    key = hooks.resolved(holder, fn, module=mod or "data")              # once: a scan asks it for every value
-    return lambda v: "" if (k := key(v)) is hooks.NONE else str(k or "")
-
-
-def _leaves(v, path: list[str]):
-    if isinstance(v, (list, tuple)):
-        for x in v:
-            yield from _leaves(x, path)
-    elif not path:
-        if isinstance(v, str) and any(ch.isalnum() for ch in v):
-            yield v.strip()
-    elif isinstance(v, dict):
-        yield from _leaves(v.get(path[0]), path[1:])
-
-
-def his_records(budget_s: float = SCAN_BUDGET_S) -> tuple[list[dict], bool]:
-    """([{holder, values: {text form: identifying?}, keys: {(holder, key name): {owner's key: raw length}}}], cut): one
-    entry per ROW of his holders' collections, with the values of its fields declared his, read through the rows door
-    (`rows.select`, as `Access.rows` reads them). A value compares by its text form (`fold`), and a value its owner
-    keys (`identifying`) also by that key, which identifies alone: the door matches what a draft carries in the same
-    forms, never the value as it is stored (INI-083 N13). The identity is the record: the door weighs values by the
-    row they come from, never by their shape. `cut` when the budget ran out before every row was read."""
-    from . import rows as _rows
-    t0, out = time.monotonic(), []
-    for holder in sorted(holders()):
-        for coll, cspec in _rows.declared(holder).items():
-            fields = his_fields(cspec if isinstance(cspec, dict) else {})
-            if not fields or str(cspec.get("from") or "") == "view":     # a view is derived: reading it runs the widget
-                continue
-            names = identifying(cspec)
-            alone = {f: owner_key(holder, k) for f, k in names.items()}
-            for r in _rows.select(holder, coll, None):
-                if time.monotonic() - t0 > budget_s:
-                    return out, True
-                vals: dict[str, bool] = {}
-                keys: dict[tuple, dict] = {}
-                for f in fields:
-                    for v in _leaves(r, f.split(".")):
-                        key = (alone[f] or fold)(v) if f in alone else ""      # its owner says
-                        if key:
-                            keys.setdefault((holder, names[f]), {})[key] = len(v)
-                        if (t := fold(v)):
-                            vals[t] = vals.get(t, False) or bool(key)
-                if vals:
-                    out.append({"holder": holder, "values": vals, "keys": keys})
-    return out, False
 
 
 def declared(man: dict | None) -> list[str]:

@@ -11,15 +11,11 @@ A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it w
      draft installed twice replaces its own first cut, never the copy it keeps), stages the new folder beside the catalog
      and switches it in with one rename — a shipped widget is never edited in place: the new folder lands in the
      generated root and shadows it;
-  4. it refuses a draft whose files carry HIS records (`access.his_records`: the fields each holder's collection
-     declares as his, read through the rows door): a value of a field its collection declares identifying on its own
-     (an address, a phone, an email), or two values or more of the SAME row (a name and a place of one person). His
-     data reaches a widget by a declared read, never as a copy (INI-083 N1, at the door so every path that installs is
-     held to it). The refusal names the file and line and the holder, never the value; a scan cut by its budget is
-     said in the receipt. What it does not cover: a lone value of a field that does not identify on its own (a full
-     name with no other datum of that person) — the check's sentinel rows are what catch a widget that shows a copy;
-     a value is matched in the forms it compares by — the owner's key (`identifying`) and the folded text — so one
-     copied in another case, spacing or format («600 11 22 33» for «+34600112233») is the same value (INI-083 N13);
+  4. it refuses a draft whose files carry HIS records, compared by `widgets/his_data.py` (`copied`): a value of a
+     field its collection declares identifying on its own (an address, a phone, an email), or two values or more of
+     the SAME row, matched in the forms they compare by, never as stored — and a draft the comparison could not
+     finish inside its budget. His data reaches a widget by a declared read, never as a copy (INI-083 N1/N13, at the
+     door so every path that installs is held to it). What that comparison does not cover is said in its module;
   5. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
      installed, and answers what was installed and what this machine could not check.
 """
@@ -28,12 +24,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shutil
 import threading
 import time
 
-from widgets import acceptance, check, generator_folders, paths
+from widgets import acceptance, check, generator_folders, his_data, paths
 
 BASE = ".base"
 _OWN = ".installed"      # in a draft that already installed a cut: the widget in the catalog now is that cut
@@ -103,102 +98,6 @@ def refusal(report: dict) -> str:
     if _criteria(report) and not acceptance.installable(_criteria(report)):
         return "slice 1 is not green: a criterion is not met, or could not be checked on this machine — nothing was installed"
     return ""
-
-
-def _draft_texts(folder: str):
-    """(file, its text, decoded) for every text file of the draft; a JSON file also as the strings it decodes to (an
-    escaped «ñ» is still his name), with `decoded` set: its lines are not the file's."""
-    for base, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
-        for name in files:
-            with open(os.path.join(base, name), encoding="utf-8", errors="ignore") as fh:
-                text = fh.read()                          # an image reads as noise: it carries no value of his
-            rel = os.path.relpath(os.path.join(base, name), folder)
-            yield rel, text, False
-            if name.endswith(".json"):
-                try:
-                    yield rel, json.dumps(json.loads(text), ensure_ascii=False), True
-                except ValueError as e:                   # a JSON that does not parse is level 0's to say
-                    __import__("loguru").logger.debug(f"install: {name} is not JSON ({e})")
-
-
-def _edge(ch: str) -> bool:
-    """Is a value's edge character one that ends a word only where a non-word character follows? A digit, or a letter
-    of a script that writes case (Latin, Greek, Cyrillic…), whose words are spaced. A script without case (Han, Kana,
-    Thai…) runs words together: there a value stands at any position."""
-    return ch.isdigit() or (ch.isalpha() and ch.lower() != ch.upper())
-
-
-def _pattern(values) -> re.Pattern | None:
-    """The values that stand at ANY position (an edge in a script without case: Han, Kana, Thai… run words together)."""
-    return re.compile("|".join(re.escape(v) for v in sorted(values, key=len, reverse=True))) if values else None
-
-
-def _spans(toks: list[str], longest: int):
-    """Every run of whole tokens up to `longest` characters, joined by one space: what a value is looked up as."""
-    for i in range(len(toks)):
-        run = toks[i]
-        if len(run) <= longest:
-            yield run
-        for t in toks[i + 1:]:
-            run += " " + t
-            if len(run) > longest:
-                break
-            yield run
-
-
-def copied(folder: str, budget_s: float | None = None) -> tuple[str, bool]:
-    """(why the draft carries his data instead of reading it, the scan was cut). One pass over his records, outside
-    the install lock: refused for one value of a field declared identifying on its own, or for two values of one row.
-    The draft is read in the forms his values compare by (`access.his_records`): its runs of words folded
-    (`access.fold`), and every run asked to each owner's key — never the value as it is stored. A value is a run of
-    whole words, save one whose edge is in a script without case, which stands anywhere. Never said nor logged."""
-    from widgets import access
-    t0, budget = time.monotonic(), access.SCAN_BUDGET_S if budget_s is None else budget_s
-    records, cut = access.his_records()
-    rows_of: dict[str, list[int]] = {}
-    keyed: dict[tuple, dict] = {}
-    for i, r in enumerate(records):
-        for v in r["values"]:
-            rows_of.setdefault(v, []).append(i)
-        for name, ks in (r.get("keys") or {}).items():
-            idx = keyed.setdefault(name, {"rows": {}, "longest": 0})
-            for k, n in ks.items():
-                idx["rows"].setdefault(k, []).append(i)
-                idx["longest"] = max(idx["longest"], n + n // 2 + 4)
-    if not rows_of:
-        return "", cut
-    anywhere = _pattern([v for v in rows_of if not (_edge(v[0]) and _edge(v[-1]))])
-    longest, seen = max(len(v) for v in rows_of), {}
-    keys = {name: access.owner_key(*name) or access.fold for name in keyed}
-
-    def said(where, i):
-        return (f"{where} carries his data from {records[i]['holder']}: a widget shows his data by reading it (declared "
-                "in `uses`, read with `access.of(...)`), never as a copy in its files — nothing was installed")
-    for rel, text, decoded in _draft_texts(folder):
-        for n, line in enumerate(text.split("\n"), 1):
-            where, folded = (rel if decoded else f"{rel}:{n}"), access.fold(line)
-            hits = [s for s in _spans(folded.split(" "), longest) if s in rows_of]
-            hits += [m.group(0) for m in anywhere.finditer(folded)] if anywhere else []
-            for v in hits:
-                for i in rows_of[v]:
-                    kinds = seen.setdefault(i, set())
-                    kinds.add(v)
-                    if records[i]["values"][v] or len(kinds) >= 2:
-                        return said(where, i), cut
-            raw = [t for t in (access._trim(w) for w in line.split()) if t]
-            for name, idx in keyed.items():
-                for span in _spans(raw, idx["longest"]):
-                    if (k := keys[name](span)) and k in idx["rows"]:
-                        return said(where, idx["rows"][k][0]), cut
-            if time.monotonic() - t0 > budget:
-                return "", True
-    return "", cut
-
-
-def access_budget() -> float:
-    from widgets import access
-    return access.SCAN_BUDGET_S
 
 
 def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
@@ -278,7 +177,7 @@ def install(folder: str, shots: str = "", checked: dict | None = None, checked_r
         return {"ok": False, "error": f"no draft at {folder}"}
     if (why := acceptance.unfit(folder, answered)):
         return {"ok": False, "error": f"{why} — nothing was installed"}
-    his, cut = copied(folder)
+    his, _cut = his_data.copied(folder)      # a pass that could not finish refuses too (INI-083 N13)
     if his:
         return {"ok": False, "error": his}
     with _lock:
@@ -312,6 +211,4 @@ def install(folder: str, shots: str = "", checked: dict | None = None, checked_r
             "slices_installed": f"{acceptance.installable(criteria)}/{slices}",
             "unchecked": report["unchecked"], "report": check.lines(report),
             **({"note": "the widget it replaced named no criterion by id: what it met was not compared this once"}
-               if gone is None else {}),
-            **({"his_data": f"the scan of his data stopped at {access_budget()} s: what it did not reach was not compared"}
-               if cut else {})}
+               if gone is None else {})}

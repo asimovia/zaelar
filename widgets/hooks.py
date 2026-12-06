@@ -135,11 +135,17 @@ def resolved(wid: str, name: str, *, module: str = "data"):
         sig = inspect.signature(fn) if fn is not None else None
     except (TypeError, ValueError):
         sig = None
+    try:
+        one = sig is not None and bool(sig.bind(None))      # it takes one value: called as it is, nothing to drop
+    except TypeError:
+        one = False
 
     def run(*args, **kwargs):
         if fn is None:
             return NONE
         try:
+            if one and len(args) == 1 and not kwargs:
+                return fn(*args)
             if sig is None:
                 return bind(fn, args, kwargs)
             try:

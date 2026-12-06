@@ -22,7 +22,7 @@ import os
 
 import pytest
 
-from widgets import access, install
+from widgets import access, his_data, install
 from widgets.check import data, sentinel
 
 NAMES = {"es": ("Nora Ruiz", "Calle de la Peña 3"), "en": ("Ivy Chen", "12 Elm Street")}
@@ -83,11 +83,11 @@ def his(monkeypatch):
 def test_an_address_copied_without_its_label_is_refused_at_the_door(tmp_path, his, lang):
     name, address = NAMES[lang]
     his["contacts"].append({"contactId": "c1", "name": name, "address": address, "phones": [{"value": "+34 600 111 222"}]})
-    said, cut = install.copied(_widget(tmp_path, _COPY % f"casa: {address}", ["contacts.read"]))
+    said, cut = his_data.copied(_widget(tmp_path, _COPY % f"casa: {address}", ["contacts.read"]))
     assert said.startswith("data.py:") and "contactos" in said and address not in said and not cut, said
-    assert install.copied(_widget(tmp_path / "seed", _READS, ["contacts.read"], seed={"p": [{"x": address}]}))[0].startswith(
+    assert his_data.copied(_widget(tmp_path / "seed", _READS, ["contacts.read"], seed={"p": [{"x": address}]}))[0].startswith(
         "seed.json"), "an escaped seed still carries his value"
-    assert install.copied(_widget(tmp_path / "clean", _READS, ["contacts.read"])) == ("", False)
+    assert his_data.copied(_widget(tmp_path / "clean", _READS, ["contacts.read"])) == ("", False)
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
@@ -104,15 +104,15 @@ def test_what_the_widget_ships_is_not_his(tmp_path, his):
     folder = _widget(tmp_path, _READS, ["contacts.read"])
     with open(os.path.join(folder, "widget.js"), "w", encoding="utf-8") as fh:
         fh.write(css)
-    assert install.copied(folder) == ("", False)
+    assert his_data.copied(folder) == ("", False)
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
 def test_a_value_is_matched_as_a_whole_word_only(tmp_path, his, lang):
     address = NAMES[lang][1]
     his["contacts"].append({"contactId": "c1", "name": NAMES[lang][0], "address": address})
-    assert install.copied(_widget(tmp_path, _COPY % f"{address}0", []))[0] == ""
-    assert install.copied(_widget(tmp_path / "w", _COPY % f"({address})", []))[0]
+    assert his_data.copied(_widget(tmp_path, _COPY % f"{address}0", []))[0] == ""
+    assert his_data.copied(_widget(tmp_path / "w", _COPY % f"({address})", []))[0]
 
 
 @pytest.mark.parametrize("lang", sorted(NAMES))
@@ -122,18 +122,18 @@ def test_two_values_of_one_row_are_his_record_and_a_lone_name_is_not(tmp_path, h
     name = NAMES[lang][0]
     his["contacts"].append({"contactId": "c1", "name": name, "aliases": ["Nori"], "phones": [{"value": "+34600111222"}]})
     his["contacts"].append({"contactId": "c2", "name": "Lola Vega", "aliases": ["Lolita"]})
-    assert install.copied(_widget(tmp_path, _COPY % name, []))[0] == ""                       # a lone full name
-    assert install.copied(_widget(tmp_path / "two", _COPY % f"{name} (Lolita)", []))[0] == ""   # one of each of two
-    assert install.copied(_widget(tmp_path / "one", _COPY % f"{name} (Nori)", []))[0].startswith("data.py:")
-    assert install.copied(_widget(tmp_path / "p", _COPY % "+34600111222", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path, _COPY % name, []))[0] == ""                       # a lone full name
+    assert his_data.copied(_widget(tmp_path / "two", _COPY % f"{name} (Lolita)", []))[0] == ""   # one of each of two
+    assert his_data.copied(_widget(tmp_path / "one", _COPY % f"{name} (Nori)", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path / "p", _COPY % "+34600111222", []))[0].startswith("data.py:")
 
 
 def test_a_script_without_spaces_is_read_by_the_same_record(tmp_path, his):
     """Han runs words together: a value of his stands at any position, and the same two rules hold."""
     his["contacts"].append({"contactId": "c1", "name": "王小明", "aliases": ["老王"], "address": "北京市朝阳区建国路8号"})
-    assert install.copied(_widget(tmp_path, _COPY % "去北京市朝阳区建国路8号的路线", []))[0].startswith("data.py:")
-    assert install.copied(_widget(tmp_path / "two", _COPY % "王小明的朋友老王", []))[0].startswith("data.py:")
-    assert install.copied(_widget(tmp_path / "lone", _COPY % "王小明的路线", []))[0] == ""
+    assert his_data.copied(_widget(tmp_path, _COPY % "去北京市朝阳区建国路8号的路线", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path / "two", _COPY % "王小明的朋友老王", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path / "lone", _COPY % "王小明的路线", []))[0] == ""
 
 
 def test_whether_one_value_identifies_is_its_owners_key(tmp_path, his, monkeypatch):
@@ -142,16 +142,16 @@ def test_whether_one_value_identifies_is_its_owners_key(tmp_path, his, monkeypat
     (the door refuses more, never less)."""
     his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": "5D"})
     his["contacts"].append({"contactId": "c2", "name": "Lola Vega", "address": "Calle de la Peña 3"})
-    assert install.copied(_widget(tmp_path, _COPY % "grid 5D", []))[0] == ""
-    assert install.copied(_widget(tmp_path / "full", _COPY % "Calle de la Peña 3", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path, _COPY % "grid 5D", []))[0] == ""
+    assert his_data.copied(_widget(tmp_path / "full", _COPY % "Calle de la Peña 3", []))[0].startswith("data.py:")
     spec = {"contacts": {"his": ["address"], "identifying": {"address": "keys.no_such_key"}}}
     monkeypatch.setattr("widgets.rows.declared", lambda wid: spec)
-    assert install.copied(_widget(tmp_path / "closed", _COPY % "grid 5D", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path / "closed", _COPY % "grid 5D", []))[0].startswith("data.py:")
 
 
 def test_a_scan_cut_by_its_budget_says_so(tmp_path, his):
     his["contacts"].extend({"contactId": f"c{n}", "name": f"Person {n:03d}"} for n in range(50))
-    records, cut = access.his_records(budget_s=-1)
+    records, cut = his_data.his_records(budget_s=-1)
     assert cut and records == []
 
 
@@ -171,8 +171,8 @@ def test_an_address_that_is_a_city_of_his_rows_names_no_one(tmp_path, his, monke
             {"contactId": "c2", "name": "Lola Vega", "address": street, "city": city}]
     store.save("contactos", {"contacts": rows})
     his["contacts"].extend(rows)
-    assert install.copied(_widget(tmp_path, _COPY % f"weather in {city}", []))[0] == ""
-    assert install.copied(_widget(tmp_path / "street", _COPY % street, []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path, _COPY % f"weather in {city}", []))[0] == ""
+    assert his_data.copied(_widget(tmp_path / "street", _COPY % street, []))[0].startswith("data.py:")
 
 
 @pytest.mark.parametrize("field, stored, written", [
@@ -187,5 +187,57 @@ def test_a_value_copied_in_another_form_is_the_same_value(tmp_path, his, field, 
     text — never the spelling it is stored with (pass 3: «plaza de Olavide, Madrid» passed against «Plaza de…»)."""
     his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz",
                             **({"phones": [{"value": stored}]} if field == "phones" else {"address": stored})})
-    assert install.copied(_widget(tmp_path, _COPY % written, []))[0].startswith("data.py:"), (stored, written)
-    assert install.copied(_widget(tmp_path / "other", _COPY % "plaza mayor 9, call 600999888", []))[0] == ""
+    assert his_data.copied(_widget(tmp_path, _COPY % written, []))[0].startswith("data.py:"), (stored, written)
+    assert his_data.copied(_widget(tmp_path / "other", _COPY % "plaza mayor 9, call 600999888", []))[0] == ""
+
+
+def _rows(his, n: int) -> None:
+    his["contacts"].extend({"contactId": f"c{i}", "name": f"Person {i}", "address": f"Calle Numero {i} {i % 50}",
+                            "phones": [{"value": f"+34 6{i:08d}"}]} for i in range(n))
+
+
+def _minified(folder, size: int = 1_000_000) -> str:
+    """One line of code, as a minified bundle or a re-dumped JSON is: the pass reads its clock inside it."""
+    words = ("render", "value", "items", "state", "width", "color", "margin", "button")
+    line = ";".join(f'var {words[i % 8]}{i}="{words[(i * 7) % 8]} {i % 10}"' for i in range(size // 20))[:size]
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "widget.js"), "w", encoding="utf-8") as fh:
+        fh.write(line)
+    return str(folder)
+
+
+def test_a_pass_that_cannot_finish_refuses_the_draft_even_inside_one_line(tmp_path, his):
+    """INI-083 N13 R1: what was not compared is never taken as clean — a cut pass refuses, and its clock is read inside
+    a line (a minified bundle is one): it stops near its budget, not at the end of the line."""
+    _rows(his, 4100)
+    t0 = __import__("time").monotonic()
+    why, cut = his_data.copied(_minified(tmp_path / "one", 3_000_000), budget_s=0.05)   # the whole line: ~1 s
+    assert cut and "could not be compared" in why and __import__("time").monotonic() - t0 < 0.6, why
+
+
+def test_the_door_refuses_when_his_records_cannot_be_read_in_time(tmp_path, his, monkeypatch):
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": "Calle de la Peña 3"})
+    monkeypatch.setattr(his_data, "SCAN_BUDGET_S", -1.0)
+    res = install.install(_widget(tmp_path, _READS, ["contacts.read"]))
+    assert not res["ok"] and "could not be compared" in res["error"] and "nothing was installed" in res["error"]
+
+
+def test_a_draft_of_the_largest_size_a_widget_may_have_is_compared_in_time(tmp_path, his):
+    """The pass is sized by the largest folder a widget may have (`check/budgets.CODE_BYTES`): one megabyte in one line
+    against four thousand rows finishes inside its budget."""
+    from widgets.check import budgets
+    _rows(his, 4100)
+    assert his_data.copied(_minified(tmp_path / "big", budgets.CODE_BYTES)) == ("", False)
+
+
+def test_a_key_that_fails_on_a_stored_value_counts_that_value_alone(tmp_path, his, monkeypatch):
+    """INI-083 N13 R2: the owner's key raising on a STORED value fails closed — that value counts alone, by its text
+    form; on a draft's run it names nothing."""
+    from widgets.contactos import keys
+
+    def boom(v):
+        raise ValueError("unreadable")
+    monkeypatch.setattr(keys, "address_key", boom)
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": "5D"})
+    assert his_data.copied(_widget(tmp_path, _COPY % "grid 5D", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path / "other", _COPY % "grid 7B", []))[0] == ""
