@@ -2,8 +2,14 @@
 proves it, kept in the widget's own folder as `acceptance.json` so they travel with it and are the regression
 of its next change.
 
-    {"criteria": [{"criterion": "<an observable sentence>", "check": {…},
+    {"criteria": [{"id": "route-by-car", "slice": 1, "criterion": "<an observable sentence>", "check": {…},
                    "status": "met" | "unmet" | "unchecked", "evidence": "…", "date": "2026-12-04"}]}
+
+Every build is SLICES (INI-083 D6): each criterion names the slice that makes it true (`slice`: 1, 2, …), a simple
+widget is one slice, a slice carries at most `budgets.SLICE_CRITERIA` criteria, and a criterion is named by its `id`,
+never by its position. The install door puts in the catalog the slices that are green together with every earlier one
+(`installable`); what a later slice does not do yet stays in the installed file as not met, which is what the row's
+ending reads.
 
 A check is one of (`widgets/check/accept.py` runs them):
 
@@ -34,7 +40,8 @@ UNCHECKED = "unchecked"
 
 
 def _spec() -> dict:
-    return {"id": "criterion", "label": "criterion", "ops": ["list"], "fields": ["criterion", "status", "evidence", "date"]}
+    return {"id": "criterion", "label": "criterion", "ops": ["list"],
+            "fields": ["id", "slice", "criterion", "status", "evidence", "date"]}
 
 
 #: What `rows.declared` answers for the collection: its rows are read, never written through the data door.
@@ -76,7 +83,44 @@ def problem(folder: str) -> str | None:
             return f"{FILE}: criterion {n} has no sentence"
         if not isinstance(check, dict) or not any(k in check for k in ("field", "action", "painted", "state")):
             return f"{FILE}: criterion {n} («{str(c['criterion'])[:60]}») has no check that can be run"
-    return None
+    return _slices_problem(criteria)
+
+
+def _slices_problem(criteria: list[dict]) -> str | None:
+    """Every criterion has its own `id` and the `slice` that makes it true; the slices run 1, 2, … with no gap, and
+    none carries more than `budgets.SLICE_CRITERIA` criteria."""
+    from widgets.check import budgets
+    ids = [str(c.get("id") or "").strip() for c in criteria]
+    if not all(ids) or len(set(ids)) != len(ids):
+        return f"{FILE}: every criterion needs its own `id` (a short name, unique in the file)"
+    if not all(isinstance(c.get("slice"), int) and c["slice"] >= 1 for c in criteria):
+        return f"{FILE}: every criterion names the `slice` that makes it true (1, 2, …; a simple widget is one slice)"
+    sizes = {n: sum(c["slice"] == n for c in criteria) for n in {c["slice"] for c in criteria}}
+    if sorted(sizes) != list(range(1, len(sizes) + 1)):
+        return f"{FILE}: the slices run 1, 2, … with no gap (found {sorted(sizes)})"
+    over = [n for n, k in sorted(sizes.items()) if k > budgets.SLICE_CRITERIA]
+    return (f"{FILE}: slice {over[0]} carries {sizes[over[0]]} criteria; a slice is at most {budgets.SLICE_CRITERIA} — "
+            f"split it") if over else None
+
+
+def installable(rows: list[dict]) -> int:
+    """How many slices may be installed: the longest run 1, 2, … whose criteria are all met. 0 when slice 1 is not."""
+    k = 0
+    for n in sorted({r.get("slice") for r in rows if isinstance(r.get("slice"), int)}):
+        if n != k + 1 or any(r.get("status") != MET for r in rows if r.get("slice") == n):
+            break
+        k = n
+    return k
+
+
+def lost(installed: list[dict], checked: list[dict]) -> list[str] | None:
+    """What is installed never goes down: the ids MET in the installed file that the draft drops or no longer meets.
+    None when the installed file names no criterion by id (made before slices): nothing to compare by, said once."""
+    before = [str(c["id"]) for c in installed if c.get("id") and c.get("status") == MET]
+    if installed and not any(c.get("id") for c in installed):
+        return None
+    now = {str(r.get("id")): r.get("status") for r in checked}
+    return [i for i in before if now.get(i) != MET]
 
 
 def done_when(widget_id: str) -> dict:

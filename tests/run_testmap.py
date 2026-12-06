@@ -1925,6 +1925,9 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_the_widget_check_paints_any_folder_at_three_sizes.py",
             "tests/browser/unit/widgets/test_a_widgets_acceptance_criteria_travel_with_it.py",
             "tests/browser/unit/widgets/test_a_draft_becomes_a_widget_only_through_the_install_door.py",
+            # INI-083 D6: every build is slices — criteria named by id, at most SLICE_CRITERIA per slice, the door
+            # installs the slices green with every earlier one, and what is left reaches the row's ending by name.
+            "tests/browser/unit/widgets/test_a_build_installs_its_green_slices.py",
             "tests/browser/unit/widgets/test_a_users_widget_runs_inside_its_budgets.py",
             # `widgets/hooks.py`: ONE door to a widget's python — any hook by name, the reader declares its wait
             # and what NONE means; nothing else imports `widgets.<id>` by a computed name (INI-083 B step 1a).

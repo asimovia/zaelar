@@ -64,6 +64,7 @@ def _write(folder, criteria):
     (folder / "widget.js").write_text(_JS, encoding="utf-8")
     (folder / "data.py").write_text(_DATA, encoding="utf-8")
     (folder / "__init__.py").write_text("", encoding="utf-8")
+    criteria = [{"id": f"c{n}", "slice": 1, **c} for n, c in enumerate(criteria)]   # one slice (D6)
     (folder / "acceptance.json").write_text(json.dumps({"criteria": criteria}), encoding="utf-8")
     return folder
 
