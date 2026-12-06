@@ -153,7 +153,7 @@ DOMAINS: list[dict] = [
         # which would not happen if attached to 1.4, because `deterministic_paths` skips live nodes.
         {"id": "1.9", "title": "El arnés de evaluación se prueba a sí mismo", "ch": UNIT, "paths": [
             "tests/memory/unit/test_bot_runner_setup.py", "tests/memory/unit/test_judge.py",
-            "tests/memory/unit/test_timeline_cases.py"]},
+            "tests/memory/unit/test_timeline_cases.py", "tests/memory/unit/test_the_memory_oracle_scores_by_lineage.py"]},
         {"id": "1.10", "title": "Recall carries provenance; the conversation record is a source (V2-802 T-06, V2-803 T-01/T-02)",
             "ch": UNIT, "paths": ["tests/memory/unit/test_recall_says_where_each_line_came_from.py"]},
         # V2-808: the memory viewer shows every store, totalled by COUNTs, and never returns a whole one — every

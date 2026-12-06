@@ -1,0 +1,26 @@
+{
+ "id": "mixed-01",
+ "lang": "es",
+ "hand": "hand",
+ "brief": "A diary of domains no widget owns (a loan, a course of medication, a school calendar, building works with providers, a lent object, an identity document), told as ordinary speech, with two corrections and one partial repayment. Invented people.",
+ "steps": [
+  {"id": "s001", "say": "Le he dejado cincuenta euros a Pau, me ha dicho que me los devuelve en enero.", "answer": "Apuntado."},
+  {"id": "s002", "say": "El médico me ha mandado amoxicilina, una cada ocho horas durante siete días; empecé ayer.", "answer": "Vale, que te mejores."},
+  {"id": "s003", "say": "El cole de la niña cierra del 22 de diciembre al 7 de enero, ambos incluidos.", "answer": "Entendido."},
+  {"id": "s004", "say": "Estamos reformando el baño: el fontanero es Ramón y el alicatado lo hace una empresa que se llama Azulejos Ibarra.", "answer": "Perfecto."},
+  {"id": "s005", "say": "Ah, y le he prestado el taladro a mi vecino Jordi.", "answer": "Anotado."},
+  {"id": "s006", "say": "Pau me ha devuelto veinte de los cincuenta, así que todavía me debe treinta.", "answer": "Vale."},
+  {"id": "s007", "say": "Tengo que renovar el DNI: me caduca el 2 de marzo.", "answer": "De acuerdo."},
+  {"id": "s008", "say": "Lo de Ramón no sale: al final el fontanero será otro, uno que se llama Iker.", "answer": "Cambiado."},
+  {"id": "s009", "say": "Jordi ya me ha devuelto el taladro, por cierto.", "answer": "Genial."}
+ ],
+ "questions": [
+  {"id": "q001", "after": "s003", "ask": "¿Cuándo vuelve la niña al cole?", "answer": "El 8 de enero (el cole cierra del 22 de diciembre al 7 de enero).", "evidence": [["s003"]], "class": "temporal"},
+  {"id": "q002", "after": "s006", "ask": "¿Cuánto me debe Pau?", "answer": "Treinta euros: le dejó cincuenta y ya ha devuelto veinte; el resto en enero.", "evidence": [["s006"]], "class": "update-quantity"},
+  {"id": "q003", "after": "s009", "ask": "¿Quién es el fontanero de la reforma del baño?", "answer": "Iker (antes iba a ser Ramón, ya no).", "evidence": [["s008"]], "class": "update"},
+  {"id": "q004", "after": "s009", "ask": "¿Tengo algo prestado ahora mismo?", "answer": "A Pau le quedan treinta euros por devolver; el taladro ya se lo devolvió Jordi.", "evidence": [["s006", "s009"]], "class": "state-of-things"},
+  {"id": "q005", "after": "s009", "ask": "¿Hasta cuándo tengo que tomar el antibiótico?", "answer": "La amoxicilina, siete días desde que empezó (el día antes de decirlo), una cada ocho horas.", "evidence": [["s002"]], "class": "temporal"},
+  {"id": "q006", "after": "s009", "ask": "¿Cuándo me caduca el DNI?", "answer": "El 2 de marzo; tiene que renovarlo antes.", "evidence": [["s007"]], "class": "mixed-domain"},
+  {"id": "q007", "after": "s009", "ask": "¿Qué empresa hace el alicatado?", "answer": "Azulejos Ibarra.", "evidence": [["s004"]], "class": "mixed-domain"}
+ ]
+}

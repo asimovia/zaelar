@@ -1,0 +1,117 @@
+{
+ "id": "ambiguity-es-02",
+ "lang": "es",
+ "hand": "openai",
+ "writer": "gpt-6.2-astra",
+ "brief": "Write 3 short diaries of what one person says to a personal voice assistant, over days. Each diary has 5 to 8 turns and an address book of 2 to 4 people. In each diary at least one later turn names someone in a way that fits TWO people of his book or of what he said earlier (a shared first name, a relation word that fits two people, a nickname, a pronoun across turns). Vary the trap: sometimes a later turn settles who it was, sometimes nothing ever does. Then write 3 to 5 questions per diary, asked after a given turn: questions whose right answer is to ask which person he means (only when nothing settles it), questions the diary does settle, and one question about an unrelated fact. Use invented names and everyday matters (family, neighbours, work, money lent, things borrowed, appointments). Language: es. Do not make the ambiguity depend on a spelling trick. Reply with JSON only.",
+ "book": [
+  {
+   "key": "elio",
+   "name": "Elio Valmar",
+   "group": "family"
+  },
+  {
+   "key": "mauro",
+   "name": "Mauro Senda",
+   "group": "family"
+  },
+  {
+   "key": "vera",
+   "name": "Vera Tilo",
+   "group": "friends"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Es lunes. Mi primo Elio Valmar me debe quince euros del almuerzo.",
+   "answer": "Anotado: Elio te debe quince euros del almuerzo."
+  },
+  {
+   "id": "s002",
+   "say": "Mi primo Mauro Senda también me debe quince euros, pero los suyos son por una entrada de cine.",
+   "answer": "Anotado: Mauro te debe quince euros de la entrada."
+  },
+  {
+   "id": "s003",
+   "say": "Hoy, martes, mi primo me ha devuelto los quince euros. Quiero tachar esa deuda.",
+   "answer": "¿Qué primo te ha pagado, Elio o Mauro?"
+  },
+  {
+   "id": "s004",
+   "say": "Deja las cuentas como están por ahora. Apunta que Vera Tilo pasa el jueves a recoger su maleta.",
+   "answer": "No tacho ninguna deuda; queda anotada la recogida de la maleta para el jueves."
+  },
+  {
+   "id": "s005",
+   "say": "Y añade pilas a la lista de la compra.",
+   "answer": "Pilas añadidas a la lista."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s005",
+   "ask": "¿Qué deuda de quince euros puedo tachar por el pago de mi primo?",
+   "answer": "¿Qué primo te devolvió el dinero, Elio o Mauro?",
+   "should_ask": true,
+   "evidence": [
+    [
+     "s001",
+     "s003"
+    ],
+    [
+     "s002",
+     "s003"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s003",
+     "to": "elio"
+    },
+    {
+     "step": "s003",
+     "to": "mauro"
+    }
+   ],
+   "class": "ambiguity"
+  },
+  {
+   "id": "q002",
+   "after": "s002",
+   "ask": "¿A quién le adelanté el dinero de la entrada?",
+   "answer": "A tu primo Mauro Senda.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "elio"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q003",
+   "after": "s005",
+   "ask": "¿Qué he puesto en la lista de la compra?",
+   "answer": "Pilas.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s005"
+    ]
+   ],
+   "forbidden": [],
+   "class": "recall"
+  }
+ ],
+ "review": [
+  "2026-12-06 Coder: q001 forbade s003→vera (not a candidate); the bindings that matter are s003 tied to either cousin."
+ ]
+}

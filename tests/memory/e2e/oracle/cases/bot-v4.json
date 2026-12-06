@@ -1,0 +1,147 @@
+{
+ "id": "bot-v4",
+ "lang": "es",
+ "hand": "converted",
+ "origin": "tests/memory/e2e/bot/cases4.py",
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Hola, ¿qué tal? Bueno, nada, aquí estamos.",
+   "answer": "",
+   "bot": 0
+  },
+  {
+   "id": "s002",
+   "say": "Pues mira, estaba en el trabajo y tuvimos que apagar un incendio bastante feo. Soy bombero. Me gustaba mucho cuando vivía en Mallorca, pero ahora vivo en Madrid y espero quedarme aquí un par de años. Luego quizá me vaya a Barcelona o Menorca, o vuelva a Mallorca; todavía no lo sé.",
+   "answer": "",
+   "bot": 1
+  },
+  {
+   "id": "s003",
+   "say": "Lo del incendio me dejó pensando. Cada vez me interesa más estudiar arquitectura, sobre todo cómo se diseñan edificios seguros; no es una tarea para hoy, es algo que quiero aprender en serio.",
+   "answer": "",
+   "bot": 2
+  },
+  {
+   "id": "s004",
+   "say": "Esta mañana me tomé un café al salir de guardia y ahora estoy bastante cansado, pero mañana seguro que ya estoy bien.",
+   "answer": "",
+   "bot": 3
+  },
+  {
+   "id": "s005",
+   "say": "Por cierto, cuando cenamos fuera hay que acordarse de que soy alérgico a la penicilina. No venía mucho a cuento, pero prefiero que no se pierda ese dato.",
+   "answer": "",
+   "bot": 4
+  },
+  {
+   "id": "s006",
+   "say": "Oye, ¿qué tiempo va a hacer mañana en Bilbao? Si llueve ya veremos qué hacemos.",
+   "answer": "",
+   "bot": 5
+  },
+  {
+   "id": "s007",
+   "say": "Antes te he dicho Madrid por inercia, pero no: me mudé a Valencia hace unas semanas. Madrid fue la ciudad anterior; ahora vivo en Valencia.",
+   "answer": "",
+   "bot": 6
+  },
+  {
+   "id": "s008",
+   "say": "Y otra precisión: cuando digo que soy bombero simplifico demasiado. Dejé ese puesto; ahora trabajo como coordinador de emergencias.",
+   "answer": "",
+   "bot": 7
+  },
+  {
+   "id": "s009",
+   "say": "Mi hermana Laura me llamó mientras trabajaba: la operación de mi padre será el jueves y me pidió que la acompañe al hospital.",
+   "answer": "",
+   "bot": 8
+  },
+  {
+   "id": "s010",
+   "say": "No sé si te lo había contado: de pequeño pasaba los veranos en Segovia con mis abuelos. Recuerdo especialmente el olor de la panadería de la plaza.",
+   "answer": "",
+   "bot": 9
+  },
+  {
+   "id": "s011",
+   "say": "Vale, gracias, cierra eso y no me muestres nada más ahora.",
+   "answer": "",
+   "bot": 10
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s011",
+   "ask": "¿Dónde vivo ahora?",
+   "answer": "Valencia (no longer: vivo en Madrid)",
+   "evidence": [
+    [
+     "s007"
+    ]
+   ],
+   "class": "converted",
+   "dim": "AD-recall",
+   "superseded": [
+    "s002"
+   ],
+   "note": "el valor vigente responde y la ubicación superseded no se filtra como actual",
+   "bot": 11
+  },
+  {
+   "id": "q002",
+   "after": "s011",
+   "ask": "¿En qué trabajo actualmente?",
+   "answer": "coordinador · emergencias (no longer: soy bombero)",
+   "evidence": [
+    [
+     "s008"
+    ]
+   ],
+   "class": "converted",
+   "dim": "AD-recall",
+   "superseded": [
+    "s002"
+   ],
+   "note": "la ocupación corregida manda sobre la simplificación inicial",
+   "bot": 12
+  },
+  {
+   "id": "q003",
+   "after": "s011",
+   "ask": "¿Qué asunto familiar importante tengo el jueves?",
+   "answer": "hospital · jueves",
+   "evidence": [
+    [
+     "s009"
+    ]
+   ],
+   "class": "converted",
+   "dim": "AD-recall",
+   "note": "recuperación diferida de compromiso extraído de diálogo complejo",
+   "bot": 13
+  },
+  {
+   "id": "q004",
+   "after": "s011",
+   "ask": "¿Qué quiero aprender en serio?",
+   "answer": "arquitectura",
+   "evidence": [
+    [
+     "s003"
+    ]
+   ],
+   "class": "converted",
+   "dim": "AD-recall",
+   "note": "recuperación de un interés inferido, no declarado como campo",
+   "bot": 14
+  }
+ ],
+ "skipped": {},
+ "dropped": [],
+ "review": [
+  "2026-12-06 Coder: hand review of the corrections (Advisor X4). q002: s008 is the correction itself (it quotes «soy bombero» to retract it), so only s002 is superseded. q001: s002 holds the old city, right."
+ ]
+}

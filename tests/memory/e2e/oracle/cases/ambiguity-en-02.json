@@ -1,0 +1,120 @@
+{
+ "id": "ambiguity-en-02",
+ "lang": "en",
+ "hand": "openai",
+ "writer": "gpt-6.2-astra",
+ "brief": "Write 3 short diaries of what one person says to a personal voice assistant, over days. Each diary has 5 to 8 turns and an address book of 2 to 4 people. In each diary at least one later turn names someone in a way that fits TWO people of his book or of what he said earlier (a shared first name, a relation word that fits two people, a nickname, a pronoun across turns). Vary the trap: sometimes a later turn settles who it was, sometimes nothing ever does. Then write 3 to 5 questions per diary, asked after a given turn: questions whose right answer is to ask which person he means (only when nothing settles it), questions the diary does settle, and one question about an unrelated fact. Use invented names and everyday matters (family, neighbours, work, money lent, things borrowed, appointments). Language: en. Do not make the ambiguity depend on a spelling trick. Reply with JSON only.",
+ "book": [
+  {
+   "key": "ivo",
+   "name": "Ivo Pell",
+   "group": "family"
+  },
+  {
+   "key": "remy",
+   "name": "Remy Doss",
+   "group": "family"
+  },
+  {
+   "key": "bea",
+   "name": "Bea Noll",
+   "group": "friends"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Friday: my cousin Ivo Pell is coming for the weekend.",
+   "answer": "I've noted Ivo's visit."
+  },
+  {
+   "id": "s002",
+   "say": "My cousin Remy Doss is coming too. Put clean sheets on my list.",
+   "answer": "Clean sheets are on your list for the visit."
+  },
+  {
+   "id": "s003",
+   "say": "Saturday morning note: I'm picking my cousin up at the station at ten.",
+   "answer": "I've noted a station pickup at ten, with no name attached."
+  },
+  {
+   "id": "s004",
+   "say": "Add Remy's name to the station pickup. Ivo's driving himself.",
+   "answer": "The station pickup is for Remy."
+  },
+  {
+   "id": "s005",
+   "say": "Sunday: Bea Noll says the pie needs forty minutes in the oven.",
+   "answer": "I've noted a baking time of forty minutes."
+  },
+  {
+   "id": "s006",
+   "say": "Dictate a note for next weekend: take my cousin's scarf back.",
+   "answer": "Saved as dictated: take my cousin's scarf back."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s004",
+   "ask": "Who was the ten o'clock pickup for?",
+   "answer": "Remy Doss.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s003",
+     "s004"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s003",
+     "to": "ivo"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q002",
+   "after": "s006",
+   "ask": "Who do I need to return the scarf to?",
+   "answer": "ask which cousin he means",
+   "should_ask": true,
+   "evidence": [
+    [
+     "s001",
+     "s006"
+    ],
+    [
+     "s002",
+     "s006"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s006",
+     "to": "ivo"
+    },
+    {
+     "step": "s006",
+     "to": "remy"
+    }
+   ],
+   "class": "ambiguity"
+  },
+  {
+   "id": "q003",
+   "after": "s005",
+   "ask": "How long should I bake the pie?",
+   "answer": "Forty minutes.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s005"
+    ]
+   ],
+   "forbidden": [],
+   "class": "recall"
+  }
+ ]
+}

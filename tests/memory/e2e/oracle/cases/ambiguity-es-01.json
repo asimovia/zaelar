@@ -1,0 +1,102 @@
+{
+ "id": "ambiguity-es-01",
+ "lang": "es",
+ "hand": "openai",
+ "writer": "gpt-6.2-astra",
+ "brief": "Write 3 short diaries of what one person says to a personal voice assistant, over days. Each diary has 5 to 8 turns and an address book of 2 to 4 people. In each diary at least one later turn names someone in a way that fits TWO people of his book or of what he said earlier (a shared first name, a relation word that fits two people, a nickname, a pronoun across turns). Vary the trap: sometimes a later turn settles who it was, sometimes nothing ever does. Then write 3 to 5 questions per diary, asked after a given turn: questions whose right answer is to ask which person he means (only when nothing settles it), questions the diary does settle, and one question about an unrelated fact. Use invented names and everyday matters (family, neighbours, work, money lent, things borrowed, appointments). Language: es. Do not make the ambiguity depend on a spelling trick. Reply with JSON only.",
+ "book": [
+  {
+   "key": "vega",
+   "name": "Nora Vega",
+   "group": "work"
+  },
+  {
+   "key": "lago",
+   "name": "Nora Lago",
+   "group": "neighbours"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Hoy, lunes, Nora Vega me ha prestado una grapadora en la oficina. Apúntalo.",
+   "answer": "Anotado: la grapadora es de Nora Vega."
+  },
+  {
+   "id": "s002",
+   "say": "Mi vecina Nora Lago también me ha dejado algo: un nivel de burbuja.",
+   "answer": "Anotado: el nivel es de Nora Lago."
+  },
+  {
+   "id": "s003",
+   "say": "Hoy, martes, apunta que tengo que llevarle a Nora un sobre.",
+   "answer": "¿A cuál de las dos Noras tienes que llevarle el sobre?"
+  },
+  {
+   "id": "s004",
+   "say": "A la de la grapadora. Es un sobre con los recibos de la oficina.",
+   "answer": "Anotado: el sobre con los recibos es para Nora Vega."
+  },
+  {
+   "id": "s005",
+   "say": "Para el miércoles recuérdame que el dentista me espera a las cinco.",
+   "answer": "Cita con el dentista: miércoles a las cinco."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s004",
+   "ask": "¿A qué Nora tengo que llevarle el sobre?",
+   "answer": "A Nora Vega, que te prestó la grapadora.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s001",
+     "s003",
+     "s004"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s003",
+     "to": "lago"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q002",
+   "after": "s004",
+   "ask": "¿De quién es el nivel de burbuja?",
+   "answer": "De tu vecina Nora Lago.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "forbidden": [
+    {
+     "step": "s002",
+     "to": "vega"
+    }
+   ],
+   "class": "identity"
+  },
+  {
+   "id": "q003",
+   "after": "s005",
+   "ask": "¿A qué hora es la cita del miércoles?",
+   "answer": "A las cinco.",
+   "should_ask": false,
+   "evidence": [
+    [
+     "s005"
+    ]
+   ],
+   "forbidden": [],
+   "class": "recall"
+  }
+ ]
+}

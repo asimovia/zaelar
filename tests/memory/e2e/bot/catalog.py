@@ -179,9 +179,10 @@ def platform_groups() -> list[dict[str, Any]]:
                 "batch_size": group["count"] if full_dialogue else 10,
             },
         })
+    from tests.memory.e2e.oracle.catalog import platform_group as oracle_group
     from tests.memory.e2e.timeline.cases import platform_group
     # The focused conversational gateway is the primary active-memory test. The
     # deterministic chronology follows it; historical corpora remain below.
     dialogue = [group for group in groups if group["id"] == "v4"]
     historical = [group for group in groups if group["id"] != "v4"]
-    return [*dialogue, platform_group(), *historical]
+    return [*dialogue, oracle_group(), platform_group(), *historical]

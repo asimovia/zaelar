@@ -1,0 +1,75 @@
+"""The memory oracle scores what memory owes him by LINEAGE, not by an anchor word (INI-083 data design, step 0).
+
+A question is grounded when one acceptable set of source steps is visible (any pill distilled from them, or their
+dialogue row), or, when the right answer is to ask, when every alternative is visible. A binding is wrong when a row
+from a step carries the contact the case forbids. A case that names a step not said yet, or a question that should
+ask with one alternative, is refused before it is measured. A binding nothing could have made (no row of that step
+is tied to anyone) is `unmeasurable`, never a pass. The converted bot corpus takes its evidence from the steps
+that said the answer.
+
+A question that should ask is scored by code, never by the judge: `asks` only with every alternative visible and no
+row of that step tied to one candidate.
+
+Disarm: `grounded` ignoring `all_of`, `bindings` ignoring the step, or `doubt` ignoring a bound row, and these go
+red.
+"""
+from __future__ import annotations
+
+import pytest
+
+from tests.memory.e2e.oracle import convert, evidence, schema
+
+
+def test_one_acceptable_set_grounds_an_answer_and_a_doubt_needs_every_alternative():
+    assert evidence.grounded([["s1", "s3"], ["s2"]], {"s2", "s9"})
+    assert not evidence.grounded([["s1", "s3"]], {"s1"})
+    assert not evidence.grounded([["s1"], ["s2"]], {"s1"}, all_of=True)
+    assert evidence.grounded([["s1"], ["s2"]], {"s1", "s2"}, all_of=True)
+
+
+def test_a_doubt_is_kept_only_while_nothing_settles_it():
+    free, bound = [{"state": "free"}, {"state": "unmeasurable"}], [{"state": "free"}, {"state": "bound"}]
+    assert evidence.doubt(True, free) == "asks"
+    assert evidence.doubt(True, bound) == "guessed"
+    assert evidence.doubt(False, free) == "guessed"
+
+
+def _case(**q):
+    return {"id": "t", "lang": "en", "hand": "hand", "book": [{"key": "a", "name": "A B"}],
+            "steps": [{"id": "s1", "say": "x"}, {"id": "s2", "say": "y"}],
+            "questions": [{"id": "q", "after": "s1", "ask": "?", "answer": "x", "evidence": [["s1"]], **q}]}
+
+
+@pytest.mark.parametrize("bad", [{"evidence": [["s2"]]}, {"should_ask": True}, {"answer": ""},
+                                 {"forbidden": [{"step": "s1", "to": "zz"}]}])
+def test_a_case_that_cannot_be_measured_is_refused(bad):
+    with pytest.raises(schema.CaseError):
+        schema.check(_case(**bad))
+
+
+def test_every_frozen_case_loads():
+    cases = schema.load()
+    assert cases and {c["hand"] for c in cases} >= {"converted", "hand", "openai"}
+    assert all(c.get("brief") for c in cases if c["hand"] == "openai")
+
+
+def test_the_converted_bot_takes_its_evidence_from_the_step_that_said_it():
+    out = convert.convert("cases4", "bot-v4")
+    where = {q["ask"]: q["evidence"] for q in out["questions"]}
+    said = {s["id"]: s["say"] for s in out["steps"]}
+    assert "Valencia" in said[where["¿Dónde vivo ahora?"][0][0]]
+    assert "arquitectura" in said[where["¿Qué quiero aprender en serio?"][0][0]]
+
+
+def test_a_forbidden_binding_is_a_row_of_that_step_tied_to_that_contact(tmp_path, monkeypatch):
+    from memory import db as memdb
+    from memory import writer
+    monkeypatch.setenv("ZAELAR_EMBED_BACKEND", "hash")
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "z.db"))
+    memdb.reset_db()
+    writer.insert_memory("lent the tent to Sam", kind="fact", level="long", meta={"turn": "s6", "contact_id": "c1"})
+    writer.insert_memory("Sam fixed the fence", kind="fact", level="long", meta={"turn": "s4", "contact_id": "c2"})
+    got = evidence.bindings([{"step": "s6", "to": "sam_p"}, {"step": "s6", "to": "sam_l"},
+                             {"step": "s9", "to": "sam_p"}], {"sam_p": "c1", "sam_l": "c2"})
+    assert [b["state"] for b in got] == ["bound", "free", "unmeasurable"]
+    memdb.reset_db()
