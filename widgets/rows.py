@@ -186,6 +186,13 @@ def matches(row: dict, where: dict | None) -> bool:
 
 
 def _rows(widget_id: str, collection: str) -> list[dict]:
+    return held(widget_id, collection) or []
+
+
+def held(widget_id: str, collection: str) -> list[dict] | None:
+    """The collection's rows, or None when they could not be READ — no store, a file that does not parse, no such
+    list. A reader that acts on absence (a sync that invalidates what is gone) must tell «empty» from «unread»: a
+    truly emptied collection is an empty list in a store that was read."""
     try:
         coll = str(collection or "").strip()
         cspec = spec(widget_id, coll)
@@ -198,13 +205,12 @@ def _rows(widget_id: str, collection: str) -> list[dict]:
             from nucleo import truth as _truth
             view = _truth.widget_view(widget_id) or {}
             rows = view.get(str(cspec.get("key") or coll))
-            return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
-        from . import store
-        db = store.load(widget_id, {})
-        rows = db.get(coll)
-        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+        else:
+            from . import store
+            rows = store.load(widget_id, {}).get(coll)   # a store that does not parse loads as {}: no list
+        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
     except Exception:  # noqa: BLE001
-        return []
+        return None
 
 
 def excluded(row: dict, nots) -> bool:

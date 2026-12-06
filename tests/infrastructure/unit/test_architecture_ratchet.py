@@ -2324,3 +2324,21 @@ _TOTAL_MAX += 20   # measured
 # 2026-12-06 — the cycling ghost runs BESIDE the recording: one door (`cycling/ghost.aside`) that every ghost step of the
 # sample path and of the view goes through, so a failing accessory never drops a sample; no rival is a normal state.
 _TOTAL_MAX += 23   # measured; said once per step and ride, with its traceback
+# INI-084 step 1, PR-A — a piece's records reach memory by DECLARING them (`collections.<c>.record`), one sync
+# (`nucleo/memory_agent/records.py`, run on the store's save, drained at start and by REM) and a registry of entry kinds
+# in memory (`memory/record_kinds.py`: no vector, its own lane, out of his recall and the viewer) that replaces the
+# `'contact'` memory knew by name in six places; the address book's own index (`contacts.sync/entity/names_of`) is
+# deleted, its line moved to the card's `record` hook (`widgets/contactos/record.py`).
+_PACKAGE_CEILINGS["memory"] += 104
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 29
+# INI-084 E2/R3 (the Advisor's A1–A5) — his yes to a question that SHOWED whom his word was taken to be makes it his
+# word on her card through `directory.learn` (`send_contact.shown`/`_learns`), his pick among several deduced people
+# is `said` on the task (`send_contact.chose`), and one deduced person goes straight to the exit door's question.
+_PACKAGE_CEILINGS["nucleo/request"] += 40
+_TOTAL_MAX += 285   # measured (+73 the card's record hook, +2 the start drain, +1 the store's save, +3 the answer path)
+# INI-084 PR-A, the Advisor's M1/M2 — the save only MARKS a widget pending (O(1): with 2,000 cards a save went from
+# 8.6 to 40 ms when it synced inline) and a read of `record:<kind>` writes what is pending first (`record_kinds.fresh`,
+# `records.fresh`); a collection that could not be READ invalidates nothing (`widgets/rows.held`).
+_PACKAGE_CEILINGS["memory"] += 29
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 31
+_TOTAL_MAX += 67   # measured

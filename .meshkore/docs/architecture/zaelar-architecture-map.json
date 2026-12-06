@@ -512,7 +512,8 @@
    "zone": "memory",
    "name": "Retriever",
    "paths": [
-    "memory/retriever/recall.py"
+    "memory/retriever/recall.py",
+    "memory/record_kinds.py"
    ],
    "emits": [
     "memory"

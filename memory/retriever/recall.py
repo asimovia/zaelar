@@ -8,7 +8,7 @@ import time
 from .. import db as _db
 from .. import embeddings as _emb
 from .channels import (
-    ALPHA, BETA, DELTA, GAMMA, LANE_ALL, LANE_CONTACTS, LANE_DIALOGUE, LANE_MESSAGES, LANE_OWN, POOL_K, _FTS_TOKEN,
+    ALPHA, BETA, DELTA, GAMMA, LANE_ALL, LANE_DIALOGUE, LANE_MESSAGES, LANE_OWN, POOL_K, _FTS_TOKEN,
     _lane_sql, _recency,
     fts_search, lexical_share, vectors_of, rrf, vec_search, vec_search_paraphrases,
 )
@@ -164,8 +164,10 @@ def search(
 
     `score_with` (prompt composer F5): what each row's `similarity` and `lexical` share are measured against, when it is
     not the query itself — a wide query finds, a narrow text scores (embedded with it in the same call)."""
-    if lane not in (LANE_OWN, LANE_MESSAGES, LANE_ALL, LANE_CONTACTS, LANE_DIALOGUE):
+    from .. import record_kinds
+    if lane not in (LANE_OWN, LANE_MESSAGES, LANE_ALL, LANE_DIALOGUE) and not record_kinds.lane_kind(lane):
         lane = LANE_OWN
+    record_kinds.fresh(lane)
     if lexical_only:
         rerank = False
     t0 = time.perf_counter()

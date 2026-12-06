@@ -17,6 +17,7 @@ import json
 
 from .. import db as _db
 from .. import embeddings as _emb
+from .. import record_kinds
 from .. import slots as _slots
 from .ops import (  # noqa: F401
     REINFORCE_STEP, _apply_correction_supersedes, _mark_embed_pending, delete_memory, demote_summarized, link,
@@ -24,7 +25,7 @@ from .ops import (  # noqa: F401
 from .paraphrases import drop_paraphrases, index_paraphrases  # noqa: F401
 from .policy import (  # noqa: F401
     _CRITICAL_HEALTH_RE, _IMPORTANCE_BY_KIND, _INGESTION_LIMIT_RE, _MOMENTARY_RE, _SEMANTIC_DEDUP_CALIBRATED_BACKENDS,
-    SEMANTIC_DEDUP_MAX_DIST, UNEMBEDDED_KINDS, UNEMBEDDED_SQL, VECTOR_CHARS, _is_critical_health,
+    SEMANTIC_DEDUP_MAX_DIST, VECTOR_CHARS, _is_critical_health,
     _norm, _now, _pack, _semantic_dedup_on, _stamp_critical,
     canon_slot)
 
@@ -146,13 +147,13 @@ def insert_memory(
     _apply_correction_supersedes(db, mid, supersedes, now)
     # The embedding is computed outside the cursor's write lock (it can be slow), then a short vec insert.
     # The literal dialogue (`kind='conv'`, one row per turn) IS embedded since prompt composer F4 — over its first
-    # `VECTOR_CHARS`, found by meaning in its own lane; the address book's lines are not (`UNEMBEDDED_KINDS`).
+    # `VECTOR_CHARS`, found by meaning in its own lane; a piece's record entries are not (`record_kinds`).
     # VECTOR-SPACE ENFORCEMENT: never insert a vector from ANOTHER space — a mismatched signature (same dim, zero
     # errors, corrupted recall) or a live degradation to hash. The pill stays WITHOUT a vector and gets
     # `meta.embed_pending` (FTS still finds it; the sleep re-embeds it). ⚠️ The marker's value is the REASON, a
     # string (`"sig_mismatch"`, `"degraded"`…) — NEVER 1: `embed_pending = 1` returns ZERO on a contaminated DB.
     # Query it as the product does: `IS NOT NULL`.
-    if db.vec_available and kind not in UNEMBEDDED_KINDS:
+    if db.vec_available and not record_kinds.is_entry(kind):
         pending_reason = None
         if not _embed_sig_ok():
             pending_reason = "sig_mismatch"

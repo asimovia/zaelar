@@ -134,14 +134,23 @@ One section of the standing rules of the engine. How to read and change a line: 
  by any of this: a message from an account no row holds marks its source owed a read. — since 2026-11-18
  (V2-936) · nodes 4.588 · `.meshkore/docs/modules/zaelar-messaging-history.md`.
 - **CRIT-M12b · His contacts are structured memory, and one person is one person.** Each record the contacts card
- manages is one structured pill in its own retriever lane (`nucleo/memory_agent/contacts.py`, slot `contact:<id>`,
- no phone or address in it); a NAME is the resolver's, a DESCRIPTION («the girl from the guitar course») is
+ manages is one entry of memory, declared by the card as its `record` (CRIT-M12e; its line `widgets/contactos/record.py`,
+ slot `contact:<id>`, no phone or address in it); a NAME is the resolver's, a DESCRIPTION («the girl from the guitar course») is
  `contacts.who`, which returns contact ids with their evidence. A fact that names one person of his book writes her
  relation and learned name once, through the card's own door. REM links records of one person that share an
  identifier and whose names agree (`memory/rem/contacts.py` → `link_contact`, never a delete); the rest are proposals
  for him. Groups are rows with an id (natives + his own), a person or company may link agents, and a word of a
  person is never a card's alias (`widgets/aliases.py`). — since 2026-11-05 · nodes 2.1500, 2.1530, 2.1531, 2.1532,
  2.1533, 2.1551, 4.390 · `nucleo/memory_agent/contacts.py`, `memory/rem/contacts.py`, `widgets/contactos/groups.py`.
+- **CRIT-M12e · A piece's records reach memory by declaring them.** A collection that declares `record` (its kind, the
+ fields of its line or a hook inside its own folder, a hidden field) has one entry per row, slot `<kind>:<id>` — the
+ slot is its identity, never a row id — written by the one sync (`nucleo/memory_agent/records.py`): the piece's save
+ only marks it pending (O(1)); a read of its lane writes what is pending first, and REM and the engine's start drain
+ it. A collection that could not be READ invalidates nothing (`widgets/rows.held`: «unread» is not «emptied»). Memory reads the kind from its registry (`memory/record_kinds.py`,
+ kept in the database): no vector, its own lane `record:<kind>`, never his recall, HIM nor a worker's dossier. No
+ number or address reaches a line, whatever piece wrote it; a kind with `:`, declared twice or already used by other
+ rows is refused; the sync names no widget. — since 2026-12-06 (INI-084 PR-A) · nodes 2.1916 ·
+ `nucleo/memory_agent/records.py`, `memory/record_kinds.py`.
 - **CRIT-M16 · The day is in the prompt's live tail, and recall reaches the conversation.** Every turn's live tail
  carries the day's EPISODES outside the live chain as a schema — when, what he opened with, the first reply, how it
  ended — under a fixed budget that drops the oldest first; a first-turn kickoff is the engine's words, never an

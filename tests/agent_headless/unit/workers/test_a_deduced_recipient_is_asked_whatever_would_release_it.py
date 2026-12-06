@@ -129,7 +129,8 @@ def test_the_task_row_is_the_one_copy(world):
     rec = world.rec("e1-row")
     send_contact.keep(rec, send_contact.find_contact("mi hermana"))
     from nucleo.circuit import ledger
-    assert ledger.store().artifact_get(rec.uid, send_contact.SLOT) == {cid: {"how": "deduced", "word": "mi hermana"}}
+    assert ledger.store().artifact_get(rec.uid, send_contact.SLOT) == {cid: {"how": "deduced", "word": "mi hermana",
+                                                                         "name": "Marta Ruiz", "of": 1}}
     assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "ask"
 
 
@@ -289,4 +290,4 @@ def test_the_bridge_notes_every_find_contact_of_a_task(world):
     rec = world.rec("e1-bridge")
     got = asyncio.run(worker_api._one_act(rec, "find_contact", {"name": "mi hermana"}))
     assert got["result"]["match"] == "deduced", got
-    assert send_contact.resolved(rec) == {cid: {"how": "deduced", "word": "mi hermana"}}
+    assert send_contact.resolved(rec) == {cid: {"how": "deduced", "word": "mi hermana", "name": "Marta Ruiz", "of": 1}}

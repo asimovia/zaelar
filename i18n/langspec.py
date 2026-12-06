@@ -328,6 +328,7 @@ class LangSpec:
     worker_confirm_on_behalf: str = ("")
     # V2-851 F2 §4a — an act that leaves after the worker read a stranger's text (`nucleo/workers/exit_gate.py`).
     worker_confirm_tainted: str = ""
+    worker_binding_shown: str = ""
     # V2-851 F2 §6 — a worker proposes a standing rule; it is written only on his yes (`nucleo/workers/rules_bridge.py`).
     worker_confirm_rule: str = ""
     # V2-776 D2 — said by the pulse when a worker goes SILENT (no event at all for STUCK_SECS). The stall
