@@ -535,7 +535,8 @@
    "zone": "memory",
    "name": "Writer",
    "paths": [
-    "memory/writer/ops.py"
+    "memory/writer/ops.py",
+    "memory/provenance.py"
    ],
    "emits": [
     "memory"
