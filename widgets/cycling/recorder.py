@@ -206,7 +206,7 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     if alt is not None:
         cur["altitude"] = alt
     if not paused:
-        G.aside("tick", lambda: G.tick(cur, segments, lat, lng, t, pr_paths))   # never costs the fix its place in the ride
+        G.aside("tick", lambda: G.tick(cur, segments, lat, lng, t, pr_paths), ride=cur["id"])   # never costs the fix its place in the ride
     if not cur["last_saved_ms"] or t - cur["last_saved_ms"] > PERSIST_EVERY_MS:
         cur["last_saved_ms"] = t
         out.append({"ts": E.iso(t), "lat": lat, "lng": lng, "speed_kmh": speed, "heart_rate": hr_now(cur, t),

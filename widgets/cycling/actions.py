@@ -156,7 +156,7 @@ def a_samples(action: str, p: dict) -> dict:
         return {"ok": False, "owned_by_another_screen": True}
     batch = [s for s in (p.get("samples") or [])[:5000] if isinstance(s, dict)]
     kind = BK.compare_kind(db)                          # «only the same kind»: the ghost races that kind's PR
-    paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {})
+    paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)
     T.append(cur["id"], tps)
     sess = SG.get_session(db, cur["id"])

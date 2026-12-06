@@ -158,10 +158,10 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
     segs = {s["id"]: s for s in BK.segments_for(db, kind)}
     act = G.active(cur)
     sel = g.get("selected")
-    ghost_data = G.aside("rivals", lambda: G.segment_ghost(db, sel, kind)) if sel else None
+    ghost_data = G.aside("rivals", lambda: G.segment_ghost(db, sel, kind), ride=cur["id"]) if sel else None
     approach = g.get("approach")
     if approach and not ghost_data:
-        ghost_data = G.aside("approach", lambda: G.segment_ghost(db, approach["id"], kind))   # preloaded so the map has it ready, as the source did
+        ghost_data = G.aside("approach", lambda: G.segment_ghost(db, approach["id"], kind), ride=cur["id"])   # preloaded so the map has it ready, as the source did
     nearby = []
     for n in g.get("nearby") or []:
         s = segs.get(n["id"])

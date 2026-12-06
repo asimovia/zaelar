@@ -23,14 +23,19 @@ from . import tracks as T
 log = logging.getLogger("widgets.cycling")
 
 
-def aside(what: str, fn, default=None):
+_said: set = set()          # (ride, step) already reported: a broken step repeats on every fix of the ride
+
+
+def aside(what: str, fn, default=None, ride=None):
     """Run a step of the ghost BESIDE the recording. The ghost is an accessory: the ride's samples, its distance and
     its track are kept whatever happens here, so a ghost step that breaks says so and yields `default` (no rivals,
-    no path) instead of taking the batch or the card down with it."""
+    no path) instead of taking the batch or the card down with it. Inside a ride (`ride`) it is said once per step."""
     try:
         return fn()
-    except Exception as e:  # noqa: BLE001 — any failure of the accessory; the recording goes on
-        log.warning(f"cycling: ghost step '{what}' failed, the ride goes on without it: {e!r}")
+    except Exception:  # noqa: BLE001 — any failure of the accessory; the recording goes on
+        if (ride, what) not in _said:
+            if ride is not None: _said.add((ride, what))
+            log.warning(f"cycling: ghost step '{what}' failed, the ride goes on without it", exc_info=True)
         return default
 
 

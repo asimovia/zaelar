@@ -136,16 +136,22 @@ def test_a_segment_with_no_rival_is_recorded_like_any_other(cyc, clock, rivals):
 
 
 @pytest.mark.parametrize("broken", ["tick", "segment_ghost"])
-def test_a_ghost_that_fails_never_drops_a_sample(cyc, clock, monkeypatch, broken):
+def test_a_ghost_that_fails_never_drops_a_sample(cyc, clock, monkeypatch, caplog, broken):
     """Whatever breaks in the ghost — following the segments on a fix, or reading the rivals — the batch is taken,
-    the distance grows, the trackpoints are kept and the card still shows the ride."""
+    the distance grows, the trackpoints are kept and the card still shows the ride. The failure is said with its
+    traceback once per step of that ride, not once per fix."""
     from widgets.cycling import tracks
     _seed(cyc)
 
     def boom(*a, **k):
         raise RuntimeError("ghost down")
     monkeypatch.setattr(G, broken, boom)
-    r1, r2, v = _ride_into_the_segment(cyc)
+    monkeypatch.setattr(G, "_said", set())
+    with caplog.at_level("WARNING", logger="widgets.cycling"):
+        r1, r2, v = _ride_into_the_segment(cyc)
+    said = [r for r in caplog.records if "ghost step" in r.getMessage()]
+    assert said and all(r.exc_info for r in said), said
+    assert len({r.getMessage() for r in said}) == len(said), [r.getMessage() for r in said]
     assert r1.get("ok") and r2.get("ok"), (r1, r2)
     assert v["status"] == "running" and v["current"]["distance_km"] > 0.15, v
     assert len(tracks.load(v["current"]["id"])) >= 5
