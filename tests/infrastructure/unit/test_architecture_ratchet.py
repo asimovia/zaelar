@@ -2059,7 +2059,7 @@ _TOTAL_MAX += 29   # measured
 # before is filled once from its stamps.
 _PACKAGE_CEILINGS["memory"] += 73
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 14
-_TOTAL_MAX += 78   # measured
+_TOTAL_MAX += 89   # measured (on main 114f5a885: its slack was spent by #604/#605)
 _TOTAL_MAX += 36    # measured
 # same door, after a second reading of its design: an anchor dressed as a button is read like one, an act nobody could
 # read is taken by his STRICTER rule of the two commit types, and a «no» of his that is cited confirms nothing.
