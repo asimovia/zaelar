@@ -219,9 +219,9 @@ async function pickStrap(ctx, box, repaint) {
 function strapPanel(el, ctx, repaint) {
   el.appendChild(txt("h3", "cy-h3", tt("strap", null, "Heart-rate strap")));
   let ready = false;
-  const banner = btn("cy-watch", null, () => { if (ready) pickStrap(ctx, box, repaint); });
-  banner.appendChild(txt("span", "cy-watch-dot"));
-  const text = txt("span", "cy-watch-txt");
+  const banner = btn("cy-strap", null, () => { if (ready) pickStrap(ctx, box, repaint); });
+  banner.appendChild(txt("span", "cy-strap-dot"));
+  const text = txt("span", "cy-strap-txt");
   const name = txt("strong", null, tt("strap_none", null, "No heart-rate strap chosen")), sub = txt("span", "cy-muted", "");
   text.appendChild(name); text.appendChild(sub);
   banner.appendChild(text);
@@ -245,7 +245,7 @@ function rideRow(r, ctx, nav) {
   const top = txt("div", "cy-row-top");
   top.appendChild(txt("strong", null, r.name || date(r.started_at, { weekday: "short", day: "numeric", month: "short" })));
   if (r.locality) top.appendChild(txt("span", "cy-muted", "· " + r.locality));
-  if (r.status === "active") top.appendChild(txt("span", "cy-meal-on", tt("active", null, "active")));
+  if (r.status === "active") top.appendChild(txt("span", "cy-hist-on", tt("active", null, "active")));
   open.appendChild(top);
   const bits = [fmtKm(r.distance_km || 0) + " km", fmtSec(r.duration_sec || 0)];
   if (r.avg_speed_kmh) bits.push(Number(r.avg_speed_kmh).toFixed(1) + " km/h");
@@ -324,14 +324,14 @@ function renderHistory(el, d, ctx, nav) {
   el.appendChild(topbar(tt("back", null, "Back"), () => nav.go("menu"), tt("rides", null, "Rides")));
   const list = txt("div", "cy-list");
   for (const r of d.rides || []) {
-    const row = txt("div", "cy-meal");
-    row.appendChild(txt("div", "cy-meal-time", date(r.started_at, { day: "numeric", month: "short" })));
+    const row = txt("div", "cy-hist");
+    row.appendChild(txt("div", "cy-hist-time", date(r.started_at, { day: "numeric", month: "short" })));
     const body = btn("cy-rowbtn", null, () => nav.go("ride", { ride: r.id }));
-    body.appendChild(txt("div", "cy-meal-desc", (r.name ? r.name + " · " : "") + fmtKm(r.distance_km || 0) + " km · " + fmtSec(r.duration_sec || 0) +
+    body.appendChild(txt("div", "cy-hist-desc", (r.name ? r.name + " · " : "") + fmtKm(r.distance_km || 0) + " km · " + fmtSec(r.duration_sec || 0) +
       " · " + (r.avg_speed_kmh ? Number(r.avg_speed_kmh).toFixed(1) : dash) + " km/h"));
     body.appendChild(txt("div", "cy-muted", (r.locality ? r.locality + " · " : "") + tt("hr_line", { avg: r.avg_hr || dash, max: r.max_hr || dash }, "HR avg {avg} · max {max}")));
     row.appendChild(body);
-    row.appendChild(r.status === "active" ? txt("span", "cy-meal-on", tt("active", null, "active")) : txt("span"));
+    row.appendChild(r.status === "active" ? txt("span", "cy-hist-on", tt("active", null, "active")) : txt("span"));
     row.appendChild(r.status !== "active" ? confirmBtn("cy-link cy-danger", "🗑", () => ctx.action("delete_ride", { ride: String(r.id) }), tt("delete_ride", null, "Delete ride")) : txt("span"));
     list.appendChild(row);
   }

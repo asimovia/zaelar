@@ -1,7 +1,12 @@
-"""V2-901 — the cycling card's half, run in Node (the .mjs next to this file): the phone app claims a voice-started
-ride and reads only the sensors it has, a desktop only reflects it unless he tapped Start there, a saved ride stops
-the sensors, a view the brain pushes opens that ride's page, the card reports what it shows, and the ghost's
-arithmetic puts each earlier attempt ahead or behind him.
+"""V2-901 — the cycling card, in two halves.
+
+In Node (the .mjs next to this file): a desktop only reflects a voice-started ride (no claim, no sensors); the phone
+app claims it, reads only the sensors it has, and saving it stops them; a view the brain pushes opens that ride's
+page; the ghost's arithmetic puts each earlier attempt ahead or behind him; a batch the engine did not take is kept
+and sent with the next one; with «only the same kind» on, a segment's page lists the attempts of the kind in use.
+
+In Python, read from the stylesheets: every colour is a theme token (a hex only as a `var()` fallback, save the two
+neutral map chrome colours), sizes follow the CARD (container queries, no viewport units, nothing fixed).
 """
 from __future__ import annotations
 
@@ -37,8 +42,8 @@ def _sheets() -> dict[str, str]:
 
 def test_the_look_is_painted_with_the_themes_tokens_and_sized_by_the_card():
     """The card's stylesheets take every colour from a theme token (a hex only as a `var()` fallback, save the two
-    neutral map chrome colours), size to the CARD (container queries, no viewport units, nothing fixed) and each
-    screen's sheet stays under the module ceiling."""
+    neutral map chrome colours) and size to the CARD: a container of its own with container queries, no viewport
+    units, no viewport media query, nothing fixed. (A sheet's length is the module ceiling's test, not this one's.)"""
     import re
     sheets = _sheets()
     assert {"styles.js", "styles_ride.js", "styles_pages.js"} <= set(sheets)
