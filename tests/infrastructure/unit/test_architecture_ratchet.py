@@ -2488,3 +2488,4 @@ _TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main
 # INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
 # (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
 _TOTAL_MAX += 5   # measured
+_TOTAL_MAX += 2   # INI-083 H5 minor: the landing is read off the id field (`child._ids(value, field)`)
