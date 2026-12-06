@@ -145,8 +145,9 @@ One section of the standing rules of the engine. How to read and change a line: 
 - **CRIT-M12e · A piece's records reach memory by declaring them.** A collection that declares `record` (its kind, the
  fields of its line or a hook inside its own folder, a hidden field) has one entry per row, slot `<kind>:<id>` — the
  slot is its identity, never a row id — written by the one sync (`nucleo/memory_agent/records.py`): the piece's save
- only marks it pending (O(1)); a read of its lane writes what is pending first, and REM and the engine's start drain
- it. A collection that could not be READ invalidates nothing (`widgets/rows.held`: «unread» is not «emptied»). Memory reads the kind from its registry (`memory/record_kinds.py`,
+ only marks it pending (O(1)); a read of its lane writes what is pending first (directly, never queued: that read
+ finds them), and REM and the engine's start drain it. The marks are per process: a reader in another process reads
+ the entries as the engine last left them. A collection that could not be READ invalidates nothing (`widgets/rows.held`: «unread» is not «emptied»). Memory reads the kind from its registry (`memory/record_kinds.py`,
  kept in the database): no vector, its own lane `record:<kind>`, never his recall, HIM nor a worker's dossier. No
  number or address reaches a line, whatever piece wrote it; a kind with `:`, declared twice or already used by other
  rows is refused; the sync names no widget. — since 2026-12-06 (INI-084 PR-A) · nodes 2.1916 ·

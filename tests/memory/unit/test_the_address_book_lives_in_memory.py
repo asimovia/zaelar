@@ -119,3 +119,23 @@ def test_a_store_that_cannot_be_read_invalidates_nothing_and_an_emptied_one_does
     book.apply_action("remove_contact", {"contactId": acme})
     assert store.load("contactos", {}).get("contacts") == []
     assert contact_pills() == []
+
+
+def test_the_read_that_ran_fresh_finds_what_it_wrote_with_the_write_queue_running(book):
+    """In the running engine memory's writes go through a queue with one consumer: an entry queued by `fresh` would
+    land after the read that asked for it. Entries are written directly, so the first read already finds the person."""
+    import asyncio
+    from memory import api as memory
+    from memory.queue import get_queue
+
+    async def run() -> list[int]:
+        q = get_queue()
+        await q.start()
+        try:
+            lucia = add(book, name="Lucía Ferrer", group="Curso de guitarra")
+            hits = memory.lexical_ids("Lucía Ferrer", lane="record:contact")
+            prov = memory.provenance(hits)
+            return [h for h in hits if (prov.get(h) or {}).get("slot") == f"contact:{lucia}"]
+        finally:
+            await q.stop()
+    assert asyncio.run(run()), "the read that triggered the sync found nothing: the entry was still queued"

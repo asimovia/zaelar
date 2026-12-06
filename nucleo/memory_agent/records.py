@@ -13,9 +13,9 @@ goes through the same floor: no phone number and no address in text a model read
 keeps its entries as they were: silence is never read as «every row is gone».
 
 The kind is registered with memory (`memory.register_record_kind`): one owner per kind, read by its words in its own
-lane (`record:<kind>`), no vector, never in his own recall. The piece's SAVE only marks it pending (O(1): a hot write
-such as a contact's `last_seen` never pays a pass); the entries are written when their lane is READ (memory runs
-`fresh` first), by REM, and by the engine's start, which also drains a base that was never synced.
+lane (`record:<kind>`), no vector, never in his recall. A SAVE only marks it pending, per PROCESS (O(1); another
+process reads the entries as the engine left them); a READ of the lane writes them first, DIRECTLY (no vector to
+queue for, and that read must find them), as do REM and the engine's start (a base never synced is all pending).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ _DRAIN_PASSES = 200
 _REDACT = re.compile(r"\S+@\S+|(?<![\w:])\+?\d[\d\s().-]{4,}\d")
 #: The declarations refused, and why (said once each).
 refused: dict[str, str] = {}
-#: The widgets saved since their entries were last brought up to date.
+#: The widgets this PROCESS saved since their entries were last brought up to date (not shared between processes).
 _pending: set[str] = set()
 _plock = threading.Lock()
 
@@ -118,7 +118,7 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     removed = sum(memory.clear_slot(s) for s in have if s not in want and s.split(":", 1)[0] not in silent)
     todo = [(slot, e) for slot, e in want.items() if have.get(slot) != e["text"]]
     for slot, e in todo[:limit]:
-        memory.write(e["text"], kind=e["kind"], level="long", importance=0.4, slot=slot, meta=e["meta"])
+        memory.write_now(e["text"], kind=e["kind"], level="long", importance=0.4, slot=slot, meta=e["meta"])
     return {"written": min(len(todo), limit), "removed": removed, "pending": max(0, len(todo) - limit)}
 
 
