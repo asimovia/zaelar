@@ -99,9 +99,10 @@ def _tally(rows: list[dict], key: str, side: str = "") -> dict:
         mark = r.get(side) if side else r
         if mark is None or not r.get("counted", True):
             continue
-        cell = got.setdefault(r[key], {"answerable": 0, "of": 0})
+        cell = got.setdefault(r[key], {"answerable": 0, "of": 0, "unmeasurable": 0})
         cell["answerable"] += bool(mark["pass"])
         cell["of"] += 1
+        cell["unmeasurable"] += mark.get("verdict") == "unmeasurable"
     return dict(sorted(got.items()))
 
 
@@ -119,6 +120,7 @@ def summary(runs: list[dict], dancing: set[str] | None = None) -> dict:
             "pieces_by_class": {"memory": _tally(pieced, "class"), "with_pieces": _tally(pieced, "class", "with_pieces")},
             "visible_only": sum(r["verdict"] == "visible_only" for r in rows),
             "unmeasurable": sum(r["verdict"] == "unmeasurable" for r in rows),
+            "no_answer": sum(r["verdict"] == "no_answer" for r in rows),
             "unstable": sorted(dancing), "told": told_apart(runs),
             "verdicts": {m: count([r["verdict"] for r in rows if r["moment"] == m]) for m in sorted({r["moment"] for r in rows})},
             "bindings": count([b["state"] for r in rows for b in r["bindings"]]), "flips": _flips(runs),

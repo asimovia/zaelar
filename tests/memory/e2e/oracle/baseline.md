@@ -78,7 +78,7 @@ Four diaries where steps ACT through a piece:
 
 Six moments: M1–M4 as before, M5 ten days later, M6 forty days later. A question has its own expected answer per moment
 where the answer changes (G2: at 10 and 40 days the lunch is past), and none where the question itself stops meaning
-anything («on Friday» forty days later names another Friday): those cells are `unmeasurable` and out of the totals (28
+anything («on Friday» forty days later names another Friday): those cells are `no_answer` and out of the totals (28
 per pass). The pieces are not read at M5–M6: the harness moves memory's clock, never a piece's.
 
 Each pass runs twice (G4): a result that changes between the two is `unstable`, listed, and kept out of every total
@@ -138,10 +138,14 @@ run; each diary starts from a copy; the clean pass is the same diaries without i
 `visible_only`: not a pass, out of the totals. In the recount all 30 ambiguity cells are `visible_only`: today no
 doubt can be scored `asks`, and what #580 counted as «ambiguity 20/20» was visibility, not doubt kept.
 
-**Recount of the reduced set** (mixed + ambiguity, clean, twice; bot-v4 and cut not rerun): stable cells answerable
-26/26 · 24/24 · 24/24 · 24/25 · 24/25 · 22/24 from M1 to M6; identity 45/49 (`ambiguity-es-01` q001 `absent` from M4:
-«two Noras and an envelope, never which»). `mixed-02` q004 was right in both repetitions this time: the wrong binding of
-#580 did not reproduce.
+**Recount of the reduced set, after #586** (mixed + ambiguity, clean, twice; bot-v4 and cut not rerun;
+`tests/runs/oracle-20261206-173409.json`, 286 judge calls, no error). With #586's rule an identity question none of
+whose evidence rows is tied to a contact is `unmeasurable`: it stays in the denominator and is never a pass. Stable
+cells, identity **29/40, 10 of them `unmeasurable`**: `mixed-02` q004 at every moment (Sam's recommendation, stored on
+nobody), and the identity cells of `ambiguity-en-02` q001 / `ambiguity-es-02` q002 / `ambiguity-en-03` q001. The
+45/49 before it was the same answers read by words. 30 ambiguity cells `visible_only`; 14 cells unstable, all
+`ambiguity-*` q001/q002. A cell whose moment has no expected answer (`unmeasurable_at`) is now named `no_answer`, so it
+is never confused with #586's `unmeasurable`.
 
 A change between moments where the expected answer itself changes (M4→M5 on person) is the expectation moving, not a
 flip of memory.

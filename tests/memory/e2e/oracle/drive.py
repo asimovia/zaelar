@@ -135,10 +135,15 @@ def _seed(book: list[dict]) -> dict[str, str]:
 
 
 def _verdict(q: dict, shown: dict, binds: list[dict], doubt: bool) -> tuple[dict, bool]:
+    """The verdict and the grounding. An identity question none of whose evidence rows is tied to a contact is
+    `unmeasurable` (INI-084): whose fact each is rests on words, so a correction across people could not be seen —
+    it stays in the totals and is never a pass."""
     ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=doubt)
+    blind = q.get("class") == "identity" and not doubt and not evidence.tied(q.get("evidence", []))
     v = ({"verdict": evidence.doubt(ok_ev, binds), "why": "by code"} if doubt
+         else {"verdict": "unmeasurable", "why": "no row of its evidence is tied to a contact"} if blind
          else judge.verdict(q["ask"], q["answer"], shown["text"]))
-    return v, ok_ev
+    return v, ok_ev and not blind
 
 
 #: the moments the pieces cannot be read at: the harness moves memory's clock, never a piece's (its store reads the
@@ -146,9 +151,14 @@ def _verdict(q: dict, shown: dict, binds: list[dict], doubt: bool) -> tuple[dict
 PIECES_FROZEN = ("M5", "M6")
 
 
+#: a moment where the question has no expected answer at all: not measured, out of the totals (never the identity
+#: `unmeasurable` below, which stays in them and is never a pass)
+NO_ANSWER = "no_answer"
+
+
 def _unmeasurable(q: dict, moment: str) -> dict:
     return {"q": q["id"], "class": q.get("class", ""), "moment": moment, "pass": False, "grounded": False,
-            "counted": False, "verdict": "unmeasurable", "why": "this moment has no expected answer (`unmeasurable_at`)",
+            "counted": False, "verdict": NO_ANSWER, "why": "this moment has no expected answer (`unmeasurable_at`)",
             "bindings": [], "turns": [], "read_ms": 0, "cached": True, "judge_error": ""}
 
 

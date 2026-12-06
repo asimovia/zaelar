@@ -46,7 +46,7 @@ def test_a_doubt_no_binding_can_measure_is_only_visible_and_leaves_the_totals():
     assert evidence.doubt(True, [{"state": "unmeasurable"}, {"state": "unmeasurable"}]) == evidence.VISIBLE_ONLY
     assert evidence.doubt(True, []) == evidence.VISIBLE_ONLY
     rows = [{"moment": "M1", "pass": False, "counted": False}, {"moment": "M1", "pass": True, "counted": True}]
-    assert runner._tally(rows, "moment") == {"M1": {"answerable": 1, "of": 1}}
+    assert runner._tally(rows, "moment") == {"M1": {"answerable": 1, "of": 1, "unmeasurable": 0}}
 
 
 def _acting(**act):
@@ -133,4 +133,17 @@ def test_a_result_that_changes_between_repetitions_is_unstable_and_leaves_the_to
                        "duplicates": 0}]
     dancing = runner.unstable([rep(True), rep(False)])
     assert dancing == {"c/q1/M1"}
-    assert runner.summary(rep(True), dancing)["by_moment"] == {"M1": {"answerable": 1, "of": 1}}
+    assert runner.summary(rep(True), dancing)["by_moment"] == {"M1": {"answerable": 1, "of": 1, "unmeasurable": 0}}
+
+
+def test_an_identity_answer_tied_to_nobody_is_unmeasurable_stays_in_the_totals_and_never_passes(monkeypatch):
+    from tests.memory.e2e.oracle import drive
+    monkeypatch.setattr(evidence, "grounded", lambda *a, **k: True)
+    monkeypatch.setattr(evidence, "tied", lambda ev: False)
+    q = {"id": "q", "class": "identity", "ask": "?", "answer": "x", "evidence": [["s1"]]}
+    v, ok = drive._verdict(q, {"text": "x", "turns": ["s1"]}, [], False)
+    assert v["verdict"] == "unmeasurable" and not ok
+    gone = drive._unmeasurable({**q, "unmeasurable_at": ["M5"]}, "M5")
+    assert gone["verdict"] == drive.NO_ANSWER != "unmeasurable" and gone["counted"] is False
+    rows = [{"moment": "M1", "pass": False, "counted": True, "verdict": "unmeasurable"}, {**gone, "moment": "M1"}]
+    assert runner._tally(rows, "moment") == {"M1": {"answerable": 0, "of": 1, "unmeasurable": 1}}
