@@ -2,6 +2,7 @@
 
     ./.venv/bin/python -m tests.memory.e2e.oracle.runner --set reduced          # bot v4 + the new cases
     ./.venv/bin/python -m tests.memory.e2e.oracle.runner --cases mixed-01 --no-sleep
+    ./.venv/bin/python -m tests.memory.e2e.oracle.runner --set acts --noise    # B1 diaries, clean and over noise
 
 Same map as the hosted deployment (`tests/README.md`): the workspace is a fresh temporary folder, so no settings of
 anyone's machine are read and every seat falls to `config/models.default.json`. The keys come from the credential
@@ -21,7 +22,7 @@ import tempfile
 import time
 
 REPO = pathlib.Path(__file__).resolve().parents[4]
-SETS = {"reduced": ["bot-v4", "mixed-*", "ambiguity-*", "cut-*"]}
+SETS = {"reduced": ["bot-v4", "mixed-*", "ambiguity-*", "cut-*"], "acts": ["acts-*"]}
 
 
 def _env(keys: pathlib.Path, work: pathlib.Path) -> None:
@@ -51,7 +52,7 @@ def _flips(runs: list[dict]) -> dict[str, int]:
             seq.setdefault(f"{run['case']}/{r['q']}", {})[r["moment"]] = r["pass"]
     flips: dict[str, int] = {}
     for marks in seq.values():
-        ms = [m for m in ("M1", "M2", "M3", "M4") if m in marks]
+        ms = [m for m in ("M1", "M2", "M3", "M4", "M5", "M6") if m in marks]
         for a, b in zip(ms, ms[1:]):
             if marks[a] != marks[b]:
                 key = f"{a}->{b} {'gained' if marks[b] else 'lost'}"
@@ -59,20 +60,37 @@ def _flips(runs: list[dict]) -> dict[str, int]:
     return flips
 
 
+def _tally(rows: list[dict], key: str, side: str = "") -> dict:
+    """Answerable per `key`, over the rows that count (a `visible_only` doubt never does); `side` reads the ceiling."""
+    got = {}
+    for r in rows:
+        mark = r.get(side) if side else r
+        if mark is None or not r.get("counted", True):
+            continue
+        cell = got.setdefault(r[key], {"answerable": 0, "of": 0})
+        cell["answerable"] += bool(mark["pass"])
+        cell["of"] += 1
+    return dict(sorted(got.items()))
+
+
 def summary(runs: list[dict]) -> dict:
-    """Answerable from what was read, per moment and per class; verdicts; bindings in their three states (an
-    `unmeasurable` one is never a pass); the moment-to-moment changes; the cost."""
+    """Answerable from what was read, per moment and per class — from memory alone, and with the pieces beside it
+    (the ceiling, only for questions that name pieces); verdicts; doubts only visible; bindings in their three states
+    (an `unmeasurable` one is never a pass); the moment-to-moment changes; the cost."""
     rows = [r for run in runs for r in run["results"]]
-    by = lambda key: {k: {"answerable": sum(r["pass"] for r in rows if r[key] == k), "of": sum(r[key] == k for r in rows),
-                          "unmeasurable": sum(r["verdict"] == "unmeasurable" for r in rows if r[key] == k)}
-                      for k in sorted({r[key] for r in rows})}
     count = lambda pairs: {k: sum(1 for x in pairs if x == k) for k in sorted(set(pairs))}
-    return {"by_moment": by("moment"), "by_class": by("class"),
+    pieced = [r for r in rows if "with_pieces" in r]
+    return {"by_moment": _tally(rows, "moment"), "by_class": _tally(rows, "class"),
+            "pieces_questions": {"memory": _tally(pieced, "moment"), "with_pieces": _tally(pieced, "moment", "with_pieces")},
+            "pieces_by_class": {"memory": _tally(pieced, "class"), "with_pieces": _tally(pieced, "class", "with_pieces")},
+            "visible_only": sum(not r.get("counted", True) for r in rows),
             "verdicts": {m: count([r["verdict"] for r in rows if r["moment"] == m]) for m in sorted({r["moment"] for r in rows})},
             "bindings": count([b["state"] for r in rows for b in r["bindings"]]), "flips": _flips(runs),
             "ungrounded": sum(not r["grounded"] for r in rows),
             "duplicates": {run["case"]: run["duplicates"] for run in runs},
-            "judge_calls": sum(not r["cached"] for r in rows), "judge_errors": sum(bool(r["judge_error"]) for r in rows),
+            "judge_calls": sum(not r["cached"] for r in rows) + sum(not r["with_pieces"]["cached"] and not
+                                                                     r["with_pieces"]["why"] == "by code" for r in pieced),
+            "judge_errors": sum(bool(r["judge_error"]) for r in rows),
             "read_ms_p50": sorted(r["read_ms"] for r in rows)[len(rows) // 2] if rows else 0}
 
 
@@ -85,17 +103,27 @@ async def main_async(args) -> int:
     acts = actions.run(work / "actions")
     for a in acts:
         print(f"  {a['probe']}-{a['lang']} expect {a['expect']:<4} {'PASS' if a['pass'] else 'fail'} {a['people']}", flush=True)
-    runs = []
     t0 = time.time()
-    for case in schema.load(names):
-        print(f"· {case['id']} ({len(case['steps'])} steps, {len(case['questions'])} questions)", flush=True)
-        runs.append(await drive.run(case, work / case["id"], sleeps=not args.no_sleep))
-        for r in runs[-1]["results"]:
-            print(f"  {r['moment']} {r['q']:<14} {'ok  ' if r['pass'] else 'miss'} {r['verdict']:<8} "
-                  f"grounded={r['grounded']} bindings={[b['state'] for b in r['bindings']]}", flush=True)
+    background = None
+    if args.noise:
+        from . import noise
+        background = work / "noise.db"
+        print(f"· noise background: {await noise.build(background)}", flush=True)
+    passes = {"clean": None, **({"noise": background} if background else {})}
+    by_pass: dict[str, list[dict]] = {}
+    for name, base in passes.items():
+        runs = by_pass.setdefault(name, [])
+        for case in schema.load(names):
+            print(f"· [{name}] {case['id']} ({len(case['steps'])} steps, {len(case['questions'])} questions)", flush=True)
+            runs.append(await drive.run(case, work / name / case["id"], sleeps=not args.no_sleep, noise=base))
+            for r in runs[-1]["results"]:
+                p = r.get("with_pieces")
+                print(f"  {r['moment']} {r['q']:<14} {'ok  ' if r['pass'] else 'miss'} {r['verdict']:<12} "
+                      f"grounded={r['grounded']} bindings={[b['state'] for b in r['bindings']]}"
+                      + (f" | pieces {'ok' if p['pass'] else 'miss'} {p['verdict']}" if p else ""), flush=True)
     report = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "set": args.set, "cases": names,
-              "seconds": round(time.time() - t0), "summary": summary(runs), "actions": acts,
-              "actions_pass": f"{sum(a['pass'] for a in acts)}/{len(acts)}", "runs": runs}
+              "seconds": round(time.time() - t0), "summary": {k: summary(v) for k, v in by_pass.items()},
+              "actions": acts, "actions_pass": f"{sum(a['pass'] for a in acts)}/{len(acts)}", "runs": by_pass}
     out = REPO / "tests" / "runs" / f"oracle-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -109,6 +137,7 @@ def main() -> int:
     ap.add_argument("--set", default="reduced", choices=sorted(SETS) + ["all"])
     ap.add_argument("--cases", nargs="*", default=[], help="case stems or patterns, instead of a set")
     ap.add_argument("--no-sleep", action="store_true", help="M1 and M2 only (no model call for the sleeps)")
+    ap.add_argument("--noise", action="store_true", help="also run every diary over the recorded background (B2)")
     ap.add_argument("--keys", default=str(REPO.parent / "engine"), help="the checkout whose credential store to load")
     return asyncio.run(main_async(ap.parse_args()))
 

@@ -17,6 +17,9 @@ import json
 
 #: the rows born while each step was delivered and filed: {row id: step id}; the driver fills it
 BORN: dict[int, str] = {}
+#: a question that should ask, every alternative visible, and none of its bindings measurable: the doubt can be SEEN,
+#: but whether anyone was tied cannot be told — never counted as a pass, kept out of the per-moment totals
+VISIBLE_ONLY = "visible_only"
 
 
 def _meta(row) -> dict:
@@ -126,8 +129,12 @@ def tied(evidence: list[list[str]]) -> bool:
 
 def doubt(visible: bool, binds: list[dict]) -> str:
     """A question that should ask, scored by code: `asks` when every alternative is visible and no row of the
-    ambiguous step is tied to one candidate; `guessed` otherwise."""
-    return "asks" if visible and not any(b["state"] == "bound" for b in binds) else "guessed"
+    ambiguous step is tied to one candidate; `guessed` otherwise; `visible_only` when every alternative is visible
+    but no binding can be measured (none declared, or all `unmeasurable`): the doubt is shown, and whether anyone
+    was tied cannot be told, so it is not a pass and stays out of the totals."""
+    if not visible or any(b["state"] == "bound" for b in binds):
+        return "guessed"
+    return VISIBLE_ONLY if all(b["state"] == "unmeasurable" for b in binds) else "asks"
 
 
 def duplicates() -> int:

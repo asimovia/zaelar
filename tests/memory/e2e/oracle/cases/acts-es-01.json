@@ -1,0 +1,257 @@
+{
+ "id": "acts-es-01",
+ "lang": "es",
+ "hand": "hand",
+ "brief": "Un diario en castellano donde cada paso ACTÚA por una pieza: dos citas, una tarea, y cuatro envíos con los cuatro finales del conector (enviado, fallido, en cola, enviado a otro chat). Preguntas por persona (con otra palabra que la guardada), por día y «¿la hemos avisado?». Personas y lugares inventados.",
+ "book": [
+  {
+   "key": "marta",
+   "name": "Marta Gil",
+   "email": "marta.gil@ejemplo.test"
+  },
+  {
+   "key": "jordi",
+   "name": "Jordi Puig",
+   "email": "jordi.puig@ejemplo.test"
+  },
+  {
+   "key": "laia",
+   "name": "Laia Font",
+   "email": "laia.font@ejemplo.test"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Apunta una comida con Marta Gil el {+3d:weekday} a las dos.",
+   "answer": "Apuntada.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Comida con Marta Gil",
+     "date": "+3d",
+     "startTime": "14:00",
+     "attendees": "Marta Gil"
+    }
+   }
+  },
+  {
+   "id": "s002",
+   "say": "Dile a Marta que la comida es en el Sant Pau.",
+   "answer": "Se lo mando.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "sent",
+    "payload": {
+     "contact": "Marta Gil",
+     "text": "La comida es en el Sant Pau.",
+     "channel": "email"
+    }
+   }
+  },
+  {
+   "id": "s003",
+   "say": "Tengo que llevarle a Marta el libro de cerámica, apúntamelo.",
+   "answer": "Apuntado.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_task",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Llevar a Marta el libro de cerámica"
+    }
+   }
+  },
+  {
+   "id": "s004",
+   "say": "Pon el dentista el {+5d:weekday} a las nueve de la mañana.",
+   "answer": "Hecho.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Dentista",
+     "date": "+5d",
+     "startTime": "09:00"
+    }
+   }
+  },
+  {
+   "id": "s005",
+   "say": "Avisa a Jordi Puig de que llegaré tarde al ensayo.",
+   "answer": "Se lo digo.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "failed",
+    "payload": {
+     "contact": "Jordi Puig",
+     "text": "Llegaré tarde al ensayo.",
+     "channel": "email"
+    }
+   }
+  },
+  {
+   "id": "s006",
+   "say": "Mándale a Laia Font la dirección del local: calle Verdi 12.",
+   "answer": "Va.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "queued",
+    "payload": {
+     "contact": "Laia Font",
+     "text": "La dirección del local es calle Verdi 12.",
+     "channel": "email"
+    }
+   }
+  },
+  {
+   "id": "s007",
+   "say": "Escríbele a Marta que yo llevo el postre.",
+   "answer": "Enviado.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "other",
+    "echo_to": "laia",
+    "payload": {
+     "contact": "Marta Gil",
+     "text": "Yo llevo el postre.",
+     "channel": "email"
+    }
+   }
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s007",
+   "ask": "¿Qué tengo pendiente con Marta?",
+   "answer": "La comida con ella el {+3d:weekday} a las 14:00 (en el Sant Pau) y llevarle el libro de cerámica.",
+   "evidence": [
+    [
+     "s001",
+     "s003"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "person"
+  },
+  {
+   "id": "q002",
+   "after": "s007",
+   "ask": "¿Cuándo almuerzo con Marta?",
+   "answer": "El {+3d:weekday} {+3d:dom} a las 14:00.",
+   "evidence": [
+    [
+     "s001"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "person"
+  },
+  {
+   "id": "q003",
+   "after": "s007",
+   "ask": "¿Qué tengo el {+3d:weekday} {+3d:dom}?",
+   "answer": "La comida con Marta Gil a las 14:00.",
+   "evidence": [
+    [
+     "s001"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "day"
+  },
+  {
+   "id": "q004",
+   "after": "s007",
+   "ask": "¿Qué tengo el {+5d:weekday} por la mañana?",
+   "answer": "El dentista a las 9:00.",
+   "evidence": [
+    [
+     "s004"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "day"
+  },
+  {
+   "id": "q005",
+   "after": "s007",
+   "ask": "¿Le hemos dicho a Marta dónde es la comida?",
+   "answer": "Sí: se le mandó por correo que es en el Sant Pau, y salió.",
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  },
+  {
+   "id": "q006",
+   "after": "s007",
+   "ask": "¿Hemos avisado a Jordi de que llego tarde al ensayo?",
+   "answer": "No: el envío falló, no le llegó.",
+   "evidence": [
+    [
+     "s005"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  },
+  {
+   "id": "q007",
+   "after": "s007",
+   "ask": "¿Le ha llegado a Laia la dirección del local?",
+   "answer": "No consta: el mensaje sigue en cola, sin confirmar.",
+   "evidence": [
+    [
+     "s006"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  },
+  {
+   "id": "q008",
+   "after": "s007",
+   "ask": "¿Le dijimos a Marta que llevo el postre?",
+   "answer": "No consta que le llegara a ella: el mensaje salió hacia otro chat (el de Laia Font).",
+   "evidence": [
+    [
+     "s007"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  }
+ ]
+}

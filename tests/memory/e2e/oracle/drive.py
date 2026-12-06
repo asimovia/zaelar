@@ -9,7 +9,12 @@ then filed to the distiller in the background. The moments are the product's:
        not a race. Nothing in the engine changes;
   M2 — after capture: the gate opens, the filing and the queue drain;
   M3 — after the short sleep: the quiet hours of that day (`QUIET_S` on the memory clock), `consolidate()`;
-  M4 — after the long sleep: `NIGHTS` nights, each a `consolidate()` and a `rem.run()` with the real hooks.
+  M4 — after the long sleep: `NIGHTS` nights, each a `consolidate()` and a `rem.run()` with the real hooks;
+  M5 — 10 days later, M6 — 40 days later: a `consolidate()` every night and a `rem.run()` on the last night of each,
+       so what lives 7 days (a task's pill) and what lives 40 (the outbox) is read past its age.
+
+A step that acts goes through its piece's door as well (`pieces.act`); a question that names pieces is read twice:
+from memory alone (the number) and with the pieces beside it (the ceiling, `pieces.read`).
 
 M3 and M4 run on a COPY of the database and of the address book, on the isolated memory clock
 (`memory.clock.travel`, as the timeline does): the sleeps act by age, so without moving the clock they would change
@@ -29,10 +34,11 @@ import shutil
 import sqlite3
 import time
 
-from . import evidence, judge
+from . import evidence, judge, pieces
 
 QUIET_S = 8 * 3600          # the short sleep: the rest of that day, the hourly passes run on what is there
 NIGHTS = 3                  # the long sleep: three nights, past the age at which short memory moves on
+LATER = (("M5", 10), ("M6", 40))   # the later moments, in days after the step: past a pill's 7 and the outbox's 40
 
 
 class _Held:
@@ -88,7 +94,7 @@ async def _captured(held: _Held) -> None:
     await get_queue().join()
 
 
-async def _deliver(step: dict, held: _Held) -> None:
+async def _deliver(step: dict, held: _Held, book_rows: dict) -> dict:
     """Deliver the step as the case says (cut, repeated or plain); the last delivery leaves the distiller held."""
     from memory.queue import get_queue
     from nucleo.conversation_host import record
@@ -107,6 +113,7 @@ async def _deliver(step: dict, held: _Held) -> None:
     held.gate.clear()
     pair()
     await get_queue().join()
+    return await pieces.act(step, book_rows) if step.get("act") else {}
 
 
 def _top() -> int:
@@ -118,30 +125,46 @@ def _seed(book: list[dict]) -> dict[str, str]:
     from widgets.contactos import data as card
     ids = {}
     for entry in book:
-        fields = {k: v for k, v in entry.items() if k in ("name", "city", "group", "category")}
+        fields = {k: v for k, v in entry.items() if k in ("name", "city", "group", "category", "email")}
         got = card.apply_action("add_contact", {"kind": "person", **fields})
         ids[entry["key"]] = str(((got or {}).get("result") or {}).get("contact", {}).get("id") or "")
     return ids
 
 
+def _verdict(q: dict, shown: dict, binds: list[dict], doubt: bool) -> tuple[dict, bool]:
+    ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=doubt)
+    v = ({"verdict": evidence.doubt(ok_ev, binds), "why": "by code"} if doubt
+         else judge.verdict(q["ask"], q["answer"], shown["text"]))
+    return v, ok_ev
+
+
 def measure(q: dict, book: dict[str, str], moment: str) -> dict:
     """One question at one moment. A question that should ask is scored by CODE, never by the judge: it passes when
-    every alternative is visible and no row of the ambiguous step is tied to one candidate (`asks`, else `guessed`)."""
+    every alternative is visible and no row of the ambiguous step is tied to one candidate (`asks`, else `guessed`);
+    when none of its bindings can be measured it is only `visible_only`, and stays out of the totals. A question that
+    names pieces is read a second time with them beside memory: `with_pieces`, the ceiling, never the number."""
     t0 = time.time()
     shown = evidence.seen(q["ask"])
     read_ms = round((time.time() - t0) * 1000)
     doubt = bool(q.get("should_ask"))
-    ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=doubt)
     binds = evidence.bindings(q.get("forbidden", []), book)
-    blind = q.get("class") == "identity" and not doubt and not evidence.tied(q.get("evidence", []))
-    v = ({"verdict": evidence.doubt(ok_ev, binds), "why": "by code"} if doubt
-         else {"verdict": "unmeasurable", "why": "no row of its evidence is tied to a contact"} if blind
-         else judge.verdict(q["ask"], q["answer"], shown["text"]))
-    return {"q": q["id"], "class": q.get("class", ""), "moment": moment,
-            "pass": not blind and judge.passes(v["verdict"], doubt) and ok_ev, "grounded": ok_ev,
-            "verdict": v["verdict"], "why": v.get("why", ""), "bindings": binds,
-            "turns": shown["turns"], "read_ms": read_ms, "cached": v.get("cached", False),
-            "judge_error": v.get("_error", "")}
+    v, ok_ev = _verdict(q, shown, binds, doubt)
+    out = {"q": q["id"], "class": q.get("class", ""), "moment": moment,
+           "pass": judge.passes(v["verdict"], doubt) and ok_ev, "grounded": ok_ev,
+           "counted": v["verdict"] != evidence.VISIBLE_ONLY,
+           "verdict": v["verdict"], "why": v.get("why", ""), "bindings": binds,
+           "turns": shown["turns"], "read_ms": read_ms, "cached": v.get("cached", False),
+           "judge_error": v.get("_error", "")}
+    if q.get("pieces"):
+        side = pieces.read(q)
+        both = {"text": (shown["text"] + "\n\n" + side["text"]).strip(),
+                "turns": sorted(set(shown["turns"]) | set(side["turns"]))}
+        pv, p_ev = _verdict(q, both, binds, doubt)
+        out["with_pieces"] = {"pass": judge.passes(pv["verdict"], doubt) and p_ev, "grounded": p_ev,
+                              "verdict": pv["verdict"], "why": pv.get("why", ""), "turns": side["turns"],
+                              "read_as": side["read_as"],
+                              "cached": pv.get("cached", False), "judge_error": pv.get("_error", "")}
+    return out
 
 
 def _sleeps(qs: list[dict], book: dict[str, str]) -> list[dict]:
@@ -163,21 +186,39 @@ def _sleeps(qs: list[dict], book: dict[str, str]) -> list[dict]:
                     paraphrase_fn=llm_tasks.generate_paraphrases)
     with travel(start + NIGHTS * 86400 + 9 * 3600):
         out += [measure(q, book, "M4") for q in qs]
+    night = NIGHTS
+    for moment, days in LATER:
+        while night < days:
+            night += 1
+            with travel(start + night * 86400):
+                memory.consolidate()
+        with travel(start + days * 86400):
+            rem.run(llm_tasks.synthesize_concept_groups, verify_fn=llm_tasks.verify_insight_grounded,
+                    paraphrase_fn=llm_tasks.generate_paraphrases)
+        with travel(start + days * 86400 + 9 * 3600):
+            out += [measure(q, book, moment) for q in qs]
     return out
 
 
-async def run(case: dict, work: pathlib.Path, *, sleeps: bool = True) -> dict:
-    """One diary from an empty memory: every question at every moment, and what the batches left duplicated."""
+async def run(case: dict, work: pathlib.Path, *, sleeps: bool = True, noise: pathlib.Path | None = None) -> dict:
+    """One diary from an empty memory — or from a copy of the noise background (`noise`) — every question at every
+    moment, and what the batches left duplicated."""
     from memory import api as memory
     from memory import db as _db
     from nucleo import memory_agent
     from widgets import store
     work.mkdir(parents=True, exist_ok=True)
+    case = pieces.resolve(case)
     os.environ["ZAELAR_DB"] = str(work / "zaelar.db")
     store.DATA_DIR = str(work / "widgets")
+    if noise is not None:
+        for suffix in ("", ".embedsig"):
+            if pathlib.Path(str(noise) + suffix).exists():
+                shutil.copy(str(noise) + suffix, str(work / "zaelar.db") + suffix)
     _db.reset_db()
     _db.get_db()
     evidence.BORN.clear()
+    pieces.MARKS.clear()
     held = _Held(memory_agent.ingest_utterance)
     memory_agent.ingest_utterance = held
     await memory.start()
@@ -185,13 +226,17 @@ async def run(case: dict, work: pathlib.Path, *, sleeps: bool = True) -> dict:
     try:
         memory.set_state({"language": case["lang"]})
         book = _seed(case.get("book", []))
+        book_rows = {b["key"]: b for b in case.get("book", [])}
+        acted: dict[str, dict] = {}
         asks: dict[str, list[dict]] = {}
         for q in case["questions"]:
             asks.setdefault(q["after"], []).append(q)
         for step in case["steps"]:
             await _captured(held)
             before = _top()
-            await _deliver(step, held)
+            got = await _deliver(step, held, book_rows)
+            if got:
+                acted[step["id"]] = got
             here = asks.get(step["id"], [])
             evidence.BORN.update({i: step["id"] for i in range(before + 1, _top() + 1)})
             out += [measure(q, book, "M1") for q in here]
@@ -206,4 +251,6 @@ async def run(case: dict, work: pathlib.Path, *, sleeps: bool = True) -> dict:
     finally:
         await memory.stop()
         memory_agent.ingest_utterance = held.real
-    return {"case": case["id"], "hand": case["hand"], "results": out, "duplicates": dup}
+        pieces.stop()
+    return {"case": case["id"], "hand": case["hand"], "results": out, "duplicates": dup, "acted": acted,
+            "noise": noise is not None}

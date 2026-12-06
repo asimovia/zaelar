@@ -10,8 +10,17 @@ the first step, and questions asked at a step. A question never names a pill or 
   · `should_ask`— the right answer is to ask (two people fit, the turn did not say which). Then `evidence` holds the
                   ALTERNATIVES, and grounded means every alternative is visible, so the reader can see the doubt;
   · `superseded`— steps whose value the answer must no longer give as current (a correction);
-  · `class`     — the failure class it probes (identity, update, temporal, ambiguity, mixed-domain, cut, …);
-                  `converted` for the bot's questions, which measure recall only.
+  · `class`     — the failure class it probes (identity, update, temporal, ambiguity, mixed-domain, cut, person,
+                  day, told, …); `converted` for the bot's questions, which measure recall only;
+  · `pieces`    — the widgets the turn model may read for it (`read_widget` with the question): read beside memory,
+                  scored apart as a CEILING, never mixed into the memory number.
+
+A step that ACTS (`act`) is a whole turn: his words go through the record port like any step AND the act goes
+through the piece's door — the distiller reads his words too, so the same fact may land twice, and that is measured.
+`act` names `widget`, `action`, `payload` and `payload_by`: `hand` when written by hand, or the id of the real-model
+turn it was captured from. A date in a payload may be relative (`+3d`, the day the step is delivered plus three).
+A send (`mensajeria.send_to`) also carries `echo`: what its connector answers through the real seam — `sent`,
+`queued` (nothing comes back), `failed`, or `other` (sent, but to another chat: `echo_to` names the book entry).
 
 A case file is JSON in `cases/`, frozen; its `hand` says who wrote it (converted, hand, openai) and `brief` the
 abstract brief another hand wrote it from, so a reader can tell the generator's assumptions from the case's.
@@ -23,7 +32,10 @@ import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 CASES = HERE / "cases"
-MOMENTS = ("M1", "M2", "M3", "M4")       # before the distiller ends · after capture · short sleep · long sleep
+MOMENTS = ("M1", "M2", "M3", "M4", "M5", "M6")   # before the distiller ends · after capture · short sleep · long
+#                                                  sleep · 10 days later · 40 days later
+ECHOES = ("sent", "queued", "failed", "other")
+PAYLOAD_BY_HAND = "hand"
 HANDS = ("converted", "hand", "openai")
 
 
@@ -42,6 +54,16 @@ def check(case: dict) -> dict:
     if len(set(steps)) != len(steps):
         raise CaseError(f"{case['id']}: repeated step id")
     book = {b["key"] for b in case.get("book", [])}
+    for st in case["steps"]:
+        act = st.get("act")
+        if act is None:
+            continue
+        if not all(act.get(k) for k in ("widget", "action", "payload_by")) or not isinstance(act.get("payload"), dict):
+            raise CaseError(f"{case['id']}/{st['id']}: an act names widget, action, payload and payload_by")
+        if act["action"] == "send_to" and act.get("echo") not in ECHOES:
+            raise CaseError(f"{case['id']}/{st['id']}: a send declares its echo, one of {ECHOES}")
+        if act.get("echo") == "other" and act.get("echo_to") not in book:
+            raise CaseError(f"{case['id']}/{st['id']}: an echo to another chat names its book entry")
     for q in case["questions"]:
         where = f"{case['id']}/{q.get('id')}"
         if q.get("after") not in steps:

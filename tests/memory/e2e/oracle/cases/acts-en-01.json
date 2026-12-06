@@ -1,0 +1,257 @@
+{
+ "id": "acts-en-01",
+ "lang": "en",
+ "hand": "hand",
+ "brief": "An English diary where every step ACTS through a piece: two appointments, a task, and four sends with the connector's four endings (sent, failed, queued, sent to another chat). Questions by person (in another word than the stored one), by day, and «did we tell her?». Invented people and places.",
+ "book": [
+  {
+   "key": "hannah",
+   "name": "Hannah Wells",
+   "email": "hannah.wells@example.test"
+  },
+  {
+   "key": "leo",
+   "name": "Leo Park",
+   "email": "leo.park@example.test"
+  },
+  {
+   "key": "nora",
+   "name": "Nora Diaz",
+   "email": "nora.diaz@example.test"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s001",
+   "say": "Put lunch with Hannah Wells on {+3d:weekday} at two.",
+   "answer": "Added.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Lunch with Hannah Wells",
+     "date": "+3d",
+     "startTime": "14:00",
+     "attendees": "Hannah Wells"
+    }
+   }
+  },
+  {
+   "id": "s002",
+   "say": "Tell Hannah the lunch is at the Rosewood.",
+   "answer": "Sending it.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "sent",
+    "payload": {
+     "contact": "Hannah Wells",
+     "text": "Lunch is at the Rosewood.",
+     "channel": "email"
+    }
+   }
+  },
+  {
+   "id": "s003",
+   "say": "I need to bring Hannah the pottery book, add that.",
+   "answer": "Added.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_task",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Bring Hannah the pottery book"
+    }
+   }
+  },
+  {
+   "id": "s004",
+   "say": "Book the dentist on {+5d:weekday} at nine in the morning.",
+   "answer": "Done.",
+   "act": {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "payload_by": "hand",
+    "payload": {
+     "title": "Dentist",
+     "date": "+5d",
+     "startTime": "09:00"
+    }
+   }
+  },
+  {
+   "id": "s005",
+   "say": "Let Leo Park know I'll be late to rehearsal.",
+   "answer": "I'll tell him.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "failed",
+    "payload": {
+     "contact": "Leo Park",
+     "text": "I'll be late to rehearsal.",
+     "channel": "email"
+    }
+   }
+  },
+  {
+   "id": "s006",
+   "say": "Send Nora Diaz the venue address: 12 Verdi Street.",
+   "answer": "On it.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "queued",
+    "payload": {
+     "contact": "Nora Diaz",
+     "text": "The venue is at 12 Verdi Street.",
+     "channel": "email"
+    }
+   }
+  },
+  {
+   "id": "s007",
+   "say": "Write to Hannah that I'm bringing dessert.",
+   "answer": "Sent.",
+   "act": {
+    "widget": "mensajeria",
+    "action": "send_to",
+    "payload_by": "hand",
+    "echo": "other",
+    "echo_to": "nora",
+    "payload": {
+     "contact": "Hannah Wells",
+     "text": "I'm bringing dessert.",
+     "channel": "email"
+    }
+   }
+  }
+ ],
+ "questions": [
+  {
+   "id": "q001",
+   "after": "s007",
+   "ask": "What do I have going on with Hannah?",
+   "answer": "Lunch with her on {+3d:weekday} at 14:00 (at the Rosewood), and bringing her the pottery book.",
+   "evidence": [
+    [
+     "s001",
+     "s003"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "person"
+  },
+  {
+   "id": "q002",
+   "after": "s007",
+   "ask": "When am I eating with Hannah?",
+   "answer": "On {+3d:weekday} the {+3d:dom} at 14:00.",
+   "evidence": [
+    [
+     "s001"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "person"
+  },
+  {
+   "id": "q003",
+   "after": "s007",
+   "ask": "What do I have on {+3d:weekday} the {+3d:dom}?",
+   "answer": "Lunch with Hannah Wells at 14:00.",
+   "evidence": [
+    [
+     "s001"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "day"
+  },
+  {
+   "id": "q004",
+   "after": "s007",
+   "ask": "What's on {+5d:weekday} morning?",
+   "answer": "The dentist at 9:00.",
+   "evidence": [
+    [
+     "s004"
+    ]
+   ],
+   "pieces": [
+    "agenda"
+   ],
+   "class": "day"
+  },
+  {
+   "id": "q005",
+   "after": "s007",
+   "ask": "Did we tell Hannah where lunch is?",
+   "answer": "Yes: an email saying it is at the Rosewood went out.",
+   "evidence": [
+    [
+     "s002"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  },
+  {
+   "id": "q006",
+   "after": "s007",
+   "ask": "Did we let Leo know I'll be late to rehearsal?",
+   "answer": "No: the send failed, it did not reach him.",
+   "evidence": [
+    [
+     "s005"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  },
+  {
+   "id": "q007",
+   "after": "s007",
+   "ask": "Has Nora got the venue address?",
+   "answer": "Not confirmed: the message is still queued.",
+   "evidence": [
+    [
+     "s006"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  },
+  {
+   "id": "q008",
+   "after": "s007",
+   "ask": "Did we tell Hannah I'm bringing dessert?",
+   "answer": "Not confirmed to her: the message went out to another chat (Nora Diaz's).",
+   "evidence": [
+    [
+     "s007"
+    ]
+   ],
+   "pieces": [
+    "mensajeria"
+   ],
+   "class": "told"
+  }
+ ]
+}
