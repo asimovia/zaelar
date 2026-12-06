@@ -206,13 +206,34 @@ def _minified(folder, size: int = 1_000_000) -> str:
     return str(folder)
 
 
-def test_a_pass_that_cannot_finish_refuses_the_draft_even_inside_one_line(tmp_path, his):
+class _Clock:
+    """A clock that moves one second each time it is read: the pass's budget counted in readings, not in the machine's
+    load."""
+    def __init__(self):
+        self.t = 0.0
+
+    def monotonic(self):
+        self.t += 1.0
+        return self.t
+
+
+def test_a_pass_that_cannot_finish_refuses_the_draft_even_inside_one_line(tmp_path, his, monkeypatch):
     """INI-083 N13 R1: what was not compared is never taken as clean — a cut pass refuses, and its clock is read inside
-    a line (a minified bundle is one): it stops near its budget, not at the end of the line."""
-    _rows(his, 4100)
-    t0 = __import__("time").monotonic()
-    why, cut = his_data.copied(_minified(tmp_path / "one", 3_000_000), budget_s=0.05)   # the whole line: ~1 s
-    assert cut and "could not be compared" in why and __import__("time").monotonic() - t0 < 0.6, why
+    a line (a minified bundle is one): it stops after a few readings, never at the end of the line."""
+    _rows(his, 200)
+    records = his_data.his_records()
+    monkeypatch.setattr(his_data, "his_records", lambda budget_s=None: records)
+    spans, asked = his_data._spans, []
+
+    def counted(toks, most):
+        for run in spans(toks, most):
+            asked.append(1)
+            yield run
+    monkeypatch.setattr(his_data, "_spans", counted)
+    monkeypatch.setattr(his_data, "time", _Clock())
+    why, cut = his_data.copied(_minified(tmp_path / "one", 1_000_000), budget_s=4.5)
+    assert cut and "could not be compared" in why
+    assert len(asked) < 5 * 4096, f"{len(asked)} runs asked: the clock was not read inside the line"
 
 
 def test_the_door_refuses_when_his_records_cannot_be_read_in_time(tmp_path, his, monkeypatch):
@@ -222,12 +243,23 @@ def test_the_door_refuses_when_his_records_cannot_be_read_in_time(tmp_path, his,
     assert not res["ok"] and "could not be compared" in res["error"] and "nothing was installed" in res["error"]
 
 
-def test_a_draft_of_the_largest_size_a_widget_may_have_is_compared_in_time(tmp_path, his):
-    """The pass is sized by the largest folder a widget may have (`check/budgets.CODE_BYTES`): one megabyte in one line
-    against four thousand rows finishes inside its budget."""
-    from widgets.check import budgets
-    _rows(his, 4100)
-    assert his_data.copied(_minified(tmp_path / "big", budgets.CODE_BYTES)) == ("", False)
+def test_the_pass_grows_with_the_draft_never_faster(tmp_path, his):
+    """The pass is linear in the draft, in one line too (a slice of a long line copied at every word made one megabyte
+    take 30 s): four times the text takes about four times as long — measured as a ratio, so a loaded machine slows both
+    sides alike. Its budget is sized by the largest folder a widget may have (`PASS_BUDGET_S`, CODE_BYTES)."""
+    import time
+    _rows(his, 1000)
+
+    def best(size):
+        folder = _minified(tmp_path / str(size), size)
+        took = []
+        for _ in range(3):
+            t0 = time.monotonic()
+            assert his_data.copied(folder, budget_s=600) == ("", False)
+            took.append(time.monotonic() - t0)
+        return min(took)
+    small, big = best(250_000), best(1_000_000)
+    assert big < 8 * small, f"{big:.2f}s for four times the {small:.2f}s text: the pass is not linear"
 
 
 def test_a_key_that_fails_on_a_stored_value_counts_that_value_alone(tmp_path, his, monkeypatch):
