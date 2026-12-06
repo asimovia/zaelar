@@ -173,3 +173,19 @@ def test_an_address_that_is_a_city_of_his_rows_names_no_one(tmp_path, his, monke
     his["contacts"].extend(rows)
     assert install.copied(_widget(tmp_path, _COPY % f"weather in {city}", []))[0] == ""
     assert install.copied(_widget(tmp_path / "street", _COPY % street, []))[0].startswith("data.py:")
+
+
+@pytest.mark.parametrize("field, stored, written", [
+    ("address", "Plaza de Olavide", "plaza de Olavide, Madrid"),        # case, and more after it
+    ("address", "Calle de la Peña 3", "CALLE  DE LA PENA 3"),            # case, spacing, an accent dropped
+    ("address", "12 Elm Street", "12 elm   street, apt 4"),
+    ("phones", "+34 600 111 222", "call 600111222 today"),               # a phone in another format
+    ("phones", "+34600111222", "tel: 600 11 12 22"),
+])
+def test_a_value_copied_in_another_form_is_the_same_value(tmp_path, his, field, stored, written):
+    """INI-083 N13: the door compares by the forms a value compares by — its owner's key (`identifying`) and the folded
+    text — never the spelling it is stored with (pass 3: «plaza de Olavide, Madrid» passed against «Plaza de…»)."""
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz",
+                            **({"phones": [{"value": stored}]} if field == "phones" else {"address": stored})})
+    assert install.copied(_widget(tmp_path, _COPY % written, []))[0].startswith("data.py:"), (stored, written)
+    assert install.copied(_widget(tmp_path / "other", _COPY % "plaza mayor 9, call 600999888", []))[0] == ""

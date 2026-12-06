@@ -2387,3 +2387,4 @@ _TOTAL_MAX += 69   # measured
 _PACKAGE_CEILINGS["nucleo/cli"] += 6       # INI-083 F1: a worker's question declares the requirement it decides (`ask --decides`), takes the declared yes/no and records his no
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # same: the row's record keeps what each answered question decides and a declared no (`asker.keep`)
 _TOTAL_MAX += 24   # INI-083 F1 + A1, measured: the above, the door matching the requirement by identity (`acceptance.unfit`), and contactos keying an address that is one of his rows' cities as naming no one (`keys._cities`)
+_TOTAL_MAX += 92   # INI-083 N13, measured: the copy door compares by the forms a value compares by — the owner's key asked about every run of the draft's words, and the folded text (`access.fold`) — looked up by run instead of one alternation of every value (6 s -> 0.26 s on 4,100 rows); a hook resolved once for a scan (`hooks.resolved`)
