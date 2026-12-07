@@ -128,11 +128,12 @@ def test_at_its_time_it_takes_its_own_draft_and_never_the_one_he_is_writing(card
     from widgets.messages import drafts
     send = {"chat": dict(CHAT), "box_key": "c:telegram:777", "text": "feliz cumple, Rowan", "files": []}
     act = lambda a, p: c.post("/widgets/mensajeria/action", json={"action": a, "payload": p}).json()
-    act("draft", {"chat": dict(CHAT), "text": "lo que escribo mañana"})
+    act("open", dict(CHAT))                      # his tap on the chat, then the box writes into the open one
+    act("draft", {"text": "lo que escribo mañana"})
     assert act("send_draft", {**send, "ref": "cA"}).get("ok")
     key = drafts.key({"platform": "telegram", "chatId": "777"})
     assert (msgs.load_db().get("drafts") or {}).get(key, {}).get("text") == "lo que escribo mañana"
-    act("draft", {"chat": dict(CHAT), "text": "feliz cumple, Rowan"})
+    act("draft", {"text": "feliz cumple, Rowan"})
     assert act("send_draft", {**send, "ref": "cB"}).get("ok")
     assert key not in (msgs.load_db().get("drafts") or {}), "the draft that left stayed behind"
 
@@ -201,3 +202,54 @@ def test_no_other_road_writes_his_hand():
                if ".venv" not in p.parts and "tests" not in p.parts
                and re.search(r"verdict\s*=\s*[\"']hand[\"']", p.read_text(encoding="utf-8", errors="ignore"))]
     assert writers == ["widgets/server_api.py"], writers
+
+
+@pytest.fixture
+def real_door(monkeypatch):
+    """At its time the held act crosses the REAL exit door and the REAL model door (`brain_action`); only the card's
+    outbound send is replaced, so nothing leaves this machine."""
+    sent = []
+    from widgets.mensajeria import card_send
+    monkeypatch.setattr(card_send, "send", lambda p: sent.append(dict(p)) or {"ok": True, "queued": True})
+    from nucleo.request import consent_ask, send_receipt
+    monkeypatch.setattr(consent_ask, "recount", lambda *a, **k: None)
+    monkeypatch.setattr(send_receipt, "follow_soon", lambda *a, **k: None)
+    return sent
+
+
+def test_at_its_time_his_tap_crosses_the_real_doors_with_its_screen_keys(card, real_door):
+    """His hand wrote the call (`approved: hand`, written only by the screen's route): the model's doors do not refuse
+    the keys only his screen writes on THAT call (#650 R1 — they refused every screen-scheduled send as `field_unknown`)."""
+    c, _msgs = card
+    uid = _tap(c, _tomorrow_nine(1)[0])["result"]["task"]
+    res = asyncio.run(later.fire(uid))
+    assert res.get("ok") and not res.get("needs_you"), res
+    assert [p.get("text") for p in real_door] == ["feliz cumple, Rowan"], real_door
+
+
+def test_a_worker_call_with_a_screen_key_is_still_refused_at_the_real_door(card, real_door):
+    """The inverse: a call his hand did not write (a worker's) carrying `text` on `send_draft` is refused."""
+    from nucleo.workers import exit_gate
+    rec = type("R", (), {"task_id": "t-w", "uid": "t-w"})()
+    ex = exit_gate.gate(rec, {"widget_id": "mensajeria", "action": "send_draft",
+                              "payload": {"chat": dict(CHAT), "text": "hola", "box_key": "c:telegram:777", "ref": "cW"}})
+    assert ex.refused and "field_unknown" in ex.refused and not real_door, ex.refused
+
+
+def test_his_yes_after_needs_you_crosses_the_real_doors_with_its_screen_keys(card, real_door):
+    """Too late, it needs him; his yes runs the held act through the ANSWER door (`worker_api_answer.answer` →
+    `_run_retained(e, _record_for(e))`), not `fire`. The provenance is read where every caller meets (#650 R1b): the
+    call his hand wrote keeps its screen keys there too, so his yes is never refused `field_unknown`."""
+    from nucleo.circuit import later_fire
+    from nucleo.cli.worker_api_asks import _artefact, _record_for
+    from nucleo.cli.worker_api_retained import _run_retained
+    c, _msgs = card
+    uid = _tap(c, _tomorrow_nine(1)[0])["result"]["task"]
+    at = float(ledger.store().task_get(uid)["due_at"])
+    res = asyncio.run(later_fire.fire(uid, now=at + later.LATE_S + 60))
+    assert res.get("needs_you") and not real_door, res
+    e = dict(_artefact(uid))
+    assert (e.get("retained") or {}).get("action") and not e.get(later.SLOT), "the answer door's entry, as it keeps it"
+    got = asyncio.run(_run_retained({**e, "answer": "sí"}, _record_for(e)))
+    assert got.get("ok") is not False, got
+    assert [p.get("text") for p in real_door] == ["feliz cumple, Rowan"], real_door

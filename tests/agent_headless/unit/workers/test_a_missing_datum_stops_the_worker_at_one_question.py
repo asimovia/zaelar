@@ -166,9 +166,9 @@ def test_his_yes_that_runs_the_retained_act_clears_the_hold(rec):
     assert out["ok"] and not rec.missing_datum
     import inspect
 
-    from nucleo.cli import worker_api_answer
-    assert "missing_datum.after(" in inspect.getsource(worker_api_answer._run_retained), \
-        "the one place a retained act runs on his yes (`answer` and `confirm_send` both call it)"
+    from nucleo.cli import worker_api_answer, worker_api_retained
+    assert "missing_datum.after(" in inspect.getsource(worker_api_retained._run_held), \
+        "the one place a retained act runs on his yes (`answer` and `confirm_send` both call it, via `_run_retained`)"
     assert "_run_retained(" in inspect.getsource(worker_api_answer._answer)
 
 

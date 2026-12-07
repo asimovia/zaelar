@@ -68,7 +68,7 @@ async def fire(uid: str, now: float | None = None) -> dict:
     from nucleo.cli.worker_api_retained import _run_retained
     entry = {"uid": uid, "task_id": uid, "retained": retained, "answer": "",
              _l.SLOT: {"approved": art.get("approved"), "payload": retained.get("payload")}}
-    res = await _run_retained(entry, record(uid))
+    res = await _run_retained(entry, record(uid))            # its provenance is read there, for every caller
     if isinstance(res, dict) and res.get("outcome") == "already":     # nothing left to do: it already is so
         circuit.settle(row=uid, state="done", outcome=str(row.get("title") or ""))
         return res

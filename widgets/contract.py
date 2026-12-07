@@ -399,7 +399,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
     pl, spec = (payload if isinstance(payload, dict) else {}), (spec if isinstance(spec, dict) else {})
     declared = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
     irreversible = is_destructive(spec, action) or spec.get("always_leaves") is True or spec.get("fans_out") is True
-    known = set(declared) | {a for k in declared for a in _ALIASES.get(k, ())} | _ENGINE_KEYS
+    known = set(declared) | {a for k in declared for a in _ALIASES.get(k, ())} | _ENGINE_KEYS \
+        | field_types.screen_keys(spec)      # its screen's own keys pass the funnel; the model's doors refuse them
     extra = sorted(str(k) for k in pl if not str(k).startswith("_") and k not in known)
     if (bad := field_types.unknown_value(widget_id, action, payload)):
         error, (field, values) = VALUE_UNKNOWN, bad
@@ -497,7 +498,8 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     and the widget's own dry reading, when its data module declares one (`would_refuse(action, payload)`: what the
     act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds."""
     from . import field_types
-    refusal = guard(widget_id, action, payload) or field_types.model_form(widget_id, action, payload)   # a model's
+    refusal = guard(widget_id, action, payload) or field_types.screen_key(widget_id, action, payload) \
+        or field_types.model_form(widget_id, action, payload)   # a model's
     if refusal:
         return refusal
     try:

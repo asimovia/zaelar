@@ -28,7 +28,6 @@ day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueve
 """
 from __future__ import annotations
 
-import re
 
 from loguru import logger
 
@@ -114,23 +113,40 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
 
 #: The weekday codes a day field carries, Monday first (`date.weekday()`): a format, like the date beside it.
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-_CODED = re.compile(r"^\s*(mon|tue|wed|thu|fri|sat|sun)\s+(\d{4}-\d{2}-\d{2})(\s+\d{1,2}:\d{2})?\s*$", re.I)
+
+
+def _date(s: str):
+    """The day a `YYYY-MM-DD` names, or None (another shape, or no day: a 31st of June)."""
+    import datetime as _dt
+    day = None
+    try:
+        day = _dt.date.fromisoformat(s) if isinstance(s, str) and len(s) == 10 else None
+    except ValueError:
+        day = None             # the parser's answer «no day», not a failure
+    return day
+
+
+def _hour(s: str) -> bool:
+    import datetime as _dt
+    ok = False
+    try:
+        ok = len(s) <= 5 and bool(_dt.time.fromisoformat(s.zfill(5)))
+    except ValueError:
+        ok = False             # the parser's answer «no hour», not a failure
+    return ok
 
 
 def coded_day(value) -> tuple[str, str, str] | None:
     """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
-    m = _CODED.match(str(value or "")) if isinstance(value, str) else None
-    return (m.group(1).lower(), m.group(2), m.group(3) or "") if m else None
+    t = value.split() if isinstance(value, str) else []
+    ok = len(t) in (2, 3) and t[0].lower() in WEEKDAYS and _date(t[1]) and (len(t) == 2 or _hour(t[2]))
+    return (t[0].lower(), t[1], " " + t[2] if len(t) == 3 else "") if ok else None
 
 
 def _weekday_of(iso: str) -> str:
     """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
-    import calendar
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(iso or "")):
-        return ""
-    y, m, d = (int(p) for p in iso.split("-"))
-    real = 1 <= y and 1 <= m <= 12 and 1 <= d <= calendar.monthrange(y, m)[1]
-    return WEEKDAYS[calendar.weekday(y, m, d)] if real else ""
+    d = _date(iso)
+    return WEEKDAYS[d.weekday()] if d else ""
 
 
 #: How a day field is written, said ONCE where every model that fills one reads its days (`days`): the form travels
@@ -249,3 +265,57 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
             "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
                       f"about it. Nothing was done."}
+
+
+#: an act's keys that only its card's own SCREEN writes (`"screen_only": ["box_key", …]` beside `payload`): never in
+#: `payload`, so never offered to a model (`brief._payload_keys`, a refusal's declared payload); accepted by the funnel
+#: every caller shares (`contract.undeclared` counts them), refused at the doors a model writes through (`screen_key`)
+SCREEN_ONLY = "screen_only"
+
+
+def screen_keys(spec) -> frozenset:
+    """The keys an action spec declares as its screen's own (empty when none)."""
+    keys = spec.get(SCREEN_ONLY) if isinstance(spec, dict) else None
+    return frozenset(str(k) for k in keys) if isinstance(keys, list) else frozenset()
+
+
+#: set only while a call HIS HAND wrote runs — a task for later whose provenance is `hand` (written only by the screen's
+#: own route, kept on the task: `circuit.later`), fired at its time: on that call the screen's own keys are his
+_HIS_HAND = __import__("contextvars").ContextVar("zaelar_his_hand", default=False)
+
+
+def his_hand():
+    """`with field_types.his_hand(): …` — the held call that runs inside is the one his hand wrote."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def _cm():
+        token = _HIS_HAND.set(True)
+        try:
+            yield
+        finally:
+            _HIS_HAND.reset(token)
+    return _cm()
+
+
+def screen_key(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call that carries a key only the card's screen writes, or None — the `model_form`
+    split: read at the model's doors (`brain_action`, `contract.would_refuse`), never in `_dispatch`. Silent: the
+    caller calls again with what the act offers; nothing is said to him."""
+    if _HIS_HAND.get():                  # the call his hand wrote: its screen keys are his (never a model's)
+        return None
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from widgets import runtime
+        spec = ((runtime.get(wid.split("::", 1)[0]) or {}).get("actions") or {}).get(act) or {}
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        logger.debug(f"field_types.screen_key unreadable for {wid}:{act} ({e!r})")
+        return None
+    hit = sorted(k for k in (payload if isinstance(payload, dict) else {}) if k in screen_keys(spec))
+    if not hit:
+        return None
+    from .contract import FIELD_UNKNOWN
+    takes = ", ".join(spec.get("payload") or {}) if isinstance(spec.get("payload"), dict) else ""
+    return {"ok": False, "error": FIELD_UNKNOWN, "field": hit[0], "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: «{', '.join(hit)}» is written by the card's own screen only — it takes "
+                      f"{{{takes}}}; say nothing to him about it. Nothing was done."}

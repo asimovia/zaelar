@@ -2599,7 +2599,23 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 8   # measured (+3: a withdrawn end state
 # limit (an owner that broke halfway reads as refused) is written where it is decided (`data_ops`).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
 _PACKAGE_CEILINGS["nucleo/acts"] += 1   # measured
+# INI-083 #649 R1 — a key only a card's own screen writes is declared once (`screen_only`) and read by one mechanism
+# (`field_types.screen_keys`, `screen_key`): never offered, refused at the model's doors, accepted by the funnel.
+_PACKAGE_CEILINGS["widgets"] += 35   # measured
+_TOTAL_MAX += 3   # measured (the manifest's per-key sentences went)
+# …and a refusal at the model's door is the same `action_refused` event as at the funnel (`server_api._refused`)
+_PACKAGE_CEILINGS["widgets"] += 6   # measured
+_TOTAL_MAX += 6   # measured
+# #650 R1 (Advisor): the call HIS HAND wrote keeps its screen keys at the model's door — provenance `hand` read from
+# the task at its time (`later_fire.fire`) into `field_types.his_hand()`, which `screen_key` reads. +2: #571's coded-day
+# FORMAT is read by plain parsing instead of two regexes, so the regex ratchet stays at its ceiling (722).
+_PACKAGE_CEILINGS["widgets"] += 37   # measured (+14 R1b: the coded day read by `date.fromisoformat`, Advisor)
+# #650 R1b: the provenance is read where every caller of a held act meets (`worker_api_retained._run_retained`):
+# its time, his yes at the answer door, `confirm_send`.
+_PACKAGE_CEILINGS["nucleo/cli"] += 13   # measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 3   # measured
+_TOTAL_MAX += 94   # measured on main a95b548ce: #650 (R1, R1b) +82, and +12 that #655 left undeclared (main was 12 over)
 # INI-083 #651 (Advisor, option C): the form of a day field travels with the one DAYS list (`field_types.DAY_FORM`,
 # `days`), so the manager's first dated call carries it; the worker's own copy went. `when`↔`at` twins (`contract`).
 _PACKAGE_CEILINGS["widgets"] += 7   # measured
-_TOTAL_MAX += 7   # measured (#651 alone; main's +12 of #655 is declared in #650)
+_TOTAL_MAX += 7   # measured
