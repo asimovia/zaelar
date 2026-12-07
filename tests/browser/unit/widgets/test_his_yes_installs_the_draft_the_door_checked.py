@@ -7,8 +7,10 @@ refused without a question; a green one that reads his data asks once; his yes (
 that revision with that report without checking again; a draft changed after its check is checked and asked again.
 
 Varied: install straight away and check-then-install; a red and a green draft; a draft edited between the question and
-the yes; a check past its window; no row at all (it asks); a widget that reads nothing of his (no question at all). Disarm: drop the green-check gate in
-`worker_policy._install_asks` → the question comes before the check (red).
+the yes; a check past its window; no row at all (it asks); a widget that reads nothing of his (no question at all); a
+green draft that carries his data (pass 4: two yeses spent before the copy door refused) — refused, never asked, on
+both paths. Disarms: drop the green-check gate in `worker_policy._install_asks` → the question comes before the check
+(red); `install.refusal` without the draft's part (`drafted`) → he is asked about a draft the door then refuses (red).
 """
 from __future__ import annotations
 
@@ -109,3 +111,18 @@ def test_with_no_row_to_read_a_check_from_the_install_asks(task, asks):
     """M2: no row, no kept check — the policy asks rather than letting the install through unasked."""
     folder = _act(task, verb="draft", id=WID)["result"]["folder"]
     assert worker_policy._install_asks({"verb": "install", "folder": folder}, None)["reads"] == ["contacts.read"]
+
+
+@pytest.mark.parametrize("first", ["install", "check"])
+def test_a_green_draft_that_carries_his_data_is_refused_before_he_is_asked(task, asks, first, monkeypatch):
+    """INI-083 N3-rest: the copy door is part of the verdict that decides whether he is asked (`install.refusal`)."""
+    copy = "data.py:3 carries his data from contactos: a widget shows his data by reading it — nothing was installed"
+    monkeypatch.setattr("widgets.his_data.copied", lambda folder, budget_s=None: (copy, False))
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    if first == "check":
+        assert _act(task, verb="check", folder=folder)["ok"] is True
+    for _ in range(2):
+        res = _act(task, verb="install", folder=folder)
+        assert res.get("ok") is False and "carries his data" in res["error"], res
+    assert asks["asked"] == [] and paths.dir_for(WID) is None

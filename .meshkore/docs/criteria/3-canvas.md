@@ -217,7 +217,9 @@ One section of the standing rules of the engine. How to read and change a line: 
 - **CRIT-K67 · What is installed never goes down, and that is part of the door's verdict before his yes.** A
  criterion met in the widget he has that a draft drops or no longer meets refuses the draft in the install door's ONE
  verdict (`install.refusal`), read before he is asked (`checked_green`, the moment before the question) and again under
- the lock: he is never asked about a draft the door would refuse. Only his yes to a question of this row that declares
+ the lock: he is never asked about a draft the door would refuse. That verdict is the WHOLE door — what the draft
+says it was asked (`acceptance.unfit`) and his data copied into it (`his_data.copied`), then the check — so no yes of
+his is spent before a later part refuses (INI-083 N3-rest). Only his yes to a question of this row that declares
  the criterion (`ask --decides <its id>`, not declined, the row's record) retires it (`acceptance.retired`); nothing
  else does. — since 2026-12-07 (INI-083 N3) · nodes 4.1 · `widgets/install.py`, `widgets/acceptance.py`,
  `nucleo/cli/worker_api_widget.py`.
