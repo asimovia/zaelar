@@ -328,7 +328,7 @@ def _say_now(e: dict, missing: str, *, fact: str = "", verdict: str = "unmet") -
             # Not `missing`: it names fields («youtube.videoId»), and demo pass 71 said «the YouTube video ID is still
             # set the way it was» to the operator. He needs what he asked for and that it did not happen.
             line = await _sd.line(goal, fact or "Lo que pidió no ha quedado hecho: la pantalla no lo muestra.",
-                                  ok=verdict == "met", verdict=verdict)
+                                  ok=verdict == "met", verdict=verdict, row=str(e.get("row") or ""))
             if line:
                 row = str(e.get("row") or "")
                 await notices.notify("circuito", line, task_id=row, key="" if row else f"circuit:{e.get('id')}:{verdict}",

@@ -2421,3 +2421,6 @@ _TOTAL_MAX += 12   # INI-083 A4, measured: two values of one of his rows are his
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # INI-083 N6-b, measured: the row's record keeps an answer the door took as a change (`asker.keep`: `changes`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N6-b, measured: the answer door marks what the manager's verdict took as a change
 _TOTAL_MAX += 40   # INI-083 N6-b, measured: the above, and a requirement's origin (`by`) read by the one validator and the door (`acceptance.taken`/`_said`)
+_TOTAL_MAX += 42   # INI-083 N9 + R1-R3, measured: where the row holds the receipt its end declares, the spoken ending is built on it (`spoken_delivery.receipt_of`, `_told` without the model), its callers pass the row, and the install door writes what is tellable (`tell`)
+_PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N9 R1, measured: the install receipt carries its door's `tell`
+_TOTAL_MAX += 16   # INI-083 N9 R4+R5, measured: the install door names the sentence its receipt is told in (`install.tellable`: `say`), the voice only formats it; unmet with none is said unmet

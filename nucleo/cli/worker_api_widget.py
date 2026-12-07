@@ -188,6 +188,7 @@ async def run(rec, payload: dict) -> dict:
     from nucleo.circuit import ledger
     from nucleo.workers import reports
     ledger.store().artifact_put(str(getattr(rec, "uid", "") or ""), RECEIPT_SLOT, {
-        "widget": res["widget"], "revision": res["revision"], "criteria": res.get("criteria") or {}, "at": time.time()})
+        "widget": res["widget"], "revision": res["revision"], "criteria": res.get("criteria") or {},
+        "tell": res.get("tell") or {}, "at": time.time()})
     reports.session_progress(getattr(rec, "task_id", ""), note=f"installed widget {res['widget']} ({res['revision']})")
     return {"ok": True, "result": res}

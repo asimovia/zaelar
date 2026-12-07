@@ -2856,6 +2856,11 @@ DOMAINS: list[dict] = [
                                  "the draft's life is set by the row's end (installed, his no, unfinished, other)",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_row_that_holds_a_checked_draft_is_the_widgets_row.py"]},
+        # INI-083 N9 (a build row whose cut left a criterion unmet was told from the worker's report: «all done»).
+        {"id": "4.747", "title": "A receipt rules what its ending says: where the row holds the receipt its end "
+                                 "declares, its end and its facts are said, never the report or the handed verdict",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/workers/test_a_receipt_rules_what_its_ending_says.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde

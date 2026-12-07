@@ -314,3 +314,13 @@ of its ending. The manager keeps the conversation; the row is what both read.
  the drafts' TTL; any other end → none held. A check past `CHECKED_KEPT_S` is re-checked, never rebuilt; within it,
  the reopened row installs on the SAME kept check (same folder, same revision). — since
  2026-12-07 (INI-083 N12) · nodes 4.748 · `nucleo/dispatch/confirm.py`, `nucleo/cli/worker_api_widget.py`.
+- **CRIT-T21 · A receipt rules what its ending says.** Where the row holds the receipt its end declares, written after
+ that end was born, the spoken ending is built on it: its end (met, or unmet) gives the outcome sentence and what its
+ door wrote to be told (`tell`: met N of M and the declared text of each criterion left — never an id or a hash) gives
+ the facts; the worker's report follows as context and loses on a contradiction. Without the model (off, or late) a
+ receipt is said by its end in the sentence its DOOR named for that end (`tell.say`, a key of that door's own; the
+voice only formats it), never the clipped report; with no criterion measured it says it is installed, never «0 of 0»;
+an unmet one whose door named no sentence is said unmet (`circuit.gave_up` and what is left), never the report.
+With no receipt of this end, the verdict and the report are
+ said as before. — since 2026-12-07 (INI-083 N9) · nodes 4.747 · `nucleo/workers/spoken_delivery.py`,
+ `widgets/install.py`, `nucleo/cli/worker_api_widget.py`, `nucleo/workers/session_finish.py`, `nucleo/circuit/__init__.py`.
