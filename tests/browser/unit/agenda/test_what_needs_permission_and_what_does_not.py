@@ -42,11 +42,11 @@ def _isolate(monkeypatch, tmp_path):
 # means the NEXT meeting still ahead) found nothing and every invitation read as a stranger's. Always ahead.
 import datetime as _dt
 _AHEAD = (_dt.date.today() + _dt.timedelta(days=3)).isoformat()
-_MEETING = {"title": "Meeting with Ivan Mikushin", "date": _AHEAD, "startTime": "22:00",
+_MEETING = {"title": "Meeting with Ivan Dorokhov", "date": _AHEAD, "startTime": "22:00",
             "endTime": "23:00", "source": "google", "googleId": "ev1", "googleCalendarId": "primary",
             "meetLink": "https://meet.google.com/xyz-abcd-efg"}
-_IVAN = {"id": "c1", "kind": "person", "name": "Ivan Mikushin", "email": "", "emails": [],
-         "channels": [{"platform": "telegram", "handle": "@imikushin", "chatId": "21045673"}]}
+_IVAN = {"id": "c1", "kind": "person", "name": "Ivan Dorokhov", "email": "", "emails": [],
+         "channels": [{"platform": "telegram", "handle": "@idorokhov", "chatId": "21045673"}]}
 
 
 def _world(monkeypatch, *, meeting=None, contacts=(_IVAN,), said=("can you send me a calendar invite to: "
@@ -60,7 +60,7 @@ def _world(monkeypatch, *, meeting=None, contacts=(_IVAN,), said=("can you send 
     monkeypatch.setattr(directory, "_contacts", lambda: [dict(c) for c in contacts])
     from connectors.messaging import archive
     monkeypatch.setattr(archive, "search",
-                        lambda *a, **k: [{"body": s, "sender": "Ivan Mikushin"} for s in said])
+                        lambda *a, **k: [{"body": s, "sender": "Ivan Dorokhov"} for s in said])
 
 
 def _verdict(payload, action="invite"):
@@ -101,12 +101,12 @@ def test_with_no_meeting_named_the_invitation_goes_to_the_next_one_ahead_never_t
         {"title": "Día de la Hispanidad", "date": f"{today.year + 1}-10-12", "allDay": True},
         {"title": "Dentist", "date": (today - _dt.timedelta(days=1)).isoformat(), "startTime": "17:00",
          "endTime": "18:00"},
-        {"title": "Meeting with Ivan Mikushin", "date": later, "startTime": "22:00", "endTime": "23:00"},
+        {"title": "Meeting with Ivan Dorokhov", "date": later, "startTime": "22:00", "endTime": "23:00"},
         {"title": "Comité", "date": (today + _dt.timedelta(days=9)).isoformat(), "startTime": "09:00"},
     ]
     store.save(ad.WIDGET_ID, db)
     picked = invite.find_meeting(ad.load_db(), {})
-    assert picked and picked["title"] == "Meeting with Ivan Mikushin", picked
+    assert picked and picked["title"] == "Meeting with Ivan Dorokhov", picked
     # Naming it still wins, and a spoken date resolves the way the agenda resolves it.
     assert invite.find_meeting(ad.load_db(), {"meeting": "Comité"})["title"] == "Comité"
     assert invite.find_meeting(ad.load_db(), {"meeting": "nope"}) is None
@@ -141,7 +141,7 @@ def test_an_address_nobody_ever_gave_us_is_a_stranger_even_with_the_right_name(m
 
 def test_two_contacts_with_the_same_name_are_DOUBT_not_membership(monkeypatch):
     """Walking the directory for any name that is a substring of the title is how a meeting «with Ivan
-    Mikushin» quietly adopted a different contact called just «Ivan». Doubt is not membership."""
+    Dorokhov» quietly adopted a different contact called just «Ivan». Doubt is not membership."""
     other = {"id": "c2", "kind": "person", "name": "Ivan", "email": "ivan@example.org", "emails": []}
     _world(monkeypatch, contacts=(_IVAN, other))
     assert ad.consent_scope("invite", {"who": "ivan@example.org"})["class"] == "calendar.invite_new_party"

@@ -10,7 +10,7 @@ of what the agenda tells the brain ABOUT ITSELF, and the defect being fixed was 
   · `prompt_digest()` — what is INSIDE, in prose, for every turn's prompt while the card is open.
 
 Measured 2026-09-16 (session cb0ac5da, i=7911): asked to remove a meeting today at five, the operator was
-read back «¡Feliz cumpleaños! (cita 2027-08-19); Cristina Sergio Primo Raquel - Cumplea…» — birthdays eleven
+read back «¡Feliz cumpleaños! (cita 2027-08-19); Lucía Tomás Tío Elena - Cumplea…» — birthdays eleven
 months away — because the index handed its rows back in Google-sync order while the digest had always sorted
 by (date, hour). The model was holding two views of one calendar that named different things as «next», and
 re-emitted the same empty selector. Both sort here now, and a test pins that they return the same order.

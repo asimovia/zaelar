@@ -125,7 +125,7 @@ _PAIRS_MAX, _NAMESAKES_MAX = 2, 60
 
 def _said_in_two_words(low: str, starts: dict) -> list[dict]:
     """The people a sentence names with a first name plus one more word that no row spells that way — «odile
-    karo» for the «Odile Caro» of a chat app, a surname by its sound or its stem (`who.find`). Read only for a
+    kalu» for the «Odile Calu» of a chat app, a surname by its sound or its stem (`who.find`). Read only for a
     pair whose first word SOUNDS like somebody's first name and over those people alone, at most `_PAIRS_MAX`
     pairs a sentence; only a full match counts — a first name alone stays the reading of the caller. Measured 2026-11-18: the name he said was
     how one chat app writes her, and the turn was handed four other people of that first name."""
@@ -146,7 +146,7 @@ def _said_in_two_words(low: str, starts: dict) -> list[dict]:
 
 
 def _aka(c: dict) -> dict:
-    """The public row plus the other names his chats show (V2-850): «Pablo FF» is «Pablo Sabater» on WhatsApp."""
+    """The public row plus the other names his chats show (V2-850): «Pablo LT» is «Pablo Lastra» on WhatsApp."""
     from widgets import directory as _dir
     row = _d._public(c)
     also = _dir.names(c)[1:]

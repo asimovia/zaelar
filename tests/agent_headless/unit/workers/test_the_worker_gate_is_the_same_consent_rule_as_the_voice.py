@@ -42,8 +42,8 @@ def agenda(tmp_path, monkeypatch):
     db["meetings"] = [
         # the address Ivan gave us himself is on the roster → `calendar.invite_agreed` (V2-718's hook), and
         # that class is `allow` in genesis. The SAME call to a stranger's address is `invite_new_party` → ask.
-        {"id": "m1", "title": "Meeting with Ivan Mikushin", "date": "2026-09-17", "startTime": "22:00",
-         "attendees": ["Ivan Mikushin", "ivan@example.com"]},
+        {"id": "m1", "title": "Meeting with Ivan Dorokhov", "date": "2026-09-17", "startTime": "22:00",
+         "attendees": ["Ivan Dorokhov", "ivan@example.com"]},
         {"id": "m2", "title": "Dentist", "date": "2026-09-18", "startTime": "17:00"},
     ]
     store.save(ag.WIDGET_ID, db)

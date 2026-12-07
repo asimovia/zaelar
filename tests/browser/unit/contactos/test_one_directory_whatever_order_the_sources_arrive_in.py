@@ -80,8 +80,8 @@ def _both_orders(book, first, second):
 
 def test_a_phone_joins_the_two_rows_whichever_source_came_first(book):
     g = ("google", [_google("Odile Varga Lund", phones=[MOBILE], emails=["odile@example.org"])])
-    w = ("whatsapp", [_chat("Odi Karó", phone="+34600112233")])
-    want = [("Odile Varga Lund", ["email", "whatsapp"], ["Odi Karó"])]
+    w = ("whatsapp", [_chat("Odi Kalú", phone="+34600112233")])
+    want = [("Odile Varga Lund", ["email", "whatsapp"], ["Odi Kalú"])]
     assert _both_orders(book, g, w) == want
     assert _both_orders(book, w, g) == want, "the chat first, the address book later: still one person, his name for her"
 
@@ -90,8 +90,8 @@ def test_a_full_name_the_source_also_has_joins_them_whichever_came_first(book):
     """No key in common: his address book has only her address; the chat app shows the name she chose and knows
     the one he saved."""
     g = ("google", [_google("Odile Varga Lund", emails=["odile@example.org"])])
-    w = ("whatsapp", [_chat("Odi Karó", "77000000109@lid", knownAs=["Odile Varga Lund"])])
-    want = [("Odile Varga Lund", ["email", "whatsapp"], ["Odi Karó"])]
+    w = ("whatsapp", [_chat("Odi Kalú", "77000000109@lid", knownAs=["Odile Varga Lund"])])
+    want = [("Odile Varga Lund", ["email", "whatsapp"], ["Odi Kalú"])]
     assert _both_orders(book, g, w) == want
     assert _both_orders(book, w, g) == want, "this direction made two rows"
 
@@ -130,7 +130,7 @@ def test_the_start_step_folds_what_is_already_there(book):
     from widgets import store
     db = book.load_db()
     db["contacts"] += [
-        {"id": "c1", "kind": "person", "name": "Odi Karó", "source": "whatsapp", "phone": MOBILE,
+        {"id": "c1", "kind": "person", "name": "Odi Kalú", "source": "whatsapp", "phone": MOBILE,
          "knownAs": [{"name": "Odile Varga Lund", "source": "whatsapp"}],
          "channels": [{"platform": "whatsapp", "chatId": JID, "handle": MOBILE}]},
         {"id": "c2", "kind": "person", "name": "Odile Varga Lund", "source": "google", "googleId": "people/1",
@@ -214,19 +214,19 @@ def test_a_number_is_never_a_name(book):
     db = book.load_db()
     imports.absorb(db, {"contacts": [_chat("+34600112233", phone="+34600112233", nameKind="number")]}, source="whatsapp")
     assert _sight(db) == [] and db["contacts"][0]["keptBy"] == "no_name", "kept for its mapping, never shown"
-    imports.absorb(db, {"contacts": [_chat("Odi Karó", phone="+34600112233")]}, source="whatsapp")
-    assert _sight(db) == ["Odi Karó"], "the day the platform names the account, the row is that person"
+    imports.absorb(db, {"contacts": [_chat("Odi Kalú", phone="+34600112233")]}, source="whatsapp")
+    assert _sight(db) == ["Odi Kalú"], "the day the platform names the account, the row is that person"
     db = book.load_db()
     db["contacts"].clear()
-    imports.absorb(db, {"contacts": [_chat("Odi Karó", phone="+34600112233")]}, source="whatsapp")
+    imports.absorb(db, {"contacts": [_chat("Odi Kalú", phone="+34600112233")]}, source="whatsapp")
     imports.absorb(db, {"contacts": [_chat("+34 600 11 22 33", phone="+34600112233")]}, source="whatsapp")
     c = db["contacts"][0]
-    assert c["name"] == "Odi Karó" and not c.get("knownAs"), "a number neither renames her nor is a name she is known by"
+    assert c["name"] == "Odi Kalú" and not c.get("knownAs"), "a number neither renames her nor is a name she is known by"
 
 
 # ── what the brain reads ──────────────────────────────────────────────────────────────────────────────────────
 
-PEOPLE = ["Odile Varga Lund", "Odile Brandt", "Odile Stone", "Odile Ruiz", "Odile Karó", "Odile Marsh", "Marek Stone"]
+PEOPLE = ["Odile Varga Lund", "Odile Brandt", "Odile Stone", "Odile Ruiz", "Odile Kalú", "Odile Marsh", "Marek Stone"]
 
 
 @pytest.fixture
@@ -243,7 +243,7 @@ def people(book):
 
 def test_which_of_them_do_i_have_names_every_one_and_not_the_record_of_the_leader(people):
     from widgets import directory
-    assert [c["name"] for c in directory.resolve("Odile")] == ["Odile Karó"], "the ranking's leader: who a send goes to"
+    assert [c["name"] for c in directory.resolve("Odile")] == ["Odile Kalú"], "the ranking's leader: who a send goes to"
     for question in ("which Odile do I have?", "dime qué Odiles tengo"):
         out = people.read_query(question)
         assert out.startswith("6 personas") and all(n in out for n in PEOPLE[:6]), out
@@ -255,8 +255,8 @@ def test_a_first_name_and_the_word_a_chat_app_writes_reach_the_turn(people):
     db["contacts"][4]["channels"], db["contacts"][2]["channels"] = [], [{"platform": "whatsapp", "chatId": JID, "volume": 3, "last_seen": time.time()}]
     people.store.save(people.WIDGET_ID, db)                          # the one he talks to is ANOTHER Odile
     assert people.people_named("pregunta a odile si viene")[0]["name"] == "Odile Stone"
-    rows = people.people_named("mándale un mensaje a odile caro que llego tarde")
-    assert [r["name"] for r in rows] == ["Odile Karó"], "by sound — never the other five of that first name"
+    rows = people.people_named("mándale un mensaje a odile calu que llego tarde")
+    assert [r["name"] for r in rows] == ["Odile Kalú"], "by sound — never the other five of that first name"
     assert people.people_named("dile a marek que si") and people.people_named("escribe a odile kowalski")[0]["name"].startswith("Odile")
 
 

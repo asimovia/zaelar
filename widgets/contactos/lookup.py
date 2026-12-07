@@ -111,7 +111,7 @@ def _spans(question: str) -> list[str]:
 def _full_row(c: dict) -> str:
     """ONE contact, whole. This is the record, not the summary — so the handles ARE here: the operator asked."""
     bits = [f"«{c.get('name') or c.get('id')}»"]
-    from widgets import directory as _dir           # V2-850: the name his chat shows is the same person («Pablo Sabater»)
+    from widgets import directory as _dir           # V2-850: the name his chat shows is the same person («Pablo Lastra»)
     by = {_dir._norm(r.get("name")): str(r.get("source") or "") for r in c.get("knownAs") or []}
     also = _dir.names(c)[1:]
     if also:                                     # with the source that calls her so, when one did

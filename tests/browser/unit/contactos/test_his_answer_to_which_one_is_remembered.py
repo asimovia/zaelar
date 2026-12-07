@@ -115,7 +115,7 @@ def test_a_relation_outside_the_declared_vocabulary_is_refused(world):
 
 def test_a_send_to_somebody_he_was_not_asked_about_learns_nothing(world):
     ct, ms, _dr = world
-    _put(ct, {"name": "Pablo Sabater", "channels": _wa(1)}, {"name": "Pablo Hernandez", "channels": _wa(2)},
+    _put(ct, {"name": "Pablo Lastra", "channels": _wa(1)}, {"name": "Pablo Iriarte", "channels": _wa(2)},
          {"name": "Lucía Gil", "channels": _wa(3)})
     assert _send(ms, contact="Pablo")["ok"] is False
     assert "learned" not in _send(ms, contact="Lucía Gil")["result"]
@@ -124,18 +124,18 @@ def test_a_send_to_somebody_he_was_not_asked_about_learns_nothing(world):
 
 def test_a_question_left_unanswered_expires(world, monkeypatch):
     ct, ms, dr = world
-    _put(ct, {"name": "Pablo Sabater", "channels": _wa(1)}, {"name": "Pablo Hernandez", "channels": _wa(2)})
+    _put(ct, {"name": "Pablo Lastra", "channels": _wa(1)}, {"name": "Pablo Iriarte", "channels": _wa(2)})
     _send(ms, contact="Pablo")
     dr._ASKED["at"] = time.time() - dr.ASKED_FOR_S - 1
-    assert "learned" not in _send(ms, contact="Pablo Sabater")["result"]
+    assert "learned" not in _send(ms, contact="Pablo Lastra")["result"]
 
 
 def test_a_lookup_learns_nothing_only_a_send_does(world):
     ct, ms, _dr = world
-    _put(ct, {"name": "Pablo Sabater", "channels": _wa(1)}, {"name": "Pablo Hernandez", "channels": _wa(2)})
+    _put(ct, {"name": "Pablo Lastra", "channels": _wa(1)}, {"name": "Pablo Iriarte", "channels": _wa(2)})
     _send(ms, contact="Pablo")
     from widgets.messages.outbound import targets
-    assert targets.resolve_target({"contact": "Pablo Sabater", "text": "x"})["ok"] is True
+    assert targets.resolve_target({"contact": "Pablo Lastra", "text": "x"})["ok"] is True
     assert _row(ct, "c0")["aliases"] == [], "the consent rule's read-only lookup is not his answer"
 
 

@@ -2,7 +2,7 @@
 address book.
 
 Measured on his own engine (2026-11-04): the bridge's address book held 4 contacts — a linked device is told almost
-nothing of the phone's contacts — while its chat book named 200+ conversations. «Unai Garmendia» and «Rakel Karó»
+nothing of the phone's contacts — while its chat book named 200+ conversations. «Unai Garmendia» and «Neka Lurra»
 existed only there, so «pregunta a Unai si ha probado Zaelar» could never reach the Unai he writes to: fourteen
 «Unai» rows from an old Google import came back instead, none of them reachable on WhatsApp.
 
@@ -37,7 +37,7 @@ def test_a_named_chat_is_a_person_and_the_rest_are_not():
 
 
 def test_the_chat_book_is_read_page_by_page(monkeypatch):
-    pages = [{"chats": [_chat("1@lid", "Rakel Karó", 300), _chat("2@g.us", "Grupo", 290, group=True)],
+    pages = [{"chats": [_chat("1@lid", "Neka Lurra", 300), _chat("2@g.us", "Grupo", 290, group=True)],
               "complete": False},
              {"chats": [_chat("3@lid", "Unai Garmendia", 200)], "complete": True}]
     asked = []
@@ -47,7 +47,7 @@ def test_the_chat_book_is_read_page_by_page(monkeypatch):
         return pages[len(asked) - 1]
     monkeypatch.setattr(wa.client, "get_chats", get_chats)
     people = asyncio.run(wa.chat_people(set()))
-    assert [p["name"] for p in people] == ["Rakel Karó", "Unai Garmendia"] and asked == [None, 290.0]
+    assert [p["name"] for p in people] == ["Neka Lurra", "Unai Garmendia"] and asked == [None, 290.0]
     asked.clear()
     assert asyncio.run(wa.chat_people({"1@lid", "3@lid"})) == [], "the address book already gave them"
 
@@ -62,7 +62,7 @@ def ct(tmp_path, monkeypatch):
     directory._WINDOW.clear()
     from widgets.contactos import data as d
     db = d.load_db()
-    for i, n in enumerate(["Psm Unai Buso", "Unai Elastic", "Unai Hernandez"]):
+    for i, n in enumerate(["Psm Unai Bastida", "Unai Elorza", "Unai Herran"]):
         db["contacts"].append({"id": f"g{i}", "kind": "person", "name": n, "channels": [],
                                "phone": f"+34 611 000 {i:03d}"})   # reachable, as imported rows are (V2-854)
     d.store.save(d.WIDGET_ID, db)
@@ -108,21 +108,21 @@ def test_the_import_the_card_asks_for_carries_the_chats(monkeypatch):
 
 def test_a_chat_is_linked_by_its_phone_and_found_by_either_name(ct):
     """His rule (2026-11-04): contacts are linked by phone or email. The chat «Unai Garmendia» (a @lid whose session
-    mapping knows the phone) is the «Unai FF» of his address book — one person, found by both names; the row he
+    mapping knows the phone) is the «Unai GT» of his address book — one person, found by both names; the row he
     made here keeps his name (titular, 2026-11-22) and the chat's name finds it too."""
     d, directory = ct
     from widgets.contactos import imports
     db = d.load_db()
-    db["contacts"].append({"id": "g9", "kind": "person", "name": "Unai FF", "phone": "600 51 43 78", "channels": []})
+    db["contacts"].append({"id": "g9", "kind": "person", "name": "Unai GT", "phone": "600 51 43 78", "channels": []})
     rows = [wa.person_of_chat({**_chat("100000000000747@lid", "Unai Garmendia"), "phoneNumber": "34600514378"})]
     got = imports.merge_contacts(db, rows, source="whatsapp")
     assert got["added"] == 0 and got["filled"] == 1, "matched by the phone, not added beside him"
     d.store.save(d.WIDGET_ID, db)
     unai = next(c for c in d.load_db()["contacts"] if c["id"] == "g9")
-    assert unai["name"] == "Unai FF" and unai["channels"][0]["chatId"] == "100000000000747@lid"
+    assert unai["name"] == "Unai GT" and unai["channels"][0]["chatId"] == "100000000000747@lid"
     assert [c["id"] for c in directory.resolve("Unai Garmendia")] == ["g9"]
     assert directory.resolve("Unai")[0]["id"] == "g9", "the Unai he talks to comes first"
-    assert [c["id"] for c in directory.resolve("Unai FF")] == ["g9"]
+    assert [c["id"] for c in directory.resolve("Unai GT")] == ["g9"]
 
 
 def test_the_bridge_hands_the_phone_of_a_linked_identity():
@@ -135,25 +135,25 @@ def test_asked_about_the_chat_name_the_record_says_it_is_the_same_person(ct):
     d, _directory = ct
     from widgets.contactos import imports, lookup
     db = d.load_db()
-    db["contacts"].append({"id": "g9", "kind": "person", "name": "Unai FF", "phone": "600 51 43 78", "channels": []})
+    db["contacts"].append({"id": "g9", "kind": "person", "name": "Unai GT", "phone": "600 51 43 78", "channels": []})
     imports.merge_contacts(db, [wa.person_of_chat({**_chat("100000000000747@lid", "Unai Garmendia"),
                                                     "phoneNumber": "34600514378"})], source="whatsapp")
     d.store.save(d.WIDGET_ID, db)
     ans = lookup.read_query("Is there a contact named Unai Garmendia?")
-    assert "«Unai FF» · también se llama «Unai Garmendia»" in ans, "his name is shown; the chat's name says it is her"
+    assert "«Unai GT» · también se llama «Unai Garmendia»" in ans, "his name is shown; the chat's name says it is her"
 
 
 def test_his_word_for_the_chat_names_the_contact_it_is_linked_to(ct):
-    """«pregunta a Unai Garmendia…» then «sí, es él» → `send_to {contact: "Unai FF"}`: the person he named, by the
+    """«pregunta a Unai Garmendia…» then «sí, es él» → `send_to {contact: "Unai GT"}`: the person he named, by the
     name his chat shows — no «are you sure?» over a recipient he did name."""
     d, _directory = ct
     from widgets.contactos import imports
     from nucleo.acts import message as gate
     db = d.load_db()
-    db["contacts"].append({"id": "g9", "kind": "person", "name": "Unai FF", "phone": "600 51 43 78", "channels": []})
+    db["contacts"].append({"id": "g9", "kind": "person", "name": "Unai GT", "phone": "600 51 43 78", "channels": []})
     imports.merge_contacts(db, [wa.person_of_chat({**_chat("100000000000747@lid", "Unai Garmendia"),
                                                     "phoneNumber": "34600514378"})], source="whatsapp")
     d.store.save(d.WIDGET_ID, db)
-    assert gate.is_his("Unai FF", ["Unai Garmendia"]) is True
-    assert gate.is_his("Unai FF", ["ask Unai Hernandez"]) is False
+    assert gate.is_his("Unai GT", ["Unai Garmendia"]) is True
+    assert gate.is_his("Unai GT", ["ask Unai Herran"]) is False
 

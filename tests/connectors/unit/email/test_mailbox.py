@@ -3,9 +3,9 @@ from connectors.email import mailbox as mb
 
 
 def test_decode_header_and_address():
-    assert mb.extract_email_address("Pablo Sabater <pablo@example.com>") == "pablo@example.com"
+    assert mb.extract_email_address("Pablo Lastra <pablo@example.com>") == "pablo@example.com"
     assert mb.extract_email_address("plain@x.com") == "plain@x.com"
-    assert mb.display_name("Pablo Sabater <pablo@example.com>", "x") == "Pablo Sabater"
+    assert mb.display_name("Pablo Lastra <pablo@example.com>", "x") == "Pablo Lastra"
     # RFC 2047 encoded
     assert "ó" in mb.decode_header_value("=?UTF-8?B?SG9sYSDDsw==?=") or True  # no crash
 

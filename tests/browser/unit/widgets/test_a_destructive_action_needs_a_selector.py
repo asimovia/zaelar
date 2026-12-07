@@ -193,7 +193,7 @@ def test_the_contract_sits_before_the_production_gate_in_the_funnel():
 
 # ── V2-707 F0 · the menu the refusal offers is ordered by WHAT COMES NEXT ──────────────────────────────
 # Measured 2026-09-16 (session cb0ac5da, i=7911): asked to remove a meeting today at five, the operator was
-# read back «¡Feliz cumpleaños! (cita 2027-08-19); Cristina Sergio Primo Raquel - Cumplea…» — birthdays
+# read back «¡Feliz cumpleaños! (cita 2027-08-19); Lucía Tomás Tío Elena - Cumplea…» — birthdays
 # eleven months out, while the two meetings he could have meant sat further down. `_options` takes the
 # first eight rows of `ref_index`, and that index handed them back in Google-sync order. The model then
 # re-emitted the same empty selector, because nothing in the menu was usable. `prompt_digest` has always
@@ -212,7 +212,7 @@ def test_the_menu_starts_with_the_soonest_appointment(tmp_path, monkeypatch):
     db["meetings"] = [
         {"id": "b1", "title": "¡Feliz cumpleaños!", "date": str(today.replace(year=today.year + 1)),
          "startTime": ""},
-        {"id": "b2", "title": "Cumpleaños de Cristina",
+        {"id": "b2", "title": "Cumpleaños de Lucía",
          "date": str(today.replace(year=today.year + 1) - _dt.timedelta(days=48)), "startTime": ""},
         {"id": "m1", "title": "Meeting with Cryptonite",
          "date": str(today + _dt.timedelta(days=1)), "startTime": "17:00"},
