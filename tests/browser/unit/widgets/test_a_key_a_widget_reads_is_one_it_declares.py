@@ -6,6 +6,10 @@ every undeclared key while widget code still reads keys no manifest declares (`r
 model is never offered and a call the contract cannot judge. Counted per widget over its code (`payload.get("k")`,
 `p["k"]`…, minus declared keys, collection ids, their synonyms and the engine's own); the count only goes down.
 When a widget reaches 0 its line goes; a new widget starts at 0.
+Limits: (a) the count is per widget, not per action — a collection's `id` read in an act where the engine does not
+fill it, and that does not declare it, is not seen (in `results` the `id` is `url`, a key the model could also send);
+(b) the reader goes by variable name (`payload`, `pl`, `p`): a payload under another name is not read, and a row
+named `p` is (rename the row).
 """
 from __future__ import annotations
 
@@ -53,3 +57,13 @@ def test_a_ceiling_that_fell_is_lowered():
 def test_disarm_a_new_undeclared_read_is_seen():
     folder = ENGINE / "widgets" / "agenda"
     assert len(undeclared_reads(folder, 'payload.get("zz_never_declared")')) == CEILINGS["agenda"] + 1
+
+
+def test_disarm_a_collection_id_is_declared_and_the_same_key_without_it_is_not(tmp_path):
+    read = 'payload.get("rowid")'
+    man = {"actions": {"drop": {"payload": {"q": {}}}}, "collections": {"rows": {"id": "rowid"}}}
+    (tmp_path / "manifest.json").write_text(json.dumps(man), "utf-8")
+    assert undeclared_reads(tmp_path, read) == []
+    man.pop("collections")
+    (tmp_path / "manifest.json").write_text(json.dumps(man), "utf-8")
+    assert undeclared_reads(tmp_path, read) == ["rowid"]
