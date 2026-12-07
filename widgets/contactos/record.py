@@ -77,18 +77,18 @@ _ACCOUNTS: dict = {}
 def _accounts() -> dict:
     """Every account key that proves who a row is (`identity.keys`: an email, a phone) → the rows that carry it; built
     once per version of the store (a sync resolves one name per attendee, against every row)."""
-    from widgets import directory as d
     from .. import store
-    from . import identity
+    from . import identity, who
     ver = store.version("contactos")
-    if ver is None or _ACCOUNTS.get("v") != ver:
-        index: dict = {}
-        for c in d._contacts():
-            if d.level(c) and c.get("kind") in (None, "", "person", "company"):
-                for k in identity.keys(c):
-                    index.setdefault(k, []).append(c)
-        _ACCOUNTS.update(v=ver, index=index)
-    return _ACCOUNTS["index"]
+    if ver is not None and _ACCOUNTS.get("v") == ver:
+        return _ACCOUNTS["index"]
+    index: dict = {}
+    for c in who.findable():              # a first read writes a missing store: from then on it has a version
+        for k in identity.keys(c):
+            index.setdefault(k, []).append(c)
+    after = store.version("contactos")    # kept only when no write moved it during the read
+    _ACCOUNTS.update(v=after if ver in (None, after) else None, index=index)
+    return index
 
 
 def _by_account(value: str) -> dict | None:

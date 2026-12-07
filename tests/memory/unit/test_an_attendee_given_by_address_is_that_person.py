@@ -8,7 +8,8 @@ nobody; an address nobody carries is counted unresolved, never tied by a guess o
 
 Varied: an email in another case and with spaces; a second email of the row's list; a phone in another format; an
 address two rows share; an address nobody has; ES and EN titles.
-Disarm (seen red): `resolve` reading every value as a name.
+Disarms (seen red): `resolve` reading every value as a name; an address several rows share tying the first of them;
+the account index rebuilt on every attendee when the book had no store yet.
 """
 from __future__ import annotations
 
@@ -53,3 +54,18 @@ def test_an_address_two_rows_share_ties_nobody_and_one_nobody_has_is_counted(boo
             {"title": "Dentista", "date": TUE, "startTime": "17:00", "attendees": ["nobody@example.com"]})
     got = memory.recall(who="Sam Ortiz")
     assert not got["lines"] and got["unresolved"] == 2, got["text"]
+
+
+def test_a_book_with_no_store_yet_builds_its_account_index_once(book, monkeypatch):
+    """The first read of a book with no store writes it: from then on the index is kept by its version, not rebuilt
+    for every attendee a pass resolves."""
+    from widgets import directory
+    from widgets.contactos import record
+    record._ACCOUNTS.clear()
+    calls = []
+    real = directory._contacts
+    monkeypatch.setattr(directory, "_contacts", lambda: calls.append(1) or real())
+    assert store.version("contactos") is None
+    for n in range(20):
+        assert record._by_account(f"someone{n}@example.com")["verdict"] == "none"
+    assert len(calls) == 1, len(calls)
