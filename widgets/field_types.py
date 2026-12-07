@@ -243,3 +243,36 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
             "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
                       f"about it. Nothing was done."}
+
+
+#: an act's keys that only its card's own SCREEN writes (`"screen_only": ["box_key", …]` beside `payload`): never in
+#: `payload`, so never offered to a model (`brief._payload_keys`, a refusal's declared payload); accepted by the funnel
+#: every caller shares (`contract.undeclared` counts them), refused at the doors a model writes through (`screen_key`)
+SCREEN_ONLY = "screen_only"
+
+
+def screen_keys(spec) -> frozenset:
+    """The keys an action spec declares as its screen's own (empty when none)."""
+    keys = spec.get(SCREEN_ONLY) if isinstance(spec, dict) else None
+    return frozenset(str(k) for k in keys) if isinstance(keys, list) else frozenset()
+
+
+def screen_key(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call that carries a key only the card's screen writes, or None — the `model_form`
+    split: read at the model's doors (`brain_action`, `contract.would_refuse`), never in `_dispatch`. Silent: the
+    caller calls again with what the act offers; nothing is said to him."""
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from widgets import runtime
+        spec = ((runtime.get(wid.split("::", 1)[0]) or {}).get("actions") or {}).get(act) or {}
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        logger.debug(f"field_types.screen_key unreadable for {wid}:{act} ({e!r})")
+        return None
+    hit = sorted(k for k in (payload if isinstance(payload, dict) else {}) if k in screen_keys(spec))
+    if not hit:
+        return None
+    from .contract import FIELD_UNKNOWN
+    takes = ", ".join(spec.get("payload") or {}) if isinstance(spec.get("payload"), dict) else ""
+    return {"ok": False, "error": FIELD_UNKNOWN, "field": hit[0], "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: «{', '.join(hit)}» is written by the card's own screen only — it takes "
+                      f"{{{takes}}}; say nothing to him about it. Nothing was done."}

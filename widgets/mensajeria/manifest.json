@@ -126,9 +126,9 @@
         "tab": "opcional, solo en un GRUPO: chat | members | files | info («enséñame los miembros del grupo» = members; «la info del grupo» = info; sin `name` ni `n`, cambia la pestaña del grupo abierto)",
         "search": "opcional, con tab members: busca un miembro por nombre, teléfono o usuario («busca a Marta en el grupo»); vacío quita la búsqueda",
         "more": "opcional, con tab members: true = enseña la página siguiente de miembros",
-        "link": "opcional, con tab info: 'show' = enseña EN SU PANTALLA el enlace de invitación del grupo (nunca se dice en voz ni se escribe); 'create' = crea uno si no tiene",
-        "chatId": "solo la lista del widget, nunca por voz: el chat que él toca, con `platform`"
+        "link": "opcional, con tab info: 'show' = enseña EN SU PANTALLA el enlace de invitación del grupo (nunca se dice en voz ni se escribe); 'create' = crea uno si no tiene"
       },
+      "screen_only": ["chatId"],
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},
       "safe": true,
@@ -259,11 +259,9 @@
         "reply_all": "opcional, solo email: true para responder también a los demás destinatarios del original",
         "contact": "opcional: para un mensaje NUEVO, a quién (el nombre tal y como lo dijo, o su dirección de correo)",
         "subject": "opcional, solo email nuevo: el asunto",
-        "channel": "opcional con contact: whatsapp | telegram | email",
-        "chat": "solo la caja del widget, nunca por voz: la conversación en la que escribe ({platform, chatId})",
-        "key": "solo la caja del widget, nunca por voz: la clave de la caja que se guarda",
-        "files": "solo la caja del widget, nunca por voz: los adjuntos de la caja"
+        "channel": "opcional con contact: whatsapp | telegram | email"
       },
+      "screen_only": ["files"],
       "types": {"reply_all": "bool"},
       "effects": [
         "present.mount"
@@ -278,14 +276,9 @@
         "n": "opcional: el email concreto cuyo borrador se envía (sin esto va el último borrador tocado)",
         "messageId": "opcional, alternativa a n",
         "contact": "opcional: a quién va el borrador que se envía (un mensaje nuevo se nombra así)",
-        "key": "opcional: la clave exacta del borrador (la usa el botón Enviar del borrador abierto)",
-        "chat": "solo el botón Enviar del widget, nunca por voz: la conversación abierta ({platform, chatId})",
-        "box_key": "solo el botón Enviar del widget, nunca por voz: la caja de texto de la que sale",
-        "text": "solo el botón Enviar del widget, nunca por voz: lo que hay escrito en la caja",
-        "files": "solo el botón Enviar del widget, nunca por voz: los adjuntos de la caja",
-        "reply_all": "solo el botón Enviar del widget, nunca por voz: responder a todos en un correo",
-        "at": "solo lo manda una pantalla antigua; se rechaza pidiendo recargarla (lo de más tarde va en run_at)"
+        "key": "opcional: la clave exacta del borrador (la usa el botón Enviar del borrador abierto)"
       },
+      "screen_only": ["chat", "box_key", "text", "files", "reply_all", "at"],
       "usage": "El botón «Enviar» del propio widget hace exactamente esto. Por voz, SOLO para un borrador que ya estaba escrito antes de su orden: un mensaje que dicta ahora («dile / mándale / escríbele a X…») es `send_to` (o `reply`), nunca `draft` y después esto.",
       "consent_class": "messaging.send_new",
       "done_when": {

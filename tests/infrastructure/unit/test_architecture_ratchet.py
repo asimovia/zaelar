@@ -2581,3 +2581,7 @@ _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names a
 # (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
 _PACKAGE_CEILINGS["widgets"] += 12   # measured
 _TOTAL_MAX += 12   # measured
+# INI-083 #649 R1 — a key only a card's own screen writes is declared once (`screen_only`) and read by one mechanism
+# (`field_types.screen_keys`, `screen_key`): never offered, refused at the model's doors, accepted by the funnel.
+_PACKAGE_CEILINGS["widgets"] += 35   # measured
+_TOTAL_MAX += 3   # measured (the manifest's per-key sentences went)

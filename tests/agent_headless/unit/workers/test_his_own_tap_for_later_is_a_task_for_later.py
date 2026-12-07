@@ -128,11 +128,12 @@ def test_at_its_time_it_takes_its_own_draft_and_never_the_one_he_is_writing(card
     from widgets.messages import drafts
     send = {"chat": dict(CHAT), "box_key": "c:telegram:777", "text": "feliz cumple, Rowan", "files": []}
     act = lambda a, p: c.post("/widgets/mensajeria/action", json={"action": a, "payload": p}).json()
-    act("draft", {"chat": dict(CHAT), "text": "lo que escribo mañana"})
+    act("open", dict(CHAT))                      # his tap on the chat, then the box writes into the open one
+    act("draft", {"text": "lo que escribo mañana"})
     assert act("send_draft", {**send, "ref": "cA"}).get("ok")
     key = drafts.key({"platform": "telegram", "chatId": "777"})
     assert (msgs.load_db().get("drafts") or {}).get(key, {}).get("text") == "lo que escribo mañana"
-    act("draft", {"chat": dict(CHAT), "text": "feliz cumple, Rowan"})
+    act("draft", {"text": "feliz cumple, Rowan"})
     assert act("send_draft", {**send, "ref": "cB"}).get("ok")
     assert key not in (msgs.load_db().get("drafts") or {}), "the draft that left stayed behind"
 

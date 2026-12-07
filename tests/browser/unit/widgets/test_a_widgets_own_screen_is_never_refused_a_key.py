@@ -57,7 +57,8 @@ def _refused(root: str, drop: tuple = ()) -> list:
                 if not isinstance(spec, dict):
                     continue
                 spec = {**spec, "payload": {k: v for k, v in (spec.get("payload") or {}).items()
-                                            if (wid, act, k) not in drop}}
+                                            if (wid, act, k) not in drop},
+                        "screen_only": [k for k in spec.get("screen_only") or [] if (wid, act, k) not in drop]}
                 got = contract.undeclared(wid, act, spec, {k: "x" for k in keys})
                 if got and got.get("error") == contract.FIELD_UNKNOWN:
                     out.append(f"{wid}.{act} ({os.path.basename(js)}): {got.get('field')}")

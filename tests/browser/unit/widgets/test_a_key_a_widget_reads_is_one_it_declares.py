@@ -17,7 +17,7 @@ import json
 import pathlib
 import re
 
-from widgets import contract
+from widgets import contract, field_types
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
@@ -32,6 +32,7 @@ def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
     man = json.loads((folder / "manifest.json").read_text("utf-8"))
     acts = man.get("actions") or {}
     declared = {k for s in acts.values() if isinstance(s, dict) for k in (s.get("payload") or {})}
+    declared |= {k for s in acts.values() for k in field_types.screen_keys(s)}   # its screen's own keys are declared
     declared |= {str(c["id"]) for c in (man.get("collections") or {}).values() if isinstance(c, dict) and c.get("id")}
     known = declared | {a for k in declared for a in contract._ALIASES.get(k, ())} | contract._ENGINE_KEYS
     code = extra_code + "".join(p.read_text("utf-8") for p in folder.rglob("*.py") if "test" not in p.name)
