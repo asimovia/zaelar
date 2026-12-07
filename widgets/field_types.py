@@ -133,11 +133,17 @@ def _weekday_of(iso: str) -> str:
     return WEEKDAYS[calendar.weekday(y, m, d)] if real else ""
 
 
+#: How a day field is written, said ONCE where every model that fills one reads its days (`days`): the form travels
+#: with the list, so the first dated call already carries it (INI-083 #651, the Advisor's option C).
+DAY_FORM = "a day field is `<code> YYYY-MM-DD[ HH:MM]` from this list, never computed"
+
+
 def days(now: float, ahead: int = 7) -> str:
-    """Today and the next `ahead` days as a day field takes them (`today sat 2026-12-05; sun 2026-12-06; …`): a named
-    day is a lookup, never arithmetic. The one list every model that fills a day field reads (manager and worker)."""
+    """The form (`DAY_FORM`), then today and the next `ahead` days as a day field takes them (`…: today sat 2026-12-05;
+    sun 2026-12-06; …`): a named day is a lookup, never arithmetic. The one list every model that fills a day field
+    reads (manager and worker)."""
     import time
-    return "; ".join(("today " if n == 0 else "") + f"{WEEKDAYS[d.tm_wday]} {time.strftime('%Y-%m-%d', d)}"
+    return f"{DAY_FORM}: " + "; ".join(("today " if n == 0 else "") + f"{WEEKDAYS[d.tm_wday]} {time.strftime('%Y-%m-%d', d)}"
                      for n, d in enumerate(time.localtime(now + i * 86400) for i in range(ahead + 1)))
 
 

@@ -49,7 +49,7 @@ def _today_block() -> str:
             f"{_t.strftime('%H:%M', _ahora)} hora local. Ancla a esto cualquier restricción temporal de la petición "
             f"(«el último» = el más reciente respecto a HOY; «de hoy»/«ahora» = esta fecha y de aquí en adelante; "
             f"«el de tal día» = esa fecha exacta). NUNCA des un dato caducado como si fuera vigente.\n"
-            f"DAYS (a day field is written `<code> YYYY-MM-DD`, taken from here, never computed): "
+            f"DAYS: "
             f"{__import__('widgets.field_types', fromlist=['x']).days(_t.mktime(_ahora))}")
 
 

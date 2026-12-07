@@ -2584,3 +2584,6 @@ _TOTAL_MAX += 12   # measured
 # INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
 # so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
+# INI-083 #651 (Advisor, option C): the form of a day field travels with the one DAYS list (`field_types.DAY_FORM`,
+# `days`), so the manager's first dated call carries it; the worker's own copy went. `when`↔`at` twins (`contract`).
+_PACKAGE_CEILINGS["widgets"] += 7   # measured
