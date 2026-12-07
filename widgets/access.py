@@ -18,9 +18,11 @@ The `<data>.read` a widget may declare are the ones a shipped widget OFFERS (`"o
 else — mail, a cluster — is refused, so a build says «not possible» instead of shipping a promise. Nothing here
 writes outside the widget.
 
-A widget that reads the person's data needs their yes when it is installed (`asks`, read by the worker's policy);
-one that declares hosts is held to them at `outcome.call` (`host_allowed`). A manifest with no `uses` at all was
-made before this door: its calls are not held to a list it never wrote.
+What of the person's a widget reaches (`his`: their data and every `device.<sensor>`) needs their yes when it is
+installed, and again when the hosts it calls grow (`asks`, read by the worker's policy); every widget is held to its
+hosts at `outcome.call` (`host_allowed`). A manifest with no `uses` has network only when the widget came with the
+engine, by its folder (`paths.is_repo_source`): a generated one with no list reaches no host (INI-083 N8). This door
+holds only what leaves through it; what the screen (`widget.js`) sends is not held here (CRIT-K70, C3).
 """
 from __future__ import annotations
 
@@ -124,6 +126,12 @@ def personal(man: dict | None) -> list[str]:
     return [u for u in declared(man) if u in _reads() or u == MEMORY_READ]
 
 
+def his(man: dict | None) -> list[str]:
+    """Everything of the person's a widget reaches (INI-083 N8): his data (`personal`) and every sensor of his device
+    (`device.<sensor>`: where he is, how he moves — his by default, whichever sensor it is)."""
+    return personal(man) + [u for u in declared(man) if u.startswith("device.")]
+
+
 def problem(man: dict, folder: str = "") -> str | None:
     """Why this manifest's `uses` is not well formed, or None. With a `folder` that declares hosts, every host its
     screen names must be one of them."""
@@ -162,22 +170,29 @@ def _manifest(folder: str | None) -> dict:
 
 
 def asks(folder: str) -> dict:
-    """What installing the draft in `folder` must ask the person first, or {}: the data of theirs it would read
-    that the widget installed now does not, and the hosts it calls."""
+    """What installing the draft in `folder` must ask the person first, or {}: what of his it would reach that the
+    widget installed now does not, and the hosts it calls — asked again when a widget that reaches something of his
+    calls a host his earlier yes did not name (INI-083 N8: what of his it reads may leave to those hosts). One yes
+    covers the pair; nothing more is asked while it runs."""
     from . import paths
-    draft = _manifest(folder)
-    wid = os.path.basename(os.path.abspath(folder))
-    new = [u for u in personal(draft) if u not in personal(_manifest(paths.dir_for(wid)))]
-    return {"widget": wid, "reads": new, "hosts": hosts(draft)} if new else {}
+    draft, now = _manifest(folder), _manifest(paths.dir_for(os.path.basename(os.path.abspath(folder))))
+    new = [u for u in his(draft) if u not in his(now)]
+    named = {h.lower() for h in hosts(now)} if his(now) else set()
+    grew = bool(his(draft)) and any(h.lower() not in named for h in hosts(draft))
+    if not (new or grew):
+        return {}
+    return {"widget": os.path.basename(os.path.abspath(folder)), "reads": new or his(draft), "hosts": hosts(draft)}
 
 
 def host_allowed(wid: str, provider: str) -> bool:
-    """May `wid` call this provider? Always, unless its manifest declares `uses`: then only a declared host. The
-    provider is named `<anything>:<host>` or the bare host."""
+    """May `wid` call this provider? Only a host its manifest declares in `uses`. A manifest with no `uses` reaches
+    the network only when the widget came with the engine — by its folder (`paths.is_repo_source`), never its name: a
+    widget made for him with no `uses` has no network (INI-083 N8). The provider is `<anything>:<host>` or the host."""
     from . import paths
-    man = _manifest(paths.dir_for(wid))
+    folder = paths.dir_for(wid)
+    man = _manifest(folder)
     if "uses" not in man:
-        return True
+        return bool(folder) and paths.is_repo_source(folder)
     allowed = {h.lower() for h in hosts(man)}
     said = str(provider or "").lower()
     return said in allowed or said.split(":", 1)[-1] in allowed
