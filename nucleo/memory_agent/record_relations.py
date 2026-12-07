@@ -4,15 +4,20 @@ A collection that declares a `record` may add, on the same declaration:
 
     "time":    {"clock": "wall", "day": "date", "start": "startTime", "end": "endTime", "allDay": "allDay",
                 "series": "repeat"}
+    "time":    {"clock": "instant", "start": "at"}                       # an instant: `start` holds its epoch
     "people":  {"field": "attendees", "of": "contact", "edge": "attendee"}
+    "people":  {"field": ["contactId", "reached"], "of": "contact", "edge": "to", "ids": true}
     "occurs":  "<module of its own folder>"      # occurs(row, start, end) → [[s, e]…]: the days an open series falls on
     "resolve": "<module of its own folder>"      # resolve(name) → {verdict, ids, names, by}: who a said name is
 
-`clock` is `wall` (a calendar time with no zone, what the card shows) or `instant`. A row whose `series` field is set
+`clock` is `wall` (a calendar time with no zone, what the card shows) or `instant` (a moment: `start` holds its
+epoch, a minute long when no `end`). A row whose `series` field is set
 is an OPEN series: memory keeps its first start and asks the piece's `occurs` which days it falls on. Each person is
 resolved by the `resolve` of the collection whose kind is `of`; that verdict, never one recomputed here, says who
 vouches for the edge: ONE match on his exact word → `door`, one by anything looser → `deduced`, several or none → no
-edge, counted as unresolved. `said` is kept for when he points at the person himself.
+edge, counted as unresolved. `said` is kept for when he points at the person himself. `field` may name several
+fields. With `ids` the fields hold the person's id itself (the piece knew WHO, not a name): tied by our door, never
+resolved again.
 
 The two readers memory asks (`recall(who=, on=)`) are registered here: memory knows no piece.
 """
@@ -70,9 +75,20 @@ def when(row: dict, rec: dict) -> tuple[tuple | None, str, bool]:
     if not t:
         return None, "", False
     clock = t.get("clock") if t.get("clock") in memory.TIME_CLOCKS else WALL
+    if clock != WALL:
+        return _instant(row.get(t.get("start") or ""), row.get(t.get("end") or "")), clock, False
     got = memory.wall_interval(str(row.get(t.get("day") or "") or ""), str(row.get(t.get("start") or "") or ""),
                            str(row.get(t.get("end") or "") or ""), bool(row.get(t.get("allDay") or "")))
     return got, clock, bool(t.get("series") and row.get(t["series"]))
+
+
+def _instant(start, end) -> tuple[int, int] | None:
+    """[start, end) of a moment given as epochs; a minute when it has no end; None when `start` is no number."""
+    num = (int, float)
+    if not isinstance(start, num) or isinstance(start, bool):
+        return None
+    a, b = int(start), int(end) if isinstance(end, num) and not isinstance(end, bool) else 0
+    return a, b if b > a else a + 60
 
 
 def people(row: dict, rec: dict) -> tuple[dict, int]:
@@ -81,6 +97,8 @@ def people(row: dict, rec: dict) -> tuple[dict, int]:
     if not p or not p.get("edge"):
         return {}, 0
     kind, targets, unresolved = str(p.get("of") or ""), [], 0
+    if p.get("ids"):          # the piece holds WHO: her id, vouched by the door that wrote it
+        return {str(p["edge"]): [(f"{kind}:{i}", "door") for i in dict.fromkeys(_values(row, p))]}, 0
     for _, got in _each(row, p, resolve):
         if got.get("verdict") == "one" and got.get("ids"):
             targets.append((f"{kind}:{got['ids'][0]}", "door" if got.get("by") == "door" else "deduced"))
@@ -103,10 +121,18 @@ def named(row: dict, rec: dict, seen: dict | None = None) -> list[str]:
     return [(got.get("names") or [n])[0] if got.get("verdict") == "one" else n for n, got in _each(row, p, look)]
 
 
+def _values(row: dict, p: dict) -> list[str]:
+    """The non-empty values of the people field(s) `p` declares, in order."""
+    fields = p.get("field") if isinstance(p.get("field"), list) else [p.get("field") or ""]
+    out = []
+    for f in fields:
+        v = row.get(str(f or ""))
+        out += [str(n).strip() for n in (v if isinstance(v, list) else [v]) if str(n or "").strip()]
+    return out
+
+
 def _each(row: dict, p: dict, look) -> list[tuple[str, dict]]:
-    names = row.get(p.get("field") or "")
-    names = [str(n).strip() for n in (names if isinstance(names, list) else [names]) if str(n or "").strip()]
-    return [(n, look(str(p.get("of") or ""), n)) for n in names]
+    return [(n, look(str(p.get("of") or ""), n)) for n in _values(row, p)]
 
 
 def placed(row: dict, rec: dict) -> dict:

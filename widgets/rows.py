@@ -207,7 +207,8 @@ def held(widget_id: str, collection: str) -> list[dict] | None:
             rows = view.get(str(cspec.get("key") or coll))
         else:
             from . import store
-            rows = store.load(widget_id, {}).get(coll)   # a store that does not parse loads as {}: no list
+            # a collection may read another list of its store by name (`key`): two readings of one list
+            rows = store.load(widget_id, {}).get(str(cspec.get("key") or coll))   # unparsable → {}: no list
         return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
     except Exception:  # noqa: BLE001
         return None

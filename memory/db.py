@@ -34,9 +34,6 @@ from .lock_watch import WatchedLock
 from nucleo import workspace as _workspace
 
 logger = logging.getLogger("zaelar.memory.db")
-#: the rollback of v16's one deletion (INI-084): the entries' concept edges, back from where v16 kept them
-RESTORE_V16 = ("INSERT OR IGNORE INTO edges (from_id, to_id, type, weight) "
-               "SELECT from_id, to_id, type, weight FROM edges_v16_about")
 
 
 def db_path() -> Path:
@@ -201,6 +198,8 @@ class Database:
                 self.conn.execute(stmt)
             if version < 16:     # a piece's entry hangs no concept hub: its old `about` edges go (once)
                 self._unhang_entries()
+            # INI-084 step 1 is done: what v16 kept for a rollback to the code before it goes
+            self.conn.execute("DROP TABLE IF EXISTS edges_v16_about")
             # v7->v8 (V2-776 D1): the worker's live state, durable. Same idempotent per-column ALTER as above.
             tcols = {r[1] for r in self.conn.execute("PRAGMA table_info(tasks)").fetchall()}
             for name, stmt in _schema.TASKS_STATUS_COLUMNS:
@@ -230,10 +229,8 @@ class Database:
     def _unhang_entries(self):
         """The `about` edges a piece's entries got before an entry was kept out of the concept graph (INI-084).
 
-        What it deletes is KEPT, in the same transaction, in `edges_v16_about`; a rollback puts it back with
-        `INSERT OR IGNORE INTO edges (from_id, to_id, type, weight) SELECT from_id, to_id, type, weight
-        FROM edges_v16_about` (`RESTORE_V16`). The table goes when INI-084 step 1 is declared done. The kinds are the
-        record kinds written in `sys_kv` (`record.kinds`); without them nothing is deleted, and that is said."""
+        The kinds are the record kinds written in `sys_kv` (`record.kinds`); without them nothing is deleted, and that
+        is said."""
         row = self.conn.execute("SELECT value FROM sys_kv WHERE key='record.kinds'").fetchone()
         try:
             kinds = sorted(__import__("json").loads(row[0])) if row and row[0] else []
@@ -246,10 +243,6 @@ class Database:
         ph = ",".join("?" * len(kinds))
         ids = f"SELECT id FROM memories WHERE kind IN ({ph})"
         where = f"type='about' AND (from_id IN ({ids}) OR to_id IN ({ids}))"
-        self.conn.execute("CREATE TABLE IF NOT EXISTS edges_v16_about "
-                          "(from_id INTEGER, to_id INTEGER, type TEXT, weight REAL, PRIMARY KEY (from_id, to_id, type))")
-        self.conn.execute(f"INSERT OR IGNORE INTO edges_v16_about SELECT from_id, to_id, type, weight FROM edges "
-                          f"WHERE {where}", (*kinds, *kinds))
         self.conn.execute(f"DELETE FROM edges WHERE {where}", (*kinds, *kinds))
 
     def _namespace_widget_slots(self):

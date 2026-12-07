@@ -131,12 +131,12 @@ def _own_row(wid: str, ref: str) -> dict | None:
 
 
 def receipt(wid: str, ref: str, done_when) -> tuple[str, str]:
-    """`("sent", "")`, `("failed", why)` or `("", "")` (nothing yet): off the order's own row, else its declared end state."""
+    """`("sent", "")`, `("failed", why)` or `("", "")` (nothing yet), off the order's row or its end state; any settled row not `sent` is not done."""
     from nucleo.circuit import verify
     try:
         if (row := _own_row(wid, ref)) is not None:
-            state = str(row.get("state") or "")
-            return (state, str(row.get("reason") or "") if state == "failed" else "") if state in ("sent", "failed") else ("", "")
+            st, why = str(row.get("state") or ""), str(row.get("reason") or row.get("state") or "")
+            return ("", "") if st in ("", "queued", "unconfirmed") else ("sent", "") if st == "sent" else ("failed", why)
         if done_when and verify.check(done_when) is True:
             return "sent", ""
     except Exception as e:  # noqa: BLE001

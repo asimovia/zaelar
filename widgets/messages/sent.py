@@ -103,15 +103,23 @@ def outbox_open(db: dict, ref: str, target: dict, text: str, *, not_before: floa
                  contact_id=str(t.get("contactId") or ""), not_before=not_before, kind=kind)
 
 
-def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = False) -> bool:
+#: The end state of a send that LEFT, but its receipt names a chat of somebody else than the person of the order.
+OTHER = "other"
+
+
+def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = False, reached: dict | None = None) -> bool:
     """The outcome of the send `ref`. Only a QUEUED row moves: a late echo never turns a failure into a success,
     nor a failure reported twice into two — save the connector's own retry of a send that failed on the link
-    (`retried`, V2-854 F4): that echo IS the message leaving, so its failed row becomes sent. True when a row changed."""
+    (`retried`, V2-854 F4): that echo IS the message leaving, so its failed row becomes sent. `reached` ({id, name})
+    is the person the receipt's chat belongs to when that is NOT the person of the order: the row is then `other`,
+    her id kept beside his. True when a row changed."""
     movable, moved = ("queued", "failed") if (retried and ok) else ("queued",), False
     for r in db.get("outbox") or []:      # the order's row, and every order that was not queued because it was this one
         if isinstance(r, dict) and str(ref or "") in (r.get("ref"), r.get("same_as")) and r.get("state") in movable:
-            r["state"] = "sent" if ok else "failed"
-            r["reason"] = "" if ok else str(reason or "")[:300]
+            r["state"] = (OTHER if reached else "sent") if ok else "failed"
+            r["reason"] = "" if ok and not reached else str(reason or "")[:300]
+            if ok and reached:
+                r.update(reached=str(reached.get("id") or ""), reachedName=str(reached.get("name") or ""))
             r["settled"] = moved = time.time()
     return bool(moved)
 
