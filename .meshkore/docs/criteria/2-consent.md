@@ -231,7 +231,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  could hold is not asked (C6: no registry; ONE entry builds every consent question, `consent_ask.ask_consent`, node 2.1880).
  His EXACT answer — one of the two declared, whole — to the open consent question he was told last answers it before
  any model, by the host's route door (P6, node 2.1883) — ours or a worker's held act alike, by the one reader of a
- question's kind (`asker.kind_of`); a worker's own question is its dialogue, and his no is said as not done,
+ question's kind (`asker.kind_of`); a worker's own question is its dialogue, and his no is said as not done, in its own line (`said_no`, the language of his words), never as an answer that was lost,
  never covered (P6-ext, node 2.1887); anything longer is the model's, and decides only when vouched (C13b). His exact yes to a held act is said as that act under way (`acted_running`, INI-083 N3), never as done: the act's receipt or refusal says how it ended, and a question already delivered in this turn is never said a second time: a refused `task_say` gets it back as `already_asked`. The
  question is said by its GATE, as asked on its row and with its label, and the run ends: the model words nothing about
  an act that waits; our offer of work is an act too (`start_task` with `ask`), his yes starting it `offered` (P2, node

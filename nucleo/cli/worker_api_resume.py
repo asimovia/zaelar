@@ -37,6 +37,18 @@ def standing_answer(uid: str) -> str:
         return ""
 
 
+def declined_act(entry: dict) -> str:
+    """The identity of the act his no refused (INI-083): its card, action and payload as the act declares them
+    (`consent_ask.act_of`), else the retained act itself — never words about it, so its scope is that act."""
+    import json
+    from nucleo.request import consent_ask
+    ret = entry.get("retained") or {}
+    wid, op, payload = consent_ask.act_of(ret)
+    who = {"widget": wid, "action": op, "payload": payload} if wid else {"action": ret.get("action"),
+                                                                        "payload": ret.get("payload")}
+    return json.dumps(who, ensure_ascii=False, default=str)[:400]
+
+
 def rebrief(row: dict, entry: dict) -> str:
     """The resumed session's first message, from the row and the question's artefact — never from the session."""
     title = str(row.get("title") or row.get("goal") or "").strip()[:160]
@@ -70,7 +82,8 @@ def rebrief(row: dict, entry: dict) -> str:
         elif res is not None and not entry.get("declined"):
             lines.append(f"The act you asked to confirm ({act}) RAN; its result: {res}")
         else:
-            lines.append(f"The act you asked to confirm ({act}) did NOT run: he said no.")
+            lines.append(f"The act you asked to confirm did NOT run: he said no to THAT act — {declined_act(entry)}. "
+                         "His no is scoped to that act; nothing else the task does is refused by it.")
     lines.append("Confirm the state through the bridge before acting, then continue from that step.")
     return "\n".join(lines)
 

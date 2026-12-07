@@ -178,3 +178,19 @@ def test_the_dispatcher_resumes_any_kind_by_id_when_answered():
     src = inspect.getsource(session_steps.build_what_it_runs_with)
     assert 'if (kind == "web" and trusted) or _answered' in src and 'resume.get("cwd")' in src
 
+
+
+@pytest.mark.parametrize("refused, other", [
+    ({"action": "browser_open", "payload": {"url": "https://mirror-a.example/file"}}, "mirror-b.example"),
+    ({"widget": "agenda", "action": "delete", "payload": {"id": "ev-7"}}, "ev-8"),
+])
+def test_his_no_reaches_the_worker_as_the_identity_of_the_act_it_refused(refused, other):
+    """INI-083 side class (pass 4): his no to ONE mirror reached the worker as «he said no», and it dropped every
+    third-party source. The resume names the refused act by its identity (card, action, payload as declared), and
+    that the no is scoped to it. Disarm: the line without `declined_act` → no identity → red."""
+    row = {"id": "b0-8", "title": "w_get the file", "phase": "w_fetching", "waiting_for": "user_answer"}
+    entry = {"question": "w_shall I?", "answer": "no", "declined": True, "retained": refused}
+    rb = worker_api_resume.rebrief(row, entry)
+    ident = refused["payload"].get("url") or refused["payload"].get("id")
+    assert ident in rb and "did NOT run" in rb and "scoped to that act" in rb, rb
+    assert other not in rb

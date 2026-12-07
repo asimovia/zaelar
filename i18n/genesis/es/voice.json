@@ -181,6 +181,7 @@
  "acted_unconfirmed": "{card}: pedido, pero sin confirmar.",
  "acted_running": "{card}: en marcha.",
  "acted_declined": "{card}: no lo he hecho.",
+ "said_no": "De acuerdo, no lo hago.",
  "acted_already": "{card}: ya estaba así.",
  "acted_undo": "Se puede deshacer.",
  "acted_what": "Lo que pedías",

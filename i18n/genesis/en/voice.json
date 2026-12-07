@@ -181,6 +181,7 @@
  "acted_unconfirmed": "{card}: asked for, but not confirmed.",
  "acted_running": "{card}: under way.",
  "acted_declined": "{card}: not done.",
+ "said_no": "Okay, I won't do it.",
  "acted_already": "{card}: it already was so.",
  "acted_undo": "It can be undone.",
  "acted_what": "What you asked for",
