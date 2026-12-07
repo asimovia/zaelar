@@ -108,6 +108,8 @@ Por CADA píldora decides:
   "hipoteca de 250.000€"→["finanzas","vivienda"]; "juega al pádel"→["deporte","ocio"]. Píldora trivial/efímera → [].
 - person: SOLO si la píldora trata de UNA persona (o negocio) concreta de su entorno a la que NOMBRA: {"name": el
   nombre con que la nombró}. Sin persona nombrada → omítelo.
+- said: true SOLO si la píldora reformula algo que el operador AFIRMÓ con sus palabras. Las píldoras EXTRA del
+  bloque ★ (intereses latentes e intenciones que deduces) NUNCA lo llevan, aunque parezcan obvias: omítelo.
 
 Responde SOLO con un array JSON de píldoras (posiblemente vacío []). Sin texto fuera del JSON. Si el turno no
 aporta nada memorable, devuelve []."""
@@ -120,9 +122,9 @@ _SYSTEM = _SYSTEM.replace("{SLOT_CATALOG}", _memslots.prompt_catalog())
 _FEWSHOT_USER = """ESTADO actual: (vacío)
 Turno del operador: "Hola, mira, me llamo Marta y estoy montando una tienda online de cerámica. Ah, y prefiero que me hables directo, sin tanto rodeo." """
 
-_FEWSHOT_ASSISTANT = """[{"text":"La operadora se llama Marta.","dest":"state","kind":"profile","importance":0.95,"ttl_days":null,"slot":"operator.name","value":"Marta","change":"none","state_patch":{"operator_name":"Marta"}},
-{"text":"Su proyecto de trabajo actual es una tienda online de cerámica.","dest":"state","kind":"profile","importance":0.85,"ttl_days":null,"slot":"project.current","value":"tienda online de cerámica","change":"none","state_patch":{"proyecto":"tienda online de cerámica"}},
-{"text":"Prefiere trato directo, sin rodeos.","dest":"state","kind":"pref","importance":0.8,"ttl_days":null,"slot":"operator.treatment","value":"directo, sin rodeos","change":"none","state_patch":{"treatment":"directo, sin rodeos"}}]"""
+_FEWSHOT_ASSISTANT = """[{"text":"La operadora se llama Marta.","dest":"state","kind":"profile","importance":0.95,"ttl_days":null,"slot":"operator.name","value":"Marta","change":"none","said":true,"state_patch":{"operator_name":"Marta"}},
+{"text":"Su proyecto de trabajo actual es una tienda online de cerámica.","dest":"state","kind":"profile","importance":0.85,"ttl_days":null,"slot":"project.current","value":"tienda online de cerámica","change":"none","said":true,"state_patch":{"proyecto":"tienda online de cerámica"}},
+{"text":"Prefiere trato directo, sin rodeos.","dest":"state","kind":"pref","importance":0.8,"ttl_days":null,"slot":"operator.treatment","value":"directo, sin rodeos","change":"none","said":true,"state_patch":{"treatment":"directo, sin rodeos"}}]"""
 
 _FEWSHOT_USER_2 = """ESTADO actual: operator_name=Marta
 Turno del operador: "vale, gracias, cierra eso" """
@@ -133,16 +135,16 @@ _FEWSHOT_ASSISTANT_2 = "[]"
 _FEWSHOT_USER_3 = """ESTADO actual: operator_name=Marta
 Turno del operador: "Me encanta el pádel, juego cada martes. Ah, y tengo un perro que se llama Simba. Mi hermana Lucía tiene una floristería, Flores del Sur." """
 
-_FEWSHOT_ASSISTANT_3 = """[{"text":"Le encanta el pádel; juega cada martes.","dest":"long","kind":"pref","importance":0.75,"ttl_days":null,"slot":null,"change":"none","concepts":["deporte","ocio"],"state_patch":{}},
-{"text":"Tiene un perro llamado Simba.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"state_patch":{}},
-{"text":"Su hermana Lucía tiene una floristería llamada Flores del Sur.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"state_patch":{},"person":{"name":"Lucía"}}]"""
+_FEWSHOT_ASSISTANT_3 = """[{"text":"Le encanta el pádel; juega cada martes.","dest":"long","kind":"pref","importance":0.75,"ttl_days":null,"slot":null,"change":"none","concepts":["deporte","ocio"],"said":true,"state_patch":{}},
+{"text":"Tiene un perro llamado Simba.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"said":true,"state_patch":{}},
+{"text":"Su hermana Lucía tiene una floristería llamada Flores del Sur.","dest":"long","kind":"fact","importance":0.7,"ttl_days":null,"slot":null,"change":"none","concepts":["familia"],"said":true,"state_patch":{},"person":{"name":"Lucía"}}]"""
 
 # Shot 4: past experiences → long, not short (the time marker «el mes pasado» misleads the model).
 _FEWSHOT_USER_4 = """ESTADO actual: operator_name=Marta, location=Zaragoza
 Turno del operador: "El mes pasado hice un viaje a Oporto y me encantó, y la semana pasada estuve mirando coches de segunda mano." """
 
-_FEWSHOT_ASSISTANT_4 = """[{"text":"El mes pasado viajó a Oporto y le encantó.","dest":"long","kind":"event","importance":0.65,"ttl_days":null,"slot":null,"change":"none","state_patch":{}},
-{"text":"La semana pasada estuvo mirando coches de segunda mano.","dest":"long","kind":"event","importance":0.6,"ttl_days":null,"slot":null,"change":"none","state_patch":{}}]"""
+_FEWSHOT_ASSISTANT_4 = """[{"text":"El mes pasado viajó a Oporto y le encantó.","dest":"long","kind":"event","importance":0.65,"ttl_days":null,"slot":null,"change":"none","said":true,"state_patch":{}},
+{"text":"La semana pasada estuvo mirando coches de segunda mano.","dest":"long","kind":"event","importance":0.6,"ttl_days":null,"slot":null,"change":"none","said":true,"state_patch":{}}]"""
 
 # Shot 5: infer the interest (pref) and the open wish (intent) behind the literal fact.
 _FEWSHOT_USER_5 = """ESTADO actual: operator_name=Marta
@@ -155,24 +157,24 @@ _FEWSHOT_ASSISTANT_5 = """[{"text":"Le interesa el buceo.","dest":"long","kind":
 _FEWSHOT_USER_6 = """ESTADO actual: operator_name=Marta, location=Zaragoza
 Turno del operador: "Ah, por cierto, me acabo de mudar a Valencia." """
 
-_FEWSHOT_ASSISTANT_6 = """[{"text":"Vive en Valencia.","dest":"state","kind":"profile","importance":0.95,"ttl_days":null,"slot":"operator.location","value":"Valencia","change":"update","concepts":["vivienda"],"state_patch":{"location":"Valencia"}}]"""
+_FEWSHOT_ASSISTANT_6 = """[{"text":"Vive en Valencia.","dest":"state","kind":"profile","importance":0.95,"ttl_days":null,"slot":"operator.location","value":"Valencia","change":"update","concepts":["vivienda"],"said":true,"state_patch":{"location":"Valencia"}}]"""
 
 # Shot 7: several facts mixed in one turn — not only the obvious profile one.
 _FEWSHOT_USER_7 = """ESTADO actual: (vacío)
 Turno del operador: "Hoy en el hospital atendimos una emergencia bastante seria. Soy enfermera. Antes vivía en Granada, pero ahora vivo en Málaga; quizá algún día me vaya a Cádiz, todavía no lo sé." """
 
-_FEWSHOT_ASSISTANT_7 = """[{"text":"Trabaja como enfermera.","dest":"state","kind":"profile","importance":0.9,"ttl_days":null,"slot":"operator.job","value":"enfermera","change":"none","concepts":["trabajo"],"state_patch":{"job":"enfermera"}},
-{"text":"Hoy atendió una emergencia seria en el hospital.","dest":"long","kind":"event","importance":0.75,"ttl_days":null,"slot":null,"change":"none","concepts":["trabajo","salud"],"state_patch":{}},
-{"text":"Vivía anteriormente en Granada.","dest":"long","kind":"event","importance":0.55,"ttl_days":null,"slot":null,"change":"none","concepts":["vivienda"],"state_patch":{}},
-{"text":"Vive en Málaga.","dest":"state","kind":"profile","importance":0.95,"ttl_days":null,"slot":"operator.location","value":"Málaga","change":"none","concepts":["vivienda"],"state_patch":{"location":"Málaga"}},
-{"text":"Considera mudarse a Cádiz en el futuro, sin una decisión tomada.","dest":"long","kind":"intent","importance":0.5,"ttl_days":null,"slot":null,"change":"none","concepts":["vivienda"],"state_patch":{}}]"""
+_FEWSHOT_ASSISTANT_7 = """[{"text":"Trabaja como enfermera.","dest":"state","kind":"profile","importance":0.9,"ttl_days":null,"slot":"operator.job","value":"enfermera","change":"none","concepts":["trabajo"],"said":true,"state_patch":{"job":"enfermera"}},
+{"text":"Hoy atendió una emergencia seria en el hospital.","dest":"long","kind":"event","importance":0.75,"ttl_days":null,"slot":null,"change":"none","concepts":["trabajo","salud"],"said":true,"state_patch":{}},
+{"text":"Vivía anteriormente en Granada.","dest":"long","kind":"event","importance":0.55,"ttl_days":null,"slot":null,"change":"none","concepts":["vivienda"],"said":true,"state_patch":{}},
+{"text":"Vive en Málaga.","dest":"state","kind":"profile","importance":0.95,"ttl_days":null,"slot":"operator.location","value":"Málaga","change":"none","concepts":["vivienda"],"said":true,"state_patch":{"location":"Málaga"}},
+{"text":"Considera mudarse a Cádiz en el futuro, sin una decisión tomada.","dest":"long","kind":"intent","importance":0.5,"ttl_days":null,"slot":null,"change":"none","concepts":["vivienda"],"said":true,"state_patch":{}}]"""
 
 # Shot 8: everyday ephemera — no promoting a coffee, no goal made out of «mañana estaré bien».
 _FEWSHOT_USER_8 = """ESTADO actual: operator_name=Marta
 Turno del operador: "Esta mañana tomé un café al volver del trabajo y ahora estoy cansada, pero mañana ya estaré bien." """
 
-_FEWSHOT_ASSISTANT_8 = """[{"text":"Esta mañana tomó un café al volver del trabajo.","dest":"short","kind":"event","importance":0.2,"ttl_days":7,"slot":null,"change":"none","concepts":[],"state_patch":{}},
-{"text":"Ahora está cansada.","dest":"short","kind":"fact","importance":0.3,"ttl_days":1,"slot":null,"change":"none","concepts":[],"state_patch":{}}]"""
+_FEWSHOT_ASSISTANT_8 = """[{"text":"Esta mañana tomó un café al volver del trabajo.","dest":"short","kind":"event","importance":0.2,"ttl_days":7,"slot":null,"change":"none","concepts":[],"said":true,"state_patch":{}},
+{"text":"Ahora está cansada.","dest":"short","kind":"fact","importance":0.3,"ttl_days":1,"slot":null,"change":"none","concepts":[],"said":true,"state_patch":{}}]"""
 
 # Shot 9 (V2-565): a correction reaches the record it corrects, through `supersedes` ids taken ONLY from the
 # «GUARDADO HACE POCO» list.
@@ -182,7 +184,7 @@ GUARDADO HACE POCO (esta conversación):
   [842] Quiere reservar mesa para el sábado.
 Turno del operador: "Que no, que he dicho Kafe Antzokia, con zeta. Búscalo bien." """
 
-_FEWSHOT_ASSISTANT_9 = """[{"text":"Su bar favorito de Bilbao se llama Kafe Antzokia.","dest":"long","kind":"pref","importance":0.7,"ttl_days":null,"slot":null,"change":"correction","supersedes":[841],"concepts":["ocio"],"state_patch":{}}]"""
+_FEWSHOT_ASSISTANT_9 = """[{"text":"Su bar favorito de Bilbao se llama Kafe Antzokia.","dest":"long","kind":"pref","importance":0.7,"ttl_days":null,"slot":null,"change":"correction","supersedes":[841],"concepts":["ocio"],"said":true,"state_patch":{}}]"""
 
 #: The fixed message prefix every distillation sends: system text, then the nine shots as user/assistant turns.
 SHOTS: tuple[tuple[str, str], ...] = (

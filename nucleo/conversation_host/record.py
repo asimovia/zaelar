@@ -40,7 +40,7 @@ class MemoryRecord:
         # the literal dialogue (prompt composer F4): the turn whole, one row, `dialogue_days` (genome), with a vector
         # in its own lane; his words and ours kept apart (`u`, `a`) — only his are evidence for a figure
         memory.write(f"{said}\n{answered}", kind="conv", level="short", importance=0.2, ttl_days=_dialogue_days(),
-                     meta={"source": "conv", "u": said, "a": answered, "conv": ref})
+                     meta={"source": "conv", "u": said, "a": answered, "conv": ref}, by="door")
         _ingest(said, channel, ref)
 
 

@@ -60,6 +60,7 @@ async def memory() -> bool:
             from memory import api as memapi
             await memapi.start()
             from nucleo.memory_agent import records
+            logger.info(f"memory: provenance filled {memapi.fill_by()}")   # INI-084: rows written before `by`
             logger.info(f"records: start drain {records.drain()}")   # INI-084: a base never synced is fully pending
             rep = memapi.migrate_inbox()
             if rep.get("migrated"):

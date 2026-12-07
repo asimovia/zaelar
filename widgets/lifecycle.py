@@ -67,7 +67,7 @@ def _mem_write(text: str, importance: float, wid: str = "") -> None:
     try:
         from memory import api as memory
         supersedes = memory.widget_trace_ids(wid) if wid else None
-        memory.write(text, kind="event", level="mid", importance=importance, supersedes=supersedes)
+        memory.write(text, kind="event", level="mid", importance=importance, supersedes=supersedes, by="door")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"widget lifecycle: memory write skipped: {e}")
 

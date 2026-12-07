@@ -18,6 +18,7 @@ import json
 from .. import db as _db
 from .. import embeddings as _emb
 from .. import record_kinds
+from .. import provenance as _provenance
 from .. import slots as _slots
 from ..retriever import channels as _channels
 from .ops import (  # noqa: F401
@@ -45,6 +46,7 @@ def insert_memory(
     concepts: list[str] | None = None,
     embedding: list[float] | None = None,
     supersedes: list[int] | None = None,
+    by: str | None = None,
 ) -> int:
     """Inserts a memory (PILL: canonical datum + `slot` + `meta`) + its vector + its FTS row. Returns the id.
 
@@ -53,9 +55,10 @@ def insert_memory(
       - same normalised text → the same datum repeated: `reinforce` it, no duplicate; returns the existing id.
       - different → the fact changed: insert the new one and mark the old `valid=0, superseded_by=new`
         («the latest RULES»).
-    Computes the embedding when none is passed."""
+    Computes the embedding when none is passed. `by`: who vouches for it (`memory.provenance`)."""
     db = _db.get_db()
     now = _now()
+    meta = _provenance.stamp(meta, by)
     if importance is None:
         importance = importance_of(kind)
 
@@ -70,14 +73,11 @@ def insert_memory(
         pinned = True
         importance = max(float(importance), 0.95)
         meta = _stamp_critical(meta)
-    meta_json = meta if isinstance(meta, (str, type(None))) else json.dumps(meta, ensure_ascii=False)
+    meta_json = json.dumps(meta, ensure_ascii=False)   # a dict always: the provenance stamp parsed it
     # The TRUST CLASS is part of a fact's identity for both dedup doors below: by text alone an untrusted write
     # could REINFORCE a trusted pill, or fold a trusted write INTO a quarantined row that synthesis and by_concepts
     # never see. Slots are not gated here: `remember_external` vets which slots an untrusted writer may touch.
-    try:
-        _trust = (json.loads(meta_json).get("trust") or "") if meta_json else ""
-    except Exception:  # noqa: BLE001
-        _trust = ""
+    _trust = str(meta.get("trust") or "")
     prev_ids: list[int] = []
     if slot:
         # ALL current rows of the slot (not LIMIT 1), expanded by ALIAS: if 2+ current rows of one singular fact
@@ -248,7 +248,7 @@ def _get_or_create_concept(db, name: str) -> int | None:
             cur.execute(
                 """INSERT INTO memories (level, kind, text, importance, weight, access_count,
                                          last_access, ttl_days, pinned, valid, slot, meta, created, updated, valid_at)
-                   VALUES (?, 'concept', ?, 0.3, 0.5, 0, ?, NULL, 1, 1, NULL, NULL, ?, ?, ?)""",
+                   VALUES (?, 'concept', ?, 0.3, 0.5, 0, ?, NULL, 1, 1, NULL, '{"by": "deduced"}', ?, ?, ?)""",
                 ("long", n, now, now, now, now),
             )
             cid = cur.lastrowid

@@ -261,6 +261,7 @@ def _pill(a: dict) -> dict | None:
         "state_patch": patch if dest == "state" else {},
         "supersedes": supersedes,
         "person": _person(a.get("person")),
+        "said": a.get("said") is True,          # only an explicit mark: losing it costs recall, never authority
     }
 
 

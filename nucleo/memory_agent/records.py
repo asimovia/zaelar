@@ -118,7 +118,7 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     removed = sum(memory.clear_slot(s) for s in have if s not in want and s.split(":", 1)[0] not in silent)
     todo = [(slot, e) for slot, e in want.items() if have.get(slot) != e["text"]]
     for slot, e in todo[:limit]:
-        memory.write_now(e["text"], kind=e["kind"], level="long", slot=slot, meta=e["meta"])
+        memory.write_now(e["text"], kind=e["kind"], level="long", slot=slot, meta=e["meta"], by="door")
     return {"written": min(len(todo), limit), "removed": removed, "pending": max(0, len(todo) - limit)}
 
 

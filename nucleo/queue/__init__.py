@@ -226,7 +226,7 @@ def _remember(row: dict, what: str, outcome: str) -> None:
         _memory.write(f"{name}: {(outcome or what).strip()[:600]}", kind="task", level="short", importance=0.3,
                       ttl_days=7, meta={"task_id": tid, "owner": str(row.get("owner") or ""), "state": what,
                                         "num": row.get("num"), "trace": str(row.get("trace_id") or ""),
-                                        "artifacts": sorted(_store().artifacts_of(tid))})
+                                        "artifacts": sorted(_store().artifacts_of(tid))}, by="door")
     except Exception as e:  # noqa: BLE001 — a task that ended is archived even when its pill is not written
         logger.debug(f"queue: the pill of {tid} not written ({e!r})")
 

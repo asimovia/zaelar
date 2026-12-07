@@ -249,7 +249,8 @@ def critical_facts(limit: int = 8) -> list[str]:
         return []
     _plano = lambda t: " ".join((t or "").lower().split())
     # Frases del operador que ALGUNA píldora crítica declara como origen suyo.
-    origenes = {_plano(r["raw"]) for r in rows if (r["raw"] or "").strip()}
+    origenes = {_plano(r["raw"]) for r in rows   # a distilled row: its text is not the sentence it came from
+                if (r["raw"] or "").strip() and not _plano(r["text"]).startswith(_plano(r["raw"]))}
     out, seen = [], set()
     for r in rows:
         t = (r["text"] or "").strip()
@@ -258,7 +259,7 @@ def critical_facts(limit: int = 8) -> list[str]:
             continue
         # El `raw` viaja recortado a 120, así que la copia se reconoce por PREFIJO: una frase más larga que el
         # recorte seguiría siendo la misma frase.
-        if any(o and (k == o or k.startswith(o)) for o in origenes) and not (r["raw"] or "").strip():
+        if any(o and (k == o or k.startswith(o)) for o in origenes):
             continue
         seen.add(k)
         out.append(t)

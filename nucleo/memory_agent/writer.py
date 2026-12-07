@@ -58,5 +58,5 @@ async def result_of_a_rowless_session(rec, summary: str) -> bool:
         return False
     from nucleo.memory_agent.external import remember
     await remember({"text": text, "kind": RESULT, "level": "mid", "importance": 0.5,
-                    "meta": {"source": f"worker:{task_id}", "verdict": v}})
+                    "meta": {"source": f"worker:{task_id}", "verdict": v}, "by": "outside"})
     return True

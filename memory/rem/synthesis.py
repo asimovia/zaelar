@@ -206,7 +206,7 @@ def synthesize(synthesize_fn, min_group: int = MIN_GROUP, verify_fn=None) -> int
                 insight, level="long", kind="insight", importance=0.65,
                 slot=f"insight:{concept}",
                 meta={"source": "rem", "concept": concept},
-                concepts=[concept],
+                concepts=[concept], by="deduced",
             )
             written += 1
             # V2-103: REM must RETIRE what it summarises — DEMOTE (never invalidate/delete) the raw pills so they

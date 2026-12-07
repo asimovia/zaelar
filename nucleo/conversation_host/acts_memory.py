@@ -27,7 +27,7 @@ def _correct(args: dict) -> ToolResult:
     import json
     meta = json.loads(old.get("meta") or "{}") if isinstance(old.get("meta"), str) else dict(old.get("meta") or {})
     memory.write(text, level=str(old["level"]), kind=str(old["kind"]), slot=old.get("slot") or None,
-                 pinned=bool(old.get("pinned")), meta={**meta, "corrects": int(old["id"])}, supersedes=[int(old["id"])])
+                 pinned=bool(old.get("pinned")), meta={**meta, "corrects": int(old["id"])}, supersedes=[int(old["id"])], by="door")
     return ToolResult("ok", {"corrected": int(old["id"]), "now": text})
 
 

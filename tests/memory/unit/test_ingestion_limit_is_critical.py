@@ -92,7 +92,8 @@ def test_la_marca_llega_a_la_PILDORA_no_solo_al_predicado(tmp_path, monkeypatch)
     mememb.reset()
     memdb.reset_db()
     try:
-        mid = memwriter.insert_memory("No puede comer gluten.", level="long", kind="fact")
+        mid = memwriter.insert_memory("No puede comer gluten.", level="long", kind="fact", by="said",
+                                      meta={"raw": "no puedo comer gluten"})   # his word (provenance)
         row = memdb.get_db().query_one("SELECT meta FROM memories WHERE id=?", (mid,))
         assert json.loads(row["meta"] or "{}").get("critical") == "health"
     finally:
