@@ -306,7 +306,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  refused named (never done, never told unfinished — INI-083 N11-EN, N21); a no to another act of the row,
  or one a reopen left behind, withdraws nothing. HIS stop over a met receipt written in THIS run ends the row done
  (`stopped_after`, by him), told by that receipt and then «you stopped what was left»; an unmet receipt, none, or
- one of an earlier run leaves his stop as it was (N20). The receipt is read at EVERY close, before the state the
+ one of an earlier run leaves his stop as it was, and an unmet one is still told by its own sentence (N20). Two limits:
+ (a) a receipt of this run with no criteria counts as met under his stop; (b) after a met install, a change asked in
+ the same run and stopped before it lands ends `done`, and only the tail names what was not made. The receipt is read at EVERY close, before the state the
  closer brings, in one function (`spec_receipt.end`). An end whose clauses all go keeps its receipt. — since
  2026-12-07 (INI-083 N11, N20, N21) · nodes 4.745 · `nucleo/circuit/spec.py`, `nucleo/circuit/spec_receipt.py`,
  `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/workers/spoken_delivery.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.

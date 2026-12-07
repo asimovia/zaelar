@@ -145,3 +145,26 @@ def test_a_stop_after_the_receipt_is_told_by_it_then_what_was_left(monkeypatch, 
     circuit.settle(row=f"b-7{lang}", state="cancelled", why="stopped", by="him")
     tail = langs.words("circuit.stopped_after", lang)
     assert alone and tail and sd.told(f"b-7{lang}") == f"{alone} {tail}", sd.told(f"b-7{lang}")
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_his_stop_over_an_unmet_receipt_is_told_by_that_unmet_sentence_never_the_tail(monkeypatch, lang):
+    """R1 (#639): under his stop an UNMET receipt of this run still says what it measured — its own sentence, with its
+    numbers and the criterion left — and the row stays his stop; the «you stopped what was left» tail is only a met
+    receipt's. Disarm: the tail on any stop → red."""
+    from i18n import langs
+    from nucleo.workers import spoken_delivery as sd
+    from widgets import install
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    uid = f"b-8{lang}"
+    _row(uid, monkeypatch)
+    ledger.store().artifact_put(uid, acceptance.RECEIPT, {
+        "widget": WID, "revision": "0e1f", "criteria": {"counts": "met", "five": "unmet"}, "at": 2000.0,
+        "tell": install.tellable([{"id": "counts", "status": "met", "criterion": "it counts"},
+                                  {"id": "five", "status": "unmet", "criterion": "the totals show five months"}])})
+    alone = sd.told(uid)
+    circuit.settle(row=uid, state="cancelled", why="stopped", by="him")
+    assert ts.task_get(uid)["state"] == "cancelled"
+    said = sd.told(uid)
+    assert said == alone and "the totals show five months" in said, said
+    assert langs.words("circuit.stopped_after", lang) not in said, said
