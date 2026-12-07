@@ -73,7 +73,7 @@ def _fill(folder: str, criteria: list, title: str = "Door zz") -> None:
 def _asked(folder: str) -> None:
     """What the build was asked, with how it fits (INI-083 N6): every draft states it, a draft taken never carries it."""
     with open(os.path.join(folder, "requirements.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"requirements": [{"id": "notes", "what": "count his notes", "fit": "rails"}]}))
+        fh.write(json.dumps({"requirements": [{"id": "notes", "what": "count his notes", "fit": "rails", "by": "said request"}]}))
 
 
 @pytest.fixture

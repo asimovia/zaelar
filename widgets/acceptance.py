@@ -153,7 +153,10 @@ FITS = ("rails", "degraded", "impossible")
 
 #: The verb that writes `requirements.json` in its shape — named by every refusal of a bad one (INI-083 N15).
 WRITER = "python -m nucleo.cli.widget requirements <draft folder> <json|@file>"
-_KEYS = {"id": str, "what": str, "fit": str, "central": bool, "decided": str}
+_KEYS = {"id": str, "what": str, "fit": str, "central": bool, "decided": str, "by": str}
+#: The id of the words that started the row, as a requirement cites them (`by: said request`).
+REQUEST = "request"
+SAID, DEDUCED = "said", "deduced"
 
 
 def shape(reqs) -> str:
@@ -165,9 +168,12 @@ def shape(reqs) -> str:
         if not isinstance(r, dict) or not str(r.get("id") or "").strip():
             return f"requirement {n} is not {{id, what, fit, central, decided}} with an `id`"
         bad = [k for k, t in _KEYS.items() if r.get(k) is not None and not isinstance(r[k], t)]
+        by = str(r.get("by") or "").split()
+        if not by or by[0] not in (SAID, DEDUCED) or (by[0] == SAID) != (len(by) == 2) or len(by) > 2:
+            bad.append("by")
         if bad or r.get("fit") not in FITS:
-            return (f"requirement {r['id']}: `fit` is one of {', '.join(FITS)}, `central` true/false, `what` and "
-                    f"`decided` text{'; wrong: ' + ', '.join(bad) if bad else ''}")
+            return (f"requirement {r['id']}: `fit` is one of {', '.join(FITS)}, `by` is `{SAID} <id>` or `{DEDUCED}`, "
+                    f"`central` true/false, `what` and `decided` text{'; wrong: ' + ', '.join(bad) if bad else ''}")
     return ""
 
 
@@ -183,6 +189,21 @@ def requirements(folder: str) -> tuple[list, str]:
         return [], f"{REQUIREMENTS} cannot be read ({type(e).__name__}): write it with `{WRITER}`"
     why = shape(reqs)
     return (reqs, "") if not why else ([], f"{REQUIREMENTS}: {why} — write it with `{WRITER}`")
+
+
+def taken(answered: dict | None) -> set[str]:
+    """What the row TOOK as a request, by id: the words that started it (`REQUEST`), his answers the door delivered
+    as a change (`changes`, the manager's verdict) and his answers to a question that decides, not declined — each
+    classed by the door that received it; nobody reads his words again here. A «go on», or a yes to a question that
+    decides nothing, binds nothing. Citing an id does not prove the requirement says what he asked (a loose
+    requirement can cite an exacting sentence): that stays uncovered."""
+    return {REQUEST} | {aid for aid, e in (answered or {}).items()
+                        if isinstance(e, dict) and (e.get("changes") or (e.get("decides") and not e.get("declined")))}
+
+
+def _said(r: dict) -> str:
+    by = str(r.get("by") or "").split()
+    return by[1] if len(by) == 2 and by[0] == SAID else ""
 
 
 def write(folder: str, reqs) -> str:
@@ -205,10 +226,25 @@ def unfit(folder: str, answered: dict | None) -> str:
     reqs, why = requirements(folder)
     if why:
         return why
+    took = taken(answered)
+    try:
+        criteria = read(folder)
+    except Exception:  # noqa: BLE001 — an unreadable acceptance.json is the check's to refuse, not this
+        criteria = []
+    ids = {str(r["id"]) for r in reqs} | {str(c.get("id") or "") for c in criteria}
+    cited = {_said(r) for r in reqs} | {aid for aid, e in (answered or {}).items()      # a decision is cited by the
+             if isinstance(e, dict) and str(e.get("decides") or "") in ids}           # requirement or criterion it names
+    if (stray := [_said(r) for r in reqs if _said(r) and _said(r) not in took]):
+        return (f"`by: {SAID} {stray[0]}` names nothing this row took as a request: cite `{SAID} {REQUEST}`, or the "
+                f"ask_id of an answer the row took (a change, or a question that decides)")
     for r in reqs:
         name, fit = str(r["id"]), r["fit"]
         got = (answered or {}).get(str(r.get("decided") or "")) or {}
-        if fit == "impossible" and r.get("central") and (got.get("decides") != name or got.get("declined")):
+        central = bool(r.get("central") or _said(r))     # what he SAID is central by origin, whatever the label says
+        if fit == "impossible" and central and (got.get("decides") != name or got.get("declined")):
             return (f"requirement {name} is central and impossible today: ask him whether the substitute will do "
                     f"(`ask --decides {name}`), and name in `decided` the ask_id of HIS yes on this row")
+    if (uncited := sorted(took - cited)):
+        return (f"what this row took as a request is not cited by any requirement: {', '.join(uncited)} — give it a "
+                f"requirement with `by: {SAID} <that id>`")
     return ""

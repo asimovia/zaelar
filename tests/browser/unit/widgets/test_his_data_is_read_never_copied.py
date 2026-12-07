@@ -46,7 +46,7 @@ def _widget(root, py: str, uses: list[str], seed: dict | None = None) -> str:
     os.makedirs(folder, exist_ok=True)
     man = {"id": "zzseed", "title": "Seed zz", "keywords": ["seed zz"], "screens": "shared", "uses": uses}
     files = {"manifest.json": json.dumps(man), "data.py": py, "__init__.py": "",
-             "requirements.json": json.dumps({"requirements": [{"id": "names", "what": "his names", "fit": "rails"}]}),
+             "requirements.json": json.dumps({"requirements": [{"id": "names", "what": "his names", "fit": "rails", "by": "said request"}]}),
              "widget.js": "export function render(el, d){ el.textContent = JSON.stringify(d); }\n"}
     if seed is not None:
         files["seed.json"] = json.dumps(seed)                 # escaped: «ñ» as \\u00f1, still his value

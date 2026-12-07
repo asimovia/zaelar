@@ -1,0 +1,63 @@
+"""What decides at the install door is never a label the worker writes about itself: each requirement carries its
+origin, and what the row TOOK as a request must be cited (INI-083 N6-b).
+
+Measured: «voice guidance with the phone locked» was written `central: false` and the door let an impossible core
+pass. Now a requirement says `by: said <id>` (his words that started the row, `request`; an answer the door took as a
+CHANGE, the manager's verdict; an answer to a question that DECIDES a requirement) or `by: deduced`. What he said is
+central by origin, whatever `central` says; a `said` id must be one the row took; and everything the row took must
+be cited — a decision is cited by the requirement or criterion it names. A «go on», or a yes to a question that
+decides nothing, binds nothing. Citing does not prove content (a loose requirement may cite an exacting sentence):
+not covered. Varied: ES and EN requests; said and deduced; a change cited and not; a stray id; a plain answer.
+Disarm: `central` read off the label alone → the locked-phone case installs (red).
+"""
+from __future__ import annotations
+
+import json
+import os
+import types
+
+import pytest
+
+from nucleo.circuit import asker
+from widgets import acceptance
+
+LOCKED = {"es": "guía por voz con el móvil bloqueado", "en": "voice guidance with the phone locked"}
+
+
+def _unfit(tmp_path, reqs: list, answered: dict | None = None) -> str:
+    folder = str(tmp_path / "draft")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, acceptance.REQUIREMENTS), "w", encoding="utf-8") as fh:
+        json.dump({"requirements": reqs}, fh)
+    return acceptance.unfit(folder, answered or {})
+
+
+@pytest.mark.parametrize("lang", sorted(LOCKED))
+def test_what_he_said_is_central_whatever_its_label(tmp_path, lang):
+    said = {"id": "locked", "what": LOCKED[lang], "fit": "impossible", "central": False, "by": "said request"}
+    assert "central and impossible" in _unfit(tmp_path, [said])
+    deduced = {**said, "by": "deduced"}                                  # what the worker deduced keeps its label
+    assert _unfit(tmp_path, [{**deduced, "id": "x"}, {"id": "core", "fit": "rails", "by": "said request"}]) == ""
+
+
+def test_what_the_row_took_must_be_cited_and_a_said_id_must_be_one_it_took(tmp_path):
+    core = {"id": "core", "fit": "rails", "by": "said request"}
+    took = {"c-1": {"answer": "también los domingos", "changes": True},
+            "go": {"answer": "sigue"},                                            # a «go on»: binds nothing
+            "d-1": {"answer": "yes", "decides": "core"}}                          # cited by the requirement it names
+    assert "not cited" in _unfit(tmp_path, [core], took) and "c-1" in _unfit(tmp_path, [core], took)
+    assert _unfit(tmp_path, [core, {"id": "sundays", "fit": "rails", "by": "said c-1"}], took) == ""
+    assert "names nothing this row took" in _unfit(tmp_path, [core, {"id": "s", "fit": "rails", "by": "said go"}], took)
+    assert "names nothing this row took" in _unfit(tmp_path, [core, {"id": "s", "fit": "rails", "by": "said x-9"}])
+    assert "`by`" in _unfit(tmp_path, [{"id": "core", "fit": "rails"}])                         # no origin: its shape
+
+
+def test_an_answer_the_door_took_as_a_change_is_kept_as_one_on_the_rows_record(monkeypatch):
+    kept: dict = {}
+    fake = types.SimpleNamespace(artifact_put=lambda uid, slot, v: kept.__setitem__((uid, slot), v),
+                                 artifact_get=lambda uid, slot: kept.get((uid, slot)))
+    monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: fake)
+    asker.keep("r-1", {"ask_id": "c-1", "question": "¿A las 9?", "state": "answered", "answer": "a las 10",
+                       "changes": True})
+    asker.keep("r-1", {"ask_id": "a-2", "question": "¿Sigo?", "state": "answered", "answer": "sí"})
+    assert acceptance.taken(asker.answered("r-1")) == {acceptance.REQUEST, "c-1"}

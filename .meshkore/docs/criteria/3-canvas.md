@@ -227,3 +227,11 @@ One section of the standing rules of the engine. How to read and change a line: 
  verb, naming the verb that writes it in its own. A hand-written file in the right shape is fine; no stamp. — since
  2026-12-07 (INI-083 N15) · nodes 4.749 · `widgets/acceptance.py`, `nucleo/cli/worker_api_widget.py`,
  `nucleo/cli/widget_build.py`.
+- **CRIT-K69 · A requirement cites what the row took; its origin, not its label, makes it central.** Each requirement
+ says `by: said <id>` (the words that started the row, `request`; an answer the door took as a change; an answer to a
+ question that decides) or `by: deduced`. What he said is central whatever `central` says; a `said` id must be one the
+ row took (`acceptance.taken`, from the row's record, classed by the door that received it); everything the row took
+ must be cited (a decision by the requirement or criterion it names). A «go on», or a yes to a question that decides
+ nothing, binds nothing. Not covered: citing an id does not prove the requirement says what he asked. — since
+ 2026-12-07 (INI-083 N6-b) · nodes 4.750 · `widgets/acceptance.py`, `nucleo/circuit/asker.py`,
+ `nucleo/cli/worker_api_answer.py`, `i18n/genesis/*/voice.json`.
