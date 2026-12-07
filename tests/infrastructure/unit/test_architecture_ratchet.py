@@ -2581,6 +2581,3 @@ _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names a
 # (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
 _PACKAGE_CEILINGS["widgets"] += 12   # measured
 _TOTAL_MAX += 12   # measured
-# INI-083 H7 cost — a key the act declares `day` is offered in its form (`brief._payload_keys`), so the model's first
-# dated call carries it.
-_PACKAGE_CEILINGS["widgets"] += 7   # measured
