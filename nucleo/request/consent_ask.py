@@ -51,7 +51,7 @@ def declared_answer(text: str, options=None, *, lead: bool = False) -> str | Non
 def vouched_yes(p: dict, art: dict, said: str, declared: str, reads: str = "") -> str:
     """'yes' when his LONGER words (`said`, routed by `task_say` to process `p`) START with the declared yes of its
     yes/no question (`art`: one DECLARED so — a consent question, or one that declares the requirement it decides —
-    INI-083 N16: a `--decides` question took only a bare «Sí»), heard last but for lines of ours that asked nothing
+    INI-083 N16: a `--decides` question took only its bare declared yes), heard last but for lines of ours that asked nothing
     (`asked_last.last(any_line=False)`: only another QUESTION displaces it), AND the model that read them whole
     declares them a plain yes to it (`is`): his words are the proof, `is` only the veto — it never makes a yes (INI-042
     H2). A yes that carries a change (`reads: changes`, the manager's verdict) stays undecided: its worker reads it. A
@@ -59,7 +59,7 @@ def vouched_yes(p: dict, art: dict, said: str, declared: str, reads: str = "") -
     '' otherwise, and the answer door reads his words as always."""
     from nucleo.circuit import asked_last, asker
     ask, opts = str(p.get("ask_id") or ""), art.get("options") or None
-    yes_no = asker.kind_of(art) == asker.KIND_CONSENT or bool(art.get("decides"))   # DECLARED yes/no, never «has options»
+    yes_no = asker.kind_of(art) == asker.KIND_CONSENT or bool(art.get("decides"))   # what it declares, never its shape (options)
     if declared != "yes" or reads == "changes" or not ask or not yes_no or declared_answer(said, opts) \
             or declared_answer(said, opts, lead=True) != "yes" or not asked_last.last(ask, any_line=False):
         return ""
