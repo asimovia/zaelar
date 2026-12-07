@@ -2420,4 +2420,4 @@ _TOTAL_MAX += 45   # INI-083 N15, measured: the above and ONE shape validator in
 _TOTAL_MAX += 12   # INI-083 A4, measured: two values of one of his rows are his record only from two declared fields (`his_data._record`, the field of each value)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # INI-083 N6-b, measured: the row's record keeps an answer the door took as a change (`asker.keep`: `changes`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N6-b, measured: the answer door marks what the manager's verdict took as a change
-_TOTAL_MAX += 38   # INI-083 N6-b, measured: the above, and a requirement's origin (`by`) read by the one validator and the door (`acceptance.taken`/`_said`)
+_TOTAL_MAX += 40   # INI-083 N6-b, measured: the above, and a requirement's origin (`by`) read by the one validator and the door (`acceptance.taken`/`_said`)

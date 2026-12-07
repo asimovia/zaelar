@@ -195,8 +195,10 @@ def taken(answered: dict | None) -> set[str]:
     """What the row TOOK as a request, by id: the words that started it (`REQUEST`), his answers the door delivered
     as a change (`changes`, the manager's verdict) and his answers to a question that decides, not declined — each
     classed by the door that received it; nobody reads his words again here. A «go on», or a yes to a question that
-    decides nothing, binds nothing. Citing an id does not prove the requirement says what he asked (a loose
-    requirement can cite an exacting sentence): that stays uncovered."""
+    decides nothing, binds nothing. Not covered: citing an id does not prove the requirement says what he asked (a
+    loose requirement can cite an exacting sentence); and his words delivered to a running worker, or on a reopen,
+    have no id on the row, so they bind no citation (for later: the delivery door records each delivery with its id,
+    and this reads them)."""
     return {REQUEST} | {aid for aid, e in (answered or {}).items()
                         if isinstance(e, dict) and (e.get("changes") or (e.get("decides") and not e.get("declined")))}
 
@@ -231,9 +233,9 @@ def unfit(folder: str, answered: dict | None) -> str:
         criteria = read(folder)
     except Exception:  # noqa: BLE001 — an unreadable acceptance.json is the check's to refuse, not this
         criteria = []
-    ids = {str(r["id"]) for r in reqs} | {str(c.get("id") or "") for c in criteria}
-    cited = {_said(r) for r in reqs} | {aid for aid, e in (answered or {}).items()      # a decision is cited by the
-             if isinstance(e, dict) and str(e.get("decides") or "") in ids}           # requirement or criterion it names
+    ids = ({str(r["id"]) for r in reqs} | {str(c.get("id") or "") for c in criteria}) - {""}
+    cited = ({_said(r) for r in reqs} | {aid for aid, e in (answered or {}).items()     # a decision is cited by the
+             if isinstance(e, dict) and str(e.get("decides") or "") in ids}) - {""}  # requirement or criterion it names
     if (stray := [_said(r) for r in reqs if _said(r) and _said(r) not in took]):
         return (f"`by: {SAID} {stray[0]}` names nothing this row took as a request: cite `{SAID} {REQUEST}`, or the "
                 f"ask_id of an answer the row took (a change, or a question that decides)")

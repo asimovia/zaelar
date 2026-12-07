@@ -8,7 +8,8 @@ central by origin, whatever `central` says; a `said` id must be one the row took
 be cited — a decision is cited by the requirement or criterion it names. A «go on», or a yes to a question that
 decides nothing, binds nothing. Citing does not prove content (a loose requirement may cite an exacting sentence):
 not covered. Varied: ES and EN requests; said and deduced; a change cited and not; a stray id; a plain answer.
-Disarm: `central` read off the label alone → the locked-phone case installs (red).
+Disarms: `central` read off the label alone → the locked-phone case installs (red); the empty id kept in the cited
+set → a change passes as cited by a criterion with no id (red).
 """
 from __future__ import annotations
 
@@ -61,3 +62,13 @@ def test_an_answer_the_door_took_as_a_change_is_kept_as_one_on_the_rows_record(m
                        "changes": True})
     asker.keep("r-1", {"ask_id": "a-2", "question": "¿Sigo?", "state": "answered", "answer": "sí"})
     assert acceptance.taken(asker.answered("r-1")) == {acceptance.REQUEST, "c-1"}
+
+
+def test_an_empty_id_cites_nothing(tmp_path):
+    """R1: a criterion with no id and an answer taken as a change with no `decides` share the empty id; it names
+    nothing, so the change is still owed its requirement."""
+    folder = tmp_path / "draft"
+    os.makedirs(folder)
+    (folder / acceptance.FILE).write_text(json.dumps({"criteria": [{"text": "it shows the route"}]}))
+    took = {"c-1": {"answer": "and on Sundays", "changes": True}}
+    assert "c-1" in _unfit(tmp_path, [{"id": "core", "fit": "rails", "by": "said request"}], took)
