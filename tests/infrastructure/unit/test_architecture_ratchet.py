@@ -2614,4 +2614,4 @@ _PACKAGE_CEILINGS["widgets"] += 37   # measured (+14 R1b: the coded day read by 
 # its time, his yes at the answer door, `confirm_send`.
 _PACKAGE_CEILINGS["nucleo/cli"] += 13   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # measured
-_TOTAL_MAX += 82   # measured on main a95b548ce + #650 (R1, R1b)
+_TOTAL_MAX += 82   # measured on main a95b548ce: #650 (R1, R1b) +70, and #655's total it left undeclared +12
