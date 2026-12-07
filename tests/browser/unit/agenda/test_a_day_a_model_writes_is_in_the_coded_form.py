@@ -25,7 +25,7 @@ UNFORMED = ["2026-12-12", "2026-12-12 09:00", "mañana", "el sábado", "tomorrow
 def ag(tmp_path, monkeypatch):
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(contract, "_today", lambda: "2026-12-05")      # a Saturday
+    monkeypatch.setattr(field_types, "_today", lambda: "2026-12-05")      # a Saturday
     from widgets.agenda import data as d
     return d
 
@@ -34,7 +34,7 @@ def ag(tmp_path, monkeypatch):
 @pytest.mark.parametrize("action, field", [("add_meeting", "date"), ("move_meeting", "newDate"),
                                            ("add_reminder", "date"), ("add_task", "date")])
 def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, field, value):
-    got = contract.model_form("agenda", action, {"title": "w_Dentista", field: value, "startTime": "10:00"})
+    got = field_types.model_form("agenda", action, {"title": "w_Dentista", field: value, "startTime": "10:00"})
     assert got and got["error"] == contract.DAY_FORM and got["field"] == field, got
     assert "<code> YYYY-MM-DD" in got["detail"] and "message" not in got, "silent: the model calls again"
     assert (contract.would_refuse("agenda", action, {"title": "w_Dentista", field: value}) or {}).get("error") \
@@ -42,7 +42,7 @@ def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, 
 
 
 def test_a_bare_date_is_answered_with_its_real_weekday(ag):
-    got = contract.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
+    got = field_types.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
     assert "2026-12-06 is sun" in got["detail"] and "`sun 2026-12-06`" in got["detail"], got
 
 
@@ -91,14 +91,14 @@ def test_the_days_list_reaches_the_manager_and_the_worker():
 
 def test_disarm_the_form_read_at_the_funnel_breaks_the_screens_button(ag, monkeypatch):
     real = contract.guard
-    monkeypatch.setattr(contract, "guard", lambda w, a, p: real(w, a, p) or contract.model_form(w, a, p))
+    monkeypatch.setattr(contract, "guard", lambda w, a, p: real(w, a, p) or field_types.model_form(w, a, p))
     res = asyncio.run(server_api._dispatch("agenda", "add_meeting", {"title": "w_Piano", "date": "2026-12-12",
                                                                      "startTime": "17:00"}))
     assert res.get("error") == contract.DAY_FORM, "the class test cannot see the form read where every caller passes"
 
 
 def test_disarm_a_door_that_does_not_read_the_form_stores_a_bare_date(ag, monkeypatch):
-    monkeypatch.setattr(contract, "model_form", lambda *a, **k: None)
+    monkeypatch.setattr(field_types, "model_form", lambda *a, **k: None)
     res = asyncio.run(server_api.brain_action("agenda", "add_meeting",
                                               {"title": "w_Dentista", "date": "2026-12-12", "startTime": "10:00"}))
     assert res.get("error") != contract.DAY_FORM

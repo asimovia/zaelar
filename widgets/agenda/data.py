@@ -260,8 +260,6 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
     # every writer of a row, and one that declares `when` reads it as the whole instant (`series.normalize`).
     payload = series.normalize(payload, instant=_declares(action, "when")) if action in (
         "add_meeting", "update_meeting", "move_meeting", "add_task", "add_reminder") else (payload or {})
-    if (_gone := past.refusal(action, payload)) is not None:   # a new instant already passed is not stored (H7)
-        return _gone
     if action in ("move_meeting", "update_meeting", "cancel_meeting", "open_meeting"):
         payload = edit.day_out_of_title(payload)       # «Piano del martes 2026-10-13» names that day (V2-781)
     if action == "add_task" and payload.get("date") and any(payload.get(k) not in (None, "", False, True)

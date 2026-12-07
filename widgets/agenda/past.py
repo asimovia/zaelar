@@ -2,12 +2,15 @@
 
 The agenda is the one that knows the instant a call names: its day (`date` or `when`, read by `when._read_date`) and
 its hour (`startTime`/`time`, which travels in another field). So the agenda refuses it, through the dry reading
-every door asks before acting (`would_refuse`) and again in the act: code `in_the_past` (`contract.IN_THE_PAST`),
+every door a MODEL writes through asks before acting (`contract.would_refuse`, read by `server_api.brain_action`),
+never in the act itself — a past slot he picks on the screen is his choice and saves: code `in_the_past` (`contract.IN_THE_PAST`),
 with the instant it resolved and the same weekday one week on, in the form a day field takes (`wed 2026-12-16 09:00`)
 — rule 0c given as data, no word read. The model calls again with that or asks him; nothing is said for it.
 
 Only an act that makes something TO COME is checked: a meeting, a task, a reminder. A meeting or a task he tells of
 as already done says so (`happened: true`, declared in its payload) and is kept as a record.
+Limits: an overdue task a model writes as still pending is refused and asked about (it is not `happened`); beyond
+the 8 days of DAYS the model computes the day's code itself, at the cost of a retry when it is wrong.
 """
 from __future__ import annotations
 

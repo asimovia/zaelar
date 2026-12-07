@@ -152,7 +152,7 @@ def code_dates(code: str, today: str) -> tuple[str, str]:
 
 def uncoded_day(wid: str, action: str, payload) -> tuple[str, str] | None:
     """`(field, value)` for the first declared day field that came in another form than the coded one — a bare date,
-    a word, anything. Only a MODEL's call is held to the form (`contract.model_form`); a picker's date asserts no day."""
+    a word, anything. Only a MODEL's call is held to the form (`model_form`); a picker's date asserts no day."""
     if not isinstance(payload, dict):
         return None
     for key, kind in declared(wid, action).items():
@@ -205,3 +205,41 @@ def coerce(wid: str, action: str, payload):
         else:
             out[key] = as_bool(out[key])
     return out
+
+
+_today = lambda: __import__("datetime").date.today().isoformat()   # the date a code's next day is counted from
+
+
+def _day_help(code: str, date: str) -> str:
+    """What to change in a day field that is wrong, with the data to change it right: the real weekday of the date and
+    the dates of the code (today's if it is today, and the next) — and which of the two his words govern."""
+    real = _weekday_of(date)
+    this, nxt = code_dates(code, _today()) if code in WEEKDAYS else ("", "")
+    dates = (f"{code} is " + (f"{this} (today) or " if this else "") + f"{nxt}; ") if nxt else ""
+    return (f"{dates}{date} is {real or 'no day'} — if he named a weekday, change the date; if he said a date, change "
+            f"the code. Call again with `<code> YYYY-MM-DD` from DAYS; say nothing to him about it")
+
+
+def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call whose day field is not in the coded form (`uncoded_day`) — a bare
+    date or words — or None. Read at the doors a model writes through (`server_api.brain_action`, `would_refuse`);
+    the funnel every caller shares (`_dispatch`) never reads it, so a button's bare date still saves. Silent: the
+    caller calls again; nothing is said to him."""
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from .contract import fold_aliases
+        off = uncoded_day(wid, act, fold_aliases(wid, act, payload))
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        __import__("loguru").logger.debug(f"field_types.model_form unreadable for {wid}:{act} ({e!r})")
+        return None
+    if not off:
+        return None
+    field, val = off
+    date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
+    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {date}` if that is the "
+           f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
+        "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
+    from .contract import DAY_FORM
+    return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
+                      f"about it. Nothing was done."}

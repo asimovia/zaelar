@@ -2498,3 +2498,7 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
 # #571 rebased again over main 8c8abc362 (#639, #646 tightened the ceilings), measured
 _PACKAGE_CEILINGS["widgets"] += 14
 _TOTAL_MAX += 34
+# INI-083 H7 R1/R2 (the Advisor on #571): `model_form`/`_day_help` move to their owner `field_types`; `brain_action` asks
+# `contract.would_refuse` (form + the owner's dry no), the act no longer refuses; two limits written. Measured.
+_PACKAGE_CEILINGS["widgets"] += 2
+_TOTAL_MAX += 2
