@@ -2474,3 +2474,13 @@ _TOTAL_MAX += 36   # measured
 _PACKAGE_CEILINGS["widgets"] += 413
 _TOTAL_MAX += 10   # measured after the rebase
 _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the receipt is read at EVERY close, before the state the closer brings, in one function (`spec_receipt.end`): his no, a done that owes it, his stop over a met receipt of this run
+
+# INI-083 #557 n1 — a hook that does not answer is doubt, never absence: each reader declares its meaning
+# (`hooks.call(unanswered=…)`), a consent or radius hook that did not answer is an unknown scope (`act_policy._refined`,
+# `_scope`: he is asked, the manifest's class stands), and `host.health` names what escaped.
+_PACKAGE_CEILINGS["nucleo/acts"] += 10
+_TOTAL_MAX += 34   # measured
+# Rebased on #557 after main 424cf46ee: the readers' `unanswered=` in `widgets/hooks.py` and the escape list in
+# `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
+_PACKAGE_CEILINGS["widgets"] += 18
+_TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main 8c8abc362 (its slack is gone)
