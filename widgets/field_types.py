@@ -118,18 +118,22 @@ WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 def _date(s: str):
     """The day a `YYYY-MM-DD` names, or None (another shape, or no day: a 31st of June)."""
     import datetime as _dt
+    day = None
     try:
-        return _dt.date.fromisoformat(s) if isinstance(s, str) and len(s) == 10 else None
+        day = _dt.date.fromisoformat(s) if isinstance(s, str) and len(s) == 10 else None
     except ValueError:
-        return None
+        day = None             # the parser's answer «no day», not a failure
+    return day
 
 
 def _hour(s: str) -> bool:
     import datetime as _dt
+    ok = False
     try:
-        return len(s) <= 5 and bool(_dt.time.fromisoformat(s.zfill(5)))
+        ok = len(s) <= 5 and bool(_dt.time.fromisoformat(s.zfill(5)))
     except ValueError:
-        return False
+        ok = False             # the parser's answer «no hour», not a failure
+    return ok
 
 
 def coded_day(value) -> tuple[str, str, str] | None:
