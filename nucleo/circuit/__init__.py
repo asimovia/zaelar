@@ -235,11 +235,11 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
     row = (_ts := _ledger.store()).task_get(uid)
     if row is None:
         return                                   # the fence: a row a reset deleted is not one to be closed
-    if state == "done" and (owed := _spec_owed(uid, done_when)):   # INI-083 N2: whoever closes it, a row whose end state
-        state, v, why = "failed", _verdict.UNMET, ""   # still owes its receipt is UNFINISHED (unless his no withdrew it)
+    if state in ("done", "failed", "cancelled") and (no := _his_no(uid, done_when)):   # INI-083 N11/N21: ANY close
+        state, v, why, outcome, by = "cancelled", _verdict.SKIPPED, "said_no", no, "him"   # of an end his no withdrew
+    elif state == "done" and (owed := _spec_owed(uid, done_when)):   # INI-083 N2: whoever closes it, a row whose end
+        state, v, why = "failed", _verdict.UNMET, ""   # state still owes its receipt is UNFINISHED
         logger.info(f"circuit: {uid} closed done while {owed} — archived unfinished")
-    elif state == "done" and (no := _his_no(uid, done_when)):    # INI-083 N11: his no withdrew the end: HIS decision
-        state, v, why, outcome, by = "cancelled", _verdict.SKIPPED, "said_no", no, "him"   # never done; HE ended it
     if v is not None and _verdict.keeps(row.get("verdict"), v.name):
         return                                   # a failed op in this request is not undone by a later good one
     from nucleo.events import stream as _stream    # a stream is not ended by one item's run: it rests (V2-851 F4)

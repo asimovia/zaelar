@@ -72,12 +72,13 @@ def test_a_row_that_installed_nothing_closed_done_ends_unfinished(monkeypatch):
     assert ts.task_get("b-2")["state"] == "failed"
 
 
+@pytest.mark.parametrize("closed", ["done", "failed", "cancelled"])           # INI-083 N21: ANY close the worker makes
 @pytest.mark.parametrize("worker_said", ["he said no", "Listo: el widget está instalado."])   # whatever the close said
-def test_his_no_ends_it_cancelled_as_his_decision_never_done_nor_unfinished(monkeypatch, worker_said):
+def test_his_no_ends_it_cancelled_as_his_decision_never_done_nor_unfinished(monkeypatch, worker_said, closed):
     _row("b-3", monkeypatch)
     ledger.store().artifact_put("b-3", circuit.DECLINED_SLOT, {"action": "widget_build", "writes": acceptance.RECEIPT,
                                                                "at": 1500.0})
-    circuit.settle(row="b-3", state="done", outcome=worker_said)
+    circuit.settle(row="b-3", state=closed, outcome=worker_said)
     row = ts.task_get("b-3")
     assert row["state"] == "cancelled" and row["verdict"] == "skipped", row
     assert "widget_build" in row["outcome"] and row["outcome"] != worker_said, row["outcome"]   # from the no, never the close
