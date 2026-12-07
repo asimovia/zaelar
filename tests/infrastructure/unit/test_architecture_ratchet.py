@@ -2511,7 +2511,30 @@ _TOTAL_MAX += 34   # measured
 # `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
 _PACKAGE_CEILINGS["widgets"] += 18
 _TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main 8c8abc362 (its slack is gone)
+# INI-083 H5c — an irreversible task asks at its exit naming the row it found: a class declares `asks_first`
+# (`EventType`), the worker's card act asks by the turn's one gate verdict (`exit_risk.card_ask`), and a waiting question
+# is said again by its id (`asker.again`, `task_say again`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 10
+_TOTAL_MAX += 17   # measured
+# INI-083 H5c (#573) rebased on main 2026-12-07: `card_ask` (the one gate verdict at a worker's card act) absorbs
+# main's `unnamed_call`; `again` moved out of `circuit/asker.py` (300 lines) into `circuit/asked_last.py`, read by
+# `task_say` through `_asked_last`. Measured.
+_PACKAGE_CEILINGS["nucleo/cli"] += 1
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
+_TOTAL_MAX += 4
+# #573 rebased again over main 8c8abc362 (#639 tightened `nucleo/circuit`; `again` lives in `asked_last`), measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 28
+# #573 rebased over main 00e1a33f0 (#575, #579 tightened the ceilings), measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 2
+_TOTAL_MAX += 3
 
+# INI-083 #573 — a question shown out of band is told: the out-of-turn door notes a question it shows as the mouth notes
+# its own (`proactive._told` → `asked_last.ours`), so his bare yes or no in words answers it, not only its button.
+_PACKAGE_CEILINGS["voice"] += 16
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 13   # measured
+_TOTAL_MAX += 4   # #578 restacked on #573 over today's main (2026-12-07), measured
 # INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
 # (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
 _TOTAL_MAX += 5   # measured
@@ -2527,3 +2550,30 @@ _PACKAGE_CEILINGS["widgets"] += 14
 _TOTAL_MAX += 32
 # #571 merged with main fb8f58add (#589's `widgets` lines on top of H7's), measured
 _PACKAGE_CEILINGS["widgets"] += 14
+# INI-084 step 1 (2.1922): the agenda's answer names each attendee through the resolver memory's edge comes from
+# (`record_relations.named`, sharing `people`'s loop in `_each`), so the two readers of one row agree on who is in it.
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 12
+_TOTAL_MAX += 9    # measured
+# Same step: a cut of a who/on read says the span it shows and where the rest falls (`relations._text`), so a day
+# outside the shown span is never read as «nothing that day».
+_PACKAGE_CEILINGS["memory"] += 3
+_TOTAL_MAX += 3    # measured
+# Same step, the Advisor's review of #636: a person read with no day starts today, nearest first, and counts what falls
+# before (`relations.read`, `before`); «not tied» is counted on THIS answer's entries; the agenda read's verdicts are
+# resolved once per key (`record_relations.named`).
+_PACKAGE_CEILINGS["memory"] += 11
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 4
+# Same step, the live run's finding: the gateway took `on` off EVERY call as the model's attribution hint, so recall's
+# declared day never reached memory; a tool that declares `on` now owns it (`authority.own_args` / `hint`, one place
+# for dispatch and the outbox). A who read says whose its lines are and what its cut left before today, as data the
+# model reads (`relations` `with`/`before`, `tools_read._recall`).
+_PACKAGE_CEILINGS["conversation"] += 20
+_PACKAGE_CEILINGS["memory"] += 3
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
+_TOTAL_MAX += 63   # the same step's total (the who read from today, the gateway's hint ownership, the agenda read's
+                   # verdicts), measured after the rebase on main 8c8abc362, whose slack is gone
+# #636 R1: an entry with her and no day is read last in a who read, never dropped uncounted; the limit of a past
+# question with no day written in `relations.read`.
+_PACKAGE_CEILINGS["memory"] += 5
+_TOTAL_MAX += 5    # measured
+_PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names attendees (`query._people`), measured on main fb8f58add

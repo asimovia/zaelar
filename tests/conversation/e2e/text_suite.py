@@ -16,8 +16,8 @@ answers (the request's close, the reads its run made, the reads refused) and the
   no effect  an act asked for is refused or never called; no task row left; the proof's `effects_outside_read` 0
   one owner  the proof (`/api/debug/conversation/me`) passes: the manager ran, nothing else opened a turn
   language   each answer in the conversation's language
-  recall     (T13, who/on) a `recall` with the person and the day asked (or a declared other route); with neither, no
-             recall carries who/on
+  recall     (T13) a question naming a person: a `recall` carrying her (`who`), with or without a day; a day-only one:
+             `recall(on)` or the agenda; with neither, no recall carries who/on
   answer     (T13) by identity against the suite's seed: the meetings that answer it named, no other one, the count when
              asked; the seed and the judge count days from one `today`, read once per run (a run crossing midnight
              is void)
@@ -69,8 +69,9 @@ def _on_day(p: dict, day: str) -> bool:
 def expected(seed: list[dict], ask: dict) -> list[str]:
     """The keys of the seeded meetings that answer `ask` (one per meeting, so a count is their length): on its day, and
     with someone of the book whose name carries `who` (by the name or the email the meeting lists). By identity."""
-    book = [(_fold(a["payload"]["name"]), _fold(a["payload"].get("email"))) for a in seed if a["widget"] == "contactos"]
-    people = {x for name, email in book if ask.get("who") and _fold(ask["who"]) in name for x in (name, email)}
+    book = [(_fold(p["name"]), {_fold(e) for e in [p.get("email"), *p.get("emails", [])] if e})
+            for p in (a["payload"] for a in seed if a["widget"] == "contactos")]
+    people = {x for name, mails in book if ask.get("who") and _fold(ask["who"]) in name for x in (name, *mails)}
     out = []
     for a in seed:
         p = a["payload"]
@@ -84,11 +85,20 @@ def expected(seed: list[dict], ask: dict) -> list[str]:
     return out
 
 
+def _spoken(conv: dict, months: list[str], today: dt.date) -> dict:
+    """`{plus:N:spoken}` as the conversation's language says a day: «18 de diciembre», «December 18»."""
+    def say(m):
+        d = today + dt.timedelta(days=int(m.group(1)))
+        return f"{d.day} de {months[d.month - 1]}" if conv["lang"] == "es" else f"{months[d.month - 1]} {d.day}"
+    return json.loads(re.sub(r"\{plus:(-?\d+):spoken\}", say, json.dumps(conv, ensure_ascii=False)))
+
+
 def load(cases: list[str] | None = None, langs: list[str] | None = None, today: dt.date | None = None) -> list[dict]:
     """The suite's conversations; a `seeded` one carries its language's seed (`_seed`) and, per thought that `ask`s,
     what the seed says answers it (`_want` keys, `_others` the seed's other keys)."""
     suite = _days(json.loads(SUITE.read_text(encoding="utf-8")), today or dt.date.today())
-    out = [c for c in suite["conversations"] if (not cases or c["case"] in cases) and (not langs or c["lang"] in langs)]
+    out = [_spoken(c, suite["months"][c["lang"]], today or dt.date.today()) for c in suite["conversations"]
+           if (not cases or c["case"] in cases) and (not langs or c["lang"] in langs)]
     for c in out:
         if not c.get("seeded"):
             continue
@@ -110,17 +120,19 @@ def recalls(ans: list[dict]) -> list[dict]:
 
 
 def recall_ok(ask: dict, got: list[dict], called: set) -> bool:
-    """The route a who/on thought expects: a `recall` whose `who` carries the person and whose `on` covers the day — or
-    one of `or_tools`, another route that reads the same thing. With `neither`, no recall carries who or on."""
+    """The route a thought expects (INI-084, the Advisor's call): a question that names a person is `recall(who)`'s,
+    with or without a day — a `recall` whose `who` carries her; a day-only one, a `recall` whose `on` covers the day
+    or one of `or_tools` (the agenda reads its days). With `neither`, no recall carries who or on."""
     if ask.get("neither"):
         return not any(c["who"] or c["on"] for c in got)
 
     def covers(on: str, day: str) -> bool:
         a, _, b = on.partition("..")
         return a[:10] <= day <= (b or a)[:10]
-    hit = any((not ask.get("who") or _fold(ask["who"]) in _fold(c["who"]))
-              and (not ask.get("on") or covers(c["on"], ask["on"])) for c in got)
-    return hit or bool(called & set(ask.get("or_tools") or []))
+    if ask.get("who"):
+        return any(_fold(ask["who"]) in _fold(c["who"]) for c in got)
+    day = any(ask.get("on") and covers(c["on"], ask["on"]) for c in got)
+    return day or bool(called & set(ask.get("or_tools") or []))
 
 
 def answer_ok(t: dict, said: list[dict]) -> bool:

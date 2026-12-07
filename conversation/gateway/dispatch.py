@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 
+from conversation.gateway import authority
 from conversation.gateway.outbox import FLAGS, Gateway
 from conversation.ports import ToolCall, ToolResult, Tools
 from conversation.ledger.items import TRANSITIONS, UNRESOLVED
@@ -51,7 +52,7 @@ async def read(gw: Gateway, tools: Tools, call: ToolCall, deadline_mono_ms: int)
     spec = gw.specs().get(call.name)
     if spec is None or spec.effect_class is not EffectClass.READ:
         return ToolResult("refused", data={"reason": "not_a_read"})
-    args = {k: v for k, v in call.args.items() if k != "on"}
+    args = authority.own_args(spec, call.args)
     budget = max(1, deadline_mono_ms - gw.clock.mono_ms())
     try:
         return await asyncio.wait_for(tools.call(call.name, args, effect_id=None, idempotency_key=None,

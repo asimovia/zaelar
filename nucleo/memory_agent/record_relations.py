@@ -80,16 +80,33 @@ def people(row: dict, rec: dict) -> tuple[dict, int]:
     p = rec.get("people") if isinstance(rec.get("people"), dict) else None
     if not p or not p.get("edge"):
         return {}, 0
-    names = row.get(p.get("field") or "")
-    names = [str(n).strip() for n in (names if isinstance(names, list) else [names]) if str(n or "").strip()]
     kind, targets, unresolved = str(p.get("of") or ""), [], 0
-    for n in names:
-        got = resolve(kind, n)
+    for _, got in _each(row, p, resolve):
         if got.get("verdict") == "one" and got.get("ids"):
             targets.append((f"{kind}:{got['ids'][0]}", "door" if got.get("by") == "door" else "deduced"))
         else:
             unresolved += 1
     return {str(p["edge"]): targets}, unresolved
+
+
+def named(row: dict, rec: dict, seen: dict | None = None) -> list[str]:
+    """`row`'s people as the directory names them — by the SAME verdict that ties them in memory: one row →
+    that person's name, anything else → the value as the source gave it. `seen` keeps a reader's verdicts
+    across its rows."""
+    p = rec.get("people") if isinstance(rec.get("people"), dict) else {}
+    seen = {} if seen is None else seen
+
+    def look(kind: str, n: str) -> dict:
+        if (kind, n) not in seen:
+            seen[kind, n] = resolve(kind, n)
+        return seen[kind, n]
+    return [(got.get("names") or [n])[0] if got.get("verdict") == "one" else n for n, got in _each(row, p, look)]
+
+
+def _each(row: dict, p: dict, look) -> list[tuple[str, dict]]:
+    names = row.get(p.get("field") or "")
+    names = [str(n).strip() for n in (names if isinstance(names, list) else [names]) if str(n or "").strip()]
+    return [(n, look(str(p.get("of") or ""), n)) for n in names]
 
 
 def placed(row: dict, rec: dict) -> dict:

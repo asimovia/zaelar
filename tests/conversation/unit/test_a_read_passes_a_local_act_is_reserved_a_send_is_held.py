@@ -7,7 +7,7 @@ RESERVED — every intervention of the person's in the batch sealed and ONE row 
 reaches the `Tools` port only through `dispatch.submit`, with its effect id; the same operation again is the same row
 and is never sent twice; something that leaves is refused (`held`) and reaches neither the port nor the ledger; and
 while the person speaks every act is refused with that reason. A model whose act did not land answers with it. The
-model's `on` never reaches the port.
+model's `on` hint never reaches the port — unless the tool declares `on` as its own argument, which then is its.
 
 The controls by id: a stop is always handled; cancelling a task is handled only when the host gives the `Tasks` port;
 any other (the confirmation and the delegation of F2) has no handler and is accounted `refused` in the transaction that
@@ -80,6 +80,32 @@ def test_dispatch_reads_only_a_read(store, clock, telemetry):
     tools = RecordingTools()
     refused = asyncio.run(dispatch.read(k.gw, tools, ToolCall("c", "agenda_add", {"what": "w1"}), 10 ** 9))
     assert refused.status == "refused" and refused.data["reason"] == "not_a_read" and not tools.calls
+
+
+def test_a_tool_that_declares_on_receives_it_and_no_hint_is_read_from_it(store, clock, telemetry):
+    """The hint is the model's word on a tool that does not declare `on`; a tool that declares it (recall's day) owns
+    it — its argument reached nothing for weeks, and every «what do I have with X on day Y» read every day."""
+    k = Kit(store, clock, telemetry)
+    read = EffectClass.READ
+    k.gw.specs = lambda: {"w_day": ToolSpec("w_day", schema={"properties": {"q": {}, "on": {}}}, effect_class=read),
+                          "w_flat": ToolSpec("w_flat", schema={"properties": {"q": {}}}, effect_class=read)}
+    tools = RecordingTools()
+    for name in ("w_day", "w_flat"):
+        asyncio.run(dispatch.read(k.gw, tools, ToolCall("c", name, {"q": "w1", "on": "2027-03-09"}), 10 ** 9))
+    assert [(n, a) for n, a, _e in tools.calls] == [("w_day", {"q": "w1", "on": "2027-03-09"}), ("w_flat", {"q": "w1"})]
+    from conversation.gateway import authority
+    assert authority.hint(k.gw.specs()["w_day"], {"on": "x"}) is None
+    assert authority.hint(k.gw.specs()["w_flat"], {"on": "x"}) == "x"
+
+
+def test_the_real_recall_declares_on_so_its_day_reaches_it():
+    """The host's own recall spec carries `on` in its schema: were it renamed or dropped, the gateway would read it as
+    the model's hint again and the day would silently stop reaching memory."""
+    from conversation.gateway import authority
+    from nucleo.conversation_host import tools_read
+    [spec] = [s for s in tools_read.ReadTools().catalog() if s.name == "recall"]
+    assert "on" in spec.schema["properties"], spec.schema
+    assert authority.own_args(spec, {"query": "", "who": "w1", "on": "2027-03-09"})["on"] == "2027-03-09"
 
 
 def test_a_control_nobody_handles_is_refused_when_accepted(store):
