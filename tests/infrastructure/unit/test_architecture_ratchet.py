@@ -2484,3 +2484,5 @@ _TOTAL_MAX += 10
 # never before; a refused or failed hand-over stays owed and says so.
 _PACKAGE_CEILINGS["nucleo/self"] += 9
 _TOTAL_MAX += 17   # measured
+# #576 rebased again over main 8c8abc362 (#639, #646 tightened the total), measured
+_TOTAL_MAX += 22
