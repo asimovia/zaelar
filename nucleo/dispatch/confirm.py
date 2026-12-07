@@ -301,13 +301,21 @@ def started_with(uid: str) -> dict:
 
 
 def building(wid: str) -> str:
-    """The open row that builds widget `wid`, or "": one row per widget — what he says about it goes to that row. A
-    build still parked on its start question is that row too: the datum is in the context it waits with."""
+    """The row that builds widget `wid`, or "": one row per widget — what he says about it goes to that row. A build
+    still parked on its start question is that row too (the datum is in the context it waits with), and so is an
+    ended one that still HOLDS a checked draft of it (`spec.holds_draft`, INI-083 N12): his words reopen it, never a
+    new row that has lost the draft."""
+    if not wid:
+        return ""
     try:
-        from nucleo.circuit import ledger
-        waits = next((str(p["uid"]) for p in parked() if wid and (p.get("context") or {}).get(WIDGET) == wid), "")
+        from nucleo.circuit import ledger, spec
+        from nucleo.workers.ended import UNFINISHED_KEPT_S
+        waits = next((str(p["uid"]) for p in parked() if (p.get("context") or {}).get(WIDGET) == wid), "")
         rows = ledger.store().tasks_where(states=("pending", "running", "waiting"), visible_only=False)
-        return waits or next((str(r["id"]) for r in rows if wid and _slot(str(r["id"])).get(WIDGET) == wid), "")
+        ended = ledger.store().tasks_where(states=("failed",), visible_only=False, newest_first=True,
+                                           since=time.time() - UNFINISHED_KEPT_S)
+        return waits or next((str(r["id"]) for r in rows if _slot(str(r["id"])).get(WIDGET) == wid), "") or next(
+            (str(r["id"]) for r in ended if _slot(str(r["id"])).get(WIDGET) == wid and spec.holds_draft(r)), "")
     except Exception as e:  # noqa: BLE001 — unread: the build opens its own row
         logger.debug(f"building: rows unreadable ({e!r})")
         return ""

@@ -65,3 +65,34 @@ def owed(uid: str, done_when=None) -> str:
     to the row's own spec."""
     dw = done_when if isinstance(done_when, dict) and done_when else (_spec().of_task(uid) or {}).get("done_when")
     return receipt_owed(uid, dw) if isinstance(dw, dict) and not withdrawn(uid, dw) else ""
+
+
+def holds_draft(row: dict) -> bool:
+    """Does ended row `row` still HOLD a checked draft — the one his next words about its widget go back to (INI-083
+    N12)? The draft's life is set by the row's end, never by a clock of its own:
+    - installed (its receipt written after the check) → none: the install door retired it;
+    - his no to the act that writes its receipt (`withdrawn`) → discarded: the answer door retired it;
+    - unfinished (failed with its end unmet) → held while that end stays reopenable (`ended.UNFINISHED_KEPT_S`), then
+      it lapses with the end; its folder goes with the drafts' own TTL (`workdir`);
+    - any other end (stopped, cancelled, failed otherwise) → none.
+    A check older than `CHECKED_KEPT_S` is re-checked by the door when used, never rebuilt."""
+    import os
+    import time
+    from widgets import acceptance
+    uid = str(row.get("id") or "")
+    try:
+        from nucleo.circuit import ledger
+        from nucleo.workers import ended
+        got = ledger.store().artifact_get(uid, acceptance.CHECKED) if uid else None
+        if not isinstance(got, dict) or not os.path.isdir(str(got.get("folder") or "")):
+            return False
+        dw = (_spec().of_task(uid) or {}).get("done_when")
+        done = ledger.store().artifact_get(uid, acceptance.RECEIPT)
+        if isinstance(done, dict) and float(done.get("at") or 0) >= float(got.get("at") or 0):
+            return False
+        if withdrawn(uid, dw) or ended.archived_end(row) != ended.UNFINISHED:
+            return False
+        return time.time() - float(row.get("finished_at") or 0) < ended.UNFINISHED_KEPT_S
+    except Exception as e:  # noqa: BLE001 — unread: no draft held, a new row is born
+        logger.debug(f"spec: the draft of {uid} unread — {e!r}")
+        return False

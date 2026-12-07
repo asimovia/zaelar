@@ -2411,3 +2411,5 @@ _TOTAL_MAX += 39   # INI-083 N11, measured: the above, and the install receipt c
 _PACKAGE_CEILINGS["nucleo/circuit"] += 14   # INI-083 N11 R1, measured: his no withdraws only the end whose receipt its act writes, after that end was born (`spec.withdrawn`); an end left with no clause keeps its receipt
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N11 R1, measured: the install act declares the receipt it writes (`writes`), and his no records it
 _TOTAL_MAX += 16   # INI-083 N11 R1, measured: the above
+_PACKAGE_CEILINGS["nucleo/circuit"] += 31   # INI-083 N12, measured: an ended row still HOLDS a checked draft while its end says so (`spec.holds_draft`: installed, his no, unfinished, other), no clock of its own
+_TOTAL_MAX += 42   # INI-083 N12, measured: the above, and `confirm.building` answering with that row (`acceptance.CHECKED` named by its owner)

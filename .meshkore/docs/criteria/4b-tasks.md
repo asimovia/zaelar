@@ -305,3 +305,11 @@ of its ending. The manager keeps the conversation; the row is what both read.
  it (`spec.withdrawn`): closed done after it, the row is done, never told unfinished; a no to another act of the row,
  or one a reopen left behind, withdraws nothing. An end whose clauses all go keeps its receipt. — since 2026-12-07 (INI-083 N11) · nodes 4.745 · `nucleo/circuit/spec.py`,
  `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.
+
+- **CRIT-T22 · An ended row that holds a checked draft is its widget's row.** His next words about that widget reopen
+ it (`confirm.building` → `task_say` → `reopen.on_words`, same uid), never a new row without the draft. No clock of its
+ own: the draft's life is the row's end (`spec.holds_draft`). Who retires it at each end: installed → the install
+ door (its receipt, written after the check); his no to the act that writes its receipt → the answer door
+ (`spec.withdrawn`); unfinished → it lapses with that end's reopen window (`ended.UNFINISHED_KEPT_S`), its folder with
+ the drafts' TTL; any other end → none held. A check past `CHECKED_KEPT_S` is re-checked, never rebuilt. — since
+ 2026-12-07 (INI-083 N12) · nodes 4.748 · `nucleo/dispatch/confirm.py`, `nucleo/circuit/spec_receipt.py`.

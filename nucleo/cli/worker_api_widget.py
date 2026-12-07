@@ -40,7 +40,7 @@ RECEIPT_SLOT = RECEIPT
 
 #: The task artefact slot with the door's last check of a draft of this row: its revision and its report. Written by
 #: the engine when it checks; the worker never supplies it. His yes installs THAT revision with THAT report (INI-083 N3).
-CHECKED_SLOT = "widget_checked"
+CHECKED_SLOT = __import__("widgets.acceptance", fromlist=["x"]).CHECKED
 #: How long a kept check stands: past it the draft is checked again before his yes is spent (his data may have moved).
 CHECKED_KEPT_S = 3600.0
 
