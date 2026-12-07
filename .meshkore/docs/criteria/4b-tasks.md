@@ -302,10 +302,14 @@ of its ending. The manager keeps the conversation; the row is what both read.
  (`criteria`, id → status), and that rules the row's end (`spec.by_receipt`), never the widget as it stands (the copy
  it started from, or another row's cut). A row that installed nothing owes its receipt: closed done, it ends
  unfinished. His no to the act that writes ITS receipt (the act's declared `writes`), said after the end was last born, withdraws
- it (`spec.withdrawn`): closed done after it, the row ends CANCELLED as his decision, the act he refused named (never
-done, never told unfinished — INI-083 N11-EN); a no to another act of the row,
- or one a reopen left behind, withdraws nothing. An end whose clauses all go keeps its receipt. — since 2026-12-07 (INI-083 N11) · nodes 4.745 · `nucleo/circuit/spec.py`,
- `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.
+ it (`spec.withdrawn`): closed done, failed or cancelled after it, the row ends CANCELLED as his decision, the act he
+ refused named (never done, never told unfinished — INI-083 N11-EN, N21); a no to another act of the row,
+ or one a reopen left behind, withdraws nothing. HIS stop over a met receipt written in THIS run ends the row done
+ (`stopped_after`, by him), told by that receipt and then «you stopped what was left»; an unmet receipt, none, or
+ one of an earlier run leaves his stop as it was (N20). The receipt is read at EVERY close, before the state the
+ closer brings, in one function (`spec_receipt.end`). An end whose clauses all go keeps its receipt. — since
+ 2026-12-07 (INI-083 N11, N20, N21) · nodes 4.745 · `nucleo/circuit/spec.py`, `nucleo/circuit/spec_receipt.py`,
+ `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/workers/spoken_delivery.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.
 
 - **CRIT-T22 · An ended row that holds a checked draft is its widget's row.** His next words about that widget reopen
  it (`confirm.building` → `task_say` → `reopen.on_words`, same uid), never a new row without the draft. No clock of its

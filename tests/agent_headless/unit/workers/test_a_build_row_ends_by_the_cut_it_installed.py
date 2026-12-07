@@ -10,7 +10,11 @@ row's cut — and a row whose model wrote its own end state carried no receipt a
   (INI-083 N11-EN: it settled `done`) — never done, never told as unfinished (#603 not regressed);
   only a no to the act that writes THIS receipt (its declared `writes`), said after the end was last born: a no to
   another act of the row, or one a reopen left behind, withdraws nothing (R1);
-- an end whose clauses all name the assistant keeps its receipt (R1).
+- an end whose clauses all name the assistant keeps its receipt (R1);
+- HIS stop over a met receipt of THIS run ends it done (`stopped_after`, by him), told by the receipt and then what
+  was left (ES and EN); unmet, none, or a receipt of an earlier run leave it cancelled; another close of his (a no to
+  confirm) is never ruled by the receipt (INI-083 N20: one rule with N21, `spec_receipt.end`).
+Disarms (N20): no stop rule (3 red); any close of his (1); a receipt of any run (5); no tail (2).
 Disarms: the model's end wins again; the end read off the widget as it stands; the writer blind to his no; any no
 withdraws (identity and age unread); `_settle_row` without its withdrawn branch → done (red).
 """
@@ -101,3 +105,43 @@ def test_an_end_left_with_no_clause_keeps_its_receipt(monkeypatch):
     monkeypatch.setattr(spec_names, "_assistant_names", lambda: {"zaelar"})
     dw = {"all": [{"widget": WID, "where": {"title": "Zaelar"}}], spec.RECEIPT: acceptance.RECEIPT}
     assert spec_names._without_the_assistants_name(dw) == {spec.RECEIPT: acceptance.RECEIPT}
+
+
+@pytest.mark.parametrize("criteria, at, state, verdict", [
+    ({"counts": "met"}, 2000.0, "done", "met"),               # met in THIS run: what it did stands
+    ({"counts": "met", "five": "unmet"}, 2000.0, "cancelled", None),   # unmet: his stop stands
+    (None, 0.0, "cancelled", None),                            # no receipt: his stop stands
+    ({"counts": "met"}, 500.0, "cancelled", None)])            # a receipt of an earlier run (S1): his stop stands
+def test_his_stop_settles_by_the_receipt_of_this_run(monkeypatch, criteria, at, state, verdict):
+    """INI-083 N20: his stop over a row whose receipt is already written ends as that receipt — one rule with N21."""
+    _row("b-5", monkeypatch)
+    if criteria is not None:
+        _installed("b-5", criteria, at=at)
+    circuit.settle(row="b-5", state="cancelled", why="stopped", by="him")
+    row = ts.task_get("b-5")
+    assert row["state"] == state and (verdict is None or row["verdict"] == verdict), row
+    end = ledger.store().artifact_get("b-5", "ending")
+    assert (end["why"], end["by"]) == (("stopped_after" if state == "done" else "stopped"), "him"), end
+
+
+def test_only_his_stop_is_ruled_by_a_met_receipt_never_another_close_of_his(monkeypatch):
+    _row("b-6", monkeypatch)
+    _installed("b-6", {"counts": "met"})
+    circuit.settle(row="b-6", state="cancelled", why="not_confirmed", by="him")
+    assert ts.task_get("b-6")["state"] == "cancelled"
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_stop_after_the_receipt_is_told_by_it_then_what_was_left(monkeypatch, lang):
+    from i18n import langs
+    from nucleo.workers import spoken_delivery as sd
+    from widgets import install
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    _row(f"b-7{lang}", monkeypatch)
+    ledger.store().artifact_put(f"b-7{lang}", acceptance.RECEIPT, {
+        "widget": WID, "revision": "0e1f", "criteria": {"counts": "met"}, "at": 2000.0,
+        "tell": install.tellable([{"id": "counts", "status": "met", "criterion": "it counts"}])})
+    alone = sd.told(f"b-7{lang}")
+    circuit.settle(row=f"b-7{lang}", state="cancelled", why="stopped", by="him")
+    tail = langs.words("circuit.stopped_after", lang)
+    assert alone and tail and sd.told(f"b-7{lang}") == f"{alone} {tail}", sd.told(f"b-7{lang}")
