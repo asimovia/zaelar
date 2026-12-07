@@ -235,7 +235,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     art = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
     from nucleo.request import consent_ask
-    proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""))
+    proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))

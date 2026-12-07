@@ -457,3 +457,63 @@ def test_another_subject_while_a_held_act_waits_touches_nothing(door, monkeypatc
     r = _say_to(p, "w_another_subject", monkeypatch)
     assert r.status == "failed" and r.data["asked"] == p["question"]
     assert door.ran == [] and door.resumed == [] and asker.artefact("b0-1")["state"] == "pending"
+
+
+# ── INI-083 N16: his proven yes counts on ANY yes/no question, and a yes that carries a change stays undecided ──────
+def _decides(monkeypatch, lang: str) -> dict:
+    """A worker's own yes/no question that decides a requirement (`ask --decides`): no act held, kind clarify."""
+    _lang(monkeypatch, lang)
+    now = int(time.time())
+    ts.task_put({"id": "b0-9", "goal": "build a widget", "title": "Widget", "state": "running",
+                 "created_at": now - 60, "started_at": now - 60})
+    rec = SimpleNamespace(task_id="9", uid="b0-9", native_sid="s-b0-9", waiting_on="", ask="", ask_corr="", parked=False)
+    from nucleo.request.consent_ask import yes_no
+    ask = heard(worker_api._register_ask(rec, "Shall it count only the open ones?", options=yes_no(), decides="r-open"))
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
+    return {"key": "b0-9", "dispatch": "", "title": "Widget", "state": board.WAITING, "question": "Shall it?",
+            "ask_id": ask, "since": 1}
+
+
+@pytest.mark.parametrize("lang, his", [("es", "Sí, hazlo así"), ("en", "Yes, do it that way")])
+def test_his_longer_yes_decides_a_question_that_decides_a_requirement(door, monkeypatch, lang, his):
+    """Pass 4: a `--decides` question took only a bare «Sí»; «Sí, hazlo así» with `is: yes` stayed undecided, as
+    `vouched_yes` read only consent questions. Disarm: `yes_no` back to `KIND_CONSENT` only → undecided → red."""
+    p = _decides(monkeypatch, lang)
+    told("")
+    he_speaks()
+    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    e = worker_api._ACTS[p["ask_id"]]
+    assert e["state"] != "pending" and not e.get("declined"), "his plain yes to the requirement was not taken"
+
+
+@pytest.mark.parametrize("lang, his", [("es", "Sí, pero solo las de este mes"), ("en", "Yes, but only this month's")])
+def test_a_yes_that_carries_a_change_stays_undecided_whatever_is_says(door, monkeypatch, lang, his):
+    """The other direction: the manager reads a change in it (`reads: changes`), so the yes is not proven, even with
+    `is: yes`, and the door's own reading of his words decides. Disarm: `reads` ignored → decided → red."""
+    p = _decides(monkeypatch, lang)
+    told("")
+    he_speaks()
+    _say_to(p, his, monkeypatch, **{"is": "yes", "reads": "changes"})
+    assert worker_api._ACTS[p["ask_id"]]["state"] == "pending", "a yes with a change decided the requirement"
+
+
+@pytest.mark.parametrize("lang, opts, his", [("es", ["Mañana", "El jueves", "La semana que viene"], "Mañana, por la tarde"),
+                                             ("en", ["Tomorrow", "Thursday", "Next week"], "Tomorrow, in the afternoon")])
+def test_a_question_with_options_that_is_not_declared_yes_no_is_never_a_proven_yes(door, monkeypatch, lang, opts, his):
+    """#625 R1: yes/no is what a question DECLARES (consent, or `decides`), never «it has options». A worker's own
+    three-option question, his words starting with its first option and `is: yes`, must not be taken as choice 0.
+    Disarm: `yes_no` reading `options` → the first option is picked → red."""
+    now = int(time.time())
+    ts.task_put({"id": "b0-5", "goal": "w_plan", "title": "Plan", "state": "running", "created_at": now - 60,
+                 "started_at": now - 60})
+    rec = SimpleNamespace(task_id="5", uid="b0-5", native_sid="s-b0-5", waiting_on="", ask="", ask_corr="", parked=False)
+    ask = heard(worker_api._register_ask(rec, "w_when?", options=opts))
+    seen = []
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: seen.append(choice) or True)
+    p = {"key": "b0-5", "dispatch": "", "title": "Plan", "state": board.WAITING, "question": "w_when?", "ask_id": ask,
+         "since": 1}
+    told("")
+    he_speaks()
+    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    assert 0 not in seen, "a three-option question took his words as its first option"

@@ -245,7 +245,9 @@ One section of the standing rules of the engine. How to read and change a line: 
 - **CRIT-C13b · The model's yes is never his.** Only his words, as he said them, reach the question. A reply that IS one of its two declared answers
  (`consent_ask.declared_answer` over the row's two answers, no word table) is decided by the answer door. A LONGER yes decides only when three things hold
  (`consent_ask.vouched_yes`): his words START with the question's declared yes, the model's `is: yes` on `task_say` says they are a plain yes to that
- question, and no other QUESTION of ours came since. `is` (`yes` | `other`, never `no`) is a veto, never a yes-maker: with `other`, or with no `is`,
+ question, and no other QUESTION of ours came since — on ANY question DECLARED yes/no (a consent one, or one that declares the requirement it
+ decides, INI-083 N16) — and the manager does not read a change in them (`reads: changes` leaves it undecided).
+ `is` (`yes` | `other`, never `no`) is a veto, never a yes-maker: with `other`, or with no `is`,
  nothing runs and the mouth never says it went ahead (CRIT-CT18). What happens to the question depends on who stands behind its row. A one-step act of OURS
  (an inline consent row holding a card's own act, or a card's delete, restore or cluster act) has no worker to read his words, so anything that is not
  his proven yes is delivered as not confirmed (`consent_ask.unconfirmed` → `act.deliver(proven="no")`): the row ends `cancelled`, the receipt carries
