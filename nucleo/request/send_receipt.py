@@ -25,6 +25,7 @@ def _note(e: Exception) -> None:
 #: how long a late receipt is still followed (and told when it lands); how often the card is looked at; and how often
 #: its receipt is re-read with the card's store unchanged.
 RECEIPT_S, LATE_S, POLL_S, REREAD_S = 30.0, 600.0, 1.0, 30.0
+_UNMET = {"failed": "send_failed", "other": "send_other"}   # the verdict code of each receipt not done
 #: The rows whose send the engine took to its receipt (now or earlier): the receipt is their verdict. Bounded.
 _following, _taken, _tasks = set(), {}, set()
 
@@ -131,12 +132,12 @@ def _own_row(wid: str, ref: str) -> dict | None:
 
 
 def receipt(wid: str, ref: str, done_when) -> tuple[str, str]:
-    """`("sent", "")`, `("failed", why)` or `("", "")` (nothing yet), off the order's row or its end state; any settled row not `sent` is not done."""
+    """`("sent", "")`, `("other", who)`, `("failed", why)` or `("", "")` (nothing yet), off the order's row or its end state."""
     from nucleo.circuit import verify
     try:
         if (row := _own_row(wid, ref)) is not None:
-            st, why = str(row.get("state") or ""), str(row.get("reason") or row.get("state") or "")
-            return ("", "") if st in ("", "queued", "unconfirmed") else ("sent", "") if st == "sent" else ("failed", why)
+            st, why = str(row.get("state") or ""), str(row.get("reachedName") or row.get("reason") or row.get("state") or "")
+            return ("", "") if st in ("", "queued", "unconfirmed") else ("sent", "") if st == "sent" else (st if st == "other" else "failed", why)
         if done_when and verify.check(done_when) is True:
             return "sent", ""
     except Exception as e:  # noqa: BLE001
@@ -202,10 +203,10 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
                 await _say(uid, "sent", wording.line(fam, "done"))
                 circuit.settle(row=uid, verdict="met", why="send_confirmed")
                 return "sent"
-            if state == "failed":
-                await _say(uid, "failed", wording.line(fam, "failed"), why=why)
-                circuit.settle(row=uid, verdict="unmet", why="send_failed", outcome=str(why or ""))
-                return "failed"
+            if state in ("failed", "other"):        # not done: it did not leave, or it reached somebody else
+                await _say(uid, state, wording.line(fam, state), why=why)
+                circuit.settle(row=uid, verdict="unmet", why=_UNMET[state], outcome=str(why or ""))
+                return state
             waited = time.monotonic() - t0
             if waited >= late_s:
                 circuit.settle(row=uid, verdict="unverifiable", why="no_receipt")

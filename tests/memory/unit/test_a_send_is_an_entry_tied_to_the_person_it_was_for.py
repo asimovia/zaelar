@@ -12,7 +12,7 @@ becomes its real key stays the good case.
 
 Varied: the receipt by her address and by a chat the directory holds for another person; a failed send; ES and EN
 bodies; the row gone from the outbox; a day question and a person question; a receipt chat nobody holds.
-Disarms (seen red): `_reached_other` answering None (the send to the other chat reads «sent» and the directory
+Disarms (seen red): `other` said through the failed line; the card's `left` without `other`; `_reached_other` answering None (the send to the other chat reads «sent» and the directory
 learns it for her); `lasts` ignored (the entry goes with its row); `ids` read as names (nobody is tied).
 """
 from __future__ import annotations
@@ -78,11 +78,52 @@ def test_a_receipt_from_somebody_elses_chat_is_not_sent_and_teaches_the_director
     line = "Message to Marta Gil, it left, but to the chat of Laia Pons, not to Marta Gil: «Yo llevo el postre.»"
     assert _lines(who="Marta Gil") == [line] and _lines(who="Laia Pons") == [line]
     assert "laia.pons@example.com" not in _channels(marta), "her channel was not learned from somebody else's chat"
+
+
+@pytest.mark.parametrize("lang, line", [
+    ("es", "El mensaje ha salido, pero le ha llegado a Laia Pons, no a quien iba."),
+    ("en", "The message went out, but it reached Laia Pons, not the person it was for.")])
+def test_the_final_line_says_it_left_and_to_whom_and_the_card_keeps_no_text(book, monkeypatch, lang, line):
+    """R1: the `other` end has its own line, in his language — never «could not be sent» — and the card reads the row
+    as one that LEFT (`js/state.left`), so his text is not put back in the box."""
+    import asyncio
+
+    from i18n import langs
+    from nucleo import circuit, wording
+    from nucleo.pulse import notices
     from nucleo.request import send_receipt
-    from widgets.mensajeria import data as md
-    md.view_data()
-    state, why = send_receipt.receipt("mensajeria", "r1", None)
-    assert state == "failed" and "Laia Pons" in why, (state, why)
+    marta = add(book, name="Marta Gil", email="marta.gil@example.com")
+    add(book, name="Laia Pons", email="laia.pons@example.com")
+    _order("r1", marta, "Marta Gil", "marta.gil@example.com", "hola")
+    _echo("r1", "laia.pons@example.com", "hola")
+    said, ended = [], []
+
+    async def _notify(title, text, **kw):
+        said.append(text)
+    monkeypatch.setattr(notices, "notify", _notify)
+    monkeypatch.setattr(wording, "_ask", lambda *a: "")                 # no model: the language's own line is said
+    monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[lang])
+    monkeypatch.setattr(circuit, "settle", lambda **kw: ended.append((kw["verdict"], kw["why"])))
+    got = asyncio.run(send_receipt.follow("u1", "mensajeria", "send_to", {}, {"ref": "r1"}, None,
+                                          receipt_s=5, late_s=5, poll_s=0.01))
+    assert (got, said, ended) == ("other", [line], [("unmet", "send_other")])
+    row = next(r for r in msgstore.load()["outbox"] if r["ref"] == "r1")
+    assert _card_reads_as_left(row) and not _card_reads_as_left({**row, "state": "failed"})
+
+
+def _card_reads_as_left(row: dict) -> bool:
+    """The card's own predicate (`js/state.left`, read by the composer and the pending bubbles), run by node."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    mod = (Path(__file__).parents[3] / "widgets/mensajeria/js/state.js").as_uri()
+    out = subprocess.run(["node", "--input-type=module", "-e",
+                          f"import {{ left }} from {json.dumps(mod)}; console.log(left({json.dumps(row)}))"],
+                         capture_output=True, text=True, timeout=30)
+    return out.stdout.strip() == "true"
 
 
 def test_a_chat_nobody_holds_is_the_good_case(book):

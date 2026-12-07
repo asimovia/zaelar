@@ -33,9 +33,7 @@ class _Apply:
             other = _f._reached_other(ev) if ev.get("ref") else None    # it left, but to somebody else's chat
             if ev.get("ref"):
                 _f._repoint_fresh(ev)            # a conversation opened empty by an address follows its real key
-                _f._settle(ev.get("ref"), True, retried=bool(ev.get("retried")), reached=other,
-                           reason=f"it left, but to the chat of {other['name'] or 'another person'}, not of the person it was for"
-                           if other else "")
+                _f._settle(ev.get("ref"), True, retried=bool(ev.get("retried")), reached=other)
             # The directory learns WHO that conversation is (V2-693): the handle → chat id mapping the connector
             # resolved exists nowhere else, and dropping it makes one person two contacts. And every message he
             # wrote to a person counts as traffic (V2-849): closeness and the default channel read both directions.

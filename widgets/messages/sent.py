@@ -117,7 +117,7 @@ def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = 
     for r in db.get("outbox") or []:      # the order's row, and every order that was not queued because it was this one
         if isinstance(r, dict) and str(ref or "") in (r.get("ref"), r.get("same_as")) and r.get("state") in movable:
             r["state"] = (OTHER if reached else "sent") if ok else "failed"
-            r["reason"] = "" if ok and not reached else str(reason or "")[:300]
+            r["reason"] = "" if ok else str(reason or "")[:300]
             if ok and reached:
                 r.update(reached=str(reached.get("id") or ""), reachedName=str(reached.get("name") or ""))
             r["settled"] = moved = time.time()
