@@ -8,7 +8,8 @@ gives the outcome sentence, its `tell` the facts; the report follows as context 
 the model (off, or late) a receipt is still said by its end, in the sentence its DOOR named for that end (`tell.say`,
 a key of the door's own; R4), never the clipped report; with no criterion measured it says it is installed, never
 «0 of 0». No receipt of this end: the verdict and the report as before. Varied: ES and EN; unmet and met receipts;
-no criterion; a door that names no sentence; a receipt older than its end; none.
+no criterion; a door that names no sentence, met (the report) and unmet (said unmet, never the report; R5); a receipt
+older than its end; none.
 Disarms: `receipt_of` returning {} → the report and the handed verdict speak again; `say` ignored → no line.
 """
 from __future__ import annotations
@@ -89,3 +90,17 @@ def test_its_door_names_its_sentence_and_no_criterion_is_never_0_of_0(row, monke
     got["tell"].pop("say")                                       # a door that named no sentence: the report is said
     ledger.store().artifact_put(uid, acceptance.RECEIPT, got)
     assert asyncio.run(sd.line("a widget", "Done, it works.", row=uid)) == sd.clipped("Done, it works.")
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_an_unmet_receipt_whose_door_names_no_sentence_is_said_unmet_never_the_report(row, monkeypatch, lang):
+    """R5: the clipped report is said only with no receipt, or a met one with no sentence."""
+    from i18n.langs import words
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(sd, "LIVE", False)
+    uid = row(f"n9-7{lang}", {"counts-ok": "met", "five-months": "unmet"})
+    got = ledger.store().artifact_get(uid, acceptance.RECEIPT)
+    got["tell"].pop("say")
+    ledger.store().artifact_put(uid, acceptance.RECEIPT, got)
+    said = asyncio.run(sd.line("a widget", "All done, everything works.", row=uid))
+    assert "All done" not in said and said.startswith(words("circuit.gave_up")) and LEFT in said, said

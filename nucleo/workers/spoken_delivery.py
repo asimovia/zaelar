@@ -170,14 +170,16 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
 
 def _told(receipt: dict) -> str:
     """A receipt said without the model: the sentence its door named for this end (`tell.say`, a key of that door's
-    own), formatted with its facts, then what is left by its text; "" when the door named none."""
+    own), formatted with its facts, then what is left by its text. A door that named none: an unmet end is still said
+    as unmet (`circuit.gave_up`), never the report; a met one gives "" and the report is said (R5)."""
     from i18n.langs import words
     facts = receipt.get("facts") or {}
     met = receipt.get("verdict") == "met"
     key = str((facts.get("say") or {}).get("met" if met else "unmet") or "")
     line = str(words(key) or "").format(met=facts.get("met", ""), of=facts.get("of", "")) if key else ""
-    if not line:
+    if not line and met:
         return ""
+    line = line or str(words("circuit.gave_up") or "")
     left = [x for x in facts.get("left") or [] if x]
     return f"{line} {'; '.join(left[:3])}".strip() if left and not met else line
 
