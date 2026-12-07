@@ -128,7 +128,7 @@ def test_a_parked_errand_still_keeps_his_detail(real, monkeypatch):
     monkeypatch.setattr(confirm, "absorb_refinement", lambda tid, text: kept.append((tid, text)) or True)
     p = {"key": "b0-3", "dispatch": "", "title": "book the table", "state": board.WAITING, "question": "Shall I?",
          "ask_id": "ask-3", "since": 1}
-    r = _say_to(p, "for four people, not two", monkeypatch)
+    r = _say_to(p, "for four people, not two", monkeypatch, reads="changes")     # a detail changes what it does
     assert kept[0][0] == "door" and "choice" not in kept[0][1], "his detail was handed over as a no"
     assert kept[1] == ("t7", "for four people, not two") and "not_done" not in r.data
 
