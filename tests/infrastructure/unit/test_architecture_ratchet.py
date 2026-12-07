@@ -2441,4 +2441,7 @@ _TOTAL_MAX += 10   # #621 R1, measured: the copy pass runs with the check off th
 _PACKAGE_CEILINGS["nucleo/cli"] += 9   # #621 R1, measured: same
 _TOTAL_MAX += 23   # INI-083 N9 pass 4, measured: the receipt's sentence is the one source of the row's result, its spoken ending and its OPEN line (`spoken_delivery.told`/`sentence`)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 4   # INI-083 N9 pass 4, measured: same
+_TOTAL_MAX += 27   # INI-083 N9 pass 4 + N17, measured: the receipt's sentence is the one source of the row's result, its spoken ending and its OPEN line (`spoken_delivery.told`/`sentence`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2   # INI-083 N9 pass 4, measured: same
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # INI-083 N9 pass 4 + N17, measured: OPEN's ended line carries the sentence; a find carries how the row ended (`acts_reopen._ended`)
 

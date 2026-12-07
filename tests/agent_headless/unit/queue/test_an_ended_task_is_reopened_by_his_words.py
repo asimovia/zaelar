@@ -160,5 +160,6 @@ def test_reopen_task_by_its_number_brings_that_row_back_and_by_words_only_shows_
     seen.clear()
     found = acts_tasks._reopen({"query": "the ski boots"})
     assert found.status == "ok" and "reopened" not in found.data and found.data["note"] == acts_tasks.SHOWN
+    assert found.data["ended"] == "five found", "the find carries how the row ended, in the row's own words"
     assert seen == {}, "a find never runs the task again"
     assert acts_tasks._reopen({}).data["reason"] == "task_or_query", "neither: one of the two is required"
