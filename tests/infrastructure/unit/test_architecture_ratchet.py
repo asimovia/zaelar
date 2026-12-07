@@ -2524,3 +2524,4 @@ _TOTAL_MAX += 63   # the same step's total (the who read from today, the gateway
 # question with no day written in `relations.read`.
 _PACKAGE_CEILINGS["memory"] += 5
 _TOTAL_MAX += 5    # measured
+_PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names attendees (`query._people`), measured on main fb8f58add
