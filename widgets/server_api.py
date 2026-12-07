@@ -42,7 +42,7 @@ def _safe(wid: str) -> str:
     return "".join(c for c in os.path.basename(wid or "") if c.isalnum() or c in "-_")
 
 
-def _call_widget(wid: str, fn: str, args=(), kwargs=None):
+def _call_widget(wid: str, fn: str, args=(), kwargs=None, again: bool = False):
     """Invoke a widget hook through the door (`widgets/hooks.py`), with what its signature takes. Runs INSIDE the
     worker thread — importing data.py executes its top-level code, which can be just as slow/broken as the hook
     itself, so resolution must stay off the loop too."""
@@ -51,7 +51,7 @@ def _call_widget(wid: str, fn: str, args=(), kwargs=None):
     wid = _safe(wid)
     with _budget.running(wid, _TIMEOUT):      # a user's widget has this long; past it, its doors refuse it
         with (store.mutating(wid) if fn == "apply_action" else contextlib.nullcontext()):   # one read-modify-write
-            got = hooks.call(wid, fn, *args, wait=_TIMEOUT, strict=True, **dict(kwargs or {}))
+            got = hooks.call(wid, fn, *args, wait=_TIMEOUT, strict=True, again=again, **dict(kwargs or {}))
             return _MISSING if got is hooks.NONE else got
 
 
@@ -61,23 +61,25 @@ _PENDING: dict[str, "asyncio.Future"] = {}
 _PENDING_WAIT = float(os.environ.get("WIDGETS_DATA_PENDING_WAIT", "900"))
 
 
-async def _run_widget(wid: str, fn: str, *args, **kwargs):
+async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
     """Run a widget hook off the event loop with a hard timeout. Returns _MISSING (no module/hook) or the hook's
     result; a crash becomes a degraded {"error": …}; a timeout becomes {"error": …, "pending": token} — the hook
     keeps running and `wait_pending(token)` hands over what it finally answered."""
     ctx = contextvars.copy_context()      # the caller's context travels with the hook, as `asyncio.to_thread` does
-    fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, args, kwargs))
+    fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, args, kwargs, again))
+    from widgets import budget as _budget
+    from widgets import host
+    bound = _budget.binds(wid)                # made for the user: the widget host ends it by its time, never pending
     try:
-        return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT)
+        return await asyncio.wait_for(asyncio.shield(fut), timeout=_TIMEOUT + (host.GRACE if bound else 0))
     except asyncio.TimeoutError:
-        from widgets import budget as _budget
-        if _budget.binds(wid):                # it ENDED: nothing is pending, what its thread does now is refused
+        if bound:
             return {"error": f"widget '{wid}' ended after {_TIMEOUT:.0f}s: what it had not saved by then is not kept"}
         token = f"{wid}:{fn}:{id(fut)}"
         _PENDING[token] = fut
         return {"error": f"widget '{wid}' timed out after {_TIMEOUT:.0f}s", "pending": token}
     except Exception as e:
-        return {"error": f"widget '{wid}' failed: {type(e).__name__}: {e}"}
+        return {"error": f"widget '{wid}' failed: {getattr(e, 'kind', type(e).__name__)}: {e}"}
 
 
 async def wait_pending(token: str, timeout: float | None = None):
@@ -101,9 +103,9 @@ async def wait_pending(token: str, timeout: float | None = None):
 MISSING = _MISSING
 
 
-async def run_widget_hook(wid: str, fn: str, *args, **kwargs):
-    """Hook `fn` of `wid`, called with what its signature takes of `args`/`kwargs`."""
-    return await _run_widget(wid, fn, *args, **kwargs)
+async def run_widget_hook(wid: str, fn: str, *args, again: bool = False, **kwargs):
+    """Hook `fn` of `wid`, called with what its signature takes of `args`/`kwargs`; `again` as `hooks.call`."""
+    return await _run_widget(wid, fn, *args, again=again, **kwargs)
 
 
 # COMPACT index fields (V2-085). The minimum needed to RESOLVE and IDENTIFY a widget without downloading its manifest:
@@ -263,9 +265,15 @@ async def widget_asset(wid: str, name: str):
     return FileResponse(p, headers={"Cache-Control": "no-cache"})
 
 
+@router.get("/widgets/host/health")
+async def widget_host_health():
+    """The widget host, said plainly: running, restarts, suspended widgets, and how its network is closed."""
+    return JSONResponse(__import__("widgets.host", fromlist=["x"]).health())
+
+
 @router.get("/widgets/{wid}/data")
 async def widget_data(wid: str, q: str = ""):
-    res = await _run_widget(wid, "view_data", q=q)         # older widgets take no query: the door drops it
+    res = await _run_widget(wid, "view_data", q=q, again=True)   # a read: a cut runs it once more; no query: dropped
     if res is _MISSING:
         return JSONResponse({"error": "no data module"}, status_code=404)
     if isinstance(res, dict) and (kept := __import__("nucleo.circuit.later", fromlist=["x"]).of_card(wid)):

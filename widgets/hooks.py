@@ -13,11 +13,19 @@ Each reader declares two things at its call, because they are the reader's, not 
 
 `strict=True` is for the few readers that must tell «it raised» from «it has no such hook» (the install check, the
 widget API's error answer): there a raise goes through and only absence is NONE.
+
+WHERE it runs is the door's: a widget made for the user (`budget.binds`: its folder is not engine source) runs in
+the widget host (`widgets/host.py`), never in this process — `wait`, or what is left of the time `budget.running`
+gave it, is its time there, and past it the call has ended. A shipped widget runs here. Anything that imports a
+widget made for the user into the engine by another road is told (`widget` · `escaped`): the guard warns, the door
+is the road.
 """
 from __future__ import annotations
 
 import importlib
+import importlib.abc
 import inspect
+import sys
 
 from loguru import logger
 
@@ -45,6 +53,43 @@ def _module(wid: str, module: str = "data"):
     if parts != ["data"]:
         importlib.import_module(f"widgets.{base}.data")
     return importlib.import_module(f"widgets.{base}." + ".".join(parts))
+
+
+_state = {"here": False}     # True in a process that IS a widget's own (the check's child): its hooks run here
+
+
+def run_here() -> None:
+    """This process is one a widget's python runs in (the widget check's child): every hook runs here, and no
+    import of a widget is an escape."""
+    _state["here"] = True
+    sys.meta_path[:] = [f for f in sys.meta_path if not isinstance(f, _Guard)]
+
+
+def _apart(wid: str) -> bool:
+    """Is widget `wid` made for the user, so its python runs in the widget host and never here?"""
+    from widgets import budget
+    return not _state["here"] and budget.binds(_base(wid))
+
+
+def _seconds(wait: float) -> float:
+    """The time a hook has in the host: what is left of `budget.running`'s, else the reader's `wait`."""
+    import time
+    from widgets import budget
+    cur = budget._running.get()
+    return max(0.0, cur[1] - time.monotonic()) if cur else float(wait)
+
+
+def _in_host(wid: str, name: str, args, kwargs, *, wait: float, module: str = "data", probe: bool = False,
+             again: bool = False):
+    """Hook `name` of a widget made for the user, run in the widget host. A `TickCtx` first crosses as the host's
+    stand-in for it. Raises `host.Raised` (the hook raised) or `host.Ended` (past its time, suspended, cut)."""
+    from widgets import host, paths
+    from widgets.background import TickCtx
+    args = list(args)
+    ctx = bool(args) and isinstance(args[0], TickCtx)
+    got = host.call(_base(wid), paths.dir_for(_base(wid)) or "", str(name or ""), args[1:] if ctx else args,
+                    kwargs, ctx=ctx, seconds=_seconds(wait), module=module, probe=probe, again=again)
+    return NONE if got is host.MISSING else got
 
 
 def _hook(wid: str, name: str, module: str = "data"):
@@ -99,7 +144,10 @@ def may_have(wid: str, name: str) -> bool:
 def loads(wid: str, module: str = "data") -> str:
     """Why widget `wid`'s python does not load, or "" when it does: for the reader that must say it (the check)."""
     try:
-        _module(wid, module)
+        if _apart(wid):
+            _in_host(wid, "", (), {}, wait=READ_S, module=module, probe=True)
+        else:
+            _module(wid, module)
     except Exception as e:  # noqa: BLE001 — the answer IS the failure
         return f"{type(e).__name__}: {e}"
     return ""
@@ -107,12 +155,34 @@ def loads(wid: str, module: str = "data") -> str:
 
 def has(wid: str, name: str, *, module: str = "data") -> bool:
     """Does widget `wid` answer hook `name`?"""
+    if _apart(wid):
+        try:
+            return _in_host(wid, name, (), {}, wait=READ_S, module=module, probe=True) is True
+        except Exception as e:  # noqa: BLE001 — a widget whose python does not load answers no hook
+            logger.debug(f"hooks: {_base(wid)} has no {name} in the widget host ({type(e).__name__}: {e})")
+            return False
     return _hook(wid, name, module) is not None
 
 
-def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: bool = False, **kwargs):
+def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: bool = False, again: bool = False,
+         **kwargs):
     """Hook `name` of widget `wid`, called with what its signature takes of `args`/`kwargs`, or NONE. `wait`: how long
-    this reader can wait (see the module's note). `strict`: a raise goes through instead of being NONE."""
+    this reader can wait (see the module's note). `strict`: a raise goes through instead of being NONE. `again`: this
+    reader declares that running the hook twice changes nothing, so a call cut on the way runs once more."""
+    if _apart(wid):
+        from widgets import host
+        try:
+            return _in_host(wid, name, args, kwargs, wait=wait, module=module, again=again)
+        except host.Ended as e:                  # not run to its end: a strict reader hears the host's refusal
+            if strict:
+                return e.refusal
+            logger.debug(f"hooks: {_base(wid)}.{name} ended in the widget host ({e}) — NONE")
+            return NONE
+        except Exception as e:  # noqa: BLE001 — the reader decides what an unanswered hook means
+            if strict:
+                raise
+            logger.debug(f"hooks: {_base(wid)}.{name} gave no answer in the widget host ({e}) — NONE")
+            return NONE
     fn = _hook(wid, name, module)
     if fn is None:
         return NONE
@@ -169,5 +239,31 @@ def fresh(wid: str) -> None:
 
 def owner(wid: str):
     """The engine-side service of a backed widget (`owner.py`): it runs in the engine's loop, so it is a module, not
-    a hook. Raises when it does not import."""
+    a hook. Raises when it does not import, and for a widget made for the user, which is never backed."""
+    if _apart(wid):
+        raise ImportError(f"widget '{_base(wid)}' is made for the user: it has no service in the engine")
     return _module(wid, "owner")
+
+
+class _Guard(importlib.abc.MetaPathFinder):
+    """Warns when a widget made for the user is imported into the engine by any road but the door: its python then
+    runs here, with the engine's memory and credentials. It does not refuse (a fork of a shipped widget is imported
+    by a fixed name elsewhere, and refusing would break that reader); it tells, once per module."""
+
+    def find_spec(self, name, path=None, target=None):
+        parts = name.split(".")
+        if len(parts) < 2 or parts[0] != "widgets" or _state["here"]:
+            return None
+        try:
+            from widgets import budget
+            if budget.binds(parts[1]):
+                logger.warning(f"hooks: '{name}' was imported into the engine, not run in the widget host")
+                from voice.observer import emit
+                emit("widget", "escaped", text=name, extra={"id": parts[1]})
+        except Exception as e:  # noqa: BLE001 — a guard never breaks an import
+            logger.debug(f"hooks: the guard could not read '{name}' ({type(e).__name__}: {e})")
+        return None
+
+
+if not any(isinstance(f, _Guard) for f in sys.meta_path):
+    sys.meta_path.insert(0, _Guard())

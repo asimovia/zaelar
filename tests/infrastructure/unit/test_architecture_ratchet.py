@@ -2457,3 +2457,19 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 #565, measured on main 2026-12-07 (its slack is gone): `widget.py` reads the ref index
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 8   # same: `route.py` (`not_a_row`, the reset of the last line of ours)
 _TOTAL_MAX += 24   # INI-083 K1-K2, measured: the copy door judges what a draft WROTE against its base read where it is installed at its `.base` revision (`his_data._base_of`/`_strings`); inherited text pairs, never refuses alone
+# INI-083 B step 1b — a widget made for the user runs in ONE host process, never in the engine: the door
+# (`widgets/hooks.py`) sends its hooks there (`widgets/host.py` + `widgets/host_child.py`, the two halves of one piece),
+# the check's child runs them in itself (`hooks.run_here`), and a guard tells an import that took another road
+# (`widget` · `escaped`). A host refusal carries its declared reason, worded for him as `act_failed`'s {why}
+# (`refusal_line.said`). A declared new mechanism.
+_PACKAGE_CEILINGS["nucleo/request"] += 5
+_TOTAL_MAX += 610  # measured on main 9b9508dfd
+
+# INI-083 B step 1b, the Advisor's X1–X3 on #557 — a reader declares in its call that it repeats after a cut
+# (`again`, the fixed `host.READS` list went), the child says which call it started (`started`, charged on a hang), and
+# the check's child installs the host's refusal of the engine for a budget-bound widget (`host_child.refuse_engine_to`).
+_TOTAL_MAX += 36   # measured
+# Rebased on main 424cf46ee (2026-12-07): the widget host's two halves (`widgets/host.py`, `widgets/host_child.py`)
+# and the check child's use of them now count against a `widgets` ceiling main tightened since; measured.
+_PACKAGE_CEILINGS["widgets"] += 413
+_TOTAL_MAX += 10   # measured after the rebase

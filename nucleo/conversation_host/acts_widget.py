@@ -230,9 +230,9 @@ def receipt(card: str, res: dict, ok: bool) -> dict:
             break
         out[k] = v
     if not ok:
-        from nucleo.request import refusal_line
-        line = refusal_line.speakable(card, res)     # the card's own sentence; its `error` is written for the model
-        out |= {"why": line, "says": "door"} if line else {"why": str(res.get("error") or res.get("message") or "refused")}
+        line = __import__("nucleo.request.refusal_line", fromlist=["x"]).speakable(card, res)   # its `error` is for the model
+        out |= {"why": line, "says": "door"} if line else {"why": str(res.get("why") or res.get("error") or res.get(
+            "message") or "refused")}                  # a door's declared reason (`why`) first
         if res.get("asks"):
             out["asks"] = res["asks"]          # a question to him holds the answer's acts: never cut with the fields
     return out

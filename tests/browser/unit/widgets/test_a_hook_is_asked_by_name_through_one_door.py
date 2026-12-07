@@ -32,9 +32,12 @@ def prompt_digest(sheet):
 '''
 
 
-@pytest.fixture
-def card(tmp_path, monkeypatch):
+@pytest.fixture(params=["host", "here"])
+def card(request, tmp_path, monkeypatch):
+    """A widget made for the user, asked where the door runs it (the widget host) and where a widget's own process
+    runs it (`hooks.run_here`, the check's child): the door answers the same on both roads."""
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
+    monkeypatch.setitem(hooks._state, "here", request.param == "here")
     folder = tmp_path / "widgets" / WID
     folder.mkdir(parents=True)
     (folder / "manifest.json").write_text(json.dumps({"id": WID, "title": "Door zz"}), encoding="utf-8")
@@ -57,8 +60,9 @@ def test_no_answer_is_none_and_the_reader_says_what_it_means(card):
     assert hooks.call(WID, "nothing_like_it", wait=1) is hooks.NONE
     assert hooks.call(WID, "needs", wait=1) is hooks.NONE                 # it needs more than the call gives
     assert hooks.call(WID, "broken", 1, 2, wait=1) is hooks.NONE
-    with pytest.raises(ValueError):
+    with pytest.raises(Exception, match="boom") as raised:              # the host says what it raised by name
         hooks.call(WID, "broken", 1, 2, wait=1, strict=True)
+    assert getattr(raised.value, "kind", type(raised.value).__name__) == "ValueError"
     assert hooks.call("no-such-widget", "view_data", wait=1) is hooks.NONE
 
 
