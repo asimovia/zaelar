@@ -46,10 +46,12 @@ def by_receipt(uid: str, done_when: dict | None) -> tuple[str, str] | None:
     return ("unmet", f"not met in the cut this task installed: {', '.join(left)}") if left else ("met", "")
 
 
-def withdrawn(uid: str, done_when: dict | None) -> bool:
+def withdrawn(uid: str, done_when: dict | None = None) -> bool:
     """His «no» withdrew this end: he declined the act that writes ITS receipt (the act's declared `writes`, by
     identity), after the end was last born. A no to another act of the row, or one older than a reopen, withdraws
-    nothing (INI-083 N11 R1)."""
+    nothing (INI-083 N11 R1). `done_when` defaults to the row's own spec, as `owed`'s."""
+    if not (isinstance(done_when, dict) and done_when):
+        done_when = (_spec().of_task(uid) or {}).get("done_when") if uid else None
     slot = str((done_when or {}).get(_spec().RECEIPT) or "") if isinstance(done_when, dict) else ""
     if not slot or not uid:
         return False
