@@ -2506,3 +2506,8 @@ _TOTAL_MAX += 9    # measured
 # outside the shown span is never read as «nothing that day».
 _PACKAGE_CEILINGS["memory"] += 3
 _TOTAL_MAX += 3    # measured
+# Same step, the Advisor's review of #636: a person read with no day starts today, nearest first, and counts what falls
+# before (`relations.read`, `before`); «not tied» is counted on THIS answer's entries; the agenda read's verdicts are
+# resolved once per key (`record_relations.named`).
+_PACKAGE_CEILINGS["memory"] += 11
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 4
