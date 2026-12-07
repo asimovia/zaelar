@@ -128,7 +128,7 @@
         "more": "opcional, con tab members: true = enseña la página siguiente de miembros",
         "link": "opcional, con tab info: 'show' = enseña EN SU PANTALLA el enlace de invitación del grupo (nunca se dice en voz ni se escribe); 'create' = crea uno si no tiene"
       },
-      "screen_only": ["chatId"],
+      "screen_only": ["chatId", "ask"],
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},
       "safe": true,

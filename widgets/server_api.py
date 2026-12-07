@@ -378,14 +378,7 @@ async def _dispatch(wid: str, action: str, payload: dict):
         text_home.record(home); return await _dispatch(home["widget"], home["action"], home["payload"])  # noqa: E702
     refused = contract.guard(wid, action, payload)
     if refused is not None:
-        try:
-            from voice.observer import emit as _emit
-            _emit("widget", "action_refused", text=str(refused.get("message") or "")[:160],
-                  extra={"id": wid, "action": str(action), "error": str(refused.get("error") or ""),
-                         "field": str(refused.get("field") or ""), "is_error": True})
-        except Exception:
-            pass
-        return refused
+        return _refused(wid, action, refused)
     # Step 0b (V2-707 F1): the GENERIC DATA DOOR. An operation the widget does not DECLARE — «delete every
     # meeting whose title contains crypto», «list what is before today» — is still possible, and it enters
     # here rather than through a file on disk. `rows.py` is a RESOLVER: it turns the expression into the rows
@@ -505,6 +498,19 @@ def _later_by_hand(wid: str, action: str, data: dict) -> dict | None:
     return got
 
 
+def _refused(wid: str, action, refused: dict) -> dict:
+    """A refusal at either door (the funnel's contract, the model's `would_refuse`) is ONE event, `action_refused`,
+    with its error and field: the event log is the record (the refusal's text is the operator's, not engine.log's)."""
+    try:
+        from voice.observer import emit as _emit
+        _emit("widget", "action_refused", text=str(refused.get("message") or refused.get("detail") or "")[:160],
+              extra={"id": wid, "action": str(action), "error": str(refused.get("error") or ""),
+                     "field": str(refused.get("field") or ""), "is_error": True})
+    except Exception as e:  # noqa: BLE001 — bookkeeping never turns a refusal into an execution
+        __import__("loguru").logger.debug(f"server_api: action_refused not emitted ({e!r})")
+    return refused
+
+
 async def brain_action(wid: str, action: str, payload: dict) -> dict:
     """SAME mutation path as POST /widgets/{id}/action (off-loop, bounded pool, hard timeout) — the in-process
     call used by the brain-side [[widget.data:ID]] tag (widgets/__init__.py:dispatch_tag), so Hermes can change
@@ -540,7 +546,7 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
         pass
     from . import contract as _contract   # the brain's door: asked dry what a model's call would get — the coded
     if (refused := _contract.would_refuse(wid, str(action), payload or {})) is not None:   # day (H7b), the owner's no
-        return refused
+        return _refused(wid, action, refused)    # observed at this door too: a model's refused call is an event
     from . import late_report as _late
     _late.note_agent_order(wid)          # a late failure of what this starts is said (`late_report`)
     res = await _dispatch(wid, action, payload or {})

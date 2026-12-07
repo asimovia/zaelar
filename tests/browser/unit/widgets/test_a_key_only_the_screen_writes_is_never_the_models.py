@@ -74,5 +74,9 @@ def test_brain_action_stops_a_screen_key_before_the_act_runs(monkeypatch):
         ran.append(a)
         return {"ok": True}
     monkeypatch.setattr(server_api, "_dispatch", _dispatch)
+    seen = []
+    from voice import observer
+    monkeypatch.setattr(observer, "emit", lambda cat, kind, **kw: seen.append((kind, kw.get("extra") or {})))
     got = asyncio.run(server_api.brain_action("mensajeria", "send_draft", {"text": "hola", "contact": "Rowan"}))
     assert got.get("error") == contract.FIELD_UNKNOWN and got.get("field") == "text" and not ran
+    assert ("action_refused", "text") in [(k, e.get("field")) for k, e in seen]   # observed at the model's door

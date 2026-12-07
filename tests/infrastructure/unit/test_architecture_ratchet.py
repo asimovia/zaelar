@@ -2585,3 +2585,6 @@ _TOTAL_MAX += 12   # measured
 # (`field_types.screen_keys`, `screen_key`): never offered, refused at the model's doors, accepted by the funnel.
 _PACKAGE_CEILINGS["widgets"] += 35   # measured
 _TOTAL_MAX += 3   # measured (the manifest's per-key sentences went)
+# …and a refusal at the model's door is the same `action_refused` event as at the funnel (`server_api._refused`)
+_PACKAGE_CEILINGS["widgets"] += 6   # measured
+_TOTAL_MAX += 6   # measured
