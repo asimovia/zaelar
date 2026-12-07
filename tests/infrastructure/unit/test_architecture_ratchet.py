@@ -2495,3 +2495,6 @@ _TOTAL_MAX += 82   # measured
 # count against it, and the brain's DAYS block reads the coded day (`conversation_host/memory_read.py`). Measured.
 _PACKAGE_CEILINGS["widgets"] += 165
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
+# #571 rebased again over main 8c8abc362 (#639, #646 tightened the ceilings), measured
+_PACKAGE_CEILINGS["widgets"] += 14
+_TOTAL_MAX += 34
