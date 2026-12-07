@@ -1096,6 +1096,7 @@ _PACKAGE_CEILINGS["memory"] += 394    # 2026-12-07 INI-084 step 1 (node 2.1920):
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 181    # same: the one sync places each declared entry — its interval, its people through the directory's own verdict, the series hook with a time budget (`record_relations.py`), two phases in `records.sync`, the people an entry names before the entries naming them
 _TOTAL_MAX += 707    # same, measured (+ agenda `record.occurs`, contactos `record.resolve`, `widgets/mint.py`, the recall tool's who/on)
 
+_TOTAL_MAX += 40     # 2026-12-07 INI-084 D2 (node 2.1921): an attendee given as an address is the row that carries it — the directory's account keys read by `contactos/record.resolve`
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())
