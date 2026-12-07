@@ -1122,29 +1122,43 @@ def test_the_total_only_shrinks():
 #: The bare package raises written before `_raise` existed (2026-12-07): this count may only fall. A new one is
 #: `_raise(pkg, n)`, so a package's raise is never left out of the total again.
 BARE_PACKAGE_RAISES = 948
+#: The bare total raises written before `_raise` existed: this count may only fall too. A raise of the total that
+#: names no package is slack that hides a package raise left out of it.
+BARE_TOTAL_RAISES = 594
 
 
 def _bare_package_raises(src: str) -> int:
     return len(re.findall(r'(?m)^_PACKAGE_CEILINGS\[[^\]]+\] \+= ', src.split("def _raise(", 1)[1]))
 
 
+def _bare_total_raises(src: str) -> int:
+    return len(re.findall(r'(?m)^_TOTAL_MAX \+= ', src.split("def _raise(", 1)[1]))
+
+
 def test_a_package_raise_raises_the_total():
     got = _bare_package_raises(Path(__file__).read_text(encoding="utf-8"))
     assert got <= BARE_PACKAGE_RAISES, (f"{got - BARE_PACKAGE_RAISES} package ceiling(s) raised with a bare `+=`: "
                                         "declare with `_raise(pkg, n)`, which raises the total by the same n")
+    got = _bare_total_raises(Path(__file__).read_text(encoding="utf-8"))
+    assert got <= BARE_TOTAL_RAISES, (f"{got - BARE_TOTAL_RAISES} bare `_TOTAL_MAX +=` line(s): raise the package "
+                                      "that grew with `_raise(pkg, n)`, which raises the total by the same n")
 
 
 def test_disarm_a_bare_raise_is_counted():
     src = Path(__file__).read_text(encoding="utf-8")
     assert _bare_package_raises(src + '\n_PACKAGE_CEILINGS["widgets"] += 1\n') == _bare_package_raises(src) + 1
     assert _bare_package_raises(src + '\n_raise("widgets", 1)\n') == _bare_package_raises(src)
+    assert _bare_total_raises(src + '\n_TOTAL_MAX += 1\n') == _bare_total_raises(src) + 1
+    assert _bare_total_raises(src + '\n_raise("widgets", 1)\n') == _bare_total_raises(src)
+    global _TOTAL_MAX
     before = (_TOTAL_MAX, _PACKAGE_CEILINGS["widgets"], _PACKAGE_CEILINGS["memory"])
-    _raise("widgets", 3)
-    _raise("memory", 2, moved_from="widgets")
-    assert (_TOTAL_MAX, _PACKAGE_CEILINGS["widgets"], _PACKAGE_CEILINGS["memory"]) == (before[0] + 3, before[1] + 1,
-                                                                                        before[2] + 2)
-    _raise("memory", -2, moved_from="widgets")
-    _raise("widgets", -3)
+    try:
+        _raise("widgets", 3)
+        _raise("memory", 2, moved_from="widgets")
+        assert (_TOTAL_MAX, _PACKAGE_CEILINGS["widgets"], _PACKAGE_CEILINGS["memory"]) == (
+            before[0] + 3, before[1] + 1, before[2] + 2)
+    finally:
+        _TOTAL_MAX, _PACKAGE_CEILINGS["widgets"], _PACKAGE_CEILINGS["memory"] = before
 
 
 def test_a_package_only_shrinks():
