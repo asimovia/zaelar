@@ -73,6 +73,7 @@ REASONS = {
     "send_refused": "he said no to the send",
     "said_no": "he said no to the act that ends it",
     "stopped": "stopped by him",
+    "stopped_after": "he stopped it after its receipt was written: what it did stands",
     "not_confirmed": "he did not confirm it",
     "not_told": "the remote agent's result could not be told",
     "answered": "he answered",

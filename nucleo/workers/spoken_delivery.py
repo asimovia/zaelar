@@ -174,7 +174,16 @@ def told(row: str) -> str:
     """The sentence of the receipt row `row` holds, with its numbers, or "" (none, or its door named none): the ONE
     source of what the row says it did — its result (`circuit._close`), its spoken ending and its line in OPEN (N9)."""
     receipt = receipt_of(row)
-    return sentence(receipt) if receipt else ""
+    said = sentence(receipt) if receipt else ""
+    if said and _stopped_after(row):     # INI-083 N20: done by its receipt, then HIS stop took what was left
+        from i18n.langs import words
+        said = f"{said} {words('circuit.stopped_after') or ''}".strip()
+    return said
+
+
+def _stopped_after(row: str) -> bool:
+    from nucleo.circuit import ending
+    return ending.of(row).get("why") == "stopped_after"
 
 
 def sentence(receipt: dict) -> str:

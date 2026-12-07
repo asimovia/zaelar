@@ -2473,3 +2473,4 @@ _TOTAL_MAX += 36   # measured
 # and the check child's use of them now count against a `widgets` ceiling main tightened since; measured.
 _PACKAGE_CEILINGS["widgets"] += 413
 _TOTAL_MAX += 10   # measured after the rebase
+_PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the receipt is read at EVERY close, before the state the closer brings, in one function (`spec_receipt.end`): his no, a done that owes it, his stop over a met receipt of this run
