@@ -2498,3 +2498,6 @@ _TOTAL_MAX += 4
 # #573 rebased again over main 8c8abc362 (#639 tightened `nucleo/circuit`; `again` lives in `asked_last`), measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _TOTAL_MAX += 28
+# #573 rebased over main 00e1a33f0 (#575, #579 tightened the ceilings), measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 2
+_TOTAL_MAX += 3
