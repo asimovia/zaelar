@@ -2477,7 +2477,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the rece
 
 # INI-083 H7 (the Advisor on #571) — a field declared `day` carries the weekday code with its date; the door checks with
 # the calendar that they agree (`field_types.day_mismatch`) and refuses silently otherwise (`contract.DAY_MISMATCH`);
-# the DAYS block gives each day's code (node 4.742).
+# the DAYS block gives each day's code (node 4.757).
 _TOTAL_MAX += 31   # measured
 
 # INI-083 H7, the Advisor's design after the Tester's round 4 — a new instant already past is refused by its OWNER: the
@@ -2490,3 +2490,8 @@ _TOTAL_MAX += 59   # measured
 # `field_types.uncoded_day`, code `day_form`); a mismatch names the code's dates (`field_types.code_dates`); one DAYS list
 # for both models (`field_types.days`); a repeating series begun in the past is still to come (`past._series_ahead`).
 _TOTAL_MAX += 82   # measured
+# INI-083 H7 (#571) rebased on main 2026-12-07: main tightened `widgets` since; the day type and its calendar check
+# (`widgets/field_types.py`, `widgets/contract.py`) and the agenda's past-instant refusal (`widgets/agenda/past.py`)
+# count against it, and the brain's DAYS block reads the coded day (`conversation_host/memory_read.py`). Measured.
+_PACKAGE_CEILINGS["widgets"] += 165
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
