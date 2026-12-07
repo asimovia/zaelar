@@ -2454,3 +2454,5 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 14  # INI-083 N11-EN, measured: same
 # INI-083 #565, the Advisor's X1/R3 — look-alike rows are `not_a_row` (`refs.REASON`), and the last line of ours is
 # reset between tests (`route.reset`, autouse).
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9
+_PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 #565, measured on main 2026-12-07 (its slack is gone): `widget.py` reads the ref index
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 8   # same: `route.py` (`not_a_row`, the reset of the last line of ours)
