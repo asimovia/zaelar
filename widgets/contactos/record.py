@@ -71,11 +71,50 @@ def entries(rows: list[dict]) -> list[dict]:
     return [e for e in out if e]
 
 
+_ACCOUNTS: dict = {}
+
+
+def _accounts() -> dict:
+    """Every account key that proves who a row is (`identity.keys`: an email, a phone) → the rows that carry it; built
+    once per version of the store (a sync resolves one name per attendee, against every row)."""
+    from widgets import directory as d
+    from .. import store
+    from . import identity
+    ver = store.version("contactos")
+    if ver is None or _ACCOUNTS.get("v") != ver:
+        index: dict = {}
+        for c in d._contacts():
+            if d.level(c) and c.get("kind") in (None, "", "person", "company"):
+                for k in identity.keys(c):
+                    index.setdefault(k, []).append(c)
+        _ACCOUNTS.update(v=ver, index=index)
+    return _ACCOUNTS["index"]
+
+
+def _by_account(value: str) -> dict | None:
+    """A value that IS an account (an email, a phone) is that account's row: `one` vouched by our door, `several`
+    when rows share it; None for a value that is no account, so the name is read as a name."""
+    from . import keys
+    key = ("email", e) if (e := keys.email_key(value)) else ("phone", p) if (p := keys.phone_key(value)) else None
+    if key is None:
+        return None
+    rows = _accounts().get(key) or []
+    if len(rows) == 1:
+        return {"verdict": "one", "ids": [str(rows[0].get("id") or "")], "names": [str(rows[0].get("name") or "")],
+                "by": "door"}
+    return {"verdict": "several" if rows else "none", "ids": [],
+            "names": [n for n in (str(c.get("name") or "") for c in rows) if n]}
+
+
 def resolve(name: str) -> dict:
-    """Who a said name is, for the record sync and `recall(who=)`: the directory's own verdict (`who.find`), never one
-    made here. `one` on his word for her or on every word of her name is vouched by our door; one by anything looser
-    (the same sound, a stem, a slip) is deduced; several or a partial match names the candidates and ties nobody."""
+    """Who a said name is, for the record sync and `recall(who=)`: the directory's own verdict, never one made here.
+    A value that is an account (an email, a phone) is the row that carries it (`identity.keys`), vouched by our door.
+    A name goes to `who.find`: `one` on his word for her or on every word of her name is vouched by our door; one by
+    anything looser (the same sound, a stem, a slip) is deduced; several or a partial match names the candidates and
+    ties nobody."""
     from . import who
+    if (got := _by_account(str(name or ""))) is not None:
+        return got
     got = who.find(str(name or ""))
     people = [p for p in got.get("people") or [] if isinstance(p.get("contact"), dict)]
     names = [str(p["contact"].get("name") or "") for p in people]
