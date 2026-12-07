@@ -64,13 +64,14 @@ def test_memory_gateway_is_primary_and_chronology_replays_its_prefix():
 
     catalog = build_suite_catalog("memory", [])
     assert catalog["steps"][0]["id"] == "1.4"
-    dialogue, timeline = catalog["steps"][0]["case_groups"][:2]
+    groups = catalog["steps"][0]["case_groups"]
+    dialogue = groups[0]                                 # the gateway is primary: its place is the claim
+    timeline = next(g for g in groups if g["id"] == "timeline-6m")   # the rest are found by name, never by place
     assert dialogue["id"] == "v4"
     assert dialogue["count"] == 15
     assert dialogue["execution"]["stateful"] is True
     last_dialogue = find_case(catalog, "memory::v4::0014")
     assert last_dialogue["execution"]["replay_prefix"] is True
-    assert timeline["id"] == "timeline-6m"
     assert timeline["count"] == 1209 == len(CASES)
     rem_days = [case["day"] for case in CASES if case["op"] == "rem"]
     assert rem_days == list(range(1, 271))
