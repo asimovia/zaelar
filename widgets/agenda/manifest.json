@@ -198,7 +198,6 @@
     "dedupe_meetings": {"done_when_unreadable": "which copy of each appointment stays is the card's choice, so no clause names it beforehand",
       "hint": "KEEPS one copy of each repeated one; never removes them all",
       "fans_out": true,
-      "direct": true,
       "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias («borra todas las de gimnasio», «quítalas todas», «son falsas» → cancel_meeting, nunca esta). Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
       "ref": {"key": "title", "optional": true},
       "payload": {
@@ -329,7 +328,6 @@
     },
     "clear_all": {"done_when": {"widget": "agenda", "collection": "meetings", "count": 0},
       "hint": "DELETES the whole agenda: tasks and appointments",
-      "direct": true,
       "desc": "VACÍA la agenda ENTERA y para siempre: todas las tareas, todos los proyectos y TODAS las citas, de cualquier fecha. Solo cuando pida dejarla vacía «del todo»/«por completo»/«hoy y siempre». Para limpiar UN TRAMO (esta semana, estos días), y sobre todo si dice «menos…» o «excepto…», usa clear_range: clear_all no sabe conservar nada",
       "payload": {},
       "confirm": true,
@@ -337,7 +335,6 @@
     },
     "clear_range": {"done_when_unreadable": "the stretch keeps what he names in `keep`, and one clause cannot read «all gone but those»",
       "hint": "DELETES the appointments of a range of days",
-      "direct": true,
       "desc": "Borra las citas de UN TRAMO de fechas, conservando las que él nombre. Es la acción de «limpia esta semana», «quita todo lo de estos días» y, sobre todo, de cualquier orden con «menos» o «excepto». `from`/`to` admiten fechas habladas (hoy, mañana, el lunes); `keep` es lo que NO se toca, como nombre suelto o como {title, date, time}",
       "payload": {
         "from": "str",
