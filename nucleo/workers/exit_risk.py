@@ -148,8 +148,8 @@ def card_ask(action: str, payload: dict | None) -> dict | None:
     kind = d.get("kind")
     if kind == "ask":
         return {"question": str(d["question"])}
-    if kind == "which":
-        return unnamed(wid, act, inner)
+    if kind == "which":                  # «which?» only when a fact it needs cannot be named; no sentence: the generic line
+        return unnamed(wid, act, inner) if own_question(wid, act, inner) is None else None
     if kind == "empty":
         return {"refused": f"{wid}:{act}: nothing it names exists — tell him there is none; nothing was asked", "asks": {}}
     if kind in ("refused", "mismatch"):

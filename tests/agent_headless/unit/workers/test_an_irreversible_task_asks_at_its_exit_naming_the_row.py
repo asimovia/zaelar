@@ -105,3 +105,19 @@ def test_the_task_door_declares_again():
     import nucleo.conversation_host as ch
     spec = json.loads((Path(ch.__file__).parent / "declared.json").read_text())["acts"]["task_say"]
     assert spec["schema"]["properties"]["again"]["type"] == "boolean"
+
+
+@pytest.mark.parametrize("own, refused", [("", False), (None, True)])
+def test_an_irreversible_act_with_no_sentence_of_its_own_is_asked_never_refused(monkeypatch, own, refused):
+    """R1 (#573): an irreversible act that declares no sentence and has no rows («clear all» on a generated widget) is
+    asked by the generic confirmation; «which?» only when a fact its question needs cannot be named. Disarm: the
+    `which` branch refusing whatever `own_question` says → red."""
+    from nucleo import on_his_behalf
+    from nucleo.workers import exit_risk
+    from widgets import confirm_gate
+    monkeypatch.setattr(on_his_behalf, "_resolve", lambda p: ("w-notes", "clear_all", {}))
+    monkeypatch.setattr(confirm_gate, "decide", lambda wid, act, inner: {"kind": "which"})
+    monkeypatch.setattr(confirm_gate, "own_question", lambda wid, act, inner: own)
+    monkeypatch.setattr(confirm_gate, "asks_which", lambda wid, act, inner: {"which": []})
+    got = exit_risk.card_ask("widget_data", {"widget_id": "w-notes", "action": "clear_all", "payload": {}})
+    assert (got is not None and "refused" in got) is refused, got
