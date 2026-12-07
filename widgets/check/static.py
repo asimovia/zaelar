@@ -45,12 +45,34 @@ def _reach(folder: str) -> str | None:
     return None
 
 
+def _refs(folder: str) -> str | None:
+    """A DRAFT's `ref` says what its key takes (INI-083 H5): a closed `ref` names one of the rows the widget publishes
+    (`ref_index` in `data.py`), so a closed `ref` with no rows published could never be a row. A key that also takes
+    words the widget resolves itself (an address, a query) is declared `open`."""
+    import ast
+
+    from widgets import refs
+    man = access._manifest(folder)
+    try:
+        tree = ast.parse(open(os.path.join(folder, "data.py"), encoding="utf-8").read())
+        publishes = any(isinstance(n, ast.FunctionDef) and n.name == "ref_index" for n in tree.body)
+    except (OSError, SyntaxError):
+        publishes = False
+    for name, spec in (man.get("actions") or {}).items():
+        declared = refs.spec_of(spec)
+        if declared["key"] and not declared["open"] and not publishes:
+            return (f"action `{name}` declares a closed `ref` (`{declared['key']}`) but data.py publishes no rows "
+                    f"(`ref_index`): publish the rows it names, or declare it {{\"key\": \"{declared['key']}\", "
+                    f"\"open\": true}} when it takes words the widget resolves itself")
+    return None
+
+
 def run(folder: str, wid: str, seen: dict) -> dict:
     bad = validator.static_problem(folder, wid) or _screens(folder) or acceptance.problem(folder)
     files, size = code_size(folder)
     problems = [bad] if bad else []
     if not paths.is_repo_source(folder):
-        if not bad and (reach := _reach(folder)):
+        if not bad and (reach := _reach(folder) or _refs(folder)):
             problems.append(reach)
         if files > budgets.CODE_FILES:
             problems.append(f"the folder holds {files} files; a widget is at most {budgets.CODE_FILES}")

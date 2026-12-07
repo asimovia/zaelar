@@ -89,7 +89,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  came with it, the same rule (`undeclared`) refuses before anything runs, naming the field and the keys the act takes,
  so the caller calls again; the focus or a «not found» never answers for a reference spelled under another key. Keys a
  widget's code reads and its manifest does not declare only go down (ratchet).
- — since 2026-12-06 · nodes 4.753, 4.754 · `widgets/contract.py::undeclared`.
+ — since 2026-12-06 · nodes 4.759, 4.754 · `widgets/contract.py::undeclared`.
 - **CRIT-E9d · A send reaches the person his words name, or it asks.** When a call names nobody (`reply {n}`), the card
  answers who it reaches (`recipients_of`, read by `on_his_behalf.who_of`); a person his words do not name, and not
  the conversation open on a visible card, makes the send ask. «He named this recipient» has ONE reading

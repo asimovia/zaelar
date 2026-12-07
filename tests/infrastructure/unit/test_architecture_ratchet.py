@@ -2501,3 +2501,17 @@ _TOTAL_MAX += 28
 # #573 rebased over main 00e1a33f0 (#575, #579 tightened the ceilings), measured
 _PACKAGE_CEILINGS["nucleo/acts"] += 2
 _TOTAL_MAX += 3
+
+# INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
+# (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
+_TOTAL_MAX += 5   # measured
+_TOTAL_MAX += 2   # INI-083 H5 minor: the landing is read off the id field (`child._ids(value, field)`)
+_TOTAL_MAX += 2   # INI-083 #589, measured on main 2026-12-07 (its slack is gone): the check's ref proof (`static._refs`, `child`)
+# INI-083 #589 restacked on #579 over today's main (2026-12-07): main tightened `widgets`; the check's ref proof
+# (`widgets/check/static._refs`, `widgets/check/child._open_ref_lands_on_a_row`, `widgets/refs.py`) counts against it.
+_PACKAGE_CEILINGS["widgets"] += 57   # measured
+_TOTAL_MAX += 43   # measured
+# INI-083 #589 rebased onto main 00e1a33f0 after #579's squash: main is over its total before this change; the ref
+# proof (`widgets/check/static._refs`, `child._open_ref_lands_on_a_row`, `widgets/refs.py`) measured on top.
+_PACKAGE_CEILINGS["widgets"] += 14
+_TOTAL_MAX += 32
