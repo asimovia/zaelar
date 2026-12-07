@@ -234,3 +234,22 @@ def test_a_worker_call_with_a_screen_key_is_still_refused_at_the_real_door(card,
     ex = exit_gate.gate(rec, {"widget_id": "mensajeria", "action": "send_draft",
                               "payload": {"chat": dict(CHAT), "text": "hola", "box_key": "c:telegram:777", "ref": "cW"}})
     assert ex.refused and "field_unknown" in ex.refused and not real_door, ex.refused
+
+
+def test_his_yes_after_needs_you_crosses_the_real_doors_with_its_screen_keys(card, real_door):
+    """Too late, it needs him; his yes runs the held act through the ANSWER door (`worker_api_answer.answer` →
+    `_run_retained(e, _record_for(e))`), not `fire`. The provenance is read where every caller meets (#650 R1b): the
+    call his hand wrote keeps its screen keys there too, so his yes is never refused `field_unknown`."""
+    from nucleo.circuit import later_fire
+    from nucleo.cli.worker_api_asks import _artefact, _record_for
+    from nucleo.cli.worker_api_retained import _run_retained
+    c, _msgs = card
+    uid = _tap(c, _tomorrow_nine(1)[0])["result"]["task"]
+    at = float(ledger.store().task_get(uid)["due_at"])
+    res = asyncio.run(later_fire.fire(uid, now=at + later.LATE_S + 60))
+    assert res.get("needs_you") and not real_door, res
+    e = dict(_artefact(uid))
+    assert (e.get("retained") or {}).get("action") and not e.get(later.SLOT), "the answer door's entry, as it keeps it"
+    got = asyncio.run(_run_retained({**e, "answer": "sí"}, _record_for(e)))
+    assert got.get("ok") is not False, got
+    assert [p.get("text") for p in real_door] == ["feliz cumple, Rowan"], real_door

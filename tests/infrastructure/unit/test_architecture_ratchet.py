@@ -2306,7 +2306,7 @@ _TOTAL_MAX += 38   # measured
 # act it was opened by in its own slot (`request/model.ACT`, `act_of`), never in its outcome, and `done_lines` reads it.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _PACKAGE_CEILINGS["nucleo/request"] += 21
-_TOTAL_MAX += 26   # measured
+_TOTAL_MAX += 46   # measured
 # 2026-12-05 INI-083 — no core writer puts a sentence into his memory: a pill is fields and one-word markers, and what a
 # fact means for the model is one English line its owner declares (`meta.means`, e.g. `reset.DISCARDED_MEANS`), read
 # beside it by the short-term block (`recent_short` returns it).
@@ -2591,6 +2591,9 @@ _TOTAL_MAX += 6   # measured
 # #650 R1 (Advisor): the call HIS HAND wrote keeps its screen keys at the model's door — provenance `hand` read from
 # the task at its time (`later_fire.fire`) into `field_types.his_hand()`, which `screen_key` reads. +2: #571's coded-day
 # FORMAT is read by plain parsing instead of two regexes, so the regex ratchet stays at its ceiling (722).
-_PACKAGE_CEILINGS["widgets"] += 23   # measured
+_PACKAGE_CEILINGS["widgets"] += 33   # measured (+10 R1b: the coded day read by `date.fromisoformat`, Advisor)
+# #650 R1b: the provenance is read where every caller of a held act meets (`worker_api_retained._run_retained`):
+# its time, his yes at the answer door, `confirm_send`.
+_PACKAGE_CEILINGS["nucleo/cli"] += 13   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # measured
-_TOTAL_MAX += 26   # measured
+_TOTAL_MAX += 46   # measured

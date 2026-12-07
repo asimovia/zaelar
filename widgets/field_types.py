@@ -114,25 +114,35 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
 #: The weekday codes a day field carries, Monday first (`date.weekday()`): a format, like the date beside it.
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-_n = lambda part, *sizes: part.isascii() and part.isdigit() and len(part) in sizes   # noqa: E731
-_iso_shape = lambda s: (lambda p: len(p) == 3 and _n(p[0], 4) and _n(p[1], 2) and _n(p[2], 2))(str(s or "").split("-"))  # noqa: E731,E501
+
+def _date(s: str):
+    """The day a `YYYY-MM-DD` names, or None (another shape, or no day: a 31st of June)."""
+    import datetime as _dt
+    try:
+        return _dt.date.fromisoformat(s) if isinstance(s, str) and len(s) == 10 else None
+    except ValueError:
+        return None
+
+
+def _hour(s: str) -> bool:
+    import datetime as _dt
+    try:
+        return len(s) <= 5 and bool(_dt.time.fromisoformat(s.zfill(5)))
+    except ValueError:
+        return False
 
 
 def coded_day(value) -> tuple[str, str, str] | None:
     """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
     t = value.split() if isinstance(value, str) else []
-    hm = t[2].split(":") if len(t) == 3 else ["0", "00"]
-    ok = len(t) in (2, 3) and t[0].lower() in WEEKDAYS and _iso_shape(t[1]) and len(hm) == 2 and _n(hm[0], 1, 2) and _n(hm[1], 2)
+    ok = len(t) in (2, 3) and t[0].lower() in WEEKDAYS and _date(t[1]) and (len(t) == 2 or _hour(t[2]))
     return (t[0].lower(), t[1], " " + t[2] if len(t) == 3 else "") if ok else None
+
 
 def _weekday_of(iso: str) -> str:
     """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
-    import calendar
-    if not _iso_shape(iso):
-        return ""
-    y, m, d = (int(p) for p in iso.split("-"))
-    real = 1 <= y and 1 <= m <= 12 and 1 <= d <= calendar.monthrange(y, m)[1]
-    return WEEKDAYS[calendar.weekday(y, m, d)] if real else ""
+    d = _date(iso)
+    return WEEKDAYS[d.weekday()] if d else ""
 
 
 def days(now: float, ahead: int = 7) -> str:
