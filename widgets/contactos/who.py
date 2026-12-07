@@ -151,6 +151,13 @@ def score(q: str, c: dict, words: list[str] | None = None) -> dict:
             "exact": best >= SAME}                       # every said word IS a word of the name (no sound, no slip)
 
 
+def findable(rows: list[dict] | None = None) -> list[dict]:
+    """The rows a said name or an account may be: never-candidates out (`directory.level` 0), people and companies."""
+    from widgets import directory as d
+    return [c for c in (d._contacts() if rows is None else rows)
+            if d.level(c) and c.get("kind") in (None, "", "person", "company")]
+
+
 def find(name: str, people: list[dict] | None = None, limit: int = LIMIT, *, pick: bool = True) -> dict:
     """The people a said NAME can be: `{people: [{contact, score, confidence, missing, by}…], confidence, unmatched,
     more}` — the best tier only (see the module note), closest first within a worth. `confidence` is `one` (a single
@@ -164,8 +171,7 @@ def find(name: str, people: list[dict] | None = None, limit: int = LIMIT, *, pic
     words = d._tokens(q)
     if not words:
         return {"people": [], "confidence": "none", "unmatched": [], "more": 0}
-    people = [c for c in (d._contacts() if people is None else people) if d.level(c)
-              and c.get("kind") in (None, "", "person", "company")]
+    people = findable(people)
     nats = _groups.declared()
     rows = []
     for c in people:
