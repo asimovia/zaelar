@@ -78,11 +78,18 @@ SLOTS_UNFILLED = "slots_unfilled"
 #: The call names something its act does not declare (`undeclared`): a VALUE outside a field's declared set (`types`,
 #: `field_types.value_of`), or a FIELD it neither declares nor folds (V2-950 S0) — refused, named, never read as the
 #: default in silence. Which acts each rule reads is data:
-VALUE_UNKNOWN, FIELD_UNKNOWN = "value_unknown", "field_unknown"
+VALUE_UNKNOWN, FIELD_UNKNOWN, DAY_MISMATCH = "value_unknown", "field_unknown", "day_mismatch"
+#: a MODEL wrote a day field in another form than `<code> YYYY-MM-DD` (INI-083 H7b): refused at the doors a model writes
+#: through (`model_form`), never at the funnel every caller shares — a picker's bare date asserts no weekday
+DAY_FORM = "day_form"
+#: an OWNER's refusal (its `would_refuse`, read at every door a model writes through): a new instant that has already
+#: passed, refused with the instant it resolved and the same weekday one week on as data (`resolved`, `next`); nothing
+#: is said for it
+IN_THE_PAST = "in_the_past"
 #: `irreversible or no ref`: an act that removes, leaves the machine or fans out — or one whose declared reference
 #: (`refs.id_field_for_action`) arrived empty while an undeclared key came with it: the reference went where the act
 #: does not read, and its own fallback (the focus, «not found») would answer for it (INI-083 H5b).
-UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", FIELD_UNKNOWN: "irreversible or no ref"}
+UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", DAY_MISMATCH: "every act", FIELD_UNKNOWN: "irreversible or no ref"}
 #: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
 _ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
 
@@ -396,6 +403,9 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
     if (bad := field_types.unknown_value(widget_id, action, payload)):
         error, (field, values) = VALUE_UNKNOWN, bad
         detail = f"`{field}` takes one of {{{', '.join(values)}}}; «{pl.get(field)}» is none of them"
+    elif (off := field_types.day_mismatch(widget_id, action, payload)):
+        (field, code, date, real), values, error = off, [], DAY_MISMATCH
+        detail = f"`{field}` «{pl.get(field)}»: {date} is a {real}, not a {code} — {field_types._day_help(code, date)}"
     elif spec and extra and {"every act": True, "irreversible": irreversible, "irreversible or no ref":
                              irreversible or _ref_empty(widget_id, action, declared, pl)}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN]):
         error, field, values = FIELD_UNKNOWN, extra[0], []
@@ -404,7 +414,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
         return None
     return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),
             "widget": widget_id, "action": action,
-            "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field),
+            **({} if error == DAY_MISMATCH else {     # a day to correct: the caller calls again, nothing is said
+                "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field)}),
             "detail": f"`{action}` on `{widget_id}`: {detail} — call again with what it declares. Nothing was done."}
 
 
@@ -426,7 +437,7 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
     act = str(action or "").strip()
     try:
         spec = _spec_strict(wid, act)
-        if (unknown := undeclared(wid, act, spec, payload)) is not None and unknown["error"] == VALUE_UNKNOWN:
+        if (unknown := undeclared(wid, act, spec, payload)) is not None and unknown["error"] in (VALUE_UNKNOWN, DAY_MISMATCH):
             return unknown                       # a value outside its set: first; a field, once the selector rule passed
         if not spec or not is_destructive(spec, act):
             return unknown
@@ -484,7 +495,8 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     and the send he ordered never happened. So the gate asks the act first: the contract's selector rule (`guard`)
     and the widget's own dry reading, when its data module declares one (`would_refuse(action, payload)`: what the
     act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds."""
-    refusal = guard(widget_id, action, payload)
+    from . import field_types
+    refusal = guard(widget_id, action, payload) or field_types.model_form(widget_id, action, payload)   # a model's
     if refusal:
         return refusal
     try:

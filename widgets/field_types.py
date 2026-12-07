@@ -19,8 +19,16 @@ nothing else — no list of other words for them, which would only grow. Case, s
 apart (`coerce` writes the declared one); a value the set does not hold is never read as the default in silence — the
 contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
 came first.
+
+A field declared `day` (H7) holds a date with its weekday in a neutral CODE (`thu 2026-12-10`, the DAYS block's own
+form): the door reads no words. It CHECKS with the calendar that the code and the date are the same day — a date that
+is not the weekday he named is refused (`day_mismatch`, no spoken line: the caller calls again) — and hands the owner
+the date (`coerce` drops the code). Anything else (a bare date, his words) goes to the owner as it came: resolving a
+day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueves» stored as Wednesday.
 """
 from __future__ import annotations
+
+import re
 
 from loguru import logger
 
@@ -38,7 +46,7 @@ def declared(wid: str, action: str) -> dict:
 
 #: The kinds a manifest's `types` may declare. `bool` is converted at the widget door (`coerce`); `list` is read only
 #: (`filled`) — the card turns its items into what it needs.
-BOOL, LIST = "bool", "list"
+BOOL, LIST, DAY = "bool", "list", "day"
 
 
 def filled(wid: str, action: str, key: str, value) -> bool:
@@ -104,6 +112,67 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
     return None
 
 
+#: The weekday codes a day field carries, Monday first (`date.weekday()`): a format, like the date beside it.
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_CODED = re.compile(r"^\s*(mon|tue|wed|thu|fri|sat|sun)\s+(\d{4}-\d{2}-\d{2})(\s+\d{1,2}:\d{2})?\s*$", re.I)
+
+
+def coded_day(value) -> tuple[str, str, str] | None:
+    """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
+    m = _CODED.match(str(value or "")) if isinstance(value, str) else None
+    return (m.group(1).lower(), m.group(2), m.group(3) or "") if m else None
+
+
+def _weekday_of(iso: str) -> str:
+    """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
+    import calendar
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(iso or "")):
+        return ""
+    y, m, d = (int(p) for p in iso.split("-"))
+    real = 1 <= y and 1 <= m <= 12 and 1 <= d <= calendar.monthrange(y, m)[1]
+    return WEEKDAYS[calendar.weekday(y, m, d)] if real else ""
+
+
+def days(now: float, ahead: int = 7) -> str:
+    """Today and the next `ahead` days as a day field takes them (`today sat 2026-12-05; sun 2026-12-06; …`): a named
+    day is a lookup, never arithmetic. The one list every model that fills a day field reads (manager and worker)."""
+    import time
+    return "; ".join(("today " if n == 0 else "") + f"{WEEKDAYS[d.tm_wday]} {time.strftime('%Y-%m-%d', d)}"
+                     for n, d in enumerate(time.localtime(now + i * 86400) for i in range(ahead + 1)))
+
+
+def code_dates(code: str, today: str) -> tuple[str, str]:
+    """The dates a weekday code names from `today` (YYYY-MM-DD): today's when today is that day, and the next one."""
+    import datetime as _dt
+    t = _dt.date.fromisoformat(today)
+    ahead = (WEEKDAYS.index(code) - t.weekday()) % 7 if code in WEEKDAYS else 0
+    nxt = t + _dt.timedelta(days=ahead or 7)
+    return (today if code in WEEKDAYS and not ahead else ""), nxt.isoformat()
+
+
+def uncoded_day(wid: str, action: str, payload) -> tuple[str, str] | None:
+    """`(field, value)` for the first declared day field that came in another form than the coded one — a bare date,
+    a word, anything. Only a MODEL's call is held to the form (`model_form`); a picker's date asserts no day."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        val = payload.get(key)
+        if kind == DAY and val is not None and str(val).strip() and not coded_day(val):
+            return key, str(val)
+    return None
+
+
+def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str, str] | None:
+    """`(field, weekday code, date, that date's weekday)` for the first day field whose code is not its date's weekday
+    (or whose date is no day); None otherwise. The calendar decides; no word is read."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        if kind == DAY and (got := coded_day(payload.get(key))) and got[0] != _weekday_of(got[1]):
+            return key, got[0], got[1], _weekday_of(got[1]) or "no day"
+    return None
+
+
 def as_bool(value):
     """The boolean a value means, or the value itself when it means none."""
     if isinstance(value, bool):
@@ -123,12 +192,54 @@ def coerce(wid: str, action: str, payload):
         return payload
     out = dict(payload)
     for key, kind in types.items():
-        if key not in out or not (kind == BOOL or isinstance(kind, list)):
+        if key not in out or not (kind in (BOOL, DAY) or isinstance(kind, list)):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
+        elif kind == DAY:                      # the coded form that agrees: its date (and hour) for the owner
+            got = coded_day(out[key])
+            if got and got[0] == _weekday_of(got[1]):
+                out[key] = got[1] + (f" {got[2].strip().zfill(5)}" if got[2] else "")
         elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
             out[key] = value_of(kind, out[key]) or out[key]
         else:
             out[key] = as_bool(out[key])
     return out
+
+
+_today = lambda: __import__("datetime").date.today().isoformat()   # the date a code's next day is counted from
+
+
+def _day_help(code: str, date: str) -> str:
+    """What to change in a day field that is wrong, with the data to change it right: the real weekday of the date and
+    the dates of the code (today's if it is today, and the next) — and which of the two his words govern."""
+    real = _weekday_of(date)
+    this, nxt = code_dates(code, _today()) if code in WEEKDAYS else ("", "")
+    dates = (f"{code} is " + (f"{this} (today) or " if this else "") + f"{nxt}; ") if nxt else ""
+    return (f"{dates}{date} is {real or 'no day'} — if he named a weekday, change the date; if he said a date, change "
+            f"the code. Call again with `<code> YYYY-MM-DD` from DAYS; say nothing to him about it")
+
+
+def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call whose day field is not in the coded form (`uncoded_day`) — a bare
+    date or words — or None. Read at the doors a model writes through (`server_api.brain_action`, `would_refuse`);
+    the funnel every caller shares (`_dispatch`) never reads it, so a button's bare date still saves. Silent: the
+    caller calls again; nothing is said to him."""
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from .contract import fold_aliases
+        off = uncoded_day(wid, act, fold_aliases(wid, act, payload))
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        __import__("loguru").logger.debug(f"field_types.model_form unreadable for {wid}:{act} ({e!r})")
+        return None
+    if not off:
+        return None
+    field, val = off
+    date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
+    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {date}` if that is the "
+           f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
+        "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
+    from .contract import DAY_FORM
+    return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
+                      f"about it. Nothing was done."}

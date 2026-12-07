@@ -526,6 +526,9 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
                                          "payload": _payload_digest(payload)})
     except Exception:
         pass
+    from . import contract as _contract   # the brain's door: asked dry what a model's call would get — the coded
+    if (refused := _contract.would_refuse(wid, str(action), payload or {})) is not None:   # day (H7b), the owner's no
+        return refused
     from . import late_report as _late
     _late.note_agent_order(wid)          # a late failure of what this starts is said (`late_report`)
     res = await _dispatch(wid, action, payload or {})

@@ -2475,6 +2475,33 @@ _PACKAGE_CEILINGS["widgets"] += 413
 _TOTAL_MAX += 10   # measured after the rebase
 _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the receipt is read at EVERY close, before the state the closer brings, in one function (`spec_receipt.end`): his no, a done that owes it, his stop over a met receipt of this run
 
+# INI-083 H7 (the Advisor on #571) — a field declared `day` carries the weekday code with its date; the door checks with
+# the calendar that they agree (`field_types.day_mismatch`) and refuses silently otherwise (`contract.DAY_MISMATCH`);
+# the DAYS block gives each day's code (node 4.757).
+_TOTAL_MAX += 31   # measured
+
+# INI-083 H7, the Advisor's design after the Tester's round 4 — a new instant already past is refused by its OWNER: the
+# agenda resolves day and hour with its fields and refuses `in_the_past` (`widgets/agenda/past.py`, its `would_refuse`
+# and its act) with the instant and the same weekday one week on as data; `contract.IN_THE_PAST` names the code.
+_TOTAL_MAX += 59   # measured
+
+# INI-083 H7b (the Advisor's design on #571) — a day a MODEL writes has ONE form: at the doors a model writes through
+# (`server_api.brain_action`, `contract.would_refuse`) a bare date or a word is refused by format (`contract.model_form`,
+# `field_types.uncoded_day`, code `day_form`); a mismatch names the code's dates (`field_types.code_dates`); one DAYS list
+# for both models (`field_types.days`); a repeating series begun in the past is still to come (`past._series_ahead`).
+_TOTAL_MAX += 82   # measured
+# INI-083 H7 (#571) rebased on main 2026-12-07: main tightened `widgets` since; the day type and its calendar check
+# (`widgets/field_types.py`, `widgets/contract.py`) and the agenda's past-instant refusal (`widgets/agenda/past.py`)
+# count against it, and the brain's DAYS block reads the coded day (`conversation_host/memory_read.py`). Measured.
+_PACKAGE_CEILINGS["widgets"] += 165
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
+# #571 rebased again over main 8c8abc362 (#639, #646 tightened the ceilings), measured
+_PACKAGE_CEILINGS["widgets"] += 14
+_TOTAL_MAX += 34
+# INI-083 H7 R1/R2 (the Advisor on #571): `model_form`/`_day_help` move to their owner `field_types`; `brain_action` asks
+# `contract.would_refuse` (form + the owner's dry no), the act no longer refuses; two limits written. Measured.
+_PACKAGE_CEILINGS["widgets"] += 2
+_TOTAL_MAX += 2
 # INI-083 #557 n1 — a hook that does not answer is doubt, never absence: each reader declares its meaning
 # (`hooks.call(unanswered=…)`), a consent or radius hook that did not answer is an unknown scope (`act_policy._refined`,
 # `_scope`: he is asked, the manifest's class stands), and `host.health` names what escaped.
@@ -2521,6 +2548,8 @@ _TOTAL_MAX += 43   # measured
 # proof (`widgets/check/static._refs`, `child._open_ref_lands_on_a_row`, `widgets/refs.py`) measured on top.
 _PACKAGE_CEILINGS["widgets"] += 14
 _TOTAL_MAX += 32
+# #571 merged with main fb8f58add (#589's `widgets` lines on top of H7's), measured
+_PACKAGE_CEILINGS["widgets"] += 14
 # INI-084 step 1 (2.1922): the agenda's answer names each attendee through the resolver memory's edge comes from
 # (`record_relations.named`, sharing `people`'s loop in `_each`), so the two readers of one row agree on who is in it.
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 12
