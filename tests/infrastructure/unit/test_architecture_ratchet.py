@@ -2469,3 +2469,7 @@ _TOTAL_MAX += 610  # measured on main 9b9508dfd
 # (`again`, the fixed `host.READS` list went), the child says which call it started (`started`, charged on a hang), and
 # the check's child installs the host's refusal of the engine for a budget-bound widget (`host_child.refuse_engine_to`).
 _TOTAL_MAX += 36   # measured
+# Rebased on main 424cf46ee (2026-12-07): the widget host's two halves (`widgets/host.py`, `widgets/host_child.py`)
+# and the check child's use of them now count against a `widgets` ceiling main tightened since; measured.
+_PACKAGE_CEILINGS["widgets"] += 413
+_TOTAL_MAX += 10   # measured after the rebase
