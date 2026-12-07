@@ -50,6 +50,9 @@ def test_every_worker_prompt_carries_the_language_of_the_delivery():
     block_es = _with_language("es", dp.worker_language_block)
     assert "Español" in block_es and "A PROPÓSITO" not in block_es, (
         "a Spanish operator must not be told his own instructions are in the wrong language")
+    assert "narras entre pasos" in block_en and "narras entre pasos" in block_es, (
+        "INI-083 pass 4: the narration on his card came in English to a Spanish operator — the block named every "
+        "text that reaches him but that one")
     generic = _with_language("en", lambda: dp._build_prompt("do a thing", "", True))
     assert "IDIOMA DE LA ENTREGA" in generic
 

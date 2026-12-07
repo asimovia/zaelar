@@ -118,8 +118,9 @@ def worker_language_block() -> str:
     except Exception:
         return ""
     block = ("── IDIOMA DE LA ENTREGA (REGLA ABSOLUTA) ──\n"
-             f"El operador habla {native} ({name}). TODO lo que llegue a él —tu conclusión final, el progreso "
-             f"que reportas, lo que escribas en una hoja o un widget, y cualquier pregunta que le hagas— va "
+             f"El operador habla {native} ({name}). TODO lo que llegue a él —tu conclusión, tu progreso, lo que "
+             f"narras entre pasos (lo lee en su tarjeta), lo que escribas en una hoja o un widget y tus "
+             f"preguntas— va "
              f"ENTERO en {native}.")
     if not str(native).lower().startswith("espa"):
         block += ("\n⚠️ ESTAS INSTRUCCIONES ESTÁN EN CASTELLANO A PROPÓSITO: son NOTAS INTERNAS del sistema, "

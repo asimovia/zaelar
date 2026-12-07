@@ -2434,5 +2434,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] += 17   # INI-083 N10-rest/N17, me
 
 _TOTAL_MAX += 5   # INI-083 N16, measured: his proven yes counts on any yes/no question (`decides`, `options`), never when the manager reads a change in it (`reads`)
 _PACKAGE_CEILINGS["nucleo/request"] += 4   # INI-083 N16, measured: same
-_TOTAL_MAX += 13   # INI-083 side class, measured: his no reaches the resumed worker as the identity of the act it refused (`worker_api_resume.declined_act`), scoped to that act
+_TOTAL_MAX += 14   # INI-083 side classes, measured: the worker language block names his card narration (+1); his no reaches the resumed worker as the identity of the act it refused (`worker_api_resume.declined_act`), scoped to that act
 _PACKAGE_CEILINGS["nucleo/cli"] += 13   # INI-083 side class, measured: same
