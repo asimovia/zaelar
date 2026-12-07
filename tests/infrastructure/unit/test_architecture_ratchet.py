@@ -2581,3 +2581,11 @@ _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names a
 # (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
 _PACKAGE_CEILINGS["widgets"] += 12   # measured
 _TOTAL_MAX += 12   # measured
+# INI-084 step 1 (2.1926): a send is an entry tied to the person it was for — the `instant` clock and `ids` people over
+# one or more fields (`record_relations`), a record that `lasts` (`records.sync`), a gone target never waited for
+# (`relations.place`), the card's `send` line (`mensajeria/record.py`), the receipt read against her (`_reached_other`,
+# `contactos.record.owner`, the `other` end state in `sent.outbox_settle`), a store collection read by `key` (`rows`);
+# `edges_v16_about` and its restore gone (−11).
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 29
+_PACKAGE_CEILINGS["widgets"] += 76
+_TOTAL_MAX += 69   # measured on main 51af9efa1+
