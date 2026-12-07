@@ -17,7 +17,7 @@ import json
 import pathlib
 import re
 
-from widgets import contract
+from widgets import contract, field_types
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
@@ -25,13 +25,14 @@ _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
 #: today's count (2026-12-07; a collection's declared `id` is a declared key: the engine fills it on a group act);
 #: lower it when a manifest declares what its code reads, never raise it
 CEILINGS = {"activity": 2, "agenda": 35, "archivos": 6, "contactos": 10, "cycling": 21, "documento": 6, "map": 9,
-            "markets": 2, "mensajeria": 7, "musica": 6, "navegador": 7, "results": 14, "youtube": 5}
+            "markets": 2, "mensajeria": 6, "musica": 6, "navegador": 7, "results": 14, "youtube": 5}
 
 
 def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
     man = json.loads((folder / "manifest.json").read_text("utf-8"))
     acts = man.get("actions") or {}
     declared = {k for s in acts.values() if isinstance(s, dict) for k in (s.get("payload") or {})}
+    declared |= {k for s in acts.values() for k in field_types.screen_keys(s)}   # its screen's own keys are declared
     declared |= {str(c["id"]) for c in (man.get("collections") or {}).values() if isinstance(c, dict) and c.get("id")}
     known = declared | {a for k in declared for a in contract._ALIASES.get(k, ())} | contract._ENGINE_KEYS
     code = extra_code + "".join(p.read_text("utf-8") for p in folder.rglob("*.py") if "test" not in p.name)
