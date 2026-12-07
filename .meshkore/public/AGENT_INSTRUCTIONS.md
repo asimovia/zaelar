@@ -349,6 +349,10 @@ it is up. Fresh clone: `README.md`.
 - **English everywhere in this repo**; Spanish only as product data (`i18n/`, spoken lines, detector vocabulary).
 - **Public repo, fair-code (SUL 1.0).** Describe the mechanism for someone who self-hosts. Nothing about how a
   hosted deployment is operated, billed or priced. Never «open source» or «MIT».
+- **What is public here.** This repo and its `.meshkore/` are public by design: they hold the engine's mechanism
+  (architecture, modules, criteria, roadmap of the engine). Business and hosted-deployment state lives in a separate
+  private repo. The pre-publish privacy check of this project is the public-repo gate (`pre-commit`, `commit-msg` and
+  `pre-push` hooks); every commit and push passes it.
 - **The order of a change**, step by step, each step pointing at its rule: `.meshkore/context/method.md`.
 
 ## Limits: stop and ask
