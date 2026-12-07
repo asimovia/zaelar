@@ -81,12 +81,33 @@ def test_a_coded_day_that_disagrees_says_the_real_weekday_the_codes_dates_and_wh
     assert "if he named a weekday, change the date; if he said a date, change the code" in d, d
 
 
-def test_the_days_list_reaches_the_manager_and_the_worker():
+def test_the_days_list_and_its_form_reach_the_manager_and_the_worker_once():
+    """INI-083 #651 (Advisor, option C): the form travels WITH the list (`field_types.days`), so the manager's first
+    dated call already carries it — before, only the worker's line said it, and the manager's first call was refused."""
     from nucleo.conversation_host import memory_read
     from nucleo.workers.prompts import context
     today = f"today {field_types.WEEKDAYS[time.localtime().tm_wday]} {time.strftime('%Y-%m-%d')}"
-    assert memory_read._days().startswith(today)
-    assert "DAYS (" in context._today_block() and today in context._today_block()
+    for block in (memory_read._days(), context._today_block()):
+        assert block.count(field_types.DAY_FORM) == 1 and f"{field_types.DAY_FORM}: {today}" in block, block
+
+
+#: a reminder's moment as a model writes it: `at` is its declared `when` (`contract._ALIASES`), checked as a day
+@pytest.mark.parametrize("key", ["when", "at"])
+def test_a_reminder_with_a_coded_instant_rings_then_through_the_real_door(ag, key):
+    res = asyncio.run(server_api.brain_action("agenda", "add_reminder",
+                                              {"text": "w_Recoger el coche", key: "fri 2026-12-11 12:00"}))
+    assert res.get("ok") is not False and res.get("verdict") == "met", res
+    assert res.get("display") == "2026-12-11 12:00", res        # it rings at the instant he said, nothing asked
+
+
+@pytest.mark.parametrize("key", ["when", "at"])
+def test_a_reminder_instant_in_another_form_is_refused_silently_never_asked_of_him(ag, key):
+    """Tester, EN «Remind me to pick up the car on Friday at noon»: `{text, at: "2026-12-11T12:00"}` reached the owner,
+    which asked HIM «When should I remind you?» — he had said it. The door refuses the form, silently, and the model
+    calls again."""
+    res = asyncio.run(server_api.brain_action("agenda", "add_reminder",
+                                              {"text": "w_Recoger el coche", key: "2026-12-11T12:00"}))
+    assert res.get("error") == contract.DAY_FORM and "message" not in res, res
 
 
 def test_disarm_the_form_read_at_the_funnel_breaks_the_screens_button(ag, monkeypatch):

@@ -74,6 +74,6 @@ def test_a_widget_the_user_made_gets_the_same_by_declaring_its_day_field(monkeyp
 
 def test_the_days_the_prompt_lists_start_today_in_the_form_a_day_field_takes():
     from nucleo.conversation_host import memory_read
-    first = memory_read._days().split(";")[0]
+    first = memory_read._days().split(f"{field_types.DAY_FORM}: ", 1)[1].split(";")[0]
     today = dt.date.today()
     assert first == f"today {field_types.WEEKDAYS[today.weekday()]} {today.isoformat()}", first

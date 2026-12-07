@@ -2615,3 +2615,7 @@ _PACKAGE_CEILINGS["widgets"] += 37   # measured (+14 R1b: the coded day read by 
 _PACKAGE_CEILINGS["nucleo/cli"] += 13   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # measured
 _TOTAL_MAX += 94   # measured on main a95b548ce: #650 (R1, R1b) +82, and +12 that #655 left undeclared (main was 12 over)
+# INI-083 #651 (Advisor, option C): the form of a day field travels with the one DAYS list (`field_types.DAY_FORM`,
+# `days`), so the manager's first dated call carries it; the worker's own copy went. `when`↔`at` twins (`contract`).
+_PACKAGE_CEILINGS["widgets"] += 7   # measured
+_TOTAL_MAX += 7   # measured
