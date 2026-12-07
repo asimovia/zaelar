@@ -168,8 +168,6 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
     if pol == CONFIRM or _q_exit:             # ONE question: the exit door's, else the act's declared confirmation
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
-        if not _q_exit and (_un := exit_gate.unnamed_call(action, payload)):   # it cannot name what it acts on: «which?»
-            return {"ok": False, "error": _un["refused"], **_un["asks"]}
         _card = None if _q_exit else exit_gate.card_ask(action, payload)   # the turn's own gate verdict (H5c)
         if _card and _card.get("refused"):     # no such row, nothing matches, or «which?»: nothing is asked
             return {"ok": False, "error": _card["refused"], **_card["asks"]}

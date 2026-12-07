@@ -295,13 +295,3 @@ def reshow(asks, born: float | None = None) -> int:
                  reply=str(art.get("reply") or ""))
         n += 1
     return n
-
-
-def again(p: dict) -> dict:
-    """The waiting question of an open process (`board.open_processes`) said AGAIN by its gate, as it was asked and by its id — never re-worded (INI-083 H5c): the
-    mouth notes it then, so his yes answers it; never twice in the turn that already said it (INI-042 H2)."""
-    from nucleo.circuit import asked_last
-    ask_id = str(p.get("ask_id") or "")
-    return {"asked": str(p.get("question") or ""), "ask_id": ask_id,
-            **({"already_asked": True} if asked_last.told_since_he_began(ask_id) else {"says": "door"}),
-            "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}

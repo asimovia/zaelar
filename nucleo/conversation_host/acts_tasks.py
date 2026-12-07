@@ -224,8 +224,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     if args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
         if not (p and p.get("question")):
             return _not_open(which)
-        return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **__import__("nucleo.circuit.asker",
-                                                                                  fromlist=["x"]).again(p)})
+        return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **_asked_last().again(p)})
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
         if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
             return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})
@@ -256,7 +255,13 @@ def _say_one(which: str, args: dict) -> ToolResult:
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    return ToolResult("failed", {**out, **asker.again(p)})     # still open: its gate says its question again, by its id
+    return ToolResult("failed", {**out, **_asked_last().again(p)})     # still open: its gate says its question again, by its id
+
+
+
+def _asked_last():
+    from nucleo.circuit import asked_last
+    return asked_last
 
 
 from nucleo.conversation_host.acts_queue import _move, _pause, _priority  # noqa: E402 — the queue's own order doors
