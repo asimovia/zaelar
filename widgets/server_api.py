@@ -529,10 +529,7 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
     reported (`nothing_playing`) and a change that went through are opposite facts, and collapsing them is how
     «Hecho.» keeps surviving. Same reading as V2-346 — a datum that names them all names none of them.
     """
-    if "::" in str(wid or ""):     # V2-781 T528: a card instance is its base widget + `q`, as in `dispatch_tag`
-        wid, _inst = (x.strip() for x in str(wid).split("::", 1))
-        if _inst and isinstance(payload, dict) and not payload.get("sheet") and not payload.get("q"):
-            payload = {**payload, "q": _inst}
+    wid, _sep, _inst = str(wid or "").partition("::")   # V2-781 T528: a card instance is its base widget + `q`
     wid = _safe(wid)
     from nucleo import consequence as _consequence
     if not _consequence.passes("widget.data", widget=wid, action=str(action)):
@@ -547,6 +544,8 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
     from . import contract as _contract   # the brain's door: asked dry what a model's call would get — the coded
     if (refused := _contract.would_refuse(wid, str(action), payload or {})) is not None:   # day (H7b), the owner's no
         return _refused(wid, action, refused)    # observed at this door too: a model's refused call is an event
+    if _inst.strip() and isinstance(payload, dict) and not payload.get("sheet") and not payload.get("q"):
+        payload = {**payload, "q": _inst.strip()}
     from . import late_report as _late
     _late.note_agent_order(wid)          # a late failure of what this starts is said (`late_report`)
     res = await _dispatch(wid, action, payload or {})

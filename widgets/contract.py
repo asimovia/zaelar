@@ -89,9 +89,13 @@ IN_THE_PAST = "in_the_past"
 #: `irreversible or no ref`: an act that removes, leaves the machine or fans out — or one whose declared reference
 #: (`refs.id_field_for_action`) arrived empty while an undeclared key came with it: the reference went where the act
 #: does not read, and its own fallback (the focus, «not found») would answer for it (INI-083 H5b).
+#: That scope is the funnel's, which a widget's own screen shares; at a MODEL's door (`model_keys`) a field is refused on
+#: every act: an act's code may read a key it does not declare, and that key escapes its type (a coded day in `start`).
 UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", DAY_MISMATCH: "every act", FIELD_UNKNOWN: "irreversible or no ref"}
-#: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation.
-_ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by"})
+MODEL_FIELD_SCOPE = "every act"
+#: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation, the
+#: errand's own sheet and who wrote a row (stamped on a worker's write, `nucleo/cli/worker_api_exec`).
+_ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by", "sheet", "writer"})
 
 
 def _spec_strict(widget_id: str, action: str) -> dict:
@@ -390,17 +394,19 @@ def _ref_empty(widget_id: str, action: str, declared: dict, pl: dict) -> bool:
     return bool(keys) and not any(pl.get(k) is not None and str(pl.get(k)).strip() for k in keys)
 
 
-def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | None) -> dict | None:
+def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | None, field_scope: str = "") -> dict | None:
     """The refusal for a call that names something its act does not declare — a value outside a field's declared set,
     or a field it neither declares nor folds as a synonym (`_ALIASES`; the engine's own keys aside) — each rule over
     the acts `UNDECLARED_SCOPE` gives it. One shape, one spoken line naming the field and its values when it has a set,
-    so the caller calls again right; nothing is asked or done until then. None otherwise."""
+    so the caller calls again right; nothing is asked or done until then. `field_scope` overrides the field rule's
+    scope (a model's door, `model_keys`). None otherwise."""
     from . import field_types
     pl, spec = (payload if isinstance(payload, dict) else {}), (spec if isinstance(spec, dict) else {})
     declared = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
     irreversible = is_destructive(spec, action) or spec.get("always_leaves") is True or spec.get("fans_out") is True
     known = set(declared) | {a for k in declared for a in _ALIASES.get(k, ())} | _ENGINE_KEYS \
-        | field_types.screen_keys(spec)      # its screen's own keys pass the funnel; the model's doors refuse them
+        | field_types.screen_keys(spec) | set(spec.get("types") or {})   # its screen's own keys pass the funnel (the
+    #   model's doors refuse them, `screen_key`); a key the act types is declared with its type
     extra = sorted(str(k) for k in pl if not str(k).startswith("_") and k not in known)
     if (bad := field_types.unknown_value(widget_id, action, payload)):
         error, (field, values) = VALUE_UNKNOWN, bad
@@ -409,7 +415,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
         (field, code, date, real), values, error = off, [], DAY_MISMATCH
         detail = f"`{field}` «{pl.get(field)}»: {date} is a {real}, not a {code} — {field_types._day_help(code, date)}"
     elif spec and extra and {"every act": True, "irreversible": irreversible, "irreversible or no ref":
-                             irreversible or _ref_empty(widget_id, action, declared, pl)}.get(UNDECLARED_SCOPE[FIELD_UNKNOWN]):
+                             irreversible or _ref_empty(widget_id, action, declared, pl)}.get(
+                                 field_scope or UNDECLARED_SCOPE[FIELD_UNKNOWN]):
         error, field, values = FIELD_UNKNOWN, extra[0], []
         detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
     else:
@@ -488,6 +495,19 @@ def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
         }
 
 
+def model_keys(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call that names a field its act does not declare, on any act — or None. Silent: the
+    detail lists what the act takes and the caller calls again; nothing is said to him. A widget's own screen never
+    passes here (`guard` keeps the funnel's scope). Never raises; an unread declaration proceeds."""
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        got = undeclared(wid, act, _spec_strict(wid, act), payload, MODEL_FIELD_SCOPE)
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        __import__("loguru").logger.debug(f"contract.model_keys unreadable for {wid}:{act} ({e!r})")
+        return None
+    return {k: v for k, v in got.items() if k != "message"} if got and got["error"] == FIELD_UNKNOWN else got
+
+
 def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | None:
     """The refusal this call WOULD get, read before anyone is asked about it — None when it may be asked.
 
@@ -499,7 +519,7 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds."""
     from . import field_types
     refusal = guard(widget_id, action, payload) or field_types.screen_key(widget_id, action, payload) \
-        or field_types.model_form(widget_id, action, payload)   # a model's
+        or model_keys(widget_id, action, payload) or field_types.model_form(widget_id, action, payload)   # a model's
     if refusal:
         return refusal
     try:
