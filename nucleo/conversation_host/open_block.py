@@ -111,9 +111,12 @@ def not_done(row: dict) -> str:
 def did(row: dict) -> str:
     """What an ended task did — its title, its result as its writer said it (never a failed row's raw reason) and, failed
     ones too, what it did NOT get done (`not_done`): the part OPEN and TIMELINE share. A long result is cut here, where
-    it is read, saying so."""
+    it is read, saying so. A row that holds a receipt says its sentence, with its numbers, whatever its state: the ONE
+    source of what it did (`spoken_delivery.told`, INI-083 N9)."""
+    from nucleo.workers.spoken_delivery import told
     bits = [" ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
-    if row.get("state") != "failed" and (out := " ".join(str(row.get("outcome") or "").split())):
+    said = told(str(row.get("id") or ""))
+    if (out := said or (" ".join(str(row.get("outcome") or "").split()) if row.get("state") != "failed" else "")):
         bits.append(f"«{_cut(out, 240)}»")
     return " · ".join(b for b in [*bits, not_done(row), _installed(row)] if b)
 

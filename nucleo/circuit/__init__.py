@@ -623,6 +623,8 @@ def _close(rec, relay_cap: int) -> str:
             verdict, missing = "unmet", empty
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back
+    told = __import__("nucleo.workers.spoken_delivery", fromlist=["x"]).told(str(getattr(rec, "uid", "") or ""))
+    rec.result_summary = told if told and verdict != "unmet" else rec.result_summary   # N9: its receipt's sentence
     if verdict == "unmet":
         if tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
@@ -649,7 +651,7 @@ def _close(rec, relay_cap: int) -> str:
             # as a finished one, and what it DID achieve is not thrown away. What is still undone is the row's
             # ending (`circuit.ENDING`), read by whoever reads the row — never glued into what is said.
             rec.ok = False
-            rec.result_summary = " ".join(x for x in (_words("circuit.gave_up"), rec.result_summary.strip()) if x)
+            rec.result_summary = " ".join(x for x in (_words("circuit.gave_up"), told or rec.result_summary.strip()) if x)
             verdict = "unmet"                      # no tries left: what was «gave_up» (tries_left = 0)
             # …and ONE question, once (the operator, 2026-09-29: «acabar de definir mejor la request… después de
             # cada iteración»): the relaunch is PARKED on his answer through the confirm-gate's own register, so

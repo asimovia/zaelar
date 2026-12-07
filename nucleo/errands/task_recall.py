@@ -172,7 +172,8 @@ def sheet_named_by(query: str) -> dict | None:
 def voice_turn(query: str, heard: str = "", brief=None) -> dict:
     """The whole gesture as ONE verdict the voice turn acts on without deciding anything itself.
 
-        {"show": …|None, "ask": "a, b, c"|None, "title", "rebuilt", "label", "text", "extra", "escalate"}
+        {"show": …|None, "ask": "a, b, c"|None, "id": the row found ("" for a sheet alone), "title", "rebuilt",
+         "label", "text", "extra", "escalate"}
     """
     out = recall_and_reopen(query, heard)
     if not out.get("ok") and not out.get("ask"):
@@ -182,7 +183,7 @@ def voice_turn(query: str, heard: str = "", brief=None) -> dict:
             out = {"ok": True, "instance": sheet["id"], "rebuilt": False, "task": {"title": sheet["label"]}}
     if out.get("ok") and out.get("instance"):
         v = {"show": out["instance"], "ask": None, "rebuilt": bool(out.get("rebuilt")),
-             "title": str((out.get("task") or {}).get("title") or "")}
+             "title": str((out.get("task") or {}).get("title") or ""), "id": str((out.get("task") or {}).get("id") or "")}
     else:
         names = ", ".join(str(x.get("title") or "")[:60] for x in (out.get("ask") or [])[:3])
         v = {"show": None, "ask": names or None, "rebuilt": False, "title": ""}

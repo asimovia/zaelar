@@ -2441,4 +2441,9 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 13   # INI-083 side class, measured: same
 _TOTAL_MAX += 12   # INI-083 N3-rest, measured: the install door's verdict is whole — the draft's part (`install.drafted`: requirements and his data copied) read with the check's (`by_check`) before he is asked
 _TOTAL_MAX += 10   # #621 R1, measured: the copy pass runs with the check off the voice loop and is kept with that revision (`worker_api_widget._checked`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 9   # #621 R1, measured: same
+_TOTAL_MAX += 23   # INI-083 N9 pass 4, measured: the receipt's sentence is the one source of the row's result, its spoken ending and its OPEN line (`spoken_delivery.told`/`sentence`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 4   # INI-083 N9 pass 4, measured: same
+_TOTAL_MAX += 27   # INI-083 N9 pass 4 + N17, measured: the receipt's sentence is the one source of the row's result, its spoken ending and its OPEN line (`spoken_delivery.told`/`sentence`)
+_PACKAGE_CEILINGS["nucleo/circuit"] += 2   # INI-083 N9 pass 4, measured: same
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # INI-083 N9 pass 4 + N17, measured: OPEN's ended line carries the sentence; a find carries how the row ended (`acts_reopen._ended`)
 

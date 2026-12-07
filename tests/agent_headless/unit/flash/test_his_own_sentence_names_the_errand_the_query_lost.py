@@ -54,4 +54,4 @@ def test_the_summary_alone_asks_and_his_sentence_answers(fresh_db):
 def test_the_voice_verdict_carries_his_sentence_to_the_report(fresh_db, own_sheets):
     _two_flat_hunts()
     v = tr.voice_turn("piso", "El de Gràcia, el que te pedí hace unos días.")
-    assert v["show"] == "results::g" and v["ask"] is None, v
+    assert v["show"] == "results::g" and v["ask"] is None and v["id"] == "g", v   # the row found, by id (N17)
