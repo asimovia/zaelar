@@ -5,7 +5,7 @@ The host's exact-answer path (`routing.answered`) only took rows marked `consent
 the manager's own gate asks. A worker's held act is consent too (`asker.kind_of`: an act retained for his yes), so
 his bare «yes» to it still went to the model, which re-routes it (the four-question loop P6 closed for our own rows).
 Now the filter is the one reader of a question's kind, and the line said comes from what the door noted: his no →
-nothing done (`acted_declined`), never a cover; his yes → the acknowledgement, the worker telling how it ends.
+nothing done (its own line, `said_no`), never a cover; his yes → the acknowledgement, the worker telling how it ends.
 
 The question reaches him through the pulse as an owed notice keyed `ask:<ask_id>`; the mouth notes that key as the
 question it voices (`mouth._ours` → `ask_of`) — the join this test drives, so «the last question he was told» is the
@@ -119,8 +119,8 @@ def test_his_exact_no_is_noted_runs_nothing_and_is_said_as_not_done(lang, worker
     row, _ask = _held(worker, wid, action)
     line = routing.answered(SAID[lang][1])
     assert worker.ran == [] and asker.artefact(row).get("declined") is True, asker.artefact(row)
-    piece = langs.spec(lang).acted_declined.split("{card}")[-1].strip()
-    assert line and piece in line, (line, piece)
+    spec = langs.spec(lang)
+    assert spec.said_no and line == spec.said_no, (line, spec.said_no)   # its own line: never a lost answer's
 
 
 @pytest.mark.parametrize("words", ["sí, mándalo", "yes, send it"])

@@ -306,6 +306,7 @@ class LangSpec:
     acted_unconfirmed: str = ""
     acted_running: str = ""        # P4: his yes is running past the answer's wait — said under way, its receipt later
     acted_declined: str = ""       # P4: his no — nothing was done
+    said_no: str = ""              # INI-083: the line his no to our question is told in, alone (never a lost answer)
     acted_already: str = ""        # P5: nothing was left to go — it already was so
     acted_undo: str = ""
     acted_what: str = ""

@@ -163,8 +163,10 @@ def test_the_hosts_exact_answer_says_what_was_done_as_task_say_does(ran, monkeyp
     said = {"yes": YES, "no": {"es": "No.", "en": "No."}}[answer][lang]
     line = routing.answered(said)
     spec = langs.spec(lang)
-    piece = (spec.acted_removed if answer == "yes" else spec.acted_declined).split("{card}")[-1].strip()
+    piece = (spec.acted_removed.split("{card}")[-1].strip() if answer == "yes" else spec.said_no)
     assert line and piece and piece in line, (line, piece)
+    if answer == "no":       # INI-083: his no is its own line in his language, never told as an answer that was lost
+        assert line == spec.said_no and spec.acted_not_done not in line, line
     assert ran == [said], ran                                        # his words reached the door, once
 
 
