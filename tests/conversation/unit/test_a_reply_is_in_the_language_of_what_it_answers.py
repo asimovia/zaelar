@@ -54,7 +54,7 @@ def test_widgets_and_tasks_are_facts_by_id(monkeypatch):
     from widgets import brief                      # what each widget is: the prefix's index, by id
     assert [line.split(" — ")[0] for line in brief.index()] == ["agenda", "weather"]
     from nucleo import queue                       # INI-078 S3: OPEN, his tasks by #number with plain labels
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
     job = queue.add("worker", "w_job")
     queue.signal(job, "start", by="pulse")
     queue.signal(job, "progress", by="owner", phase="w_step", progress={"done": 2, "total": 5})

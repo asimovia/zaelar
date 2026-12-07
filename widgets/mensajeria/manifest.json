@@ -116,7 +116,7 @@
     },
     "open": {
       "direct": true,
-      "ref": "name",
+      "ref": {"key": "name", "optional": true},
       "desc": "Abre UN chat por `name` o `n`. «Ábrelo / open it» tras hablar de un correo o mensaje es ESE, no la bandeja; sin `name` ni `n` = lo último encontrado; `name` nunca lleva la frase de la orden",
       "payload": {
         "name": "string opcional (nombre del chat/persona tal como aparece)",
@@ -245,7 +245,7 @@
         "expect": "added"
       }
     },
-    "draft": {"done_when": {"any": [{"widget": "mensajeria", "field": "report.screen", "is": "compose"},
+    "draft": {"ref": {"key": "messageId", "optional": true}, "done_when": {"any": [{"widget": "mensajeria", "field": "report.screen", "is": "compose"},
                                     {"widget": "mensajeria", "field": "report.screen", "is": "thread"},
                                     {"widget": "mensajeria", "field": "report.screen", "is": "group"},
                                     {"widget": "mensajeria", "field": "report.screen", "is": "letter"}]},
@@ -266,6 +266,7 @@
       ]
     },
     "send_draft": {
+      "ref": {"key": "messageId", "optional": true},
       "hint": "ONLY a draft already written before; else send_to",
       "desc": "Envía un borrador que YA estaba escrito y que él ordena enviar.",
       "taken_back_by": "discard_draft",

@@ -31,7 +31,7 @@ def _quiet(monkeypatch):
     from nucleo import dispatch
     monkeypatch.setattr(memory, "write", lambda *a, **k: None)
     monkeypatch.setattr(dispatch, "_SESSIONS", {}, raising=False)
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
 
 
 def test_a_task_that_ended_a_moment_ago_is_listed_in_OPEN_by_its_number():

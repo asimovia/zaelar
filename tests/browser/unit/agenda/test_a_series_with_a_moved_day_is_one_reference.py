@@ -41,11 +41,19 @@ def test_the_moved_day_left_two_rows_with_one_title(agenda):
     ("cancel_meeting", "the piano", {"whole": True}),
     ("cancel_meeting", "", {"title": "piano", "from": "2026-12-01"}),
     ("update_meeting", "piano", {"until": "2026-11-30"}),
-    ("cancel_meeting", "", {"title": "Abril's piano lesson", "whole": True}),
 ])
-def test_ending_or_removing_the_series_is_not_a_question(agenda, action, ref, payload):
+def test_a_series_is_ONE_row_to_the_caller(agenda, action, ref, payload):
+    """Words that only look like the series go back to the caller as ONE row, never two of one series (INI-083 H5)."""
     from widgets import refs
     res = refs.resolve("agenda", action, ref, dict(payload), order="from December on there's no more piano")
+    assert not res.ok and [r["item"] for r in res.rows] == ["Abril's piano lesson"], res.rows
+
+
+@pytest.mark.parametrize("action,payload", [("cancel_meeting", {"whole": True}), ("update_meeting", {"until": "2026-11-30"}),
+                                            ("cancel_meeting", {"from": "2026-12-01"})])
+def test_ending_or_removing_the_series_by_its_name_is_not_a_question(agenda, action, payload):
+    from widgets import refs
+    res = refs.resolve("agenda", action, "Abril's piano lesson", dict(payload))
     assert res.ok, f"«which one?» over one series: {res.candidates}"
 
 

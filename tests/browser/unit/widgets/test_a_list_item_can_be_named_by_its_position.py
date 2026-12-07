@@ -156,7 +156,7 @@ def test_una_fila_sin_label_no_rompe_la_promesa_de_no_lanzar(monkeypatch):
     assert refs._ref_index("fakew") == [{"id": "2", "field": "item", "label": "Bueno"}]
     monkeypatch.setattr(refs.runtime, "get",
                         lambda wid: {"actions": {"x": {"payload": {"item": "..."}, "ref": "item"}}})
-    r = refs.resolve("fakew", "x", "el primero", {})
+    r = refs.resolve("fakew", "x", "1", {})          # «el primero», as the caller turns it into the printed number
     assert r.ok and r.payload == {"item": "2"}   # the only referable row IS row one of the published list
 
 
@@ -176,7 +176,7 @@ def test_el_widget_ACEPTA_lo_que_el_resolvedor_produce(tmp_path, monkeypatch):
                                   "Cuatro astronautas a la Luna"], start=1)]
     store.save("youtube", {"list": lst, "pos": -1})
 
-    r = refs.resolve("youtube", "play_item", "el tercero", {})
+    r = refs.resolve("youtube", "play_item", "3", {})          # «el tercero» → the printed 3, the caller's to say
     assert r.ok, (r.needs, r.candidates)
     res = yt.apply_action("play_item", r.payload)
     assert res.get("ok") is True, res

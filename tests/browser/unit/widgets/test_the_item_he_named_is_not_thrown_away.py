@@ -44,6 +44,10 @@ the second. That is the defect this file pins, in four parts:
    `refs.id_field_for_action` said None— are held to the same answer for the whole catalog;
 4. and when the model names nothing, HIS SENTENCE is read, because everything needed to find the row was
    in it all five times.
+
+INI-083 H5 (2026-12-05) replaces part 4 and the likeness that made it work: a row is resolved by identity only,
+and words that only look like a row go back to the calling MODEL as rows (`item`, label, hint) — it understands
+«the dentist one on Thursday» in a turn already paid, and calls again with the row.
 """
 from __future__ import annotations
 
@@ -110,27 +114,26 @@ def isolated_agenda(tmp_path, monkeypatch):
 
 # ── 1 · the five turns he actually said ─────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("ref,order", [
-    ("the Dentist appointment on Thursday the 17th", ""),      # what the model produced
-    ("Dentist", ""),
-    ("la cita del dentista", ""),                              # and in his other language
-    ("dentista", ""),
-    ("", HIS_ORDER),                                           # …and with nothing in `item` at all
-    ("", f"I was talking on {_WEEKDAY1}, the {_ORDINAL1}, And I did specify dentist."),
-])
-def test_the_appointment_he_named_reaches_the_handler(ref, order):
-    r = refs.resolve("agenda", "cancel_meeting", ref, {}, order=order)
-    assert r.ok, f"{ref or order!r} → {r.needs}"
-    assert r.payload["title"] == "Dentist"
+def test_the_appointment_he_named_reaches_the_handler_by_its_name():
+    r = refs.resolve("agenda", "cancel_meeting", "Dentist", {})
+    assert r.ok and r.payload["title"] == "Dentist"
+
+
+@pytest.mark.parametrize("ref", ["the Dentist appointment on Thursday the 17th", "la cita del dentista", "dentista"])
+def test_words_that_only_look_like_the_row_go_back_to_the_model_with_it_first(ref):
+    """INI-083 H5 corrects V2-708: the reference is resolved by IDENTITY. «the dentist one on Thursday» is the
+    model's to turn into the row — its turn is paid — so the door hands it the rows, the likeliest first, and the
+    model calls again with the row's `item`. Nothing is done by likeness, and he is not asked."""
+    r = refs.resolve("agenda", "cancel_meeting", ref, {})
+    assert not r.ok and r.rows and r.rows[0]["label"].startswith("Dentist"), (ref, r.needs, r.rows)
 
 
 def test_the_measured_failure_is_gone_end_to_end():
-    """The exact shape of i=219: the tool fires, the reference is whatever it is, and what goes down the
-    funnel must NOT be the empty payload the contract has to refuse."""
+    """The exact shape of i=219: the tool fires with no item. What goes back is never the empty payload the
+    contract has to refuse, nor his sentence read as a row: it is the rows, for the model to name one."""
     r = refs.resolve("agenda", "cancel_meeting", "", {}, order=HIS_ORDER)
-    assert r.payload, "an empty payload is what emptied his calendar in V2-705 and recited it here"
-    assert contract.guard("agenda", "cancel_meeting", r.payload) is None, "the door must let it through"
-    assert contract.guard("agenda", "cancel_meeting", {}) is not None, "…and still refuse a naked one"
+    assert not r.ok and r.needs == "ref" and any(x["label"].startswith("Dentist") for x in r.rows)
+    assert contract.guard("agenda", "cancel_meeting", {}) is not None, "…and the door still refuses a naked one"
 
 
 # ── 2 · the declaration the manifest already carried ────────────────────────────────────────────────────
@@ -182,10 +185,9 @@ def test_the_door_and_the_resolver_never_disagree_about_the_selector():
 
 
 def test_one_reader_decides_whether_a_selector_is_OPTIONAL():
-    """`contract` had its own copy of that regex. Two copies is how they come to disagree, so there is one
-    — and `set_reminder` is the action that needs it: «avisos para todas las citas del jueves» names no
-    meeting on purpose."""
-    assert contract._OPTIONAL_RE is refs._OPTIONAL_RE
+    """Whether a selector is optional is DECLARED on the action's `ref` (INI-083 H5), read by one function — and
+    `set_reminder` is the action that needs it: «avisos para todas las citas del jueves» names no meeting on purpose."""
+    assert refs.ref_spec("agenda", "set_reminder")["optional"] is True
     assert refs.selector_is_optional("agenda", "set_reminder") is True
     assert refs.selector_is_optional("agenda", "cancel_meeting") is False
     # The identity above is not enough — the disarm proved it: the DOOR has to be the one calling it, or a
@@ -199,8 +201,7 @@ def test_an_optional_selector_still_runs_without_a_name():
                      order="avisos para todas las citas del jueves")
     assert r.ok and "title" not in r.payload, \
         "the whole-day reminder must not collapse onto one meeting — «Jueves Santo» matched on the day word"
-    r2 = refs.resolve("agenda", "set_reminder", "", {"at": "12:00"},
-                      order="avísame a mediodía antes del dentista")
+    r2 = refs.resolve("agenda", "set_reminder", "Dentist", {"at": "12:00"})
     assert r2.ok and r2.payload["title"] == "Dentist", "…and naming one still points at it"
 
 
@@ -243,12 +244,12 @@ def test_a_reference_nobody_NAMED_has_to_name_the_row_WHOLE():
     r = refs.resolve("agenda", "cancel_meeting", "", {}, order="delete the appointment on thursday")
     assert not r.ok, "a day word is not a row"
     r2 = refs.resolve("agenda", "cancel_meeting", "", {}, order="borra la cita del seguro del coche")
-    assert r2.ok and r2.payload["title"] == "renovar el seguro del coche"
+    assert not r2.ok, "his sentence never chooses a row: the model names it (INI-083 H5)"
 
 
-def test_an_explicit_item_still_wins_over_his_sentence():
+def test_an_explicit_item_is_the_reference_and_his_sentence_is_not_read():
     r = refs.resolve("agenda", "cancel_meeting", "el seguro del coche", {}, order=HIS_ORDER)
-    assert r.payload["title"] == "renovar el seguro del coche", "`item` is the reference; `order` is a fallback"
+    assert not r.ok and r.rows[0]["label"] == "renovar el seguro del coche", "`item` orders the rows; `order` does not"
 
 
 # ── 6 · an ambiguity with one answer is not an ambiguity ────────────────────────────────────────────────
@@ -268,7 +269,7 @@ def test_indistinguishable_rows_are_NOT_a_question():
 
 
 def test_candidates_stay_clean_when_the_labels_already_differ():
-    r = refs.resolve("agenda", "cancel_meeting", "zzz nothing like this exists", {})
+    r = refs.resolve("agenda", "cancel_meeting", "", {})
     assert r.candidates and all("(" not in c for c in r.candidates[:2]), \
         "the hint is only added when it is doing work"
 
@@ -278,5 +279,5 @@ def test_candidates_stay_clean_when_the_labels_already_differ():
 def test_the_agenda_manifest_declares_it_for_every_action_on_an_EXISTING_meeting():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text())["actions"]
     for name in ("cancel_meeting", "move_meeting", "update_meeting", "rsvp_meeting", "set_reminder"):
-        assert acts[name].get("ref") == "title", name
+        assert refs.ref_spec("agenda", name)["key"] == "title", name
         assert refs.id_field_for_action("agenda", name) == "title", name
