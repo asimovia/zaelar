@@ -18,6 +18,7 @@ from widgets import access, paths, runtime
 from widgets.check import budgets
 
 ENGINE = Path(__file__).resolve().parents[4]
+FETCH_BYTES = budgets.FETCH_BYTES      # the budget as shipped, before any fixture moves it
 WID = "zzfeed"
 
 
@@ -121,3 +122,16 @@ def test_an_answer_within_the_budget_is_whole_and_says_nothing(feed):
     feed(b"z" * 10, {"Content-Length": "10"})
     got = access.of(WID).fetch("https://feed.example.org/small")
     assert got["text"] == "z" * 10 and "truncated" not in got and "size" not in got
+
+
+def test_a_feed_of_eight_megabytes_is_read_whole_and_one_byte_more_is_cut(feed, monkeypatch):
+    """INI-083 D3: one `fetch` reads 8 MB — a national feed fits whole; past it, the cut is said."""
+    from nucleo.workers.prompts import catalog
+    monkeypatch.setattr(budgets, "FETCH_BYTES", FETCH_BYTES)
+    assert "8 MB" in catalog.full("widget")
+    feed(b"a" * 8_000_000, {"Content-Length": "8000000"})
+    got = access.of(WID).fetch("https://feed.example.org/whole")
+    assert len(got["text"]) == 8_000_000 and "truncated" not in got
+    feed(b"b" * 8_000_001, {"Content-Length": "8000001"})
+    got = access.of(WID).fetch("https://feed.example.org/more")
+    assert got["truncated"] is True and got["size"] == 8_000_001
