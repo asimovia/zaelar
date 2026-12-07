@@ -1,6 +1,6 @@
-"""A key a widget's code reads off a call is one its manifest declares — ratchet (INI-083 H5b) — node 4.746.
+"""A key a widget's code reads off a call is one its manifest declares — ratchet (INI-083 H5b) — node 4.754.
 
-The contract refuses an undeclared key only where silence would let a fallback answer (node 4.745): it cannot refuse
+The contract refuses an undeclared key only where silence would let a fallback answer (node 4.753): it cannot refuse
 every undeclared key while widget code still reads keys no manifest declares (`results.detail` reads `title`, `sheet`,
 `q` and declares `index`; the player reports `videoId` on an act that declares `code`). Each such key is a field the
 model is never offered and a call the contract cannot judge. Counted per widget over its code (`payload.get("k")`,
