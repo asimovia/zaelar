@@ -223,9 +223,12 @@ of its ending. The manager keeps the conversation; the row is what both read.
  open task of the queue carries `lives_until` (his order's bound, or its owner's): past it, pending or waiting, the
  pulse archives it as expired and says so once; a running one lives on. An ended task keeps its row in its ending
  state with its outcome (never deleted; one memory pill names it). For the recent window (genesis
- `tasks.recent_window_min`, his rule wins) OPEN lists it by `#n`, and his words to it relaunch the SAME task on its row
- at the head of its lane. — since 2026-11-21 (INI-078 #5) · nodes 13.164, 13.169, 13.170 · `nucleo/queue/__init__.py`,
- `nucleo/circuit/reopen.py`, `nucleo/conversation_host/open_block.py`.
+ `tasks.recent_window_min`, his rule wins) OPEN lists it by `#n`, and his asking for it again (`reopen_task #n`)
+ relaunches the SAME task on its row at the head of its lane. Words HANDED to it (`task_say`) relaunch nothing: they
+ come back as a find does — how it ended, from the row, `delivered: false` and the relaunch door named as data; among
+ several destinations an ended one is `not_taken` (INI-083 N17/N18). — since 2026-11-21 (INI-078 #5; 2026-12-07
+ N17/N18) · nodes 13.164, 13.169, 13.170 · `nucleo/queue/__init__.py`, `nucleo/circuit/reopen.py`,
+ `nucleo/conversation_host/open_block.py`, `nucleo/conversation_host/acts_tasks.py`.
 
 - **CRIT-T13b · A row nobody carries is an orphan, read by the same sweep.** The pulse's sweep of the queue
  (`queue/sweep`) reads, beside a row's life, its carrier: a running or pending row of a lane a live session carries,
@@ -308,7 +311,7 @@ done, never told unfinished — INI-083 N11-EN); a no to another act of the row,
  `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.
 
 - **CRIT-T22 · An ended row that holds a checked draft is its widget's row.** His next words about that widget reopen
- it (`confirm.building` → `task_say` → `reopen.on_words`, same uid), never a new row without the draft. No clock of its
+ it (`confirm.building` → `start_task` reopens it → `reopen.on_words`, same uid; an order, never a say), never a new row without the draft. No clock of its
  own: the draft's life is the row's end (`worker_api_widget.holds_draft`, the widget door that owns the draft). Who retires it at each end: installed → the install
  door (its receipt, written after the check); his no to the act that writes its receipt → the answer door
  (`spec.withdrawn`); unfinished → it lapses with that end's reopen window (`ended.UNFINISHED_KEPT_S`), its folder with

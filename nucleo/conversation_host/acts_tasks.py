@@ -10,7 +10,8 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
   sign_in    `request.web_login.start` / `finish`: the real browser opened for HIM to sign in, and his «done»
   note       `support_note.spoken`: his report kept on the timeline and sent to the feedback list (the form's door)
   say        `switchboard.act.deliver`, the one door his words take to a process, unread: a waiting question's answer
-             door, a running worker's next words — the process the model named by its number
+             door, a running worker's next words — the process the model named by its number; an ENDED task is
+             never relaunched by it (it answers how it ended and names `reopen`, INI-083 N17/N18)
 
 What each returns is the door's own fact: the model says it. The model only points his words at a task: it never
 reads them for it, and what they decide is that task's answer door and its worker's.
@@ -75,6 +76,10 @@ def _start(args: dict) -> ToolResult:
     from nucleo.dispatch import confirm
     ctx = errand_context(args)
     if (row := confirm.building(str(ctx.get("widget") or ""))):     # one row per widget: his words go to that row
+        held = numbered(row)                                         # an ended build that holds its draft (N12): his
+        if held is not None and held.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:   # ORDER
+            from nucleo.conversation_host import routing             # reopens it — an order, never a say (N17/N18)
+            return _reopen_it(held, routing.said() or request)
         return _say_one(row, {"text": request})
     # our OFFER — or work HE did not ask for (the bounded reader of his words of this turn, never the model's call:
     # V2-950, a remark started work): parked on its row, asked once, his yes starts it `offered`. Our offer's question
@@ -218,7 +223,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     from nucleo.switchboard import act, board
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
-        return _reopen_it(row, routing.said() or str(args.get("text") or ""))
+        return _ended_row(row)            # words to an ENDED task relaunch nothing: only `reopen` does (INI-083 N17/N18)
     keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}   # no row: only the [key]
     p = next((p for p in board.open_processes() if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
@@ -259,8 +264,17 @@ def _say_one(which: str, args: dict) -> ToolResult:
     # still open: the gate says its question again, tied to its row — never an instruction to the model to say it
 
 
+def _ended_row(row: dict) -> ToolResult:
+    """An ended task his words were handed to: nothing is delivered and nothing runs again. It answers as a find does —
+    how it ended, from the row (`_ended`) — and names the one door that brings it back to work, as data."""
+    tag = f"#{row['num']}"
+    ended = _ended(str(row.get("id") or ""))
+    return ToolResult("failed", {"task": tag, "title": row.get("title"), "delivered": False, "state": row.get("state"),
+                                 **({"ended": ended} if ended else {}), "relaunch": {"act": "reopen_task", "task": tag}})
+
+
 from nucleo.conversation_host.acts_queue import _move, _pause, _priority  # noqa: E402 — the queue's own order doors
-from nucleo.conversation_host.acts_reopen import SHOWN, _reopen, _reopen_it  # noqa: E402,F401 — split by concern
+from nucleo.conversation_host.acts_reopen import SHOWN, _ended, _reopen, _reopen_it  # noqa: E402,F401 — split by concern
 
 DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _start, _reopen, _stop,
                                              _unschedule, _sign_in, _note)}

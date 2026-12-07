@@ -2473,3 +2473,4 @@ _TOTAL_MAX += 36   # measured
 # and the check child's use of them now count against a `widgets` ceiling main tightened since; measured.
 _PACKAGE_CEILINGS["widgets"] += 413
 _TOTAL_MAX += 10   # measured after the rebase
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 14   # INI-083 N17/N18, measured: words handed to an ENDED task relaunch nothing — it answers as a find (`acts_tasks._ended_row`), and an order on a widget whose ended build holds its draft reopens it at `_start`
