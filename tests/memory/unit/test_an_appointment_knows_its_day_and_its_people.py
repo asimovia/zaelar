@@ -200,6 +200,10 @@ def test_someone_with_three_hundred_appointments_has_her_latest_found_and_any_cu
     assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Session 299"], got["text"][-300:]
     anyday = memory.recall(who="Vera Holm")
     assert anyday["lines"][0]["day"] == days[-1] and "of 300 entries" in anyday["text"], anyday["text"][-300:]
+    assert (anyday["shown"], anyday["total"]) == (len(anyday["lines"]), 300)      # the count as a datum (O3)
+    from nucleo.conversation_host import tools_read
+    data = tools_read._recall({"query": "", "who": "Vera Holm"}).data
+    assert data["total"] == 300 and data["shown"] == len(data["lines"])               # …and what the model reads
 
 
 @pytest.mark.parametrize("title", ["Firma del contrato", "Contract signing"])

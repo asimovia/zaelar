@@ -132,10 +132,10 @@
    ],
    "optional": {
     "where": "leave it out (`own`): it looks in all that is his at once, messages apart — his facts, what he asked and what was done for him (a group created, a message sent, a booking), what was said · conversation (what was said, word for word — only to re-read a stretch of time HE names) · messages (what others wrote to him, each line saying whose — only when he asks about a message someone sent him; what was done for him is not there)",
-    "since": "the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM — only when HE gave a time, and wide: «yesterday» is the whole day, never an hour you guess",
+    "since": "when it was SAID or written — the window's start, his local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM — only when HE gave a time, and wide: «yesterday» is the whole day, never an hour you guess; never the day something falls on (that is `on`)",
     "until": "the window's end, the same way; a fact that changed is read as it was then",
-    "who": "a person he named: his entries with her in them (an appointment with her), each relation with who vouches for it (`by`: door = our door tied it, deduced = matched loosely — say it, never act on it); several people → `candidates`, ask which",
-    "on": "a day of his (YYYY-MM-DD) or a range A..B: his entries that fall on it, a series by the day it falls on"
+    "who": "a person he named: his entries with her in them (an appointment with her), each relation with who vouches for it (`by`: door = our door tied it, deduced = matched loosely — say it, never act on it); several people → `candidates`, ask which. With `on` when he also names a day: the two narrow together",
+    "on": "the day something FALLS on, not when it was said: a day of his (YYYY-MM-DD) or a range A..B — his entries that fall on it, a series by the day it falls on; with `who` when he also names a person. A cut answer carries `shown` of `total`: the count is `total`"
    },
    "describe": {
     "query": "what to look for, in his words; something he takes as known and that is not in sight is looked up here before asking him; a narrow look (a where, a window) that did not find it is never «I don't have it»: look once more with no where and no window, and only then ask him; with where conversation and a window, what was said then in order whatever the query; a big window comes back as its episodes — narrow it for the detail"

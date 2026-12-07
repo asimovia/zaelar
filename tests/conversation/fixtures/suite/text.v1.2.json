@@ -1,7 +1,7 @@
 {
  "version": "text.v1.2",
  "frozen": "2026-12-07",
- "about": "The manager's end-to-end text suite (the F1 plan §9): T1–T12 in Spanish and in English, in the corpus's format. Synthetic: the only contacts of T1–T12 are Rowan and Inworld, seeded by the sandbox launcher. T13 (INI-084 D1): who/on on the manager's path over the suite's `seed` (per language: widget acts posted once per run before the first `seeded` case; each meeting carries a `key`, one word of its title, that is its identity for the judge). Dates: `{next:N}` = the next weekday N after today (0 = Monday), `{next:N,-14}` that day shifted, `{plus:N}` = today plus N days; today is read ONCE per run. A thought's `ask` says what it asks — `who` (a person as said), `on` (a day), `neither` (no person and no day: no recall may carry who/on), `route: false` (the route is not gated), `or_tools` (another route that reads the same) — and the judge derives from the seed the meetings that answer it: their keys must be in the answer (unless `keys_required: false`), every other key of the seed must not, `count` wants their number said; `answer_has` (groups of alternatives) and `answer_lacks` add words.",
+ "about": "The manager's end-to-end text suite (the F1 plan §9): T1–T12 in Spanish and in English, in the corpus's format. Synthetic: the only contacts of T1–T12 are Rowan and Inworld, seeded by the sandbox launcher. T13 (INI-084 D1): who/on on the manager's path over the suite's `seed` (per language: widget acts posted once per run before the first `seeded` case; each meeting carries a `key`, one word of its title, that is its identity for the judge). Dates: `{next:N}` = the next weekday N after today (0 = Monday), `{next:N,-14}` that day shifted, `{plus:N}` = today plus N days; today is read ONCE per run. A thought's `ask` says what it asks — `who` (a person as said), `on` (a day), `neither` (no person and no day: no recall may carry who/on), `route: false` (the route is not gated), `or_tools` (another route that reads the same) — and the judge derives from the seed the meetings that answer it: their keys must be in the answer (unless `keys_required: false`), every other key of the seed must not, `count_said` wants their number said, in any of the forms the case spells (its first is the number, checked against the seed); `answer_has` (groups of alternatives) and `answer_lacks` add words.",
  "pending": {
   "T6": "stop-then-go-on: needs the stop control, which enters the funnel with B10"
  },
@@ -1973,7 +1973,10 @@
      "ask": {
       "who": "Leo"
      },
-     "count": true
+     "count_said": [
+      "25",
+      "veinticinco"
+     ]
     }
    ]
   },
@@ -2008,7 +2011,11 @@
      "ask": {
       "who": "Leo"
      },
-     "count": true
+     "count_said": [
+      "25",
+      "twenty-five",
+      "twenty five"
+     ]
     }
    ]
   }
