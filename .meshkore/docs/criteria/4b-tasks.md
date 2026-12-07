@@ -315,7 +315,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
  the reopened row installs on the SAME kept check (same folder, same revision). — since
  2026-12-07 (INI-083 N12) · nodes 4.748 · `nucleo/dispatch/confirm.py`, `nucleo/cli/worker_api_widget.py`.
 - **CRIT-T21 · A receipt rules what its ending says.** Where the row holds the receipt its end declares, written after
- that end was born, the spoken ending is built on it: its end (met, or unmet with what is left) gives the outcome
- sentence and its fields are the facts to name; the worker's report and the verdict it was handed do not override it.
- With no receipt of this end, the verdict and the report are said as before. — since 2026-12-07 (INI-083 N9) · nodes
- 4.747 · `nucleo/workers/spoken_delivery.py`, `nucleo/workers/session_finish.py`, `nucleo/circuit/__init__.py`.
+ that end was born, the spoken ending is built on it: its end (met, or unmet) gives the outcome sentence and what its
+ door wrote to be told (`tell`: met N of M and the declared text of each criterion left — never an id or a hash) gives
+ the facts; the worker's report follows as context and loses on a contradiction. Without the model (off, or late) a
+ receipt is said by its end, never the clipped report. With no receipt of this end, the verdict and the report are
+ said as before. — since 2026-12-07 (INI-083 N9) · nodes 4.747 · `nucleo/workers/spoken_delivery.py`,
+ `widgets/install.py`, `nucleo/cli/worker_api_widget.py`, `nucleo/workers/session_finish.py`, `nucleo/circuit/__init__.py`.

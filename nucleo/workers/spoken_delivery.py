@@ -32,8 +32,8 @@ def _language() -> str:
 
 
 def receipt_of(row: str) -> dict:
-    """The receipt row `row`'s end declares, written after that end was born, with the end it rules — or {}: then
-    the verdict and the worker's report are what is said (INI-083 N9)."""
+    """The receipt row `row`'s end declares, written after that end was born: the end it rules and the facts its door
+    wrote to be TOLD (`tell`: never ids or hashes) — or {}: then the verdict and the worker's report are said (N9)."""
     try:
         from nucleo.circuit import ledger, spec
         dw = (spec.of_task(row) or {}).get("done_when") if row else None
@@ -42,7 +42,7 @@ def receipt_of(row: str) -> dict:
         if not isinstance(got, dict) or spec.receipt_owed(row, dw):
             return {}
         end = spec.by_receipt(row, dw)
-        return {"verdict": end[0] if end else "met", "facts": {k: v for k, v in got.items() if k != "at"}}
+        return {"verdict": end[0] if end else "met", "facts": got.get("tell") or {}}   # what its door wrote to be told
     except Exception as e:  # noqa: BLE001 — unread: told as before
         logger.debug(f"spoken_delivery: receipt of {row} unread — {e!r}")
         return {}
@@ -79,8 +79,9 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
              "place). No markdown, no lists, no headings, no links, no symbols to read out."
              + names + (f"\n{rules}" if rules else ""))},
         {"role": "user", "content": f"Errand: {(goal or '').strip()}\n\n" + (
-            f"What its door recorded (the facts to name; the worker's report does not override it):\n"
-            f"{receipt.get('facts')}" if receipt else f"Worker's report:\n{summary}")},
+            f"What its door recorded (the facts to name; where the report below contradicts it, this wins):\n"
+            f"{receipt.get('facts')}\n\nWorker's report, as context:\n{summary}" if receipt
+            else f"Worker's report:\n{summary}")},
     ]
 
 
@@ -158,9 +159,23 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
     receipt its end declares, that receipt, which rules the facts and the tone (INI-083 N9)."""
     if not (summary or "").strip():
         return ""
+    receipt = receipt_of(row)
+    # without the model (off, or late) a receipt still rules: its end's outcome sentence, never the clipped report
+    fallback = _told(receipt) if receipt else clipped(summary)
     if not LIVE:
-        return clipped(summary)
-    return await _composed(_messages(goal, summary, ok, verdict, receipt_of(row)), clipped(summary), timeout)
+        return fallback
+    return await _composed(_messages(goal, summary, ok, verdict, receipt), fallback, timeout)
+
+
+def _told(receipt: dict) -> str:
+    """A receipt said without the model: its end's outcome, in the agent's language, with what is left by its text."""
+    from i18n.langs import words
+    facts = receipt.get("facts") or {}
+    met = receipt.get("verdict") == "met"
+    line = str(words("circuit.receipt_met" if met else "circuit.receipt_unmet") or "").format(
+        met=facts.get("met", "?"), of=facts.get("of", "?"))
+    left = [x for x in facts.get("left") or [] if x]
+    return f"{line} {'; '.join(left[:3])}".strip() if left and not met else line
 
 
 async def matter(text: str, *, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:

@@ -1,5 +1,5 @@
 {
-  "circuit": {"gave_up": "No he podido dejarlo terminado.", "retry_question": "¿Lo intento otra vez, con alguna pista tuya?"},
+  "circuit": {"gave_up": "No he podido dejarlo terminado.", "retry_question": "¿Lo intento otra vez, con alguna pista tuya?", "receipt_met": "Está instalado: se cumple {met} de {of} de lo que se pidió.", "receipt_unmet": "Está instalado, pero solo se cumple {met} de {of} de lo que se pidió. Aún falta:"},
  "_comment": "What the agent SAYS and the vocabulary its detectors READ, in Spanish. One field of i18n/langspec.py's LangSpec per key (the dataclass documents each one). English is the manifest: a generated language is a translation of en/voice.json.",
  "whisper_prompt": "Conversación natural en español.",
  "reply_directive": "Responde SIEMPRE en español (castellano), en frases habladas cortas y naturales, sin markdown ni emojis.",
