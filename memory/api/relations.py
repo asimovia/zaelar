@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time as _time
 
 from .. import db as _db
 from .. import edges as _edges
@@ -122,6 +123,10 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
         spans = [_iv.day_span(d, c) for d in (days[0], days[-1]) for c in _iv.CLOCKS]
         bound = " AND m.starts < ? AND (m.ends > ? OR COALESCE(json_extract(m.meta,'$.series'),0) = 1)"
         bp = (max(sp[1] for sp in spans if sp), min(sp[0] for sp in spans if sp))
+    ahead = bool(who.strip()) and not days
+    if ahead:                                        # a person and no day: from today on, nearest first (the past is on=)
+        t0 = min(sp[0] for sp in (_iv.day_span(_time.strftime("%Y-%m-%d"), c) for c in _iv.CLOCKS) if sp)
+        bound, bp = " AND (m.ends > ? OR COALESCE(json_extract(m.meta,'$.series'),0) = 1)", (t0,)
     if who.strip():
         fn = _hooks.get("who")
         got = fn(who) if fn else {"verdict": "none"}
@@ -131,18 +136,20 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
         slots = list(got.get("slots") or [])
         ph, tp = ",".join("?" * len(slots)) or "''", ",".join("?" * len(types)) or "''"
         vouch = 'e."by"'
-        src = (f"edges e JOIN memories m ON m.id=e.from_id JOIN memories t ON t.id=e.to_id WHERE m.valid=1 AND "
-               f"t.valid=1 AND t.slot IN ({ph}) AND e.type IN ({tp}){bound}")
+        hers = (f"edges e JOIN memories m ON m.id=e.from_id JOIN memories t ON t.id=e.to_id WHERE m.valid=1 AND "
+                f"t.valid=1 AND t.slot IN ({ph}) AND e.type IN ({tp})")
+        src = hers + bound
         params = (*slots, *types, *bp)
-        out["unresolved"] = sum(1 for r in _rows(f"'' AS vouch FROM memories m WHERE m.valid=1 AND "
-                                                  f"COALESCE(json_extract(m.meta,'$.unresolved'),0) > 0{bound}", bp, 10_000)
-                                if not days or _when(r, days)[0])
+        if ahead:
+            out["before"] = _db.get_db().query_one(f"SELECT COUNT(DISTINCT m.id) AS n FROM {hers} AND "
+                                                    f"m.ends <= ? AND COALESCE(json_extract(m.meta,'$.series'),0) = 0",
+                                                    (*slots, *types, t0))["n"]
     elif days:
         vouch, src, params = "''", f"memories m WHERE m.valid=1 AND m.clock IS NOT NULL{bound}", bp
     else:
         return _text(out, who, on)
     cap = (4 if who.strip() else 20) * k + SERIES_MAX
-    rows = _rows(f"{vouch} AS vouch FROM {src} ORDER BY m.starts{'' if days else ' DESC'}", params, cap + 1)
+    rows = _rows(f"{vouch} AS vouch FROM {src} ORDER BY m.starts{'' if days or ahead else ' DESC'}", params, cap + 1)
     if len(rows) > cap:                              # a cut is said with its count, never read as «nothing more»
         out["cut"] = (cap, _db.get_db().query_one(f"SELECT COUNT(DISTINCT m.id) AS n FROM {src}", params)["n"])
         rows = rows[:cap]
@@ -156,10 +163,12 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
         if len(out["lines"]) >= k:
             out["more"] += 1
             continue
+        out["unresolved"] += int(r["unresolved"] or 0) > 0     # of THIS answer's entries, never of the whole base
         when = hit[0] if hit else (_iv.as_day(r["starts"], r["clock"] or _iv.WALL) if r["starts"] is not None else "")
         out["lines"].append({"id": r["id"], "kind": r["kind"], "text": r["text"], "day": when, "by": r["vouch"] or "",
                              "line": f"- [{when or '?'} · {r['kind']}{' · by ' + r['vouch'] if r['vouch'] else ''} · "
                                      f"id {r['id']}] {r['text']}"})
+    out["ahead"] = ahead
     return _text(out, who, on)
 
 
@@ -175,8 +184,10 @@ def _text(out: dict, who: str, on: str) -> dict:
         out["shown"], out["total"] = len(out["lines"]), (out["cut"][1] if out.get("cut") else len(out["lines"]) + out["more"])
         seen = sorted(x["day"] for x in out["lines"] if x["day"])
         span = f", {seen[0]} … {seen[-1]}; the other {out['total'] - out['shown']} fall " + (
-            f"after {seen[-1]}" if on else f"before {seen[0]}") if seen else ""
+            f"after {seen[-1]}" if on or out.get("ahead") else f"before {seen[0]}") if seen else ""
         notes.append(f"showing {out['shown']} of {out['total']} entries{span} — name a day (on=) to read one")
+    if out.get("before"):
+        notes.append(f"{out['before']} more fall before today — name a day (on=) to read one")
     if out.get("unread"):
         notes.append(f"not a day: {out['unread']!r} (YYYY-MM-DD or A..B)")
     elif not out["lines"] and not out["candidates"]:

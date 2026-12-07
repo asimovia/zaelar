@@ -95,7 +95,11 @@ def named(row: dict, rec: dict, seen: dict | None = None) -> list[str]:
     across its rows."""
     p = rec.get("people") if isinstance(rec.get("people"), dict) else {}
     seen = {} if seen is None else seen
-    look = lambda kind, n: seen.setdefault((kind, n), resolve(kind, n))   # noqa: E731
+
+    def look(kind: str, n: str) -> dict:
+        if (kind, n) not in seen:
+            seen[kind, n] = resolve(kind, n)
+        return seen[kind, n]
     return [(got.get("names") or [n])[0] if got.get("verdict") == "one" else n for n, got in _each(row, p, look)]
 
 

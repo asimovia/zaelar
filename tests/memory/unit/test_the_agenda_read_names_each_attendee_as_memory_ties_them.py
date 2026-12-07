@@ -52,3 +52,24 @@ def test_a_shared_or_unknown_address_is_shown_as_given(book):
              "attendees": ["team@example.com", "nobody@example.com"]})
     got = query.read_query(f"¿Qué tengo el {SAT}?")
     assert "con team@example.com, nobody@example.com" in got and "Sam" not in got, got
+
+
+def test_one_appointment_with_an_attendee_is_counted_once(book):
+    """The read's people verdicts and its copies of one appointment are two things: an attendee never adds a match."""
+    add(book, name="Marta Ibáñez", email="marta.ibanez@example.com")
+    _agenda({"meetingId": "m1", "title": "Firma", "date": SAT, "startTime": "12:00",
+             "attendees": ["marta.ibanez@example.com"]})
+    got = query.read_query("¿Cuándo es la firma?")
+    assert got.startswith("La cita por la que se pregunta") and "con Marta Ibáñez" in got, got
+
+
+def test_each_attendee_is_resolved_once_per_read(book, monkeypatch):
+    from nucleo.memory_agent import record_relations
+    add(book, name="Marta Ibáñez", email="marta.ibanez@example.com")
+    _agenda(*({"meetingId": f"m{i}", "title": f"Sesión {i}", "date": SAT, "startTime": f"1{i}:00",
+               "attendees": ["marta.ibanez@example.com", "nobody@example.com"]} for i in range(5)))
+    calls = []
+    real = record_relations.resolve
+    monkeypatch.setattr(record_relations, "resolve", lambda kind, n: calls.append(n) or real(kind, n))
+    query.read_query(f"¿Qué tengo el {SAT}?")
+    assert sorted(calls) == ["marta.ibanez@example.com", "nobody@example.com"], calls

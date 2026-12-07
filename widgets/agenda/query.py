@@ -267,17 +267,17 @@ def read_query(question: str) -> str:
     # hour (a duplication whose cause is still open); without this, every one of the eight rows an answer may
     # carry went to one meeting and there was no room left for the others — and read out loud it would be the
     # same sentence seven times. Collapsing also makes the duplication AUDIBLE instead of hiding it.
-    seen: dict = {}
+    copies: dict = {}
     for hits, date, start, m in scored:
         key = (_norm(m.get("title")), date, start, bool(m.get("allDay")))
-        if key in seen:
-            seen[key][1] += 1
+        if key in copies:
+            copies[key][1] += 1
         else:
-            seen[key] = [m, 1]
+            copies[key] = [m, 1]
     rows = []
-    for m, n in list(seen.values())[:_MAX_ROWS]:
+    for m, n in list(copies.values())[:_MAX_ROWS]:
         rows.append(_row(m, seen) + (f"   ⚠️ el calendario guarda {n} copias IDÉNTICAS de esta cita" if n > 1 else ""))
-    total = len(seen)
+    total = len(copies)
     head = ("La cita por la que se pregunta, del calendario ENTERO (esto SÍ es el registro):"
             if total == 1 else
             f"{total} citas del calendario encajan con lo que se pregunta"
