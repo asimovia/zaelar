@@ -19,7 +19,7 @@ import pytest
 from nucleo.cli import worker_api_widget
 from widgets import acceptance
 
-GOOD = [{"id": "totals", "what": "monthly totals", "fit": "rails", "central": True}]
+GOOD = [{"id": "totals", "what": "monthly totals", "fit": "rails", "central": True, "by": "said request"}]
 BAD = [{"fit": [{"req": "totals", "class": "rails", "central": True}]},                  # the measured one
        [{"id": "totals", "fit": "maybe"}],
        [{"id": "totals", "fit": "rails", "central": "yes"}],

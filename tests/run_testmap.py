@@ -2834,6 +2834,11 @@ DOMAINS: list[dict] = [
                                  "every verb that reads it, naming the verb that writes it in its shape",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_requirements_are_judged_in_their_shape_at_every_verb.py"]},
+        # INI-083 N6-b (`central` was the worker's own label: «voice guidance with the phone locked» written central:false).
+        {"id": "4.750", "title": "A requirement cites what the row took: `by: said <id>` or `deduced`, what he said is "
+                                 "central by origin, a said id must be one the row took, and all it took is cited",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/workers/test_a_requirement_cites_what_the_row_took.py"]},
         # INI-083 N14 (while a row waited on his answer, task_say handed it anything: «¿cómo va?» became his answer).
         {"id": "4.746", "title": "Words to a row that waits on his answer reach it only by the manager's ONE verdict "
                                  "(answers · changes) or as one of its declared answers; neither, or in doubt, its "

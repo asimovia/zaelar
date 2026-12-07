@@ -118,6 +118,7 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     e["answer"] = text or ""
     e["state"] = "answered"
     e["answered_at"] = time.time()
+    e["changes"] = bool(changes)               # what the manager's verdict took them as: kept on the row's record
     retained = e.get("retained") or {}
     if e.get("inline"):
         waits.mark(uid, e, waits.APPROVED)       # V2-950 E1: on the row BEFORE its act runs

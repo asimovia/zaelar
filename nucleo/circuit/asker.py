@@ -55,7 +55,8 @@ def keep(uid: str, entry: dict) -> None:
         if entry.get("state") == "answered" and aid and said_:
             filed = answered(uid)
             filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
-                          "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined"))}
+                          "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined")),
+                          "changes": bool(entry.get("changes"))}     # the door took his words as a CHANGE (N6-b)
             ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
     except Exception as e:  # noqa: BLE001
         _note(e)

@@ -51,7 +51,8 @@ def _answer(uid: str, ask_id: str, answer: str = "") -> None:
                      "answer": answer, "decides": "live-traffic"})
 
 
-_LIVE = {"id": "live-traffic", "what": "live traffic on the route", "fit": "impossible", "central": True}
+_LIVE = {"id": "live-traffic", "what": "live traffic on the route", "fit": "impossible", "central": True,
+         "by": "said request"}
 
 
 def _draft(task) -> str:
@@ -83,8 +84,8 @@ def test_his_answer_on_this_row_installs_it_and_survives_a_later_question(task, 
     _answer(task.uid, "a-substitute", "yes, the timetable will do")
     asker.keep(task.uid, {"ask_id": "a-later", "question": "which colour?", "state": "pending"})   # the slot moves on
     folder = _draft(task)
-    _asked(folder, {**_LIVE, "decided": "a-substitute"}, {"id": "map", "what": "a map", "fit": "degraded"},
-           {"id": "share", "what": "share it", "fit": "impossible"})                          # not central
+    _asked(folder, {**_LIVE, "decided": "a-substitute"}, {"id": "map", "what": "a map", "fit": "degraded", "by": "deduced"},
+           {"id": "share", "what": "share it", "fit": "impossible", "by": "deduced"})                          # not central
     res = _do(task, verb="install", folder=folder)
     assert res["ok"] is True, res
     assert not os.path.exists(os.path.join(paths.dir_for(WID), acceptance.REQUIREMENTS)), "a draft's, never the catalog's"

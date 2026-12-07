@@ -25,7 +25,8 @@ from memory import tasks_store as ts
 from nucleo.circuit import asker
 from widgets import acceptance
 
-LIVE = {"id": "live-traffic", "what": "live traffic on the route", "fit": "impossible", "central": True}
+LIVE = {"id": "live-traffic", "what": "live traffic on the route", "fit": "impossible", "central": True,
+        "by": "said request"}
 
 
 @pytest.fixture
