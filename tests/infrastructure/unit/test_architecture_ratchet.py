@@ -2588,3 +2588,9 @@ _TOTAL_MAX += 3   # measured (the manifest's per-key sentences went)
 # …and a refusal at the model's door is the same `action_refused` event as at the funnel (`server_api._refused`)
 _PACKAGE_CEILINGS["widgets"] += 6   # measured
 _TOTAL_MAX += 6   # measured
+# #650 R1 (Advisor): the call HIS HAND wrote keeps its screen keys at the model's door — provenance `hand` read from
+# the task at its time (`later_fire.fire`) into `field_types.his_hand()`, which `screen_key` reads. +2: #571's coded-day
+# FORMAT is read by plain parsing instead of two regexes, so the regex ratchet stays at its ceiling (722).
+_PACKAGE_CEILINGS["widgets"] += 23   # measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 3   # measured
+_TOTAL_MAX += 26   # measured

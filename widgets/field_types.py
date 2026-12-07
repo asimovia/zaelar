@@ -28,7 +28,6 @@ day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueve
 """
 from __future__ import annotations
 
-import re
 
 from loguru import logger
 
@@ -114,19 +113,22 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
 
 #: The weekday codes a day field carries, Monday first (`date.weekday()`): a format, like the date beside it.
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-_CODED = re.compile(r"^\s*(mon|tue|wed|thu|fri|sat|sun)\s+(\d{4}-\d{2}-\d{2})(\s+\d{1,2}:\d{2})?\s*$", re.I)
+
+_n = lambda part, *sizes: part.isascii() and part.isdigit() and len(part) in sizes   # noqa: E731
+_iso_shape = lambda s: (lambda p: len(p) == 3 and _n(p[0], 4) and _n(p[1], 2) and _n(p[2], 2))(str(s or "").split("-"))  # noqa: E731,E501
 
 
 def coded_day(value) -> tuple[str, str, str] | None:
     """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
-    m = _CODED.match(str(value or "")) if isinstance(value, str) else None
-    return (m.group(1).lower(), m.group(2), m.group(3) or "") if m else None
-
+    t = value.split() if isinstance(value, str) else []
+    hm = t[2].split(":") if len(t) == 3 else ["0", "00"]
+    ok = len(t) in (2, 3) and t[0].lower() in WEEKDAYS and _iso_shape(t[1]) and len(hm) == 2 and _n(hm[0], 1, 2) and _n(hm[1], 2)
+    return (t[0].lower(), t[1], " " + t[2] if len(t) == 3 else "") if ok else None
 
 def _weekday_of(iso: str) -> str:
     """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
     import calendar
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(iso or "")):
+    if not _iso_shape(iso):
         return ""
     y, m, d = (int(p) for p in iso.split("-"))
     real = 1 <= y and 1 <= m <= 12 and 1 <= d <= calendar.monthrange(y, m)[1]
@@ -257,10 +259,31 @@ def screen_keys(spec) -> frozenset:
     return frozenset(str(k) for k in keys) if isinstance(keys, list) else frozenset()
 
 
+#: set only while a call HIS HAND wrote runs — a task for later whose provenance is `hand` (written only by the screen's
+#: own route, kept on the task: `circuit.later`), fired at its time: on that call the screen's own keys are his
+_HIS_HAND = __import__("contextvars").ContextVar("zaelar_his_hand", default=False)
+
+
+def his_hand():
+    """`with field_types.his_hand(): …` — the held call that runs inside is the one his hand wrote."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def _cm():
+        token = _HIS_HAND.set(True)
+        try:
+            yield
+        finally:
+            _HIS_HAND.reset(token)
+    return _cm()
+
+
 def screen_key(widget_id: str, action: str, payload: dict | None) -> dict | None:
     """The refusal for a MODEL's call that carries a key only the card's screen writes, or None — the `model_form`
     split: read at the model's doors (`brain_action`, `contract.would_refuse`), never in `_dispatch`. Silent: the
     caller calls again with what the act offers; nothing is said to him."""
+    if _HIS_HAND.get():                  # the call his hand wrote: its screen keys are his (never a model's)
+        return None
     wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
     try:
         from widgets import runtime

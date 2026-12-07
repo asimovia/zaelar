@@ -6,7 +6,8 @@ Read statically from every widget's JS: each call with a literal act name and an
 {…})` or through a wrapper the widget defines that forwards its name to `ctx.action` (`act(ctx, "open", {tab, ask})`,
 `act("update_task", {…})`), found per widget — and its top-level keys.
 Limits: not seen — a key that only arrives through a spread (`...x`) or a payload passed as a variable
-(`ctx.action("leave_group", payload)`), an act named by a variable, a wrapper defined in another widget's folder or
+(`ctx.action("leave_group", payload)`, `ctx.action("remove_from_group", out)`: the group sheet's acts
+themselves are not checked here, only their question through `open`), an act named by a variable, a wrapper defined in another widget's folder or
 returned by a factory without a name (`actOf(el)(…)` is seen only through its own name)."""
 from __future__ import annotations
 
