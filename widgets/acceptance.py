@@ -221,16 +221,18 @@ def unfit(folder: str, answered: dict | None) -> str:
     """Why the draft in `folder` may not be installed by what it was asked, or "": its `requirements.json`, in its
     shape (`requirements`), must say how each requirement fits, and a CENTRAL one that is impossible today must name
     in `decided` a question of this row that DECIDES that requirement (`decides`: its id) and he did not decline
-    (`answered`: the row's record, by ask_id; {} with no row) — matched by identity, none of his words read here. No
+    (`answered`: the row's record, by ask_id; {} with no row) — matched by identity, none of his words read here. A
+    decision is cited by the requirement or criterion it names, the installed widget's included (retiring one of them
+    is its own citation, INI-083); one that names nothing known is not. No
     file is a refusal: a draft that does not say what it is for has nothing the door can hold it to."""
     if not os.path.isfile(os.path.join(folder, REQUIREMENTS)):
         return f"the draft has no {REQUIREMENTS}: say what each requirement is and how it fits (`{WRITER}`)"
     reqs, why = requirements(folder)
     if why:
         return why
-    took = taken(answered)
-    try:
-        criteria = read(folder)
+    took, have = taken(answered), paths.dir_for(os.path.basename(folder))
+    try:                       # and the widget he has: a decision retiring one of its criteria is its own citation
+        criteria = read(folder) + (read(have) if have else [])     # (the install door's `lost` reads that retirement)
     except Exception:  # noqa: BLE001 — an unreadable acceptance.json is the check's to refuse, not this
         criteria = []
     ids = ({str(r["id"]) for r in reqs} | {str(c.get("id") or "") for c in criteria}) - {""}

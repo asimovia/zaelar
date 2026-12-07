@@ -152,5 +152,7 @@ def test_only_his_yes_to_the_question_that_declares_it_retires_a_criterion(task,
         monkeypatch.setattr(asker, "answered", lambda uid, r=record: r)
         refused = _do(task, verb="install", folder=folder)
         assert refused["ok"] is False and "never goes down: counts" in refused["error"], (record, refused)
-    monkeypatch.setattr(asker, "answered", lambda uid: {"a1": {"decides": "counts"}})
-    assert _do(task, verb="install", folder=folder)["ok"] is True
+    monkeypatch.setattr(asker, "answered", lambda uid: {"a1": {"decides": "nothing-known"}})   # names no criterion
+    assert "not cited by any requirement: a1" in _do(task, verb="install", folder=folder)["error"]
+    monkeypatch.setattr(asker, "answered", lambda uid: {"a1": {"decides": "counts"}})   # INI-083: retiring a criterion
+    assert _do(task, verb="install", folder=folder)["ok"] is True                       # of the widget he has cites it

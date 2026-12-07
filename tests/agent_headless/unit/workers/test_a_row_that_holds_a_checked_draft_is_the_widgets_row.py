@@ -80,7 +80,7 @@ def test_his_words_reopen_that_row_and_its_kept_check_installs_without_a_rebuild
     kept = ledger.store().artifact_get(uid, worker_api_widget.CHECKED_SLOT)
     folder = kept["folder"]
     with open(os.path.join(folder, acceptance.REQUIREMENTS), "w", encoding="utf-8") as fh:
-        json.dump({"requirements": [{"id": "totals", "what": "totals", "fit": "rails"}]}, fh)
+        json.dump({"requirements": [{"id": "totals", "what": "totals", "fit": "rails", "by": "said request"}]}, fh)
     ledger.store().artifact_put(uid, worker_api_widget.CHECKED_SLOT,
                                 {**kept, "revision": install.revision(folder), "at": time.time()})
     monkeypatch.setattr(worker_api_widget, "drafts_of", lambda rec: os.path.dirname(folder))
