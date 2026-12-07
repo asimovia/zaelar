@@ -181,10 +181,10 @@ def _sign_in(args: dict) -> ToolResult:
     from nucleo.request import web_login
     if str(args.get("done") or "").lower() in ("true", "1", "yes"):
         tid = web_login.finish()
-        return ToolResult("ok" if tid else "failed", {"resumed": tid} if tid else {"reason": "nothing_waited"})
-    site = str(args.get("site") or "").strip()
+        return ToolResult("ok" if tid else "failed", {"resumed": True} if tid else {"reason": "nothing_waited"})
+    site = str(args.get("site") or "").strip()   # the browser card's id never reaches the model: it names no row
     tid = web_login.start(site)
-    return ToolResult("ok" if tid else "failed", {"opened_for": site, "task": tid} if tid
+    return ToolResult("ok" if tid else "failed", {"opened_for": site} if tid
                       else {"reason": "no_site_recognised", "site": site})
 
 
