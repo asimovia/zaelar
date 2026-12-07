@@ -126,7 +126,8 @@ def _recall(args: dict) -> ToolResult:
                         who=str(args.get("who") or ""), on=str(args.get("on") or ""))
     lines = [{k: x[k] for k in ("id", "created", "day", "by", "lane", "who", "entity", "text") if x.get(k)}
              for x in got["lines"]]
-    said = {k: got[k] for k in ("candidates", "unresolved", "unchecked", "covers", "shown", "total") if got.get(k)}   # who/on
+    said = {k: got[k] for k in ("with", "candidates", "unresolved", "unchecked", "covers", "shown", "total", "before")
+            if got.get(k)}   # who/on: whose every line is, and what a cut left out, as data
     return ToolResult("ok", {"lines": lines, **said} if lines else {"lines": [], "found": "nothing", **said},
                       _text_evidence("memory", got["his"]) if got["his"] else ())
 

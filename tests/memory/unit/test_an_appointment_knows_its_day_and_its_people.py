@@ -208,9 +208,11 @@ def test_someone_with_three_hundred_appointments_is_read_from_today_and_any_cut_
     assert (anyday["shown"], anyday["total"]) == (len(shown), 200)                       # the count as a datum (O3)
     assert f"the other {200 - len(shown)} fall after {shown[-1]}" in anyday["text"]      # where the rest falls…
     assert "100 more fall before today" in anyday["text"], anyday["text"][-300:]          # …and the past, by on=
+    assert anyday["text"].startswith("(his entries with Vera Holm")                      # whose its lines are
     from nucleo.conversation_host import tools_read
     data = tools_read._recall({"query": "", "who": "Vera Holm"}).data
-    assert data["total"] == 200 and data["shown"] == len(data["lines"])               # …and what the model reads
+    assert data["total"] == 200 and data["shown"] == len(data["lines"])               # …and what the model reads:
+    assert data["with"] == "Vera Holm" and data["before"] == 100                        # whose, and the past left out
 
 
 @pytest.mark.parametrize("title", ["Firma del contrato", "Contract signing"])

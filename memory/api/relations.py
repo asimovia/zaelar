@@ -134,6 +134,7 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
             out["candidates"] = list(got.get("names") or [])
             return _text(out, who, on)
         slots = list(got.get("slots") or [])
+        out["with"] = str((got.get("names") or [who])[0])
         ph, tp = ",".join("?" * len(slots)) or "''", ",".join("?" * len(types)) or "''"
         vouch = 'e."by"'
         hers = (f"edges e JOIN memories m ON m.id=e.from_id JOIN memories t ON t.id=e.to_id WHERE m.valid=1 AND "
@@ -192,7 +193,9 @@ def _text(out: dict, who: str, on: str) -> dict:
         notes.append(f"not a day: {out['unread']!r} (YYYY-MM-DD or A..B)")
     elif not out["lines"] and not out["candidates"]:
         notes.append("nothing found in: " + (", ".join(out["covers"]) or "no collection with times or people"))
-    out["text"] = "\n".join([x["line"] for x in out["lines"]] + [f"({n})" for n in notes])
+    head = [f"(his entries with {out['with']} — every line below is with {out['with']})"] if out.get("with") and \
+        out["lines"] else []  # a who read says whose its lines are: their text need not name her
+    out["text"] = "\n".join(head + [x["line"] for x in out["lines"]] + [f"({n})" for n in notes])
     out["his"], out["ours"] = out["text"], ""
     return out
 

@@ -2511,3 +2511,10 @@ _TOTAL_MAX += 3    # measured
 # resolved once per key (`record_relations.named`).
 _PACKAGE_CEILINGS["memory"] += 11
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 4
+# Same step, the live run's finding: the gateway took `on` off EVERY call as the model's attribution hint, so recall's
+# declared day never reached memory; a tool that declares `on` now owns it (`authority.own_args` / `hint`, one place
+# for dispatch and the outbox). A who read says whose its lines are and what its cut left before today, as data the
+# model reads (`relations` `with`/`before`, `tools_read._recall`).
+_PACKAGE_CEILINGS["conversation"] += 20
+_PACKAGE_CEILINGS["memory"] += 3
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
