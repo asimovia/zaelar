@@ -2480,3 +2480,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 13  # INI-083 N20/N21, measured: the rece
 # `_scope`: he is asked, the manifest's class stands), and `host.health` names what escaped.
 _PACKAGE_CEILINGS["nucleo/acts"] += 10
 _TOTAL_MAX += 34   # measured
+# Rebased on #557 after main 424cf46ee: the readers' `unanswered=` in `widgets/hooks.py` and the escape list in
+# `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
+_PACKAGE_CEILINGS["widgets"] += 18
