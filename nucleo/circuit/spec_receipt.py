@@ -46,6 +46,15 @@ def by_receipt(uid: str, done_when: dict | None) -> tuple[str, str] | None:
     return ("unmet", f"not met in the cut this task installed: {', '.join(left)}") if left else ("met", "")
 
 
+def his_no(uid: str, done_when: dict | None = None) -> str:
+    """The end his no withdrew (`withdrawn`), said as HIS decision with the act he refused (`declined`); '' when his no
+    withdrew nothing. The one writer of every close (`circuit._settle_row`) ends such a row with it (INI-083 N11)."""
+    if not withdrawn(uid, done_when):
+        return ""
+    from nucleo.circuit import declined, verdict
+    return f"{verdict.REASONS['said_no']}: {declined(uid).get('action') or 'the act'}"
+
+
 def withdrawn(uid: str, done_when: dict | None = None) -> bool:
     """His «no» withdrew this end: he declined the act that writes ITS receipt (the act's declared `writes`, by
     identity), after the end was last born. A no to another act of the row, or one older than a reopen, withdraws

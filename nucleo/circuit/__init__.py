@@ -231,7 +231,7 @@ def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state
 def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, done_when=None, why: str = "",
                 by: str = "owner") -> None:
     from nucleo.circuit import ledger as _ledger      # the row ends with the verdict, and a failed one never improves
-    from nucleo.circuit.spec import owed as _spec_owed, withdrawn as _spec_withdrawn
+    from nucleo.circuit.spec import his_no as _his_no, owed as _spec_owed
     _ts = _ledger.store()
     row = _ts.task_get(uid)
     if row is None:
@@ -240,10 +240,8 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
         state, v, why = "failed", _verdict.UNMET, ""             # still owes its receipt is not done: it is UNFINISHED
                                                                  # (unless his no withdrew THAT receipt: `spec.withdrawn`)
         logger.info(f"circuit: {uid} closed done while {owed} — archived unfinished")
-    elif state == "done" and _spec_withdrawn(uid, done_when):    # INI-083 N11: his no withdrew the end: the row ends
-        no = declined(uid)                                     # as HIS decision, never as done (nor unfinished)
-        state, v, why = "cancelled", _verdict.SKIPPED, "said_no"
-        outcome = f"{_verdict.REASONS[why]}: {no.get('action') or 'the act'}"
+    elif state == "done" and (no := _his_no(uid, done_when)):    # INI-083 N11: his no withdrew the end: HIS decision
+        state, v, why, outcome = "cancelled", _verdict.SKIPPED, "said_no", no   # never done (nor unfinished)
     if v is not None and _verdict.keeps(row.get("verdict"), v.name):
         return                                   # a failed op in this request is not undone by a later good one
     from nucleo.events import stream as _stream    # a stream is not ended by one item's run: it rests (V2-851 F4)

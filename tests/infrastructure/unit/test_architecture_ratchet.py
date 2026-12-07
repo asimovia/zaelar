@@ -2447,6 +2447,6 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 4   # INI-083 N9 pass 4, measured: same
 _TOTAL_MAX += 27   # INI-083 N9 pass 4 + N17, measured: the receipt's sentence is the one source of the row's result, its spoken ending and its OPEN line (`spoken_delivery.told`/`sentence`)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 2   # INI-083 N9 pass 4, measured: same
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # INI-083 N9 pass 4 + N17, measured: OPEN's ended line carries the sentence; a find carries how the row ended (`acts_reopen._ended`)
-_TOTAL_MAX += 7    # INI-083 N11-EN, measured: an end his no withdrew settles cancelled as his decision (`circuit._settle_row`), never done
-_PACKAGE_CEILINGS["nucleo/circuit"] += 7   # INI-083 N11-EN, measured: same
+_TOTAL_MAX += 14   # INI-083 N11-EN, measured: an end his no withdrew settles cancelled as his decision (`spec_receipt.his_no`, read by `circuit._settle_row`), never done
+_PACKAGE_CEILINGS["nucleo/circuit"] += 14  # INI-083 N11-EN, measured: same
 
