@@ -326,5 +326,9 @@ With no receipt of this end, the verdict and the report are
  said as before. Where its door named the sentence (`spoken_delivery.told`), that sentence, with its numbers, is the ONE source
 of what the row says it did: the row's result (`circuit.gave_up` in front when no tries are left), its spoken ending as
 written (never recomposed by a model that may drop the numbers) and its line in OPEN — so «how did it end?» has them
-(pass 4). — since 2026-12-07 (INI-083 N9) · nodes 4.747 · `nucleo/workers/spoken_delivery.py`,
+(pass 4). On a MET end the worker's report travels after that sentence, as context: the sentence whole and first, the
+report bounded after it in the spoken ending, and the line in OPEN the sentence alone (`spoken_delivery.result`). No
+reader of words decides a contradiction between them: the order is the rule, the receipt is never rewritten, and what
+the report says is its playbook's (step REPORT: what the receipt does not say). — since 2026-12-07 (INI-083 N9,
+N9-met) · nodes 4.747 · `nucleo/workers/spoken_delivery.py`,
  `widgets/install.py`, `nucleo/cli/worker_api_widget.py`, `nucleo/workers/session_finish.py`, `nucleo/circuit/__init__.py`.
