@@ -2484,6 +2484,23 @@ _TOTAL_MAX += 34   # measured
 # `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
 _PACKAGE_CEILINGS["widgets"] += 18
 _TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main 8c8abc362 (its slack is gone)
+# INI-083 H5c — an irreversible task asks at its exit naming the row it found: a class declares `asks_first`
+# (`EventType`), the worker's card act asks by the turn's one gate verdict (`exit_risk.card_ask`), and a waiting question
+# is said again by its id (`asker.again`, `task_say again`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 10
+_TOTAL_MAX += 17   # measured
+# INI-083 H5c (#573) rebased on main 2026-12-07: `card_ask` (the one gate verdict at a worker's card act) absorbs
+# main's `unnamed_call`; `again` moved out of `circuit/asker.py` (300 lines) into `circuit/asked_last.py`, read by
+# `task_say` through `_asked_last`. Measured.
+_PACKAGE_CEILINGS["nucleo/cli"] += 1
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
+_TOTAL_MAX += 4
+# #573 rebased again over main 8c8abc362 (#639 tightened `nucleo/circuit`; `again` lives in `asked_last`), measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 28
+# #573 rebased over main 00e1a33f0 (#575, #579 tightened the ceilings), measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 2
+_TOTAL_MAX += 3
 
 # INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
 # (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).

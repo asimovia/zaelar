@@ -58,3 +58,14 @@ def reset() -> None:   # tests
     with _LOCK:
         _TOLD.clear()
         _BEGAN[0] = 0.0
+
+
+def again(p: dict) -> dict:
+    """The waiting question of an open process (`board.open_processes`) said AGAIN by its gate, as it was asked and by
+    its id — never re-worded (INI-083 H5c): the mouth notes it then, so his yes answers it; never twice in the turn
+    that already said it (INI-042 H2). Its answers are the asker's artefact's, read there."""
+    from nucleo.circuit.asker import artefact
+    ask_id = str(p.get("ask_id") or "")
+    return {"asked": str(p.get("question") or ""), "ask_id": ask_id,
+            **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
+            "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}
