@@ -4576,6 +4576,10 @@ DOMAINS: list[dict] = [
                                  "the native plugin only inside the app, the Web API in a browser, a refusal a value, "
                                  "stop() clears the native watch (V2-870)", "ch": UNIT,
             "paths": ["tests/browser/unit/mobile/test_the_screen_is_a_sensor.py"]},
+        {"id": "4.763", "title": "The phone shell draws the host's account notice as it comes (GET /__account/notice, "
+                                 "already in the person's language) with its one https action, and nothing at all on a "
+                                 "self-hosted engine, a failed request or a malformed answer (HostNotice.js)", "ch": UNIT,
+            "paths": ["tests/browser/unit/mobile/test_the_host_can_show_an_account_notice.py"]},
         {"id": "4.491", "title": "An activity the person starts keeps reading with the screen locked: the native device "
                                  "bridge buffers location, heart rate, motion and altitude and the door hands each missed "
                                  "sample over once on return; a browser runs location only, foreground; a generated app "
