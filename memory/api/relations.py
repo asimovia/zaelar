@@ -71,15 +71,13 @@ def place(mid: int, *, interval: tuple | None = None, clock: str = "", series: b
     return missing
 
 
-def _days(on: str) -> list[str]:
+def _days(on: str) -> list[str] | None:
+    """The days `on` names (at most 62); None when it names none it can read."""
     a, _, b = str(on or "").strip().partition("..")
-    if not a:
-        return []
-    from datetime import date, timedelta
-    try:
-        d0, d1 = date.fromisoformat(a[:10]), date.fromisoformat((b or a)[:10])
-    except ValueError:
-        return []
+    d0, d1 = _iv.day_of(a), _iv.day_of(b or a)
+    if not (d0 and d1):
+        return None
+    from datetime import timedelta
     return [(d0 + timedelta(days=i)).isoformat() for i in range(min(62, max(0, (d1 - d0).days) + 1))]
 
 
@@ -111,6 +109,10 @@ def _rows(where: str, params: tuple, limit: int) -> list[dict]:
 def read(who: str = "", on: str = "", k: int = 20) -> dict:
     """His entries with `who` among their people and/or on the days of `on` (YYYY-MM-DD or A..B)."""
     days, out = _days(on), {"lines": [], "covers": covers(), "candidates": [], "unresolved": 0, "unchecked": 0}
+    if str(on or "").strip() and days is None:
+        out["unread"] = str(on)                      # a day it cannot read is said, never read as «any day»
+        return _text(out, who, on)
+    days = days or []
     types = sorted({d["edge"] for d in _declared.values() if d["edge"]})
     if who.strip():
         fn = _hooks.get("who")
@@ -155,16 +157,11 @@ def _text(out: dict, who: str, on: str) -> dict:
         notes.append(f"{out['unresolved']} entries have a person not tied to anyone")
     if out["unchecked"]:
         notes.append(f"{out['unchecked']} series not checked")
-    if not out["lines"] and not out["candidates"]:
+    if out.get("unread"):
+        notes.append(f"not a day: {out['unread']!r} (YYYY-MM-DD or A..B)")
+    elif not out["lines"] and not out["candidates"]:
         notes.append("nothing found in: " + (", ".join(out["covers"]) or "no collection with times or people"))
     out["text"] = "\n".join([x["line"] for x in out["lines"]] + [f"({n})" for n in notes])
     out["his"], out["ours"] = out["text"], ""
     return out
 
-
-def meta_sig(mid: int) -> str:
-    r = _db.get_db().query_one("SELECT meta FROM memories WHERE id=?", (int(mid),))
-    try:
-        return str((json.loads(r["meta"]) if r and r["meta"] else {}).get("sig") or "")
-    except ValueError:
-        return ""

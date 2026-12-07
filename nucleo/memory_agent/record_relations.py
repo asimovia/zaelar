@@ -130,7 +130,8 @@ def _occurs(slot: str, start: int, end: int):
                        module=str(rec["occurs"]))
     try:
         out = job.result(timeout=OCCURS_WAIT_S)      # its budget: past it the series is «not checked», never guessed
-    except Exception:  # noqa: BLE001 — a timeout or a raise: not checked
+    except Exception as e:  # noqa: BLE001 — a timeout or a raise: «series not checked» in the answer
+        logger.info(f"memory_agent.record_relations: {rec.get('kind')} series not checked ({e!r})")
         return None
     if out is hooks.NONE or not isinstance(out, (list, tuple)):
         return None

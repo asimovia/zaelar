@@ -31,12 +31,16 @@ def _minted(widget_id: str) -> list[tuple[str, str, str]]:
 
 def _before(widget_id: str) -> dict:
     from widgets import store
+    path = store._path(widget_id)
+    if not os.path.exists(path):
+        return {}                                    # its first save: no id to carry
     try:
-        with open(store._path(widget_id), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             got = json.load(f)
-        return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as e:
+        logger.warning(f"mint: {widget_id} — its saved store is unreadable, ids not carried ({e!r})")
+        got = {}
+    return got if isinstance(got, dict) else {}
 
 
 def fill(widget_id: str, data: dict) -> int:

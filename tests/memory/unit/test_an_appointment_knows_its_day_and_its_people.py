@@ -9,7 +9,8 @@ Varied: ES and EN titles; a timed appointment and an all-day one asked from anot
 attendee removed; an exact name, a loose one and an ambiguous one; a weekly series and a series whose piece fails;
 a mirror re-import that hands the rows back as new dicts.
 Disarms (each seen red): wall time read in his zone; edges not carried on supersede; relations accumulated instead
-of replaced; the attendee type walked by the graph; the series hook's failure read as «no occurrence».
+of replaced; the attendee type walked by the graph; the series hook's failure read as «no occurrence»; a day it
+cannot read taken as any day.
 """
 from __future__ import annotations
 
@@ -176,3 +177,10 @@ def test_v16_drops_the_concept_edges_an_entry_got_before(book):
     db = memdb.get_db()
     assert db.query_one("PRAGMA user_version")[0] == 16
     assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0
+
+
+@pytest.mark.parametrize("on", ["el martes", "2027-02-30", "next tuesday"])
+def test_a_day_it_cannot_read_is_said_never_read_as_any_day(book, on):
+    _agenda({"title": "Médico", "date": TUE, "startTime": "09:00"})
+    got = memory.recall(on=on)
+    assert not got["lines"] and "not a day" in got["text"], got
