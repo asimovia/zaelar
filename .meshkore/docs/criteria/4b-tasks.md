@@ -289,3 +289,10 @@ of its ending. The manager keeps the conversation; the row is what both read.
  task after a restart. A task answers only to its `#n` or its uid (`acts_tasks.numbered`); the errand door's
  per-process id is never said and names nothing. — since 2026-12-07 (INI-083 N10) · nodes 4.744 ·
  `memory/tasks_store.py`, `nucleo/circuit/ledger.py`, `nucleo/conversation_host/acts_tasks.py`.
+- **CRIT-T20 · Words to a row that waits on his answer reach it only as an answer.** The manager gives ONE verdict on
+ his words to a waiting row (`task_say` `reads`: `answers` · `changes` · `neither`); the delivery door
+ (`switchboard.act.deliver`) takes them with `answers` (its answer door decides), with `changes` (its worker redoes
+ the act and asks again), or when they ARE one of the question's declared answers (by identity). With `neither`, or no
+ verdict (doubt), nothing reaches the row and its question comes back to the model. A question with no declared
+ options uses the same verdict. The row's state decides, never his words. — since 2026-12-07 (INI-083 N14) ·
+ nodes 4.746 · `nucleo/switchboard/act.py`, `nucleo/conversation_host/declared.json` (`task_say`).

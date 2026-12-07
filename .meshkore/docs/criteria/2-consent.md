@@ -222,7 +222,7 @@ One section of the standing rules of the engine. How to read and change a line: 
  restart refuses nothing) and inside the deadline of its row's wait (`expired`: what a question held never runs late).
  Any other words decide nothing and reach nothing: the question stays as it was and comes back to the model with its
  two answers (`undecided`) — on a worker's row as on an inline one. Only the manager's verdict that his words CHANGE the
- held act (`task_say`'s `changes`, a field of the act, never a reading of words) takes them to the worker that drives
+ held act (`task_say`'s `reads: changes`, a field of the act, never a reading of words) takes them to the worker that drives
  it, which redoes the act with them and asks again; another subject stays with the manager and the row is untouched
  (since 2026-12-05: words the door could not take had reached the worker as an answer). The card's button answers the same
  `ask_id`, and the yes re-runs the retained act through

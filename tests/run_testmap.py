@@ -2829,6 +2829,12 @@ DOMAINS: list[dict] = [
                                  "that #n, OPEN lists it, it reaches the task after a restart, and the door's id names nothing",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/queue/test_one_task_has_one_number.py"]},
+        # INI-083 N14 (while a row waited on his answer, task_say handed it anything: «¿cómo va?» became his answer).
+        {"id": "4.746", "title": "Words to a row that waits on his answer reach it only by the manager's ONE verdict "
+                                 "(answers · changes) or as one of its declared answers; neither, or in doubt, its "
+                                 "question comes back",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/switchboard/test_a_waiting_row_takes_only_its_answer.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde

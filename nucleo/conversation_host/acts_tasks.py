@@ -251,7 +251,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""))
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
-                     **({"wait": act.ANSWER_S} if own else {}), changes=args.get("changes") in (True, "true"))
+                     **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
     if ok and proven:                    # counted only once the answer door took it
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}

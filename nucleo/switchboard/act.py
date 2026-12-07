@@ -13,18 +13,26 @@ from nucleo.switchboard import board as _board
 STOP_S = 2.0
 #: How long the turn that answers a one-step question of its own waits for the act to run, to say what it did (P4).
 ANSWER_S = 8.0
+#: The manager's ONE verdict on his words to a process that waits on his answer (`task_say` `reads`, INI-083 N14):
+#: they ANSWER its question, they CHANGE what it does, or neither — then they reach nothing and its question stands.
+ANSWERS, CHANGES, NEITHER = "answers", "changes", "neither"
 
 
-def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", changes: bool = False) -> bool:
+def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: str = "") -> bool:
     """Hand `text` to process `p` as he said it, unread: its open question takes it at the answer door
     (`worker_api.answer_soon` — there only one of the question's two declared answers decides the act it held; other
-    words reach the worker that drives it only with the manager's verdict that they change it, `changes`), and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
+    words reach the worker that drives it only with the manager's verdict that they change it, `reads: changes`), and a running worker takes it as his next words. Nothing of the model's stands in for his answer: no pick, no
     reading — only his words, when they ARE one of the row's two declared answers (V2-950 P4), or START with its yes and
     the model's `is: yes` agrees (`consent_ask.vouched_yes`, INI-042 H2: `is` only vetoes). `wait`: the turn that
     answers waits that long for what ran, to say it (P4). `proven`: the ONE proof path — the host already proved this
     question the last he heard and his words its declared answer (`routing.answered`, P6), handed on as that answer's
-    pick, so the answer door never re-reads «last said» after the acknowledgement is noted."""
+    pick, so the answer door never re-reads «last said» after the acknowledgement is noted. `reads`: the manager's
+    verdict (`ANSWERS`, `CHANGES`); without one of those, words to a waiting question reach it only when they ARE one of
+    its declared answers — the row's state decides, never his words: «how is it going?» is no answer (N14)."""
     if p["state"] == _board.WAITING and p.get("ask_id"):
+        if not proven and reads not in (ANSWERS, CHANGES) and not _declared(p, text):
+            return False                       # neither, or in doubt: nothing reaches it, its question comes back
+        changes = reads == CHANGES
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
         return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
@@ -32,6 +40,13 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", changes:
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
     return False
+
+
+def _declared(p: dict, text: str) -> bool:
+    """His words ARE one of the declared answers of `p`'s question (its options, or yes/no), by identity of the answer."""
+    from nucleo.circuit import asker
+    from nucleo.request import consent_ask
+    return consent_ask.declared_answer(text, (asker.artefact(str(p.get("key") or "")) or {}).get("options") or None) is not None
 
 
 def _absorbed(p: dict, text: str) -> bool:
