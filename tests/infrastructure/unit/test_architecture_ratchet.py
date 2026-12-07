@@ -2417,3 +2417,4 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # INI-083 N12, measured: `spec` re-ex
 _TOTAL_MAX += 38   # INI-083 N12, measured: the above
 _PACKAGE_CEILINGS["nucleo/cli"] += 9   # INI-083 N15, measured: the writer verb of requirements.json (`widget requirements`), and every verb that reads it refusing another shape
 _TOTAL_MAX += 45   # INI-083 N15, measured: the above and ONE shape validator in its owner (`acceptance.shape`/`requirements`/`write`)
+_TOTAL_MAX += 12   # INI-083 A4, measured: two values of one of his rows are his record only from two declared fields (`his_data._record`, the field of each value)

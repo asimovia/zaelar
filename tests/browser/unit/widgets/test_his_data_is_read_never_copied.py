@@ -70,7 +70,8 @@ def test_a_widget_that_declares_his_contacts_shows_what_it_read_and_a_copy_fails
 def his(monkeypatch):
     """His contacts holder: names and addresses declared his, groups (the widget's own vocabulary) declared nothing."""
     store = {"contacts": [], "groups": [{"groupId": "g1", "name": "font family"}, {"groupId": "g2", "name": "Close Friends"}]}
-    spec = {"contacts": {"id": "contactId", "label": "name", "his": ["name", "aliases", "address", "phones.value"],
+    spec = {"contacts": {"id": "contactId", "label": "name",
+                         "his": ["name", "aliases", "address", "city", "phones.value"],
                          "identifying": {"address": "keys.address_key", "phones.value": "keys.phone_key"}},
             "groups": {"id": "groupId", "label": "name"}}
     monkeypatch.setattr(access, "holders", lambda: {"contactos"})
@@ -126,6 +127,18 @@ def test_two_values_of_one_row_are_his_record_and_a_lone_name_is_not(tmp_path, h
     assert his_data.copied(_widget(tmp_path / "two", _COPY % f"{name} (Lolita)", []))[0] == ""   # one of each of two
     assert his_data.copied(_widget(tmp_path / "one", _COPY % f"{name} (Nori)", []))[0].startswith("data.py:")
     assert his_data.copied(_widget(tmp_path / "p", _COPY % "+34600111222", []))[0].startswith("data.py:")
+
+
+@pytest.mark.parametrize("lang", sorted(NAMES))
+def test_two_values_make_his_record_only_from_two_declared_fields(tmp_path, his, lang):
+    """INI-083 A4: two values of one row are his record when they come from two DIFFERENT declared fields (his name and
+    the door number of his address, which alone names no place). Two values of ONE field are judged each by its own
+    key: two short service numbers, or two cities of his row, name nobody alone and so nobody together either."""
+    his["contacts"].append({"contactId": "c1", "name": NAMES[lang][0], "address": "5D", "city": ["Sevilla", "Cádiz"],
+                            "phones": [{"value": "112"}, {"value": "016"}]})
+    assert his_data.copied(_widget(tmp_path, _COPY % f"{NAMES[lang][0]}, puerta 5D", []))[0].startswith("data.py:")
+    assert his_data.copied(_widget(tmp_path / "svc", _COPY % "112 or 016", []))[0] == ""
+    assert his_data.copied(_widget(tmp_path / "city", _COPY % "Sevilla y Cádiz", []))[0] == ""
 
 
 def test_a_script_without_spaces_is_read_by_the_same_record(tmp_path, his):

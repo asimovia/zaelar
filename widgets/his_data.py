@@ -9,9 +9,10 @@ pass that cannot finish inside its budget says so, and the door refuses: what it
 clean.
 
 What it does not cover: a lone value of a field that does not identify on its own (a full name with no other datum of
-that person — the check's sentinel rows catch a widget that shows a copy); and a keyed value written with more padding
-than a run is asked about: the owner's key is asked about runs of whole words up to `n + n//2 + 4` characters, `n` the
-longest stored value it keys («6 0 0 1 1 2 2 3 3» is longer than that for «600112233»).
+that person — the check's sentinel rows catch a widget that shows a copy); values of ONE field that each name nobody
+alone (two short service numbers, two aliases, a list of cities), which name nobody together either (INI-083 A4); and
+a keyed value written with more padding than a run is asked about: the owner's key is asked about runs of whole words
+up to `n + n//2 + 4` characters, `n` the longest stored value it keys («6 0 0 1 1 2 2 3 3» is longer than that for «600112233»).
 """
 from __future__ import annotations
 
@@ -77,7 +78,8 @@ def _leaves(v, path: list[str]):
 
 
 def his_records(budget_s: float | None = None) -> tuple[list[dict], bool]:
-    """([{holder, values: {text form: identifying?}, keys: {(holder, key name): {owner's key: raw length}}}], cut): one
+    """([{holder, values: {text form: identifying?}, fields: {text form: {declared field}}, keys: {(holder, key name):
+    {owner's key: raw length}}}], cut): one
     entry per ROW of his holders' collections, with the values of its fields declared his, read through the rows door
     (`rows.select`, as `Access.rows` reads them). A value compares by its text form (`fold`), and a value its owner
     keys (`identifying`) also by that key, which identifies alone: the door matches what a draft carries in the same
@@ -96,6 +98,7 @@ def his_records(budget_s: float | None = None) -> tuple[list[dict], bool]:
                 if time.monotonic() - t0 > budget_s:
                     return out, True
                 vals: dict[str, bool] = {}
+                field_of: dict[str, set] = {}
                 keys: dict[tuple, dict] = {}
                 for f in fields:
                     for v in _leaves(r, f.split(".")):
@@ -105,8 +108,9 @@ def his_records(budget_s: float | None = None) -> tuple[list[dict], bool]:
                             keys.setdefault((holder, names[f]), {})[key] = len(v)
                         if (t := fold(v)):
                             vals[t] = vals.get(t, False) or bool(key)
+                            field_of.setdefault(t, set()).add(f)
                 if vals:
-                    out.append({"holder": holder, "values": vals, "keys": keys})
+                    out.append({"holder": holder, "values": vals, "fields": field_of, "keys": keys})
     return out, False
 
 
@@ -157,9 +161,17 @@ UNFINISHED = ("his data could not be compared with this draft within {s} s — n
               "compared is never taken as clean")
 
 
+def _record(hits: set, fields: dict) -> bool:
+    """Do the values of one row found in a draft make his record? Two of them from two DIFFERENT declared fields (a name
+    and a door number). Two values of one field (two service numbers, a list of cities) are each judged by its own key:
+    when the owner said a value names nobody, two of them together name nobody either (INI-083 A4)."""
+    return any(v != w and not (fields[v] == fields[w] and len(fields[v]) == 1) for v in hits for w in hits)
+
+
 def copied(folder: str, budget_s: float | None = None) -> tuple[str, bool]:
     """(why the draft may not be installed, the pass was cut). One pass over his records, outside the install lock:
-    refused for one value of a field declared identifying on its own, for two values of one row, and for a pass that
+    refused for one value of a field declared identifying on its own, for two values of one row that come from two of
+    its DECLARED FIELDS (`_record`; two values of one field are judged each by its own key), and for a pass that
     could not finish (`UNFINISHED`) — the clock is read inside a line too: minified code or a re-dumped JSON is one
     line. The draft is read in the forms his values compare by (`his_records`): its runs of words folded (`fold`), and
     every run asked to each owner's key — never the value as it is stored. A value is a run of whole words, save one
@@ -215,7 +227,7 @@ def copied(folder: str, budget_s: float | None = None) -> tuple[str, bool]:
                     for i in rows_of[v]:
                         kinds = seen.setdefault(i, set())
                         kinds.add(v)
-                        if records[i]["values"][v] or len(kinds) >= 2:
+                        if records[i]["values"][v] or _record(kinds, records[i]["fields"]):
                             return said(where, i), False
                 raw = [t for t in (_trim(w) for w in line.split()) if t]
                 for name, idx in keyed.items():

@@ -12,10 +12,10 @@ A worker builds in a draft (`<its task's folder>/widget/<id>/`) and nothing it w
      and switches it in with one rename — a shipped widget is never edited in place: the new folder lands in the
      generated root and shadows it;
   4. it refuses a draft whose files carry HIS records, compared by `widgets/his_data.py` (`copied`): a value of a
-     field its collection declares identifying on its own (an address, a phone, an email), or two values or more of
-     the SAME row, matched in the forms they compare by, never as stored — and a draft the comparison could not
-     finish inside its budget. His data reaches a widget by a declared read, never as a copy (INI-083 N1/N13, at the
-     door so every path that installs is held to it). What that comparison does not cover is said in its module;
+     field its collection declares identifying on its own (an address, a phone, an email), or two values of the
+     SAME row from two of its declared fields (INI-083 A4), matched in the forms they compare by, never as stored —
+     and a draft the comparison could not finish inside its budget. His data reaches a widget by a declared read,
+     never as a copy (INI-083 N1/N13, at the door so every path that installs is held to it). What that comparison does not cover is said in its module;
   5. it writes the criteria as checked (`acceptance.json`) and the recorded shape (`golden.json`) into what it
      installed, and answers what was installed and what this machine could not check.
 """
