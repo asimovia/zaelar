@@ -2587,9 +2587,11 @@ _TOTAL_MAX += 12   # measured
 # `contactos.record.owner`, the `other` end state in `sent.outbox_settle`), a store collection read by `key` (`rows`);
 # `edges_v16_about` and its restore gone (−11).
 _PACKAGE_CEILINGS["nucleo/memory_agent"] += 29
-_PACKAGE_CEILINGS["widgets"] += 76
+_PACKAGE_CEILINGS["widgets"] += 74   # re-measured after #653
 _TOTAL_MAX += 69   # measured on main 51af9efa1+
 # #652 R1: the `other` end has its own line (`wording` `send_other`, its verdict `send_other`), never «not sent».
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
-_PACKAGE_CEILINGS["nucleo/request"] += 2   # the receipt's two not-done codes in one table (`send_receipt._UNMET`)
 _TOTAL_MAX += 3    # measured
+# INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
+# so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured

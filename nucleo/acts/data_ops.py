@@ -196,21 +196,18 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     _outcome.remember(wid, action_name, text, res)
     _refused = bool(_receipt.failed(res)) if isinstance(res, dict) else False
     _attested = None
-    if _spec_entry is not None:
+    if _spec_entry is not None and _refused:     # it did not run: nothing is owed, and no receipt waits on it (#571)
+        from nucleo.circuit import spec as _spec
+        _spec.withdraw(_spec_entry)
+    elif _spec_entry is not None:
         try:
             from nucleo.circuit import spec as _spec
-            # A refusal is said by the turn's mouth (or, late, out of turn): the circuit's pulse never says it again.
-            _spec_entry["reported"] = _refused
             _attested = _spec.attest(_spec_entry)
         except Exception:  # noqa: BLE001
             pass
     if _row:
         try:
-            if _refused and _ia.held(_row, wid, action_name, payload, res):
-                if _spec_entry is not None:      # it did not run: it WAITS for his answer, nothing to attest
-                    from nucleo.circuit import spec as _spec
-                    _spec.withdraw(_spec_entry)
-            else:
+            if not (_refused and _ia.held(_row, wid, action_name, payload, res)):   # held: it WAITS for his answer
                 _end = lambda: _write_ending(_row, wid, action_name, res, _spec_entry, _attested, _refused)  # noqa: E731
                 _ending.defer(_row, _end) if _hold else _end()
         except Exception as e:  # noqa: BLE001
