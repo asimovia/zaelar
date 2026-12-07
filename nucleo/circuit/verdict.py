@@ -71,6 +71,7 @@ REASONS = {
     "withdrawn": "withdrawn before it ran",
     "delivered_in_turn": "delivered in the turn, no worker",
     "send_refused": "he said no to the send",
+    "said_no": "he said no to the act that ends it",
     "stopped": "stopped by him",
     "not_confirmed": "he did not confirm it",
     "not_told": "the remote agent's result could not be told",

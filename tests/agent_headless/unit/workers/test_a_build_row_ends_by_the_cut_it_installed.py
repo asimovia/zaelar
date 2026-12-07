@@ -6,12 +6,13 @@ row's cut — and a row whose model wrote its own end state carried no receipt a
 - the install receipt carries what the door measured of the cut it installed (`criteria`), and that rules the end
   (`spec.by_receipt`), never the widget as it stands;
 - a row that installed nothing owes its receipt and, closed done, ends unfinished (N2's one writer);
-- his NO withdraws the goal: closed done after it, the row stays done — never told as unfinished (#603 not regressed);
+- his NO withdraws the goal: closed done after it, the row ends CANCELLED as his decision, the act he refused named
+  (INI-083 N11-EN: it settled `done`) — never done, never told as unfinished (#603 not regressed);
   only a no to the act that writes THIS receipt (its declared `writes`), said after the end was last born: a no to
   another act of the row, or one a reopen left behind, withdraws nothing (R1);
 - an end whose clauses all name the assistant keeps its receipt (R1).
 Disarms: the model's end wins again; the end read off the widget as it stands; the writer blind to his no; any no
-withdraws (identity and age unread).
+withdraws (identity and age unread); `_settle_row` without its withdrawn branch → done (red).
 """
 from __future__ import annotations
 
@@ -71,12 +72,17 @@ def test_a_row_that_installed_nothing_closed_done_ends_unfinished(monkeypatch):
     assert ts.task_get("b-2")["state"] == "failed"
 
 
-def test_his_no_ends_it_done_and_is_never_told_unfinished(monkeypatch):
+@pytest.mark.parametrize("worker_said", ["he said no", "Listo: el widget está instalado."])   # whatever the close said
+def test_his_no_ends_it_cancelled_as_his_decision_never_done_nor_unfinished(monkeypatch, worker_said):
     _row("b-3", monkeypatch)
     ledger.store().artifact_put("b-3", circuit.DECLINED_SLOT, {"action": "widget_build", "writes": acceptance.RECEIPT,
                                                                "at": 1500.0})
-    circuit.settle(row="b-3", state="done", outcome="he said no")
-    assert ts.task_get("b-3")["state"] == "done"
+    circuit.settle(row="b-3", state="done", outcome=worker_said)
+    row = ts.task_get("b-3")
+    assert row["state"] == "cancelled" and row["verdict"] == "skipped", row
+    assert "widget_build" in row["outcome"] and row["outcome"] != worker_said, row["outcome"]   # from the no, never the close
+    end = ledger.store().artifact_get("b-3", "ending")
+    assert (end["why"], end["by"]) == ("said_no", "him"), end   # HE ended it: `not_done` reads who
 
 
 @pytest.mark.parametrize("no, born", [({"action": "send", "writes": "", "at": 1500.0}, 1000.0),      # another act
