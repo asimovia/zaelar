@@ -35,7 +35,7 @@ def ended_row(tmp_path, monkeypatch):
                      "finished_at": int(now - age)})
         confirm.confirmed_on_row(uid, "", **{confirm.WIDGET: wid})
         ledger.store().artifact_put(uid, worker_api_widget.CHECKED_SLOT, {"folder": str(folder), "revision": "0e1f",
-                                                              "report": {"ok": True}, "at": now - age - 5})
+                                                              "report": {"ok": True}, "copied": "", "at": now - age - 5})
         ledger.store().artifact_put(uid, ending.ENDING, {"verdict": verdict, "state": state})
         return uid
     return make
