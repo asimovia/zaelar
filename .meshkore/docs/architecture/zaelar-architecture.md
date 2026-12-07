@@ -776,7 +776,7 @@ left after a tool is gone, is red. The «what it does» column is the declared `
 | `show_panel` | act · panel:open | open or close his side panel, which is no widget, on a tab: chat (the conversation), procesos (the work you do for him, in course and done), crons (repeating), programadas (once, later), clusters (his network), conectores … | `panel.open` |
 | `widget_action` | act · widget:action | do one of a widget's declared actions — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload | `widget.action` |
 | `start_task` | act · task:start | start a task of his that takes work outside this conversation (several sites, a booking, a comparison, a document): it runs apart and you are told when it ends; one call per thing he asks: several things asked at once are several … | `errand.open` |
-| `reopen_task` | act · task:reopen | bring back a finished task and its result, by what it was about | `errand.reopen` |
+| `reopen_task` | act · task:reopen | bring back a finished task by its #n (it runs again), or show its result by what it was about (a find: it does not run) | `errand.reopen` |
 | `stop_task` | act · task:stop | stop a task by its #number in OPEN — only when he asks to stop THAT task (hiding or closing a sheet is not stopping it) — or all of them (all) | `errand.stop` |
 | `cancel_scheduled` | act · task:unschedule | cancel one of his scheduled jobs by what it is | `schedule.cancel` |
 | `sign_in` | act · task:sign_in | open the browser on a site for him to sign in himself; done: true when he says he has | `web.sign_in` |

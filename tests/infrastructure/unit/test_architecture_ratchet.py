@@ -2429,3 +2429,6 @@ _TOTAL_MAX += 42   # INI-083 N9 + R1-R3, measured: where the row holds the recei
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N9 R1, measured: the install receipt carries its door's `tell`
 _TOTAL_MAX += 16   # INI-083 N9 R4+R5, measured: the install door names the sentence its receipt is told in (`install.tellable`: `say`), the voice only formats it; unmet with none is said unmet
 _TOTAL_MAX += 2    # INI-083 main red, measured: a decision retiring a criterion of the widget he has is its own citation (`acceptance.unfit` reads the installed criteria)
+_TOTAL_MAX += 27   # INI-083 N10-rest/N17, measured: `reopen_task` reopens by #n through `numbered`, a find says it only showed (`acts_reopen.py`, split from `acts_tasks` at its 300-line ceiling)
+_PACKAGE_CEILINGS["nucleo/conversation_host"] += 13   # INI-083 N10-rest/N17, measured: same
+

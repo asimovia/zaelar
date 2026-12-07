@@ -134,3 +134,30 @@ def test_the_confirmation_step_says_what_counts_and_that_the_order_does_not(code
     assert step.count("confirmed_by") == 2, "when to cite his words, and to call with none otherwise"
     assert "NO" in step or "NOT" in step, "the order is not his confirmation"
     assert "in the order" not in step and "en la orden," not in step, "the order is no place to look for his yes"
+
+
+@pytest.mark.parametrize("said", ["retoma la 2", "pick number two back up"])
+def test_reopen_task_by_its_number_brings_that_row_back_and_by_words_only_shows_it(monkeypatch, said):
+    """INI-083 N10-rest / N17. Pass 4: «Retoma la 2» had no way to the row by its number (`reopen_task` took only a
+    query → `nothing_like_it` → a new row); and «¿cómo acabó lo de las gasolineras?» found the row by words, SHOWED its
+    result, and the receipt said `reopened`, so the model told him it was running again. Now `task` (#n) goes through
+    `numbered` and reopens THAT row; an open one has nothing to reopen; a query only finds, and its receipt says the
+    task did not run. Disarm: the `task` branch dropped → no reopen by number (red)."""
+    from nucleo.acts import canvas, errand
+    from nucleo.conversation_host import routing
+    from nucleo.errands import task_recall
+    tid, n = _ended()
+    seen = {}
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: seen.update(ctx=context) or 9)
+    monkeypatch.setitem(routing._last, "said", said)
+    r = acts_tasks._reopen({"task": f"#{n}"})
+    assert r.status == "ok" and r.data["reopened"] is True and seen["ctx"]["task_uid"] == tid, r.data
+    still = queue.add("worker", "w_running one")
+    assert acts_tasks._reopen({"task": f"#{ts.task_get(still)['num']}"}).data["reason"] == "still_open"
+    assert acts_tasks._reopen({"task": "#99999"}).data["reason"] == "not_open"
+    monkeypatch.setattr(task_recall, "voice_turn", lambda q, h: {"show": f"results::{tid}", "title": "w_ski boots"})
+    monkeypatch.setattr(canvas, "apply", lambda *a, **k: None)
+    seen.clear()
+    found = acts_tasks._reopen({"query": "the ski boots"})
+    assert found.status == "ok" and "reopened" not in found.data and found.data["note"] == acts_tasks.SHOWN
+    assert seen == {}, "a find never runs the task again"

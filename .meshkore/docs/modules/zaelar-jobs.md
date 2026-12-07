@@ -208,7 +208,9 @@ current.
 
 Two doors, one mechanism (`widgets/results/rehydrate.sheet_from_task`, idempotent):
 
-- **Voice** — `reopen_task` (`nucleo/conversation_host/acts_tasks.py`) → `nucleo/errands/task_recall.py`. Index narrows to ≤5 without a model, Jev
+- **Voice** — `reopen_task` (`nucleo/conversation_host/acts_reopen.py`): by its `#n` (`task`) it relaunches THAT row
+  through `numbered` and `circuit/reopen.on_words`; by what it was about (`query`) it only FINDS and shows it, and its
+  receipt says the task did not run again (INI-083 N10/N17) → `nucleo/errands/task_recall.py`. Index narrows to ≤5 without a model, Jev
   chooses among those, and with several equally good candidates it ASKS.
 - **The button** — a finished row in «Hechas» draws «Ver resultados» when the board says `has_results`
   (one `task_artifacts` lookup per finished row; a button that opens nothing is worse than no button).

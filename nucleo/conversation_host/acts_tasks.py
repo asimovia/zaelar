@@ -109,19 +109,6 @@ def _start(args: dict) -> ToolResult:
     return ToolResult("ok", {**({"task": f"#{num}"} if num else {}), "started": request[:160], "says": COVER})
 
 
-def _reopen(args: dict) -> ToolResult:
-    from nucleo.acts import canvas
-    from nucleo.errands import task_recall
-    query = str(args.get("query") or "").strip()
-    v = task_recall.voice_turn(query, query)
-    if v.get("show"):
-        canvas.apply("show", v["show"], src=f"recall:{v['show']}")
-        return ToolResult("ok", {"reopened": v.get("title") or v["show"], "rebuilt": bool(v.get("rebuilt"))})
-    if v.get("ask"):
-        return ToolResult("failed", {"reason": "which_one", "candidates": v["ask"]})
-    return ToolResult("failed", {"reason": "nothing_like_it", "start_it_again": bool(v.get("escalate"))})
-
-
 def numbered(which) -> dict | None:
     """The task of the queue its `#n` (also `n`) or its row id names for good, open or ended (OPEN lists the ones ended
     a moment ago, TIMELINE the rest); None otherwise (S3: never a guess) — an errand's internal id never resolves."""
@@ -272,21 +259,8 @@ def _say_one(which: str, args: dict) -> ToolResult:
     # still open: the gate says its question again, tied to its row — never an instruction to the model to say it
 
 
-def _reopen_it(row: dict, words: str) -> ToolResult:
-    """His words to a task archived a moment ago bring the SAME task back with what it kept (`circuit.reopen.on_words`):
-    a worker's errand is relaunched on its row. A message that went, or one dropped, is not brought back."""
-    from nucleo.circuit import ending, reopen
-    tag, kept = f"#{row['num']}", ending.of(str(row.get("id") or ""))
-    if row.get("owner") != "worker":
-        return ToolResult("failed", {"reason": "archived", "task": tag, "ended": row.get("state"),
-                                     "outcome": str(row.get("outcome") or ""), **({"ending": kept} if kept else {})})
-    tid = reopen.on_words(row, words)
-    return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title"),
-                                                  "says": COVER}     # his words handed over: the cover answers
-                      if tid else {"reason": "the errand door did not reopen it", "task": tag})
-
-
 from nucleo.conversation_host.acts_queue import _move, _pause, _priority  # noqa: E402 — the queue's own order doors
+from nucleo.conversation_host.acts_reopen import SHOWN, _reopen, _reopen_it  # noqa: E402,F401 — split by concern
 
 DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _start, _reopen, _stop,
                                              _unschedule, _sign_in, _note)}
