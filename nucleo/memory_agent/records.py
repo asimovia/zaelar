@@ -131,7 +131,10 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     have = {r["slot"]: r for k in kinds | silent for r in memory.by_slot_prefix(f"{k}:", limit=100_000)}
     removed = sum(memory.clear_slot(s) for s in have if s not in want and s.split(":", 1)[0] not in silent)
     todo = [(slot, e) for slot, e in want.items() if (have[slot]["text"] if slot in have else None) != e["text"]
-            or (e["at"] and have[slot]["sig"] != e["at"]["sig"])][:limit]
+            or (e["at"] and have[slot]["sig"] != e["at"]["sig"])]
+    # the people an entry names go before the entries that name them: a batch of entries waiting on a person never
+    # starves the person out of the pass (a stable sort, so the order within each part is kept)
+    todo = sorted(todo, key=lambda se: bool(se[1]["at"] and se[1]["at"].get("relations")))[:limit]
     ids = {}
     for slot, e in todo:     # every line first, then their places: a person written in this pass is found
         ids[slot] = (have[slot]["id"] if slot in have and have[slot]["text"] == e["text"] else

@@ -1092,9 +1092,9 @@ _TOTAL_MAX += 321    # same, measured
 _PACKAGE_CEILINGS["nucleo/request"] += 14    # 2026-12-04 INI-042 E1 (node 2.1898): words that are not his yes to a one-step act of ours are delivered as not confirmed — `consent_ask.unconfirmed`, the structural rule (no reader stood behind an inline row: its question was said again turn after turn)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 8    # same: `task_say` hands them over as the declared no and returns the act that did not run (`not_done`), never the question
 _TOTAL_MAX += 23     # same, measured
-_PACKAGE_CEILINGS["memory"] += 365    # 2026-12-07 INI-084 step 1 (node 2.1920): an entry knows its day and its people — the zone-free wall/instant interval (`intervals.py`), edge types declared by their owner and walked only when declared, relations replaced on sync and carried on supersede (`edges.py`), `recall(who=, on=)` with the day bound in SQL and a series asked of its piece (`api/relations.py`), schema v16 and its unhang; a day it cannot read is said (`intervals.day_of`)
-_PACKAGE_CEILINGS["nucleo/memory_agent"] += 178    # same: the one sync places each declared entry — its interval, its people through the directory's own verdict, the series hook with a time budget (`record_relations.py`), two phases in `records.sync`
-_TOTAL_MAX += 675    # same, measured (+ agenda `record.occurs`, contactos `record.resolve`, `widgets/mint.py`, the recall tool's who/on)
+_PACKAGE_CEILINGS["memory"] += 379    # 2026-12-07 INI-084 step 1 (node 2.1920): an entry knows its day and its people — the zone-free wall/instant interval (`intervals.py`), edge types declared by their owner and walked only when declared, relations replaced on sync and carried on supersede (`edges.py`), `recall(who=, on=)` with the day bound in SQL and a series asked of its piece (`api/relations.py`), schema v16 and its unhang; a day it cannot read is said (`intervals.day_of`); `who=` bound by the day in SQL and any cut said with its count (R1)
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 181    # same: the one sync places each declared entry — its interval, its people through the directory's own verdict, the series hook with a time budget (`record_relations.py`), two phases in `records.sync`, the people an entry names before the entries naming them
+_TOTAL_MAX += 692    # same, measured (+ agenda `record.occurs`, contactos `record.resolve`, `widgets/mint.py`, the recall tool's who/on)
 
 
 def test_the_total_only_shrinks():

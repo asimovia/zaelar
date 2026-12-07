@@ -114,6 +114,11 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
         return _text(out, who, on)
     days = days or []
     types = sorted({d["edge"] for d in _declared.values() if d["edge"]})
+    bound, bp = "", ()
+    if days:                                         # the day bound is SQL, for every question that names a day
+        spans = [_iv.day_span(d, c) for d in (days[0], days[-1]) for c in _iv.CLOCKS]
+        bound = " AND m.starts < ? AND (m.ends > ? OR COALESCE(json_extract(m.meta,'$.series'),0) = 1)"
+        bp = (max(sp[1] for sp in spans if sp), min(sp[0] for sp in spans if sp))
     if who.strip():
         fn = _hooks.get("who")
         got = fn(who) if fn else {"verdict": "none"}
@@ -122,25 +127,31 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
             return _text(out, who, on)
         slots = list(got.get("slots") or [])
         ph, tp = ",".join("?" * len(slots)) or "''", ",".join("?" * len(types)) or "''"
-        rows = _rows(f'e."by" AS vouch FROM edges e JOIN memories m ON m.id=e.from_id JOIN memories t ON t.id=e.to_id '
-                     f"WHERE m.valid=1 AND t.valid=1 AND t.slot IN ({ph}) AND e.type IN ({tp}) "
-                     f"ORDER BY m.starts", (*slots, *types), 4 * k + SERIES_MAX)
-        out["unresolved"] = sum(1 for r in _rows("'' AS vouch FROM memories m WHERE m.valid=1 AND "
-                                                  "COALESCE(json_extract(m.meta,'$.unresolved'),0) > 0", (), 10_000)
+        vouch = 'e."by"'
+        src = (f"edges e JOIN memories m ON m.id=e.from_id JOIN memories t ON t.id=e.to_id WHERE m.valid=1 AND "
+               f"t.valid=1 AND t.slot IN ({ph}) AND e.type IN ({tp}){bound}")
+        params = (*slots, *types, *bp)
+        out["unresolved"] = sum(1 for r in _rows(f"'' AS vouch FROM memories m WHERE m.valid=1 AND "
+                                                  f"COALESCE(json_extract(m.meta,'$.unresolved'),0) > 0{bound}", bp, 10_000)
                                 if not days or _when(r, days)[0])
     elif days:
-        spans = [_iv.day_span(d, c) for d in (days[0], days[-1]) for c in _iv.CLOCKS]
-        lo, hi = min(sp[0] for sp in spans if sp), max(sp[1] for sp in spans if sp)
-        rows = _rows("'' AS vouch FROM memories m WHERE m.valid=1 AND m.clock IS NOT NULL AND m.starts < ? AND "
-                     "(m.ends > ? OR COALESCE(json_extract(m.meta,'$.series'),0) = 1) ORDER BY m.starts",
-                     (hi, lo), 20 * k + SERIES_MAX)
+        vouch, src, params = "''", f"memories m WHERE m.valid=1 AND m.clock IS NOT NULL{bound}", bp
     else:
         return _text(out, who, on)
+    cap = (4 if who.strip() else 20) * k + SERIES_MAX
+    rows = _rows(f"{vouch} AS vouch FROM {src} ORDER BY m.starts{'' if days else ' DESC'}", params, cap + 1)
+    if len(rows) > cap:                              # a cut is said with its count, never read as «nothing more»
+        out["cut"] = (cap, _db.get_db().query_one(f"SELECT COUNT(*) AS n FROM {src}", params)["n"])
+        rows = rows[:cap]
+    out["more"] = 0
     for r in rows:
         hit, checked = _when(r, days)
         if not checked:
             out["unchecked"] += 1
-        if (days and not hit) or len(out["lines"]) >= k:
+        if days and not hit:
+            continue
+        if len(out["lines"]) >= k:
+            out["more"] += 1
             continue
         when = hit[0] if hit else (_iv.as_day(r["starts"], r["clock"] or _iv.WALL) if r["starts"] is not None else "")
         out["lines"].append({"id": r["id"], "kind": r["kind"], "text": r["text"], "day": when, "by": r["vouch"] or "",
@@ -157,6 +168,9 @@ def _text(out: dict, who: str, on: str) -> dict:
         notes.append(f"{out['unresolved']} entries have a person not tied to anyone")
     if out["unchecked"]:
         notes.append(f"{out['unchecked']} series not checked")
+    if out.get("more") or out.get("cut"):
+        total = out["cut"][1] if out.get("cut") else len(out["lines"]) + out["more"]
+        notes.append(f"showing {len(out['lines'])} of {total} entries — name a day (on=) to narrow")
     if out.get("unread"):
         notes.append(f"not a day: {out['unread']!r} (YYYY-MM-DD or A..B)")
     elif not out["lines"] and not out["candidates"]:

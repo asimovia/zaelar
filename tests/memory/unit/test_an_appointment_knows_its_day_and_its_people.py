@@ -10,7 +10,8 @@ attendee removed; an exact name, a loose one and an ambiguous one; a weekly seri
 a mirror re-import that hands the rows back as new dicts.
 Disarms (each seen red): wall time read in his zone; edges not carried on supersede; relations accumulated instead
 of replaced; the attendee type walked by the graph; the series hook's failure read as «no occurrence»; a day it
-cannot read taken as any day.
+cannot read taken as any day; a person's entries cut before the day is read; a cut left unsaid; entries waiting
+on a person starving her out of the batch.
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ def zone():
 
 def _agenda(*meetings: dict) -> list[dict]:
     store.save("agenda", {"meetings": [dict(m) for m in meetings]})
-    records.sync()
+    records.drain()                                   # every pass a save owes, as the engine's drain runs them
     return store.load("agenda", {}).get("meetings") or []
 
 
@@ -184,3 +185,15 @@ def test_a_day_it_cannot_read_is_said_never_read_as_any_day(book, on):
     _agenda({"title": "Médico", "date": TUE, "startTime": "09:00"})
     got = memory.recall(on=on)
     assert not got["lines"] and "not a day" in got["text"], got
+
+
+def test_someone_with_three_hundred_appointments_has_her_latest_found_and_any_cut_said(book):
+    """R1: a person's entries were cut to the oldest before the day was read, so her latest day said «nothing»."""
+    add(book, name="Vera Holm")
+    days = [f"{2026 + i // 336}-{(i // 28) % 12 + 1:02d}-{i % 28 + 1:02d}" for i in range(300)]
+    _agenda(*({"title": f"Session {i}", "date": d, "startTime": "10:00", "attendees": ["Vera Holm"]}
+              for i, d in enumerate(days)))
+    got = memory.recall(who="Vera Holm", on=days[-1])
+    assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Session 299"], got["text"][-300:]
+    anyday = memory.recall(who="Vera Holm")
+    assert anyday["lines"][0]["day"] == days[-1] and "of 300 entries" in anyday["text"], anyday["text"][-300:]
