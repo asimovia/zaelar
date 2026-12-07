@@ -1153,6 +1153,7 @@
     "nucleo/conversation_host/acts.py",
     "nucleo/conversation_host/acts_widget.py",
     "nucleo/conversation_host/acts_tasks.py",
+    "nucleo/conversation_host/acts_reopen.py",
     "nucleo/conversation_host/acts_self.py",
     "nucleo/conversation_host/acts_life.py",
     "nucleo/conversation_host/acts_network.py",
