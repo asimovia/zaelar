@@ -2405,6 +2405,7 @@ _TOTAL_MAX += 24   # INI-083 F1 + A1, measured: the above, the door matching the
 _TOTAL_MAX += 92   # INI-083 N13, measured: the copy door compares by the forms a value compares by — the owner's key asked about every run of the draft's words, and the folded text (`access.fold`) — looked up by run instead of one alternation of every value (6 s -> 0.26 s on 4,100 rows); a hook resolved once for a scan (`hooks.resolved`)
 _TOTAL_MAX += 59   # INI-083 N13 R1-R3, measured: the comparison of his data in its own module (`widgets/his_data.py`, moved out of access/install); a pass that cannot finish refuses, its clock read inside a line; a key that fails on a stored value fails closed; a hook called directly when it takes one value
 _PACKAGE_CEILINGS["memory"] += 23   # INI-083 N10, measured: a row of his is numbered at birth (`tasks_store.numbered_at_birth`), from the one counter the queue's insert now shares (`_mint`), and the queue keeps that number when it adopts the row
+_PACKAGE_CEILINGS["memory"] += 5    # INI-084 D1, measured: `relations.read` runs the record lanes' refresh before reading (twice: an entry whose people the first round wrote is placed), `forget_after` keeps record entries
 _PACKAGE_CEILINGS["nucleo/circuit"] += 7   # INI-083 N10, measured: `ledger.born` numbers his errand's row; `ledger.number_of` is what the turn that started it says
 _TOTAL_MAX += 30   # INI-083 N10, measured: the above — one task, one number, from birth
 _TOTAL_MAX += 13   # INI-083 N3, measured: «never goes down» is part of the install door's one verdict (`install.refusal` with `install.lost`), read before he is asked; only his yes to a question that declares a criterion retires it (`acceptance.retired`)
@@ -2430,5 +2431,6 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N9 R1, measured: the install re
 _TOTAL_MAX += 16   # INI-083 N9 R4+R5, measured: the install door names the sentence its receipt is told in (`install.tellable`: `say`), the voice only formats it; unmet with none is said unmet
 _TOTAL_MAX += 2    # INI-083 main red, measured: a decision retiring a criterion of the widget he has is its own citation (`acceptance.unfit` reads the installed criteria)
 _TOTAL_MAX += 31   # INI-083 N10-rest/N17, measured: `reopen_task` reopens by #n through `numbered`, a find says it only showed (`acts_reopen.py`, split from `acts_tasks` at its 300-line ceiling)
+_TOTAL_MAX += 1    # INI-084 D1, measured: `recall(who=, on=)` refreshes the record lanes it reads (an entry saved a moment ago is read), and a sandbox reset keeps a piece's record entries
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 17   # INI-083 N10-rest/N17, measured: same
 

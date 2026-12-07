@@ -4,7 +4,8 @@ Between two isolated test conversations a disposable engine resets: the conversa
 at its epoch, so the next manager mints its ids in a space of its own — `iv_000001` never names two conversations of
 one engine, and a manager still running from before is refused at its next write. What the cases WROTE to memory goes
 too: the first reset marks where the cases begin (after the seed), every later one forgets what was written since, and
-the conversation buffer whatever its age. A flow is read from its start; a reader may ask from `since` on, or newest first. A real
+the conversation buffer whatever its age — never a piece's record entry, which is the piece's row the reset leaves
+(forgotten, memory would disagree with the piece and no sync pass would write it again). A flow is read from its start; a reader may ask from `since` on, or newest first. A real
 engine refuses the reset (`test_the_smokes_findings_hold`).
 """
 from __future__ import annotations
@@ -49,9 +50,12 @@ def test_what_the_cases_wrote_is_forgotten_and_the_seed_stays():
     pair = memory.write_now("Operador: w0301 · zaelar: w0302", kind="conv", level="short", meta={"source": "conv"})
     notices.insert("k_case", "reminder", "w1", "w2", "", 0, "")
     owed._handed.add("k_case")
+    assert memory.register_record_kind("wmeeting", "wagenda.meetings") == ""
+    entry = memory.write_now("w0401 a piece's record", kind="wmeeting", slot="wmeeting:1")   # synced during a case
     assert sandbox.forget_cases() == 3
     valid = {r["id"] for r in _db.get_db().query("SELECT id FROM memories WHERE valid=1")}
     assert seed in valid and fact not in valid and pair not in valid
+    assert entry in valid                       # the piece's row the reset leaves: its entry is not a case's
     assert notices.by_key("k_case") is None and not owed._handed            # the notices a case left, gone too
     sandbox._mark.update(memory=None, notices=None)
 

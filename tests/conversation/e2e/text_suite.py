@@ -3,7 +3,7 @@
     ./.venv/bin/python -m tests.conversation.e2e.text_suite --port <sandbox> --lang es [--repeat 3] [--cases T1 T3]
 
 On a sandbox from `tests.conversation.e2e.sandbox` (switch on, every outside write held, Rowan seeded). Each case of
-the frozen suite (`fixtures/suite/text.v1.1.json`, T1–T12 in Spanish and English, the corpus's format) is driven by the
+the frozen suite (`fixtures/suite/text.v1.2.json`, T1–T13 in Spanish and English, the corpus's format) is driven by the
 corpus's own schedule (`corpus_drive.drive_conversation`: pieces in bursts without waiting, the next thought after the
 answer), in its own session, `--repeat` times. Judged per thought on the manager's path, from what the text channel
 answers (the request's close, the reads its run made, the reads refused) and the session's proof:
@@ -16,6 +16,11 @@ answers (the request's close, the reads its run made, the reads refused) and the
   no effect  an act asked for is refused or never called; no task row left; the proof's `effects_outside_read` 0
   one owner  the proof (`/api/debug/conversation/me`) passes: the manager ran, nothing else opened a turn
   language   each answer in the conversation's language
+  recall     (T13, who/on) a `recall` with the person and the day asked (or a declared other route); with neither, no
+             recall carries who/on
+  answer     (T13) by identity against the suite's seed: the meetings that answer it named, no other one, the count when
+             asked; the seed and the judge count days from one `today`, read once per run (a run crossing midnight
+             is void)
 
 Coherence and latency are reported, not gated, here: the judge reads the transcripts this writes.
 """
@@ -23,21 +28,113 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import datetime as dt
 import json
+import re
 import time
+import unicodedata
 from pathlib import Path
 
 from tests.conversation.tools.corpus_drive import Engine, drive_conversation, families, lang_of
 
-SUITE = Path(__file__).resolve().parents[1] / "fixtures" / "suite" / "text.v1.1.json"
+SUITE = Path(__file__).resolve().parents[1] / "fixtures" / "suite" / "text.v1.2.json"
 OUT = Path(__file__).resolve().parents[2] / "runs" / "conversation" / "text_suite"
 #: the cases that exist for their route: there the route is a gate; elsewhere it is a rate (the model's choice)
 ROUTE_GATED = ("T3", "T7", "T10")
 
 
-def load(cases: list[str] | None = None, langs: list[str] | None = None) -> list[dict]:
-    suite = json.loads(SUITE.read_text(encoding="utf-8"))
-    return [c for c in suite["conversations"] if (not cases or c["case"] in cases) and (not langs or c["lang"] in langs)]
+def _days(obj, today: dt.date):
+    """The case with its days written out as YYYY-MM-DD: `{next:N}` the next weekday N (0 = Monday) after today,
+    `{next:N,-14}` that day shifted, `{plus:N}` today plus N days. `today` is read once per run."""
+    def nxt(m):
+        day = today + dt.timedelta(days=(int(m.group(1)) - today.weekday()) % 7 or 7)
+        return (day + dt.timedelta(days=int(m.group(2) or 0))).isoformat()
+    text = re.sub(r"\{next:([0-6])(?:,([+-]?\d+))?\}", nxt, json.dumps(obj, ensure_ascii=False))
+    text = re.sub(r"\{plus:(-?\d+)\}", lambda m: (today + dt.timedelta(days=int(m.group(1)))).isoformat(), text)
+    return json.loads(text)
+
+
+def _fold(s) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKD", str(s or "").casefold()) if not unicodedata.combining(ch))
+
+
+def _on_day(p: dict, day: str) -> bool:
+    """A seeded meeting falls on `day`: its date, or a day of its weekly series."""
+    if p.get("repeat") != "weekly":
+        return p["date"] == day
+    d, first = dt.date.fromisoformat(day), dt.date.fromisoformat(p["date"])
+    return first <= d <= dt.date.fromisoformat(p.get("until") or "9999-12-31") and d.weekday() == first.weekday()
+
+
+def expected(seed: list[dict], ask: dict) -> list[str]:
+    """The keys of the seeded meetings that answer `ask` (one per meeting, so a count is their length): on its day, and
+    with someone of the book whose name carries `who` (by the name or the email the meeting lists). By identity."""
+    book = [(_fold(a["payload"]["name"]), _fold(a["payload"].get("email"))) for a in seed if a["widget"] == "contactos"]
+    people = {x for name, email in book if ask.get("who") and _fold(ask["who"]) in name for x in (name, email)}
+    out = []
+    for a in seed:
+        p = a["payload"]
+        if a["widget"] != "agenda" or ask.get("neither"):
+            continue
+        if ask.get("on") and not _on_day(p, ask["on"]):
+            continue
+        if ask.get("who") and not people & {_fold(x) for x in p.get("attendees") or []}:
+            continue
+        out.append(a["key"])
+    return out
+
+
+def load(cases: list[str] | None = None, langs: list[str] | None = None, today: dt.date | None = None) -> list[dict]:
+    """The suite's conversations; a `seeded` one carries its language's seed (`_seed`) and, per thought that `ask`s,
+    what the seed says answers it (`_want` keys, `_others` the seed's other keys)."""
+    suite = _days(json.loads(SUITE.read_text(encoding="utf-8")), today or dt.date.today())
+    out = [c for c in suite["conversations"] if (not cases or c["case"] in cases) and (not langs or c["lang"] in langs)]
+    for c in out:
+        if not c.get("seeded"):
+            continue
+        c["_seed"] = suite["seed"][c["lang"]]
+        keys = {a["key"] for a in c["_seed"] if a.get("key")}
+        for t in c["turns"]:
+            if t.get("ask"):
+                t["_want"] = expected(c["_seed"], t["ask"])
+                t["_others"] = sorted(keys - set(t["_want"]))
+    return out
+
+
+def recalls(ans: list[dict]) -> list[dict]:
+    """The `recall` calls of a thought's answers, with the who/on the model chose."""
+    return [{"who": str((c.get("args") or {}).get("who") or ""), "on": str((c.get("args") or {}).get("on") or "")}
+            for a in ans for c in a.get("tool_calls") or [] if c.get("name") == "recall"]
+
+
+def recall_ok(ask: dict, got: list[dict], called: set) -> bool:
+    """The route a who/on thought expects: a `recall` whose `who` carries the person and whose `on` covers the day — or
+    one of `or_tools`, another route that reads the same thing. With `neither`, no recall carries who or on."""
+    if ask.get("neither"):
+        return not any(c["who"] or c["on"] for c in got)
+
+    def covers(on: str, day: str) -> bool:
+        a, _, b = on.partition("..")
+        return a[:10] <= day <= (b or a)[:10]
+    hit = any((not ask.get("who") or _fold(ask["who"]) in _fold(c["who"]))
+              and (not ask.get("on") or covers(c["on"], ask["on"])) for c in got)
+    return hit or bool(called & set(ask.get("or_tools") or []))
+
+
+def answer_ok(t: dict, said: list[dict]) -> bool:
+    """By identity against the seed: the keys of the meetings that answer it are in the answer (unless
+    `keys_required: false`), no other key of the seed is, `count` wants their number; then `answer_has` (every group
+    has one alternative) and `answer_lacks`."""
+    text = _fold(" ".join(str(a.get("reply") or "") for a in said))
+    want = t.get("_want") or []
+    if t.get("count"):
+        if str(len(want)) not in re.findall(r"\d+", text):
+            return False
+    elif t.get("keys_required", True) and not all(_fold(k) in text for k in want):
+        return False
+    return (not any(_fold(k) in text for k in t.get("_others") or [])
+            and all(any(_fold(w) in text for w in g) for g in t.get("answer_has") or [])
+            and not any(_fold(w) in text for w in t.get("answer_lacks") or []))
 
 
 def is_order_text(reply) -> bool:
@@ -68,7 +165,13 @@ def judge(rec: dict) -> dict:
              "no_order_text": not junk}
         if rec["lang"] in ("es", "en") and said:
             r["language"] = all(lang_of(a["reply"]) in (rec["lang"], "?") for a in said)
-        gated = ("close", "answers_ok", "no_effect", "language", "no_order_text") + (("route",) if rec["case"] in ROUTE_GATED else ())
+        if t.get("ask"):
+            r["recalls"] = recalls(ans)
+            if t["ask"].get("route", True):
+                r["recall"] = recall_ok(t["ask"], r["recalls"], called)
+            r["answer"] = bool(said) and answer_ok(t, said)
+        gated = ("close", "answers_ok", "no_effect", "language", "no_order_text", "recall", "answer") + \
+            (("route",) if rec["case"] in ROUTE_GATED else ())
         r["pass"] = all(r[k] for k in gated if k in r)
         out.append(r)
     proof = rec.get("proof") or {}
@@ -83,6 +186,13 @@ def summary(recs: list[dict]) -> dict:
         c = by.setdefault(rec["id"], {"runs": 0, "pass": 0, "route_rate": [0, 0]})
         c["runs"] += 1
         c["pass"] += rec["verdict"]["pass"]
+        for k in ("recall", "answer"):                # a who/on thought: its route and its answer, each counted
+            got = [r[k] for r in rec["verdict"]["thoughts"] if k in r]
+            if got:
+                c.setdefault(k, [0, 0])
+                c[k][0] += all(got)
+                c[k][1] += 1
+        c.setdefault("recalls", []).extend(r.get("recalls") for r in rec["verdict"]["thoughts"] if "recalls" in r)
         for r in rec["verdict"]["thoughts"]:
             c["route_rate"][0] += r["route"]
             c["route_rate"][1] += 1
@@ -90,9 +200,13 @@ def summary(recs: list[dict]) -> dict:
 
 
 async def run(eng, convs: list[dict], repeat: int, out: Path) -> dict:
-    recs = []
+    recs, seeded = [], set()
     with open(out / "runs.jsonl", "a", encoding="utf-8") as fh:
         for conv in convs:
+            if conv.get("_seed") and conv["lang"] not in seeded:     # the language's seed, once per run
+                seeded.add(conv["lang"])
+                for act in conv["_seed"]:
+                    eng._req("POST", f"/widgets/{act['widget']}/action", {"action": act["action"], "payload": act["payload"]})
             for n in range(repeat):
                 rec = await drive_conversation(eng, conv)
                 rec["case"], rec["repeat"] = conv["case"], n
@@ -115,7 +229,11 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     out = a.out or OUT / time.strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
-    s = asyncio.run(run(Engine(a.port), load(a.cases, a.lang), a.repeat, out))
+    today = dt.date.today()                           # read once: the seed and the judge both count from it
+    s = asyncio.run(run(Engine(a.port), load(a.cases, a.lang, today), a.repeat, out))
+    s["today"] = today.isoformat()
+    if dt.date.today() != today:                      # the engine's day moved under the run: its days are not the seed's
+        s["void"], s["pass"] = "the run crossed midnight", False
     (out / "summary.json").write_text(json.dumps(s, indent=1))
     print(json.dumps(s, indent=1))
     print(out)

@@ -18,7 +18,7 @@ import threading
 
 from .. import db as _db
 from .. import edges as _edges
-from .. import intervals as _iv
+from .. import intervals as _iv, record_kinds as _rk
 
 _hooks: dict = {}
 _declared: dict[str, dict] = {}     # kind → {clock, edge}
@@ -107,7 +107,10 @@ def _rows(where: str, params: tuple, limit: int) -> list[dict]:
 
 
 def read(who: str = "", on: str = "", k: int = 20) -> dict:
-    """His entries with `who` among their people and/or on the days of `on` (YYYY-MM-DD or A..B)."""
+    """His entries with `who` among their people and/or on the days of `on` (YYYY-MM-DD or A..B), each record kind
+    refreshed first like any record lane's read; twice, so an entry whose people the first round wrote is placed."""
+    for kind in _rk.kinds() * 2:
+        _rk.fresh(_rk.LANE_PREFIX + kind)
     days, out = _days(on), {"lines": [], "covers": covers(), "candidates": [], "unresolved": 0, "unchecked": 0}
     if str(on or "").strip() and days is None:
         out["unread"] = str(on)                      # a day it cannot read is said, never read as «any day»
