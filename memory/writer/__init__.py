@@ -16,6 +16,7 @@ callee share this module's globals. The rest:
 import json
 
 from .. import db as _db
+from .. import edges as _edges
 from .. import embeddings as _emb
 from .. import record_kinds
 from .. import provenance as _provenance
@@ -24,6 +25,7 @@ from ..retriever import channels as _channels
 from .ops import (  # noqa: F401
     REINFORCE_STEP, _apply_correction_supersedes, _mark_embed_pending, delete_memory, demote_summarized, link,
     reinforce, set_pinned, supersede)
+_edges.declare("about", walk=True)   # pill ↔ concept: the graph's own edges, walked by recall
 from .paraphrases import drop_paraphrases, index_paraphrases  # noqa: F401
 from .policy import (  # noqa: F401
     _CRITICAL_HEALTH_RE, _IMPORTANCE_BY_KIND, _INGESTION_LIMIT_RE, _MOMENTARY_RE, _SEMANTIC_DEDUP_CALIBRATED_BACKENDS,
@@ -146,6 +148,7 @@ def insert_memory(
             ph = ",".join("?" * len(prev_ids))
             cur.execute(f"UPDATE memories SET valid=0, superseded_by=?, updated=?, invalidated_at=? "
                         f"WHERE id IN ({ph})", (mid, now, now, *prev_ids))
+            _edges.carry(cur, prev_ids, mid)    # a relation follows the identity, not the row (INI-084 Y1)
     _apply_correction_supersedes(db, mid, supersedes, now)
     # The embedding is computed outside the cursor's write lock (it can be slow), then a short vec insert.
     # The literal dialogue (`kind='conv'`, one row per turn) IS embedded since prompt composer F4 — over its first
@@ -203,8 +206,8 @@ def _link_concepts(db, mid: int, concepts: list[str] | None, level: str, kind: s
     """CONCEPT GRAPH (V2-013 T126): creates/reuses a CONCEPT node (kind='concept', findable by FTS/vector) and links
     pill↔concept both ways in `edges`, so a category query matches the node and `graph_expand` surfaces the cluster
     — no LLM. IDEMPOTENT: also called when a repeated fact is reinforced, so an untagged fact gains its edges. Cap 3."""
-    if level not in ("mid", "long") or kind == "concept":
-        return
+    if level not in ("mid", "long") or kind == "concept" or record_kinds.is_entry(kind):
+        return                                  # a piece's entry is read in its lane: no concept hub of its own
     cs = [c for c in (concepts or []) if c]
     if not cs:
         # The LLM sometimes OMITS `concepts`, leaving a durable pill unreachable by a category query. DETERMINISTIC

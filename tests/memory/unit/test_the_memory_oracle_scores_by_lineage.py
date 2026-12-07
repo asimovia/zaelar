@@ -16,9 +16,9 @@ relative day of a case is written out for the day it runs.
 
 A pass about a send counts as telling the endings apart only when an answer about a send with another ending passed
 at the same moment: a constant «yes» is never a pass. A result that changes between repetitions is unstable and stays
-out of the totals.
+out of the totals. A change between two passes says whether the shown text changed or only the judge (B2).
 
-Disarm: `told_apart` counting every pass, `unstable` comparing nothing, `grounded` ignoring `all_of`, `bindings` ignoring the step, `doubt` ignoring a bound row or calling an
+Disarm: `told_apart` counting every pass, `unstable` comparing nothing, `changed` ignoring the fingerprint, `grounded` ignoring `all_of`, `bindings` ignoring the step, `doubt` ignoring a bound row or calling an
 unmeasurable doubt `asks`, or the totals counting a `visible_only`, and these go red.
 """
 from __future__ import annotations
@@ -163,3 +163,14 @@ def test_a_repetition_asks_the_judge_again_on_identical_text(monkeypatch):
     judge.forget()
     judge.verdict("q", "a", "shown")
     assert len(calls) == 2
+
+
+def test_a_change_between_passes_says_whether_the_text_changed_or_only_the_judge():
+    """B2: each cell carries the fingerprint of what the reader showed; a pass that changed on the same text is the
+    judge's change, never memory's."""
+    from tests.memory.e2e.oracle import judge
+    cell = lambda q, ok, text: {"q": q, "moment": "M1", "pass": ok, "shown": judge.digest(text)}
+    before = [{"case": "c", "results": [cell("q1", False, "a"), cell("q2", True, "b"), cell("q3", True, "c")]}]
+    after = [{"case": "c", "results": [cell("q1", True, "a2"), cell("q2", False, "b"), cell("q3", True, "c2")]}]
+    assert runner.changed(before, after) == {"text": ["c/q1/M1 gained"], "judge": ["c/q2/M1 lost"]}
+    assert judge.digest("a") != judge.digest("a2") and judge.digest("a") == judge.digest("a")

@@ -24,14 +24,17 @@ import threading
 
 from loguru import logger
 
+from . import record_relations as _rel
+
 #: Entries written per pass: a large first index is spread over passes instead of flooding the write queue.
 SYNC_BATCH = 300
 #: How long the pass waits for a piece's own `entries`.
 _WAIT_S = 8.0
 #: Passes the start drain runs at most (SYNC_BATCH each).
 _DRAIN_PASSES = 200
-#: An address, or a number long enough to be a phone — not the digits glued to a word (a record id such as `c123456`).
-_REDACT = re.compile(r"\S+@\S+|(?<![\w:])\+?\d[\d\s().-]{4,}\d")
+#: An address, or a number long enough to be a phone — not the digits glued to a word (a record id such as `c123456`),
+#: nor a calendar day (YYYY-MM-DD), which is no one's number.
+_REDACT = re.compile(r"\S+@\S+|(?<![\w:])(?!\d{4}-\d\d-\d\d(?!\d))\+?\d[\d\s().-]{4,}\d")
 #: The declarations refused, and why (said once each).
 refused: dict[str, str] = {}
 #: The widgets this PROCESS saved since their entries were last brought up to date (not shared between processes).
@@ -48,6 +51,12 @@ def _refuse(owner: str, why: str) -> None:
     if owner not in refused:
         refused[owner] = why
         logger.warning(f"records: {owner} declares a record that is refused — {why}")
+
+
+def declared_with_ids(only: str = "") -> list[tuple[str, str, dict, str]]:
+    """(widget id, collection, its `record`, its declared id field) for every collection that declares one."""
+    from widgets import rows
+    return [(w, c, rec, str(rows.spec(w, c).get("id") or "id")) for w, c, rec in _declared(only)]
 
 
 def _declared(only: str = "") -> list[tuple[str, str, dict]]:
@@ -68,16 +77,18 @@ def _declared(only: str = "") -> list[tuple[str, str, dict]]:
             if why:
                 _refuse(owner, why)
                 continue
+            _rel.declare(rec)                            # its entries' time and people, when it declares them
             out.append((wid, str(coll), rec))
     return out
 
 
-def _from_fields(rows: list[dict], rec: dict) -> list[dict]:
+def _from_fields(rows: list[dict], rec: dict, idf: str = "id") -> list[dict]:
     out = []
     for r in rows:
         words = [str(r.get(f) or "").strip() for f in rec.get("text") or []]
-        if str(r.get("id") or "").strip() and any(words):
-            out.append({"id": str(r["id"]), "text": " · ".join(w for w in words if w), "meta": {}})
+        rid = str(r.get(idf) or r.get("id") or "").strip()
+        if rid and any(words):
+            out.append({"id": rid, "text": " · ".join(w for w in words if w), "meta": {}, "row": r})
     return out
 
 
@@ -90,8 +101,9 @@ def _entries(wid: str, coll: str, rec: dict) -> list[dict] | None:
         return None
     hide = str(rec.get("hidden") or "")
     got = [r for r in rows.select(wid, coll, None) if not (hide and r.get(hide))]
+    idf = str(rows.spec(wid, coll).get("id") or "id")
     if not rec.get("by"):
-        return _from_fields(got, rec)
+        return _from_fields(got, rec, idf)
     out = hooks.call(wid, "entries", got, wait=_WAIT_S, module=str(rec["by"]))
     if out is hooks.NONE:
         logger.warning(f"records: {wid}.{coll} declares `by: {rec['by']}` and its `entries` did not answer")
@@ -109,17 +121,27 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     for wid, coll, rec in _declared(widget):
         kind, got = str(rec["kind"]), _entries(wid, coll, rec)
         (silent if got is None else kinds).add(kind)   # an unanswered piece keeps what it had: silence ≠ «all gone»
+        placing = bool(rec.get("time") or rec.get("people"))
         for e in got or []:
             text = floor(e["text"])
             if text:
-                want.setdefault(f"{kind}:{e['id']}", {"text": text, "kind": kind,
+                at = _rel.placed(e["row"], rec) if placing and isinstance(e.get("row"), dict) else None
+                want.setdefault(f"{kind}:{e['id']}", {"text": text, "kind": kind, "at": at,
                                                       "meta": {**(e.get("meta") or {}), "record": f"{wid}.{coll}"}})
-    have = {r["slot"]: r["text"] for k in kinds | silent for r in memory.by_slot_prefix(f"{k}:", limit=100_000)}
+    have = {r["slot"]: r for k in kinds | silent for r in memory.by_slot_prefix(f"{k}:", limit=100_000)}
     removed = sum(memory.clear_slot(s) for s in have if s not in want and s.split(":", 1)[0] not in silent)
-    todo = [(slot, e) for slot, e in want.items() if have.get(slot) != e["text"]]
-    for slot, e in todo[:limit]:
-        memory.write_now(e["text"], kind=e["kind"], level="long", slot=slot, meta=e["meta"], by="door")
-    return {"written": min(len(todo), limit), "removed": removed, "pending": max(0, len(todo) - limit)}
+    todo = [(slot, e) for slot, e in want.items() if (have[slot]["text"] if slot in have else None) != e["text"]
+            or (e["at"] and have[slot]["sig"] != e["at"]["sig"])][:limit]
+    ids = {}
+    for slot, e in todo:     # every line first, then their places: a person written in this pass is found
+        ids[slot] = (have[slot]["id"] if slot in have and have[slot]["text"] == e["text"] else
+                     memory.write_now(e["text"], kind=e["kind"], level="long", slot=slot, meta=e["meta"], by="door"))
+    for slot, e in todo:
+        if e["at"]:
+            memory.place_entry(int(ids[slot]), **e["at"])
+    pending = sum(1 for slot, e in want.items() if (have[slot]["text"] if slot in have else None) != e["text"]
+                  or (e["at"] and have[slot]["sig"] != e["at"]["sig"])) - len(todo)
+    return {"written": len(todo), "removed": removed, "pending": max(0, pending)}
 
 
 def touched(widget: str) -> None:
@@ -157,6 +179,11 @@ def drain() -> dict:
     """Every pending entry, now (the engine's start: a base that was never synced is fully pending), and no entry
     left carrying the health stamp the writer once gave a row that is not his word."""
     total = {"written": 0, "removed": 0, "pending": 0}
+    try:
+        from widgets import mint
+        mint.backfill()            # a store written before its collection minted ids gets them once, before the sync
+    except Exception as e:  # noqa: BLE001 — rows without an id keep no entry until their next save
+        logger.warning(f"records: id backfill failed ({e!r})")
     for _ in range(_DRAIN_PASSES):
         got = _everything()
         total = {"written": total["written"] + got["written"], "removed": total["removed"] + got["removed"],

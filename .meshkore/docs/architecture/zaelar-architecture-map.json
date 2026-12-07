@@ -513,7 +513,8 @@
    "name": "Retriever",
    "paths": [
     "memory/retriever/recall.py",
-    "memory/record_kinds.py"
+    "memory/record_kinds.py",
+    "memory/intervals.py"
    ],
    "emits": [
     "memory"
@@ -536,7 +537,8 @@
    "name": "Writer",
    "paths": [
     "memory/writer/ops.py",
-    "memory/provenance.py"
+    "memory/provenance.py",
+    "memory/edges.py"
    ],
    "emits": [
     "memory"
@@ -1253,7 +1255,8 @@
    "name": "Recall — the model asks for more",
    "paths": [
     "nucleo/conversation_host/tools_read.py",
-    "memory/api/recall.py"
+    "memory/api/recall.py",
+    "memory/api/relations.py"
    ],
    "emits": [],
    "_doc": "The `recall` read through the memory's ONE door (`memory.api.recall`, the same the workers' route reads): his memory, his tasks (the errand kinds), the literal dialogue and his messages, lanes never fused, by WHERE and WHEN — a window filters for real, a fact with a slot is read as it was then (`as_of`), with no window only today's value. Each line with its date, lane and who said it (or its id, to forget or correct by id); only his words and his memory are evidence for a figure, ours come back apart. Its embedding waits `recall_embed_ms`, then the lexical channel answers alone. Three reads per run (`max_reads`)."

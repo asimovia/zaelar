@@ -189,6 +189,15 @@ class Database:
                 self.conn.execute("UPDATE memories SET valid_at = created WHERE valid_at IS NULL")
             for stmt in _schema.MEMORIES_V5_INDEXES:
                 self.conn.execute(stmt)
+            ecols = {r[1] for r in self.conn.execute("PRAGMA table_info(edges)").fetchall()}
+            for have_cols, steps in ((cols, _schema.MEMORIES_V16_COLUMNS), (ecols, _schema.EDGES_V16_COLUMNS)):
+                for name, stmt in steps:     # v15->v16 (INI-084): an entry's interval, an edge's provenance
+                    if name not in have_cols:
+                        self.conn.execute(stmt)
+            for stmt in _schema.MEMORIES_V16_INDEXES:
+                self.conn.execute(stmt)
+            if version < 16:     # a piece's entry hangs no concept hub: its old `about` edges go (once)
+                self._unhang_entries()
             # v7->v8 (V2-776 D1): the worker's live state, durable. Same idempotent per-column ALTER as above.
             tcols = {r[1] for r in self.conn.execute("PRAGMA table_info(tasks)").fetchall()}
             for name, stmt in _schema.TASKS_STATUS_COLUMNS:
@@ -214,6 +223,19 @@ class Database:
             if version < _schema.SCHEMA_VERSION:
                 self.conn.execute(f"PRAGMA user_version={_schema.SCHEMA_VERSION}")
             self.conn.commit()
+
+    def _unhang_entries(self):
+        """The `about` edges a piece's entries got before an entry was kept out of the concept graph (INI-084)."""
+        row = self.conn.execute("SELECT value FROM sys_kv WHERE key='record.kinds'").fetchone()
+        try:
+            kinds = sorted(__import__("json").loads(row[0])) if row and row[0] else []
+        except ValueError:
+            kinds = []
+        if kinds:
+            ph = ",".join("?" * len(kinds))
+            ids = f"SELECT id FROM memories WHERE kind IN ({ph})"
+            self.conn.execute(f"DELETE FROM edges WHERE type='about' AND (from_id IN ({ids}) OR to_id IN ({ids}))",
+                              (*kinds, *kinds))
 
     def _namespace_widget_slots(self):
         """Rename pills a widget tick wrote so their slot carries the author (`<widget-id>:<key>`).

@@ -2,6 +2,7 @@
 import os
 
 from .. import db as _db
+from .. import edges as _edges
 from .channels import _lane_sql
 
 
@@ -26,14 +27,15 @@ def graph_expand(results: list[dict], top: int = 6, max_add: int = 8, discount: 
     concept_parents = [r for r in results if r.get("kind") == "concept"]
     pill_parents = [r for r in results[:top] if r.get("kind") != "concept"]
     parents = concept_parents + pill_parents
+    _walk = _edges.walked_sql()          # only the edge types their owner declared walked (INI-084 Y2)
     for parent in parents:
         if len(added) >= max_add:
             break
         is_concept = parent.get("kind") == "concept"
         disc = concept_discount if is_concept else discount
         edges = db.query(
-            "SELECT to_id, weight FROM edges WHERE from_id=? ORDER BY weight DESC LIMIT ?",
-            (parent["id"], max_add),
+            f"SELECT to_id, weight FROM edges WHERE from_id=? AND {_walk[0]} ORDER BY weight DESC LIMIT ?",
+            (parent["id"], *_walk[1], max_add),
         )
         for e in edges:
             nid = e["to_id"]

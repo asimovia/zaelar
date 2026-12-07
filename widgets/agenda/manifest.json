@@ -664,8 +664,14 @@
   "collections": {
     "meetings": {
       "his": ["title", "location"],
-      "bookkeeping": ["googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
-      "id": "title",
+      "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
+      "id": "meetingId",
+      "mint": {"same": "googleId"},
+      "record": {"kind": "appointment", "text": ["title", "date", "startTime", "location"],
+                 "time": {"clock": "wall", "day": "date", "start": "startTime", "end": "endTime", "allDay": "allDay",
+                          "series": "repeat"},
+                 "people": {"field": "attendees", "of": "contact", "edge": "attendee"},
+                 "occurs": "record"},
       "label": "title",
       "mirror": "google",
       "via": {
@@ -703,7 +709,7 @@
     },
     "reminders": {"id": "id", "label": "title", "from": "view", "key": "systemTasks", "ops": ["list"]},
     "occurrences": {
-      "id": "title",
+      "id": "meetingId",
       "label": "title",
       "from": "view",
       "key": "meetings",

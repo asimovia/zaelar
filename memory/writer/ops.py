@@ -31,12 +31,12 @@ def reinforce(ids: list[int], step: float = REINFORCE_STEP) -> None:
             )
 
 
-def link(from_id: int, to_id: int, type: str, weight: float = 1.0) -> None:
-    """Creates/updates a graph edge (idempotent by the PK (from_id, to_id, type))."""
+def link(from_id: int, to_id: int, type: str, weight: float = 1.0, by: str = "deduced") -> None:
+    """Creates/updates a graph edge (idempotent by the PK (from_id, to_id, type)); `by` vouches for it."""
     db = _db.get_db()
     db.execute(
-        "INSERT OR REPLACE INTO edges (from_id, to_id, type, weight) VALUES (?,?,?,?)",
-        (int(from_id), int(to_id), str(type), float(weight)),
+        'INSERT OR REPLACE INTO edges (from_id, to_id, type, weight, "by") VALUES (?,?,?,?,?)',
+        (int(from_id), int(to_id), str(type), float(weight), str(by)),
     )
 
 

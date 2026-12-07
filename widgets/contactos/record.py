@@ -69,3 +69,18 @@ def entries(rows: list[dict]) -> list[dict]:
     by_id = {str(c["id"]): c for c in rows if c.get("id")}
     out = (_entry(c, by_id) for c in sorted(by_id.values(), key=_closeness, reverse=True))
     return [e for e in out if e]
+
+
+def resolve(name: str) -> dict:
+    """Who a said name is, for the record sync and `recall(who=)`: the directory's own verdict (`who.find`), never one
+    made here. `one` on his word for her or on every word of her name is vouched by our door; one by anything looser
+    (the same sound, a stem, a slip) is deduced; several or a partial match names the candidates and ties nobody."""
+    from . import who
+    got = who.find(str(name or ""))
+    people = [p for p in got.get("people") or [] if isinstance(p.get("contact"), dict)]
+    names = [str(p["contact"].get("name") or "") for p in people]
+    if got.get("confidence") == "one" and people:
+        c = people[0]
+        return {"verdict": "one", "ids": [str(c["contact"].get("id") or "")], "names": names[:1],
+                "by": "door" if c.get("by") == "alias" or c.get("exact") else "deduced"}
+    return {"verdict": str(got.get("confidence") or "none"), "ids": [], "names": [n for n in names if n]}

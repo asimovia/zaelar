@@ -1,0 +1,178 @@
+"""An entry knows WHEN it happens and WHO is in it, as its piece declares them (INI-084 step 1).
+
+The class: a piece's record reached memory as a line of words, so «what do I have on Tuesday?» and «when do I see
+Odile?» were read off a sentence, and a relation hung on a row id that a rewrite threw away. Now a collection declares
+its time (`wall` or `instant`) and its people; the one sync places each entry (an interval, edges with who vouches for
+them, replaced on every save) and `recall(who=, on=)` reads them. Memory names no piece.
+
+Varied: ES and EN titles; a timed appointment and an all-day one asked from another zone; a contact renamed; an
+attendee removed; an exact name, a loose one and an ambiguous one; a weekly series and a series whose piece fails;
+a mirror re-import that hands the rows back as new dicts.
+Disarms (each seen red): wall time read in his zone; edges not carried on supersede; relations accumulated instead
+of replaced; the attendee type walked by the graph; the series hook's failure read as «no occurrence».
+"""
+from __future__ import annotations
+
+import os
+import time
+
+import pytest
+
+from memory import api as memory
+from memory import db as memdb
+from nucleo.memory_agent import records
+from tests.memory.unit._address_book import add, book  # noqa: F401 — `book` is the fixture
+from widgets import store
+
+TUE, WED, MON = "2027-03-09", "2027-03-10", "2027-03-08"     # a Tuesday, the next day, the day before
+
+
+@pytest.fixture
+def zone():
+    """Set his zone; restored after."""
+    before = os.environ.get("TZ")
+
+    def _set(z: str):
+        os.environ["TZ"] = z
+        time.tzset()
+    yield _set
+    if before is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = before
+    time.tzset()
+
+
+def _agenda(*meetings: dict) -> list[dict]:
+    store.save("agenda", {"meetings": [dict(m) for m in meetings]})
+    records.sync()
+    return store.load("agenda", {}).get("meetings") or []
+
+
+def _days(got: dict) -> list[str]:
+    return [x["day"] for x in got["lines"]]
+
+
+@pytest.mark.parametrize("title, allday", [("Dentista", "Mercado de abastos"), ("Dentist", "Farmers market")])
+def test_a_wall_time_is_the_same_day_from_any_zone(book, zone, title, allday):
+    zone("Europe/Madrid")
+    _agenda({"title": title, "date": TUE, "startTime": "10:00", "endTime": "11:00"},
+            {"title": allday, "date": TUE, "allDay": True})
+    zone("America/Los_Angeles")
+    got = memory.recall(on=TUE)
+    assert sorted(x["text"].split(" · ")[0] for x in got["lines"]) == sorted([title, allday]), got
+    assert set(_days(got)) == {TUE}
+    assert not memory.recall(on=MON)["lines"] and not memory.recall(on=WED)["lines"]
+
+
+@pytest.mark.parametrize("title", ["Café con Odile", "Coffee with Odile"])
+def test_who_finds_the_appointment_through_a_contact_renamed_since(book, title):
+    cid = add(book, name="Odile Lund")
+    _agenda({"title": title, "date": TUE, "startTime": "09:00", "attendees": ["Odile Lund"]})
+    got = memory.recall(who="Odile Lund")
+    assert [x["text"].split(" · ")[0] for x in got["lines"]] == [title] and got["lines"][0]["by"] == "door"
+    assert book.apply_action("update_contact", {"contactId": cid, "name": "Odile Lund-Varga"}).get("ok")
+    records.sync()                                    # the contact's entry is rewritten: a new row, same identity
+    got = memory.recall(who="Odile Lund-Varga")
+    assert [x["text"].split(" · ")[0] for x in got["lines"]] == [title], got
+
+
+def test_an_attendee_taken_off_loses_the_relation(book):
+    add(book, name="Rowan Pike")
+    rows = _agenda({"title": "Catch up", "date": TUE, "startTime": "12:00", "attendees": ["Rowan Pike"]})
+    assert memory.recall(who="Rowan Pike")["lines"]
+    _agenda({**rows[0], "attendees": []})
+    got = memory.recall(who="Rowan Pike")
+    assert not got["lines"] and "nothing found" in got["text"], got
+
+
+def test_a_loose_match_is_deduced_and_an_ambiguous_one_ties_nobody(book):
+    add(book, name="Quinn Ashdown")
+    add(book, name="Sam Ortiz")
+    add(book, name="Sam Reyes")
+    _agenda({"title": "Revisión", "date": TUE, "startTime": "16:00", "attendees": ["Quin Ashdown"]},
+            {"title": "Planning", "date": WED, "startTime": "10:00", "attendees": ["Sam"]})
+    loose = memory.recall(who="Quinn Ashdown")
+    assert [x["by"] for x in loose["lines"]] == ["deduced"] and "by deduced" in loose["text"], loose
+    ambiguous = memory.recall(who="Sam")
+    assert not ambiguous["lines"] and set(ambiguous["candidates"]) == {"Sam Ortiz", "Sam Reyes"}, ambiguous
+    assert memory.recall(who="Sam Ortiz")["unresolved"] == 1          # said, with its count, never tied to both
+    assert not memory.recall(who="Sam Ortiz")["lines"]
+
+
+def test_a_series_answers_the_day_it_falls_on_and_says_when_it_could_not_check(book, monkeypatch):
+    _agenda({"title": "Pilates", "date": "2027-03-02", "startTime": "19:00", "endTime": "20:00",
+             "repeat": {"freq": "weekly", "interval": 1, "days": [1], "until": "", "skip": []}})
+    assert _days(memory.recall(on=TUE)) == [TUE]
+    assert not memory.recall(on=WED)["lines"]
+    from widgets.agenda import record as agenda_record
+
+    def broken(row, start, end):
+        raise RuntimeError("the piece failed")
+    monkeypatch.setattr(agenda_record, "occurs", broken)
+    got = memory.recall(on=TUE)
+    assert not got["lines"] and got["unchecked"] == 1 and "series not checked" in got["text"], got
+
+
+def test_the_graph_never_walks_a_relation(book):
+    from memory import graph_ppr
+    add(book, name="Ines Varga")
+    _agenda({"title": "Lunch", "date": TUE, "startTime": "13:00", "attendees": ["Ines Varga"]})
+    db = memdb.get_db()
+    appt = db.query_one("SELECT id FROM memories WHERE valid=1 AND kind='appointment'")["id"]
+    person = db.query_one("SELECT id FROM memories WHERE valid=1 AND kind='contact'")["id"]
+    assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='attendee'")["n"] == 1
+    assert appt not in graph_ppr.personalized_pagerank({person: 1.0})
+    assert person not in graph_ppr.personalized_pagerank({appt: 1.0})
+
+
+def test_ids_are_minted_once_and_a_reimport_keeps_them(book):
+    rows = _agenda({"title": "Reunión", "date": TUE, "startTime": "10:00", "googleId": "g1", "source": "google"},
+                   {"title": "Dentist", "date": WED})
+    ids = {r["title"]: r["meetingId"] for r in rows}
+    assert all(ids.values()) and len(set(ids.values())) == 2
+    again = _agenda(*({k: v for k, v in r.items() if k != "meetingId"} if r.get("googleId") else r for r in rows))
+    assert {r["title"]: r["meetingId"] for r in again} == ids          # the mirror's rows come back as new dicts
+    again = _agenda(*again)
+    assert {r["title"]: r["meetingId"] for r in again} == ids and len(again) == 2
+    from widgets import mint
+    assert mint.backfill() == 0                                         # idempotent: nothing left to fill
+
+
+def test_memory_and_the_sync_name_no_piece():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[3]
+    for f in ("memory/api/relations.py", "memory/intervals.py", "memory/edges.py",
+              "nucleo/memory_agent/record_relations.py", "nucleo/memory_agent/records.py"):
+        text = (root / f).read_text(encoding="utf-8").lower()
+        assert "agenda" not in text and "contactos" not in text and "meeting" not in text, f
+
+
+def test_a_day_is_found_among_many_earlier_entries(book, monkeypatch):
+    from memory.api import relations
+    monkeypatch.setattr(relations, "SERIES_MAX", 0)
+    earlier = [{"title": f"Gym {i}", "date": f"2027-02-{i + 1:02d}", "startTime": "07:00"} for i in range(25)]
+    _agenda(*earlier, {"title": "Médico", "date": TUE, "startTime": "09:00"})
+    assert [x["day"] for x in relations.read(on=TUE, k=1)["lines"]] == [TUE]
+
+
+def test_an_entry_hangs_no_concept_of_its_own(book):
+    _agenda({"title": "Yoga en el parque", "date": TUE, "startTime": "08:00"})
+    db = memdb.get_db()
+    assert db.query_one("SELECT COUNT(*) AS n FROM memories WHERE kind='concept'")["n"] == 0
+    assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0
+
+
+def test_v16_drops_the_concept_edges_an_entry_got_before(book):
+    add(book, name="Lucía Prado")
+    records.sync()
+    db = memdb.get_db()
+    person = db.query_one("SELECT id FROM memories WHERE valid=1 AND kind='contact'")["id"]
+    hub = db.execute("INSERT INTO memories (level, kind, text, created, updated) VALUES ('long','concept','amigos',0,0)")
+    hub = db.query_one("SELECT id FROM memories WHERE kind='concept'")["id"]
+    db.execute("INSERT INTO edges (from_id, to_id, type) VALUES (?,?,'about'), (?,?,'about')", (person, hub, hub, person))
+    db.execute("PRAGMA user_version=15")
+    memdb.reset_db()
+    db = memdb.get_db()
+    assert db.query_one("PRAGMA user_version")[0] == 16
+    assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0

@@ -168,6 +168,7 @@ def save(widget_id: str, data: dict) -> dict:
     # + emitting on every idempotent save floods the SSE observer (seen: 1495 `widget/data messaging` events in one
     # session) → drowns the debug column and the canvas refresh. So serialize once, and if the content is byte-for-byte
     # identical to what we last wrote, do NOTHING (no disk write, no SSE emit). Only a REAL change touches the canvas.
+    __import__("widgets.mint", fromlist=["x"]).fill(widget_id, data)   # a minting collection's rows get their id
     body = json.dumps(data, ensure_ascii=False, indent=2)
     __import__("widgets.budget", fromlist=["x"]).state(widget_id, body)   # a late hook, or a state over its size: refused
     h = hash(body)

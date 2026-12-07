@@ -64,6 +64,17 @@ MEMORIES_V5_INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_mem_slot_validat ON memories(slot, valid_at)",
 ]
 
+# v15→v16 (INI-084 step 1): WHEN an entry happens and who vouches for an edge. `starts`/`ends` are integer epochs, a
+# half-open interval; `clock` says how to read them (`memory.intervals`): `wall` is a calendar time with no zone (an
+# appointment, a day) kept as if it were UTC, `instant` a moment. `ends` NULL is an open series.
+MEMORIES_V16_COLUMNS = [
+    ("starts", "ALTER TABLE memories ADD COLUMN starts INTEGER"),
+    ("ends", "ALTER TABLE memories ADD COLUMN ends INTEGER"),
+    ("clock", "ALTER TABLE memories ADD COLUMN clock TEXT"),
+]
+MEMORIES_V16_INDEXES = ["CREATE INDEX IF NOT EXISTS idx_mem_clock_starts ON memories(clock, starts)"]
+EDGES_V16_COLUMNS = [("by", 'ALTER TABLE edges ADD COLUMN "by" TEXT')]
+
 # Indexes on the v2 columns → created AFTER the ALTER (never in BASE_DDL, which runs before the column migration
 # and would blow up on a v1 DB without `slot`).
 MEMORIES_V2_INDEXES = [

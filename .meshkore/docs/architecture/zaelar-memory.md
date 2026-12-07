@@ -273,6 +273,18 @@ provenance (`memory.provenance`: id, date, level, kind, slot, source, lane), and
 reader, `memory.conversation(hours, query)` over the `conv` turns, exposed as `mem_cli history` and as
 `source=conversation` on `/api/memory/recall`.
 
+**When and who of a record entry (v16, INI-084 step 1).** A piece's record (its manifest's `record`) may declare its
+`time` (`clock: wall` for what a card shows, read in no zone; `instant` for a moment) and its `people` (a field, the
+kind it names, the edge type). The one sync (`nucleo/memory_agent/records.py` + `record_relations.py`) places each
+entry: `memories.starts`/`ends` (integer epochs, half-open; an open series keeps its first start and `ends` NULL,
+its days asked of the piece's `occurs` hook with a time budget) and its relation edges, REPLACED on every save, each
+with who vouches for it (`edges.by`: `door` only for one exact match in the directory's own verdict, `deduced`
+otherwise; an ambiguous name ties nobody and is counted as unresolved). `recall(who=, on=)` reads them
+(`memory/api/relations.py`): the day bound in SQL, a series that could not be checked said, every line with its day
+and its `by`. Edge types are declared by their owner (`memory/edges.py`): the graph channel and PPR walk only
+`walk=True` types (`about`); a relation is never walked. A row superseded by its slot hands its edges to the new
+row (`edges.carry`). An entry hangs no concept of its own; v16 removed the `about` edges entries got before.
+
 **The conversation's `recall` read** (`nucleo/conversation_host/memory_read.recall`) is `memory.query(query,
 limit=k, reinforce_used=False)` over the own lane: durable pills, no reinforcement. His past conversation turns are
 not part of it; they are read by `memory.conversation(hours, query)` (`mem_cli history`, `/api/memory/recall`

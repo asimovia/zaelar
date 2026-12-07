@@ -372,7 +372,7 @@ def _migrate_on_connect(s, ag, store) -> None:
         res2 = s.create_event(m, default_cal)
         if res2.get("ok"):
             enriched = res2["meeting"]
-            for k in ("reminder_id", "remindAt"):
+            for k in ("reminder_id", "remindAt", "meetingId"):   # its own id too: the same appointment
                 if k in m:
                     enriched[k] = m[k]
             kept.append(enriched)

@@ -193,7 +193,7 @@ def test_a_read_is_bounded_and_says_how_many_there_are(agenda):
 def test_the_schema_hands_the_worker_the_STRUCTURE(agenda):
     """What he asked for literally: «puede perfectamente ver la estructura de los datos»."""
     sch = rows.schema("agenda")["meetings"]
-    assert sch["id"] == "title" and sch["count"] == 4 and sch["mirror"] == "google"
+    assert sch["id"] == "meetingId" and sch["count"] == 4 and sch["mirror"] == "google"
     assert {"title", "date", "startTime"} <= set(sch["fields"])
     assert set(sch["ops"]) == {"list", "put", "patch", "delete"}
 

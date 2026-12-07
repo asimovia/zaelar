@@ -131,7 +131,10 @@ def _tasks_by_window(k: int, since_ms: int, until_ms: int) -> list[dict]:
 
 def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0, until_ms: int = 0,
            embed_budget_ms: float | None = None, line_chars: int = 280, lane_chars: int = 2400,
-           lexical_only: bool = False, score_with: str = "") -> dict:
+           lexical_only: bool = False, score_with: str = "", who: str = "", on: str = "") -> dict:
+    if str(who or "").strip() or str(on or "").strip():   # his entries by the people in them and the days they fall on
+        from . import relations
+        return relations.read(who=str(who or ""), on=str(on or ""), k=max(k, 20))
     where = where if where in (OWN, MEMORY, TASKS, CONVERSATION, MESSAGES) else ALL
     how = {"lexical_only": lexical_only, "score_with": score_with}      # a narrow text scores what a wide query found
     mine = where in (OWN, ALL)
