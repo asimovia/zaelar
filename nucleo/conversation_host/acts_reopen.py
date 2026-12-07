@@ -33,7 +33,7 @@ def _reopen(args: dict) -> ToolResult:
     v = task_recall.voice_turn(query, query)
     if v.get("show"):
         canvas.apply("show", v["show"], src=f"recall:{v['show']}")
-        ended = _ended(str(v["show"]).removeprefix("results::"))      # how it ended: the row's own words (N9, N17)
+        ended = _ended(str(v.get("id") or ""))                       # how it ended: the row's own words (N9, N17)
         return ToolResult("ok", {"shown": v.get("title") or v["show"], "rebuilt": bool(v.get("rebuilt")),
                                  **({"ended": ended} if ended else {}), "note": SHOWN})
     if v.get("ask"):
@@ -46,7 +46,7 @@ def _ended(uid: str) -> str:
     else its outcome — so a find answers «how did it end» from the row, never from the model's guess (INI-083 N17)."""
     from nucleo.circuit import ledger
     from nucleo.workers.spoken_delivery import told
-    return told(uid) or str((ledger.store().task_get(uid) or {}).get("outcome") or "")
+    return "" if not uid else told(uid) or str((ledger.store().task_get(uid) or {}).get("outcome") or "")
 
 
 def _reopen_it(row: dict, words: str) -> ToolResult:

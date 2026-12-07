@@ -139,4 +139,4 @@ def test_its_sentence_is_the_one_source_of_the_rows_result_its_ending_and_its_li
     monkeypatch.setattr(sd, "LIVE", True)
     monkeypatch.setattr(sd, "_composed", no_model)
     assert asyncio.run(sd.line("a widget", rec.result_summary, row=uid)) == rec.result_summary
-    assert told in open_block._installed({"id": uid})
+    assert told in open_block.did(ledger.store().task_get(uid) or {"id": uid}), "OPEN's ended line says it, whatever its state"
