@@ -97,6 +97,8 @@ def load(cases: list[str] | None = None, langs: list[str] | None = None, today: 
         for t in c["turns"]:
             if t.get("ask"):
                 t["_want"] = expected(c["_seed"], t["ask"])
+                if t.get("count_said") and t["count_said"][0] != str(len(t["_want"])):
+                    raise ValueError(f"{c['id']}: count_said {t['count_said'][0]} is not the seed's {len(t['_want'])}")
                 t["_others"] = sorted(keys - set(t["_want"]))
     return out
 
@@ -123,12 +125,12 @@ def recall_ok(ask: dict, got: list[dict], called: set) -> bool:
 
 def answer_ok(t: dict, said: list[dict]) -> bool:
     """By identity against the seed: the keys of the meetings that answer it are in the answer (unless
-    `keys_required: false`), no other key of the seed is, `count` wants their number; then `answer_has` (every group
-    has one alternative) and `answer_lacks`."""
+    `keys_required: false`), no other key of the seed is, `count_said` wants their number in a form the case spells;
+    then `answer_has` (every group has one alternative) and `answer_lacks`."""
     text = _fold(" ".join(str(a.get("reply") or "") for a in said))
     want = t.get("_want") or []
-    if t.get("count"):
-        if str(len(want)) not in re.findall(r"\d+", text):
+    if t.get("count_said"):                      # the case spells the count's forms; the seed fixed the number
+        if not any(re.search(rf"(?<!\w){re.escape(_fold(f))}(?!\w)", text) for f in t["count_said"]):
             return False
     elif t.get("keys_required", True) and not all(_fold(k) in text for k in want):
         return False

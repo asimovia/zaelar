@@ -81,6 +81,8 @@ def test_a_who_on_thought_is_judged_by_its_recall_and_by_identity_against_the_se
     assert len(t["T13k"]["_want"]) == 25
     assert j("T13k", rc(who="Leo"), "Tienes 25 sesiones de fisio con Leo.")["pass"]
     assert not j("T13k", rc(who="Leo"), "Mostrando 20 sesiones con Leo.")["pass"]               # the cut, not the count
+    assert j("T13k", rc(who="Leo"), "Veinticinco sesiones de fisio con Leo.")["pass"]           # its spoken form
+    assert not j("T13k", rc(who="Leo"), "Tienes 125 sesiones con Leo.")["pass"]                 # a number, not a digit
 
 
 def test_a_thought_with_nothing_to_answer_may_close_silent():
