@@ -26,6 +26,7 @@ FROZEN_FIRST = {
     "🎯 spec: nace con la petición", "✅ spec: cumplida", "❌ spec: sin cumplir todavía",
     "❌ spec: SIN cumplir tras el plazo — se le dice al modelo", "🫥 spec: no verificable — la app no lo declara",
     "🫥 spec: el encargo no acaba en nada que un widget pueda atestiguar",
+    "↩️ spec: retirada — el acto no corrió",   # INI-083 #653: a withdrawn end state is closed on the timeline
     "✅ arnés: objetivo conseguido", "🕰 arnés: objetivo caducado sin verificar",
     "🫥 arnés: objetivo NO verificable — la app no declara si está vacía",
     # «🎯 arnés: objetivo abierto» went with the old turn, the only one that opened a goal (INI-078 L1);
