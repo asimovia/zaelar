@@ -152,7 +152,8 @@ the goal, and size is only its symptom:
   recommendations for navigability, not limits to fight.
 - **Size ceilings are an alarm, not a goal.** The ratchets (7.22 per package and total, the function and widget
   size tests) exist to make growth VISIBLE. When a real new mechanism makes a package grow, raise its ceiling to
-  the measured number with the cause written beside it; nobody trims comments or golfs code to save a handful of
+  the measured number with the cause written beside it, through `_raise(pkg, n)` — one line that raises the total
+  by the same n (`moved_from=` for code moved between packages; a bare package `+=` is counted and may only fall); nobody trims comments or golfs code to save a handful of
   lines. What the alarm asks for is a structural answer when a file or package grows by a lot: split it into a
   folder of cohesive files, delete what the new mechanism superseded, and never pile unrelated code into the
   nearest large file. **A size ceiling is a guide, never a gate on a correct fix:** offset what costs nothing
