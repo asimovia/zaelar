@@ -2432,3 +2432,5 @@ _TOTAL_MAX += 2    # INI-083 main red, measured: a decision retiring a criterion
 _TOTAL_MAX += 31   # INI-083 N10-rest/N17, measured: `reopen_task` reopens by #n through `numbered`, a find says it only showed (`acts_reopen.py`, split from `acts_tasks` at its 300-line ceiling)
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 17   # INI-083 N10-rest/N17, measured: same
 
+_TOTAL_MAX += 5   # INI-083 N16, measured: his proven yes counts on any yes/no question (`decides`, `options`), never when the manager reads a change in it (`reads`)
+_PACKAGE_CEILINGS["nucleo/request"] += 4   # INI-083 N16, measured: same
