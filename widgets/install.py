@@ -214,6 +214,7 @@ def install(folder: str, shots: str = "", checked: dict | None = None, checked_r
     slices = max([r.get("slice") or 0 for r in criteria] or [0])
     return {"ok": True, "widget": wid, "revision": installed_revision(wid), "previous_kept": kept,
             "criteria_met": sum(r["status"] == acceptance.MET for r in criteria),
+            "criteria": {str(r["id"]): r["status"] for r in criteria if r.get("id")},      # what this cut measured
             "slices_installed": f"{acceptance.installable(criteria)}/{slices}",
             "unchecked": report["unchecked"], "report": check.lines(report),
             **({"note": "the widget it replaced named no criterion by id: what it met was not compared this once"}

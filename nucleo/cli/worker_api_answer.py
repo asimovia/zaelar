@@ -43,7 +43,7 @@ def _declined(uid: str, retained: dict) -> None:
         from nucleo.circuit import ledger
         inner = (retained.get("payload") or {}) if isinstance(retained.get("payload"), dict) else {}
         ledger.store().artifact_put(uid, DECLINED_SLOT, {"action": str(inner.get("action") or retained.get("action")),
-                                                         "at": time.time()})
+                                                         "writes": str(inner.get("writes") or ""), "at": time.time()})
         from voice.observer import emit
         emit("task", "🙅 he said no to the act — its goal is withdrawn, never retried", text=uid, role="system",
              extra={"cat": "circuit", "task_id": uid, "action": str(retained.get("action") or "")})

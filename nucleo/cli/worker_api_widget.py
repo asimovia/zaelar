@@ -143,6 +143,7 @@ async def run(rec, payload: dict) -> dict:
     if fresh and access.asks(folder):            # checked green just now: NOW he is asked, for this revision
         from nucleo.cli.worker_policy import _confirm_question
         from nucleo.request import consent_ask
+        payload = {**payload, "writes": RECEIPT_SLOT}  # the receipt this act writes: his no withdraws THAT end (N11)
         _row, corr = consent_ask.ask_consent("", "widget_build", payload, _confirm_question("widget_build", payload, rec),
                                              rec=rec)
         return {"ok": True, "status": "pending", "corr_id": corr}
@@ -153,6 +154,6 @@ async def run(rec, payload: dict) -> dict:
     from nucleo.circuit import ledger
     from nucleo.workers import reports
     ledger.store().artifact_put(str(getattr(rec, "uid", "") or ""), RECEIPT_SLOT, {
-        "widget": res["widget"], "revision": res["revision"], "at": time.time()})
+        "widget": res["widget"], "revision": res["revision"], "criteria": res.get("criteria") or {}, "at": time.time()})
     reports.session_progress(getattr(rec, "task_id", ""), note=f"installed widget {res['widget']} ({res['revision']})")
     return {"ok": True, "result": res}
