@@ -42,20 +42,27 @@ def _purpose(text: str, cap: int = _PURPOSE_CAP) -> str:
 purpose = _purpose   # the public name another domain reads a card's mission by (V2-860 T3.3)
 
 
+#: how a key declared `day` (`field_types.DAY`) is offered: the form its door takes, written as DAYS writes it, so the
+#: model's FIRST call carries it (a bare date or words is refused `day_form` and costs a second call)
+_DAY_FORM = "=<code YYYY-MM-DD>"
+
+
 def _payload_keys(acts: dict) -> str:
     """The declared payload KEYS of each offered action — `criteria: changes·excluded` — for the card his words name or
     that a turn writes on (V2-838, V2-879). A key the model never saw is a field it never fills: the row named the act
     only (`set`) and the model filled it in its own vocabulary — `{"minutes": 10}` on a timer that reads `seconds`.
     Keys, never values or prose: the declared field is the mechanism. An internal op, a row verb and work (named,
     never filled, by the manager: C16) are not listed. Asked per card, so an idle turn pays nothing."""
-    from . import actions as wactions
+    from . import actions as wactions, field_types
     out = []
     for name, spec in acts.items():
         spec = spec if isinstance(spec, dict) else {}
         pay = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
         if pay and spec.get("internal") is not True and spec.get("row_verb") is not True \
                 and wactions.direct(spec, name, acts):
-            out.append(f"{name}: {'·'.join(pay)}")
+            day = {k for k, t in (spec.get("types") or {}).items() if t == field_types.DAY} \
+                if isinstance(spec.get("types"), dict) else set()   # a field the act declares `day`: in its form (H7)
+            out.append(f"{name}: {'·'.join(k + _DAY_FORM if k in day else k for k in pay)}")
     return " ; ".join(out)
 
 

@@ -20,3 +20,12 @@ def test_every_direct_action_lists_its_keys_and_an_internal_one_none():
     acts = {"seen": {"payload": {"x": 1}, "internal": True}, "play": {"direct": True, "payload": {"q": "…", "at": 0}},
             "add": {"direct": True, "payload": {"title": "…", "when": "…"}}}
     assert brief._payload_keys(acts) == "play: q·at ; add: title·when"
+
+
+def test_a_field_declared_day_is_offered_in_its_form():
+    """A key the act declares `day` (`types`) is offered with the form its door takes, as DAYS writes it, so the
+    model's first call carries it (INI-083 H7 cost: a bare date was refused `day_form` and called again). Any widget:
+    read from the declaration, never from a key's name. Disarm: offering the bare key → red."""
+    acts = {"book": {"direct": True, "payload": {"title": "…", "on": "…", "note": "…"},
+                     "types": {"on": "day", "note": "bool"}}}
+    assert brief._payload_keys(acts) == "book: title·on=<code YYYY-MM-DD>·note"

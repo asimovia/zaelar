@@ -8109,7 +8109,7 @@ DOMAINS: list[dict] = [
                                   "never reads a ruled-out name as a subject; a rule from an earlier session reaches a new search "
                                   "that starts clean, and the sheet on screen meets it when written; an app ON SCREEN shows the "
                                   "turn the payload keys of its direct actions, so the composing model sees `criteria.excluded` "
-                                  "(«evita Flexicar» ES cars, «never show me Airbnb» EN flats; search-buy-used-car ES)",
+                                  "(«evita Flexicar» ES cars, «never show me Airbnb» EN flats; search-buy-used-car ES); a key the act declares `day` is offered in its form (`date=<code YYYY-MM-DD>`, read from `types`), so the first dated call carries it (INI-083 H7 cost); disarmed (the bare key) → red",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_card_on_screen_shows_its_payload_fields.py"]},
         {"id": "12.836", "title": "A link to another page is another item: two ads with one title and price are two cars (the "
                                   "browser landed 0 rows, «the same product»), the same ad walked again is one row, a model code "
