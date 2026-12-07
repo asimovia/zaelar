@@ -1,5 +1,5 @@
 {
-  "circuit": {"gave_up": "No he podido dejarlo terminado.", "retry_question": "¿Lo intento otra vez, con alguna pista tuya?", "receipt_met": "Está instalado: se cumple {met} de {of} de lo que se pidió.", "receipt_unmet": "Está instalado, pero solo se cumple {met} de {of} de lo que se pidió. Aún falta:"},
+  "circuit": {"gave_up": "No he podido dejarlo terminado.", "retry_question": "¿Lo intento otra vez, con alguna pista tuya?"},
  "_comment": "What the agent SAYS and the vocabulary its detectors READ, in Spanish. One field of i18n/langspec.py's LangSpec per key (the dataclass documents each one). English is the manifest: a generated language is a translation of en/voice.json.",
  "whisper_prompt": "Conversación natural en español.",
  "reply_directive": "Responde SIEMPRE en español (castellano), en frases habladas cortas y naturales, sin markdown ni emojis.",
@@ -42,6 +42,9 @@
  "answer_yes": "Sí",
  "answer_no": "No",
  "errand_relayed_next": "Se lo paso a {what}: lo comprueba primero y te cuento lo que encuentre antes de dar ningún paso.",
+ "widget_installed": "Está instalado.",
+ "widget_installed_met": "Está instalado: se cumple {met} de {of} de lo que se pidió.",
+ "widget_installed_unmet": "Está instalado, pero solo se cumple {met} de {of} de lo que se pidió. Aún falta:",
  "widget_build_confirm": "Si no te he entendido mal, me pides que te CONSTRUYA un widget nuevo («{what}»). Tarda unos minutos y se queda en tu catálogo. ¿Lo hago?",
  "widget_change_confirm": "Si no te he entendido mal, me pides que MODIFIQUE un widget tuyo y deje una versión nueva («{what}»). ¿Lo hago?",
  "errand_unaddressed_confirm": "No me ha quedado claro que me lo pidieras a mí. ¿Me pongo con esto: «{what}»?",

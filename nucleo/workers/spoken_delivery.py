@@ -57,6 +57,7 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
     if receipt:          # INI-083 N9: what its door recorded rules the facts AND the tone, with the end it rules
         verdict = str(receipt.get("verdict") or verdict)
     outcome = _circuit.outcome_line(verdict, ok)
+    facts = {k: v for k, v in ((receipt or {}).get("facts") or {}).items() if k != "say"}   # `say`: its door's sentence
     rules = _circuit.voice_rules_line()
     # Demo pass 62, T1: «johnny, plan a five day trip…» was delivered as «Johnny, the three trip plans…» — the
     # errand opens with the ASSISTANT's name, and the composer took it for the person's.
@@ -80,7 +81,7 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
              + names + (f"\n{rules}" if rules else ""))},
         {"role": "user", "content": f"Errand: {(goal or '').strip()}\n\n" + (
             f"What its door recorded (the facts to name; where the report below contradicts it, this wins):\n"
-            f"{receipt.get('facts')}\n\nWorker's report, as context:\n{summary}" if receipt
+            f"{facts}\n\nWorker's report, as context:\n{summary}" if receipt
             else f"Worker's report:\n{summary}")},
     ]
 
@@ -161,19 +162,22 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
         return ""
     receipt = receipt_of(row)
     # without the model (off, or late) a receipt still rules: its end's outcome sentence, never the clipped report
-    fallback = _told(receipt) if receipt else clipped(summary)
+    fallback = (_told(receipt) if receipt else "") or clipped(summary)
     if not LIVE:
         return fallback
     return await _composed(_messages(goal, summary, ok, verdict, receipt), fallback, timeout)
 
 
 def _told(receipt: dict) -> str:
-    """A receipt said without the model: its end's outcome, in the agent's language, with what is left by its text."""
+    """A receipt said without the model: the sentence its door named for this end (`tell.say`, a key of that door's
+    own), formatted with its facts, then what is left by its text; "" when the door named none."""
     from i18n.langs import words
     facts = receipt.get("facts") or {}
     met = receipt.get("verdict") == "met"
-    line = str(words("circuit.receipt_met" if met else "circuit.receipt_unmet") or "").format(
-        met=facts.get("met", "?"), of=facts.get("of", "?"))
+    key = str((facts.get("say") or {}).get("met" if met else "unmet") or "")
+    line = str(words(key) or "").format(met=facts.get("met", ""), of=facts.get("of", "")) if key else ""
+    if not line:
+        return ""
     left = [x for x in facts.get("left") or [] if x]
     return f"{line} {'; '.join(left[:3])}".strip() if left and not met else line
 

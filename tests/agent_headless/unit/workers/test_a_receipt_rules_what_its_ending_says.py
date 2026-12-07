@@ -5,9 +5,11 @@ Measured: a build row whose installed cut left a criterion unmet was told from t
 Now the door that writes the receipt also writes what is TELLABLE (`tell`: met N of M and the declared text of each
 criterion left, never an id or a hash), and `spoken_delivery.line(..., row=)` builds on it (`receipt_of`): its end
 gives the outcome sentence, its `tell` the facts; the report follows as context and loses on a contradiction. Without
-the model (off, or late) a receipt is still said by its end, never the clipped report. No receipt of this end: the
-verdict and the report as before. Varied: ES and EN; unmet and met receipts; a receipt older than its end; none.
-Disarm: `receipt_of` returning {} → the report and the handed verdict speak again.
+the model (off, or late) a receipt is still said by its end, in the sentence its DOOR named for that end (`tell.say`,
+a key of the door's own; R4), never the clipped report; with no criterion measured it says it is installed, never
+«0 of 0». No receipt of this end: the verdict and the report as before. Varied: ES and EN; unmet and met receipts;
+no criterion; a door that names no sentence; a receipt older than its end; none.
+Disarms: `receipt_of` returning {} → the report and the handed verdict speak again; `say` ignored → no line.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ import pytest
 from nucleo import circuit
 from nucleo.circuit import ledger, spec
 from nucleo.workers import spoken_delivery as sd
-from widgets import acceptance
+from widgets import acceptance, install
 
 WID = "w-expenses"
 LEFT = "the totals show five months"
@@ -31,10 +33,11 @@ def row(monkeypatch):
 
     def put(uid: str, criteria: dict | None, at: float = 2000.0) -> str:
         if criteria is not None:
-            left = [LEFT for v in criteria.values() if v != "met"]
-            ledger.store().artifact_put(uid, acceptance.RECEIPT, {
+            measured = [{"id": k, "status": v, "criterion": LEFT if v != "met" else "it counts"}
+                        for k, v in criteria.items()]
+            ledger.store().artifact_put(uid, acceptance.RECEIPT, {        # what the install door tells, as it writes it
                 "widget": WID, "revision": "0e1f9a", "criteria": criteria, "at": at,
-                "tell": {"met": sum(v == "met" for v in criteria.values()), "of": len(criteria), "left": left}})
+                "tell": install.tellable(measured)})
         return uid
     return put
 
@@ -73,3 +76,16 @@ def test_without_a_receipt_of_this_end_the_verdict_and_the_report_speak(row, cri
     assert sd.receipt_of(uid) == {}
     msgs = sd._messages("a widget", "Installed it.", True, "unverifiable", sd.receipt_of(uid))
     assert "unverified" in msgs[0]["content"] and "Installed it." in msgs[1]["content"]
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_its_door_names_its_sentence_and_no_criterion_is_never_0_of_0(row, monkeypatch, lang):
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(sd, "LIVE", False)
+    said = asyncio.run(sd.line("a widget", "Done.", row=row(f"n9-5{lang}", {})))
+    assert said and "0" not in said and said == sd._told(sd.receipt_of(f"n9-5{lang}")), said
+    uid = row(f"n9-6{lang}", {"counts-ok": "met"})
+    got = ledger.store().artifact_get(uid, acceptance.RECEIPT)
+    got["tell"].pop("say")                                       # a door that named no sentence: the report is said
+    ledger.store().artifact_put(uid, acceptance.RECEIPT, got)
+    assert asyncio.run(sd.line("a widget", "Done, it works.", row=uid)) == sd.clipped("Done, it works.")

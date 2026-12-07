@@ -165,6 +165,17 @@ def _switch(staged: str, wid: str, own: bool = False) -> bool:
     return kept
 
 
+def tellable(criteria: list[dict]) -> dict:
+    """What this door's receipt says to HIM (INI-083 N9 R4): met N of M and the declared text of each criterion left —
+    never an id or a hash — and `say`, the key of ITS sentence for each end, which the voice only formats. With no
+    criterion measured it says it is installed, never «0 of 0»."""
+    met = sum(r["status"] == acceptance.MET for r in criteria)
+    keys = ({"met": "widget_installed_met", "unmet": "widget_installed_unmet"} if criteria
+            else {"met": "widget_installed", "unmet": "widget_installed"})
+    return {"say": keys, "met": met, "of": len(criteria),
+            "left": [str(r.get("criterion") or "") for r in criteria if r["status"] != acceptance.MET]}
+
+
 def _tell_the_screens(wid: str) -> None:
     """One `widget/installed` event with the revision now in the catalog: a screen drops what it cached of the widget
     (its catalog entry, its `widget.js` module) and repaints it if it is open. Never raises: it is installed."""
@@ -215,8 +226,7 @@ def install(folder: str, shots: str = "", checked: dict | None = None, checked_r
     return {"ok": True, "widget": wid, "revision": installed_revision(wid), "previous_kept": kept,
             "criteria_met": sum(r["status"] == acceptance.MET for r in criteria),
             "criteria": {str(r["id"]): r["status"] for r in criteria if r.get("id")},      # what this cut measured
-            "tell": {"met": sum(r["status"] == acceptance.MET for r in criteria), "of": len(criteria),   # for HIM:
-                     "left": [str(r.get("criterion") or "") for r in criteria if r["status"] != acceptance.MET]},  # no ids
+            "tell": tellable(criteria),
             "slices_installed": f"{acceptance.installable(criteria)}/{slices}",
             "unchecked": report["unchecked"], "report": check.lines(report),
             **({"note": "the widget it replaced named no criterion by id: what it met was not compared this once"}

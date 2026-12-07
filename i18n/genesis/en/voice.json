@@ -1,5 +1,5 @@
 {
-  "circuit": {"gave_up": "I couldn't get it finished.", "retry_question": "Shall I try again, with a hint from you?", "receipt_met": "It is installed: {met} of {of} of what it was asked is met.", "receipt_unmet": "It is installed, but only {met} of {of} of what it was asked is met. Still missing:"},
+  "circuit": {"gave_up": "I couldn't get it finished.", "retry_question": "Shall I try again, with a hint from you?"},
  "_comment": "What the agent SAYS and the vocabulary its detectors READ, in English. One field of i18n/langspec.py's LangSpec per key (the dataclass documents each one). English is the manifest: a generated language is a translation of en/voice.json.",
  "whisper_prompt": "Natural conversation in English.",
  "reply_directive": "Always reply in English, in short natural spoken sentences, no markdown, no emojis.",
@@ -42,6 +42,9 @@
  "answer_yes": "Yes",
  "answer_no": "No",
  "errand_relayed_next": "I've passed that on to {what} — it checks that first, and I'll tell you what it finds before anything else happens.",
+ "widget_installed": "It is installed.",
+ "widget_installed_met": "It is installed: {met} of {of} of what it was asked is met.",
+ "widget_installed_unmet": "It is installed, but only {met} of {of} of what it was asked is met. Still missing:",
  "widget_build_confirm": "If I've got this right, you're asking me to BUILD you a new widget («{what}»). It takes a few minutes and it stays in your catalogue. Shall I?",
  "widget_change_confirm": "If I've got this right, you're asking me to CHANGE one of your widgets and leave a new version of it («{what}»). Shall I?",
  "errand_unaddressed_confirm": "I wasn't sure that was meant for me. Shall I start on this: «{what}»?",
