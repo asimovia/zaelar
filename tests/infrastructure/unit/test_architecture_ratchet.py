@@ -2473,3 +2473,4 @@ _TOTAL_MAX += 36   # measured
 # and the check child's use of them now count against a `widgets` ceiling main tightened since; measured.
 _PACKAGE_CEILINGS["widgets"] += 413
 _TOTAL_MAX += 10   # measured after the rebase
+_PACKAGE_CEILINGS["nucleo/cli"] += 3   # INI-083 F2-EN, measured: the requirements writer answers what a central impossible requirement owes (`owes`), and `check` reads the same `unfit`

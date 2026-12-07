@@ -226,8 +226,11 @@ his is spent before a later part refuses (INI-083 N3-rest). Only his yes to a qu
 - **CRIT-K68 · A draft's `requirements.json` is judged in its shape by ONE validator, wherever it is read.**
  `acceptance.shape` is used by its writer verb (`widget requirements`, which says a bad shape at once and writes
  nothing) and by every verb that reads the file (`check`, `install`): a file in another shape is refused at the next
- verb, naming the verb that writes it in its own. A hand-written file in the right shape is fine; no stamp. — since
- 2026-12-07 (INI-083 N15) · nodes 4.749 · `widgets/acceptance.py`, `nucleo/cli/worker_api_widget.py`,
+ verb, naming the verb that writes it in its own. A hand-written file in the right shape is fine; no stamp. What it
+ OWES is said at the same door: each central requirement impossible today with no question of this row deciding it
+ (`acceptance.undecided`) comes back with the writer's answer (`owes: ask --decides <id>`), before anything is built,
+ and `check` refuses with the same `acceptance.unfit` that `install` reads (INI-083 F2-EN). — since 2026-12-07
+ (INI-083 N15, F2-EN) · nodes 4.749 · `widgets/acceptance.py`, `nucleo/cli/worker_api_widget.py`,
  `nucleo/cli/widget_build.py`.
 - **CRIT-K69 · A requirement cites what the row took; its origin, not its label, makes it central.** Each requirement
  says `by: said <id>` (the words that started the row, `request`; an answer the door took as a change; an answer to a
