@@ -11,6 +11,13 @@ thread kept deleting. Told to a worker, «timed out» is an act it runs again wh
 Varied: the same act twice, the same act with another payload, an act that ends late, one that never ends.
 Disarms: the token by future again (`id(fut)`) → the repetition runs twice (red); `_card_act` returning the pool's cut
 → red.
+
+Limits:
+(a) only a repetition AFTER the pool's 8 s cut is covered: two calls inside the first 8 s are not joined here;
+(b) the same act with the same arguments while it runs is ONE act: the second caller gets the first one's result,
+    even when it meant to run it again;
+(c) the tiny window where an end is collected between `still_running` and the wait is not covered;
+(d) arguments that do not serialise to JSON give an unstable identity, so their repetition is not recognised.
 """
 from __future__ import annotations
 
