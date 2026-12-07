@@ -2429,6 +2429,7 @@ _TOTAL_MAX += 40   # INI-083 N6-b, measured: the above, and a requirement's orig
 _TOTAL_MAX += 42   # INI-083 N9 + R1-R3, measured: where the row holds the receipt its end declares, the spoken ending is built on it (`spoken_delivery.receipt_of`, `_told` without the model), its callers pass the row, and the install door writes what is tellable (`tell`)
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N9 R1, measured: the install receipt carries its door's `tell`
 _TOTAL_MAX += 16   # INI-083 N9 R4+R5, measured: the install door names the sentence its receipt is told in (`install.tellable`: `say`), the voice only formats it; unmet with none is said unmet
+_TOTAL_MAX += 30   # INI-083 N13, measured: an address is its place and its city (`access.parts`, declared by its owner; `his_data` adds the place as a value that names nobody alone)
 _TOTAL_MAX += 2    # INI-083 main red, measured: a decision retiring a criterion of the widget he has is its own citation (`acceptance.unfit` reads the installed criteria)
 _TOTAL_MAX += 31   # INI-083 N10-rest/N17, measured: `reopen_task` reopens by #n through `numbered`, a find says it only showed (`acts_reopen.py`, split from `acts_tasks` at its 300-line ceiling)
 _TOTAL_MAX += 1    # INI-084 D1, measured: `recall(who=, on=)` refreshes the record lanes it reads (an entry saved a moment ago is read), and a sandbox reset keeps a piece's record entries

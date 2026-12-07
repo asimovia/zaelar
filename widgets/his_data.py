@@ -8,8 +8,13 @@ the draft's words. A key that fails on a STORED value fails closed: that value c
 pass that cannot finish inside its budget says so, and the door refuses: what it did not compare is never taken as
 clean.
 
-What it does not cover: a lone value of a field that does not identify on its own (a full name with no other datum of
-that person — the check's sentinel rows catch a widget that shows a copy); values of ONE field that each name nobody
+A field its owner declares as carrying another field of the row (`parts`: an address carries its row's city) adds
+its rest as a value of its own (the place): alone it names nobody, with the city — or any other field of the row — it
+is his record by the two-field rule (`_record`), so «plaza Mayor de Cercedilla» is his «Plaza Mayor, Cercedilla»; the
+whole stored spelling still identifies alone (INI-083 N13).
+
+What it does not cover: a place alone («plaza de olavide» with no city); an abbreviation of it («Pl. Mayor»); a
+lone value of a field that does not identify on its own (a full name with no other datum of that person — the check's sentinel rows catch a widget that shows a copy); values of ONE field that each name nobody
 alone (two short service numbers, two aliases, a list of cities), which name nobody together either (INI-083 A4); and
 a keyed value written with more padding than a run is asked about: the owner's key is asked about runs of whole words
 up to `n + n//2 + 4` characters, `n` the longest stored value it keys («6 0 0 1 1 2 2 3 3» is longer than that for «600112233»).
@@ -94,6 +99,7 @@ def his_records(budget_s: float | None = None) -> tuple[list[dict], bool]:
                 continue
             names = access.identifying(cspec)
             alone = {f: owner_key(holder, k) for f, k in names.items()}
+            carried = access.parts(cspec)
             for r in _rows.select(holder, coll, None):
                 if time.monotonic() - t0 > budget_s:
                     return out, True
@@ -109,9 +115,23 @@ def his_records(budget_s: float | None = None) -> tuple[list[dict], bool]:
                         if (t := fold(v)):
                             vals[t] = vals.get(t, False) or bool(key)
                             field_of.setdefault(t, set()).add(f)
+                for f, g in carried.items():                # its part: the value without the row's field it carries
+                    for v, c in ((v, c) for v in _leaves(r, f.split(".")) for c in _leaves(r, g.split("."))):
+                        if rest := _without(fold(v), fold(c)):
+                            vals.setdefault(rest, False)
+                            field_of.setdefault(rest, set()).add(f"{f}-{g}")
                 if vals:
                     out.append({"holder": holder, "values": vals, "fields": field_of, "keys": keys})
     return out, False
+
+
+def _without(v: str, part: str) -> str:
+    """`v` without its whole-word `part` (both in text form), "" when it does not carry it or nothing is left."""
+    t, p = v.split(" "), part.split(" ")
+    for i in range(len(t) - len(p) + 1) if part else ():
+        if t[i:i + len(p)] == p:
+            return " ".join(t[:i] + t[i + len(p):])
+    return ""
 
 
 def _draft_texts(folder: str):

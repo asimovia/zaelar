@@ -72,7 +72,8 @@ def his(monkeypatch):
     store = {"contacts": [], "groups": [{"groupId": "g1", "name": "font family"}, {"groupId": "g2", "name": "Close Friends"}]}
     spec = {"contacts": {"id": "contactId", "label": "name",
                          "his": ["name", "aliases", "address", "city", "phones.value"],
-                         "identifying": {"address": "keys.address_key", "phones.value": "keys.phone_key"}},
+                         "identifying": {"address": "keys.address_key", "phones.value": "keys.phone_key"},
+                         "parts": {"address": "city"}},
             "groups": {"id": "groupId", "label": "name"}}
     monkeypatch.setattr(access, "holders", lambda: {"contactos"})
     monkeypatch.setattr("widgets.rows.declared", lambda wid: spec if wid == "contactos" else {})
@@ -286,3 +287,30 @@ def test_a_key_that_fails_on_a_stored_value_counts_that_value_alone(tmp_path, hi
     his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": "5D"})
     assert his_data.copied(_widget(tmp_path, _COPY % "grid 5D", []))[0].startswith("data.py:")
     assert his_data.copied(_widget(tmp_path / "other", _COPY % "grid 7B", []))[0] == ""
+
+
+@pytest.mark.parametrize("stored, city, written, alone", [
+    ("Plaza Mayor, Cercedilla", "Cercedilla", "plaza Mayor de Cercedilla", "la plaza Mayor"),
+    ("12 Elm Street, Springfield", "Springfield", "12 elm street in Springfield", "12 Elm Street"),
+])
+def test_an_address_is_its_place_and_its_city_and_together_they_are_his(tmp_path, his, monkeypatch, stored, city,
+                                                                         written, alone):
+    """INI-083 N13 (pass 4): «plaza Mayor de Cercedilla», his «Plaza Mayor, Cercedilla» as he dictated it, installed —
+    the owner's key is the whole stored spelling. Its owner declares that an address carries its row's city
+    (`parts`); the rest, the place, is a value of his that names nobody alone, and with the city it is his record by
+    the two-field rule. The whole spelling still identifies alone; the place alone and the city alone are no record
+    (declared limits: the place alone, abbreviations). Disarm: `parts` not read → the place is no value → red."""
+    from widgets.contactos import keys
+    monkeypatch.setattr(keys, "_cities", lambda: {keys.model.norm(city)})
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": stored, "city": city})
+    assert his_data.copied(_widget(tmp_path / "both", _COPY % written, []))[0], "the place and its city are his record"
+    assert his_data.copied(_widget(tmp_path / "whole", _COPY % stored, []))[0], "the whole spelling identifies alone"
+    assert his_data.copied(_widget(tmp_path / "place", _COPY % alone, []))[0] == "", "the place alone names nobody"
+    assert his_data.copied(_widget(tmp_path / "city", _COPY % f"weather in {city}", []))[0] == ""
+
+
+def test_the_contacts_owner_declares_that_an_address_carries_its_city():
+    import json as _json
+    from pathlib import Path
+    spec = _json.loads(Path("widgets/contactos/manifest.json").read_text(encoding="utf-8"))["collections"]["contacts"]
+    assert access.parts(spec) == {"address": "city"} and {"address", "city"} <= set(access.his_fields(spec))
