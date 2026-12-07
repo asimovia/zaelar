@@ -13,7 +13,10 @@ its rest as a value of its own (the place): alone it names nobody, with the city
 is his record by the two-field rule (`_record`), so «plaza Mayor de Cercedilla» is his «Plaza Mayor, Cercedilla»; the
 whole stored spelling still identifies alone (INI-083 N13).
 
-What it does not cover: a place alone («plaza de olavide» with no city); an abbreviation of it («Pl. Mayor»); a
+What it does not cover: a place alone («plaza de olavide» with no city); an abbreviation of it («Pl. Mayor»); an
+address that names its city twice («Calle Madrid 5, Madrid»: the FIRST one is taken out, so the place kept is
+«calle 5 madrid»); an address that carries more than its city («Plaza Mayor, Cercedilla (Madrid)»: the place kept
+is «plaza mayor madrid», which «plaza Mayor de Cercedilla» does not carry); a
 lone value of a field that does not identify on its own (a full name with no other datum of that person — the check's sentinel rows catch a widget that shows a copy); values of ONE field that each name nobody
 alone (two short service numbers, two aliases, a list of cities), which name nobody together either (INI-083 A4); and
 a keyed value written with more padding than a run is asked about: the owner's key is asked about runs of whole words

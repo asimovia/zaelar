@@ -314,3 +314,16 @@ def test_the_contacts_owner_declares_that_an_address_carries_its_city():
     from pathlib import Path
     spec = _json.loads(Path("widgets/contactos/manifest.json").read_text(encoding="utf-8"))["collections"]["contacts"]
     assert access.parts(spec) == {"address": "city"} and {"address", "city"} <= set(access.his_fields(spec))
+
+
+def test_the_declared_limits_of_a_place_hold_as_written(tmp_path, his, monkeypatch):
+    """#629 R1: the limits are written, so they are measured: a city named twice loses its FIRST occurrence; an
+    address that carries more than its city keeps that more in its place."""
+    from widgets.contactos import keys
+    monkeypatch.setattr(keys, "_cities", lambda: {"madrid", "cercedilla"})
+    his["contacts"] += [{"contactId": "c1", "name": "Nora Ruiz", "address": "Calle Madrid 5, Madrid", "city": "Madrid"},
+                        {"contactId": "c2", "name": "Lola Vega", "address": "Plaza Mayor, Cercedilla (Madrid)",
+                         "city": "Cercedilla"}]
+    places = {v for r in his_data.his_records()[0] for v, f in r["fields"].items() if "address-city" in f}
+    assert places == {"calle 5 madrid", "plaza mayor madrid"}, places
+    assert his_data.copied(_widget(tmp_path, _COPY % "plaza Mayor de Cercedilla", []))[0] == "", "a declared limit"
