@@ -116,8 +116,8 @@ def resolve(name: str) -> dict:
     if (got := _by_account(str(name or ""))) is not None:
         return got
     got = who.find(str(name or ""))
-    people = [p for p in got.get("people") or [] if isinstance(p.get("contact"), dict)]
-    names = [str(p["contact"].get("name") or "") for p in people]
+    people = [one for one in got.get("people") or [] if isinstance(one.get("contact"), dict)]
+    names = [str(one["contact"].get("name") or "") for one in people]
     if got.get("confidence") == "one" and people:
         c = people[0]
         return {"verdict": "one", "ids": [str(c["contact"].get("id") or "")], "names": names[:1],
