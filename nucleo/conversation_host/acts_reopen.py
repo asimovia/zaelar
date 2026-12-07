@@ -28,7 +28,8 @@ def _reopen(args: dict) -> ToolResult:
         if row.get("state") not in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
             return ToolResult("failed", {"reason": "still_open", "task": f"#{row['num']}", "state": row.get("state")})
         return _reopen_it(row, routing.said() or which)
-    query = str(args.get("query") or "").strip()
+    if not (query := str(args.get("query") or "").strip()):       # one of the two, always: no find runs on nothing
+        return ToolResult("failed", {"reason": "task_or_query", "needs": ["task", "query"]})
     v = task_recall.voice_turn(query, query)
     if v.get("show"):
         canvas.apply("show", v["show"], src=f"recall:{v['show']}")

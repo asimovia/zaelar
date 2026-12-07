@@ -352,10 +352,12 @@
     "type": "object",
     "properties": {
      "task": {
-      "type": "string"
+      "type": "string",
+      "description": "its #number — one of task or query is required"
      },
      "query": {
-      "type": "string"
+      "type": "string",
+      "description": "what it was about — one of task or query is required"
      }
     }
    }
