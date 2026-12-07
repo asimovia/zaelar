@@ -130,10 +130,10 @@ def test_a_widget_that_declares_its_hosts_calls_no_other(catalog):
         outcome.call(f"{WID}:api.example.org", "get", lambda: made.append(1))
         with pytest.raises(budget.Over, match="does not declare"):
             outcome.call(f"{WID}:evil.example.org", "get", lambda: made.append(1))
-    _widget(catalog, None)                                 # made before this door: not held to a list it never wrote
-    with budget.running(WID, 5):
+    _widget(catalog, None)                                 # made for him with no `uses`: no network (INI-083 N8)
+    with budget.running(WID, 5), pytest.raises(budget.Over, match="does not declare"):
         outcome.call(f"{WID}:anything.example.org", "get", lambda: made.append(1))
-    assert len(made) == 2
+    assert len(made) == 1
 
 
 @pytest.mark.parametrize("lang, said", [("en", "your contacts"), ("es", "tus contactos")])
@@ -149,7 +149,9 @@ def test_an_install_that_would_read_his_data_asks_him_first(catalog, tmp_path, m
     question = worker_policy._confirm_question("widget_build", install, row)
     assert WID in question and said in question and "api.example.org" in question
     assert worker_policy.classify_act("widget_build", {"verb": "check", "folder": draft}, row) == worker_policy.ALLOW
-    _widget(catalog, ["contacts.read"])                    # installed and already reading them: not asked again
+    _widget(catalog, ["contacts.read"])                    # reading them, but his yes never named this host (N8/N19)
+    assert worker_policy.classify_act("widget_build", install, row) == worker_policy.CONFIRM
+    _widget(catalog, ["contacts.read", "net:api.example.org"])   # installed reading them, to that host: not asked again
     assert worker_policy.classify_act("widget_build", install, row) == worker_policy.ALLOW
     plain = _widget(tmp_path / "other" / "widget", ["net:api.example.org"])
     assert worker_policy.classify_act("widget_build", {"verb": "install", "folder": plain}, row) == worker_policy.ALLOW

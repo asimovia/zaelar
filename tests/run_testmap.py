@@ -2841,6 +2841,11 @@ DOMAINS: list[dict] = [
                                  "central by origin, a said id must be one the row took, and all it took is cited",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_requirement_cites_what_the_row_took.py"]},
+        {"id": "4.755", "title": "What of his a widget reaches leaves only to the hosts his one yes named (INI-083 N8): every "
+                                 "sensor of his device is his; installing asks on a new read of his and on a host his yes "
+                                 "did not name; no `uses` has network only for a widget that came with the engine (its folder)",
+            "ch": UNIT,
+            "paths": ["tests/browser/unit/widgets/test_his_data_leaves_only_to_hosts_his_yes_named.py"]},
         # INI-083 N14 (while a row waited on his answer, task_say handed it anything: «¿cómo va?» became his answer).
         {"id": "4.746", "title": "Words to a row that waits on his answer reach it only by the manager's ONE verdict "
                                  "(answers · changes) or as one of its declared answers; neither, or in doubt, its "

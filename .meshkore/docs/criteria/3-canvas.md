@@ -240,3 +240,16 @@ so they bind no citation (the general form, for later: the delivery door records
 `taken` reads them). — since
  2026-12-07 (INI-083 N6-b) · nodes 4.750 · `widgets/acceptance.py`, `nucleo/circuit/asker.py`,
  `nucleo/cli/worker_api_answer.py`, `i18n/genesis/*/voice.json`.
+- **CRIT-K70 · What of his a widget reaches leaves only to the hosts his one yes named.** His data and every sensor
+ of his device (`device.<sensor>`, whichever) are his (`access.his`). Installing asks when the draft reaches something
+ of his the installed widget did not, and when a widget that reaches something of his calls a host his earlier yes did
+ not name; the one question names both, and nothing more is asked while it runs. A host outside `uses` is refused at
+ the one door (`fetch`, `host_allowed`); a manifest with no `uses` has network only when the widget came with the engine,
+ by its folder (`paths.is_repo_source`), never its name. The question covers only what leaves through that server door
+(`access`): the app's page has no network policy, so what `widget.js` sends from the screen, or a widget's code that
+calls the network around the door, is not covered. Plan (C3, after the release): a generated widget's screen renders in
+a sandboxed iframe whose content policy is built from its declared hosts. Known limits: a widget that stored his data
+can add a host in a version that no longer declares the read, and no question is asked (the question follows what the
+draft reaches, not what it already stored); the question when the hosts grow names all its hosts, not which one is
+new. — since 2026-12-07 (INI-083 N8) · nodes
+ 4.755 · `widgets/access.py`, `i18n/genesis/*/voice.json`.

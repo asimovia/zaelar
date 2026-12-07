@@ -193,7 +193,7 @@
  "worker_confirm_widget": "The background task wants to do «{action}» on «{widget}», and it can't be undone. Is that OK?",
  "worker_confirm_generic": "The background task wants to run «{action}». Is that OK?",
  "worker_confirm_widget_uses": "The widget «{widget}» would read {what}{calls}. Shall I install it?",
- "widget_uses": {"contacts": "your contacts", "agenda": "your agenda", "messages": "your messages", "memory": "what you have told me", "and": " and ", "calls": ", and it connects to {hosts}"},
+ "widget_uses": {"device": "what your device senses", "contacts": "your contacts", "agenda": "your agenda", "messages": "your messages", "memory": "what you have told me", "and": " and ", "calls": ", and it connects to {hosts}"},
  "worker_confirm_on_behalf": "The background task wants to do «{action}» with «{who}» on your behalf, and you didn't ask me for that. Shall I?",
  "worker_binding_shown": "I take «{word}» to be «{name}».",
  "worker_confirm_tainted": "The background task read text written by others (the web or messages) and now wants to do «{action}» toward «{target}». Shall I?",

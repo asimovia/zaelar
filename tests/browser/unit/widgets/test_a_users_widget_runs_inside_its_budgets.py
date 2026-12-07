@@ -50,7 +50,7 @@ def user_widget(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "widgets" / "_data"))
     folder = tmp_path / "widgets" / WID
     folder.mkdir(parents=True)
-    (folder / "manifest.json").write_text(json.dumps({"id": WID, "title": "Budget zz"}), encoding="utf-8")
+    (folder / "manifest.json").write_text(json.dumps({"id": WID, "title": "Budget zz", "uses": ["net:api.example.org", "net:other.example.org"]}), encoding="utf-8")
     (folder / "data.py").write_text(_DATA, encoding="utf-8")
     (folder / "__init__.py").write_text("", encoding="utf-8")
     runtime.invalidate()
