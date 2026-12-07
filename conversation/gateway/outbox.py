@@ -30,7 +30,7 @@ OPS = "effect_ops"          # (trigger, operation) → its effect: a repeat is o
 
 def _shown(args: dict) -> dict:
     """An act's arguments as its event carries them: each bounded, as a read's are."""
-    return {k: str(v)[:200] for k, v in (args or {}).items() if k != "on"}
+    return {k: str(v)[:200] for k, v in (args or {}).items()}   # already its own (`A.own_args`)
 
 
 @dataclass(frozen=True)
@@ -124,14 +124,14 @@ class Gateway:
         an act that leaves is refused (`held`) — and every act while the run's acts are held, with the hold's reason
         (`PERSON_SPEAKING`, `ASKED_WHICH`). The model's `on` is telemetry, never authority."""
         spec = self.specs().get(call.name)
-        hint = call.args.get("on")
+        hint = A.hint(spec, call.args)
         if spec is None:
             reason = "unknown_tool"
         elif spec.effect_class is None:
             reason = "undeclared"
         elif spec.effect_class is EffectClass.READ:
             self._note("read", ctx, tool=call.name, effect_class=str(spec.effect_class), model_on=hint,
-                       args={k: str(v)[:200] for k, v in call.args.items() if k != "on"})   # what was read, bounded
+                       args={k: str(v)[:200] for k, v in A.own_args(spec, call.args).items()})   # what was read, bounded
             self._flush()
             return Read()
         elif held:
@@ -153,7 +153,7 @@ class Gateway:
             self._note("refused", ctx, tool=call.name, reason="not_an_effect")
             self._flush()
             return Refused("not_an_effect")
-        args = {k: v for k, v in call.args.items() if k != "on"}
+        args = A.own_args(spec, call.args)
         return self._decide(lambda b: self._effect(b, ctx, call.name, args))
 
     def _refuse(self, ctx, tool: str, reason: str, **kw) -> Refused:

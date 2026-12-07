@@ -98,7 +98,7 @@ def test_a_loose_match_is_deduced_and_an_ambiguous_one_ties_nobody(book):
     assert [x["by"] for x in loose["lines"]] == ["deduced"] and "by deduced" in loose["text"], loose
     ambiguous = memory.recall(who="Sam")
     assert not ambiguous["lines"] and set(ambiguous["candidates"]) == {"Sam Ortiz", "Sam Reyes"}, ambiguous
-    assert memory.recall(who="Sam Ortiz")["unresolved"] == 1          # said, with its count, never tied to both
+    assert memory.recall(on=WED)["unresolved"] == 1                   # said on the answer it is in, never tied to both
     assert not memory.recall(who="Sam Ortiz")["lines"]
 
 
@@ -190,20 +190,29 @@ def test_a_day_it_cannot_read_is_said_never_read_as_any_day(book, on):
     assert not got["lines"] and "not a day" in got["text"], got
 
 
-def test_someone_with_three_hundred_appointments_has_her_latest_found_and_any_cut_said(book):
-    """R1: a person's entries were cut to the oldest before the day was read, so her latest day said «nothing»."""
+def test_someone_with_three_hundred_appointments_is_read_from_today_and_any_cut_said(book):
+    """R1: a person's entries were cut to the oldest before the day was read, so her latest day said «nothing». With no
+    day, her entries are read from today on, nearest first, and the cut says where the rest fall — a day eleven days
+    ahead was hidden behind the newest twenty and read as «nothing that day» (INI-084 T13m)."""
+    from datetime import date, timedelta
     add(book, name="Vera Holm")
-    days = [f"{2026 + i // 336}-{(i // 28) % 12 + 1:02d}-{i % 28 + 1:02d}" for i in range(300)]
+    today = date.today()
+    days = [(today + timedelta(days=i - 100)).isoformat() for i in range(300)]
     _agenda(*({"title": f"Session {i}", "date": d, "startTime": "10:00", "attendees": ["Vera Holm"]}
               for i, d in enumerate(days)))
     got = memory.recall(who="Vera Holm", on=days[-1])
     assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Session 299"], got["text"][-300:]
     anyday = memory.recall(who="Vera Holm")
-    assert anyday["lines"][0]["day"] == days[-1] and "of 300 entries" in anyday["text"], anyday["text"][-300:]
-    assert (anyday["shown"], anyday["total"]) == (len(anyday["lines"]), 300)      # the count as a datum (O3)
+    shown = [x["day"] for x in anyday["lines"]]
+    assert shown[0] == today.isoformat() and shown == sorted(shown), shown[:3]           # nearest first, none past
+    assert (anyday["shown"], anyday["total"]) == (len(shown), 200)                       # the count as a datum (O3)
+    assert f"the other {200 - len(shown)} fall after {shown[-1]}" in anyday["text"]      # where the rest falls…
+    assert "100 more fall before today" in anyday["text"], anyday["text"][-300:]          # …and the past, by on=
+    assert anyday["text"].startswith("(his entries with Vera Holm")                      # whose its lines are
     from nucleo.conversation_host import tools_read
     data = tools_read._recall({"query": "", "who": "Vera Holm"}).data
-    assert data["total"] == 300 and data["shown"] == len(data["lines"])               # …and what the model reads
+    assert data["total"] == 200 and data["shown"] == len(data["lines"])               # …and what the model reads:
+    assert data["with"] == "Vera Holm" and data["before"] == 100                        # whose, and the past left out
 
 
 @pytest.mark.parametrize("title", ["Firma del contrato", "Contract signing"])
@@ -215,3 +224,13 @@ def test_an_appointment_saved_a_moment_ago_is_read_by_who_and_on(book, title):
     store.save("agenda", {"meetings": [{"title": title, "date": TUE, "startTime": "12:00", "attendees": ["Odile Lund"]}]})
     assert [x["text"].split(" · ")[0] for x in memory.recall(who="Odile", on=TUE)["lines"]] == [title]
     assert [x["text"].split(" · ")[0] for x in memory.recall(on=TUE)["lines"]] == [title]
+
+
+def test_an_entry_with_her_and_no_day_is_read_last_never_dropped(book):
+    """A row with her and no day has no `starts`: the from-today bound must not drop it uncounted (#636 R1)."""
+    add(book, name="Iris Vale")
+    _agenda({"title": "Call Iris", "date": "", "startTime": "", "attendees": ["Iris Vale"]},
+            {"title": "Review with Iris", "date": TUE, "startTime": "10:00", "attendees": ["Iris Vale"]})
+    got = memory.recall(who="Iris Vale")
+    assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Review with Iris", "Call Iris"], got["text"]
+    assert not got.get("before"), got
