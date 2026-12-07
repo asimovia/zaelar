@@ -98,6 +98,16 @@ def test_a_tool_that_declares_on_receives_it_and_no_hint_is_read_from_it(store, 
     assert authority.hint(k.gw.specs()["w_flat"], {"on": "x"}) == "x"
 
 
+def test_the_real_recall_declares_on_so_its_day_reaches_it():
+    """The host's own recall spec carries `on` in its schema: were it renamed or dropped, the gateway would read it as
+    the model's hint again and the day would silently stop reaching memory."""
+    from conversation.gateway import authority
+    from nucleo.conversation_host import tools_read
+    [spec] = [s for s in tools_read.ReadTools().catalog() if s.name == "recall"]
+    assert "on" in spec.schema["properties"], spec.schema
+    assert authority.own_args(spec, {"query": "", "who": "w1", "on": "2027-03-09"})["on"] == "2027-03-09"
+
+
 def test_a_control_nobody_handles_is_refused_when_accepted(store):
     h = Harness(store)
     for i, op in enumerate((ControlOp.CONFIRM, ControlOp.DECLINE, ControlOp.DELEGATE, ControlOp.CANCEL_TASK)):

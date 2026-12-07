@@ -109,7 +109,11 @@ def _rows(where: str, params: tuple, limit: int) -> list[dict]:
 
 def read(who: str = "", on: str = "", k: int = 20) -> dict:
     """His entries with `who` among their people and/or on the days of `on` (YYYY-MM-DD or A..B), each record kind
-    refreshed first like any record lane's read; twice, so an entry whose people the first round wrote is placed."""
+    refreshed first like any record lane's read; twice, so an entry whose people the first round wrote is placed.
+
+    A person with no day reads from today on, nearest first, plus her entries with no day at the end; what falls
+    before today is only COUNTED (`before`, «N more fall before today»). The limit: a question about her past that
+    names no day gets what is to come and that count, and needs a second call with `on=`."""
     for kind in _rk.kinds() * 2:
         _rk.fresh(_rk.LANE_PREFIX + kind)
     days, out = _days(on), {"lines": [], "covers": covers(), "candidates": [], "unresolved": 0, "unchecked": 0}
@@ -126,7 +130,8 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
     ahead = bool(who.strip()) and not days
     if ahead:                                        # a person and no day: from today on, nearest first (the past is on=)
         t0 = min(sp[0] for sp in (_iv.day_span(_time.strftime("%Y-%m-%d"), c) for c in _iv.CLOCKS) if sp)
-        bound, bp = " AND (m.ends > ? OR COALESCE(json_extract(m.meta,'$.series'),0) = 1)", (t0,)
+        bound = " AND (m.ends > ? OR m.starts IS NULL OR COALESCE(json_extract(m.meta,'$.series'),0) = 1)"
+        bp = (t0,)                                   # an entry with no day is hers too: shown last, never dropped
     if who.strip():
         fn = _hooks.get("who")
         got = fn(who) if fn else {"verdict": "none"}
@@ -150,7 +155,7 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
     else:
         return _text(out, who, on)
     cap = (4 if who.strip() else 20) * k + SERIES_MAX
-    rows = _rows(f"{vouch} AS vouch FROM {src} ORDER BY m.starts{'' if days or ahead else ' DESC'}", params, cap + 1)
+    rows = _rows(f"{vouch} AS vouch FROM {src} ORDER BY m.starts IS NULL, m.starts{'' if days or ahead else ' DESC'}", params, cap + 1)
     if len(rows) > cap:                              # a cut is said with its count, never read as «nothing more»
         out["cut"] = (cap, _db.get_db().query_one(f"SELECT COUNT(DISTINCT m.id) AS n FROM {src}", params)["n"])
         rows = rows[:cap]

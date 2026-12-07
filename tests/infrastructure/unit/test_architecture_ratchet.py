@@ -2520,3 +2520,7 @@ _PACKAGE_CEILINGS["memory"] += 3
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
 _TOTAL_MAX += 63   # the same step's total (the who read from today, the gateway's hint ownership, the agenda read's
                    # verdicts), measured after the rebase on main 8c8abc362, whose slack is gone
+# #636 R1: an entry with her and no day is read last in a who read, never dropped uncounted; the limit of a past
+# question with no day written in `relations.read`.
+_PACKAGE_CEILINGS["memory"] += 5
+_TOTAL_MAX += 5    # measured

@@ -224,3 +224,13 @@ def test_an_appointment_saved_a_moment_ago_is_read_by_who_and_on(book, title):
     store.save("agenda", {"meetings": [{"title": title, "date": TUE, "startTime": "12:00", "attendees": ["Odile Lund"]}]})
     assert [x["text"].split(" · ")[0] for x in memory.recall(who="Odile", on=TUE)["lines"]] == [title]
     assert [x["text"].split(" · ")[0] for x in memory.recall(on=TUE)["lines"]] == [title]
+
+
+def test_an_entry_with_her_and_no_day_is_read_last_never_dropped(book):
+    """A row with her and no day has no `starts`: the from-today bound must not drop it uncounted (#636 R1)."""
+    add(book, name="Iris Vale")
+    _agenda({"title": "Call Iris", "date": "", "startTime": "", "attendees": ["Iris Vale"]},
+            {"title": "Review with Iris", "date": TUE, "startTime": "10:00", "attendees": ["Iris Vale"]})
+    got = memory.recall(who="Iris Vale")
+    assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Review with Iris", "Call Iris"], got["text"]
+    assert not got.get("before"), got
