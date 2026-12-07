@@ -2502,6 +2502,12 @@ _TOTAL_MAX += 28
 _PACKAGE_CEILINGS["nucleo/acts"] += 2
 _TOTAL_MAX += 3
 
+# INI-083 #573 — a question shown out of band is told: the out-of-turn door notes a question it shows as the mouth notes
+# its own (`proactive._told` → `asked_last.ours`), so his bare yes or no in words answers it, not only its button.
+_PACKAGE_CEILINGS["voice"] += 16
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 13   # measured
+_TOTAL_MAX += 4   # #578 restacked on #573 over today's main (2026-12-07), measured
 # INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
 # (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
 _TOTAL_MAX += 5   # measured
