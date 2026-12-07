@@ -10,7 +10,7 @@ and the model was told the act failed when it was done. Two classes, both fixed 
 Real act through the real door (`widgets.dispatch_tag` → `server_api._dispatch` → the agenda), real spec, real
 `circuit.confirm`. Varied: a meeting with an hour, a task, a reminder; refused by the calendar check (`day_mismatch`).
 Disarms: `card_call` without `coerce` → the read-back is not `met` at once → red; no withdraw at the refusal → an
-open spec stays → red.
+open spec stays → red; the spec born before the dry door → a refused call is born one → red.
 """
 from __future__ import annotations
 
@@ -70,10 +70,25 @@ def test_an_accepted_coded_day_is_read_back_met_within_ms(door, action, payload)
     assert time.monotonic() - t0 < 1.0, "the receipt never waits out the clock over an act that landed"
 
 
-def test_a_refused_day_leaves_no_end_state_owed(door):
-    res, entry, _ = _act("add_meeting", {"title": "w_Correr", "date": WRONG, "startTime": "09:00"})
-    assert res.get("error") == "day_mismatch", res
-    assert not spec.open_specs(), "a call the door refused owes nothing: no later receipt waits on it"
+@pytest.mark.parametrize("date", [WRONG, DAY.isoformat()], ids=["day_mismatch", "day_form"])
+def test_a_refused_day_is_never_born_an_end_state(door, monkeypatch, date):
+    from voice import observer
+    seen: list = []
+    monkeypatch.setattr(observer, "emit", lambda kind, label="", **k: seen.append((kind, label)))
+    res, entry, _ = _act("add_meeting", {"title": "w_Correr", "date": date, "startTime": "09:00"})
+    assert res.get("error") in ("day_mismatch", "day_form"), res
+    assert entry is None and not spec.open_specs(), "a call the door refused owes nothing: no later receipt waits on it"
+    assert not [x for x in seen if x[0] == "spec"], f"no end state is born for it, so none looks open forever: {seen}"
+
+
+def test_an_end_state_withdrawn_after_its_birth_is_closed_on_the_timeline(door, monkeypatch):
+    from voice import observer
+    seen: list = []
+    monkeypatch.setattr(observer, "emit", lambda kind, label="", **k: seen.append((kind, label)))
+    e = spec.open({"widget": "agenda", "collection": "meetings"})
+    spec.withdraw(e)
+    spec.withdraw(e)
+    assert [lb for k, lb in seen if k == "spec"] == ["🎯 spec: nace con la petición", "↩️ spec: retirada — el acto no corrió"]
 
 
 def test_after_a_refusal_the_corrected_call_is_read_back_at_once(door):

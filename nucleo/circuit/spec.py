@@ -300,7 +300,10 @@ def asserting(row: str, verdict: str, *, tell: bool = False) -> dict | None:
 
 
 def withdraw(e: dict) -> None:
-    """An entry whose act did not run because its door ASKED (V2-851): nothing is owed until he answers."""
+    """An entry whose act did not run (its door refused or ASKED, V2-851): nothing is owed — said once, so the
+    timeline never shows it open forever."""
+    if any(x is e for x in _OPEN):
+        _emit("↩️ spec: retirada — el acto no corrió", e)
     _OPEN[:] = [x for x in _OPEN if x is not e]
 
 
