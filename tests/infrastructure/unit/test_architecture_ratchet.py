@@ -2490,3 +2490,7 @@ _TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main
 _TOTAL_MAX += 5   # measured
 _TOTAL_MAX += 2   # INI-083 H5 minor: the landing is read off the id field (`child._ids(value, field)`)
 _TOTAL_MAX += 2   # INI-083 #589, measured on main 2026-12-07 (its slack is gone): the check's ref proof (`static._refs`, `child`)
+# INI-083 #589 restacked on #579 over today's main (2026-12-07): main tightened `widgets`; the check's ref proof
+# (`widgets/check/static._refs`, `widgets/check/child._open_ref_lands_on_a_row`, `widgets/refs.py`) counts against it.
+_PACKAGE_CEILINGS["widgets"] += 57   # measured
+_TOTAL_MAX += 43   # measured
