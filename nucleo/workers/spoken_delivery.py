@@ -31,12 +31,31 @@ def _language() -> str:
         return ""
 
 
-def _messages(goal: str, summary: str, ok: bool, verdict: str = "") -> list[dict]:
+def receipt_of(row: str) -> dict:
+    """The receipt row `row`'s end declares, written after that end was born, with the end it rules — or {}: then
+    the verdict and the worker's report are what is said (INI-083 N9)."""
+    try:
+        from nucleo.circuit import ledger, spec
+        dw = (spec.of_task(row) or {}).get("done_when") if row else None
+        slot = str((dw or {}).get(spec.RECEIPT) or "") if isinstance(dw, dict) else ""
+        got = ledger.store().artifact_get(row, slot) if slot else None
+        if not isinstance(got, dict) or spec.receipt_owed(row, dw):
+            return {}
+        end = spec.by_receipt(row, dw)
+        return {"verdict": end[0] if end else "met", "facts": {k: v for k, v in got.items() if k != "at"}}
+    except Exception as e:  # noqa: BLE001 — unread: told as before
+        logger.debug(f"spoken_delivery: receipt of {row} unread — {e!r}")
+        return {}
+
+
+def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dict | None = None) -> list[dict]:
     lang = _language()
     in_lang = f"Say it in {lang}." if lang else "Say it in the language of the request."
     # V2-776 L3 — the outcome sentence is the CIRCUIT's verdict, never the worker's `ok`: «done» only over met,
     # «done, unverified» over an end state nobody could read, «what is missing» over a gave-up ending.
     from nucleo import circuit as _circuit
+    if receipt:          # INI-083 N9: what its door recorded rules the facts AND the tone, with the end it rules
+        verdict = str(receipt.get("verdict") or verdict)
     outcome = _circuit.outcome_line(verdict, ok)
     rules = _circuit.voice_rules_line()
     # Demo pass 62, T1: «johnny, plan a five day trip…» was delivered as «Johnny, the three trip plans…» — the
@@ -59,7 +78,9 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "") -> list[dict
              "Name the outcome with its one or two most useful facts (the pick and its price, the date, the "
              "place). No markdown, no lists, no headings, no links, no symbols to read out."
              + names + (f"\n{rules}" if rules else ""))},
-        {"role": "user", "content": f"Errand: {(goal or '').strip()}\n\nWorker's report:\n{summary}"},
+        {"role": "user", "content": f"Errand: {(goal or '').strip()}\n\n" + (
+            f"What its door recorded (the facts to name; the worker's report does not override it):\n"
+            f"{receipt.get('facts')}" if receipt else f"Worker's report:\n{summary}")},
     ]
 
 
@@ -130,14 +151,16 @@ async def _composed(messages: list[dict], fallback: str, timeout: float) -> str:
     return fallback
 
 
-async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:
+async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", row: str = "",
+               timeout: float = _TIMEOUT_S) -> str:
     """The spoken line for a FINISHED errand — composed in the agent's language, or `clipped(summary)`. Only an
-    ending is said through here: it carries the errand and the circuit's verdict."""
+    ending is said through here: it carries the errand and the circuit's verdict — or, when its row `row` holds the
+    receipt its end declares, that receipt, which rules the facts and the tone (INI-083 N9)."""
     if not (summary or "").strip():
         return ""
     if not LIVE:
         return clipped(summary)
-    return await _composed(_messages(goal, summary, ok, verdict), clipped(summary), timeout)
+    return await _composed(_messages(goal, summary, ok, verdict, receipt_of(row)), clipped(summary), timeout)
 
 
 async def matter(text: str, *, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:

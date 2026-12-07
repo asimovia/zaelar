@@ -314,3 +314,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
  the drafts' TTL; any other end → none held. A check past `CHECKED_KEPT_S` is re-checked, never rebuilt; within it,
  the reopened row installs on the SAME kept check (same folder, same revision). — since
  2026-12-07 (INI-083 N12) · nodes 4.748 · `nucleo/dispatch/confirm.py`, `nucleo/cli/worker_api_widget.py`.
+- **CRIT-T21 · A receipt rules what its ending says.** Where the row holds the receipt its end declares, written after
+ that end was born, the spoken ending is built on it: its end (met, or unmet with what is left) gives the outcome
+ sentence and its fields are the facts to name; the worker's report and the verdict it was handed do not override it.
+ With no receipt of this end, the verdict and the report are said as before. — since 2026-12-07 (INI-083 N9) · nodes
+ 4.747 · `nucleo/workers/spoken_delivery.py`, `nucleo/workers/session_finish.py`, `nucleo/circuit/__init__.py`.

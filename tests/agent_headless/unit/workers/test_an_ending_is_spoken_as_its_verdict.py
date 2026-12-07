@@ -36,7 +36,7 @@ def test_the_delivery_hands_the_verdict_to_the_mouth(monkeypatch):
     from nucleo.workers.session import SessionRecord
     seen: dict = {}
 
-    async def _line(goal, summary, *, ok=True, verdict="", timeout=0):
+    async def _line(goal, summary, *, ok=True, verdict="", row="", timeout=0):
         seen.update(goal=goal, ok=ok, verdict=verdict)
         return "said"
 
