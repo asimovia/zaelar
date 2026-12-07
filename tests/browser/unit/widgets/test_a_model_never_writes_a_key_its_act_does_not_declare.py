@@ -72,3 +72,16 @@ def test_what_the_engine_stamps_is_not_the_models():
 def test_an_instances_q_is_stamped_after_the_check(ran):
     got = asyncio.run(server_api.brain_action("results::9f3a1c-1", "progress", {"state": "searching"}))
     assert got == {"ok": True} and ran and ran[0][2].get("q") == "9f3a1c-1", (got, ran)
+
+
+def test_his_held_tap_keeps_what_the_funnel_took_from_him_and_a_workers_call_does_not(monkeypatch):
+    """R1 (Advisor on #658): his tap kept for later runs through `would_refuse` at its time, under `his_hand`; a key the
+    funnel accepted undeclared from his screen is his there, as `screen_key` already reads it. Disarm seen red: the
+    `_HIS_HAND` line out of `model_keys` → 1 red."""
+    from widgets import field_types, hooks
+    monkeypatch.setattr(hooks, "call", lambda *a, **k: None)      # the widget's own dry reading is not this rule
+    tap = {"text": "w_hola", "messageId": "w_m1", "files": ["w_a.pdf"], "zz_screen": "1"}   # its funnel takes it
+    with field_types.his_hand():
+        assert contract.would_refuse("mensajeria", "draft", tap) is None
+    got = contract.would_refuse("mensajeria", "draft", tap)
+    assert got and got.get("error") == contract.FIELD_UNKNOWN, got

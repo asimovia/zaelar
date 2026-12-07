@@ -499,6 +499,9 @@ def model_keys(widget_id: str, action: str, payload: dict | None) -> dict | None
     """The refusal for a MODEL's call that names a field its act does not declare, on any act — or None. Silent: the
     detail lists what the act takes and the caller calls again; nothing is said to him. A widget's own screen never
     passes here (`guard` keeps the funnel's scope). Never raises; an unread declaration proceeds."""
+    from . import field_types
+    if field_types._HIS_HAND.get():      # the call his hand wrote (`his_hand`): what the funnel took from him is his
+        return None
     wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
     try:
         got = undeclared(wid, act, _spec_strict(wid, act), payload, MODEL_FIELD_SCOPE)
