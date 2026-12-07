@@ -793,6 +793,13 @@
         "list"
       ]
     },
+    "sends": {
+      "key": "outbox",
+      "id": "ref",
+      "record": {"kind": "send", "by": "record", "lasts": true,
+                 "time": {"clock": "instant", "start": "at"},
+                 "people": {"field": ["contactId", "reached"], "of": "contact", "edge": "to", "ids": true}}
+    },
     "outbox": {
       "id": "ref",
       "label": "name",

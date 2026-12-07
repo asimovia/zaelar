@@ -165,7 +165,7 @@ def test_an_entry_hangs_no_concept_of_its_own(book):
     assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0
 
 
-def test_v16_drops_the_concept_edges_an_entry_got_before_and_keeps_them_for_a_rollback(book):
+def test_v16_drops_the_concept_edges_an_entry_got_before_and_what_it_once_kept_is_gone(book):
     add(book, name="Lucía Prado")
     records.sync()
     db = memdb.get_db()
@@ -173,14 +173,13 @@ def test_v16_drops_the_concept_edges_an_entry_got_before_and_keeps_them_for_a_ro
     hub = db.execute("INSERT INTO memories (level, kind, text, created, updated) VALUES ('long','concept','amigos',0,0)")
     hub = db.query_one("SELECT id FROM memories WHERE kind='concept'")["id"]
     db.execute("INSERT INTO edges (from_id, to_id, type) VALUES (?,?,'about'), (?,?,'about')", (person, hub, hub, person))
+    db.execute("CREATE TABLE edges_v16_about (from_id INTEGER, to_id INTEGER, type TEXT, weight REAL)")  # kept by v16
     db.execute("PRAGMA user_version=15")
     memdb.reset_db()
     db = memdb.get_db()
     assert db.query_one("PRAGMA user_version")[0] == 16
     assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0
-    assert db.query_one("SELECT COUNT(*) AS n FROM edges_v16_about")["n"] == 2          # kept, in the same transaction
-    db.execute(memdb.RESTORE_V16)                                                       # the written rollback
-    assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 2
+    assert not db.query_one("SELECT 1 FROM sqlite_master WHERE name='edges_v16_about'"), "step 1 is done: it goes"
 
 
 @pytest.mark.parametrize("on", ["el martes", "2027-02-30", "next tuesday"])
