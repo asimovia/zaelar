@@ -147,8 +147,8 @@ def _leave_gate(errand: str, prompt: str, agent: str) -> dict:
         return {"ok": True, "result": {"prompt": prompt}}
     from nucleo.cli import bridge
     tid, tok = bridge._tid_token()
-    return bridge._post("/api/worker/act", {"task_id": tid, "token": tok, "action": "mesh_serve",
-                                            "payload": {"errand": errand, "prompt": prompt, "agent": agent}}) or {}
+    return bridge.post("/api/worker/act", {"task_id": tid, "token": tok, "action": "mesh_serve",
+                                           "payload": {"errand": errand, "prompt": prompt, "agent": agent}}) or {}
 
 
 def _bridge_end_turn(res: dict) -> str:
