@@ -2507,3 +2507,4 @@ _TOTAL_MAX += 3
 _PACKAGE_CEILINGS["voice"] += 16
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _TOTAL_MAX += 13   # measured
+_TOTAL_MAX += 4   # #578 restacked on #573 over today's main (2026-12-07), measured
