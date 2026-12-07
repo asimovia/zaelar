@@ -181,9 +181,11 @@ def high_water() -> int:
 
 def forget_after(mark: int) -> int:
     """Invalidates every memory written after `mark` (`high_water`), soft (`valid=0`, forget doctrine). For a
-    disposable engine's reset between isolated cases only — what the earlier cases left must not answer the next one."""
+    disposable engine's reset between isolated cases only — what the earlier cases left must not answer the next one;
+    never a piece's record entry, the piece's row the reset leaves (no sync pass would write it again)."""
+    from ..record_kinds import not_entry_sql as keep
     db = _db.get_db()
-    ids = [r["id"] for r in db.query("SELECT id FROM memories WHERE valid=1 AND id > ?", (int(mark),))]
+    ids = [r["id"] for r in db.query(f"SELECT id FROM memories WHERE valid=1 AND id > ? AND {keep()}", (int(mark),))]
     if not ids:
         return 0
     ph = ",".join("?" * len(ids))

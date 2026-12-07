@@ -139,12 +139,11 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     for slot, e in todo:     # every line first, then their places: a person written in this pass is found
         ids[slot] = (have[slot]["id"] if slot in have and have[slot]["text"] == e["text"] else
                      memory.write_now(e["text"], kind=e["kind"], level="long", slot=slot, meta=e["meta"], by="door"))
-    for slot, e in todo:
-        if e["at"]:
-            memory.place_entry(int(ids[slot]), **e["at"])
+    # an entry whose people have no entry yet (another piece's, not synced) is placed again by a later pass: pending
+    waiting = sum(1 for slot, e in todo if e["at"] and memory.place_entry(int(ids[slot]), **e["at"]))
     pending = sum(1 for slot, e in want.items() if (have[slot]["text"] if slot in have else None) != e["text"]
                   or (e["at"] and have[slot]["sig"] != e["at"]["sig"])) - len(todo)
-    return {"written": len(todo), "removed": removed, "pending": max(0, pending)}
+    return {"written": len(todo), "removed": removed, "pending": max(0, pending) + waiting}
 
 
 def touched(widget: str) -> None:

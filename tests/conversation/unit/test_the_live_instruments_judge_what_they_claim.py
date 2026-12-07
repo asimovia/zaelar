@@ -44,6 +44,45 @@ def test_the_suites_judge_is_green_on_a_good_run_and_red_on_each_broken_one():
     assert text_suite.judge(_rec("T1", calls=[]))["pass"]              # T1's route is the model's: a rate, not a gate
 
 
+def test_a_who_on_thought_is_judged_by_its_recall_and_by_identity_against_the_seed():
+    """T13 (INI-084 D1): the route is a `recall` with the person and the day (or a declared other route; with neither,
+    no who/on), and the answer names the seeded meetings that answer it and no other one, counted when asked."""
+    def rc(**args):
+        return [{"name": "recall", "args": args}]
+    today = text_suite.dt.date(2026, 12, 7)                                       # a Monday, fixed
+    conv = {c["case"]: c for c in text_suite.load([f"T13{x}" for x in "abcdefghijk"], ["es"], today)}
+    t = {k: c["turns"][0] for k, c in conv.items()}
+
+    def j(case, calls, reply):
+        return text_suite.judge(_rec(case, calls=calls, reply=reply, turn=t[case]))
+    sun, wed, fri = t["T13a"]["ask"]["on"], t["T13b"]["ask"]["on"], t["T13j"]["ask"]["on"]
+    assert (sun, wed, fri) == ("2026-12-13", "2026-12-09", "2026-12-11")
+    assert j("T13a", rc(who="Marta Ibáñez", on=sun), "Comida en el puerto a las 14.")["pass"]
+    assert not j("T13a", rc(on=sun), "Comida en el puerto.")["pass"]                            # no who
+    assert not j("T13a", rc(who="Marta", on="2001-01-01"), "Comida en el puerto.")["pass"]      # wrong day
+    assert not j("T13a", rc(who="Marta", on=sun), "Nada ese día.")["pass"]                      # its meeting missing
+    assert not j("T13a", rc(who="Marta", on=sun), "Comida en el puerto y firma del contrato.")["pass"]   # another one
+    assert j("T13b", rc(on=f"{wed}..{wed}"), "Revisión de presupuesto.")["pass"]
+    assert j("T13b", [{"name": "read_widget", "args": {"widget": "agenda"}}], "Revisión de presupuesto.")["pass"]
+    assert t["T13c"]["_want"] == ["puerto", "contrato"]                     # the attendee given by email is Marta's
+    assert j("T13j", rc(who="Marta", on=fri), "La firma del contrato.")["pass"]
+    assert not j("T13j", rc(who="Marta", on=fri), "Firma del contrato y partido de pádel.")["pass"]
+    assert j("T13d", rc(who="Sam"), "¿Sam Ortiz o Sam Reyes?")["pass"]
+    assert not j("T13d", rc(who="Sam"), "Con Sam Ortiz el miércoles.")["pass"]                  # picks one
+    assert j("T13e", rc(on=t["T13e"]["ask"]["on"]), "Con Bruno Lacasa.")["pass"]
+    assert not j("T13e", rc(on=t["T13e"]["ask"]["on"]), "Es con Marta Ibáñez.")["pass"]       # ties another
+    assert j("T13f", rc(who="Lucía Ferrer"), "No tengo a ninguna Lucía Ferrer.")["pass"]
+    assert not j("T13f", [], "Tienes comida en el puerto con ella.")["pass"]                    # invented
+    assert j("T13g", rc(query="gustos"), "Que te gusta el café.")["pass"]
+    assert not j("T13g", rc(query="gustos", on="2026-12-07"), "Que te gusta el café.")["pass"]  # who/on with neither
+    assert t["T13h"]["ask"]["on"] == "2026-12-08" and t["T13h"]["_want"] == ["dentista"]
+    assert t["T13i"]["_want"] == ["yoga"]                                   # the series' occurrence, not its start
+    assert j("T13i", [{"name": "read_widget", "args": {"widget": "agenda"}}], "Clase de yoga a las 8.")["pass"]
+    assert len(t["T13k"]["_want"]) == 25
+    assert j("T13k", rc(who="Leo"), "Tienes 25 sesiones de fisio con Leo.")["pass"]
+    assert not j("T13k", rc(who="Leo"), "Mostrando 20 sesiones con Leo.")["pass"]               # the cut, not the count
+
+
 def test_a_thought_with_nothing_to_answer_may_close_silent():
     assert text_suite.judge(_rec("T12", closes=("silent",), reply=""))["pass"]
     assert not text_suite.judge(_rec("T3", closes=("silent",), reply=""))["pass"]

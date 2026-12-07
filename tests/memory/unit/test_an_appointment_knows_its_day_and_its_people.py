@@ -200,3 +200,14 @@ def test_someone_with_three_hundred_appointments_has_her_latest_found_and_any_cu
     assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Session 299"], got["text"][-300:]
     anyday = memory.recall(who="Vera Holm")
     assert anyday["lines"][0]["day"] == days[-1] and "of 300 entries" in anyday["text"], anyday["text"][-300:]
+
+
+@pytest.mark.parametrize("title", ["Firma del contrato", "Contract signing"])
+def test_an_appointment_saved_a_moment_ago_is_read_by_who_and_on(book, title):
+    """A who/on read runs the refresh the entries' writer set, like any read of a record lane: a meeting and a contact
+    saved now, with no pass of the sync in between, are read at once (not after the next REM or start)."""
+    _agenda()
+    add(book, name="Odile Lund")
+    store.save("agenda", {"meetings": [{"title": title, "date": TUE, "startTime": "12:00", "attendees": ["Odile Lund"]}]})
+    assert [x["text"].split(" · ")[0] for x in memory.recall(who="Odile", on=TUE)["lines"]] == [title]
+    assert [x["text"].split(" · ")[0] for x in memory.recall(on=TUE)["lines"]] == [title]
