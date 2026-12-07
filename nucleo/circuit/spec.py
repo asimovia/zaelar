@@ -742,7 +742,7 @@ def session_goal(tid, done_when: dict) -> str:
 RECEIPT = "receipt"
 
 
-from nucleo.circuit.spec_receipt import by_receipt, holds_draft, owed, receipt_owed  # noqa: E402,F401 — split by concern (INI-083 N11)
+from nucleo.circuit.spec_receipt import by_receipt, owed, receipt_owed, withdrawn  # noqa: E402,F401 — split by concern (INI-083 N11)
 
 
 def held_by_its_act(uid: str) -> bool:

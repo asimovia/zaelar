@@ -16,6 +16,8 @@ import asyncio
 import os
 import time
 
+from loguru import logger
+
 from widgets.acceptance import RECEIPT
 
 
@@ -40,7 +42,7 @@ RECEIPT_SLOT = RECEIPT
 
 #: The task artefact slot with the door's last check of a draft of this row: its revision and its report. Written by
 #: the engine when it checks; the worker never supplies it. His yes installs THAT revision with THAT report (INI-083 N3).
-CHECKED_SLOT = __import__("widgets.acceptance", fromlist=["x"]).CHECKED
+CHECKED_SLOT = "widget_checked"
 #: How long a kept check stands: past it the draft is checked again before his yes is spent (his data may have moved).
 CHECKED_KEPT_S = 3600.0
 
@@ -64,6 +66,33 @@ def _kept_check(rec, folder: str) -> dict:
     if not time.time() - float(got.get("at") or 0) < CHECKED_KEPT_S:
         return {}
     return dict(got) if got.get("revision") == install.revision(folder) else {}
+
+
+def holds_draft(row: dict) -> bool:
+    """Does ended row `row` still HOLD a checked draft — the one his next words about its widget go back to (INI-083
+    N12)? The draft's life is set by the row's end, never by a clock of its own; who retires it at each end:
+    - installed (its receipt written after the check) → none: the install door retired it;
+    - his no to the act that writes its receipt (`spec.withdrawn`) → discarded: the answer door retired it;
+    - unfinished (failed with its end unmet) → held while that end stays reopenable (`ended.UNFINISHED_KEPT_S`), then
+      it lapses with the end; its folder goes with the drafts' own TTL (`workdir`);
+    - any other end (stopped, cancelled, failed otherwise) → none.
+    A check older than `CHECKED_KEPT_S` is re-checked when used (`_kept_check`), never rebuilt."""
+    from nucleo.circuit import ledger, spec
+    from nucleo.workers import ended
+    uid = str(row.get("id") or "")
+    try:
+        got = ledger.store().artifact_get(uid, CHECKED_SLOT) if uid else None
+        if not isinstance(got, dict) or not os.path.isdir(str(got.get("folder") or "")):
+            return False
+        done = ledger.store().artifact_get(uid, RECEIPT_SLOT)
+        if isinstance(done, dict) and float(done.get("at") or 0) >= float(got.get("at") or 0):
+            return False
+        if spec.withdrawn(uid, (spec.of_task(uid) or {}).get("done_when")) or ended.archived_end(row) != ended.UNFINISHED:
+            return False
+        return time.time() - float(row.get("finished_at") or 0) < ended.UNFINISHED_KEPT_S
+    except Exception as e:  # noqa: BLE001 — unread: no draft held, a new row is born
+        logger.debug(f"holds_draft: {uid} unread — {e!r}")
+        return False
 
 
 def checked_green(rec, folder: str) -> bool:

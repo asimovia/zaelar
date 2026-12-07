@@ -308,8 +308,9 @@ of its ending. The manager keeps the conversation; the row is what both read.
 
 - **CRIT-T22 · An ended row that holds a checked draft is its widget's row.** His next words about that widget reopen
  it (`confirm.building` → `task_say` → `reopen.on_words`, same uid), never a new row without the draft. No clock of its
- own: the draft's life is the row's end (`spec.holds_draft`). Who retires it at each end: installed → the install
+ own: the draft's life is the row's end (`worker_api_widget.holds_draft`, the widget door that owns the draft). Who retires it at each end: installed → the install
  door (its receipt, written after the check); his no to the act that writes its receipt → the answer door
  (`spec.withdrawn`); unfinished → it lapses with that end's reopen window (`ended.UNFINISHED_KEPT_S`), its folder with
- the drafts' TTL; any other end → none held. A check past `CHECKED_KEPT_S` is re-checked, never rebuilt. — since
- 2026-12-07 (INI-083 N12) · nodes 4.748 · `nucleo/dispatch/confirm.py`, `nucleo/circuit/spec_receipt.py`.
+ the drafts' TTL; any other end → none held. A check past `CHECKED_KEPT_S` is re-checked, never rebuilt; within it,
+ the reopened row installs on the SAME kept check (same folder, same revision). — since
+ 2026-12-07 (INI-083 N12) · nodes 4.748 · `nucleo/dispatch/confirm.py`, `nucleo/cli/worker_api_widget.py`.

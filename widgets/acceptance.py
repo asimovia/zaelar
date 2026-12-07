@@ -42,9 +42,6 @@ COLLECTION = "acceptance"
 MET = "met"
 #: The row slot the install door writes when it put a cut in the catalog: a build's end state needs it (`receipt`).
 RECEIPT = "installed"
-#: The row slot with the door's last check of a draft of that row (its folder, revision and report): the engine writes
-#: it when it checks, the worker never supplies it.
-CHECKED = "widget_checked"
 UNMET = "unmet"
 UNCHECKED = "unchecked"
 
