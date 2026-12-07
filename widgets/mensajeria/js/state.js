@@ -131,3 +131,7 @@ export function tt(key, params, fb){
   if(params) for(const k in params) s = s.split("{"+k+"}").join(String(params[k]));
   return s;
 }
+
+// An outbox row that LEFT: «sent», or «other» (it went out, but its receipt names somebody else's chat — the final line
+// says so; the card never paints it as a failure nor puts his text back in the box).
+export const left = r => !!r && (r.state === "sent" || r.state === "other");

@@ -88,6 +88,7 @@ REASONS = {
     "no_receipt": "no receipt from the connector",
     "already_in_task": "already being done in another task",
     "send_failed": "the connector said the send failed",
+    "send_other": "it left, but its receipt names somebody else's chat",
     "lane_gone": "not sent: a message is a task now — ask for it again",
     "replaced": "replaced by a newer errand of his on the same conversation",
     "thread_lost": "it could not keep its conversation",

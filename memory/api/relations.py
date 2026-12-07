@@ -52,7 +52,8 @@ def covers() -> list[str]:
 def place(mid: int, *, interval: tuple | None = None, clock: str = "", series: bool = False,
           relations: dict | None = None, sig: str = "", unresolved: int = 0) -> int:
     """Set entry `mid`'s interval and REPLACE its relations (`{type: [(slot, by)…]}`, a slot read as its current
-    row). Returns how many targets had no row yet (the signature is then not kept: the next pass places it again)."""
+    row). Returns how many targets had no row YET (the signature is then not kept: the next pass places it again); a
+    target whose slot only keeps invalidated rows is gone, never waited for: it is counted as unresolved."""
     db = _db.get_db()
     s, e = (interval or (None, None))[:2]
     missing = 0
@@ -62,6 +63,8 @@ def place(mid: int, *, interval: tuple | None = None, clock: str = "", series: b
             r = db.query_one("SELECT id FROM memories WHERE slot=? AND valid=1 ORDER BY id DESC LIMIT 1", (slot,))
             if r:
                 rows.append((int(r["id"]), by))
+            elif db.query_one("SELECT 1 FROM memories WHERE slot=? LIMIT 1", (slot,)):
+                unresolved += 1                      # her record is gone: nothing will ever come to place
             else:
                 missing += 1
         _edges.relate(db, int(mid), type_, rows)

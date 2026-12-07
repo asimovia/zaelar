@@ -232,6 +232,7 @@ class LangSpec:
     #: …and the other lines of a send, all the engine's: his yes was taken, the connector's receipt, a refusal.
     send_done: str = ""
     send_failed: str = ""          # {why}: the connector's own reason
+    send_other: str = ""           # {why}: who the receipt's chat belongs to — it left, to somebody else
     send_unconfirmed: str = ""
     #: The same moments of an act that leaves and is NOT a message (a group created): told as what he asked for.
     act_done: str = ""

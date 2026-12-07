@@ -106,6 +106,7 @@
  "send_when_date": " on {date} at {hm}",
  "send_done": "Message sent.",
  "send_failed": "The message could not be sent: {why}",
+ "send_other": "The message went out, but it reached {why}, not the person it was for.",
  "send_unconfirmed": "It isn't confirmed as sent yet. I'll tell you as soon as it is.",
  "act_done": "Done.",
  "act_failed": "It could not be done: {why}",
