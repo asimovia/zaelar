@@ -10,7 +10,10 @@ a key of the door's own; R4), never the clipped report; with no criterion measur
 «0 of 0». No receipt of this end: the verdict and the report as before. Varied: ES and EN; unmet and met receipts;
 no criterion; a door that names no sentence, met (the report) and unmet (said unmet, never the report; R5); a receipt
 older than its end; none.
-Disarms: `receipt_of` returning {} → the report and the handed verdict speak again; `say` ignored → no line.
+Pass 4: its sentence, with its numbers, is the ONE source of the row's result, its spoken ending and its OPEN line
+(met and unmet, ES and EN).
+Disarms: `receipt_of` returning {} → the report and the handed verdict speak again; `say` ignored → no line; the
+circuit without the receipt's sentence → the row's result is the report again (4 red).
 """
 from __future__ import annotations
 
@@ -104,3 +107,36 @@ def test_an_unmet_receipt_whose_door_names_no_sentence_is_said_unmet_never_the_r
     ledger.store().artifact_put(uid, acceptance.RECEIPT, got)
     said = asyncio.run(sd.line("a widget", "All done, everything works.", row=uid))
     assert "All done" not in said and said.startswith(words("circuit.gave_up")) and LEFT in said, said
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+@pytest.mark.parametrize("criteria, verdict", [({"counts-ok": "met", "five-months": "unmet"}, "unmet"),
+                                               ({"counts-ok": "met", "five-months": "met"}, "met")])
+def test_its_sentence_is_the_one_source_of_the_rows_result_its_ending_and_its_line(row, monkeypatch, lang, criteria,
+                                                                                    verdict):
+    """Pass 4: the 11/14 row's ending was composed by a model that left the numbers out, and the row's result (written at
+    give-up) and its line in OPEN carried none, so «¿cómo acabó?» had no numbers. Now the receipt's sentence, with its
+    numbers, is the row's result (`circuit.gave_up` in front when no tries are left), its spoken ending as written, and
+    its line in OPEN."""
+    from i18n.langs import words
+    from nucleo.conversation_host import open_block
+    from nucleo.workers.session import SessionRecord
+    _lang(monkeypatch, lang)
+    uid = row(f"n9-8{lang}{verdict}", criteria)
+    told = sd.told(uid)
+    assert told and str(len(criteria)) in told, told
+    monkeypatch.setattr(circuit, "verdict_of", lambda rec: (verdict, "five-months" if verdict == "unmet" else ""))
+    monkeypatch.setattr(circuit, "settings", lambda: {"retries": 0, "ask_on_give_up": False})
+    rec = SessionRecord(task_id=uid, goal="a widget")
+    rec.uid, rec.ok, rec.done_when = uid, True, acceptance.done_when(WID)
+    rec.result_summary = "All done, everything works."
+    assert circuit.close(rec, relay_cap=1) == verdict
+    assert told in rec.result_summary and "All done" not in rec.result_summary, rec.result_summary
+    assert rec.result_summary.startswith(words("circuit.gave_up")) is (verdict == "unmet"), rec.result_summary
+
+    async def no_model(*_a, **_k):
+        raise AssertionError("the ending is the row's result as written, never recomposed")
+    monkeypatch.setattr(sd, "LIVE", True)
+    monkeypatch.setattr(sd, "_composed", no_model)
+    assert asyncio.run(sd.line("a widget", rec.result_summary, row=uid)) == rec.result_summary
+    assert told in open_block._installed({"id": uid})

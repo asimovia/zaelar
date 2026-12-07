@@ -322,5 +322,8 @@ of its ending. The manager keeps the conversation; the row is what both read.
 voice only formats it), never the clipped report; with no criterion measured it says it is installed, never «0 of 0»;
 an unmet one whose door named no sentence is said unmet (`circuit.gave_up` and what is left), never the report.
 With no receipt of this end, the verdict and the report are
- said as before. — since 2026-12-07 (INI-083 N9) · nodes 4.747 · `nucleo/workers/spoken_delivery.py`,
+ said as before. Where its door named the sentence (`spoken_delivery.told`), that sentence, with its numbers, is the ONE source
+of what the row says it did: the row's result (`circuit.gave_up` in front when no tries are left), its spoken ending as
+written (never recomposed by a model that may drop the numbers) and its line in OPEN — so «how did it end?» has them
+(pass 4). — since 2026-12-07 (INI-083 N9) · nodes 4.747 · `nucleo/workers/spoken_delivery.py`,
  `widgets/install.py`, `nucleo/cli/worker_api_widget.py`, `nucleo/workers/session_finish.py`, `nucleo/circuit/__init__.py`.

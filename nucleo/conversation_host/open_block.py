@@ -74,8 +74,11 @@ def _installed(row: dict) -> str:
     """What the install door put in his catalog for this task (a widget's build), from its receipt on the row: said
     whatever the task's state — a build stopped or failed after an install leaves that cut installed."""
     from nucleo.cli.worker_api_widget import installed_by
+    from nucleo.workers.spoken_delivery import told
     got = installed_by(str(row.get("id") or ""))
-    return f"INSTALLED by it: widget «{got['widget']}» is in his catalog, as its last install left it" if got.get("widget") else ""
+    said = told(str(row.get("id") or ""))            # its receipt's sentence, with its numbers: how it ended (N9, N17)
+    return (f"INSTALLED by it: widget «{got['widget']}» is in his catalog, as its last install left it"
+            + (f" — {said}" if said else "")) if got.get("widget") else ""
 
 
 def ended(row: dict, now: float) -> str:
