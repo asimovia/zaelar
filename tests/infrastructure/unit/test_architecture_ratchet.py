@@ -2415,3 +2415,5 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 29   # INI-083 N12, measured: the widget door
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 1   # INI-083 N12, measured: `confirm.building` answers with that row
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1   # INI-083 N12, measured: `spec` re-exports `withdrawn`, read by the widget door
 _TOTAL_MAX += 38   # INI-083 N12, measured: the above
+_PACKAGE_CEILINGS["nucleo/cli"] += 9   # INI-083 N15, measured: the writer verb of requirements.json (`widget requirements`), and every verb that reads it refusing another shape
+_TOTAL_MAX += 45   # INI-083 N15, measured: the above and ONE shape validator in its owner (`acceptance.shape`/`requirements`/`write`)

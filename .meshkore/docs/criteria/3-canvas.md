@@ -221,3 +221,9 @@ One section of the standing rules of the engine. How to read and change a line: 
  the criterion (`ask --decides <its id>`, not declined, the row's record) retires it (`acceptance.retired`); nothing
  else does. — since 2026-12-07 (INI-083 N3) · nodes 4.1 · `widgets/install.py`, `widgets/acceptance.py`,
  `nucleo/cli/worker_api_widget.py`.
+- **CRIT-K68 · A draft's `requirements.json` is judged in its shape by ONE validator, wherever it is read.**
+ `acceptance.shape` is used by its writer verb (`widget requirements`, which says a bad shape at once and writes
+ nothing) and by every verb that reads the file (`check`, `install`): a file in another shape is refused at the next
+ verb, naming the verb that writes it in its own. A hand-written file in the right shape is fine; no stamp. — since
+ 2026-12-07 (INI-083 N15) · nodes 4.749 · `widgets/acceptance.py`, `nucleo/cli/worker_api_widget.py`,
+ `nucleo/cli/widget_build.py`.

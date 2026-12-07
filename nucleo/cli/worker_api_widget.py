@@ -148,15 +148,20 @@ async def run(rec, payload: dict) -> dict:
             return {"ok": False, "error": why}
         res = await asyncio.to_thread(install.draft, wid, drafts_of(rec))
         return {"ok": True, "result": res} if res.get("ok") else res
-    if verb not in ("check", "install"):
-        return {"ok": False, "error": "widget_build takes a verb: draft, check or install"}
+    if verb not in ("requirements", "check", "install"):
+        return {"ok": False, "error": "widget_build takes a verb: draft, requirements, check or install"}
     folder, why = _draft_folder(rec, payload.get("folder"))
     if why:
         return {"ok": False, "error": why}
     from nucleo.circuit import asker
     from widgets import acceptance
+    if verb == "requirements":                   # the writer: its shape is said at once (INI-083 N15)
+        why = acceptance.write(folder, payload.get("requirements"))
+        return {"ok": False, "error": why} if why else {"ok": True, "result": {"written": acceptance.REQUIREMENTS}}
     answered = asker.answered(str(getattr(rec, "uid", "") or ""))
     if verb == "install" and (why := acceptance.unfit(folder, answered)):   # never checked, never put to him
+        return {"ok": False, "error": why}
+    if (why := acceptance.requirements(folder)[1]):      # every verb that reads it: a bad shape is refused here
         return {"ok": False, "error": why}
     shots = os.path.join(os.path.dirname(os.path.dirname(folder)), "check")     # the task's folder: its evidence
     kept, fresh = _kept_check(rec, folder), False

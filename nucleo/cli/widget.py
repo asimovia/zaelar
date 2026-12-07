@@ -15,7 +15,7 @@ change in the local MIRROR (deletes the appointment from the calendar), and veri
     python -m nucleo.cli.widget rows agenda delete '{"collection":"meetings","where":{"title~":"crypto"}}'
     python -m nucleo.cli.widget show agenda                      # shows the card on the canvas
     python -m nucleo.cli.widget close agenda                     # closes the card
-    python -m nucleo.cli.widget draft|check|install …            # BUILDING a widget: see `nucleo/cli/widget_build.py`
+    python -m nucleo.cli.widget draft|requirements|check|install …  # BUILDING a widget: see `nucleo/cli/widget_build.py`
 
 PAYLOAD FROM FILE (`@path.json`, or `-` for stdin): ALWAYS use it when the payload is large or contains quotes,
 accents, URLs, or line breaks—in other words, any real report. Write the JSON to a file and pass it with `@`. Pasting
@@ -228,7 +228,7 @@ def main(argv: list[str]) -> int:
     if cmd in _AYUDA or (len(argv) > 2 and argv[2] in _AYUDA):     # `read --help` asks too: never a widget's name
         print(__doc__)
         return 0
-    if cmd in ("draft", "check", "install"):                       # BUILDING a widget: `nucleo/cli/widget_build.py`
+    if cmd in ("draft", "requirements", "check", "install"):       # BUILDING a widget: `nucleo/cli/widget_build.py`
         from nucleo.cli import widget_build
         return widget_build.main(argv)
     if cmd in ("card", "read"):
