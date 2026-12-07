@@ -2483,3 +2483,4 @@ _TOTAL_MAX += 34   # measured
 # Rebased on #557 after main 424cf46ee: the readers' `unanswered=` in `widgets/hooks.py` and the escape list in
 # `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
 _PACKAGE_CEILINGS["widgets"] += 18
+_TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main 8c8abc362 (its slack is gone)
