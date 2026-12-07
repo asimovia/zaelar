@@ -2306,7 +2306,7 @@ _TOTAL_MAX += 38   # measured
 # act it was opened by in its own slot (`request/model.ACT`, `act_of`), never in its outcome, and `done_lines` reads it.
 _PACKAGE_CEILINGS["nucleo/circuit"] += 1
 _PACKAGE_CEILINGS["nucleo/request"] += 21
-_TOTAL_MAX += 50   # measured
+_TOTAL_MAX += 26   # measured
 # 2026-12-05 INI-083 — no core writer puts a sentence into his memory: a pill is fields and one-word markers, and what a
 # fact means for the model is one English line its owner declares (`meta.means`, e.g. `reset.DISCARDED_MEANS`), read
 # beside it by the short-term block (`recent_short` returns it).
@@ -2581,6 +2581,24 @@ _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names a
 # (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
 _PACKAGE_CEILINGS["widgets"] += 12   # measured
 _TOTAL_MAX += 12   # measured
+# INI-084 step 1 (2.1926): a send is an entry tied to the person it was for — the `instant` clock and `ids` people over
+# one or more fields (`record_relations`), a record that `lasts` (`records.sync`), a gone target never waited for
+# (`relations.place`), the card's `send` line (`mensajeria/record.py`), the receipt read against her (`_reached_other`,
+# `contactos.record.owner`, the `other` end state in `sent.outbox_settle`), a store collection read by `key` (`rows`);
+# `edges_v16_about` and its restore gone (−11).
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 29
+_PACKAGE_CEILINGS["widgets"] += 74   # re-measured after #653
+_TOTAL_MAX += 69   # measured on main 51af9efa1+
+# #652 R1: the `other` end has its own line (`wording` `send_other`, its verdict `send_other`), never «not sent».
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 3    # measured
+# INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
+# so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 8   # measured (+3: a withdrawn end state is closed on the timeline)
+# INI-083 #653 follow-up: a withdrawn end state takes its copy on the row with it (`spec.withdraw`), and the refusal's
+# limit (an owner that broke halfway reads as refused) is written where it is decided (`data_ops`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 1   # measured
 # INI-083 #649 R1 — a key only a card's own screen writes is declared once (`screen_only`) and read by one mechanism
 # (`field_types.screen_keys`, `screen_key`): never offered, refused at the model's doors, accepted by the funnel.
 _PACKAGE_CEILINGS["widgets"] += 35   # measured
@@ -2596,18 +2614,4 @@ _PACKAGE_CEILINGS["widgets"] += 37   # measured (+14 R1b: the coded day read by 
 # its time, his yes at the answer door, `confirm_send`.
 _PACKAGE_CEILINGS["nucleo/cli"] += 13   # measured
 _PACKAGE_CEILINGS["nucleo/circuit"] += 3   # measured
-_TOTAL_MAX += 50   # measured
-# INI-084 step 1 (2.1926): a send is an entry tied to the person it was for — the `instant` clock and `ids` people over
-# one or more fields (`record_relations`), a record that `lasts` (`records.sync`), a gone target never waited for
-# (`relations.place`), the card's `send` line (`mensajeria/record.py`), the receipt read against her (`_reached_other`,
-# `contactos.record.owner`, the `other` end state in `sent.outbox_settle`), a store collection read by `key` (`rows`);
-# `edges_v16_about` and its restore gone (−11).
-_PACKAGE_CEILINGS["nucleo/memory_agent"] += 29
-_PACKAGE_CEILINGS["widgets"] += 74   # re-measured after #653
-_TOTAL_MAX += 69   # measured on main 51af9efa1+
-# #652 R1: the `other` end has its own line (`wording` `send_other`, its verdict `send_other`), never «not sent».
-_PACKAGE_CEILINGS["nucleo/circuit"] += 1
-_TOTAL_MAX += 3    # measured
-# INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
-# so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
-_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
+_TOTAL_MAX += 82   # measured on main a95b548ce + #650 (R1, R1b)
