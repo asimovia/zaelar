@@ -25,9 +25,9 @@ def queued(monkeypatch):
 
 def test_the_window_opens_on_the_site_he_named(queued):
     r = acts_tasks.run("sign_in", {"site": "netflix.com"})
-    assert r.status == "ok" and r.data["opened_for"] == "netflix.com" and r.data["task"]
+    assert r.status == "ok" and r.data == {"opened_for": "netflix.com"}   # no card id: it names no row (INI-083 M1)
     assert [(w, a) for w, a, _p in queued] == [("navegador", "authenticate")]
-    assert queued[0][2]["url"] == "https://netflix.com" and queued[0][2]["task_id"] == r.data["task"]
+    assert queued[0][2]["url"] == "https://netflix.com" and queued[0][2]["task_id"] in navtasks._tasks
 
 
 def test_no_site_opens_nothing(queued):
@@ -40,7 +40,7 @@ def test_his_done_resumes_the_task_that_waited(queued):
     tid = navtasks.create("Iniciar sesión · netflix.com")
     navtasks._tasks[tid]["awaiting_login"] = True
     r = acts_tasks.run("sign_in", {"done": True})
-    assert r.status == "ok" and r.data["resumed"] == tid
+    assert r.status == "ok" and r.data == {"resumed": True}
     assert [(a, p["task_id"]) for _w, a, p in queued] == [("auth_done", tid)]
 
 
