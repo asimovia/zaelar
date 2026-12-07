@@ -93,8 +93,8 @@ export async function dispatch(ctx, key, chat, text, files, quote, later = {}){
   delete _sendNote[key];
   if(soon) track(key, {ref, text, files, chat});
   _draftLocal[key] = ""; _draftFiles[key] = []; delete _cache[key]; S.repaint();
-  const res = await ctx.action("send_draft", {chat, ref, box_key: key, text, files: files.map(f => f.name),
-                                              ...(quote && quote.id ? {quote: quote.id} : {}), ...later});
+  // No `quote`: nothing behind the act reads it (the quote fixes the route, above), and an undeclared key is refused.
+  const res = await ctx.action("send_draft", {chat, ref, box_key: key, text, files: files.map(f => f.name), ...later});
   const bad = !res || res.ok === false || (res.error && !res.ok);
   if(bad && soon) refuse(key, ref, _sendFailText(res, chat.platform));
   else if(bad){ _draftLocal[key] = text; _draftFiles[key] = files; _sendNote[key] = _sendFailText(res, chat.platform); }
