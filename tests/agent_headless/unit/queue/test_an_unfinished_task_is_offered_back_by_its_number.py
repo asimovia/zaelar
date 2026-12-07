@@ -33,7 +33,7 @@ def _quiet(monkeypatch):
     from nucleo import dispatch
     monkeypatch.setattr(memory, "write", lambda *a, **k: None)
     monkeypatch.setattr(dispatch, "_SESSIONS", {}, raising=False)
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
 
 
 def _owing(title: str, receipt: str) -> str:
