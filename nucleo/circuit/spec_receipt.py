@@ -65,3 +65,4 @@ def owed(uid: str, done_when=None) -> str:
     to the row's own spec."""
     dw = done_when if isinstance(done_when, dict) and done_when else (_spec().of_task(uid) or {}).get("done_when")
     return receipt_owed(uid, dw) if isinstance(dw, dict) and not withdrawn(uid, dw) else ""
+

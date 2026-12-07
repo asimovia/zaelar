@@ -2841,6 +2841,11 @@ DOMAINS: list[dict] = [
                                  "installed nothing ends unfinished, and his no ends it done",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_build_row_ends_by_the_cut_it_installed.py"]},
+        # INI-083 N12 («instala esa versión» after a build row ended opened a new row and lost its checked draft).
+        {"id": "4.748", "title": "An ended row that still holds a checked draft of a widget is that widget's row: "
+                                 "the draft's life is set by the row's end (installed, his no, unfinished, other)",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/workers/test_a_row_that_holds_a_checked_draft_is_the_widgets_row.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde
