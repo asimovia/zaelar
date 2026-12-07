@@ -2577,3 +2577,7 @@ _TOTAL_MAX += 63   # the same step's total (the who read from today, the gateway
 _PACKAGE_CEILINGS["memory"] += 5
 _TOTAL_MAX += 5    # measured
 _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names attendees (`query._people`), measured on main fb8f58add
+# INI-083 A13 (b) — a card act is waited to its REAL end and never run twice: `_PENDING` keyed by the act's identity
+# (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
+_PACKAGE_CEILINGS["widgets"] += 12   # measured
+_TOTAL_MAX += 12   # measured

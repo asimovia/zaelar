@@ -57,14 +57,26 @@ def _call_widget(wid: str, fn: str, args=(), kwargs=None, again: bool = False):
 
 #: Hooks that outlived the pool timeout and are STILL RUNNING (a thread cannot be killed): token → future. A timeout is
 #: not a verdict on the work (V2-743); the brain waits for the real result through `wait_pending` and reports it late.
+#: The token is the act's IDENTITY (widget, hook, arguments): the same act asked again while it runs is answered with
+#: the same `pending`, never launched twice (INI-083 A13).
 _PENDING: dict[str, "asyncio.Future"] = {}
 _PENDING_WAIT = float(os.environ.get("WIDGETS_DATA_PENDING_WAIT", "900"))
+
+
+def _identity(wid: str, fn: str, args: tuple, kwargs: dict) -> str:
+    import hashlib
+    import json
+    body = json.dumps([args, kwargs], sort_keys=True, default=str, ensure_ascii=False)
+    return f"{wid}:{fn}:{hashlib.sha1(body.encode('utf-8')).hexdigest()[:12]}"
 
 
 async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
     """Run a widget hook off the event loop with a hard timeout. Returns _MISSING (no module/hook) or the hook's
     result; a crash becomes a degraded {"error": …}; a timeout becomes {"error": …, "pending": token} — the hook
     keeps running and `wait_pending(token)` hands over what it finally answered."""
+    token = _identity(wid, fn, args, kwargs)
+    if (live := _PENDING.get(token)) is not None and not live.done():   # the SAME act still runs: never a second one
+        return {"error": f"widget '{wid}' is still running this act", "pending": token, "still_running": True}
     ctx = contextvars.copy_context()      # the caller's context travels with the hook, as `asyncio.to_thread` does
     fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, args, kwargs, again))
     from widgets import budget as _budget
@@ -75,7 +87,6 @@ async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
     except asyncio.TimeoutError:
         if bound:
             return {"error": f"widget '{wid}' ended after {_TIMEOUT:.0f}s: what it had not saved by then is not kept"}
-        token = f"{wid}:{fn}:{id(fut)}"
         _PENDING[token] = fut
         return {"error": f"widget '{wid}' timed out after {_TIMEOUT:.0f}s", "pending": token}
     except Exception as e:
@@ -85,16 +96,17 @@ async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
 async def wait_pending(token: str, timeout: float | None = None):
     """The real answer of a hook that outlived its turn, or None when nothing is pending under `token` or it did not
     finish within `timeout` (then it is still running, and nobody may claim it did or did not land)."""
-    fut = _PENDING.pop(str(token or ""), None)
+    fut = _PENDING.get(str(token or ""))
     if fut is None:
         return None
     try:
         res = await asyncio.wait_for(asyncio.shield(fut), timeout=_PENDING_WAIT if timeout is None else timeout)
     except asyncio.TimeoutError:
-        _PENDING[token] = fut
-        return None
+        return None                       # still running: it stays pending under its identity
     except Exception as e:  # noqa: BLE001
-        return {"error": f"widget failed: {type(e).__name__}: {e}"}
+        res = {"error": f"widget failed: {type(e).__name__}: {e}"}
+    if _PENDING.get(token) is fut:        # ended: its answer is handed over and its identity is free again
+        _PENDING.pop(token, None)
     return {"error": "no data module"} if res is _MISSING else res
 
 

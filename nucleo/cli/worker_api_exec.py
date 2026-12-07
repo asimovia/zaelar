@@ -199,7 +199,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
                 # V2-707 F1 — a refusal carries its diagnostic half: a message with no way out stops a worker.
                 out = {"ok": False, "error": str(res.get("error"))}
                 for k in ("detail", "message", "options", "names", "n", "collection", "field", "missing",
-                          "collections", "needs_confirm", "payload"):   # payload: the declared shape (V2-860 T2.7)
+                          "collections", "needs_confirm", "payload", "still_running", "pending"):   # payload: the declared shape (V2-860 T2.7)
                     if res.get(k) not in (None, "", [], {}):
                         out[k] = res[k]
                 return out
@@ -235,10 +235,15 @@ async def _card_act(rec, wid: str, act: str, payload: dict):
     ROW, never a payload field), so the agenda's own acts become the errand's meeting."""
     from nucleo import errands
     from nucleo.errands import book
-    from widgets.server_api import brain_action
+    from widgets.server_api import brain_action, wait_pending
     uid = str(getattr(rec, "uid", "") or "")
     with book.acting_for(uid if uid and errands.get(uid) else ""):
-        return await brain_action(wid, act, payload)
+        res = await brain_action(wid, act, payload)
+    if isinstance(res, dict) and res.get("pending"):     # INI-083 A13: a worker waits for the act's REAL end
+        real = await wait_pending(str(res["pending"]))
+        return real if real is not None else {"error": f"{wid}:{act} is still running", "still_running": True,
+                                               "pending": str(res["pending"])}
+    return res
 
 
 def _not_mine(payload: dict, rec) -> dict:
