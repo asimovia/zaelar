@@ -183,7 +183,7 @@ def measure(q: dict, book: dict[str, str], moment: str) -> dict:
            "counted": v["verdict"] != evidence.VISIBLE_ONLY,
            "verdict": v["verdict"], "why": v.get("why", ""), "bindings": binds,
            "turns": shown["turns"], "read_ms": read_ms, "cached": v.get("cached", False),
-           "judge_error": v.get("_error", "")}
+           "judge_error": v.get("_error", ""), "shown": judge.digest(shown["text"])}
     if q.get("pieces") and moment not in PIECES_FROZEN:
         side = pieces.read(q)
         both = {"text": (shown["text"] + "\n\n" + side["text"]).strip(),
@@ -191,7 +191,7 @@ def measure(q: dict, book: dict[str, str], moment: str) -> dict:
         pv, p_ev = _verdict(q, both, binds, doubt)
         out["with_pieces"] = {"pass": judge.passes(pv["verdict"], doubt) and p_ev, "grounded": p_ev,
                               "verdict": pv["verdict"], "why": pv.get("why", ""), "turns": side["turns"],
-                              "read_as": side["read_as"],
+                              "read_as": side["read_as"], "shown": judge.digest(both["text"]),
                               "cached": pv.get("cached", False), "judge_error": pv.get("_error", "")}
     return out
 

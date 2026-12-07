@@ -147,7 +147,8 @@ def score(q: str, c: dict, words: list[str] | None = None) -> dict:
         if not any(len(w) >= STEM_MIN for w in words if w not in missing):      # only a particle is on the row
             return {"score": 0.0, "confidence": "", "missing": missing, "by": ""}
         return {"score": best, "confidence": "partial", "missing": missing, "by": "name"}
-    return {"score": best + whole, "confidence": "sure" if best >= SOUND else "likely", "missing": [], "by": "name"}
+    return {"score": best + whole, "confidence": "sure" if best >= SOUND else "likely", "missing": [], "by": "name",
+            "exact": best >= SAME}                       # every said word IS a word of the name (no sound, no slip)
 
 
 def find(name: str, people: list[dict] | None = None, limit: int = LIMIT, *, pick: bool = True) -> dict:

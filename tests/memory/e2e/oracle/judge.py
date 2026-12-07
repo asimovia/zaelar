@@ -52,6 +52,12 @@ def _key(question: str, expected: str, shown: str) -> str:
     return hashlib.sha256(json.dumps([question, expected, shown]).encode()).hexdigest()
 
 
+def digest(shown: str) -> str:
+    """The cell's fingerprint of what the reader showed (B2): two passes that showed the same text and disagree
+    disagree in the JUDGE, never in memory."""
+    return hashlib.sha256(shown.encode()).hexdigest()[:16]
+
+
 def verdict(question: str, expected: str, shown: str) -> dict:
     """One verdict, cached. Fail-open to `absent` with `_error`, so a run never stops on the judge."""
     key = _key(question, expected, shown)

@@ -92,7 +92,8 @@ def by_slot_prefix(prefix: str, *, limit: int = 20, newest_first: bool = True) -
     db = _db.get_db()
     order = "updated DESC, id DESC" if newest_first else "updated ASC, id ASC"
     rows = db.query(
-        "SELECT id, level, kind, text, slot, importance, weight, created, updated FROM memories "
+        "SELECT id, level, kind, text, slot, importance, weight, created, updated, "
+        "COALESCE(json_extract(meta,'$.sig'),'') AS sig FROM memories "
         "WHERE valid=1 AND slot LIKE ? ESCAPE '\\' "
         "AND (json_extract(meta,'$.trust') IS NULL OR json_extract(meta,'$.trust') != 'untrusted') "
         f"ORDER BY {order} LIMIT ?", (esc + "%", max(1, int(limit))))

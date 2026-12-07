@@ -15,7 +15,8 @@ from .ledgers import (  # noqa: F401
 )
 from .memories import (  # noqa: F401
     EDGES, EDGES_INDEXES, EMBED_DIM, EPISODIC, FTS_MEMORIES, JOURNAL, MEMORIES, MEMORIES_INDEXES, MEMORIES_V2_COLUMNS,
-    MEMORIES_V2_INDEXES, MEMORIES_V5_COLUMNS, MEMORIES_V5_INDEXES, PARAPHRASE_INDEX, PARAPHRASE_INDEXES, STATE,
+    MEMORIES_V2_INDEXES, MEMORIES_V5_COLUMNS, MEMORIES_V5_INDEXES,
+    MEMORIES_V16_COLUMNS, MEMORIES_V16_INDEXES, EDGES_V16_COLUMNS, PARAPHRASE_INDEX, PARAPHRASE_INDEXES, STATE,
     SYS_KV, VAULT_META, VAULT_SECRETS, vec_memories_ddl, vec_paraphrases_ddl,
 )
 
@@ -41,7 +42,8 @@ from .memories import (  # noqa: F401
 #   v15 (INI-078 C7) an errand with a third party is a task of the queue (`owner='errand'`): `errands` rows become
 #                `tasks` rows, `errand_threads` becomes `task_threads`; the old tables are kept as `*_v14` for one
 #                release (`memory/migrate_errands.py`), never dropped in this step.
-SCHEMA_VERSION = 15
+#   v16 (INI-084 step 1) an entry's interval (`starts`, `ends`, `clock`) and who vouches for an edge (`edges.by`).
+SCHEMA_VERSION = 16
 
 BASE_DDL = [STATE, MEMORIES, *MEMORIES_INDEXES, EDGES, *EDGES_INDEXES, EPISODIC, JOURNAL, SYS_KV,
             VAULT_META, VAULT_SECRETS, PARAPHRASE_INDEX, *PARAPHRASE_INDEXES,

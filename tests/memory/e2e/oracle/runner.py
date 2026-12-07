@@ -76,6 +76,20 @@ def told_apart(runs: list[dict]) -> dict:
             "constant": passed - apart}
 
 
+def changed(before: list[dict], after: list[dict]) -> dict[str, list[str]]:
+    """The cells whose pass changed between two passes (before → after), split by WHY (B2): `text` when the reader
+    showed other text, `judge` when it showed the same text — a judge's change, never memory's."""
+    old = {_key(run, r): r for run in before for r in run["results"] if r.get("counted", True)}
+    out: dict[str, list[str]] = {"text": [], "judge": []}
+    for run in after:
+        for r in run["results"]:
+            k = _key(run, r)
+            if k in old and r.get("counted", True) and bool(old[k]["pass"]) != bool(r["pass"]):
+                same = old[k].get("shown") and old[k].get("shown") == r.get("shown")
+                out["judge" if same else "text"].append(f"{k} {'gained' if r['pass'] else 'lost'}")
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def _flips(runs: list[dict]) -> dict[str, int]:
     """Per question, each change between consecutive moments (gained or lost): compared pairwise, never averaged."""
     seq: dict[str, dict] = {}
@@ -173,10 +187,15 @@ async def main_async(args) -> int:
                                      for reps_ in reps.values() for runs in reps_ for run in runs
                                      for r in run["results"]),
               "actions": acts, "actions_pass": f"{sum(a['pass'] for a in acts)}/{len(acts)}", "runs": reps}
+    if args.against:
+        prior = json.loads(pathlib.Path(args.against).read_text(encoding="utf-8"))["runs"]
+        report["changed"] = {name: changed(prior[name][0], r[0]) for name, r in reps.items() if name in prior}
     out = REPO / "tests" / "runs" / f"oracle-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(report["summary"], ensure_ascii=False, indent=1))
+    if report.get("changed"):
+        print(json.dumps(report["changed"], ensure_ascii=False, indent=1))
     print(f"report: {out}")
     return 0
 
@@ -189,6 +208,7 @@ def main() -> int:
     ap.add_argument("--passes", default="clean,noise", help="which passes to run (clean, noise; noise needs --noise)")
     ap.add_argument("--repeat", type=int, default=2, help="repetitions of every pass; a result that changes is unstable")
     ap.add_argument("--noise", action="store_true", help="also run every diary over the recorded background (B2)")
+    ap.add_argument("--against", default="", help="an earlier report: its changed cells, by text or by judge (B2)")
     ap.add_argument("--keys", default=str(REPO.parent / "engine"), help="the checkout whose credential store to load")
     return asyncio.run(main_async(ap.parse_args()))
 

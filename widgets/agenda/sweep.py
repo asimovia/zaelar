@@ -195,14 +195,14 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
 
 # ── cancelling ONE appointment (V2-705) ──────────────────────────────────────────────────────────────────
 def _matches(db: dict, payload: dict) -> list[dict]:
-    """The meetings the spoken reference names: the title matched TOLERANTLY through the one shared matcher
-    (`widgets/textmatch`, V2-705) — so «renovar seguro coche» finds «Renovar el seguro del coche» and a
-    dropped letter is forgiven, the same intelligence contacts and messages get — plus the date when he
-    gave one. A meeting whose title is an accent-folded SUPERSTRING of the reference still counts (his words
-    are usually shorter than the calendar's), and above that, the tolerant score catches the rest."""
+    """The meetings a call names: by its `meetingId` exactly (INI-084), else the title matched TOLERANTLY through
+    the one shared matcher (`widgets/textmatch`, V2-705: a slice of the title, a dropped letter), plus the date
+    when he gave one."""
     from . import data as _data
     from .. import textmatch
 
+    if mid := str(payload.get("meetingId") or "").strip():
+        return [m for m in db.get("meetings", []) if str(m.get("meetingId") or "") == mid]
     ref = str(payload.get("title") or "").strip()
     if not ref:
         return []

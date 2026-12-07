@@ -122,9 +122,12 @@ def _recall(args: dict) -> ToolResult:
     from nucleo.conversation_host import config
     got = memory.recall(str(args.get("query") or ""), where=str(args.get("where") or "own"),
                         since_ms=_ms(args.get("since")), until_ms=_ms(args.get("until"), end=True),
-                        embed_budget_ms=config.build()[0].recall_embed_ms)
-    lines = [{k: x[k] for k in ("id", "created", "lane", "who", "entity", "text") if x.get(k)} for x in got["lines"]]
-    return ToolResult("ok", {"lines": lines} if lines else {"lines": [], "found": "nothing"},
+                        embed_budget_ms=config.build()[0].recall_embed_ms,
+                        who=str(args.get("who") or ""), on=str(args.get("on") or ""))
+    lines = [{k: x[k] for k in ("id", "created", "day", "by", "lane", "who", "entity", "text") if x.get(k)}
+             for x in got["lines"]]
+    said = {k: got[k] for k in ("candidates", "unresolved", "unchecked", "covers") if got.get(k)}   # who/on only
+    return ToolResult("ok", {"lines": lines, **said} if lines else {"lines": [], "found": "nothing", **said},
                       _text_evidence("memory", got["his"]) if got["his"] else ())
 
 

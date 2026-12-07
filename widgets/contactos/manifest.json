@@ -378,7 +378,7 @@
       "identifying": {"address": "keys.address_key", "phone": "keys.phone_key", "email": "keys.email_key",
                       "phones.value": "keys.phone_key", "emails.value": "keys.email_key"},
       "id": "contactId",
-      "record": {"kind": "contact", "by": "record", "hidden": "hidden"},
+      "record": {"kind": "contact", "by": "record", "hidden": "hidden", "resolve": "record"},
       "label": "name",
       "via": {
         "delete": "remove_contact",

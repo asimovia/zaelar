@@ -16,6 +16,7 @@ retriever que lo llama.
 import os
 
 from . import db as _db
+from . import edges as _edges
 
 ALPHA = float(os.getenv("ZAELAR_PPR_ALPHA", "0.85"))       # damping: prob. de continuar el paseo
 MAX_ITER = int(os.getenv("ZAELAR_PPR_MAX_ITER", "20"))
@@ -31,6 +32,7 @@ def _load_subgraph(db, seed_ids: list[int]) -> tuple[dict[int, list[tuple[int, f
     adj: dict[int, list[tuple[int, float]]] = {}
     seen: set[int] = set(seed_ids)
     frontier = list(dict.fromkeys(seed_ids))
+    _walk = _edges.walked_sql()          # only the edge types their owner declared walked (INI-084 Y2)
     for _hop in range(MAX_HOPS):
         if not frontier or len(seen) >= MAX_NODES:
             break
@@ -39,8 +41,8 @@ def _load_subgraph(db, seed_ids: list[int]) -> tuple[dict[int, list[tuple[int, f
             if nid in adj:
                 continue
             rows = db.query(
-                "SELECT to_id, weight FROM edges WHERE from_id=? ORDER BY weight DESC LIMIT ?",
-                (nid, FANOUT),
+                f"SELECT to_id, weight FROM edges WHERE from_id=? AND {_walk[0]} ORDER BY weight DESC LIMIT ?",
+                (nid, *_walk[1], FANOUT),
             )
             neigh = [(int(r["to_id"]), float(r["weight"])) for r in rows]
             adj[nid] = neigh

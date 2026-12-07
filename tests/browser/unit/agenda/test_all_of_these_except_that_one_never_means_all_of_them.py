@@ -195,14 +195,15 @@ def test_a_group_can_be_listed_first_and_then_acted_on_by_id(agenda):
     listed = asyncio.run(rows.apply("agenda", "list", {"collection": "meetings", "where": {"date": TODAY}}))
     assert listed["n"] == 4
     keep = "Meeting with Ivan Mikushin"
-    ids = [r["title"] for r in listed["rows"] if r["title"] != keep]   # `meetings` declares id = title
+    ids = [r["meetingId"] for r in listed["rows"] if r["title"] != keep]   # `meetings` declares id = meetingId
     g = rows.group("agenda", "meetings", {"collection": "meetings", "ids": ids})
     assert [r["title"] for r in g] == ["Dentist test", "Agency visit", "Call with the bank"]
 
 
 def test_an_exception_wins_over_an_id_that_contradicts_it(agenda):
     """A contradiction on a destructive call is read the way that touches less."""
-    g = rows.group("agenda", "meetings", {"collection": "meetings", "ids": ["Dentist test", "Agency visit"],
+    ids = {m["title"]: m["meetingId"] for m in agenda.load_db()["meetings"]}
+    g = rows.group("agenda", "meetings", {"collection": "meetings", "ids": [ids["Dentist test"], ids["Agency visit"]],
                                           "not": {"title~": "dentist"}})
     assert [r["title"] for r in g] == ["Agency visit"]
 
