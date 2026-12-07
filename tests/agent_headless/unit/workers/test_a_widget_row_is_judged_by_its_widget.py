@@ -112,7 +112,7 @@ def test_what_the_install_door_installed_is_read_on_the_row_whatever_its_ending(
     monkeypatch.setattr(worker_api_widget, "_draft_folder", lambda rec, raw: (str(raw), ""))
     monkeypatch.setattr(acceptance, "unfit", lambda folder, answered: "")         # its requirements fit (N6)
     monkeypatch.setattr(worker_api_widget, "_kept_check", lambda rec, folder: {"folder": folder, "revision": "0e1f",
-                                                                               "report": {"ok": True, "levels": []}})   # checked green
+                                                                               "report": {"ok": True, "levels": []}, "copied": ""})   # checked green
     monkeypatch.setattr(install, "install", lambda folder, *a: {"ok": True, "widget": "my-expenses", "revision": "0e1f"})
     monkeypatch.setattr("nucleo.workers.reports.session_progress", lambda *a, **k: None)
     rec = SimpleNamespace(uid="r-5", task_id="5")
@@ -152,7 +152,7 @@ def test_a_change_the_door_refused_is_not_done_however_met_the_widget_he_had_is(
     monkeypatch.setattr(worker_api_widget, "_draft_folder", lambda rec, raw: (str(raw), ""))
     monkeypatch.setattr(acceptance, "unfit", lambda folder, answered: "")         # its requirements fit (N6)
     monkeypatch.setattr(worker_api_widget, "_kept_check", lambda rec, folder: {"folder": folder, "revision": "0e1f",
-                                                                               "report": {"ok": True, "levels": []}})   # checked green
+                                                                               "report": {"ok": True, "levels": []}, "copied": ""})   # checked green
     monkeypatch.setattr("nucleo.workers.reports.session_progress", lambda *a, **k: None)
     rec = SimpleNamespace(uid="r-6", task_id="6", sheet="", done_when=acceptance.done_when("expenses"))
     install_it = lambda: asyncio.run(worker_api_widget.run(rec, {"verb": "install", "folder": "/row/widget/expenses"}))

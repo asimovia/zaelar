@@ -47,9 +47,18 @@ CHECKED_SLOT = "widget_checked"
 CHECKED_KEPT_S = 3600.0
 
 
-def _keep_check(rec, folder: str, rev: str, report: dict) -> dict:
+def _checked(folder: str, shots: str) -> tuple[dict, str]:
+    """(the door's check of `folder`, the copy door's verdict on it): both slow, run together off the voice loop. The
+    copy pass runs whatever the check says: a draft by slices installs its green slices with `ok` false (D6), so a
+    verdict kept only for a green check let one that carries his data be put to him (#621 R2)."""
+    from widgets import check, his_data
+    return check.run(folder, None, shots), his_data.copied(folder)[0]
+
+
+def _keep_check(rec, folder: str, rev: str, checked: tuple[dict, str]) -> dict:
     from nucleo.circuit import ledger
-    kept = {"folder": os.path.realpath(folder), "revision": rev, "report": report, "at": time.time()}
+    kept = {"folder": os.path.realpath(folder), "revision": rev, "report": checked[0], "copied": checked[1],
+            "at": time.time()}
     ledger.store().artifact_put(str(getattr(rec, "uid", "") or ""), CHECKED_SLOT, kept)
     return kept
 
@@ -61,7 +70,7 @@ def _kept_check(rec, folder: str) -> dict:
     from widgets import install
     uid = str(getattr(rec, "uid", "") or "")
     got = ledger.store().artifact_get(uid, CHECKED_SLOT) if uid else None
-    if not isinstance(got, dict) or got.get("folder") != os.path.realpath(folder):
+    if not isinstance(got, dict) or got.get("folder") != os.path.realpath(folder) or "copied" not in got:
         return {}
     if not time.time() - float(got.get("at") or 0) < CHECKED_KEPT_S:
         return {}
@@ -99,7 +108,7 @@ def checked_green(rec, folder: str) -> bool:
     """Has the door checked this draft, as it stands, and would install it? Only then is he asked (`worker_policy`)."""
     from widgets import install
     kept, answered = _kept_check(rec, folder), __import__("nucleo.circuit.asker", fromlist=["x"]).answered(str(getattr(rec, "uid", "") or ""))
-    return bool(kept) and not install.refusal(kept["report"], folder, answered)    # the door's whole verdict, his answers too
+    return bool(kept) and not install.refusal(kept["report"], folder, answered, kept["copied"])   # the whole verdict, kept
 
 
 def installed_by(uid: str) -> dict:
@@ -167,11 +176,11 @@ async def run(rec, payload: dict) -> dict:
     kept, fresh = _kept_check(rec, folder), False
     if verb == "check" or not kept:              # the engine checks and keeps it on the row, with the revision checked
         rev = install.revision(folder)
-        kept, fresh = _keep_check(rec, folder, rev, await asyncio.to_thread(check.run, folder, None, shots)), True
+        kept, fresh = _keep_check(rec, folder, rev, await asyncio.to_thread(_checked, folder, shots)), True
     if verb == "check":
         said = "\n".join(check.lines(kept["report"]))
         return {"ok": True, "result": {"report": said, "shots": shots}} if kept["report"]["ok"] else {"ok": False, "error": said}
-    if (why := install.refusal(kept["report"], folder, answered)):   # what the door would refuse is never put to him
+    if (why := install.refusal(kept["report"], folder, answered, kept["copied"])):   # never put to him if refused
         return {"ok": False, "error": "\n".join([why, *check.lines(kept["report"])])}
     from widgets import access
     if fresh and access.asks(folder):            # checked green just now: NOW he is asked, for this revision

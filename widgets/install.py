@@ -88,12 +88,29 @@ def _criteria(report: dict) -> list[dict]:
     return next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
 
 
-def refusal(report: dict, folder: str = "", answered: dict | None = None) -> str:
-    """Why a checked draft may not be installed, or "": THE door's whole verdict before his yes and again under the lock.
-    A level before its criteria failed, or its first slice is not green — every criterion of slice 1 met, none
-    unchecked (INI-083 D6; later slices not green yet install as not met). With its `folder`: what is installed never
-    goes down — a criterion met in the widget he has and not in this draft refuses, unless his yes on this row retired
-    it (`answered`, `acceptance.retired`)."""
+def refusal(report: dict, folder: str = "", answered: dict | None = None, copied: str | None = None) -> str:
+    """Why a checked draft may not be installed, or "": THE door's whole verdict, read before he is asked and again
+    when it installs, so a yes of his is never spent on a draft the door then refuses (INI-083 N3). With its `folder`:
+    what the draft says it was asked (`acceptance.unfit`) and his data copied into it (`his_data.copied`) — the draft's
+    part, `drafted` — then the check's part (`by_check`). `copied`: the copy pass's verdict kept with the check of
+    this revision (`worker_api_widget`), so a read on the voice loop never runs the pass (seconds) itself."""
+    return (drafted(folder, answered, copied) if folder else "") or by_check(report, folder, answered)
+
+
+def drafted(folder: str, answered: dict | None, copied: str | None = None) -> str:
+    """The draft's part of the verdict: what it says it was asked, held to his answers on the row, and none of his
+    records copied into its files (`copied` when kept, else the pass run here). Read outside the install lock: the
+    copy pass may take seconds."""
+    if (why := acceptance.unfit(folder, answered)):
+        return f"{why} — nothing was installed"
+    return his_data.copied(folder)[0] if copied is None else copied   # an unfinished pass refuses too (INI-083 N13)
+
+
+def by_check(report: dict, folder: str = "", answered: dict | None = None) -> str:
+    """The check's part: a level before its criteria failed, or its first slice is not green — every criterion of
+    slice 1 met, none unchecked (INI-083 D6; later slices not green yet install as not met). With its `folder`: what is
+    installed never goes down — a criterion met in the widget he has and not in this draft refuses, unless his yes on
+    this row retired it (`answered`, `acceptance.retired`)."""
     if any(lv["status"] == check.FAIL for lv in report["levels"] if lv["name"] != "accept") or (
             not report["ok"] and not _criteria(report)):
         return "the check failed — nothing was installed"
@@ -198,16 +215,13 @@ def install(folder: str, shots: str = "", checked: dict | None = None, checked_r
         return {"ok": False, "error": f"«{wid}» cannot be a widget's id: name the draft's folder after the widget"}
     if not os.path.isdir(folder):
         return {"ok": False, "error": f"no draft at {folder}"}
-    if (why := acceptance.unfit(folder, answered)):
-        return {"ok": False, "error": f"{why} — nothing was installed"}
-    his, _cut = his_data.copied(folder)      # a pass that could not finish refuses too (INI-083 N13)
-    if his:
-        return {"ok": False, "error": his}
+    if (why := drafted(folder, answered)):
+        return {"ok": False, "error": why}
     with _lock:
         if checked is not None and revision(folder) != checked_rev:
             return {"ok": False, "error": "the draft changed since the door checked it — nothing was installed: check it again"}
         report = checked if checked is not None else check.run(folder, shots=shots)
-        if (why := refusal(report, folder, answered)):
+        if (why := by_check(report, folder, answered)):        # the draft's part was read before the lock
             return {"ok": False, "error": why, "report": check.lines(report)}
         current, gone = paths.dir_for(wid), lost(folder, report, answered)
         base_p = os.path.join(folder, BASE)

@@ -7,8 +7,11 @@ refused without a question; a green one that reads his data asks once; his yes (
 that revision with that report without checking again; a draft changed after its check is checked and asked again.
 
 Varied: install straight away and check-then-install; a red and a green draft; a draft edited between the question and
-the yes; a check past its window; no row at all (it asks); a widget that reads nothing of his (no question at all). Disarm: drop the green-check gate in
-`worker_policy._install_asks` → the question comes before the check (red).
+the yes; a check past its window; no row at all (it asks); a widget that reads nothing of his (no question at all); a
+green draft that carries his data (pass 4: two yeses spent before the copy door refused) — refused, never asked, on
+both paths. Disarms: drop the green-check gate in `worker_policy._install_asks` → the question comes before the check
+(red); `install.refusal` without the draft's part (`drafted`) → he is asked about a draft the door then refuses (red);
+`checked_green` without the copy verdict kept with the check → the pass runs on the voice loop (red).
 """
 from __future__ import annotations
 
@@ -109,3 +112,60 @@ def test_with_no_row_to_read_a_check_from_the_install_asks(task, asks):
     """M2: no row, no kept check — the policy asks rather than letting the install through unasked."""
     folder = _act(task, verb="draft", id=WID)["result"]["folder"]
     assert worker_policy._install_asks({"verb": "install", "folder": folder}, None)["reads"] == ["contacts.read"]
+
+
+@pytest.mark.parametrize("first", ["install", "check"])
+def test_a_green_draft_that_carries_his_data_is_refused_before_he_is_asked(task, asks, first, monkeypatch):
+    """INI-083 N3-rest: the copy door is part of the verdict that decides whether he is asked (`install.refusal`)."""
+    copy = "data.py:3 carries his data from contactos: a widget shows his data by reading it — nothing was installed"
+    monkeypatch.setattr("widgets.his_data.copied", lambda folder, budget_s=None: (copy, False))
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    if first == "check":
+        assert _act(task, verb="check", folder=folder)["ok"] is True
+    for _ in range(2):
+        res = _act(task, verb="install", folder=folder)
+        assert res.get("ok") is False and "carries his data" in res["error"], res
+    assert asks["asked"] == [] and paths.dir_for(WID) is None
+
+
+def test_the_copy_pass_runs_with_the_check_never_on_the_reads_before_his_question(task, asks, monkeypatch):
+    """#621 R1: the copy pass takes seconds; it runs in the thread that checks and is kept with that revision's check,
+    so `checked_green` and the read before the question never run it on the voice loop. The install re-reads it."""
+    from widgets import his_data
+    passes, real = [], his_data.copied
+    monkeypatch.setattr(his_data, "copied", lambda folder, budget_s=None: passes.append(folder) or real(folder, budget_s))
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="install", folder=folder)["status"] == "pending" and len(passes) == 1
+    assert worker_api_widget.checked_green(task, folder) is True and len(passes) == 1
+    assert _yes(task, verb="install", folder=folder)["ok"] is True and len(passes) == 2      # the install re-reads it
+
+
+def test_a_kept_green_check_whose_requirements_no_longer_fit_is_never_put_to_him(task, asks, monkeypatch):
+    """The `unfit` part through the policy path: checked green, then the draft no longer says how what he asked fits."""
+    from widgets import acceptance
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="check", folder=folder)["ok"] is True
+    monkeypatch.setattr(acceptance, "unfit", lambda folder, answered: "requirement r1 is central and impossible today")
+    assert worker_api_widget.checked_green(task, folder) is False
+    res = _act(task, verb="install", folder=folder)
+    assert res.get("ok") is False and "impossible today" in res["error"] and asks["asked"] == [], res
+    assert paths.dir_for(WID) is None
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_draft_by_slices_with_slice_2_not_met_that_carries_his_data_is_refused_never_asked(task, asks, lang,
+                                                                                             monkeypatch):
+    """#621 R2: slice 1 green, slice 2 not met — the check's `ok` is false, yet the draft installs its green slices
+    (D6). The copy verdict kept only for an ok check was "", so he was asked and the install refused after his yes.
+    Disarm: the copy pass back under `report["ok"]` → he is asked → red."""
+    from tests.browser.unit.widgets.test_a_build_installs_its_green_slices import _criteria
+    copy = "data.py:3 carries his data from contactos: a widget shows his data by reading it — nothing was installed"
+    monkeypatch.setattr("widgets.his_data.copied", lambda folder, budget_s=None: (copy, False))
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, _criteria(lang))
+    res = _act(task, verb="install", folder=folder)
+    assert res.get("ok") is False and "carries his data" in res["error"], res
+    assert asks["asked"] == [] and paths.dir_for(WID) is None
