@@ -141,7 +141,7 @@ def read(who: str = "", on: str = "", k: int = 20) -> dict:
     cap = (4 if who.strip() else 20) * k + SERIES_MAX
     rows = _rows(f"{vouch} AS vouch FROM {src} ORDER BY m.starts{'' if days else ' DESC'}", params, cap + 1)
     if len(rows) > cap:                              # a cut is said with its count, never read as «nothing more»
-        out["cut"] = (cap, _db.get_db().query_one(f"SELECT COUNT(*) AS n FROM {src}", params)["n"])
+        out["cut"] = (cap, _db.get_db().query_one(f"SELECT COUNT(DISTINCT m.id) AS n FROM {src}", params)["n"])
         rows = rows[:cap]
     out["more"] = 0
     for r in rows:

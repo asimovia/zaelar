@@ -11,7 +11,7 @@ a mirror re-import that hands the rows back as new dicts.
 Disarms (each seen red): wall time read in his zone; edges not carried on supersede; relations accumulated instead
 of replaced; the attendee type walked by the graph; the series hook's failure read as «no occurrence»; a day it
 cannot read taken as any day; a person's entries cut before the day is read; a cut left unsaid; entries waiting
-on a person starving her out of the batch.
+on a person starving her out of the batch; v16 deleting the entries' concept edges without keeping them.
 """
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ def test_an_entry_hangs_no_concept_of_its_own(book):
     assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0
 
 
-def test_v16_drops_the_concept_edges_an_entry_got_before(book):
+def test_v16_drops_the_concept_edges_an_entry_got_before_and_keeps_them_for_a_rollback(book):
     add(book, name="Lucía Prado")
     records.sync()
     db = memdb.get_db()
@@ -178,6 +178,9 @@ def test_v16_drops_the_concept_edges_an_entry_got_before(book):
     db = memdb.get_db()
     assert db.query_one("PRAGMA user_version")[0] == 16
     assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 0
+    assert db.query_one("SELECT COUNT(*) AS n FROM edges_v16_about")["n"] == 2          # kept, in the same transaction
+    db.execute(memdb.RESTORE_V16)                                                       # the written rollback
+    assert db.query_one("SELECT COUNT(*) AS n FROM edges WHERE type='about'")["n"] == 2
 
 
 @pytest.mark.parametrize("on", ["el martes", "2027-02-30", "next tuesday"])
