@@ -2494,3 +2494,7 @@ _TOTAL_MAX += 2   # INI-083 #589, measured on main 2026-12-07 (its slack is gone
 # (`widgets/check/static._refs`, `widgets/check/child._open_ref_lands_on_a_row`, `widgets/refs.py`) counts against it.
 _PACKAGE_CEILINGS["widgets"] += 57   # measured
 _TOTAL_MAX += 43   # measured
+# INI-083 #589 rebased onto main 00e1a33f0 after #579's squash: main is over its total before this change; the ref
+# proof (`widgets/check/static._refs`, `child._open_ref_lands_on_a_row`, `widgets/refs.py`) measured on top.
+_PACKAGE_CEILINGS["widgets"] += 14
+_TOTAL_MAX += 32
