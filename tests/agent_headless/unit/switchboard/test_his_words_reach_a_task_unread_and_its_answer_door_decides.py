@@ -496,3 +496,24 @@ def test_a_yes_that_carries_a_change_stays_undecided_whatever_is_says(door, monk
     he_speaks()
     _say_to(p, his, monkeypatch, **{"is": "yes", "reads": "changes"})
     assert worker_api._ACTS[p["ask_id"]]["state"] == "pending", "a yes with a change decided the requirement"
+
+
+@pytest.mark.parametrize("lang, opts, his", [("es", ["Mañana", "El jueves", "La semana que viene"], "Mañana, por la tarde"),
+                                             ("en", ["Tomorrow", "Thursday", "Next week"], "Tomorrow, in the afternoon")])
+def test_a_question_with_options_that_is_not_declared_yes_no_is_never_a_proven_yes(door, monkeypatch, lang, opts, his):
+    """#625 R1: yes/no is what a question DECLARES (consent, or `decides`), never «it has options». A worker's own
+    three-option question, his words starting with its first option and `is: yes`, must not be taken as choice 0.
+    Disarm: `yes_no` reading `options` → the first option is picked → red."""
+    now = int(time.time())
+    ts.task_put({"id": "b0-5", "goal": "w_plan", "title": "Plan", "state": "running", "created_at": now - 60,
+                 "started_at": now - 60})
+    rec = SimpleNamespace(task_id="5", uid="b0-5", native_sid="s-b0-5", waiting_on="", ask="", ask_corr="", parked=False)
+    ask = heard(worker_api._register_ask(rec, "w_when?", options=opts))
+    seen = []
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: seen.append(choice) or True)
+    p = {"key": "b0-5", "dispatch": "", "title": "Plan", "state": board.WAITING, "question": "w_when?", "ask_id": ask,
+         "since": 1}
+    told("")
+    he_speaks()
+    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    assert 0 not in seen, "a three-option question took his words as its first option"
