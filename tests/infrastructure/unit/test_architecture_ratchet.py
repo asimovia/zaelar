@@ -2502,3 +2502,28 @@ _TOTAL_MAX += 34
 # `contract.would_refuse` (form + the owner's dry no), the act no longer refuses; two limits written. Measured.
 _PACKAGE_CEILINGS["widgets"] += 2
 _TOTAL_MAX += 2
+# INI-083 #557 n1 — a hook that does not answer is doubt, never absence: each reader declares its meaning
+# (`hooks.call(unanswered=…)`), a consent or radius hook that did not answer is an unknown scope (`act_policy._refined`,
+# `_scope`: he is asked, the manifest's class stands), and `host.health` names what escaped.
+_PACKAGE_CEILINGS["nucleo/acts"] += 10
+_TOTAL_MAX += 34   # measured
+# Rebased on #557 after main 424cf46ee: the readers' `unanswered=` in `widgets/hooks.py` and the escape list in
+# `widgets/host.py` now count against main's tightened `widgets` ceiling, which had no slack left; measured.
+_PACKAGE_CEILINGS["widgets"] += 18
+_TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main 8c8abc362 (its slack is gone)
+
+# INI-083 H5 (pass 2 of the navigation fire test) — the check proves a draft's `ref`: a closed one over published rows
+# (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
+_TOTAL_MAX += 5   # measured
+_TOTAL_MAX += 2   # INI-083 H5 minor: the landing is read off the id field (`child._ids(value, field)`)
+_TOTAL_MAX += 2   # INI-083 #589, measured on main 2026-12-07 (its slack is gone): the check's ref proof (`static._refs`, `child`)
+# INI-083 #589 restacked on #579 over today's main (2026-12-07): main tightened `widgets`; the check's ref proof
+# (`widgets/check/static._refs`, `widgets/check/child._open_ref_lands_on_a_row`, `widgets/refs.py`) counts against it.
+_PACKAGE_CEILINGS["widgets"] += 57   # measured
+_TOTAL_MAX += 43   # measured
+# INI-083 #589 rebased onto main 00e1a33f0 after #579's squash: main is over its total before this change; the ref
+# proof (`widgets/check/static._refs`, `child._open_ref_lands_on_a_row`, `widgets/refs.py`) measured on top.
+_PACKAGE_CEILINGS["widgets"] += 14
+_TOTAL_MAX += 32
+# #571 merged with main fb8f58add (#589's `widgets` lines on top of H7's), measured
+_PACKAGE_CEILINGS["widgets"] += 14

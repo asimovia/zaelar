@@ -1934,6 +1934,9 @@ DOMAINS: list[dict] = [
             "tests/browser/unit/widgets/test_his_data_is_read_never_copied.py",
             # INI-083 N3: the door checks before he is asked; his yes installs the revision checked, unchecked again.
             "tests/browser/unit/widgets/test_his_yes_installs_the_draft_the_door_checked.py",
+            # INI-083 H5: a draft's `ref` says what its key takes — a closed one over published rows, an open one
+            # proven by a value that is not a row and must not land on one.
+            "tests/browser/unit/widgets/test_an_open_ref_never_lands_on_a_row.py",
             # `widgets/hooks.py`: ONE door to a widget's python — any hook by name, the reader declares its wait
             # and what NONE means; nothing else imports `widgets.<id>` by a computed name (INI-083 B step 1a).
             "tests/browser/unit/widgets/test_a_hook_is_asked_by_name_through_one_door.py",
@@ -2868,6 +2871,9 @@ DOMAINS: list[dict] = [
                                  "declares, its end and its facts are said, never the report or the handed verdict",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/workers/test_a_receipt_rules_what_its_ending_says.py"]},
+        # Disarmed 2026-12-05 (`hooks.call` ignores `unanswered` · `_scope` reads only the radius) → 5 · 2 red.
+        {"id": "4.753", "title": "A consent hook that does not answer is DOUBT, never absence (INI-083 #557 n1): each reader declares what «did not answer» means (`hooks.call(unanswered=…)`); a `consent_scope` or `radius` that raised or hung in the widget host is a scope nobody knows (he is asked) and the class stays the manifest's, so his «never» still reads it; a widget with no such hook keeps its manifest's class; the host's health names every module that came into the engine by another road",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_consent_hook_that_does_not_answer_is_doubt.py"]},
         # 4.248 retired 2026-11-21 (the chat wall of one writer, INI-078): the old path's voiced-line ladder
         # V2-608, orden del operador 2026-09-07: «cuando se hace un reset, quiero que el orbe vuelva a su
         # posición inicial». El Reset ya limpiaba lienzo/log/chat, pero un orbe arrastrado se quedaba donde
@@ -3626,6 +3632,10 @@ DOMAINS: list[dict] = [
         # V2-950 S0, sandbox pass 9: a time sent as `when` was read by nobody and «Sí» sent it now. Disarm: the guard off.
         {"id": "4.701", "title": "An irreversible act never drops a field it does not read: over every act a manifest makes irreversible (it removes, leaves the machine or fans out), a call carrying a field it neither declares nor folds as a synonym is refused by the contract (`guard`, before anything is asked — `would_refuse`), naming the field in his language, ES and EN; its own fields, a declared synonym and the engine's own keys pass",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_an_irreversible_act_never_drops_a_field.py"]},
+        {"id": "4.759", "title": "A reference in a key the act does not read is refused, never answered by the act's fallback (INI-083 H5b): over every act that declares which row it acts on (`refs.id_field_for_action`), a call whose reference arrived empty while an undeclared key came with it («query»/«item» for `title`, «contact» for `contactId`) is refused by the contract before anything runs, naming the field in his language and the keys the act takes, ES and EN; a filled reference lets an extra key through; disarmed (scope without the empty reference) → red",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_reference_in_a_key_the_act_does_not_read_is_refused.py"]},
+        {"id": "4.754", "title": "A key a widget's code reads off a call is one its manifest declares — ratchet (INI-083 H5b): per widget, the keys its code reads (`payload.get`, `p[...]`) that no action declares nor folds as a synonym only go down from today's count, and a ceiling that fell is lowered; disarmed (one more undeclared read) → red",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_key_a_widget_reads_is_one_it_declares.py"]},
         {"id": "2.807", "title": "A turn about PENDING work («termina esas tareas», «finish those») is STATE in the prompt (ids + names, only when any) and the model resumes it with resume_task(ids) — errands, energy-stopped errands, drafts held for his word; the verdict completes a model that did not; each resumes FROM ITS ROW, a confirmed send owes its end state (a held send through its own confirm gate, an errand from its own brief, sheet and outcome, a live one not twice); never a brief glued from old utterances; a browser card's title is the errand's name (V2-799)",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_turn_about_pending_work_resumes_its_rows.py"]},
         {"id": "2.808", "title": "Every act that reaches the real world passes ONE consent door: an email, a WhatsApp, a cluster message and a worker's booking submit read the same rule, defaults and user rules (`consent.decide_act`); a spoken rule that names a channel moves that channel only; an errand replies under its mandate and holds what the mandate does not cover as a draft row; a «yes» from voice, chat or the Clusters tab resolves the same row (V2-805)",
