@@ -2489,3 +2489,4 @@ _TOTAL_MAX += 10   # #575's hook readers, measured after #557's squash onto main
 # (`widgets/check/static._refs`), an open one by a value that is not a row (`child._open_ref_lands_on_a_row`).
 _TOTAL_MAX += 5   # measured
 _TOTAL_MAX += 2   # INI-083 H5 minor: the landing is read off the id field (`child._ids(value, field)`)
+_TOTAL_MAX += 2   # INI-083 #589, measured on main 2026-12-07 (its slack is gone): the check's ref proof (`static._refs`, `child`)
