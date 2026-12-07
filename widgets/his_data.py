@@ -13,6 +13,11 @@ its rest as a value of its own (the place): alone it names nobody, with the city
 is his record by the two-field rule (`_record`), so «plaza Mayor de Cercedilla» is his «Plaza Mayor, Cercedilla»; the
 whole stored spelling still identifies alone (INI-083 N13).
 
+The door judges what a draft WROTE (INI-083 K1-K2): a draft of an installed widget inherits its files, and a line
+the same file of its base already carried — read where the widget is installed, at the revision the draft's `.base`
+names — is not this build's copy; a base that moved since is no base (every line is judged). Inherited text pairs with
+a written value into his record, never refuses alone.
+
 What it does not cover: a place alone («plaza de olavide» with no city); an abbreviation of it («Pl. Mayor»); an
 address that names its city twice («Calle Madrid 5, Madrid»: the FIRST one is taken out, so the place kept is
 «calle 5 madrid»); an address that carries more than its city («Plaza Mayor, Cercedilla (Madrid)»: the place kept
@@ -138,20 +143,50 @@ def _without(v: str, part: str) -> str:
 
 
 def _draft_texts(folder: str):
-    """(file, its text, decoded) for every text file of the draft; a JSON file also as the strings it decodes to (an
-    escaped «ñ» is still his name), with `decoded` set: its lines are not the file's."""
-    for base, dirs, files in os.walk(folder):
+    """(file, its text, decoded, the lines of it the draft inherited) for every text file of the draft; a JSON file
+    also as the strings it decodes to, one per line (an escaped «ñ» is still his name), with `decoded` set: its lines
+    are not the file's. What it inherited is what the same file of its base already carried (`_base_of`): only the
+    rest is the draft's own writing (INI-083 K1)."""
+    base = _base_of(folder)
+    for top, dirs, files in os.walk(folder):
         dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
         for name in files:
-            with open(os.path.join(base, name), encoding="utf-8", errors="ignore") as fh:
-                text = fh.read()                          # an image reads as noise: it carries no value of his
-            rel = os.path.relpath(os.path.join(base, name), folder)
-            yield rel, text, False
+            rel = os.path.relpath(os.path.join(top, name), folder)
+            text, was = _read(os.path.join(top, name)), _read(os.path.join(base, rel)) if base else ""
+            yield rel, text, False, set(was.split("\n")) if was else set()
             if name.endswith(".json"):
                 try:
-                    yield rel, json.dumps(json.loads(text), ensure_ascii=False), True
+                    yield rel, "\n".join(_strings(json.loads(text))), True, set(_strings(json.loads(was))) if was else set()
                 except ValueError as e:                   # a JSON that does not parse is level 0's to say
                     __import__("loguru").logger.debug(f"install: {name} is not JSON ({e})")
+
+
+def _read(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            return fh.read()                              # an image reads as noise: it carries no value of his
+    except OSError as e:                                  # unread: no text of its own, said in the log
+        __import__("loguru").logger.debug(f"his_data: {path} unread ({e})")
+        return ""
+
+
+def _strings(obj) -> list[str]:
+    """Every string a decoded JSON carries, keys included, each as one line (its own newlines folded to spaces)."""
+    if isinstance(obj, dict):
+        return [x for k, v in obj.items() for x in (*_strings(k), *_strings(v))]
+    if isinstance(obj, list):
+        return [x for v in obj for x in _strings(v)]
+    return [" ".join(obj.split("\n"))] if isinstance(obj, str) else []
+
+
+def _base_of(folder: str) -> str:
+    """The widget this draft was taken from, read where it is installed (the catalog), never in the draft — and only
+    while it is still the revision the draft's `.base` names; otherwise "" and every line is the draft's own (fails
+    closed). A new widget has no base: all of it is its writing (INI-083 K1)."""
+    from widgets import install, paths
+    src = paths.dir_for(os.path.basename(os.path.abspath(folder))) or ""
+    named = _read(os.path.join(folder, install.BASE)).strip()
+    return src if src and named and install.revision(src) == named else ""
 
 
 def _edge(ch: str) -> bool:
@@ -222,6 +257,7 @@ def copied(folder: str, budget_s: float | None = None) -> tuple[str, bool]:
         w = v.split(" ")
         starts.setdefault(w[0], set()).add(len(w))
     seen: dict = {}
+    wrote: dict = {}                            # per row, its values found in what the draft WROTE
     keys = {name: owner_key(*name) or fold for name in keyed}
     memo: dict[tuple, str] = {}                 # a draft repeats its words: each run is asked once per key
 
@@ -240,19 +276,21 @@ def copied(folder: str, budget_s: float | None = None) -> tuple[str, bool]:
                 raise TimeoutError
             yield run
     try:
-        for rel, text, decoded in _draft_texts(folder):
+        for rel, text, decoded, inherited in _draft_texts(folder):
             for n, line in enumerate(text.split("\n"), 1):
-                where, folded = (rel if decoded else f"{rel}:{n}"), fold(line)
+                where, folded, own = (rel if decoded else f"{rel}:{n}"), fold(line), line not in inherited
                 toks = folded.split(" ")
                 hits = [s for i, t in enumerate(toks) for n in starts.get(t, ()) if (s := " ".join(toks[i:i + n])) in rows_of]
                 hits += [m.group(0) for m in anywhere.finditer(folded)] if anywhere else []
-                for v in hits:
+                for v in hits:                   # K2: inherited text alone never refuses; it pairs with what was written
                     for i in rows_of[v]:
-                        kinds = seen.setdefault(i, set())
+                        kinds, mine = seen.setdefault(i, set()), wrote.setdefault(i, set())
                         kinds.add(v)
-                        if records[i]["values"][v] or _record(kinds, records[i]["fields"]):
+                        mine.update({v} if own else ())
+                        if (own and records[i]["values"][v]) or any(_record({w, x}, records[i]["fields"])
+                                                                    for w in mine for x in kinds):
                             return said(where, i), False
-                raw = [t for t in (_trim(w) for w in line.split()) if t]
+                raw = [t for t in (_trim(w) for w in line.split()) if t] if own else []
                 for name, idx in keyed.items():
                     for span in runs(raw, idx["longest"]):
                         if (k := key(name, span)) and k in idx["rows"]:

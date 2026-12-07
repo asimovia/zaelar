@@ -2456,3 +2456,4 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 14  # INI-083 N11-EN, measured: same
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 9
 _PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 #565, measured on main 2026-12-07 (its slack is gone): `widget.py` reads the ref index
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 8   # same: `route.py` (`not_a_row`, the reset of the last line of ours)
+_TOTAL_MAX += 24   # INI-083 K1-K2, measured: the copy door judges what a draft WROTE against its base read where it is installed at its `.base` revision (`his_data._base_of`/`_strings`); inherited text pairs, never refuses alone
