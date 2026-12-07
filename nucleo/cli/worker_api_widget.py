@@ -48,10 +48,11 @@ CHECKED_KEPT_S = 3600.0
 
 
 def _checked(folder: str, shots: str) -> tuple[dict, str]:
-    """(the door's check of `folder`, the copy door's verdict on it): both slow, run together off the voice loop."""
+    """(the door's check of `folder`, the copy door's verdict on it): both slow, run together off the voice loop. The
+    copy pass runs whatever the check says: a draft by slices installs its green slices with `ok` false (D6), so a
+    verdict kept only for a green check let one that carries his data be put to him (#621 R2)."""
     from widgets import check, his_data
-    report = check.run(folder, None, shots)
-    return report, (his_data.copied(folder)[0] if report["ok"] else "")
+    return check.run(folder, None, shots), his_data.copied(folder)[0]
 
 
 def _keep_check(rec, folder: str, rev: str, checked: tuple[dict, str]) -> dict:

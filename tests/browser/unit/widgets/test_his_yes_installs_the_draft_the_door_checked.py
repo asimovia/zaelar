@@ -153,3 +153,19 @@ def test_a_kept_green_check_whose_requirements_no_longer_fit_is_never_put_to_him
     res = _act(task, verb="install", folder=folder)
     assert res.get("ok") is False and "impossible today" in res["error"] and asks["asked"] == [], res
     assert paths.dir_for(WID) is None
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_draft_by_slices_with_slice_2_not_met_that_carries_his_data_is_refused_never_asked(task, asks, lang,
+                                                                                             monkeypatch):
+    """#621 R2: slice 1 green, slice 2 not met — the check's `ok` is false, yet the draft installs its green slices
+    (D6). The copy verdict kept only for an ok check was "", so he was asked and the install refused after his yes.
+    Disarm: the copy pass back under `report["ok"]` → he is asked → red."""
+    from tests.browser.unit.widgets.test_a_build_installs_its_green_slices import _criteria
+    copy = "data.py:3 carries his data from contactos: a widget shows his data by reading it — nothing was installed"
+    monkeypatch.setattr("widgets.his_data.copied", lambda folder, budget_s=None: (copy, False))
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, _criteria(lang))
+    res = _act(task, verb="install", folder=folder)
+    assert res.get("ok") is False and "carries his data" in res["error"], res
+    assert asks["asked"] == [] and paths.dir_for(WID) is None
