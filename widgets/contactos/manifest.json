@@ -375,6 +375,7 @@
   "collections": {
     "contacts": {
       "his": ["name", "aliases", "address", "city", "phone", "email", "phones.value", "emails.value"],
+      "parts": {"address": "city"},
       "identifying": {"address": "keys.address_key", "phone": "keys.phone_key", "email": "keys.email_key",
                       "phones.value": "keys.phone_key", "emails.value": "keys.email_key"},
       "id": "contactId",

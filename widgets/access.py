@@ -88,6 +88,16 @@ def identifying(cspec: dict) -> dict[str, str]:
     return {str(f): str(k or "") for f, k in raw.items() if isinstance(f, str) and f.strip()} if isinstance(raw, dict) else {}
 
 
+def parts(cspec: dict) -> dict[str, str]:
+    """The fields of his a collection declares as CARRYING another field of the same row (`"parts": {"address":
+    "city"}`: an address carries its row's city). The rest of the value — the address without ITS row's city, the
+    place — is a value of his of its own, which names nobody alone and makes his record with any other field (INI-083
+    N13). Which field carries which is its owner's to say, never the door's."""
+    raw = (cspec or {}).get("parts") or {}
+    return {str(f): str(g) for f, g in raw.items() if str(f or "").strip() and str(g or "").strip()} if isinstance(
+        raw, dict) else {}
+
+
 def declared(man: dict | None) -> list[str]:
     """The manifest's `uses`, as written; a manifest that still says `connector_families` reads as those shelves."""
     uses = (man or {}).get("uses")
