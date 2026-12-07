@@ -327,3 +327,52 @@ def test_the_declared_limits_of_a_place_hold_as_written(tmp_path, his, monkeypat
     places = {v for r in his_data.his_records()[0] for v, f in r["fields"].items() if "address-city" in f}
     assert places == {"calle 5 madrid", "plaza mayor madrid"}, places
     assert his_data.copied(_widget(tmp_path, _COPY % "plaza Mayor de Cercedilla", []))[0] == "", "a declared limit"
+
+
+@pytest.fixture
+def shipped(tmp_path, his, monkeypatch):
+    """A widget that came with the engine and carries, in its own code, an address one of his rows also holds; the
+    draft of a change to it is taken from where it is installed (`install.draft`)."""
+    installed = _widget(tmp_path / "catalog", _COPY % "Calle de la Peña 3", [])
+    monkeypatch.setattr("widgets.paths.dir_for", lambda wid: installed if wid == "zzseed" else None)
+    return installed
+
+
+def _draft_of(tmp_path, name: str) -> str:
+    return install.draft("zzseed", str(tmp_path / name))["folder"]
+
+
+def _write(folder: str, name: str, text: str) -> None:
+    with open(os.path.join(folder, name), "a", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+@pytest.mark.parametrize("lang", sorted(NAMES))
+def test_the_copy_door_judges_what_the_draft_wrote_never_what_it_inherited(tmp_path, shipped, his, lang):
+    """INI-083 K1-K2: a draft of a shipped widget inherits its code; a value of his in that code is the shipped
+    piece's, not a copy this build made. The door judges the lines the draft WROTE against its base, read where the
+    widget is installed at the revision `.base` names; a record needs at least one value the draft wrote."""
+    name, address = NAMES[lang]
+    his["contacts"].append({"contactId": "c1", "name": name, "aliases": ["Nori"], "address": "Calle de la Peña 3"})
+    his["contacts"].append({"contactId": "c2", "name": "Lola Vega", "address": address})
+    untouched = _draft_of(tmp_path, "untouched")
+    _write(untouched, "data.py", "\nLABEL = 'ok'\n")
+    assert his_data.copied(untouched) == ("", False)                         # inherited alone never refuses
+    wrote = _draft_of(tmp_path, "wrote")
+    _write(wrote, "data.py", f"\nHOME = {address!r}\n")
+    assert his_data.copied(wrote)[0].startswith("data.py:")                  # what it wrote is judged
+    paired = _draft_of(tmp_path, "paired")
+    _write(paired, "data.py", "\nWHO = 'Nori'\n")                            # one written value + one inherited
+    assert his_data.copied(paired)[0].startswith("data.py:")
+    in_seed = _draft_of(tmp_path, "seed")
+    _write(in_seed, "seed.json", json.dumps({"home": address}))
+    assert his_data.copied(in_seed)[0].startswith("seed.json")               # a new file is all its own writing
+
+
+def test_a_base_that_moved_since_the_draft_was_taken_judges_every_line(tmp_path, shipped, his):
+    """K1 fails closed: when the installed widget is no longer the revision `.base` names, nothing is inherited."""
+    his["contacts"].append({"contactId": "c1", "name": "Nora Ruiz", "address": "Calle de la Peña 3"})
+    draft = _draft_of(tmp_path, "moved")
+    assert his_data.copied(draft) == ("", False)
+    _write(shipped, "widget.js", "// a later release\n")
+    assert his_data.copied(draft)[0].startswith("data.py:")
