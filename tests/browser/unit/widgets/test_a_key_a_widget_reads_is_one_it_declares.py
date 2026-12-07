@@ -4,8 +4,8 @@ The contract refuses an undeclared key only where silence would let a fallback a
 every undeclared key while widget code still reads keys no manifest declares (`results.detail` reads `title`, `sheet`,
 `q` and declares `index`; the player reports `videoId` on an act that declares `code`). Each such key is a field the
 model is never offered and a call the contract cannot judge. Counted per widget over its code (`payload.get("k")`,
-`p["k"]`…, minus declared keys, their synonyms and the engine's own); the count only goes down. When a widget reaches
-0 its line goes; a new widget starts at 0.
+`p["k"]`…, minus declared keys, collection ids, their synonyms and the engine's own); the count only goes down.
+When a widget reaches 0 its line goes; a new widget starts at 0.
 """
 from __future__ import annotations
 
@@ -18,15 +18,17 @@ from widgets import contract
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
 
-#: today's count (2026-12-07, main after #620: agenda reads `meetingId`, contactos a person row as `p["contact"]`);
+#: today's count (2026-12-07; a collection's declared `id` is a declared key: the engine fills it on a group act);
 #: lower it when a manifest declares what its code reads, never raise it
-CEILINGS = {"activity": 2, "agenda": 37, "archivos": 6, "contactos": 11, "cycling": 21, "documento": 6, "map": 9,
-            "markets": 2, "mensajeria": 9, "musica": 6, "navegador": 7, "results": 15, "youtube": 5}
+CEILINGS = {"activity": 2, "agenda": 35, "archivos": 6, "contactos": 10, "cycling": 21, "documento": 6, "map": 9,
+            "markets": 2, "mensajeria": 9, "musica": 6, "navegador": 7, "results": 14, "youtube": 5}
 
 
 def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
-    acts = json.loads((folder / "manifest.json").read_text("utf-8")).get("actions") or {}
+    man = json.loads((folder / "manifest.json").read_text("utf-8"))
+    acts = man.get("actions") or {}
     declared = {k for s in acts.values() if isinstance(s, dict) for k in (s.get("payload") or {})}
+    declared |= {str(c["id"]) for c in (man.get("collections") or {}).values() if isinstance(c, dict) and c.get("id")}
     known = declared | {a for k in declared for a in contract._ALIASES.get(k, ())} | contract._ENGINE_KEYS
     code = extra_code + "".join(p.read_text("utf-8") for p in folder.rglob("*.py") if "test" not in p.name)
     return sorted({k for k in _READ.findall(code) if k not in known and not k.startswith("_")})
