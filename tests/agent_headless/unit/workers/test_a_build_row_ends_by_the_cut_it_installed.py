@@ -81,7 +81,8 @@ def test_his_no_ends_it_cancelled_as_his_decision_never_done_nor_unfinished(monk
     row = ts.task_get("b-3")
     assert row["state"] == "cancelled" and row["verdict"] == "skipped", row
     assert "widget_build" in row["outcome"] and row["outcome"] != worker_said, row["outcome"]   # from the no, never the close
-    assert ledger.store().artifact_get("b-3", "ending")["why"] == "said_no"
+    end = ledger.store().artifact_get("b-3", "ending")
+    assert (end["why"], end["by"]) == ("said_no", "him"), end   # HE ended it: `not_done` reads who
 
 
 @pytest.mark.parametrize("no, born", [({"action": "send", "writes": "", "at": 1500.0}, 1000.0),      # another act

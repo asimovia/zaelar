@@ -232,16 +232,14 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
                 by: str = "owner") -> None:
     from nucleo.circuit import ledger as _ledger      # the row ends with the verdict, and a failed one never improves
     from nucleo.circuit.spec import his_no as _his_no, owed as _spec_owed
-    _ts = _ledger.store()
-    row = _ts.task_get(uid)
+    row = (_ts := _ledger.store()).task_get(uid)
     if row is None:
         return                                   # the fence: a row a reset deleted is not one to be closed
     if state == "done" and (owed := _spec_owed(uid, done_when)):   # INI-083 N2: whoever closes it, a row whose end state
-        state, v, why = "failed", _verdict.UNMET, ""             # still owes its receipt is not done: it is UNFINISHED
-                                                                 # (unless his no withdrew THAT receipt: `spec.withdrawn`)
+        state, v, why = "failed", _verdict.UNMET, ""   # still owes its receipt is UNFINISHED (unless his no withdrew it)
         logger.info(f"circuit: {uid} closed done while {owed} — archived unfinished")
     elif state == "done" and (no := _his_no(uid, done_when)):    # INI-083 N11: his no withdrew the end: HIS decision
-        state, v, why, outcome = "cancelled", _verdict.SKIPPED, "said_no", no   # never done (nor unfinished)
+        state, v, why, outcome, by = "cancelled", _verdict.SKIPPED, "said_no", no, "him"   # never done; HE ended it
     if v is not None and _verdict.keeps(row.get("verdict"), v.name):
         return                                   # a failed op in this request is not undone by a later good one
     from nucleo.events import stream as _stream    # a stream is not ended by one item's run: it rests (V2-851 F4)
