@@ -2495,3 +2495,6 @@ _TOTAL_MAX += 17   # measured
 _PACKAGE_CEILINGS["nucleo/cli"] += 1
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 5
 _TOTAL_MAX += 4
+# #573 rebased again over main 8c8abc362 (#639 tightened `nucleo/circuit`; `again` lives in `asked_last`), measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 28
