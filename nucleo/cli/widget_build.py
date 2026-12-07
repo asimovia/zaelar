@@ -13,9 +13,6 @@ from __future__ import annotations
 
 import os
 
-#: A check paints the widget at three sizes and runs its criteria: far longer than a data op.
-_TIMEOUT_S = 300.0
-
 
 def main(argv: list[str]) -> int:
     from nucleo.cli import widget as _w
@@ -27,7 +24,7 @@ def main(argv: list[str]) -> int:
     if verb == "requirements":                   # its list, from an argument, a `@file` or `-` (stdin)
         got = _w._read_payload(argv[3] if len(argv) > 3 else "-", "requirements")
         payload["requirements"] = got.get("requirements") if isinstance(got, dict) else got
-    res = _w._act("widget_build", payload, timeout=_TIMEOUT_S)
+    res = _w._act("widget_build", payload)
     out = res.get("result") if isinstance(res.get("result"), dict) else {}
     if res.get("ok") and out.get("report"):          # the report is lines for reading, not a JSON blob
         report = out.pop("report")

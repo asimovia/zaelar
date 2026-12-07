@@ -28,12 +28,18 @@ def _tid_token() -> tuple[str, str]:
     return os.getenv("ZAELAR_TASK_ID", "").strip(), os.getenv("ZAELAR_TASK_TOKEN", "").strip()
 
 
-def _post(path: str, payload: dict) -> dict:
+#: How long ONE call to the worker's door may be held, the same for every act (INI-083 A13): the longest the server
+#: waits for an act — a card act to its real end, the pool's cut and then `WIDGETS_DATA_PENDING_WAIT` — plus a margin.
+#: Declared once; the server decides how long each act takes. Both CLIs post through `post`.
+ACT_WAIT_S = float(os.getenv("WIDGETS_DATA_PENDING_WAIT", "900")) + 60
+
+
+def post(path: str, payload: dict) -> dict:
     try:
         req = urllib.request.Request(
             _BASE + path, data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "zaelar-worker-bridge/1.0"}, method="POST")
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=ACT_WAIT_S) as r:
             return json.loads(r.read().decode("utf-8") or "{}")
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}
@@ -60,7 +66,7 @@ def _cmd_ask(question: str, options: list[str] | None = None, act_for: str = "",
         return 1
     payload = {"question": question, **({"options": list(options)} if options else {}),
                **({"for": act_for} if act_for else {}), **({"decides": decides} if decides else {})}
-    res = _post("/api/worker/act", {"task_id": tid, "token": tok, "action": "ask_user", "payload": payload})
+    res = post("/api/worker/act", {"task_id": tid, "token": tok, "action": "ask_user", "payload": payload})
     _emit_injections(res)
     if not res.get("ok"):
         print(f"(no pude preguntar: {res.get('error')})", file=sys.stderr)
@@ -106,7 +112,7 @@ def _cmd_act(action: str, payload_json: str) -> int:
         else:
             print(f"payload JSON inválido ({_src}): {_perr}", file=sys.stderr)
             return 1
-    res = _post("/api/worker/act", {"task_id": tid, "token": tok, "action": action, "payload": payload})
+    res = post("/api/worker/act", {"task_id": tid, "token": tok, "action": action, "payload": payload})
     try:
         return _print_act(res)
     finally:
@@ -142,7 +148,7 @@ def _cmd_say(text: str) -> int:
     if not tid:
         print("ZAELAR_TASK_ID no definido", file=sys.stderr)
         return 1
-    res = _post("/api/worker/say", {"task_id": tid, "token": tok, "text": text})
+    res = post("/api/worker/say", {"task_id": tid, "token": tok, "text": text})
     _emit_injections(res)
     return 0 if res.get("ok") else 1
 
