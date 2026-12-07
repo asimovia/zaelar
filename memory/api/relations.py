@@ -173,7 +173,10 @@ def _text(out: dict, who: str, on: str) -> dict:
         notes.append(f"{out['unchecked']} series not checked")
     if out.get("more") or out.get("cut"):
         out["shown"], out["total"] = len(out["lines"]), (out["cut"][1] if out.get("cut") else len(out["lines"]) + out["more"])
-        notes.append(f"showing {out['shown']} of {out['total']} entries — name a day (on=) to narrow")
+        seen = sorted(x["day"] for x in out["lines"] if x["day"])
+        span = f", {seen[0]} … {seen[-1]}; the other {out['total'] - out['shown']} fall " + (
+            f"after {seen[-1]}" if on else f"before {seen[0]}") if seen else ""
+        notes.append(f"showing {out['shown']} of {out['total']} entries{span} — name a day (on=) to read one")
     if out.get("unread"):
         notes.append(f"not a day: {out['unread']!r} (YYYY-MM-DD or A..B)")
     elif not out["lines"] and not out["candidates"]:

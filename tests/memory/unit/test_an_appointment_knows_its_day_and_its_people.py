@@ -201,6 +201,8 @@ def test_someone_with_three_hundred_appointments_has_her_latest_found_and_any_cu
     anyday = memory.recall(who="Vera Holm")
     assert anyday["lines"][0]["day"] == days[-1] and "of 300 entries" in anyday["text"], anyday["text"][-300:]
     assert (anyday["shown"], anyday["total"]) == (len(anyday["lines"]), 300)      # the count as a datum (O3)
+    first = min(x["day"] for x in anyday["lines"])  # the span shown, and where the rest
+    assert f"the other {300 - anyday['shown']} fall before {first}" in anyday["text"]  # falls: a day before it is not «nothing»
     from nucleo.conversation_host import tools_read
     data = tools_read._recall({"query": "", "who": "Vera Holm"}).data
     assert data["total"] == 300 and data["shown"] == len(data["lines"])               # …and what the model reads

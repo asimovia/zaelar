@@ -2498,3 +2498,11 @@ _TOTAL_MAX += 43   # measured
 # proof (`widgets/check/static._refs`, `child._open_ref_lands_on_a_row`, `widgets/refs.py`) measured on top.
 _PACKAGE_CEILINGS["widgets"] += 14
 _TOTAL_MAX += 32
+# INI-084 step 1 (2.1922): the agenda's answer names each attendee through the resolver memory's edge comes from
+# (`record_relations.named`, sharing `people`'s loop in `_each`), so the two readers of one row agree on who is in it.
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 12
+_TOTAL_MAX += 9    # measured
+# Same step: a cut of a who/on read says the span it shows and where the rest falls (`relations._text`), so a day
+# outside the shown span is never read as «nothing that day».
+_PACKAGE_CEILINGS["memory"] += 3
+_TOTAL_MAX += 3    # measured

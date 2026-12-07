@@ -115,7 +115,7 @@ def _span(days: list[str]) -> list[str]:
 def _period_record(meets: list[dict], days: list[str]) -> str:
     """The whole period, day by day: what has an hour on each day, which days have none, and the all-day rows
     (a trip, somebody's holiday) said once — they cover the days, the reader decides whether they block him."""
-    timed, whole = {}, {}
+    timed, whole, seen = {}, {}, {}
     for m in meets:
         for d in days:
             if _on_day(m, d):
@@ -127,11 +127,11 @@ def _period_record(meets: list[dict], days: list[str]) -> str:
     lines = [f"Periodo {days[0]} → {days[-1]} ({len(days)} días) — el registro COMPLETO de esos días:"]
     for d in days:
         for m in sorted(timed.get(d, []), key=lambda m: str(m.get("startTime") or "")):
-            lines.append(_row(m).replace(f"· {m.get('date', '?')}", f"· {d}", 1))
+            lines.append(_row(m, seen).replace(f"· {m.get('date', '?')}", f"· {d}", 1))
     lines.append(f"Días SIN ninguna cita con hora ({len(free)}): " + (", ".join(free) if free else "ninguno"))
     if whole:
         lines.append("De todo el día en ese periodo (no tienen hora; cubren esos días):")
-        lines += [_row(m) for m in whole.values()]
+        lines += [_row(m, seen) for m in whole.values()]
     return "\n".join(lines)
 
 
@@ -170,22 +170,31 @@ def _hits(terms: list[str], hay: str) -> int:
     return n
 
 
-def _haystack(m: dict) -> str:
+def _people(m: dict, seen: dict | None) -> list[str]:
+    """Who is coming, as the directory names each one: a calendar gives an attendee as it likes (an address, an
+    account nobody would read as her), and the read says the person the same verdict ties in memory, or the value
+    itself when no one row carries it. `seen` keeps the verdicts across one read's rows."""
+    from widgets import rows
+    from nucleo.memory_agent import record_relations
+    rec = rows.spec("agenda", "meetings").get("record") or {}
+    return record_relations.named(m, rec, seen) if rec.get("people") else [str(w) for w in m.get("attendees") or []]
+
+
+def _haystack(m: dict, seen: dict) -> str:
     """Everything about one appointment a question could name — including WHO is coming, because «¿cuándo
     quedé con Marta?» names a person, not a title."""
-    parts = [m.get("title"), m.get("location"), m.get("notes"), m.get("date"),
-             " ".join(str(w) for w in (m.get("attendees") or []))]
+    parts = [m.get("title"), m.get("location"), m.get("notes"), m.get("date"), " ".join(_people(m, seen))]
     return _norm(" ".join(str(p or "") for p in parts))
 
 
-def _row(m: dict) -> str:
+def _row(m: dict, seen: dict | None = None) -> str:
     hour = "todo el día" if m.get("allDay") else str(m.get("startTime") or "")
     row = f"· {m.get('date', '?')} {hour} «{m.get('title', 'Cita')}»"
     if m.get("endTime") and not m.get("allDay"):
         row += f"–{m['endTime']}"
     if m.get("location"):
         row += f" en {str(m['location'])[:80]}"
-    who = [str(w) for w in (m.get("attendees") or []) if str(w).strip()]
+    who = [w for w in _people(m, seen) if w.strip()]
     if who:
         row += f" · con {', '.join(who[:8])}"
     if stated(m) == "pending":
@@ -217,6 +226,7 @@ def read_query(question: str) -> str:
     and the summary — which only ever looks forward — is precisely what cannot answer it."""
     terms = _terms(question)
     days = _dates_in(question)
+    seen: dict = {}
     if not terms and not days:
         return ""
     try:
@@ -233,19 +243,19 @@ def read_query(question: str) -> str:
         # then read Monday's meetings as tomorrow's. An empty day is an answer, not an absence.
         rows = [m for m in meets if any(_on_day(m, d) for d in days)]
         if terms:
-            named = [m for m in rows if _hits(terms, _haystack(m))]
+            named = [m for m in rows if _hits(terms, _haystack(m, seen))]
             rows = named or rows
         rows.sort(key=lambda m: (str(m.get("date") or ""), not m.get("allDay"), str(m.get("startTime") or "")))
         when = ", ".join(days)
         if not rows:
             return f"Ningún compromiso el {when}: ese día está LIBRE en el calendario (esto SÍ es el registro completo del día)."
         return "\n".join([f"Citas del {when} — el registro COMPLETO de ese día ({len(rows)}):"]
-                         + [_row(m) for m in rows[:_MAX_ROWS * 2]])
+                         + [_row(m, seen) for m in rows[:_MAX_ROWS * 2]])
     if not meets:
         return ""
     scored = []
     for m in meets:
-        hay = _haystack(m)
+        hay = _haystack(m, seen)
         hits = _hits(terms, hay)
         if hits:
             scored.append((hits, str(m.get("date") or ""), str(m.get("startTime") or ""), m))
@@ -266,7 +276,7 @@ def read_query(question: str) -> str:
             seen[key] = [m, 1]
     rows = []
     for m, n in list(seen.values())[:_MAX_ROWS]:
-        rows.append(_row(m) + (f"   ⚠️ el calendario guarda {n} copias IDÉNTICAS de esta cita" if n > 1 else ""))
+        rows.append(_row(m, seen) + (f"   ⚠️ el calendario guarda {n} copias IDÉNTICAS de esta cita" if n > 1 else ""))
     total = len(seen)
     head = ("La cita por la que se pregunta, del calendario ENTERO (esto SÍ es el registro):"
             if total == 1 else
