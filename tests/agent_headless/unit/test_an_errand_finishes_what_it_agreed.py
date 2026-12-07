@@ -298,8 +298,9 @@ def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agen
 
     def _on(day):
         return [m for m in agenda.view_data()["meetings"] if m.get("date") == day]
-    got = _card("add_meeting", {"date": "tue 2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call",
-                                "errand": "w_other"})
+    named = _card("add_meeting", {"date": "tue 2031-03-04", "startTime": "17:00", "title": "w_call", "errand": "w_other"})
+    assert named.get("error") == "field_unknown" and not _on("2031-03-04"), "a payload never names the errand"
+    got = _card("add_meeting", {"date": "tue 2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call"})
     assert got["ok"], got
     assert [m["startTime"] for m in _on("2031-03-04")] == ["17:00"]
     assert env.get(row["id"])["state"] == "agreed" and env.get(row["id"])["done_when"]["at"] == "2031-03-04 17:00"

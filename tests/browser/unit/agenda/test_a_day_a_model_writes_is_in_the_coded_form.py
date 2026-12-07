@@ -95,7 +95,7 @@ def test_the_days_list_and_its_form_reach_the_manager_and_the_worker_once():
 @pytest.mark.parametrize("key", ["when", "at"])
 def test_a_reminder_with_a_coded_instant_rings_then_through_the_real_door(ag, key):
     res = asyncio.run(server_api.brain_action("agenda", "add_reminder",
-                                              {"text": "w_Recoger el coche", key: "fri 2026-12-11 12:00"}))
+                                              {"title": "w_Recoger el coche", key: "fri 2026-12-11 12:00"}))
     assert res.get("ok") is not False and res.get("verdict") == "met", res
     assert res.get("display") == "2026-12-11 12:00", res        # it rings at the instant he said, nothing asked
 
@@ -106,7 +106,7 @@ def test_a_reminder_instant_in_another_form_is_refused_silently_never_asked_of_h
     which asked HIM «When should I remind you?» — he had said it. The door refuses the form, silently, and the model
     calls again."""
     res = asyncio.run(server_api.brain_action("agenda", "add_reminder",
-                                              {"text": "w_Recoger el coche", key: "2026-12-11T12:00"}))
+                                              {"title": "w_Recoger el coche", key: "2026-12-11T12:00"}))
     assert res.get("error") == contract.DAY_FORM and "message" not in res, res
 
 

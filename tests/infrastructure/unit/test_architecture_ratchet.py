@@ -2676,3 +2676,6 @@ _TOTAL_MAX += 94   # measured on main a95b548ce: #650 (R1, R1b) +82, and +12 tha
 # `days`), so the manager's first dated call carries it; the worker's own copy went. `when`↔`at` twins (`contract`).
 _PACKAGE_CEILINGS["widgets"] += 7   # measured
 _TOTAL_MAX += 7   # measured
+# INI-083 F1: a model's call never carries a key its act does not declare, on any act (`contract.model_keys`, read by
+# `would_refuse`); `brain_action` checks the call as it came, before the instance's `q` is stamped.
+_raise("widgets", 22)   # measured (+3 R1: his held tap keeps what the funnel took from him, `his_hand`)
