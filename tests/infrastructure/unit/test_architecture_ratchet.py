@@ -2437,3 +2437,6 @@ _PACKAGE_CEILINGS["nucleo/request"] += 4   # INI-083 N16, measured: same
 _TOTAL_MAX += 14   # INI-083 side classes, measured: the worker language block names his card narration (+1); his no reaches the resumed worker as the identity of the act it refused (`worker_api_resume.declined_act`), scoped to that act
 _PACKAGE_CEILINGS["nucleo/cli"] += 13   # INI-083 side class, measured: same
 _TOTAL_MAX += 12   # INI-083 N3-rest, measured: the install door's verdict is whole — the draft's part (`install.drafted`: requirements and his data copied) read with the check's (`by_check`) before he is asked
+_TOTAL_MAX += 10   # #621 R1, measured: the copy pass runs with the check off the voice loop and is kept with that revision (`worker_api_widget._checked`)
+_PACKAGE_CEILINGS["nucleo/cli"] += 8   # #621 R1, measured: same
+

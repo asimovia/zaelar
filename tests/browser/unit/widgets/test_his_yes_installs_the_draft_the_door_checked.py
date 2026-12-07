@@ -10,7 +10,8 @@ Varied: install straight away and check-then-install; a red and a green draft; a
 the yes; a check past its window; no row at all (it asks); a widget that reads nothing of his (no question at all); a
 green draft that carries his data (pass 4: two yeses spent before the copy door refused) — refused, never asked, on
 both paths. Disarms: drop the green-check gate in `worker_policy._install_asks` → the question comes before the check
-(red); `install.refusal` without the draft's part (`drafted`) → he is asked about a draft the door then refuses (red).
+(red); `install.refusal` without the draft's part (`drafted`) → he is asked about a draft the door then refuses (red);
+`checked_green` without the copy verdict kept with the check → the pass runs on the voice loop (red).
 """
 from __future__ import annotations
 
@@ -126,3 +127,29 @@ def test_a_green_draft_that_carries_his_data_is_refused_before_he_is_asked(task,
         res = _act(task, verb="install", folder=folder)
         assert res.get("ok") is False and "carries his data" in res["error"], res
     assert asks["asked"] == [] and paths.dir_for(WID) is None
+
+
+def test_the_copy_pass_runs_with_the_check_never_on_the_reads_before_his_question(task, asks, monkeypatch):
+    """#621 R1: the copy pass takes seconds; it runs in the thread that checks and is kept with that revision's check,
+    so `checked_green` and the read before the question never run it on the voice loop. The install re-reads it."""
+    from widgets import his_data
+    passes, real = [], his_data.copied
+    monkeypatch.setattr(his_data, "copied", lambda folder, budget_s=None: passes.append(folder) or real(folder, budget_s))
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="install", folder=folder)["status"] == "pending" and len(passes) == 1
+    assert worker_api_widget.checked_green(task, folder) is True and len(passes) == 1
+    assert _yes(task, verb="install", folder=folder)["ok"] is True and len(passes) == 2      # the install re-reads it
+
+
+def test_a_kept_green_check_whose_requirements_no_longer_fit_is_never_put_to_him(task, asks, monkeypatch):
+    """The `unfit` part through the policy path: checked green, then the draft no longer says how what he asked fits."""
+    from widgets import acceptance
+    folder = _act(task, verb="draft", id=WID)["result"]["folder"]
+    _fill(folder, [_COUNTS])
+    assert _act(task, verb="check", folder=folder)["ok"] is True
+    monkeypatch.setattr(acceptance, "unfit", lambda folder, answered: "requirement r1 is central and impossible today")
+    assert worker_api_widget.checked_green(task, folder) is False
+    res = _act(task, verb="install", folder=folder)
+    assert res.get("ok") is False and "impossible today" in res["error"] and asks["asked"] == [], res
+    assert paths.dir_for(WID) is None

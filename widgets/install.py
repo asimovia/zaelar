@@ -88,20 +88,22 @@ def _criteria(report: dict) -> list[dict]:
     return next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
 
 
-def refusal(report: dict, folder: str = "", answered: dict | None = None) -> str:
+def refusal(report: dict, folder: str = "", answered: dict | None = None, copied: str | None = None) -> str:
     """Why a checked draft may not be installed, or "": THE door's whole verdict, read before he is asked and again
     when it installs, so a yes of his is never spent on a draft the door then refuses (INI-083 N3). With its `folder`:
     what the draft says it was asked (`acceptance.unfit`) and his data copied into it (`his_data.copied`) — the draft's
-    part, `drafted` — then the check's part (`by_check`)."""
-    return (drafted(folder, answered) if folder else "") or by_check(report, folder, answered)
+    part, `drafted` — then the check's part (`by_check`). `copied`: the copy pass's verdict kept with the check of
+    this revision (`worker_api_widget`), so a read on the voice loop never runs the pass (seconds) itself."""
+    return (drafted(folder, answered, copied) if folder else "") or by_check(report, folder, answered)
 
 
-def drafted(folder: str, answered: dict | None) -> str:
+def drafted(folder: str, answered: dict | None, copied: str | None = None) -> str:
     """The draft's part of the verdict: what it says it was asked, held to his answers on the row, and none of his
-    records copied into its files. Read outside the install lock: the copy pass may take seconds."""
+    records copied into its files (`copied` when kept, else the pass run here). Read outside the install lock: the
+    copy pass may take seconds."""
     if (why := acceptance.unfit(folder, answered)):
         return f"{why} — nothing was installed"
-    return his_data.copied(folder)[0]      # a pass that could not finish refuses too (INI-083 N13)
+    return his_data.copied(folder)[0] if copied is None else copied   # an unfinished pass refuses too (INI-083 N13)
 
 
 def by_check(report: dict, folder: str = "", answered: dict | None = None) -> str:
