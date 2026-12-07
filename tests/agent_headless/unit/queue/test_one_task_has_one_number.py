@@ -24,7 +24,7 @@ SAID = {"es": "Búscame un vuelo a Roma para el viernes", "en": "Find me a fligh
 def _quiet(monkeypatch):
     from nucleo import dispatch
     monkeypatch.setattr(dispatch, "_SESSIONS", {}, raising=False)
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
     monkeypatch.setattr(asked, "_ask", lambda system, user: asked.REQUESTED)
 
 

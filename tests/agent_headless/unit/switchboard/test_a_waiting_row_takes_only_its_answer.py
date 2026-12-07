@@ -28,7 +28,7 @@ YES = {"es": "sí", "en": "yes"}
 def waiting(monkeypatch):
     taken: list = []
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, **k: taken.append((a, t, k.get("changes"))) or True)
-    monkeypatch.setattr("nucleo.conversation_host.route.last_said", lambda: ("", 0.0))
+    monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
 
     def ask(lang: str, question: str, options=None):
         monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
