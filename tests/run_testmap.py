@@ -2829,6 +2829,11 @@ DOMAINS: list[dict] = [
                                  "that #n, OPEN lists it, it reaches the task after a restart, and the door's id names nothing",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/queue/test_one_task_has_one_number.py"]},
+        # INI-083 N15 (a requirements.json in another shape passed every check and was refused only at install).
+        {"id": "4.749", "title": "requirements.json is judged in its shape by ONE validator, at its writer verb and at "
+                                 "every verb that reads it, naming the verb that writes it in its shape",
+            "ch": UNIT,
+            "paths": ["tests/agent_headless/unit/workers/test_requirements_are_judged_in_their_shape_at_every_verb.py"]},
         # INI-083 N14 (while a row waited on his answer, task_say handed it anything: «¿cómo va?» became his answer).
         {"id": "4.746", "title": "Words to a row that waits on his answer reach it only by the manager's ONE verdict "
                                  "(answers · changes) or as one of its declared answers; neither, or in doubt, its "

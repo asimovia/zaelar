@@ -151,26 +151,62 @@ REQUIREMENTS = "requirements.json"
 FITS = ("rails", "degraded", "impossible")
 
 
-def unfit(folder: str, answered: dict | None) -> str:
-    """Why the draft in `folder` may not be installed by what it was asked, or "": its `requirements.json` must say
-    how each requirement fits, and a CENTRAL one that is impossible today must name in `decided` a question of this
-    row that DECIDES that requirement (`decides`: its id) and he did not decline (`answered`: the row's record, by
-    ask_id; {} with no row) — matched by identity, none of his words read here. No file is a refusal: a draft that
-    does not say what it is for has nothing the door can hold it to."""
+#: The verb that writes `requirements.json` in its shape — named by every refusal of a bad one (INI-083 N15).
+WRITER = "python -m nucleo.cli.widget requirements <draft folder> <json|@file>"
+_KEYS = {"id": str, "what": str, "fit": str, "central": bool, "decided": str}
+
+
+def shape(reqs) -> str:
+    """Why `reqs` is not the shape `requirements.json` holds, or "": THE one validator — the writer verb's, and every
+    verb's that reads the file (`check`, `install`). The shape only: what fits is `unfit`'s."""
+    if not isinstance(reqs, list) or not reqs:
+        return "it names no requirement: `requirements` is a list of {id, what, fit, central, decided}"
+    for n, r in enumerate(reqs, 1):
+        if not isinstance(r, dict) or not str(r.get("id") or "").strip():
+            return f"requirement {n} is not {{id, what, fit, central, decided}} with an `id`"
+        bad = [k for k, t in _KEYS.items() if r.get(k) is not None and not isinstance(r[k], t)]
+        if bad or r.get("fit") not in FITS:
+            return (f"requirement {r['id']}: `fit` is one of {', '.join(FITS)}, `central` true/false, `what` and "
+                    f"`decided` text{'; wrong: ' + ', '.join(bad) if bad else ''}")
+    return ""
+
+
+def requirements(folder: str) -> tuple[list, str]:
+    """The draft's requirements and "", or [] and why not — unreadable or in another shape, naming the verb that
+    writes them in theirs. No file: [] and "" (the caller decides whether one is owed)."""
     p = os.path.join(folder, REQUIREMENTS)
     if not os.path.isfile(p):
-        return f"the draft has no {REQUIREMENTS}: say what each requirement is and how it fits before it is installed"
+        return [], ""
     try:
         reqs = json.load(open(p, encoding="utf-8")).get("requirements")
     except Exception as e:  # noqa: BLE001 — unreadable is refused, and says why
-        return f"{REQUIREMENTS} cannot be read ({type(e).__name__})"
-    if not isinstance(reqs, list) or not reqs:
-        return f"{REQUIREMENTS} names no requirement"
-    for n, r in enumerate(reqs, 1):
-        name = str((r or {}).get("id") or n) if isinstance(r, dict) else str(n)
-        fit = (r or {}).get("fit") if isinstance(r, dict) else None
-        if fit not in FITS:
-            return f"requirement {name}: `fit` is one of {', '.join(FITS)}"
+        return [], f"{REQUIREMENTS} cannot be read ({type(e).__name__}): write it with `{WRITER}`"
+    why = shape(reqs)
+    return (reqs, "") if not why else ([], f"{REQUIREMENTS}: {why} — write it with `{WRITER}`")
+
+
+def write(folder: str, reqs) -> str:
+    """The writer: `reqs` into the draft's `requirements.json` when its shape holds, else why not (said at once)."""
+    if (why := shape(reqs)):
+        return why
+    with open(os.path.join(folder, REQUIREMENTS), "w", encoding="utf-8") as f:
+        json.dump({"requirements": reqs}, f, ensure_ascii=False, indent=1)
+    return ""
+
+
+def unfit(folder: str, answered: dict | None) -> str:
+    """Why the draft in `folder` may not be installed by what it was asked, or "": its `requirements.json`, in its
+    shape (`requirements`), must say how each requirement fits, and a CENTRAL one that is impossible today must name
+    in `decided` a question of this row that DECIDES that requirement (`decides`: its id) and he did not decline
+    (`answered`: the row's record, by ask_id; {} with no row) — matched by identity, none of his words read here. No
+    file is a refusal: a draft that does not say what it is for has nothing the door can hold it to."""
+    if not os.path.isfile(os.path.join(folder, REQUIREMENTS)):
+        return f"the draft has no {REQUIREMENTS}: say what each requirement is and how it fits (`{WRITER}`)"
+    reqs, why = requirements(folder)
+    if why:
+        return why
+    for r in reqs:
+        name, fit = str(r["id"]), r["fit"]
         got = (answered or {}).get(str(r.get("decided") or "")) or {}
         if fit == "impossible" and r.get("central") and (got.get("decides") != name or got.get("declined")):
             return (f"requirement {name} is central and impossible today: ask him whether the substitute will do "
