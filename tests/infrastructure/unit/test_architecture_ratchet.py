@@ -1161,7 +1161,7 @@ _PACKAGE_CEILINGS["nucleo/cli"] += 2       # same: the exit door's question decl
 _TOTAL_MAX += 31     # same causes, measured
 _PACKAGE_CEILINGS["nucleo/send"] -= 119      # 2026-11-22: measured after the act graft left (2105)
 _PACKAGE_CEILINGS["nucleo/circuit"] += 15    # same day: ONE writing of «its receipt is followed» (`waits.following`), also for an act his order released (`waits.follows`)
-_PACKAGE_CEILINGS["nucleo/request"] += 1     # same
+_PACKAGE_CEILINGS["nucleo/request"] += 2     # same
 _PACKAGE_CEILINGS["nucleo/workers"] += 1     # same: the dead verdict check went, its docstring says what it reads
 _TOTAL_MAX += 17     # same causes, measured
 # 2026-11-22 C6: the two in-memory registries of open questions went (`dispatch/confirm._PENDING_CONFIRM`,
@@ -2106,7 +2106,7 @@ _TOTAL_MAX += 9    # measured
 # 2026-12-04 — the note a worker resumes with names a fourth reading of words that did not decide its held act: they
 # are about something else, and the act is redone unchanged (`worker_api_resume.rebrief`).
 _PACKAGE_CEILINGS["nucleo/cli"] += 2
-_TOTAL_MAX += 2    # measured
+_TOTAL_MAX += 3    # measured
 
 # 2026-12-04 — a report cut at his pause and its whole are one feedback row: the shorter wording's words inside the
 # other count as the same thing (`support_note.SAME_INSIDE`, `_same`).
@@ -2581,9 +2581,25 @@ _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names a
 # (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
 _PACKAGE_CEILINGS["widgets"] += 12   # measured
 _TOTAL_MAX += 12   # measured
+# INI-084 step 1 (2.1926): a send is an entry tied to the person it was for — the `instant` clock and `ids` people over
+# one or more fields (`record_relations`), a record that `lasts` (`records.sync`), a gone target never waited for
+# (`relations.place`), the card's `send` line (`mensajeria/record.py`), the receipt read against her (`_reached_other`,
+# `contactos.record.owner`, the `other` end state in `sent.outbox_settle`), a store collection read by `key` (`rows`);
+# `edges_v16_about` and its restore gone (−11).
+_PACKAGE_CEILINGS["nucleo/memory_agent"] += 29
+_PACKAGE_CEILINGS["widgets"] += 74   # re-measured after #653
+_TOTAL_MAX += 69   # measured on main 51af9efa1+
+# #652 R1: the `other` end has its own line (`wording` `send_other`, its verdict `send_other`), never «not sent».
+_PACKAGE_CEILINGS["nucleo/circuit"] += 1
+_TOTAL_MAX += 3    # measured
 # INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
 # so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 8   # measured (+3: a withdrawn end state is closed on the timeline)
+# INI-083 #653 follow-up: a withdrawn end state takes its copy on the row with it (`spec.withdraw`), and the refusal's
+# limit (an owner that broke halfway reads as refused) is written where it is decided (`data_ops`).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 1   # measured
 # INI-083 #651 (Advisor, option C): the form of a day field travels with the one DAYS list (`field_types.DAY_FORM`,
 # `days`), so the manager's first dated call carries it; the worker's own copy went. `when`↔`at` twins (`contract`).
 _PACKAGE_CEILINGS["widgets"] += 7   # measured
+_TOTAL_MAX += 7   # measured (#651 alone; main's +12 of #655 is declared in #650)

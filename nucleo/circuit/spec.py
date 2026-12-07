@@ -299,9 +299,17 @@ def asserting(row: str, verdict: str, *, tell: bool = False) -> dict | None:
     return {"spec": e["id"], "row": str(row), "is": verdict, **({"tell": True} if tell else {})} if e else None
 
 
-def withdraw(e: dict) -> None:
-    """An entry whose act did not run because its door ASKED (V2-851): nothing is owed until he answers."""
+def withdraw(e: dict, row: str = "") -> None:
+    """An entry whose act did not run (its door refused or ASKED, V2-851): nothing is owed — said once, so the
+    timeline never shows it open forever, and its copy on the row (`persist`) goes too, so a restart never judges
+    it again (`ledger.settle_unclaimed`). Only the copy this entry wrote: a newer end state of the row stays."""
+    if any(x is e for x in _OPEN):
+        _emit("↩️ spec: retirada — el acto no corrió", e)
     _OPEN[:] = [x for x in _OPEN if x is not e]
+    for uid in {str(u) for u in (row, e.get("row"), e.get("task_id")) if u}:
+        if (of_task(uid) or {}).get("born") == e.get("born"):
+            from nucleo.circuit import ledger as _tasks
+            _tasks.store().artifact_put(uid, ARTIFACT_SLOT, {})
 
 
 def attest(e: dict | None, *, now: float | None = None) -> bool | None:

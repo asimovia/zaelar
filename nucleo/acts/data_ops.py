@@ -156,9 +156,11 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     # V2-743 — the witness is read BEFORE the op, and only on the `receipt` (confirmed irreversible) path.
     before = await _receipt.read_signature(wid) if receipt else ""
     # V2-776 L1 — the declared postcondition (`done_when`) is opened BEFORE the op, attested after.
-    try:
+    try:   # a call the door refuses dry (`would_refuse`, what `brain_action` asks first) never runs: it owes nothing
         from nucleo.circuit import spec as _spec
-        _spec_entry = _spec.open_for_action(wid, action_name, payload, text=text)
+        from widgets import contract as _contract
+        _spec_entry = (None if _contract.would_refuse(wid, action_name, payload or {}) is not None
+                       else _spec.open_for_action(wid, action_name, payload, text=text))
     except Exception:  # noqa: BLE001
         _spec_entry = None
     # V2-776 M1 — the request is a ROW, opened by its first op (`nucleo/request/model.py`).
@@ -196,9 +198,11 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     _outcome.remember(wid, action_name, text, res)
     _refused = bool(_receipt.failed(res)) if isinstance(res, dict) else False
     _attested = None
-    if _spec_entry is not None and _refused:     # it did not run: nothing is owed, and no receipt waits on it (#571)
+    # A refusal owes nothing and no receipt waits on it (#571). LIMIT: «refused» is `failed(res)` — an owner that broke
+    # HALFWAY reads the same, and nothing checks what it may have left changed in the product (INI-083 #653 follow-up).
+    if _spec_entry is not None and _refused:
         from nucleo.circuit import spec as _spec
-        _spec.withdraw(_spec_entry)
+        _spec.withdraw(_spec_entry, row=_row)
     elif _spec_entry is not None:
         try:
             from nucleo.circuit import spec as _spec

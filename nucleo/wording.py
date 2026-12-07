@@ -58,6 +58,8 @@ FACTS = {
     "send_done": ("The message has been SENT: the messaging service confirmed it went out. (Sent — say nothing about "
                   "it being received or read.)"),
     "send_failed": "The message could NOT be sent. The reason the messaging service gave: {why}.",
+    "send_other": ("The message LEFT, but it reached {why}, not the person it was for. Say both: it went out, and "
+                   "to whom it went."),
     "send_unconfirmed": ("The message was handed over to be sent, but its confirmation has not arrived yet. He will "
                          "be told as soon as it does."),
     # the same moments of an act that leaves and is NOT a message (a group created, an invitation placed): said of
@@ -72,8 +74,8 @@ FACTS = {
 
 #: The line of each moment of an act that leaves, by the family its event type declares
 #: (`nucleo/events/vocabulary.says`): a message has its own; any other act is told as what he asked for.
-LINES = {"send": {"done": "send_done", "failed": "send_failed", "late": "send_unconfirmed"},
-         "act": {"done": "act_done", "failed": "act_failed", "late": "act_unconfirmed"}}
+LINES = {"send": {"done": "send_done", "failed": "send_failed", "late": "send_unconfirmed", "other": "send_other"},
+         "act": {"done": "act_done", "failed": "act_failed", "late": "act_unconfirmed", "other": "act_failed"}}
 
 
 def line(family: str, moment: str) -> str:
