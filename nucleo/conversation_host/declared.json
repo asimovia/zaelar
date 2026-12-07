@@ -347,15 +347,17 @@
    "act": "errand.reopen", "done_when": {"started": "the task reopens: its ending is judged at its close"},
    "door": "task",
    "op": "reopen",
-   "about": "bring back a finished task and its result, by what it was about",
+   "about": "bring a finished task back to work, by its #number in OPEN or TIMELINE (task), when he asks for it again; or show its result, by what it was about (query) — a find, the task does not run again",
    "schema": {
     "type": "object",
-    "required": [
-     "query"
-    ],
     "properties": {
+     "task": {
+      "type": "string",
+      "description": "its #number — one of task or query is required"
+     },
      "query": {
-      "type": "string"
+      "type": "string",
+      "description": "what it was about — one of task or query is required"
      }
     }
    }
