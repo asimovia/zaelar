@@ -2581,3 +2581,6 @@ _PACKAGE_CEILINGS["widgets"] += 10   # INI-084 (2.1922): the agenda read names a
 # (`server_api._identity`), `_run_widget` answers a repetition with the same `pending`, `_card_act` waits the real end.
 _PACKAGE_CEILINGS["widgets"] += 12   # measured
 _TOTAL_MAX += 12   # measured
+# INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
+# so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
