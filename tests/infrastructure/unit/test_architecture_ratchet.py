@@ -2584,3 +2584,7 @@ _TOTAL_MAX += 12   # measured
 # INI-083 after #571: an end state reads the call through the door's own types (`card_call` → `field_types.coerce`),
 # so a coded day is the bare date the row keeps; data_ops withdraws a refused act's end state (-3 there).
 _PACKAGE_CEILINGS["nucleo/circuit"] += 8   # measured (+3: a withdrawn end state is closed on the timeline)
+# INI-083 #653 follow-up: a withdrawn end state takes its copy on the row with it (`spec.withdraw`), and the refusal's
+# limit (an owner that broke halfway reads as refused) is written where it is decided (`data_ops`).
+_PACKAGE_CEILINGS["nucleo/circuit"] += 5   # measured
+_PACKAGE_CEILINGS["nucleo/acts"] += 1   # measured

@@ -198,9 +198,11 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     _outcome.remember(wid, action_name, text, res)
     _refused = bool(_receipt.failed(res)) if isinstance(res, dict) else False
     _attested = None
-    if _spec_entry is not None and _refused:     # it did not run: nothing is owed, and no receipt waits on it (#571)
+    # A refusal owes nothing and no receipt waits on it (#571). LIMIT: «refused» is `failed(res)` — an owner that broke
+    # HALFWAY reads the same, and nothing checks what it may have left changed in the product (INI-083 #653 follow-up).
+    if _spec_entry is not None and _refused:
         from nucleo.circuit import spec as _spec
-        _spec.withdraw(_spec_entry)
+        _spec.withdraw(_spec_entry, row=_row)
     elif _spec_entry is not None:
         try:
             from nucleo.circuit import spec as _spec

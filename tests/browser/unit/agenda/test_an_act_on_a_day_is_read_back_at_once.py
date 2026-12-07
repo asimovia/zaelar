@@ -10,7 +10,10 @@ and the model was told the act failed when it was done. Two classes, both fixed 
 Real act through the real door (`widgets.dispatch_tag` → `server_api._dispatch` → the agenda), real spec, real
 `circuit.confirm`. Varied: a meeting with an hour, a task, a reminder; refused by the calendar check (`day_mismatch`).
 Disarms: `card_call` without `coerce` → the read-back is not `met` at once → red; no withdraw at the refusal → an
-open spec stays → red; the spec born before the dry door → a refused call is born one → red.
+open spec stays → red; the spec born before the dry door → a refused call is born one → red; its copy on the row kept
+→ red.
+Limit: «refused» is `op_receipt.failed` — an owner that broke HALFWAY reads the same, and nothing here checks what it
+may have left changed in the product.
 """
 from __future__ import annotations
 
@@ -97,3 +100,21 @@ def test_after_a_refusal_the_corrected_call_is_read_back_at_once(door):
     assert res.get("ok") is not False, res
     assert circuit.confirm(entry, wait_s=3.0) == "met" and time.monotonic() - t0 < 1.0
     assert [e for e in spec.open_specs() if e is not entry] == []
+
+
+def test_a_withdrawn_end_state_leaves_no_copy_a_restart_would_judge(door, monkeypatch):
+    """Its copy on the row (`persist`, read by `ledger.settle_unclaimed` after a restart) goes with it — only the copy
+    it wrote: a newer end state of the same row stays."""
+    from nucleo.circuit import ledger
+    kept: dict = {}
+    store = type("S", (), {"artifact_put": lambda self, uid, slot, v: kept.__setitem__((uid, slot), v),
+                           "artifact_get": lambda self, uid, slot: kept.get((uid, slot))})()
+    monkeypatch.setattr(ledger, "store", lambda: store)
+    old = spec.open({"widget": "agenda", "collection": "meetings"}, now=1.0)
+    spec.persist("r1", old)
+    spec.withdraw(old, row="r1")
+    assert not spec.of_task("r1"), "a restart finds nothing owed by an act that did not run"
+    new = spec.open({"widget": "agenda", "collection": "meetings"}, now=2.0)
+    spec.persist("r1", new)
+    spec.withdraw(old, row="r1")
+    assert spec.of_task("r1")["born"] == 2.0, "a newer end state of the row is never taken with it"
