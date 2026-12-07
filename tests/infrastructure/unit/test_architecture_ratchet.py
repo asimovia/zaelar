@@ -2518,3 +2518,5 @@ _PACKAGE_CEILINGS["nucleo/memory_agent"] += 4
 _PACKAGE_CEILINGS["conversation"] += 20
 _PACKAGE_CEILINGS["memory"] += 3
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 1
+_TOTAL_MAX += 63   # the same step's total (the who read from today, the gateway's hint ownership, the agenda read's
+                   # verdicts), measured after the rebase on main 8c8abc362, whose slack is gone
