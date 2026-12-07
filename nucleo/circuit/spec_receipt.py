@@ -46,8 +46,22 @@ def by_receipt(uid: str, done_when: dict | None) -> tuple[str, str] | None:
     return ("unmet", f"not met in the cut this task installed: {', '.join(left)}") if left else ("met", "")
 
 
+def withdrawn(uid: str, done_when: dict | None) -> bool:
+    """His «no» withdrew this end: he declined the act that writes ITS receipt (the act's declared `writes`, by
+    identity), after the end was last born. A no to another act of the row, or one older than a reopen, withdraws
+    nothing (INI-083 N11 R1)."""
+    slot = str((done_when or {}).get(_spec().RECEIPT) or "") if isinstance(done_when, dict) else ""
+    if not slot or not uid:
+        return False
+    from nucleo.circuit import declined
+    no = declined(uid)
+    born = float((_spec().of_task(uid) or {}).get("born") or 0)
+    return str(no.get("writes") or "") == slot and float(no.get("at") or 0) >= born
+
+
 def owed(uid: str, done_when=None) -> str:
     """What row `uid`'s end state still owes — its receipt — or "": the one clause read at ANY close (`circuit.settle`:
-    a row closed done while it owes one ends unfinished, INI-083 N2). `done_when` defaults to the row's own spec."""
+    a row closed done while it owes one ends unfinished, INI-083 N2), unless his no withdrew it. `done_when` defaults
+    to the row's own spec."""
     dw = done_when if isinstance(done_when, dict) and done_when else (_spec().of_task(uid) or {}).get("done_when")
-    return receipt_owed(uid, dw) if isinstance(dw, dict) else ""
+    return receipt_owed(uid, dw) if isinstance(dw, dict) and not withdrawn(uid, dw) else ""

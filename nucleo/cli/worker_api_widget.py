@@ -143,6 +143,7 @@ async def run(rec, payload: dict) -> dict:
     if fresh and access.asks(folder):            # checked green just now: NOW he is asked, for this revision
         from nucleo.cli.worker_policy import _confirm_question
         from nucleo.request import consent_ask
+        payload = {**payload, "writes": RECEIPT_SLOT}  # the receipt this act writes: his no withdraws THAT end (N11)
         _row, corr = consent_ask.ask_consent("", "widget_build", payload, _confirm_question("widget_build", payload, rec),
                                              rec=rec)
         return {"ok": True, "status": "pending", "corr_id": corr}

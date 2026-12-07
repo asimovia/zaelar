@@ -2408,3 +2408,6 @@ _PACKAGE_CEILINGS["nucleo/switchboard"] += 15   # INI-083 N14, measured: the del
 _TOTAL_MAX += 16   # INI-083 N14, measured: the above
 _PACKAGE_CEILINGS["nucleo/circuit"] += 38   # INI-083 N11, measured: the receipt readers split out of `spec.py` (over 800 lines) into `spec_receipt.py`; the end of a row whose receipt measured its cut is read off that receipt (`spec.by_receipt`); a build's end is the playbook's and keeps its receipt through every cleaning; his no ends a row that owes a receipt as done
 _TOTAL_MAX += 39   # INI-083 N11, measured: the above, and the install receipt carrying the criteria its door measured
+_PACKAGE_CEILINGS["nucleo/circuit"] += 14   # INI-083 N11 R1, measured: his no withdraws only the end whose receipt its act writes, after that end was born (`spec.withdrawn`); an end left with no clause keeps its receipt
+_PACKAGE_CEILINGS["nucleo/cli"] += 1   # INI-083 N11 R1, measured: the install act declares the receipt it writes (`writes`), and his no records it
+_TOTAL_MAX += 16   # INI-083 N11 R1, measured: the above

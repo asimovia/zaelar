@@ -301,6 +301,7 @@ of its ending. The manager keeps the conversation; the row is what both read.
  cleaning of the end state. The install receipt carries what the door measured of the cut it installed
  (`criteria`, id → status), and that rules the row's end (`spec.by_receipt`), never the widget as it stands (the copy
  it started from, or another row's cut). A row that installed nothing owes its receipt: closed done, it ends
- unfinished. His no to its act withdraws the goal (`circuit.declined`): closed done after it, the row is done, never
- told unfinished. — since 2026-12-07 (INI-083 N11) · nodes 4.745 · `nucleo/circuit/spec.py`,
+ unfinished. His no to the act that writes ITS receipt (the act's declared `writes`), said after the end was last born, withdraws
+ it (`spec.withdrawn`): closed done after it, the row is done, never told unfinished; a no to another act of the row,
+ or one a reopen left behind, withdraws nothing. An end whose clauses all go keeps its receipt. — since 2026-12-07 (INI-083 N11) · nodes 4.745 · `nucleo/circuit/spec.py`,
  `nucleo/circuit/spec_names.py`, `nucleo/circuit/__init__.py`, `nucleo/cli/worker_api_widget.py`, `widgets/install.py`.

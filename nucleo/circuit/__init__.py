@@ -236,9 +236,9 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
     row = _ts.task_get(uid)
     if row is None:
         return                                   # the fence: a row a reset deleted is not one to be closed
-    if state == "done" and not declined(uid) and (owed := _spec_owed(uid, done_when)):   # INI-083 N2: whoever closes it, a row whose end state
-        state, v, why = "failed", _verdict.UNMET, ""             # still owes its receipt is not done: it is UNFINISHED —
-                                                                 # unless his no withdrew its goal: his decision ends it (N11)
+    if state == "done" and (owed := _spec_owed(uid, done_when)):   # INI-083 N2: whoever closes it, a row whose end state
+        state, v, why = "failed", _verdict.UNMET, ""             # still owes its receipt is not done: it is UNFINISHED
+                                                                 # (unless his no withdrew THAT receipt: `spec.withdrawn`)
         logger.info(f"circuit: {uid} closed done while {owed} — archived unfinished")
     if v is not None and _verdict.keeps(row.get("verdict"), v.name):
         return                                   # a failed op in this request is not undone by a later good one

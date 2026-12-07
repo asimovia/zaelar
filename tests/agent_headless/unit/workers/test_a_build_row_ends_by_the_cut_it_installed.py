@@ -6,8 +6,12 @@ row's cut — and a row whose model wrote its own end state carried no receipt a
 - the install receipt carries what the door measured of the cut it installed (`criteria`), and that rules the end
   (`spec.by_receipt`), never the widget as it stands;
 - a row that installed nothing owes its receipt and, closed done, ends unfinished (N2's one writer);
-- his NO withdraws the goal: closed done after it, the row stays done — never told as unfinished (#603 not regressed).
-Disarms: the model's end wins again; the end read off the widget as it stands; the writer blind to his no.
+- his NO withdraws the goal: closed done after it, the row stays done — never told as unfinished (#603 not regressed);
+  only a no to the act that writes THIS receipt (its declared `writes`), said after the end was last born: a no to
+  another act of the row, or one a reopen left behind, withdraws nothing (R1);
+- an end whose clauses all name the assistant keeps its receipt (R1).
+Disarms: the model's end wins again; the end read off the widget as it stands; the writer blind to his no; any no
+withdraws (identity and age unread).
 """
 from __future__ import annotations
 
@@ -69,6 +73,24 @@ def test_a_row_that_installed_nothing_closed_done_ends_unfinished(monkeypatch):
 
 def test_his_no_ends_it_done_and_is_never_told_unfinished(monkeypatch):
     _row("b-3", monkeypatch)
-    ledger.store().artifact_put("b-3", circuit.DECLINED_SLOT, {"action": "widget_build", "at": 1500.0})
+    ledger.store().artifact_put("b-3", circuit.DECLINED_SLOT, {"action": "widget_build", "writes": acceptance.RECEIPT,
+                                                               "at": 1500.0})
     circuit.settle(row="b-3", state="done", outcome="he said no")
     assert ts.task_get("b-3")["state"] == "done"
+
+
+@pytest.mark.parametrize("no, born", [({"action": "send", "writes": "", "at": 1500.0}, 1000.0),      # another act
+                                      ({"action": "widget_build", "writes": acceptance.RECEIPT, "at": 1500.0},
+                                       1800.0)])                                                     # before a reopen
+def test_a_no_to_another_act_or_before_a_reopen_withdraws_nothing(monkeypatch, no, born):
+    _row("b-4", monkeypatch, born=born)
+    ledger.store().artifact_put("b-4", circuit.DECLINED_SLOT, no)
+    circuit.settle(row="b-4", state="done", outcome="all done")
+    assert ts.task_get("b-4")["state"] == "failed"
+
+
+def test_an_end_left_with_no_clause_keeps_its_receipt(monkeypatch):
+    from nucleo.circuit import spec_names
+    monkeypatch.setattr(spec_names, "_assistant_names", lambda: {"zaelar"})
+    dw = {"all": [{"widget": WID, "where": {"title": "Zaelar"}}], spec.RECEIPT: acceptance.RECEIPT}
+    assert spec_names._without_the_assistants_name(dw) == {spec.RECEIPT: acceptance.RECEIPT}
