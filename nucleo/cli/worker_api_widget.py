@@ -69,8 +69,8 @@ def _kept_check(rec, folder: str) -> dict:
 def checked_green(rec, folder: str) -> bool:
     """Has the door checked this draft, as it stands, and would install it? Only then is he asked (`worker_policy`)."""
     from widgets import install
-    kept = _kept_check(rec, folder)
-    return bool(kept) and not install.refusal(kept["report"])
+    kept, answered = _kept_check(rec, folder), __import__("nucleo.circuit.asker", fromlist=["x"]).answered(str(getattr(rec, "uid", "") or ""))
+    return bool(kept) and not install.refusal(kept["report"], folder, answered)    # the door's whole verdict, his answers too
 
 
 def installed_by(uid: str) -> dict:
@@ -137,7 +137,7 @@ async def run(rec, payload: dict) -> dict:
     if verb == "check":
         said = "\n".join(check.lines(kept["report"]))
         return {"ok": True, "result": {"report": said, "shots": shots}} if kept["report"]["ok"] else {"ok": False, "error": said}
-    if (why := install.refusal(kept["report"])):        # what the door would refuse is never put to him
+    if (why := install.refusal(kept["report"], folder, answered)):   # what the door would refuse is never put to him
         return {"ok": False, "error": "\n".join([why, *check.lines(kept["report"])])}
     from widgets import access
     if fresh and access.asks(folder):            # checked green just now: NOW he is asked, for this revision

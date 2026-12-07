@@ -214,3 +214,10 @@ One section of the standing rules of the engine. How to read and change a line: 
  row's record, `asker.answered`, matched by identity); with no row nothing central-impossible installs. —
  since 2026-12-06 (INI-083 N6, F1) · nodes 4.742, 4.743 · `widgets/acceptance.py` (`unfit`), `widgets/install.py`,
  `nucleo/circuit/asker.py`.
+- **CRIT-K67 · What is installed never goes down, and that is part of the door's verdict before his yes.** A
+ criterion met in the widget he has that a draft drops or no longer meets refuses the draft in the install door's ONE
+ verdict (`install.refusal`), read before he is asked (`checked_green`, the moment before the question) and again under
+ the lock: he is never asked about a draft the door would refuse. Only his yes to a question of this row that declares
+ the criterion (`ask --decides <its id>`, not declined, the row's record) retires it (`acceptance.retired`); nothing
+ else does. — since 2026-12-07 (INI-083 N3) · nodes 4.1 · `widgets/install.py`, `widgets/acceptance.py`,
+ `nucleo/cli/worker_api_widget.py`.

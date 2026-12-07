@@ -88,16 +88,28 @@ def _criteria(report: dict) -> list[dict]:
     return next((lv["evidence"].get("criteria") or [] for lv in report["levels"] if lv["name"] == "accept"), [])
 
 
-def refusal(report: dict) -> str:
-    """Why a checked draft may not be installed, or "": a level before its criteria failed, or its first slice is not
-    green — every criterion of slice 1 met, none unchecked (INI-083 D6). Later slices that are not green yet install
-    as not met: the cut is the slices green together with every earlier one."""
+def refusal(report: dict, folder: str = "", answered: dict | None = None) -> str:
+    """Why a checked draft may not be installed, or "": THE door's whole verdict before his yes and again under the lock.
+    A level before its criteria failed, or its first slice is not green — every criterion of slice 1 met, none
+    unchecked (INI-083 D6; later slices not green yet install as not met). With its `folder`: what is installed never
+    goes down — a criterion met in the widget he has and not in this draft refuses, unless his yes on this row retired
+    it (`answered`, `acceptance.retired`)."""
     if any(lv["status"] == check.FAIL for lv in report["levels"] if lv["name"] != "accept") or (
             not report["ok"] and not _criteria(report)):
         return "the check failed — nothing was installed"
     if _criteria(report) and not acceptance.installable(_criteria(report)):
         return "slice 1 is not green: a criterion is not met, or could not be checked on this machine — nothing was installed"
+    if folder and (gone := lost(folder, report, answered)):
+        return (f"what is installed never goes down: {', '.join(gone)} is met in the widget he has and not in this draft "
+                f"— nothing was installed. Only his yes retires one: `ask --decides {gone[0]}`")
     return ""
+
+
+def lost(folder: str, report: dict, answered: dict | None) -> list[str] | None:
+    """The criteria met in the installed widget the draft in `folder` drops, less those his yes retired; None when the
+    installed widget names none by id (`acceptance.lost`)."""
+    gone = acceptance.lost(acceptance.read(paths.dir_for(os.path.basename(folder)) or ""), _criteria(report))
+    return gone if gone is None else [i for i in gone if i not in acceptance.retired(answered)]
 
 
 def _stage(src: str, wid: str, report: dict, shipped: bool) -> str:
@@ -184,15 +196,9 @@ def install(folder: str, shots: str = "", checked: dict | None = None, checked_r
         if checked is not None and revision(folder) != checked_rev:
             return {"ok": False, "error": "the draft changed since the door checked it — nothing was installed: check it again"}
         report = checked if checked is not None else check.run(folder, shots=shots)
-        why = refusal(report)
-        if why:
+        if (why := refusal(report, folder, answered)):
             return {"ok": False, "error": why, "report": check.lines(report)}
-        current = paths.dir_for(wid)
-        gone = acceptance.lost(acceptance.read(current or ""), _criteria(report))
-        if gone:
-            return {"ok": False, "error": (f"what is installed never goes down: {', '.join(gone)} is met in the widget he "
-                                           "has and not in this draft — nothing was installed"),
-                    "report": check.lines(report)}
+        current, gone = paths.dir_for(wid), lost(folder, report, answered)
         base_p = os.path.join(folder, BASE)
         base = open(base_p, encoding="utf-8").read().strip() if os.path.isfile(base_p) else ""
         if base != revision(current or ""):
