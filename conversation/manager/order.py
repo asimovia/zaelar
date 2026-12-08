@@ -32,6 +32,7 @@ SAY_THE_ACT = "an act held or refused is a reply that says so"
 EMPTY = "a reply is the words he hears: it has none"
 
 
+OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply answers it, or says what is missing"
 TYPED_TO_YOU = "a line typed to you is addressed to you: reply to it"
 
 
@@ -71,6 +72,17 @@ def _unsayable(cmd) -> tuple[str, str] | None:
     if isinstance(cmd, commands.Reply) and _order_text(cmd.text):
         return "order_as_text", AS_TEXT
     return None
+
+
+def _owes_an_answer(conv, r, cmd, steps) -> bool:
+    """A `no_reply` on a batch that carries an entry whose reply died for these words is asked once for the reply."""
+    from conversation.manager import hold
+    if not isinstance(cmd, commands.NoReply) or r.asked_after_reads or not hold.order_of(conv, r):
+        return False
+    r.asked_after_reads = True
+    _emit(conv, "command", r, command="no_reply_on_requeued")
+    steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": OWES_AN_ANSWER})))
+    return True
 
 
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
@@ -169,6 +181,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         _emit(conv, "command", r, command="no_reply_after_refused_act", tools=list(r.acts_refused))
         steps.append((ToolCall("orders", "orders_check", {}),
                       ToolResult("refused", data={"refused_act": list(r.acts_refused), "reason": SAY_THE_ACT})))
+        return False
+    if _owes_an_answer(conv, r, cmd, steps):
         return False
     reads = _reads(steps, conv)
     typed = _typed_only(r)

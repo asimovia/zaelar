@@ -264,3 +264,66 @@ def test_a_reply_waiting_its_grace_is_held_by_the_rise_and_cut_only_by_the_word(
     assert h.mouth.orders == [] and (h.conv.waiting is not None or h.conv.current is None
                                      or h.conv.current.interrupt is not None)
     assert not h.conv._onsets, "the decision was taken once, at the word"
+
+
+def _dead_reply_then_his_words(store):
+    h = _ready_then_he_speaks(store)
+    h.model.default = lambda ids: [reply("w8"), Done()]
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(30_000)                                   # long enough for the sweep and for a line owed to be said
+    return h
+
+
+def test_a_dead_reply_leaves_no_orphan_request_and_no_line_owed(store):
+    """INI-080 change 3, R1: the run whose reply died hands its requests to the run that reads its batch: one answer,
+    both requests closed answered, nothing swept as stalled, no fixed line owed."""
+    h = _dead_reply_then_his_words(store)
+    assert [t for t, _ in _said(h)] == ["w8"] and not any(o.run_id.startswith("owed:") for o in h.mouth.orders)
+    assert [lab for lab, _ in h.closes()] == ["answered", "answered"]
+
+
+def test_a_no_reply_on_a_batch_that_carries_a_dead_reply_is_asked_once(store):
+    """R2: a requeued entry that was owed a reply is never lost to a `no_reply` on the first read: asked once; a second
+    `no_reply` is the model's final judgement."""
+    h = _ready_then_he_speaks(store)
+    rounds = iter([[Command("no_reply", {"reason": "w0"}), Done()], [reply("w8"), Done()]])
+    h.model.default = lambda ids: next(rounds)
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(6000)
+    assert [t for t, _ in _said(h)] == ["w8"]
+    cmds = [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
+    assert "no_reply_on_requeued" in cmds
+
+
+def test_an_acted_runs_dead_reply_is_said_once_and_waits_while_his_words_are_queued(store):
+    """R3: the run acted, his new words kill its reply; the next run answers all of it once, the act goes out once, and
+    the dead reply is not dropped while his words are still to run."""
+    from conversation.ports import ToolCall
+    h = Harness(store, config=dataclasses.replace(Config(), complete_grace_ms=3000))
+    calls = iter([[ToolCall("a1", "agenda_add", {"what": "w1"}), reply("w7"), Done()], [reply("w8"), Done()]])
+    h.model.default = lambda ids: next(calls)
+    end = h.utter([(["w1", "w2"], 0)], terminal=True)
+    h.settle(100)
+    t = end + 150
+    _open(h, t)
+    _words(h, ["w3"], t, t + 300)
+    h.at(_close(h, ["w3", "w4"], t)).pump()
+    h.settle(30_000)
+    acts = [n for n, _a, eff in h.tools.calls if eff]
+    assert acts == ["agenda_add"] and [x for x, _ in _said(h)] == ["w8"] and h.conv.waiting is None
+
+
+def test_disarmed_a_dead_reply_that_only_requeues_loses_what_he_asked_to_a_no_reply(store, monkeypatch):
+    """Without the hand-back the batch carries no mark of the entry that was owed a reply: a `no_reply` on the first
+    read stands and the reply is lost."""
+    from conversation.manager import hold
+    monkeypatch.setattr(hold, "give_back", lambda conv, w: conv.inbox.requeue(list(w.batch_ids)))
+    h = _ready_then_he_speaks(store)
+    rounds = iter([[Command("no_reply", {"reason": "w0"}), Done()], [reply("w8"), Done()]])
+    h.model.default = lambda ids: next(rounds)
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(6000)
+    assert [t for t, _ in _said(h)] == []

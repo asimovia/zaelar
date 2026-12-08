@@ -129,7 +129,7 @@ def his(conv) -> None:
     _emit(conv, "command", w, command="reply_died")
     if not w.claimed:
         conv.waiting = None
-        conv.inbox.requeue(list(w.batch_ids))
+        give_back(conv, w)                      # the batch rejoins the inbox, its requests marked: the run that reads it answers them
 
 
 def due(conv, now: int) -> str | None:
@@ -139,7 +139,7 @@ def due(conv, now: int) -> str | None:
         return None     # …a batch already taken from the inbox whose run has not set itself as current yet: it is no
                         # longer «pending» there, and this reply said now would go out ahead of the words it carries
     if w.parked is None:                        # an acted run's reply that died: the next run takes it (`absorb`)
-        if not conv.inbox.pending() and open_on(conv, *devices_of(w)) is None:
+        if not conv.inbox.pending() and open_on(conv, *devices_of(w)) is None:   # while words are queued or he speaks, it waits
             drop(conv, "superseded", w)         # …and none came: nothing left to answer it with
         return None
     if not _open_requests(conv, w):             # the sweep closed them (he is owed the line): nothing to say

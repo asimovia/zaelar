@@ -70,6 +70,40 @@ def test_disarmed_without_the_seal_an_act_runs_twice(monkeypatch):
     assert v["twice"]
 
 
+def _an_acted_runs_reply_dies_then_he_says_a_shortcut(store):
+    h = Harness(store, config=Config(complete_grace_ms=3000, intervention_max_ms=60_000))
+    h.conv.route = _Shortcut()
+    calls = iter([[ToolCall("a1", "agenda_add", {"what": "w1"}), reply("w7", complete=True), Done()],
+                  [reply("w8", complete=True), Done()]])
+    h.model.default = lambda ids: next(calls)
+    end = h.utter([(["w1", "w2"], 0)], terminal=True)
+    h.settle(100)
+    h.t0 = end + 150
+    _open(h, h.t0)
+    _words(h, ["w3"], h.t0, h.t0 + 300)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(8000)
+    return h
+
+
+def test_an_acted_runs_next_words_are_the_models_never_a_shortcuts(store):
+    h = _an_acted_runs_reply_dies_then_he_says_a_shortcut(store)
+    assert _acts(h) == ["agenda_add"] and [t for t, _ in _said(h)] == ["w8"]
+
+
+def test_disarmed_a_shortcut_under_an_acted_runs_dead_reply_acts_again(store, monkeypatch):
+    from conversation.manager import hold
+    monkeypatch.setattr(hold, "answered_by_model", lambda conv: False)
+    h = _an_acted_runs_reply_dies_then_he_says_a_shortcut(store)
+    assert _acts(h) == ["agenda_add", "agenda_add"]
+
+
+def test_disarmed_without_the_chain_a_voice_that_goes_on_splits_the_thought(monkeypatch):
+    """The wait before a run (`Inbox._chained`): off, a long thought said in pieces is answered in pieces."""
+    monkeypatch.setattr(Inbox, "_chained", lambda self, tx, pick: None)
+    assert _judge("d2", SPEEDS[0], monkeypatch)["split"]
+
+
 # ── the gate, on its own ─────────────────────────────────────────────────────────────────────────────────────────────
 
 def _acts(h):
