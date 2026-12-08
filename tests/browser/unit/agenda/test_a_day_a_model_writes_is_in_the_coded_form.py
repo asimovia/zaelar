@@ -25,7 +25,6 @@ UNFORMED = ["2026-12-12", "2026-12-12 09:00", "mañana", "el sábado", "tomorrow
 def ag(tmp_path, monkeypatch):
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(field_types, "_today", lambda: "2026-12-05")      # a Saturday
     from widgets.agenda import data as d
     return d
 
@@ -73,9 +72,10 @@ def test_the_screens_button_with_a_bare_date_still_saves(ag):
 
 
 @pytest.mark.parametrize("code, date, real, dates", [
-    ("sat", "2026-12-06", "sun", "sat is 2026-12-05 (today) or 2026-12-12"),
-    ("thu", "2026-12-09", "wed", "thu is 2026-12-10"),
-    ("mon", "2026-12-15", "tue", "mon is 2026-12-07")])
+    ("sat", "2026-12-06", "sun", "sat in that week is 2026-12-05"),
+    ("thu", "2026-12-09", "wed", "thu in that week is 2026-12-10"),
+    ("mon", "2026-12-15", "tue", "mon in that week is 2026-12-14"),
+    ("thu", "2027-01-15", "fri", "thu in that week is 2027-01-14")])     # the code's day next to HIS date, never today's
 def test_a_coded_day_that_disagrees_says_the_real_weekday_the_codes_dates_and_what_to_change(ag, code, date, real,
                                                                                             dates):
     got = contract.guard("agenda", "add_meeting", {"title": "w_x", "date": f"{code} {date}"})
@@ -83,6 +83,7 @@ def test_a_coded_day_that_disagrees_says_the_real_weekday_the_codes_dates_and_wh
     d = got["detail"]
     assert f"{date} is {real}" in d and dates in d, d
     assert "correct the half he did NOT say; if he said both, ask him which" in d, d     # node 4.766
+    assert "call again" not in d, ("no order over the help's own rule", d)
 
 
 def test_the_days_list_and_its_form_reach_the_manager_and_the_worker_once():

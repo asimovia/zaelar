@@ -189,13 +189,13 @@ def days(now: float, ahead: int = 7) -> str:
                      for n, d in enumerate(time.localtime(now + i * 86400) for i in range(ahead + 1)))
 
 
-def code_dates(code: str, today: str) -> tuple[str, str]:
-    """The dates a weekday code names from `today` (YYYY-MM-DD): today's when today is that day, and the next one."""
+def code_near(code: str, date: str) -> str:
+    """The date the weekday `code` names in the week of the written `date` (three days each side), or "" — the day
+    his weekday points at next to the date the model wrote, never one counted from today."""
     import datetime as _dt
-    t = _dt.date.fromisoformat(today)
-    ahead = (WEEKDAYS.index(code) - t.weekday()) % 7 if code in WEEKDAYS else 0
-    nxt = t + _dt.timedelta(days=ahead or 7)
-    return (today if code in WEEKDAYS and not ahead else ""), nxt.isoformat()
+    d = _date(date)
+    return (d + _dt.timedelta(days=(WEEKDAYS.index(code) - d.weekday() + 3) % 7 - 3)).isoformat() \
+        if d and code in WEEKDAYS else ""
 
 
 def uncoded_day(wid: str, action: str, payload) -> tuple[str, str] | None:
@@ -255,9 +255,6 @@ def coerce(wid: str, action: str, payload):
     return out
 
 
-_today = lambda: __import__("datetime").date.today().isoformat()   # the date a code's next day is counted from
-
-
 #: MEASUREMENT SWITCH (INI-083, Advisor 40ba7a92): `ZAELAR_DAY_REFUSAL=week` adds the week around the date, in DAYS'
 #: form, to the refusal of an uncoded date and to the `day_mismatch` help; unset = form + rule only. The Tester
 #: measures both on the same cells; the losing variant and this switch are removed before merge.
@@ -272,11 +269,10 @@ def _week(date: str) -> str:
 
 def _day_help(code: str, date: str) -> str:
     """What to change in a day field that is wrong, with the data to change it right: the real weekday of the date and
-    the dates of the code (today's if it is today, and the next) — and the rule: the half he did not say is the one to
+    the code's date in the week of that date (`code_near`) — and the rule: the half he did not say is the one to
     correct; when he said both, they disagree and he is asked which."""
-    real = _weekday_of(date)
-    this, nxt = code_dates(code, _today()) if code in WEEKDAYS else ("", "")
-    dates = (f"{code} is " + (f"{this} (today) or " if this else "") + f"{nxt}; ") if nxt else ""
+    real, near = _weekday_of(date), code_near(code, date)
+    dates = f"{code} in that week is {near}; " if near else ""
     return (f"{dates}{date} is {real or 'no day'} — correct the half he did NOT say; if he said both, ask him which"
             f"{_week(date)}. This refusal is not his to hear")
 
@@ -304,7 +300,7 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     from .contract import DAY_FORM as _REFUSED
     week = _week((val.split() or [""])[0].split("T")[0])
     return {"ok": False, "error": _REFUSED, "field": field, "widget": wid, "action": act,
-            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» has no weekday code — {notice}{DAY_FORM}{week}. "
+            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not a coded day — {notice}{DAY_FORM}{week}. "
                       f"This refusal is not his to hear. Nothing was done."}
 
 
