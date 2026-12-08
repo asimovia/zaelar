@@ -71,7 +71,7 @@ def test_el_puente_LEE_el_fichero_y_no_dice_JSON_invalido(tmp_path, monkeypatch,
     monkeypatch.setenv("ZAELAR_TASK_ID", "t1")
     monkeypatch.setenv("ZAELAR_TASK_TOKEN", "tok")
     visto = {}
-    monkeypatch.setattr(WB, "_post", lambda path, body: visto.update(body) or {"ok": True})
+    monkeypatch.setattr(WB, "post", lambda path, body: visto.update(body) or {"ok": True})
     assert WB._cmd_act("use_tool", f"@{f}") == 0
     assert visto["payload"]["args"]["query"] == "coches", "el JSON del fichero no llegó al servidor"
     assert visto["action"] == "use_tool"

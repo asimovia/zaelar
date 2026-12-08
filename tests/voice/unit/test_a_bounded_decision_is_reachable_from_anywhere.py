@@ -236,7 +236,7 @@ def test_the_worker_reaches_it_the_SAME_WAY_it_reaches_every_other_payload(wire,
         {"purpose": "cuál cumple", "evidence": "menos de 1000 €", "candidates": CANDS}),
         encoding="utf-8")
     sent = {}
-    monkeypatch.setattr(wb, "_post", lambda path, payload: sent.update(payload) or {"ok": True})
+    monkeypatch.setattr(wb, "post", lambda path, payload: sent.update(payload) or {"ok": True})
     monkeypatch.setenv("ZAELAR_TASK_ID", "task-11")
     monkeypatch.setenv("ZAELAR_TASK_TOKEN", "tok")
     assert wb.main(["decide", "@elige.json"]) == 0
