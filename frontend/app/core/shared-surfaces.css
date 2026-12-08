@@ -377,7 +377,7 @@ button.pcount:focus-visible{outline:none;box-shadow:var(--hb-focus-ring)}
 .aw-connn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* The host's account notice (components/HostNotice.js) — one line with its one action, both shells. */
-.host-note{position:fixed;z-index:65;top:calc(12px + var(--banner-h,0px));left:50%;transform:translateX(-50%);max-width:560px;width:calc(100% - 24px);box-sizing:border-box;padding:10px 12px;border-radius:12px;background:var(--hb-bg-soft);border:1px solid var(--hb-line);color:var(--hb-ink);box-shadow:var(--hb-shadow-1);display:none}
+.host-note{position:fixed;z-index:65;top:calc(66px + var(--banner-h,0px));left:50%;transform:translateX(-50%);max-width:560px;width:calc(100% - 24px);box-sizing:border-box;padding:10px 12px;border-radius:12px;background:var(--hb-bg-soft);border:1px solid var(--hb-line);color:var(--hb-ink);box-shadow:var(--hb-shadow-1);display:none}
 .host-note.show{display:block}
 .host-note-in{display:flex;align-items:center;gap:10px}
 .host-note-t{margin:0;flex:1 1 auto;font-size:14px;font-weight:500;line-height:1.35}
