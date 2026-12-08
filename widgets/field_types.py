@@ -71,12 +71,14 @@ def lead_minutes(value) -> int | None:
 
 def lead_at(value) -> tuple[int, str] | None:
     """A notice LEAD, optionally with the hour it rings at: `1d 20:00` = one day before the item, at 20:00. Returns
-    `(minutes, "HH:MM" or "")`, or None for any other value — by format, never by words."""
+    `(minutes, "HH:MM" or "")`, or None for any other value — by format, never by words. The hour goes only with whole
+    days (`Nd HH:MM`): with minutes or hours it could ring after its item, so it is no lead."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
     lead, _, hour = str(value).strip().partition(" ")
     minutes = lead_minutes(lead)
-    if minutes is None or (hour.strip() and not _hour(hour.strip())):
+    days = lead.lower().endswith("d") and lead[:-1].isdigit()
+    if minutes is None or (hour.strip() and not (days and _hour(hour.strip()))):
         return None
     return minutes, hour.strip().zfill(5) if hour.strip() else ""
 

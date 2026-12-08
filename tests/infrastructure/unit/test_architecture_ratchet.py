@@ -2693,4 +2693,4 @@ _raise("nucleo/workers", 14)
 _PACKAGE_CEILINGS["nucleo/workers"] -= 14
 # INI-083 (after #664): a notice relative to its item stays a lead — the lead takes an optional hour (`1d 20:00`,
 # `field_types.lead_at`), read by the agenda's `asked_instant`; a relative notice is never a date the model computes.
-_raise("widgets", 15)   # measured
+_raise("widgets", 17)   # measured (+2 R1 on #665: the hour goes only with whole days, `Nd HH:MM`)
