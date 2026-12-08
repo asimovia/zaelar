@@ -217,6 +217,19 @@ def write(folder: str, reqs) -> str:
     return ""
 
 
+def undecided(reqs: list, answered: dict | None) -> list[str]:
+    """The ids of the CENTRAL requirements impossible today that no question of this row decides (`decides`: its id,
+    not declined) — what the draft owes before it is built: the writer says them at once (INI-083 F2-EN) and `unfit`
+    refuses on the first. Matched by identity; none of his words are read here."""
+    owed = []
+    for r in reqs:
+        name, got = str(r["id"]), (answered or {}).get(str(r.get("decided") or "")) or {}
+        central = bool(r.get("central") or _said(r))     # what he SAID is central by origin, whatever the label says
+        if r["fit"] == "impossible" and central and (got.get("decides") != name or got.get("declined")):
+            owed.append(name)
+    return owed
+
+
 def unfit(folder: str, answered: dict | None) -> str:
     """Why the draft in `folder` may not be installed by what it was asked, or "": its `requirements.json`, in its
     shape (`requirements`), must say how each requirement fits, and a CENTRAL one that is impossible today must name
@@ -241,13 +254,9 @@ def unfit(folder: str, answered: dict | None) -> str:
     if (stray := [_said(r) for r in reqs if _said(r) and _said(r) not in took]):
         return (f"`by: {SAID} {stray[0]}` names nothing this row took as a request: cite `{SAID} {REQUEST}`, or the "
                 f"ask_id of an answer the row took (a change, or a question that decides)")
-    for r in reqs:
-        name, fit = str(r["id"]), r["fit"]
-        got = (answered or {}).get(str(r.get("decided") or "")) or {}
-        central = bool(r.get("central") or _said(r))     # what he SAID is central by origin, whatever the label says
-        if fit == "impossible" and central and (got.get("decides") != name or got.get("declined")):
-            return (f"requirement {name} is central and impossible today: ask him whether the substitute will do "
-                    f"(`ask --decides {name}`), and name in `decided` the ask_id of HIS yes on this row")
+    if (owed := undecided(reqs, answered)):
+        return (f"requirement {owed[0]} is central and impossible today: ask him whether the substitute will do "
+                f"(`ask --decides {owed[0]}`), and name in `decided` the ask_id of HIS yes on this row")
     if (uncited := sorted(took - cited)):
         return (f"what this row took as a request is not cited by any requirement: {', '.join(uncited)} — give it a "
                 f"requirement with `by: {SAID} <that id>`")

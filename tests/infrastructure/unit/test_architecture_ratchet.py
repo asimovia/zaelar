@@ -2691,3 +2691,5 @@ _raise("widgets", 1)   # INI-083 N13 pass 5 (#642), measured: `his_data.fold` sa
 # `nucleo/workers` grew inside its own slack, so only the total grows: the package ceiling stays where it was.
 _raise("nucleo/workers", 14)
 _PACKAGE_CEILINGS["nucleo/workers"] -= 14
+_raise("nucleo/cli", 3)   # INI-083 F2-EN, measured: the requirements writer answers what a central impossible requirement owes (`owes`), and `check` reads the same `unfit`
+_raise("widgets", 9)   # INI-083 F2-EN, measured after merging main (whose `widgets` ceiling fell by 8 in #659): `acceptance.unfit` says what a central impossible requirement owes

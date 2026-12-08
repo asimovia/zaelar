@@ -164,11 +164,14 @@ async def run(rec, payload: dict) -> dict:
         return {"ok": False, "error": why}
     from nucleo.circuit import asker
     from widgets import acceptance
-    if verb == "requirements":                   # the writer: its shape is said at once (INI-083 N15)
-        why = acceptance.write(folder, payload.get("requirements"))
-        return {"ok": False, "error": why} if why else {"ok": True, "result": {"written": acceptance.REQUIREMENTS}}
     answered = asker.answered(str(getattr(rec, "uid", "") or ""))
-    if verb == "install" and (why := acceptance.unfit(folder, answered)):   # never checked, never put to him
+    if verb == "requirements":                   # the writer: its shape is said at once (INI-083 N15), and the
+        if (why := acceptance.write(folder, payload.get("requirements"))):   # question a central impossible one owes
+            return {"ok": False, "error": why}   # before anything is built (F2-EN): the earliest door
+        owed = acceptance.undecided(acceptance.requirements(folder)[0], answered)
+        return {"ok": True, "result": {"written": acceptance.REQUIREMENTS,
+                                       **({"owes": [f"ask --decides {i}" for i in owed]} if owed else {})}}
+    if (why := acceptance.unfit(folder, answered)):   # check and install: never checked, never put to him
         return {"ok": False, "error": why}
     if (why := acceptance.requirements(folder)[1]):      # every verb that reads it: a bad shape is refused here
         return {"ok": False, "error": why}
