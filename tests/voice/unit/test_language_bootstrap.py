@@ -25,10 +25,27 @@ def test_product_default_language_is_english():
 def test_first_run_auto_follows_the_detector(monkeypatch):
     from i18n.init import detect
 
+    monkeypatch.delenv("ZAELAR_LANGUAGE", raising=False)
     monkeypatch.setattr(detect, "should_detect", lambda: True)
     assert langs.first_run_auto() is True
     monkeypatch.setattr(detect, "should_detect", lambda: False)
     assert langs.first_run_auto() is False
+
+
+@pytest.mark.parametrize("declared", ["es", "en"])
+def test_a_declared_language_is_the_ear_hint_from_the_first_session(monkeypatch, declared):
+    """INI-080 change 6: the account's language, declared by the deployment, reaches the ear before any language was
+    persisted — no auto pass in which a noise is transcribed in another script. Varied ES and EN; nothing declared (or
+    a code the catalog does not know) keeps the auto pass. Disarm: drop the declared check → red."""
+    from i18n.init import detect
+
+    monkeypatch.setattr(detect, "should_detect", lambda: True)
+    monkeypatch.setenv("ZAELAR_LANGUAGE", declared)
+    assert langs.first_run_auto() is False
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "zz")
+    assert langs.first_run_auto() is True
+    monkeypatch.delenv("ZAELAR_LANGUAGE")
+    assert langs.first_run_auto() is True
 
 
 def test_first_run_auto_is_fail_closed(monkeypatch):
