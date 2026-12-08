@@ -95,7 +95,7 @@ def asked_instant(raw, date: str, start: str) -> str:
 
     The forms of a `notice` field (`field_types`), as the door hands them: a DAY `YYYY-MM-DD[ HH:MM]` (the door read its
     weekday code and dropped it; bare, the item's own hour, 09:00 for an all-day item), an HOUR `HH:MM` on the item's own day, or a LEAD (`30`, `1h`, `1d`)
-    that long before the item's hour. A value in none of them, or a day that does not exist, is no instant: "" — never
+    that long before the item's hour — or, with its hour (`1d 20:00`), on the day that lead lands, at that hour. A value in none of them, or a day that does not exist, is no instant: "" — never
     the item's own hour (`remind: "60"` rang when the appointment began), never a raise, and no words are read
     («the day before» is the lead `1d`)."""
     import datetime as _dt
@@ -104,9 +104,10 @@ def asked_instant(raw, date: str, start: str) -> str:
     item_day = ft._date(str(date)[:10])
     if not item_day:
         return ""                                  # an item with no day that exists has no notice of its own
-    if (lead := ft.lead_minutes(raw)) is not None:
-        when = _dt.datetime.combine(item_day, _dt.time.fromisoformat(at.zfill(5))) - _dt.timedelta(minutes=lead)
-        return when.strftime("%Y-%m-%d %H:%M")
+    if (lead := ft.lead_at(raw)) is not None:
+        minutes, hour = lead
+        when = _dt.datetime.combine(item_day, _dt.time.fromisoformat(at.zfill(5))) - _dt.timedelta(minutes=minutes)
+        return f"{when:%Y-%m-%d} {hour}" if hour else when.strftime("%Y-%m-%d %H:%M")
     s = str(raw if isinstance(raw, str) else "").strip()
     if ft._hour(s):
         return f"{item_day} {s.zfill(5)}"
@@ -120,7 +121,7 @@ def ring_as_asked(m: dict, raw) -> str:
     """Move `m`'s notice to the instant he asked for. Returns "" when it rings there, else why it does not."""
     at = asked_instant(raw, str(m.get("date") or ""), str(m.get("startTime") or ""))
     if not at:
-        return "no entiendo cuándo quiere el aviso — `remind` es un instante `<code> YYYY-MM-DD[ HH:MM]`, una hora HH:MM del día de la cita o una antelación (30, 1h, 1d)"
+        return "no entiendo cuándo quiere el aviso — `remind` es un instante `<code> YYYY-MM-DD[ HH:MM]`, una hora HH:MM del día de la cita o una antelación (30, 1h, 1d; con su hora: 1d 20:00)"
     _cancel_reminder(m)
     m.pop("reminder_id", None)
     m.pop("remindAt", None)

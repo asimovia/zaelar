@@ -28,7 +28,9 @@ day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueve
 
 A field declared `notice` says when an item's notice rings: a dated INSTANT in the day form, read only as a `day` is
 (`coded_day`: the weekday code is what catches a miscounted day, so an ISO `YYYY-MM-DDTHH:MM` or a bare date is refused,
-as for a day), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words. At a model's
+as for a day), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words,
+optionally with the hour it rings at (`1d 20:00`: the day before, at 20:00), so a notice relative to its item never
+becomes a date the model computes. At a model's
 door any other value is refused by format; the owner reads the lead from the item (`lead_minutes`). Measured: `remind:
 "60"` was read as «at its own hour» and the notice rang when the appointment began.
 """
@@ -67,11 +69,23 @@ def lead_minutes(value) -> int | None:
     return int(round(n * _LEAD_UNITS[unit or "m"])) if n >= 0 else None
 
 
+def lead_at(value) -> tuple[int, str] | None:
+    """A notice LEAD, optionally with the hour it rings at: `1d 20:00` = one day before the item, at 20:00. Returns
+    `(minutes, "HH:MM" or "")`, or None for any other value — by format, never by words."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    lead, _, hour = str(value).strip().partition(" ")
+    minutes = lead_minutes(lead)
+    if minutes is None or (hour.strip() and not _hour(hour.strip())):
+        return None
+    return minutes, hour.strip().zfill(5) if hour.strip() else ""
+
+
 def _in_form(kind, value) -> bool:
     """Is `value` in the form a `day` or `notice` field takes (the coded day — its only dated form; for a notice, also an
-    hour on its item's day or a lead)?"""
+    hour on its item's day or a lead, with its hour or not)?"""
     return bool(coded_day(value)) or (kind == NOTICE and isinstance(value, (str, int, float)) and not isinstance(value, bool)
-                                      and (_hour(str(value).strip()) or lead_minutes(value) is not None))
+                                      and (_hour(str(value).strip()) or lead_at(value) is not None))
 
 
 def filled(wid: str, action: str, key: str, value) -> bool:
