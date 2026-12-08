@@ -65,6 +65,8 @@ class EventType(NamedTuple):
     level: str = ""       # OUT: its default sensitivity when the caller measured none (`consent.LEVELS`)
     effect: str = ""      # OUT: what an action of this class carries (`widgets.effects`: external.send, data.write)
     says: str = ""        # OUT: the lines he hears for it (`nucleo/wording.LINES`): "send" — a message — or the act's own
+    asks_first: bool = False   # OUT, errand: asked BEFORE the task starts — a class whose act has no row to name
+                               # (money: the spend is the act). A class that acts on a row asks at its exit, naming it.
 
 
 TYPES: tuple[EventType, ...] = (
@@ -128,7 +130,10 @@ TYPES: tuple[EventType, ...] = (
     EventType("errand.sends_for_him", OUT, "an errand that will send something in his name (a reading carried with the "
               "task; the send itself is decided at its exit, `messaging.send_new@<channel>`)", grant="message",
               level="sensitive"),
-    EventType("errand.moves_money", OUT, "an errand that pays, buys or subscribes with his money", level="critical"),
+    EventType("errand.moves_money", OUT, "an errand that pays, buys or subscribes with his money", level="critical",
+              asks_first=True),
+    # irreversible, and asked at its EXIT: the worker first finds the account (or the row) it acts on, and the door of
+    # that act asks naming it — or answers that there is none (INI-083 H5c)
     EventType("errand.account_change", OUT, "an errand that changes, cancels or closes one of his accounts",
               level="critical"),
 )

@@ -1,5 +1,5 @@
 {
-  "circuit": {"gave_up": "I couldn't get it finished.", "retry_question": "Shall I try again, with a hint from you?"},
+  "circuit": {"gave_up": "I couldn't get it finished.", "stopped_after": "Then you stopped what was left.", "retry_question": "Shall I try again, with a hint from you?"},
  "_comment": "What the agent SAYS and the vocabulary its detectors READ, in English. One field of i18n/langspec.py's LangSpec per key (the dataclass documents each one). English is the manifest: a generated language is a translation of en/voice.json.",
  "whisper_prompt": "Natural conversation in English.",
  "reply_directive": "Always reply in English, in short natural spoken sentences, no markdown, no emojis.",
@@ -106,6 +106,7 @@
  "send_when_date": " on {date} at {hm}",
  "send_done": "Message sent.",
  "send_failed": "The message could not be sent: {why}",
+ "send_other": "The message went out, but it reached {why}, not the person it was for.",
  "send_unconfirmed": "It isn't confirmed as sent yet. I'll tell you as soon as it is.",
  "act_done": "Done.",
  "act_failed": "It could not be done: {why}",

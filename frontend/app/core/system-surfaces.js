@@ -24,6 +24,7 @@
 //             decir "el widget de X" jamás resuelve a una de estas superficies (ver widgets/runtime.py::identify).
 //             `null` = superficie no dirigible por voz (transitoria/andamiaje); no entra al resolver de nombres.
 import { Alert } from "../components/Alert.js?v=2";
+import { HostNotice } from "../components/HostNotice.js?v=2";
 import { AppsWindow } from "../components/AppsWindow.js?v=1";
 import { BootOverlay } from "../components/BootOverlay.js?v=4";
 import { ChatWall } from "../components/ChatWall.js?v=6";
@@ -175,6 +176,11 @@ export const SYSTEM_SURFACES = [
   // `core/shared-surfaces.css`); not voice-addressable — it appears when the agent has stopped.
   { id: "energy-notice", comp: EnergyNotice, target: "body", phase: "overlay", kind: "modal",
     toggle: "store.energy().exhausted (SSE kind:energy · /api/energy)", label: "Out of Energy + top up",
+    name: null, aliases: null },
+  // 2026-12-07 — the one line the HOST may show about the account (asked of the origin, drawn as it comes; nothing on a
+  // self-hosted engine). The same component as the phone's: one rule. Not voice-addressable.
+  { id: "host-notice", comp: HostNotice, target: "body", phase: "overlay", kind: "transient",
+    toggle: "GET /__account/notice (the origin's answer)", label: "The host's account notice",
     name: null, aliases: null },
   // 2026-11-19 — under 5 % of the cycle's Energy: a corner card BEFORE the stop, never a modal. Shared with the phone.
   { id: "energy-low", comp: EnergyLow, target: "body", phase: "overlay", kind: "transient",

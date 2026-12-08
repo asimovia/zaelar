@@ -1,6 +1,6 @@
 // js/compose.js — The COMPOSE BAR (V2-611): the per-conversation draft box, attachments, reply-all, send and its outcome.
 // Moved verbatim out of widget.js (refactor2710-12).
-import { S, PLAT, _draftFiles, _draftLocal, _replyAll, _sendNote, _sending, tt } from "./state.js";
+import { S, PLAT, _draftFiles, _draftLocal, _replyAll, _sendNote, _sending, left, tt } from "./state.js";
 import { actionIcon, el } from "./dom.js";
 
 export function _newRef(){ return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -168,7 +168,7 @@ export function composeBar(ctx, data, targetPayload, activeChat, rerender, mailI
   const going = _sending[key];
   if(going){
     const row = (data.outbox || []).find(r => r && r.ref === going.ref);
-    if(row && row.state === "sent"){
+    if(left(row)){
       delete _sending[key]; delete _draftLocal[key]; _draftFiles[key] = []; files.length = 0;
       box.value = "";
     } else if(row && row.state !== "queued"){
@@ -182,13 +182,13 @@ export function composeBar(ctx, data, targetPayload, activeChat, rerender, mailI
   syncBtn();
 
   const payload = () => ({...targetPayload, reply_all: replyAll, files: files.map(f=>f.name)});
-  const att = attachControls(ctx, files, ()=>{ syncBtn(); ctx.action("draft", {...payload(), key, text: box.value}); });
+  const att = attachControls(ctx, files, ()=>{ syncBtn(); ctx.action("draft", {...payload(), text: box.value}); });
   box.addEventListener("input", () => {
     _draftLocal[key] = box.value;
     if(_sendNote[key]){ delete _sendNote[key]; const n = wrap.querySelector(".composeerr"); if(n) n.remove(); }
     syncBtn();
     clearTimeout(S.draftTimer);
-    S.draftTimer = setTimeout(() => { ctx.action("draft", {...payload(), key, text: box.value}); }, 500);
+    S.draftTimer = setTimeout(() => { ctx.action("draft", {...payload(), text: box.value}); }, 500);
   });
   // Saving explicitly is the SAME write the autosave does, just now instead of in half a second — so the
   // two can never disagree about what is stored. It says so on screen, because a save nobody can see is
@@ -196,7 +196,7 @@ export function composeBar(ctx, data, targetPayload, activeChat, rerender, mailI
   save.onclick = async () => {
     clearTimeout(S.draftTimer);
     _draftLocal[key] = box.value;
-    await ctx.action("draft", {...payload(), key, text: box.value});
+    await ctx.action("draft", {...payload(), text: box.value});
     save.textContent = tt("saved", null, "Guardado ✓");
     setTimeout(()=>{ try{ save.textContent = tt("save_draft", null, "Guardar borrador"); }catch(_){} }, 1600);
   };

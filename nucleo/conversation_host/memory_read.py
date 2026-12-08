@@ -156,10 +156,11 @@ DAYS_AHEAD = 7
 
 
 def _days() -> str:
-    """The next days by weekday and date: a named day («on Wednesday») is a lookup, never arithmetic."""
+    """Today and the next days as a day field takes them, `thu 2026-12-10` (`field_types.days`, the one list): a named
+    day («on Wednesday») is a lookup, never arithmetic. It starts TODAY (H7)."""
     import time
-    now = time.time()
-    return "; ".join(time.strftime("%A %Y-%m-%d", time.localtime(now + i * 86400)) for i in range(1, DAYS_AHEAD + 1))
+    from widgets.field_types import days
+    return days(time.time(), DAYS_AHEAD)
 
 
 def _open() -> str:

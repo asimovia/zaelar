@@ -40,13 +40,30 @@ def _origin(m: dict) -> tuple[str, str | None]:
     return (m.get("senderName") or "?", None)
 
 
-def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False) -> None:
+def _reached_other(ev: dict) -> dict | None:
+    """The person a receipt's chat belongs to, when the directory says it is SOMEBODY ELSE than the person of its
+    order ({id, name}); None when they are the same, or either one is not known (an address that becomes its real key
+    is the good case, `_repoint_fresh`). People are compared by id, never their chats. Never raises."""
+    try:
+        from widgets.contactos import record
+        row = next((r for r in msgstore.load().get("outbox") or []
+                    if isinstance(r, dict) and r.get("ref") == ev.get("ref")), None) or {}
+        want = str(row.get("contactId") or "")
+        got = record.owner(str(ev.get("platform") or ""), ev.get("chatId")) if want else None
+        if got and str(got.get("id") or "") and str(got["id"]) != want:
+            return {"id": str(got["id"]), "name": str(got.get("name") or "")}
+    except Exception as e:  # noqa: BLE001
+        logger.info(f"mensajeria: the receipt's person was not compared ({type(e).__name__})")
+    return None
+
+
+def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False, reached: dict | None = None) -> None:
     """Settle the card's outbox row for the send `ref` (V2-819). Never raises: bookkeeping is not the send."""
     try:
         from widgets.messages import sent as _sent
         with msgstore.mutating():
             db = msgstore.load()
-            if _sent.outbox_settle(db, ref, ok, reason, retried=retried):
+            if _sent.outbox_settle(db, ref, ok, reason, retried=retried, reached=reached):
                 msgstore.save(db)
     except Exception as e:  # noqa: BLE001
         logger.info(f"mensajeria: outbox row {ref} not settled ({type(e).__name__}: {e})")

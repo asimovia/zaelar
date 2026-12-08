@@ -52,8 +52,9 @@ def test_an_address_two_rows_share_ties_nobody_and_one_nobody_has_is_counted(boo
     add(book, name="Sam Reyes", email="team@example.com")
     _agenda({"title": "Standup", "date": TUE, "startTime": "09:00", "attendees": ["team@example.com"]},
             {"title": "Dentista", "date": TUE, "startTime": "17:00", "attendees": ["nobody@example.com"]})
-    got = memory.recall(who="Sam Ortiz")
-    assert not got["lines"] and got["unresolved"] == 2, got["text"]
+    assert not memory.recall(who="Sam Ortiz")["lines"]
+    got = memory.recall(on=TUE)
+    assert got["unresolved"] == 2, got["text"]
 
 
 def test_a_book_with_no_store_yet_builds_its_account_index_once(book, monkeypatch):

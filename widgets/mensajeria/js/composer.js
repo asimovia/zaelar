@@ -93,12 +93,12 @@ export async function dispatch(ctx, key, chat, text, files, quote, later = {}){
   delete _sendNote[key];
   if(soon) track(key, {ref, text, files, chat});
   _draftLocal[key] = ""; _draftFiles[key] = []; delete _cache[key]; S.repaint();
-  const res = await ctx.action("send_draft", {chat, ref, box_key: key, text, files: files.map(f => f.name),
-                                              ...(quote && quote.id ? {quote: quote.id} : {}), ...later});
+  // No `quote`: nothing behind the act reads it (the quote fixes the route, above), and an undeclared key is refused.
+  const res = await ctx.action("send_draft", {chat, ref, box_key: key, text, files: files.map(f => f.name), ...later});
   const bad = !res || res.ok === false || (res.error && !res.ok);
   if(bad && soon) refuse(key, ref, _sendFailText(res, chat.platform));
   else if(bad){ _draftLocal[key] = text; _draftFiles[key] = files; _sendNote[key] = _sendFailText(res, chat.platform); }
-  if(!bad && res.scheduled) ctx.action("draft", {chat, key, text: "", files: []});   // its draft leaves with it, now
+  if(!bad && res.scheduled) ctx.action("draft", {text: "", files: []});   // its draft leaves with it, now
   if(bad || res.scheduled){ delete _cache[key]; S.repaint(); }   // kept for later: the strip shows its row
 }
 
@@ -145,7 +145,7 @@ export function composer(data, ctx, active, meta){
   }
   const files = _draftFiles[key];
   const att = attachControls(ctx, files, () => {      // a file is part of what is being written: it rides in the draft
-    sync(); ctx.action("draft", {chat: route.chat, key, text: box.value, files: files.map(f => f.name)}); },
+    sync(); ctx.action("draft", {text: box.value, files: files.map(f => f.name)}); },
     names => { _sendNote[key] = tt("too_big", {names: names.join(", "), mb: 64}, `Demasiado grande para enviarlo desde aquí (máx. 64 MB): ${names.join(", ")}`);
                delete _cache[key]; S.repaint(); });
   wrap.appendChild(att.row);
@@ -188,7 +188,7 @@ export function composer(data, ctx, active, meta){
   box.addEventListener("input", () => {
     _draftLocal[key] = box.value; grow(); sync();
     clearTimeout(timer);
-    timer = setTimeout(() => ctx.action("draft", {chat: route.chat, key, text: box.value, files: files.map(f => f.name)}), 500);
+    timer = setTimeout(() => ctx.action("draft", {text: box.value, files: files.map(f => f.name)}), 500);
   });
   box.addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches){ e.preventDefault(); send.click(); } });
   // Hold send to choose WHEN it leaves.

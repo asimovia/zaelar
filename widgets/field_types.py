@@ -19,8 +19,21 @@ nothing else — no list of other words for them, which would only grow. Case, s
 apart (`coerce` writes the declared one); a value the set does not hold is never read as the default in silence — the
 contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
 came first.
+
+A field declared `day` (H7) holds a date with its weekday in a neutral CODE (`thu 2026-12-10`, the DAYS block's own
+form): the door reads no words. It CHECKS with the calendar that the code and the date are the same day — a date that
+is not the weekday he named is refused (`day_mismatch`, no spoken line: the caller calls again) — and hands the owner
+the date (`coerce` drops the code). Anything else (a bare date, his words) goes to the owner as it came: resolving a
+day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueves» stored as Wednesday.
+
+A field declared `notice` says when an item's notice rings: a dated INSTANT in the day form, read only as a `day` is
+(`coded_day`: the weekday code is what catches a miscounted day, so an ISO `YYYY-MM-DDTHH:MM` or a bare date is refused,
+as for a day), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words. At a model's
+door any other value is refused by format; the owner reads the lead from the item (`lead_minutes`). Measured: `remind:
+"60"` was read as «at its own hour» and the notice rang when the appointment began.
 """
 from __future__ import annotations
+
 
 from loguru import logger
 
@@ -38,7 +51,27 @@ def declared(wid: str, action: str) -> dict:
 
 #: The kinds a manifest's `types` may declare. `bool` is converted at the widget door (`coerce`); `list` is read only
 #: (`filled`) — the card turns its items into what it needs.
-BOOL, LIST = "bool", "list"
+BOOL, LIST, DAY, NOTICE = "bool", "list", "day", "notice"
+#: a lead's units, in minutes: a format, like the weekday codes
+_LEAD_UNITS = {"m": 1, "h": 60, "d": 1440}
+
+
+def lead_minutes(value) -> int | None:
+    """The minutes before its item a notice LEAD names (`30`, `30m`, `1h`, `1.5h`, `1d`), or None for any other value."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    t = str(value).strip().lower()
+    unit = t[-1] if t[-1:] in _LEAD_UNITS else ""
+    num = t[:-1].strip() if unit else t
+    n = float(num) if num.replace(".", "", 1).isdigit() else -1.0
+    return int(round(n * _LEAD_UNITS[unit or "m"])) if n >= 0 else None
+
+
+def _in_form(kind, value) -> bool:
+    """Is `value` in the form a `day` or `notice` field takes (the coded day — its only dated form; for a notice, also an
+    hour on its item's day or a lead)?"""
+    return bool(coded_day(value)) or (kind == NOTICE and isinstance(value, (str, int, float)) and not isinstance(value, bool)
+                                      and (_hour(str(value).strip()) or lead_minutes(value) is not None))
 
 
 def filled(wid: str, action: str, key: str, value) -> bool:
@@ -104,6 +137,90 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
     return None
 
 
+#: The weekday codes a day field carries, Monday first (`date.weekday()`): a format, like the date beside it.
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def _date(s: str):
+    """The day a `YYYY-MM-DD` names, or None (another shape, or no day: a 31st of June)."""
+    import datetime as _dt
+    day = None
+    try:
+        day = _dt.date.fromisoformat(s) if isinstance(s, str) and len(s) == 10 else None
+    except ValueError:
+        day = None             # the parser's answer «no day», not a failure
+    return day
+
+
+def _hour(s: str) -> bool:
+    import datetime as _dt
+    ok = False
+    try:
+        ok = len(s) <= 5 and bool(_dt.time.fromisoformat(s.zfill(5)))
+    except ValueError:
+        ok = False             # the parser's answer «no hour», not a failure
+    return ok
+
+
+def coded_day(value) -> tuple[str, str, str] | None:
+    """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
+    t = value.split() if isinstance(value, str) else []
+    ok = len(t) in (2, 3) and t[0].lower() in WEEKDAYS and _date(t[1]) and (len(t) == 2 or _hour(t[2]))
+    return (t[0].lower(), t[1], " " + t[2] if len(t) == 3 else "") if ok else None
+
+
+def _weekday_of(iso: str) -> str:
+    """The weekday code of a `YYYY-MM-DD`, or "" when it names no day (a 31st of June is no day, never an error)."""
+    d = _date(iso)
+    return WEEKDAYS[d.weekday()] if d else ""
+
+
+#: How a day field is written, said ONCE where every model that fills one reads its days (`days`): the form travels
+#: with the list, so the first dated call already carries it (INI-083 #651, the Advisor's option C).
+DAY_FORM = "a day field is `<code> YYYY-MM-DD[ HH:MM]` from this list, never computed"
+
+
+def days(now: float, ahead: int = 7) -> str:
+    """The form (`DAY_FORM`), then today and the next `ahead` days as a day field takes them (`…: today sat 2026-12-05;
+    sun 2026-12-06; …`): a named day is a lookup, never arithmetic. The one list every model that fills a day field
+    reads (manager and worker)."""
+    import time
+    return f"{DAY_FORM}: " + "; ".join(("today " if n == 0 else "") + f"{WEEKDAYS[d.tm_wday]} {time.strftime('%Y-%m-%d', d)}"
+                     for n, d in enumerate(time.localtime(now + i * 86400) for i in range(ahead + 1)))
+
+
+def code_dates(code: str, today: str) -> tuple[str, str]:
+    """The dates a weekday code names from `today` (YYYY-MM-DD): today's when today is that day, and the next one."""
+    import datetime as _dt
+    t = _dt.date.fromisoformat(today)
+    ahead = (WEEKDAYS.index(code) - t.weekday()) % 7 if code in WEEKDAYS else 0
+    nxt = t + _dt.timedelta(days=ahead or 7)
+    return (today if code in WEEKDAYS and not ahead else ""), nxt.isoformat()
+
+
+def uncoded_day(wid: str, action: str, payload) -> tuple[str, str] | None:
+    """`(field, value)` for the first declared day field that came in another form than the coded one — a bare date,
+    a word, anything. Only a MODEL's call is held to the form (`model_form`); a picker's date asserts no day."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        val = payload.get(key)
+        if kind in (DAY, NOTICE) and val is not None and str(val).strip() and not _in_form(kind, val):
+            return key, str(val)
+    return None
+
+
+def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str, str] | None:
+    """`(field, weekday code, date, that date's weekday)` for the first day field whose code is not its date's weekday
+    (or whose date is no day); None otherwise. The calendar decides; no word is read."""
+    if not isinstance(payload, dict):
+        return None
+    for key, kind in declared(wid, action).items():
+        if kind in (DAY, NOTICE) and (got := coded_day(payload.get(key))) and got[0] != _weekday_of(got[1]):
+            return key, got[0], got[1], _weekday_of(got[1]) or "no day"
+    return None
+
+
 def as_bool(value):
     """The boolean a value means, or the value itself when it means none."""
     if isinstance(value, bool):
@@ -123,12 +240,113 @@ def coerce(wid: str, action: str, payload):
         return payload
     out = dict(payload)
     for key, kind in types.items():
-        if key not in out or not (kind == BOOL or isinstance(kind, list)):
+        if key not in out or not (kind in (BOOL, DAY, NOTICE) or isinstance(kind, list)):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
+        elif kind in (DAY, NOTICE):            # the coded form that agrees: its date (and hour); a lead as it came
+            got = coded_day(out[key])
+            if got and got[0] == _weekday_of(got[1]):
+                out[key] = got[1] + (f" {got[2].strip().zfill(5)}" if got[2] else "")
         elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
             out[key] = value_of(kind, out[key]) or out[key]
         else:
             out[key] = as_bool(out[key])
     return out
+
+
+_today = lambda: __import__("datetime").date.today().isoformat()   # the date a code's next day is counted from
+
+
+def _day_help(code: str, date: str) -> str:
+    """What to change in a day field that is wrong, with the data to change it right: the real weekday of the date and
+    the dates of the code (today's if it is today, and the next) — and which of the two his words govern."""
+    real = _weekday_of(date)
+    this, nxt = code_dates(code, _today()) if code in WEEKDAYS else ("", "")
+    dates = (f"{code} is " + (f"{this} (today) or " if this else "") + f"{nxt}; ") if nxt else ""
+    return (f"{dates}{date} is {real or 'no day'} — if he named a weekday, change the date; if he said a date, change "
+            f"the code. Call again with `<code> YYYY-MM-DD` from DAYS; say nothing to him about it")
+
+
+def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call whose day field is not in the coded form (`uncoded_day`) — a bare
+    date or words — or None. Read at the doors a model writes through (`server_api.brain_action`, `would_refuse`);
+    the funnel every caller shares (`_dispatch`) never reads it, so a button's bare date still saves. Silent: the
+    caller calls again; nothing is said to him."""
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from .contract import fold_aliases
+        off = uncoded_day(wid, act, fold_aliases(wid, act, payload))
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        __import__("loguru").logger.debug(f"field_types.model_form unreadable for {wid}:{act} ({e!r})")
+        return None
+    if not off:
+        return None
+    field, val = off
+    date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
+    hour = val.strip()[10:].strip(" T") if date else ""
+    at = f"{date} {hour}" if _hour(hour) else date
+    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {at}` if that is the "
+           f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
+        "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
+    if declared(wid, act).get(field) == NOTICE:     # its other forms first: most notices need no date
+        fix = f"a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
+              f"instant `<code> YYYY-MM-DD[ HH:MM]` — {fix}"
+    from .contract import DAY_FORM
+    return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
+                      f"about it. Nothing was done."}
+
+
+#: an act's keys that only its card's own SCREEN writes (`"screen_only": ["box_key", …]` beside `payload`): never in
+#: `payload`, so never offered to a model (`brief._payload_keys`, a refusal's declared payload); accepted by the funnel
+#: every caller shares (`contract.undeclared` counts them), refused at the doors a model writes through (`screen_key`)
+SCREEN_ONLY = "screen_only"
+
+
+def screen_keys(spec) -> frozenset:
+    """The keys an action spec declares as its screen's own (empty when none)."""
+    keys = spec.get(SCREEN_ONLY) if isinstance(spec, dict) else None
+    return frozenset(str(k) for k in keys) if isinstance(keys, list) else frozenset()
+
+
+#: set only while a call HIS HAND wrote runs — a task for later whose provenance is `hand` (written only by the screen's
+#: own route, kept on the task: `circuit.later`), fired at its time: on that call the screen's own keys are his
+_HIS_HAND = __import__("contextvars").ContextVar("zaelar_his_hand", default=False)
+
+
+def his_hand():
+    """`with field_types.his_hand(): …` — the held call that runs inside is the one his hand wrote."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def _cm():
+        token = _HIS_HAND.set(True)
+        try:
+            yield
+        finally:
+            _HIS_HAND.reset(token)
+    return _cm()
+
+
+def screen_key(widget_id: str, action: str, payload: dict | None) -> dict | None:
+    """The refusal for a MODEL's call that carries a key only the card's screen writes, or None — the `model_form`
+    split: read at the model's doors (`brain_action`, `contract.would_refuse`), never in `_dispatch`. Silent: the
+    caller calls again with what the act offers; nothing is said to him."""
+    if _HIS_HAND.get():                  # the call his hand wrote: its screen keys are his (never a model's)
+        return None
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from widgets import runtime
+        spec = ((runtime.get(wid.split("::", 1)[0]) or {}).get("actions") or {}).get(act) or {}
+    except Exception as e:  # noqa: BLE001 — unread: the funnel's own rules still decide
+        logger.debug(f"field_types.screen_key unreadable for {wid}:{act} ({e!r})")
+        return None
+    hit = sorted(k for k in (payload if isinstance(payload, dict) else {}) if k in screen_keys(spec))
+    if not hit:
+        return None
+    from .contract import FIELD_UNKNOWN
+    takes = ", ".join(spec.get("payload") or {}) if isinstance(spec.get("payload"), dict) else ""
+    return {"ok": False, "error": FIELD_UNKNOWN, "field": hit[0], "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: «{', '.join(hit)}» is written by the card's own screen only — it takes "
+                      f"{{{takes}}}; say nothing to him about it. Nothing was done."}

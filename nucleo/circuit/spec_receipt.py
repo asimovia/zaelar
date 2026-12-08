@@ -77,3 +77,22 @@ def owed(uid: str, done_when=None) -> str:
     dw = done_when if isinstance(done_when, dict) and done_when else (_spec().of_task(uid) or {}).get("done_when")
     return receipt_owed(uid, dw) if isinstance(dw, dict) and not withdrawn(uid, dw) else ""
 
+
+def end(uid: str, done_when: dict | None, state: str, by: str, why: str = "") -> tuple | None:
+    """The end the receipt rules for a close that brings `state` by `by`, read at EVERY close before that state (INI-083
+    N20/N21, one rule): his no → cancelled by him, whatever close came; a `done` that still owes its receipt →
+    unfinished; HIS stop (`stopped`, by him) over a met receipt written in THIS run (after the end was last born) →
+    done, stopped after it; an unmet receipt under his stop stays cancelled, and is told by that receipt.
+    Returns (state, verdict, why, outcome, by) — outcome None keeps the closer's — or None: the close stands."""
+    if state not in ("done", "failed", "cancelled"):
+        return None
+    if no := his_no(uid, done_when):
+        return "cancelled", "skipped", "said_no", no, "him"
+    dw = done_when if isinstance(done_when, dict) and done_when else (_spec().of_task(uid) or {}).get("done_when")
+    if not (isinstance(dw, dict) and dw.get(_spec().RECEIPT)):
+        return None
+    if receipt_owed(uid, dw):
+        return ("failed", "unmet", "", None, by) if state == "done" else None
+    if (state, by, why) == ("cancelled", "him", "stopped") and (by_receipt(uid, dw) or ("met",))[0] == "met":
+        return "done", "met", "stopped_after", None, "him"
+    return None

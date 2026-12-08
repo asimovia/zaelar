@@ -138,7 +138,14 @@
           }
         ],
         "kind": "plan",
-        "layout": "card | tile | row | compare — card: foto a la izquierda y datos a la derecha (artículos: un producto, un coche, un piso). tile: foto grande arriba y poco texto, caben 5 por fila (sitios, fotos, obras). row: sin foto, una línea densa por resultado (documentos, enlaces, hechos, eventos). compare: propuestas compuestas en columnas (planes, paquetes). Si pides una con foto y los resultados no la traen, se dibuja row"
+        "layout": "card | tile | row | compare — card: foto a la izquierda y datos a la derecha (artículos: un producto, un coche, un piso). tile: foto grande arriba y poco texto, caben 5 por fila (sitios, fotos, obras). row: sin foto, una línea densa por resultado (documentos, enlaces, hechos, eventos). compare: propuestas compuestas en columnas (planes, paquetes). Si pides una con foto y los resultados no la traen, se dibuja row",
+        "choosable": "true when he is to pick one (optional)",
+        "columns": "the columns of a compare layout (optional)",
+        "note": "what the sheet says when it has no rows (optional)",
+        "sources": "the sources consulted, merged over what the sheet has (optional)",
+        "summary": "the summary numbers, merged (optional)",
+        "criteria": "the criteria, merged (optional)",
+        "rejected": "what was discarded and why, merged (optional)"
       }
     },
     "append": {
@@ -151,7 +158,16 @@
             "subtitle": "Alcúdia · 4 noches",
             "price": "1.910€ total"
           }
-        ]
+        ],
+        "title": "the sheet's title (optional)",
+        "subtitle": "the sheet's subtitle (optional)",
+        "kind": "what the results are (optional)",
+        "layout": "card | tile | row | compare (optional)",
+        "from_pool": "true when the rows come from the pool already gathered (optional)",
+        "sources": "the sources consulted, merged over what the sheet has (optional)",
+        "summary": "the summary numbers, merged (optional)",
+        "criteria": "the criteria, merged (optional)",
+        "rejected": "what was discarded and why, merged (optional)"
       }
     },
     "detail": {

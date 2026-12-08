@@ -12,7 +12,7 @@ from . import gcal, sweep
 from .confirm import confirm_values  # noqa: F401 — the card's blanks for its questions (V2-953)
 from .reminders import _cancel_reminder, _schedule_reminder  # noqa: F401  (V2-705)
 from .details import _apply_details, _norm_attendees, _norm_status, default_status, stated  # noqa: F401
-from . import edit, planner, recur, series, tasklists, writes
+from . import edit, past, planner, recur, series, tasklists, writes
 from widgets.agenda import task_read as _task_read_m
 
 
@@ -234,6 +234,11 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
     finally:
         if tok is not None:
             writes.ASKED.reset(tok)
+
+
+def would_refuse(action: str, payload: dict | None = None) -> dict | None:
+    """What the act itself would refuse, read dry before anyone is asked (`contract.would_refuse`)."""
+    return past.refusal(action, series.normalize(payload or {}, instant=_declares(action, "when")))
 
 
 def _declares(action: str, field: str) -> bool:

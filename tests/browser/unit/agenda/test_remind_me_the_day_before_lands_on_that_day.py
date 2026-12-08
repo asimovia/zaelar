@@ -97,7 +97,7 @@ def test_a_date_that_is_the_notice_day_moves_the_notice_not_the_search(fake_sche
 def test_the_card_declares_the_field_and_says_it_is_never_a_second_entry():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text(encoding="utf-8"))["actions"]
     assert "remind" in acts["add_meeting"]["payload"]
-    assert "YYYY-MM-DD" in acts["set_reminder"]["payload"]["at"]
+    assert acts["add_meeting"]["types"]["remind"] == acts["set_reminder"]["types"]["at"] == "notice"   # node 4.765
 
 
 def test_a_dated_task_that_asks_for_a_notice_is_an_item_that_rings(fake_sched):
@@ -122,12 +122,16 @@ def test_set_reminder_reads_the_same_keys_add_meeting_does(fake_sched):
                                   "that morning"])
 def test_a_notice_on_that_day_rings_on_the_items_day(said):
     """V2-781 pair 3 (2026-10-10): `remind: "el mismo día por la mañana"` rang TOMORROW — the noun «mañana» read as the
-    adverb — and «ese día» rang TODAY, the resolver's fallback. A phrase that names no day of its own is the item's."""
+    adverb — and «ese día» rang TODAY, the resolver's fallback. It is still never another day; and since node 4.765 a
+    phrase that names no day and no hour is no instant at all, never the item's own hour (`remind: "60"` rang when the
+    appointment began). The model writes the instant in the day form, or a lead; its door refuses anything else."""
     from widgets.agenda import reminders as R
-    assert R.asked_instant(said, "2026-10-30", "", agenda._resolve_date) == "2026-10-30 09:00"
+    assert R.asked_instant(said, "2026-10-30", "10:00") == ""
 
 
 def test_a_notice_day_said_outright_still_moves_it():
     from widgets.agenda import reminders as R
-    assert R.asked_instant("2026-10-29 20:00", "2026-10-30", "", agenda._resolve_date) == "2026-10-29 20:00"
-    assert R.asked_instant("the day before", "2026-10-30", "", agenda._resolve_date) == "2026-10-29 09:00"
+    assert R.asked_instant("2026-10-29 20:00", "2026-10-30", "") == "2026-10-29 20:00"
+    # «the day before» is the lead `1d` (node 4.765): no words are read
+    assert R.asked_instant("1d", "2026-10-30", "") == "2026-10-29 09:00"
+    assert R.asked_instant("the day before", "2026-10-30", "") == ""

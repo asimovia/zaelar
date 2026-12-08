@@ -86,9 +86,16 @@ def ref_spec(widget_id: str, action: str) -> dict:
     whether that key is `open` (a row of the widget OR words the widget resolves itself — a destination, a passage)
     and whether it is `optional` (the action runs without naming one). `"ref": "<key>"` is a closed, required key."""
     try:
-        r = (((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}).get("ref")
+        spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
     except Exception:  # noqa: BLE001
-        r = None
+        spec = {}
+    return spec_of(spec)
+
+
+def spec_of(spec) -> dict:
+    """`ref_spec` read off one action's spec as its manifest declares it — also for a folder not in the catalog (the
+    check reads a draft): the one place the two declarations are parsed."""
+    r = spec.get("ref") if isinstance(spec, dict) else None
     if isinstance(r, dict):
         return {"key": str(r.get("key") or "").strip(), "open": r.get("open") is True, "optional": r.get("optional") is True}
     return {"key": str(r or "").strip() if isinstance(r, str) else "", "open": False, "optional": False}

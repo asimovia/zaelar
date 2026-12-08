@@ -13,6 +13,11 @@ def card_call(wid: str, action: str, payload: dict | None) -> tuple[str, dict]:
     the row keeps them («jueves» → the date, «8 pm» → 20:00). Measured 2026-11-11: an end state rendered from his raw
     words was compared with the normalised row, so a move that landed was judged unmet and said back as a failure.
     No hook, or an unreadable one: the call as given."""
+    try:   # the door's own reader first (`server_api._dispatch`): aliases folded, typed fields converted — a coded
+        from widgets import contract, field_types   # day is the bare date the row keeps (INI-083 #571)
+        payload = field_types.coerce(wid, action, contract.fold_aliases(wid, action, dict(payload or {})))
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"spec: {wid}.{action} not read through the door's types ({e!r}) — the call's own values stand")
     try:
         from widgets import hooks
         base = str(wid or "").split("::", 1)[0].strip().lower()

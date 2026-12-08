@@ -8,8 +8,10 @@ no list of hooks: a reader asks any name, and a widget that does not define it a
 Each reader declares two things at its call, because they are the reader's, not the door's:
   · `wait` — how long it can wait for the answer (a consent gate or a state line asks in passing, a read of the
     card can wait longer). Here, in the engine, a hook runs to its end; `wait` is what bounds it where it runs apart.
-  · what NONE means — no hook, a hook that raised, or one that did not answer in time. A consent reader falls to the
-    safe side (what the manifest declares, or asking him); a reader that paints falls to «no data».
+  · what an unanswered hook means (`unanswered`, NONE by default) — a hook that raised or did not answer in time is
+    DOUBT, not absence: a consent or radius reader takes it as a scope nobody knows (he is asked, the manifest's
+    class stands); a reader that paints falls to «no data». A widget with no such hook answers NONE, and there
+    the manifest's own declaration stands.
 
 `strict=True` is for the few readers that must tell «it raised» from «it has no such hook» (the install check, the
 widget API's error answer): there a raise goes through and only absence is NONE.
@@ -165,10 +167,12 @@ def has(wid: str, name: str, *, module: str = "data") -> bool:
 
 
 def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: bool = False, again: bool = False,
-         **kwargs):
+         unanswered=NONE, **kwargs):
     """Hook `name` of widget `wid`, called with what its signature takes of `args`/`kwargs`, or NONE. `wait`: how long
     this reader can wait (see the module's note). `strict`: a raise goes through instead of being NONE. `again`: this
-    reader declares that running the hook twice changes nothing, so a call cut on the way runs once more."""
+    reader declares that running the hook twice changes nothing, so a call cut on the way runs once more.
+    `unanswered`: what this reader gets from a hook that EXISTS and did not answer (raised, out of time, ended in the
+    host) — a consent reader declares its doubt there; a widget with no such hook still answers NONE."""
     if _apart(wid):
         from widgets import host
         try:
@@ -176,13 +180,13 @@ def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: 
         except host.Ended as e:                  # not run to its end: a strict reader hears the host's refusal
             if strict:
                 return e.refusal
-            logger.debug(f"hooks: {_base(wid)}.{name} ended in the widget host ({e}) — NONE")
-            return NONE
+            logger.debug(f"hooks: {_base(wid)}.{name} ended in the widget host ({e}) — unanswered")
+            return unanswered
         except Exception as e:  # noqa: BLE001 — the reader decides what an unanswered hook means
             if strict:
                 raise
-            logger.debug(f"hooks: {_base(wid)}.{name} gave no answer in the widget host ({e}) — NONE")
-            return NONE
+            logger.debug(f"hooks: {_base(wid)}.{name} gave no answer in the widget host ({e}) — unanswered")
+            return unanswered
     fn = _hook(wid, name, module)
     if fn is None:
         return NONE
@@ -193,8 +197,8 @@ def call(wid: str, name: str, *args, wait: float, module: str = "data", strict: 
     except Exception as e:  # noqa: BLE001 — the reader decides what an unanswered hook means
         if strict:
             raise
-        logger.debug(f"hooks: {_base(wid)}.{name} raised ({type(e).__name__}: {e}) — NONE")
-        return NONE
+        logger.debug(f"hooks: {_base(wid)}.{name} raised ({type(e).__name__}: {e}) — unanswered")
+        return unanswered
 
 
 def resolved(wid: str, name: str, *, module: str = "data"):
@@ -245,6 +249,16 @@ def owner(wid: str):
     return _module(wid, "owner")
 
 
+#: every module of a widget made for the user that came into the engine by another road: {module: widget}
+_escaped: dict[str, str] = {}
+
+
+def escaped() -> dict[str, str]:
+    """What the guard has told in this process: each module of a widget made for the user imported into the engine
+    by a road other than the door, with its widget (`host.health` says it)."""
+    return dict(_escaped)
+
+
 class _Guard(importlib.abc.MetaPathFinder):
     """Warns when a widget made for the user is imported into the engine by any road but the door: its python then
     runs here, with the engine's memory and credentials. It does not refuse (a fork of a shipped widget is imported
@@ -257,6 +271,7 @@ class _Guard(importlib.abc.MetaPathFinder):
         try:
             from widgets import budget
             if budget.binds(parts[1]):
+                _escaped.setdefault(name, parts[1])
                 logger.warning(f"hooks: '{name}' was imported into the engine, not run in the widget host")
                 from voice.observer import emit
                 emit("widget", "escaped", text=name, extra={"id": parts[1]})

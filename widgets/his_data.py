@@ -13,10 +13,13 @@ its rest as a value of its own (the place): alone it names nobody, with the city
 is his record by the two-field rule (`_record`), so «plaza Mayor de Cercedilla» is his «Plaza Mayor, Cercedilla»; the
 whole stored spelling still identifies alone (INI-083 N13).
 
-The door judges what a draft WROTE (INI-083 K1-K2): a draft of an installed widget inherits its files, and a line
-the same file of its base already carried — read where the widget is installed, at the revision the draft's `.base`
-names — is not this build's copy; a base that moved since is no base (every line is judged). Inherited text pairs with
-a written value into his record, never refuses alone.
+The door judges what a draft WROTE (INI-083 K1-K2, `his_data_draft`): a line its base already carried is inherited;
+inherited text pairs with a written value into his record, never refuses alone. Its limits: L1 inherited is the SAME
+line, so a file the worker reformats (a manifest dumped again) is written again and its false refusal comes back
+(measured: lab ES, every manifest re-dumped, 0 → 1); L2 an inherited value that matches only by its owner's key (another
+spelling of a phone or an address) is not paired with a written one — inherited lines are not asked about keys (the
+one limit on the unsafe side); L3 a number in a JSON (a phone with no quotes) is seen only by the raw pass, not the
+decoded one; L4 what a generated widget had installed before this door is inherited.
 
 What it does not cover: a place alone («plaza de olavide» with no city); an abbreviation of it («Pl. Mayor»); an
 address that names its city twice («Calle Madrid 5, Madrid»: the FIRST one is taken out, so the place kept is
@@ -29,13 +32,12 @@ up to `n + n//2 + 4` characters, `n` the longest stored value it keys («6 0 0 1
 """
 from __future__ import annotations
 
-import json
-import os
 import re
 import time
 import unicodedata
 
 from widgets import access
+from widgets import his_data_draft as _draft
 
 #: What reading his records may take (`his_records`), and the pass over one draft (`copied`): past either, the door
 #: refuses. The pass is sized by the largest folder a widget may have (`check/budgets.CODE_BYTES`, 1 MB): measured
@@ -142,53 +144,6 @@ def _without(v: str, part: str) -> str:
     return ""
 
 
-def _draft_texts(folder: str):
-    """(file, its text, decoded, the lines of it the draft inherited) for every text file of the draft; a JSON file
-    also as the strings it decodes to, one per line (an escaped «ñ» is still his name), with `decoded` set: its lines
-    are not the file's. What it inherited is what the same file of its base already carried (`_base_of`): only the
-    rest is the draft's own writing (INI-083 K1)."""
-    base = _base_of(folder)
-    for top, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
-        for name in files:
-            rel = os.path.relpath(os.path.join(top, name), folder)
-            text, was = _read(os.path.join(top, name)), _read(os.path.join(base, rel)) if base else ""
-            yield rel, text, False, set(was.split("\n")) if was else set()
-            if name.endswith(".json"):
-                try:
-                    yield rel, "\n".join(_strings(json.loads(text))), True, set(_strings(json.loads(was))) if was else set()
-                except ValueError as e:                   # a JSON that does not parse is level 0's to say
-                    __import__("loguru").logger.debug(f"install: {name} is not JSON ({e})")
-
-
-def _read(path: str) -> str:
-    try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            return fh.read()                              # an image reads as noise: it carries no value of his
-    except OSError as e:                                  # unread: no text of its own, said in the log
-        __import__("loguru").logger.debug(f"his_data: {path} unread ({e})")
-        return ""
-
-
-def _strings(obj) -> list[str]:
-    """Every string a decoded JSON carries, keys included, each as one line (its own newlines folded to spaces)."""
-    if isinstance(obj, dict):
-        return [x for k, v in obj.items() for x in (*_strings(k), *_strings(v))]
-    if isinstance(obj, list):
-        return [x for v in obj for x in _strings(v)]
-    return [" ".join(obj.split("\n"))] if isinstance(obj, str) else []
-
-
-def _base_of(folder: str) -> str:
-    """The widget this draft was taken from, read where it is installed (the catalog), never in the draft — and only
-    while it is still the revision the draft's `.base` names; otherwise "" and every line is the draft's own (fails
-    closed). A new widget has no base: all of it is its writing (INI-083 K1)."""
-    from widgets import install, paths
-    src = paths.dir_for(os.path.basename(os.path.abspath(folder))) or ""
-    named = _read(os.path.join(folder, install.BASE)).strip()
-    return src if src and named and install.revision(src) == named else ""
-
-
 def _edge(ch: str) -> bool:
     """Is a value's edge character one that ends a word only where a non-word character follows? A digit, or a letter
     of a script that writes case (Latin, Greek, Cyrillic…), whose words are spaced. A script without case (Han, Kana,
@@ -276,7 +231,7 @@ def copied(folder: str, budget_s: float | None = None) -> tuple[str, bool]:
                 raise TimeoutError
             yield run
     try:
-        for rel, text, decoded, inherited in _draft_texts(folder):
+        for rel, text, decoded, inherited in _draft.texts(folder):
             for n, line in enumerate(text.split("\n"), 1):
                 where, folded, own = (rel if decoded else f"{rel}:{n}"), fold(line), line not in inherited
                 toks = folded.split(" ")

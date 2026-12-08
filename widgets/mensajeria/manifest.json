@@ -128,6 +128,7 @@
         "more": "opcional, con tab members: true = enseña la página siguiente de miembros",
         "link": "opcional, con tab info: 'show' = enseña EN SU PANTALLA el enlace de invitación del grupo (nunca se dice en voz ni se escribe); 'create' = crea uno si no tiene"
       },
+      "screen_only": ["chatId", "ask"],
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},
       "safe": true,
@@ -260,6 +261,7 @@
         "subject": "opcional, solo email nuevo: el asunto",
         "channel": "opcional con contact: whatsapp | telegram | email"
       },
+      "screen_only": ["files"],
       "types": {"reply_all": "bool"},
       "effects": [
         "present.mount"
@@ -276,6 +278,7 @@
         "contact": "opcional: a quién va el borrador que se envía (un mensaje nuevo se nombra así)",
         "key": "opcional: la clave exacta del borrador (la usa el botón Enviar del borrador abierto)"
       },
+      "screen_only": ["chat", "box_key", "text", "files", "reply_all", "at"],
       "usage": "El botón «Enviar» del propio widget hace exactamente esto. Por voz, SOLO para un borrador que ya estaba escrito antes de su orden: un mensaje que dicta ahora («dile / mándale / escríbele a X…») es `send_to` (o `reply`), nunca `draft` y después esto.",
       "consent_class": "messaging.send_new",
       "done_when": {
@@ -789,6 +792,13 @@
       "ops": [
         "list"
       ]
+    },
+    "sends": {
+      "key": "outbox",
+      "id": "ref",
+      "record": {"kind": "send", "by": "record", "lasts": true,
+                 "time": {"clock": "instant", "start": "at"},
+                 "people": {"field": ["contactId", "reached"], "of": "contact", "edge": "to", "ids": true}}
     },
     "outbox": {
       "id": "ref",
