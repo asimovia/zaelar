@@ -28,6 +28,11 @@ THINK_MS = 1000
 SESSIONS = sorted(k for k in LABELS if not k.startswith("_"))
 #: splits after a line we played, measured 2026-11-19 with the replay speaking on a live device: only go down
 AFTER_VOICE_CEILING = {"s1": 1, "s2": 1}
+#: a firmly bounded intervention that reached the model in two prompts since a reply waits `complete_grace_ms` (1 s)
+#: from his close whatever the marks read (INI-080 change 1; it was 3 s): one sentence of s1 (tokens 65–110) has a
+#: pause past the grace. The price of speaking at 1 s, measured on the replay and to be measured on real voice by the
+#: Tester (cell: a real pause mid-sentence); only goes down.
+WHOLE_SPLIT_CEILING = {"s1": 1}
 
 
 def _replay(name: str) -> tuple[Replay, list[dict]]:
@@ -88,7 +93,8 @@ def test_the_sentence_reaches_the_model_whole_in_one_prompt_both_ways(name, reco
         record_property(key, len(ks))
     assert any(s == "transcript" for _k, s in LABELS[name]["boundaries"]), "a session with no firm boundary scores nothing"
     assert not got["fusions"], f"two firmly separate interventions in one prompt: {got['fusions']}"
-    assert not got["splits"], f"a firmly bounded intervention never reached one prompt whole: {got['splits']}"
+    assert len(got["splits"]) <= WHOLE_SPLIT_CEILING.get(name, 0), (
+        f"a firmly bounded intervention never reached one prompt whole: {got['splits']}")
 
 
 @pytest.mark.parametrize("name", SESSIONS)

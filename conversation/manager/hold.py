@@ -5,27 +5,17 @@ asked whether an intervention of his is open there (`open_on`): one with no word
 the ear on its own within `close_cap_ms` and stops holding then. There is no time bound: the resume window and the
 hold's bound no longer let a line out over his voice.
 
-A reply that is READY while his voice is open is parked (`park`), never dropped and never made again; its requests
-are not swept as stalled while it waits. What he says meanwhile is another batch, run with that reply in view
-(`note`): a reply to it replaces the waiting one (`absorb`: its requests and its batch go out with the new answer); a
-`no_reply` marks that chunk not his — it never enters a run again — and the waiting reply still stands. That batch is
-the MODEL's (`answered_by_model`): a shortcut's silent act cannot judge what the waiting reply still owes him. The
-line of a run that ACTED, which is not restarted for his new words, waits the same way when words of his it has not
-read are queued (`floor_his`): it never answers less than he has said.
-
-Two ways out, neither over his voice: (a) everything closed on that device since his last words was not his — a
-guard's discard, the ear's `no_words`, a chunk the model closed with no reply; never the tail of a voice that closed
-(`no_voice`) — and `not_his_ms` passed since those words with no chunk of his waiting: it is said; (b) `monologue_max_ms` passed: it goes to the wall as text, never by voice.
+A reply that is READY while his voice is open is parked (`park`), never made again; its requests are not swept as
+stalled while it waits. It waits only for his voice to close (or `monologue_max_ms`, to the wall as text). If he says
+something NEW meanwhile (`his`: words accepted) the reply dies — its text is never said — and its batch goes back to
+the inbox: the run of the new words reads all of it together, never a note about a reply of its own that was not said. The line of a run that ACTED, which is not
+restarted for his new words, waits the same way when words of his it has not read are queued (`floor_his`): it never
+answers less than he has said.
 
 A voice the host judged another person's (`foreign_voice`: the enrolled voice's verdicts on that device) holds
 nothing: it is not his voice open. The host answers only where it has verdicts; with none, the voice holds.
 """
 from __future__ import annotations
-
-#: what the model of a later batch is told about the reply that waits (the prompt's own words)
-NOTE = ("[a reply of yours waits to be said, ready for his {said} before these entries: «{text}» — a reply answers "
-        "all of it and replaces it; no_reply if they add nothing, with not_his: true if they are not his]")
-
 
 def open_on(conv, *endpoints: str | None) -> str | None:
     """An intervention of his open where a line would sound or where he spoke for it: on any of `endpoints`, or
@@ -65,8 +55,7 @@ def devices_of(r) -> tuple:
 
 
 def park(conv, r, batch, text: str, steps: int) -> None:
-    """A ready reply waits for his voice to close, as the run in wait (`conv.waiting`). One waits at a time: a newer
-    answer takes the older one's requests and batch with it."""
+    """A ready reply waits for his voice to close, as the run in wait (`conv.waiting`). One waits at a time."""
     from conversation.manager.ending import _emit
     from conversation.types import MgrState
     absorb(conv, r)
@@ -78,29 +67,6 @@ def park(conv, r, batch, text: str, steps: int) -> None:
         if conv.state is MgrState.RUNNING:
             conv.state = MgrState.IDLE
     _emit(conv, "held", r, waits_for="voice_open")
-
-
-def absorb(conv, r) -> None:
-    """The run that answers now takes the waiting one's requests and batch: they are answered with it."""
-    w = conv.waiting
-    if w is None or w is r:
-        return
-    from conversation.manager.ending import _emit
-    _emit(conv, "command", r, command="absorbed", run_absorbed=w.run_id, batch_envs=list(w.batch_ids))
-    r.before = w.before + _his(w)
-    r.requests = tuple(dict.fromkeys(w.requests + r.requests))
-    r.batch_ids = tuple(dict.fromkeys(w.batch_ids + r.batch_ids))
-    r.voice_parked_at = w.voice_parked_at
-    r.not_his, r.quiet_from = w.not_his, w.quiet_from
-    conv.waiting = None
-
-
-def not_his(conv, endpoint: str | None) -> None:
-    """Something closed on the waiting reply's device and it was not his: a guard's or the ear's discard, or a chunk
-    the model judged not his (`no_reply` with `not_his`) — never one it found «adds nothing», which is his."""
-    w = conv.waiting
-    if w is not None and (endpoint is None or w.ctx.endpoint in (None, endpoint)):
-        w.not_his += 1
 
 
 def drop(conv, why: str, w=None) -> None:
@@ -121,19 +87,61 @@ def drop(conv, why: str, w=None) -> None:
     _emit(conv, "ended", w, outcome="stopped", reason=why, waited=True)
 
 
+#: what the model of the next batch reads about a run of his that ACTED and whose reply died (his words, the act's
+#: receipt is in the conversation): the history it answers from
+EARLIER = "[earlier in this same turn he said {said}; what he asked there already went out — answer all of it together]"
+
+
+def earlier(conv, r) -> str:
+    """The line the model of the batch that follows an acted run reads about his words in it, or ""."""
+    w = conv.waiting
+    if w is None or w is r or not w.claimed:
+        return ""
+    if w.parked is not None:                    # his words were queued behind it when it parked: it dies as they run
+        his(conv)
+    return EARLIER.format(said=" ".join(f"«{t}»" for t in w.before + _his(w)) or "words")
+
+
+def absorb(conv, r) -> None:
+    """The run that answers now takes the dead reply's requests and batch of a run that ACTED: they are answered with it."""
+    w = conv.waiting
+    if w is None or w is r:
+        return
+    from conversation.manager.ending import _emit
+    _emit(conv, "command", r, command="absorbed", run_absorbed=w.run_id, batch_envs=list(w.batch_ids))
+    r.before = w.before + _his(w)
+    r.requests = tuple(dict.fromkeys(w.requests + r.requests))
+    r.batch_ids = tuple(dict.fromkeys(w.batch_ids + r.batch_ids))
+    r.claimed = r.claimed or w.claimed           # it carries an act that went out: never read again either
+    conv.waiting = None
+
+
 def his(conv) -> None:
-    """Something of his was accepted while a reply waits: «everything since was not his» starts again from zero."""
-    if conv.waiting is not None:
-        conv.waiting.not_his = 0
-        conv.waiting.quiet_from = conv.clock.now_ms()
+    """Something of his was accepted while a reply waits: that reply dies (its text is never said) and the run of the
+    new words answers all of it. A batch that never acted goes back to the inbox and is read together with the new
+    words; one that ACTED is never read again (its act would go out twice): the new run takes its requests and batch
+    (`absorb`) and answers them with its own, reading the act's receipt in the conversation."""
+    w = conv.waiting
+    if w is None:
+        return
+    from conversation.manager.ending import _emit
+    w.parked = None
+    _emit(conv, "command", w, command="reply_died")
+    if not w.claimed:
+        conv.waiting = None
+        give_back(conv, w)                      # the batch rejoins the inbox, its requests marked: the run that reads it answers them
 
 
 def due(conv, now: int) -> str | None:
-    """Why the waiting reply goes out now — `voice` (his voice closed), `not_his`, `wall` — or None while it waits."""
+    """Why the waiting reply goes out now — `voice` (his voice closed), `wall` — or None while it waits."""
     w = conv.waiting
     if w is None or conv.current is not None or conv._run_task is not None:
         return None     # …a batch already taken from the inbox whose run has not set itself as current yet: it is no
                         # longer «pending» there, and this reply said now would go out ahead of the words it carries
+    if w.parked is None:                        # an acted run's reply that died: the next run takes it (`absorb`)
+        if not conv.inbox.pending() and open_on(conv, *devices_of(w)) is None:   # while words are queued or he speaks, it waits
+            drop(conv, "superseded", w)         # …and none came: nothing left to answer it with
+        return None
     if not _open_requests(conv, w):             # the sweep closed them (he is owed the line): nothing to say
         conv.waiting = None
         return None
@@ -145,28 +153,17 @@ def due(conv, now: int) -> str | None:
         return None                             # a chunk of his still to run: it runs first, with this reply in view
     if open_on(conv, *devices_of(w)) is None:
         return "voice"
-    if now - max(w.voice_parked_at, w.quiet_from) >= conv.cfg.not_his_ms and w.not_his > 0:
-        return "not_his"                        # that long since his last words, and nothing since was his
     return None
-
-
-def note(conv, r) -> str:
-    """The line the model of a later batch reads about the reply that waits, or ""."""
-    w = conv.waiting
-    if w is None or w is r or not w.parked:
-        return ""
-    said = " ".join(f"«{t}»" for t in w.before + _his(w))
-    return NOTE.format(said=said or "words", text=w.parked[0])
-
-
-def _open_requests(conv, r) -> bool:
-    mine = set(r.requests)
-    return any(row["id"] in mine for _k, row in conv.store.view(conv.account).scan("items", ("open",)))
 
 
 def _his(r) -> tuple:
     return tuple(t for t in (str(getattr(e.body, "text", "") or "").strip() for e in r.ctx.batch.values()
                              if e.is_user) if t)
+
+
+def _open_requests(conv, r) -> bool:
+    mine = set(r.requests)
+    return any(row["id"] in mine for _k, row in conv.store.view(conv.account).scan("items", ("open",)))
 
 
 async def publish_waiting(conv) -> None:

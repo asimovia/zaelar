@@ -6,17 +6,16 @@ device (the ear's, words or not). No time bound lets a line out over it.
 
   · a reply ready while his voice is open is parked, never dropped and never made again; its request is not swept as
     stalled; when his voice closes with nothing of his (a noise, a discard) it is said, once;
-  · what he says meanwhile is another batch, run with the parked reply in view: a reply to it replaces the parked one
-    and answers both requests; a no_reply leaves the parked one standing, said when his voice closes, and that chunk
-    never runs again;
-  · two ways out, neither over his voice: past `not_his_ms` with everything closed there since not his, it is said;
-    past `monologue_max_ms` it goes to the wall as text, never the voice;
+  · what he says meanwhile kills it (INI-080 change 3): its text is never said nor shown to the model, and the run of
+    the new words reads both parts together and answers once; past `monologue_max_ms` the reply that waits goes to
+    the wall as text, never the voice;
   · a line owed is not said over his open voice either: it keeps waiting.
 
-Disarms seen red: the predicate ignored at publication; the parked reply dropped instead of kept; the sweep stalling
-it; the replacement not answering the parked request; the wall exit by voice.
+Disarms seen red: the predicate ignored at publication; the sweep stalling a parked reply; the reply surviving his new words; the wall exit by voice.
 """
 from __future__ import annotations
+
+import dataclasses
 
 import pytest
 
@@ -49,7 +48,7 @@ def _said(h):
 
 def _ready_then_he_speaks(store, cfg=None):
     """A reply for «w1 w2» is ready and waits its grace when his voice opens again, with words, and stays open."""
-    h = Harness(store, config=cfg)
+    h = Harness(store, config=dataclasses.replace(cfg or Config(), complete_grace_ms=3000))   # his voice opens inside it
     h.model.default = lambda ids: [reply("w9"), Done()]
     end = h.utter([(["w1", "w2"], 0)])
     h.settle(100)
@@ -127,7 +126,9 @@ def test_a_line_owed_waits_even_when_the_onset_was_lost(store):
     assert h.conv.owed.taken == 0 and h.mouth.orders == []
 
 
-def test_what_he_adds_runs_with_the_parked_reply_in_view_and_replaces_it(store):
+def test_what_he_adds_kills_the_parked_reply_and_one_run_answers_all_of_it(store):
+    """INI-080 change 3: his new words kill the reply that waits (its text is never said, never shown to the model) and
+    the run of the new words reads both parts together: one answer."""
     h = _ready_then_he_speaks(store)
     h.model.default = lambda ids: [reply("w8"), Done()]
     _talks(h, 1000)
@@ -135,26 +136,25 @@ def test_what_he_adds_runs_with_the_parked_reply_in_view_and_replaces_it(store):
     h.settle(6000)
     assert _said(h) == [("w8", ["text", "voice"])]
     last = h.model.calls[-1].prompt.input
-    assert "«w9»" in last and "w3 w4" in last and "] «w1 w2»" not in last  # the first chunk is never an entry twice
-    assert [lab for lab, _ in h.closes()] == ["answered", "answered"]
+    assert "w1 w2" in last and "w3 w4" in last and "w9" not in last       # both parts; nothing of a reply of ours
+    assert [lab for lab, _ in h.closes()] == ["answered", "answered"] and h.conv.waiting is None
 
 
-def test_a_chunk_that_is_not_his_leaves_the_parked_reply_standing(store):
+def test_a_chunk_the_model_answers_with_nothing_says_nothing_and_never_runs_again(store):
     h = _ready_then_he_speaks(store)
     h.model.default = lambda ids: [Command("no_reply", {"reason": "w0"}), Done()]
     _talks(h, 1000)
     h.at(_close(h, ["w3", "w4"], h.t0)).pump()
     h.settle(6000)
-    assert _said(h) == [("w9", ["text", "voice"])]
+    assert _said(h) == [] and h.conv.waiting is None
     calls = len(h.model.calls)
     h.settle(6000)
-    assert len(h.model.calls) == calls, "a chunk judged not his never runs again"
+    assert len(h.model.calls) == calls, "a chunk closed with no reply never runs again"
 
 
-def test_a_chunk_of_his_that_adds_nothing_never_lets_the_reply_out_over_him(store):
-    """The R3 review's R3-A: a chunk of his the model closed «adds nothing» is his — he goes on talking for 25 s, and
-    the reply that waits is never said over him."""
-    h = _ready_then_he_speaks(store, cfg=Config(not_his_ms=3000, intervention_max_ms=60_000))
+def test_nothing_is_said_over_him_while_he_goes_on_after_a_chunk_that_added_nothing(store):
+    """He goes on talking for 25 s after a chunk the model closed with nothing: nothing of ours sounds over him."""
+    h = _ready_then_he_speaks(store, cfg=Config(intervention_max_ms=60_000))
     h.model.default = lambda ids: [Command("no_reply", {"reason": "w0"}), Done()]
     h.at(_close(h, ["w3", "w4"], h.t0)).pump()
     h.settle(500)
@@ -164,51 +164,7 @@ def test_a_chunk_of_his_that_adds_nothing_never_lets_the_reply_out_over_him(stor
     assert h.mouth.orders == [], "said over him after a chunk of his that added nothing"
 
 
-def test_past_not_his_with_nothing_of_his_it_is_said(store):
-    """What closed there was judged NOT his (`no_reply` with `not_his`) and the voice goes on (the room, a TV): past
-    `not_his_ms` the reply that waits is said."""
-    h = _ready_then_he_speaks(store, cfg=Config(not_his_ms=3000, intervention_max_ms=60_000))
-    h.model.default = lambda ids: [Command("no_reply", {"reason": "w0", "not_his": True}), Done()]
-    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
-    h.settle(500)
-    h.t0 = h.clock.mono + 50
-    _open(h, h.t0)
-    _talks(h, 3500)
-    assert _said(h) == [("w9", ["text", "voice"])]
-
-
-def test_a_chunk_of_his_after_one_not_his_starts_the_count_again(store):
-    """R3-A: a chunk judged not his, then one of his that adds nothing: the last close there was his, so the reply
-    that waits stays held while he goes on talking — what was not his before never lets it out over him."""
-    h = _ready_then_he_speaks(store, cfg=Config(not_his_ms=3000, intervention_max_ms=60_000))
-    h.model.default = lambda ids: [Command("no_reply", {"reason": "w0", "not_his": True}), Done()]
-    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
-    h.settle(500)
-    h.model.default = lambda ids: [Command("no_reply", {"reason": "w0"}), Done()]
-    h.t0 = h.clock.mono + 50
-    _open(h, h.t0)
-    _words(h, ["w5"], h.t0, h.t0 + 300, turn=78)
-    h.at(_close(h, ["w5", "w6"], h.t0, turn=78)).pump()
-    h.settle(500)
-    h.t0 = h.clock.mono + 50
-    _open(h, h.t0)
-    _talks(h, 25_000)
-    assert h.mouth.orders == [], "said over him: a close of his did not start the count again"
-
-
-@pytest.mark.parametrize("judged", [True, False])
-def test_a_voice_the_host_judged_not_his_holds_nothing(store, judged):
-    """E6: the host's reading of the open voice (`foreign_voice`, the enrolled voice's verdicts) says it is another
-    person's — a TV, someone across the room: the reply that waits is said while that voice goes on. The reader is asked
-    with the device and the voice's onset; with no such judgement the voice holds, as ever."""
-    h = _ready_then_he_speaks(store, cfg=Config(intervention_max_ms=60_000))
-    asked = []
-    h.conv.foreign_voice = lambda ep, onset: asked.append((ep, onset)) or (judged and ep == "d1" and onset == h.t0)
-    _talks(h, 4000)
-    assert (_said(h) == [("w9", ["text", "voice"])]) is judged and ("d1", h.t0) in asked
-
-
-@pytest.mark.parametrize("order, dropped", [("stop_voice", True), ("stop_all", True), ("stop_media", False)])
+@pytest.mark.parametrize("order, dropped", [("stop_voice", True), ("stop_all", True)])
 def test_a_stop_drops_the_reply_that_waits_but_stopping_what_plays_leaves_it(store, order, dropped):
     """R3-B: his «para» while a reply waits for his voice: it is never said after — but stopping what plays is no stop
     of our answer."""
@@ -263,3 +219,111 @@ def test_a_line_owed_waits_for_his_voice_to_close(store):
     _open(h, 100)
     h.settle(2000)
     assert h.conv.owed.taken == 0 and h.mouth.orders == []
+
+
+def _rises_mid_run(store, *, with_word):
+    """A run is thinking when his voice rises — with a word or without. What the run's interrupt says at that point."""
+    h = Harness(store)
+    seen = {}
+
+    def rises():
+        t = h.clock.mono + 10
+        _open(h, t)
+        if with_word:
+            _words(h, ["w3"], t, t + 300)
+        seen["interrupt"] = h.conv.current.interrupt
+
+    h.model.script["iv_000001"] = [[rises, reply("w9"), Done()]]
+    h.utter([(["w1", "w2"], 0)])
+    h.settle(200)
+    return h, seen
+
+
+def test_a_rise_with_no_word_cuts_no_run_and_only_its_words_do(store):
+    """INI-080 change 2: a voice with no word (a breath, the room, the tail of the piece before) holds our SAY but
+    stops no run; the first word is what cuts it."""
+    h, seen = _rises_mid_run(store, with_word=False)
+    assert seen["interrupt"] is None and not h.mouth.orders
+    h, seen = _rises_mid_run(store, with_word=True)
+    assert seen["interrupt"] == "resumed"
+
+
+def test_a_reply_waiting_its_grace_is_held_by_the_rise_and_cut_only_by_the_word(store):
+    """INI-080 change 2, the cell between the rise and the first word: the run ended and its reply waits its grace. The
+    rise alone leaves it standing and said by nobody; the first word, decided with the state of that moment, parks it."""
+    h = Harness(store, config=dataclasses.replace(Config(), complete_grace_ms=3000))
+    h.model.default = lambda ids: [reply("w9"), Done()]
+    end = h.utter([(["w1", "w2"], 0)])
+    h.settle(100)
+    t = end + 150
+    _open(h, t)
+    assert h.conv.current is not None and h.conv.current.parked is not None and h.conv.current.interrupt is None
+    assert h.mouth.orders == []
+    _words(h, ["w3"], t, t + 300)
+    h.settle(500)
+    assert h.mouth.orders == [] and (h.conv.waiting is not None or h.conv.current is None
+                                     or h.conv.current.interrupt is not None)
+    assert not h.conv._onsets, "the decision was taken once, at the word"
+
+
+def _dead_reply_then_his_words(store):
+    h = _ready_then_he_speaks(store)
+    h.model.default = lambda ids: [reply("w8"), Done()]
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(30_000)                                   # long enough for the sweep and for a line owed to be said
+    return h
+
+
+def test_a_dead_reply_leaves_no_orphan_request_and_no_line_owed(store):
+    """INI-080 change 3, R1: the run whose reply died hands its requests to the run that reads its batch: one answer,
+    both requests closed answered, nothing swept as stalled, no fixed line owed."""
+    h = _dead_reply_then_his_words(store)
+    assert [t for t, _ in _said(h)] == ["w8"] and not any(o.run_id.startswith("owed:") for o in h.mouth.orders)
+    assert [lab for lab, _ in h.closes()] == ["answered", "answered"]
+
+
+def test_a_no_reply_on_a_batch_that_carries_a_dead_reply_is_asked_once(store):
+    """R2: a requeued entry that was owed a reply is never lost to a `no_reply` on the first read: asked once; a second
+    `no_reply` is the model's final judgement."""
+    h = _ready_then_he_speaks(store)
+    rounds = iter([[Command("no_reply", {"reason": "w0"}), Done()], [reply("w8"), Done()]])
+    h.model.default = lambda ids: next(rounds)
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(6000)
+    assert [t for t, _ in _said(h)] == ["w8"]
+    cmds = [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
+    assert "no_reply_on_requeued" in cmds
+
+
+def test_an_acted_runs_dead_reply_is_said_once_and_waits_while_his_words_are_queued(store):
+    """R3: the run acted, his new words kill its reply; the next run answers all of it once, the act goes out once, and
+    the dead reply is not dropped while his words are still to run."""
+    from conversation.ports import ToolCall
+    h = Harness(store, config=dataclasses.replace(Config(), complete_grace_ms=3000))
+    calls = iter([[ToolCall("a1", "agenda_add", {"what": "w1"}), reply("w7"), Done()], [reply("w8"), Done()]])
+    h.model.default = lambda ids: next(calls)
+    end = h.utter([(["w1", "w2"], 0)], terminal=True)
+    h.settle(100)
+    t = end + 150
+    _open(h, t)
+    _words(h, ["w3"], t, t + 300)
+    h.at(_close(h, ["w3", "w4"], t)).pump()
+    h.settle(30_000)
+    acts = [n for n, _a, eff in h.tools.calls if eff]
+    assert acts == ["agenda_add"] and [x for x, _ in _said(h)] == ["w8"] and h.conv.waiting is None
+
+
+def test_disarmed_a_dead_reply_that_only_requeues_loses_what_he_asked_to_a_no_reply(store, monkeypatch):
+    """Without the hand-back the batch carries no mark of the entry that was owed a reply: a `no_reply` on the first
+    read stands and the reply is lost."""
+    from conversation.manager import hold
+    monkeypatch.setattr(hold, "give_back", lambda conv, w: conv.inbox.requeue(list(w.batch_ids)))
+    h = _ready_then_he_speaks(store)
+    rounds = iter([[Command("no_reply", {"reason": "w0"}), Done()], [reply("w8"), Done()]])
+    h.model.default = lambda ids: next(rounds)
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(6000)
+    assert [t for t, _ in _said(h)] == []

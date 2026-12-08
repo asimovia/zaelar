@@ -89,7 +89,7 @@ def test_each_close_says_where_its_time_went(store):
     h = Harness(store, grace=True)
     _rounds(h, [[ToolCall("c1", "market_data", {}), Done()], [reply("w9"), Done()]])
     closed = h.utter([(["w1"], 0)], terminal=True)
-    h.at(closed + h.conv.cfg.terminal_grace_ms + 100).pump()
+    h.at(closed + h.conv.cfg.complete_grace_ms + 100).pump()
     stages = next(p["stages"] for k, lab, p in h.tel.events if k == "conv_close" and lab == "answered")
     assert {"queue_ms", "model_first_ms", "tools_ms", "model_after_tool_ms", "grace_wait_ms", "publish_ms"} <= set(stages)
     assert stages["grace_wait_ms"] > 0

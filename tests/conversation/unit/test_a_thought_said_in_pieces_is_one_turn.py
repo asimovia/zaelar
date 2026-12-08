@@ -63,20 +63,6 @@ def test_it_takes_no_more_runs_than_before(name, monkeypatch):
     assert _judge(name, monkeypatch=monkeypatch)["runs"] <= RUNS[name]
 
 
-# ── the disarms: each mechanism off, the judge sees its fault ────────────────────────────────────────────────────────
-
-def test_disarmed_without_the_chain_a_piece_runs_alone(monkeypatch):
-    """The chain only for a piece cut by its length, as it was: the first piece of a long thought runs at the bound."""
-    def only_too_long(self, tx, pick):
-        envs = [r["env"] for r in pick if r["kind"] == "user.utterance"]
-        cut = {e.get("endpoint") for e in envs if e["body"].get("reason") == "too_long"}
-        if not cut or not any(v.get("endpoint") in cut for _iv, v in tx.scan("voice_open", states=("open",))):
-            return None
-        return min(e["onset_ms"] for e in envs)
-    monkeypatch.setattr(Inbox, "_chained", only_too_long)
-    assert _judge("d2", monkeypatch=monkeypatch)["split"]
-
-
 def test_disarmed_without_the_seal_an_act_runs_twice(monkeypatch):
     """A landed act that does not seal its run: his next piece restarts it, and the act goes out again."""
     monkeypatch.setattr(Running, "claimed", property(lambda self: False, lambda self, value: None))
@@ -84,11 +70,38 @@ def test_disarmed_without_the_seal_an_act_runs_twice(monkeypatch):
     assert v["twice"]
 
 
-def test_disarmed_counting_not_his_from_when_the_reply_was_ready_it_sounds_over_him(monkeypatch):
-    """With a slow model a reply waits long; counted from its parking, «not his» lets it out inside his next piece."""
+def _an_acted_runs_reply_dies_then_he_says_a_shortcut(store):
+    h = Harness(store, config=Config(complete_grace_ms=3000, intervention_max_ms=60_000))
+    h.conv.route = _Shortcut()
+    calls = iter([[ToolCall("a1", "agenda_add", {"what": "w1"}), reply("w7", complete=True), Done()],
+                  [reply("w8", complete=True), Done()]])
+    h.model.default = lambda ids: next(calls)
+    end = h.utter([(["w1", "w2"], 0)], terminal=True)
+    h.settle(100)
+    h.t0 = end + 150
+    _open(h, h.t0)
+    _words(h, ["w3"], h.t0, h.t0 + 300)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(8000)
+    return h
+
+
+def test_an_acted_runs_next_words_are_the_models_never_a_shortcuts(store):
+    h = _an_acted_runs_reply_dies_then_he_says_a_shortcut(store)
+    assert _acts(h) == ["agenda_add"] and [t for t, _ in _said(h)] == ["w8"]
+
+
+def test_disarmed_a_shortcut_under_an_acted_runs_dead_reply_acts_again(store, monkeypatch):
     from conversation.manager import hold
-    monkeypatch.setattr(hold, "his", lambda conv: conv.waiting is not None and setattr(conv.waiting, "not_his", 0))
-    assert _judge("d1", SPEEDS[3], monkeypatch)["over"]
+    monkeypatch.setattr(hold, "answered_by_model", lambda conv: False)
+    h = _an_acted_runs_reply_dies_then_he_says_a_shortcut(store)
+    assert _acts(h) == ["agenda_add", "agenda_add"]
+
+
+def test_disarmed_without_the_chain_a_voice_that_goes_on_splits_the_thought(monkeypatch):
+    """The wait before a run (`Inbox._chained`): off, a long thought said in pieces is answered in pieces."""
+    monkeypatch.setattr(Inbox, "_chained", lambda self, tx, pick: None)
+    assert _judge("d2", SPEEDS[0], monkeypatch)["split"]
 
 
 # ── the gate, on its own ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -150,17 +163,9 @@ def test_while_a_reply_waits_his_next_words_are_the_models_never_a_shortcuts(sto
     act would leave the waiting reply to be said AFTER his order was carried out (the dialogues, 08:10)."""
     h = _a_reply_waits_then_he_says_a_shortcut(store)
     assert _acts(h) == [] and len(h.model.calls) == 2
-    assert "a reply of yours waits" in h.model.calls[1].prompt.input
+    assert "w9" not in h.model.calls[1].prompt.input        # the reply that waited is dead: the model never reads it
     assert [text for text, _ch in _said(h)] == ["w9"] and h.conv.waiting is None
     assert [lab for k, lab, _p in h.tel.events if k == "conv_close"] == ["answered", "answered"]
-
-
-def test_disarmed_a_shortcut_under_a_waiting_reply_lets_the_stale_reply_out(store, monkeypatch):
-    from conversation.manager import hold
-    monkeypatch.setattr(hold, "answered_by_model", lambda conv: False)
-    h = _a_reply_waits_then_he_says_a_shortcut(store)
-    assert _acts(h) == ["agenda_add"] and len(h.model.calls) == 1
-    assert [text for text, _ch in _said(h)] == ["w9"], "the reply to his first words, said after his order was done"
 
 
 def test_an_act_that_may_have_gone_seals_the_run_like_one_that_landed(store):
@@ -213,12 +218,12 @@ def test_a_run_that_acted_acts_no_more_once_he_has_said_something_it_has_not_rea
 def test_the_tail_of_a_voice_that_closed_is_not_evidence_that_nothing_is_his(store):
     """The ear opens a voice at every close with his voice still up and throws it away at once when it was the tail
     (`no_voice`). That is no sign of a background: with him speaking on, the waiting reply is never said for it."""
-    h = _ready_then_he_speaks(store, cfg=Config(not_his_ms=3000, intervention_max_ms=60_000))
+    h = _ready_then_he_speaks(store, cfg=Config(intervention_max_ms=60_000))
     _talks(h, 1000)
     assert h.conv.waiting is not None
     h.conv._discarded(S.VoiceDiscarded("d1", "iv_tail", h.clock.mono, "no_voice"))
     _talks(h, 4000)
-    assert h.mouth.orders == [] and h.conv.waiting.not_his == 0
+    assert h.mouth.orders == [] and h.conv.waiting is not None
 
 
 # ── a stop that stops nothing ────────────────────────────────────────────────────────────────────────────────────────

@@ -54,14 +54,12 @@ def close(conv: "Conversation", req: str, to: str, label: str, run: "Running | N
     return True
 
 
-def _grace(conv: "Conversation", batch: Batch, complete: bool | None = None) -> int | None:
-    """Not before: the grace of the batch's voice entries — the model's own reading when it gave one (§1.6 quater),
-    the fixed graces of the marks otherwise (§1.6 ter). A batch with no voice entry has none."""
-    voice = [(e.sealed_ms, e.body.terminal) for e in batch.envelopes
-             if e.is_user and e.kind is EnvelopeKind.USER_UTTERANCE]
-    c = conv.cfg
-    return ordering.publish_at(voice, c.terminal_grace_ms, c.nonterminal_grace_ms, complete, c.complete_grace_ms,
-                               c.incomplete_grace_ms)
+def _grace(conv: "Conversation", batch: Batch, rest: bool = False) -> int | None:
+    """Not before: a ready reply, `complete_grace_ms` from the close of the batch's last voice entry — whatever the
+    model or the marks read of his thought; a silent close that waits for his rest (`rest`), `incomplete_grace_ms`.
+    A batch with no voice entry has none."""
+    closes = [e.sealed_ms for e in batch.envelopes if e.is_user and e.kind is EnvelopeKind.USER_UTTERANCE]
+    return ordering.publish_at(closes, conv.cfg.incomplete_grace_ms if rest else conv.cfg.complete_grace_ms)
 
 
 def _zone(conv: "Conversation", now: int) -> tuple[int, str]:

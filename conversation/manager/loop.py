@@ -50,7 +50,7 @@ class Running:
     interrupt: str | None = None          # superseded · cancelled · stalled
     actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
-    publish_at: int | None = None         # not before: the grace of its voice entries (the model's reading, or the marks')
+    publish_at: int | None = None         # not before: the grace of its voice entries (`ending._grace`)
     parked: tuple | None = None           # (text, steps, batch, reason): an order waiting for its grace (text None: silent)
     resumed_iv: str | None = None         # the resumed voice that stopped this run
     trace: str = ""                       # the root of its first request: every event of the run carries it
@@ -74,8 +74,6 @@ class Running:
                                           # manager pushed back on is no order — the next round may still stop)
     waits_voice: bool = False             # its ready reply waits for his voice to close (R3, `hold.py`)
     voice_parked_at: int = 0              # when that reply was ready
-    not_his: int = 0                      # what closed on its device since his last accepted words, and was not his
-    quiet_from: int = 0                   # when his last words were accepted while it waited: «not his» counts from it
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
@@ -143,6 +141,7 @@ class Conversation:
         self._run_task: asyncio.Task | None = None
         self.speaking_on: set[str] = set()
         self._heard: set[str] = set()           # open voices whose first word is written down (`voice_heard`)
+        self._onsets: dict[str, S.Onset] = {}   # voices that rose and brought no word yet: they hold and cut nothing
         self.dirty = False                  # something was accepted since the last pump (a driver may pump only then)
         self._resume: dict | None = None    # a cut line to resume, unless an entry with words comes first
         self._swept_at = -1 << 62
@@ -196,21 +195,23 @@ class Conversation:
             focus.early(self, sig.stream)               # his voice about to end: FOCUS starts reading, lexically
 
     def _first_word(self, endpoint: str) -> None:
-        """The first word of an open voice is written down once: a restart tells a lost sentence from no voice."""
+        """The first word of an open voice is written down once: a restart tells a lost sentence from no voice. Only
+        cut a turn (INI-080 change 2): the voice begins to cut here, never at its rise."""
         for iv, _onset, ep in self.ear.open_interventions():
             if ep == endpoint and iv not in self._heard:
                 self._heard.add(iv)
+                if (o := self._onsets.pop(iv, None)) is not None:
+                    self._voice_began(o)
                 self.inbox.voice_heard(iv)
 
     def _discarded(self, d: S.VoiceDiscarded) -> None:
         """An open voice ended with nothing to answer: noted once, nothing waits behind it, it speaks no more."""
         with self.store.tx(self.lease) as tx:
             SEAL.note(tx, d.intervention_id, "discarded", d.t_ms, d.reason)
+        self._onsets.pop(d.intervention_id, None)
         self.inbox.voice_done(d.intervention_id, self.clock.now_ms())
         self._voice_done(d.endpoint)
         focus.drop(self, d.endpoint)                    # what was read early for it: not his
-        if d.reason != "no_voice":                      # the tail of a voice that closed says nothing of what follows
-            hold.not_his(self, d.endpoint)              # a reply waiting for his voice: this was not his
         if d.reason != "stop" and Op.RESUME_LINE in policy.decide(d, self.state):   # a barge-in with no word: our
                                                                                      # line goes on — never his stop
             line = self.speaker.cut_line(d.endpoint, self.clock.now_ms(), self.cfg.resume_cut_within_ms)
@@ -227,7 +228,7 @@ class Conversation:
             return
         env = adm.envelope
         if env.kind in REQUESTS:
-            hold.his(self)                              # his words accepted: a waiting reply waits for them again
+            hold.his(self)                              # his words accepted: a waiting reply dies, its batch rejoins
         elif env.kind is EnvelopeKind.USER_CONTROL and env.body.op is ControlOp.STOP:
             hold.drop(self, "stop")                     # the button's stop: the reply that waits is never said
         self._voice_state(env)
@@ -274,22 +275,30 @@ class Conversation:
 
     def _voice_state(self, env: E.Envelope) -> None:
         if env.kind is EnvelopeKind.USER_UTTERANCE and env.endpoint:
+            self._onsets.pop(getattr(env.body, "intervention_id", None), None)   # a voice that ended decides nothing
             self._voice_done(env.endpoint)          # the voice ended — whole, or incomplete
 
     def _onset(self, o: S.Onset) -> None:
-        """The person starts speaking. While we speak, nothing here: cutting our voice is the voice's local rule."""
+        """The person starts speaking: the batch, the acts and the reply waiting for its grace hold behind that voice
+        (we never speak over him), but nothing is CUT: a rise with no word (a breath, the room, the tail of the piece
+        that closed) stops no run. Cutting our voice is the voice's local rule; the run's cut waits for his first word."""
+        self._onsets[o.intervention_id] = o
         self.speaking_on.add(o.endpoint)
         for op in policy.decide(o, self.state, claimed=bool(self.current and self.current.claimed)):
             if op is Op.WAIT_BEHIND_VOICE:
                 self.inbox.voice_open(o.intervention_id, o.t_ms, o.endpoint, o.successor)
             elif op is Op.ACTIONS_WAIT and self.current is not None and not self.current.actions_held:
                 self.current.actions_held = PERSON_SPEAKING   # an act asked for while they speak is refused with that reason
-            elif (op is Op.HOLD_FOR_VOICE and self.current is not None
-                  and say.resumed(self, self.current, o.intervention_id, o.endpoint, o.t_ms)):
+        hold.drop_parked(self)                           # a reply waiting for its grace is held the same way
+
+    def _voice_began(self, o: S.Onset) -> None:
+        """His voice brought its first word: only now may it cut the run it can (its batch waits for that voice)."""
+        for op in policy.decide(o, self.state, claimed=bool(self.current and self.current.claimed)):
+            if (op is Op.HOLD_FOR_VOICE and self.current is not None
+                    and say.resumed(self, self.current, o.intervention_id, o.endpoint, o.t_ms)):
                 self.current.interrupt = "resumed"      # stop it at its next checkpoint; its batch waits for that voice
                 self.current.resumed_iv = o.intervention_id
                 self._cut_wait()
-        hold.drop_parked(self)                           # a reply waiting for its grace is held the same way
 
     def _cut_wait(self) -> None:
         """A run of HIS words that claimed nothing, superseded or held for his resumed voice, is cancelled where it

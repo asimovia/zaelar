@@ -201,9 +201,8 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     if text:                                        # last in the tail: what the model reads last
         prompt = dataclasses.replace(prompt, state=f"{prompt.state}\n\n{text}")
         r.known["FOCUS"] = evidence
-    waiting = hold.note(conv, r)                    # a reply ready before these entries waits for his voice (R3)
-    if waiting:
-        prompt = dataclasses.replace(prompt, input=f"{prompt.input}\n{waiting}")
+    if earlier := hold.earlier(conv, r):            # his words of an acted run whose reply died: read, never redone
+        prompt = dataclasses.replace(prompt, input=f"{prompt.input}\n{earlier}")
     tools = conv.tools.catalog()                    # the whole catalog: ordered at most, never cut (I7)
     r.composed = {"layers_est": snapshot.measure(prompt, tools), "calls": 0, "prompt_tokens": 0,
                   "prompt_cache_hit_tokens": 0, "rebuilt": {k: v for k, v in (("HIM", rebuilt),

@@ -52,10 +52,10 @@ def test_with_no_language_it_answers_nothing(clean):
 def test_a_configuration_out_of_order_is_refused(clean):
     import genome
     g = json.loads(json.dumps(genome.genesis()))
-    g["conversation"]["thresholds"]["complete_grace_ms"] = 4000          # «answerable» waiting longer than a mark
+    g["conversation"]["thresholds"]["complete_grace_ms"] = 7000          # a reply waiting longer than a silent close
     clean.setattr(genome, "genesis", lambda: g)
     got = switch.decide()
-    assert not got.on and "complete_grace_ms > terminal_grace_ms" in got.why
+    assert not got.on and "complete_grace_ms > incomplete_grace_ms" in got.why
 
 
 def test_a_session_it_may_not_take_is_silent_and_says_why_on_his_screen(clean):

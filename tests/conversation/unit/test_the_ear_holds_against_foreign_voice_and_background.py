@@ -130,10 +130,10 @@ def test_the_recorded_scenarios_meet_their_targets(sid):
         assert sc["false_cuts"] <= was["false_cuts"]
         assert all(d <= SPEC["intervention_max_ms"] for d in sc["eot_delay_ms"])
     else:                                        # the pauses and the switch: no cut, nothing said over him, and no
-        assert sc["false_cuts"] == 0 and m["spoke_over"] == 0      # line before the grace of the close it answers
+        assert sc["false_cuts"] == 0 and m["spoke_over"] == 0   # line before the grace of the close it answers
         closes = sorted(t for t, _iv in m["closes"])
         says = [p["t_ms"] for k, lab, p in rep.tel.events if k == "conv_mouth" and lab == "say"]
-        assert all(t - max(c for c in closes if c <= t) >= SPEC["terminal_grace_ms"] for t in says), says
+        assert all(t - max(c for c in closes if c <= t) >= SPEC["complete_grace_ms"] for t in says), says
 
 
 # ── scripted ──────────────────────────────────────────────────────────────────────────────────────────────────────

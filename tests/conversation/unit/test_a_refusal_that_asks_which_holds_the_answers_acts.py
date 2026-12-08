@@ -76,6 +76,6 @@ def test_a_new_voice_never_lifts_a_question_he_was_asked(monkeypatch):
     from conversation.types import Op
     monkeypatch.setattr(L.policy, "decide", lambda *a, **k: (Op.ACTIONS_WAIT,))
     monkeypatch.setattr(L.hold, "drop_parked", lambda conv: None)
-    conv = NS(speaking_on=set(), state=None, current=NS(actions_held=ASKED_WHICH, claimed=False))
+    conv = NS(speaking_on=set(), state=None, _onsets={}, current=NS(actions_held=ASKED_WHICH, claimed=False))
     L.Conversation._onset(conv, NS(endpoint="d1", intervention_id="iv9", t_ms=0, successor=None))
     assert conv.current.actions_held == ASKED_WHICH
