@@ -139,7 +139,13 @@ def first_run_auto() -> bool:
 
     Each backend translates this into ITS way of saying «auto» — there is no common token: Whisper wants `language=None`,
     Voxtral wants the parameter OMITTED, and Deepgram needs explicit `"multi"` (omitting it falls back to en-US on the
-    server, which is NOT auto)."""
+    server, which is NOT auto).
+
+    A language the deployment already DECLARED for this account (`ZAELAR_LANGUAGE`, a code the catalog knows) is not
+    a first run for the ear: it is the hint from the first session — the conversation never runs without it, and an
+    ear left on auto meanwhile hears a noise in another script and answers it."""
+    if _known((os.getenv("ZAELAR_LANGUAGE") or "").strip().lower()):
+        return False
     try:
         from i18n.init import detect as _detect
         return bool(_detect.should_detect())
