@@ -101,10 +101,10 @@
         "repeat": "weekly | daily | monthly (opcional — SOLO si se repite; `date` es el primer día o el día en que empieza)",
         "days": "días de la semana en que se repite, si es weekly: «martes», «lunes y jueves» o [0..6] con lunes=0 (sin él, el día de `date`)",
         "until": "último día de la repetición o del tramo de varios días, YYYY-MM-DD (o «junio de 2027» = hasta el 30 de junio); sin él no acaba",
-        "remind": "cuándo suena el aviso si él lo pide distinto del de por defecto: YYYY-MM-DD (a la hora de la cita, o 09:00 si es de todo el día), YYYY-MM-DD HH:MM, o «el día antes» (opcional)",
+        "remind": "when its notice rings, if he asks for another than the default: an instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour, 09:00 if all-day) or a lead before the item: 30, 30m, 1h, 1d (optional)",
         "calendar": "en cuál de sus calendarios de Google va, si lo nombra («el del trabajo») — solo para esta cita (opcional; sin él, el calendario por defecto)"
       },
-      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool"},
+      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool", "remind": "notice"},
       "done_when": {
         "all": [
           {
@@ -153,9 +153,9 @@
       "payload": {
         "title": "string (título de la cita, aunque sea parcial — OPCIONAL: sin él y con date, TODAS las citas de ese día)",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (con title filtra; SIN title = todas las citas de ese día)",
-        "at": "HH:MM del día de la cita, YYYY-MM-DD (otro día, a la hora de la cita) o YYYY-MM-DD HH:MM"
+        "at": "an instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour) or a lead before the item: 30, 30m, 1h, 1d"
       },
-      "types": {"date": "day"},
+      "types": {"date": "day", "at": "notice"},
       "done_when": {
         "all": [
           {

@@ -53,8 +53,8 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
     _at = str(payload.get("at") or _asked or payload.get("time") or payload.get("startTime") or "").strip()
     if not _at:
         return {"ok": False,
-                "error": "me falta cuándo suena el aviso — mándalo en `at` (HH:MM del día de la cita, "
-                         "YYYY-MM-DD o YYYY-MM-DD HH:MM)"}
+                "error": "me falta cuándo suena el aviso — mándalo en `at`: un instante "
+                         "`<code> YYYY-MM-DD[ HH:MM]` de DAYS o una antelación (30, 1h, 1d)"}
     m = _hits[0]
     _occ = date or _d.recur.next_occurrence(m, _d._today()) or m.get("date")   # V2-769: a series' next day
     # a bare day or hour is read against the occurrence; an all-day item rings too (V2-781 T513)
