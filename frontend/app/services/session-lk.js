@@ -427,15 +427,17 @@ let _tapParked = false;
 let _waitReady = false, _readyTimer = null;
 const READY_WAIT_MS = 15000;   // past the engine's own 12 s net: only a missing signal gets here
 const _micHeld = () => _tapParked || _waitReady;
+const [_connectingSig, _setConnectingSig] = createSignal(false);
+export function micConnecting() { return _connectingSig(); }   // reactive: «connecting» until the pipeline says ready
 function _micReady(by) {
   if (!_waitReady) return;
   clearTimeout(_readyTimer); _readyTimer = null;
-  _waitReady = false;
+  _waitReady = false; _setConnectingSig(false);
   try { api.clientLog("🎙️ mic opened on ready", { text: by, state: "ready_" + by }); } catch (_) {}
   _applyMicTransport(mic.muted());
 }
 function _holdMicUntilReady() {
-  _waitReady = true; clearTimeout(_readyTimer);
+  _waitReady = true; _setConnectingSig(true); clearTimeout(_readyTimer);
   _readyTimer = setTimeout(() => _micReady("timeout"), READY_WAIT_MS);
 }
 const [_parkedSig, _setParkedSig] = createSignal(false);
@@ -1125,7 +1127,7 @@ async function _down() {
   // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.
   wake.stop();
   _tapParked = false; _setParkedSig(false);   // not through the transport: a reacquire mid-teardown leaked a capture (measured)
-  _waitReady = false; clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
+  _waitReady = false; _setConnectingSig(false); clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
   const a = botAudioEl;
   try { if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   _stopHeartbeat();   // stop renewing the lock; the server TTL releases it, or `pagehide` does when the tab closes

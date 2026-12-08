@@ -174,6 +174,7 @@ export function Orb() {
                      + (store.micHealth().ok ? "" : " problem"),
         style: { "--vu": () => (store.agentLive() && mic.shownOpen() ? String(Math.min(1, store.micLevel() * 6)) : "0") },
         title: () => (!store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
+                      : session.micConnecting && session.micConnecting() ? t("camera.mic_connecting")
                       : micOn() ? t("camera.mic_mute") : t("camera.mic_unmute")),
         // Opening the mic by hand brings the voice to this surface (session.openMicHere); closing it is local.
         // 2026-11-16 — a RED mic (no usable microphone: permission, device, a dead track, no agent) is a tap to

@@ -166,6 +166,9 @@ async def entrypoint(ctx: JobContext) -> None:
         _wire_ear(session, tap, _interruption)
 
     air = FirstAir(ready=boot.ready, emit=_emit)
+    # A screen that joins AFTER ready (reload, reconnect) never saw it: say it again to the room, the word is not
+    # repeated (it is said once, at the instant ready is first raised).
+    ctx.room.on("participant_connected", lambda _p: boot.ready() if air.lifted else None)
 
     def _on_state(state: State) -> None:
         if state.value == "speaking":
@@ -227,9 +230,9 @@ async def _ready_and_word(air, session, tts, ctx) -> None:
     from ..speech import ready_word, tts as _tts_mod, voices
     from ..core import langs
     if not await air.when_live(_tts_mod.pending_prewarm(), READY_WAIT_S):
-        air.lift("timeout")
-    else:
-        air.lift("checks")
+        air.lift("timeout")                          # a mouth that never came up says nothing: ready, no word
+        return
+    air.lift("checks")
     words = getattr(langs.current_language(), "ready_words", ()) or ()
     provider, voice = SETTINGS.tts_provider, voices.selected_voice() or ""
     got = await ready_word.play(session, tts, words, provider, voice)

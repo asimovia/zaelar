@@ -2705,4 +2705,4 @@ _raise("nucleo/conversation_host", 4)   # INI-080, measured: the adapter hands t
 _raise("nucleo/conversation_host", 12)   # INI-080: `reply.opener` offered first (after `lang`) while the opener is owed
 _raise("conversation", 11)   # INI-080, measured: a reply that can no longer be said tells the host at once (`hold.unsaid`, `Record.discard`)
 _raise("nucleo/conversation_host", 4)   # INI-080, measured: the record adapter frees the opener a discarded reply carried (`presentation.discard`)
-_raise("voice", 157)   # 2026-12-08 the ready word (INI-080): ONE readiness signal raised by what raised it (logged), one pool word of the language at that instant (`speech/ready_word.py`), the TTS handshake as a bounded check
+_raise("voice", 160)   # 2026-12-08 the ready word (INI-080): ONE readiness signal raised by what raised it (logged), one pool word of the language at that instant (`speech/ready_word.py`), the TTS handshake as a bounded check

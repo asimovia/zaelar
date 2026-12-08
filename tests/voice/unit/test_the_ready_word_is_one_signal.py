@@ -121,3 +121,20 @@ def test_the_client_opens_the_mic_on_ready_and_the_wait_is_bounded():
     assert re.search(r'm\.type === "ready"\) \{ _micReady\("ready"\)', js)
     assert re.search(r"READY_WAIT_MS = \d+", js) and 'setTimeout(() => _micReady("timeout")' in js
     assert js.index("_holdMicUntilReady();") < js.index("await room.connect(url, token)")
+
+
+def test_a_timeout_raises_ready_and_says_no_word():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
+    t = body.index('air.lift("timeout")')
+    assert body.index("return", t) < body.index("ready_word.play("), "a mouth that never came up says nothing"
+
+
+def test_a_screen_that_joins_after_ready_hears_it_again():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    assert 'ctx.room.on("participant_connected"' in src and "if air.lifted" in src
+
+
+def test_the_mic_says_connecting_until_ready():
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert "export function micConnecting()" in js and "_setConnectingSig(true)" in js and "_setConnectingSig(false)" in js
