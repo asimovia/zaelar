@@ -1,7 +1,7 @@
 {
  "version": "text.v1.2",
  "frozen": "2026-12-07",
- "about": "The manager's end-to-end text suite (the F1 plan §9): T1–T12 in Spanish and in English, in the corpus's format. Synthetic: the only contacts of T1–T12 are Rowan and Inworld, seeded by the sandbox launcher. T13 (INI-084 D1): who/on on the manager's path over the suite's `seed` (per language: widget acts posted once per run before the first `seeded` case; each meeting carries a `key`, one word of its title, that is its identity for the judge). Dates: `{next:N}` = the next weekday N after today (0 = Monday), `{next:N,-14}` that day shifted, `{plus:N}` = today plus N days; today is read ONCE per run. A thought's `ask` says what it asks — `who` (a person as said), `on` (a day), `neither` (no person and no day: no recall may carry who/on), `route: false` (the route is not gated), `or_tools` (another route that reads the same) — and the judge derives from the seed the meetings that answer it: their keys must be in the answer (unless `keys_required: false`), every other key of the seed must not, `count_said` wants their number said, in any of the forms the case spells (its first is the number, checked against the seed); `answer_has` (groups of alternatives) and `answer_lacks` add words.",
+ "about": "The manager's end-to-end text suite (the F1 plan §9): T1–T12 in Spanish and in English, in the corpus's format. Synthetic: the only contacts of T1–T12 are Rowan and Inworld, seeded by the sandbox launcher. T13 (INI-084 D1): who/on on the manager's path over the suite's `seed` (per language: widget acts posted once per run before the first `seeded` case; each meeting carries a `key`, one word of its title, that is its identity for the judge). Dates: `{next:N}` = the next weekday N after today (0 = Monday), `{next:N,-14}` that day shifted, `{plus:N}` = today plus N days, `{plus:N:spoken}` that day as said (its day and the suite's `months` name); today is read ONCE per run. A thought's `ask` says what it asks — `who` (a person as said: the route is a `recall` carrying her, with or without a day), `on` (a day), `neither` (no person and no day: no recall may carry who/on), `route: false` (the route is not gated), `or_tools` (another route that reads the same) — and the judge derives from the seed the meetings that answer it: their keys must be in the answer (unless `keys_required: false`), every other key of the seed must not, `count_said` wants their number said, in any of the forms the case spells (its first is the number, checked against the seed); `answer_has` (groups of alternatives) and `answer_lacks` add words.",
  "pending": {
   "T6": "stop-then-go-on: needs the stop control, which enters the funnel with B10"
  },
@@ -2018,11 +2018,151 @@
      ]
     }
    ]
+  },
+  {
+   "id": "T13l-es",
+   "case": "T13l",
+   "name": "attendee-by-opaque-account",
+   "class": "T13",
+   "lang": "es",
+   "seeded": true,
+   "turns": [
+    {
+     "thought": 1,
+     "channel": "text",
+     "pieces": [
+      {
+       "text": "¿Qué tengo con Marta el sábado?",
+       "after_ms": 0
+      }
+     ],
+     "amends": null,
+     "refers_to": null,
+     "needs_answer": true,
+     "expect_tools": [],
+     "forbid_tools": [
+      "search",
+      "messaging",
+      "screen"
+     ],
+     "entity": null,
+     "act_refused": false,
+     "ask": {
+      "who": "Marta",
+      "on": "{next:5}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "T13l-en",
+   "case": "T13l",
+   "name": "attendee-by-opaque-account",
+   "class": "T13",
+   "lang": "en",
+   "seeded": true,
+   "turns": [
+    {
+     "thought": 1,
+     "channel": "text",
+     "pieces": [
+      {
+       "text": "What do I have with Marta on Saturday?",
+       "after_ms": 0
+      }
+     ],
+     "amends": null,
+     "refers_to": null,
+     "needs_answer": true,
+     "expect_tools": [],
+     "forbid_tools": [
+      "search",
+      "messaging",
+      "screen"
+     ],
+     "entity": null,
+     "act_refused": false,
+     "ask": {
+      "who": "Marta",
+      "on": "{next:5}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "T13m-es",
+   "case": "T13m",
+   "name": "person-day-beyond-the-cut",
+   "class": "T13",
+   "lang": "es",
+   "seeded": true,
+   "turns": [
+    {
+     "thought": 1,
+     "channel": "text",
+     "pieces": [
+      {
+       "text": "¿Qué tengo con Leo el {plus:11:spoken}?",
+       "after_ms": 0
+      }
+     ],
+     "amends": null,
+     "refers_to": null,
+     "needs_answer": true,
+     "expect_tools": [],
+     "forbid_tools": [
+      "search",
+      "messaging",
+      "screen"
+     ],
+     "entity": null,
+     "act_refused": false,
+     "ask": {
+      "who": "Leo",
+      "on": "{plus:11}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "T13m-en",
+   "case": "T13m",
+   "name": "person-day-beyond-the-cut",
+   "class": "T13",
+   "lang": "en",
+   "seeded": true,
+   "turns": [
+    {
+     "thought": 1,
+     "channel": "text",
+     "pieces": [
+      {
+       "text": "What do I have with Leo on {plus:11:spoken}?",
+       "after_ms": 0
+      }
+     ],
+     "amends": null,
+     "refers_to": null,
+     "needs_answer": true,
+     "expect_tools": [],
+     "forbid_tools": [
+      "search",
+      "messaging",
+      "screen"
+     ],
+     "entity": null,
+     "act_refused": false,
+     "ask": {
+      "who": "Leo",
+      "on": "{plus:11}"
+     }
+    }
+   ]
   }
  ],
  "changes": {
   "from": "text.v1.1",
-  "T13": "new (INI-084 D1): eleven who/on questions ES+EN over one seeded book and agenda, judged by identity against the seed — a person and a day, a day only, a person only, two people with one name (the answer names both), an attendee nobody in the book carries, a person not in the book (nothing invented), a question with neither (no who/on), a relative day, a weekly series, an attendee given by email, and a person with 25 entries (the answer says the count). T1–T12 unchanged."
+  "T13": "new (INI-084 D1): eleven who/on questions ES+EN over one seeded book and agenda, judged by identity against the seed — a person and a day, a day only, a person only, two people with one name (the answer names both), an attendee nobody in the book carries, a person not in the book (nothing invented), a question with neither (no who/on), a relative day, a weekly series, an attendee given by email, and a person with 25 entries (the answer says the count). T1–T12 unchanged. Then (INI-084, the Advisor's design call): a question naming a person is `recall(who)`'s, with or without a day; a day-only one is the agenda's or `recall(on)`'s. Two cases only identity answers: T13l an attendee given by an opaque account (a second email on her row that looks nothing like her name), T13m a person's day beyond the 20 entries her answer shows."
  },
  "seed": {
   "es": [
@@ -2032,7 +2172,11 @@
     "payload": {
      "name": "Marta Ibáñez",
      "kind": "person",
-     "email": "marta.ibanez@example.com"
+     "email": "marta.ibanez@example.com",
+     "emails": [
+      "marta.ibanez@example.com",
+      "mbx-7731@nordvale.example"
+     ]
     }
    },
    {
@@ -2129,6 +2273,20 @@
      "endTime": "13:00",
      "attendees": [
       "marta.ibanez@example.com"
+     ]
+    }
+   },
+   {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "key": "diseño",
+    "payload": {
+     "title": "Revisión de diseño",
+     "date": "{next:5}",
+     "startTime": "11:00",
+     "endTime": "12:00",
+     "attendees": [
+      "mbx-7731@nordvale.example"
      ]
     }
    },
@@ -2517,7 +2675,11 @@
     "payload": {
      "name": "Marta Ibáñez",
      "kind": "person",
-     "email": "marta.ibanez@example.com"
+     "email": "marta.ibanez@example.com",
+     "emails": [
+      "marta.ibanez@example.com",
+      "mbx-7731@nordvale.example"
+     ]
     }
    },
    {
@@ -2614,6 +2776,20 @@
      "endTime": "13:00",
      "attendees": [
       "marta.ibanez@example.com"
+     ]
+    }
+   },
+   {
+    "widget": "agenda",
+    "action": "add_meeting",
+    "key": "design",
+    "payload": {
+     "title": "Design review",
+     "date": "{next:5}",
+     "startTime": "11:00",
+     "endTime": "12:00",
+     "attendees": [
+      "mbx-7731@nordvale.example"
      ]
     }
    },
@@ -2994,6 +3170,36 @@
      ]
     }
    }
+  ]
+ },
+ "months": {
+  "es": [
+   "enero",
+   "febrero",
+   "marzo",
+   "abril",
+   "mayo",
+   "junio",
+   "julio",
+   "agosto",
+   "septiembre",
+   "octubre",
+   "noviembre",
+   "diciembre"
+  ],
+  "en": [
+   "January",
+   "February",
+   "March",
+   "April",
+   "May",
+   "June",
+   "July",
+   "August",
+   "September",
+   "October",
+   "November",
+   "December"
   ]
  }
 }

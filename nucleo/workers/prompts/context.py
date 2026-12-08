@@ -48,7 +48,9 @@ def _today_block() -> str:
     return (f"FECHA/HORA REAL DE HOY: {_t.strftime('%A %d %b %Y', _ahora)} ({_t.strftime('%Y-%m-%d', _ahora)}), "
             f"{_t.strftime('%H:%M', _ahora)} hora local. Ancla a esto cualquier restricción temporal de la petición "
             f"(«el último» = el más reciente respecto a HOY; «de hoy»/«ahora» = esta fecha y de aquí en adelante; "
-            f"«el de tal día» = esa fecha exacta). NUNCA des un dato caducado como si fuera vigente.")
+            f"«el de tal día» = esa fecha exacta). NUNCA des un dato caducado como si fuera vigente.\n"
+            f"DAYS: "
+            f"{__import__('widgets.field_types', fromlist=['x']).days(_t.mktime(_ahora))}")
 
 
 # V2-057/061 — the MANDATORY method: understand → plan → act → REFLECT on the cards → VERIFY → ITERATE, every plane

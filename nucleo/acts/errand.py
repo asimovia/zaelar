@@ -196,13 +196,15 @@ def class_of(verdict: dict | None, request: str) -> str:
 
 
 def asks_first(cls: str, *, confirmed: bool, verdict: dict | None = None) -> bool:
-    """Does an errand ask BEFORE it starts? Only a CRITICAL class (V2-857 phase 4: money, his accounts), read SURE
-    (`jev.VETO`; V2-873: a 0.51 `moves_money` parked «open the best deal»), through the one act-or-ask rule on its
-    row unless his yes is here — his «never» still refuses. Every other class is decided at its EXIT, never twice."""
+    """Does an errand ask BEFORE it starts? Only a CRITICAL class that DECLARES it (`EventType.asks_first`: money, whose
+    act has no row to name), read SURE (`jev.VETO`; V2-873: a 0.51 `moves_money` parked «open the best deal»), through
+    the one act-or-ask rule on its row unless his yes is here — his «never» still refuses. Every other class is decided
+    at its EXIT, never twice: an irreversible one asks there naming the row it found, or says there is none (H5c)."""
     from nucleo import consent
     from nucleo import jev
     from nucleo.events import vocabulary as _evoc
-    if cls == "none" or _evoc.level_of(f"errand.{cls}") != "critical":
+    t = _evoc.of(f"errand.{cls}") if cls != "none" else None
+    if t is None or t.level != "critical" or not t.asks_first:
         return False
     if verdict is not None and (conf := float(verdict.get("confidence") or 0.0)) < jev.VETO and not confirmed:
         return _emit("🧭 a critical class read unsure — its exit asks", f"{cls} · {conf:.2f}", {"cat": "flash"}) or False

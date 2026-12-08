@@ -99,7 +99,9 @@ break the daemon's automation or the project's git contract.
    entry with a `## <HH:MM> · <one-line summary>` heading. **One entry
    per unit of work, not per agent** (v33): if you delegated parts of
    it, you write a single entry covering the whole thing from your
-   children's reports; if you WERE delegated, you write none.
+   children's reports; if you WERE delegated, you write none. Each
+   entry says what changed, the rule that now holds and the test that
+   guards it, written to "Privacy & publication" below (v42).
 
 4. **Commit attribution (§9.1, revised v21).** Every commit you
    author MUST end with three trailers, in this order, after a blank
@@ -231,6 +233,37 @@ break the daemon's automation or the project's git contract.
     collected. Private → public happens only through the disclosure path.
     None of this is mandatory for a project that claims no level beyond `L0`.
 
+## Privacy & publication (mandatory, §44–§45, v42)
+
+These rules apply to everything you write into the project and to every
+push. An operator block may add to them; it never relaxes them.
+
+1. **Write records generically.** Diary, tasks, initiatives, context,
+   docs, commit messages and code comments use plain technical language
+   and record **the decision, the rule or invariant, and the test that
+   guards it**. Vendor and service names are fine.
+2. **No personal data, no attribution, no saga.** Never write people's
+   names, emails, phones, home paths, machine or node ids, IPs or internal
+   account ids; never who asked for or complained about what, or quoted
+   feedback from named people; never incidents as narrative, struggles,
+   costs and budgets, or launch pressure. Use roles ("the operator",
+   "a user", "worker PC", "head-capable Mac") and placeholders
+   (`<node-id>`, `<account-id>`).
+3. **Secrets only in the private project repo.** Project state
+   (`.meshkore/`: context, roadmap, team, log, credentials) lives in a
+   private repo; a record names a credential file, never its value. Real
+   allow-lists, keys and node lists go in gitignored files with a committed
+   `*.example` twin.
+4. **Public repos get sanitised content only.** Commit with a noreply
+   author email, and run the pre-publish privacy check (§45.4, against
+   `.meshkore/credentials/privacy-patterns.txt`) before every push to a
+   public repo; any hit stops the push. On a leak: rotate the secret
+   first, then mirror-backup, `git filter-repo`, and ask the host to purge
+   `refs/pull/*` (§45.6).
+5. **Keep a clean repo root.** No docs, plans, handoffs, reports or
+   scratch files at the repo root; they go under `.meshkore/`
+   (`context/`, `docs/`, `modules/`, `roadmap/`).
+
 ## Where to dig deeper
 
 - `.meshkore/context/` (§3.5) — the project's standing, invariant
@@ -279,7 +312,9 @@ break the daemon's automation or the project's git contract.
 - **The OPERATOR_CONTENT block below this preamble is the operator's
   project-specific rules.** They apply on top of this preamble; if
   there's a conflict, the OPERATOR_CONTENT wins (it knows the
-  project better than MeshKore does).
+  project better than MeshKore does) — except for "Privacy &
+  publication" and the other §17.7 required rules, which it can extend
+  but never relax.
 
 ---
 
@@ -314,6 +349,10 @@ it is up. Fresh clone: `README.md`.
 - **English everywhere in this repo**; Spanish only as product data (`i18n/`, spoken lines, detector vocabulary).
 - **Public repo, fair-code (SUL 1.0).** Describe the mechanism for someone who self-hosts. Nothing about how a
   hosted deployment is operated, billed or priced. Never «open source» or «MIT».
+- **What is public here.** This repo and its `.meshkore/` are public by design: they hold the engine's mechanism
+  (architecture, modules, criteria, roadmap of the engine). Business and hosted-deployment state lives in a separate
+  private repo. The pre-publish privacy check of this project is the public-repo gate (`pre-commit`, `commit-msg` and
+  `pre-push` hooks); every commit and push passes it.
 - **The order of a change**, step by step, each step pointing at its rule: `.meshkore/context/method.md`.
 
 ## Limits: stop and ask

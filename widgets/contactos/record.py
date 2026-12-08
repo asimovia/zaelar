@@ -116,10 +116,23 @@ def resolve(name: str) -> dict:
     if (got := _by_account(str(name or ""))) is not None:
         return got
     got = who.find(str(name or ""))
-    people = [p for p in got.get("people") or [] if isinstance(p.get("contact"), dict)]
-    names = [str(p["contact"].get("name") or "") for p in people]
+    people = [one for one in got.get("people") or [] if isinstance(one.get("contact"), dict)]
+    names = [str(one["contact"].get("name") or "") for one in people]
     if got.get("confidence") == "one" and people:
         c = people[0]
         return {"verdict": "one", "ids": [str(c["contact"].get("id") or "")], "names": names[:1],
                 "by": "door" if c.get("by") == "alias" or c.get("exact") else "deduced"}
     return {"verdict": str(got.get("confidence") or "none"), "ids": [], "names": [n for n in names if n]}
+
+
+def owner(platform: str, chat_id) -> dict | None:
+    """The ONE person a chat belongs to ({id, name}): the contact that holds that conversation, else the one row this
+    directory's own verdict vouches for (`resolve`: an address or a number exactly one row carries). None when nobody,
+    or more than one, is it — never a guess."""
+    from widgets import directory
+    if (c := directory.find_by_channel(platform, chat_id)) is not None:
+        return {"id": str(c.get("id") or ""), "name": str(c.get("name") or "")}
+    got = resolve(str(chat_id or "").strip()) if str(chat_id or "").strip() else {}
+    if got.get("verdict") == "one" and got.get("by") == "door" and got.get("ids"):
+        return {"id": str(got["ids"][0]), "name": str((got.get("names") or [""])[0])}
+    return None

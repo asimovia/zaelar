@@ -78,21 +78,25 @@ def test_with_no_loop_to_speak_on_the_row_holds_the_verdict_and_nothing_is_noted
 def test_a_refusal_is_the_turns_to_say_never_the_circuits_again(monkeypatch):
     """Demo pass 72, S3: «Done.» over a refused detail whose widget gave only an `error`. V2-851 F2: every refusal —
     a speakable `message` or an internal `error` — is said by the turn's own mouth (`reply.of_op`), so the circuit's
-    pulse never says it a second time: `reported` is set for both."""
+    pulse never says it a second time: the refused act's end state is withdrawn at the refusal (it did not run, so
+    nothing is owed and no later receipt waits on it — INI-083, after #571); an act that ran keeps its own."""
     import widgets
     from nucleo.acts import data_ops
-    entry = {"id": "s1", "done_when": {"x": 1}, "status": "open"}
-    monkeypatch.setattr(spec, "open_for_action", lambda *a, **k: entry)
+    spec.reset()
+    monkeypatch.setattr(spec, "open_for_action", lambda *a, **k: spec.open({"widget": "results", "collection": "x"}))
     monkeypatch.setattr(spec, "attest", lambda e, **k: False)
 
     async def nothing(*a, **k):
         return None
     monkeypatch.setattr(data_ops, "report_failure", nothing)
-    for res, told in (({"ok": False, "error": "no item matches"}, True),
-                      ({"ok": False, "message": "No encuentro esa fila."}, True),
-                      ({"ok": True, "title": "x"}, False)):
+    for res, owed in (({"ok": False, "error": "no item matches"}, False),
+                      ({"ok": False, "message": "No encuentro esa fila."}, False),
+                      ({"ok": True, "title": "x"}, True)):
         async def dispatch(tag, body, _r=res):
             return _r
         monkeypatch.setattr(widgets, "dispatch_tag", dispatch)
-        asyncio.run(data_ops.dispatch_and_report("results", "detail", {"item": 3}, text="open the best deal"))
-        assert entry["reported"] is told
+        box: dict = {}
+        asyncio.run(data_ops.dispatch_and_report("results", "detail", {"index": 3}, text="open the best deal",
+                                                 spec_box=box))
+        assert (box["entry"] in spec.open_specs()) is owed, res
+    spec.reset()

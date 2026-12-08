@@ -53,8 +53,8 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
     _at = str(payload.get("at") or _asked or payload.get("time") or payload.get("startTime") or "").strip()
     if not _at:
         return {"ok": False,
-                "error": "me falta cuándo suena el aviso — mándalo en `at` (HH:MM del día de la cita, "
-                         "YYYY-MM-DD o YYYY-MM-DD HH:MM)"}
+                "error": "me falta cuándo suena el aviso — mándalo en `at`: un instante "
+                         "`<code> YYYY-MM-DD[ HH:MM]` de DAYS, una hora HH:MM del día de la cita o una antelación (30, 1h, 1d)"}
     m = _hits[0]
     _occ = date or _d.recur.next_occurrence(m, _d._today()) or m.get("date")   # V2-769: a series' next day
     # a bare day or hour is read against the occurrence; an all-day item rings too (V2-781 T513)
@@ -70,7 +70,7 @@ def _ring_on(m: dict, occ, raw) -> str:
     if occ:
         m["date"] = occ
     try:
-        return _d.reminders.ring_as_asked(m, raw, _d._resolve_date)
+        return _d.reminders.ring_as_asked(m, raw)
     finally:
         m["date"] = first
 
@@ -94,7 +94,7 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
         return res
     if m is not None and m not in db.get("meetings", []):
         m = None
-    why = _d.reminders.ring_as_asked(m, raw, _d._resolve_date) if m is not None else "la cita no quedó escrita"
+    why = _d.reminders.ring_as_asked(m, raw) if m is not None else "la cita no quedó escrita"
     if why:
         res.value["notice_error"] = f"no pude poner el aviso donde lo pidió: {why}"
     elif m is not None:

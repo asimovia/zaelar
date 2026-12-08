@@ -43,8 +43,8 @@ def call(a) -> dict:
     if out.get("agent_asks_user") and os.getenv("ZAELAR_TASK_ID"):
         from nucleo.cli import bridge
         tid, tok = bridge._tid_token()
-        asked = bridge._post("/api/worker/act", {"task_id": tid, "token": tok, "action": "ask_user",
-                                                 "payload": {"remote": {"thread": out["thread"]}}})
+        asked = bridge.post("/api/worker/act", {"task_id": tid, "token": tok, "action": "ask_user",
+                                                "payload": {"remote": {"thread": out["thread"]}}})
         out["next"] = ("The agent ASKS him first (it did not refuse); the question is on his row in its words. "
                        + _bridge_end_turn(asked)) if asked.get("ok") else f"(could not ask him: {asked.get('error')})"
     return out

@@ -20,6 +20,7 @@ import { DockBar } from "./DockBar.js?v=4";
 import { MenuSheet } from "./MenuSheet.js?v=2";
 import { SettingsSheet } from "./SettingsSheet.js?v=2";
 import { InstallBanner } from "./InstallBanner.js?v=1";
+import { HostNotice } from "../../../app/components/HostNotice.js?v=2";
 import { FeedbackSheet } from "./FeedbackSheet.js?v=2";
 import { EnergyLine } from "./EnergyLine.js?v=1";
 import { AiConsentSheet } from "./AiConsentSheet.js?v=1";
@@ -59,6 +60,8 @@ export const MOBILE_SURFACES = [
   { id: "energy-line", comp: EnergyLine,  target: "body", phase: "overlay", label: "Energy left, along the top edge", shared: false },
   // ── V2-796 — «install the app» / «turn on notifications»: the phone has to be REACHABLE for a notice ──
   { id: "install",    comp: InstallBanner,   target: "body", phase: "overlay", label: "Install the PWA, then allow notifications", shared: false },
+  // ── the one line the HOST may show about the account (HostNotice.js: asked of the origin, drawn as it comes) ──
+  { id: "host-notice", comp: HostNotice,    target: "body", phase: "overlay", label: "The host's account notice, with its one action", shared: true },
   // ── SHARED WITH THE DESKTOP, imported verbatim (their CSS lives in app/core/shared-surfaces.css) ──
   { id: "alert",           comp: Alert,             target: "body", phase: "overlay", label: "Hard notice banner", shared: true },
   { id: "boot",            comp: BootOverlay,       target: "body", phase: "overlay", label: "Startup loader (the one loader, V2-881)", shared: true },

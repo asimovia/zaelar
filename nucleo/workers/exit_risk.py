@@ -134,12 +134,27 @@ def unnamed(wid: str, act: str, inner: dict) -> dict:
             "asks": confirm_gate.asks_which(wid, act, inner)}
 
 
-def unnamed_call(action: str, payload: dict | None) -> dict | None:
-    """`unnamed` for a worker's card act whose question cannot name what it acts on (`own_question` is None) — the
-    bridge's confirmation of an act that stays here asks with the same builder, never a generic line with a hole."""
+def card_ask(action: str, payload: dict | None) -> dict | None:
+    """A worker's card act that stays here and needs his yes, read by the ONE gate verdict every door reads
+    (`confirm_gate.decide`, the same the turn asks with): `{"question": q}` — the act's own question, naming the row it
+    found; `{"refused": why, "asks": …}` — nothing is asked: the act would refuse (no such row), nothing matches, or
+    what it acts on cannot be named («which?»). None for any other act (its generic line asks). INI-083 H5c."""
     from nucleo import on_his_behalf as _ob
+    from widgets import confirm_gate
     wid, act, inner = _ob._resolve(payload or {}) if action == "widget_data" else ("", "", {})
-    return unnamed(wid, act, inner) if wid and act and own_question(wid, act, inner) is None else None
+    if not (wid and act):
+        return None
+    d = confirm_gate.decide(wid, act, inner) or {}
+    kind = d.get("kind")
+    if kind == "ask":
+        return {"question": str(d["question"])}
+    if kind == "which":                  # «which?» only when a fact it needs cannot be named; no sentence: the generic line
+        return unnamed(wid, act, inner) if own_question(wid, act, inner) is None else None
+    if kind == "empty":
+        return {"refused": f"{wid}:{act}: nothing it names exists — tell him there is none; nothing was asked", "asks": {}}
+    if kind in ("refused", "mismatch"):
+        return {"refused": f"{wid}:{act}: {d.get('sentence') or kind} — nothing was asked", "asks": {}}
+    return None
 
 
 def _lanes_of(wid: str, act: str) -> tuple[str, ...]:

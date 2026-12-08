@@ -1,7 +1,7 @@
 """An errand asks before it starts by its CLASS, through the one act-or-ask rule (refactor2710-06 T-03).
 
 The class is the brief's `errand_class`, carried in the errand's context — and ONLY that (V2-857 phase 4, node
-2.1614): the money vocabulary no longer fills it, and only a critical class (money, his accounts) asks at birth. The
+2.1614): the money vocabulary no longer fills it, and only a critical class that declares it (money) asks at birth; his accounts ask at their exit (INI-083 H5c). The
 decision is `consent.decide_act`: his yes clears it, his standing «never» refuses.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ def test_the_class_is_the_verdict_and_the_vocabulary_only_fills_it():
 
 def test_money_asks_until_his_yes_and_a_look_never_asks():
     assert errand.asks_first("moves_money", confirmed=False)
-    assert errand.asks_first("account_change", confirmed=False)
+    assert not errand.asks_first("account_change", confirmed=False), "asked at its exit, naming the row (H5c)"
     assert not errand.asks_first("moves_money", confirmed=True)
     assert not errand.asks_first("none", confirmed=False)
 
@@ -35,7 +35,7 @@ def test_his_standing_never_refuses_even_after_a_yes(monkeypatch):
     assert errand.asks_first("moves_money", confirmed=True)
 
 
-@pytest.mark.parametrize("cls", ["moves_money", "account_change"])
+@pytest.mark.parametrize("cls", ["moves_money"])
 def test_the_dispatch_gate_reads_the_same_rule(cls):
     assert errand.asks_first(errand.class_of({"choice": cls, "confidence": 0.95}, "busca hoteles"), confirmed=False)
 

@@ -10,7 +10,9 @@ its line in the same slot). By default the line is the named `text` fields, in o
 module INSIDE the declaring widget's own folder whose `entries(rows)` hands back `[{id, text, meta}]`, closest first —
 for a line the fields alone do not make. `hidden` names a field that keeps a row out. Whatever writes it, the line
 goes through the same floor: no phone number and no address in text a model reads. A piece that does not answer
-keeps its entries as they were: silence is never read as «every row is gone».
+keeps its entries as they were: silence is never read as «every row is gone». A record that declares `"lasts": true`
+is something that HAPPENED (a send): its row leaving the piece's window does not undo it, so its entry is kept as
+last written.
 
 The kind is registered with memory (`memory.register_record_kind`): one owner per kind, read by its words in its own
 lane (`record:<kind>`), no vector, never in his recall. A SAVE only marks it pending, per PROCESS (O(1); another
@@ -120,7 +122,8 @@ def sync(widget: str = "", limit: int = SYNC_BATCH) -> dict:
     kinds, silent = set(), set()
     for wid, coll, rec in _declared(widget):
         kind, got = str(rec["kind"]), _entries(wid, coll, rec)
-        (silent if got is None else kinds).add(kind)   # an unanswered piece keeps what it had: silence ≠ «all gone»
+        # an unanswered piece keeps what it had (silence ≠ «all gone»); so does one whose records LAST
+        (silent if got is None or rec.get("lasts") is True else kinds).add(kind)
         placing = bool(rec.get("time") or rec.get("people"))
         for e in got or []:
             text = floor(e["text"])

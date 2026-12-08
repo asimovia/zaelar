@@ -72,3 +72,14 @@ def _the_suite_never_touches_the_operators_real_google_account(tmp_path, monkeyp
         except Exception:                              # noqa: BLE001 — a connector absent from this build
             continue
         monkeypatch.setattr(m, "STORE", tmp_path / f"{mod.split('.')[1]}_oauth.json", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _the_suites_fixed_dates_are_still_to_come(monkeypatch):
+    """The agenda's own clock for «has this instant passed?» (`past._clock`, INI-083 H7) frozen before every fixed date
+    this suite writes (2026-…): its tests were written with dates that were then to come, and are about something
+    else than the past. A test of the past rule passes its own `now` or sets the clock itself."""
+    import datetime as _dt
+
+    from widgets.agenda import past
+    monkeypatch.setattr(past, "_clock", lambda: _dt.datetime(2020, 1, 1, 0, 0))

@@ -57,14 +57,26 @@ def _call_widget(wid: str, fn: str, args=(), kwargs=None, again: bool = False):
 
 #: Hooks that outlived the pool timeout and are STILL RUNNING (a thread cannot be killed): token → future. A timeout is
 #: not a verdict on the work (V2-743); the brain waits for the real result through `wait_pending` and reports it late.
+#: The token is the act's IDENTITY (widget, hook, arguments): the same act asked again while it runs is answered with
+#: the same `pending`, never launched twice (INI-083 A13).
 _PENDING: dict[str, "asyncio.Future"] = {}
 _PENDING_WAIT = float(os.environ.get("WIDGETS_DATA_PENDING_WAIT", "900"))
+
+
+def _identity(wid: str, fn: str, args: tuple, kwargs: dict) -> str:
+    import hashlib
+    import json
+    body = json.dumps([args, kwargs], sort_keys=True, default=str, ensure_ascii=False)
+    return f"{wid}:{fn}:{hashlib.sha1(body.encode('utf-8')).hexdigest()[:12]}"
 
 
 async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
     """Run a widget hook off the event loop with a hard timeout. Returns _MISSING (no module/hook) or the hook's
     result; a crash becomes a degraded {"error": …}; a timeout becomes {"error": …, "pending": token} — the hook
     keeps running and `wait_pending(token)` hands over what it finally answered."""
+    token = _identity(wid, fn, args, kwargs)
+    if (live := _PENDING.get(token)) is not None and not live.done():   # the SAME act still runs: never a second one
+        return {"error": f"widget '{wid}' is still running this act", "pending": token, "still_running": True}
     ctx = contextvars.copy_context()      # the caller's context travels with the hook, as `asyncio.to_thread` does
     fut = asyncio.get_running_loop().run_in_executor(_POOL, ctx.run, lambda: _call_widget(wid, fn, args, kwargs, again))
     from widgets import budget as _budget
@@ -75,7 +87,6 @@ async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
     except asyncio.TimeoutError:
         if bound:
             return {"error": f"widget '{wid}' ended after {_TIMEOUT:.0f}s: what it had not saved by then is not kept"}
-        token = f"{wid}:{fn}:{id(fut)}"
         _PENDING[token] = fut
         return {"error": f"widget '{wid}' timed out after {_TIMEOUT:.0f}s", "pending": token}
     except Exception as e:
@@ -85,16 +96,17 @@ async def _run_widget(wid: str, fn: str, *args, again: bool = False, **kwargs):
 async def wait_pending(token: str, timeout: float | None = None):
     """The real answer of a hook that outlived its turn, or None when nothing is pending under `token` or it did not
     finish within `timeout` (then it is still running, and nobody may claim it did or did not land)."""
-    fut = _PENDING.pop(str(token or ""), None)
+    fut = _PENDING.get(str(token or ""))
     if fut is None:
         return None
     try:
         res = await asyncio.wait_for(asyncio.shield(fut), timeout=_PENDING_WAIT if timeout is None else timeout)
     except asyncio.TimeoutError:
-        _PENDING[token] = fut
-        return None
+        return None                       # still running: it stays pending under its identity
     except Exception as e:  # noqa: BLE001
-        return {"error": f"widget failed: {type(e).__name__}: {e}"}
+        res = {"error": f"widget failed: {type(e).__name__}: {e}"}
+    if _PENDING.get(token) is fut:        # ended: its answer is handed over and its identity is free again
+        _PENDING.pop(token, None)
     return {"error": "no data module"} if res is _MISSING else res
 
 
@@ -366,14 +378,7 @@ async def _dispatch(wid: str, action: str, payload: dict):
         text_home.record(home); return await _dispatch(home["widget"], home["action"], home["payload"])  # noqa: E702
     refused = contract.guard(wid, action, payload)
     if refused is not None:
-        try:
-            from voice.observer import emit as _emit
-            _emit("widget", "action_refused", text=str(refused.get("message") or "")[:160],
-                  extra={"id": wid, "action": str(action), "error": str(refused.get("error") or ""),
-                         "field": str(refused.get("field") or ""), "is_error": True})
-        except Exception:
-            pass
-        return refused
+        return _refused(wid, action, refused)
     # Step 0b (V2-707 F1): the GENERIC DATA DOOR. An operation the widget does not DECLARE — «delete every
     # meeting whose title contains crypto», «list what is before today» — is still possible, and it enters
     # here rather than through a file on disk. `rows.py` is a RESOLVER: it turns the expression into the rows
@@ -493,6 +498,19 @@ def _later_by_hand(wid: str, action: str, data: dict) -> dict | None:
     return got
 
 
+def _refused(wid: str, action, refused: dict) -> dict:
+    """A refusal at either door (the funnel's contract, the model's `would_refuse`) is ONE event, `action_refused`,
+    with its error and field: the event log is the record (the refusal's text is the operator's, not engine.log's)."""
+    try:
+        from voice.observer import emit as _emit
+        _emit("widget", "action_refused", text=str(refused.get("message") or refused.get("detail") or "")[:160],
+              extra={"id": wid, "action": str(action), "error": str(refused.get("error") or ""),
+                     "field": str(refused.get("field") or ""), "is_error": True})
+    except Exception as e:  # noqa: BLE001 — bookkeeping never turns a refusal into an execution
+        __import__("loguru").logger.debug(f"server_api: action_refused not emitted ({e!r})")
+    return refused
+
+
 async def brain_action(wid: str, action: str, payload: dict) -> dict:
     """SAME mutation path as POST /widgets/{id}/action (off-loop, bounded pool, hard timeout) — the in-process
     call used by the brain-side [[widget.data:ID]] tag (widgets/__init__.py:dispatch_tag), so Hermes can change
@@ -511,10 +529,7 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
     reported (`nothing_playing`) and a change that went through are opposite facts, and collapsing them is how
     «Hecho.» keeps surviving. Same reading as V2-346 — a datum that names them all names none of them.
     """
-    if "::" in str(wid or ""):     # V2-781 T528: a card instance is its base widget + `q`, as in `dispatch_tag`
-        wid, _inst = (x.strip() for x in str(wid).split("::", 1))
-        if _inst and isinstance(payload, dict) and not payload.get("sheet") and not payload.get("q"):
-            payload = {**payload, "q": _inst}
+    wid, _sep, _inst = str(wid or "").partition("::")   # V2-781 T528: a card instance is its base widget + `q`
     wid = _safe(wid)
     from nucleo import consequence as _consequence
     if not _consequence.passes("widget.data", widget=wid, action=str(action)):
@@ -526,6 +541,11 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
                                          "payload": _payload_digest(payload)})
     except Exception:
         pass
+    from . import contract as _contract   # the brain's door: asked dry what a model's call would get — the coded
+    if (refused := _contract.would_refuse(wid, str(action), payload or {})) is not None:   # day (H7b), the owner's no
+        return _refused(wid, action, refused)    # observed at this door too: a model's refused call is an event
+    if _inst.strip() and isinstance(payload, dict) and not payload.get("sheet") and not payload.get("q"):
+        payload = {**payload, "q": _inst.strip()}
     from . import late_report as _late
     _late.note_agent_order(wid)          # a late failure of what this starts is said (`late_report`)
     res = await _dispatch(wid, action, payload or {})

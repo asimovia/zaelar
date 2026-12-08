@@ -39,7 +39,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import urllib.request
 
 _BASE = os.getenv("ZAELAR_BASE", "http://localhost:43917").rstrip("/")
 
@@ -48,19 +47,12 @@ def _tid_token() -> tuple[str, str]:
     return os.getenv("ZAELAR_TASK_ID", "").strip(), os.getenv("ZAELAR_TASK_TOKEN", "").strip()
 
 
-def _act(action: str, payload: dict, timeout: float = 30) -> dict:
+def _act(action: str, payload: dict) -> dict:
+    from nucleo.cli.bridge import post           # the one POST to the worker's door, with its one deadline (A13)
     tid, tok = _tid_token()
     if not tid:
         return {"ok": False, "error": "ZAELAR_TASK_ID no definido (no soy un worker gestionado)"}
-    body = {"task_id": tid, "token": tok, "action": action, "payload": payload}
-    try:
-        req = urllib.request.Request(
-            _BASE + "/api/worker/act", data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json", "User-Agent": "zaelar-hbwidget/1.0"}, method="POST")
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8") or "{}")
-    except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": str(e)}
+    return post("/api/worker/act", {"task_id": tid, "token": tok, "action": action, "payload": payload})
 
 
 def _emit_injections(res: dict) -> None:

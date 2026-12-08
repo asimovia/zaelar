@@ -3,7 +3,7 @@
 // or a refusal keeps it in the thread with the reason, Reintentar and Editar — his text is never lost and never
 // silently gone (V2-819: a box emptied before anything was known lost a message). An «unconfirmed» row says so and
 // offers no retry: it may have left, and a second order could send it twice.
-import { PLAT, tt } from "./state.js";
+import { PLAT, left, tt } from "./state.js";
 import { el } from "./dom.js";
 import { icon } from "./glyph.js";
 import { _sendFailText } from "./compose.js";
@@ -20,7 +20,7 @@ export function rows(data, key){
   const box = data.outbox || [], byRef = new Map(box.filter(r => r && r.ref).map(r => [r.ref, r]));
   const mine = (_out[key] || []).filter(e => {
     const r = byRef.get(e.ref);
-    return !(r && r.state === "sent");
+    return !left(r);
   });
   _out[key] = mine;
   const known = new Set(mine.map(e => e.ref));

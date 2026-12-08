@@ -15,6 +15,19 @@ def _asked_again(result) -> bool:
 
 
 async def _run_retained(e: dict, rec) -> dict:
+    """The held act, run with its PROVENANCE: a call his hand wrote on the screen (`approved: hand`, kept on the task
+    by the screen's route only) keeps its screen keys at the model's door (`field_types.his_hand`). Read here, ONCE,
+    for every caller: its time (`later_fire.fire`), his yes at the answer door, the worker's `confirm_send`."""
+    from contextlib import nullcontext
+    from nucleo.circuit import later
+    from widgets import field_types
+    uid = str(e.get("task_id") or e.get("uid") or getattr(rec, "uid", "") or "")
+    hand = uid and (later._ts().artifact_get(uid, later.SLOT) or {}).get("approved") == "hand"
+    with field_types.his_hand() if hand else nullcontext():
+        return await _run_held(e, rec)
+
+
+async def _run_held(e: dict, rec) -> dict:
     """His yes runs the act the question retained: it crosses the exit door again for the act's own refusal (the
     question it would ask is the one he answered), runs, and its artefact lands on the task. A send that was queued is
     FOLLOWED to the connector's receipt (`send_receipt.follow`): the engine says the one final line and ends the row."""

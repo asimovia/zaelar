@@ -640,7 +640,8 @@
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "añade resultados de la búsqueda a la COLA sin reproducir: items=\"1,3\" o \"all\" («añade los tres primeros» → items:\"1,2,3\")",
       "payload": {
-        "items": "números separados por comas, o \"all\""
+        "items": "números separados por comas, o \"all\"",
+        "count": "how many from the first, a number (optional)"
       }
     },
     "queue_search": {

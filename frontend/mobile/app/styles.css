@@ -478,6 +478,12 @@ button.zm-page-btn:active { background: var(--hb-bubble); }
 .zm-banner-a { display: flex; gap: 10px; }
 .zm-banner-a .zm-primary, .zm-banner-a .zm-ghost { flex: 1 1 auto; min-height: 44px; font-size: 14px; }
 
+/* ---------- THE HOST'S ACCOUNT NOTICE (components/HostNotice.js, CSS in core/shared-surfaces.css) ----------
+   The phone only places it: under the notch, and the install banner moves below it when both show. */
+.host-note { top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; transform: none; max-width: none; }
+html.host-note-on .zm-banner { top: calc(env(safe-area-inset-top) + 74px); }
+html.zm-kbd .host-note { display: none; }
+
 /* ---------- SHARED DESKTOP SURFACES ----------
    BootOverlay, LanguageOnboarding and Alert are imported verbatim from app/components/ (see
    shell/mobile-surfaces.js) and their CSS is in app/core/shared-surfaces.css, which this shell <link>s alongside

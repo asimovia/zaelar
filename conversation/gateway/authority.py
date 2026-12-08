@@ -3,7 +3,7 @@
 In F1 the gateway lets a read pass and refuses everything else. What stays for the reservation (F2's door, exercised
 today only by its own tests) is the batch's AUTHORITY FLOOR: an effect rests on the person's entries, the first by
 onset being its trigger, and a batch that carries anything else lends no authority at all. The `on` the model may
-name is an attribution hint for telemetry and nothing more.
+name is an attribution hint for telemetry and nothing more — unless the tool declares `on` as its own argument.
 """
 from __future__ import annotations
 
@@ -24,6 +24,25 @@ class RunCtx:
     batch: dict[str, E.Envelope]                  # env id → envelope (the manager's, never the model's)
     endpoint: str | None = None                   # the device the run answers
     interventions: dict[str, int] = field(default_factory=dict)
+
+
+#: The attribution hint a model may add to any call: telemetry, never authority. A tool that declares an argument of
+#: that name owns it (recall's day): its argument reaches it, and nothing is read as the hint.
+HINT = "on"
+
+
+def _owns_hint(spec) -> bool:
+    return HINT in (((getattr(spec, "schema", None) or {}).get("properties")) or {})
+
+
+def hint(spec, args: dict):
+    """The model's attribution hint on this call, or None where the tool owns the name."""
+    return None if _owns_hint(spec) else (args or {}).get(HINT)
+
+
+def own_args(spec, args: dict) -> dict:
+    """The call's arguments as its tool takes them: the hint taken off, unless the tool declares it as its own."""
+    return dict(args or {}) if _owns_hint(spec) else {k: v for k, v in (args or {}).items() if k != HINT}
 
 
 def op_key(tool: str, args: dict) -> str:

@@ -1,8 +1,9 @@
 """Which question he was told LAST — only what the MOUTH delivered, and only for words of his that began after it.
 
-The mouth is the ONE writer: it notes every line of ours that sounded or was shown, with the question it voices (if
-any) and the moment it ended (`conversation_host/mouth`). A question created on a row but never delivered was never
-told. The host notes when each entry of his BEGAN (`began`, the ear's onset of it). The answer door reads `last`: a
+The mouth notes every line of ours that sounded or was shown, with the question it voices (if any) and the moment it
+ended (`conversation_host/mouth`); the out-of-turn door notes a QUESTION it shows (`voice/proactive._told`, INI-083
+#573) the same way, so a question shown out of band is answerable in words too. A question created on a row but never
+delivered was never told. The host notes when each entry of his BEGAN (`began`, the ear's onset of it). The answer door reads `last`: a
 bare yes or no decides a held act only while its question is the LAST line we delivered AND his words began after
 it ended — a yes already on its way when the question sounded is not its answer, whatever the turn (V2-950 P3: the
 same-turn rule goes, the causality stays). Any line of ours after it displaces it (C1). Accepted cost: the question
@@ -22,7 +23,7 @@ _BEGAN = [0.0]          # when his latest entry began (wall seconds, the ear's o
 
 def ours(start: float, end: float, whole: bool, ask_id: str = "") -> None:
     """A line of ours that SOUNDED (or was shown), from `start` to `end` (monotonic); `ask_id`: the question of the
-    one asker it voices or shows ("" for any other line). The mouth's alone."""
+    one asker it voices or shows ("" for any other line). The mouth's, and the out-of-turn door's for a question."""
     with _LOCK:
         _TOLD.append((float(start), str(ask_id or ""), time.time() - max(0.0, time.monotonic() - float(end))))
         del _TOLD[:-_KEEP]
@@ -58,3 +59,14 @@ def reset() -> None:   # tests
     with _LOCK:
         _TOLD.clear()
         _BEGAN[0] = 0.0
+
+
+def again(p: dict) -> dict:
+    """The waiting question of an open process (`board.open_processes`) said AGAIN by its gate, as it was asked and by
+    its id — never re-worded (INI-083 H5c): the mouth notes it then, so his yes answers it; never twice in the turn
+    that already said it (INI-042 H2). Its answers are the asker's artefact's, read there."""
+    from nucleo.circuit.asker import artefact
+    ask_id = str(p.get("ask_id") or "")
+    return {"asked": str(p.get("question") or ""), "ask_id": ask_id,
+            **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
+            "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}

@@ -50,7 +50,7 @@ def test_a_who_on_thought_is_judged_by_its_recall_and_by_identity_against_the_se
     def rc(**args):
         return [{"name": "recall", "args": args}]
     today = text_suite.dt.date(2026, 12, 7)                                       # a Monday, fixed
-    conv = {c["case"]: c for c in text_suite.load([f"T13{x}" for x in "abcdefghijk"], ["es"], today)}
+    conv = {c["case"]: c for c in text_suite.load([f"T13{x}" for x in "abcdefghijklm"], ["es"], today)}
     t = {k: c["turns"][0] for k, c in conv.items()}
 
     def j(case, calls, reply):
@@ -59,12 +59,13 @@ def test_a_who_on_thought_is_judged_by_its_recall_and_by_identity_against_the_se
     assert (sun, wed, fri) == ("2026-12-13", "2026-12-09", "2026-12-11")
     assert j("T13a", rc(who="Marta Ibáñez", on=sun), "Comida en el puerto a las 14.")["pass"]
     assert not j("T13a", rc(on=sun), "Comida en el puerto.")["pass"]                            # no who
-    assert not j("T13a", rc(who="Marta", on="2001-01-01"), "Comida en el puerto.")["pass"]      # wrong day
+    assert j("T13a", rc(who="Marta"), "Comida en el puerto.")["pass"]                          # a person's: who alone
+    assert not j("T13a", [{"name": "read_widget", "args": {"widget": "agenda"}}], "Comida en el puerto.")["pass"]
     assert not j("T13a", rc(who="Marta", on=sun), "Nada ese día.")["pass"]                      # its meeting missing
     assert not j("T13a", rc(who="Marta", on=sun), "Comida en el puerto y firma del contrato.")["pass"]   # another one
     assert j("T13b", rc(on=f"{wed}..{wed}"), "Revisión de presupuesto.")["pass"]
     assert j("T13b", [{"name": "read_widget", "args": {"widget": "agenda"}}], "Revisión de presupuesto.")["pass"]
-    assert t["T13c"]["_want"] == ["puerto", "contrato"]                     # the attendee given by email is Marta's
+    assert t["T13c"]["_want"] == ["puerto", "contrato", "diseño"]           # attendees given by her emails are Marta
     assert j("T13j", rc(who="Marta", on=fri), "La firma del contrato.")["pass"]
     assert not j("T13j", rc(who="Marta", on=fri), "Firma del contrato y partido de pádel.")["pass"]
     assert j("T13d", rc(who="Sam"), "¿Sam Ortiz o Sam Reyes?")["pass"]
@@ -79,6 +80,11 @@ def test_a_who_on_thought_is_judged_by_its_recall_and_by_identity_against_the_se
     assert t["T13i"]["_want"] == ["yoga"]                                   # the series' occurrence, not its start
     assert j("T13i", [{"name": "read_widget", "args": {"widget": "agenda"}}], "Clase de yoga a las 8.")["pass"]
     assert len(t["T13k"]["_want"]) == 25
+    assert t["T13l"]["_want"] == ["diseño"]                                 # an opaque account of hers: still Marta
+    assert j("T13l", rc(who="Marta"), "Revisión de diseño a las 11.")["pass"]
+    assert t["T13m"]["pieces"][0]["text"] == "¿Qué tengo con Leo el 18 de diciembre?" and t["T13m"]["_want"] == ["fisio"]
+    assert j("T13m", rc(who="Leo", on="2026-12-18"), "Sesión de fisio a las 18.")["pass"]
+    assert not j("T13m", rc(who="Leo"), "Nada ese día con Leo.")["pass"]                         # the cut read as «none»
     assert j("T13k", rc(who="Leo"), "Tienes 25 sesiones de fisio con Leo.")["pass"]
     assert not j("T13k", rc(who="Leo"), "Mostrando 20 sesiones con Leo.")["pass"]               # the cut, not the count
     assert j("T13k", rc(who="Leo"), "Veinticinco sesiones de fisio con Leo.")["pass"]           # its spoken form

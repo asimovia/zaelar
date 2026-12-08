@@ -22,7 +22,7 @@ def to_criteria(brief: dict) -> dict:
         return {}
     b = brief.get("breadth") or {}
     d = brief.get("deliverable") or {}
-    out = {"goal": brief["goal"], "round": int(brief.get("round") or 1)}
+    out = {"goal": brief["goal"]}            # the round is the brief's own; the sheet's act does not take it
     if brief.get("domain"):
         out["domain"] = brief["domain"]
     if isinstance(brief.get("subjects"), list):      # the sheet's door reads these, never a sentence's capitals
