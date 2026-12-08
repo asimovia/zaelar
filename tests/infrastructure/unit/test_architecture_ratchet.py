@@ -2682,6 +2682,9 @@ _raise("widgets", 22)   # measured (+3 R1: his held tap keeps what the funnel to
 # INI-083 (after #658): a notice is an instant or a lead before the item (`field_types.NOTICE`, `lead_minutes`), checked at
 # the model's door like a day, or an hour on the item's day; the agenda's `asked_instant` reads the lead and no longer falls back to the item's hour.
 _raise("widgets", 24)   # measured (−8 after #659: a dated notice has one reader, `coded_day`; the hour form `HH:MM` on the item's day; the day-before word table and the phrase reading out of `asked_instant`)
+# INI-083 (Advisor 138b1e79, measured against form + rule alone): the week around the date in DAYS' form in the
+# uncoded-date refusal and the day_mismatch help (`field_types._week`); a coded day reads `T` as the date–hour separator.
+_raise("widgets", 10)   # measured
 _raise("nucleo/conversation_host", 14)   # INI-083 N17/N18, measured: words handed to an ENDED task relaunch nothing — it answers as a find (`acts_tasks._ended_row`), and an order on a widget whose ended build holds its draft reopens it at `_start`
 _raise("widgets", 1)   # INI-083 N13 pass 5 (#642), measured: `his_data.fold` says that any non letter-or-digit separates a run, not only a space
 # INI-083 N9-met (#644), measured: `spoken_delivery` says a met receipt whole and first, the worker's report after it.

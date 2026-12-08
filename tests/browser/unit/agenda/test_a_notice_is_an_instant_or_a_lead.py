@@ -85,10 +85,12 @@ _CODE = _CODES[_DAY.weekday()]
 @pytest.mark.parametrize("raw", [f"{_DAY}T08:15", f"{_DAY} 08:15"])
 def test_a_dated_notice_without_its_weekday_code_is_refused_and_taught_the_coded_form(lang, raw):
     """Measured: the model wrote `2026-12-11T12:00` and `<date> 09:00`. A dated notice has ONE form, the day's: the
-    code is what catches a miscounted day. The detail hands back the same date and hour with its code."""
+    code is what catches a miscounted day. The detail gives the form and its rule, never the date's code (node 4.766)."""
     got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": raw})
     assert got.get("error") == contract.DAY_FORM and "message" not in got, got
-    assert f"`{_CODE} {_DAY} 08:15`" in got.get("detail", ""), got.get("detail")
+    d = got.get("detail", "")
+    assert "the weekday HE said" in d and f"is {_CODE}" not in d and f"`{_AT}" not in d, d          # no fact, no copy
+    assert f"; {_AT};" in d or f"; {_AT}." in d, ("the week around it, in DAYS' form", d)
     assert agenda.load_db().get("meetings", []) == []
 
 

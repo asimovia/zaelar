@@ -25,7 +25,6 @@ UNFORMED = ["2026-12-12", "2026-12-12 09:00", "mañana", "el sábado", "tomorrow
 def ag(tmp_path, monkeypatch):
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(field_types, "_today", lambda: "2026-12-05")      # a Saturday
     from widgets.agenda import data as d
     return d
 
@@ -41,9 +40,14 @@ def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, 
         == contract.DAY_FORM, "refused before anyone is asked"
 
 
-def test_a_bare_date_is_answered_with_its_real_weekday(ag):
+def test_a_bare_date_is_answered_with_the_form_and_its_rule_never_a_fact_or_a_value(ag):
+    """Node 4.766: the code is the check's second source only when it is the weekday HE said. A refusal that resolves
+    it («2026-12-06 is sun: write `sun 2026-12-06`») turns the check into a copy — measured: «Thursday January 15», a
+    Friday, stored as `fri` on every run. The fact comes only by `day_mismatch`, once both halves are committed."""
     got = field_types.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
-    assert "2026-12-06 is sun" in got["detail"] and "`sun 2026-12-06`" in got["detail"], got
+    assert field_types.DAY_FORM in got["detail"] and "the weekday HE said" in got["detail"], got
+    assert "is sun" not in got["detail"] and "`sun 2026-12-06" not in got["detail"], ("a stated fact or a value to copy", got["detail"])
+    assert "; sun 2026-12-06;" in got["detail"], ("the week around the date, in DAYS' form", got["detail"])
 
 
 def test_through_the_brains_door_nothing_is_stored(ag):
@@ -69,16 +73,18 @@ def test_the_screens_button_with_a_bare_date_still_saves(ag):
 
 
 @pytest.mark.parametrize("code, date, real, dates", [
-    ("sat", "2026-12-06", "sun", "sat is 2026-12-05 (today) or 2026-12-12"),
-    ("thu", "2026-12-09", "wed", "thu is 2026-12-10"),
-    ("mon", "2026-12-15", "tue", "mon is 2026-12-07")])
+    ("sat", "2026-12-06", "sun", "sat in that week is 2026-12-05"),
+    ("thu", "2026-12-09", "wed", "thu in that week is 2026-12-10"),
+    ("mon", "2026-12-15", "tue", "mon in that week is 2026-12-14"),
+    ("thu", "2027-01-15", "fri", "thu in that week is 2027-01-14")])     # the code's day next to HIS date, never today's
 def test_a_coded_day_that_disagrees_says_the_real_weekday_the_codes_dates_and_what_to_change(ag, code, date, real,
                                                                                             dates):
     got = contract.guard("agenda", "add_meeting", {"title": "w_x", "date": f"{code} {date}"})
     assert got and got["error"] == contract.DAY_MISMATCH, got
     d = got["detail"]
     assert f"{date} is {real}" in d and dates in d, d
-    assert "if he named a weekday, change the date; if he said a date, change the code" in d, d
+    assert "correct the half he did NOT say; if he said both, ask him which" in d, d     # node 4.766
+    assert "call again" not in d, ("no order over the help's own rule", d)
 
 
 def test_the_days_list_and_its_form_reach_the_manager_and_the_worker_once():

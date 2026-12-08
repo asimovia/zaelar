@@ -425,7 +425,9 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
             "widget": widget_id, "action": action,
             **({} if error == DAY_MISMATCH else {     # a day to correct: the caller calls again, nothing is said
                 "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field)}),
-            "detail": f"`{action}` on `{widget_id}`: {detail} — call again with what it declares. Nothing was done."}
+            # a day to correct ends with its own rule (correct his unsaid half, or ask him which): no «call again» over it
+            "detail": f"`{action}` on `{widget_id}`: {detail}"
+                      f"{'' if error == DAY_MISMATCH else ' — call again with what it declares'}. Nothing was done."}
 
 
 def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:
