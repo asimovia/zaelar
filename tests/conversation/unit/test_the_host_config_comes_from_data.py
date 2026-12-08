@@ -27,8 +27,7 @@ def test_the_genesis_config_is_the_designed_one_and_passes():
     cfg, problems = host_config.build()
     assert problems == []
     designed = Config()
-    for knob in ("complete_grace_ms", "terminal_grace_ms", "nonterminal_start_ms", "nonterminal_grace_ms",
-                 "incomplete_grace_ms"):
+    for knob in ("complete_grace_ms", "nonterminal_start_ms", "incomplete_grace_ms"):
         assert getattr(cfg, knob) == getattr(designed, knob), knob
     assert cfg.cross_channel_hold_ms == int(typed.CAP_S * 1000)
     assert genome.check(genome.genesis()) == []
@@ -51,9 +50,9 @@ def test_a_value_out_of_its_bounds_or_undeclared_is_refused():
 
 def test_a_set_out_of_order_is_refused():
     g = _genesis()
-    g["conversation"]["thresholds"]["terminal_grace_ms"] = 5500
+    g["conversation"]["thresholds"]["complete_grace_ms"] = 7000
     _cfg, problems = host_config.build(g)
-    assert problems == ["terminal_grace_ms > nonterminal_grace_ms"]
+    assert problems == ["complete_grace_ms > incomplete_grace_ms"]
 
 
 def test_his_rule_changes_the_reply_channel_with_no_restart(store, monkeypatch):

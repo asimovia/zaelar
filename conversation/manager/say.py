@@ -70,9 +70,9 @@ def _last_answer(conv: "Conversation") -> str:
 
 
 def _park(conv: "Conversation", r: "Running", batch: Batch, cmd, text: str | None, steps: int, now: int) -> bool:
-    """The order waits for its grace — the model's reading of the thought if it gave one, the marks' otherwise. True:
-    parked (`text` None: a silent close waits)."""
-    r.publish_at = _grace(conv, batch, getattr(cmd, "complete", None))
+    """The order waits for its grace: a ready reply the short one, a silent close (`text` None, read as incomplete)
+    the one that waits for his rest. True: parked."""
+    r.publish_at = _grace(conv, batch, rest=text is None)
     if r.publish_at is None or now >= r.publish_at:
         return False
     r.parked = (text, steps, batch, getattr(cmd, "reason", ""))

@@ -18,6 +18,8 @@ it; the replacement not answering the parked request; the wall exit by voice.
 """
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from conversation.config import Config
@@ -49,7 +51,7 @@ def _said(h):
 
 def _ready_then_he_speaks(store, cfg=None):
     """A reply for «w1 w2» is ready and waits its grace when his voice opens again, with words, and stays open."""
-    h = Harness(store, config=cfg)
+    h = Harness(store, config=dataclasses.replace(cfg or Config(), complete_grace_ms=3000))   # his voice opens inside it
     h.model.default = lambda ids: [reply("w9"), Done()]
     end = h.utter([(["w1", "w2"], 0)])
     h.settle(100)

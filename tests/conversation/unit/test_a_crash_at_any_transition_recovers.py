@@ -64,7 +64,7 @@ def _speak(p: Process, clock) -> None:
         clock.mono = max(clock.mono, getattr(sig, "t_ms", None) or getattr(sig, "processed_through_ms", 0))
         p.conv.hear(sig)
     p.pump()
-    clock.advance(p.conv.cfg.terminal_grace_ms + 100)          # the reply waits its grace, then goes out
+    clock.advance(p.conv.cfg.complete_grace_ms + 100)          # the reply waits its grace, then goes out
     p.pump()
 
 

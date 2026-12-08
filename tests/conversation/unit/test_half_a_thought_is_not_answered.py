@@ -2,18 +2,16 @@
 
 The provider says whether it closed its transcript with a sentence end (`terminal`, from the language pack's marks —
 the package only sees the boolean). After a close with NO mark he goes on most of the time: the batch is not eligible
-for `nonterminal_start_ms` and not published before `nonterminal_grace_ms`; after a close with a mark (or unknown) the
-run starts at once and does not publish before `terminal_grace_ms`. If his voice comes back within the grace on a
-device that contributed to the batch, the batch waits for it and both travel in one prompt; with several voice
-entries the latest grace rules; a text has none. A provider's eager hint decides nothing.
+for `nonterminal_start_ms`; after a close with a mark (or unknown) the run starts at once. A READY reply goes out
+`complete_grace_ms` after the close of the batch's last voice entry whatever the marks or the model read of his thought
+(INI-080 change 1); if his words come back within the grace on a device that contributed to the batch, the batch
+waits for them and both travel in one prompt; a text has no grace. A provider's eager hint decides nothing.
 
 The publication hold looks at EVERY device that contributed an entry (P3 seed 60): he resumes on the device that is
 not the last entry's, and nothing is said; a device that contributed nothing does not hold.
 
-The model may say, with its order, whether the thought is answerable (`complete`, §1.6 quater): an answerable one is
-published not before `complete_grace_ms` from the last voice close, one with something missing not before
-`incomplete_grace_ms` — and a `no_reply` read as incomplete closes silent only then. No field, or one that is not a
-boolean, leaves the marks' graces; on a text the field changes nothing.
+The model may say, with a `no_reply`, that something is missing (`complete: false`, §1.6 quater): that silent close
+waits `incomplete_grace_ms` for his rest and closes silent only then. A reply is never held by the field.
 
 A voice never stops anything by itself: what he says while a run is in course is an entry that substitutes it, and the
 model decides. A voice that cut our line and ended with no word resumes that line once, from the last word heard —
@@ -47,7 +45,7 @@ def _started(h: Harness) -> list[int]:
     return [p["t_ms"] for k, lab, p in h.tel.events if k == "conv_run" and lab == "started"]
 
 
-@pytest.mark.parametrize("back_ms", [500, 1700, 3400])
+@pytest.mark.parametrize("back_ms", [500, 900])
 def test_after_a_close_with_no_mark_he_goes_on_and_nothing_is_said(store, back_ms):
     h = Harness(store, grace=True)
     closed = h.utter([(["w1", "w2"], 0)], terminal=False)
@@ -62,38 +60,39 @@ def test_after_a_close_with_no_mark_he_goes_on_and_nothing_is_said(store, back_m
     assert _say_times(h)[0] >= closed + back_ms
 
 
-def test_after_a_close_with_no_mark_and_back_at_six_seconds_the_answer_went_at_five(store):
+def test_after_a_close_with_no_mark_and_back_at_three_seconds_the_answer_went_at_its_start(store):
     h = Harness(store, grace=True)
     closed = h.utter([(["w1"], 0)], terminal=False)
-    _run_clock(h, closed + 6000)
-    assert _say_times(h) and abs(_say_times(h)[0] - (closed + h.conv.cfg.nonterminal_grace_ms)) <= 100
-    h.utter([(["w2"], 0)], terminal=True, at=closed + 6000)
+    _run_clock(h, closed + 3000)
+    start = h.conv.cfg.nonterminal_start_ms                                # the mark decides the start, never the wait
+    assert _say_times(h) and abs(_say_times(h)[0] - (closed + start)) <= 100
+    h.utter([(["w2"], 0)], terminal=True, at=closed + 3000)
     _run_clock(h, h.clock.mono + 4000)
     assert len(h.mouth.orders) == 2 and "«w2»" in h.model.calls[-1].prompt.input
 
 
-@pytest.mark.parametrize("terminal,grace", [(False, "nonterminal_grace_ms"), (True, "terminal_grace_ms"),
-                                            (None, "terminal_grace_ms")])
-def test_with_nobody_going_on_the_answer_goes_at_its_grace_once(store, terminal, grace):
+@pytest.mark.parametrize("terminal", [False, True, None])
+def test_with_nobody_going_on_the_answer_goes_at_its_grace_once(store, terminal):
     h = Harness(store, grace=True)
     closed = h.utter([(["w1"], 0)], terminal=terminal)
     _run_clock(h, closed + 9000)
     said = _say_times(h)
-    assert len(said) == 1 and abs(said[0] - (closed + getattr(h.conv.cfg, grace))) <= 100
+    when = max(h.conv.cfg.complete_grace_ms, h.conv.cfg.nonterminal_start_ms if terminal is False else 0)
+    assert len(said) == 1 and abs(said[0] - (closed + when)) <= 100
 
 
 def test_with_a_zero_grace_the_answer_goes_at_once(store):
-    h = Harness(store, config=Config(terminal_grace_ms=0), grace=True)
+    h = Harness(store, config=Config(complete_grace_ms=0), grace=True)
     closed = h.utter([(["w1"], 0)], terminal=True)
     assert _say_times(h) and _say_times(h)[0] - closed <= 50
 
 
-def test_after_a_close_with_a_mark_and_back_at_two_and_a_half_seconds_nothing_is_said(store):
+def test_after_a_close_with_a_mark_and_back_within_the_grace_nothing_is_said(store):
     h = Harness(store, grace=True)
     closed = h.utter([(["w1"], 0)], terminal=True)
     assert _started(h) and _started(h)[0] - closed <= 50                # it starts at once
-    _run_clock(h, closed + 2500)
-    h.utter([(["w2"], 0)], terminal=True, at=closed + 2500)
+    _run_clock(h, closed + 700)
+    h.utter([(["w2"], 0)], terminal=True, at=closed + 700)
     _run_clock(h, h.clock.mono + 4000)
     assert len(h.mouth.orders) == 1 and "«w1»" in h.model.calls[-1].prompt.input
     assert "«w2»" in h.model.calls[-1].prompt.input
@@ -247,15 +246,15 @@ def test_a_line_we_stopped_is_never_resumed(store):
     assert REST not in [o.text for o in h.mouth.orders]
 
 
-def test_with_two_voice_entries_the_latest_grace_rules(store):
-    """A piece with no mark (5 s) then one with a mark half a second later (3 s): the batch publishes at the later of
-    the two — the first one's 5 s — never at the second's 3 s."""
+def test_with_two_voice_entries_the_latest_close_rules(store):
+    """A piece with no mark then one with a mark half a second later: the batch publishes `complete_grace_ms` after
+    the LAST close, never after the first."""
     h = Harness(store, grace=True)
     first = h.utter([(["w1"], 0)], terminal=False)
     h.utter([(["w2"], 0)], terminal=True, at=first + 500)
     _run_clock(h, first + 9000)
     said = _say_times(h)
-    assert len(said) == 1 and said[0] >= first + h.conv.cfg.nonterminal_grace_ms
+    assert len(said) == 1 and said[0] >= first + 500 + h.conv.cfg.complete_grace_ms
     assert "«w1»" in h.model.calls[-1].prompt.input and "«w2»" in h.model.calls[-1].prompt.input
 
 
@@ -309,7 +308,7 @@ def test_a_text_during_the_grace_supersedes_the_reply_waiting_for_it(store):
 
 
 def test_the_liveness_ends_a_reply_still_waiting_and_it_is_never_said(store):
-    h = Harness(store, config=Config(terminal_grace_ms=8000, liveness_ms=5000))
+    h = Harness(store, config=Config(complete_grace_ms=8000, liveness_ms=5000))
     closed = h.utter([(["w1"], 0)], terminal=True)
     assert _parked(h)
     h.at(closed + 5500)
@@ -323,9 +322,9 @@ def test_a_line_owed_waits_while_a_reply_waits_for_its_grace(store):
     h = Harness(store)
     closed = h.utter([(["w1"], 0)], terminal=True)
     h.owed.add("n1", "w5")
-    _run_clock(h, closed + 2000)
+    _run_clock(h, closed + 500)
     assert not h.mouth.orders                                             # neither the reply nor the line owed yet
-    _run_clock(h, closed + 6000)
+    _run_clock(h, closed + 4000)
     assert [o.text for o in h.mouth.orders] == ["ok iv_000001", "w5"]
 
 
@@ -351,30 +350,21 @@ def _reads(h: Harness, **field) -> None:
     h.model.default = lambda ids: [reply("ok " + "+".join(ids), **field), Done()]
 
 
-@pytest.mark.parametrize("terminal", [True, False])
-def test_read_as_complete_it_goes_out_at_its_short_grace(store, terminal):
+@pytest.mark.parametrize("complete", [True, False, None, "yes", 1])
+def test_a_reply_goes_out_at_its_short_grace_whatever_the_model_read_of_the_thought(store, complete):
+    """INI-080 change 1: the field never decides when a reply speaks. Disarm: the old branch (`incomplete_grace_ms` for
+    a reply read as incomplete) → the reply waits 6 s → red."""
     h = Harness(store, grace=True)
-    _reads(h, complete=True)
-    closed = h.utter([(["w1"], 0)], terminal=terminal)
-    _run_clock(h, closed + 9000)
-    start = h.conv.cfg.nonterminal_start_ms if terminal is False else 0       # the mark still decides the start
-    said = _say_times(h)
-    assert len(said) == 1 and closed + h.conv.cfg.complete_grace_ms <= said[0] <= closed + max(
-        h.conv.cfg.complete_grace_ms, start) + 100, said
-
-
-def test_read_as_incomplete_with_nobody_going_on_it_goes_once_at_its_grace(store):
-    h = Harness(store, grace=True)
-    _reads(h, complete=False)
+    _reads(h, **({} if complete is None else {"complete": complete}))
     closed = h.utter([(["w1"], 0)], terminal=True)
-    _run_clock(h, closed + 12_000)
+    _run_clock(h, closed + 9000)
     said = _say_times(h)
-    assert len(said) == 1 and abs(said[0] - (closed + h.conv.cfg.incomplete_grace_ms)) <= 100, said
+    assert len(said) == 1 and abs(said[0] - (closed + h.conv.cfg.complete_grace_ms)) <= 100, said
 
 
-def test_read_as_incomplete_and_back_at_four_seconds_nothing_is_said_and_both_travel(store):
+def test_a_no_reply_read_as_incomplete_and_back_at_four_seconds_nothing_is_said_and_both_travel(store):
     h = Harness(store, grace=True)
-    _reads(h, complete=False)
+    _silent_incomplete(h)
     closed = h.utter([(["w1"], 0)], terminal=True)
     _run_clock(h, closed + 4000)
     assert not h.mouth.orders
@@ -383,16 +373,6 @@ def test_read_as_incomplete_and_back_at_four_seconds_nothing_is_said_and_both_tr
     _run_clock(h, h.clock.mono + 4000)
     assert len(h.mouth.orders) == 1
     assert "«w1»" in h.model.calls[-1].prompt.input and "«w2»" in h.model.calls[-1].prompt.input
-
-
-@pytest.mark.parametrize("field", [{}, {"complete": "yes"}, {"complete": 1}, {"complete": None}])
-def test_no_field_or_one_that_is_not_a_boolean_leaves_the_marks_graces(store, field):
-    h = Harness(store, grace=True)
-    _reads(h, **field)
-    closed = h.utter([(["w1"], 0)], terminal=True)
-    _run_clock(h, closed + 9000)
-    said = _say_times(h)
-    assert len(said) == 1 and abs(said[0] - (closed + h.conv.cfg.terminal_grace_ms)) <= 100, said
 
 
 @pytest.mark.parametrize("complete", [True, False])
@@ -440,9 +420,11 @@ def test_a_long_thought_in_pieces_is_answered_once_and_never_stalls(store):
     """Ten pieces with no mark, 4 s apart, read as incomplete: 40 s in all, past the liveness. The budget of a request
     counts from the close of the last piece of his that travels with it, so waiting for him is never stalling."""
     h = Harness(store, grace=True)
-    _reads(h, complete=False)
+    _silent_incomplete(h)
     t = 10
     for i in range(10):
+        if i == 9:
+            _reads(h, complete=True)                                      # the last piece: it has what it needs
         t = h.utter([([f"w{i}a", f"w{i}b"], 0)], terminal=False, at=t) + 4000
         _run_clock(h, t)
     _run_clock(h, h.clock.mono + 12_000)
@@ -454,7 +436,7 @@ def test_a_long_thought_in_pieces_is_answered_once_and_never_stalls(store):
 def test_when_he_stops_the_budget_runs_from_his_last_piece(store):
     """A budget shorter than the grace, to see it fire: it runs from his last piece, never from the first one's close."""
     h = Harness(store, config=Config(liveness_ms=5000), grace=True)
-    _reads(h, complete=False)                                          # the reply waits 6 s: the budget comes first
+    _silent_incomplete(h)                                              # the close waits 6 s: the budget comes first
     t = 10
     for i in range(3):
         t = h.utter([([f"w{i}"], 0)], terminal=False, at=t) + 3000
@@ -475,7 +457,7 @@ def test_a_silent_close_waiting_for_its_grace_looks_for_his_voice_as_a_reply_doe
            else reply("w5", complete=False))
     h.model.default = lambda ids: [cmd, Done()]
     closed = h.utter([(["w1"], 0)], terminal=True)
-    _run_clock(h, closed + 3000)
+    _run_clock(h, closed + (3000 if order == "no_reply" else 300))     # inside the grace of each
     t0 = h.clock.mono + 10
     h.conv.ear.feed(S.VadEdge("d1", "rise", t0))                      # straight into the ear: no onset
     for i in range(1, 8):
@@ -489,6 +471,5 @@ def test_a_silent_close_waiting_for_its_grace_looks_for_his_voice_as_a_reply_doe
 
 def test_the_graces_bound_each_other_in_one_order():
     assert Config().misordered() == []
-    assert Config(complete_grace_ms=4000).misordered() == ["complete_grace_ms > terminal_grace_ms"]
+    assert Config(complete_grace_ms=7000).misordered() == ["complete_grace_ms > incomplete_grace_ms"]
     assert Config(incomplete_grace_ms=9000).misordered() == ["incomplete_grace_ms > resume_hold_max_ms"]
-    assert Config(terminal_grace_ms=5500).misordered() == ["terminal_grace_ms > nonterminal_grace_ms"]

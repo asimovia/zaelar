@@ -110,7 +110,9 @@ def test_a_run_that_already_acted_is_not_held(store):
                                    [_go_on(h, [], once=once), reply("w9"), Done()]]
     h.utter([(["w1", "w2"], 0)])
     h.settle()
-    assert not _held_for_voice(h) and len(h.mouth.orders) == 1
+    h.at(h.clock.mono + h.conv.cfg.close_cap_ms + 500).pump()          # the ear discards the voice that brought no word
+    assert not any(k == "conv_run" and lab == "held" and p.get("waits_for") not in ("grace", "voice_open")
+                   for k, lab, p in h.tel.events) and len(h.mouth.orders) == 1     # a reply parked for his open voice is R3
 
 
 def test_the_check_runs_again_right_before_sealing(store):

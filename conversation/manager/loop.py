@@ -50,7 +50,7 @@ class Running:
     interrupt: str | None = None          # superseded · cancelled · stalled
     actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
-    publish_at: int | None = None         # not before: the grace of its voice entries (the model's reading, or the marks')
+    publish_at: int | None = None         # not before: the grace of its voice entries (`ending._grace`)
     parked: tuple | None = None           # (text, steps, batch, reason): an order waiting for its grace (text None: silent)
     resumed_iv: str | None = None         # the resumed voice that stopped this run
     trace: str = ""                       # the root of its first request: every event of the run carries it

@@ -59,15 +59,12 @@ class Config:
     intervention_max_ms: int = 30_000
     #: half a thought is not answered (v3.1 §1.6 ter, measured on 66 sessions: after an end WITHOUT a sentence mark he
     #: goes on 93 % of the time, 86 % within 1.5 s; after one WITH a mark, 60 %): a batch with a voice entry closed with
-    #: no mark is not eligible before this from its close, and is not published before `nonterminal_grace_ms`…
+    #: no mark is not eligible before this from its close — the mark decides when the run STARTS, never when it speaks.
     nonterminal_start_ms: int = 1500
-    nonterminal_grace_ms: int = 5000
-    #: …and one closed with a mark (or unknown) runs at once but is not published before this. With several voice
-    #: entries the latest grace rules; a text has none. 0 publishes at once. The host sets all three as thresholds.
-    terminal_grace_ms: int = 3000
-    #: §1.6 quater: when the model says, with its order, whether the thought is answerable, its reading replaces the
-    #: two graces above — not before `complete_grace_ms` from the last voice close if it is, not before
-    #: `incomplete_grace_ms` if something seems missing. The mark still decides when the run starts. Thresholds.
+    #: a READY reply goes out this long after the close of the batch's last voice entry, whatever the model or the
+    #: marks read of his thought: words of his that come before it end it, and the next run answers all of it. A text
+    #: has no grace. Only a `no_reply` the model read as incomplete — waiting for his rest, not a reply — waits
+    #: `incomplete_grace_ms` before it closes silent (or says it is listening). Thresholds the host sets.
     complete_grace_ms: int = 1000
     incomplete_grace_ms: int = 6000
     #: a barge-in that ended with no word (no voice, a noise) resumes the line it cut, once, from the last word
@@ -177,12 +174,10 @@ class Config:
     cover_never_before: tuple = ()
 
     def misordered(self) -> list[str]:
-        """The graces only bound each other in this order (§1.6 quater: the model's reading never waits longer than
-        `incomplete_grace_ms` nor shorter than `complete_grace_ms`, and the hold for his voice outlasts them all):
-        complete ≤ terminal ≤ nonterminal ≤ incomplete ≤ resume_hold_max. The pairs out of order, by name — the host
-        refuses a configuration that has any."""
-        chain = ("complete_grace_ms", "terminal_grace_ms", "nonterminal_grace_ms", "incomplete_grace_ms",
-                 "resume_hold_max_ms")
+        """The graces only bound each other in this order (a ready reply never waits longer than a silent close that
+        waits for his rest, and the hold for his voice outlasts them both): complete ≤ incomplete ≤ resume_hold_max.
+        The pairs out of order, by name — the host refuses a configuration that has any."""
+        chain = ("complete_grace_ms", "incomplete_grace_ms", "resume_hold_max_ms")
         return [f"{a} > {b}" for a, b in zip(chain, chain[1:]) if getattr(self, a) > getattr(self, b)] + (
             ["timeline_low > timeline_high"] if self.timeline_low > self.timeline_high else []) + (
             ["timeline_max_turns > timeline_rows"] if self.timeline_max_turns > self.timeline_rows else [])

@@ -67,7 +67,7 @@ def audited(store_class: type) -> type:
 #: the numbers the design writes (v3.1 §1.6 bis, §1.6 ter), frozen here: the properties judge against THESE, never
 #: against the configuration the case runs with — a value raised out of design must turn a property red
 SPEC = {"intervention_max_ms": 30_000, "resume_hold_max_ms": 8000, "resume_window_ms": 20_000,
-        "terminal_grace_ms": 3000, "nonterminal_grace_ms": 5000, "nonterminal_start_ms": 1500, "liveness_ms": 30_000,
+        "nonterminal_start_ms": 1500, "liveness_ms": 30_000,
         "complete_grace_ms": 1000, "incomplete_grace_ms": 6000}
 
 
@@ -470,15 +470,12 @@ def _held_voice_spoken_over(case, events, inbox_rows) -> list[str]:
     return out
 
 
-def _due(voice: list[dict], complete) -> int | None:
-    """When a batch's order may go out, from the design's numbers: the model's reading if it was a boolean (§1.6
-    quater), the marks' graces otherwise (§1.6 ter)."""
+def _due(voice: list[dict], rest: bool = False) -> int | None:
+    """When a batch's order may go out, from the design's numbers: a reply, the short grace whatever the reading; a
+    silent close read as incomplete (`rest`), the grace that waits for his rest."""
     if not voice:
         return None
-    if isinstance(complete, bool):
-        return max(e["sealed_ms"] for e in voice) + SPEC["complete_grace_ms" if complete else "incomplete_grace_ms"]
-    return max(e["sealed_ms"] + SPEC["nonterminal_grace_ms" if e["body"].get("terminal") is False
-                                     else "terminal_grace_ms"] for e in voice)
+    return max(e["sealed_ms"] for e in voice) + SPEC["incomplete_grace_ms" if rest else "complete_grace_ms"]
 
 
 def _graces(case, inbox_rows) -> list[str]:
@@ -508,7 +505,7 @@ def _graces(case, inbox_rows) -> list[str]:
         elif k == "conv_run" and lab == "command" and p.get("command") in ("reply", "no_reply"):
             reading[r["run"]] = p.get("complete")
         elif k == "conv_close" and lab == "silent" and reading.get(r.get("run")) is False and r.get("run") in batch:
-            due = _due([e for e in batch[r["run"]] if e["kind"] == "user.utterance"], False)
+            due = _due([e for e in batch[r["run"]] if e["kind"] == "user.utterance"], rest=True)
             if due is not None and t < due and p.get("reason") == "p3":          # the model's own no_reply
                 out.append(f"grace: {r['run']} closed silent at {t}, before its grace at {due}")
         elif k == "conv_run" and lab == "held" and p.get("waits_for") == "grace":
@@ -529,7 +526,7 @@ def _graces(case, inbox_rows) -> list[str]:
 
                 if lines[run] > 1:
                     out.append(f"grace: {run} said {lines[run]} lines")
-                due = _due([e for e in batch[run] if e["kind"] == "user.utterance"], reading.get(run))
+                due = _due([e for e in batch[run] if e["kind"] == "user.utterance"])
                 if due is not None and t < due:
                     out.append(f"grace: {run} said at {t}, before its grace at {due}")
                 if run in stopped and t >= stopped[run]:
