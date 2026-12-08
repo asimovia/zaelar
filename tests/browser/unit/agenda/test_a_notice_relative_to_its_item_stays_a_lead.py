@@ -66,7 +66,7 @@ def test_an_all_day_item_takes_it_too():
 
 # the hour goes only with whole days: with minutes or hours it could ring AFTER its item (`30 20:00` on a 10:00 item,
 # `1h 22:00` on a 21:00 one), so it is no lead (Advisor R1 on #665)
-@pytest.mark.parametrize("raw", ["1d 25:00", "1d 8pm", "1d evening", "30 20:00", "1h 22:00", "90m 09:00", "1.5d 20:00"])
+@pytest.mark.parametrize("raw", ["1d 25:00", "1d 8pm", "1d evening", "30 20:00", "1h 22:00", "90m 09:00", "1.5d 20:00", "0d 20:00"])
 def test_a_lead_with_a_hour_out_of_its_form_is_refused(raw):
     got = _call("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 12:00", "remind": raw})
     assert got.get("error") == contract.DAY_FORM and "message" not in got, got

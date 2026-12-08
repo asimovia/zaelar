@@ -77,7 +77,7 @@ def lead_at(value) -> tuple[int, str] | None:
         return None
     lead, _, hour = str(value).strip().partition(" ")
     minutes = lead_minutes(lead)
-    days = lead.lower().endswith("d") and lead[:-1].isdigit()
+    days = lead.lower().endswith("d") and lead[:-1].isdigit() and int(lead[:-1]) > 0   # `0d HH:MM` is `HH:MM`
     if minutes is None or (hour.strip() and not (days and _hour(hour.strip()))):
         return None
     return minutes, hour.strip().zfill(5) if hour.strip() else ""
@@ -206,12 +206,19 @@ NOTICE_FORM = ("a notice is as he said it: relative to its item, a lead (`30`, `
                "before at 20:00); an hour on its day, `HH:MM`; a day he NAMED, a day field")
 
 
+def mark(key, types: dict | None) -> str:
+    """`(day)` / `(notice)` for a key its act types so, else "": the one mark, beside the key (`key_line`) or before
+    its prose (the worker's card)."""
+    kind = (types if isinstance(types, dict) else {}).get(key)
+    return f"({kind})" if kind in (DAY, NOTICE) else ""
+
+
 def key_line(keys, types: dict | None) -> tuple[str, bool]:
     """`(title·date (day)·remind (notice), has a notice)`: the keys an act offers, each typed `day` or `notice` marked
     with its type so the form maps to the key — the one renderer of a key line (INI-083, the typed key line). The
     mark is beside the key, never part of it: the key the model writes stays the declared one."""
     types = types if isinstance(types, dict) else {}
-    marked = [f"{k} ({types[k]})" if types.get(k) in (DAY, NOTICE) else str(k) for k in keys]
+    marked = [f"{k} {m}".rstrip() for k in keys for m in [mark(k, types)]]
     return "·".join(marked), any(types.get(k) == NOTICE for k in keys)     # a type may be a list of values
 
 

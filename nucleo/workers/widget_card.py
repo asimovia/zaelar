@@ -31,8 +31,7 @@ def card(wid: str) -> dict:
             notice |= field_types.key_line(pay, types)[1]
             # each key typed day/notice: its type beside its prose, so the form maps to the key (the key unchanged)
             acts[name] = {"desc": str(spec.get("desc") or ""), "fields": {
-                k: (f"({types[k]}) {v}" if types.get(k) in (field_types.DAY, field_types.NOTICE) else v)
-                for k, v in pay.items()},
+                k: (f"{m} {v}" if (m := field_types.mark(k, types)) else v) for k, v in pay.items()},
                           **({"hint": str(spec["hint"])} if spec.get("hint") else {}),
                           **({"done_when": spec["done_when"]} if spec.get("done_when") else {}),
                           **({"asks_first": True} if spec.get("confirm") else {}),
