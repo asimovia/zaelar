@@ -2682,3 +2682,6 @@ _raise("widgets", 22)   # measured (+3 R1: his held tap keeps what the funnel to
 # INI-083 (after #658): a notice is an instant or a lead before the item (`field_types.NOTICE`, `lead_minutes`), checked at
 # the model's door like a day, or an hour on the item's day; the agenda's `asked_instant` reads the lead and no longer falls back to the item's hour.
 _raise("widgets", 24)   # measured (−8 after #659: a dated notice has one reader, `coded_day`; the hour form `HH:MM` on the item's day; the day-before word table and the phrase reading out of `asked_instant`)
+# INI-083 (Advisor 40ba7a92): MEASUREMENT switch `ZAELAR_DAY_REFUSAL=week` — the week around the date in DAYS' form in
+# the uncoded-date refusal and the day_mismatch help (`field_types._week`); the losing variant goes before merge.
+_raise("widgets", 10)   # measured

@@ -177,7 +177,7 @@ def _weekday_of(iso: str) -> str:
 
 #: How a day field is written, said ONCE where every model that fills one reads its days (`days`): the form travels
 #: with the list, so the first dated call already carries it (INI-083 #651, the Advisor's option C).
-DAY_FORM = "a day field is `<code> YYYY-MM-DD[ HH:MM]` from this list, never computed"
+DAY_FORM = "a day field is `<code> YYYY-MM-DD[ HH:MM]`: code = the weekday HE said, else both from this list, never computed"
 
 
 def days(now: float, ahead: int = 7) -> str:
@@ -258,14 +258,27 @@ def coerce(wid: str, action: str, payload):
 _today = lambda: __import__("datetime").date.today().isoformat()   # the date a code's next day is counted from
 
 
+#: MEASUREMENT SWITCH (INI-083, Advisor 40ba7a92): `ZAELAR_DAY_REFUSAL=week` adds the week around the date, in DAYS'
+#: form, to the refusal of an uncoded date and to the `day_mismatch` help; unset = form + rule only. The Tester
+#: measures both on the same cells; the losing variant and this switch are removed before merge.
+def _week(date: str) -> str:
+    """`; the week around it: thu 2027-01-14; fri 2027-01-15; …` (three days each side) under the switch, else ""."""
+    import datetime as _dt
+    import os
+    d = _date(date) if os.environ.get("ZAELAR_DAY_REFUSAL") == "week" else None
+    rows = (d + _dt.timedelta(days=i) for i in range(-3, 4)) if d else ()
+    return "; the week around it: " + "; ".join(f"{WEEKDAYS[x.weekday()]} {x.isoformat()}" for x in rows) if d else ""
+
+
 def _day_help(code: str, date: str) -> str:
     """What to change in a day field that is wrong, with the data to change it right: the real weekday of the date and
-    the dates of the code (today's if it is today, and the next) — and which of the two his words govern."""
+    the dates of the code (today's if it is today, and the next) — and the rule: the half he did not say is the one to
+    correct; when he said both, they disagree and he is asked which."""
     real = _weekday_of(date)
     this, nxt = code_dates(code, _today()) if code in WEEKDAYS else ("", "")
     dates = (f"{code} is " + (f"{this} (today) or " if this else "") + f"{nxt}; ") if nxt else ""
-    return (f"{dates}{date} is {real or 'no day'} — if he named a weekday, change the date; if he said a date, change "
-            f"the code. Call again with `<code> YYYY-MM-DD` from DAYS; say nothing to him about it")
+    return (f"{dates}{date} is {real or 'no day'} — correct the half he did NOT say; if he said both, ask him which"
+            f"{_week(date)}. This refusal is not his to hear")
 
 
 def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None:
@@ -283,19 +296,16 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     if not off:
         return None
     field, val = off
-    date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
-    hour = val.strip()[10:].strip(" T") if date else ""
-    at = f"{date} {hour}" if _hour(hour) else date
-    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {at}` if that is the "
-           f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
-        "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
-    if declared(wid, act).get(field) == NOTICE:     # its other forms first: most notices need no date
-        fix = f"a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
-              f"instant `<code> YYYY-MM-DD[ HH:MM]` — {fix}"
-    from .contract import DAY_FORM
-    return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
-            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
-                      f"about it. Nothing was done."}
+    # the FORM and its rule only — no fact, no value: the code is the second source of the check only when it is the
+    # weekday he said; a refusal that resolves it turns the check into a copy (the fact comes by `day_mismatch`, once
+    # the model has committed to both halves)
+    notice = "a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
+             "instant; " if declared(wid, act).get(field) == NOTICE else ""     # most notices need no date
+    from .contract import DAY_FORM as _REFUSED
+    week = _week((val.split() or [""])[0].split("T")[0])
+    return {"ok": False, "error": _REFUSED, "field": field, "widget": wid, "action": act,
+            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» has no weekday code — {notice}{DAY_FORM}{week}. "
+                      f"This refusal is not his to hear. Nothing was done."}
 
 
 #: an act's keys that only its card's own SCREEN writes (`"screen_only": ["box_key", …]` beside `payload`): never in

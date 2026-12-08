@@ -41,9 +41,13 @@ def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, 
         == contract.DAY_FORM, "refused before anyone is asked"
 
 
-def test_a_bare_date_is_answered_with_its_real_weekday(ag):
+def test_a_bare_date_is_answered_with_the_form_and_its_rule_never_a_fact_or_a_value(ag):
+    """Node 4.766: the code is the check's second source only when it is the weekday HE said. A refusal that resolves
+    it («2026-12-06 is sun: write `sun 2026-12-06`») turns the check into a copy — measured: «Thursday January 15», a
+    Friday, stored as `fri` on every run. The fact comes only by `day_mismatch`, once both halves are committed."""
     got = field_types.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
-    assert "2026-12-06 is sun" in got["detail"] and "`sun 2026-12-06`" in got["detail"], got
+    assert field_types.DAY_FORM in got["detail"] and "the weekday HE said" in got["detail"], got
+    assert "sun" not in got["detail"], ("a fact or a value to copy", got["detail"])
 
 
 def test_through_the_brains_door_nothing_is_stored(ag):
@@ -78,7 +82,7 @@ def test_a_coded_day_that_disagrees_says_the_real_weekday_the_codes_dates_and_wh
     assert got and got["error"] == contract.DAY_MISMATCH, got
     d = got["detail"]
     assert f"{date} is {real}" in d and dates in d, d
-    assert "if he named a weekday, change the date; if he said a date, change the code" in d, d
+    assert "correct the half he did NOT say; if he said both, ask him which" in d, d     # node 4.766
 
 
 def test_the_days_list_and_its_form_reach_the_manager_and_the_worker_once():
