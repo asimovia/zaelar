@@ -16,6 +16,7 @@ live on the agent side (`config/settings.AGENT_KEYS`), so a reset that starts th
 from __future__ import annotations
 
 import threading
+import time
 
 from loguru import logger
 
@@ -29,6 +30,8 @@ TOLD = "intro_told"
 _lock = threading.Lock()
 #: how many unsettled declarations are kept
 KEEP = 32
+#: how long an unsettled opener keeps the next reply from saying it again (a reply composed before the first sounds)
+INFLIGHT_S = 60.0
 _declared: dict = {}                 # run id → the points its reply told and its text, until what sounded settles it
 _flat = lambda t: " ".join(str(t or "").split())
 
@@ -75,8 +78,9 @@ def _left(told) -> list[dict]:
     return [p for p in points() if p["id"] not in set(told) and not (p.get("unless") and _known(str(p["unless"])))]
 
 
-def opener(name: str) -> str:
-    """The fixed opener in the active language with `name` in it, while nothing was presented yet ('' after)."""
+def opener(name: str, code: str | None = None) -> str:
+    """The fixed opener with `name` in it, while nothing was presented yet ('' after): in `code` (the reply's language)
+    when given, else the active language."""
     try:
         from config import settings
         if settings.get(FLAG):
@@ -85,7 +89,7 @@ def opener(name: str) -> str:
         logger.debug(f"presentation: settings unreadable ({e!r})")
         return ""
     from i18n import langs as _lg
-    tpl = str(_lg.words("introduction.opener", default="") or "")
+    tpl = str(_lg.words("introduction.opener", code, default="") or "")
     return tpl.replace("{name}", name) if tpl else ""
 
 
@@ -113,22 +117,47 @@ def block(frame: dict, name: str) -> str:
     return "\n".join(lines + [f"- {p['id']}: {p['tell']}" for p in left])
 
 
+def _place(body: str, said: str, start: int, taken: list) -> tuple | None:
+    """Where `said` sits in `body` after `start` without touching a span already taken (None when nowhere)."""
+    i = body.find(said, start)
+    while i != -1:
+        j = i + len(said)
+        if all(j <= a or i >= b for a, b in taken):
+            return i, j
+        i = body.find(said, i + 1)
+    return None
+
+
+def _opener_in_flight(run_id: str) -> bool:
+    """Another run composed the opener and has not sounded yet (within `INFLIGHT_S`)."""
+    now = time.monotonic()
+    return any(r != run_id and d["opener"] and now - d["at"] < INFLIGHT_S for r, d in _declared.items())
+
+
 def present(run_id: str, args: dict, name: str) -> dict:
     """The model's `reply` with the presentation done by the engine: the opener goes in front of its text (while owed),
     and what it declared in `told` — `[{id, said}]` — is kept under the run's id until what sounded settles it. Only a
     point offered this turn is kept (the offer is at most `cap()` points); its passage counts only if it sounded."""
+    with _lock:
+        _declared.pop(run_id, None)                  # a declaration of this run left by an earlier compose is stale
     text = str(args.get("text") or "")
     if not (text.strip() and run_id and window()):
         return args
-    first = opener(name)
+    with _lock:
+        first = "" if _opener_in_flight(run_id) else opener(name, str(args.get("lang") or "") or None)
     full = f"{first} {text}".strip() if first else text
-    offered, kept = {p["id"] for p in window()}, {}
+    body, start = _flat(full), len(_flat(first))
+    offered, kept, taken = {p["id"] for p in window()}, {}, []
     for t in args.get("told") or ():
         said, pid = _flat(t.get("said")) if isinstance(t, dict) else "", t.get("id") if isinstance(t, dict) else None
-        if pid in offered and said and pid not in kept:     # the passage is checked where it matters: it SOUNDED
+        if pid not in offered or not said or pid in kept:
+            continue
+        span = _place(body, said, start, taken)        # disjoint from the others and outside the opener
+        if span:
             kept[pid] = said
+            taken.append(span)
     with _lock:
-        _declared[run_id] = {"told": kept, "opener": _flat(first)}
+        _declared[run_id] = {"told": kept, "opener": _flat(first), "at": time.monotonic()}
         while len(_declared) > KEEP:                 # a run that never sounded (cut, dropped) leaves nothing behind
             _declared.pop(next(iter(_declared)))
     return {**args, "text": full}

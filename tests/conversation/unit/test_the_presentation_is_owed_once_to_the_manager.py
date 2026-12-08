@@ -36,6 +36,7 @@ def install(monkeypatch):
     monkeypatch.setattr(record, "_ingest", lambda said, channel, ref="": None)
     monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
     store["_him"], store["_genome"] = him, genome
+    monkeypatch.setattr(presentation, "_declared", {})          # no run of an earlier test is still «in flight»
     return store
 
 
@@ -211,3 +212,44 @@ def test_a_genome_with_no_points_offers_no_told_field(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(model)
+
+
+def test_a_passage_must_be_apart_from_the_others_and_outside_the_opener(install):
+    """R1: one short word cannot count every point, nor can a passage that sits in the opener."""
+    args = _model_says("Sure thing, then more.", told=[("w_who", "Sure"), ("w_offer", "Sure")])
+    assert presentation._declared["r"]["told"] == {"w_who": "Sure"}      # the twin passage is out
+    _sounds(args)
+    assert install["intro_told"] == ["w_who"]
+
+
+def test_the_openers_own_words_are_not_a_point(install):
+    _model_says("Sure thing.", told=[("w_who", "W_Zed")], run="o")
+    assert presentation._declared["o"]["told"] == {}
+
+
+def test_the_same_words_twice_in_the_reply_count_two_points_apart(install):
+    args = _model_says("Yes. Yes.", told=[("w_who", "Yes."), ("w_offer", "Yes.")])
+    assert presentation._declared["r"]["told"] == {"w_who": "Yes.", "w_offer": "Yes."}
+    assert args["text"].startswith(OPENER)
+
+
+def test_the_opener_is_in_the_language_of_the_reply(install, monkeypatch):
+    from i18n import langs
+    seen = []
+    monkeypatch.setattr(langs, "words", lambda key, code=None, default=None: seen.append(code) or "{name}.")
+    presentation.present("r", {"text": "hola", "lang": "es"}, "W_Zed")
+    assert seen == ["es"]
+
+
+def test_a_stale_declaration_of_a_run_is_cleared_when_it_is_composed_again(install):
+    _model_says("one", told=[("w_who", "one")])
+    presentation.present("r", {"text": "   "}, "W_Zed")                  # early exit: nothing to carry
+    assert "r" not in presentation._declared
+
+
+def test_a_second_reply_composed_before_the_first_sounds_does_not_greet_again(install, monkeypatch):
+    first = _model_says("one", run="a")
+    second = _model_says("two", run="b")
+    assert first["text"].startswith(OPENER) and OPENER not in second["text"]
+    monkeypatch.setattr(presentation, "INFLIGHT_S", 0.0)                 # the first never sounded and expired
+    assert _model_says("three", run="c")["text"].startswith(OPENER)
