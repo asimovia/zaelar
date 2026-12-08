@@ -37,6 +37,7 @@ def test_there_are_typed_fields_to_read():
 
 @pytest.mark.parametrize("value", _DATED)
 def test_a_dated_refusal_states_the_weekday_and_hands_back_nothing_to_copy(value):
+    checked = 0
     for wid, act, field in _typed_fields():
         got = field_types.model_form(wid, act, {field: value})
         if not got:
@@ -46,10 +47,15 @@ def test_a_dated_refusal_states_the_weekday_and_hands_back_nothing_to_copy(value
         assert f"{date} is a `{code}`" in got["detail"], (wid, act, field, got["detail"])
         assert f"{code} {date}" not in got["detail"], ("a value to copy", wid, act, field, got["detail"])
         assert "<code> YYYY-MM-DD" in got["detail"], "the form is named"
+        checked += 1
+    assert checked >= 4, f"only {checked} refusals were read: the other rules decide first, this test reads nothing"
 
 
 def test_words_are_refused_with_the_form_and_no_day():
+    checked = 0
     for wid, act, field in _typed_fields():
         got = field_types.model_form(wid, act, {field: "el jueves"})
         if got:
             assert "is not a day" in got["detail"] and "<code> YYYY-MM-DD" in got["detail"], got["detail"]
+            checked += 1
+    assert checked >= 4, f"only {checked} refusals were read"
