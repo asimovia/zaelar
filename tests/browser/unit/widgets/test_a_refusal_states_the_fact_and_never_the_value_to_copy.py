@@ -48,7 +48,8 @@ def test_a_dated_refusal_states_the_weekday_and_hands_back_nothing_to_copy(value
         assert f"{code} {date}" not in got["detail"], ("a value to copy", wid, act, field, got["detail"])
         assert "<code> YYYY-MM-DD" in got["detail"], "the form is named"
         checked += 1
-    assert checked >= 4, f"only {checked} refusals were read: the other rules decide first, this test reads nothing"
+    fields = _typed_fields()
+    assert fields and checked == len(fields), f"{checked} of {len(fields)} typed fields were read: one was skipped"
 
 
 def test_words_are_refused_with_the_form_and_no_day():
@@ -58,4 +59,5 @@ def test_words_are_refused_with_the_form_and_no_day():
         if got:
             assert "is not a day" in got["detail"] and "<code> YYYY-MM-DD" in got["detail"], got["detail"]
             checked += 1
-    assert checked >= 4, f"only {checked} refusals were read"
+    fields = _typed_fields()
+    assert fields and checked == len(fields), f"{checked} of {len(fields)} typed fields were read: one was skipped"
