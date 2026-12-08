@@ -93,24 +93,26 @@ ASK_KEYS = ("remind", "reminder", "remindAt", "remind_at", "remindOn", "notice",
 def asked_instant(raw, date: str, start: str) -> str:
     """The instant («YYYY-MM-DD HH:MM») of the notice he asked for, "" when the value names none.
 
-    The three forms of a `notice` field (`field_types`): a DAY (with its hour, or bare: the item's own hour, 09:00 for
-    an all-day item), an HOUR `HH:MM` on the item's own day, or a LEAD (`30`, `1h`, `1d`) that long before the item's
-    hour. A value in none of them is no instant: "" — never the item's own hour (`remind: "60"` rang when the
-    appointment began), and no words are read («the day before» is the lead `1d`)."""
-    import re
-    import time as _t
-    from widgets import field_types
-    at = start if field_types._hour(start) else "09:00"
-    if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(date)[:10]):
-        return ""                                  # an item with no readable day has no notice of its own
-    if (lead := field_types.lead_minutes(raw)) is not None:
-        when = _t.mktime(_t.strptime(f"{str(date)[:10]} {at.zfill(5)}", "%Y-%m-%d %H:%M")) - lead * 60
-        return _t.strftime("%Y-%m-%d %H:%M", _t.localtime(when))
+    The forms of a `notice` field (`field_types`): a DAY (with its hour, or bare: the item's own hour, 09:00 for an
+    all-day item; the ISO `YYYY-MM-DDTHH:MM` too), an HOUR `HH:MM` on the item's own day, or a LEAD (`30`, `1h`, `1d`)
+    that long before the item's hour. A value in none of them, or a day that does not exist, is no instant: "" — never
+    the item's own hour (`remind: "60"` rang when the appointment began), never a raise, and no words are read
+    («the day before» is the lead `1d`)."""
+    import datetime as _dt
+    from widgets import field_types as ft
+    at = start if ft._hour(start) else "09:00"
+    item_day = ft._date(str(date)[:10])
+    if not item_day:
+        return ""                                  # an item with no day that exists has no notice of its own
+    if (lead := ft.lead_minutes(raw)) is not None:
+        when = _dt.datetime.combine(item_day, _dt.time.fromisoformat(at.zfill(5))) - _dt.timedelta(minutes=lead)
+        return when.strftime("%Y-%m-%d %H:%M")
     s = str(raw if isinstance(raw, str) else "").strip()
-    if field_types._hour(s):
-        return f"{str(date)[:10]} {s.zfill(5)}"
+    s = ft.iso_instant(s) or s
+    if ft._hour(s):
+        return f"{item_day} {s.zfill(5)}"
     day, _, hour = s.partition(" ")
-    if not re.match(r"^\d{4}-\d{2}-\d{2}$", day) or (hour and not field_types._hour(hour)):
+    if not ft._date(day) or (hour and not ft._hour(hour)):
         return ""
     return f"{day} {(hour or at).zfill(5)}"
 

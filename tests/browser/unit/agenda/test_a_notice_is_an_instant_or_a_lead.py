@@ -15,7 +15,8 @@ the item's hour for a value it cannot read.
 
 Varied: ES and EN items (by data, the titles), add_meeting and set_reminder, a lead in minutes and in hours, an
 instant, an hour on the item's day. Disarms seen red: the lead parse out of `asked_instant`; `notice` out of
-`uncoded_day`; the fallback to the item's start restored; the hour form out of `_in_form`.
+`uncoded_day`; the fallback to the item's start restored; the hour form out of `_in_form`; the ISO form out of
+`_in_form`; the item's day read without `_date` (an impossible day raises).
 """
 from __future__ import annotations
 
@@ -74,6 +75,26 @@ def test_an_hour_rings_on_the_items_own_day(lang):
     assert _rings() == [f"{_DAY} 08:30"]
 
 
+@pytest.mark.parametrize("lang", list(TITLES))
+def test_the_iso_instant_rings_there(lang):
+    """Measured: the model wrote `"2026-12-11T12:00"` for a notice. It is an instant by format: it rings there."""
+    got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": f"{_DAY}T08:15"})
+    assert not got.get("error") and not got.get("notice_error"), got
+    assert _rings() == [f"{_DAY} 08:15"]
+
+
+@pytest.mark.parametrize("raw", ["30", f"{_DAY}T08:15", "09:00"])
+def test_an_item_on_a_day_that_does_not_exist_has_no_notice_and_nothing_raises(raw):
+    """A day well shaped but impossible (`2026-13-45`) is no day: no instant, said as `notice_error`, never a raise."""
+    assert reminders.asked_instant(raw, "2026-13-45", "10:00") == ""
+    assert reminders.ring_as_asked({"title": TITLES["en"], "date": "2026-13-45", "startTime": "10:00"}, raw)
+
+
+def test_an_impossible_day_by_hand_is_no_instant():
+    assert reminders.asked_instant("2026-13-45 09:00", str(_DAY), "10:00") == ""
+    assert reminders.asked_instant("2026-13-45T09:00", str(_DAY), "10:00") == ""
+
+
 def test_an_instant_in_the_day_form_still_rings_there():
     _call("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": f"{_AT} 08:15"})
     assert _rings() == [f"{_DAY} 08:15"]
@@ -84,6 +105,7 @@ def test_an_instant_in_the_day_form_still_rings_there():
     ("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "sixty"}),
     ("set_reminder", {"title": TITLES["en"], "at": "soonish"}),
     ("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "25:00"}),
+    ("add_meeting", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "2026-13-45T09:00"}),
 ])
 def test_a_value_neither_form_reads_is_refused_silently_and_nothing_runs(act, payload):
     got = _call(act, payload)
