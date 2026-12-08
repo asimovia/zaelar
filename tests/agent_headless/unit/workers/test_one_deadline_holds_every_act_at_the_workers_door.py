@@ -53,7 +53,15 @@ def test_every_act_is_posted_once_with_the_one_deadline(monkeypatch, call):
     assert seen == [bridge.ACT_WAIT_S]
 
 
-_OLD_DOOR = re.compile(r"\bbridge\._post\b")
+_BRIDGE_ALIAS = re.compile(r"from nucleo\.cli import bridge as (\w+)|import nucleo\.cli\.bridge as (\w+)")
+
+
+def _old_door(src: str) -> bool:
+    """A reference to the bridge's old `_post` by any name the file gives the module: an attribute, a setattr
+    target written as a string, a dotted patch path, or a direct import."""
+    names = "|".join({"bridge"} | {a for pair in _BRIDGE_ALIAS.findall(src) for a in pair if a})
+    return bool(re.search(rf"\b(?:{names})\._post\b|setattr\(\s*(?:{names})\s*,\s*[\'\"]_post[\'\"]"
+                          r"|nucleo\.cli\.bridge\._post\b|from nucleo\.cli\.bridge import [^\n]*\b_post\b", src))
 
 
 def _old_door_callers(root: str) -> list:
@@ -64,7 +72,7 @@ def _old_door_callers(root: str) -> list:
         for f in files:
             if f.endswith(".py") and f != os.path.basename(__file__):
                 path = os.path.join(here, f)
-                if _OLD_DOOR.search(open(path, encoding="utf-8", errors="ignore").read()):
+                if _old_door(open(path, encoding="utf-8", errors="ignore").read()):
                     out.append(os.path.relpath(path, root))
     return sorted(out)
 
@@ -80,3 +88,13 @@ def test_the_scan_sees_a_caller_on_the_old_door(tmp_path):
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "caller.py").write_text("from nucleo.cli import bridge\nbridge._post('/x', {})\n")
     assert _old_door_callers(str(tmp_path)) == [os.path.join("pkg", "caller.py")]
+
+
+@pytest.mark.parametrize("src", ["from nucleo.cli import bridge as WB\nWB._post('/x', {})\n",
+                                 "from nucleo.cli import bridge as WB\nmonkeypatch.setattr(WB, \"_post\", f)\n",
+                                 "mock.patch(\"nucleo.cli.bridge._post\")\n",
+                                 "from nucleo.cli.bridge import post, _post\n"])
+def test_the_scan_sees_the_old_door_by_any_name(src):
+    """Negative control: an alias, a setattr string, a patch path and a direct import all reach the old door."""
+    assert _old_door(src)
+    assert not _old_door(src.replace("_post", "post"))
