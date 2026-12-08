@@ -121,7 +121,8 @@ def ring_as_asked(m: dict, raw) -> str:
     """Move `m`'s notice to the instant he asked for. Returns "" when it rings there, else why it does not."""
     at = asked_instant(raw, str(m.get("date") or ""), str(m.get("startTime") or ""))
     if not at:
-        return "no entiendo cuándo quiere el aviso — `remind` es un instante `<code> YYYY-MM-DD[ HH:MM]`, una hora HH:MM del día de la cita o una antelación (30, 1h, 1d; con su hora: 1d 20:00)"
+        from widgets.field_types import NOTICE_FORM
+        return f"no entiendo cuándo quiere el aviso — `remind`: {NOTICE_FORM}"
     _cancel_reminder(m)
     m.pop("reminder_id", None)
     m.pop("remindAt", None)

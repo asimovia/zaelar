@@ -199,6 +199,22 @@ def _weekday_of(iso: str) -> str:
 DAY_FORM = "a day field is `<code> YYYY-MM-DD[ HH:MM]`: code = the weekday HE said, else both from this list, never computed"
 
 
+#: How a notice field is written, said ONCE (INI-083, after #665 measured red: the lead existed and no model chose it,
+#: because no reader said it): as he said it — relative to its item, a lead; a day he named, the coded day. Read by
+#: every model-facing key line that offers a notice key (`key_line`) and by the notice refusal (`model_form`).
+NOTICE_FORM = ("a notice is as he said it: relative to its item, a lead (`30`, `1h`, `1d`, `1d 20:00` = the day "
+               "before at 20:00); an hour on its day, `HH:MM`; a day he NAMED, a day field")
+
+
+def key_line(keys, types: dict | None) -> tuple[str, bool]:
+    """`(title·date (day)·remind (notice), has a notice)`: the keys an act offers, each typed `day` or `notice` marked
+    with its type so the form maps to the key — the one renderer of a key line (INI-083, the typed key line). The
+    mark is beside the key, never part of it: the key the model writes stays the declared one."""
+    types = types if isinstance(types, dict) else {}
+    marked = [f"{k} ({types[k]})" if types.get(k) in (DAY, NOTICE) else str(k) for k in keys]
+    return "·".join(marked), any(types.get(k) == NOTICE for k in keys)     # a type may be a list of values
+
+
 def days(now: float, ahead: int = 7) -> str:
     """The form (`DAY_FORM`), then today and the next `ahead` days as a day field takes them (`…: today sat 2026-12-05;
     sun 2026-12-06; …`): a named day is a lookup, never arithmetic. The one list every model that fills a day field
@@ -312,8 +328,7 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     # the FORM and its rule only — no fact, no value: the code is the second source of the check only when it is the
     # weekday he said; a refusal that resolves it turns the check into a copy (the fact comes by `day_mismatch`, once
     # the model has committed to both halves)
-    notice = "a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
-             "instant; " if declared(wid, act).get(field) == NOTICE else ""     # most notices need no date
+    notice = f"{NOTICE_FORM}; " if declared(wid, act).get(field) == NOTICE else ""     # most notices need no date
     from .contract import DAY_FORM as _REFUSED
     week = _week((val.split() or [""])[0].split("T")[0])
     return {"ok": False, "error": _REFUSED, "field": field, "widget": wid, "action": act,

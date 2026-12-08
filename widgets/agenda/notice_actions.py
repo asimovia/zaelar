@@ -1,6 +1,7 @@
 """widgets/agenda/notice_actions.py — the agenda's NOTICE actions: set a reminder, when it rings, a meeting added with its notice (split from `actions.py`)."""
 from __future__ import annotations
 
+from widgets import field_types as _ft
 from . import data as _d
 from . import title_when as _tw
 from . import twins as _twins
@@ -53,8 +54,7 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
     _at = str(payload.get("at") or _asked or payload.get("time") or payload.get("startTime") or "").strip()
     if not _at:
         return {"ok": False,
-                "error": "me falta cuándo suena el aviso — mándalo en `at`: un instante "
-                         "`<code> YYYY-MM-DD[ HH:MM]` de DAYS, una hora HH:MM del día de la cita o una antelación (30, 1h, 1d; con su hora: 1d 20:00)"}
+                "error": f"me falta cuándo suena el aviso — mándalo en `at`: {_ft.NOTICE_FORM}"}
     m = _hits[0]
     _occ = date or _d.recur.next_occurrence(m, _d._today()) or m.get("date")   # V2-769: a series' next day
     # a bare day or hour is read against the occurrence; an all-day item rings too (V2-781 T513)

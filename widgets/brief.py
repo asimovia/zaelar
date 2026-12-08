@@ -49,14 +49,17 @@ def _payload_keys(acts: dict) -> str:
     Keys, never values or prose: the declared field is the mechanism. An internal op, a row verb and work (named,
     never filled, by the manager: C16) are not listed. Asked per card, so an idle turn pays nothing."""
     from . import actions as wactions
-    out = []
+    from .field_types import NOTICE_FORM, key_line
+    out, notice = [], False
     for name, spec in acts.items():
         spec = spec if isinstance(spec, dict) else {}
         pay = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
         if pay and spec.get("internal") is not True and spec.get("row_verb") is not True \
                 and wactions.direct(spec, name, acts):
-            out.append(f"{name}: {'·'.join(pay)}")
-    return " ; ".join(out)
+            line, has = key_line(pay, spec.get("types"))
+            out.append(f"{name}: {line}")
+            notice |= has
+    return " ; ".join(out) + (f" — {NOTICE_FORM}" if notice else "")     # the form once, only where a notice is offered
 
 
 #: the longest an action's `hint` may be: a few words of what it does, read beside its name (CRIT-K7)

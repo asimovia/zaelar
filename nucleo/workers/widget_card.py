@@ -23,17 +23,23 @@ def card(wid: str) -> dict:
             if not man:
                 return {"ok": False, "error": naming.not_found(wid, several)}
             wid = _id
-        from widgets import effects, rows
-        acts = {}
+        from widgets import effects, field_types, rows
+        acts, notice = {}, False
         for name, spec in (man.get("actions") or {}).items():
             spec = spec if isinstance(spec, dict) else {}
-            acts[name] = {"desc": str(spec.get("desc") or ""), "fields": dict(spec.get("payload") or {}),
+            pay, types = dict(spec.get("payload") or {}), spec.get("types") or {}
+            notice |= field_types.key_line(pay, types)[1]
+            # each key typed day/notice: its type beside its prose, so the form maps to the key (the key unchanged)
+            acts[name] = {"desc": str(spec.get("desc") or ""), "fields": {
+                k: (f"({types[k]}) {v}" if types.get(k) in (field_types.DAY, field_types.NOTICE) else v)
+                for k, v in pay.items()},
                           **({"hint": str(spec["hint"])} if spec.get("hint") else {}),
                           **({"done_when": spec["done_when"]} if spec.get("done_when") else {}),
                           **({"asks_first": True} if spec.get("confirm") else {}),
                           **({"leaves": True} if effects.leaves(wid, name) else {})}
         out = {"id": wid, "title": str(man.get("title") or wid), "for": str(man.get("whenToUse") or ""),
-               "actions": acts, **({"worker_guide": str(man["worker_guide"])} if man.get("worker_guide") else {})}
+               "actions": acts, **({"notice_form": field_types.NOTICE_FORM} if notice else {}),
+               **({"worker_guide": str(man["worker_guide"])} if man.get("worker_guide") else {})}
         if (schema := rows.schema(wid)):
             out["collections"] = schema
         return {"ok": True, "result": out}

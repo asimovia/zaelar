@@ -2694,3 +2694,8 @@ _PACKAGE_CEILINGS["nucleo/workers"] -= 14
 # INI-083 (after #664): a notice relative to its item stays a lead — the lead takes an optional hour (`1d 20:00`,
 # `field_types.lead_at`), read by the agenda's `asked_instant`; a relative notice is never a date the model computes.
 _raise("widgets", 17)   # measured (+2 R1 on #665: the hour goes only with whole days, `Nd HH:MM`)
+# INI-083 (after #665 measured red): the `notice` type declares its form once (`field_types.NOTICE_FORM`) and the one
+# key-line renderer (`field_types.key_line`) marks each key typed day/notice, read by the manager's brief and the worker's
+# card (`widget_card`), each carrying the form once where a notice key is offered; the per-manifest lead prose went.
+_raise("widgets", 18)   # measured
+_raise("nucleo/workers", 6)   # measured (`widget_card`: the typed key beside its prose, the form once)
