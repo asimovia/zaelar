@@ -275,6 +275,7 @@ class Conversation:
 
     def _voice_state(self, env: E.Envelope) -> None:
         if env.kind is EnvelopeKind.USER_UTTERANCE and env.endpoint:
+            self._onsets.pop(getattr(env.body, "intervention_id", None), None)   # a voice that ended decides nothing
             self._voice_done(env.endpoint)          # the voice ended — whole, or incomplete
 
     def _onset(self, o: S.Onset) -> None:
