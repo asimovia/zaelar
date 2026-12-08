@@ -7,12 +7,13 @@
 // is drawn. The words, the language and the rule that shows them belong to the host.
 //
 // It asks when the shell starts, when the language changes and when the app comes back to the foreground. The action
-// opens the host's page in the same view. LIMIT: only the phone shell draws it; the desktop shell does not ask.
+// opens the host's page in the same view. Both shells mount this one component (system-surfaces.js and the phone's
+// mobile-surfaces.js): one rule. Its CSS is shared (core/shared-surfaces.css); the phone only places it.
 // ============================================================================
 
-import { h } from "../../../app/core/dom.js?v=2";
-import { createSignal, createEffect } from "../../../app/core/reactive.js?v=2";
-import * as store from "../../../app/core/store.js?v=2";
+import { h } from "../core/dom.js?v=2";
+import { createSignal, createEffect } from "../core/reactive.js?v=2";
+import * as store from "../core/store.js?v=2";
 
 export const NOTICE_PATH = "/__account/notice";
 
@@ -40,17 +41,17 @@ export function HostNotice() {
   const [notice, setNotice] = createSignal(null);
   const ask = () => fetchNotice(store.lang()).then((n) => {
     setNotice(n);
-    try { document.documentElement.classList.toggle("zm-hnote-on", !!n); } catch (_) {}
+    try { document.documentElement.classList.toggle("host-note-on", !!n); } catch (_) {}
   });
   createEffect(() => { store.lang(); ask(); });
   try { document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ask(); }); } catch (_) {}
 
-  return h("div", { class: () => "zm-hnote" + (notice() ? " show" : ""), role: "region", "aria-live": "polite" },
+  return h("div", { class: () => "host-note" + (notice() ? " show" : ""), role: "region", "aria-live": "polite" },
     () => {
       const n = notice();
       if (!n) return "";
-      return h("div", { class: "zm-hnote-in" },
-        h("p", { class: "zm-hnote-t" }, n.text),
-        n.action ? h("a", { class: "zm-hnote-a", href: n.action.href }, n.action.label) : null);
+      return h("div", { class: "host-note-in" },
+        h("p", { class: "host-note-t" }, n.text),
+        n.action ? h("a", { class: "host-note-a", href: n.action.href }, n.action.label) : null);
     });
 }

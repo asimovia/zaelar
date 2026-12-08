@@ -478,23 +478,11 @@ button.zm-page-btn:active { background: var(--hb-bubble); }
 .zm-banner-a { display: flex; gap: 10px; }
 .zm-banner-a .zm-primary, .zm-banner-a .zm-ghost { flex: 1 1 auto; min-height: 44px; font-size: 14px; }
 
-/* ---------- THE HOST'S ACCOUNT NOTICE (HostNotice.js) ----------
-   One line under the notch, with its one action. The install banner, when both show, moves below it. */
-.zm-hnote {
-  position: fixed; left: 12px; right: 12px; z-index: 65;
-  top: calc(env(safe-area-inset-top) + 10px);
-  padding: 10px 12px; border-radius: var(--zm-r);
-  background: var(--hb-bg-soft); border: 1px solid var(--hb-line); color: var(--hb-ink);
-  box-shadow: var(--hb-shadow-1);
-  display: none;
-}
-.zm-hnote.show { display: block; }
-.zm-hnote-in { display: flex; align-items: center; gap: 10px; }
-.zm-hnote-t { margin: 0; flex: 1 1 auto; font: 500 14px/1.35 var(--sans); }
-.zm-hnote-a { flex: 0 0 auto; min-height: 36px; display: inline-flex; align-items: center; padding: 0 12px;
-  border-radius: 10px; border: 1px solid var(--hb-line); color: var(--hb-ink); font: 600 13.5px/1 var(--sans); text-decoration: none; }
-html.zm-hnote-on .zm-banner { top: calc(env(safe-area-inset-top) + 74px); }
-html.zm-kbd .zm-hnote { display: none; }
+/* ---------- THE HOST'S ACCOUNT NOTICE (components/HostNotice.js, CSS in core/shared-surfaces.css) ----------
+   The phone only places it: under the notch, and the install banner moves below it when both show. */
+.host-note { top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; transform: none; max-width: none; }
+html.host-note-on .zm-banner { top: calc(env(safe-area-inset-top) + 74px); }
+html.zm-kbd .host-note { display: none; }
 
 /* ---------- SHARED DESKTOP SURFACES ----------
    BootOverlay, LanguageOnboarding and Alert are imported verbatim from app/components/ (see
