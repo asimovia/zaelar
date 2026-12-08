@@ -2684,3 +2684,7 @@ _raise("widgets", 22)   # measured (+3 R1: his held tap keeps what the funnel to
 _raise("widgets", 24)   # measured (−8 after #659: a dated notice has one reader, `coded_day`; the hour form `HH:MM` on the item's day; the day-before word table and the phrase reading out of `asked_instant`)
 _raise("nucleo/conversation_host", 14)   # INI-083 N17/N18, measured: words handed to an ENDED task relaunch nothing — it answers as a find (`acts_tasks._ended_row`), and an order on a widget whose ended build holds its draft reopens it at `_start`
 _raise("widgets", 1)   # INI-083 N13 pass 5 (#642), measured: `his_data.fold` says that any non letter-or-digit separates a run, not only a space
+# INI-083 N9-met (#644), measured: `spoken_delivery` says a met receipt whole and first, the worker's report after it.
+# `nucleo/workers` grew inside its own slack, so only the total grows: the package ceiling stays where it was.
+_raise("nucleo/workers", 14)
+_PACKAGE_CEILINGS["nucleo/workers"] -= 14
