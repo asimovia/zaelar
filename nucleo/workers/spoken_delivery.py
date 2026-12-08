@@ -162,7 +162,10 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
         return ""
     receipt = receipt_of(row)
     if receipt and (said := sentence(receipt)):   # its door named the sentence: the ONE source of this ending, as the
-        return summary if said in summary else _told(receipt)   # circuit wrote it on the row (`told`), never recomposed
+        if said not in summary:                    # circuit wrote it on the row (`result`), never recomposed
+            return _told(receipt)
+        rest = summary[len(said):].strip() if summary.startswith(said) else ""   # a met end: the report after it, as
+        return f"{said} {clipped(rest)}" if rest else summary                     # context, bounded (N9-met)
     # without the model (off, or late) a receipt still rules: its end's outcome sentence, never the clipped report
     fallback = (_told(receipt) if receipt else "") or clipped(summary)
     if not LIVE:
@@ -184,6 +187,17 @@ def told(row: str) -> str:
 def _stopped_after(row: str) -> bool:
     from nucleo.circuit import ending
     return ending.of(row).get("why") == "stopped_after"
+
+
+def result(row: str, verdict: str, report: str) -> tuple[str, str]:
+    """(its receipt's sentence, the row's result): the sentence alone, whole — and on a MET end the worker's report after
+    it, as context (INI-083 N9-met). Which of the two is right where they disagree is not read here (no reader of words
+    decides it): the receipt is said first and never changed; what the report says is its playbook's (step REPORT)."""
+    said = told(row)
+    extra = str(report or "").strip()
+    if not said or verdict != "met" or not extra or said in extra:
+        return said, said
+    return said, f"{said}\n\n{extra}"
 
 
 def sentence(receipt: dict) -> str:

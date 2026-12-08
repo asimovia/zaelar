@@ -131,12 +131,30 @@ def test_its_sentence_is_the_one_source_of_the_rows_result_its_ending_and_its_li
     rec.uid, rec.ok, rec.done_when = uid, True, acceptance.done_when(WID)
     rec.result_summary = "All done, everything works."
     assert circuit.close(rec, relay_cap=1) == verdict
-    assert told in rec.result_summary and "All done" not in rec.result_summary, rec.result_summary
+    assert told in rec.result_summary and ("All done" in rec.result_summary) is (verdict == "met"), rec.result_summary
     assert rec.result_summary.startswith(words("circuit.gave_up")) is (verdict == "unmet"), rec.result_summary
+    if verdict == "met":                     # N9-met: the receipt whole and FIRST, the report after it as context
+        assert rec.result_summary.startswith(told) and rec.result_summary.index(told) < rec.result_summary.index("All")
 
     async def no_model(*_a, **_k):
         raise AssertionError("the ending is the row's result as written, never recomposed")
     monkeypatch.setattr(sd, "LIVE", True)
     monkeypatch.setattr(sd, "_composed", no_model)
-    assert asyncio.run(sd.line("a widget", rec.result_summary, row=uid)) == rec.result_summary
+    spoken = asyncio.run(sd.line("a widget", rec.result_summary, row=uid))
+    assert spoken == (f"{told} All done, everything works." if verdict == "met" else rec.result_summary), spoken
+    assert sd.told(uid) == told, "the row's sentence stays alone: OPEN carries no report (M1)"
     assert told in open_block.did(ledger.store().task_get(uid) or {"id": uid}), "OPEN's ended line says it, whatever its state"
+
+
+@pytest.mark.parametrize("verdict, with_report", [("met", True), ("unmet", False), ("unverifiable", False)])
+def test_only_a_met_end_carries_the_report_after_its_receipt_and_the_receipt_is_never_changed(row, verdict,
+                                                                                             with_report):
+    """INI-083 N9-met (M1-M3): on a met end the worker's report travels after the receipt's sentence, whole and first;
+    on any other end the sentence alone. Whether the report contradicts it is not read (no reader of words decides it):
+    the order is the rule, and the receipt is never rewritten. Disarm: `result` ignoring the report → red."""
+    uid = row(f"n9-9{verdict}", {"counts-ok": "met"})
+    before = dict(ledger.store().artifact_get(uid, acceptance.RECEIPT))
+    told, said = sd.result(uid, verdict, "Open it from the desktop.")
+    assert told and said.startswith(told) and ("Open it from the desktop." in said) is with_report, said
+    assert sd.result(uid, "met", f"{told} And more.") == (told, told), "a report that already says it is not doubled"
+    assert ledger.store().artifact_get(uid, acceptance.RECEIPT) == before
