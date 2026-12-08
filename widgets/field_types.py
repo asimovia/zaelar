@@ -26,8 +26,9 @@ is not the weekday he named is refused (`day_mismatch`, no spoken line: the call
 the date (`coerce` drops the code). Anything else (a bare date, his words) goes to the owner as it came: resolving a
 day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueves» stored as Wednesday.
 
-A field declared `notice` says when an item's notice rings: an INSTANT in the day form (checked as a `day`) or the ISO
-instant `YYYY-MM-DDTHH:MM` (measured: the model writes it), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words. At a model's
+A field declared `notice` says when an item's notice rings: a dated INSTANT in the day form, read only as a `day` is
+(`coded_day`: the weekday code is what catches a miscounted day, so an ISO `YYYY-MM-DDTHH:MM` or a bare date is refused,
+as for a day), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words. At a model's
 door any other value is refused by format; the owner reads the lead from the item (`lead_minutes`). Measured: `remind:
 "60"` was read as «at its own hour» and the notice rang when the appointment began.
 """
@@ -66,18 +67,11 @@ def lead_minutes(value) -> int | None:
     return int(round(n * _LEAD_UNITS[unit or "m"])) if n >= 0 else None
 
 
-def iso_instant(value) -> str:
-    """`YYYY-MM-DD HH:MM` when `value` is the ISO instant `YYYY-MM-DDTHH:MM` (a day that exists, an hour), else ""."""
-    day, sep, hour = str(value).strip().partition("T")
-    return f"{day} {hour.zfill(5)}" if sep and _date(day) and _hour(hour) else ""
-
-
 def _in_form(kind, value) -> bool:
-    """Is `value` in the form a `day` or `notice` field takes (the coded day; for a notice, also an hour on its item's
-    day, the ISO instant or a lead)?"""
+    """Is `value` in the form a `day` or `notice` field takes (the coded day — its only dated form; for a notice, also an
+    hour on its item's day or a lead)?"""
     return bool(coded_day(value)) or (kind == NOTICE and isinstance(value, (str, int, float)) and not isinstance(value, bool)
-                                      and (_hour(str(value).strip()) or bool(iso_instant(value))
-                                           or lead_minutes(value) is not None))
+                                      and (_hour(str(value).strip()) or lead_minutes(value) is not None))
 
 
 def filled(wid: str, action: str, key: str, value) -> bool:
@@ -289,16 +283,15 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     if not off:
         return None
     field, val = off
-    if declared(wid, act).get(field) == NOTICE:
-        from .contract import DAY_FORM
-        return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
-                "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not an instant (`<code> YYYY-MM-DD[ HH:MM]` from "
-                          f"DAYS, or `YYYY-MM-DDTHH:MM`), an hour on the item's day (`HH:MM`) or a lead before the item (`30`, `30m`, `1h`, `1d`); say nothing to him about it. "
-                          f"Nothing was done."}
     date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
-    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {date}` if that is the "
+    hour = val.strip()[10:].strip(" T") if date else ""
+    at = f"{date} {hour}" if _hour(hour) else date
+    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {at}` if that is the "
            f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
         "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
+    if declared(wid, act).get(field) == NOTICE:     # its other forms first: most notices need no date
+        fix = f"a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
+              f"instant `<code> YYYY-MM-DD[ HH:MM]` — {fix}"
     from .contract import DAY_FORM
     return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
             "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "

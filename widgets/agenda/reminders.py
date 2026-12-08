@@ -93,8 +93,8 @@ ASK_KEYS = ("remind", "reminder", "remindAt", "remind_at", "remindOn", "notice",
 def asked_instant(raw, date: str, start: str) -> str:
     """The instant («YYYY-MM-DD HH:MM») of the notice he asked for, "" when the value names none.
 
-    The forms of a `notice` field (`field_types`): a DAY (with its hour, or bare: the item's own hour, 09:00 for an
-    all-day item; the ISO `YYYY-MM-DDTHH:MM` too), an HOUR `HH:MM` on the item's own day, or a LEAD (`30`, `1h`, `1d`)
+    The forms of a `notice` field (`field_types`), as the door hands them: a DAY `YYYY-MM-DD[ HH:MM]` (the door read its
+    weekday code and dropped it; bare, the item's own hour, 09:00 for an all-day item), an HOUR `HH:MM` on the item's own day, or a LEAD (`30`, `1h`, `1d`)
     that long before the item's hour. A value in none of them, or a day that does not exist, is no instant: "" — never
     the item's own hour (`remind: "60"` rang when the appointment began), never a raise, and no words are read
     («the day before» is the lead `1d`)."""
@@ -108,7 +108,6 @@ def asked_instant(raw, date: str, start: str) -> str:
         when = _dt.datetime.combine(item_day, _dt.time.fromisoformat(at.zfill(5))) - _dt.timedelta(minutes=lead)
         return when.strftime("%Y-%m-%d %H:%M")
     s = str(raw if isinstance(raw, str) else "").strip()
-    s = ft.iso_instant(s) or s
     if ft._hour(s):
         return f"{item_day} {s.zfill(5)}"
     day, _, hour = s.partition(" ")
