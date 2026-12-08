@@ -38,8 +38,11 @@ ORDERS = {
         "text": {"type": "string", "description": "in `lang`"},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"},
-        **({"told": {"type": "array", "items": {"type": "string", "enum": _presentation.ids()},
-                     "description": "the presentation points (PRESENT) this reply tells, by id"}}
+        **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
+            "type": "object", "required": ["id", "said"], "properties": {
+                "id": {"type": "string", "enum": _presentation.ids()},
+                "said": {"type": "string", "description": "the exact words of THIS reply that carry the point"}}},
+                     "description": "the presentation points (PRESENT) this reply tells"}}
            if _presentation.ids() else {})}},   # a genome with no points offers no empty enum
     "no_reply": {"type": "object", "required": ["reason"], "properties": {
         "reason": {"type": "string"}, "complete": {"type": "boolean"}, "not_his": {"type": "boolean"}}},
@@ -193,8 +196,9 @@ class FastModel:
             return
         for name, args in calls:
             if name in ORDERS:
-                if name == "reply" and isinstance(args, dict):   # the points it says it told: settled by what sounds
-                    _presentation.declare(run_id, args.get("told"), args.get("text", ""))
+                if name == "reply" and isinstance(args, dict):   # the opener goes first by code; its points settle by what sounds
+                    from nucleo.self import snapshot
+                    args = _presentation.present(run_id, args, snapshot.name())
                 yield Command(name, _measured(args if isinstance(args, dict) else {}))
             else:
                 yield ToolCall(f"{run_id}:c{next(self._ids)}", name, args if isinstance(args, dict) else {})

@@ -1,13 +1,17 @@
 """The agent's first-run PRESENTATION — owed points, told in the turn's model's own words (V2-929, INI-080).
 
 What it tells is CONTENT declared once in the genome (`nucleo/genesis.json › persona.presentation.points`: an id and
-what to convey); the words are the model's, in his language, woven into its answer to what he said. The only fixed text
-is the opener (`i18n/genesis/<lang>/voice.json › introduction.opener`, `{name}` = its current name), said at the start
-of the first reply that presents. A point is told when a reply that SOUNDED WHOLE named its id in `reply.told` — by
-identity, never by reading words; a cut reply tells nothing, so what he interrupted stays owed. A point with `unless`
-is told already when that field of his state is known. An install that said the old fixed presentation (its flag set
-and no told ids) owes nothing: that text carried all five points. The told ids and the flags live on the agent side
-(`config/settings.AGENT_KEYS`), so a reset that starts the relationship over presents it again.
+what to convey); the words are the model's, in his language. Two things are mechanism, not instruction:
+- the OPENER (`i18n/genesis/<lang>/voice.json › introduction.opener`, `{name}` = its current name) is the fixed text the
+  engine itself puts in front of the first reply that presents (`present`), so it always goes first and the model, told
+  it is already said, never greets;
+- a point COUNTS only when the reply carries it: the model names, for each point it tells, its id and `said` — the exact
+  passage of its reply that carries it. The passage must have SOUNDED (inside what was heard): a passage the reply
+  does not hold, or one that was cut, counts nothing, and what he interrupted stays owed. The model is offered only the
+  next `max_points_per_reply` points in the genome's order, and only offered points count.
+A point with `unless` is told already when that field of his state is known. An install that said the old fixed
+presentation (its flag set and no told ids) owes nothing: that text carried all five points. The told ids and the flags
+live on the agent side (`config/settings.AGENT_KEYS`), so a reset that starts the relationship over presents it again.
 """
 from __future__ import annotations
 
@@ -85,48 +89,72 @@ def opener(name: str) -> str:
     return tpl.replace("{name}", name) if tpl else ""
 
 
+def cap() -> int:
+    """How many points one reply may tell (the genome's `max_points_per_reply`; every point when it declares none)."""
+    from genome import persona
+    n = (persona.presentation() or {}).get("max_points_per_reply")
+    return n if isinstance(n, int) and n > 0 else len(points())
+
+
+def window() -> list[dict]:
+    """The points offered to this turn: the next `cap()` still owed, in the genome's order."""
+    return owed()[:cap()]
+
+
 def block(frame: dict, name: str) -> str:
-    """The PRESENT block while points are owed: the frame, the opener while nothing was presented, each owed point by
-    id and content — never text to read out; '' once all is told."""
-    left = owed()
+    """The PRESENT block while points are owed: the frame, the opener the engine puts first while nothing was presented
+    (so the model never greets), and the offered points by id and content — never text to read out; '' once all is
+    told."""
+    left = window()
     if not left:
         return ""
-    from genome import persona
     first = opener(name)
-    cap = (persona.presentation() or {}).get("max_points_per_reply")
-    lines = ([frame["owed"]] + ([f"{frame['bound']}: {cap}"] if isinstance(cap, int) and cap > 0 else [])
-             + ([f"{frame['opener']}: «{first}»"] if first else []))
+    lines = [frame["owed"], f"{frame['bound']}: {len(left)}"] + ([f"{frame['opener']}: «{first}»"] if first else [])
     return "\n".join(lines + [f"- {p['id']}: {p['tell']}" for p in left])
 
 
-def declare(run_id: str, told, text: str) -> None:
-    """A run's own declaration of the points its reply told (its `told`), kept by the run's id until what sounded of
-    that run settles it. Another batch or channel declaring in between never wipes it."""
-    keep = [i for i in (told or ()) if isinstance(i, str) and i in ids()]
-    if not (keep and run_id and _flat(text)):
-        return
+def present(run_id: str, args: dict, name: str) -> dict:
+    """The model's `reply` with the presentation done by the engine: the opener goes in front of its text (while owed),
+    and what it declared in `told` — `[{id, said}]` — is kept under the run's id until what sounded settles it. Only a
+    point offered this turn is kept (the offer is at most `cap()` points); its passage counts only if it sounded."""
+    text = str(args.get("text") or "")
+    if not (text.strip() and run_id and window()):
+        return args
+    first = opener(name)
+    full = f"{first} {text}".strip() if first else text
+    offered, kept = {p["id"] for p in window()}, {}
+    for t in args.get("told") or ():
+        said, pid = _flat(t.get("said")) if isinstance(t, dict) else "", t.get("id") if isinstance(t, dict) else None
+        if pid in offered and said and pid not in kept:     # the passage is checked where it matters: it SOUNDED
+            kept[pid] = said
     with _lock:
-        _declared[run_id] = {"told": keep, "text": _flat(text)}
+        _declared[run_id] = {"told": kept, "opener": _flat(first)}
         while len(_declared) > KEEP:                 # a run that never sounded (cut, dropped) leaves nothing behind
             _declared.pop(next(iter(_declared)))
+    return {**args, "text": full}
 
 
 def settle(ref: str, answered: str) -> list[str]:
-    """What sounded of run `ref`: its declared points are told when its reply sounded WHOLE; a cut one tells nothing.
-    A no-op when nothing was declared by that run or nothing is owed any more."""
+    """What sounded of run `ref`: the opener and each declared passage that is inside what was HEARD count; a passage
+    that was cut, or never in the reply, counts nothing. A no-op when that run declared nothing or nothing is owed."""
     with _lock:
         got = _declared.pop(ref, None)
-    if not got or got["text"] not in _flat(answered) or not owed():
+    if not got or not owed():
+        return []
+    heard = _flat(answered)
+    told = [pid for pid, said in got["told"].items() if said in heard]
+    opened = bool(got["opener"]) and got["opener"] in heard
+    if not (told or opened):
         return []
     try:
         from config import settings
-        told = list(dict.fromkeys(list(settings.get(TOLD) or ()) + got["told"]))
-        update = {TOLD: told, FLAG: True}
-        if not _left(told):
+        every = list(dict.fromkeys(list(settings.get(TOLD) or ()) + told))
+        update = {TOLD: every, FLAG: True}          # TOLD always rides FLAG: a told-nothing install is never «legacy»
+        if not _left(every):
             update[DONE_FLAG] = True
         settings.update(update)
-        logger.info(f"presentation: told {got['told']}")
-        return got["told"]
+        logger.info(f"presentation: opened={opened} told={told}")
+        return told
     except Exception as e:  # noqa: BLE001
         logger.warning(f"presentation: could not persist what was told: {e!r}")
         return []

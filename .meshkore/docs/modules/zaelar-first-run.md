@@ -141,12 +141,18 @@ the declared frame, the opener while nothing was presented, and each owed point 
   activation** makes it answer only when called by name; that it answers to one person; and his name — that one with
   `unless: operator_name`, so it is told already when his name is known.
 - **The only fixed text** is the opener, one per language pack: `i18n/genesis/<lang>/voice.json › introduction.opener`
-  («¡Hola! Soy {name}.»), with `{name}` the agent's current name; the first reply that presents opens with it.
-- **Told by identity.** The model weaves into its answer to what he said the points that fit this turn and names
-  their ids in `reply.told` (an enum of the genome's ids). A reply that SOUNDED WHOLE settles exactly those ids in
-  `intro_told`; a cut reply settles nothing, so what he interrupted stays owed and the model adapts it later. With
-  nothing owed left, the introduction is over (`intro_done`, and the name-and-voice offer with it). All of these are
-  agent-side keys in `config/settings.json`: a reset that starts the relationship over presents it again.
+  («¡Hola! Soy {name}.»), with `{name}` the agent's current name. **The engine itself puts it in front of the first
+  reply that presents** (`presentation.present`, called where the model's `reply` is read), so it always goes first and
+  the model, told it is already said, never greets or repeats its name.
+- **Offered, not chosen.** The block offers only the next `max_points_per_reply` owed points in the genome's order
+  (`persona.presentation`, data), so the model cannot skip the same one every turn and a reply is never the whole speech.
+- **Counted by what was said.** For each point it tells, the model names in `reply.told` its id and `said`: the exact
+  words of its reply that carry it. A point counts only if it was offered, and its `said` passage SOUNDED (is inside
+  what was heard): an id with words the reply does not hold, or a passage that was cut, counts nothing and the point
+  stays owed. The opener counts when it sounded. `intro_told` (the ids) always rides `intro_presentation_said`, so an
+  install that only said the opener is never mistaken for one from before this mechanism (flag, no told ids: it owes
+  nothing). With nothing owed left the introduction is over (`intro_done`). All of these are agent-side keys in
+  `config/settings.json`: a reset that starts the relationship over presents it again.
 
 A first turn that is not a kickoff (a typed line was waiting) answers first and presents itself in
 the same turn.

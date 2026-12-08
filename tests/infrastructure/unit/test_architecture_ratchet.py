@@ -2697,7 +2697,8 @@ _raise("widgets", 9)   # INI-083 F2-EN, measured after merging main (whose `widg
 # genome and owed to the turn's model, told in its own words and settled by the ids a reply that sounded whole names in
 # `told` — `presentation.owed/declare/settle` replace the fixed text and its settle-by-name; the genome's reader of the
 # points, the told ids as an agent-side setting, and the PRESENT block of the owed points (built in its owner).
-_raise("nucleo/self", 70)
+_raise("nucleo/self", 98)
 _raise("genome", 8)
 _raise("config", 4)
 _raise("nucleo/conversation_host", 2)
+_raise("nucleo/conversation_host", 4)   # INI-080, measured: the adapter hands the reply to `presentation.present` (the opener first by code) and the `told` field carries each point with the words that carry it
