@@ -64,8 +64,18 @@ def test_an_all_day_item_takes_it_too():
     assert reminders.asked_instant("1d 20:00", str(_DAY), "") == f"{_EVE} 20:00"
 
 
-@pytest.mark.parametrize("raw", ["1d 25:00", "1d 8pm", "1d evening"])
+# the hour goes only with whole days: with minutes or hours it could ring AFTER its item (`30 20:00` on a 10:00 item,
+# `1h 22:00` on a 21:00 one), so it is no lead (Advisor R1 on #665)
+@pytest.mark.parametrize("raw", ["1d 25:00", "1d 8pm", "1d evening", "30 20:00", "1h 22:00", "90m 09:00", "1.5d 20:00"])
 def test_a_lead_with_a_hour_out_of_its_form_is_refused(raw):
     got = _call("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 12:00", "remind": raw})
     assert got.get("error") == contract.DAY_FORM and "message" not in got, got
     assert agenda.load_db().get("meetings", []) == []
+
+
+@pytest.mark.parametrize("raw", ["1d 20:00", "2d 9:00", "1D 08:30"])
+def test_the_hour_goes_with_whole_days(raw):
+    from widgets import field_types
+    assert field_types.lead_at(raw) is not None, raw
+    assert field_types.lead_at(raw.split()[0]) is not None, "a bare lead of any unit stays as it was"
+    assert all(field_types.lead_at(f"{u} 20:00") is None for u in ("30", "1h", "45m")), "minutes or hours take no hour"

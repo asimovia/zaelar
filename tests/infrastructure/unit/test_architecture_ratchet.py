@@ -2684,4 +2684,4 @@ _raise("widgets", 22)   # measured (+3 R1: his held tap keeps what the funnel to
 _raise("widgets", 24)   # measured (−8 after #659: a dated notice has one reader, `coded_day`; the hour form `HH:MM` on the item's day; the day-before word table and the phrase reading out of `asked_instant`)
 # INI-083 (after #664): a notice relative to its item stays a lead — the lead takes an optional hour (`1d 20:00`,
 # `field_types.lead_at`), read by the agenda's `asked_instant`; a relative notice is never a date the model computes.
-_raise("widgets", 15)   # measured
+_raise("widgets", 17)   # measured (+2 R1 on #665: the hour goes only with whole days, `Nd HH:MM`)
