@@ -43,7 +43,7 @@ def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, 
 
 def test_a_bare_date_is_answered_with_its_real_weekday(ag):
     got = field_types.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
-    assert "2026-12-06 is sun" in got["detail"] and "`sun 2026-12-06`" in got["detail"], got
+    assert "2026-12-06 is a `sun`" in got["detail"] and "sun 2026-12-06" not in got["detail"], got   # the fact, no copy (4.766)
 
 
 def test_through_the_brains_door_nothing_is_stored(ag):

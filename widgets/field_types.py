@@ -283,19 +283,17 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     if not off:
         return None
     field, val = off
+    # the FACT and the form, never a value to copy: a refusal that hands back the resolved day turns the check into a
+    # copy (measured: «Thursday January 15», a Friday, became `fri` on every run) — he said the day, the model squares it
     date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
-    hour = val.strip()[10:].strip(" T") if date else ""
-    at = f"{date} {hour}" if _hour(hour) else date
-    fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {at}` if that is the "
-           f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \
-        "write the day he meant as `<code> YYYY-MM-DD` from DAYS (a word is not a day here)"
-    if declared(wid, act).get(field) == NOTICE:     # its other forms first: most notices need no date
-        fix = f"a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
-              f"instant `<code> YYYY-MM-DD[ HH:MM]` — {fix}"
+    what = (f"has no weekday code; {date} is a `{_weekday_of(date)}` — square that with the weekday and the date he "
+            f"said, and write the day he meant") if date else "is not a day (a word is not a day here): write the day he meant"
+    notice = "a notice is a lead before the item (`1d`, `1h`, `30`), an hour on its day (`HH:MM`) or a dated " \
+             "instant. " if declared(wid, act).get(field) == NOTICE else ""     # most notices need no date
     from .contract import DAY_FORM
     return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
-            "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not `<code> YYYY-MM-DD` — {fix}; say nothing to him "
-                      f"about it. Nothing was done."}
+            "detail": f"`{act}` on `{wid}`: {notice}`{field}` «{val}» {what} as `<code> YYYY-MM-DD[ HH:MM]`, its code "
+                      f"and date from DAYS. This refusal is not his to hear. Nothing was done."}
 
 
 #: an act's keys that only its card's own SCREEN writes (`"screen_only": ["box_key", …]` beside `payload`): never in
