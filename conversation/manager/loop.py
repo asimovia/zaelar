@@ -74,8 +74,6 @@ class Running:
                                           # manager pushed back on is no order — the next round may still stop)
     waits_voice: bool = False             # its ready reply waits for his voice to close (R3, `hold.py`)
     voice_parked_at: int = 0              # when that reply was ready
-    not_his: int = 0                      # what closed on its device since his last accepted words, and was not his
-    quiet_from: int = 0                   # when his last words were accepted while it waited: «not his» counts from it
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
@@ -214,8 +212,6 @@ class Conversation:
         self.inbox.voice_done(d.intervention_id, self.clock.now_ms())
         self._voice_done(d.endpoint)
         focus.drop(self, d.endpoint)                    # what was read early for it: not his
-        if d.reason != "no_voice":                      # the tail of a voice that closed says nothing of what follows
-            hold.not_his(self, d.endpoint)              # a reply waiting for his voice: this was not his
         if d.reason != "stop" and Op.RESUME_LINE in policy.decide(d, self.state):   # a barge-in with no word: our
                                                                                      # line goes on — never his stop
             line = self.speaker.cut_line(d.endpoint, self.clock.now_ms(), self.cfg.resume_cut_within_ms)
@@ -232,7 +228,7 @@ class Conversation:
             return
         env = adm.envelope
         if env.kind in REQUESTS:
-            hold.his(self)                              # his words accepted: a waiting reply waits for them again
+            hold.his(self)                              # his words accepted: a waiting reply dies, its batch rejoins
         elif env.kind is EnvelopeKind.USER_CONTROL and env.body.op is ControlOp.STOP:
             hold.drop(self, "stop")                     # the button's stop: the reply that waits is never said
         self._voice_state(env)

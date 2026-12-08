@@ -82,8 +82,7 @@ def _park(conv: "Conversation", r: "Running", batch: Batch, cmd, text: str | Non
 
 
 def _silent(conv: "Conversation", r: "Running", reason: str, now: int) -> None:
-    if conv.waiting is not None and conv.waiting is not r and r.judged_not_his:
-        hold.not_his(conv, r.ctx.endpoint)      # a chunk the model judged not his while a reply waits
+    hold.absorb(conv, r)                        # a dead reply of an acted run closes with this one
     for req in r.requests:
         close(conv, req, "silent", "silent", r, reason=reason)
     cut = _barge_cut(conv, r)
@@ -177,7 +176,7 @@ async def _publish(conv: "Conversation", r: "Running", batch: Batch, text: str, 
             return
     if due == "wall":
         reply = dataclasses.replace(reply, channels=frozenset({"text"}))
-    hold.absorb(conv, r)                        # a reply that waited goes out with this one
+    hold.absorb(conv, r)                        # a dead reply of an acted run is answered with this one
     if not _seal_batch(conv, r, batch):
         conv.inbox.requeue(list(r.batch_ids))   # fenced: the batch waits; the request stays open
         r.requeued = True
