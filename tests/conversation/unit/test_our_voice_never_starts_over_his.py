@@ -265,3 +265,30 @@ def test_a_line_owed_waits_for_his_voice_to_close(store):
     _open(h, 100)
     h.settle(2000)
     assert h.conv.owed.taken == 0 and h.mouth.orders == []
+
+
+def _rises_mid_run(store, *, with_word):
+    """A run is thinking when his voice rises — with a word or without. What the run's interrupt says at that point."""
+    h = Harness(store)
+    seen = {}
+
+    def rises():
+        t = h.clock.mono + 10
+        _open(h, t)
+        if with_word:
+            _words(h, ["w3"], t, t + 300)
+        seen["interrupt"] = h.conv.current.interrupt
+
+    h.model.script["iv_000001"] = [[rises, reply("w9"), Done()]]
+    h.utter([(["w1", "w2"], 0)])
+    h.settle(200)
+    return h, seen
+
+
+def test_a_rise_with_no_word_cuts_no_run_and_only_its_words_do(store):
+    """INI-080 change 2: a voice with no word (a breath, the room, the tail of the piece before) holds our SAY but
+    stops no run; the first word is what cuts it."""
+    h, seen = _rises_mid_run(store, with_word=False)
+    assert seen["interrupt"] is None and not h.mouth.orders
+    h, seen = _rises_mid_run(store, with_word=True)
+    assert seen["interrupt"] == "resumed"
