@@ -299,3 +299,16 @@ def test_the_opener_greets_him_by_his_name_when_it_is_known_so_the_model_has_no_
 
 def test_the_opener_does_not_name_him_when_his_name_is_unknown(install):
     assert presentation.opener("W_Zed") == OPENER and "{user}" not in presentation.opener("W_Zed")
+
+
+def test_the_opener_is_the_one_of_the_replys_language_never_another_the_model_wrote(install, monkeypatch):
+    from i18n import langs
+    monkeypatch.setattr(langs, "words", lambda key, code=None, default=None: f"{code}-hi {{name}}.")
+    got = presentation.present("r", {"lang": "es", "opener": "en-hi W_Zed.", "text": "Claro."}, "W_Zed")
+    assert got["text"] == "es-hi W_Zed. Claro."
+
+
+def test_a_reply_that_wrote_the_opener_is_held_by_the_in_flight_guard_too(install):
+    first = presentation.present("a", {"lang": "en", "opener": OPENER, "text": "one"}, "W_Zed")
+    second = presentation.present("b", {"lang": "en", "opener": OPENER, "text": "two"}, "W_Zed")
+    assert first["text"].startswith(OPENER) and second["text"] == "two"
