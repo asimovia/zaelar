@@ -1,6 +1,6 @@
 """The agent's first-run PRESENTATION — said once per install, in his language, then never again (V2-929).
 
-Who it is, how it listens, that its name is his to change, that it answers to one operator, and his name asked: the
+Who it is, that its name and voice are his to change, and what it can help with, in one short line: the
 words are LANGUAGE DATA (`i18n/genesis/<lang>/voice.json › introduction.presentation`, `{name}` = its current name).
 Said for good when a reply that carried it NAMED the agent — which is what saying it means; the flag lives on the agent
 side (`config/settings.AGENT_KEYS`), so a reset that starts the relationship over says it again. The presentation carries
