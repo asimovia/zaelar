@@ -2691,3 +2691,6 @@ _raise("widgets", 1)   # INI-083 N13 pass 5 (#642), measured: `his_data.fold` sa
 # `nucleo/workers` grew inside its own slack, so only the total grows: the package ceiling stays where it was.
 _raise("nucleo/workers", 14)
 _PACKAGE_CEILINGS["nucleo/workers"] -= 14
+# INI-083 (after #664): a notice relative to its item stays a lead — the lead takes an optional hour (`1d 20:00`,
+# `field_types.lead_at`), read by the agenda's `asked_instant`; a relative notice is never a date the model computes.
+_raise("widgets", 15)   # measured
