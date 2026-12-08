@@ -7,10 +7,11 @@ model's CALL as his order; and asked to declare it in the call, the model declar
 Now whether HE asked is read by a bounded reader (`nucleo/request/asked.py`): one call to the table's fast model, no
 conversation, no tools, made only when the model calls an act that starts work; it sees his literal words of this turn,
 the act's fixed description and the host's fields — never the model's text. Only `requested` starts work unasked;
-`not_requested`, `unclear` or no answer park a task as ONE offer asked once (his yes starts it with no second question)
-and leave a widget of his to the start gate's one question. The verdict is pinned here (the reader's own quality is
+`not_requested`, `unclear` or no answer start nothing and hand the act back to the model (INI-080 change 4): no line
+of ours is said and nothing is parked — the model answers him in conversation, or offers it in its own words (`ask`),
+parked as ONE offer whose yes starts it with no second question. The verdict is pinned here (the reader's own quality is
 the real-model bench's). Over every kind and class of task and every widget, ES and EN; the reader never sees the
-model's request. Disarm: the order stamped by the call again.
+model's request. Disarm: the order stamped by the call again; the door's fixed question back (seen red by hand).
 """
 from __future__ import annotations
 
@@ -59,17 +60,23 @@ def _offers() -> list[dict]:
 @pytest.mark.parametrize("lang", sorted(SAID))
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("cls", CLASSES)
-def test_a_task_he_did_not_ask_for_is_offered_once_and_his_yes_starts_it(started, monkeypatch, lang, kind, cls):
+def test_a_task_he_did_not_ask_for_goes_back_to_the_model_and_its_own_offer_is_asked_once(started, monkeypatch, lang,
+                                                                                          kind, cls):
     from nucleo.cli import worker_api
     _say(monkeypatch, lang)
     for verdict in NOT_HIS:
         _reader(monkeypatch, verdict)
         got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls,
                                  "widget": f"w-{verdict}"})        # a widget each: one row builds one widget
-        assert got.status == "ok" and got.data["says"] == "door" and got.data["asked"], (verdict, got.data)
-    assert started == [], "work started with no order of his"
+        assert got.status == "refused" and got.data["reason"] == acts_tasks.NOT_ASKED, (verdict, got.data)
+        assert "says" not in got.data and "asked" not in got.data, "no line of ours is said for it"
+    assert started == [] and _offers() == [], "work started or parked with no order of his"
+    _reader(monkeypatch, asked.NOT_REQUESTED)
+    got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls,
+                             "ask": "w_shall I look for a place?"})          # the model's own offer, in its words
+    assert got.status == "ok" and got.data["asked"] == "w_shall I look for a place?", got.data
     offers = _offers()
-    assert len(offers) == len(NOT_HIS) and all(o["question"] for o in offers)
+    assert len(offers) == 1 and offers[0]["question"] == "w_shall I look for a place?"
     a = next(x for x in worker_api.open_asks() if x["ask_id"] == offers[0]["ask_id"])
     assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][0], choice=0))       # his yes to the offer
     assert len(started) == 1 and started[0].get("offered") is True, "his yes starts it, with no second question"
@@ -97,8 +104,8 @@ def test_his_order_starts_the_task_unasked_and_the_reader_never_sees_the_models_
 def test_a_reader_with_no_words_of_his_starts_nothing(started, monkeypatch):
     monkeypatch.setitem(routing._last, "said", "")
     _reader(monkeypatch, asked.REQUESTED)
-    acts_tasks._start({"request": "w_book a table", "kind": "web", "class": "none"})
-    assert started == [] and _offers(), "no words of his: nothing starts unasked"
+    got = acts_tasks._start({"request": "w_book a table", "kind": "web", "class": "none"})
+    assert started == [] and got.status == "refused" and not _offers(), "no words of his: nothing starts unasked"
 
 
 def test_disarm_the_order_stamped_by_the_call_starts_a_remark(started, monkeypatch):

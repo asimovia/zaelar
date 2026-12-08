@@ -81,22 +81,21 @@ def _start(args: dict) -> ToolResult:
             from nucleo.conversation_host import routing             # reopens it — an order, never a say (N17/N18)
             return _reopen_it(held, routing.said() or request)
         return _say_one(row, {"text": request})
-    # our OFFER — or work HE did not ask for (the bounded reader of his words of this turn, never the model's call:
-    # V2-950, a remark started work): parked on its row, asked once, his yes starts it `offered`. Our offer's question
-    # is the model's words (no manifest declares an offer, he must recognise it); else the gate's own line.
+    # our OFFER (`ask`, the model's words): parked, asked once, his yes starts it `offered`. Work HE did not ask for (the
+    # bounded reader of his words, V2-950) is handed back to the model: no line of ours is said (INI-080 change 4).
     from nucleo.conversation_host import routing
     from nucleo.request import asked, consent_ask, kind as _kind
     ask = str(args.get("ask") or "").strip()
     from nucleo.switchboard import board
     if not ask and consent_ask.declared_answer(routing.said()) and any(p.get("question") for p in board.open_processes()):
-        # his words of this turn ARE a bare yes or no and a task waits on a question: an answer, never an order —
-        # they belong to that task (`task_say`) and commission nothing (measured: his «yes» to a payment opened a twin)
+        # a bare yes or no while a task waits on a question is that task's answer (`task_say`), never an order
         return ToolResult("ok", {"no_task": True, "why": "his words this turn are an answer, not an order: hand them "
                                  "to the open task they answer (task_say); nothing new is started"})
-    if ask or asked.read(routing.said(), "start_task") != asked.REQUESTED:
-        q = ask[:200] or confirm.unlicensed_question(request)
-        ask_id = confirm.remember_offer(request, context=ctx, question=q)
-        return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
+    if not ask and asked.read(routing.said(), "start_task") != asked.REQUESTED:
+        return ToolResult("refused", {"reason": NOT_ASKED})
+    if ask:
+        ask_id = confirm.remember_offer(request, context=ctx, question=ask[:200])
+        return ToolResult("ok", {"asked": ask[:200], "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     # a class that asks before it starts (money: `errand.asks_first`) is asked HERE, as the line of this turn, tied to
     # its row — never «on it» now and a notice later that he may not hear (his first yes then found no question)
@@ -123,6 +122,7 @@ def numbered(which) -> dict | None:
     return row if row and row.get("owner") and row.get("owner") != __import__("nucleo.queue", fromlist=["x"]).CONVERSATION else None
 
 
+NOT_ASKED = "his words did not ask for this: nothing started or said — answer him, or offer it in your words with `ask`"
 STOPPED = "the agent is stopped (⏻): it was NOT started — never say you are on it; it starts once he switches it on"
 UNCONFIRMED = ("his words were not a yes to it: `not_done` did NOT run and its question is closed — do what his "
                "words ask now, with the act that does it; never ask that question again")
