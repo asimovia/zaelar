@@ -9,14 +9,17 @@ another Thursday.
 
 Class: the door checks the model against itself, not against what he said. Owner: the `day` type (`field_types`).
 1. The declared form (`DAY_FORM`, carried by DAYS) says where the code comes from: the weekday HE said, else from DAYS.
-2. The refusal of an UNCODED date gives that form and rule only, with no fact and no value.
-3. The `day_mismatch` help keeps its facts, now that the model has committed to both halves, and ends with the rule:
-   correct the half he did not say; if he said both, ask him which.
+2. The refusal of an UNCODED date gives that form and rule, and the week around the date in DAYS' form (the rows he
+   picks his weekday from): no stated fact, no value to copy. Measured against form + rule alone, and kept.
+3. The `day_mismatch` help keeps its facts (the code's day in the written date's week), adds the same week, and ends
+   with the rule: correct the half he did not say; if he said both, ask him which.
+4. `T` between the date and the hour is the ISO separator of a coded day (`wed 2026-12-09T18:00`); the code is
+   still checked.
 
 Varied: every action field a manifest types `day` or `notice` (read from the declarations); a bare date, a date with
 its hour, the ISO form; the measured pair (a Thursday that is a Friday) and a year-end date; a coded day whose code
-and date disagree. Disarms seen red: the date's code back in the uncoded refusal; the rule out of the mismatch help;
-the source of the code out of `DAY_FORM`.
+and date disagree; a coded day with `T`. Disarms seen red: the date's code back in the uncoded refusal; the rule out of the mismatch help;
+the source of the code out of `DAY_FORM`; the week out of the refusal; `T` not read.
 """
 from __future__ import annotations
 
@@ -49,42 +52,42 @@ def test_an_uncoded_date_is_answered_with_the_form_and_its_rule_only(value):
         assert got and got["error"] == contract.DAY_FORM, (wid, act, field, got)
         code = field_types._weekday_of(value[:10])
         assert field_types.DAY_FORM in got["detail"], ("the form and its rule", got["detail"])
-        assert f"`{code}`" not in got["detail"] and f"{code} {value[:10]}" not in got["detail"] \
-            and f"is {code}" not in got["detail"], ("a fact or a value to copy", wid, act, field, got["detail"])
+        assert _week_of(value[:10]) in got["detail"], ("the week around the date, in DAYS' form", got["detail"])
+        assert f"`{code} {value[:10]}" not in got["detail"] and f"is {code}" not in got["detail"], \
+            ("a stated fact or a value to copy", wid, act, field, got["detail"])
         checked += 1
     assert fields and checked == len(fields), f"{checked} of {len(fields)} typed fields were read"
 
 
-def test_a_coded_day_that_disagrees_gets_the_facts_and_the_rule():
+def _week_of(date: str) -> str:
+    """The seven DAYS rows around `date`, three each side — written here, not read from the code."""
+    import datetime as dt
+    d = dt.date.fromisoformat(date)
+    days = (d + dt.timedelta(days=i) for i in range(-3, 4))
+    return "; the week around it: " + "; ".join(f"{field_types.WEEKDAYS[x.weekday()]} {x}" for x in days)
+
+
+def test_a_coded_day_that_disagrees_gets_the_facts_the_week_and_the_rule():
     help_ = field_types._day_help("thu", "2027-01-15")
-    assert "2027-01-15 is fri" in help_, help_
+    assert "2027-01-15 is fri" in help_ and "thu in that week is 2027-01-14" in help_, help_
+    assert "; the week around it: tue 2027-01-12; wed 2027-01-13; thu 2027-01-14; fri 2027-01-15; sat 2027-01-16; " \
+           "sun 2027-01-17; mon 2027-01-18" in help_, help_
     assert "correct the half he did NOT say; if he said both, ask him which" in help_, help_
 
 
-# Variant (ii), measured against (i) on the same cells (Advisor, INI-083 40ba7a92): under `ZAELAR_DAY_REFUSAL=week`
-# both refusals add the week around the date in DAYS' form, so the model can pick the row by the weekday he said.
-# Unset, nothing is added. The losing variant and the switch are removed before merge.
-_WEEK = "; the week around it: tue 2027-01-12; wed 2027-01-13; thu 2027-01-14; fri 2027-01-15; sat 2027-01-16; " \
-        "sun 2027-01-17; mon 2027-01-18"
-
-
-@pytest.fixture(autouse=True)
-def _variant_unset(monkeypatch):
-    monkeypatch.delenv("ZAELAR_DAY_REFUSAL", raising=False)
-
-
-@pytest.mark.parametrize("value", _DATED[:3])
-def test_the_week_variant_adds_the_week_around_the_date_in_days_form(value, monkeypatch):
-    wid, act, field = _typed_fields()[0]
-    assert _WEEK not in field_types.model_form(wid, act, {field: value})["detail"], "unset adds nothing"
-    monkeypatch.setenv("ZAELAR_DAY_REFUSAL", "week")
-    got = field_types.model_form(wid, act, {field: value})["detail"]
-    assert _WEEK in got and field_types.DAY_FORM in got, got
-    help_ = field_types._day_help("thu", "2027-01-15")
-    assert _WEEK in help_ and "if he said both, ask him which" in help_, help_
-
-
-def test_the_week_variant_adds_nothing_to_words(monkeypatch):
-    monkeypatch.setenv("ZAELAR_DAY_REFUSAL", "week")
+def test_the_week_is_not_added_to_words():
     wid, act, field = _typed_fields()[0]
     assert "the week around it" not in field_types.model_form(wid, act, {field: "next thursday"})["detail"]
+
+
+@pytest.mark.parametrize("value, parts", [
+    ("wed 2026-12-09T18:00", ("wed", "2026-12-09", " 18:00")),
+    ("WED 2026-12-09t18:00", ("wed", "2026-12-09", " 18:00")),
+    ("wed 2026-12-09 18:00", ("wed", "2026-12-09", " 18:00"))])
+def test_t_between_the_date_and_the_hour_is_the_iso_separator_and_the_code_is_still_checked(value, parts):
+    assert field_types.coded_day(value) == parts
+    wid, act, field = _typed_fields()[0]
+    assert field_types.model_form(wid, act, {field: value}) is None, "coded: the model's door takes it"
+    assert field_types.day_mismatch(wid, act, {field: "thu" + value[3:]}), \
+        "a wrong code with `T` is still a mismatch"
+    assert field_types.coded_day("2026-12-09T18:00") is None, "no code, no coded day"

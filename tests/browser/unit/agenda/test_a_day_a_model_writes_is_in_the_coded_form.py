@@ -46,7 +46,8 @@ def test_a_bare_date_is_answered_with_the_form_and_its_rule_never_a_fact_or_a_va
     Friday, stored as `fri` on every run. The fact comes only by `day_mismatch`, once both halves are committed."""
     got = field_types.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
     assert field_types.DAY_FORM in got["detail"] and "the weekday HE said" in got["detail"], got
-    assert "sun" not in got["detail"], ("a fact or a value to copy", got["detail"])
+    assert "is sun" not in got["detail"] and "`sun 2026-12-06" not in got["detail"], ("a stated fact or a value to copy", got["detail"])
+    assert "; sun 2026-12-06;" in got["detail"], ("the week around the date, in DAYS' form", got["detail"])
 
 
 def test_through_the_brains_door_nothing_is_stored(ag):

@@ -163,8 +163,11 @@ def _hour(s: str) -> bool:
 
 
 def coded_day(value) -> tuple[str, str, str] | None:
-    """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise."""
+    """`(weekday code, YYYY-MM-DD, " HH:MM" or "")` when `value` is in the coded form; None otherwise. `T` between
+    the date and the hour (`wed 2026-12-09T18:00`) is the ISO separator, read as the space: the code is still checked."""
     t = value.split() if isinstance(value, str) else []
+    if len(t) == 2 and len(t[1]) > 11 and t[1][10] in "Tt":
+        t = [t[0], t[1][:10], t[1][11:]]
     ok = len(t) in (2, 3) and t[0].lower() in WEEKDAYS and _date(t[1]) and (len(t) == 2 or _hour(t[2]))
     return (t[0].lower(), t[1], " " + t[2] if len(t) == 3 else "") if ok else None
 
@@ -255,14 +258,12 @@ def coerce(wid: str, action: str, payload):
     return out
 
 
-#: MEASUREMENT SWITCH (INI-083, Advisor 40ba7a92): `ZAELAR_DAY_REFUSAL=week` adds the week around the date, in DAYS'
-#: form, to the refusal of an uncoded date and to the `day_mismatch` help; unset = form + rule only. The Tester
-#: measures both on the same cells; the losing variant and this switch are removed before merge.
 def _week(date: str) -> str:
-    """`; the week around it: thu 2027-01-14; fri 2027-01-15; …` (three days each side) under the switch, else ""."""
+    """`; the week around it: thu 2027-01-14; fri 2027-01-15; …` (three days each side, in DAYS' form), or "" when
+    `date` names no day: the rows the model picks his weekday from, beside the date it wrote (INI-083, measured
+    against form + rule alone and kept)."""
     import datetime as _dt
-    import os
-    d = _date(date) if os.environ.get("ZAELAR_DAY_REFUSAL") == "week" else None
+    d = _date(date)
     rows = (d + _dt.timedelta(days=i) for i in range(-3, 4)) if d else ()
     return "; the week around it: " + "; ".join(f"{WEEKDAYS[x.weekday()]} {x.isoformat()}" for x in rows) if d else ""
 
