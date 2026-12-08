@@ -32,7 +32,8 @@ def install(monkeypatch):
     monkeypatch.setattr(persona, "presentation", lambda: genome)
     monkeypatch.setattr("memory.api.state", lambda: him)
     monkeypatch.setattr(snapshot, "name", lambda: "W_Zed")
-    monkeypatch.setattr(langs, "words", lambda key, *a, **k: "W_hi, I'm {name}." if key == "introduction.opener" else "")
+    monkeypatch.setattr(langs, "words", lambda key, *a, **k: {"introduction.opener": "W_hi, I'm {name}.",
+                                                                      "introduction.opener_named": "W_hi {user}, I'm {name}."}.get(key, ""))
     monkeypatch.setattr(record, "_ingest", lambda said, channel, ref="": None)
     monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
     store["_him"], store["_genome"] = him, genome
@@ -287,3 +288,14 @@ def test_the_opener_the_model_wrote_starts_its_text_once_and_is_not_carried_on(i
 def test_an_opener_the_engine_did_not_offer_is_never_taken_for_the_model_s_own_words(install):
     got = presentation.present("r", {"lang": "en", "opener": "Another greeting entirely.", "text": "Sure."}, "W_Zed")
     assert got["text"] == f"{OPENER} Sure." and "opener" not in got       # the engine's own opener goes first instead
+
+
+def test_the_opener_greets_him_by_his_name_when_it_is_known_so_the_model_has_no_greeting_left(install):
+    install["_him"]["operator_name"] = "W_Alex"
+    assert presentation.opener("W_Zed") == "W_hi W_Alex, I'm W_Zed."
+    assert "W_hi W_Alex, I'm W_Zed." in _reply_props(install)[1]["opener"]["enum"]
+    assert f"«W_hi W_Alex, I'm W_Zed.»" in _carried()
+
+
+def test_the_opener_does_not_name_him_when_his_name_is_unknown(install):
+    assert presentation.opener("W_Zed") == OPENER and "{user}" not in presentation.opener("W_Zed")

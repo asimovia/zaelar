@@ -147,7 +147,9 @@ the declared frame, the opener while nothing was presented, and each owed point 
   and before `text`, a field whose only values are the opener in each language, so the model writes its first words
   and `text` goes on from them in the same generation — a prefill of the order's arguments does not exist on a
   function-calling provider, so the field order is the continuation. A value the engine did not offer is ignored and
-  the engine's own opener goes in front instead.
+  the engine's own opener goes in front instead. When his name is already in his state the opener is its
+  `opener_named` variant («¡Hola, {user}! Soy {name}.»): it greets him by his name, so no greeting is left for the model
+  to add after it.
 - **Offered, not chosen.** The block offers only the next `max_points_per_reply` owed points in the genome's order
   (`persona.presentation`, data), so the model cannot skip the same one every turn and a reply is never the whole speech.
 - **Counted by what was said.** For each point it tells, the model names in `reply.told` its id and `said`: the exact

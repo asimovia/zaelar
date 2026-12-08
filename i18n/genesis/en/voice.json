@@ -766,7 +766,8 @@
  "a2a_sharing_none": "You're not sharing anything right now.",
  "a2a_unshared": "Stopped sharing {item} with {name}.",
  "introduction": {
-  "opener": "Hi! I'm {name}."
+  "opener": "Hi! I'm {name}.",
+  "opener_named": "Hi {user}! I'm {name}."
  },
  "support_note": {
   "_comment": "Words that NAME the assistant's support team. A sentence carrying one only PROPOSES a note for support; the turn brief's verdict decides (nucleo/input/support_note.py).",

@@ -27,6 +27,8 @@ def test_each_language_carries_one_short_opener_and_no_fixed_presentation(code):
     opener = langs.words("introduction.opener", code)
     assert "{name}" in opener and len(opener.split()) <= 5, opener
     assert not langs.words("introduction.presentation", code, default=""), "a fixed presentation text is back"
+    named = langs.words("introduction.opener_named", code)            # his name known: the opener greets him by it
+    assert "{name}" in named and "{user}" in named and len(named.split()) <= 6, named
 
 
 @pytest.mark.parametrize("code", ["es", "en"])

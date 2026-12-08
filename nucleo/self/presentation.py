@@ -26,6 +26,8 @@ FLAG = "intro_presentation_said"
 DONE_FLAG = "intro_done"
 #: the ids of the points told so far
 TOLD = "intro_told"
+#: the field of his state that holds his name
+USER_FIELD = "operator_name"
 
 _lock = threading.Lock()
 #: how many unsettled declarations are kept
@@ -78,6 +80,16 @@ def _left(told) -> list[dict]:
     return [p for p in points() if p["id"] not in set(told) and not (p.get("unless") and _known(str(p["unless"])))]
 
 
+def _user() -> str:
+    """His name when his state holds it ('' otherwise): the same field the `unless` of a point reads."""
+    try:
+        from memory import api as memory
+        return str((memory.state() or {}).get(USER_FIELD) or "").strip()
+    except Exception as e:  # noqa: BLE001 — his state unreadable: no name on a guess
+        logger.debug(f"presentation: state unreadable ({e!r})")
+        return ""
+
+
 def opener(name: str, code: str | None = None) -> str:
     """The fixed opener with `name` in it, while nothing was presented yet ('' after): in `code` (the reply's language)
     when given, else the active language."""
@@ -89,8 +101,11 @@ def opener(name: str, code: str | None = None) -> str:
         logger.debug(f"presentation: settings unreadable ({e!r})")
         return ""
     from i18n import langs as _lg
-    tpl = str(_lg.words("introduction.opener", code, default="") or "")
-    return tpl.replace("{name}", name) if tpl else ""
+    user = _user()
+    # his name known: the opener greets him by it (`opener_named`), so the model has no greeting left to add
+    named = _lg.words("introduction.opener_named", code, default="") if user else ""
+    tpl = str(named or _lg.words("introduction.opener", code, default="") or "")
+    return tpl.replace("{name}", name).replace("{user}", user) if tpl else ""
 
 
 def openers(name: str) -> list[str]:
