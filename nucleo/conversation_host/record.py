@@ -34,7 +34,7 @@ def _spent(said: str) -> bool:
 class MemoryRecord:
     def pair(self, account: str, said: str, answered: str, *, ref: str, channel: str = "voice") -> None:
         from memory import api as memory
-        _presented(answered)                    # the introduction is settled by what was SAID, memory or not (T4)
+        _presented(ref, answered)               # the introduction is settled by what was SAID, memory or not (T4)
         if _spent(said):                        # a line that asked to leave no memory: neither its pair nor its words
             return
         # the literal dialogue (prompt composer F4): the turn whole, one row, `dialogue_days` (genome), with a vector
@@ -44,10 +44,10 @@ class MemoryRecord:
         _ingest(said, channel, ref)
 
 
-def _presented(answered: str) -> None:
-    """What sounded settles the presentation points its reply declared (INI-080): told only when it sounded whole."""
+def _presented(ref: str, answered: str) -> None:
+    """What sounded of run `ref` settles the presentation points that run declared (INI-080): only when it sounded whole."""
     from nucleo.self import presentation
-    presentation.settle(answered)
+    presentation.settle(ref, answered)
 
 
 def _dialogue_days() -> float:

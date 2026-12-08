@@ -16,15 +16,15 @@ from loguru import logger
 
 #: the opener was said: the first reply that presented sounded
 FLAG = "intro_presentation_said"
-#: that he was told, once, that the agent's name and voice are his to change (A7) — set with the rest when all is told
-OFFER_FLAG = "intro_offer_told"
 #: the relationship's introduction is over: nothing of it is owed any more
 DONE_FLAG = "intro_done"
 #: the ids of the points told so far
 TOLD = "intro_told"
 
 _lock = threading.Lock()
-_declared: dict = {}                 # the last reply's `told` and its text, until what sounded settles it
+#: how many unsettled declarations are kept
+KEEP = 32
+_declared: dict = {}                 # run id → the points its reply told and its text, until what sounded settles it
 _flat = lambda t: " ".join(str(t or "").split())
 
 
@@ -92,28 +92,31 @@ def block(frame: dict, name: str) -> str:
     return "\n".join(lines + [f"- {p['id']}: {p['tell']}" for p in left])
 
 
-def declare(told, text: str) -> None:
-    """A reply's own declaration of the points it told (its `told`), held until what sounded settles it."""
+def declare(run_id: str, told, text: str) -> None:
+    """A run's own declaration of the points its reply told (its `told`), kept by the run's id until what sounded of
+    that run settles it. Another batch or channel declaring in between never wipes it."""
     keep = [i for i in (told or ()) if isinstance(i, str) and i in ids()]
+    if not (keep and run_id and _flat(text)):
+        return
     with _lock:
-        _declared.clear()
-        if keep and _flat(text):
-            _declared.update(told=keep, text=_flat(text))
+        _declared[run_id] = {"told": keep, "text": _flat(text)}
+        while len(_declared) > KEEP:                 # a run that never sounded (cut, dropped) leaves nothing behind
+            _declared.pop(next(iter(_declared)))
 
 
-def settle(answered: str) -> list[str]:
-    """What sounded: the declared points are told when their reply sounded WHOLE; a cut one tells nothing."""
+def settle(ref: str, answered: str) -> list[str]:
+    """What sounded of run `ref`: its declared points are told when its reply sounded WHOLE; a cut one tells nothing.
+    A no-op when nothing was declared by that run or nothing is owed any more."""
     with _lock:
-        got = dict(_declared)
-        _declared.clear()
-    if not got or got["text"] not in _flat(answered):
+        got = _declared.pop(ref, None)
+    if not got or got["text"] not in _flat(answered) or not owed():
         return []
     try:
         from config import settings
         told = list(dict.fromkeys(list(settings.get(TOLD) or ()) + got["told"]))
         update = {TOLD: told, FLAG: True}
         if not _left(told):
-            update.update({DONE_FLAG: True, OFFER_FLAG: True})
+            update[DONE_FLAG] = True
         settings.update(update)
         logger.info(f"presentation: told {got['told']}")
         return got["told"]

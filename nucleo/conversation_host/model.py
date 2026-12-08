@@ -38,8 +38,9 @@ ORDERS = {
         "text": {"type": "string", "description": "in `lang`"},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"},
-        "told": {"type": "array", "items": {"type": "string", "enum": _presentation.ids()},
-                 "description": "the presentation points (PRESENT) this reply tells, by id"}}},
+        **({"told": {"type": "array", "items": {"type": "string", "enum": _presentation.ids()},
+                     "description": "the presentation points (PRESENT) this reply tells, by id"}}
+           if _presentation.ids() else {})}},   # a genome with no points offers no empty enum
     "no_reply": {"type": "object", "required": ["reason"], "properties": {
         "reason": {"type": "string"}, "complete": {"type": "boolean"}, "not_his": {"type": "boolean"}}},
     **{name: {"type": "object", "properties": {}} for name in declared()["stops"]},   # each stop takes no argument at all
@@ -193,7 +194,7 @@ class FastModel:
         for name, args in calls:
             if name in ORDERS:
                 if name == "reply" and isinstance(args, dict):   # the points it says it told: settled by what sounds
-                    _presentation.declare(args.get("told"), args.get("text", ""))
+                    _presentation.declare(run_id, args.get("told"), args.get("text", ""))
                 yield Command(name, _measured(args if isinstance(args, dict) else {}))
             else:
                 yield ToolCall(f"{run_id}:c{next(self._ids)}", name, args if isinstance(args, dict) else {})
