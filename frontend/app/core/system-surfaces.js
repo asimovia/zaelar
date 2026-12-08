@@ -177,12 +177,12 @@ export const SYSTEM_SURFACES = [
   { id: "energy-notice", comp: EnergyNotice, target: "body", phase: "overlay", kind: "modal",
     toggle: "store.energy().exhausted (SSE kind:energy · /api/energy)", label: "Out of Energy + top up",
     name: null, aliases: null },
-  // 2026-11-19 — under 5 % of the cycle's Energy: a corner card BEFORE the stop, never a modal. Shared with the phone.
   // 2026-12-07 — the one line the HOST may show about the account (asked of the origin, drawn as it comes; nothing on a
   // self-hosted engine). The same component as the phone's: one rule. Not voice-addressable.
   { id: "host-notice", comp: HostNotice, target: "body", phase: "overlay", kind: "transient",
     toggle: "GET /__account/notice (the origin's answer)", label: "The host's account notice",
     name: null, aliases: null },
+  // 2026-11-19 — under 5 % of the cycle's Energy: a corner card BEFORE the stop, never a modal. Shared with the phone.
   { id: "energy-low", comp: EnergyLow, target: "body", phase: "overlay", kind: "transient",
     toggle: "store.energy() balance under 5 % of capacity", label: "Low Energy warning",
     name: null, aliases: null },
