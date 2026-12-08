@@ -34,7 +34,7 @@ SAID = {"es": "¡Hola! Soy Johnny; mi nombre y mi voz los cambias cuando quieras
 
 @pytest.mark.parametrize("code", ["es", "en"])
 def test_each_language_says_every_part_in_its_own_words(code):
-    """The five parts the operator listed, in the pack of each language — not a translation done at speaking time."""
+    """Each part of the one line (its name, the name-and-voice offer, what it can help with), in the pack of each language — not a translation done at speaking time."""
     words = langs.words("introduction.presentation", code)
     parts = {"es": ["{name}", "mi nombre y mi voz", "¿En qué te ayudo?"],
              "en": ["{name}", "my name and my voice", "What can I help you with?"]}[code]
