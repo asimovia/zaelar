@@ -147,7 +147,8 @@
     "session",
     "error",
     "provider",
-    "alert"
+    "alert",
+    "brain"
    ]
   },
   {

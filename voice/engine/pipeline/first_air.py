@@ -65,6 +65,7 @@ class FirstAir:
         self._handle = None                 # the speech that may not be interrupted until it sounds
         self._on_air = None                 # what to run when it does
         self.lifted = False
+        self.by = ""                        # what raised it: checks · timeout · greeted · none
 
     # ── the greeting ───────────────────────────────────────────────────────────────────────────────
     def park(self, handle, on_air=None) -> None:
@@ -87,12 +88,19 @@ class FirstAir:
                 logger.debug("first_air: on_air callback failed", exc_info=True)
 
     # ── the boot veil ──────────────────────────────────────────────────────────────────────────────
-    def lift(self) -> None:
+    def lift(self, by: str = "greeted") -> None:
         """Publish the READY barrier, once. Safe to call from every path, including the ones that
-        will never greet — on those there is simply nothing to wait for."""
+        will never greet — on those there is simply nothing to wait for. `by` says what raised it, and it is
+        LOGGED: how often ready comes from the timeout instead of the checks is the number to watch."""
         if self.lifted:
             return
         self.lifted = True
+        self.by = by
+        if callable(self._emit):
+            try:
+                self._emit("brain", f"ready by {by}", role="system", extra={"ready_by": by})
+            except Exception:                         # noqa: BLE001
+                logger.debug("first_air: ready log failed", exc_info=True)
         try:
             self._ready()
         except Exception:                             # noqa: BLE001
@@ -105,12 +113,21 @@ class FirstAir:
                 if callable(self._emit):
                     self._emit("brain", f"⏱ velo de arranque levantado sin voz tras {seconds:.0f}s "
                                         "— el saludo no llegó a sonar", role="system")
-                self.lift()
+                self.lift("timeout")
         except asyncio.CancelledError:                # the session is being torn down
             raise
         except Exception:                             # noqa: BLE001 — a net that throws is no net
             logger.debug("first_air: safety net failed", exc_info=True)
-            self.lift()
+            self.lift("timeout")
+
+    async def when_live(self, pending, seconds: float) -> bool:
+        """Wait (bounded) for the handshakes the mouth needs — the TTS connection — then say so. True when they were
+        all done; False when the wait ran out (the net lifts the veil by timeout, logged)."""
+        pending = list(pending or ())
+        if not pending:
+            return True
+        done, still = await asyncio.wait(pending, timeout=seconds)
+        return not still
 
     def arm_safety_net(self, seconds: float = READY_MAX_S):
         """Lift the veil anyway if no audio ever arrives. Returns the task, for the caller to hold."""

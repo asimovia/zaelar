@@ -32,6 +32,9 @@ from ..core.state import State, StateMachine
 
 logger = logging.getLogger("zaelar.voice-process")
 
+#: How long the readiness checks (the TTS handshake) may take before ready is raised by timeout instead (logged).
+READY_WAIT_S = 8.0
+
 #: The live session of this process, for the control routes (`child.py`). One at a time (`take`).
 LIVE: dict = dict(session=None, ctx=None, loop=None, aliases={}, room="", started=0.0, sessions=0, conv_says=set())
 
@@ -209,11 +212,32 @@ async def entrypoint(ctx: JobContext) -> None:
     apply_env(decision.get("env"))
     text = str(decision.get("greet") or "")
     if not text:
-        air.lift()
+        await _ready_and_word(air, session, tts, ctx)
         return
     greeting = session.generate_reply(user_input=text, allow_interruptions=False)
     air.park(greeting, on_air=air.lift)
     await greeting
+
+
+async def _ready_and_word(air, session, tts, ctx) -> None:
+    """The session is READY when its mouth is live (the TTS handshake done) after its ears (the session started) and
+    its manager answered (`_conv`, awaited above): ONE signal, raised once, and the instant it is raised the ready word
+    sounds — a pool word at random, never a turn, never history (`speech/ready_word.py`). A wait that runs out raises
+    it by timeout, and that is logged (`FirstAir.lift`)."""
+    from ..speech import ready_word, tts as _tts_mod, voices
+    from ..core import langs
+    if not await air.when_live(_tts_mod.pending_prewarm(), READY_WAIT_S):
+        air.lift("timeout")
+    else:
+        air.lift("checks")
+    words = getattr(langs.current_language(), "ready_words", ()) or ()
+    provider, voice = SETTINGS.tts_provider, voices.selected_voice() or ""
+    got = await ready_word.play(session, tts, words, provider, voice)
+    from voice.observer import emit as _emit
+    _emit("brain", f"ready word: {got.get('word') or '—'} ({got['source']})", role="system",
+          extra={"ready_word": got.get("word", ""), "source": got["source"], "ready_by": air.by})
+    if got.get("fill"):                              # a miss spoke live: keep it for the next start
+        asyncio.ensure_future(ready_word.store(tts, provider, voice, got["fill"]))
 
 
 async def _conv(link, room, flux: bool) -> dict:

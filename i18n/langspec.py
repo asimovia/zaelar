@@ -253,6 +253,10 @@ class LangSpec:
     # his language — never kept as his words (`i18n/kickoff.py`). A Spanish one primes a Spanish reply on
     # turn one; what the greeting says is the introduction phase's block, not this line.
     kickoff_prompt: str = ("")
+    # The READY WORD: one short word the voice plays the instant its ears and mouth are live («Hey», «Hola», «Listo»), so
+    # he knows he can start. A pool, one picked at random and never the previous one twice in a row; not a turn, never
+    # kept in the history (`voice/engine/speech/ready_word.py`). Absent in a language → that language plays none.
+    ready_words: tuple = ()
     # What a worker session says when it ENDS badly — `nucleo/workers/session.py`, four Spanish literals.
     worker_context_lost: str = ("")
     worker_relay_failed: str = ("")

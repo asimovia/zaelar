@@ -117,6 +117,11 @@ def start_prewarm(tts) -> bool:
     return True
 
 
+def pending_prewarm() -> list:
+    """The prewarm handshakes still in flight (the readiness barrier waits for them, bounded)."""
+    return [t for t in _WARMING if not t.done()]
+
+
 class _PassThrough:
     """The adapter's emitter, flushed after every push (V2-896): the adapter re-cut the serving voice's frames into
     200 ms ones and never flushed mid-stream, so a sentence's tail waited for the next sentence's audio (~440 ms

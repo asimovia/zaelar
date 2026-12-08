@@ -421,13 +421,30 @@ export function isActive() { return started; }
 // closes the session's audio input) on every change and every heartbeat — a lost packet or a fresh agent session
 // (born unparked, against deafness) heals within one beat. The mute needs no packet: `POST /api/mic` carries it.
 let _tapParked = false;
+// THE MIC OPENS WHEN THE PIPELINE IS READY, NOT WHEN THE ROOM IS: the track is published CLOSED and stays so until the
+// agent raises `ready` on the boot channel (STT, TTS and manager live; the ready word sounds at that instant), or a
+// bounded wait runs out (logged). A third veto beside the switch and the park, never persisted, never drawn as his mute.
+let _waitReady = false, _readyTimer = null;
+const READY_WAIT_MS = 15000;   // past the engine's own 12 s net: only a missing signal gets here
+const _micHeld = () => _tapParked || _waitReady;
+function _micReady(by) {
+  if (!_waitReady) return;
+  clearTimeout(_readyTimer); _readyTimer = null;
+  _waitReady = false;
+  try { api.clientLog("🎙️ mic opened on ready", { text: by, state: "ready_" + by }); } catch (_) {}
+  _applyMicTransport(mic.muted());
+}
+function _holdMicUntilReady() {
+  _waitReady = true; clearTimeout(_readyTimer);
+  _readyTimer = setTimeout(() => _micReady("timeout"), READY_WAIT_MS);
+}
 const [_parkedSig, _setParkedSig] = createSignal(false);
 // 2026-11-11 — his CLOSED mic releases the device (the red dot goes out); opening it reacquires it (`mic-device.js`).
 const _micDevice = createMicDevice({
   acquire: () => navigator.mediaDevices.getUserMedia({ audio: streamKey ? JSON.parse(streamKey) : true }),
   adopt: async (fresh) => {
     const tr = fresh.getAudioTracks()[0];
-    if (tr) tr.enabled = !_tapParked;
+    if (tr) tr.enabled = !_micHeld();
     const pub = room && room.localParticipant ? [...room.localParticipant.audioTrackPublications.values()][0] : null;
     if (pub && pub.track && tr) await pub.track.replaceTrack(tr, true);
     stream = fresh;
@@ -439,14 +456,14 @@ const _micDevice = createMicDevice({
   // 2026-11-18 — a revive is PROVED on the wire, republished, or the session restarts (`mic-device.js` VERIFY_MS).
   current: () => stream,
   probe: async () => { const tr = stream && stream.getAudioTracks()[0]; return tr ? { ended: tr.readyState === "ended", muted: tr.muted, level: tr.enabled ? await sentLevel(room) : null } : null; },
-  republish: async () => { await republishMic({ room, track: stream && stream.getAudioTracks()[0], closed: mic.muted() || _tapParked, wrap: (tr) => new LocalAudioTrack(tr) }); mic.readWire(); },
+  republish: async () => { await republishMic({ room, track: stream && stream.getAudioTracks()[0], closed: mic.muted() || _micHeld(), wrap: (tr) => new LocalAudioTrack(tr) }); mic.readWire(); },
   restart: async () => { try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {} await _down(); return start(); },
   // voz a tope V3: the smallest repair first — the context resumed and the live track enabled again, in place
   soften: async () => {
     try { audio.resumeContext(); } catch (_) {}
     const tr = stream && !stream.__silent && stream.getAudioTracks()[0];
     if (!tr || tr.readyState === "ended" || tr.muted) return false;
-    tr.enabled = !_tapParked;
+    tr.enabled = !_micHeld();
     return true;
   },
   roomUp: () => !!room && room.state === ConnectionState.Connected,
@@ -502,7 +519,7 @@ export const recoverMic = createMicRecover({
   resetRetries: () => { _agentRetry.reset(); _startingRetry.reset(); },
 });
 function _applyMicTransport(want) {
-  const off = want || _tapParked;
+  const off = want || _micHeld();
   if (want) _micDevice.release(stream);
   else if (_micDevice.released() && (started || starting)) { const g = _gen; _micDevice.reacquire(() => g !== _gen || mic.muted()); }
   if (stream) stream.getAudioTracks().forEach(t => t.enabled = !off);
@@ -909,11 +926,11 @@ export async function start() {
     // agent reports ordered milestones — {type:"boot", phase:"memoria"|"reflejo"} as each subsystem comes online —
     // and finally {type:"ready"} = init done (voice live + memory composed + warm), emitted BEFORE zaelar greets.
     room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-      if (topic !== "vl2" || _everBooted) return;
+      if (topic !== "vl2") return;
       try {
         const m = JSON.parse(new TextDecoder().decode(payload));
-        if (m.type === "ready") _unblockBoot();
-        else if (m.type === "boot" && m.phase) _bootPhase(m.phase);
+        if (m.type === "ready") { _micReady("ready"); if (!_everBooted) _unblockBoot(); }
+        else if (m.type === "boot" && m.phase && !_everBooted) _bootPhase(m.phase);
       } catch (_) {}
     });
     // AUDIO-SYNCED CAPTIONS: LiveKit forwards the agent's transcription incrementally, paced to its audio playout
@@ -930,6 +947,7 @@ export async function start() {
     });
 
     store.setConnState(t("voice.conn_connecting"));
+    _holdMicUntilReady();   // published closed below; `ready` (or the bounded wait) opens it
     await room.connect(url, token);
     // Connecting to the room is the longest `await` of all. If we were invalidated during it, `stream` is null and
     // this very line would blow up just like the `initMic` one — and we would leave a connected room behind as well.
@@ -939,7 +957,7 @@ export async function start() {
     // muted before `publishTrack`, never «published open, then muted by the transport below». That order left a
     // window on every reconnect, engine restart and device switch in which a closed mic sent audio.
     const micTrack = stream.getAudioTracks()[0];
-    await publishMic({ track: micTrack, closed: mic.muted() || _tapParked,
+    await publishMic({ track: micTrack, closed: mic.muted() || _micHeld(),
                        wrap: (tr) => new LocalAudioTrack(tr), publish: (lt) => room.localParticipant.publishTrack(lt) });
     _declareInput();   // R11.1: which mic, at what rate, through which route
     // V2-654: registering APPLIES — a track that was just published must be born in the state the icon already
@@ -1107,6 +1125,7 @@ async function _down() {
   // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.
   wake.stop();
   _tapParked = false; _setParkedSig(false);   // not through the transport: a reacquire mid-teardown leaked a capture (measured)
+  _waitReady = false; clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
   const a = botAudioEl;
   try { if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   _stopHeartbeat();   // stop renewing the lock; the server TTL releases it, or `pagehide` does when the tab closes

@@ -1,0 +1,123 @@
+"""The voice raises ONE readiness signal and the ready word sounds at that instant.
+
+Class: «the UI accepts speech before the pipeline can hear and answer, and nothing tells him when it can.»
+Measured on the local engine's own sessions: the mic is granted 1-2 s before the agent joins, his VAD is on within
+0.2 s of the join, `kickoff` greets nothing, so `ready` went out at once with no check, and no sound marked it.
+
+What is held here, each with its disarm (a node counts once seen red):
+* the pool picks at random and never the previous word twice in a row; an empty pool plays nothing;
+* every shipped language has a pool, and it is a LangSpec field (the owner of the words), not a constant;
+* the word is NOT a turn: `add_to_chat_ctx=False`, and it never touches the history;
+* a cached word plays the cached frames, a miss speaks live and asks to be kept;
+* the readiness is raised once, by what raised it, and the timeout path is LOGGED (`ready_by`);
+* the client keeps the mic closed until `ready`, with a bounded wait.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+from pathlib import Path
+
+from voice.engine.pipeline.first_air import FirstAir
+from voice.engine.speech import ready_word
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_the_pool_never_repeats_the_previous_word():
+    pool = ["a", "b", "c"]
+    for last in pool:
+        assert all(ready_word.pick(pool, last) != last for _ in range(60))
+    assert ready_word.pick(["only"], "only") == "only"        # a pool of one may repeat: nothing else to say
+    assert ready_word.pick([], "x") == "" and ready_word.pick(["", " "], "") == ""
+
+
+def test_the_pool_is_random_not_fixed():
+    assert len({ready_word.pick(["a", "b", "c", "d"], "") for _ in range(80)}) > 1
+
+
+def test_every_shipped_language_owns_a_pool_in_its_pack():
+    import json
+    from i18n.langspec import LangSpec
+    assert "ready_words" in LangSpec.__dataclass_fields__
+    for code in ("es", "en"):
+        pack = json.loads((ROOT / f"i18n/genesis/{code}/voice.json").read_text(encoding="utf-8"))
+        words = pack.get("ready_words")
+        assert isinstance(words, list) and len(words) >= 4 and len(set(words)) == len(words), code
+
+
+class _Session:
+    def __init__(self):
+        self.said = []
+
+    def say(self, text, **kw):
+        self.said.append((text, kw))
+
+
+def test_the_word_is_never_a_turn_and_a_hit_plays_the_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(ready_word, "cache_dir", lambda: tmp_path)
+    ready_word._last["word"] = ""
+    s = _Session()
+    got = asyncio.run(ready_word.play(s, None, ["Hey"], "p", "v"))
+    assert got["source"] == "live" and got["fill"] == "Hey"
+    assert s.said[0][1]["add_to_chat_ctx"] is False and s.said[0][1]["allow_interruptions"] is False
+    from livekit import rtc
+    frame = rtc.AudioFrame(data=b"\0\0" * 240, sample_rate=24000, num_channels=1, samples_per_channel=240)
+    import wave
+    with wave.open(str(ready_word._path("p", "v", "Hey")), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b"\0\0" * 240)
+    got = asyncio.run(ready_word.play(s, None, ["Hey"], "p", "v"))
+    assert got["source"] == "cache" and "audio" in s.said[1][1] and s.said[1][1]["add_to_chat_ctx"] is False
+    assert frame.sample_rate == 24000
+
+
+def test_an_empty_pool_plays_nothing():
+    s = _Session()
+    assert asyncio.run(ready_word.play(s, None, [], "p", "v"))["source"] == "none" and not s.said
+
+
+def test_ready_is_raised_once_and_says_what_raised_it():
+    raised, logged = [], []
+    air = FirstAir(ready=lambda: raised.append(1), emit=lambda *a, **k: logged.append(k.get("extra")))
+    air.lift("checks"); air.lift("timeout")
+    assert raised == [1] and air.by == "checks" and logged == [{"ready_by": "checks"}]
+
+
+def test_the_timeout_is_logged_as_the_timeout():
+    raised, logged = [], []
+    air = FirstAir(ready=lambda: raised.append(1), emit=lambda *a, **k: logged.append(k.get("extra")))
+
+    async def go():
+        await air._net(0.01)
+    asyncio.run(go())
+    assert air.by == "timeout" and {"ready_by": "timeout"} in logged
+
+
+def test_the_checks_wait_for_the_tts_handshake_and_are_bounded():
+    air = FirstAir(ready=lambda: None)
+
+    async def go():
+        fast = asyncio.ensure_future(asyncio.sleep(0))
+        slow = asyncio.ensure_future(asyncio.sleep(5))
+        ok1 = await air.when_live([fast], 1.0)
+        ok2 = await air.when_live([slow], 0.05)
+        slow.cancel()
+        return ok1, ok2, await air.when_live([], 0.05)
+    assert asyncio.run(go()) == (True, False, True)
+
+
+def test_the_session_raises_ready_then_plays_the_word_from_the_language_pool():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
+    assert body.index("air.lift(") < body.index("ready_word.play("), "the word sounds AFTER the one signal"
+    assert "ready_words" in body and "add_to_chat_ctx" not in body
+    assert "_ready_and_word(air, session, tts, ctx)" in src
+
+
+def test_the_client_opens_the_mic_on_ready_and_the_wait_is_bounded():
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert re.search(r"const _micHeld = \(\) => _tapParked \|\| _waitReady;", js)
+    assert "closed: mic.muted() || _micHeld()" in js, "the track is PUBLISHED closed until ready"
+    assert re.search(r'm\.type === "ready"\) \{ _micReady\("ready"\)', js)
+    assert re.search(r"READY_WAIT_MS = \d+", js) and 'setTimeout(() => _micReady("timeout")' in js
+    assert js.index("_holdMicUntilReady();") < js.index("await room.connect(url, token)")
