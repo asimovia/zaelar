@@ -469,8 +469,8 @@ def update(payload: dict) -> dict:
     # V2-675 — the introduction phase, once over. It had no branch here, so `update` dropped it with «sin
     # cambios» and the phase «closed» on every turn without ever persisting: 79 closes in one demo pass, and
     # after forty turns the agent was still asking «since we've only just started talking…» (2026-09-28, S4).
-    for k in (k for k in ("intro_done", "intro_offer_told", "intro_presentation_said") if k in payload):   # A7: the offer told once is the phase's second fact
-        d[k] = bool(payload[k])
+    for k in (k for k in ("intro_done", "intro_offer_told", "intro_presentation_said", "intro_told") if k in payload):   # A7: the offer told once is the phase's second fact; `intro_told`, the ids of the points told
+        d[k] = [str(i) for i in payload[k]] if isinstance(payload[k], (list, tuple)) else bool(payload[k])
         applied.append(k)
     # Boolean knobs (apply live, without reconnecting): e.g. memory_observability.
     for k in BOOL_DEFAULTS:
@@ -609,6 +609,7 @@ AGENT_KEYS = frozenset({
     "intro_done",
     "intro_offer_told",   # A7 — that he was told, once, that the name and the voice are his to change
     "intro_presentation_said",   # V2-929 — the first-run presentation, said once per relationship
+    "intro_told",   # INI-080 — the presentation's points told so far, by id
 })
 
 

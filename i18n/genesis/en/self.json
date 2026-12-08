@@ -81,6 +81,12 @@
       "button": "The robot 🤖 under the orb (blue = on), on the computer and on the phone; also Settings ⚙ ▸ Voice.",
       "not": "With it on, it still hears the room to catch its name; it just does not answer."
     },
+    "one_person": {
+      "what": "It answers to one person: its operator. Others can talk to it and it replies, but the memory, the errands and the rules are his alone.",
+      "voice": "Ask «who do you answer to?» or «can others talk to you?».",
+      "button": "There is no setting for it: it answers to the owner of this install or account.",
+      "not": "It keeps no memory, errands or rules of their own for anyone else who talks to it."
+    },
     "face": {
       "what": "Its face on the screen (its «physical form»): several faces to choose from, with a default one; it can be switched off.",
       "voice": "«Show your face» / «hide your face» / «I want to change your face» (opens the page to choose it).",

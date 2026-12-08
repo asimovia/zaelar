@@ -45,11 +45,9 @@ class MemoryRecord:
 
 
 def _presented(answered: str) -> None:
-    """A reply while the first-run presentation is owed: said for good when it named the agent (V2-929)."""
-    from nucleo.self import presentation, snapshot
-    name = snapshot.name()
-    if presentation.pending(name):
-        presentation.settle(answered, name)
+    """What sounded settles the presentation points its reply declared (INI-080): told only when it sounded whole."""
+    from nucleo.self import presentation
+    presentation.settle(answered)
 
 
 def _dialogue_days() -> float:

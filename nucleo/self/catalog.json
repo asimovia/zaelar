@@ -6,6 +6,7 @@
                 "tool:reopen_task", "tool:cancel_scheduled", "tool:task_say", "tool:task_priority", "tool:task_move", "tool:task_pause", "surface:status"]},
     {"id": "identity", "needs": ["name"], "covers": ["tool:set_style_directive", "tool:set_rule", "tool:rename_yourself", "tool:set_attention"]},
     {"id": "wake_word", "needs": ["name", "wake_mode"], "covers": []},
+    {"id": "one_person", "needs": [], "covers": []},
     {"id": "face", "needs": ["face", "face_on", "face_recent"],
      "covers": ["act:presence_on", "act:presence_off", "act:presence_settings", "settings:presence"]},
     {"id": "camera", "needs": ["camera", "face_on", "face_recent"], "covers": ["act:camera_on", "act:camera_off"]},

@@ -131,23 +131,24 @@ its kickoff is the first thing heard. `first_air.decide_kickoff` decides whether
 process asks the body for the same decision) and its text is ONE i18n note, `kickoff_prompt`, read through
 `i18n/kickoff.py` (`first_air.greeting_prompt`) — a system note, never his words.
 
-**What the first turn SAYS is the PRESENTATION** (`nucleo/self/presentation.py`, V2-929): while it is owed, the
-conversation manager carries it as a block of its state (`nucleo/conversation_host/memory_read.py`).
-Its words are language data, one entry per pack — `i18n/genesis/<lang>/voice.json › introduction.presentation`, with
-`{name}` filled from the agent's current name — so each language says it its own way; a language whose pack lacks it
-gets the English one and the model says it in his. It covers, in a few sentences:
+**What the first turn SAYS is the PRESENTATION** (`nucleo/self/presentation.py`, V2-929, INI-080): POINTS of
+content, owed to the turn's model as an instruction and told in its own words, never a text to read out. While points
+are owed, the conversation manager carries a PRESENT block in its state (`nucleo/conversation_host/memory_read.py`):
+the declared frame, the opener while nothing was presented, and each owed point by id and content.
 
-- who it is («I'm Johnny» — the genome's default name, below);
-- that right now it listens all the time and answers everything, but **word activation** makes it answer only when
-  called by name, switched by its button or by asking;
-- that its name and voice are his to change;
-- that it answers to one operator, though others may talk with it;
-- and his name.
+- **The points** are declared once in the genome, `nucleo/genesis.json › persona.presentation.points` (an id and what
+  to convey): who it is; that its name and voice are his to change; that it listens all the time but **word
+  activation** makes it answer only when called by name; that it answers to one person; and his name — that one with
+  `unless: operator_name`, so it is told already when his name is known.
+- **The only fixed text** is the opener, one per language pack: `i18n/genesis/<lang>/voice.json › introduction.opener`
+  («¡Hola! Soy {name}.»), with `{name}` the agent's current name; the first reply that presents opens with it.
+- **Told by identity.** The model weaves into its answer to what he said the points that fit this turn and names
+  their ids in `reply.told` (an enum of the genome's ids). A reply that SOUNDED WHOLE settles exactly those ids in
+  `intro_told`; a cut reply settles nothing, so what he interrupted stays owed and the model adapts it later. With
+  nothing owed left, the introduction is over (`intro_done`, and the name-and-voice offer with it). All of these are
+  agent-side keys in `config/settings.json`: a reset that starts the relationship over presents it again.
 
-The run that carried it settles it — **only when its reply named the agent**, which is what saying it means — as
-`intro_presentation_said`, an agent-side key in `config/settings.json`: never repeated, and a reset that starts the
-relationship over (which drops the agent-side keys) says it again. It carries the name-and-voice offer, so the offer
-is told with it. A first turn that is not a kickoff (a typed line was waiting) answers first and presents itself in
+A first turn that is not a kickoff (a typed line was waiting) answers first and presents itself in
 the same turn.
 
 ### 7 · The name

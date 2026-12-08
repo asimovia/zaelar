@@ -2693,3 +2693,11 @@ _raise("nucleo/workers", 14)
 _PACKAGE_CEILINGS["nucleo/workers"] -= 14
 _raise("nucleo/cli", 3)   # INI-083 F2-EN, measured: the requirements writer answers what a central impossible requirement owes (`owes`), and `check` reads the same `unfit`
 _raise("widgets", 9)   # INI-083 F2-EN, measured after merging main (whose `widgets` ceiling fell by 8 in #659): `acceptance.unfit` says what a central impossible requirement owes
+# INI-080 (the presentation is dynamic), measured: the first-run presentation is POINTS of content declared once in the
+# genome and owed to the turn's model, told in its own words and settled by the ids a reply that sounded whole names in
+# `told` — `presentation.owed/declare/settle` replace the fixed text and its settle-by-name; the genome's reader of the
+# points, the told ids as an agent-side setting, and the PRESENT block of the owed points (built in its owner).
+_raise("nucleo/self", 60)
+_raise("genome", 8)
+_raise("config", 4)
+_raise("nucleo/conversation_host", 1)

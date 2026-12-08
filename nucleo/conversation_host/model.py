@@ -23,6 +23,7 @@ from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptP
 
 from conversation.manager.claims import OPS       # the package's own operations, never a second list
 from nucleo.conversation_host.declared import declared
+from nucleo.self import presentation as _presentation
 
 #: the shapes of a claim (`declared.json`, data the code reads): a figure that IS in the evidence, and one computed
 #: from it — its operation (the package's own, never a second list) and operands part of the claim, never optional
@@ -36,7 +37,9 @@ ORDERS = {
                                                   "fr…) — read off his words, never off the widgets' names"},
         "text": {"type": "string", "description": "in `lang`"},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
-        "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"}}},
+        "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"},
+        "told": {"type": "array", "items": {"type": "string", "enum": _presentation.ids()},
+                 "description": "the presentation points (PRESENT) this reply tells, by id"}}},
     "no_reply": {"type": "object", "required": ["reason"], "properties": {
         "reason": {"type": "string"}, "complete": {"type": "boolean"}, "not_his": {"type": "boolean"}}},
     **{name: {"type": "object", "properties": {}} for name in declared()["stops"]},   # each stop takes no argument at all
@@ -189,6 +192,8 @@ class FastModel:
             return
         for name, args in calls:
             if name in ORDERS:
+                if name == "reply" and isinstance(args, dict):   # the points it says it told: settled by what sounds
+                    _presentation.declare(args.get("told"), args.get("text", ""))
                 yield Command(name, _measured(args if isinstance(args, dict) else {}))
             else:
                 yield ToolCall(f"{run_id}:c{next(self._ids)}", name, args if isinstance(args, dict) else {})

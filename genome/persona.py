@@ -1,12 +1,14 @@
 """The agent's default name — a per-language catalogue in the genome, read here and nowhere else.
 
-`nucleo/genesis.json › persona` carries two things:
+`nucleo/genesis.json › persona` carries three things:
 
   · `name`     — `{lang: name, "*": fallback}`. An install is born with the name of its language's row, or the `*` row.
                  Another language gets its own name by adding a row: data, never code.
   · `heard_as` — `{name: [spellings]}`: what a speech recogniser writes when it hears that name, in the languages the
                  engine ships. While the agent goes by that name, every spelling is also its wake word — the name is
                  chosen for how it SOUNDS, so the spelling the STT happens to pick must not decide whether it answers.
+  · `presentation` — what it tells about itself on a new install: points of CONTENT, never wording
+                 (`nucleo/self/presentation.py` reads them).
 
 A name the operator gives the agent is personal (`state.assistant_name`, memory) and always wins; this module only says
 what the agent is called when nobody has named it. `LEGACY_DEFAULT` is the default an older install had stamped into
@@ -35,6 +37,12 @@ def _persona() -> dict:
         sec = (genesis() or {}).get("persona")
         _memo.update(mtime=mtime, persona=sec if isinstance(sec, dict) else {})
     return _memo["persona"]
+
+
+def presentation() -> dict:
+    """The `presentation` section (`{points: [...]}`), or {} when the genome declares none."""
+    sec = _persona().get("presentation")
+    return sec if isinstance(sec, dict) else {}
 
 
 def norm(text: str) -> str:

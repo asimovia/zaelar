@@ -81,6 +81,12 @@
       "button": "El robot 🤖 debajo del orbe (azul = encendido), en el ordenador y en el móvil; también Ajustes ⚙ ▸ Voz.",
       "not": "Encendido, sigue oyendo la sala para captar su nombre; solo que no contesta."
     },
+    "one_person": {
+      "what": "Responde a una sola persona: su operador. Otros pueden hablarle y les contesta, pero la memoria, los encargos y las reglas son solo de él.",
+      "voice": "Pregunta «¿a quién respondes?» o «¿pueden hablarte otros?».",
+      "button": "No hay un ajuste para ello: responde al dueño de esta instalación o cuenta.",
+      "not": "No guarda memoria, encargos ni reglas propios para nadie más que le hable."
+    },
     "face": {
       "what": "Su cara en la pantalla (su «forma física»): varias caras para elegir, con una por defecto; se puede apagar.",
       "voice": "«Enseña tu cara» / «quita la cara» / «quiero cambiarte la cara» (abre la página para elegirla).",

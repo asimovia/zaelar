@@ -183,12 +183,10 @@ def _arrived() -> tuple[str, dict]:
 
 
 def _present() -> str:
-    """The first-run presentation while it is owed (V2-929: once per install, language data), framed by its declared
-    fact; nothing once said."""
+    """The first-run presentation's owed points (INI-080) under their declared frame; nothing once all is told."""
     from nucleo.conversation_host.declared import declared
     from nucleo.self import presentation, snapshot
-    words = presentation.pending(snapshot.name())
-    return f"{declared()['presentation']}: «{words}»" if words else ""
+    return presentation.block(declared()["presentation"], snapshot.name())
 
 
 #: what every run carries, in this order: what is open first, the dates beside NOW, the widget in front, then the
