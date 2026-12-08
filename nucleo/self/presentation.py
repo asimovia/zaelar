@@ -5,7 +5,8 @@ what to convey); the words are the model's, in his language, woven into its answ
 is the opener (`i18n/genesis/<lang>/voice.json › introduction.opener`, `{name}` = its current name), said at the start
 of the first reply that presents. A point is told when a reply that SOUNDED WHOLE named its id in `reply.told` — by
 identity, never by reading words; a cut reply tells nothing, so what he interrupted stays owed. A point with `unless`
-is told already when that field of his state is known. The told ids and the flags live on the agent side
+is told already when that field of his state is known. An install that said the old fixed presentation (its flag set
+and no told ids) owes nothing: that text carried all five points. The told ids and the flags live on the agent side
 (`config/settings.AGENT_KEYS`), so a reset that starts the relationship over presents it again.
 """
 from __future__ import annotations
@@ -55,7 +56,10 @@ def owed() -> list[dict]:
         from config import settings
         if settings.get(DONE_FLAG) or not str(settings.get("stt_language") or "").strip():
             return []
-        told = set(settings.get(TOLD) or ())
+        told = settings.get(TOLD)
+        if told is None and settings.get(FLAG):
+            return []                     # a legacy install: the old text carried all five points, said for good
+        told = set(told or ())
     except Exception as e:  # noqa: BLE001 — unreadable: never present on a guess
         logger.debug(f"presentation: settings unreadable ({e!r})")
         return []
@@ -87,8 +91,11 @@ def block(frame: dict, name: str) -> str:
     left = owed()
     if not left:
         return ""
+    from genome import persona
     first = opener(name)
-    lines = [frame["owed"]] + ([f"{frame['opener']}: «{first}»"] if first else [])
+    cap = (persona.presentation() or {}).get("max_points_per_reply")
+    lines = ([frame["owed"]] + ([f"{frame['bound']}: {cap}"] if isinstance(cap, int) and cap > 0 else [])
+             + ([f"{frame['opener']}: «{first}»"] if first else []))
     return "\n".join(lines + [f"- {p['id']}: {p['tell']}" for p in left])
 
 

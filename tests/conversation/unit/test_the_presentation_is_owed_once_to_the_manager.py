@@ -132,3 +132,25 @@ def test_a_genome_with_no_points_offers_no_told_field(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(model)
+
+
+def test_a_legacy_install_that_heard_the_old_presentation_owes_nothing(install):
+    """The old text carried all five points: its flag alone (no told ids) is an install that was told, never again."""
+    install.update({presentation.FLAG: True, "intro_offer_told": True})
+    assert presentation.owed() == [] and _carried() == ""
+
+
+def test_the_reset_that_clears_the_flags_owes_it_again(install):
+    install.update({presentation.FLAG: True})
+    assert presentation.owed() == []
+    for k in (presentation.FLAG, presentation.TOLD, presentation.DONE_FLAG):
+        install.pop(k, None)
+    assert [p["id"] for p in presentation.owed()] == [p["id"] for p in POINTS]
+
+
+def test_the_bound_on_points_per_reply_is_data_the_block_reads(install, monkeypatch):
+    from genome import persona
+    monkeypatch.setattr(persona, "presentation", lambda: {"points": POINTS, "max_points_per_reply": 2})
+    assert ": 2" in _carried().splitlines()[1]
+    monkeypatch.setattr(persona, "presentation", lambda: {"points": POINTS})
+    assert not any(l.endswith(": 2") for l in _carried().splitlines())

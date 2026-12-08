@@ -33,3 +33,13 @@ def test_each_language_carries_one_short_opener_and_no_fixed_presentation(code):
 def test_one_person_is_a_topic_the_agent_can_answer(code):
     assert "one_person" in about.topics()
     assert (about.words(code).get("topics") or {}).get("one_person", {}).get("what")
+
+
+def test_the_bound_is_declared_next_to_the_points_and_no_point_asserts_the_current_mode():
+    """A reply never tells every point (the monologue in new words); and a point states what is always true, never the
+    mode that may be on already (word activation) — that comes from STATE."""
+    from genome import persona
+    cap = persona.presentation().get("max_points_per_reply")
+    assert isinstance(cap, int) and 0 < cap < len(presentation.points())
+    wake = next(p for p in presentation.points() if p["id"] == "wake_word")["tell"]
+    assert "STATE" in wake and "for now" not in wake and "answer everything" not in wake

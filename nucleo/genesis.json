@@ -25,11 +25,12 @@
       "johnny": ["jonny", "johnnie", "jonnie", "johny", "jony", "joni", "jhonny", "jhony", "yoni", "yony", "yonny"]
     },
     "presentation": {
-      "_comment": "What the agent tells about itself on a new install (V2-929, INI-080): CONTENT, never wording. The words are the turn's model's, in his language, woven into its answer to what he said; the only fixed text is the opener (`i18n/genesis/<lang>/voice.json › introduction.opener`). A point is owed until a reply that sounded whole named its id in `told` (by identity, never by words); a point with `unless` is told already when that field of his state is known. `nucleo/self/presentation.py` is the one reader.",
+      "_comment": "What the agent tells about itself on a new install (V2-929, INI-080): CONTENT, never wording. The words are the turn's model's, in his language, woven into its answer to what he said; the only fixed text is the opener (`i18n/genesis/<lang>/voice.json › introduction.opener`). A point is owed until a reply that sounded whole named its id in `told` (by identity, never by words); `max_points_per_reply` bounds how many one reply tells, so the presentation is never one long speech; a point with `unless` is told already when that field of his state is known. `nucleo/self/presentation.py` is the one reader.",
+      "max_points_per_reply": 2,
       "points": [
         {"id": "who", "tell": "who you are: your name, which is also the word that wakes you"},
         {"id": "name_and_voice", "tell": "that your name and your voice are his to change whenever he likes, just by asking"},
-        {"id": "wake_word", "tell": "that for now you listen and answer everything, and that with word activation (its button, or by asking) you answer only when called by your name"},
+        {"id": "wake_word", "tell": "how you listen now, from STATE (word activation on or off), and that with word activation (its button, or by asking) you answer only when called by your name"},
         {"id": "one_person", "tell": "that you answer to one person, him, though others may talk to you too"},
         {"id": "his_name", "tell": "ask his name", "unless": "operator_name"}
       ]
