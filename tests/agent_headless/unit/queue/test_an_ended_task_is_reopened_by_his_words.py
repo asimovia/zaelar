@@ -3,9 +3,14 @@
 
 An ended task is archived in place; for a while — the recent window, a rule with readers (genesis
 `tasks.recent_window_min`) — OPEN lists it by its #n with how it ended. His words to it («not these, others») are the
-model's `task_say(#n)`: the same task is relaunched on its own row by the one continuation door (`task_uid`), and the
-queue reopens it at the head of its lane — its sheet, its brief, what it kept. A message that went is not brought
+model's `reopen_task(#n)`: the same task is relaunched on its own row by the one continuation door (`task_uid`), and
+the queue reopens it at the head of its lane — its sheet, its brief, what it kept. A message that went is not brought
 back; a task older than the window is not listed, so no number reaches it.
+INI-083 N17/N18: `task_say` NEVER relaunches an ended task (measured: «how did it go?» handed to #n ran it again). It
+answers as a find does — how it ended, from the row — with `delivered: false` and the relaunch door named as data
+(`relaunch`), never a sentence; several destinations with one ended: that one is `not_taken`. A new ORDER on a widget
+whose ended build still holds its draft (`confirm.building`, N12) reopens that row through `start_task`, never as a
+say. Disarm: the ARCHIVED branch of `_say_one` back to `_reopen_it` → red; `_start` straight to `_say_one` → red.
 """
 from __future__ import annotations
 
@@ -60,7 +65,7 @@ def test_his_words_to_it_bring_the_same_task_back_at_the_head_of_its_lane(monkey
         return 9
     monkeypatch.setattr(errand, "escalate_to_slowbrain", escalate)
     monkeypatch.setitem(routing._last, "said", "w_not these, cheaper ones")
-    r = acts_tasks._say({"task": f"#{n}", "text": "w_model words"})
+    r = acts_tasks._reopen({"task": f"#{n}"})
     assert r.status == "ok" and r.data == {"task": f"#{n}", "reopened": True, "title": "w_ski boots under 300", "says": "cover"}
     assert seen["context"]["task_uid"] == tid and "w_not these, cheaper ones" in seen["request"], "his own words"
     row = ts.task_get(tid)
@@ -75,16 +80,16 @@ def test_a_message_that_went_is_not_brought_back_and_a_number_names_its_row_for_
     older row is `not_open` → red."""
     from nucleo.acts import errand
     _, n = _ended("✉ w_ana · «w_late»", "sent", owner="send")
-    r = acts_tasks._say({"task": f"#{n}"})
+    r = acts_tasks._reopen({"task": f"#{n}"})
     assert r.status == "failed" and r.data["reason"] == "archived" and r.data["outcome"] == "sent"
     tid, old = _ended("w_flights last month")
     ts._db_mod.get_db().execute("UPDATE tasks SET finished_at=? WHERE id=?", (int(time.time() - 2 * 3600), tid))
     assert queue.recent() and tid not in [r["id"] for r in queue.recent()], "OPEN no longer lists it"
     seen = {}
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: seen.update(ctx=context) or 9)
-    again = acts_tasks._say({"task": f"#{old}"})
+    again = acts_tasks._reopen({"task": f"#{old}"})
     assert again.status == "ok" and again.data["reopened"] is True and seen["ctx"]["task_uid"] == tid
-    assert acts_tasks._say({"task": "#99999"}).data["reason"] == "not_open", "a number no task has is no task"
+    assert acts_tasks._reopen({"task": "#99999"}).data["reason"] == "not_open", "a number no task has is no task"
 
 
 def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_words(monkeypatch):
@@ -107,7 +112,7 @@ def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_word
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: seen.update(
         request=request, context=dict(context or {})) or 9)
     monkeypatch.setitem(routing._last, "said", "ok, I confirm it, send it")
-    r = acts_tasks._say({"task": f"#{n}"})
+    r = acts_tasks._reopen({"task": f"#{n}"})
     assert r.status == "ok" and r.data["reopened"] is True
     assert r.data["says"] == "cover", "reopening by his words is handing them over: the manager only acknowledges"
     from nucleo.request import send_errand
@@ -163,3 +168,48 @@ def test_reopen_task_by_its_number_brings_that_row_back_and_by_words_only_shows_
     assert found.data["ended"] == "five found", "the find carries how the row ended, in the row's own words"
     assert seen == {}, "a find never runs the task again"
     assert acts_tasks._reopen({}).data["reason"] == "task_or_query", "neither: one of the two is required"
+
+
+def _no_relaunch(monkeypatch):
+    from nucleo.acts import errand
+    ran = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: ran.append(request) or 9)
+    return ran
+
+
+@pytest.mark.parametrize("said", ["w_how did it go?", "w_¿cómo ha ido?"])
+def test_words_handed_to_an_ended_task_tell_how_it_ended_and_relaunch_nothing(monkeypatch, said):
+    from nucleo.conversation_host import routing
+    ran = _no_relaunch(monkeypatch)
+    tid, n = _ended()
+    monkeypatch.setitem(routing._last, "said", said)
+    r = acts_tasks._say({"task": f"#{n}", "text": said})
+    assert r.status == "failed" and r.data["delivered"] is False and r.data["ended"] == "five found", r.data
+    assert r.data["relaunch"] == {"act": "reopen_task", "task": f"#{n}"} and "reopened" not in r.data
+    assert ran == [] and ts.task_get(tid)["state"] == "done", "nothing ran again: the row stays ended"
+
+
+def test_several_destinations_with_one_ended_hand_the_open_one_and_leave_the_ended_not_taken(monkeypatch):
+    from nucleo.switchboard import act, board
+    ran = _no_relaunch(monkeypatch)
+    _, ended = _ended()
+    live = queue.add("worker", "w_live one", goal="w_live one")
+    queue.signal(live, "start", by="pulse")
+    monkeypatch.setattr(board, "open_processes", lambda: [{"key": live, "title": "w_live one"}])
+    monkeypatch.setattr(act, "deliver", lambda p, said, **k: True)
+    m = ts.task_get(live)["num"]
+    r = acts_tasks._say({"task": f"#{m} #{ended}"})
+    assert r.status == "ok" and r.data["tasks"] == [f"#{m}"], r.data
+    assert [x["task"] for x in r.data["not_taken"]] == [f"#{ended}"] and ran == []
+
+
+def test_a_new_order_on_a_widget_whose_ended_build_holds_its_draft_reopens_that_row(monkeypatch):
+    from nucleo.dispatch import confirm
+    seen = {}
+    from nucleo.acts import errand
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: seen.update(ctx=context) or 9)
+    tid, n = _ended("w_expenses widget")
+    monkeypatch.setattr(confirm, "building", lambda wid: tid if wid == "w-expenses" else "")
+    monkeypatch.setattr(acts_tasks, "errand_context", lambda args: {"widget": "w-expenses"})
+    r = acts_tasks._start({"request": "w_add a monthly total", "widget": "w-expenses", "kind": "code"})
+    assert r.status == "ok" and r.data["reopened"] is True and seen["ctx"]["task_uid"] == tid, r.data

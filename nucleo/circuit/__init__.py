@@ -622,8 +622,8 @@ def _close(rec, relay_cap: int) -> str:
             verdict, missing = "unmet", empty
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back
-    told = __import__("nucleo.workers.spoken_delivery", fromlist=["x"]).told(str(getattr(rec, "uid", "") or ""))
-    rec.result_summary = told if told and verdict != "unmet" else rec.result_summary   # N9: its receipt's sentence
+    told, said = __import__("nucleo.workers.spoken_delivery", fromlist=["x"]).result(str(getattr(rec, "uid", "") or ""), verdict, rec.result_summary)
+    rec.result_summary = said if told and verdict != "unmet" else rec.result_summary   # N9: its receipt's sentence, first
     if verdict == "unmet":
         if tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.

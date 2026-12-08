@@ -193,6 +193,8 @@ def test_an_address_that_is_a_city_of_his_rows_names_no_one(tmp_path, his, monke
     ("address", "Plaza de Olavide", "plaza de Olavide, Madrid"),        # case, and more after it
     ("address", "Calle de la Peña 3", "CALLE  DE LA PENA 3"),            # case, spacing, an accent dropped
     ("address", "12 Elm Street", "12 elm   street, apt 4"),
+    ("address", "Plaza de Olávide, Madrid", "Plaza de Olávide,Madrid"),   # N13 pass 5: a comma with no space
+    ("address", "12 Elm Street, Springfield", "12-Elm-Street/Springfield"),
     ("phones", "+34 600 111 222", "call 600111222 today"),               # a phone in another format
     ("phones", "+34600111222", "tel: 600 11 12 22"),
 ])

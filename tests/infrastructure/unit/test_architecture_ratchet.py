@@ -2685,3 +2685,4 @@ _raise("widgets", 24)   # measured (−8 after #659: a dated notice has one read
 # INI-083 (Advisor 138b1e79, measured against form + rule alone): the week around the date in DAYS' form in the
 # uncoded-date refusal and the day_mismatch help (`field_types._week`); a coded day reads `T` as the date–hour separator.
 _raise("widgets", 10)   # measured
+_raise("nucleo/conversation_host", 14)   # INI-083 N17/N18, measured: words handed to an ENDED task relaunch nothing — it answers as a find (`acts_tasks._ended_row`), and an order on a widget whose ended build holds its draft reopens it at `_start`

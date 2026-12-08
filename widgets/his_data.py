@@ -46,13 +46,14 @@ SCAN_BUDGET_S, PASS_BUDGET_S = 1.0, 8.0
 
 
 def fold(v) -> str:
-    """The door's comparable form of a text: marks stripped, case folded, its words joined by one space with what is no
-    letter or digit trimmed from their edges («Plaza  de Olavide,» and «plaza de olavide» are one value). What a value
-    compares by when its owner declares no key, and how a draft's text is read."""
+    """The door's comparable form of a text: marks stripped, case folded, its runs of letters and digits joined by one
+    space — any other character separates them, not only a space («Plaza  de Olavide,Madrid» and «plaza de olavide
+    madrid» are one value; INI-083 N13). What a value compares by when its owner declares no key, and how a draft's
+    text is read."""
     s = str(v or "")
     if not s.isascii():                      # an ASCII text has no marks to strip
         s = "".join(ch for ch in unicodedata.normalize("NFD", s) if unicodedata.category(ch) != "Mn")
-    return " ".join(t for t in (_trim(w) for w in s.lower().split()) if t)
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in s.lower()).split())   # runs of letters and digits
 
 
 def _trim(w: str) -> str:
