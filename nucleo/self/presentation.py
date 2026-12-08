@@ -163,6 +163,13 @@ def present(run_id: str, args: dict, name: str) -> dict:
     return {**args, "text": full}
 
 
+def discard(run_id: str) -> None:
+    """A reply that can no longer sound (parked then dropped, held and discarded) gives its declaration back: the opener
+    it carried is owed again at once, not after the in-flight window."""
+    with _lock:
+        _declared.pop(run_id, None)
+
+
 def settle(ref: str, answered: str) -> list[str]:
     """What sounded of run `ref`: the opener and each declared passage that is inside what was HEARD count; a passage
     that was cut, or never in the reply, counts nothing. A no-op when that run declared nothing or nothing is owed."""

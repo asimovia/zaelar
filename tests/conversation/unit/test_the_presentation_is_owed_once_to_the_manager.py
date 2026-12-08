@@ -253,3 +253,9 @@ def test_a_second_reply_composed_before_the_first_sounds_does_not_greet_again(in
     assert first["text"].startswith(OPENER) and OPENER not in second["text"]
     monkeypatch.setattr(presentation, "INFLIGHT_S", 0.0)                 # the first never sounded and expired
     assert _model_says("three", run="c")["text"].startswith(OPENER)
+
+
+def test_a_reply_that_dies_before_sounding_gives_the_opener_back_at_once(install):
+    assert _model_says("one", run="parked")["text"].startswith(OPENER)
+    presentation.discard("parked")                                       # held, then dropped: it never sounds
+    assert _model_says("two", run="next")["text"].startswith(OPENER)
