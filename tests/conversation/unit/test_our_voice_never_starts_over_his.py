@@ -292,3 +292,21 @@ def test_a_rise_with_no_word_cuts_no_run_and_only_its_words_do(store):
     assert seen["interrupt"] is None and not h.mouth.orders
     h, seen = _rises_mid_run(store, with_word=True)
     assert seen["interrupt"] == "resumed"
+
+
+def test_a_reply_waiting_its_grace_is_held_by_the_rise_and_cut_only_by_the_word(store):
+    """INI-080 change 2, the cell between the rise and the first word: the run ended and its reply waits its grace. The
+    rise alone leaves it standing and said by nobody; the first word, decided with the state of that moment, parks it."""
+    h = Harness(store, config=dataclasses.replace(Config(), complete_grace_ms=3000))
+    h.model.default = lambda ids: [reply("w9"), Done()]
+    end = h.utter([(["w1", "w2"], 0)])
+    h.settle(100)
+    t = end + 150
+    _open(h, t)
+    assert h.conv.current is not None and h.conv.current.parked is not None and h.conv.current.interrupt is None
+    assert h.mouth.orders == []
+    _words(h, ["w3"], t, t + 300)
+    h.settle(500)
+    assert h.mouth.orders == [] and (h.conv.waiting is not None or h.conv.current is None
+                                     or h.conv.current.interrupt is not None)
+    assert not h.conv._onsets, "the decision was taken once, at the word"
