@@ -88,11 +88,11 @@ def _start(args: dict) -> ToolResult:
     ask = str(args.get("ask") or "").strip()
     from nucleo.switchboard import board
     if not ask and consent_ask.declared_answer(routing.said()) and any(p.get("question") for p in board.open_processes()):
-        # his words of this turn ARE a bare yes or no and a task waits on a question: an answer, never an order —
-        # they belong to that task (`task_say`) and commission nothing (measured: his «yes» to a payment opened a twin)
+        # a bare yes or no while a task waits on a question is that task's answer (`task_say`), never an order
         return ToolResult("ok", {"no_task": True, "why": "his words this turn are an answer, not an order: hand them "
                                  "to the open task they answer (task_say); nothing new is started"})
-    if not ask and asked.read(routing.said(), "start_task") != asked.REQUESTED: return ToolResult("refused", {"reason": NOT_ASKED})  # noqa: E701
+    if not ask and asked.read(routing.said(), "start_task") != asked.REQUESTED:
+        return ToolResult("refused", {"reason": NOT_ASKED})
     if ask:
         ask_id = confirm.remember_offer(request, context=ctx, question=ask[:200])
         return ToolResult("ok", {"asked": ask[:200], "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
