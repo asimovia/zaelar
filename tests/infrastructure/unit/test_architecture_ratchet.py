@@ -2680,5 +2680,5 @@ _TOTAL_MAX += 7   # measured
 # `would_refuse`); `brain_action` checks the call as it came, before the instance's `q` is stamped.
 _raise("widgets", 22)   # measured (+3 R1: his held tap keeps what the funnel took from him, `his_hand`)
 # INI-083 (after #658): a notice is an instant or a lead before the item (`field_types.NOTICE`, `lead_minutes`), checked at
-# the model's door like a day; the agenda's `asked_instant` reads the lead and no longer falls back to the item's hour.
-_raise("widgets", 37)   # measured
+# the model's door like a day, or an hour on the item's day; the agenda's `asked_instant` reads the lead and no longer falls back to the item's hour.
+_raise("widgets", 27)   # measured (the hour form `HH:MM` on the item's day; the day-before word table and the phrase reading out of `asked_instant`)

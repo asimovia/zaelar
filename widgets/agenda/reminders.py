@@ -90,52 +90,36 @@ def notice_fields(title: str, date: str, start: str = "") -> dict:
 #: the pair `remember-and-remind-deadline` (V2-781 T513): EN sent `reminder` (dropped as unknown) and ES, with
 #: no field to put it in, wrote a second all-day entry named «Aviso» — a calendar line, never an alert.
 ASK_KEYS = ("remind", "reminder", "remindAt", "remind_at", "remindOn", "notice", "aviso")
-_DAY_BEFORE = ("day before", "dia antes", "dia anterior", "vispera", "the eve")
-
-
-def asked_instant(raw, date: str, start: str, resolve_date) -> str:
+def asked_instant(raw, date: str, start: str) -> str:
     """The instant («YYYY-MM-DD HH:MM») of the notice he asked for, "" when the value names none.
 
-    A bare DAY rings at the item's own hour — or 09:00 for an all-day item, which has none; a bare HOUR rings
-    on the item's day; «the day before» is counted from the item, not from today. A LEAD (`field_types.lead_minutes`:
-    `30`, `1h`, `1d`) rings that long before the item's hour (09:00 for an all-day item). A value it cannot read is no
-    instant: "" — never the item's own hour (`remind: "60"` rang when the appointment began)."""
+    The three forms of a `notice` field (`field_types`): a DAY (with its hour, or bare: the item's own hour, 09:00 for
+    an all-day item), an HOUR `HH:MM` on the item's own day, or a LEAD (`30`, `1h`, `1d`) that long before the item's
+    hour. A value in none of them is no instant: "" — never the item's own hour (`remind: "60"` rang when the
+    appointment began), and no words are read («the day before» is the lead `1d`)."""
     import re
     import time as _t
     from widgets import field_types
+    at = start if field_types._hour(start) else "09:00"
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(date)[:10]):
+        return ""                                  # an item with no readable day has no notice of its own
     if (lead := field_types.lead_minutes(raw)) is not None:
-        at = _t.mktime(_t.strptime(f"{str(date)[:10]} {start or '09:00'}", "%Y-%m-%d %H:%M")) - lead * 60
-        return _t.strftime("%Y-%m-%d %H:%M", _t.localtime(at))
+        when = _t.mktime(_t.strptime(f"{str(date)[:10]} {at.zfill(5)}", "%Y-%m-%d %H:%M")) - lead * 60
+        return _t.strftime("%Y-%m-%d %H:%M", _t.localtime(when))
     s = str(raw if isinstance(raw, str) else "").strip()
-    m = re.match(r"^\s*(?:(.+?)[T ,]+(?:a las |at )?)?(\d{1,2})[:h](\d{2})\s*$", s)
-    day, hour = (m.group(1) or "", f"{int(m.group(2)):02d}:{m.group(3)}") if m else (s, "")
-    if not (day or hour):
+    if field_types._hour(s):
+        return f"{str(date)[:10]} {s.zfill(5)}"
+    day, _, hour = s.partition(" ")
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", day) or (hour and not field_types._hour(hour)):
         return ""
-    folded = day.lower().translate(str.maketrans("áéíóú", "aeiou"))
-    if any(w in folded for w in _DAY_BEFORE):
-        try:
-            noon = _t.mktime((int(date[:4]), int(date[5:7]), int(date[8:10]), 12, 0, 0, 0, 1, -1))
-        except Exception:  # noqa: BLE001
-            return ""
-        day = _t.strftime("%Y-%m-%d", _t.localtime(noon - 86400))
-    elif day and not re.match(r"^\d{4}-\d{2}-\d{2}$", day.strip()):
-        # A phrase with no day of its own («el mismo día por la mañana», «ese día», «the same day») is the item's
-        # day: the resolver falls back to TODAY, and «por la mañana» read as «mañana» rang TOMORROW (V2-781 pair 3).
-        from nucleo.pulse import scheduler as _sched
-        day = (_sched.parse_when(_sched._RE_MORNING_NOUN.sub(" ", folded)) or "")[:10]
-        if not (day or hour):
-            return ""                              # unreadable, with no hour of its own: no instant, never its hour
-    day = day or date
-    if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(day)):
-        return ""
-    return f"{day} {hour or start or '09:00'}"
+    return f"{day} {(hour or at).zfill(5)}"
 
 
-def ring_as_asked(m: dict, raw, resolve_date) -> str:
+def ring_as_asked(m: dict, raw) -> str:
     """Move `m`'s notice to the instant he asked for. Returns "" when it rings there, else why it does not."""
-    at = asked_instant(raw, str(m.get("date") or ""), str(m.get("startTime") or ""), resolve_date)
+    at = asked_instant(raw, str(m.get("date") or ""), str(m.get("startTime") or ""))
     if not at:
-        return "no entiendo cuándo quiere el aviso — `remind` es un instante `<code> YYYY-MM-DD[ HH:MM]` o una antelación (30, 1h, 1d)"
+        return "no entiendo cuándo quiere el aviso — `remind` es un instante `<code> YYYY-MM-DD[ HH:MM]`, una hora HH:MM del día de la cita o una antelación (30, 1h, 1d)"
     _cancel_reminder(m)
     m.pop("reminder_id", None)
     m.pop("remindAt", None)
