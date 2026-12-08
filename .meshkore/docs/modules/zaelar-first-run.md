@@ -142,8 +142,12 @@ the declared frame, the opener while nothing was presented, and each owed point 
   `unless: operator_name`, so it is told already when his name is known.
 - **The only fixed text** is the opener, one per language pack: `i18n/genesis/<lang>/voice.json › introduction.opener`
   («¡Hola! Soy {name}.»), with `{name}` the agent's current name. **The engine itself puts it in front of the first
-  reply that presents** (`presentation.present`, called where the model's `reply` is read), so it always goes first and
-  the model, told it is already said, never greets or repeats its name.
+  reply that presents** (`presentation.present`, called where the model's `reply` is read), so it always goes first. It
+  is also the start of the model's OWN message: while it is owed the `reply` order offers `opener` right after `lang`
+  and before `text`, a field whose only values are the opener in each language, so the model writes its first words
+  and `text` goes on from them in the same generation — a prefill of the order's arguments does not exist on a
+  function-calling provider, so the field order is the continuation. A value the engine did not offer is ignored and
+  the engine's own opener goes in front instead.
 - **Offered, not chosen.** The block offers only the next `max_points_per_reply` owed points in the genome's order
   (`persona.presentation`, data), so the model cannot skip the same one every turn and a reply is never the whole speech.
 - **Counted by what was said.** For each point it tells, the model names in `reply.told` its id and `said`: the exact

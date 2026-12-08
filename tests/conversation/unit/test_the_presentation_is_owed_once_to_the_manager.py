@@ -259,3 +259,31 @@ def test_a_reply_that_dies_before_sounding_gives_the_opener_back_at_once(install
     assert _model_says("one", run="parked")["text"].startswith(OPENER)
     presentation.discard("parked")                                       # held, then dropped: it never sounds
     assert _model_says("two", run="next")["text"].startswith(OPENER)
+
+
+def _reply_props(install):
+    offered = {t["function"]["name"]: t["function"] for t in model.tools_for([])}
+    return list(offered["reply"]["parameters"]["properties"]), offered["reply"]["parameters"]["properties"]
+
+
+def test_the_opener_is_the_first_field_of_the_reply_after_lang_and_before_text(install):
+    """One message, not a greeting and then a second one: the model WRITES the opener, `text` continues from it."""
+    order, props = _reply_props(install)
+    assert order[:3] == ["lang", "opener", "text"] and props["opener"]["enum"] == [OPENER]
+
+
+def test_nothing_is_offered_to_write_once_the_opener_was_said(install):
+    install["intro_presentation_said"] = True
+    install["intro_told"] = ["w_who"]
+    assert "opener" not in _reply_props(install)[0]
+
+
+def test_the_opener_the_model_wrote_starts_its_text_once_and_is_not_carried_on(install):
+    got = presentation.present("r", {"lang": "en", "opener": OPENER, "text": "Sure, one thing."}, "W_Zed")
+    assert got["text"] == f"{OPENER} Sure, one thing." and "opener" not in got
+    assert presentation._declared["r"]["opener"] == OPENER
+
+
+def test_an_opener_the_engine_did_not_offer_is_never_taken_for_the_model_s_own_words(install):
+    got = presentation.present("r", {"lang": "en", "opener": "Another greeting entirely.", "text": "Sure."}, "W_Zed")
+    assert got["text"] == f"{OPENER} Sure." and "opener" not in got       # the engine's own opener goes first instead

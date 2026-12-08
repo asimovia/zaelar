@@ -93,6 +93,18 @@ def opener(name: str, code: str | None = None) -> str:
     return tpl.replace("{name}", name) if tpl else ""
 
 
+def openers(name: str) -> list[str]:
+    """The opener in every language of the install while one is owed ([] once presented): the values the model may write
+    in `reply.opener`, the first words of its own message — `text` goes on from them, so the greeting is never doubled."""
+    try:
+        from i18n import langs as _lg
+        codes = [str(getattr(s, "code", "") or "") for s in _lg.supported()]
+    except Exception as e:  # noqa: BLE001 — the languages unreadable: the engine's own opener stands in
+        logger.debug(f"presentation: languages unreadable ({e!r})")
+        codes = []
+    return list(dict.fromkeys(o for o in (opener(name, c or None) for c in codes or [""]) if o))
+
+
 def cap() -> int:
     """How many points one reply may tell (the genome's `max_points_per_reply`; every point when it declares none)."""
     from genome import persona
@@ -140,11 +152,14 @@ def present(run_id: str, args: dict, name: str) -> dict:
     point offered this turn is kept (the offer is at most `cap()` points); its passage counts only if it sounded."""
     with _lock:
         _declared.pop(run_id, None)                  # a declaration of this run left by an earlier compose is stale
+    written = _flat(args.get("opener"))
+    args = {k: v for k, v in args.items() if k != "opener"}      # the opener is composed into `text`, never carried on
     text = str(args.get("text") or "")
     if not (text.strip() and run_id and window()):
         return args
-    with _lock:
-        first = "" if _opener_in_flight(run_id) else opener(name, str(args.get("lang") or "") or None)
+    own = next((o for o in openers(name) if _flat(o) == written), "") if written else ""
+    with _lock:                                      # the opener the model wrote starts its own message; else the engine's
+        first = own or ("" if _opener_in_flight(run_id) else opener(name, str(args.get("lang") or "") or None))
     full = f"{first} {text}".strip() if first else text
     body, start = _flat(full), len(_flat(first))
     offered, kept, taken = {p["id"] for p in window()}, {}, []

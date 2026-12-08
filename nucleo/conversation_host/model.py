@@ -73,9 +73,21 @@ def _fn(name: str, schema: dict, about: str = "") -> dict:
     return {"type": "function", "function": fn}
 
 
+def _reply_with_opener(schema: dict, openers: list[str]) -> dict:
+    """`reply` with its `opener` right after `lang` and before `text`: the model writes its first words (the opener of
+    its language, the only value allowed) and `text` goes on from them, in one message — never a second greeting."""
+    props = dict(schema["properties"])
+    after = {"opener": {"type": "string", "enum": openers, "description": declared()["presentation"]["field"]}}
+    ordered = {"lang": props.pop("lang"), **after, **props}
+    return {**schema, "properties": ordered}
+
+
 def tools_for(catalog: list[ToolSpec]) -> list[dict]:
     stops = declared()["stops"]                     # a stop says what it stops: the model chooses it from his words
-    return [_fn(t.name, t.schema, t.about) for t in catalog] + [_fn(n, s, stops.get(n, "")) for n, s in ORDERS.items()]
+    from nucleo.self import snapshot
+    openers = _presentation.openers(snapshot.name()) if _presentation.window() else []
+    orders = {**ORDERS, **({"reply": _reply_with_opener(ORDERS["reply"], openers)} if openers else {})}
+    return [_fn(t.name, t.schema, t.about) for t in catalog] + [_fn(n, s, stops.get(n, "")) for n, s in orders.items()]
 
 
 def _result(res: ToolResult) -> str:
