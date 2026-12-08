@@ -25,6 +25,11 @@ form): the door reads no words. It CHECKS with the calendar that the code and th
 is not the weekday he named is refused (`day_mismatch`, no spoken line: the caller calls again) — and hands the owner
 the date (`coerce` drops the code). Anything else (a bare date, his words) goes to the owner as it came: resolving a
 day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueves» stored as Wednesday.
+
+A field declared `notice` says when an item's notice rings: an INSTANT in the day form (checked as a `day`) or the ISO
+instant `YYYY-MM-DDTHH:MM` (measured: the model writes it), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words. At a model's
+door any other value is refused by format; the owner reads the lead from the item (`lead_minutes`). Measured: `remind:
+"60"` was read as «at its own hour» and the notice rang when the appointment began.
 """
 from __future__ import annotations
 
@@ -45,7 +50,34 @@ def declared(wid: str, action: str) -> dict:
 
 #: The kinds a manifest's `types` may declare. `bool` is converted at the widget door (`coerce`); `list` is read only
 #: (`filled`) — the card turns its items into what it needs.
-BOOL, LIST, DAY = "bool", "list", "day"
+BOOL, LIST, DAY, NOTICE = "bool", "list", "day", "notice"
+#: a lead's units, in minutes: a format, like the weekday codes
+_LEAD_UNITS = {"m": 1, "h": 60, "d": 1440}
+
+
+def lead_minutes(value) -> int | None:
+    """The minutes before its item a notice LEAD names (`30`, `30m`, `1h`, `1.5h`, `1d`), or None for any other value."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    t = str(value).strip().lower()
+    unit = t[-1] if t[-1:] in _LEAD_UNITS else ""
+    num = t[:-1].strip() if unit else t
+    n = float(num) if num.replace(".", "", 1).isdigit() else -1.0
+    return int(round(n * _LEAD_UNITS[unit or "m"])) if n >= 0 else None
+
+
+def iso_instant(value) -> str:
+    """`YYYY-MM-DD HH:MM` when `value` is the ISO instant `YYYY-MM-DDTHH:MM` (a day that exists, an hour), else ""."""
+    day, sep, hour = str(value).strip().partition("T")
+    return f"{day} {hour.zfill(5)}" if sep and _date(day) and _hour(hour) else ""
+
+
+def _in_form(kind, value) -> bool:
+    """Is `value` in the form a `day` or `notice` field takes (the coded day; for a notice, also an hour on its item's
+    day, the ISO instant or a lead)?"""
+    return bool(coded_day(value)) or (kind == NOTICE and isinstance(value, (str, int, float)) and not isinstance(value, bool)
+                                      and (_hour(str(value).strip()) or bool(iso_instant(value))
+                                           or lead_minutes(value) is not None))
 
 
 def filled(wid: str, action: str, key: str, value) -> bool:
@@ -179,7 +211,7 @@ def uncoded_day(wid: str, action: str, payload) -> tuple[str, str] | None:
         return None
     for key, kind in declared(wid, action).items():
         val = payload.get(key)
-        if kind == DAY and val is not None and str(val).strip() and not coded_day(val):
+        if kind in (DAY, NOTICE) and val is not None and str(val).strip() and not _in_form(kind, val):
             return key, str(val)
     return None
 
@@ -190,7 +222,7 @@ def day_mismatch(wid: str, action: str, payload) -> tuple[str, str, str, str] | 
     if not isinstance(payload, dict):
         return None
     for key, kind in declared(wid, action).items():
-        if kind == DAY and (got := coded_day(payload.get(key))) and got[0] != _weekday_of(got[1]):
+        if kind in (DAY, NOTICE) and (got := coded_day(payload.get(key))) and got[0] != _weekday_of(got[1]):
             return key, got[0], got[1], _weekday_of(got[1]) or "no day"
     return None
 
@@ -214,11 +246,11 @@ def coerce(wid: str, action: str, payload):
         return payload
     out = dict(payload)
     for key, kind in types.items():
-        if key not in out or not (kind in (BOOL, DAY) or isinstance(kind, list)):
+        if key not in out or not (kind in (BOOL, DAY, NOTICE) or isinstance(kind, list)):
             continue
         if out[key] is None or (isinstance(out[key], str) and not out[key].strip()):
             out.pop(key)                       # null / empty: absent — the handler's own default, as when omitted
-        elif kind == DAY:                      # the coded form that agrees: its date (and hour) for the owner
+        elif kind in (DAY, NOTICE):            # the coded form that agrees: its date (and hour); a lead as it came
             got = coded_day(out[key])
             if got and got[0] == _weekday_of(got[1]):
                 out[key] = got[1] + (f" {got[2].strip().zfill(5)}" if got[2] else "")
@@ -257,6 +289,12 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
     if not off:
         return None
     field, val = off
+    if declared(wid, act).get(field) == NOTICE:
+        from .contract import DAY_FORM
+        return {"ok": False, "error": DAY_FORM, "field": field, "widget": wid, "action": act,
+                "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not an instant (`<code> YYYY-MM-DD[ HH:MM]` from "
+                          f"DAYS, or `YYYY-MM-DDTHH:MM`), an hour on the item's day (`HH:MM`) or a lead before the item (`30`, `30m`, `1h`, `1d`); say nothing to him about it. "
+                          f"Nothing was done."}
     date = val.strip()[:10] if _weekday_of(val.strip()[:10]) else ""
     fix = (f"{date} is {_weekday_of(date)}: write `{_weekday_of(date)} {date}` if that is the "
            f"day he meant; if he named another weekday, the date is wrong — take it from DAYS") if date else \

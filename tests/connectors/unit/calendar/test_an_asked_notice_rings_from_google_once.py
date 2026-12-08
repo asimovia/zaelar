@@ -41,7 +41,7 @@ def test_asking_for_a_notice_sends_it_to_google(monkeypatch):
     monkeypatch.setattr(gcal, "patch_google", lambda m, status=None: sent.append(dict(m)) or True)
     monkeypatch.setattr(reminders, "_schedule_reminder", lambda *a, **k: ("7", "2099-03-14 09:30"))
     m = {k: v for k, v in ASKED.items() if k not in ("remindAsked", "remindAt", "reminder_id")}
-    assert reminders.ring_as_asked(m, "2099-03-14 09:30", lambda d: d) == ""
+    assert reminders.ring_as_asked(m, "2099-03-14 09:30") == ""
     assert sent and sent[-1].get("remindAsked") and gc.meeting_to_event(sent[-1])["reminders"]["overrides"][0]["minutes"] == 30
 
 
