@@ -129,6 +129,7 @@ def test_disarmed_a_direct_action_asked_as_a_task_starts_a_worker(monkeypatch):
     from nucleo.conversation_host import acts_tasks
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: "t-1")
     monkeypatch.setattr(acts_tasks, "direct_instead", lambda args: None)
+    monkeypatch.setattr("nucleo.request.asked.read", lambda *a, **k: "requested")     # his words asked for the work
     assert acts_tasks._start({"request": "w", "widget": "mensajeria", "action": "search_archive"}).status == "ok"
 
 

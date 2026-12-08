@@ -62,14 +62,15 @@ def _door(request: str, context: dict, monkeypatch, tid: str = "d10") -> bool:
     return seen["passed"]
 
 
-def _asked_for(request: str, work: str, monkeypatch, verdict: str = asked.REQUESTED, **named) -> list[dict]:
+def _asked_for(request: str, work: str, monkeypatch, verdict: str = asked.REQUESTED, offered: bool = False, **named) -> list[dict]:
     """`start_task` of widget work with his words of this turn = the request, the reader's verdict pinned: the contexts
     it started with ([] when it only asked)."""
     monkeypatch.setitem(routing._last, "said", request)
     monkeypatch.setattr(asked, "_ask", lambda system, user: verdict)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or "d10")
-    assert acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **named}).status == "ok"
+    offer = {"ask": "w_offer"} if offered else {}     # work he did not ask for is OUR offer, in the model's words
+    assert acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **offer, **named}).status == "ok"
     return born
 
 
@@ -90,7 +91,7 @@ def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, 
     for n, wid in enumerate(_ids()):
         tid, request = f"d10-{lang}-{n}", CHANGE[lang].format(w=wid)
         # the call names it: «fotos» names two widgets alike
-        assert _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, widget=wid) == [], f"{wid}: rewritten unasked"
+        assert _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, offered=True, widget=wid) == [], f"{wid}: rewritten unasked"
         waiting = _dconf.parked()
         assert len(waiting) == 1 and waiting[0]["question"], f"{wid}: not exactly one question"
         assert waiting[0]["context"]["widget"] == wid and _dconf.building(wid) == waiting[0]["uid"], wid
