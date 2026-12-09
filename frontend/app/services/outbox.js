@@ -13,7 +13,7 @@
 export const OUTBOX_KEY = "hb_outbox_v1";
 export const OUTBOX_TTL_MS = 15 * 60 * 1000;
 
-export function createOutbox({ storage, send, onNoSession, now = () => Date.now(),
+export function createOutbox({ storage, send, onNoSession, hold = () => false, now = () => Date.now(),
                                schedule = (fn, ms) => setTimeout(fn, ms) }) {
   let draining = false, timer = null;
 
@@ -32,6 +32,7 @@ export function createOutbox({ storage, send, onNoSession, now = () => Date.now(
 
   async function drain() {
     if (draining) return;
+    if (hold()) { later(1500); return; }   // the pipeline is not ready: his lines wait, kept, and `drain()` runs on ready
     draining = true;
     try {
       let xs = load();

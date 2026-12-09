@@ -114,12 +114,13 @@ def test_the_session_raises_ready_then_plays_the_word_from_the_language_pool():
     assert "_ready_and_word(air, session, tts, ctx)" in src
 
 
-def test_the_client_opens_the_mic_on_ready_and_the_wait_is_bounded():
+def test_the_client_opens_the_mic_on_ready_only():
     js = (ROOT / "frontend/app/services/session-lk.js").read_text()
     assert re.search(r"const _micHeld = \(\) => _tapParked \|\| _waitReady;", js)
     assert "closed: mic.muted() || _micHeld()" in js, "the track is PUBLISHED closed until ready"
-    assert re.search(r'm\.type === "ready"\) \{ _micReady\("ready"\)', js)
-    assert re.search(r"READY_WAIT_MS = \d+", js) and 'setTimeout(() => _micReady("timeout")' in js
+    assert '_micReady("ready")' in js and "m.ok === false" in js
+    assert "READY_WAIT_MS" not in js and '_micReady("timeout")' not in js, "no timer opens the mic"
+    assert 'setTimeout(() => _micNotReady("silence")' in js and "alert_not_ready" in js, "silence is an error with a retry"
     assert js.index("_holdMicUntilReady();") < js.index("await room.connect(url, token)")
 
 
@@ -138,3 +139,21 @@ def test_a_screen_that_joins_after_ready_hears_it_again():
 def test_the_mic_says_connecting_until_ready():
     js = (ROOT / "frontend/app/services/session-lk.js").read_text()
     assert "export function micConnecting()" in js and "_setConnectingSig(true)" in js and "_setConnectingSig(false)" in js
+
+
+def test_a_veil_lifted_by_timeout_says_the_pipeline_is_not_ready():
+    got = []
+    air = FirstAir(ready=lambda ok=True: got.append(ok))
+    air.lift("timeout"); air.again()
+    assert got == [False, False]
+    fine = []
+    good = FirstAir(ready=lambda ok=True: fine.append(ok))
+    good.lift("checks")
+    assert fine == [True]
+
+
+def test_typed_lines_wait_for_ready_and_go_when_it_opens():
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert "hold: () => _waitReady" in js
+    body = js[js.index("function _micReady"):js.index("function _micNotReady")]
+    assert "_drainOutbox()" in body

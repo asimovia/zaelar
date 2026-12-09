@@ -51,9 +51,10 @@ class BootChannel:
         """Ordered startup milestone; the «Colmena» splash lights up a cluster per phase."""
         self._publish({"type": "boot", "phase": phase})
 
-    def ready(self) -> None:
-        """Init BARRIER: live voice + composed memory + warm → the splash implodes into the orb."""
-        self._publish({"type": "ready"})
+    def ready(self, ok: bool = True) -> None:
+        """Init BARRIER: live voice + composed memory + warm → the splash implodes into the orb. `ok=False` is the
+        veil lifted by a bounded wait that ran out: the pipeline is NOT ready and the client keeps the mic closed."""
+        self._publish({"type": "ready"} if ok else {"type": "ready", "ok": False})
 
     def _publish(self, msg: dict) -> None:
         try:

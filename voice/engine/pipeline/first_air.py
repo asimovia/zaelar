@@ -102,15 +102,22 @@ class FirstAir:
             except Exception:                         # noqa: BLE001
                 logger.debug("first_air: ready log failed", exc_info=True)
         try:
-            self._ready()
+            self._publish_ready()
         except Exception:                             # noqa: BLE001
             logger.debug("first_air: ready() failed", exc_info=True)
+
+    def _publish_ready(self) -> None:
+        """A veil lifted by the timeout is not a ready pipeline: say so (`ok=False`), the client keeps the mic closed."""
+        if self.by == "timeout":
+            self._ready(ok=False)
+        else:
+            self._ready()
 
     def again(self) -> None:
         """Say ready again to a screen that joined after it was raised (a reload, a reconnect). Only once lifted."""
         if self.lifted:
             try:
-                self._ready()
+                self._publish_ready()
             except Exception:                         # noqa: BLE001
                 logger.debug("first_air: ready() again failed", exc_info=True)
 
