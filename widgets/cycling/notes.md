@@ -196,7 +196,26 @@
   and a segment, played through `start` (called directly, not through the card's Start and its GPS pre-flight),
   `claim`, `samples`, `pause`, `resume` and `stop`, saves exactly `golden.json` (figures and a digest of the saved
   track). A screen change never rewrites it; a recorder change that moves it says so and rewrites it in its own PR.
-- Moved to P3b (they need the recorder or the pushed row, in Python): Lap; a speed that goes stale shown as «–»; an
-  unfinished ride (a running ride whose last sample is old) as a face of `recording` with Resume, Save what there is
-  and Discard. Known limit meanwhile: after a lost GPS the last speed stays on screen.
+- Lap, the stale speed and the unfinished ride came in P3b (below).
 - After a pan the map stops following him until a zoom is tapped.
+
+## The recorder pauses itself and marks laps (V2-961 P3b)
+
+- Auto-pause lives in `recorder.py`, an option of the ride read at its start (`bike_pref.auto_pause`, the one prefs
+  block; default on). Standing still (the raw speed under 1 km/h) for 10 s opens a pause that starts at the 10th
+  second; moving at 3 km/h closes it. It is an interval of TIME like his own pauses (`pauses` rows carry `"auto"` as a
+  third item), so one late batch gives the same ride as many. A pause he made never closes by moving, and «pause»
+  said while auto-paused makes the pause his. No Setup switch yet (P7): the option is stored, not shown.
+- A lap (`lap`, a control scoped `on` `recording`) is a mark in time (`cur.laps`). The live row shows the lap running
+  (number, riding time); what each lap covered (riding time without pauses, distance from the trackpoints) is worked
+  out ONCE at the save into the ride's `laps`, so a batch that arrives after the mark lands in the right lap.
+- The pushed row carries `fix_age_s` (seconds since the last fix was taken), `idle_s` (since the last sample of any
+  kind), `last_sample_ms`, `auto_paused` and `lap`. A fix older than 15 s is not «now»: the card shows «–» for the
+  speed, the digest says the speed is not available.
+- A ride that has received nothing for 10 min is unfinished: `recording` shows its face (Resume · Save what there is ·
+  Discard = `resume`, `stop`, `discard`; no new screen or state). Saving it ends it at its last sample, not at the tap.
+- Announcements are kinds in the ride's `events` (`lap`, `auto_pause`, `auto_resume`), shown by the toast and seen by
+  the voice; whether they are spoken is the host's.
+- Nothing that changes per batch is written into a saved ride: laps are written at the save, `rides_rev` does not move
+  while a ride records.
+- The replay's golden carries both: options off (main's figures) and on (auto-pause, a lap).

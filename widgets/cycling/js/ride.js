@@ -101,6 +101,9 @@ export function eventText(e) {
     }
     case "gap_rebuilt": return tt("ev_gap", { km: e.km, n: e.points }, "Lost stretch rebuilt: {km} km · {n} points");
     case "gap_straight": return tt("ev_gap_straight", { km: e.km }, "GPS gap (no road found): +{km} km straight");
+    case "lap": return tt("ev_lap", { n: e.n }, "Lap {n}");
+    case "auto_pause": return tt("ev_auto_pause", null, "Auto-paused: standing still");
+    case "auto_resume": return tt("ev_auto_resume", null, "Moving again");
     default: return "";
   }
 }

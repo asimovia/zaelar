@@ -13,7 +13,13 @@ in `data.py`, sample by sample in their own time order, and gives the same resul
 - a gap over 30 s between fixes is a blackout: the stretch is rebuilt along real roads (OSRM) as reconstructed
   trackpoints, or, failing that, counted as a straight line within a sanity cap — and counted only once (the source
   also added the direct step between the two fixes on top of it);
-- a trackpoint is kept every 5 s (in the ride's own file) with the heart rate and altitude of that moment.
+- a trackpoint is kept every 5 s (in the ride's own file) with the heart rate and altitude of that moment;
+- auto-pause (an option of the ride, read at its start): standing still (the raw speed under 1 km/h) for 10 s opens
+  a pause that starts at the 10th second, and moving again (3 km/h) closes it — an interval of TIME like his own
+  pauses, judged by when each fix was taken; a pause he made himself never closes by moving;
+- a lap is a mark in time; what each lap covered is worked out at the save from the trackpoints and the pauses, so
+  a batch that arrives after the mark still lands in the right lap;
+- a ride that has received nothing for 10 min is unfinished: saving it ends it at its last sample, not at the tap.
 """
 from __future__ import annotations
 
@@ -33,9 +39,13 @@ ALPHA = 0.65
 HR_FRESH_MS = 15000
 ROUTE_STEP_M = 8            # the live map's trace keeps a point every few metres
 ROUTE_MAX = 1500
+AUTO_STILL_MS = 10_000      # auto-pause: standing still this long opens a pause...
+AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
+FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
+UNFINISHED_S = 600          # nothing received for this long: the ride is unfinished
 
 
-def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None) -> dict:
+def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_pause: bool = False) -> dict:
     start = now_ms + COUNTDOWN_S * 1000
     return {
         "id": ride_id, "created_ms": now_ms, "started_ms": start, "started_at": E.iso(start),
@@ -46,6 +56,7 @@ def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None) -> dic
         "last_lat": None, "last_lng": None, "last_acc": None, "altitude": None, "baro": None, "hr": None,
         "last_saved_ms": 0, "route": [], "n_tps": 0, "start_lat": None, "start_lng": None,
         "reconstructed": 0, "events": [], "ev_n": 0, "ghost": G.new_state(),
+        "auto_pause": bool(auto_pause), "still_since": None, "laps": [], "last_t": None,
     }
 
 
@@ -65,6 +76,75 @@ def elapsed_s(cur: dict, now_ms: float) -> int:
     paused = sum((min(p[1] if p[1] is not None else now_ms, now_ms) - max(p[0], cur["started_ms"]))
                  for p in cur.get("pauses") or [] if (p[1] if p[1] is not None else now_ms) > cur["started_ms"])
     return max(0, E.jround((now_ms - cur["started_ms"] - max(0, paused)) / 1000))
+
+
+def fix_age_s(cur: dict, now_ms: float):
+    """Seconds since the last GPS fix was taken (None before the first)."""
+    la = cur.get("last_acc")
+    return max(0, E.jround((now_ms - la[0]) / 1000)) if la else None
+
+
+def idle_s(cur: dict, now_ms: float) -> int:
+    """Seconds since the last sample of any kind was taken (since the start when none came)."""
+    return max(0, E.jround((now_ms - (cur.get("last_t") or cur["started_ms"])) / 1000))
+
+
+def end_ms(cur: dict, now_ms: float) -> float:
+    """Where a save ends the ride: now, or its last sample when it is unfinished («save what there is»)."""
+    last = max(float(cur.get("last_t") or 0), float((cur.get("last_acc") or [0])[0]))
+    return last if last and idle_s(cur, now_ms) > UNFINISHED_S else max(now_ms, last)
+
+
+def lap(cur: dict, t_ms: float) -> int:
+    """Close the lap running now and open the next one; returns the number of the lap that closed."""
+    cur.setdefault("laps", []).append(t_ms)
+    G._event(cur, "lap", n=len(cur["laps"]))
+    return len(cur["laps"])
+
+
+def lap_live(cur: dict, now_ms: float) -> dict | None:
+    """The lap running now, for the screen: its number and its riding time (None before the first mark)."""
+    laps = cur.get("laps") or []
+    if not laps:
+        return None
+    return {"n": len(laps) + 1, "elapsed_s": max(0, elapsed_s(cur, now_ms) - elapsed_s(cur, laps[-1]))}
+
+
+def laps_of(cur: dict, tps: list, end: float) -> list:
+    """What each lap covered, worked out at the save: riding time without the pauses, distance from the trackpoints."""
+    marks = [m for m in cur.get("laps") or [] if cur["started_ms"] < m < end]
+    if not marks:
+        return []
+    pts = [(E.ts_ms(p["ts"]), p.get("distance_km") or 0) for p in tps if p.get("ts") and p.get("source") == "gps"]
+
+    def km_at(t):
+        before = [d for ts, d in pts if ts <= t]
+        return before[-1] if before else 0.0
+    out, bounds = [], [cur["started_ms"], *marks, end]
+    for i in range(1, len(bounds)):
+        a, b = bounds[i - 1], bounds[i]
+        out.append({"n": i, "duration_sec": elapsed_s(cur, b) - elapsed_s(cur, a),
+                    "distance_km": E.jround(km_at(b) - km_at(a), 3)})
+    return out
+
+
+def _auto(cur: dict, t: float, raw_kmh: float, paused: bool) -> None:
+    """Auto-pause: still for AUTO_STILL_MS opens a pause at that instant; moving closes the pause it opened."""
+    ps = cur.setdefault("pauses", [])
+    if paused:
+        if ps and ps[-1][1] is None and len(ps[-1]) > 2 and ps[-1][2] == "auto" and raw_kmh >= AUTO_MOVE_KMH:
+            ps[-1][1], cur["still_since"] = t, None
+            G._event(cur, "auto_resume")
+        return
+    if raw_kmh >= 1.0:
+        cur["still_since"] = None
+        return
+    if cur.get("still_since") is None:
+        cur["still_since"] = t
+    at = cur["still_since"] + AUTO_STILL_MS
+    if t >= at and (not ps or (ps[-1][1] is not None and ps[-1][1] <= at)):
+        ps.append([at, None, "auto"])
+        G._event(cur, "auto_pause")
 
 
 def hr_now(cur: dict, t_ms: float):
@@ -115,6 +195,7 @@ def take(cur: dict, samples: list, segments: list, pr_paths: dict | None = None)
                 continue                     # a batch sent twice (the retry after the locked screen) counts once
         taken += 1
         kind, t = s.get("kind"), float(s.get("t") or 0)
+        cur["last_t"] = max(float(cur.get("last_t") or 0), t)
         if kind == "heart_rate":
             bpm = s.get("bpm")
             if isinstance(bpm, (int, float)) and 20 <= bpm <= 250:
@@ -177,6 +258,9 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     if smoothed is None:
         return False
     smoothed = 0.0 if smoothed < 1.0 else min(smoothed, CAP_KMH)
+    if cur.get("auto_pause"):
+        _auto(cur, t, raw * 3.6 if raw is not None else smoothed, paused)
+        paused = paused_at(cur, t)
     filtered = (cur.get("last_disp_speed") or 0) * ALPHA + smoothed * (1 - ALPHA)
     cur["last_disp_speed"] = filtered
     speed = E.jround(filtered, 2)

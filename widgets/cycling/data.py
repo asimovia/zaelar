@@ -184,7 +184,9 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "has_location": cur.get("last_lat") is not None, "route": E.thin(cur.get("route") or [], LIVE_ROUTE_POINTS),
         "last": [cur["last_lat"], cur["last_lng"]] if cur.get("last_lat") is not None else None,
         "reconstructed": cur.get("reconstructed") or 0, "events": (cur.get("events") or [])[-5:],
-        "bike_id": cur.get("bike_id"), "compare_kind": kind,
+        "bike_id": cur.get("bike_id"), "compare_kind": kind, "auto_paused": R.is_paused(cur) and len(cur["pauses"][-1]) > 2,
+        "fix_age_s": R.fix_age_s(cur, now_ms), "idle_s": R.idle_s(cur, now_ms), "last_sample_ms": cur.get("last_t"),
+        "lap": R.lap_live(cur, now_ms),
         "ghost": {
             "inside": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}
                        for s in g.get("inside") or []],
@@ -226,6 +228,7 @@ def view_data(q: str = "") -> dict:
         if db.get("status") == "running" and cur:
             out["current"] = _live(db, cur, now)
             out["paused"] = out["current"]["paused"]
+            out["lap"] = len(cur.get("laps") or [])
         return out
     except Exception as e:  # noqa: BLE001 — a broken store is an empty card that says so, never a dead turn
         return {"status": "idle", "rides": [], "segments": [], "ui": {"view": "menu", "n": 0}, "error": str(e)[:120]}
@@ -286,8 +289,11 @@ def prompt_digest() -> str:
         cur = db.get("current")
         if db.get("status") == "running" and cur:
             v = _live(db, cur, time.time() * 1000)
-            bits = [f"ride running for {v['elapsed_s'] // 60} min" + (" (paused)" if v["paused"] else ""),
-                    f"{v['distance_km']:.2f} km", f"{v['speed_kmh']} km/h now"]
+            bits = [f"ride running for {v['elapsed_s'] // 60} min" + (" (auto-paused: standing still)" if v["auto_paused"]
+                                                                   else " (paused)" if v["paused"] else "")
+                    + (f", lap {v['lap']['n']}" if v["lap"] else ""),
+                    f"{v['distance_km']:.2f} km", (f"{v['speed_kmh']} km/h now" if (v["fix_age_s"] or 0) <= R.FIX_STALE_S
+                                                   else f"speed not available (no GPS fix for {v['fix_age_s']} s)")]
             if v["avg_speed_kmh"] is not None:
                 bits.append(f"avg {v['avg_speed_kmh']} km/h")
             if v["heart_rate"] is not None:
@@ -319,7 +325,7 @@ def prompt_digest() -> str:
 
 
 from .actions import (  # noqa: E402 — the handlers read this module through an alias
-    a_start as _a_start, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
+    a_start as _a_start, a_lap as _a_lap, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
     a_claim as _a_claim, a_samples as _a_samples, a_set_zone as _a_set_zone, a_show as _a_show,
     a_ride_detail as _a_ride_detail, a_segment_detail as _a_segment_detail, a_rename_ride as _a_rename_ride,
     a_delete_ride as _a_delete_ride,
@@ -338,6 +344,7 @@ ACTIONS = {
     "start": _a_start,
     "pause": _a_pause,
     "resume": _a_resume,
+    "lap": _a_lap,
     "stop": _a_stop,
     "discard": _a_discard,
     "claim": _a_claim,

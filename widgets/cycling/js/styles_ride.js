@@ -87,13 +87,16 @@ export const RIDE_CSS = `
   .hb-cycling .cy-toggle{display:flex;align-items:center;gap:var(--cy-2);font-size:.875rem;color:var(--cy-ink)}
   .hb-cycling .cy-toggle input{width:18px;height:18px;accent-color:var(--cy-accent)}
 
-  .hb-cycling .cy-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--cy-2);margin-top:auto;z-index:3}
+  .hb-cycling .cy-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr .7fr 1fr;gap:var(--cy-2);margin-top:auto;z-index:3}
   .hb-cycling .cy-xl{width:100%;padding:0 var(--cy-3);border-radius:var(--cy-r);font-weight:800;font-size:1.25rem;letter-spacing:.4px;border:1px solid transparent;
     text-align:center;height:64px;cursor:pointer;color:var(--cy-dark);transition:transform var(--cy-t),filter var(--cy-t)}
   .hb-cycling .cy-xl:hover{filter:brightness(1.08)} .hb-cycling .cy-xl:active{transform:scale(.98)}
   .hb-cycling .cy-pause{background:var(--cy-warn);border-color:var(--cy-warn)}
   .hb-cycling .cy-end{background:var(--cy-risk);border-color:var(--cy-risk);background-image:linear-gradient(90deg,color-mix(in srgb,var(--cy-ink) 35%,transparent),color-mix(in srgb,var(--cy-ink) 35%,transparent));
     background-size:0% 100%;background-repeat:no-repeat}
+  .hb-cycling .cy-end{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .hb-cycling .cy-lap{background:var(--cy-card2);color:var(--cy-ink);border-color:var(--cy-line)}
+  .hb-cycling .cy-lapline{font-weight:700;color:var(--cy-muted);text-align:center;margin-top:calc(-1 * var(--cy-2))}
   .hb-cycling .cy-end.is-holding{background-size:100% 100%;transition:background-size 1s linear}
 
   .hb-cycling .cy-overlay{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--cy-5);text-align:center;

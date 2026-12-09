@@ -32,8 +32,9 @@ def samples_at(batch: list, t0: int = T0) -> list:
     return [{**s, "t": t0 + s["t"]} for s in batch]
 
 
-def seed(cyc, ride: dict) -> None:
-    """The prior ride (saved, with its track) and the segment made from it through today's `create_segment`."""
+def seed(cyc, ride: dict, auto_pause: bool = False) -> None:
+    """The prior ride (saved, with its track), the segment made from it through today's `create_segment`, and the
+    ride's options (auto-pause off: the figures main's recorder gave)."""
     from widgets.cycling import tracks
     from widgets.cycling.engine import iso
     p = ride["prior"]
@@ -42,6 +43,7 @@ def seed(cyc, ride: dict) -> None:
                        "ended_at": iso(p["t0"] + p["points"][-1][0]), "duration_sec": p["points"][-1][0] // 1000,
                        "distance_km": p["distance_km"], "avg_speed_kmh": p["avg_speed_kmh"], "bike_id": None}]
     db["next_id"].update(session=2)
+    db.setdefault("bike_pref", {"current": None, "same_kind": True})["auto_pause"] = auto_pause
     cyc._save(db)
     tracks.append(1, [{"ts": iso(p["t0"] + t), "lat": la, "lng": lo, "altitude_m": al, "heart_rate": hr,
                        "speed_kmh": p["avg_speed_kmh"], "source": "gps"} for t, la, lo, al, hr in p["points"]])
@@ -50,10 +52,10 @@ def seed(cyc, ride: dict) -> None:
     assert r.get("ok"), r
 
 
-def play(cyc, clock: list, ride: dict | None = None) -> dict:
+def play(cyc, clock: list, ride: dict | None = None, auto_pause: bool = False) -> dict:
     """Every step of the file through the actions, the clock at each step's instant; the figures the save left."""
     ride = ride or load()
-    seed(cyc, ride)
+    seed(cyc, ride, auto_pause)
     owner, events = "replay-phone", []
     for st in ride["steps"]:
         clock[0] = T0 + st["at"]
