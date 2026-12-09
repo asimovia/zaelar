@@ -189,7 +189,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "reconstructed": cur.get("reconstructed") or 0, "events": (cur.get("events") or [])[-5:],
         "bike_id": cur.get("bike_id"), "compare_kind": kind, "auto_paused": R.is_auto_paused(cur),
         "fix_age_s": R.fix_age_s(cur, now_ms), "idle_s": R.idle_s(cur, now_ms), "last_sample_ms": cur.get("last_t"),
-        "stale_after_s": R.FIX_STALE_S, "unfinished_after_s": R.UNFINISHED_S,
+        "stale_after_s": R.FIX_STALE_S, "batch_max": R.BATCH_MAX,
         "lap": R.lap_live(cur, now_ms),
         "ghost": {
             "inside": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}

@@ -189,10 +189,13 @@ def a_samples(action: str, p: dict) -> dict:
     db = _d._load()
     cur = db.get("current")
     if not cur:
-        return {"ok": False, "error": "no ride is being recorded"}
+        return {"ok": False, "error": "no ride is being recorded", "ride_over": True}
     if cur.get("owner") != str(p.get("owner") or ""):
         return {"ok": False, "owned_by_another_screen": True}
-    batch = [s for s in (p.get("samples") or [])[:5000] if isinstance(s, dict)]
+    samples = p.get("samples") or []
+    if len(samples) > R.BATCH_MAX:                      # taken whole or not at all: the screen sends it in pieces
+        return {"ok": False, "too_many": True, "max": R.BATCH_MAX, "taken": 0}
+    batch = [s for s in samples if isinstance(s, dict)]
     kind = BK.compare_kind(db)                          # «only the same kind»: the ghost races that kind's PR
     paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)

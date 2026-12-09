@@ -111,7 +111,8 @@ def test_a_blackout_is_rebuilt_along_the_road_or_counted_straight(cyc, clock, mo
 def test_save_keeps_the_summary_and_discard_deletes_the_track(cyc, clock):
     cur = _start(cyc)
     batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 300, hr=140)
-    cyc.apply_action("samples", {"owner": "phone", "samples": batch})
+    for i in range(0, len(batch), 500):                       # the screen's pieces
+        assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + 500]})["ok"]
     r = cyc.apply_action("stop", {})
     s = r["summary"]
     assert r["status"] == "idle" and s["status"] == "done" and 1.7 <= s["distance_km"] <= 1.8
@@ -124,3 +125,21 @@ def test_save_keeps_the_summary_and_discard_deletes_the_track(cyc, clock):
     assert os.path.exists(tracks.path(cur["id"]))
     assert cyc.apply_action("discard", {})["discarded"] == cur["id"]
     assert not os.path.exists(tracks.path(cur["id"])) and [x["id"] for x in cyc.view_data()["rides"]] == [s["id"]]
+
+
+def test_a_batch_is_taken_whole_or_not_at_all(cyc, clock):
+    """V2-961 §12.5 (L0): the engine never takes part of a batch and answers ok — a batch over its size is refused
+    whole, naming the size, and nothing moves; the screen sends pieces of that size (`ride.js flush`)."""
+    from widgets.cycling import recorder as R
+    cur = _start(cyc)
+    batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, R.BATCH_MAX // 2 + 50)
+    assert len(batch) > R.BATCH_MAX
+    before = cyc._load()["current"]
+    assert cyc.apply_action("samples", {"owner": "phone", "samples": batch}) == \
+        {"ok": False, "too_many": True, "max": R.BATCH_MAX, "taken": 0}
+    assert cyc._load()["current"] == before and not tracks.load(cur["id"])
+    for i in range(0, len(batch), R.BATCH_MAX):
+        assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + R.BATCH_MAX]})["ok"]
+    assert cyc._load()["current"]["distance_km"] > 0
+    cyc.apply_action("stop", {})
+    assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[:1]})["ride_over"] is True

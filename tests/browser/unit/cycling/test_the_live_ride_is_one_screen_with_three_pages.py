@@ -199,7 +199,9 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
     assert not page._errors, page._errors
 
 
-def test_lap_a_stale_speed_and_an_unfinished_ride_on_the_live_screen(cyc, phone_page):
+def test_lap_a_stale_speed_and_a_silent_ride_on_the_live_screen(cyc, phone_page):
+    """§12.5/§12.6: a stale fix shows 0 dimmed, never a dash; a ride nobody feeds has no face of its own — this screen
+    (not the recorder) is a viewer whose one state line says since when nothing came, with the normal controls."""
     page = phone_page
     page.evaluate(_HARNESS, filled_view(cyc))
     _push(page, 900, v=24.6)
@@ -211,14 +213,18 @@ def test_lap_a_stale_speed_and_an_unfinished_ride_on_the_live_screen(cyc, phone_
     _push(page, 900, v=24.6, lap={"n": 2, "elapsed_s": 75})
     assert page.evaluate("() => document.querySelector('#host .cy-lapline').textContent") == "Lap 2 · 1:15"
     _push(page, 900, v=24.6, age=16)                         # the last fix is 16 s old: no speed «now»
-    assert page.evaluate(sp) == "–", page.evaluate(sp)
+    assert page.evaluate(sp) == "0", page.evaluate(sp)       # 0, dimmed — never «–»
+    assert page.evaluate("() => document.querySelector('#host .cy-lspeed').classList.contains('is-dim')")
+    figs = page.evaluate("() => [...document.querySelectorAll('#host .cy-big, #host .cy-gd-val, #host .cy-sp-int, #host .cy-hr-num')].map((e) => e.textContent)")
+    assert figs and all(f.strip() and f[0].isdigit() for f in figs), figs        # every figure is a number
     assert page.evaluate("() => getComputedStyle(document.querySelector('#host .cy-end')).touchAction") == "none"
-    _push(page, 900, idle=700)                               # nothing for 11 min: the unfinished face covers it
-    assert page.evaluate(_COVERS) is True
-    btns = page.evaluate("() => [...document.querySelectorAll('#host .cy-overlay button')].map((b) => b.textContent)")
-    assert btns == ["▶ RESUME", "SAVE WHAT THERE IS", "DISCARD"], btns
-    _tap(page, ".cy-overlay .cy-end-btn", "▶ RESUME")          # answered: it keeps recording, the pages come back
-    assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
+    _push(page, 900, idle=700)                               # nothing for 11 min: no face, the state line says it
+    state = page.evaluate("""() => { const s = document.querySelector('#host .cy-state');
+      return { text: s.textContent, shown: !s.hidden, warn: s.classList.contains('is-warn'),
+               over: !document.querySelector('#host .cy-overlay').hidden,
+               controls: [...document.querySelectorAll('#host .cy-actions button')].filter((b) => b.offsetParent).length }; }""")
+    assert state["text"].startswith("No data since ") and state["shown"] and state["warn"], state
+    assert not state["over"] and state["controls"] == 3, state
     assert not page._errors, page._errors
 
 

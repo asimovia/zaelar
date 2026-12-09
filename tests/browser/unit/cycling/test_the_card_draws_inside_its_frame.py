@@ -354,7 +354,7 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
       const r = document.querySelector('#host ' + sel).getBoundingClientRect();
       return { wide, inside: r.top >= card.top - 1 && r.bottom <= card.bottom + 1 }; }"""
     assert page.evaluate(fits, ".cy-end") == {"wide": 0, "inside": True}
-    assert page.evaluate("() => [...document.querySelectorAll('#host .cy-xl')].every((b) => b.getBoundingClientRect().height >= 64)")
+    assert page.evaluate("() => [...document.querySelectorAll('#host .cy-xl')].every((b) => b.getBoundingClientRect().height >= 56)")   # §12.7: a row of the frame
     _tap(page, ".cy-end")                               # a tap is not enough: Stop is held for a second
     assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
     _hold(page, ".cy-end")

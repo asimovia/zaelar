@@ -41,8 +41,11 @@ def _ride_stop_ride(t, seq0=0):
 
 
 def _feed(cyc, batch, size=None):
-    for i in range(0, len(batch), size or len(batch)):
-        cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + (size or len(batch))]})
+    """As the screen sends: in pieces the engine takes whole (its `BATCH_MAX`), or smaller ones."""
+    from widgets.cycling import recorder as R
+    n = size or R.BATCH_MAX
+    for i in range(0, len(batch), n):
+        assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + n]})["ok"]
 
 
 def test_standing_still_pauses_the_ride_and_moving_resumes_it(cyc, clock):
@@ -130,7 +133,7 @@ def test_the_live_row_says_how_old_its_fix_is_and_nothing_saved_moves_per_batch(
     clock[0] = t + 100_000
     v = cyc.view_data()
     assert v["current"]["fix_age_s"] >= 20 and v["saved_rev"] == rev
-    assert v["current"]["stale_after_s"] == 15 and v["current"]["unfinished_after_s"] == 600   # the recorder's numbers
+    assert v["current"]["stale_after_s"] == 15 and v["current"]["batch_max"] == 500   # the recorder's numbers
     assert "speed not available" in cyc.prompt_digest()
 
 

@@ -4,12 +4,14 @@
 // frame, outside the scroller) or the address — never by a swipe: one finger sideways is the deck's page turn.
 // The sensor session is the module's (ride.js `S`): nothing here starts or stops it on mount or unmount. The countdown
 // and the end question cover the whole screen; Stop is held for a second, so a stray touch never ends a ride.
+// It does not scroll (§12.7): the card's frame is rows — page strip · state line (when there is one) · the page, which
+// takes what is left · the controls, a row of the FRAME outside the scroller. Every figure is a number (§12.6): 0
+// before the start and standing still; with no strap the heart card is not shown; lost GPS is said on the state line.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, fig, icon, topbar } from "./util.js";
+import { tt, txt, btn, fmtSec, fmtKm, fig, icon, topbar } from "./util.js";
 import { tileMap, project } from "./map.js";
 import * as G from "./ghost.js";
 import { tabs } from "./kit.js";
-import { bikePicker } from "./bikes.js";
 import { S, stopSensors, forgetRide, recorderOf, eventText, savedNotice } from "./ride.js";
 
 export const PAGES = [
@@ -37,20 +39,40 @@ export function pageStrip(fr, on, part, go, cur) {
 const elapsedNow = (h) => { const c = h.a.d.current || {}; return c.paused || Date.now() < c.countdown_until_ms ? c.elapsed_s || 0
   : (c.elapsed_s || 0) + Math.max(0, Math.floor((Date.now() - h.at) / 1000)); };
 const show = (n, on) => { n.hidden = !on; };
-// How old the last fix is NOW (the push says it, the clock runs on): past 15 s the speed is not «now» and shows «–».
+const dim = (n, on) => { n.className = n.className.split(" ").filter((c) => c && c !== "is-dim").concat(on ? ["is-dim"] : []).join(" "); };
+// How old the last fix is NOW (the push says it, the clock runs on): past the recorder's limit the speed is not «now»:
+// it shows 0 dimmed, and the state line says why.
 const fixAge = (h, cur) => cur.fix_age_s == null ? null : cur.fix_age_s + Math.max(0, (Date.now() - h.at) / 1000);
 const fresh = (h, cur) => !!cur.has_location && (fixAge(h, cur) ?? 0) <= (cur.stale_after_s ?? Infinity);   // the recorder's numbers
 const idleNow = (h, cur) => (cur.idle_s || 0) + Math.max(0, (Date.now() - h.at) / 1000);
+const clockAt = (ms, lang) => new Date(ms).toLocaleTimeString(lang || undefined, { hour: "2-digit", minute: "2-digit" });
+
+// The ONE state line, where the segment bar goes: what a figure cannot say. On the screen that records it, lost GPS
+// («No GPS», warning colour). On any other screen (a viewer, its controls the normal ones): «No data since 17:42» once
+// nothing has come for longer than a fix is «now», else where it is recorded. Nothing when there is nothing to say.
+function stateLine(h, cur, now) {
+  if (now < cur.countdown_until_ms) return null;
+  const rec = recorderOf(cur);
+  if (rec === "here") return fresh(h, cur) ? null : { text: tt("no_gps", null, "No GPS"), warn: true };
+  if (S.error && rec === "none") return { text: tt("no_sensors", { why: S.error }, "This screen cannot read the GPS ({why})."), warn: true };
+  if (idleNow(h, cur) > (cur.stale_after_s ?? Infinity))
+    return { text: tt("no_data_since", { t: clockAt(cur.last_sample_ms || cur.started_ms, h.a.ctx && h.a.ctx.lang) }, "No data since {t}"), warn: true };
+  return { text: rec === "elsewhere" ? tt("elsewhere", null, "Recording on your other screen.") : tt("waiting", null, "Waiting for the screen that records it."), warn: false };
+}
 
 function mount(box, a) {
-  const h = box._h = { a, box, at: Date.now(), ovKey: null, result: null, bikesKey: null };
+  const h = box._h = { a, box, at: Date.now(), ovKey: null, result: null };
   box.appendChild(topbar(tt("back", null, "Back"), () => h.a.nav.back("menu"), tt("recording", null, "Recording")));
   h.toast = txt("div", "cy-toast"); h.toast.setAttribute("role", "status"); box.appendChild(h.toast);
-  h.where = txt("div", "cy-where"); box.appendChild(h.where);
   h.pages = { data: dataPage(h), map: mapPage(h), ghost: ghostPage(h) };
   for (const p of Object.values(h.pages)) box.appendChild(p);
-  box.appendChild(controls(h));
   h.ov = txt("div", "cy-overlay"); box.appendChild(h.ov);
+  // The state line and the controls are rows of the card's FRAME, around the body: the body holds the page only, at
+  // its height (`.cy-live` is 100% of it), so there is nothing to scroll.
+  h.body = box.parentNode; h.frame = h.body && h.body.parentNode;
+  h.state = txt("div", "cy-state"); h.state.setAttribute("role", "status"); h.acts = controls(h);
+  if (h.frame) { h.frame.insertBefore(h.state, h.body); h.frame.appendChild(h.acts); }
+  else { box.insertBefore(h.state, box.firstChild); box.appendChild(h.acts); }
   h.tick = setInterval(() => { if (box.isConnected) tick(h); }, 1000);
   patch(h);
 }
@@ -59,7 +81,10 @@ function update(box, a) { const h = box._h; h.a = a; h.at = Date.now(); S.ctx = 
 
 function unmount(box) {
   const h = box._h;
-  if (h) { clearInterval(h.tick); clearTimeout(h.hold); try { if (h.mapBox._cyRO) h.mapBox._cyRO.disconnect(); } catch (_) { /* none */ } }
+  if (h) {
+    clearInterval(h.tick); clearTimeout(h.hold); try { if (h.mapBox._cyRO) h.mapBox._cyRO.disconnect(); } catch (_) { /* none */ }
+    h.state.remove(); h.acts.remove();
+  }
   box._h = null;
 }
 
@@ -76,15 +101,9 @@ function patch(h) {
     const fin = fresh.filter((e) => e.kind === "finish").pop();
     if (fin) h.result = { e: fin, until: now + RESULT_MS };
   }
-  const rec = recorderOf(cur);
-  h.where.textContent = rec === "here" ? (S.session.background ? tt("here_locked", null, "Recording on this phone — it keeps going with the screen locked.")
-    : tt("here", null, "Recording on this screen — keep it open."))
-    : rec === "elsewhere" ? tt("elsewhere", null, "Recording on your other screen.")
-      : S.error ? tt("no_sensors", { why: S.error }, "This screen cannot read the GPS ({why}).") : tt("waiting", null, "Waiting for the screen that records it.");
   for (const [k, p] of Object.entries(h.pages)) show(p, k === page);
   h.pause.textContent = cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE");
   h.lapBtn.textContent = tt("lap", null, "LAP");
-  patchBike(h, d, ctx, cur);
   tick(h);
 }
 
@@ -92,6 +111,8 @@ function patch(h) {
 function tick(h) {
   const cur = h.a.d.current || {}, now = Date.now(), page = pageOf(h.a.part);
   overlay(h, cur, now);
+  const st = h.ovKey ? null : stateLine(h, cur, now);
+  h.state.textContent = st ? st.text : ""; h.state.className = "cy-state" + (st && st.warn ? " is-warn" : ""); show(h.state, !!st);
   const t = S.toast && S.toast.until > now ? S.toast.text : "";
   h.toast.textContent = t; show(h.toast, !!t);
   if (page === "data") patchData(h, cur);
@@ -99,7 +120,9 @@ function tick(h) {
   else patchGhost(h, cur, now);
 }
 
-// ── Data: the speed huge, then time, distance, average, altitude, the heart rate in its zone, the bike ─────────────
+// ── Data: the speed huge, then time, distance, average, altitude, the heart rate in its zone ──────────────────────
+// The bike is not on this page (§12.7: it is chosen in Setup, and by voice): what does not fit the smallest phone
+// leaves the page, never under a button.
 function dataPage(h) {
   const p = txt("div", "cy-lpage cy-ldata");
   const sp = h.sp = txt("div", "cy-lspeed");
@@ -108,8 +131,8 @@ function dataPage(h) {
   num.appendChild(h.spInt); num.appendChild(h.spDec); sp.appendChild(num); p.appendChild(sp);
   h.lapLine = txt("div", "cy-lapline"); p.appendChild(h.lapLine);
   const grid = txt("div", "cy-rgrid");
-  h.fTime = fig("cy-rstat", tt("time", null, "TIME"), dash); h.fDist = fig("cy-rstat", tt("dist", null, "DIST"), dash);
-  h.fAvg = fig("cy-rstat", tt("avg_kmh", null, "AVG (km/h)"), dash); h.fAlt = fig("cy-rstat", tt("alt", null, "ALT"), dash);
+  h.fTime = fig("cy-rstat", tt("time", null, "TIME"), "0:00"); h.fDist = fig("cy-rstat", tt("dist", null, "DIST"), "0");
+  h.fAvg = fig("cy-rstat", tt("avg_kmh", null, "AVG (km/h)"), "0"); h.fAlt = fig("cy-rstat", tt("alt", null, "ALT"), "0");
   for (const f of [h.fTime, h.fDist, h.fAvg, h.fAlt]) grid.appendChild(f);
   p.appendChild(grid);
   const hr = h.hr = txt("div", "cy-card cy-hrz");
@@ -121,43 +144,33 @@ function dataPage(h) {
   h.zsegs = [1, 2, 3, 4, 5].map((n) => { const s = txt("i", "cy-zseg cy-z" + n); h.zbar.appendChild(s); return s; });
   h.zbar.appendChild(h.zband); h.zbar.appendChild(h.zmark); hr.appendChild(h.zbar);
   p.appendChild(hr);
-  h.bike = txt("div", "cy-bikerow"); h.bike.setAttribute("data-strip", "1");
-  h.bike.appendChild(txt("span", "cy-muted", tt("riding_on", null, "Bike"))); p.appendChild(h.bike);
   return p;
 }
 
 function patchData(h, cur) {
-  const v = Math.max(0, Number(cur.speed_kmh) || 0), gps = !!cur.has_location, now = fresh(h, cur);
+  const now = fresh(h, cur), v = now ? Math.max(0, Number(cur.speed_kmh) || 0) : 0;   // not «now»: 0, dimmed
   h.spLbl.textContent = cur.auto_paused ? tt("auto_paused", null, "⏸ auto-paused") : cur.paused ? tt("paused", null, "⏸ paused") : tt("speed_kmh", null, "SPEED (km/h)");
-  h.spInt.textContent = now ? String(Math.floor(v)) : dash; h.spDec.textContent = now ? "." + Math.floor((v * 10) % 10) : "";
+  h.spInt.textContent = String(Math.floor(v)); h.spDec.textContent = "." + Math.floor((v * 10) % 10);
   const lap = cur.lap, lapS = lap ? lap.elapsed_s + (cur.paused ? 0 : Math.max(0, Math.floor((Date.now() - h.at) / 1000))) : 0;
   h.lapLine.textContent = lap ? tt("lap_line", { n: lap.n, t: fmtSec(lapS) }, "Lap {n} · {t}") : ""; show(h.lapLine, !!lap);
-  h.sp.className = "cy-lspeed" + (cur.paused ? " is-paused" : "");
+  h.sp.className = "cy-lspeed" + (cur.paused ? " is-paused" : "") + (now ? "" : " is-dim");
   h.fTime.set(fmtSec(elapsedNow(h)));
-  h.fDist.set(gps ? fmtKm(cur.distance_km) : dash);
-  h.fAvg.set(cur.avg_speed_kmh != null ? cur.avg_speed_kmh.toFixed(1) : dash);
-  h.fAlt.set(cur.altitude_m != null ? Math.round(cur.altitude_m) + " m" : dash);
-  const bpm = cur.heart_rate, z = cur.zone || {};
-  h.hr.className = "cy-card cy-hrz cy-zone-" + (cur.zone_status || "none");
-  h.hrNum.textContent = bpm != null ? String(bpm) : dash;
-  h.hrUnit.textContent = bpm != null ? tt("bpm", null, "bpm") : cur.has_heart_rate ? tt("hr_waiting", null, "strap not sending") : tt("hr_none", null, "no heart-rate strap");
-  const word = { in: tt("zone_in", null, "in zone"), below: tt("zone_below", null, "push harder"), above: tt("zone_above", null, "ease off") }[cur.zone_status] || dash;
-  h.hrWord.textContent = tt("zone_line", { min: z.min, max: z.max, word }, "zone {min}–{max} · {word}");
+  h.fDist.set(fmtKm(cur.distance_km || 0));
+  h.fAvg.set((Number(cur.avg_speed_kmh) || 0).toFixed(1));
+  h.fAlt.set(Math.round(Number(cur.altitude_m) || 0) + " m");
+  const bpm = cur.heart_rate, z = cur.zone || {}, strap = bpm != null || !!cur.has_heart_rate;
+  show(h.hr, strap);                                        // no strap: no heart card (nothing to show is not a dash)
+  h.hr.className = "cy-card cy-hrz cy-zone-" + (cur.zone_status || "none") + (bpm != null ? "" : " is-dim");
+  h.hrNum.textContent = String(bpm != null ? bpm : 0);
+  h.hrUnit.textContent = bpm != null ? tt("bpm", null, "bpm") : tt("hr_waiting", null, "strap not sending");
+  const word = { in: tt("zone_in", null, "in zone"), below: tt("zone_below", null, "push harder"), above: tt("zone_above", null, "ease off") }[cur.zone_status];
+  h.hrWord.textContent = word ? tt("zone_line", { min: z.min, max: z.max, word }, "zone {min}–{max} · {word}") : tt("zone_short", { min: z.min, max: z.max }, "zone {min}–{max}");
   // five zones on one bar (his age's, the engine's), the target band over them, a marker at his heart rate
   const df = (h.a.d.zone || {}).defaults || {}, top = df.hr_max || 190, lo = Math.round(((df.z1 || {}).max || top * 0.6) * 0.75);
   const at = (b) => Math.max(0, Math.min(100, ((b - lo) / (top - lo)) * 100));
   h.zsegs.forEach((s, i) => { const zz = df["z" + (i + 1)] || {}; s.style.left = at(Math.max(lo, zz.min || lo)) + "%"; s.style.width = (at(zz.max || top) - at(Math.max(lo, zz.min || lo))) + "%"; });
   h.zband.style.left = at(z.min || lo) + "%"; h.zband.style.width = (at(z.max || top) - at(z.min || lo)) + "%";
   show(h.zmark, bpm != null); if (bpm != null) h.zmark.style.left = at(bpm) + "%";
-}
-
-function patchBike(h, d, ctx, cur) {
-  const key = JSON.stringify((d.bikes || []).map((b) => [b.id, b.name, b.kind]));
-  if (key !== h.bikesKey) {                                   // his bikes changed: the picker is made again (rare)
-    h.bikesKey = key;
-    if (h.bikeSel) h.bikeSel.remove();
-    h.bikeSel = bikePicker(d, ctx, { current: cur.bike_id }); h.bike.appendChild(h.bikeSel);
-  } else h.bikeSel.value = cur.bike_id != null ? String(cur.bike_id) : "";
 }
 
 // ── Map: follow-me over tiles drawn ONCE per view; a push moves the trace and his dot in place ──────────────────────
@@ -172,16 +185,17 @@ function mapPage(h) {
 }
 
 function strip(p) {
-  const s = txt("div", "cy-strip"), f = (key, fb) => { const x = fig("cy-gd", tt(key, null, fb), dash, "", "cy-gd-val"); s.appendChild(x); return x; };
+  const s = txt("div", "cy-strip"), f = (key, fb) => { const x = fig("cy-gd", tt(key, null, fb), "0", "", "cy-gd-val"); s.appendChild(x); return x; };
   const out = { speed: f("speed_short", "KM/H"), hr: f("hr_short", "♥"), third: f("dist", "DIST"), time: f("time", "TIME") };
   p.appendChild(s);
   return out;
 }
 
 function patchStrip(st, h, cur, third) {
-  st.speed.set(fresh(h, cur) ? String(Math.round(cur.speed_kmh || 0)) : dash);
-  st.hr.set(cur.heart_rate != null ? String(cur.heart_rate) : dash);
-  st.third.set(third != null ? third : cur.has_location ? fmtKm(cur.distance_km) : dash);
+  const now = fresh(h, cur);
+  st.speed.set(String(now ? Math.round(cur.speed_kmh || 0) : 0)); dim(st.speed, !now);
+  show(st.hr, cur.heart_rate != null || !!cur.has_heart_rate); st.hr.set(String(cur.heart_rate != null ? cur.heart_rate : 0));
+  st.third.set(third != null ? third : fmtKm(cur.distance_km || 0));
   st.time.set(fmtSec(elapsedNow(h)));
 }
 
@@ -231,14 +245,14 @@ function patchGhost(h, cur, now) {
       () => h.a.ctx.action("ghost_select", { segment: String(s.id) })));
   }
   const rivals = a ? G.competitors(g, now) : [], ref = rivals.find((r) => r.is_pr) || rivals.slice().sort((x, y) => x.time_sec - y.time_sec)[0];
-  show(h.gHead, !!a); show(h.gGap, !!a); show(h.gBar, !!a);
+  show(h.gHead, !!a); show(h.gGap, !!a && !!ref); show(h.gBar, !!a);
   h.gNote.textContent = !nSegs ? tt("ghost_empty", null, "No segments defined yet.") : tt("ghost_wait", null, "The ghost appears when you enter a segment.");
   show(h.gNote, !a);
   if (a) {
     h.gName.textContent = a.name || "";
     h.gRef.textContent = ref ? tt("gap_vs", { ref: ref.is_pr ? tt("ghost_pr", null, "PR") : (ref.session_name || ""), t: fmtSec(ref.time_sec) }, "vs {ref} · {t}") : "";
     const gap = ref ? Math.round(ref.deltaSec) : null;
-    h.gGap.textContent = gap == null ? dash : (gap > 0 ? "+" : gap < 0 ? "−" : "") + fmtSec(Math.abs(gap));
+    h.gGap.textContent = gap == null ? "" : (gap > 0 ? "+" : gap < 0 ? "−" : "") + fmtSec(Math.abs(gap));
     h.gGap.className = "cy-ggap" + (gap == null ? "" : gap > 0 ? " is-behind" : " is-ahead");
     const pct = G.progressPct(a), inSeg = (now - a.entered_ms) / 1000;
     h.gFill.style.width = pct + "%"; h.gMe.style.left = pct + "%";
@@ -274,13 +288,11 @@ function controls(h) {
 const askEnd = (h) => { S.endPrompt = "main"; tick(h); };
 
 // The countdown and the end question: the only thing in sight while they are up (they cover the whole screen).
+// A silent ride has no face of its own (§12.5): the screen that owns it re-attaches by itself, any other one is a viewer
+// with the state line and the normal controls.
 function overlay(h, cur, now) {
-  // Unfinished is «nobody is feeding it»: a ride silent past the recorder's limit, seen from a screen that does not
-  // record it (the one that does holds its samples, e.g. while locked). Its own face until he answers.
-  const stuck = now >= cur.countdown_until_ms && recorderOf(cur) !== "here" && idleNow(h, cur) > (cur.unfinished_after_s ?? Infinity)
-    && S.answered !== cur.id + ":" + cur.last_sample_ms;
-  const key = S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : stuck ? "unfinished" : "");
-  show(h.ov, !!key);
+  const key = S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : "");
+  show(h.ov, !!key); show(h.acts, !key);
   h.box.className = "cy-screen cy-live" + (key ? " is-over" : "");
   if (key === "countdown" && h.cdNum) h.cdNum.textContent = String(Math.max(1, Math.ceil((cur.countdown_until_ms - now) / 1000)));
   if (key === h.ovKey) return;
@@ -293,12 +305,6 @@ function overlay(h, cur, now) {
     h.cdNum = txt("div", "cy-cd-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000))); h.ov.appendChild(h.cdNum);
     h.ov.appendChild(txt("div", "cy-cd-hint", tt("dont_move", null, "Don't move until it starts")));
     box.appendChild(btn("cy-end-cancel", tt("cancel_ride", null, "Cancel"), () => end("discard", () => null)));
-  } else if (key === "unfinished") {
-    box.appendChild(txt("div", "cy-end-q", tt("unfinished_q", { m: Math.round(idleNow(h, cur) / 60) }, "This ride has received nothing for {m} min")));
-    box.appendChild(btn("cy-end-btn cy-end-save", tt("resume", null, "▶ RESUME"), () => {
-      S.answered = cur.id + ":" + cur.last_sample_ms; if (cur.paused) ctx.action("resume", {}); again(); }));
-    box.appendChild(btn("cy-end-btn cy-end-save", tt("save_what", null, "SAVE WHAT THERE IS"), () => end("stop", savedNotice)));
-    box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
   } else if (key === "main") {
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
     box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("stop", savedNotice)));

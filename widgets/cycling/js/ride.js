@@ -5,13 +5,15 @@
 
 import { tt, fmtSec } from "./util.js";
 
-// This screen's token, kept for the tab's life (sessionStorage): a reload of the same screen — the phone app's web
-// view coming back — is still the screen that owns its ride and goes on recording instead of orphaning it.
+// This screen's token, kept in the screen's own storage (localStorage): a new page or a new start of the phone app is
+// still the screen that owns its ride — it re-attaches by itself (`ensureSensors`: the owner needs no tap) and goes on
+// recording, never asked about it. Storage blocked: a token for this page only (the ride is then ended by Stop like
+// any other, from whichever screen).
 function screenToken() {
   const k = "hb-cycling-owner";
-  try { const t = sessionStorage.getItem(k); if (t) return t; } catch (_) { /* storage blocked */ }
+  try { const t = localStorage.getItem(k); if (t) return t; } catch (_) { /* storage blocked */ }
   const t = "s-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-  try { sessionStorage.setItem(k, t); } catch (_) { /* storage blocked: this tab only */ }
+  try { localStorage.setItem(k, t); } catch (_) { /* storage blocked: this page only */ }
   return t;
 }
 
@@ -30,16 +32,28 @@ function keepQueue() {
 
 // The sensor session of THIS screen (module state: it outlives the re-renders every data push causes).
 const kept = loadQueue();
-export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, tapped: false, ctx: null, error: null, failedFor: null, want: null,
-  zoom: "mid", endPrompt: null, seenEv: null, toast: null, notice: null, answered: null };   // answered: the unfinished face he answered (ride:last sample)
+export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, flushing: null, max: 0,
+  tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, seenEv: null, toast: null, notice: null };
 
-export async function flush() {
-  if (!S.queue.length || !S.ctx) return;
-  const batch = S.queue.splice(0, S.queue.length);
-  let r = null;
-  try { r = await S.ctx.action("samples", { owner: S.owner, samples: batch }); } catch (_) { r = null; }
-  if (!r || (!r.ok && !r.owned_by_another_screen && !r.error)) S.queue.unshift(...batch);   // retried on the next beat
-  keepQueue();
+// The queue goes in pieces the engine takes WHOLE (its `batch_max`, said by the engine when a piece is too big), front
+// first; a piece leaves the queue only when the engine says it took it. A ride that is over, or recorded by another
+// screen, ends what this screen still held for it; anything else (no answer, an error) keeps the piece for the next
+// beat. One flush at a time: the 5-s beat and a stop never send the same samples twice.
+export function flush() {
+  if (!S.flushing) S.flushing = sendQueue().finally(() => { S.flushing = null; });
+  return S.flushing;
+}
+async function sendQueue() {
+  while (S.queue.length && S.ctx) {
+    const piece = S.queue.slice(0, S.max || S.queue.length);
+    let r = null;
+    try { r = await S.ctx.action("samples", { owner: S.owner, samples: piece }); } catch (_) { r = null; }
+    if (r && r.ok) S.queue.splice(0, piece.length);
+    else if (r && r.too_many && r.max > 0 && r.max < piece.length) { S.max = r.max; continue; }
+    else if (r && (r.owned_by_another_screen || r.ride_over)) S.queue = [];
+    else { keepQueue(); return; }
+    keepQueue();
+  }
 }
 
 export async function stopSensors() {
@@ -73,12 +87,13 @@ export async function stopHeartTest() {
 }
 
 // The ride is over (saved or thrown away, here or elsewhere): what this screen still held for it goes too.
-export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.want = null; S.answered = null; keepQueue(); }
+export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.want = null; keepQueue(); }
 
 // Started ONLY for a ride he began: his tap here, or — in the phone app — his request (the app he carries).
 // The sensors start FIRST and the claim follows, as in Activity: a screen whose sensors fail never holds the ride,
 // so another screen (the phone) can still take it. A failure is not retried for the same ride.
 export async function ensureSensors(cur, ctx, repaint) {
+  S.max = cur.batch_max || S.max;                    // the engine's own piece size, said in the live row
   if (S.session || S.starting || S.failedFor === cur.id) return;
   if (cur.owner && cur.owner !== S.owner) return;
   S.starting = true;

@@ -210,17 +210,13 @@
   (number, riding time); what each lap covered (riding time without pauses, distance from the trackpoints) is worked
   out ONCE at the save into the ride's `laps`, so a batch that arrives after the mark lands in the right lap.
 - The pushed row carries `fix_age_s` (seconds since the last fix was taken), `idle_s` (since the last sample of any
-  kind), `last_sample_ms`, `auto_paused`, `lap`, and the recorder's own limits (`stale_after_s`, `unfinished_after_s`:
-  the card and the replay read them, nothing decides them twice). A fix older than the limit is not «now»: the card
-  shows «–» for the speed, the digest says the speed is not available.
-- Unfinished is «nobody is feeding it», not silence: a locked phone holds its samples and sends them in one batch. A
-  screen that does NOT record the ride shows its face after `unfinished_after_s` of nothing (Resume · Save what there
-  is · Discard = `resume`, `stop`, `discard`; no new screen or state); the phone that records it never does. A save
-  from such a screen (the card's `stop` carries its screen token, a `screen_only` key) ends the ride at its last
-  sample; the owner's save (it flushes first) and a save with no screen behind it (the voice) keep the clock.
-  Limit: the engine cannot tell a locked phone from a dead one; a save from another screen while the phone is only
-  locked cuts the ride at what has arrived, and the late batch is refused. A liveness fact from the owner (a claim
-  renewed on wake) would settle it; not in P3b.
+  kind), `last_sample_ms`, `auto_paused`, `lap`, and the recorder's own limits (`stale_after_s`, `batch_max`: the
+  card and the replay read them, nothing decides them twice). A fix older than the limit is not «now»: the card
+  shows the speed as 0 dimmed (L0, §12.6), the digest says the speed is not available.
+- (Replaced in L0 by §12.5: the unfinished face is gone; see «L0a» below.) A save from a screen that does not record
+  the ride, after `UNFINISHED_S` of nothing, still ends it at its last sample (`recorder.end_ms`); the owner's save
+  (it flushes first) and a save with no screen behind it (the voice) keep the clock. Limit: the engine cannot tell a
+  locked phone from a dead one.
 - Announcements are kinds in the ride's `events` (`lap`, `auto_pause`, `auto_resume`), shown by the toast and seen by
   the voice; whether they are spoken is the host's.
 - Nothing that changes per batch is written into a saved ride: laps are written at the save, `saved_rev` does not move
@@ -458,3 +454,29 @@
 - Needs outside the widget: spoken announcements through one host door (P7a); the food light needs a diet widget's
   meals (V2-902); «ride» still routes to Activity; a turn that confuses stop with discard or lap, a refused call
   answered by another road, and «done» with no act are the core's (P7b table).
+## L0a — a ride is never lost, and the live ride fits the phone (V2-961 §12.5–12.7)
+
+- The queue goes in pieces the engine takes WHOLE: `samples` refuses a batch over `recorder.BATCH_MAX` (500) whole,
+  naming the size, and takes nothing (it used to take the first 5,000 and answer ok). The screen sends pieces of the
+  size the live row says (`batch_max`), splits again if refused, and forgets a piece only when the engine says it took
+  it; no answer or an error keeps it, in order, for the next beat. A ride that is over (`ride_over`) or recorded by
+  another screen takes what was held for it. One flush at a time. The copy kept in storage for a reload is the last
+  20,000 samples; the queue in memory is whole.
+- The owner token lives in the screen's own storage (`localStorage`, not `sessionStorage`): a new page or a new start
+  of the phone app is still the owner, and the owner re-attaches by itself (no tap, no question) — the ride goes on
+  being recorded. What the widget cannot guarantee by itself: that the phone app's web view keeps its storage across
+  starts (an OS that clears website data, or a reinstall, makes the phone a viewer: the ride is then ended by Stop like
+  any other), and the samples the native session took while the web view was gone (whether the bridge hands them to
+  the new session is the phone app's — a need of §12.8). Not verified on a real phone.
+- The unfinished face is removed. A screen that does not record the ride is a viewer with ONE state line where the
+  segment bar goes: «No data since 17:42» once nothing has come for longer than a fix is «now», else where it is
+  recorded; its controls are the normal ones (Stop's save/discard question stays as today; the end flow is L2). On the
+  recording screen the line says «No GPS» (warning colour) when its fix is not «now».
+- No dashes: every figure is a number — 0 before the start and standing still, 0 dimmed when the fix is not «now»;
+  no strap, no heart card (and no heart cell in the map's and ghost's strips); with no reference the ghost shows no gap.
+- The live ride does not scroll. The frame is rows: page strip · state line · the page (takes what is left) · controls,
+  a row of the FRAME outside the scroller (56 px). The data page sizes its figures to its box (container units on the
+  speed card and the page); below 360 px of page the four figures go in one row. The bike picker left the page (it is
+  in Setup, and by voice). The test is 4.784: the phone shell's geometry with its bar and dock, 375×667 and 393×852,
+  ES and EN, each live page with a strap, a bike and a segment on — red on the code before L0 (the body scrolled
+  288 px at 375×667 and the controls covered the figures).

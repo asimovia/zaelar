@@ -43,7 +43,8 @@ AUTO_STILL_MS = 10_000      # auto-pause: standing still this long opens a pause
 AUTO_STILL_KMH = 1.0        # ...still is under this raw speed...
 AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
 FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
-UNFINISHED_S = 600          # nothing received for this long: the ride is unfinished
+UNFINISHED_S = 600          # nothing received for this long: a save from another screen ends it at its last sample
+BATCH_MAX = 500             # the most samples one call takes; more is refused whole (the screen sends pieces)
 
 
 def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_pause: bool = False) -> dict:
