@@ -50,6 +50,19 @@
    "gap_straight",
    "stale"
   ],
+  "timeline": {
+   "distance_km": 5.174,
+   "ended_ms": 1800000904000,
+   "laps": [],
+   "max_speed": 28.77,
+   "pauses": [
+    [
+     1800000366000,
+     1800000426000
+    ]
+   ],
+   "started_ms": 1800000005000
+  },
   "track_sha1": "c9401077ae204329b141d6331bdc57629182867f",
   "trackpoints": 142
  },
@@ -119,6 +132,26 @@
    "lap",
    "stale"
   ],
+  "timeline": {
+   "distance_km": 5.174,
+   "ended_ms": 1800000904000,
+   "laps": [
+    1800000300000
+   ],
+   "max_speed": 28.77,
+   "pauses": [
+    [
+     1800000366000,
+     1800000426000
+    ],
+    [
+     1800000770000,
+     1800000790000,
+     "auto"
+    ]
+   ],
+   "started_ms": 1800000005000
+  },
   "track_sha1": "5960d32df60eebaadc38c6b83d86f7859c6993d1",
   "trackpoints": 142
  }

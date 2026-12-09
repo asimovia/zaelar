@@ -317,10 +317,23 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     return called
 
 
-def summary(cur: dict, now_ms: float) -> dict:
-    """What the source saved at «save»: riding time, distance, mean (over riding time) and top speed."""
-    sec = elapsed_s(cur, now_ms)
-    dist = cur["distance_km"]
+def timeline(cur: dict, end: float) -> dict:
+    """What the save keeps of the ride's clock, so its figures can be worked out again from it (a trim): its start
+    and end, the pauses (closed at the end), the lap marks, and the recorder's own totals (distance over every fix,
+    top speed). Written ONCE at the save; nothing per batch."""
+    end = int(end)
+    return {"started_ms": int(cur["started_ms"]), "ended_ms": end,
+            "pauses": [[int(p[0]), end if p[1] is None else int(p[1]), *p[2:]] for p in cur.get("pauses") or [] if p[0] < end],
+            "laps": [int(m) for m in cur.get("laps") or [] if cur["started_ms"] < m < end],
+            "distance_km": E.jround(cur["distance_km"], 3), "max_speed": cur["max_speed"]}
+
+
+def figures(tl: dict, tps: list) -> dict:
+    """The ride's figures from its timeline and trackpoints — the ONE arithmetic of a save and of a trim: riding time
+    (without the pauses), distance, mean over riding time, top speed, and what each lap covered."""
+    end = tl["ended_ms"]
+    sec = elapsed_s(tl, end)
+    dist = tl["distance_km"]
     return {"duration_sec": sec, "distance_km": dist,
             "avg_speed_kmh": E.jround(dist / (sec / 3600), 1) if dist and sec else None,
-            "max_speed_kmh": cur["max_speed"]}
+            "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}

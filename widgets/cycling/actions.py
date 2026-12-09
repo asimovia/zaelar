@@ -104,19 +104,10 @@ def a_stop(action: str, p: dict) -> dict:
     now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
     if R.is_paused(cur):
         cur["pauses"][-1][1] = now
-    sm = R.summary(cur, now)
     sess = SG.get_session(db, cur["id"])
-    tps = T.load(cur["id"])
-    st = E.compute_session_stats(tps) or {}
-    sess.update(ended_at=E.iso(now), status="done", duration_sec=sm["duration_sec"],
-                distance_km=E.jround(sm["distance_km"], 3), avg_speed_kmh=sm["avg_speed_kmh"],
-                max_speed_kmh=sm["max_speed_kmh"], avg_hr=st.get("avg_hr"), max_hr=st.get("max_hr"),
-                elevation_gain_m=st.get("elevation_gain_m"), start_lat=cur.get("start_lat"),
-                start_lng=cur.get("start_lng"))
-    laps = R.laps_of(cur, tps, now)
-    if laps:
-        sess["laps"] = laps                          # written once, at the save: never a per-batch figure
-    res = SG.process_session_segments(db, cur["id"], T.load)
+    sess.update(status="done", start_lat=cur.get("start_lat"), start_lng=cur.get("start_lng"),
+                timeline=R.timeline(cur, now))       # written once, at the save: never a per-batch figure
+    res = _derive(db, sess)
     db["current"], db["status"] = None, "idle"
     _ui(db, "history")
     _d._save(db)
@@ -124,6 +115,22 @@ def a_stop(action: str, p: dict) -> dict:
     return {"ok": True, "status": "idle", "ride": cur["id"], "summary": _d.ride_summary(sess),
             "segments_passed": len(res["passes"]), "prs": prs,
             "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]]}
+
+
+def _derive(db: dict, sess: dict) -> dict:
+    """A saved ride's figures, laps and segment times, from its timeline and trackpoints: the save and a trim run
+    this, and nothing else works them out."""
+    tps = T.load(sess["id"])
+    fig, st = R.figures(sess["timeline"], tps), E.compute_session_stats(tps) or {}
+    laps, fig["distance_km"] = fig.pop("laps"), E.jround(fig["distance_km"], 3)
+    sess.update(started_at=E.iso(sess["timeline"]["started_ms"]), ended_at=E.iso(sess["timeline"]["ended_ms"]), **fig,
+                avg_hr=st.get("avg_hr"), max_hr=st.get("max_hr"),
+                elevation_gain_m=st.get("elevation_gain_m"))
+    if laps:
+        sess["laps"] = laps
+    else:
+        sess.pop("laps", None)
+    return SG.process_session_segments(db, sess["id"], T.load)
 
 
 def a_lap(action: str, p: dict) -> dict:

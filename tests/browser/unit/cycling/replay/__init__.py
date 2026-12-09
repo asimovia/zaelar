@@ -100,4 +100,4 @@ def figures(cyc, stop: dict, events: list, seen: set) -> dict:
             "passes": stop["passes"], "prs": stop["prs"],
             "attempts": sorted([[a["segment_id"], a["session_id"], a["time_sec"], bool(a.get("is_pr"))]
                                 for a in db.get("attempts") or []]),
-            "events": [e.get("kind") for e in events], "laps": s.get("laps"), "seen": sorted(k for k in seen if k)}
+            "events": [e.get("kind") for e in events], "laps": s.get("laps"), "timeline": s.get("timeline"), "seen": sorted(k for k in seen if k)}
