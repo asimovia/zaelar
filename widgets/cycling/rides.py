@@ -37,7 +37,7 @@ def rev(db: dict) -> str:
     saved = {s.get("id") for s in db.get("sessions") or [] if s.get("status") == "done"}
     facts = [[s for s in db.get("sessions") or [] if s.get("id") in saved],
              [a for a in db.get("attempts") or [] if a.get("session_id") in saved], db.get("bikes") or [],
-             [{k: v for k, v in g.items() if k != "polyline"} for g in db.get("segments") or []], db.get("bike_pref")]
+             [{k: v for k, v in g.items() if k != "polyline"} for g in db.get("segments") or []], {**BK.OPTIONS, **(db.get("bike_pref") or {})}]
     return hashlib.sha1(json.dumps(facts, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()[:16]
 
 

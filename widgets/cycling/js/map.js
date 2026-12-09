@@ -151,20 +151,3 @@ export function tileMap(box, spec, key) {
   draw();
   return { redraw: draw, cursor: (at) => { spec.cursor = at; place(); } };
 }
-
-// The point of a polyline at a fraction 0..1 of its length (where a rival stands on the segment).
-export function along(pts, frac) {
-  if (!pts || pts.length < 2) return null;
-  const R = 6371, rad = Math.PI / 180;
-  const hav = (a, b) => { const dl = (b[0] - a[0]) * rad, dn = (b[1] - a[1]) * rad;
-    const h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
-  const lens = []; let total = 0;
-  for (let i = 1; i < pts.length; i++) { const d = hav(pts[i - 1], pts[i]); lens.push(d); total += d; }
-  if (total === 0) return pts[0];
-  let target = total * frac;
-  for (let i = 0; i < lens.length; i++) {
-    if (target <= lens[i]) { const a = pts[i], b = pts[i + 1], t = lens[i] ? target / lens[i] : 0; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
-    target -= lens[i];
-  }
-  return pts[pts.length - 1];
-}

@@ -49,6 +49,24 @@ export async function stopSensors() {
   clearInterval(S.flush); S.flush = null;
 }
 
+// A test of the strap outside a ride (Setup): its own short session on the device door, held by this module (`S.test`),
+// stopped after 30 s, when he leaves Setup or when a ride starts. While a ride reads the strap there is no test.
+export async function testHeart(ctx, onBpm, onFail) {
+  if (S.session || S.starting) { onFail("busy"); return; }
+  await stopHeartTest();
+  let got = false;
+  const dev = await ctx.device();
+  const r = await dev.activity({ sensors: ["heart_rate"], label: "", kind: "cycling" },
+    (x) => { if (x && x.kind === "heart_rate" && x.bpm) { got = true; onBpm(Math.round(x.bpm)); } });
+  if (!r || r.error) { onFail((r && r.error) || "unavailable"); return; }
+  S.test = r;
+  S.testEnd = setTimeout(() => { if (!got) onFail("none"); stopHeartTest(); }, 30000);
+}
+export async function stopHeartTest() {
+  clearTimeout(S.testEnd); const t = S.test; S.test = null;
+  if (t && t.stop) await t.stop();
+}
+
 // The ride is over (saved or thrown away, here or elsewhere): what this screen still held for it goes too.
 export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.want = null; S.answered = null; keepQueue(); }
 

@@ -73,7 +73,6 @@ const BASE_CSS = `
   .hb-cycling .cy-toast{background:color-mix(in srgb,var(--cy-accent) 18%,transparent);border:1px solid color-mix(in srgb,var(--cy-accent) 55%,transparent);
     border-radius:var(--cy-rm);padding:var(--cy-2) var(--cy-3);font-weight:600;text-align:center}
   .hb-cycling .cy-pr-badge{font-size:.75rem;font-weight:700;color:var(--cy-gold);white-space:nowrap}
-  .hb-cycling .cy-fig{font-variant-numeric:tabular-nums}
 
   .hb-cycling .cy-lbl{font-size:.75rem;color:var(--cy-muted);text-transform:uppercase;letter-spacing:1.2px;font-weight:700}
   .hb-cycling .cy-bikerow{display:flex;align-items:center;gap:var(--cy-2);flex-wrap:nowrap}
@@ -82,7 +81,6 @@ const BASE_CSS = `
   .hb-cycling .cy-light{font-size:.75rem;line-height:1;flex:none}
   .hb-cycling .cy-light-green{color:var(--cy-ok)} .hb-cycling .cy-light-yellow{color:var(--cy-warn)}
   .hb-cycling .cy-light-red{color:var(--cy-risk)} .hb-cycling .cy-light-gray{color:var(--cy-muted)}
-  .hb-cycling .cy-col{min-width:0}
   .hb-cycling .cy-hrow{display:flex;align-items:center;gap:var(--cy-2);padding:var(--cy-3) var(--cy-4);margin-bottom:var(--cy-2)}
   .hb-cycling .cy-rowbtn{flex:1;min-width:0;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;
     border-radius:var(--cy-rs);display:block}

@@ -57,7 +57,7 @@ def a_start(action: str, p: dict) -> dict:
         BK.pref(db)["current"] = bike["id"]                      # the bike he rides is the one in use from now on
     now = _now()
     rid = SG._next_id(db, "session")
-    cur = R.new_ride(rid, now, zmin, zmax, auto_pause=BK.pref(db).get("auto_pause", False))
+    cur = R.new_ride(rid, now, zmin, zmax, auto_pause=BK.pref(db)["auto_pause"])
     cur["bike_id"] = bike["id"] if bike else None
     db["current"], db["status"] = cur, "running"
     db.setdefault("sessions", []).append({
@@ -235,6 +235,9 @@ def a_show(action: str, p: dict) -> dict:
     if view == "recording" and db.get("status") != "running":
         view = "menu"
     part = str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period); it says its own
+    from .told import PARTS                                   # read at call time: told.py reads data, which reads us
+    if part and part not in PARTS.get(view, ()):
+        return {"ok": False, "error": "unknown_part", "view": view, "parts": list(PARTS.get(view, ()))}
     _ui(db, view, ride=ride, segment=seg, part=part)
     _d._save(db)
     return {"ok": True, "view": view, "ride": ride, "segment": seg, "part": part}

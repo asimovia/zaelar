@@ -13,6 +13,10 @@ from . import segment_page as SP
 from . import stats as ST
 
 log = logging.getLogger("widgets.cycling")
+#: Each screen's own pages (`show`'s `part`), as its JS declares them (a test reads both); another view's is refused.
+PARTS = {"recording": ("data", "map", "ghost"), "ride": ("figures", "charts", "splits", "segments"),
+         "segments": ("list", "new"), "segment": ("ranking", "trend"), "stats": ("week", "month", "year", "all"),
+         "setup": ("bikes", "heart", "zones", "options")}
 
 
 def _bikes_line(db: dict) -> str:

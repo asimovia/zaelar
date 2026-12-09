@@ -4,19 +4,19 @@
 // pill back to a ride in flight; the screens are in ./js (the home in ./js/home.js). No network and no map library: data.py answers
 // everything through ctx.action, and the maps are OpenStreetMap tiles drawn as plain images.
 
-import { setT, tt, txt, btn, topbar } from "./js/util.js";
+import { setT, tt, txt, btn } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
-import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
+import { S, stopSensors, forgetRide, recorderOf, ensureSensors, stopHeartTest } from "./js/ride.js";
 import { LIVE, pageStrip } from "./js/live.js";
 import { RIDE } from "./js/ride_page.js";
 import { EDITOR } from "./js/segment_editor.js";
 import { SEGMENTS } from "./js/segments_list.js";
 import { SEGMENT } from "./js/segment_page.js";
 import { STATS } from "./js/stats.js";
-import { renderBikes } from "./js/bikes.js";
+import { SETUP } from "./js/setup.js";
 import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
-import { frame, show, legacy, tabs } from "./js/kit.js";
+import { frame, show, tabs } from "./js/kit.js";
 import { HISTORY } from "./js/history.js";
 import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/nav.js";
 
@@ -68,18 +68,7 @@ function load(ctx, repaint, data) {
   return (c && c.data) || null;
 }
 
-// What the last save on THIS screen did, said once at the top of the screen it landed on.
-function notice(box) {
-  if (S.notice && S.notice.until > Date.now()) {
-    const t = txt("div", "cy-toast", S.notice.text); t.setAttribute("role", "status"); box.appendChild(t);
-  } else S.notice = null;
-}
-
-// A screen not yet written mount-once (bikes): painted again on each push, with what the last save said on top.
-const page = (paint) => legacy((box, a) => { notice(box); paint(box, a); });
-
 // Every screen, declared once: what it paints. Where it lives in the strip and where back goes are in ./js/nav.js.
-// `legacy` marks the ones not yet written mount-once (./js/kit.js); their count only goes down.
 export const SCREENS = {
   menu: HOME,
   history: HISTORY,
@@ -88,8 +77,7 @@ export const SCREENS = {
   segment: SEGMENT,
   segments: SEGMENTS,
   stats: STATS,
-  bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
-    topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),
+  setup: SETUP,
   recording: LIVE,
 };
 
@@ -134,6 +122,7 @@ export function render(el, data, ctx) {
   // starts or stops it. A ride that starts (or is in flight when the card opens) lands on the live ride; he may
   // leave it and come back by the pill. A ride that is over (here or elsewhere) stops what this screen read for it.
   if (running) {
+    if (S.test) stopHeartTest();                 // a strap test gives the strap to the ride
     if (!N.running) NAV.go("recording");
     S.ctx = ctx; ensureSensors(d.current, ctx, nav.repaint);
   } else {
@@ -142,6 +131,10 @@ export function render(el, data, ctx) {
     if (NAV.at.view === "recording") NAV.reset(address("menu"));
   }
   N.running = running;
+  // His option «ghost opens by itself»: entering a segment turns the live ride to its ghost page, once per entry.
+  const act = running && ((d.current.ghost || {}).active || null), entry = act ? act.id + ":" + act.entered_ms : null;
+  if (entry && entry !== N.entered && (d.options || {}).ghost_auto && NAV.at.view === "recording") NAV.go("recording", { part: "ghost", replace: true });
+  N.entered = entry;
   const at = NAV.at, live = at.view === "recording";
   if (N.shownKey !== keyOf(at)) closeSheet();          // a sheet belongs to the screen it was opened on
   N.shownKey = keyOf(at);
@@ -174,7 +167,6 @@ function reportShown(ctx, d, view, shown, part) {
   if (!ctx || typeof ctx.state !== "function") return;
   const cur = d.status === "running" ? d.current : null;
   const phase = !cur ? "idle" : Date.now() < cur.countdown_until_ms ? "countdown" : cur.paused ? "paused" : "running";
-  const views = ["menu", "history", "ride", "segments", "segment", "editor", "stats", "recording", "bikes"];
-  try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen: views.includes(view) ? view : "menu",
+  try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen: view in SCREENS ? view : "menu",
     shown: String(shown || "").slice(0, 40), part: String(part || "").slice(0, 12) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
 }

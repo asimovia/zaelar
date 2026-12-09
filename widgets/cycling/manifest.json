@@ -19,7 +19,7 @@
         "rest": "none"
       },
       "screen": {
-        "type": "enum:menu|history|ride|segments|segment|editor|stats|bikes|recording",
+        "type": "enum:menu|history|ride|segments|segment|editor|stats|setup|recording",
         "follows": "view"
       },
       "shown": {
@@ -89,7 +89,7 @@
     "w": 320,
     "h": 380
   },
-  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs. «Today I'm on the electric» is `set_bike` (kind electric); «my bikes» is `show` bikes. Comparisons (ghost, rankings, PRs) are against rides on the same kind of bike unless he switches it off (`set_compare`).",
+  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs. «Today I'm on the electric» is `set_bike` (kind electric); «my bikes» is `show` setup (part bikes). Comparisons (ghost, rankings, PRs) are against rides on the same kind of bike unless he switches it off; that and his other ride options are `set_option`.",
   "actions": {
     "start": {
       "direct": true,
@@ -205,8 +205,8 @@
     },
     "show": {
       "direct": true,
-      "desc": "Open the widget (menu) or one of its screens: history, ride, segments, segment, stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), bikes (his bikes). «Open the cycling widget» is show menu, never start.",
-      "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time).",
+      "desc": "Open the widget (menu) or one of its screens: history, ride, segments, segment, stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options). «Open the cycling widget» is show menu, never start.",
+      "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time); for setup bikes, heart, zones or options.",
       "payload": {
         "view": "stats",
         "ride": "",
@@ -214,7 +214,7 @@
         "part": "year"
       },
       "types": {
-        "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "data", "map", "ghost"]
+        "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "data", "map", "ghost", "bikes", "heart", "zones", "options"]
       },
       "ref": "ride",
       "done_when": {
@@ -502,7 +502,7 @@
         ]
       },
       "on": [
-        "bikes"
+        "setup"
       ],
       "done_when": {
         "widget": "cycling",
@@ -529,7 +529,7 @@
       },
       "ref": "bike",
       "on": [
-        "bikes"
+        "setup"
       ],
       "done_when": {
         "widget": "cycling",
@@ -548,7 +548,7 @@
       },
       "ref": "bike",
       "on": [
-        "bikes"
+        "setup"
       ],
       "done_when": {
         "widget": "cycling",
@@ -587,20 +587,26 @@
         ]
       }
     },
-    "set_compare": {
+    "set_option": {
       "direct": true,
-      "desc": "Compare him only with rides on the same kind of bike (ghost, rankings, PRs), or with all of them.",
+      "desc": "Set one of his ride options: same_kind (compare him only with rides on the same kind of bike), auto_pause (a ride pauses itself while he stands still; read when a ride starts), ghost_auto (the live ride turns to the ghost page when he enters a segment).",
       "payload": {
-        "same_kind": true
+        "key": "auto_pause",
+        "value": true
+      },
+      "types": {
+        "key": ["same_kind", "auto_pause", "ghost_auto"],
+        "value": "bool"
       },
       "on": [
+        "setup",
         "recording",
         "segment",
-        "bikes"
+        "menu"
       ],
       "done_when": {
         "widget": "cycling",
-        "field": "same_kind",
+        "field": "options",
         "expect": "changed"
       }
     }
@@ -640,7 +646,7 @@
           "history",
           "segments",
           "stats",
-          "bikes"
+          "setup"
         ],
         "via": "show",
         "args": {
@@ -799,9 +805,9 @@
         "class": "set",
         "to": "set_bike"
       },
-      "compare": {
+      "option": {
         "class": "set",
-        "to": "set_compare"
+        "to": "set_option"
       }
     },
     "internal": [

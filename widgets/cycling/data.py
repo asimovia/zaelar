@@ -239,59 +239,10 @@ def ride_detail(db: dict, s: dict) -> dict:
 
 
 from .told import confirm_values, prompt_digest, read_query  # noqa: E402,F401 — the host reads them here
-from .actions import (  # noqa: E402 — the handlers read this module through an alias
-    a_start as _a_start, a_lap as _a_lap, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
-    a_claim as _a_claim, a_samples as _a_samples, a_set_zone as _a_set_zone, a_show as _a_show,
-    a_ride_detail as _a_ride_detail, a_segment_detail as _a_segment_detail, a_rename_ride as _a_rename_ride,
-    a_delete_ride as _a_delete_ride, a_trim_ride as _a_trim_ride, a_restore_ride as _a_restore_ride, a_ride_gpx as _a_ride_gpx,
-)
-from .segment_actions import (  # noqa: E402
-    a_create_segment as _a_create_segment, a_redo_segment as _a_redo_segment, a_rename_segment as _a_rename_segment,
-    a_delete_segment as _a_delete_segment, a_recalc_segment as _a_recalc_segment, a_ghost_select as _a_ghost_select,
-    a_readiness as _a_readiness, a_reconstruct_gaps as _a_reconstruct_gaps, a_enrich as _a_enrich,
-)
-from .bikes import (  # noqa: E402
-    a_add_bike as _a_add_bike, a_edit_bike as _a_edit_bike, a_delete_bike as _a_delete_bike,
-    a_set_bike as _a_set_bike, a_set_compare as _a_set_compare,
-)
-
-ACTIONS = {
-    "start": _a_start,
-    "pause": _a_pause,
-    "resume": _a_resume,
-    "lap": _a_lap,
-    "stop": _a_stop,
-    "discard": _a_discard,
-    "claim": _a_claim,
-    "samples": _a_samples,
-    "set_zone": _a_set_zone,
-    "show": _a_show,
-    "ride_detail": _a_ride_detail,
-    "rides_page": RD.a_rides_page,
-    "segments_page": SP.a_segments_page,
-    "segment_track": SP.a_segment_track,
-    "stats": ST.a_stats,
-    "segment_detail": _a_segment_detail,
-    "rename_ride": _a_rename_ride,
-    "delete_ride": _a_delete_ride,
-    "trim_ride": _a_trim_ride,
-    "restore_ride": _a_restore_ride,
-    "ride_gpx": _a_ride_gpx,
-    "create_segment": _a_create_segment,
-    "redo_segment": _a_redo_segment,
-    "rename_segment": _a_rename_segment,
-    "delete_segment": _a_delete_segment,
-    "recalc_segment": _a_recalc_segment,
-    "ghost_select": _a_ghost_select,
-    "readiness": _a_readiness,
-    "reconstruct_gaps": _a_reconstruct_gaps,
-    "enrich": _a_enrich,
-    "add_bike": _a_add_bike,
-    "edit_bike": _a_edit_bike,
-    "delete_bike": _a_delete_bike,
-    "set_bike": _a_set_bike,
-    "set_compare": _a_set_compare,
-}
+# Every act, read off its handler's own name (`a_<act>`) in the modules that hold them: one name, no second table.
+# Imported LAST: the handlers read this module back through an alias.
+from . import actions as _AC, segment_actions as _SA  # noqa: E402
+ACTIONS = {n[2:]: getattr(m, n) for m in (_AC, _SA, BK, RD, SP, ST) for n in vars(m) if n.startswith("a_")}
 
 
 def apply_action(action: str, payload: dict) -> dict:

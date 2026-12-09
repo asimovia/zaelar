@@ -4,16 +4,9 @@
 // floor wraps one) never reaches the root's layout this way.
 //
 // A screen is { mount(box, args), update(box, args), unmount(box) }: mounted ONCE while it stays on, patched on each
-// data push. `legacy(paint)` is the one adapter for a screen not yet written that way: its update clears the box and
-// paints it again, as every screen did before the kit. Their count is a ratchet that only goes down.
+// data push. Every screen is written that way: there is no clear-and-paint adapter left.
 
 import { txt, btn } from "./util.js";
-
-export function legacy(paint) {
-  const clear = (box) => { clearInterval(box._cyTick); box.textContent = ""; };
-  const draw = (box, args) => { clear(box); paint(box, args); };
-  return { legacy: true, mount: draw, update: draw, unmount: clear };
-}
 
 // The frame, built once per host element: kept while the host keeps it, rebuilt if the host emptied it.
 export function frame(el) {

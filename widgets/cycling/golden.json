@@ -3,6 +3,7 @@
     "bike": "NoneType",
     "bikes": "list",
     "lap": "int",
+    "options": "dict",
     "paused": "bool",
     "readiness": "NoneType",
     "rides": "list",

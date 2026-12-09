@@ -64,13 +64,13 @@ def test_a_redraw_ranks_every_ride_again_through_the_saves_owner_and_says_it(cyc
 
 def test_the_saved_digest_is_hashed_once_per_write(cyc, monkeypatch):
     from widgets.cycling import rides as RD
-    cyc.apply_action("set_compare", {"same_kind": True})                                # a store on disk
+    cyc.apply_action("set_option", {"key": "same_kind", "value": True})                                # a store on disk
     calls = []
     real = RD.rev
     monkeypatch.setattr(RD, "rev", lambda db: calls.append(1) or real(db))
     a, b = cyc.view_data()["saved_rev"], cyc.view_data()["saved_rev"]
     assert a == b and len(calls) == 1                                                    # no write between: one hash
-    cyc.apply_action("set_compare", {"same_kind": False})
+    cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     assert cyc.view_data()["saved_rev"] != a and len(calls) == 2
 
 

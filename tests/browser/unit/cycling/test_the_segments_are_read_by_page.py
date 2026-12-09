@@ -51,7 +51,7 @@ def test_a_segments_page_ranks_within_the_kind_he_compares_with_and_names_it(cyc
     assert [x["time_sec"] for x in det["ranking"]] == [400] and det["ranked"] == 1      # only the pedal ride
     assert det["pr"] == {"time_sec": 400, "at": "2026-11-01T08:10:00.000Z", "ride": 1, "kind": "pedal"}
     rev = cyc.view_data()["saved_rev"]
-    cyc.apply_action("set_compare", {"same_kind": False})
+    cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     assert cyc.view_data()["saved_rev"] != rev                                          # the pages read again on it
     det = cyc.apply_action("segment_detail", {"segment": "7"})
     assert [(x["place"], x["time_sec"], x["kind"]) for x in det["ranking"]] == [(1, 300, "electric"), (2, 380, None), (3, 400, "pedal")]
@@ -125,7 +125,7 @@ _STATE = """() => { const h = document.querySelector('#host'); const vis = (s) =
 def test_the_list_and_a_segments_page_are_kit_screens_that_read_on_one_fact(cyc, phone_page):
     page = phone_page
     _seed(cyc)
-    cyc.apply_action("set_compare", {"same_kind": False})
+    cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     cyc.apply_action("segment_detail", {"segment": "7"})
     det = cyc.apply_action("segment_detail", {"segment": "7"})
     rides = [{"id": 1, "name": "Coast", "started_at": "2026-11-01T08:00:00Z", "distance_km": 20, "duration_sec": 3600}]

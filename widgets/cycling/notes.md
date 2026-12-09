@@ -376,9 +376,36 @@
   `show {view: stats}` with no `part`, or `{range: …}`; the door's refusal names no field to use and no values, and the
   retry drops the period. Class: a door refusal does not name the field and its values. Not fixed here by a field
   alias, a required `part` or a guess from the last read. Two holes left for the `data.py` split: `part` is one flat
-  set, so a part of another view passes the door; and `show`'s end state reads `report.screen` only (a `{part?}`
+  set, so a part of another view passes the door (closed in P7: `told.PARTS`); and `show`'s end state reads `report.screen` only (a `{part?}`
   clause would become «report.part present» for a plain `show`).
 - A hidden node takes no room: ONE rule, `.hb-cycling [hidden]{display:none !important}`, in place of a list of
   classes (a hidden bar column or zone row kept its place).
 - The bars (`charts.bars`) and the zone share (`charts.zoneShare`) are one atom each: the home's week and a ride's page
   draw with them too.
+
+## P7a — Setup and the ride options (V2-961 §3.7)
+
+- «Setup» is ONE kit screen at (setup, part): bikes · heart · zones · options, switched in place by the kit's strip
+  (`js/setup.js`). The bikes screen it replaces was the last one on the clear-and-paint adapter: the count is 0 and
+  the adapter is gone from `js/kit.js`. The bikes part keeps its rows on a push and redraws only a row that changed.
+- What the widget tells the model (`read_query`, `prompt_digest`, `confirm_values`) is `told.py`; `data.py`
+  re-exports it for the host. His age has one reader, `ride_page.age`. Each view's parts are `told.PARTS`, read against
+  the screens' JS by a test; `show` refuses a part of another view naming that view's parts.
+- Every act on ONE saved ride or segment finds it through `names.on_row` (one refusal when the name names nothing).
+- The ride options are ONE act, `set_option {key, value}`, over `bikes.OPTIONS` (same_kind, auto_pause, ghost_auto),
+  kept in the one prefs block (`bike_pref`); the hand's switches and the voice send the same act, and `set_compare` is
+  gone. Auto-pause stays off by default and is read by a ride at its start. «Ghost opens by itself» turns the live ride
+  to its ghost page when he enters a segment (once per entry). An unknown key is refused naming the keys.
+- The heart-rate source: chosen and changed through the device door (the home's strap sheet is the same panel); its
+  test shows the live bpm in a session the module holds (`ride.S.test`), stopped when he leaves Setup or a ride
+  starts (the ride takes the strap).
+- OPEN — units (km/mi): not in P7, and Setup shows no units row (no switch for something that does not happen).
+  Class: a figure is formatted in several places, not by one owner per quantity (distance, speed, climb). Counted
+  on P7a: 12 JS files (64 formatting sites: `live.js` 10, `ride_page.js` 14, `stats.js` 7, `home.js` 6…), the
+  digest and the read (`told.py`, 4), the Stats lines (`stats.py`, 4), `data.py` (1), 16 UI strings with a unit in
+  each language bundle and 10 manifest lines. A piece of its own after P8.
+- Spoken announcements: there is no door for a widget's event to be said aloud. The voice primitive
+  (`voice_mouth.passage`) and the out-of-turn notices exist, but the one widget that speaks (`documento`) builds its
+  own walk on them; doing the same here would be the door resolved in one widget. So no switch is shown: the ride's
+  events stay kinds in `events`, shown by the toast (§9 keeps the need).
+
