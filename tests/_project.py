@@ -16,11 +16,13 @@ from typing import Any
 
 import pytest
 
-from tests.notes import _load
+from tests.notes import ENGINE, _load, notes_root
 
-ENGINE = Path(__file__).resolve().parents[1]
-TOOL = ENGINE / ".meshkore" / "tool" / "meshkore.py"
-DB = ENGINE / ".meshkore" / "project.db"
+# The folder whose `.meshkore/` holds the notes: this checkout, the main checkout when run from a git worktree,
+# or `ZAELAR_NOTES` (see `tests/notes.py::notes_root`).
+ROOT = notes_root()
+TOOL = ROOT / ".meshkore" / "tool" / "meshkore.py"
+DB = ROOT / ".meshkore" / "project.db"
 ABSENT = "the project notes (.meshkore/) are local to the maintainer's machine and not in this clone"
 
 
@@ -43,7 +45,7 @@ def _tool():
 def call(*argv: str) -> Any:
     """Run one tool command in process; returns its result (the `--json` shape). Raises on an error."""
     require()
-    code, res = _tool().call(ENGINE, list(argv))
+    code, res = _tool().call(ROOT, list(argv))
     if code != 0:
         raise LookupError(f"meshkore {' '.join(argv)}: {res}")
     return res
@@ -51,7 +53,7 @@ def call(*argv: str) -> Any:
 
 def exists(ref: str) -> bool:
     require()
-    code, _ = _tool().call(ENGINE, ["show", ref])
+    code, _ = _tool().call(ROOT, ["show", ref])
     return code == 0
 
 

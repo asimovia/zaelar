@@ -20,10 +20,10 @@ import re
 import time
 from pathlib import Path
 
-from tests.notes import Notes
+from tests.notes import Notes, notes_root
 
 ENGINE = Path(__file__).resolve().parent.parent
-PROJECT = ENGINE                       # the folder holding `.meshkore/` (tests point it at a scratch project)
+PROJECT = notes_root()                 # the folder holding `.meshkore/` (tests point it at a scratch project)
 MODULE = "tester"
 INITIATIVE = "V2-780"
 CLOSED = ("done", "cancelled")

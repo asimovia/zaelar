@@ -16,7 +16,7 @@ from tests import _project
 
 pytestmark = _project.skip_if_absent
 
-ENGINE = _project.ENGINE
+ROOT = _project.ROOT
 
 
 def _members() -> list[dict]:
@@ -27,7 +27,7 @@ def _members() -> list[dict]:
 def test_every_context_pointer_of_a_member_exists(member):
     rec = _project.record(member)
     refs = list(rec.get("context") or []) + list((rec.get("extra") or {}).get("refs") or [])
-    dead = [r for r in refs if not _project.exists(r) and not (ENGINE / r).exists()]
+    dead = [r for r in refs if not _project.exists(r) and not (_project.ENGINE / r).exists()]
     assert not dead, (
         f"«{member}» starts its agent with {dead}, which does not exist. A pointer to nowhere is worse than none: "
         f"nothing fails, the agent simply works without that context.")
@@ -55,7 +55,7 @@ def test_the_two_that_talk_know_THROUGH_WHERE(member):
     assert "cluster-use-cases.env" in body, f"«{member}» does not say where the cluster credentials are"
     for var in ("MESHKORE_UC_CLUSTER_ID", "MESHKORE_UC_TOKEN"):
         assert var in body, f"«{member}» does not name {var}"
-    assert (ENGINE / ".meshkore/credentials/cluster-use-cases.env").exists(), (
+    assert (ROOT / ".meshkore/credentials/cluster-use-cases.env").exists(), (
         "the credential file the profiles cite is not in the store")
 
 

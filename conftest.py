@@ -591,3 +591,18 @@ def _what_a_test_did_is_not_what_the_next_one_just_did():
     mod = _sys5.modules.get("nucleo.done_ops")
     if mod is not None:
         mod.reset()
+
+
+def pytest_terminal_summary(terminalreporter):
+    """Say how many tests skipped because the project notes were absent, so that a run that silently checked
+    nothing against them (a clone, or a worktree that cannot reach the main checkout's notes) cannot pass for one
+    that did. `ZAELAR_NOTES` points a run at the notes explicitly (see `tests/notes.py::notes_root`)."""
+    from tests import _project
+
+    gone = [r for r in terminalreporter.stats.get("skipped", []) if _project.ABSENT in str(r.longrepr)]
+    if gone:
+        terminalreporter.write_sep(
+            "=", f"{len(gone)} test(s) skipped: the project notes were not found "
+                 f"(set ZAELAR_NOTES, or run from a checkout of the repository whose main checkout has them)", yellow=True)
+    elif _project.available():
+        terminalreporter.write_line(f"project notes: {_project.ROOT / '.meshkore'}")

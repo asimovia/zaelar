@@ -32,10 +32,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from tests.notes import Notes
+from tests.notes import Notes, notes_root
 
 ENGINE = Path(__file__).resolve().parents[4]
-PROJECT = ENGINE                  # the folder holding `.meshkore/` (tests point it at a scratch project)
+PROJECT = notes_root()            # the folder holding `.meshkore/` (tests point it at a scratch project)
 CLOSED = ("done", "cancelled")
 
 # Task ids are a CLUSTER-WIDE sequence shared with the workspace-root repo (engine reached T143, the root's
