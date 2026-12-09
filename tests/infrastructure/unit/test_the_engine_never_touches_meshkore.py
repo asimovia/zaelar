@@ -151,3 +151,24 @@ def test_the_cluster_diary_of_a_container_volume_is_adopted_and_stays_on_the_vol
     assert workspace.journal_dir() == legacy_install / "logs"
     assert (legacy_install / "logs" / "meshkore.jsonl").read_text() == '{"t":1}\n'
     assert workspace.logs_dir() == workspace._REPO_ROOT / "logs", "the other logs stay out of the volume"
+
+
+def test_a_booted_engine_in_a_fresh_workspace_creates_no_meshkore_folder(tmp_path):
+    """The proof, not the grep: boot the whole app (its lifespan, every router and poller) in an empty workspace and look
+    at what it left. Nothing named `.meshkore` may exist in the workspace, in its log folder or in the code tree."""
+    import os
+    import subprocess
+    import sys
+
+    ws, logs = tmp_path / "ws", tmp_path / "logs"
+    ws.mkdir()
+    env = {**os.environ, "ZAELAR_WORKSPACE": str(ws), "ZAELAR_LOG_DIR": str(logs), "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("ZAELAR_USER_ID", None)
+    code = ("from fastapi.testclient import TestClient\nfrom server import app\n"
+            "with TestClient(app) as c:\n    assert c.get('/').status_code == 200\n")
+    before = {p for p in ENGINE.rglob(".meshkore") if ".venv" not in p.parts and "node_modules" not in p.parts}
+    subprocess.run([sys.executable, "-c", code], cwd=ENGINE, env=env, check=True, timeout=240,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert not list(tmp_path.rglob(".meshkore")), "the engine made a `.meshkore/` in its workspace or log folder"
+    after = {p for p in ENGINE.rglob(".meshkore") if ".venv" not in p.parts and "node_modules" not in p.parts}
+    assert after <= before, f"the engine made a `.meshkore/` in the code tree: {sorted(after - before)}"
