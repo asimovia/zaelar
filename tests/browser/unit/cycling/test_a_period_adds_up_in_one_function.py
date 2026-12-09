@@ -57,7 +57,8 @@ def test_the_home_reads_the_week_and_each_segments_pr_and_last_time(cyc):
     cyc._save(db)
     v = cyc.view_data()
     assert v["week"]["rides"] == 1 and v["week"]["km"] == 12.0
-    assert v["segments"][0]["compared"] == {"pr_time_sec": 100, "last_time_sec": 112}   # the latest attempt, not the best
+    row = v["segments"][0]
+    assert (row["pr_time_sec"], row["last_time_sec"], row["last_delta_sec"]) == (100, 112, 12)   # the latest, not the best
 
 
 def test_the_zones_say_the_age_they_were_worked_out_from(cyc):

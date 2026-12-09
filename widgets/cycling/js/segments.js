@@ -1,8 +1,8 @@
-// Cycling — segments: pick the ride to draw one on, the editor (mark a start and an end on the ride's route,
-// snapped to it, the real path between them highlighted with its distance and climb), the segment's page (map,
-// PR, its three best times, every attempt) and the ranking a new segment gets over every earlier ride.
+// Cycling — the segment editor (mark a start and an end on the ride's route, snapped to it, the real path between them
+// highlighted with its distance and climb) and the ranking a new segment gets over every earlier ride. Both are
+// rewritten on the kit in V2-961 P5b; the list and a segment's page are ./segments_list.js and ./segment_page.js.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, avgKmh, date, topbar, titleBar } from "./util.js";
+import { tt, txt, btn, fmtSec, date, topbar } from "./util.js";
 import { tileMap } from "./map.js";
 import { compareKind, compareToggle, kindClass, kindMark, legend } from "./bikes.js";
 
@@ -19,47 +19,6 @@ function hav(a, b) { const dl = (b[0] - a[0]) * rad, dn = (b[1] - a[1]) * rad;
   const h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 function nearestIdx(pts, ll) { let bi = 0, bd = Infinity;
   pts.forEach((p, i) => { const d = (p[0] - ll[0]) ** 2 + (p[1] - ll[1]) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; }
-
-// The segments: every one he has (each opens its page), then «Create segment» / «Redo the path»: which ride to draw
-// it on. Rides under 1 minute or 500 m are tests.
-export function renderPicker(el, d, ctx, nav) {
-  const redo = nav.local.redoSeg;
-  el.appendChild(topbar(back(), () => nav.back("menu"), redo ? tt("redo_path", null, "Redo the path") : tt("segments", null, "Segments")));
-  if (!redo && (d.segments || []).length) {
-    const mine = txt("div", "cy-list");
-    for (const s of d.segments) {
-      const row = btn("cy-rowbtn cy-card cy-hrow cy-segrow", null, () => nav.go("segment", { segment: s.id }));
-      const top = txt("div", "cy-row-top");
-      top.appendChild(txt("strong", null, s.name || tt("segment", null, "Segment")));
-      row.appendChild(top);
-      row.appendChild(txt("div", "cy-row-sub", [((s.distance_m || 0) / 1000).toFixed(2) + " km",
-        tt("pr_short", { t: s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash }, "PR {t}"), (s.attempts || 0) + " " + tt("attempts", null, "attempts")].join(" · ")));
-      mine.appendChild(row);
-    }
-    el.appendChild(mine);
-    el.appendChild(txt("h3", "cy-h3", tt("create_seg", null, "Create segment")));
-  }
-  const help = txt("div", "cy-card");
-  help.appendChild(txt("div", "cy-muted", tt("pick_help", null,
-    "Choose an earlier ride to mark the segment's start and end on it. Rides under 1 minute or 500 m are left out (they are usually tests).")));
-  el.appendChild(help);
-  const rides = (d.rides || []).filter((s) => (s.duration_sec || 0) >= 60 && (s.distance_km || 0) >= 0.5 && s.status === "done");
-  if (!rides.length) { el.appendChild(txt("div", "cy-card cy-muted", tt("no_rides_for_seg", null, "No ride long enough yet."))); return; }
-  const list = txt("div", "cy-list");
-  for (const r of rides) {
-    const row = btn("cy-rowbtn cy-card cy-hrow", null, () => nav.go("editor", { ride: r.id }));
-    const body = txt("div");
-    const top = txt("div", "cy-row-top");
-    top.appendChild(txt("strong", null, r.name || date(r.started_at, { weekday: "short", day: "numeric", month: "short", year: "numeric" })));
-    if (r.locality) top.appendChild(txt("span", "cy-muted", "· " + r.locality));
-    body.appendChild(top);
-    body.appendChild(txt("div", "cy-row-sub", fmtKm(r.distance_km) + " km · " + fmtSec(r.duration_sec) + (r.avg_speed_kmh ? " · " + r.avg_speed_kmh + " km/h" : "")));
-    row.appendChild(body);
-    row.appendChild(txt("span", "cy-muted", "→"));
-    list.appendChild(row);
-  }
-  el.appendChild(list);
-}
 
 // The editor as the source lays it out: the two mark buttons (beside an enormous map on a wide card, over it on a
 // phone), what the marked stretch measures, and the name with its two buttons under the map.
@@ -141,11 +100,10 @@ export function renderEditor(el, det, ctx, nav) {
 export function renderRanking(el, d, ctx, nav) {
   const kindOf = (p) => p.kind;                    // each pass carries its ride's kind (segment_actions._ranked)
   const res = nav.local.ranking || {};
-  const seg = (d.segments || []).find((s) => s.id === res.segment) || {};
   el.appendChild(topbar(back(), () => nav.go("menu"), tt("ranking_title", null, "🏆 Ranking")));
   const head = txt("div", "cy-card");
-  head.appendChild(txt("strong", null, seg.name || res.name || tt("segment", null, "Segment")));
-  head.appendChild(txt("div", "cy-muted", (seg.distance_m ? (seg.distance_m / 1000).toFixed(2) + " km · " : "") +
+  head.appendChild(txt("strong", null, res.name || tt("segment", null, "Segment")));
+  head.appendChild(txt("div", "cy-muted", (res.distance_m ? (res.distance_m / 1000).toFixed(2) + " km · " : "") +
     tt("passes_found", { n: res.passes || 0 }, "{n} pass(es) found in your history")));
   el.appendChild(head);
   const list = txt("div", "cy-ranks");
@@ -170,83 +128,4 @@ export function renderRanking(el, d, ctx, nav) {
   el.appendChild(list);
   kindPanel(el, d, ctx);
   if (res.segment) el.appendChild(btn("cy-btn2", tt("open_seg", null, "Open the segment"), () => nav.go("segment", { segment: res.segment })));
-}
-
-// One segment: its four figures large, the map, then its three best times beside every attempt (stacked on a phone).
-export function renderSegment(el, det, ctx, nav, d = {}) {
-  const s = det.segment;
-  const atts = sameKind(det.attempts || [], d, (a) => a.kind);
-  const best = atts.filter((a) => a.time_sec != null).sort((x, y) => x.time_sec - y.time_sec);
-  const prTime = compareKind(d) ? (best[0] ? best[0].time_sec : null) : s.pr_time_sec;   // the PR of the kind in use
-  el.appendChild(titleBar(nav, () => nav.back("menu"), { value: s.name, shown: s.name || tt("segment", null, "Segment") }, tt("seg_name", null, "Segment name"),
-    (name) => ctx.action("rename_segment", { segment: String(s.id), name }),
-    async () => { await ctx.action("delete_segment", { segment: String(s.id) }); nav.go("menu", { replace: true }); }, tt("delete_seg", null, "Delete segment")));
-
-  const hero = txt("div", "cy-card cy-hero");
-  const cell = (n, l, acc) => { const c = txt("div", "cy-hero-cell"); c.appendChild(txt("div", "cy-hero-n" + (acc ? " is-accent" : ""), n)); c.appendChild(txt("div", "cy-hero-l", l)); hero.appendChild(c); };
-  cell(s.distance_m ? (s.distance_m / 1000).toFixed(2) : dash, tt("km", null, "km"));
-  cell(prTime ? fmtSec(prTime) : dash, tt("pr", null, "PR"), true);
-  cell(prTime && s.distance_m ? avgKmh(s.distance_m, prTime) : dash, tt("pr_avg", null, "PR avg km/h"));
-  cell(String(compareKind(d) ? atts.length : (s.attempts || atts.length || 0)), tt("attempts", null, "attempts"));
-  el.appendChild(hero);
-
-  if ((det.polyline || []).length >= 2) {
-    const mc = txt("div", "cy-card cy-mapcard"), box = txt("div", "cy-mapbox cy-mapbox-seg");
-    mc.appendChild(box);
-    el.appendChild(mc);
-    tileMap(box, { lines: [{ pts: det.polyline, cls: "cy-seg" }], dots: [{ at: [s.start_lat, s.start_lng], cls: "cy-start" }, { at: [s.end_lat, s.end_lng], cls: "cy-fin" }],
-      fitTo: det.polyline }, "seg:" + s.id + ":" + det.polyline.length);
-  }
-  const row = txt("div", "cy-row2");
-  row.appendChild(btn("cy-btn2", nav.local.recalcBusy ? tt("processing", null, "Processing…") : tt("recalc", null, "↻ Recalculate passes"), async () => {
-    nav.local.recalcBusy = true; nav.repaint();
-    await ctx.action("recalc_segment", { segment: String(s.id) });
-    nav.local.recalcBusy = false; nav.repaint();   // read again when its attempts move (`rides_rev`)
-  }));
-  row.appendChild(btn("cy-btn2", tt("redo_path", null, "Redo the path"), () => {
-    nav.local.redoSeg = s.id; nav.local.redoName = s.name || ""; nav.go("segments", { keepRedo: true });
-  }));
-  el.appendChild(row);
-
-  const cols = txt("div", "cy-segcols");
-  const top = txt("section", "cy-col");
-  top.appendChild(txt("h3", "cy-h3", tt("best_times", null, "🏆 Best times")));
-  const bl = txt("div", "cy-best");
-  best.slice(0, 3).forEach((a, i) => {
-    const r = txt("div", "cy-board " + kindClass(a.kind) + (i === 0 ? " is-gold" : ""));
-    r.appendChild(txt("b", "cy-rank-n", String(i + 1)));
-    r.appendChild(txt("b", "cy-rank-t", kindMark(a.kind) + fmtSec(a.time_sec)));
-    const bits = [date(a.started_at, { day: "numeric", month: "short", year: "numeric" }), avgKmh(s.distance_m, a.time_sec) + " km/h"];
-    if (a.temp_c != null) bits.push(Math.round(a.temp_c) + "°C");
-    r.appendChild(txt("span", "cy-muted", bits.join(" · ")));
-    bl.appendChild(r);
-  });
-  if (!best.length) bl.appendChild(txt("div", "cy-card cy-muted", tt("no_attempts", null, "No attempts recorded yet.")));
-  top.appendChild(bl);
-  cols.appendChild(top);
-
-  const all = txt("section", "cy-col");
-  all.appendChild(txt("h3", "cy-h3", tt("attempts_title", null, "Attempts")));
-  const al = txt("div", "cy-list");
-  for (const a of atts) {
-    const pr = best[0] && a.id === best[0].id && (compareKind(d) || a.is_pr);
-    const r = btn("cy-rowbtn cy-att " + kindClass(a.kind) + (pr ? " is-pr" : ""), null, () => nav.go("ride", { ride: a.session_id }));
-    const t = txt("div", "cy-row-top");
-    t.appendChild(txt("i", "cy-kdot"));
-    t.appendChild(txt("b", "cy-att-t", kindMark(a.kind) + fmtSec(a.time_sec)));
-    if (pr) t.appendChild(txt("span", "cy-pr-badge", tt("pr_badge", null, "🏆 PR")));
-    t.appendChild(txt("span", "cy-muted cy-att-d", date(a.started_at, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })));
-    r.appendChild(t);
-    const bits = ["💨 " + avgKmh(s.distance_m, a.time_sec) + " km/h"];
-    if (a.max_speed_kmh) bits.push("⚡ " + Number(a.max_speed_kmh).toFixed(1));
-    if (a.avg_hr) bits.push("♥ " + a.avg_hr);
-    if (a.temp_c != null) bits.push("🌡 " + Math.round(a.temp_c) + "°C");
-    r.appendChild(txt("div", "cy-row-sub", bits.join(" · ")));
-    al.appendChild(r);
-  }
-  if (!atts.length) al.appendChild(txt("div", "cy-card cy-muted", tt("no_attempts_hint", null, "No attempts yet: ride through it and save the ride.")));
-  all.appendChild(al);
-  cols.appendChild(all);
-  el.appendChild(cols);
-  kindPanel(el, d, ctx);
 }

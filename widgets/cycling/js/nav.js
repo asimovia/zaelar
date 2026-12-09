@@ -8,6 +8,7 @@
 export const TABS = [
   { view: "menu", key: "tab_ride", fb: "Ride" },
   { view: "history", key: "rides", fb: "Rides" },
+  { view: "segments", key: "segments", fb: "Segments" },
   { view: "bikes", key: "bikes", fb: "Bikes", gear: true },
 ];
 
@@ -16,9 +17,9 @@ export const ADDRESSES = {
   history: { tab: "history", parent: "menu" },
   ride: { tab: "history", parent: "history", needs: "ride" },
   editor: { tab: "history", parent: "ride", needs: "ride" },
-  segments: { tab: "menu", parent: "menu" },        // the segments live on the home until their list (P5)
-  segment: { tab: "menu", parent: "menu", needs: "segment" },
-  ranking: { tab: "menu", parent: "menu" },
+  segments: { tab: "segments", parent: "menu" },
+  segment: { tab: "segments", parent: "segments", needs: "segment" },
+  ranking: { tab: "segments", parent: "segments" },
   bikes: { tab: "bikes", parent: "menu" },
   recording: { tab: null },              // the live ride is a mode: the strip hides
 };

@@ -198,7 +198,8 @@ _HARNESS = """async (base) => {
   const ctx = { device: async () => dev, t: null, lang: 'en', close() {}, top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, running: true,
     state: async (p) => { window.__states.push(p); return {}; },
     action: async (name, p) => { window.__calls.push(name);
-      return name === 'ride_detail' ? ride : name === 'segment_detail' ? seg : name === 'rides_page' ? pageOf(base) : { ok: true }; } };
+      return name === 'ride_detail' ? ride : name === 'segment_detail' ? seg : name === 'rides_page' ? pageOf(base)
+        : name === 'segments_page' ? { ok: true, rows: base.segments || [], next: null, total: (base.segments || []).length } : { ok: true }; } };
   const mod = await import('/widgets/cycling/widget.js');
   let n = 100;
   window.__base = base;
@@ -251,8 +252,8 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     view = filled_view(cyc)
     page = phone_page
     page.evaluate(_HARNESS, view)
-    tabs = {"menu": "Ride", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Ride",
-            "segment": "Ride", "bikes": "Bikes"}
+    tabs = {"menu": "Ride", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Segments",
+            "segment": "Segments", "bikes": "Bikes"}
     for v, tab in tabs.items():                          # by `show`: the triple the store keeps in `ui`
         page.evaluate("(ui) => window.__show(ui)", {"view": v, "ride": 3, "segment": 2})
         s = _seen(page)
@@ -302,12 +303,13 @@ def test_the_strip_speaks_the_language_it_is_switched_to(cyc, phone_page):
     page.evaluate(_HARNESS, filled_view(cyc))
     page.evaluate("""() => window.__data({ ...window.__base, ui: { view: 'menu', n: 1 } })""")
     page.evaluate("""async () => { const mod = await import('/widgets/cycling/widget.js');
-      const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.bikes': 'Bicis' };
+      const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.segments': 'Segmentos',
+        'widgets.cycling.bikes': 'Bicis' };
       await mod.render(document.getElementById('host'), { ...window.__base, ui: { view: 'menu', n: 1 } },
         { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, state: async () => ({}),
           action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""")
     labels = page.evaluate("() => [...document.querySelectorAll('#host .cy-tab-lbl')].map((e) => e.textContent)")
-    assert labels == ["Rodar", "Rutas", "Bicis"], labels
+    assert labels == ["Rodar", "Rutas", "Segmentos", "Bicis"], labels
 
 
 def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
@@ -392,8 +394,8 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
                 bodyScrolls: (() => { const b = document.querySelector('#host .cy-body'); return b.scrollHeight > b.clientHeight; })(),
                 cardScrolls: (() => { const c = document.getElementById('card'); return c.scrollHeight > c.clientHeight + 1; })() }; }""")
         b.close()
-    assert (got[820]["rows"], got[820]["cols"], got[820]["over"]) == (1, 3, 0), got
-    assert (got[1280]["rows"], got[1280]["cols"], got[1280]["over"]) == (3, 1, 0), got
+    assert (got[820]["rows"], got[820]["cols"], got[820]["over"]) == (1, 4, 0), got
+    assert (got[1280]["rows"], got[1280]["cols"], got[1280]["over"]) == (4, 1, 0), got
     for w in (820, 1280):                               # the declared scroller scrolls, the card does not
         assert got[w]["bodyScrolls"] and not got[w]["cardScrolls"], (w, got[w]["bodyScrolls"], got[w]["cardScrolls"])
     assert got[1280]["bodyRight"] and got[820]["bodyRight"], got
@@ -402,7 +404,7 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 # ── The legacy screens only go down (V2-961 B10) ───────────────────────────────────────────────────────────────────
 # A screen not yet written mount-once runs through ONE adapter (`legacy` in js/kit.js: its update clears and paints).
 # Each phase that rewrites a screen on the kit lowers this number in the same PR; it is zero at the last phase.
-LEGACY_SCREENS_MAX = 5
+LEGACY_SCREENS_MAX = 3            # P5a: the segments list and a segment's page went on the kit (5 → 3)
 
 
 def test_the_legacy_screens_only_go_down(phone_page):

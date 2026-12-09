@@ -102,7 +102,9 @@ def a_delete_segment(action: str, p: dict) -> dict:
     if not seg:
         return {"ok": False, "error": "segment_not_found"}
     db["segments"] = [s for s in db.get("segments") or [] if s.get("id") != seg["id"]]
-    db["attempts"] = [a for a in db.get("attempts") or [] if a.get("segment_id") != seg["id"]]
+    kept = [a for a in db.get("attempts") or [] if a.get("segment_id") != seg["id"]]
+    times = len(db.get("attempts") or []) - len(kept)
+    db["attempts"] = kept
     cur = db.get("current")
     if cur:
         g = cur.get("ghost") or {}
@@ -112,7 +114,8 @@ def a_delete_segment(action: str, p: dict) -> dict:
     if (db.get("ui") or {}).get("segment") == seg["id"]:
         _ui(db, "segments")
     _d._save(db)
-    return {"ok": True, "deleted": seg["id"]}
+    # what it did, in figures and by name (a bare id read as «3 deleted» was said as three segments)
+    return {"ok": True, "deleted_segment": seg["id"], "name": seg.get("name") or "", "times_deleted": times}
 
 
 def a_recalc_segment(action: str, p: dict) -> dict:

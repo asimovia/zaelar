@@ -146,20 +146,5 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   assert.deepEqual(sent, [3]); assert.equal(localStorage.getItem("hb-cycling-queue"), null);
   R.forgetRide();
 }
-// His bikes: with «only the same kind» on, a segment's page lists only the attempts on the kind in use, and its
-// PR is that kind's best; with it off, every attempt, each marked with its kind.
-{
-  const Sg = await import(join(ROOT, "widgets/cycling/js/segments.js"));
-  const det = { segment: { id: 7, name: "The climb", distance_m: 2000, pr_time_sec: 300 }, polyline: [],
-    attempts: [{ id: 1, session_id: 1, time_sec: 400, kind: "pedal" }, { id: 2, session_id: 2, time_sec: 300, kind: "electric" },
-      { id: 3, session_id: 3, time_sec: 380, kind: null }] };
-  const nav = { local: {}, go() {}, repaint() {}, reload() {} };
-  const times = (el) => { const out = []; const walk = (n) => { if (n.tag === "button" && (n.className || "").includes("cy-rowbtn")) out.push(n.textContent); (n.children || []).forEach(walk); }; walk(el); return out; };
-  const page = (d) => { const el = document.createElement("div"); Sg.renderSegment(el, det, { action: async () => ({}) }, nav, d); return el; };
-  const on = page({ same_kind: true, bike: { id: 1, kind: "pedal" } });
-  assert.equal(times(on).length, 1); assert.ok(times(on)[0].includes("6:40"), "only the pedal attempt");
-  const off = page({ same_kind: false, bike: { id: 1, kind: "pedal" } });
-  assert.equal(times(off).length, 3); assert.ok(off.textContent.includes("⚡5:00"), "an electric attempt says so beside its colour");
-}
 console.log("ok");
 process.exit(0);   // the card's 1 s clock and 5 s flush intervals would keep node alive

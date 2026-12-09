@@ -22,6 +22,7 @@ import time
 from .. import store
 from . import bikes as BK
 from . import engine as E
+from . import segment_page as SP
 from . import segments as SG
 from . import ghost as G
 from . import recorder as R
@@ -35,6 +36,7 @@ log = logging.getLogger("widgets.cycling")
 
 RIDES_IN_VIEW = 20      # the newest rides pushed with every state (each 5-s batch of a recording); the list pages the
                         # rest through `rides_page` (rides.py)
+SEGMENTS_IN_READ = 40   # the segments the widget's read lists; the list pages through every one (`segments_page`)
 LIVE_ROUTE_POINTS = 400
 
 
@@ -138,7 +140,7 @@ def ref_index() -> list[dict]:
         out = [{"id": str(s["id"]), "label": _ride_label(s), "field": "ride", "hint": "ride"}
                for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)[:40]]
         out += [{"id": str(s["id"]), "label": str(s.get("name") or ""), "field": "segment", "hint": "segment"}
-                for s in db.get("segments") or []]
+                for s in SP.ordered(db)]
         out += [{"id": str(b["id"]), "label": str(b.get("name") or ""), "field": "bike", "hint": b.get("kind")}
                 for b in db.get("bikes") or []]
         return out
@@ -206,17 +208,14 @@ def view_data(q: str = "") -> dict:
         db = _load()
         now = time.time() * 1000
         rides = sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
-        cmp = BK.compared(db)
         out = {
             "status": db.get("status", "idle"),
             "zone": zones(db),
             "rides": [ride_summary(s) for s in rides[:RIDES_IN_VIEW]],
             "rides_total": len(rides),
             "rides_rev": RD.rev(db),
-            "segments": [{**{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "attempts",
-                                                   "start_lat", "start_lng", "end_lat", "end_lng", "created_at")},
-                          "compared": cmp.get(s.get("id"))}
-                         for s in sorted(db.get("segments") or [], key=lambda s: -int(s.get("id") or 0))],
+            "segments": SP.top(db),                     # the home's few; the list and a page are reads (segment_page.py)
+            "segments_total": len(db.get("segments") or []),
             "week": TT.totals(db, "week"),
             "ui": db.get("ui") or {"view": "menu", "n": 0},
             "readiness": db.get("readiness"),
@@ -240,19 +239,6 @@ def ride_detail(db: dict, s: dict) -> dict:
     return {"ride": ride_summary(s), **ride_page.detail(db, s, (db.get("zone") or {}).get("age"))}
 
 
-def segment_detail(db: dict, seg: dict) -> dict:
-    atts = [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in SG.list_segment_attempts(db, seg["id"])]
-    top3 = sorted((a for a in atts if a.get("time_sec") is not None), key=lambda a: a["time_sec"])[:3]
-    g = G.aside("segment page", lambda: G.segment_ghost(db, seg["id"])) or {}
-    pr_speed = (E.jround((seg["distance_m"] / 1000) / (seg["pr_time_sec"] / 3600), 1)
-                if seg.get("pr_time_sec") and seg.get("distance_m") else None)
-    return {"segment": {k: seg.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "pr_at",
-                                                  "attempts", "start_lat", "start_lng", "end_lat", "end_lng", "source",
-                                                  "created_at")},
-            "polyline": E.thin(G.polyline_for(seg, g.get("pr_polyline")) or [], 300),
-            "attempts": atts, "top3": top3, "pr_speed_kmh": pr_speed}
-
-
 def _bikes_line(db: dict) -> str:
     b, bikes = BK.in_use(db), db.get("bikes") or []
     if not bikes:
@@ -263,21 +249,29 @@ def _bikes_line(db: dict) -> str:
 
 
 def read_query(question: str) -> str:
-    """The saved rides as records (`widgets/read.py`'s seam), newest first: what an act on a ride counts on — its id,
-    its riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it
-    can be cut or put back. The same rows whatever is asked: the ride is chosen by the model, never by matching words
-    here."""
+    """The saved rides and the segments as records (`widgets/read.py`'s seam): what an act counts on — a ride's id, its
+    riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it can be
+    cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
+    rows whatever is asked: the row is chosen by the model, never by matching words here."""
     try:
-        done = [s for s in sorted(_load().get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
-                if s.get("status") == "done"][:RIDES_IN_VIEW]
+        db = _load()
+        saved = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+                 if s.get("status") == "done"]
+        every = SP.ordered(db)
+        done, segs = saved[:RIDES_IN_VIEW], every[:SEGMENTS_IN_READ]
     except Exception as e:  # noqa: BLE001 — a broken read answers nothing, said
         log.warning(f"cycling: read_query failed: {e}")
         return ""
-    from .ride_edit import SAY
+    from .ride_edit import SAY, hms
     from .ride_page import restorable
-    return "\n".join([f"Saved rides, newest first (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
+    def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
+        return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
+    return "\n".join([f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
                      + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
-                     + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done])
+                     + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
+                     + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
+                     + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
+                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs])
 
 
 def confirm_values(action: str, payload: dict) -> dict:
@@ -365,6 +359,7 @@ ACTIONS = {
     "show": _a_show,
     "ride_detail": _a_ride_detail,
     "rides_page": RD.a_rides_page,
+    "segments_page": SP.a_segments_page,
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,

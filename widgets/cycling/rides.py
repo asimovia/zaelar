@@ -31,11 +31,13 @@ THUMB_POINTS = 48
 
 
 def rev(db: dict) -> str:
-    """One fact for re-reading: a digest of every SAVED ride, its segment times and the kinds of the bikes. It moves when
-    a saved ride is created, changed or deleted, and never on a batch of the ride being recorded (not saved yet)."""
+    """One fact for re-reading: a digest of every SAVED ride, its segment times, the segments, the kinds of the bikes and
+    how he compares (the kind in use, the switch). It moves when any of them changes, and never on a batch of the ride
+    being recorded (not saved yet). Every list and page of the card reads again on it, nothing by hand."""
     saved = {s.get("id") for s in db.get("sessions") or [] if s.get("status") == "done"}
     facts = [[s for s in db.get("sessions") or [] if s.get("id") in saved],
-             [a for a in db.get("attempts") or [] if a.get("session_id") in saved], db.get("bikes") or []]
+             [a for a in db.get("attempts") or [] if a.get("session_id") in saved], db.get("bikes") or [],
+             [{k: v for k, v in g.items() if k != "polyline"} for g in db.get("segments") or []], db.get("bike_pref")]
     return hashlib.sha1(json.dumps(facts, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()[:16]
 
 
@@ -107,7 +109,18 @@ def _prs(db: dict) -> set:
     return {a.get("session_id") for a in db.get("attempts") or [] if a.get("is_pr")}
 
 
-def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "newest") -> dict:
+def after(cursor):
+    """A list's cursor as the sort key it carries; one that is not a sort key is no cursor (the first page)."""
+    try:
+        got = json.loads(cursor) if cursor else None
+    except ValueError as e:
+        _log.debug("cycling.rides: a cursor that is no sort key, the first page: %s", e)
+        return None
+    ok = isinstance(got, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in got)
+    return got if ok else None
+
+
+def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "newest", long_enough=False) -> dict:
     sort = sort if sort in _SORT_BY else "newest"
     kind = kind if kind in KINDS else None
     rides = list(db.get("sessions") or [])
@@ -117,17 +130,14 @@ def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "
         rides = [s for s in rides if words in _fold(s.get("name")) or words in _fold(s.get("locality"))]
     if kind:
         rides = [s for s in rides if BK.kind_of(db, s.get("bike_id")) == kind]
+    if long_enough:                                      # what a segment is drawn on: under 1 min or 500 m is a test
+        rides = [s for s in rides if s.get("status") == "done" and (s.get("duration_sec") or 0) >= 60
+                 and (s.get("distance_km") or 0) >= 0.5]
     if year:
         rides = [s for s in rides if (TT.local(s.get("started_at")) or datetime.min).year == int(year)]
     rides.sort(key=lambda s: _key(s, sort))
-    after = None
-    try:
-        after = json.loads(cursor) if cursor else None
-    except ValueError:
-        after = None
-    if not (isinstance(after, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in after)):
-        after = None                                     # a cursor that is not a sort key is no cursor: the first page
-    todo = [s for s in rides if after is None or _key(s, sort) > after]
+    past = after(cursor)
+    todo = [s for s in rides if past is None or _key(s, sort) > past]
     rows, prs, months = todo[:SIZE], _prs(db), {}
     out_rows = []
     for s in rows:
@@ -148,4 +158,5 @@ def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "
 def a_rides_page(action: str, p: dict) -> dict:
     from . import data as _d
     db = _d._load()
-    return {"ok": True, **page(db, p.get("cursor"), p.get("q") or "", p.get("kind"), p.get("year"), p.get("sort") or "newest")}
+    return {"ok": True, **page(db, p.get("cursor"), p.get("q") or "", p.get("kind"), p.get("year"), p.get("sort") or "newest",
+                         bool(p.get("long_enough")))}

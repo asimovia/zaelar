@@ -168,14 +168,15 @@ def test_the_homes_segment_row_is_judged_as_its_page_judges_it(cyc):
                            "started_at": "2026-11-09T08:10:00.000Z", "ended_at": "2026-11-09T08:16:30.000Z"})
     cyc._save(db)
 
-    def page_row():                                        # what the segment's page shows (js/segments.js sameKind)
+    def page_row():                                        # the home's row, the list's row and the segment's page
         v = cyc.view_data()
         det = cyc.apply_action("segment_detail", {"segment": "7"})
-        kind = v["bike"]["kind"] if v.get("same_kind") and v.get("bike") else None
-        rows = [a for a in det["attempts"] if not kind or a.get("kind") == kind]
-        latest = max(rows, key=lambda a: a["started_at"]) if rows else None
-        return v["segments"][0]["compared"], {"pr_time_sec": min(a["time_sec"] for a in rows) if rows else None,
-                                              "last_time_sec": latest["time_sec"] if latest else None}
+        row = cyc.apply_action("segments_page", {})["rows"][0]
+        assert row == v["segments"][0], (row, v["segments"][0])
+        latest = det["trend"][-1] if det["trend"] else None
+        assert det["pr"]["time_sec"] == (det["ranking"][0]["time_sec"] if det["ranking"] else None)   # its PR heads its ranking
+        return ({"pr_time_sec": row["pr_time_sec"], "last_time_sec": row["last_time_sec"]},
+                {"pr_time_sec": det["pr"]["time_sec"], "last_time_sec": latest["time_sec"] if latest else None})
 
     home, page = page_row()
     assert home == page == {"pr_time_sec": 390, "last_time_sec": 390}      # pedal: its own PR, no electric «+1:30»

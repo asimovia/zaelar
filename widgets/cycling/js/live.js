@@ -221,7 +221,7 @@ function ghostPage(h) {
 }
 
 function patchGhost(h, cur, now) {
-  const g = cur.ghost || {}, a = g.active, segs = h.a.d.segments || [], inside = g.inside || [];
+  const g = cur.ghost || {}, a = g.active, nSegs = h.a.d.segments_total || 0, inside = g.inside || [];
   h.gAp.textContent = g.approach ? tt("approaching", null, "Approaching") + " · " + (g.approach.name || "") + " · " + (g.approach.dist_m || 0) + " m" : "";
   show(h.gAp, !!g.approach && !a);
   const pk = inside.map((s) => s.id + ":" + (s.id === g.selected)).join();
@@ -232,7 +232,7 @@ function patchGhost(h, cur, now) {
   }
   const rivals = a ? G.competitors(g, now) : [], ref = rivals.find((r) => r.is_pr) || rivals.slice().sort((x, y) => x.time_sec - y.time_sec)[0];
   show(h.gHead, !!a); show(h.gGap, !!a); show(h.gBar, !!a);
-  h.gNote.textContent = !segs.length ? tt("ghost_empty", null, "No segments defined yet.") : tt("ghost_wait", null, "The ghost appears when you enter a segment.");
+  h.gNote.textContent = !nSegs ? tt("ghost_empty", null, "No segments defined yet.") : tt("ghost_wait", null, "The ghost appears when you enter a segment.");
   show(h.gNote, !a);
   if (a) {
     h.gName.textContent = a.name || "";

@@ -224,13 +224,22 @@
       "internal": true
     },
     "rides_page": {
-      "desc": "A page of his rides for the list, filtered, searched and sorted (sent by the widget itself).",
+      "desc": "A page of his rides for the list or to draw a segment on (long_enough: over 1 minute and 500 m), filtered, searched and sorted (sent by the widget itself).",
       "payload": {
         "cursor": "",
         "q": "coast",
         "kind": "pedal",
         "year": 2026,
-        "sort": "newest"
+        "sort": "newest",
+        "long_enough": false
+      },
+      "internal": true
+    },
+    "segments_page": {
+      "desc": "A page of his segments for the list, sorted (most ridden, newest, longest), each with its PR, latest time and count as he is compared now (sent by the widget itself).",
+      "payload": {
+        "cursor": "",
+        "sort": "ridden"
       },
       "internal": true
     },
@@ -332,11 +341,8 @@
       "ref": "ride",
       "done_when": {
         "widget": "cycling",
-        "collection": "segments",
-        "where": {
-          "name~": "{name}"
-        },
-        "expect": "added"
+        "field": "rides_rev",
+        "expect": "changed"
       },
       "on": [
         "ride"
@@ -355,7 +361,7 @@
       "ref": "segment",
       "done_when": {
         "widget": "cycling",
-        "field": "segments",
+        "field": "rides_rev",
         "expect": "changed"
       },
       "on": [
@@ -372,10 +378,8 @@
       "ref": "segment",
       "done_when": {
         "widget": "cycling",
-        "collection": "segments",
-        "where": {
-          "name~": "{name}"
-        }
+        "field": "rides_rev",
+        "expect": "changed"
       },
       "on": [
         "segment"
@@ -392,7 +396,7 @@
       "confirm_q": "Delete the segment «{item}» and all its times?",
       "done_when": {
         "widget": "cycling",
-        "field": "segments",
+        "field": "rides_rev",
         "expect": "changed"
       },
       "on": [
@@ -780,6 +784,7 @@
       "samples",
       "ride_detail",
       "rides_page",
+      "segments_page",
       "segment_detail",
       "enrich",
       "ride_gpx"
