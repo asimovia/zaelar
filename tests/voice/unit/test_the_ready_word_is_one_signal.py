@@ -218,3 +218,30 @@ def test_a_greeting_that_never_sounds_still_raises_ready_by_the_mouth():
 def test_the_not_ready_caption_never_erases_a_real_mic_block():
     js = (ROOT / "frontend/app/services/session-lk.js").read_text()
     assert "if (!store.micBlocked().show)" in js and "if (_ownCaption) store.setMicBlocked" in js
+
+
+def test_a_ready_request_from_a_screen_reaches_the_sessions_first_air():
+    """Class: «a screen's ready request reached a name out of scope»: the data handler lives in `_wire`, the FirstAir
+    in `entrypoint`; the handler reads it from the session (like `_zaelar_tap`), so the request is answered."""
+    from types import SimpleNamespace
+    from voice.engine.pipeline import child_session
+
+    class _Reg:                                  # a stand-in for `.on(name)` decorators: keeps each handler
+        def __init__(self): self.h = {}
+        def on(self, name, cb=None):
+            if cb is not None:
+                self.h[name] = cb
+                return cb
+            return lambda f: self.h.setdefault(name, f)
+
+    session, room, sent, calls = _Reg(), _Reg(), [], []
+    session._zaelar_air = SimpleNamespace(again=lambda: calls.append("again"))
+    ctx = SimpleNamespace(room=room)
+    link = SimpleNamespace(send=sent.append)
+    child_session._wire(session, ctx, link, SimpleNamespace(), lambda *a, **k: None, None, SimpleNamespace(ready=None))
+    packet = SimpleNamespace(topic="zaelar-ready", data=b"{}")
+    room.h["data_received"](packet)
+    assert calls == ["again"], "a screen that asks for the barrier hears it again"
+    session._zaelar_air = None                    # no air yet: the request is dropped quietly, never a NameError
+    room.h["data_received"](packet)
+    assert calls == ["again"]

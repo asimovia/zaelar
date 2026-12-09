@@ -166,7 +166,7 @@ async def entrypoint(ctx: JobContext) -> None:
     if tap is not None:
         _wire_ear(session, tap, _interruption)
 
-    air = FirstAir(ready=boot.ready, emit=_emit)
+    air = session._zaelar_air = FirstAir(ready=boot.ready, emit=_emit)   # the room's handlers reach it by the session
     # A screen that joins AFTER ready (reload, reconnect) never saw it: say it again to the room, the word is not
     # repeated (it is said once, at the instant ready is first raised).
     ctx.room.on("participant_connected", lambda _p: air.again())
@@ -375,7 +375,9 @@ def _wire(session, ctx, link, sm, _emit, tts, boot) -> None:
             return
         link.send({"k": "data", "topic": topic, "data": raw})
         if topic == "zaelar-ready":                      # a screen asks for the barrier (it joined after it was raised)
-            air.again()
+            _air = getattr(session, "_zaelar_air", None)
+            if _air is not None:
+                _air.again()
             return
         tap = getattr(session, "_zaelar_tap", None)
         if topic == "zaelar-tap" and tap is not None:   # the device's capture stopped delivering, or delivers again
