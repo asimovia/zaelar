@@ -203,3 +203,7 @@ certs/
 
 # V2-856 speech bench: the fixed audio is regenerated with macOS `say`, never committed
 tests/voice/bench/_audio/
+
+# Runtime state of a running engine (see `nucleo/workspace.py`): what a person grants it, and its pid files.
+/credentials/
+/.runtime/

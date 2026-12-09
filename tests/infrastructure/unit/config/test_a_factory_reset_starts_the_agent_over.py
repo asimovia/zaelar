@@ -138,7 +138,7 @@ def test_the_credentials_box_reaches_where_the_email_password_actually_lives(scr
 
 def test_the_api_keys_and_model_routing_are_NEVER_touched(script):
     keep = _array(script, "KEEP_ALWAYS")
-    for path in (".env", ".meshkore/credentials", "config/v2.json"):
+    for path in (".env", "credentials", ".meshkore/credentials", "config/v2.json"):
         assert path in keep, f"{path} must survive every box — it is the machine's, not the agent's"
 
 

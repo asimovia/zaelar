@@ -17,13 +17,10 @@ _ROOT = Path(__file__).resolve().parent.parent
 
 
 def credentials_path(name: str) -> Path:
-    """Where a connector's token file lives. `ZAELAR_WORKSPACE` set → `<workspace>/credentials/<name>`, like
-    `config/credentials.py` and `meshkore/identity.py`; unset (self-host) → the checkout's `.meshkore/credentials/`.
-    Fixed to the checkout, an isolated sandbox booted with the operator's Google account connected (V2-781)."""
-    if os.getenv("ZAELAR_WORKSPACE"):
-        from nucleo import workspace as _workspace
-        return _workspace.root() / "credentials" / name
-    return _ROOT / ".meshkore" / "credentials" / name
+    """Where a connector's token file lives: `<workspace>/credentials/<name>` (the checkout on a laptop, `/data` in a
+    container). Fixed to the checkout, an isolated sandbox booted with the operator's Google account connected (V2-781)."""
+    from nucleo import workspace as _workspace
+    return _workspace.credentials_dir() / name
 
 
 class SecureJsonStore:

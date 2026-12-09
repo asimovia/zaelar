@@ -3,7 +3,7 @@
 # Google Drive and OneDrive share one flow and differ only in the endpoints and scopes that `providers.py`
 # declares. Same shape as `connectors/email/oauth.py` (V2-055) — PKCE S256 so an installed app never ships a
 # secret, the callback served by zaelar's OWN server, tokens in the credential store
-# (`.meshkore/credentials/files_oauth.json`, chmod 600, gitignored — NEVER in the repo or the frontend).
+# (`credentials/files_oauth.json`, chmod 600, gitignored — NEVER in the repo or the frontend).
 #
 # ONE ACCOUNT PER PROVIDER, deliberately, where email is multi-account: mail arrives at several addresses a
 # person really does read side by side, while «my Drive» is one place. A second account would change the key

@@ -1,7 +1,7 @@
 #
 # oauth.py — OAuth2 (authorization-code + PKCE) for the photos connector (V2-564). Same shape as
 # `connectors/files/oauth.py` (V2-557): PKCE S256 so an installed app never ships a secret, the callback served
-# by zaelar's OWN server, tokens in the credential store (`.meshkore/credentials/photos_oauth.json`, chmod 600,
+# by zaelar's OWN server, tokens in the credential store (`credentials/photos_oauth.json`, chmod 600,
 # gitignored — NEVER in the repo or the frontend).
 #
 # UI-managed config (product invariant): the operator registers the OAuth app ONCE from the Connectors tab and

@@ -23,7 +23,7 @@ class _HeartbeatMixin:
     async def _heartbeat_nudge(self, cluster: str):
         """Run the idle-nudge brain turn, then decide what 'nudged' should mean.
 
-        BUG (found live 2026-07-25, journal .meshkore/logs/meshkore.jsonl): the ORIGINAL heartbeat prompt carried
+        BUG (found live 2026-07-25, journal logs/meshkore.jsonl): the ORIGINAL heartbeat prompt carried
         ZERO context — the brain was asked to "decide: follow up, or conclude" with no idea what the peer last
         said, so a peer's "one moment, checking with my team" got answered with [[cluster.done]] (conversation
         closed while the peer was still actively working). Fixed by feeding it the last known message/topic.

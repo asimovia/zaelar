@@ -202,9 +202,10 @@ def _load_credentials() -> None:
         from dotenv import load_dotenv
     except Exception:  # noqa: BLE001
         return
+    from nucleo import workspace
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     load_dotenv(os.path.join(root, ".env"), override=False)
-    load_dotenv(os.path.join(root, ".meshkore", "credentials", "zaelar.env"), override=False)
+    load_dotenv(str(workspace.credentials_dir() / "zaelar.env"), override=False)
 
 
 def main(argv=None) -> int:

@@ -13,7 +13,7 @@
 #   widgets/_data/<widget>/state.json  | widgets/_data/navegador/profile  (cookies Wallapop/Google)
 #   widgets/_data/*.json (msg stores)  | memory/_data/search_browser  (perfil Chromium de búsqueda)
 #                                      | config/*.json  (settings/connectors/v2/meshkore = tokens WS)
-#                                      | .env · .meshkore/credentials/
+#                                      | .env · credentials/
 #
 # Usage:  bash scripts/reset-memory.sh [--dry-run] [--yes] [--keep-memory] [--wipe-credentials]
 #   --dry-run          shows what it would delete/preserve, without touching anything.
@@ -87,8 +87,8 @@ while IFS= read -r _line; do [[ -n "$_line" ]] && RESULTS_DIRS+=("$_line"); done
 
 # ── OBSERVABILIDAD (V2-063: SIEMPRE, es la base del diálogo de Reset — nunca gateada) ─────────────────────────
 OBS_DIRS_CONTENTS=(
-  ".meshkore/logs/sessions"        # event logs per session (to audit the zero-state test)
-  ".meshkore/logs/voice"           # voice session folders (one per startup; opt-in recordings)
+  "logs/sessions"        # event logs per session (to audit the zero-state test)
+  "logs/voice"           # voice session folders (one per startup; opt-in recordings)
 )
 
 # ── CREDENTIALS/AUTH/COOKIES (V2-063: gated by --wipe-credentials; PRESERVED by default) ────────────
@@ -122,13 +122,13 @@ FILE_DIRS_CONTENTS=(
 # longer here — `--factory` rewrites it SURGICALLY (see config/settings.py::factory_reset), because deleting
 # it whole would swap the paid STT/TTS provider underneath a test that is itself spoken.
 KEEP_ALWAYS=(
-  "config/v2.json" "config/meshkore.json" ".env" ".meshkore/credentials"
+  "config/v2.json" "config/meshkore.json" ".env" "credentials" ".meshkore/credentials"
 )
 
 echo "── RESET $([[ "$DRY" == "1" ]] && echo "(DRY-RUN)" || echo "(EJECUTANDO)") ──"
 echo "BORRA — observabilidad (siempre):"
 for d in "${OBS_DIRS_CONTENTS[@]}"; do [[ -d "$d" ]] && echo "  · $d/* (contenido)"; done
-echo "  · .meshkore/logs/timeline-latest.jsonl (vaciado)"
+echo "  · logs/timeline-latest.jsonl (vaciado)"
 if [[ "$KEEP_MEMORY" == "1" ]]; then
   echo "CONSERVA — memoria (state/corto/largo):"
   echo "  ✓ memory/_data/zaelar.db · widgets/_data/*/state.json"
@@ -198,7 +198,7 @@ fi
 
 # 2) delete observability (ALWAYS).
 for d in "${OBS_DIRS_CONTENTS[@]}"; do [[ -d "$d" ]] && find "$d" -mindepth 1 -delete 2>/dev/null || true; done
-: > .meshkore/logs/timeline-latest.jsonl 2>/dev/null || true
+: > logs/timeline-latest.jsonl 2>/dev/null || true
 
 # 3) delete memory (only if NOT --keep-memory).
 if [[ "$KEEP_MEMORY" != "1" ]]; then
@@ -250,7 +250,7 @@ fi
 # (hb_desktop), which a server deletion does NOT reach → they would reappear on reload. We bump a WIPE EPOCH that
 # the server serves (/api/desktop/epoch); on startup, if the frontend sees a new epoch, it clears its local desktop
 # → blank session as if freshly installed. (This file is NOT deleted during the wipe; only its value changes.)
-date +%s > .meshkore/logs/desktop-epoch 2>/dev/null || true
+date +%s > logs/desktop-epoch 2>/dev/null || true
 
 echo "✓ observabilidad borrada"\
 "$([[ "$KEEP_MEMORY" != "1" ]] && echo " + memoria humana borrada")"\

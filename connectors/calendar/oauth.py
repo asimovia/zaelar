@@ -2,7 +2,7 @@
 # oauth.py — OAuth2 (authorization-code + PKCE) for the calendar-account connectors (V2-679). Byte-for-byte the
 # same shape as `connectors/video/oauth.py` (V2-597) — a Google account connector is the same class of problem
 # regardless of which API it fronts, so this is a deliberate copy, not a reinvention. PKCE S256 so an installed
-# app never ships a secret; tokens live in the credential store (`.meshkore/credentials/calendar_oauth.json`,
+# app never ships a secret; tokens live in the credential store (`credentials/calendar_oauth.json`,
 # chmod 600, gitignored — NEVER in the repo or the frontend).
 #
 # UI-managed config (product invariant): the operator registers the OAuth app ONCE from the Connectors tab and

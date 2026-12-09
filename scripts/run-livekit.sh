@@ -28,7 +28,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # LiveKit dev server: preferred NATIVE BINARY (without Docker); Docker only as a fallback.
-mkdir -p "$HERE/.meshkore/logs"
+mkdir -p "$HERE/logs"
 
 # STABILITY (V2-036): sweep ORPHANED browsers/bridges from previous launches (a server kill -9 leaves
 # Playwright's chrome-headless-shell and the node bridge detached, consuming CPU/RAM and saturating the machine). Only touches
@@ -105,7 +105,7 @@ if command -v livekit-server >/dev/null 2>&1; then
   LK_MODE="native"
   echo "▶ servidor LiveKit dev (binario nativo, sin Docker) · node-ip=${ZAELAR_LIVEKIT_NODE_IP:-dinámico (auto-red)} ..."
   start_livekit() {
-    livekit-server --dev --bind 127.0.0.1 $LK_NODE_IP_ARG >"$HERE/.meshkore/logs/livekit-dev.log" 2>&1 &
+    livekit-server --dev --bind 127.0.0.1 $LK_NODE_IP_ARG >"$HERE/logs/livekit-dev.log" 2>&1 &
     LK_PID=$!
   }
   start_livekit
@@ -135,7 +135,7 @@ echo "  ws://127.0.0.1:7880 (devkey/secret)"
 # runs on the venv without installing anything. ADDITIVE — the engine keeps its own in-process browser, so if this
 # never comes up the product is exactly what it is today; that is why nothing below waits on it or checks it.
 echo "▶ zaelar-daemon (the folders you allow it to read)…"
-( cd "$HERE" && exec "$PY" -m daemon ) >"$HERE/.meshkore/logs/daemon.log" 2>&1 & DAEMON_PID=$!
+( cd "$HERE" && exec "$PY" -m daemon ) >"$HERE/logs/daemon.log" 2>&1 & DAEMON_PID=$!
 
 echo "▶ servidor web zaelar (worker LiveKit EMBEBIDO, BRAIN=$BRAIN)…"
 # The worker runs inside this process (ZAELAR_ENGINE=livekit → server lifespan mounts the AgentServer THREAD).

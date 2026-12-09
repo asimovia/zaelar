@@ -12,13 +12,15 @@ zaelar adaptations:
   * llm_provider defaults to the ``BRAIN`` env (hermes|duo|direct) when set — the
     hermes/duo/direct LLM providers are added later by another change; this only
     lets the name flow through.
-  * log_dir -> .meshkore/logs/voice (MeshKore standard).
+  * log_dir -> logs/voice (`nucleo.workspace.logs_dir()`).
 """
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
+
+from nucleo import workspace as _workspace
 
 from .env import ZAELAR_ROOT, env
 from .profile import PROFILE, pick
@@ -185,7 +187,7 @@ class Settings:
     gemini_api_key: str = env("GEMINI_API_KEY")
 
     # --- Logging ------------------------------------------------------------
-    log_dir: Path = ZAELAR_ROOT / ".meshkore" / "logs" / "voice"
+    log_dir: Path = _workspace.logs_dir() / "voice"
 
 
 SETTINGS = Settings()

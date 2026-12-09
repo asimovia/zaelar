@@ -7,7 +7,7 @@ single-question door. The timeout is 2 s (F5): the brief is read 2-4 s after it 
 
 Protocol (https://docs.typesafe.ai, 2026-09-20): POST /v1/systemone, Bearer key, JSON {state, model: "jev-latest",
 questions: {<key>: {type: "choice", instructions, criteria}}} → {answers: {<key>: {choice, probabilities, confidence}}}.
-Key resolution (names only): TYPESAFE_API_KEY from the environment, else `.meshkore/credentials/jev.md` (gitignored).
+Key resolution (names only): TYPESAFE_API_KEY from the environment, else `credentials/jev.md` (gitignored).
 
 Jev is advisory: a slow, failed or unsure call leaves the caller's own fallback untouched. ⚠️ `choose_sync()` blocks
 its thread for up to the timeout — never call it from the voice path's event loop (`test_no_new_blocking_jev_call` keeps
@@ -92,7 +92,8 @@ def _read_key() -> str:
         return env
     if _KEY_CACHE["env"] == "" and _KEY_CACHE["value"]:
         return _KEY_CACHE["value"]
-    key = key_in(_engine_root() / ".meshkore" / "credentials" / "jev.md")
+    from nucleo import workspace as _workspace
+    key = key_in(_workspace.credentials_dir() / "jev.md")
     if key:
         _KEY_CACHE["env"], _KEY_CACHE["value"] = "", key
     return key

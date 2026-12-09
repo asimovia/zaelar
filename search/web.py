@@ -21,7 +21,7 @@ LAYERED DESIGN (quality first, cost second; auto-upgrade by key):
   - ALWAYS outside the event loop (the caller uses `asyncio.to_thread`): this is blocking network I/O.
   - Fail-open: on error, degrade to the next provider; if everything fails, empty — the brain says so, never crashes.
 
-Keys (env / `.meshkore/credentials/zaelar.env`, manageable through the UI later):
+Keys (env / `credentials/zaelar.env`, manageable through the UI later):
   `PERPLEXITY_API_KEY` · `TAVILY_API_KEY` · `BRAVE_SEARCH_KEY`. With none → works for free with DuckDuckGo.
 """
 from __future__ import annotations

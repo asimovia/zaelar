@@ -34,7 +34,9 @@ _LOG_KEEP = int(os.getenv("HOMEOSTASIS_LOG_KEEP", "3"))             # rotated fi
 
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-_LOG_DIR = os.getenv("ZAELAR_LOG_DIR") or os.path.join(_REPO_ROOT, ".meshkore", "logs")
+from nucleo import workspace as _workspace  # noqa: E402
+
+_LOG_DIR = str(_workspace.logs_dir())
 _ROTATABLE = ("timeline-latest.jsonl", "meshkore.jsonl")
 
 _last_recycle: float = 0.0

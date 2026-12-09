@@ -8,7 +8,7 @@
 from loguru import logger
 import os
 
-# Logging lives in the MeshKore standard location: .meshkore/logs/ (gitignored runtime dir). `ZAELAR_LOG_DIR`
+# Logging lives in the engine's own `logs/` folder (gitignored). `ZAELAR_LOG_DIR`
 # overrides it (same test-isolation/headless knob as bus/log.py's ZAELAR_DB and nucleo/workspace.py's
 # ZAELAR_WORKSPACE): without it, behavior is byte-identical to before. The test suite sets it (root conftest.py)
 # so unit tests that call observer.emit() — e.g. tests/infrastructure/integration/test_sse_observer.py's
@@ -16,7 +16,9 @@ import os
 # tests — never append synthetic events to the LIVE timeline the running server/operator reads for real
 # post-mortems (found 2026-07-25: an audit flagged a test's "kind:error boom" as if it were a real incident).
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # voice/.. = repo root
-LOG_DIR = os.getenv("ZAELAR_LOG_DIR") or os.path.join(_REPO_ROOT, ".meshkore", "logs")
+from nucleo import workspace as _workspace  # noqa: E402
+
+LOG_DIR = str(_workspace.logs_dir())
 os.makedirs(LOG_DIR, exist_ok=True)
 
 _t0 = {"v": None}
@@ -277,7 +279,7 @@ os.makedirs(SESSIONS_DIR, exist_ok=True)
 _events: list = []                 # in-memory ring of the CURRENT session (served by /debug)
 # CLEANUP 2026-08-09: a SECOND concept of a session used to live here (`_session = {id, path}`, with an id in
 # `%Y%m%d-%H%M%S` format), populated only by calling `reset_session()`… and NOBODY called it. Consequently, the
-# documented per-session file (`.meshkore/logs/sessions/<id>.jsonl`) had not been written for some time because
+# documented per-session file (`logs/sessions/<id>.jsonl`) had not been written for some time because
 # `path` was None and the write loop skipped it. There is now ONE session—the operator's work session in
 # `observability/identity.py`—and the file is derived from ITS id: the documented function truly exists again,
 # and the duplication is gone.

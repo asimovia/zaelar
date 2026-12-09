@@ -59,7 +59,8 @@ def current():
 
 
 def _pidfile() -> str:
-    d = os.path.join(_ROOT, ".meshkore", ".runtime")
+    from nucleo import workspace as _workspace
+    d = str(_workspace.runtime_dir())
     return os.path.join(d, f"voice-{os.getenv('PORT') or '43917'}.pid")
 
 

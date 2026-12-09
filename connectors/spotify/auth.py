@@ -7,7 +7,7 @@ the redirect returns to `http://127.0.0.1:<port>/api/spotify/callback`, which is
 UI-managed config (product invariant):
   · `SPOTIFY_CLIENT_ID` lives in the credential store (`config/credentials.py`, chmod 600). The client_id is NOT a
     secret in PKCE (it is public), but it is stored with the rest so config has one home.
-  · TOKENS (access/refresh, rotating) live in `.meshkore/credentials/spotify.json` (gitignored, chmod 600) — NEVER in
+  · TOKENS (access/refresh, rotating) live in `credentials/spotify.json` (gitignored, chmod 600) — NEVER in
     the repo, NEVER to the frontend (public view is presence-only).
 
 All functions are SYNCHRONOUS and FAIL-SAFE (return {ok:False,...} or None, never raise to the caller).

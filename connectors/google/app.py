@@ -14,7 +14,7 @@ him for the same client, one env var each — five names for one fact.
    self-hoster who wants their own quota, their own consent screen and their own verification status
    keeps it — the same rule `video/oauth.py` already applies per connector, lifted one level up.
 2. **The client shipped with this install** — the `client_secret_*.json` that the Google Cloud console
-   hands you, dropped into `.meshkore/credentials/` verbatim. Read as given: no retyping the id into a
+   hands you, dropped into `credentials/` verbatim. Read as given: no retyping the id into a
    source file, and no second copy to drift.
 3. **Nothing** — and then every Google connector stays DORMANT and SAYS so, which is the behaviour
    they already had.
@@ -26,7 +26,7 @@ connector checks its own name first and only falls through to here. Nothing that
 
 A `client_id` is not a secret — PKCE is what protects the exchange, which is why the other connectors
 could ship theirs in a public repo. A `client_secret` **is** one, and the file that carries it lives in
-`.meshkore/credentials/`, which is gitignored in its entirety. This module never logs either value; it
+`credentials/`, which is gitignored in its entirety. This module never logs either value; it
 reports WHERE the client came from, never what it is.
 
 ⚠️ This client is a Google **web** client (`"web"` key in the JSON), not an installed one, so Google
@@ -48,7 +48,9 @@ from pathlib import Path
 logger = logging.getLogger("zaelar.google.app")
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
-CREDENTIALS_DIR = _ROOT / ".meshkore" / "credentials"
+from nucleo import workspace as _workspace  # noqa: E402
+
+CREDENTIALS_DIR = _workspace.credentials_dir()
 
 #: The callback each Google-backed connector already serves. They are NOT unified into one path: the
 #: five flows store their tokens in five files with five different shapes, and rerouting them through a
@@ -76,7 +78,7 @@ _cache: dict = {"key": None, "value": None}
 
 
 def _cred(name: str) -> str:
-    """The credential store first (it OVERRIDES `.env` — `.meshkore/credentials/README.md`), env second."""
+    """The credential store first (it OVERRIDES `.env`), env second."""
     try:
         from config import credentials as store
         v = (store.get(name) or "").strip()
@@ -175,7 +177,7 @@ def is_web_client() -> bool:
 
 def source() -> str:
     """WHERE the client came from: `operator` (their own, in the store), `shipped` (the console JSON in
-    `.meshkore/credentials/`), `broker` (a token broker holds it), or "" (none — every Google connector is
+    `credentials/`), `broker` (a token broker holds it), or "" (none — every Google connector is
     dormant). Never the value."""
     if _cred("GOOGLE_CLIENT_ID"):
         return "operator"

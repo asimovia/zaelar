@@ -7,7 +7,7 @@ set (only the FACT, never the secret). Recommends a profile (`local` if Ollama +
 otherwise `cloud`).
 
 TWO mouths, one detector (operator decision 2026-07-15):
-  - **CLI**:  `python -m config.doctor`  → writes the JSON report to `.meshkore/logs/system-report.json` and prints
+  - **CLI**:  `python -m config.doctor`  → writes the JSON report to `logs/system-report.json` and prints
     it readably. Usable during installation or on a headless/cloud boot.
   - **Web**:  the (local) server calls it live (`report(refresh=True)`) from the wizard — a "re-analyze" button.
 
@@ -24,7 +24,9 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent
-REPORT_PATH = _ROOT / ".meshkore" / "logs" / "system-report.json"
+from nucleo import workspace as _workspace  # noqa: E402
+
+REPORT_PATH = _workspace.logs_dir() / "system-report.json"
 
 # Report format: bump the version when the schema changes so the web knows to reread.
 SCHEMA = 2
@@ -258,7 +260,7 @@ def build() -> dict:
 
 
 def write(report: dict | None = None, path: Path | None = None) -> Path:
-    """Persist the report to `path` (default `.meshkore/logs/system-report.json`) so the web can read it. Atomic."""
+    """Persist the report to `path` (default `logs/system-report.json`) so the web can read it. Atomic."""
     report = report or build()
     p = path or REPORT_PATH
     p.parent.mkdir(parents=True, exist_ok=True)

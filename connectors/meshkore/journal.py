@@ -3,7 +3,7 @@
 #
 # The voice /debug timeline (voice/observer.py) is reset per voice session, and cluster activity can happen with NO
 # voice session open. So we ALSO append every cluster event here — inbound/outbound messages, presence, brain
-# turns, AND connection failures (auth rejected, kicked, network) — to `.meshkore/logs/meshkore.jsonl`. This is the
+# turns, AND connection failures (auth rejected, kicked, network) — to `logs/meshkore.jsonl`. This is the
 # file to read when "it didn't connect / it went quiet / they threw us out" and you need to know exactly why.
 #
 import json
@@ -18,7 +18,7 @@ def _log_file() -> Path:
     # code directory is replaced on each start, and `last_exchange` — rebuilding which messages went unanswered —
     # reads this file precisely after a restart. Unset, the workspace is the checkout: the same path as before.
     from nucleo import workspace as _workspace
-    return _workspace.root() / ".meshkore" / "logs" / "meshkore.jsonl"
+    return _workspace.logs_dir() / "meshkore.jsonl"
 
 
 LOG_FILE = _log_file()

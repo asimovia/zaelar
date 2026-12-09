@@ -199,7 +199,7 @@ def _google() -> list[dict]:
                             if _broker_enabled() else
                             _rt.text("connectors.google-account.detail_unconfigured",
                                      default="The Google OAuth client is missing: put the client_secret_*.json "
-                                             "from Google Cloud in .meshkore/credentials/ and all six doors "
+                                             "from Google Cloud in credentials/ and all six doors "
                                              "turn on at once.")),
                  "config": {"app_configured": configured, "source": st.get("source") or "",
                             "project_id": st.get("project_id") or "",

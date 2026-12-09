@@ -12,16 +12,15 @@ from pathlib import Path
 
 
 def default_state_dir() -> Path:
-    """`A2A_STATE_DIR` > `<workspace>/.meshkore/credentials/a2a` (private, already ignored by git)."""
+    """`A2A_STATE_DIR` > `<workspace>/credentials/a2a` (private, already ignored by git)."""
     env = os.getenv("A2A_STATE_DIR")
     if env:
         return Path(env)
     try:
         from nucleo import workspace
-        root = workspace.root()
+        return workspace.credentials_dir() / "a2a"
     except Exception:
-        root = Path(__file__).resolve().parents[1]
-    return root / ".meshkore" / "credentials" / "a2a"
+        return Path(__file__).resolve().parents[1] / "credentials" / "a2a"
 
 
 class JsonDoc:

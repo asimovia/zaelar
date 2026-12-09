@@ -30,7 +30,7 @@ if ! "$PY" - <<'PY' >/dev/null 2>&1
 import json, os, sys, urllib.request
 sys.path.insert(0, os.getcwd())
 from dotenv import load_dotenv
-load_dotenv(".meshkore/credentials/zaelar.env", override=True)
+load_dotenv("credentials/zaelar.env", override=True)
 for url, key, model in (
     ("https://api.deepseek.com/chat/completions", os.getenv("DEEPSEEK_API_KEY"), "deepseek-chat"),
     ("https://api.openai.com/v1/chat/completions", os.getenv("OPENAI_API_KEY"), "gpt-4.1-mini"),

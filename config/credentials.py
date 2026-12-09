@@ -1,6 +1,6 @@
 """config/credentials.py — credential-store WRITER (V2-040, sensitive).
 
-Until now `.meshkore/credentials/zaelar.env` was only READ (`server/common.py` loads it with `override=True`, so it
+Until now `credentials/zaelar.env` was only READ (`server/common.py` loads it with `override=True`, so it
 WINS over `.env`). The wizard needs to WRITE the API keys the user enters there, without the user manually editing
 files (product invariant: "config managed by the UI"). This module is the only writer.
 
@@ -26,13 +26,9 @@ _ROOT = _HERE.parent
 
 
 def _store_path() -> Path:
-    # `ZAELAR_WORKSPACE` SET (a container on its own mounted volume) → the store moves
-    # to `<workspace>/credentials/zaelar.env`, dropping the `.meshkore` segment entirely.
-    # UNSET (self-host) → byte-identical to the
-    # path this module has always used — do not disturb a real, currently-loaded credential store.
-    if os.getenv("ZAELAR_WORKSPACE"):
-        return _workspace.root() / "credentials" / "zaelar.env"
-    return _ROOT / ".meshkore" / "credentials" / "zaelar.env"
+    # `<workspace>/credentials/zaelar.env`: the checkout on a laptop, the mounted volume in a container. An older
+    # install's copy under `credentials/` is copied there the first time (`workspace.adopt_legacy`).
+    return _workspace.credentials_dir() / "zaelar.env"
 
 
 STORE = _store_path()
