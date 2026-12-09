@@ -57,7 +57,7 @@ def walk(db, **f) -> list:
             return rows
 
 
-@pytest.mark.parametrize("sort", RD.SORTS)
+@pytest.mark.parametrize("sort", ("newest", "longest", "fastest"))
 def test_the_cursor_walks_every_ride_once_in_its_order(cyc, sort):
     db = made_up(cyc)
     rows = walk(db, sort=sort)
