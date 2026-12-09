@@ -118,12 +118,12 @@ def test_the_filled_home_shows_its_parts_inside_the_phone_card(cyc, phone_page):
     assert m["rootControls"] == 0 and m["hasBody"] and not m["cardScrolls"], m
 
 
-def test_with_no_ride_the_home_is_one_sentence_and_start(cyc, phone_page):
-    phone_page.evaluate(_MOUNT, cyc.view_data())
+def test_with_no_ride_the_home_is_one_sentence_start_and_its_chips(cyc, phone_page):
+    phone_page.evaluate(_MOUNT, cyc.view_data())          # the chips are Start's status (the only door to the strap)
     phone_page.wait_for_timeout(100)
     m = phone_page.evaluate(_MEASURE)
-    assert (m["empty"], m["start"], m["chips"], m["zone"], m["week"], m["last"], m["segs"]) == (1, 1, 0, 0, 0, 0, 0), m
-    assert m["shown"] == 2, m
+    assert (m["empty"], m["start"], m["chips"], m["zone"], m["week"], m["last"], m["segs"]) == (1, 1, 3, 0, 0, 0, 0), m
+    assert m["shown"] == 3, m
     assert not phone_page._errors, phone_page._errors
 
 
@@ -173,6 +173,10 @@ def test_the_zone_sheet_shows_the_age_the_zones_were_worked_out_from(cyc, phone_
     _tap(page, ".cy-pill", "Z3")
     assert "set_zone" in page.evaluate("() => window.__calls")
     _tap(page, ".cy-sheet-head .cy-link")
+    assert page.evaluate("() => !document.querySelector('#host .cy-sheet')")
+    _tap(page, ".cy-chip-bike")                         # a tap outside the panel closes it too
+    page.wait_for_timeout(250)
+    page.mouse.click(196, 40)
     assert page.evaluate("() => !document.querySelector('#host .cy-sheet')")
 
 
@@ -312,7 +316,12 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
       const r = document.querySelector('#host ' + sel).getBoundingClientRect();
       return { wide, inside: r.top >= card.top - 1 && r.bottom <= card.bottom + 1 }; }"""
     assert page.evaluate(fits, ".cy-end") == {"wide": 0, "inside": True}
+    assert page.evaluate("() => [...document.querySelectorAll('#host .cy-xl')].every((b) => b.getBoundingClientRect().height >= 64)")
+    covers = """() => { const b = document.querySelector('#host .cy-body').getBoundingClientRect();
+      const o = document.querySelector('#host .cy-overlay'); if (!o) return 'none'; const r = o.getBoundingClientRect();
+      return !document.querySelector('#host .cy-screen .cy-topbar') && Math.abs(r.top - b.top) <= 1 && r.bottom >= b.bottom - 1; }"""
     _tap(page, ".cy-end")
+    assert page.evaluate(covers) is True                # the end question is the only thing drawn (no back row)
     assert page.evaluate(fits, ".cy-end-save") == {"wide": 0, "inside": True}
     _tap(page, ".cy-end-save")
     page.wait_for_timeout(60)

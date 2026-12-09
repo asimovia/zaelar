@@ -7,9 +7,9 @@
 import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, light, lang } from "./util.js";
 import { S } from "./ride.js";
 import { bikePicker, kindMark } from "./bikes.js";
-import { openSheet, sheetOpen } from "./sheet.js";
+import { openSheet, patchSheet } from "./sheet.js";
 
-const H = { readyAsked: false, gps: null, dev: null, devAsked: false, patch: null };
+const H = { readyAsked: false, gps: null, dev: null, devAsked: false, d: {} };   // d: the last data the home painted
 
 const READY = {
   stable: (p) => tt("w_stable", p, "{temp}° stable ({hours}h)"), rain_now: () => tt("w_rain_now", null, "Raining now"),
@@ -60,7 +60,7 @@ function mount(box, a) {
   h.gps = txt("div", "cy-note"); box.appendChild(h.gps);
 
   h.chips = txt("div", "cy-hchips");
-  h.bike = chip("cy-chip-bike", () => bikeSheet(root(), N().d, ctx, nav));
+  h.bike = chip("cy-chip-bike", () => bikeSheet(root(), ctx, nav));
   h.hr = chip("cy-chip-hr", () => strapSheet(root(), ctx, nav));
   h.gpsChip = chip("cy-chip-gps", () => gpsSheet(root(), ctx, nav));
   [h.bike, h.hr, h.gpsChip].forEach((c) => h.chips.appendChild(c));
@@ -87,8 +87,8 @@ function mount(box, a) {
   const wk = sec(box, "cy-week", tt("this_week", null, "This week"));
   h.week = wk.s;
   const figs = txt("div", "cy-wfigs"); wk.s.appendChild(figs);
-  h.wfig = ["km", "time", "climb", "rides"].map((k) => {
-    const f = txt("div", "cy-wfig"); f.appendChild(txt("span", "cy-wfig-n")); f.appendChild(txt("span", "cy-lbl", tt("w_" + k, null, k)));
+  h.wfig = [["w_km", "km"], ["w_time", "time"], ["w_climb", "climb m"], ["w_rides", "rides"]].map(([key, fb]) => {
+    const f = txt("div", "cy-wfig"); f.appendChild(txt("span", "cy-wfig-n")); f.appendChild(txt("span", "cy-lbl", tt(key, null, fb)));
     figs.appendChild(f); return f.firstChild;
   });
   h.bars = txt("div", "cy-bars"); h.bars.setAttribute("aria-hidden", "true"); wk.s.appendChild(h.bars);
@@ -119,15 +119,13 @@ function mount(box, a) {
   update(box, a);
 }
 
-const N = () => N.v || {};
-
 function update(box, a) {
-  const h = box._h, d = a.d || {}; N.v = { d };
+  const h = box._h, d = a.d || {}; H.d = d;
   const rides = d.rides || [], none = !rides.length;
   const toast = S.notice && S.notice.until > Date.now() ? S.notice.text : (S.notice = null, "");
   h.toast.textContent = toast; h.toast.hidden = !toast;
   h.empty.hidden = !none;
-  for (const n of [h.chips, h.zone, h.ready, h.week, h.last, h.segs]) n.hidden = none;
+  for (const n of [h.zone, h.ready, h.week, h.last, h.segs]) n.hidden = none;   // the chips are Start's status: always
   const gpsNote = { none: tt("no_gps_here", null, "This screen has no GPS: start the ride from the phone."),
     probing: tt("gps_probing", null, "Looking for the GPS signal…"),
     denied: tt("gps_denied", null, "Location is not allowed: turn it on for Zaelar in the phone's settings. Without GPS the ride cannot be recorded."),
@@ -161,13 +159,14 @@ function update(box, a) {
     const s = top[i]; r.hidden = !s; r._id = s ? s.id : null;
     if (!s) return;
     r.children[0].textContent = s.name || tt("segment", null, "Segment");
-    r.children[1].textContent = tt("pr_short", { t: s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash }, "PR {t}");
-    const dl = s.last_time_sec != null && s.pr_time_sec ? s.last_time_sec - s.pr_time_sec : null;
+    const c = s.compared || {};                       // his PR and latest time as he is compared now (bikes.compared)
+    r.children[1].textContent = tt("pr_short", { t: c.pr_time_sec ? fmtSec(c.pr_time_sec) : dash }, "PR {t}");
+    const dl = c.last_time_sec != null && c.pr_time_sec ? c.last_time_sec - c.pr_time_sec : null;
     r.children[2].textContent = dl == null ? "" : dl <= 0 ? tt("pr_badge", null, "🏆 PR") : "+" + fmtDelta(dl);
     r.children[2].className = "cy-hseg-d" + (dl != null && dl <= 0 ? " is-pr" : "");
   });
   h.segEmpty.hidden = top.length > 0;
-  if (sheetOpen() && H.patch) H.patch(d);
+  patchSheet(d);
 }
 
 function ready(h, d, ctx) {
@@ -248,27 +247,28 @@ function zoneSheet(root, ctx) {
     const pills = [["z2", "Z2 Endurance"], ["z3", "Z3 Tempo"], ["z4", "Z4 Threshold"]].map(([k, fb]) => {
       const p = btn("cy-pill", tt(k, null, fb), () => ctx.action("set_zone", { zone: k })); pre.appendChild(p); return [k, p];
     });
-    H.patch = (d) => {
+    const patch = (d) => {
       const z = d.zone || {}, def = z.defaults || {};
       sub.textContent = tt("zone_sub", { age: def.age || dash, max: def.hr_max || dash }, "Age {age} · HR max {max} bpm");
       for (const [i, v] of [[min, z.min], [max, z.max], [age, def.age]]) if (document.activeElement !== i) i.value = v != null ? String(v) : "";
       for (const [k, p] of pills) p.className = "cy-pill" + (def[k] && def[k].min === z.min && def[k].max === z.max ? " is-on" : "");
     };
-    H.patch(N().d || {});
+    patch(H.d);
+    return patch;
   });
 }
 
-function bikeSheet(root, d, ctx, nav) {
+function bikeSheet(root, ctx, nav) {
   openSheet(root, tt("riding_on", null, "Bike"), (body, close) => {
     const row = txt("div", "cy-bikerow"); row.setAttribute("data-strip", "1"); body.appendChild(row);
-    H.patch = (dd) => { row.textContent = ""; row.appendChild(bikePicker(dd, ctx, { current: dd.bike ? dd.bike.id : null })); };
-    H.patch(d || {});
+    const patch = (d) => { row.textContent = ""; row.appendChild(bikePicker(d, ctx, { current: d.bike ? d.bike.id : null })); };
+    patch(H.d);
     body.appendChild(btn("cy-btn2", tt("bikes", null, "Bikes"), () => { close(); nav.go("bikes"); }));
+    return patch;
   });
 }
 
 function strapSheet(root, ctx, nav) {
-  H.patch = null;
   openSheet(root, tt("strap", null, "Heart-rate strap"), (body) => {
     const hr = H.dev && H.dev.sensors && H.dev.sensors.heart_rate;
     const box = txt("div", "cy-chips");
@@ -299,7 +299,6 @@ async function pickStrap(ctx, box, nav) {
 }
 
 function gpsSheet(root, ctx, nav) {
-  H.patch = null;
   openSheet(root, tt("gps", null, "GPS"), (body) => {
     const loc = H.dev && H.dev.sensors && H.dev.sensors.location;
     body.appendChild(txt("div", "cy-note cy-left", !(loc && loc.available) ? tt("no_gps_here", null, "This screen has no GPS: start the ride from the phone.")

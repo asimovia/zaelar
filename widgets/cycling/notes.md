@@ -149,3 +149,6 @@
 - A ride in flight: opening the card, or a start, lands on the live ride; he may leave it (its back) without stopping
   anything — the sensors are the module's, started from `render` — and every other screen carries the pill
   «Recording · Return to ride».
+- Known limit of `totals`: «local time» is the ENGINE's zone. On an engine hosted in another zone a ride near
+  midnight lands on the neighbouring day (or week, month, year). Before the stats screen reads this function, the zone
+  is taken from its owner in the engine (the one the agenda reads), never a second rule here.

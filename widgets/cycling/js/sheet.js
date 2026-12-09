@@ -1,16 +1,16 @@
 // Cycling — a sheet: a panel that slides up from the bottom of the CARD over a scrim, for a setting the home only
 // names in one line or one chip (the zone, the bike, the heart-rate source, the GPS). It lives inside the widget's
 // root (`position:absolute`, scrim included): never fixed, no viewport units, so it stays in the card on every host.
-// One open at a time; ✕ or Escape closes it (the scrim only dims: a stray tap on it loses nothing he typed).
-// Its content is built when it opens.
+// One open at a time; a tap on the scrim, ✕ or Escape closes it. Its content is built when it opens, and `fill` may
+// return a patch the screen calls with each push while the sheet is open.
 
 import { tt, txt, btn } from "./util.js";
 
-let OPEN = null;
+let OPEN = null, PATCH = null;
 
 export function closeSheet() {
   if (!OPEN) return;
-  const s = OPEN; OPEN = null;
+  const s = OPEN; OPEN = null; PATCH = null;
   try { s.remove(); } catch (_) { /* the host emptied the card */ }
 }
 
@@ -18,6 +18,7 @@ export function closeSheet() {
 export function openSheet(root, title, fill) {
   closeSheet();
   const scrim = txt("div", "cy-scrim");
+  scrim.onclick = (e) => { if (e.target === scrim) closeSheet(); };
   const panel = txt("div", "cy-sheet");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", title);
@@ -33,9 +34,9 @@ export function openSheet(root, title, fill) {
   scrim.onkeydown = (e) => { if (e.key === "Escape") closeSheet(); };
   root.appendChild(scrim);
   OPEN = scrim;
-  fill(body, closeSheet);
+  PATCH = fill(body, closeSheet) || null;
   try { scrim.focus({ preventScroll: true }); } catch (_) { /* a host without focus */ }
   return body;
 }
 
-export const sheetOpen = () => !!OPEN;
+export function patchSheet(d) { if (OPEN && PATCH) PATCH(d); }

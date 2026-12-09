@@ -68,11 +68,11 @@ export const RIDE_CSS = `
     transform:translateX(-50%);transition:left .5s ease}
   .hb-cycling .cy-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--cy-2);margin-top:var(--cy-3);z-index:3}
   .hb-cycling .cy-xl{width:100%;padding:var(--cy-4);border-radius:var(--cy-r);font-weight:800;font-size:1.375rem;letter-spacing:.4px;border:1px solid transparent;
-    text-align:center;min-height:68px;cursor:pointer;color:var(--cy-dark);transition:transform var(--cy-t),filter var(--cy-t)}
+    text-align:center;height:68px;cursor:pointer;color:var(--cy-dark);transition:transform var(--cy-t),filter var(--cy-t)}
   .hb-cycling .cy-xl:hover{filter:brightness(1.08)} .hb-cycling .cy-xl:active{transform:scale(.98)} .hb-cycling .cy-xl:disabled{opacity:.4;cursor:default}
   .hb-cycling .cy-pause{background:var(--cy-warn);border-color:var(--cy-warn)}
   .hb-cycling .cy-end{background:var(--cy-risk);border-color:var(--cy-risk)}
-  .hb-cycling .cy-end.cy-wide{position:sticky;bottom:0;z-index:3;font-size:1.3125rem;min-height:64px}
+  .hb-cycling .cy-end.cy-wide{position:sticky;bottom:0;z-index:3;font-size:1.3125rem;height:64px}
 
   .hb-cycling .cy-mappane{position:relative;display:flex;flex-direction:column;gap:var(--cy-3);flex:1 1 auto;min-height:0}
   .hb-cycling .cy-mapwrap{position:relative;flex:1 1 auto;min-height:380px;display:flex}

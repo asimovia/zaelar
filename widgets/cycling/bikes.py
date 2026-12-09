@@ -90,6 +90,18 @@ def segments_for(db: dict, kind: str | None) -> list:
     return out
 
 
+def compared(db: dict) -> dict:
+    """Segment id → its PR and its latest time AS HE IS COMPARED NOW: with «only the same kind» on, both are of the
+    kind in use (the segment's page and the ghost judge the same way); off, every attempt counts."""
+    kind = compare_kind(db)
+    out = {s.get("id"): {"pr_time_sec": s.get("pr_time_sec"), "last_time_sec": None} for s in segments_for(db, kind)}
+    for a in sorted(db.get("attempts") or [], key=lambda a: str(a.get("started_at") or "")):
+        row = out.get(a.get("segment_id"))
+        if row is not None and (a.get("time_sec") or 0) > 0 and (not kind or session_kind(db, a.get("session_id")) == kind):
+            row["last_time_sec"] = a["time_sec"]
+    return out
+
+
 def summary(db: dict) -> dict:
     """What the card shows of the bikes: the list with how many rides each has, the one in use, the switch."""
     count: dict = {}

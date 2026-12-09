@@ -2,7 +2,8 @@
 «this week» reads it from `view_data()["week"]`, and the stats screen will read the other periods from it.
 
 A week is Monday to Sunday in local time; only saved rides count; the span before it comes with it, so the card says
-the change without a second read; one bar per weekday. Also here: the age the zones were worked out from is said by
+the change without a second read; one bar per weekday. The kind-of-bike rule of a segment's row is in
+test_rides_are_compared_on_the_same_kind_of_bike.py. Also here: the age the zones were worked out from is said by
 the engine (`zone.defaults.age`), so the card shows ONE number wherever it shows his age (the field was empty while
 the line said «Age 30»: the default was decided twice, once per reader).
 """
@@ -46,7 +47,7 @@ def test_a_month_and_a_year_are_the_same_function_and_an_unknown_period_is_the_w
     assert totals(db, "fortnight", now=NOW)["period"] == "week"
 
 
-def test_the_home_reads_the_week_and_the_last_time_of_each_segment(cyc):
+def test_the_home_reads_the_week_and_each_segments_pr_and_last_time(cyc):
     db = cyc._load()
     now_iso = E.iso(datetime.now().astimezone().timestamp() * 1000)
     db["sessions"] = [{**_ride(1, datetime.now().astimezone() - timedelta(minutes=5), 12.0), "started_at": now_iso}]
@@ -56,7 +57,7 @@ def test_the_home_reads_the_week_and_the_last_time_of_each_segment(cyc):
     cyc._save(db)
     v = cyc.view_data()
     assert v["week"]["rides"] == 1 and v["week"]["km"] == 12.0
-    assert v["segments"][0]["last_time_sec"] == 112        # the latest attempt, not the best
+    assert v["segments"][0]["compared"] == {"pr_time_sec": 100, "last_time_sec": 112}   # the latest attempt, not the best
 
 
 def test_the_zones_say_the_age_they_were_worked_out_from(cyc):

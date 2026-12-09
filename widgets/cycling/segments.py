@@ -18,15 +18,6 @@ def _next_id(db: dict, kind: str) -> int:
     return n
 
 
-def last_times(db: dict) -> dict:
-    """Segment id → the time of its latest attempt (what the home compares with the PR)."""
-    out: dict = {}
-    for a in sorted(db.get("attempts") or [], key=lambda a: str(a.get("started_at") or "")):
-        if a.get("time_sec") is not None:
-            out[a.get("segment_id")] = a["time_sec"]
-    return out
-
-
 def get_segment(db: dict, seg_id) -> dict | None:
     return next((s for s in db.get("segments") or [] if s.get("id") == seg_id), None)
 

@@ -101,8 +101,10 @@ export const SCREENS = {
   ranking: page((box, a) => { renderRanking(box, a.d, a.ctx, a.nav); a.shown = (N.local.ranking || {}).name || ""; }),
   bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
     topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),
-  recording: legacy((box, a) => {
-    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("recording", null, "Recording")));
+  recording: legacy((box, a) => {                // its back row, except under the countdown and the end question,
+    const cur = a.d.current || {};                 // which stay the only thing drawn while they are up
+    if (!S.endPrompt && !(Date.now() < cur.countdown_until_ms))
+      box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("recording", null, "Recording")));
     renderRide(box, a.d, a.ctx, a.nav.repaint);
   }),
 };
