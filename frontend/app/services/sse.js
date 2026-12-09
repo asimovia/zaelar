@@ -352,6 +352,11 @@ export function routeEvent(desktop, d) {
                           capacity: typeof capacity === "number" ? capacity : cur.capacity,
                           plan: plan && typeof plan === "object" ? plan : cur.plan });
       }
+      // INI-089 — a COURTESY lot the lease endpoint lent to finish the work in course: said once, the bar stays normal.
+      const courtesy = field(d, "courtesy");
+      if (typeof courtesy === "number" && courtesy > 0) {
+        store.showAlert(t("energy.courtesy", { name: store.assistantName(), n: Math.round(courtesy) }), null, { tone: "info" });
+      }
       // V2-785 — out of energy (a reason) or back (""): the notice opens and closes from this one field.
       if (typeof exhausted === "string") {
         store.setEnergy({ ...(store.energy() || {}), cloud: true, exhausted: exhausted ? { reason: exhausted } : null });

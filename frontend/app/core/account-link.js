@@ -31,6 +31,14 @@ export function noticeReason(energy, closedFor = "") {
   return reason === closedFor ? "" : reason;
 }
 
+/** FREE MODE (INI-089): the account is out of credit — a state of its Energy lease, never of ⏻. The agent keeps
+ *  running and everything manual keeps working; what THINKS aloud (chat, voice, mic, speaker, voice recognition, wake
+ *  word) leaves the bar, which offers the top-up instead. Comes back by itself when the engine clears the state. Pure. */
+export function noCredit(energy) {
+  const e = energy || {};
+  return !!(e.cloud && e.exhausted);
+}
+
 /** The reasons that mean the ACCOUNT cannot spend — the engine's `nucleo/energy/limits.py::ACCOUNT_EMPTY`, the one
  *  list both sides read (V2-801). Any other reason (a lease that could not be renewed) stopped the agent without
  *  knowing the account's state. */

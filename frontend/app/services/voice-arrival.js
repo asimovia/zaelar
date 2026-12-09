@@ -13,10 +13,12 @@ export const STARTING_EVERY_MS = 3000;
 export const AGENT_WAIT_MS = 25000;      // a dispatched agent joins in seconds; past this the room is empty
 export const AGENT_TRIES = 3;
 
-/** What a token answer is: "token" · "starting" (the worker is not registered yet) · "stopped" (any other refusal). */
+/** What a token answer is: "token" · "starting" (the worker is not registered yet) · "no_credit" (the account is out
+ *  of credit: the agent runs, it cannot think aloud — never the ⏻-off path) · "stopped" (any other refusal). */
 export function tokenVerdict(res) {
   if (res && res.ok && res.token) return "token";
   if (res && res.error === "voice_starting") return "starting";
+  if (res && res.error === "no_credit") return "no_credit";
   return "stopped";
 }
 

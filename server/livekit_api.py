@@ -253,6 +253,11 @@ def token(identity: str = "operator", name: str = "You") -> JSONResponse:
     from nucleo import runstate
     if runstate.stopped():
         return JSONResponse({"error": "engine_stopped"}, status_code=409)
+    from nucleo.energy import lease as energy_lease
+    if not energy_lease.check("voice"):     # out of credit is not ⏻: the agent runs, it only cannot think aloud
+        if energy_lease.asking():           # the boot lease has not answered: the page waits and asks again
+            return JSONResponse({"error": "voice_starting"}, status_code=503)
+        return JSONResponse({"error": "no_credit"}, status_code=402)
     from nucleo.pulse import voice_recycle
     voice_recycle.note_session_requested()     # V2-871: from here a voice worker that is not alive is a dead voice
     if voice_recycle.starting():

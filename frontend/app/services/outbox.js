@@ -48,7 +48,7 @@ export function createOutbox({ storage, send, onNoSession, hold = () => false, n
         }
         // no session yet → bring one up (it answers the line once it has started) · stopped / network → wait
         if (r && r.reason === "no_session" && onNoSession) onNoSession();
-        later(r && r.reason === "stopped" ? 10000 : 3000);
+        later(r && (r.reason === "stopped" || r.reason === "no_credit") ? 10000 : 3000);
         break;
       }
     } finally { draining = false; }

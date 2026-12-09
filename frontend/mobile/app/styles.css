@@ -199,6 +199,12 @@ body {
 /* The centre slot's two faces are both mounted and swapped by visibility, never rebuilt — see DockBar.js.
    `display: none` and not opacity: a hidden face must take no space and catch no taps. */
 .zm-dock .zm-hide { display: none; }
+/* FREE MODE (INI-089, DockBar.js): out of credit the controls that think aloud leave and the free face arrives. */
+.zm-dock.zm-free .zm-thinks, .zm-dock:not(.zm-free) .zm-free-only { display: none; }
+.zm-topup { flex: 2 1 0; min-width: 0; height: 40px; margin: 0 4px; padding: 0 10px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; background: var(--hb-accent-fill); color: var(--canvas);
+  font: 600 14px/1 var(--sans); }
 /* The long-press label (DockBar.js): above the bar, centred on the control, gone a moment after the finger lifts. */
 .zm-tip { position: fixed; bottom: calc(var(--dock-h) + var(--zm-safe-b) + 10px); transform: translateX(-50%);
   padding: 6px 10px; border-radius: 10px; background: var(--hb-bg-soft); border: 1px solid var(--hb-line);

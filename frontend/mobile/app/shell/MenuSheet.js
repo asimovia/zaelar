@@ -15,7 +15,7 @@ import * as store from "../../../app/core/store.js?v=2";
 import * as session from "../../../app/services/session.js?v=3";
 import * as api from "../../../app/services/api.js?v=2";
 import { t } from "../../../app/core/i18n.js?v=1";
-import { logoutLink } from "../../../app/core/account-link.js?v=2";
+import { logoutLink, noCredit } from "../../../app/core/account-link.js?v=2";
 import { inNativeApp } from "../../../app/core/native.js?v=1";
 import { ZAP_ICON, USER_ICON, GEAR_ICON, MIC_ICON, PLUG_ICON, MESSAGE_SQUARE_ICON, DESKTOP_ICON, LOG_OUT_ICON, FACE_ICON } from "../../../app/lib/icons.js?v=2";
 import * as daemon from "../../../app/services/daemon.js?v=3";
@@ -89,7 +89,8 @@ export function MenuSheet() {
         h("span", { class: "zm-row-t" }, h("b", null, () => t("presence.physical")), h("small", null, () => faceName(currentEntry()))),
         h("span", { class: "zm-sw", "aria-hidden": "true" })),
       Row(GEAR_ICON, () => t("mobile.settings"), () => t("mobile.settings_sub"), go(store.setMobileSettingsOpen)),
-      Row(MIC_ICON, () => t("mobile.voice"), () => (store.voices()[store.voiceIdx()] || {}).label || "",
+      // The agent's voice: out of credit there is none to choose (INI-089, free mode), so the row leaves with it.
+      () => noCredit(store.energy()) ? null : Row(MIC_ICON, () => t("mobile.voice"), () => (store.voices()[store.voiceIdx()] || {}).label || "",
         () => { session.cycleVoice(); api.uiEvent("mobile:voice_cycle", {}); }),
       // ── CONNECTORS (2026-11-16): the desktop chat wall's list, one tap deep.
       Row(PLUG_ICON, () => t("chat.tabConnectors"), () => t("mobile.connectors_sub"), go(setConnectorsOpen)),

@@ -7,6 +7,7 @@
 // localStorage so the UI reflects the user's last choice before a stream exists.
 // ============================================================================
 import { createSignal } from "./reactive.js?v=2";
+import { noCredit } from "./account-link.js?v=2";   // INI-089: the `free` state reads the account's credit
 
 // ---- active UI language (V2-089 multilingual) — the single signal every t() reads. Seeds instantly from the
 // localStorage mirror (no flash for returning operators), then initI18n() reconciles against the backend's
@@ -131,10 +132,13 @@ export function clearAttentionHit() { clearTimeout(_attnHitT); setAttentionHit(f
 //   starting → coming up (connecting room/mic). Neither alive nor stopped: in transit.
 //   live     → a session REALLY in progress. The only thing that authorizes painting anything as "on".
 //   stalled  → should be on and ISN'T. This is the one that didn't exist; now it's visible.
+//   free     → on, and the account is OUT OF CREDIT (INI-089): no voice session by design, never `stalled`'s alarm —
+//              everything manual works, ⏻ still switches it off.
 export const agentState = () => {
   if (pausing()) return "pausing";
   if (powerOff()) return "off";
   if (started()) return "live";
+  if (noCredit(energy())) return "free";
   if (remoteHeld()) return "remote"; if (mediaHeld()) return "held";
   // `!bootReady()` covers the STARTUP gap: between the page loading and `session.start()` setting
   // `starting`, nothing has been set yet — without this, every load would open in «stalled» (everything in alarm)

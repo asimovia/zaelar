@@ -4636,6 +4636,9 @@ DOMAINS: list[dict] = [
             "paths": ["tests/browser/unit/cycling/test_a_segment_is_drawn_in_the_rides_km.py"]},
         {"id": "4.778", "title": "The cycling widget's ONE naming rule (V2-961 P5b, `names.pick`): a ride, a segment or a bike said by name is the row whose name IS it (case and accents aside) over a longer one; with none, the one row holding every word of it as a WORD, never a piece of one («ayer» is not «Playera», «1» not «Stretch 12»); several are a question — the act refuses `ambiguous` with the candidates and changes nothing, never the first in store order; a bike name that matches none is `bike_not_found`, never the bike of the kind beside it; segments and bikes keep one row per name by the same fold (`name_taken` on create, rename, redraw, add and edit), and the editor says a refusal in his language, never the model's `note` (disarmed: the first of several kept; containment before the exact name; a piece of a word; the guard by `lower()`; the raw refusal on the card)", "ch": UNIT,
             "paths": ["tests/browser/unit/cycling/test_a_name_names_one_row.py"]},
+        {"id": "4.779", "title": "Out of credit the bottom bar is the FREE bar and goes back by itself (INI-089): chat, wake word, mic, speaker and «only my voice» leave the phone's dock (one `zm-thinks` mark, one `noCredit` state), ☰, ▦, ⏻ and a Top up to the account page stay; the agent reads `free`, never `stalled`; the voice token's `no_credit` is its own verdict, never the ⏻-off path; the desktop rail drops its chat chevron and shows the Top up; a courtesy lot is one info banner and the dock stays normal (disarmed: `noCredit` never true; the body class removed)", "ch": UNIT,
+            "paths": ["tests/browser/unit/mobile/test_out_of_credit_is_the_free_bar.py",
+                      "tests/browser/unit/orbe/test_out_of_credit_the_desk_bar_is_free.py"]},
         {"id": "4.530", "title": "Activity is a stable base app (V2-898): a screen whose sensors fail never claims the "
                                  "activity and says why in words, a failed start is tried again only for a NEW activity, an "
                                  "activity ended while its sensors start stops them, a reloaded tab still records its own; no "
@@ -7679,7 +7682,7 @@ DOMAINS: list[dict] = [
             # V2-517 — z.ai has TWO wallets (coding-plan quota · pay-per-use credits): a flat red "sin
             # cuota" read as "z.ai dead" while the credits purse served completions. Measured, not read.
             "tests/infrastructure/unit/core/test_zai_has_two_wallets.py"]},
-        {"id": "8.21", "title": "Arriendo de energía: techo local y fusible", "ch": UNIT, "paths": [
+        {"id": "8.21", "title": "Arriendo de energía: techo local y fusible; cada tipo de gasto declarado en su familia", "ch": UNIT, "paths": [
             "tests/infrastructure/unit/core/test_energy_lease.py",
             # V2-785 — the lease is asked BEFORE paid work starts (egress, hot client, search keys, workers,
             # decision model, boot probe), a denied boot lease stops, every metering file passes a door; disarmed.
@@ -7757,6 +7760,13 @@ DOMAINS: list[dict] = [
         {"id": "8.30", "title": "A logged transport cause never labels a later, unrelated failure",
             "ch": UNIT,
             "paths": ["tests/voice/unit/test_a_logged_cause_never_labels_a_later_failure.py"]},
+        # INI-089 — out of credit is a state of the LEASE, never ⏻: the fuse records the state and keeps asking, the gate
+        # refuses by the declared spend family (thinking marks the state, a service is refused quietly, an undeclared
+        # kind thinks), widget actions keep working, chat and voice answer `no_credit`, the old fuse's persisted STOP
+        # is undone at boot. Disarmed (the old fuse → red).
+        {"id": "8.31", "title": "Out of credit is not power off: the agent keeps running, everything by hand keeps working, only what thinks is refused; an early renewal denied spends what the lease holds first; a courtesy lot is announced once",
+            "ch": UNIT,
+            "paths": ["tests/infrastructure/unit/core/test_out_of_credit_is_not_power_off.py"]},
         # V2-672 — el operador, viendo su instalación recién reseteada: «me pide los idiomas, pero por detrás
         # está hablando ya en un idioma por defecto». Era una DECISIÓN escrita en agent.py, no un despiste. Y
         # la otra mitad: una única voz castellana cableada para TODOS los idiomas, así que el inglés salía con

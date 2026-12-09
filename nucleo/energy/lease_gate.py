@@ -16,9 +16,10 @@ def is_refusal(err) -> bool:
 def check(kind: str = "") -> bool:
     """May this machine START a paid operation of `kind` now? Never raises; True without a cloud account.
 
-    Beyond `allowed()`: a request IN FLIGHT → a healthy lease keeps going, none/failed waits (no stop decision);
-    ran out (clock or amount) with no failure on record → yes, and recover now; otherwise → no, and the fuse
-    blows with its cause, so the operator sees what happened rather than a pile of failed calls."""
+    Beyond `allowed()`: a request IN FLIGHT → a healthy lease keeps going, none/failed waits (no decision);
+    ran out (clock or amount) with no failure on record → yes, and recover now; otherwise → no. A kind that THINKS
+    (`families.py`) blows the fuse with its cause, so the person sees «no credit» rather than a pile of failed
+    calls; a SERVICE kind is refused quietly — its caller falls to a free provider and nothing else changes."""
     try:
         if _m.allowed():
             return True
@@ -32,7 +33,9 @@ def check(kind: str = "") -> bool:
         if now - _m._refused_log_at.get(kind, 0.0) > 60:
             _m._refused_log_at[kind] = now
             logger.warning(f"energy_lease: no usable lease — refusing paid work ({kind or 'unspecified'})")
-        _m._blow_fuse()
+        from nucleo.energy import families
+        if families.thinks(kind):
+            _m._blow_fuse()
         return False
     except Exception as e:  # noqa: BLE001 — a broken gate fails CLOSED where there is a lease to obey
         logger.warning(f"energy_lease.check failed ({e!r}) — refusing paid work")

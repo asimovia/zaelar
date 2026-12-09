@@ -67,6 +67,7 @@ export function centreTap(where = "bar") {
   }
   if (s === "held") return mediaHold.talk(where);   // the voice closed for the music: a tap talks
   if (s === "stalled") { try { session.start(); } catch (_) {} return; }
+  if (s === "free") return setPower(true, where);   // INI-089: out of credit the centre is the plain ⏻, one tap
   if (s === "holder" || s === "speaking") return setPower(true, where);
   // starting / pausing: in transit — a tap must not fire a second command into it
 }
