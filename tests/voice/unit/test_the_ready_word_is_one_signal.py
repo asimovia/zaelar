@@ -177,3 +177,15 @@ def test_a_screen_can_ask_for_the_barrier_and_the_error_lives_on_the_mic():
     assert "store.hideAlert()" in js[js.index("function _micReady"):js.index("function _micNotReady")], "a late ok clears it"
     orb = (ROOT / "frontend/app/components/Orb.js").read_text()
     assert "micNotReady" in orb and "retry_not_ready" in orb
+
+
+def test_a_greeting_that_never_sounds_still_raises_ready_by_the_mouth():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    body = src[src.index("air.park(greeting"):src.index("async def _ready_and_word")]
+    assert "await greeting" in body and "if not air.lifted" in body and "when_live(" in body
+    assert 'air.lift("checks" if up else "timeout")' in body
+
+
+def test_the_not_ready_caption_never_erases_a_real_mic_block():
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert "if (!store.micBlocked().show)" in js and "if (_ownCaption) store.setMicBlocked" in js

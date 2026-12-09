@@ -220,7 +220,14 @@ async def entrypoint(ctx: JobContext) -> None:
         return
     greeting = session.generate_reply(user_input=text, allow_interruptions=False)
     air.park(greeting, on_air=air.lift)
-    await greeting
+    try:
+        await greeting
+    except Exception as _err:  # noqa: BLE001 — a greeting that failed is not a pipeline that failed: the mouth decides
+        logger.debug(f"{__name__}: greeting failed: {_err!r}")
+    if not air.lifted:                               # it never sounded: ready is what the MOUTH says, not the greeting
+        from ..speech import tts as _tts_mod
+        up = await air.when_live(_tts_mod.pending_prewarm(), READY_WAIT_S)
+        air.lift("checks" if up else "timeout")
 
 
 async def _ready_and_word(air, session, tts, ctx) -> None:

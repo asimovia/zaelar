@@ -426,7 +426,7 @@ let _tapParked = false;
 // pipeline says it is NOT ready (`ready` with `ok:false`) or says nothing for far too long. There is no timer that opens
 // it: a mic that hears nothing is worse than a mic that waits. A third veto beside the switch and the park, never
 // persisted, never drawn as his mute. Typed lines wait with it (`_outbox` hold) and go out the instant it opens.
-let _waitReady = false, _readyTimer = null, _notReadyShown = false;
+let _waitReady = false, _readyTimer = null, _notReadyShown = false, _ownCaption = false;
 const READY_SILENCE_MS = 45000;   // no signal at all (the engine's own net answers at 12 s): an error with a retry, never an open mic
 const _micHeld = () => _tapParked || _waitReady;
 const [_notReadySig, _setNotReadySig] = createSignal(false);
@@ -436,7 +436,7 @@ export function micConnecting() { return _connectingSig(); }   // reactive: «co
 function _micReady(by) {
   if (!_waitReady) return;
   clearTimeout(_readyTimer); _readyTimer = null;
-  if (_notReadyShown) { store.hideAlert(); store.setMicBlocked({ show: false, msg: "" }); }   // a late `ok:true` clears the error
+  if (_notReadyShown) { store.hideAlert(); if (_ownCaption) store.setMicBlocked({ show: false, msg: "" }); _ownCaption = false; }   // a late `ok:true` clears the error
   _waitReady = false; _setConnectingSig(false); _notReadyShown = false; _setNotReadySig(false);
   try { api.clientLog("🎙️ mic opened on ready", { text: by, state: "ready_" + by }); } catch (_) {}
   _applyMicTransport(mic.muted());
@@ -446,7 +446,7 @@ function _micReady(by) {
 function _micNotReady(why) {
   if (!_waitReady || _notReadyShown) return;
   _notReadyShown = true; clearTimeout(_readyTimer); _readyTimer = null; _setConnectingSig(false); _setNotReadySig(true);
-  store.setMicBlocked({ show: true, msg: t("voice.alert_not_ready") });   // on the orb itself, where no other alert covers it
+  if (!store.micBlocked().show) { store.setMicBlocked({ show: true, msg: t("voice.alert_not_ready") }); _ownCaption = true; }   // on the orb itself; a real mic block keeps its own caption
   _drainOutbox();   // an error is not a hold: his lines go over HTTP now (the engine takes them as text)
   try { api.clientLog("🎙️ pipeline not ready", { text: why, state: "not_ready_" + why }); } catch (_) {}
   if (!_everBooted) _unblockBoot(false);
