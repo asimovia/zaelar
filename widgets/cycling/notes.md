@@ -414,3 +414,35 @@
   (`documento`) builds its own walk on them; doing the same here would be the door solved in one widget. So no switch
   is shown: the ride's events stay kinds in `events`, shown by the toast.
 
+
+## P7b — the voice list, measured once (V2-961)
+
+- Every non-internal act, by text, with the real models, on a sandbox engine of this tree: ES and EN (install language =
+  turn language), 4 runs per act and language (one from another screen, one loose naming for a row act), on a seeded
+  store (21 rides, 3 segments, 2 bikes). Marks read from the acts that ran. The table, the wrong turns and their owner
+  are in the PR; the turn-by-turn evidence stays outside the repo.
+- Fixed here (the widget's):
+  - What a ride answers to is ONE list, `data.ride_names` (name · town · day · label), read by `resolve_ride` and
+    declared as `also` in `ref_index`, the index the core resolves a spoken reference against. Before, the core knew
+    only the full label and refused «Night spin» or «the Reus ride» (`not_a_row`) before the model retried by id.
+    Segments and bikes are named only by their name, which is their label: they did not share the class.
+  - A trim's result says the length LEFT (`length`) and the one before (`was`); it said the old one as the new.
+  - A zone preset has one reader, `actions.zone_key`, for `start` and `set_zone`: «3» is z3, an unknown preset is
+    refused naming the zones. `start` used to read only «z3» and start on his own zone in silence.
+  - Every end state reads what the card reports: `rename_ride` and `add_bike` named a collection the card does not
+    declare, so a rename that worked was told as not confirmed. A test reads each `done_when` against the view.
+  - `readiness` is named in `usage` as the weather for a ride. It did not move the measure: the model still answers
+    «is it a good time to ride» with a web search (1 of 8 ran the act). OPEN, the core's: a widget act that
+    answers a question loses to the general search tool.
+- The live-ride acts (pause, resume, lap, stop, discard, show of the live parts, «how am I doing») were measured but not
+  tuned: they are measured again under the stricter rule of the live-ride rework (V2-961 §12).
+
+## Open limits (the widget's final state after P7b)
+
+- Older rides cannot be trimmed: a ride saved without a timeline has no known pauses (P4b).
+- Opening Stats ON a period: the core's door refusal does not name the field and its values (P6).
+- A file handed over on the phone (GPX export) is not proven, so the button shows on a desktop browser only (P4b).
+- Units (km/mi): one owner per quantity does not exist yet (P7a).
+- Needs outside the widget: spoken announcements through one host door (P7a); the food light needs a diet widget's
+  meals (V2-902); «ride» still routes to Activity; a turn that confuses stop with discard or lap, and a confirmation
+  the model bypasses, are the core's (P7b table).

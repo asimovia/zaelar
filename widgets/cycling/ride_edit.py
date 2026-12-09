@@ -98,7 +98,8 @@ def trim(db: dict, sess: dict, from_s: float | None, to_s: float | None, derive)
     T.keep_original(sess["id"])
     sess.setdefault("timeline_orig", tl)
     T.rewrite(sess["id"], kept)
-    return {**_rederive(db, sess, new_tl, kept, derive, trimmed=sess["id"]), **stretch_said, "undo": "restore_ride"}
+    out = _rederive(db, sess, new_tl, kept, derive, trimmed=sess["id"])   # the length said is the one it has NOW
+    return {**out, **stretch_said, "was": stretch_said["length"], "length": hms(sess.get("duration_sec") or 0), "undo": "restore_ride"}
 
 
 def restore(db: dict, sess: dict, derive) -> dict:
