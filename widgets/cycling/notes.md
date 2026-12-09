@@ -149,9 +149,9 @@
 - A ride in flight: opening the card, or a start, lands on the live ride; he may leave it (its back) without stopping
   anything — the sensors are the module's, started from `render` — and every other screen carries the pill
   «Recording · Return to ride».
-- Known limit of `totals`: «local time» is the ENGINE's zone. On an engine hosted in another zone a ride near
-  midnight lands on the neighbouring day (or week, month, year). Before the stats screen reads this function, the zone
-  is taken from its owner in the engine (the one the agenda reads), never a second rule here.
+- «Local time» in `totals` is HIS zone: its owner is the engine's settings (`config/settings.py` `user_zone`: the zone
+  his screen says, applied to the process `TZ`), so `astimezone()` reads it — the same clock the agenda reads. The
+  week's first day has no owner in the engine yet: Monday, kept in ONE place (`totals.WEEK_STARTS`), reported.
 
 ## The list of rides (V2-961 P2)
 
@@ -351,3 +351,22 @@
   chart builder, with `band` shading the stretch) or on the map (`tileMap`), and nudged ±10 m. A push patches nothing.
 - `saved_rev` (was `rides_rev`) is hashed once per write of the store (`rides.saved_rev` on `store.version`). A batch
   of the ride being recorded is a write, so the digest is computed once per batch, never per reader.
+
+## Stats (V2-961 P6)
+
+- ONE kit screen at (stats, part), the strip's fourth section; its part is the period: week, month, year, all.
+- ONE internal read, `stats` (stats.py): every total and the period before is `totals.totals` (the home's week and
+  the rides list's months read it too; `all` has no period before); bars of km per sub-period (a week's or a month's
+  days, a year's months, every year); the split by bike kind (`bikes.session_kind`, «none» for a ride without one);
+  time in zone (`ride_page.zones_of`, the hole rule `E.GAP_THRESHOLD_SEC`); records — longest, most climb, fastest
+  average over RIDING time (`duration_sec`; a stored average from another clock is not read); the segments whose PR
+  (the head of `segments.ranking`) a ride of the period holds; weeks ridden in a row (ending this week or last) and the
+  best run. Nothing estimated: no calories, no score.
+- Cost: one pass over the saved rides per period; the zones need each ride's track, read once per saved version of
+  the ride (`_ZONES`); the whole answer is kept per `saved_rev`, period, day and age (`_MEMO`). With hundreds of rides,
+  the first read of «all» reads every track once; after that a period switch or a push costs a dictionary lookup.
+- The screen reads a period once, again only when `saved_rev` moves; a read that is out keeps the figures shown.
+- The voice: `read_query` states the same figures (`stats.said`: each period with the one before, this year by month,
+  every year, weeks in a row); `show` takes `stats` with its period as `part`, and the card reports `part`.
+- The bars (`charts.bars`) and the zone share (`charts.zoneShare`) are one atom each: the home's week and a ride's page
+  draw with them too.

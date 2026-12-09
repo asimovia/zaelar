@@ -237,9 +237,10 @@ def a_show(action: str, p: dict) -> dict:
         seg = s["id"]
     if view == "recording" and db.get("status") != "running":
         view = "menu"
-    _ui(db, view, ride=ride, segment=seg)
+    part = str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period); it says its own
+    _ui(db, view, ride=ride, segment=seg, part=part)
     _d._save(db)
-    return {"ok": True, "view": view, "ride": ride, "segment": seg}
+    return {"ok": True, "view": view, "ride": ride, "segment": seg, "part": part}
 
 
 def a_ride_detail(action: str, p: dict) -> dict:

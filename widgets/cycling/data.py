@@ -25,6 +25,7 @@ from . import engine as E
 from . import names as NM
 from . import segment_page as SP
 from . import segments as SG
+from . import stats as ST
 from . import ghost as G
 from . import recorder as R
 from . import rides as RD
@@ -246,11 +247,12 @@ def _bikes_line(db: dict) -> str:
 
 
 def read_query(question: str) -> str:
-    """The saved rides and the segments as records (`widgets/read.py`'s seam): what an act counts on — a ride's id, its
+    """The saved rides, the segments and the Stats screen's totals as records (`widgets/read.py`'s seam): a ride's id, its
     riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it can be
     cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
     rows whatever is asked: the row is chosen by the model, never by matching words here."""
     try:
+        stamp = store.version(WID)
         db = _load()
         saved = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                  if s.get("status") == "done"]
@@ -268,7 +270,8 @@ def read_query(question: str) -> str:
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
                      + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
                      + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
-                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs])
+                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs]
+                     + [ST.said(db, RD.saved_rev(stamp, db))])
 
 
 def confirm_values(action: str, payload: dict) -> dict:
@@ -359,6 +362,7 @@ ACTIONS = {
     "rides_page": RD.a_rides_page,
     "segments_page": SP.a_segments_page,
     "segment_track": SP.a_segment_track,
+    "stats": ST.a_stats,
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,

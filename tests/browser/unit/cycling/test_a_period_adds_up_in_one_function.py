@@ -35,14 +35,14 @@ def test_this_week_adds_its_saved_rides_and_says_the_week_before():
     assert (w["period"], w["start"]) == ("week", monday.date().isoformat())
     assert (w["km"], w["time_sec"], w["climb_m"], w["rides"]) == (50.75, 7200, 350, 2)
     assert w["previous"] == {"km": 40.0, "time_sec": 3600, "climb_m": 100, "rides": 1}
-    assert w["days"] == [20.5, 0.0, 30.25, 0.0, 0.0, 0.0, 0.0]
+    assert w["bars"] == [20.5, 0.0, 30.25, 0.0, 0.0, 0.0, 0.0]
 
 
 def test_a_month_and_a_year_are_the_same_function_and_an_unknown_period_is_the_week():
     db = {"sessions": [_ride(1, NOW - timedelta(days=3), 10), _ride(2, NOW.replace(month=11, day=20), 5),
                        _ride(3, NOW.replace(year=2025, month=6), 7)]}
     m, y = totals(db, "month", now=NOW), totals(db, "year", now=NOW)
-    assert (m["km"], m["previous"]["km"], m["start"]) == (10.0, 5.0, "2026-12-01") and "days" not in m
+    assert (m["km"], m["previous"]["km"], m["start"]) == (10.0, 5.0, "2026-12-01") and len(m["bars"]) == 31
     assert (y["km"], y["previous"]["km"], y["start"]) == (15.0, 7.0, "2026-01-01")
     assert totals(db, "fortnight", now=NOW)["period"] == "week"
 

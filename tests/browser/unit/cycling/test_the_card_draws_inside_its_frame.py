@@ -304,12 +304,12 @@ def test_the_strip_speaks_the_language_it_is_switched_to(cyc, phone_page):
     page.evaluate("""() => window.__data({ ...window.__base, ui: { view: 'menu', n: 1 } })""")
     page.evaluate("""async () => { const mod = await import('/widgets/cycling/widget.js');
       const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.segments': 'Segmentos',
-        'widgets.cycling.bikes': 'Bicis' };
+        'widgets.cycling.stats': 'Estadísticas', 'widgets.cycling.bikes': 'Bicis' };
       await mod.render(document.getElementById('host'), { ...window.__base, ui: { view: 'menu', n: 1 } },
         { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, state: async () => ({}),
           action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""")
     labels = page.evaluate("() => [...document.querySelectorAll('#host .cy-tab-lbl')].map((e) => e.textContent)")
-    assert labels == ["Rodar", "Rutas", "Segmentos", "Bicis"], labels
+    assert labels == ["Rodar", "Rutas", "Segmentos", "Estadísticas", "Bicis"], labels
 
 
 def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
@@ -394,8 +394,8 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
                 bodyScrolls: (() => { const b = document.querySelector('#host .cy-body'); return b.scrollHeight > b.clientHeight; })(),
                 cardScrolls: (() => { const c = document.getElementById('card'); return c.scrollHeight > c.clientHeight + 1; })() }; }""")
         b.close()
-    assert (got[820]["rows"], got[820]["cols"], got[820]["over"]) == (1, 4, 0), got
-    assert (got[1280]["rows"], got[1280]["cols"], got[1280]["over"]) == (4, 1, 0), got
+    assert (got[820]["rows"], got[820]["cols"], got[820]["over"]) == (1, 5, 0), got
+    assert (got[1280]["rows"], got[1280]["cols"], got[1280]["over"]) == (5, 1, 0), got
     for w in (820, 1280):                               # the declared scroller scrolls, the card does not
         assert got[w]["bodyScrolls"] and not got[w]["cardScrolls"], (w, got[w]["bodyScrolls"], got[w]["cardScrolls"])
     assert got[1280]["bodyRight"] and got[820]["bodyRight"], got

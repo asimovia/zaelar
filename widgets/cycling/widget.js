@@ -12,6 +12,7 @@ import { RIDE } from "./js/ride_page.js";
 import { EDITOR } from "./js/segment_editor.js";
 import { SEGMENTS } from "./js/segments_list.js";
 import { SEGMENT } from "./js/segment_page.js";
+import { STATS } from "./js/stats.js";
 import { renderBikes } from "./js/bikes.js";
 import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
@@ -86,6 +87,7 @@ export const SCREENS = {
   editor: EDITOR,
   segment: SEGMENT,
   segments: SEGMENTS,
+  stats: STATS,
   bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
     topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),
   recording: LIVE,
@@ -152,7 +154,7 @@ export function render(el, data, ctx) {
   // A screen whose parts switch in place (the live ride, a ride's page) keeps its key whatever part is on.
   show(fr, scr.inPlace ? keyOf({ ...at, part: null }) : keyOf(at), scr, args);
   if (!running) enrich(d, ctx);
-  reportShown(ctx, d, at.view, args.shown);
+  reportShown(ctx, d, at.view, args.shown, at.part);
 }
 
 // The town each ride started in and the temperature it was ridden in, filled one ride at a time.
@@ -168,11 +170,11 @@ function enrich(d, ctx) {
 
 // V2-884 — what the card SHOWS, said through the host's one door after every paint: whether a ride runs and where it
 // is recorded, which screen is open and the ride or segment on it.
-function reportShown(ctx, d, view, shown) {
+function reportShown(ctx, d, view, shown, part) {
   if (!ctx || typeof ctx.state !== "function") return;
   const cur = d.status === "running" ? d.current : null;
   const phase = !cur ? "idle" : Date.now() < cur.countdown_until_ms ? "countdown" : cur.paused ? "paused" : "running";
-  const views = ["menu", "history", "ride", "segments", "segment", "editor", "recording", "bikes"];
+  const views = ["menu", "history", "ride", "segments", "segment", "editor", "stats", "recording", "bikes"];
   try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen: views.includes(view) ? view : "menu",
-    shown: String(shown || "").slice(0, 40) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
+    shown: String(shown || "").slice(0, 40), part: String(part || "").slice(0, 12) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
 }

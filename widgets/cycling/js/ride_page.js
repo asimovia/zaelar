@@ -9,7 +9,7 @@ import { tt, txt, btn, dash, fmtSec, fmtKm, date, rideTitle, titleBar, topbar, s
 import { tileMap } from "./map.js";
 import { bikePicker } from "./bikes.js";
 import { tabs } from "./kit.js";
-import { chart, scrub } from "./charts.js";
+import { chart, scrub, zoneShare } from "./charts.js";
 import { trimBar, gpxButton } from "./ride_edit.js";
 
 export const PARTS = ["figures", "charts", "splits", "segments"];
@@ -79,21 +79,8 @@ function figures(box, det, a) {
   c.appendChild(bk);
   box.appendChild(c);
   if ((det.zones || []).length) {
-    // the live screen's zone bar (one atom): each zone a segment placed by its left and width, here its share of time
-    const z = card(tt("in_zone", null, "Time in heart-rate zone")), bar = txt("div", "cy-zbar is-share"), total = det.zones.reduce((s, x) => s + x.sec, 0) || 1;
-    let left = 0;
-    for (const x of det.zones) {
-      const seg = txt("i", "cy-zseg cy-" + x.zone), w = (100 * x.sec) / total;
-      seg.style.left = left + "%"; seg.style.width = w + "%"; seg.title = x.zone.toUpperCase(); bar.appendChild(seg); left += w;
-    }
-    z.appendChild(bar);
-    for (const x of det.zones) {
-      const row = txt("div", "cy-zrow");
-      row.appendChild(txt("span", "cy-zkey cy-" + x.zone, x.zone.toUpperCase()));
-      row.appendChild(txt("span", "cy-muted", x.min + "–" + x.max));
-      row.appendChild(txt("span", null, fmtSec(x.sec) + " · " + Math.round((100 * x.sec) / total) + "%"));
-      z.appendChild(row);
-    }
+    const z = card(tt("in_zone", null, "Time in heart-rate zone"));
+    zoneShare(z).set(det.zones);
     box.appendChild(z);
   }
   gapsCard(box, det, a);

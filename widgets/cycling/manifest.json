@@ -19,11 +19,16 @@
         "rest": "none"
       },
       "screen": {
-        "type": "enum:menu|history|ride|segments|segment|editor|bikes|recording",
+        "type": "enum:menu|history|ride|segments|segment|editor|stats|bikes|recording",
         "follows": "view"
       },
       "shown": {
         "type": "text:40",
+        "follows": "view",
+        "rest": ""
+      },
+      "part": {
+        "type": "text:12",
         "follows": "view",
         "rest": ""
       }
@@ -34,8 +39,8 @@
   "licence": "SUL-1.0",
   "title": "Cycling",
   "name": "Cycling",
-  "description": "Bike rides recorded with the phone's GPS and a heart-rate strap: speed, distance, climb and heart-rate zone live, a ghost rider racing his earlier attempts on each segment, the history of every ride with its route, splits and segments, and his segments with their PRs.",
-  "whenToUse": "His bike rides, segments and PRs.",
+  "description": "Bike rides recorded with the phone's GPS and a heart-rate strap: speed, distance, climb and heart-rate zone live, a ghost rider racing his earlier attempts on each segment, the history of every ride with its route, splits and segments, his segments with their PRs, and his stats: totals by week, month, year or all time against the period before, records and weeks ridden in a row.",
+  "whenToUse": "His bike rides, segments, PRs, stats.",
   "keywords": [
     "cycling",
     "ciclismo",
@@ -50,6 +55,8 @@
     "mis rutas",
     "ride history",
     "historial de rutas",
+    "cycling stats",
+    "estadísticas de ciclismo",
     "salida en bici",
     "heart rate zone",
     "zona cardiaca",
@@ -198,12 +205,16 @@
     },
     "show": {
       "direct": true,
-      "desc": "Open the widget (menu) or one of its screens: history, ride, segments, segment, bikes (his bikes). «Open the cycling widget» is show menu, never start.",
-      "how": "ride names the ride (its name, town, date or «last»); segment names the segment.",
+      "desc": "Open the widget (menu) or one of its screens: history, ride, segments, segment, stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), bikes (his bikes). «Open the cycling widget» is show menu, never start.",
+      "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time).",
       "payload": {
-        "view": "ride",
-        "ride": "last",
-        "segment": ""
+        "view": "stats",
+        "ride": "",
+        "segment": "",
+        "part": "year"
+      },
+      "types": {
+        "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "data", "map", "ghost"]
       },
       "ref": "ride",
       "done_when": {
@@ -240,6 +251,13 @@
       "payload": {
         "cursor": "",
         "sort": "ridden"
+      },
+      "internal": true
+    },
+    "stats": {
+      "desc": "One period's totals for the Stats screen, with the period before (sent by the widget itself).",
+      "payload": {
+        "period": "month"
       },
       "internal": true
     },
@@ -621,6 +639,7 @@
           "menu",
           "history",
           "segments",
+          "stats",
           "bikes"
         ],
         "via": "show",
@@ -791,6 +810,7 @@
       "ride_detail",
       "rides_page",
       "segments_page",
+      "stats",
       "segment_track",
       "segment_detail",
       "enrich",
