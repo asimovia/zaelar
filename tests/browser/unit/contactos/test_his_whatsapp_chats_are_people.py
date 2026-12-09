@@ -126,9 +126,9 @@ def test_a_chat_is_linked_by_its_phone_and_found_by_either_name(ct):
 
 
 def test_the_bridge_hands_the_phone_of_a_linked_identity():
-    import pathlib
-    src = (pathlib.Path(wa.__file__).parents[1] / "bridge" / "bridge.js").read_text(encoding="utf-8")
-    assert "lidToPhone[lid]" in src and "phoneNumber" in src.split("app.get('/chats'")[1].split("app.post(")[0]
+    from tests.connectors.bridge_js import between, module
+    route = between(module("reads.js"), "app.get('/chats'", "app.get(")
+    assert "isLinked(row.id) ? book.phoneOf(row.id)" in route and "phoneNumber" in route
 
 
 def test_asked_about_the_chat_name_the_record_says_it_is_the_same_person(ct):

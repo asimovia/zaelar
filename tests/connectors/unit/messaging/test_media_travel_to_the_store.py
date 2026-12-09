@@ -1,7 +1,7 @@
 """V2-543 — media stop dying at the store's field whitelist.
 
 Measured before the fix: the WhatsApp bridge downloaded every image/video/audio/document and pushed the
-absolute paths in `mediaUrls`; the strings mediaUrls/hasMedia/mediaType appeared in bridge.js and NOWHERE
+absolute paths in `mediaUrls`; the strings mediaUrls/hasMedia/mediaType appeared in the bridge and NOWHERE
 in Python — the whitelist in `upsert_items` was the single line where they died, and the widget rendered
 `[image received]` as plain text. These tests hold the whole media path: the fields travel, a file outside
 the widget's data dir is COPIED in (the asset route serves ONLY that flat directory), and the disposal

@@ -61,7 +61,7 @@ zaelar.db-shm
 # Curated voice history lives in tests/voice/e2e/agent/reports/ and remains versioned.
 tests/runs/
 
-# WhatsApp connector: npm-installed deps of the vendored bridge, and the
+# WhatsApp connector: npm-installed deps of the bridge, and the
 # WhatsApp pairing session (personal credentials — NEVER commit) + triage state.
 connectors/whatsapp/bridge/node_modules/
 connectors/whatsapp/_session/

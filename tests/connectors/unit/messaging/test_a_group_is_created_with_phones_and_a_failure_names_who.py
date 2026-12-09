@@ -17,7 +17,6 @@ is named, and nothing is created.
 from __future__ import annotations
 
 import asyncio
-import pathlib
 import re
 
 import pytest
@@ -78,17 +77,15 @@ def test_whatsapp_a_refusal_with_no_one_to_name_is_said_plainly(monkeypatch, hea
 
 
 def test_the_bridge_creates_a_group_with_phone_jids_and_names_the_ones_it_cannot():
-    raw = pathlib.Path("connectors/whatsapp/bridge/bridge.js").read_text(encoding="utf-8")
-    assert "// ZAELAR-PATCH (group members by phone)" in raw
-    src = re.sub(r"//[^\n]*", "", raw)
-    i = src.index("app.post('/group',")
-    body = src[i:src.index("app.post('/group/leave'")]
-    for needle in ("await phoneJid(p)", "status(422).json({ error: 'no_phone', unknown })",
-                   "sock.groupCreate(String(subject).slice(0, 100), phones)"):
+    from tests.connectors.bridge_js import between, module
+    groups = module("groups.js")
+    assert "await book.phoneAddress(p)" in between(groups, "async function withPhones(", "\n}\n")
+    body = between(groups, "app.post('/group',", "app.post('/group/participants'")
+    for needle in ("await withPhones(participants)", "status(422).json({ error: 'no_phone', unknown })",
+                   "wa.sock.groupCreate(String(subject).slice(0, 100), known.map(([, phone]) => phone))"):
         assert needle in body, needle
-    fn = src[src.index("async function phoneJid("):]
-    fn = fn[:fn.index("\n}\n")]
-    assert "lidToPhone[jidUser(jid)]" in fn and "getPNForLID" in fn and "@s.whatsapp.net" in fn
+    fn = between(module("books.js"), "export async function phoneAddress(", "\n}\n")
+    assert "phoneOf(jid)" in fn and "getPNForLID" in fn and "@s.whatsapp.net" in fn
 
 
 class _TgClient:

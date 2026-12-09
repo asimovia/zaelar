@@ -11,7 +11,6 @@ Guards: refuses the real bridge's default port, and `assert_isolated` checks the
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import threading
 import time
@@ -22,15 +21,12 @@ from urllib.parse import urlparse
 
 REAL_BRIDGE_PORT = 3111
 ECHO_DELAY_S = 1.0
-_BRIDGE_JS = Path(__file__).resolve().parents[4] / "connectors" / "whatsapp" / "bridge" / "bridge.js"
 
 
 def _script_hash() -> str:
     """The hash the real bridge reports, so the engine does not take the double for a stale bridge to retire."""
-    try:
-        return hashlib.sha256(_BRIDGE_JS.read_bytes()).hexdigest()[:16]
-    except OSError:
-        return ""
+    from connectors.whatsapp import bridge_proc
+    return bridge_proc._Bridge.disk_hash()
 
 
 class Double:

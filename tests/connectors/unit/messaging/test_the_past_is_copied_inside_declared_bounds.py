@@ -262,8 +262,10 @@ def test_a_file_over_the_cap_is_not_downloaded_by_itself_on_either_platform(tmp_
                                document=None, media=object(), file=SimpleNamespace(size=size), download_media=download_media)
     assert asyncio.run(inbound._capture_media(_m(136 * 1024 * 1024), 1)) == ("video", []), "its type travels, the bytes stay"
     assert asyncio.run(inbound._capture_media(_m(5 * 1024 * 1024), 1))[1] and pulled == [5 * 1024 * 1024]
-    bridge = open("connectors/whatsapp/bridge/bridge.js", encoding="utf-8").read()
-    assert bridge.count("if (overMediaCap(") == 4, "image, video, audio and document are all behind the cap"
+    from tests.connectors.bridge_js import between, module
+    save = between(module("content.js"), "export async function saveMedia", "\n}\n")
+    assert save.index("if (overCap(node)) return ''") < save.index("downloadMediaMessage("), "the cap comes first"
+    assert "saveMedia(m)" in module("link.js"), "every live message's media goes through the one saver"
     proc = open("connectors/whatsapp/bridge_proc.py", encoding="utf-8").read()
     assert 'env.setdefault("ZAELAR_MEDIA_MAX_BYTES", str(_history.media_cap_bytes()))' in proc
 

@@ -23,7 +23,7 @@ help:
 	@echo "  make install-livekit- install the native LiveKit server binary (so 'make run' needs NO Docker)"
 	@echo "  make install-stt    - install FREE LOCAL speech-to-text (Whisper) — private, no per-use cost"
 	@echo "  make install-tts    - install FREE LOCAL text-to-speech (Kokoro) — private (default stays Aura-2)"
-	@echo "  make install-whatsapp - one-time: install the vendored WhatsApp bridge deps (WA_ENABLED=1 in .env)"
+	@echo "  make install-whatsapp - one-time: install the WhatsApp bridge's Node deps (WA_ENABLED=1 in .env)"
 	@echo "  make install-telegram - one-time: install the Telegram userbot deps (telethon+segno) (TG_ENABLED=1 in .env)"
 	@echo "  make reset-restart  - borra la MEMORIA HUMANA + observabilidad (conserva credenciales/auth/cookies) y RE-ARRANCA de cero"
 	@echo "  make reset          - solo borra la memoria humana (no arranca); 'make reset-dry' = ver qué haría sin tocar nada"
@@ -187,7 +187,7 @@ install-stt:
 install-tts:
 	bash scripts/install-tts-mac.sh   # Windows: ./scripts/install-tts-win.ps1 (PowerShell)
 
-# WhatsApp triage connector: one-time install of the VENDORED Baileys bridge's Node deps. After this,
+# WhatsApp triage connector: one-time install of the bridge's Node deps (Baileys). After this,
 # set WA_ENABLED=1 in .env and `make run` starts everything (the server spawns the bridge as a child process —
 # no separate command). `make run` also self-heals this install if node_modules is missing.
 install-whatsapp:

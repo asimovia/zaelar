@@ -10,6 +10,6 @@
     {"id": "5.2", "label": "Mensajería", "kind": "unit"},
     {"id": "5.3", "label": "Música, Spotify y YouTube audio", "kind": "unit"},
     {"id": "5.4", "label": "Architect", "kind": "unit"},
-    {"id": "5.5", "label": "WhatsApp: allowlist", "kind": "javascript"}
+    {"id": "5.5", "label": "WhatsApp: el puente", "kind": "unit"}
   ]
 }

@@ -1,10 +1,8 @@
 #
-# bridge_proc.py — lifecycle for the Baileys bridge Node process (vendored, connectors/whatsapp/bridge/).
+# bridge_proc.py — lifecycle for the WhatsApp bridge Node process (connectors/whatsapp/bridge/, built on Baileys).
 #
-# Starts `node bridge.js --mode observe` (our ZAELAR-PATCH: forwards ALL inbound content to triage, without
-# replying). The first time it prints a QR in the terminal -> the operator scans it with WhatsApp (Settings ->
-# Linked devices). The session stays in connectors/whatsapp/_session/ (gitignored) and no longer asks for QR. We
-# inherit stdout so the QR is visible; with WHATSAPP_DEBUG=1 the bridge adds JSON event logs.
+# Starts `node bridge.js`, which observes the account and never replies on its own. The first time it prints a QR
+# (also on /health) -> the person scans it (Settings -> Linked devices); the session stays in _session/ (gitignored).
 #
 import asyncio
 import os
@@ -13,6 +11,10 @@ import shutil
 from loguru import logger
 
 from connectors.whatsapp import client, config
+
+
+def source_files() -> list:   # the bridge's own code (not its dependencies), in name order
+    return sorted(config.bridge_dir().glob("*.js"), key=lambda f: f.name)
 
 
 class _Bridge:
@@ -56,10 +58,8 @@ class _Bridge:
 
         config.session_dir().mkdir(parents=True, exist_ok=True)
         env = dict(os.environ)
-        env["WHATSAPP_MODE"] = "observe"
         from connectors.messaging import history as _history       # V2-936: the largest file downloaded by itself
         env.setdefault("ZAELAR_MEDIA_MAX_BYTES", str(_history.media_cap_bytes()))
-        env.setdefault("WHATSAPP_REPLY_PREFIX", "")  # in observe we do not reply; no prefix
         # V2-543 — received media lands DIRECTLY in the messaging widget's own data dir, the one place
         # `GET /widgets/mensajeria/asset/{name}` can serve (flat namespace). Without this the bridge wrote to
         # ~/.zaelar/*_cache — downloaded on every receive, served by nothing, garbage-collected by nobody.
@@ -72,12 +72,11 @@ class _Bridge:
         except Exception as e:
             logger.debug(f"WhatsApp media dir: {e}")   # bridge still runs; media just lands in ~/.zaelar
 
-        logger.info(f"WhatsApp bridge → node bridge.js (observe) port={config.bridge_port()}")
+        logger.info(f"WhatsApp bridge → node bridge.js port={config.bridge_port()}")
         self.proc = await asyncio.create_subprocess_exec(
             "node", "bridge.js",
             "--port", str(config.bridge_port()),
             "--session", str(config.session_dir()),
-            "--mode", "observe",
             cwd=str(config.bridge_dir()),
             env=env,
             # inherited stdout/stderr -> pairing QR is visible in the terminal.
@@ -95,12 +94,12 @@ class _Bridge:
 
     @staticmethod
     def disk_hash() -> str:
-        """The hash the bridge reports for itself (`scriptHash`): sha256 of bridge.js, first 16 hex chars."""
+        """`scriptHash`: sha256 over every bridge `.js` in name order (the walk bridge.js makes), 16 hex chars."""
         import hashlib
         try:
-            return hashlib.sha256((config.bridge_dir() / "bridge.js").read_bytes()).hexdigest()[:16]
+            return hashlib.sha256(b"".join(f.read_bytes() for f in source_files())).hexdigest()[:16]
         except OSError as e:
-            logger.warning(f"WhatsApp bridge.js unreadable: {e}")
+            logger.warning(f"WhatsApp bridge source unreadable: {e}")
             return ""
 
     async def _is_stale(self, health: dict) -> bool:

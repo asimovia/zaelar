@@ -5,8 +5,6 @@ WhatsApp addresses most 1:1 chats by a linked id with no number; the phone rides
 A rename on the phone used to reach the directory only when he pressed «import» again.
 """
 import asyncio
-import pathlib
-import re
 import shutil
 import subprocess
 
@@ -16,7 +14,6 @@ from connectors.messaging import contacts_bus
 from connectors.whatsapp import client
 from connectors.whatsapp.service import directory
 
-BRIDGE = pathlib.Path("connectors/whatsapp/bridge/bridge.js")
 
 
 # --- _wa_person: which name it is, and the others he is known by -------------------------------------------
@@ -101,17 +98,20 @@ def test_a_push_is_an_event_taken_at_once_by_the_contacts_door(bridge):
     assert PUSHED == [(("whatsapp",), [{"name": "Odile Varga"}])]
 
 
-# --- bridge.js: the wiring exists, and the file parses ------------------------------------------------------
+# --- the bridge: the wiring exists, and every module parses --------------------------------------------------
 
 def test_the_bridge_learns_the_phone_behind_a_lid_and_stamps_changes():
-    src = re.sub(r"//[^\n]*", "", BRIDGE.read_text(encoding="utf-8"))
-    for needle in ("function learnPn", "remoteJidAlt", "participantAlt", "'lid-mapping.update'",
-                   "zaelar-contacts.json", "req.query.since", "now: Date.now()", "updatedAt = Date.now()",
+    from tests.connectors.bridge_js import source
+    src = source()
+    for needle in ("function learnPhone", "remoteJidAlt", "participantAlt", "'lid-mapping.update'",
+                   "zaelar-contacts.json", "req.query.since", "now: Date.now()", "after.updatedAt = Date.now()",
                    "getPNForLID"):
         assert needle in src, needle
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
 def test_the_bridge_parses():
-    r = subprocess.run(["node", "--check", str(BRIDGE)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+    from connectors.whatsapp import bridge_proc
+    for f in bridge_proc.source_files():
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
+        assert r.returncode == 0, (f.name, r.stderr)

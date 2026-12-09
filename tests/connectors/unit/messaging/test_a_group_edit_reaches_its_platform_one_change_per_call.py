@@ -19,7 +19,6 @@ from connectors.messaging import ingest
 
 GID = "120363600000020@g.us"
 LID = "10000000000001@lid"
-BRIDGE = pathlib.Path("connectors/whatsapp/bridge/bridge.js")
 
 
 class _Inbox:
@@ -116,17 +115,11 @@ def test_whatsapp_any_other_failure_carries_no_declared_reason(monkeypatch, hear
 def test_the_bridge_reads_only_admins_off_what_the_library_throws():
     """WhatsApp's error node reaches the bridge as an error whose `data` is the node's code and whose message is its
     text (the library's `assertNodeErrorFree`): 403 «forbidden» and 401 «not-authorized» both mean it. Unproven live."""
-    import json
-    import subprocess
-    src = BRIDGE.read_text(encoding="utf-8")
-    start = src.index("function refusedStatus(")
-    fn = src[start:src.index("\n}\n", start) + 2]
+    from tests.connectors.bridge_js import call
     cases = [({"data": 403, "message": "forbidden"}, 403), ({"data": 401, "message": "not-authorized"}, 403),
              ({"message": "not-authorized"}, 403), ({"message": "Forbidden"}, 403), ({"output": {"statusCode": 403}}, 403),
              ({"data": 500, "message": "internal-server-error"}, 500), ({"message": "timed out"}, 500), (None, 500)]
-    got = json.loads(subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify({json.dumps([c[0] for c in cases])}"
-                                     ".map(e => refusedStatus(e))))"], capture_output=True, text=True, check=True).stdout)
-    assert got == [c[1] for c in cases]
+    assert call("ids.js", "refusalStatus", [[c[0]] for c in cases]) == [c[1] for c in cases]
 
 
 def test_the_client_posts_one_thing_per_call(monkeypatch):
@@ -146,22 +139,22 @@ def test_the_client_posts_one_thing_per_call(monkeypatch):
 
 
 def test_the_bridge_opens_exactly_this_surface_of_a_group():
-    raw = BRIDGE.read_text(encoding="utf-8")
-    assert "// ZAELAR-PATCH (group edit, V2-955 M5c)" in raw
-    assert "/group/invite/revoke" in pathlib.Path("connectors/whatsapp/bridge/VENDORED_FROM.md").read_text(encoding="utf-8")
-    src = re.sub(r"//[^\n]*", "", raw)
+    from tests.connectors.bridge_js import between, module, source
+    src = source()
     routes = set(re.findall(r"app\.(?:post|get)\('(/group[^']*)'", src))
     assert routes == {"/group", "/group/participants", "/group/update", "/group/invite/:id", "/group/invite/revoke",
                       "/group/leave"}, routes
     for closed in ("groupAcceptInvite", "groupGetInviteInfo", "groupAcceptInviteV4", "groupJoinApprovalMode",
                    "groupRequestParticipants", "communityCreate"):
         assert closed not in src, closed                 # join by link, another group's link, communities: not opened
-    upd = src[src.index("app.post('/group/update'"):src.index("app.get('/group/invite/:id'")]
-    assert "given !== 1" in upd and "refusedStatus(err) === 403 ? 'not_admin'" in upd
+    groups = module("groups.js")
+    upd = between(groups, "app.post('/group/update'", "app.get('/group/invite/:id'")
+    assert "asked !== 1" in upd and "refused(res, err)" in upd
+    assert "status === 403 ? 'not_admin'" in between(groups, "function refused(", "\n}\n")
     assert src.count("groupInviteCode") == 1, "the code is read by ONE route, for one group of his"
-    rev = src[src.index("app.post('/group/invite/revoke'"):src.index("app.post('/group/leave'")]
-    assert "sock.groupRevokeInvite(jid)" in rev and "res.json({ id: jid, revoked: true })" in rev, "the new code is not returned"
-    part = src[src.index("app.post('/group/participants'"):src.index("function refusedStatus")]
+    rev = between(groups, "app.post('/group/invite/revoke'", "app.post('/group/leave'")
+    assert "sock.groupRevokeInvite(id)" in rev and "res.json({ id, revoked: true })" in rev, "the new code is not returned"
+    part = between(groups, "app.post('/group/participants'", "app.post('/group/update'")
     assert "promote" in part and "demote" in part
 
 

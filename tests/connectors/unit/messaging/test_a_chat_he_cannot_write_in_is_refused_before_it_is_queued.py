@@ -8,10 +8,7 @@ failed send). When he becomes an admin, the next report clears it and the send l
 """
 from __future__ import annotations
 
-import json
-import pathlib
 import shutil
-import subprocess
 import time
 from types import SimpleNamespace as NS
 
@@ -114,10 +111,7 @@ def test_telegram_says_who_may_write_from_its_own_entity(entity, expect):
 
 @pytest.mark.skipif(not shutil.which("node"), reason="no node to run the bridge's rule")
 def test_whatsapp_says_who_may_write_in_an_admins_only_group():
-    src = pathlib.Path("connectors/whatsapp/bridge/bridge.js").read_text(encoding="utf-8")
-    start = src.index("function mayWrite(")
-    mine = src.index("function isMine(")             # shared with the members' `me` mark (V2-955 M5c)
-    fn = src[mine:src.index("\n}\n", mine) + 3] + src[start:src.index("\n}\n", start) + 2]
+    from tests.connectors.bridge_js import call
     cases = [
         ({"announce": False, "participants": []}, {"id": "34600111222:7@s.whatsapp.net"}, True),
         ({"announce": True, "participants": [{"id": "34600111222@s.whatsapp.net", "admin": None}]},
@@ -127,10 +121,7 @@ def test_whatsapp_says_who_may_write_in_an_admins_only_group():
         ({"announce": True, "participants": [{"id": "111@lid", "admin": "admin"}]},
          {"id": "34600111222:7@s.whatsapp.net"}, None),
     ]
-    got = json.loads(subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify({json.dumps(cases)}"
-                                     ".map(([m, u]) => mayWrite(m, u))))"],
-                                    capture_output=True, text=True, check=True).stdout)
-    assert got == [c[2] for c in cases]
+    assert call("ids.js", "canPost", [[m, u] for m, u, _ in cases]) == [c[2] for c in cases]
 
 
 def test_a_new_message_to_that_chat_is_refused_at_the_same_door(card):

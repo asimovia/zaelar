@@ -3,22 +3,18 @@
 `leave_group` (the messaging card) reaches the connector as `msg.group_leave`: the client posts each chat to the
 bridge's `/group/leave`, which leaves it (`groupLeave`) and, best effort, deletes the chat (`chatModify` delete);
 the drain answers with the chats that are gone (`connector.chats_gone`) and ONE `msg.send_failed` naming the ones that
-stayed. The bridge is vendored JS with no harness of its own, so its seams are pinned in source, comment-stripped.
+stayed. The bridge's seams are pinned in its source, comment-stripped (tests/connectors/bridge_js.py).
 """
 from __future__ import annotations
 
 import asyncio
 import pathlib
-import re
-import shutil
-import subprocess
 
 import pytest
 
 from connectors.messaging import group_leave, ingest
 from connectors.whatsapp import client
 
-BRIDGE = pathlib.Path("connectors/whatsapp/bridge/bridge.js")
 BOOK = "120363600112233@g.us"
 SHOPPING = "120363915550000@g.us"
 
@@ -108,20 +104,13 @@ def test_the_loop_drains_group_leaves_and_owns_its_inbox():
     assert '("group leaves", _drain_group_leaves)' in src and "GroupLeaveInbox(PLATFORM)" in src
 
 
-# --- bridge.js: the wiring exists, and the file parses ------------------------------------------------------
+# --- the bridge: the wiring exists --------------------------------------------------------------------------
 
 def test_the_bridge_leaves_the_group_deletes_the_chat_and_forgets_it():
-    raw = BRIDGE.read_text(encoding="utf-8")
-    assert "// ZAELAR-PATCH (leave group): LEAVE a group" in raw
-    src = re.sub(r"//[^\n]*", "", raw)
-    for needle in ("app.post('/group/leave'", "sock.groupLeave(jid)", "sock.chatModify({ delete: true, lastMessages:",
-                   "chatBook.delete(jid)", "leftChats.add(jid)", "leftChats.has(id)", "left: true, deleted",
-                   "participant: msg.key.participant"):
-        assert needle in src, needle
-    assert "POST /group/leave" in pathlib.Path("connectors/whatsapp/bridge/VENDORED_FROM.md").read_text(encoding="utf-8")
-
-
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
-def test_the_bridge_parses():
-    r = subprocess.run(["node", "--check", str(BRIDGE)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+    from tests.connectors.bridge_js import between, module, source
+    leave = between(module("groups.js"), "app.post('/group/leave'", "\n  });\n")
+    for needle in ("wa.sock.groupLeave(id)", "wa.sock.chatModify({ delete: true, lastMessages:",
+                   "book.forgetChat(id)", "book.leftGroups.add(id)", "left: true, deleted"):
+        assert needle in leave, needle
+    assert "leftGroups.has(id)" in module("books.js"), "a left group's «you left» notice does not list it again"
+    assert "participant: m.key.participant" in source(), "the chat's last message keeps its sender, the anchor"

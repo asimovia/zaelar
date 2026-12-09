@@ -6195,8 +6195,7 @@ DOMAINS: list[dict] = [
                                 "vanish (V2-826 §2b, refactor2710-09)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_an_errand_event_survives_a_move.py"]},
         {"id": "5.4", "title": "Architect", "ch": UNIT, "paths": ["tests/connectors/unit/architect/test_architect.py"]},
-        {"id": "5.5", "title": "WhatsApp: normalización y allowlist", "ch": UNIT, "paths": [
-            "tests/connectors/unit/whatsapp/test_allowlist_contract.py",
+        {"id": "5.5", "title": "WhatsApp: the bridge (our own code on Baileys, named Zaelar)", "ch": UNIT, "paths": [
             # V2-645: a group event carries the group's SUBJECT (bridge seam, comment-stripped source pin)
             "tests/connectors/unit/whatsapp/test_a_group_event_carries_its_subject.py",
             # 2026-09-15: the bridge is a SIDECAR — reused when it answers, owned by `stop`, kept by `restart`

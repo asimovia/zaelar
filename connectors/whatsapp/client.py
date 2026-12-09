@@ -1,5 +1,5 @@
 #
-# client.py — HTTP client (loopback) for the vendored Baileys bridge (connectors/whatsapp/bridge/).
+# client.py — HTTP client (loopback) for the WhatsApp bridge (connectors/whatsapp/bridge/).
 #
 # The bridge binds ONLY 127.0.0.1 and validates the Host header (anti DNS-rebind). Endpoints used
 # (read-only + mark-read): GET /messages (drains inbound queue), POST /mark-read (marks read), GET /health. We do

@@ -3,14 +3,12 @@
 Telegram walks the account's real dialogs; WhatsApp answers from the chat book its bridge has been told since
 pairing. The cursor is the connector's: Telegram floats pinned dialogs to the head of the first page whatever
 their age, so «the oldest row of the page» would jump the next page back to the day a pinned chat was last used.
-The bridge is vendored JS with no harness of its own, so its seams are pinned in source, comment-stripped.
+The bridge's seams are pinned in its source, comment-stripped (tests/connectors/bridge_js.py).
 """
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import pathlib
-import re
 from types import SimpleNamespace
 
 import pytest
@@ -105,27 +103,32 @@ def test_a_connector_that_fails_says_so(monkeypatch, published):
 
 
 # ── the bridge ───────────────────────────────────────────────────────────────────────────────────────────
-_SRC = re.sub(r"//[^\n]*", "", pathlib.Path("connectors/whatsapp/bridge/bridge.js").read_text(encoding="utf-8"))
+from tests.connectors.bridge_js import between, module  # noqa: E402
 
 
 def test_the_bridge_keeps_a_chat_book_across_restarts():
-    assert "CHAT_BOOK_FILE = path.join(SESSION_DIR" in _SRC
-    assert "readFileSync(CHAT_BOOK_FILE" in _SRC and "writeFileSync(CHAT_BOOK_FILE" in _SRC
-    assert "groupFetchAllParticipating" in _SRC, "groups are seeded on connect"
+    books = module("books.js")
+    assert "this.file = path.join(SESSION_DIR, file)" in books
+    assert "readFileSync(this.file" in books and "writeFileSync(this.file" in books
+    assert "chats = new SavedMap('zaelar-chats.json')" in books
+    assert "groupFetchAllParticipating" in module("link.js"), "groups are seeded on connect"
 
 
 def test_the_history_sync_feeds_the_book_and_on_demand_history_reaches_the_conversation():
-    handler = _SRC.split("sock.ev.on('messaging-history.set'", 1)[1].split("sock.ev.on(", 1)[0]
-    assert "rememberChat(c.id" in handler
-    assert "syncType !== 6" in handler, "only ON_DEMAND pages are scrollback"
-    assert "history: true" in handler, "an asked-for page must never be triaged as news"
+    link = module("link.js")
+    handler = between(link, "function onHistory(", "\n}\n")
+    assert "book.noteChat(c.id" in handler
+    assert "const onDemand = syncType === HISTORY_ON_DEMAND" in handler and "HISTORY_ON_DEMAND = 6" in link, \
+        "only ON_DEMAND pages are scrollback"
+    assert "{ history: true }" in handler, "an asked-for page must never be triaged as news"
+    assert "sock.ev.on('messaging-history.set', onHistory)" in link
 
 
 def test_a_page_never_ships_the_stored_last_message_and_the_anchor_is_served_on_request():
-    route = _SRC.split("app.get('/chats'", 1)[1].split("app.", 1)[0]
-    assert "const { last, ...row } = c;" in route
-    hist = _SRC.split("app.post('/history'", 1)[1].split("app.", 1)[0]
-    assert "includeAnchor && book?.last && book.lastId === oldestId" in hist
+    route = between(module("reads.js"), "app.get('/chats'", "app.get(")
+    assert ".map(({ last, ...row }) =>" in route
+    hist = between(module("acts.js"), "app.post('/history'", "\n  });\n")
+    assert "includeAnchor && row?.last && row.lastId === oldestId" in hist
     assert "fromMe: !!oldestFromMe" in hist
 
 

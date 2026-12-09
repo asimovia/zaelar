@@ -122,14 +122,11 @@ def test_whatsapp_a_person_it_did_not_take_is_named_once(monkeypatch):
 
 
 def test_the_bridge_changes_members_by_phone_and_names_the_ones_it_cannot():
-    import pathlib
-    import re
-    raw = pathlib.Path("connectors/whatsapp/bridge/bridge.js").read_text(encoding="utf-8")
-    assert "// ZAELAR-PATCH (group members): add people" in raw
-    src = re.sub(r"//[^\n]*", "", raw)
-    body = src[src.index("app.post('/group/participants'"):src.index("app.post('/group/leave'")]
-    for needle in ("await phoneJid(p)", "sock.groupParticipantsUpdate(jid, phones.map(([, pj]) => pj), action)",
-                   "error: 'no_phone', unknown", "error: 'not_taken', unknown: refused"):
+    from tests.connectors.bridge_js import between, module
+    body = between(module("groups.js"), "app.post('/group/participants'", "app.post('/group/update'")
+    for needle in ("await withPhones(participants)",
+                   "wa.sock.groupParticipantsUpdate(id, known.map(([, phone]) => phone), action)",
+                   "error: 'no_phone', unknown", "error: 'not_taken', unknown: notTaken"):
         assert needle in body, needle
 
 

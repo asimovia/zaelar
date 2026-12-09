@@ -3,9 +3,7 @@
 Portions of this software are licensed as follows:
 
 - All third-party components incorporated into the Zaelar software are licensed under the original
-  license provided by the owner of the applicable component. In particular,
-  `connectors/whatsapp/bridge/` contains third-party code under the MIT License — see
-  `connectors/whatsapp/bridge/LICENSE` for the license text.
+  license provided by the owner of the applicable component.
 - Content outside of the above mentioned files or restrictions is available under the
   "Sustainable Use License" as defined below.
 

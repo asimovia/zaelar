@@ -5,17 +5,15 @@ the bridge no endpoint. `unsend` names the chat (`contact`) and finds the messag
 or the last one carrying `text`, known to its connector by a real id. It is an order to the connector (`msg.trash`):
 the WhatsApp bridge revokes the message's key (`/delete`), the echo takes it out of the conversation and settles the
 order's outbox row; WhatsApp's refusal settles it failed with its own reason. It asks once, with the words it found.
-The bridge is vendored JS with no harness of its own, so its seam is pinned in source, comment-stripped.
+The bridge's seam is pinned in its source, comment-stripped (tests/connectors/bridge_js.py).
 """
 from __future__ import annotations
 
 import asyncio
-import pathlib
 import re
 
 import pytest
 
-BRIDGE = pathlib.Path("connectors/whatsapp/bridge/bridge.js")
 CHAT = "34600000001@s.whatsapp.net"
 KEY = f"whatsapp|{CHAT}"
 
@@ -124,8 +122,7 @@ def test_the_connector_deletes_it_through_the_bridge_and_a_refusal_is_the_orders
 
 
 def test_the_bridge_revokes_the_key_of_a_message_of_ours():
-    src = re.sub(r"//[^\n]*", "", BRIDGE.read_text(encoding="utf-8"))
-    body = src[src.index("app.post('/delete'"):]
-    body = body[:body.index("app.post(", 10)]
+    from tests.connectors.bridge_js import between, module
+    body = between(module("acts.js"), "app.post('/delete'", "app.post(")
     assert re.search(r"delete:\s*\{\s*remoteJid:\s*chatId,\s*fromMe:\s*true,\s*id:\s*messageId\s*\}", body), body
     assert "chatId and messageId are required" in body
