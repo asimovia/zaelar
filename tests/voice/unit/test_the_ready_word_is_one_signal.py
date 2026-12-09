@@ -181,7 +181,7 @@ def test_a_screen_can_ask_for_the_barrier_and_the_error_lives_on_the_mic():
 
 def test_a_greeting_that_never_sounds_still_raises_ready_by_the_mouth():
     src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
-    body = src[src.index("air.park(greeting"):src.index("async def _ready_and_word")]
+    body = src[src.index("async def _greet"):src.index("async def _ready_and_word")]
     assert "await greeting" in body and "if not air.lifted" in body and "when_live(" in body
     assert 'air.lift("checks" if up else "timeout")' in body
 
