@@ -417,10 +417,13 @@
 
 ## P7b — the voice list, measured once (V2-961)
 
+- **P7b measured: non-live acts pass except the ones listed; live acts failed rule 1 (2 turns) and rule 2 (1 turn)
+  and are OPEN until the §12 rework is measured.** P7b is not passed: it is measured and open.
 - Every non-internal act, by text, with the real models, on a sandbox engine of this tree: ES and EN (install language =
   turn language), 4 runs per act and language (one from another screen, one loose naming for a row act), on a seeded
   store (21 rides, 3 segments, 2 bikes). Marks read from the acts that ran. The table, the wrong turns and their owner
-  are in the PR; the turn-by-turn evidence stays outside the repo.
+  are in the PR; the turn-by-turn evidence stays outside the repo. Runs were NOT isolated: a question left open by
+  one run (discard's) reached the next one.
 - Fixed here (the widget's):
   - What a ride answers to is ONE list, `data.ride_names` (name · town · day · label), read by `resolve_ride` and
     declared as `also` in `ref_index`, the index the core resolves a spoken reference against. Before, the core knew
@@ -431,11 +434,11 @@
     refused naming the zones. `start` used to read only «z3» and start on his own zone in silence.
   - Every end state reads what the card reports: `rename_ride` and `add_bike` named a collection the card does not
     declare, so a rename that worked was told as not confirmed. A test reads each `done_when` against the view.
-  - `readiness` is named in `usage` as the weather for a ride. It did not move the measure: the model still answers
-    «is it a good time to ride» with a web search (1 of 8 ran the act). OPEN, the core's: a widget act that
-    answers a question loses to the general search tool.
-- The live-ride acts (pause, resume, lap, stop, discard, show of the live parts, «how am I doing») were measured but not
-  tuned: they are measured again under the stricter rule of the live-ride rework (V2-961 §12).
+  - A sentence naming `readiness` in `usage` was tried and taken out: it repeated the act's `desc` and did not move
+    the measure (1 of 8 ran the act; the other 7 answered the weather, right, through the general search).
+- The live-ride acts (pause, resume, lap, stop, discard, ghost_select, show of the live parts, «how am I doing») are
+  OPEN: rule 1 failed twice («close this lap and start another» → stop + start; «scrap this ride» → stop +
+  delete_ride), rule 2 once («Paused.» with no act). They are judged by the measure after the §12 rework (L2).
 
 ## Open limits (the widget's final state after P7b)
 
@@ -443,6 +446,15 @@
 - Opening Stats ON a period: the core's door refusal does not name the field and its values (P6).
 - A file handed over on the phone (GPX export) is not proven, so the button shows on a desktop browser only (P4b).
 - Units (km/mi): one owner per quantity does not exist yet (P7a).
+- The live acts are OPEN (P7b: rule 1 failed twice, rule 2 once) until the §12 rework is measured.
+- A trim takes a bound outside the ride in silence («the first 3 minutes» was sent with `to_s: -1` and cut 181 s):
+  a bound that is not inside the ride is to be refused (with §12.10, same file).
+- `ghost_select` and `reconstruct_gaps` have no readable end state: the agent says «I could not confirm» on most
+  turns (the ghost's goes with L3: the view carries the selected segment while riding).
+- Whether this widget owns a weather read (`readiness`) or reads the house's weather: a question for the operator,
+  not a defect; until then `readiness` is the home's light, by hand.
+- For L2's measure: each run starts with nothing pending, and an EN install asks in EN (the discard question came
+  in Spanish on EN runs: the sandbox or the door reading the wrong pack, to be found first).
 - Needs outside the widget: spoken announcements through one host door (P7a); the food light needs a diet widget's
-  meals (V2-902); «ride» still routes to Activity; a turn that confuses stop with discard or lap, and a confirmation
-  the model bypasses, are the core's (P7b table).
+  meals (V2-902); «ride» still routes to Activity; a turn that confuses stop with discard or lap, a refused call
+  answered by another road, and «done» with no act are the core's (P7b table).

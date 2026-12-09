@@ -89,7 +89,7 @@
     "w": 320,
     "h": 380
   },
-  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs. «Today I'm on the electric» is `set_bike` (kind electric); «my bikes» is `show` setup (part bikes). Comparisons (ghost, rankings, PRs) are against rides on the same kind of bike unless he switches it off; that and his other ride options are `set_option`. Whether now is a good time to ride (the weather for a ride: rain, heat, cold, UV) is `readiness`, read from the ride's own place and length.",
+  "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs. «Today I'm on the electric» is `set_bike` (kind electric); «my bikes» is `show` setup (part bikes). Comparisons (ghost, rankings, PRs) are against rides on the same kind of bike unless he switches it off; that and his other ride options are `set_option`.",
   "actions": {
     "start": {
       "direct": true,
