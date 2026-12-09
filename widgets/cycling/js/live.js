@@ -8,6 +8,7 @@
 import { tt, txt, btn, dash, fmtSec, fmtKm, fig, icon, topbar } from "./util.js";
 import { tileMap, project } from "./map.js";
 import * as G from "./ghost.js";
+import { tabs } from "./kit.js";
 import { bikePicker } from "./bikes.js";
 import { S, stopSensors, forgetRide, recorderOf, eventText, savedNotice } from "./ride.js";
 
@@ -24,22 +25,13 @@ const HOLD_MS = 1000, RESULT_MS = 15000;
 // live ride only. The Ghost tab says when a segment is near or entered, whichever page he is on.
 export function pageStrip(fr, on, part, go, cur) {
   if (!fr.pages) {
-    fr.pages = txt("div", "cy-pages"); fr.pages.setAttribute("role", "tablist"); fr.pages.setAttribute("data-strip", "1");
-    fr.pageTabs = PAGES.map(([k, key, fb, shape]) => {
-      const b = btn("cy-page", null, () => go(k)); b.setAttribute("role", "tab");
-      const ico = txt("span", "cy-page-ico"); ico.appendChild(icon(shape)); b.appendChild(ico); b.appendChild(txt("span", "cy-page-lbl"));
-      fr.pages.appendChild(b); return [k, key, fb, b];
-    });
+    fr.pages = txt("div", "cy-pages"); fr.pages.setAttribute("data-strip", "1");
     fr.frame.insertBefore(fr.pages, fr.body);
   }
   fr.pages.hidden = !on;
   const g = (cur && cur.ghost) || {}, page = pageOf(part);
-  for (const [k, key, fb, b] of fr.pageTabs) {
-    const flag = k !== "ghost" || page === "ghost" ? "" : (g.inside || []).length ? " is-blink" : g.approach ? " is-approach" : "";
-    b.className = "cy-page" + (k === page ? " is-on" : "") + flag;
-    b.setAttribute("aria-selected", k === page ? "true" : "false");
-    const label = tt(key, null, fb); b.lastChild.textContent = label; b.title = label;
-  }
+  tabs(fr.pages, PAGES.map(([k, key, fb, shape]) => ({ id: k, base: "cy-page", ico: () => icon(shape), label: tt(key, null, fb),
+    flag: k !== "ghost" || page === "ghost" ? "" : (g.inside || []).length ? "is-blink" : g.approach ? "is-approach" : "" })), page, go);
 }
 
 const elapsedNow = (h) => { const c = h.a.d.current || {}; return c.paused || Date.now() < c.countdown_until_ms ? c.elapsed_s || 0

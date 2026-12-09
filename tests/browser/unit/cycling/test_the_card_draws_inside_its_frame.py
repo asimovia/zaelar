@@ -228,8 +228,12 @@ def _tap(page, selector, text=None):
 
 
 def _hold(page, selector, ms=1100):
+    """A press held `ms` on the page's own clock: the hold's timer runs on it, no real second is waited."""
+    if not getattr(page, "_clocked", False):
+        page.clock.install()
+        page._clocked = True
     page.dispatch_event(f"#host {selector}", "pointerdown")
-    page.wait_for_timeout(ms)
+    page.clock.run_for(ms)
     page.dispatch_event(f"#host {selector}", "pointerup")
 
 

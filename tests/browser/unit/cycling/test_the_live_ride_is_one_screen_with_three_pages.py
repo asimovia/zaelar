@@ -21,7 +21,9 @@ _RUN = """(o) => { const now = Date.now(); return { ...window.__base, status: 'r
     distance_km: 0.05 + o.km, speed_kmh: o.v, avg_speed_kmh: 18, max_speed_kmh: 22, altitude_m: 12, heart_rate: 131,
     has_heart_rate: true, zone: { min: 120, max: 140 }, zone_status: 'in', has_location: true,
     route: [[41.4, 2.1], [41.4 + o.km / 111, 2.1]], last: [41.4 + o.km / 111, 2.1], events: [],
-    ghost: { inside: [], nearby: [], selected: null, approach: null, active: null, attempts: [] } } }; }"""
+    ghost: o.ga == null ? { inside: [], nearby: [], selected: null, approach: null, active: null, attempts: [] }
+      : { inside: [], nearby: [], selected: 1, approach: null, attempts: [{ id: 5, time_sec: 300, is_pr: true, session_name: 'Prior' }],
+          active: { id: 1, name: 'Climb', entered_ms: now - 30000, distance_m: 1500, dist_accum: o.ga } } } }; }"""
 
 _NODES = """() => { const box = document.querySelector('#host .cy-screen'); window.__box = window.__box || box;
   const tiles = [...box.querySelectorAll('.cy-livemap .cy-tile')];
@@ -31,8 +33,8 @@ _NODES = """() => { const box = document.querySelector('#host .cy-screen'); wind
     tileNodes: tiles }; }"""
 
 
-def _push(page, n, cd=-5000, km=0.0, v=20):
-    page.evaluate(f"(o) => window.__data(({_RUN})(o))", {"n": n, "cd": cd, "km": km, "v": v})
+def _push(page, n, cd=-5000, km=0.0, v=20, ga=None):
+    page.evaluate(f"(o) => window.__data(({_RUN})(o))", {"n": n, "cd": cd, "km": km, "v": v, "ga": ga})
     page.wait_for_timeout(80)
 
 
@@ -73,8 +75,27 @@ def test_the_pages_switch_in_place_and_a_push_patches_the_same_nodes(cyc, phone_
         n.svg === window.__svg, n.dot]; }""")
     assert after[:3] == [True, True, True] and after[3] != before[2], (before, after)
 
+    # At «near» he rides 150 m: the map takes a new view, and a tile it still shows is the same node (none reloads)
+    _tap(page, ".cy-pill", "Near")
+    _push(page, 900, km=0.02)
+    page.evaluate("() => { window.__near = new Map([...document.querySelectorAll('#host .cy-livemap .cy-tile')].map((t) => [t.src, t])); }")
+    _push(page, 900, km=0.17)
+    kept = page.evaluate("""() => { const now = [...document.querySelectorAll('#host .cy-livemap .cy-tile')];
+      const both = now.filter((t) => window.__near.has(t.src));
+      return { both: both.length, same: both.every((t) => window.__near.get(t.src) === t),
+        moved: now.length !== window.__near.size || now.some((t) => !window.__near.has(t.src)) }; }""")
+    assert kept["both"] > 0 and kept["same"] and kept["moved"], kept
+
     _tap(page, ".cy-page", "Ghost")
     assert page.evaluate("() => document.querySelector('#host .cy-lghost').hidden === false && document.querySelector('#host .cy-lmap').hidden")
+    _push(page, 900, ga=300)                                 # in a segment: the bar, his mark and the rival's dot
+    page.evaluate("""() => { const b = document.querySelector('#host .cy-gbar'); window.__g = [b, b.querySelector('.cy-gbar-me'),
+      b.querySelector('.cy-gdot')]; window.__gl = window.__g[1].style.left; }""")
+    _push(page, 900, ga=600)
+    ghost = page.evaluate("""() => { const b = document.querySelector('#host .cy-gbar');
+      return [b === window.__g[0], b.querySelector('.cy-gbar-me') === window.__g[1], b.querySelector('.cy-gdot') === window.__g[2],
+        !!window.__g[2], window.__g[1].style.left !== window.__gl]; }""")
+    assert ghost == [True, True, True, True, True], ghost
     _tap(page, ".cy-topbar .cy-link")                        # back skips the pages: they are not places he came from
     assert _seen(page)["screen"] == "menu"
     assert not page._errors, page._errors

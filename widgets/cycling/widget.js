@@ -13,7 +13,7 @@ import { renderPicker, renderEditor, renderRanking, renderSegment } from "./js/s
 import { renderBikes } from "./js/bikes.js";
 import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
-import { frame, show, legacy } from "./js/kit.js";
+import { frame, show, legacy, tabs } from "./js/kit.js";
 import { HISTORY } from "./js/history.js";
 import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/nav.js";
 
@@ -120,26 +120,10 @@ function pill(fr, on) {
 }
 
 function strip(fr, recording) {
-  const s = fr.strip;
-  if (!s._tabs) {
-    s._tabs = TABS.map((t) => {
-      const label = tt(t.key, null, t.fb);
-      const b = btn("cy-tab" + (t.gear ? " cy-tab-gear" : ""), null, () => N.nav.go(t.view, { fromStrip: true }), label);
-      b.setAttribute("role", "tab");
-      b.appendChild(txt("span", "cy-tab-ico", t.gear ? "⚙" : ""));
-      b.appendChild(txt("span", "cy-tab-lbl", label));
-      s.appendChild(b);
-      return [t, b];
-    });
-  }
   const tab = (ADDRESSES[NAV.at.view] || {}).tab;
-  for (const [t, b] of s._tabs) {
-    b.className = "cy-tab" + (t.gear ? " cy-tab-gear" : "") + (t.view === tab ? " is-on" : "");
-    b.setAttribute("aria-selected", t.view === tab ? "true" : "false");
-    const label = tt(t.key, null, t.fb);                       // the words follow a language switch
-    b.lastChild.textContent = label; b.title = label; b.setAttribute("aria-label", label);
-  }
-  s.hidden = !!recording;
+  tabs(fr.strip, TABS.map((t) => ({ id: t.view, base: "cy-tab", flag: t.gear ? "cy-tab-gear" : "", ico: t.gear ? "⚙" : "",
+    label: tt(t.key, null, t.fb) })), tab, (view) => N.nav.go(view, { fromStrip: true }));
+  fr.strip.hidden = !!recording;
 }
 
 export function render(el, data, ctx) {
