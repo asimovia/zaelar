@@ -9,6 +9,7 @@ import { RIDE_CSS } from "./styles_ride.js";
 import { PAGES_CSS } from "./styles_pages.js";
 import { HOME_CSS } from "./styles_home.js";
 import { RIDES_CSS } from "./styles_rides.js";
+import { RIDE_PAGE_CSS } from "./styles_ride_page.js";
 
 const BASE_CSS = `
   .hb-cycling{--cy-ink:var(--hb-ink,#F2F4F7);--cy-muted:var(--hb-muted,#A7B0BE);--cy-bg:var(--hb-bg,#1F242B);--cy-card:var(--hb-bg-soft,#272D35);
@@ -100,6 +101,6 @@ const BASE_CSS = `
 
 export function injectStyles() {
   if (document.getElementById("hb-cycling-css")) return;
-  const s = document.createElement("style"); s.id = "hb-cycling-css"; s.textContent = BASE_CSS + HOME_CSS + RIDES_CSS + RIDE_CSS + PAGES_CSS;
+  const s = document.createElement("style"); s.id = "hb-cycling-css"; s.textContent = BASE_CSS + HOME_CSS + RIDES_CSS + RIDE_CSS + PAGES_CSS + RIDE_PAGE_CSS;
   document.head.appendChild(s);
 }

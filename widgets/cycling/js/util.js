@@ -139,21 +139,3 @@ export function light(level) {
   const shape = { green: "●", yellow: "▲", red: "■", gray: "○" }[level] || "○";
   return txt("span", "cy-light cy-light-" + (level || "gray"), shape);
 }
-
-// A small line chart (heart rate, elevation) as an SVG: [[x, y], …].
-export function sparkline(points, cls) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("class", "cy-spark " + (cls || ""));
-  svg.setAttribute("viewBox", "0 0 100 30");
-  svg.setAttribute("preserveAspectRatio", "none");
-  if (!points || points.length < 2) return svg;
-  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const sx = (x) => ((x - x0) / Math.max(1e-9, x1 - x0)) * 100, sy = (y) => 28 - ((y - y0) / Math.max(1e-9, y1 - y0)) * 26;
-  const pl = document.createElementNS(NS, "polyline");
-  pl.setAttribute("points", points.map((p) => sx(p[0]).toFixed(2) + "," + sy(p[1]).toFixed(2)).join(" "));
-  pl.setAttribute("vector-effect", "non-scaling-stroke");
-  svg.appendChild(pl);
-  return svg;
-}

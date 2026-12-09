@@ -87,7 +87,10 @@ export const RIDE_CSS = `
   .hb-cycling .cy-toggle{display:flex;align-items:center;gap:var(--cy-2);font-size:.875rem;color:var(--cy-ink)}
   .hb-cycling .cy-toggle input{width:18px;height:18px;accent-color:var(--cy-accent)}
 
-  .hb-cycling .cy-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr .7fr 1fr;gap:var(--cy-2);margin-top:auto;z-index:3}
+  .hb-cycling .cy-actions{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--cy-2);margin-top:auto;z-index:3}
+  .hb-cycling .cy-actions .cy-end{grid-column:1/-1}
+  .hb-cycling .cy-actions .cy-xl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @container hbcyc (width >= 481px){ .hb-cycling .cy-actions{grid-template-columns:1fr .7fr 1fr} .hb-cycling .cy-actions .cy-end{grid-column:auto} }
   .hb-cycling .cy-xl{width:100%;padding:0 var(--cy-3);border-radius:var(--cy-r);font-weight:800;font-size:1.25rem;letter-spacing:.4px;border:1px solid transparent;
     text-align:center;height:64px;cursor:pointer;color:var(--cy-dark);transition:transform var(--cy-t),filter var(--cy-t)}
   .hb-cycling .cy-xl:hover{filter:brightness(1.08)} .hb-cycling .cy-xl:active{transform:scale(.98)}

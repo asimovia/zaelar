@@ -36,8 +36,6 @@ log = logging.getLogger("widgets.cycling")
 RIDES_IN_VIEW = 20      # the newest rides pushed with every state (each 5-s batch of a recording); the list pages the
                         # rest through `rides_page` (rides.py)
 LIVE_ROUTE_POINTS = 400
-DETAIL_ROUTE_POINTS = 800
-PROFILE_POINTS = 240
 
 
 def views() -> list[str]:
@@ -237,29 +235,9 @@ def view_data(q: str = "") -> dict:
 
 
 def ride_detail(db: dict, s: dict) -> dict:
-    """Everything the ride's page shows: route, figures, analysis, splits, heart rate and climb profiles, the
-    segments it crossed, the gaps in its GPS."""
-    tps = T.load(s["id"])
-    geo = [p for p in tps if p.get("lat") is not None]
-    t0 = E.ts_ms(geo[0]["ts"]) if geo else 0
-    hr = [[E.jround((E.ts_ms(p["ts"]) - t0) / 1000), p["heart_rate"]] for p in geo if p.get("heart_rate")]
-    elev, acc = [], 0.0
-    for i, p in enumerate(geo):
-        if i:
-            acc += E.haversine_km(geo[i - 1]["lat"], geo[i - 1]["lng"], p["lat"], p["lng"])
-        if p.get("altitude_m") is not None:
-            elev.append([E.jround(acc, 3), E.jround(p["altitude_m"], 1)])
-    gaps = E.find_gaps(tps)
-    return {
-        "ride": ride_summary(s),
-        "route": E.thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], DETAIL_ROUTE_POINTS),
-        "hr": E.thin(hr, PROFILE_POINTS), "elevation": E.thin(elev, PROFILE_POINTS),
-        "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
-        "attempts": SG.list_session_attempts(db, s["id"]),
-        "gaps": [{"gap_sec": g["gap_sec"], "idx": g["idx"]} for g in gaps],
-        "reconstructed_count": sum(1 for p in tps if p.get("source") == "reconstructed"),
-        "trackpoint_count": len(tps),
-    }
+    """Everything the ride's page shows (`ride_page.detail`), with the ride's own row."""
+    from . import ride_page
+    return {"ride": ride_summary(s), **ride_page.detail(db, s, (db.get("zone") or {}).get("age"))}
 
 
 def segment_detail(db: dict, seg: dict) -> dict:
