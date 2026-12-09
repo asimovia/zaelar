@@ -172,3 +172,39 @@ def test_a_booted_engine_in_a_fresh_workspace_creates_no_meshkore_folder(tmp_pat
     assert not list(tmp_path.rglob(".meshkore")), "the engine made a `.meshkore/` in its workspace or log folder"
     after = {p for p in ENGINE.rglob(".meshkore") if ".venv" not in p.parts and "node_modules" not in p.parts}
     assert after <= before, f"the engine made a `.meshkore/` in the code tree: {sorted(after - before)}"
+
+
+def test_the_diary_of_a_volume_is_rotated_where_it_lives_not_in_the_log_folder(tmp_path, monkeypatch):
+    """homeostasis rotated `meshkore.jsonl` in the log folder while the diary moved to the workspace's `logs/`: in a
+    container (workspace ≠ repo) the diary on the volume would have grown without bound."""
+    from nucleo.pulse import homeostasis
+
+    ws, logs = tmp_path / "ws", tmp_path / "logs"
+    (ws / "logs").mkdir(parents=True)
+    logs.mkdir()
+    monkeypatch.setenv("ZAELAR_WORKSPACE", str(ws))
+    monkeypatch.setenv("ZAELAR_LOG_DIR", str(logs))
+    legacy_adoption._done.clear()
+    assert homeostasis._dir_of("meshkore.jsonl") == str(ws / "logs")
+    assert homeostasis._dir_of("timeline-latest.jsonl") == str(logs)
+
+
+def test_the_small_state_is_adopted_into_the_folder_it_is_read_from(legacy_install, tmp_path, monkeypatch):
+    old = legacy_install / ".meshkore" / "logs"
+    old.mkdir(parents=True)
+    (old / "desktop-epoch").write_text("1789")
+    (old / "meshkore.jsonl").write_text("{}\n")
+    logs = tmp_path / "logs"
+    monkeypatch.setenv("ZAELAR_LOG_DIR", str(logs))
+    workspace.adopt_legacy()
+    assert (logs / "desktop-epoch").read_text() == "1789"
+    assert (legacy_install / "logs" / "meshkore.jsonl").exists() and not (logs / "meshkore.jsonl").exists()
+
+
+def test_a_volume_without_hard_links_still_adopts_by_atomic_rename(legacy_install, monkeypatch):
+    def no_links(*a, **k):
+        raise OSError(1, "Operation not permitted")
+
+    monkeypatch.setattr(legacy_adoption.os, "link", no_links)
+    assert "credentials/zaelar.env" in workspace.adopt_legacy()
+    assert (legacy_install / "credentials" / "zaelar.env").read_text() == "K=1\n"

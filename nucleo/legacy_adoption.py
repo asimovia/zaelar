@@ -30,7 +30,8 @@ except ImportError:      # pragma: no cover — Windows: the thread lock alone (
 
 CREDENTIALS = ("zaelar.env", "*_oauth.json", "spotify.json", "*.pem", "jev.md",
                "google-connector-client_secret_*.json", "a2a")
-LOGS = ("meshkore.jsonl", "system-report.json", "desktop-epoch")     # small state; the session logs are not carried over
+JOURNALS = ("meshkore.jsonl",)                          # the cluster diary: it must survive a restart (`<root>/logs`)
+STATE = ("system-report.json", "desktop-epoch")        # small state read from the engine's log folder (`logs_dir()`)
 
 _done: set[str] = set()
 _lock = threading.Lock()
@@ -52,8 +53,18 @@ def _place(src: Path, dest: Path) -> bool:
                     return False
                 os.rename(tmp, dest)           # a directory cannot be hard-linked; the race window is this one call
             else:
-                os.link(tmp, dest)             # fails when the target appeared meanwhile: it is kept, ours dropped
+                try:
+                    os.link(tmp, dest)         # fails when the target appeared meanwhile: it is kept, ours dropped
+                except FileExistsError:
+                    logger.debug(f"legacy adoption: {dest} appeared first and is kept")
+                    return False
+                except OSError as e:           # a volume without hard links: an atomic rename, unless it appeared
+                    logger.debug(f"legacy adoption: no hard link here ({e}); renaming")
+                    if dest.exists():
+                        return False
+                    os.rename(tmp, dest)
         except FileExistsError:
+            logger.debug(f"legacy adoption: {dest} appeared first and is kept")
             return False
         return True
     finally:
@@ -73,8 +84,9 @@ def _copy(old_dir: Path, new_dir: Path, patterns: tuple[str, ...], copied: list[
                 copied.append(f"{new_dir.name}/{entry.name}" + ("/" if entry.is_dir() else ""))
 
 
-def adopt(root: Path) -> list[str]:
-    """Copy `<root>/.meshkore/{credentials,logs}` runtime files to `<root>/{credentials,logs}`. Returns what it copied
+def adopt(root: Path, state_dir: Path | None = None) -> list[str]:
+    """Copy `<root>/.meshkore/{credentials,logs}` runtime files to `<root>/{credentials,logs}` (`state_dir`, the folder
+    the engine READS its small state from, takes `STATE`; default `<root>/logs`). Returns what it copied
     (empty when there was nothing, or on every call after the first that completed). Never raises."""
     key = str(root)
     if key in _done:
@@ -94,10 +106,12 @@ def adopt(root: Path) -> list[str]:
                     root.mkdir(parents=True, exist_ok=True)
                     lock_fh = open(root / ".adopting.lock", "a")   # noqa: SIM115 — held for the copy
                     fcntl.flock(lock_fh, fcntl.LOCK_EX)
-                except OSError:
+                except OSError as e:
+                    logger.debug(f"legacy adoption: no file lock ({e}); the thread lock alone")
                     lock_fh = None
             _copy(old / "credentials", root / "credentials", CREDENTIALS, copied)
-            _copy(old / "logs", root / "logs", LOGS, copied)
+            _copy(old / "logs", root / "logs", JOURNALS, copied)
+            _copy(old / "logs", state_dir or root / "logs", STATE, copied)
             _done.add(key)
         except Exception as e:      # noqa: BLE001 — booting beats migrating; the old copy is still where it was
             logger.warning(f"legacy adoption: {type(e).__name__}: {e} — it will be tried again at the next resolve")

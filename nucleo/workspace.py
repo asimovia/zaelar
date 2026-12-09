@@ -96,7 +96,7 @@ def adopt_legacy() -> list[str]:
     install predates this layout). Cheap after the first call per root, and NEVER raises."""
     try:
         from nucleo import legacy_adoption
-        return legacy_adoption.adopt(root())
+        return legacy_adoption.adopt(root(), logs_dir())
     except Exception as e:      # noqa: BLE001 — booting beats migrating; the old copy is still where it was
         from loguru import logger
         logger.warning(f"workspace: legacy adoption unavailable ({type(e).__name__}: {e})")
