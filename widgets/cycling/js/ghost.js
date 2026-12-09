@@ -38,31 +38,10 @@ export function staff(rivals) {
   });
 }
 
-export const beyondAhead = (r) => r.filter((c) => c.deltaSec > STAFF_WINDOW_S).length;
-export const beyondBehind = (r) => r.filter((c) => c.deltaSec < -STAFF_WINDOW_S).length;
-export const rank = (r) => r.filter((c) => c.deltaSec > 0).length + 1;
-export function nextAhead(r) { const a = r.filter((c) => c.deltaSec > 0).sort((x, y) => x.deltaSec - y.deltaSec); return a[0] || null; }
-export function nextBehind(r) { const b = r.filter((c) => c.deltaSec < 0).sort((x, y) => y.deltaSec - x.deltaSec); return b[0] || null; }
 
 export function progressPct(a) {
   if (!a || !a.distance_m) return 0;
   return Math.min(100, Math.max(0, (distInSeg(a) / a.distance_m) * 100));
 }
 
-export function secToFinish(a, speedKmh) {    // the remaining distance at the current speed; stopped: no estimate
-  if (!a || !a.distance_m) return null;
-  const remain = a.distance_m - distInSeg(a);
-  if (remain <= 0) return 0;
-  if (!speedKmh || speedKmh < 1) return null;
-  return remain / (speedKmh / 3.6);
-}
-export function nearFinish(a, speedKmh) { const s = secToFinish(a, speedKmh); return s != null && s >= 0 && s <= 30; }
-
 export function fmtDist(m) { m = m || 0; return m >= 1000 ? (m / 1000).toFixed(2) + " km" : Math.round(m) + " m"; }
-
-// The HR bar: where the heart rate sits against the zone, −2…+2 (0 the middle, ±1 the edges).
-export function zonePosition(bpm, lo, hi) {
-  if (!bpm || !lo || !hi) return 0;
-  const half = (hi - lo) / 2;
-  return Math.max(-2, Math.min(2, half ? (bpm - (lo + hi) / 2) / half : 0));
-}

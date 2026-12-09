@@ -82,8 +82,9 @@ def _save(db: dict) -> None:
 
 def zones(db: dict) -> dict:
     z = db.get("zone") or {}
-    d = E.default_hr_zones(z.get("age"))
-    return {"min": z.get("min") or d["z2"]["min"], "max": z.get("max") or d["z2"]["max"], "age": z.get("age"),
+    from .ride_page import age
+    d = E.default_hr_zones(age(db))
+    return {"min": z.get("min") or d["z2"]["min"], "max": z.get("max") or d["z2"]["max"], "age": age(db),
             "defaults": d}
 
 
@@ -234,156 +235,14 @@ def view_data(q: str = "") -> dict:
 def ride_detail(db: dict, s: dict) -> dict:
     """Everything the ride's page shows (`ride_page.detail`), with the ride's own row."""
     from . import ride_page
-    return {"ride": ride_summary(s), **ride_page.detail(db, s, (db.get("zone") or {}).get("age"))}
+    return {"ride": ride_summary(s), **ride_page.detail(db, s, ride_page.age(db))}
 
 
-def _bikes_line(db: dict) -> str:
-    b, bikes = BK.in_use(db), db.get("bikes") or []
-    if not bikes:
-        return "; no bikes yet"
-    names = ", ".join(f"{x.get('name')} ({x.get('kind')})" for x in bikes)
-    return (f"; bikes: {names}; riding: {b.get('name') if b else 'none chosen'}; compares only with the same kind: "
-            f"{'yes' if BK.pref(db)['same_kind'] else 'no'}")
-
-
-def read_query(question: str) -> str:
-    """The Stats screen's totals first, then the saved rides and the segments as records (`widgets/read.py`'s seam): the
-    totals answer «how much», the rows only name a thing (`stats.said`), so no total is a sum of rows; a ride's id, its
-    riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it can be
-    cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
-    rows whatever is asked: the row is chosen by the model, never by matching words here."""
-    try:
-        db = _load()
-        saved = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
-                 if s.get("status") == "done"]
-        every = SP.ordered(db)
-        done, segs = saved[:RIDES_IN_VIEW], every[:SEGMENTS_IN_READ]
-    except Exception as e:  # noqa: BLE001 — a broken read answers nothing, said
-        log.warning(f"cycling: read_query failed: {e}")
-        return ""
-    from .ride_edit import SAY, hms
-    from .ride_page import restorable
-    def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
-        return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
-    return "\n".join([ST.said(db), f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
-                      f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
-                     + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
-                     + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
-                     + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
-                     + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
-                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs])
-
-
-def confirm_values(action: str, payload: dict) -> dict:
-    """The blanks of this widget's own questions (`confirm_gate.facts`): what a trim keeps and the ride's length."""
-    if action != "trim_ride":
-        return {}
-    from . import ride_edit as RE
-    p = payload or {}
-    try:
-        s = resolve_ride(_load(), p.get("ride"))
-        return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
-    except (TypeError, ValueError, NM.Ambiguous) as e:   # not seconds, or not one ride: the act refuses it itself
-        log.info(f"cycling: confirm_values: {e}")
-        return {}
-
-
-def prompt_digest() -> str:
-    """With the card open: the ride in progress (or the last one), so «how fast am I going?» needs no round trip."""
-    try:
-        db = _load()
-        cur = db.get("current")
-        if db.get("status") == "running" and cur:
-            v = _live(db, cur, time.time() * 1000)
-            bits = [f"ride running for {v['elapsed_s'] // 60} min" + (" (auto-paused: standing still)" if v["auto_paused"]
-                                                                   else " (paused)" if v["paused"] else "")
-                    + (f", lap {v['lap']['n']}" if v["lap"] else ""),
-                    f"{v['distance_km']:.2f} km", (f"{v['speed_kmh']} km/h now" if (v["fix_age_s"] or 0) <= R.FIX_STALE_S
-                                                   else f"speed not available (no GPS fix for {v['fix_age_s']} s)")]
-            if v["avg_speed_kmh"] is not None:
-                bits.append(f"avg {v['avg_speed_kmh']} km/h")
-            if v["heart_rate"] is not None:
-                bits.append(f"heart rate {v['heart_rate']} bpm (zone {v['zone']['min']}-{v['zone']['max']}: "
-                            f"{v['zone_status']})")
-            elif v["has_heart_rate"]:
-                bits.append("heart rate: strap not sending right now")
-            else:
-                bits.append("no heart-rate strap")
-            a = v["ghost"]["active"]
-            if a:
-                el = (time.time() * 1000 - a["entered_ms"]) / 1000
-                pr = f", PR {a['pr_time_sec']} s" if a.get("pr_time_sec") else ""
-                bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
-            elif v["ghost"]["approach"]:
-                bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "."
-        done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
-                if s.get("status") == "done"]
-        line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
-        if done:
-            s = done[0]
-            from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
-            line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
-                     f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
-        return line + _bikes_line(db) + "."
-    except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
-        log.warning(f"cycling: prompt_digest failed: {e}")
-        return ""
-
-
-from .actions import (  # noqa: E402 — the handlers read this module through an alias
-    a_start as _a_start, a_lap as _a_lap, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
-    a_claim as _a_claim, a_samples as _a_samples, a_set_zone as _a_set_zone, a_show as _a_show,
-    a_ride_detail as _a_ride_detail, a_segment_detail as _a_segment_detail, a_rename_ride as _a_rename_ride,
-    a_delete_ride as _a_delete_ride, a_trim_ride as _a_trim_ride, a_restore_ride as _a_restore_ride, a_ride_gpx as _a_ride_gpx,
-)
-from .segment_actions import (  # noqa: E402
-    a_create_segment as _a_create_segment, a_redo_segment as _a_redo_segment, a_rename_segment as _a_rename_segment,
-    a_delete_segment as _a_delete_segment, a_recalc_segment as _a_recalc_segment, a_ghost_select as _a_ghost_select,
-    a_readiness as _a_readiness, a_reconstruct_gaps as _a_reconstruct_gaps, a_enrich as _a_enrich,
-)
-from .bikes import (  # noqa: E402
-    a_add_bike as _a_add_bike, a_edit_bike as _a_edit_bike, a_delete_bike as _a_delete_bike,
-    a_set_bike as _a_set_bike, a_set_compare as _a_set_compare,
-)
-
-ACTIONS = {
-    "start": _a_start,
-    "pause": _a_pause,
-    "resume": _a_resume,
-    "lap": _a_lap,
-    "stop": _a_stop,
-    "discard": _a_discard,
-    "claim": _a_claim,
-    "samples": _a_samples,
-    "set_zone": _a_set_zone,
-    "show": _a_show,
-    "ride_detail": _a_ride_detail,
-    "rides_page": RD.a_rides_page,
-    "segments_page": SP.a_segments_page,
-    "segment_track": SP.a_segment_track,
-    "stats": ST.a_stats,
-    "segment_detail": _a_segment_detail,
-    "rename_ride": _a_rename_ride,
-    "delete_ride": _a_delete_ride,
-    "trim_ride": _a_trim_ride,
-    "restore_ride": _a_restore_ride,
-    "ride_gpx": _a_ride_gpx,
-    "create_segment": _a_create_segment,
-    "redo_segment": _a_redo_segment,
-    "rename_segment": _a_rename_segment,
-    "delete_segment": _a_delete_segment,
-    "recalc_segment": _a_recalc_segment,
-    "ghost_select": _a_ghost_select,
-    "readiness": _a_readiness,
-    "reconstruct_gaps": _a_reconstruct_gaps,
-    "enrich": _a_enrich,
-    "add_bike": _a_add_bike,
-    "edit_bike": _a_edit_bike,
-    "delete_bike": _a_delete_bike,
-    "set_bike": _a_set_bike,
-    "set_compare": _a_set_compare,
-}
+from .told import confirm_values, prompt_digest, read_query  # noqa: E402,F401 — the host reads them here
+# Every act, read off its handler's own name (`a_<act>`) in the modules that hold them: one name, no second table.
+# Imported LAST: the handlers read this module back through an alias.
+from . import actions as _AC, segment_actions as _SA  # noqa: E402
+ACTIONS = {n[2:]: getattr(m, n) for m in (_AC, _SA, BK, RD, SP, ST) for n in vars(m) if n.startswith("a_")}
 
 
 def apply_action(action: str, payload: dict) -> dict:

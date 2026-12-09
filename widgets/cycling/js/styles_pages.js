@@ -8,14 +8,13 @@ export const PAGES_CSS = `
   .hb-cycling .cy-mapbox{position:relative;width:100%;height:280px;overflow:hidden;border-radius:var(--cy-r);border:1px solid var(--cy-line);
     background:var(--cy-card);touch-action:none;cursor:grab}
   .hb-cycling .cy-mapcard .cy-mapbox{border:0;border-radius:0}
-  .hb-cycling .cy-mapbox-seg{height:300px} .hb-cycling .cy-mapbox-ghost{height:240px}
+  .hb-cycling .cy-mapbox-seg{height:300px}
   .hb-cycling .cy-tile{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
   .hb-cycling .cy-ovl{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
   .hb-cycling .cy-line{fill:none;stroke-linejoin:round;stroke-linecap:round}
   .hb-cycling .cy-route{stroke:var(--hb-c-orange,#FF8C42);stroke-width:4}
   .hb-cycling .cy-highlight{stroke:var(--hb-c-amber,#FFC53D);stroke-width:7}
-  .hb-cycling .cy-seg{stroke:var(--hb-c-blue,#5B9BFF);stroke-width:5} .hb-cycling .cy-seg-in{stroke:var(--hb-c-orange,#FF8C42);stroke-width:5}
-  .hb-cycling .cy-nearby{stroke:var(--hb-c-grey,#8B98AC);stroke-width:3;stroke-dasharray:4 3;opacity:.6}
+  .hb-cycling .cy-seg{stroke:var(--hb-c-blue,#5B9BFF);stroke-width:5}
   .hb-cycling .cy-dot{stroke:#fff;stroke-width:2.5}
   .hb-cycling .cy-me{fill:var(--hb-c-orange,#FF8C42)} .hb-cycling .cy-start{fill:var(--hb-c-green,#3DDC97)} .hb-cycling .cy-fin{fill:var(--hb-c-red,#FF6259)}
   .hb-cycling .cy-rv-ahead{fill:var(--hb-c-amber,#FFC53D)} .hb-cycling .cy-rv-behind{fill:var(--hb-c-green,#3DDC97)}
@@ -28,11 +27,9 @@ export const PAGES_CSS = `
   .hb-cycling .cy-stat{min-width:0}
   .hb-cycling .cy-stat-val{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.1;margin-top:2px;white-space:nowrap}
   .hb-cycling .cy-stat.is-accent .cy-stat-val{color:var(--cy-accent)}
-  .hb-cycling .cy-splits{display:flex;flex-direction:column;gap:var(--cy-2)}
   .hb-cycling .cy-split{display:grid;grid-template-columns:50px 70px minmax(0,1fr) auto auto;gap:var(--cy-2);align-items:center;padding:var(--cy-2) var(--cy-3);
     background:var(--cy-card2);border:1px solid var(--cy-line2);border-radius:var(--cy-rs);font-size:var(--fs-caption,.8125rem);font-variant-numeric:tabular-nums}
   .hb-cycling .cy-split-n{font-weight:700;color:var(--cy-muted);font-size:.75rem} .hb-cycling .cy-split-t{font-weight:800} .hb-cycling .cy-split-s{font-weight:600}
-  .hb-cycling .cy-rsegs{display:flex;flex-direction:column;gap:var(--cy-2)}
   .hb-cycling .cy-rseg{display:block;width:100%;padding:var(--cy-2) var(--cy-3);background:var(--cy-card2);border:1px solid var(--cy-line2);border-radius:var(--cy-rm)}
   .hb-cycling .cy-rseg:hover{background:var(--cy-hover)}
   .hb-cycling .cy-rseg .cy-row-top{font-size:.875rem;align-items:center}
@@ -44,15 +41,7 @@ export const PAGES_CSS = `
   .hb-cycling .cy-hero-n{font-size:2.5rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1.5px;line-height:1}
   .hb-cycling .cy-hero-n.is-accent{color:var(--cy-accent)}
   .hb-cycling .cy-hero-l{font-size:.75rem;color:var(--cy-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-top:var(--cy-1)}
-  .hb-cycling .cy-segcols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--cy-2) var(--cy-5)}
-  .hb-cycling .cy-best{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--cy-2)}
-  .hb-cycling .cy-board{display:grid;grid-template-columns:28px auto minmax(0,1fr);align-items:center;gap:var(--cy-2);background:var(--cy-card);
-    border:1px solid var(--cy-line);border-left:3px solid var(--cy-k,var(--cy-line));border-radius:var(--cy-rm);padding:var(--cy-2) var(--cy-3)}
-  .hb-cycling .cy-board.is-gold{border-color:color-mix(in srgb,var(--cy-gold) 55%,transparent);border-left-color:var(--cy-k,var(--cy-gold));
-    background:linear-gradient(135deg,color-mix(in srgb,var(--cy-gold) 12%,transparent),transparent),var(--cy-card)}
   .hb-cycling .cy-rank-n{font-weight:900;font-size:1.125rem;color:var(--cy-muted);text-align:center}
-  .hb-cycling .cy-board.is-gold .cy-rank-n{color:var(--cy-gold)}
-  .hb-cycling .cy-rank-t{font-size:1.375rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
   .hb-cycling .cy-att{display:block;width:100%;background:var(--cy-card);border:1px solid var(--cy-line);border-left:3px solid var(--cy-k,var(--cy-line));
     border-radius:var(--cy-rm);padding:var(--cy-2) var(--cy-3)}
   .hb-cycling .cy-att:hover{background:var(--cy-hover)}
@@ -112,7 +101,6 @@ export const PAGES_CSS = `
   }
   @container hbcyc (width >= 720px){
     .hb-cycling .cy-hero{grid-template-columns:repeat(4,minmax(0,1fr))}
-    .hb-cycling .cy-segcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
   }
   @container hbcyc (width >= 761px){
     .hb-cycling .cy-status{display:block}

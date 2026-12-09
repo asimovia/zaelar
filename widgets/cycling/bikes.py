@@ -16,12 +16,14 @@ from . import segments as SG
 
 KINDS = ("pedal", "electric")
 NAME_MAX = 40
+#: His ride options: each a key of `set_option` with its default, kept in the one prefs block (`bike_pref`).
+OPTIONS = {"same_kind": True, "auto_pause": False, "ghost_auto": False}
 
 
 def pref(db: dict) -> dict:
     p = db.setdefault("bike_pref", {})
-    p.setdefault("current", None)
-    p.setdefault("same_kind", True)
+    for k, v in {"current": None, **OPTIONS}.items():
+        p.setdefault(k, v)
     return p
 
 
@@ -116,6 +118,7 @@ def summary(db: dict) -> dict:
     b = in_use(db)
     return {"bikes": [{**x, "rides": count.get(x.get("id"), 0)} for x in db.get("bikes") or []],
             "bike": dict(b) if b else None, "same_kind": bool(pref(db)["same_kind"]),
+            "options": {k: bool(pref(db)[k]) for k in OPTIONS},
             "unassigned_rides": count.get(None, 0)}
 
 
@@ -228,12 +231,16 @@ def a_set_bike(action: str, p: dict) -> dict:
     return {"ok": True, "bike": b, "ride": p.get("ride") or None}
 
 
-def a_set_compare(action: str, p: dict) -> dict:
+def a_set_option(action: str, p: dict) -> dict:
+    """ONE act for every ride option (`OPTIONS`): his hand and his voice send the same `{key, value}`."""
+    key, v = str(p.get("key") or ""), p.get("value")
+    if key not in OPTIONS:
+        return {"ok": False, "error": "unknown_option", "options": list(OPTIONS)}
+    on = v if isinstance(v, bool) else {"true": True, "false": False}.get(str(v).strip().lower())
+    if on is None:                                   # a half-filled call switches nothing on
+        return {"ok": False, "error": "value_missing", "key": key, "value": "true (on) or false (off)"}
     _d = _data()
     db = _d._load()
-    v = p.get("same_kind")
-    pref(db)["same_kind"] = not (v in (False, "false", 0, "0", "off"))
+    pref(db)[key] = on
     _d._save(db)
-    return {"ok": True, "same_kind": pref(db)["same_kind"]}
-
-
+    return {"ok": True, "key": key, "value": pref(db)[key]}

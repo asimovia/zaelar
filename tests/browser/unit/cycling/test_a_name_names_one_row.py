@@ -92,3 +92,25 @@ def test_one_name_one_row_where_the_name_is_the_only_handle(named, act, payload,
     assert (r["ok"], r["error"], r[holder[0]]) == (False, "name_taken", holder[1]) and r["note"]
     after = named._load()
     assert (after["bikes"], after["segments"]) == (before["bikes"], before["segments"])
+
+
+# ── ONE refusal for a row that is not there (P7, `names.on_row`) ───────────────────────────────────────────────────
+# Every act on one saved ride or segment finds it through the same door: a name or id that names nothing is refused
+# the same way by all of them and the store does not move; the act itself only ever sees a row.
+_ON_ROW = [
+    ("ride_detail", "ride"), ("rename_ride", "ride"), ("delete_ride", "ride"), ("trim_ride", "ride"),
+    ("restore_ride", "ride"), ("ride_gpx", "ride"), ("reconstruct_gaps", "ride"), ("segment_detail", "segment"),
+    ("rename_segment", "segment"), ("delete_segment", "segment"), ("recalc_segment", "segment"), ("redo_segment", "segment")]
+
+
+@pytest.mark.parametrize("act, kind", _ON_ROW)
+def test_a_row_that_is_not_there_is_refused_once_for_every_act(named, act, kind):
+    before = named._load()
+    assert named.apply_action(act, {kind: "Nowhere at all", "name": "x"}) == {"ok": False, "error": kind + "_not_found"}
+    assert named._load() == before
+    assert hasattr(named.ACTIONS[act], "__wrapped__")              # it goes through the one door, not a copy of it
+
+
+def test_the_act_is_handed_the_row_it_named(named):
+    assert named.apply_action("rename_ride", {"ride": "Evening", "name": "Night"})["ride"] == 3
+    assert NM.on_row("ride")(lambda db, row, p: {"ok": True, "id": row["id"]})("x", {"ride": "Playera"}) == {"ok": True, "id": 4}

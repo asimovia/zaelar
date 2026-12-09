@@ -80,11 +80,8 @@ def a_create_segment(action: str, p: dict) -> dict:
     return {"ok": True, "segment": seg["id"], "name": name, "distance_m": seg["distance_m"], **got}
 
 
-def a_redo_segment(action: str, p: dict) -> dict:
-    db = _d._load()
-    seg = _d.resolve_segment(db, p.get("segment"))
-    if not seg:
-        return {"ok": False, "error": "segment_not_found"}
+@NM.on_row("segment")
+def a_redo_segment(db: dict, seg: dict, p: dict) -> dict:
     geo, err = _geometry(db, {**p, "ride": p.get("ride") or SG.drawn_on(db, seg)})
     if not geo:
         return err
@@ -102,11 +99,8 @@ def a_redo_segment(action: str, p: dict) -> dict:
             "ride": {"id": geo["ride"], "name": on.get("name"), "started_at": on.get("started_at")}, **got}
 
 
-def a_rename_segment(action: str, p: dict) -> dict:
-    db = _d._load()
-    seg = _d.resolve_segment(db, p.get("segment"))
-    if not seg:
-        return {"ok": False, "error": "segment_not_found"}
+@NM.on_row("segment")
+def a_rename_segment(db: dict, seg: dict, p: dict) -> dict:
     name = str(p.get("name") or "").strip()[:_NAME_MAX] or seg.get("name") or "Segment"
     if _taken(db, name, seg["id"]):
         return _taken(db, name, seg["id"])
@@ -115,11 +109,8 @@ def a_rename_segment(action: str, p: dict) -> dict:
     return {"ok": True, "segment": seg["id"], "name": seg["name"]}
 
 
-def a_delete_segment(action: str, p: dict) -> dict:
-    db = _d._load()
-    seg = _d.resolve_segment(db, p.get("segment"))
-    if not seg:
-        return {"ok": False, "error": "segment_not_found"}
+@NM.on_row("segment")
+def a_delete_segment(db: dict, seg: dict, p: dict) -> dict:
     db["segments"] = [s for s in db.get("segments") or [] if s.get("id") != seg["id"]]
     kept = [a for a in db.get("attempts") or [] if a.get("segment_id") != seg["id"]]
     times = len(db.get("attempts") or []) - len(kept)
@@ -137,11 +128,8 @@ def a_delete_segment(action: str, p: dict) -> dict:
     return {"ok": True, "deleted_segment": seg["id"], "name": seg.get("name") or "", "times_deleted": times}
 
 
-def a_recalc_segment(action: str, p: dict) -> dict:
-    db = _d._load()
-    seg = _d.resolve_segment(db, p.get("segment"))
-    if not seg:
-        return {"ok": False, "error": "segment_not_found"}
+@NM.on_row("segment")
+def a_recalc_segment(db: dict, seg: dict, p: dict) -> dict:
     res = SG.backfill_segment_attempts(db, seg["id"], T.load)
     _d._save(db)
     return {"ok": True, "segment": seg["id"], "passes": len(res["ranking"]), "pr_time_sec": res["segment"]["pr_time_sec"]}
@@ -173,13 +161,10 @@ def a_readiness(action: str, p: dict) -> dict:
     return {"ok": True, **r}
 
 
-def a_reconstruct_gaps(action: str, p: dict) -> dict:
+@NM.on_row("ride")
+def a_reconstruct_gaps(db: dict, s: dict, p: dict) -> dict:
     """Rebuild every GPS gap over 30 s of a saved ride along real roads; as many as fit this call, the rest on the
     next one (it says how many are left)."""
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
     t0 = time.time()
     gaps = E.find_gaps(T.load(s["id"]))
     filled, inserted, added_m, failures, virt_all = 0, 0, 0.0, 0, []

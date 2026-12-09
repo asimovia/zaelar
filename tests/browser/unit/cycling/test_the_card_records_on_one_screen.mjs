@@ -125,10 +125,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   const g = { active: { entered_ms: 0, distance_m: 600, dist_accum: 300 }, attempts: [{ id: 1, time_sec: 100, is_pr: 1 }, { id: 2, time_sec: 140 }] };
   const r = G.competitors(g, 60_000);
   assert.deepEqual(r.map((c) => c.deltaSec), [10, -10]);
-  assert.equal(G.rank(r), 2);
-  assert.equal(G.nextAhead(r).id, 1); assert.equal(G.nextBehind(r).id, 2);
   assert.equal(G.progressPct(g.active), 50);
-  assert.equal(G.secToFinish(g.active, 36), 30); assert.ok(G.nearFinish(g.active, 36));
   assert.equal(G.staff(r).length, 2); assert.equal(G.myY(r), 50);
 }
 // No coverage on the road: a batch the engine did not take is kept on this screen (and in storage, for a reload of

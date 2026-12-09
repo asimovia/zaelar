@@ -46,6 +46,10 @@ def _series(geo: list, at) -> list:
     return out
 
 
+def age(db: dict):          # his age, its one reader: every zone is his age's
+    return (db.get("zone") or {}).get("age")
+
+
 def zones_of(tps: list, age) -> list:
     """Seconds in each zone: a reading counts until the next one (at most GAP_S)."""
     z = E.default_hr_zones(age)

@@ -120,19 +120,27 @@ def test_show_opens_stats_on_a_period(rides):
     assert got["ok"] and got["period"] == "month" and got["start"].endswith("-01")
 
 
-def test_a_part_show_takes_is_one_a_screen_declares():
+def test_a_part_show_takes_is_one_its_screen_declares(rides):
     """`show`'s `part` is a value set (`types`): what the screens declare as their parts, and nothing else — a period
-    said another way («all_time») is refused naming the values, never opened as the screen's default in silence."""
+    said another way («all_time») is refused naming the values. And a part is one of ITS view's (`told.PARTS`, read
+    against each screen's JS): a part of another view is refused naming that view's parts, never its default in silence."""
     import json
     import re
     from pathlib import Path
     from widgets import field_types
+    from widgets.cycling.told import PARTS
     js = Path(__file__).resolve().parents[4] / "widgets" / "cycling" / "js"
-    declared = set()
-    for f, name in (("stats.js", "PERIODS"), ("segments_list.js", "PARTS"), ("segment_page.js", "PARTS"), ("ride_page.js", "PARTS")):
-        declared |= set(re.findall(r'"(\w+)"', re.search(name + r" = \[([^\]]*)\]", (js / f).read_text()).group(1)))
-    declared |= set(re.findall(r'^  \["(\w+)"', (js / "live.js").read_text(), re.M))
+    def listed(f, name):
+        return tuple(re.findall(r'"(\w+)"', re.search(name + r" = \[([^\]]*)\]", (js / f).read_text()).group(1)))
+    declared = {"stats": listed("stats.js", "PERIODS"), "segments": listed("segments_list.js", "PARTS"),
+                "segment": listed("segment_page.js", "PARTS"), "ride": listed("ride_page.js", "PARTS"),
+                "setup": listed("setup.js", "PARTS"), "recording": tuple(re.findall(r'^  \["(\w+)"', (js / "live.js").read_text(), re.M))}
+    assert {v: tuple(p) for v, p in PARTS.items()} == declared
     man = json.loads((js.parent / "manifest.json").read_text())
-    assert set(man["actions"]["show"]["types"]["part"]) == declared
+    assert set(man["actions"]["show"]["types"]["part"]) == {p for ps in declared.values() for p in ps}
     assert field_types.unknown_value("cycling", "show", {"view": "stats", "part": "all_time"})[0] == "part"
     assert field_types.unknown_value("cycling", "show", {"view": "stats", "part": "all"}) is None
+    r = rides.apply_action("show", {"view": "stats", "part": "ghost"})               # a part of another view
+    assert (r["ok"], r["error"], r["parts"]) == (False, "unknown_part", ["week", "month", "year", "all"])
+    assert rides.apply_action("show", {"view": "setup", "part": "zones"})["part"] == "zones"
+    assert not rides.apply_action("show", {"view": "menu", "part": "year"})["ok"]    # a screen with no parts

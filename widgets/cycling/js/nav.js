@@ -10,7 +10,7 @@ export const TABS = [
   { view: "history", key: "rides", fb: "Rides" },
   { view: "segments", key: "segments", fb: "Segments" },
   { view: "stats", key: "stats", fb: "Stats" },
-  { view: "bikes", key: "bikes", fb: "Bikes", gear: true },
+  { view: "setup", key: "setup", fb: "Setup", gear: true },
 ];
 
 export const ADDRESSES = {
@@ -21,7 +21,7 @@ export const ADDRESSES = {
   segments: { tab: "segments", parent: "menu" },
   segment: { tab: "segments", parent: "segments", needs: "segment" },
   stats: { tab: "stats", parent: "menu" },
-  bikes: { tab: "bikes", parent: "menu" },
+  setup: { tab: "setup", parent: "menu" },
   recording: { tab: null },              // the live ride is a mode: the strip hides
 };
 

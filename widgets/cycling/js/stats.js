@@ -7,7 +7,7 @@
 import { tt, txt, btn, fmtKm, date, topbar, stat } from "./util.js";
 import { tabs } from "./kit.js";
 import { bars, barLabels, zoneShare } from "./charts.js";
-import { kindLabel, kindMark } from "./bikes.js";
+import { kindLabel, marked } from "./bikes.js";
 
 export const PERIODS = ["week", "month", "year", "all"];
 const LABEL = { week: ["st_week", "Week"], month: ["st_month", "Month"], year: ["st_year", "Year"], all: ["st_all", "All"] };
@@ -83,7 +83,7 @@ function paint(h, p) {
   rows(h.kinds, h.kindRows, s.kinds || [], (x) => x.kind, () => {
     const r = txt("div", "cy-row-top cy-st-kind"); r.appendChild(txt("span")); r.appendChild(txt("span", "cy-muted")); return r;
   }, (n, x) => {
-    n.firstChild.textContent = (kindMark(x.kind) ? kindMark(x.kind) + " " : "") + kindLabel(x.kind);
+    n.firstChild.textContent = marked(x.kind, kindLabel(x.kind));
     n.lastChild.textContent = [fmtKm(x.km) + " km", hm(x.time_sec), tt("bike_rides", { n: x.rides }, "{n} rides")].join(" · ");
   });
   h.kinds.hidden = (s.kinds || []).length < 2;

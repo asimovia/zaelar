@@ -11,9 +11,11 @@ from . import bikes as BK
 from . import engine as E
 from . import segments as SG
 from . import ghost as G
+from . import names as NM
 from . import recorder as R
 from . import ride_edit as RE
 from . import tracks as T
+from .ride_page import age as _age
 
 _log = logging.getLogger(__name__)
 
@@ -55,7 +57,7 @@ def a_start(action: str, p: dict) -> dict:
         BK.pref(db)["current"] = bike["id"]                      # the bike he rides is the one in use from now on
     now = _now()
     rid = SG._next_id(db, "session")
-    cur = R.new_ride(rid, now, zmin, zmax, auto_pause=BK.pref(db).get("auto_pause", False))
+    cur = R.new_ride(rid, now, zmin, zmax, auto_pause=BK.pref(db)["auto_pause"])
     cur["bike_id"] = bike["id"] if bike else None
     db["current"], db["status"] = cur, "running"
     db.setdefault("sessions", []).append({
@@ -200,7 +202,7 @@ def a_set_zone(action: str, p: dict) -> dict:
         if not age or not 8 <= age <= 100:
             return {"ok": False, "error": "age must be between 8 and 100"}
         z["age"] = age
-    d = E.default_hr_zones(z.get("age"))
+    d = E.default_hr_zones(_age(db))
     preset = str(p.get("zone") or "").lower()
     if preset:
         if preset not in d or not isinstance(d[preset], dict):
@@ -225,48 +227,37 @@ def a_show(action: str, p: dict) -> dict:
     if view not in _d.views():
         return {"ok": False, "error": f"unknown view '{view}'", "views": _d.views()}
     ride = seg = None
-    if view == "ride":
-        s = _d.resolve_ride(db, p.get("ride") or "last")
+    if view in ("ride", "segment"):                 # the page of ONE row: the row it names (a ride: the last one)
+        s = _d.resolve_ride(db, p.get("ride") or "last") if view == "ride" else _d.resolve_segment(db, p.get("segment"))
         if not s:
-            return {"ok": False, "error": "ride_not_found"}
-        ride = s["id"]
-    if view == "segment":
-        s = _d.resolve_segment(db, p.get("segment"))
-        if not s:
-            return {"ok": False, "error": "segment_not_found"}
-        seg = s["id"]
+            return {"ok": False, "error": view + "_not_found"}
+        ride, seg = (s["id"], None) if view == "ride" else (None, s["id"])
     if view == "recording" and db.get("status") != "running":
         view = "menu"
     part = str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period); it says its own
+    from .told import PARTS                                   # read at call time: told.py reads data, which reads us
+    if part and part not in PARTS.get(view, ()):
+        return {"ok": False, "error": "unknown_part", "view": view, "parts": list(PARTS.get(view, ()))}
     _ui(db, view, ride=ride, segment=seg, part=part)
     _d._save(db)
     return {"ok": True, "view": view, "ride": ride, "segment": seg, "part": part}
 
 
-def a_ride_detail(action: str, p: dict) -> dict:
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
+@NM.on_row("ride")
+def a_ride_detail(db: dict, s: dict, p: dict) -> dict:
     return {"ok": True, **_d.ride_detail(db, s)}
 
 
-def a_segment_detail(action: str, p: dict) -> dict:
-    db = _d._load()
-    s = _d.resolve_segment(db, p.get("segment"))
-    if not s:
-        return {"ok": False, "error": "segment_not_found"}
+@NM.on_row("segment")
+def a_segment_detail(db: dict, s: dict, p: dict) -> dict:
     from . import segment_page as SP
     return {"ok": True, **SP.detail(db, s)}
 
 
 # ── Rides: rename, delete ────────────────────────────────────────────────────────────────────────────────────────
 
-def a_rename_ride(action: str, p: dict) -> dict:
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
+@NM.on_row("ride")
+def a_rename_ride(db: dict, s: dict, p: dict) -> dict:
     s["name"] = str(p.get("name") or "").strip()[:_NAME_MAX] or None
     _d._save(db)
     return {"ok": True, "ride": s["id"], "name": s["name"]}
@@ -278,11 +269,8 @@ def _drop_ride(db: dict, rid) -> None:
     T.delete(rid)
 
 
-def a_delete_ride(action: str, p: dict) -> dict:
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
+@NM.on_row("ride")
+def a_delete_ride(db: dict, s: dict, p: dict) -> dict:
     if (db.get("current") or {}).get("id") == s["id"]:
         return {"ok": False, "error": "this ride is being recorded: discard it instead"}
     _drop_ride(db, s["id"])
@@ -293,12 +281,9 @@ def a_delete_ride(action: str, p: dict) -> dict:
     return {"ok": True, "deleted": s["id"]}
 
 
-def a_trim_ride(action: str, p: dict) -> dict:
+@NM.on_row("ride")
+def a_trim_ride(db: dict, s: dict, p: dict) -> dict:
     """Keep a stretch of a saved ride (`from_s`/`to_s` on its clock); its figures and segment times follow."""
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
     try:
         frm, to = (None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))
     except (TypeError, ValueError):
@@ -311,23 +296,17 @@ def a_trim_ride(action: str, p: dict) -> dict:
     return res
 
 
-def a_restore_ride(action: str, p: dict) -> dict:
+@NM.on_row("ride")
+def a_restore_ride(db: dict, s: dict, p: dict) -> dict:
     """Undo every trim of a saved ride: its original track and timeline back, its figures and segment times follow."""
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
     res = RE.restore(db, s, _derive)
     if res.get("ok"):
         _d._save(db)
     return res
 
 
-def a_ride_gpx(action: str, p: dict) -> dict:
-    db = _d._load()
-    s = _d.resolve_ride(db, p.get("ride"))
-    if not s:
-        return {"ok": False, "error": "ride_not_found"}
+@NM.on_row("ride")
+def a_ride_gpx(db: dict, s: dict, p: dict) -> dict:
     name = s.get("name") or str(s.get("started_at") or "")[:10]
     return {"ok": True, "name": name, "gpx": RE.gpx(s, name)}
 

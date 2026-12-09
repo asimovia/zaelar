@@ -150,11 +150,19 @@ def test_a_push_patches_the_same_nodes_of_the_home(cyc, phone_page):
         km: document.querySelector('#host .cy-wfig-n').textContent }; }""")
     assert got["same"], got                             # no node rebuilt
     assert got["last"].startswith("Evening sprint") and got["seg"] == "The long drag" and got["km"] == "123.4", got
-    # disarm: a screen that rebuilds on update does not keep its nodes (the guard can see the difference)
-    page.evaluate("() => window.__show({view: 'bikes'})")                   # a screen still on the legacy adapter
+    # Setup is mount-once too: a push that leaves the bikes as they were keeps every node; a renamed bike redraws
+    # ITS row only (the disarm: the guard sees a node that changed)
+    bikes = {**pushed, "bikes": [{"id": 1, "name": "Road", "kind": "pedal", "rides": 3}, {"id": 2, "name": "Volt", "kind": "electric", "rides": 0}]}
+    page.evaluate("(d) => window.__data({...d, ui: {view: 'setup', part: 'bikes', n: 1e9}})", bikes)
     page.evaluate("() => { window.__nodes = [...document.querySelectorAll('#host .cy-screen *')]; }")
-    page.evaluate("(d) => window.__data({...d, ui: {view: 'bikes', n: 1e9}})", pushed)
-    assert not page.evaluate("""() => [...document.querySelectorAll('#host .cy-screen *')].every((n, i) => n === window.__nodes[i])""")
+    page.evaluate("(d) => window.__data({...d, week: {...d.week, km: 9.9}, ui: {view: 'setup', part: 'bikes', n: 1e9}})", bikes)
+    assert page.evaluate("""() => [...document.querySelectorAll('#host .cy-screen *')].every((n, i) => n === window.__nodes[i])""")
+    renamed = {**bikes, "bikes": [{**bikes["bikes"][0], "name": "Gravel"}, bikes["bikes"][1]]}
+    page.evaluate("(d) => window.__data({...d, ui: {view: 'setup', part: 'bikes', n: 1e9}})", renamed)
+    moved = page.evaluate("""() => { const now = [...document.querySelectorAll('#host .cy-screen *')];
+      return [now.filter((n) => !window.__nodes.includes(n)).length, document.querySelectorAll('#host .cy-bike').length,
+        window.__nodes.filter((n) => n.closest && n.closest('.cy-bike') && !n.isConnected).length]; }""")
+    assert moved[0] > 0 and moved[1] == 2, moved                          # one row redrawn, two rows on
     assert not page._errors, page._errors
 
 
@@ -253,7 +261,7 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     page = phone_page
     page.evaluate(_HARNESS, view)
     tabs = {"menu": "Ride", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Segments",
-            "segment": "Segments", "bikes": "Bikes"}
+            "segment": "Segments", "setup": "Setup"}
     for v, tab in tabs.items():                          # by `show`: the triple the store keeps in `ui`
         page.evaluate("(ui) => window.__show(ui)", {"view": v, "ride": 3, "segment": 2})
         s = _seen(page)
@@ -285,7 +293,10 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     _tap(page, ".cy-topbar .cy-link")
     assert _seen(page)["screen"] == "segments"
     _tap(page, ".cy-tab-gear")
-    assert (_seen(page)["screen"], _seen(page)["tab"]) == ("bikes", "Bikes")
+    assert (_seen(page)["screen"], _seen(page)["tab"]) == ("setup", "Setup")
+    for part in ("heart", "zones", "options", "bikes"):  # its parts, switched in place by its strip
+        _tap(page, ".cy-ptab", {"heart": "Heart rate", "zones": "Zones", "options": "Options", "bikes": "Bikes"}[part])
+        assert page.evaluate("(p) => !document.querySelector('#host .cy-su-' + p).hidden", part)
     # leaving a thing that no longer exists REPLACES its address: delete the ride on its page, Back is the home
     _tap(page, ".cy-tab", "Ride")
     _tap(page, ".cy-last .cy-hrow")
@@ -304,12 +315,12 @@ def test_the_strip_speaks_the_language_it_is_switched_to(cyc, phone_page):
     page.evaluate("""() => window.__data({ ...window.__base, ui: { view: 'menu', n: 1 } })""")
     page.evaluate("""async () => { const mod = await import('/widgets/cycling/widget.js');
       const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.segments': 'Segmentos',
-        'widgets.cycling.stats': 'Estadísticas', 'widgets.cycling.bikes': 'Bicis' };
+        'widgets.cycling.stats': 'Estadísticas', 'widgets.cycling.setup': 'Ajustes' };
       await mod.render(document.getElementById('host'), { ...window.__base, ui: { view: 'menu', n: 1 } },
         { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, state: async () => ({}),
           action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""")
     labels = page.evaluate("() => [...document.querySelectorAll('#host .cy-tab-lbl')].map((e) => e.textContent)")
-    assert labels == ["Rodar", "Rutas", "Segmentos", "Estadísticas", "Bicis"], labels
+    assert labels == ["Rodar", "Rutas", "Segmentos", "Estadísticas", "Ajustes"], labels
 
 
 def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
@@ -401,18 +412,13 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
     assert got[1280]["bodyRight"] and got[820]["bodyRight"], got
 
 
-# ── The legacy screens only go down (V2-961 B10) ───────────────────────────────────────────────────────────────────
-# A screen not yet written mount-once runs through ONE adapter (`legacy` in js/kit.js: its update clears and paints).
-# Each phase that rewrites a screen on the kit lowers this number in the same PR; it is zero at the last phase.
-LEGACY_SCREENS_MAX = 1            # P5b: the editor went on the kit and the new segment's ranking is its page (3 → 1)
+# ── No legacy screen (V2-961 B10, zero at P7) ───────────────────────────────────────────────────────────────────────
+# Every screen is mount-once (mount, update, unmount); the clear-and-paint adapter is gone from js/kit.js.
 
-
-def test_the_legacy_screens_only_go_down(phone_page):
+def test_no_screen_is_left_on_the_legacy_adapter(phone_page):
     got = phone_page.evaluate("""async () => { const m = await import('/widgets/cycling/widget.js');
       const k = await import('/widgets/cycling/js/kit.js');
-      return { legacy: Object.entries(m.SCREENS).filter(([, s]) => s.legacy).map(([n]) => n), all: Object.keys(m.SCREENS),
-        adapter: k.legacy(() => {}).legacy === true }; }""")
-    assert set(got["all"]) >= {"menu", "history", "ride", "editor", "segments", "segment", "bikes", "recording"}, got
-    assert got["adapter"], got                          # disarm: the adapter marks what it wraps, so the count sees it
-    assert "menu" not in got["legacy"], got             # the home is mount-once
-    assert len(got["legacy"]) <= LEGACY_SCREENS_MAX, f"a screen went back to the legacy adapter: {got['legacy']}"
+      return { legacy: Object.entries(m.SCREENS).filter(([, s]) => s.legacy || !s.update || !s.mount).map(([n]) => n),
+        all: Object.keys(m.SCREENS), adapter: typeof k.legacy }; }""")
+    assert set(got["all"]) >= {"menu", "history", "ride", "editor", "segments", "segment", "stats", "setup", "recording"}, got
+    assert got["legacy"] == [] and got["adapter"] == "undefined", got

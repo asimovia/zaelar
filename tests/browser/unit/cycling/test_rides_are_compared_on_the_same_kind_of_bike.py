@@ -61,7 +61,7 @@ def test_the_ghost_races_only_the_same_kind_and_its_pr(cyc):
     assert [r["time_sec"] for r in g["attempts"]] == [400]                     # not the electric 300, not the unassigned
     assert g["attempts"][0]["is_pr"] == 1                                       # the pedal PR is the pedal best
     assert BK.segments_for(db, "pedal")[0]["pr_time_sec"] == 400               # the live ghost judges the finish on it
-    cyc.apply_action("set_compare", {"same_kind": False})
+    cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     db = cyc._load()
     allg = G.segment_ghost(db, 7, BK.compare_kind(db))
     assert BK.compare_kind(db) is None and [r["time_sec"] for r in allg["attempts"]] == [300, 380, 400]
@@ -180,6 +180,6 @@ def test_the_homes_segment_row_is_judged_as_its_page_judges_it(cyc):
 
     home, page = page_row()
     assert home == page == {"pr_time_sec": 390, "last_time_sec": 390}      # pedal: its own PR, no electric «+1:30»
-    cyc.apply_action("set_compare", {"same_kind": False})
+    cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     home, page = page_row()
     assert home == page == {"pr_time_sec": 300, "last_time_sec": 390}      # switched off: every attempt counts

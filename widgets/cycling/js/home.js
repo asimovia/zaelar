@@ -6,9 +6,10 @@
 
 import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, light } from "./util.js";
 import { S } from "./ride.js";
-import { bikePicker, kindMark } from "./bikes.js";
+import { bikePicker, marked } from "./bikes.js";
 import { openSheet, patchSheet } from "./sheet.js";
 import { bars, barLabels } from "./charts.js";
+import { strapName, strapPanel, zonePanel } from "./setup.js";
 
 const H = { readyAsked: false, gps: null, dev: null, devAsked: false, d: {} };   // d: the last data the home painted
 
@@ -21,11 +22,6 @@ const READY = {
   back_to_back: () => tt("l_back_to_back", null, "Rides back to back"), recovered: () => tt("l_recovered", null, "Recovered"),
 };
 const LIGHTS = [["muscle", "legs", "Legs"], ["nutrition", "food", "Food"], ["weather", "weather", "Weather"]];
-
-// The heart-rate source this phone uses: the phone app remembers the strap, the widget the name it was given.
-const STRAP_KEY = "hb-cycling-strap";
-const strapName = () => { try { return localStorage.getItem(STRAP_KEY) || ""; } catch (_) { return ""; } };
-const keepStrapName = (n) => { try { localStorage.setItem(STRAP_KEY, n); } catch (_) { /* storage blocked */ } };
 
 // The zone he trains in, said as one line: the preset it is («Z2») or «Zone», and its bpm.
 function zoneLine(z) {
@@ -130,7 +126,7 @@ function update(box, a) {
   a.shown = "";
   device(a.ctx, a.nav);
   const b = d.bike;
-  setChip(h.bike, tt("riding_on", null, "Bike"), b ? (kindMark(b.kind) ? kindMark(b.kind) + " " : "") + b.name : tt("kind_none", null, "Unassigned"), b ? true : null);
+  setChip(h.bike, tt("riding_on", null, "Bike"), b ? marked(b.kind, b.name) : tt("kind_none", null, "Unassigned"), b ? true : null);
   const hr = H.dev && H.dev.sensors && H.dev.sensors.heart_rate;
   const strap = hr && hr.available ? (hr.saved_strap ? strapName() || tt("strap_saved_unnamed", null, "a saved strap") : "") : "";
   setChip(h.hr, "♥", strap || tt("hr_none", null, "no heart-rate strap"), strap ? true : false);
@@ -223,33 +219,9 @@ async function refreshReady(ctx) {
 
 // ── The sheets ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-// The zone: the numbers and the three presets. The age shown is the one the zones were worked out from, as the
-// engine says it (zone.defaults.age): one number, wherever the card shows his age.
+// The zone: the form Setup shows too (./setup.js), in a sheet.
 function zoneSheet(root, ctx) {
-  openSheet(root, tt("zone_title", null, "Target heart-rate zone"), (body) => {
-    const sub = txt("div", "cy-muted"); body.appendChild(sub);
-    const vals = txt("div", "cy-zone-vals");
-    const num = (label, key) => {
-      const f = txt("label", "cy-zone-val"); f.appendChild(txt("span", "cy-lbl", label));
-      const i = document.createElement("input"); i.type = "number"; i.inputMode = "numeric";
-      i.onchange = () => { const v = parseInt(i.value, 10); if (v) ctx.action("set_zone", { [key]: v }); };
-      f.appendChild(i); vals.appendChild(f); return i;
-    };
-    const min = num(tt("zone_min", null, "Min"), "min"), max = num(tt("zone_max", null, "Max"), "max"), age = num(tt("age", null, "Age"), "age");
-    body.appendChild(vals);
-    const pre = txt("div", "cy-presets"); body.appendChild(pre);
-    const pills = [["z2", "Z2 Endurance"], ["z3", "Z3 Tempo"], ["z4", "Z4 Threshold"]].map(([k, fb]) => {
-      const p = btn("cy-pill", tt(k, null, fb), () => ctx.action("set_zone", { zone: k })); pre.appendChild(p); return [k, p];
-    });
-    const patch = (d) => {
-      const z = d.zone || {}, def = z.defaults || {};
-      sub.textContent = tt("zone_sub", { age: def.age || dash, max: def.hr_max || dash }, "Age {age} · HR max {max} bpm");
-      for (const [i, v] of [[min, z.min], [max, z.max], [age, def.age]]) if (document.activeElement !== i) i.value = v != null ? String(v) : "";
-      for (const [k, p] of pills) p.className = "cy-pill" + (def[k] && def[k].min === z.min && def[k].max === z.max ? " is-on" : "");
-    };
-    patch(H.d);
-    return patch;
-  });
+  openSheet(root, tt("zone_title", null, "Target heart-rate zone"), (body) => { const patch = zonePanel(body, ctx); patch(H.d); return patch; });
 }
 
 function bikeSheet(root, ctx, nav) {
@@ -257,39 +229,13 @@ function bikeSheet(root, ctx, nav) {
     const row = txt("div", "cy-bikerow"); row.setAttribute("data-strip", "1"); body.appendChild(row);
     const patch = (d) => { row.textContent = ""; row.appendChild(bikePicker(d, ctx, { current: d.bike ? d.bike.id : null })); };
     patch(H.d);
-    body.appendChild(btn("cy-btn2", tt("bikes", null, "Bikes"), () => { close(); nav.go("bikes"); }));
+    body.appendChild(btn("cy-btn2", tt("bikes", null, "Bikes"), () => { close(); nav.go("setup", { part: "bikes" }); }));
     return patch;
   });
 }
 
 function strapSheet(root, ctx, nav) {
-  openSheet(root, tt("strap", null, "Heart-rate strap"), (body) => {
-    const hr = H.dev && H.dev.sensors && H.dev.sensors.heart_rate;
-    const box = txt("div", "cy-chips");
-    if (!(hr && hr.available)) { body.appendChild(txt("div", "cy-note cy-left", tt("strap_phone", null, "The strap connects through the phone app."))); return; }
-    const saved = hr.saved_strap ? strapName() || tt("strap_saved_unnamed", null, "a saved strap") : "";
-    body.appendChild(txt("div", "cy-note cy-left", saved ? tt("strap_is", { name: saved }, "Heart rate from {name}") : tt("strap_none", null, "No heart-rate strap chosen")));
-    body.appendChild(btn("cy-btn2", saved ? tt("strap_change", null, "Change") : tt("connect_strap", null, "Choose strap"), () => pickStrap(ctx, box, nav)));
-    body.appendChild(box);
-  });
-}
-
-async function pickStrap(ctx, box, nav) {
-  const dev = await ctx.device();
-  if (!dev.heartRateStraps) return;
-  box.textContent = "";
-  box.appendChild(txt("div", "cy-note", tt("looking", null, "Looking for your strap… put it on and wake it.")));
-  const r = await dev.heartRateStraps(8);
-  box.textContent = "";
-  if (r.error || !r.straps.length) { box.appendChild(txt("div", "cy-note", tt("no_strap", null, "No heart-rate strap found. Check it is on, or that your watch is broadcasting heart rate."))); return; }
-  if (r.straps.length > 1) box.appendChild(txt("div", "cy-note", tt("strap_pick", null, "Several sources found: choose the one to use.")));
-  for (const s of r.straps) {
-    box.appendChild(btn("hb-btn hb-btn--secondary", s.name, async () => {
-      await r.pick(s.id); keepStrapName(s.name); box.textContent = "";
-      box.appendChild(txt("div", "cy-note", tt("strap_saved", { name: s.name }, "{name} will be used for your heart rate.")));
-      H.devAsked = false; nav.repaint();
-    }));
-  }
+  openSheet(root, tt("strap", null, "Heart-rate strap"), (body) => strapPanel(body, ctx, H.dev, () => { H.devAsked = false; nav.repaint(); }));
 }
 
 function gpsSheet(root, ctx, nav) {
