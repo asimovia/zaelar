@@ -161,15 +161,9 @@ def _ignored(rel: str) -> bool:
     return any(rel == ln or rel.startswith(ln + "/") or fnmatch.fnmatch(rel, ln) for ln in lines)
 
 
-def test_the_architecture_map_the_boot_reads_travels_in_the_image():
-    """`observability.pieces` reads the architecture map from the engine root at boot; a COPY list by package name
-    never carries a file under `.meshkore/`, and the image booted with «the architecture map cannot be read»: every
-    event lost its `piece`. The path the READER uses must be one the Dockerfile copies, and not one the build context
-    ignores (node 7.16)."""
+def test_the_image_carries_no_architecture_map_and_the_boot_reads_none():
+    """The map is project-notes data (development only): the running engine never reads it, so the image has nothing
+    to carry. A reader coming back would boot an image that «cannot read the map» and stamp nothing."""
     from observability import pieces
-    rel = Path(pieces.MAP_PATH).resolve().relative_to(RAIZ).as_posix()
-    assert (RAIZ / rel).is_file(), rel
-    copied = _copiados()
-    assert any(rel == c.rstrip("/") or rel.startswith(c.rstrip("/") + "/") for c in copied), (
-        f"the Dockerfile copies no source that holds {rel}: add its COPY next to the packages")
-    assert not _ignored(rel), f".dockerignore keeps {rel} out of the build context"
+    assert not hasattr(pieces, "MAP_PATH")
+    assert "architecture-map" not in (RAIZ / "Dockerfile").read_text(encoding="utf-8")

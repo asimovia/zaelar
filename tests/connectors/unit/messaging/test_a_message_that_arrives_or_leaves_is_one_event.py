@@ -26,7 +26,7 @@ def rows(monkeypatch):
     out: list[dict] = []
     import voice.observer as obs
 
-    def fake_emit(kind, label, text="", role="", extra=None, piece=None):
+    def fake_emit(kind, label, text="", role="", extra=None, piece=None, src=None):
         out.append({"kind": kind, "label": label, "text": text, "role": role, **(extra or {}),
                     **({"piece": piece} if piece else {})})
     monkeypatch.setattr(obs, "emit", fake_emit)

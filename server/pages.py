@@ -68,11 +68,6 @@ async def service_worker():
                         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
-@router.get("/debug")
-async def debug_page():
-    return FileResponse(front("pages", "debug.html"), headers={"Cache-Control": "no-store, max-age=0"})
-
-
 @router.get("/api/brain")
 async def brain():
     """The brain active for this run — "nucleo" (zaelar's own «Colmena» brain) by default, or a baseline

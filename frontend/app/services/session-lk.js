@@ -29,7 +29,6 @@ let _capSeen = false;   // V2-752: the audio-synced caption channel has been hea
 import * as mic from "./mic.js?v=1";
 import { publishMic, wireOpen, sentLevel, republishMic } from "./mic-wire.js?v=1";   // 2026-11-18: born in the switch's state · the reality probe
 import { openSSE } from "./sse.js?v=6";
-import { clearDebugBuffer } from "./debugbus.js?v=2";
 import { asleep } from "./presence.js?v=1";   // V2-872: a sleeping tab retries nothing
 import { startVisualizer } from "./visualizer.js?v=2";
 import { SpeakerID } from "../lib/speaker-id.js?v=2";
@@ -1184,14 +1183,6 @@ export async function reset() { await stop(); try { await api.reset(); } catch (
 // de forma optimista y determinista, en vez de depender de un viaje de ida y vuelta por un canal que vamos a matar.
 function _clearCanvasAndLog() {
   try { window.__zaelarDesktop && window.__zaelarDesktop.closeAll({ by: "reset" }); } catch (_) {}
-  try { clearDebugBuffer(); } catch (_) {}
-  // Two real gaps this bare `clearDebugBuffer()` left open (operator report, 2026-08-16, live session): (1) it
-  // only empties debugbus.js's own ring — `DebugPanel.js`'s RENDERED rows only clear via its own reactive effect
-  // on `store.sessionEpoch()` (see that file's "SESIÓN NUEVA" comment), which this call never bumps — so the
-  // operator kept seeing the PREVIOUS session's rows after a reset, even though the buffer feeding them was
-  // already empty. (2) the chat wall was never cleared by ANY reset path — it looked current. Both fixed: this is the
-  // client-side, deterministic reset path (see the comment above on why it can't rely on the SSE round-trip),
-  // so it owns clearing everything the operator can still SEE, not just the debug ring.
   try { store.newSession(); } catch (_) {}
   try { clearWall(); } catch (_) {}
   // A reset also puts the FURNITURE back where it was born (operator, 2026-09-07: «cuando se hace un reset,

@@ -38,7 +38,6 @@ def test_the_stream_error_closes_it_and_hands_the_decision_over():
     ("update/watch.js", "!asleep()"),
     ("services/session-lk.js", "want: () => _want && !_blockedRetry && !asleep(),"),
     ("services/session-lk.js", "_hb = setInterval(() => { if (asleep()) return;"),
-    ("services/debugbus.js", "if (asleep()) setTimeout(retry, 5000); else startDebugBus();"),
 ])
 def test_a_sleeping_tab_sends_nothing(rel, guard):
     """A poll is a request, and a request starts a stopped engine just like a stream does."""
@@ -56,8 +55,8 @@ def test_an_open_the_tab_decided_says_it_is_a_person():
         "a gesture that reopened the stream is input: the idle stop's unattended-wake grace ends with it")
 
 
-def test_the_only_event_streams_are_the_app_one_and_the_debug_panel():
+def test_the_only_event_stream_is_the_apps_one():
     """A new `EventSource` is a new door back into a stopped engine: it goes through presence.js or is named here."""
     hits = sorted(str(p.relative_to(FRONT)) for p in FRONT.rglob("*.js")
                   if re.search(r"new EventSource\(", p.read_text(encoding="utf-8", errors="ignore")))
-    assert hits == ["services/debugbus.js", "services/sse.js"], hits
+    assert hits == ["services/sse.js"], hits

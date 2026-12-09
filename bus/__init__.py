@@ -169,8 +169,8 @@ class Bus:
         # sinks: durable log + any synchronous consumer. The sink event DOES carry metadata.
         if sinks:
             rec = {"topic": topic, "ts_ms": now_ms(), "payload": payload}
-            if not (isinstance(payload, dict) and "piece" in payload):
-                # WHO PUBLISHED IT (architecture-map piece, read by the durable log): only readable here, while the
+            if not (isinstance(payload, dict) and payload.get("piece_src")):
+                # WHO PUBLISHED IT (its module path, read by the durable log): only readable here, while the
                 # publisher is on the stack — the engine path of its module, one dict read per frame.
                 try:
                     from observability.pieces import emitter

@@ -88,7 +88,7 @@ def _desk_failures(pg, mount: str) -> list[str]:
 def test_every_named_surface_has_a_row_in_the_table(pg):
     known = set(pg.evaluate("async () => (await import('/frontend/app/widgets/screen-panel.js?v=1')).DESKTOP_PANELS.map((r) => r[0])"))
     named = {sid for sid, _ in _named()}
-    assert len(named) >= 10, named                   # the parse of system-surfaces.js still finds the surfaces
+    assert len(named) >= 9, named                   # the parse of system-surfaces.js still finds the surfaces
     assert named - {"apps", "conectores"} <= known, f"named surfaces the panel table does not know: {named - known}"
 
 

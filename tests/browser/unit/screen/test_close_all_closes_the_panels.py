@@ -28,7 +28,7 @@ SETUP = """
   window.__pages = (await import('/frontend/mobile/app/shell/pages.js?v=1')).PAGES;
   window.__open = (id) => { const s = window.__store;
     ({ config: () => s.setConfigOpen(true), wizard: () => s.setWizardOpen(true), vault: () => s.setVaultOpen(true),
-       'memory-map': () => s.setMemOpen(true), debug: () => s.setDebugOpen(true), status: () => s.setStatusOpen(true),
+       'memory-map': () => s.setMemOpen(true), status: () => s.setStatusOpen(true),
        feedback: () => s.setFeedbackOpen(true), chat: () => { s.setChatOpen(true); s.setChatTab('apps'); } })[id](); };
 """
 
@@ -48,13 +48,13 @@ def _desk_left(pg, desk="window.__desk", by="engine") -> list[str]:
         if got not in ("", "chat"):
             left.append(f"{sid}: {got}")
         pg.evaluate("() => { const s = window.__store; s.setConfigOpen(false); s.setWizardOpen(false); s.closeVault();"
-                    " s.setMemOpen(false); s.setDebugOpen(false); s.setStatusOpen(false); s.setFeedbackOpen(false);"
+                    " s.setMemOpen(false); s.setStatusOpen(false); s.setFeedbackOpen(false);"
                     " s.setChatTab('chat'); }")
     return left
 
 
 def test_the_desks_close_all_leaves_no_surface_but_the_conversation(pg):
-    assert len(pg.evaluate("() => window.__sp.DESKTOP_PANELS")) >= 8
+    assert len(pg.evaluate("() => window.__sp.DESKTOP_PANELS")) >= 7
     assert _desk_left(pg) == []
     assert not pg._errors, pg._errors
 

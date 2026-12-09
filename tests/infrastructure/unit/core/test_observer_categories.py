@@ -23,8 +23,8 @@ from voice import observer
 ENGINE = Path(__file__).resolve().parents[4]
 _SKIP = (".venv", ".claude/", "node_modules", "__pycache__", "TMP")
 
-# Families that the viewer renders as chips (frontend/app/components/DebugPanel.js::CATS). The backend cannot
-# invent a family that the UI does not offer: it would be an event unreachable from the filter.
+# The families an event can belong to (the Master's viewer filters by them). The backend cannot invent a family
+# the viewer does not offer: it would be an event unreachable from the filter.
 CATS = {"flash", "worker", "memory", "widget", "system", "pulse", "a2a", "conversation"}
 
 

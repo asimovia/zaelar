@@ -31,7 +31,6 @@ import { ChatWall } from "../components/ChatWall.js?v=6";
 import "./config-link.js?v=1";   // a link that opens the settings panel on one connector (the phone's ☰ → Connectors)
 import { ConfigPanel } from "../components/ConfigPanel.js?v=9";
 import { DaemonSetup } from "../components/DaemonSetup.js?v=1";
-import { DebugPanel } from "../components/DebugPanel.js?v=4";
 import { FeedbackWidget } from "../components/FeedbackWidget.js?v=2";
 import { FaultModal } from "../components/FaultModal.js?v=1";
 import { EnergyNotice } from "../components/EnergyNotice.js?v=1";
@@ -74,7 +73,7 @@ export const SYSTEM_SURFACES = [
     name: "Orb", aliases: ["orbe", "orb", "el ojo", "ojo", "controles", "subtitulos", "subtítulos",
       "the eye", "eye", "controls", "subtitles"] },
   { id: "topbar",     comp: TopBar,       target: "desk", phase: "overlay", kind: "chrome",
-    toggle: "always visible (◉ status · ⌗ docs · ◷ debug · ⚙ · 🧭 · Reset)", label: "Top bar",
+    toggle: "always visible (◉ status · ⌗ docs · ⚙ · 🧭 · Reset)", label: "Top bar",
     name: null, aliases: null },
   // V2-537 — the widget rail: one chip per open card (always on top), ▦ auto-arrange, minimize/show all.
   // Not voice-addressable in v1 (like the top bar); it only shows itself while at least one card is open.
@@ -138,10 +137,6 @@ export const SYSTEM_SURFACES = [
     toggle: "store.configOpen (⚙)", label: "Settings (API/model per piece, voice, balances)",
     name: "Settings", aliases: ["config", "configuracion", "configuración", "ajustes", "preferencias",
       "settings", "opciones", "preferences", "options"] },
-  { id: "debug",      comp: DebugPanel,   target: "body", phase: "overlay", kind: "panel",
-    toggle: "store.debugOpen (◷)", label: "Debug / observability (logging, timeline, traces)",
-    name: "Debug", aliases: ["debug", "depuracion", "depuración", "logs", "logging", "trazas", "timeline",
-      "observabilidad", "traces", "observability"] },
   { id: "memory-map", comp: MemoryMap,    target: "body", phase: "overlay", kind: "overlay",
     toggle: "store.memOpen (🧠)", label: "Memory map (state · short · long · graph)",
     name: "Memory map", aliases: ["memoria", "mapa de memoria", "mapa de la memoria", "tu memoria",

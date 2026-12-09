@@ -180,7 +180,7 @@ touch, not all of it.
 | «run the battery» / the bot test | 7 | `docs/ops/zaelar-testing` |
 
 Which piece owns what, what it emits and which flows cross it:
-`observability/architecture-map.json`. Every module, one page:
+the doc `architecture/map` (project notes). Every module, one page:
 `docs/modules/zaelar-modules`.
 
 ## Modules

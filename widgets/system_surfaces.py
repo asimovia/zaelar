@@ -58,11 +58,6 @@ SYSTEM_SURFACES: dict[str, dict] = {
         "aliases": ["config", "configuracion", "configuración", "ajustes", "preferencias", "settings", "opciones",
                     "preferences", "options"],
     },
-    "debug": {
-        "name": "Debug",
-        "aliases": ["debug", "depuracion", "depuración", "logs", "logging", "trazas", "timeline", "observabilidad",
-                    "traces", "observability"],
-    },
     "memory-map": {
         "name": "Memory map",
         "aliases": ["memoria", "mapa de memoria", "mapa de la memoria", "tu memoria", "recuerdos",

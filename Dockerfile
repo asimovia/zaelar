@@ -75,8 +75,7 @@ COPY widgets ./widgets
 COPY config ./config
 COPY frontend ./frontend
 COPY i18n ./i18n
-# observability/ carries the architecture map (`architecture-map.json`) that `pieces.py` reads at boot to stamp each
-# event with the piece that emitted it (V2-950 §3).
+# observability/ — the capture side of the event stream (each event names its source module; the Master maps it).
 COPY observability ./observability
 COPY library ./library
 # update/ (V2-553) — the update channel. It carries `update/BUILD`, the ONE version number a user is

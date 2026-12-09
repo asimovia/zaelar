@@ -1,6 +1,6 @@
 // TopBar — top-right PROJECT controls, left to right: the USER's things first — ◉ status · ● camera (only while it
 // runs, placed by LookAtMe.js) · 👤 account (cloud) · 🧠 memory — then CONFIGURATION, ending at ⚙ — 🖥 daemon ·
-// ☾ theme · 🧭 setup · ◷ debug · ⚙ settings · Reset (operator 2026-11-18).
+// ☾ theme · 🧭 setup · ⚙ settings · Reset (operator 2026-11-18).
 // These are the project's tools; zaelar's OWN things (voice, memory, captions, crons, attention, power, theme)
 // live on the EYE's upper lid over the orb (Orb.js, V2-039 “ojo”). ⏰ cron moved there in V2-014; ☾/☀ theme moved
 // there in V2-039. The voice session is ALWAYS ON (auto-connects, main.js) — the ⏻ icon on the eye is the one
@@ -12,7 +12,7 @@ import * as api from "../services/api.js?v=2";
 import { overallStatus } from "../services/status.js?v=2";
 import { toggleTheme } from "../services/theme.js?v=2";
 import { t } from "../core/i18n.js?v=1";
-import { BUG_ICON, GEAR_ICON, COMPASS_ICON, MOON_ICON, USER_ICON, MEM_ICON, DESKTOP_ICON } from "../lib/icons.js?v=2";
+import { GEAR_ICON, COMPASS_ICON, MOON_ICON, USER_ICON, MEM_ICON, DESKTOP_ICON } from "../lib/icons.js?v=2";
 import * as daemon from "../services/daemon.js?v=3";
 import { EnergyGauge } from "./EnergyGauge.js?v=3";
 import { accountLink } from "../core/account-link.js?v=1";
@@ -70,12 +70,6 @@ export function TopBar() {
     () => store.cloudProfile() ? null : h("button", { class: () => "ic" + (store.wizardOpen() ? " on" : ""), id: "wizBtn",
       title: () => t("topbar.wizard.title"),
       onClick: () => { const v = !store.wizardOpen(); store.setWizardOpen(v); api.uiEvent("topbar:wizard", { state: v ? "open" : "close" }); } }, raw(COMPASS_ICON)),
-    // ◷ debug sits next to ⚙ (operator 2026-11-18): the user's things on the left, configuration on the right.
-    () => store.cloudProfile() ? null : h("button", {
-      class: () => "ic" + (store.debugOpen() ? " on" : ""),
-      id: "debugBtn", title: () => t("topbar.debug.title"),
-      onClick: () => { const v = !store.debugOpen(); store.setDebugOpen(v); api.uiEvent("topbar:debug", { state: v ? "open" : "close" }); },
-    }, raw(BUG_ICON)),
     // ⚙ SETTINGS — the LAST icon of the row, immediately left of Reset (V2-725, operator: «pon el icono de
     // configuración a la derecha del todo como en todas las aplicaciones del mundo… el siguiente icono que
     // aparece a su lado a la izquierda debe ser el de configuración»). It used to sit third from the left,

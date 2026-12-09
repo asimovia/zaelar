@@ -17,11 +17,11 @@ def forward_to(fn) -> None:
     FORWARD["fn"] = fn
 
 
-def forward(kind, label, text, role, extra, piece):
+def forward(kind, label, text, role, extra, piece, src=None):
     from voice.observer import _stamp_piece
     ev = {"kind": kind, "label": label, "text": text, "role": role, "extra": dict(extra or {})}
     probe: dict = {"kind": kind}
-    _stamp_piece(probe, piece)
+    _stamp_piece(probe, piece, src)
     ev["piece"], ev["piece_src"] = probe.get("piece"), probe.get("piece_src")
     try:
         FORWARD["fn"](ev)
