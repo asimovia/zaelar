@@ -254,12 +254,27 @@
 - The save keeps the ride's `timeline` (start, end, pauses closed at the end, lap marks, the recorder's distance and
   top speed), written once. ONE function works a saved ride's figures out of it (`recorder.figures`, run with the
   stats and the segments by `actions._derive`): the save runs it, and so does a trim.
-- `trim_ride` speaks in TIME, the way a cut is said: `cut_start_s` seconds go after the ride's first point,
-  `cut_end_s` before its last (measured by text: «from_s/to_s» from the first point made «the last three minutes» a
-  guess in both languages). The timeline and the trackpoints are cut (the running distance rebased), the ride's
-  segment times leave and it is ranked again (a record can appear or go), and `_derive` runs. `rides_rev` moves by
+- `trim_ride` speaks in TIME: the stretch to KEEP, `from_s`/`to_s`, seconds on the ride's CLOCK (`clock_sec`, start
+  to end with the pauses, on every ride row and in the widget's `read_query`); a negative value counts back from the
+  end. Every way a cut is said is then a copy, never a sum: «the first two minutes» from_s 120, «the last three»
+  to_s -180, «only minutes 3 to 13» 180/780. Measured by text ES+EN, in order: seconds from the first point made «the
+  last three» a guess; seconds off each end made the middle stretch a subtraction the model got wrong in both
+  languages; a read that showed the riding time beside the clock made it subtract from the riding time. Each was
+  removed at its piece (contract, read, the refusal that says how a stretch is given). The page's marks are the
+  series' `t` moved onto the clock (`t_from_start_s`). The timeline and the trackpoints are cut (the running distance
+  rebased), the ride's segment times leave and it is ranked again (a record can appear or go), and `_derive` runs.
+  `rides_rev` moves by
   itself. The original track is kept once in `<id>.orig.jsonl` (a second trim never overwrites it), the original
-  timeline once in `timeline_orig`; both go with the ride. Undo is not offered yet.
+  timeline once in `timeline_orig`; both go with the ride.
+- The way back: `restore_ride` (confirmed; the page's «Undo the cuts» where the ride has an original) puts the
+  original track and timeline back, drops the ride's segment times and runs the same `_derive`, then removes both
+  originals: the ride is exactly as it was saved. Twice is harmless (the second has nothing to restore). This is what
+  makes a wrong cut cost nothing, whoever asked for it.
+- The running distance at an instant has one owner, `recorder.km_at`: laps and trims read it.
+- A cut start moves `started_at` (anything that names a ride by its date follows the cut ride).
+- A cut start keeps the ride's old town and temperature: `enrich` only fills what is empty.
+- The track is rewritten before the rides are saved: a crash in between leaves a cut track with the old timeline;
+  the original is safe and `restore_ride` puts it back.
 - After a trim the top speed is the highest STORED sample between the cuts (one every 5 s): the recorder's own top
   speed, taken over every fix, is kept only when nothing was cut.
 - A ride saved before the timeline was kept (or brought in without one) cannot be trimmed: its pauses are not known.

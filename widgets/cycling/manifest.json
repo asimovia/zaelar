@@ -281,15 +281,30 @@
     },
     "trim_ride": {
       "direct": true,
-      "desc": "Cut seconds off the start and/or the end of a saved ride, by the clock: cut_start_s go from its start, cut_end_s from its end (either or both; the first two minutes = cut_start_s 120). Its distance, times, laps and segment times are worked out again; the original track is kept.",
+      "desc": "Keep only a stretch of a saved ride and cut the rest: from_s and to_s in seconds on its clock (start to end, pauses included; its clock_sec), a negative value counting back from its end; either may be left out (its start, its end). Cut the first two minutes: from_s 120; the last three: to_s -180; keep only minutes 3 to 13: from_s 180, to_s 780. Its distance, times, laps and segment times are worked out again; the ride as it was saved can be put back (restore_ride).",
       "payload": {
         "ride": "last",
-        "cut_start_s": 120,
-        "cut_end_s": 180
+        "from_s": 120,
+        "to_s": -180
       },
       "ref": "ride",
       "confirm": true,
       "confirm_q": "Cut «{item}»? Its figures and segment times are worked out again, so a record can appear or go.",
+      "done_when": {
+        "widget": "cycling",
+        "field": "rides_rev",
+        "expect": "changed"
+      }
+    },
+    "restore_ride": {
+      "direct": true,
+      "desc": "Undo every trim of a saved ride: its track and figures as they were saved come back, and its segment times are worked out again.",
+      "payload": {
+        "ride": "last"
+      },
+      "ref": "ride",
+      "confirm": true,
+      "confirm_q": "Put «{item}» back as it was saved? Its figures and segment times are worked out again, so a record can appear or go.",
       "done_when": {
         "widget": "cycling",
         "field": "rides_rev",
@@ -700,6 +715,11 @@
         "class": "edit",
         "collection": "rides",
         "to": "trim_ride"
+      },
+      "restore_ride": {
+        "class": "edit",
+        "collection": "rides",
+        "to": "restore_ride"
       },
       "delete_ride": {
         "class": "remove",

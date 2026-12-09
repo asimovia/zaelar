@@ -88,6 +88,8 @@ def detail(db: dict, s: dict, age=None) -> dict:
         "route": E.thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], ROUTE_POINTS),
         "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
         "laps": s.get("laps") or [], "zones": zones_of(tps, age), "trimmable": bool(s.get("timeline")),
+        "restorable": bool(s.get("timeline_orig")),
+        "t_from_start_s": (t0 - s["timeline"]["started_ms"]) / 1000 if s.get("timeline") and (t0 := t0_ms(geo)) else 0,
         "attempts": _attempts(db, s, series),
         "gaps": [{"gap_sec": g["gap_sec"], "idx": g["idx"]} for g in gaps],
         "reconstructed_count": sum(1 for p in tps if p.get("source") == "reconstructed"),

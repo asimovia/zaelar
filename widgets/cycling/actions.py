@@ -292,16 +292,30 @@ def a_delete_ride(action: str, p: dict) -> dict:
 
 
 def a_trim_ride(action: str, p: dict) -> dict:
-    """Cut seconds off a saved ride's start and/or end; its figures and segment times follow."""
+    """Keep a stretch of a saved ride (`from_s`/`to_s` on its clock); its figures and segment times follow."""
     db = _d._load()
     s = _d.resolve_ride(db, p.get("ride"))
     if not s:
         return {"ok": False, "error": "ride_not_found"}
     try:
-        cs, ce = float(p.get("cut_start_s") or 0), float(p.get("cut_end_s") or 0)
+        frm, to = (None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))
     except (TypeError, ValueError):
-        return {"ok": False, "error": "cut_start_s and cut_end_s are the seconds cut off the start and the end"}
-    res = RE.trim(db, s, cs, ce, _derive)
+        return {"ok": False, "error": "bad_stretch", "how": RE.SAY}
+    res = RE.trim(db, s, frm, to, _derive)
+    if res.get("ok"):
+        _d._save(db)
+    elif res["error"] in ("nothing_to_cut", "too_short"):
+        res["how"] = RE.SAY                    # a refusal about the stretch says how it is given
+    return res
+
+
+def a_restore_ride(action: str, p: dict) -> dict:
+    """Undo every trim of a saved ride: its original track and timeline back, its figures and segment times follow."""
+    db = _d._load()
+    s = _d.resolve_ride(db, p.get("ride"))
+    if not s:
+        return {"ok": False, "error": "ride_not_found"}
+    res = RE.restore(db, s, _derive)
     if res.get("ok"):
         _d._save(db)
     return res

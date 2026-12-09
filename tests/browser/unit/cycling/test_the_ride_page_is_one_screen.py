@@ -112,7 +112,7 @@ def test_the_ride_page_switches_its_parts_and_scrubs_without_drawing_again(cyc, 
     assert not page._errors, page._errors
 
 
-def test_a_trim_is_marked_in_time_asked_once_and_export_is_offered_only_on_a_desktop(cyc, phone_page):
+def test_a_trim_is_marked_in_time_asked_once_undone_where_it_can_be_and_export_is_offered_only_on_a_desktop(cyc, phone_page):
     page = phone_page
     rid, det = _ride(cyc)
     det["trimmable"] = True
@@ -136,9 +136,24 @@ def test_a_trim_is_marked_in_time_asked_once_and_export_is_offered_only_on_a_des
     sent = [c[1] for c in page.evaluate("() => window.__calls") if c[0] == "trim_ride"]
     ts = {r[det["cols"].index("t")] for r in det["series"]}
     assert len(sent) == 1 and sent[0]["ride"] == str(rid), sent
-    last = det["series"][-1][det["cols"].index("t")]
-    assert sent[0]["cut_start_s"] in ts and last - sent[0]["cut_end_s"] in ts, sent                       # TIME, off each end
-    assert 0 < sent[0]["cut_start_s"] < last - sent[0]["cut_end_s"] < last, sent
+    assert det["t_from_start_s"] == 0                                                 # the series' t on the ride's clock
+    assert sent[0]["from_s"] in ts and sent[0]["to_s"] in ts and 0 < sent[0]["from_s"] < sent[0]["to_s"], sent   # TIME
+    assert page.locator("#host .cy-trim .cy-btn2", has_text="Undo the cuts").count() == 0   # nothing to put back yet
+
+    det["restorable"] = True                                                          # the way back, where there is one
+    page.evaluate(_HARNESS, [{**filled_view(cyc), "rides_rev": "cut"}, det])          # the saved rides moved: read again
+    page.evaluate("() => window.__show({view: 'history'})")
+    page.evaluate("(r) => window.__show({view: 'ride', ride: r})", rid)
+    _state(page)
+    page.locator("#host .cy-ptab", has_text="Charts").click()
+    undo = "() => { const b = document.querySelector('#host .cy-trim > .cy-btn2'); const t = b && b.textContent; if (b) b.click(); return t; }"
+    page.wait_for_function("() => !!document.querySelector('#host .cy-trim > .cy-btn2')")
+    assert page.evaluate(undo) == "Undo the cuts"
+    page.wait_for_timeout(60)
+    assert not [c for c in page.evaluate("() => window.__calls") if c[0] == "restore_ride"]   # asked once first
+    page.evaluate(undo)
+    page.wait_for_timeout(80)
+    assert [c[1] for c in page.evaluate("() => window.__calls") if c[0] == "restore_ride"] == [{"ride": str(rid)}]
 
     page.evaluate("() => { window.__desk = true; }")                                  # a desktop browser
     page.evaluate("(r) => window.__show({view: 'history'})", rid)

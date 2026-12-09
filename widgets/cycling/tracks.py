@@ -89,6 +89,14 @@ def keep_original(ride_id) -> None:
         shutil.copyfile(path(ride_id), orig_path(ride_id))
 
 
+def restore_original(ride_id) -> bool:
+    """Put the track as it was saved back in place (the kept original is moved over); False when none was kept."""
+    if not os.path.exists(orig_path(ride_id)):
+        return False
+    os.replace(orig_path(ride_id), path(ride_id))
+    return True
+
+
 def thumb_path(ride_id) -> str:
     """Where the ride's derived thumbnail is cached, beside its track (rides.thumb)."""
     return os.path.join(_dir(), f"{int(ride_id)}.thumb.json")

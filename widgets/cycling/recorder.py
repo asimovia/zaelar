@@ -128,21 +128,22 @@ def lap_live(cur: dict, now_ms: float) -> dict | None:
     return {"n": len(laps) + 1, "elapsed_s": max(0, elapsed_s(cur, now_ms) - elapsed_s(cur, laps[-1]))}
 
 
+def km_at(tps: list, t: float) -> float:
+    """The recorder's running distance at an instant: the last stored fix at or before it (laps and trims read it)."""
+    before = [tp.get("distance_km") or 0 for tp in tps if tp.get("ts") and tp.get("source") == "gps" and E.ts_ms(tp["ts"]) <= t]
+    return before[-1] if before else 0.0
+
+
 def laps_of(cur: dict, tps: list, end: float) -> list:
     """What each lap covered, worked out at the save: riding time without the pauses, distance from the trackpoints."""
     marks = [m for m in cur.get("laps") or [] if cur["started_ms"] < m < end]
     if not marks:
         return []
-    pts = [(E.ts_ms(tp["ts"]), tp.get("distance_km") or 0) for tp in tps if tp.get("ts") and tp.get("source") == "gps"]
-
-    def km_at(t):
-        before = [d for ts, d in pts if ts <= t]
-        return before[-1] if before else 0.0
     out, bounds = [], [cur["started_ms"], *marks, end]
     for i in range(1, len(bounds)):
         a, b = bounds[i - 1], bounds[i]
         out.append({"n": i, "duration_sec": elapsed_s(cur, b) - elapsed_s(cur, a),
-                    "distance_km": E.jround(km_at(b) - km_at(a), 3)})
+                    "distance_km": E.jround(km_at(tps, b) - km_at(tps, a), 3)})
     return out
 
 

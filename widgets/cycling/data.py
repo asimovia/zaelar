@@ -89,7 +89,14 @@ def ride_summary(s: dict) -> dict:
     keys = ("id", "name", "started_at", "ended_at", "status", "duration_sec", "distance_km", "avg_speed_kmh",
             "max_speed_kmh", "avg_hr", "max_hr", "elevation_gain_m", "weather_temp_c", "locality", "start_lat",
             "start_lng", "locality_tried", "temp_tried", "bike_id")
-    return {k: s.get(k) for k in keys}
+    return {**{k: s.get(k) for k in keys}, "clock_sec": clock_sec(s)}
+
+
+def clock_sec(s: dict) -> int | None:
+    """A ride's length by the clock, start to end with its pauses: the figure a trim counts on (`trim_ride`)."""
+    if not (s.get("started_at") and s.get("ended_at")):
+        return None
+    return int(round((E.ts_ms(s["ended_at"]) - E.ts_ms(s["started_at"])) / 1000))
 
 
 def _ride_label(s: dict) -> str:
@@ -262,6 +269,23 @@ def _bikes_line(db: dict) -> str:
             f"{'yes' if BK.pref(db)['same_kind'] else 'no'}")
 
 
+def read_query(question: str) -> str:
+    """The saved rides as records (`widgets/read.py`'s seam), newest first: what an act on a ride counts on — its id,
+    its clock (`clock_sec`, pauses included: what a trim counts on; the riding time is left out, as a model subtracted
+    from it when it was here) and whether it can be cut or put back. The same rows whatever is asked: the ride is
+    chosen by the model, never by matching words here."""
+    try:
+        done = [s for s in sorted(_load().get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+                if s.get("status") == "done"][:RIDES_IN_VIEW]
+    except Exception as e:  # noqa: BLE001 — a broken read answers nothing, said
+        log.warning(f"cycling: read_query failed: {e}")
+        return ""
+    from .ride_edit import SAY
+    return "\n".join([f"Saved rides, newest first (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: clock_sec {clock_sec(s)}"
+                     + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
+                     + (", trimmed (restore_ride puts it back)" if s.get("timeline_orig") else "") for s in done])
+
+
 def prompt_digest() -> str:
     """With the card open: the ride in progress (or the last one), so «how fast am I going?» needs no round trip."""
     try:
@@ -308,7 +332,7 @@ from .actions import (  # noqa: E402 — the handlers read this module through a
     a_start as _a_start, a_lap as _a_lap, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
     a_claim as _a_claim, a_samples as _a_samples, a_set_zone as _a_set_zone, a_show as _a_show,
     a_ride_detail as _a_ride_detail, a_segment_detail as _a_segment_detail, a_rename_ride as _a_rename_ride,
-    a_delete_ride as _a_delete_ride, a_trim_ride as _a_trim_ride, a_ride_gpx as _a_ride_gpx,
+    a_delete_ride as _a_delete_ride, a_trim_ride as _a_trim_ride, a_restore_ride as _a_restore_ride, a_ride_gpx as _a_ride_gpx,
 )
 from .segment_actions import (  # noqa: E402
     a_create_segment as _a_create_segment, a_redo_segment as _a_redo_segment, a_rename_segment as _a_rename_segment,
@@ -337,6 +361,7 @@ ACTIONS = {
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,
     "trim_ride": _a_trim_ride,
+    "restore_ride": _a_restore_ride,
     "ride_gpx": _a_ride_gpx,
     "create_segment": _a_create_segment,
     "redo_segment": _a_redo_segment,
