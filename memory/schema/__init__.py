@@ -1,6 +1,6 @@
 """memory/schema — central memory DDL (V2-002), one `zaelar.db` file.
 
-Mirrors `.meshkore/docs/architecture/zaelar-memory.md §Schema SQLite`. The virtual tables (`vec_memories` =
+Mirrors `note docs/architecture/zaelar-memory §Schema SQLite`. The virtual tables (`vec_memories` =
 sqlite-vec vec0, `fts_memories`/`fts_tasks` = FTS5) are only created when the extension is available on the
 connection; `db.py` decides what to create and tracks the version in `PRAGMA user_version`.
 

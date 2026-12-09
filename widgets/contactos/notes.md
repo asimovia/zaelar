@@ -28,7 +28,7 @@ His redesign order, with the card open on 2 688 contacts. Four things, and the f
    repetir un icono de contactos, el nombre de contactos.» The brand disc and the content title came off
    (the canvas header already says «Contactos»), the kind tab strip came off with them, and what is left is
    ONE bar: search · provider icons · plug. The house standard was amended, not broken — see
-   `.meshkore/docs/conventions/zaelar-widget-header-standard.md` §AMENDMENT.
+   note `docs/conventions/zaelar-widget-header-standard` §AMENDMENT.
 2. **The rail is DERIVED.** «Un contacto nunca va a ser un lugar, con lo cual eso no tiene ningún sentido
    ahí… en la barra lateral es donde vayamos a desarrollar de forma dinámica todo lo que tenemos.» Kinds,
    labels, cities and the hidden shelf are TALLIED from the rows on screen; a section with nothing in it is

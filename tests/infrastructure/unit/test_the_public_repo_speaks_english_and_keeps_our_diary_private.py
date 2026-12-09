@@ -263,10 +263,9 @@ def test_the_castilian_backlog_only_shrinks():
 
 
 def test_our_diary_is_not_tracked():
-    """CRIT-W8. These paths exist in the operator's checkout and are gitignored on purpose."""
-    paths = [".meshkore/roadmap", "tests/runs"]
-    out = subprocess.run(["git", "ls-files", "--", *paths], cwd=ENGINE, capture_output=True, text=True).stdout
-    mods = subprocess.run(["git", "ls-files", "--", ".meshkore/modules"], cwd=ENGINE, capture_output=True,
-                          text=True).stdout.splitlines()
-    leaked = [p for p in out.splitlines() if p.strip()] + [p for p in mods if "/tasks/" in p or "/logs/" in p]
-    assert not leaked, f"the roadmap, module logs or test reports are tracked in the PUBLIC repo: {leaked[:10]}"
+    """CRIT-W8. These paths exist in the operator's checkout and are gitignored on purpose: the project notes
+    (`.meshkore/` — roadmap, tasks, team, diary, logs) as a whole, and the test reports."""
+    out = subprocess.run(["git", "ls-files", "--", ".meshkore", "tests/runs"], cwd=ENGINE, capture_output=True,
+                         text=True).stdout
+    leaked = [p for p in out.splitlines() if p.strip()]
+    assert not leaked, f"the project notes or test reports are tracked in the PUBLIC repo: {leaked[:10]}"

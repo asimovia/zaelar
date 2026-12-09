@@ -2,7 +2,7 @@
 
 A Capacitor 7 app that is **one full-screen WebView showing the engine's own `/m` shell** (`frontend/mobile/`,
 V2-124). There is no second UI: the shell's bar (orb in the centre) is the whole UI, and this project only lends it
-the device's hands. Where it sits among the other surfaces: `.meshkore/docs/architecture/zaelar-surfaces.md`.
+the device's hands. Where it sits among the other surfaces: note `docs/architecture/zaelar-surfaces`.
 
 ```
 mobile-app/
@@ -169,7 +169,7 @@ The shell behaves differently only where `inNativeApp()` (`frontend/app/core/nat
   recorder is a debugging tap (`mic_raw.wav`) behind `ZAELAR_RECORD_MIC`; the STT config has no retention or
   opt-out key, so each STT provider's default retention applies. Transcripts are text and are kept like any
   conversation; what is kept for debugging follows the agent's observability and obfuscation permissions
-  (`.meshkore/docs/ops/zaelar-observability.md`).
+  (note `docs/ops/zaelar-observability`).
 
 ## Store readiness
 

@@ -10,43 +10,48 @@ to the same name, and every cross-reference written before the reuse silently po
 """
 from __future__ import annotations
 
+import pytest
+
+from tests import _project
 from tests.use_cases.e2e.agent import initiative as I
 
 
-def test_two_claims_in_a_row_never_share_a_number(tmp_path, monkeypatch):
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path / "initiatives")
+@pytest.fixture(autouse=True)
+def proj(tmp_path, monkeypatch):
+    root = _project.scratch(tmp_path)
+    monkeypatch.setattr(I, "PROJECT", root)
+    monkeypatch.setattr(I, "_numbers_claimed_by_commits", lambda: set())
+    return root
+
+
+def test_two_claims_in_a_row_never_share_a_number():
     n1, p1 = I.claim_initiative("caso-a")
     n2, p2 = I.claim_initiative("caso-b")
     assert n1 != n2, "dos reservas seguidas se llevaron el mismo número"
     assert p1.exists() and p2.exists()
 
 
-def test_the_file_exists_the_INSTANT_the_number_is_handed_out(tmp_path, monkeypatch):
+def test_the_record_exists_the_INSTANT_the_number_is_handed_out():
     """The whole point: if only the number came back, the window would stay open until somebody wrote."""
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path / "initiatives")
-    n, p = I.claim_initiative("caso")
-    assert p.exists(), "el número se entregó sin reservar el fichero: la carrera sigue abierta"
-    assert p.name == f"V2-{n:03d}-uc-caso.md"
+    n, note = I.claim_initiative("caso")
+    assert note.exists(), "el número se entregó sin reservar el registro: la carrera sigue abierta"
+    assert note.id == f"V2-{n:03d}" and note.row()["extra"]["uc"] == "caso"
 
 
-def test_a_number_taken_under_ANOTHER_slug_is_skipped(tmp_path, monkeypatch):
-    """This is the collision that actually happened: same number, different subject, no error anywhere."""
-    inits = tmp_path / "initiatives"
-    inits.mkdir()
-    monkeypatch.setattr(I, "INITIATIVES", inits)
+def test_a_number_taken_under_ANOTHER_subject_is_skipped(monkeypatch):
+    """This is the collision that actually happened: same number, different subject, no error anywhere. The
+    other agent takes the number between our read and our write."""
     n = I._next_initiative_number()
-    (inits / f"V2-{n:03d}-otro-asunto-del-otro-agente.md").write_text("del otro agente")
-    got, path = I.claim_initiative("mi-caso")
+    I._notes().call("new", "initiative", f"id=V2-{n:03d}", "title=del otro agente")
+    monkeypatch.setattr(I, "_next_initiative_number", lambda: n)       # our read was taken before its write
+    got, _ = I.claim_initiative("mi-caso")
     assert got > n
-    assert (inits / f"V2-{n:03d}-otro-asunto-del-otro-agente.md").read_text() == "del otro agente"
+    assert I._notes().show(f"V2-{n:03d}")["title"] == "del otro agente"
 
 
-def test_an_ARCHIVED_number_is_never_reissued(tmp_path, monkeypatch):
+def test_a_CLOSED_number_is_never_reissued():
     """Closed work still owns its name — reissuing it makes every older cross-reference point at the wrong
     thing, silently."""
-    inits = tmp_path / "initiatives"
-    (inits / "archive").mkdir(parents=True)
-    monkeypatch.setattr(I, "INITIATIVES", inits)
-    (inits / "archive" / "V2-050-uc-cerrado.md").write_text("cerrado")
+    I._notes().call("new", "initiative", "id=V2-050", "title=cerrado", "status=done")
     got, _ = I.claim_initiative("nuevo")
     assert got > 50

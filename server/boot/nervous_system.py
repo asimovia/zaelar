@@ -151,7 +151,7 @@ def meshkore(app) -> None:
     # hostage: the app doesn't reach `yield` (start serving ANY request — including the page load and the voice
     # token endpoint) until this function returns. Voice/FlashBrain must be usable FIRST; WS reconnects are
     # deferred to their OWN background task (V2-065, operator request 2026-07-23 — see
-    # `.meshkore/docs/ops/zaelar-observability.md §Boot` for the full detail).
+    # `note docs/ops/zaelar-observability §Boot` for the full detail).
     from connectors import meshkore as _meshkore
     from connectors.meshkore import store
     from connectors.meshkore.brain import make_brain

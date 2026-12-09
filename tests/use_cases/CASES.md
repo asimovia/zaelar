@@ -117,12 +117,12 @@ deleted freely.
 Operator's rule (2026-08-18): the harness **measures and files; it does not fix**. Every failing case gets
 its own MeshKore initiative used as that case's workspace (`initiative.py`):
 
-1. `.meshkore/roadmap/initiatives/V2-<n>-uc-<case>.md` — the work order: what the case asks, what counts as
+1. initiative `V2-<n>` (field `uc=<case>`) in the local project notes — the work order: what the case asks, what counts as
    success, the reproduce command, and the measured evidence of every round (judge scores, mechanism report,
    live concurrency, watchdog interventions, full transcript).
-2. `.meshkore/modules/<module>/tasks/T<n>-uc-<case>-fix.md` — `status: next`, anchored to that initiative.
-3. **The contract back**: when the fixing agent is done it creates `T<n>-uc-<case>-verify.md`
-   (`status: next`) saying what changed and what to expect. `initiative.pending_verifications()` reads those
+2. task `T<n>` (`slug=uc-<case>-fix`), open, anchored to that initiative.
+3. **The contract back**: when the fixing agent is done it creates an open task with `slug=uc-<case>-verify`
+   saying what changed and what to expect. `initiative.pending_verifications()` reads those
    — that task is the signal to re-run the case, and the new run appends a **round** to the same initiative
    rather than opening a second one ("corregirlos hasta el final").
 
@@ -571,7 +571,7 @@ Currently gated:
    motorcycle, bicycle, secondhand monitor, camera, guitar) map directly onto the engine's existing
    deep-navigation capability — Wallapop/coches.net-style browsing with real data extraction,
    with/without login (see `zaelar-testing.md`'s testing priorities and the sailboat-search audit in
-   `.meshkore/roadmap/`) — making them good early candidates for the first runner wired up.
+   the local project notes) — making them good early candidates for the first runner wired up.
 3. **Multi-step single-domain task with a real deadline** — memory (the deadline) + an action + a
    follow-up reminder.
 4. **Cross-domain orchestration** — several providers/domains in one ask (e.g. transport + hotel +
@@ -622,12 +622,12 @@ Multi-agent cases need three things. **One of the three got built on 2026-08-31*
 carefully, because the list said the opposite for months and the difference changes what to work on:
 
 1. **Contact resolution** ("Pedro" → a real handle on some channel). Written, not built:
-   `.meshkore/roadmap/initiatives/V2-523-the-contacts-agenda.md` (supersedes the older V2-052
+   note `V2-523` (supersedes the older V2-052
    sketch). One identity ↔ many handles — email, telegram, whatsapp, and their cluster AGENT —
    over a single set that also holds entities and places, with nesting and free groupers. This is
    now the FIRST blocker of every tier 6/7 case, and the only one for most of them.
 2. **Write permissions per platform**, so an *unprompted* outbound message has a rule behind it:
-   `.meshkore/roadmap/initiatives/V2-522-write-permissions-per-platform.md`, also written and not
+   note `V2-522`, also written and not
    built. Note what it does NOT block: a reply the operator dictated is already covered by the
    confirm gate, and by the operator's own principle that **an explicit order IS the permission**.
 3. **An agent-to-agent message tag** (see below) — so a human reading the thread can tell a message

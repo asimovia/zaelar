@@ -1,4 +1,4 @@
-<!-- Read `.meshkore/context/principles.md`, «Fix the class, never the case», before opening this. The line between
+<!-- Read note `context/principles`, «Fix the class, never the case», before opening this. The line between
      design and patch is WHERE the knowledge lives and WHO reads it. -->
 
 ## Class

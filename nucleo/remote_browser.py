@@ -3,7 +3,7 @@
 Nothing set → `local`: every consumer launches as before. `ZAELAR_BROWSER_CDP_URL` (a fixed endpoint) or
 `ZAELAR_BROWSER_LEASE=1` (leased from `CONTROL_PLANE_URL` + `/browser/lease|renew` with the host's service token) →
 `remote`: consumers connect over CDP and the engine launches NO Chromium; an unreachable browser is the named
-`RemoteBrowserUnavailable`, never a local fallback. Detail: `.meshkore/docs/modules/zaelar-remote-browser.md`.
+`RemoteBrowserUnavailable`, never a local fallback. Detail: note `docs/modules/zaelar-remote-browser`.
 """
 from __future__ import annotations
 

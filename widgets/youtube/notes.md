@@ -110,7 +110,7 @@
   `platforms_stale` computed (archivos' needs_refresh pattern). `.hb-yt` is width:100% + border-box now —
   the CARD decides the width (operator: «anclado al contenedor parent»); the 680 default moved to
   manifest.size. Connector lives in `connectors/video/` (family; doc:
-  .meshkore/docs/modules/zaelar-video-widget-and-account-connector.md).
+  note docs/modules/zaelar-video-widget-and-account-connector).
 
 ## 2026-09-09 — V2-632: tabs, dashboard-with-search, placeholder, thumbnails, the 🔌 shelf
 The operator's redesign (his screenshot: the card frozen SMALL because it opened empty — V2-630's freeze made

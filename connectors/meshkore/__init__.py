@@ -1,7 +1,7 @@
 #
 # MeshKore connector — zaelar's native link to MeshKore clusters (a THIRD input/output channel next to voice
 # and chat). Pure I/O + a brain-agnostic bridge: the brain does all the thinking; this module only carries
-# messages in/out and wakes the brain on cluster events. See .meshkore/docs and connectors/meshkore/bridge.py.
+# messages in/out and wakes the brain on cluster events. See connectors/meshkore/bridge.py.
 #
 # Wiring (server/__init__.py at startup):
 #     from connectors import meshkore

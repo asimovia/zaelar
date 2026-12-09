@@ -2,8 +2,7 @@
 
 Este directorio es una **copia** (vendoring) del bridge WhatsApp/Baileys de Hermes. zaelar lo **posee** para
 poder parchearlo y para blindarlo ante `hermes update` (que hace `git pull` + auto-stash sobre
-`~/.hermes/hermes-agent` y reescribiría cualquier edición in-place). Ver
-`.meshkore/docs/architecture/zaelar-hermes-federation.md`.
+`~/.hermes/hermes-agent` y reescribiría cualquier edición in-place).
 
 ## License
 

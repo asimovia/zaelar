@@ -24,8 +24,8 @@ config/*.json
 !config/attachments.default.json
 # V2-936: the declared bounds of the copied messaging past, read by `connectors/messaging/history.policy`.
 !config/messaging.default.json
-.meshkore/credentials
-.meshkore/logs
+# the maintainer's local project notes and runtime state: never in an image
+.meshkore
 
 # The WhatsApp bridge's node_modules are built INSIDE the image (Dockerfile); a host's copy carries the host's
 # native binaries and must never be copied over them.

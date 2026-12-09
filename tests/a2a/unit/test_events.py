@@ -2,17 +2,16 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
-
 import pytest
 
 from a2a import events
+from tests import _project
 
-DOC = Path(__file__).resolve().parents[3] / ".meshkore" / "docs" / "modules" / "zaelar-a2a.md"
+DOC = "docs/modules/zaelar-a2a"   # the module doc, in the project notes (tests/_project.py)
 
 
 def test_the_doc_table_is_OPS():
-    text = DOC.read_text()
+    text = _project.doc(DOC)
     block = text.split("<!-- OPS:BEGIN -->")[1].split("<!-- OPS:END -->")[0]
     doc_ops = {}
     for line in block.splitlines():

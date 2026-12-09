@@ -23,7 +23,7 @@
 #   --two-screens  opens a desktop browser and a phone browser on one engine and checks the widget does what its
 #                  policy says (`tests/browser/e2e/mobile/two_screens.py`; add --headed to watch both windows).
 #   --manual       prints the operator's manual pass for each widget, with a real phone and a real computer
-#                  (`.meshkore/docs/ops/zaelar-two-screen-test.md`).
+#                  (note `docs/ops/zaelar-two-screen-test`).
 #
 import json
 import os

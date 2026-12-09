@@ -8,14 +8,15 @@ from __future__ import annotations
 
 import pytest
 
-from tests import incidents
+from tests import _project, incidents
 from tests.use_cases.e2e.agent import initiative as I, scenarios as SC, segments as SG
 
 
 @pytest.fixture(autouse=True)
-def _own_inbox(tmp_path, monkeypatch):
-    monkeypatch.setattr(incidents, "MODULES", tmp_path / "inbox")
-    monkeypatch.setattr(incidents, "TASKS", tmp_path / "inbox" / "tester" / "tasks")
+def _own_notes(tmp_path, monkeypatch):
+    root = _project.scratch(tmp_path / "notes")
+    monkeypatch.setattr(incidents, "PROJECT", root)
+    monkeypatch.setattr(I, "PROJECT", root)
 
 
 def _result(sid, overall=2):
@@ -34,29 +35,23 @@ def _case(completable: bool):
 
 
 def test_a_failing_completable_case_opens_its_incident(monkeypatch, tmp_path):
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path / "initiatives")
-    monkeypatch.setattr(I, "MODULES", tmp_path / "modules")
     s = _case(True)
     I.file_failure(_result(s.id), scenario=s, sandboxed=True)
     tasks = incidents.find(f"uc:{s.id}")
     assert len(tasks) == 1
-    text = tasks[0].read_text()
-    assert "initiative: V2-780" in text and "overall 2/5" in text and "prometió y no hizo" in text
+    text = incidents.body(tasks[0]["id"])
+    assert tasks[0]["initiative"] == "V2-780" and "overall 2/5" in text and "prometió y no hizo" in text
 
 
 def test_the_second_round_is_an_occurrence_of_the_same_incident(monkeypatch, tmp_path):
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path / "initiatives")
-    monkeypatch.setattr(I, "MODULES", tmp_path / "modules")
     s = _case(True)
     I.file_failure(_result(s.id), scenario=s, sandboxed=True)
     I.file_failure(_result(s.id, overall=1), scenario=s, sandboxed=True)
     tasks = incidents.find(f"uc:{s.id}")
-    assert len(tasks) == 1 and "overall 1/5" in tasks[0].read_text()
+    assert len(tasks) == 1 and "overall 1/5" in incidents.body(tasks[0]["id"])
 
 
 def test_a_blocked_case_is_not_a_defect_and_stays_out(monkeypatch, tmp_path):
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path / "initiatives")
-    monkeypatch.setattr(I, "MODULES", tmp_path / "modules")
     s = _case(False)
     I.file_failure(_result(s.id), scenario=s, sandboxed=True)
     assert incidents.find(f"uc:{s.id}") == []

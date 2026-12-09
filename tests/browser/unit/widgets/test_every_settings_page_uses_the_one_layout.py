@@ -11,6 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from tests import _project
+
 ENGINE = Path(__file__).resolve().parents[4]
 APP = ENGINE / "frontend" / "app"
 COMP = APP / "components"
@@ -93,7 +95,7 @@ def test_the_strings_exist_in_both_languages():
 def test_the_benchmarks_screen_and_its_data_are_gone():
     assert not (COMP / "BenchmarksPanel.js").exists()
     assert not (ENGINE / "config" / "model_benchmarks.py").exists()
-    assert not (ENGINE / ".meshkore" / "docs" / "ops" / "zaelar-model-benchmarks.md").exists()
+    assert not (_project.available() and _project.exists("docs/ops/zaelar-model-benchmarks"))
     assert "/api/config/benchmarks" not in (ENGINE / "server" / "config_api.py").read_text(encoding="utf-8")
     assert "getBenchmarks" not in (APP / "services" / "api.js").read_text(encoding="utf-8")
     assert "benchmarksOpen" not in (APP / "core" / "store.js").read_text(encoding="utf-8")

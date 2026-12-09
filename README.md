@@ -84,7 +84,7 @@ flowchart LR
 
 Three decoupled layers — **voice + canvas** (the only user surface), **the brain** (`nucleo/`, decides and
 acts) and **compute** (short-lived agents that build widgets and exit). The full model, with every seam, is in
-[`zaelar-architecture.md`](.meshkore/docs/architecture/zaelar-architecture.md) and on
+`zaelar-architecture.md` (note `docs/architecture/zaelar-architecture`) and on
 [zaelar.com/technology](https://zaelar.com/technology/).
 
 ## Quick start
@@ -202,7 +202,7 @@ Open Zaelar, click the **🖥 icon at the top right**, and choose which folders 
 It is **read-only**, it listens on **127.0.0.1 only**, and keys, credential files, browser cookie stores and
 `.git` internals are never served **even inside a folder you allowed**. Every operation, allowed or refused,
 is written to an audit log you own. The threat model:
-[`zaelar-daemon-security.md`](.meshkore/docs/security/zaelar-daemon-security.md).
+`zaelar-daemon-security.md` (note `docs/security/zaelar-daemon-security`).
 
 ## Your data is yours
 
@@ -248,10 +248,10 @@ Everything else (voice server, models, dependencies) is fetched into `.venv/` an
 |---|---|
 | **Product & concepts** | [zaelar.com/guide](https://zaelar.com/guide/) |
 | **Technology** | [FlashBrain](https://zaelar.com/technology/flashbrain/) · [Brain Workers](https://zaelar.com/technology/brainworkers/) · [Memory](https://zaelar.com/technology/memory/) · [Architecture](https://zaelar.com/technology/architecture/) · [Developers](https://zaelar.com/technology/developers/) |
-| **Architecture (source)** | [`zaelar-architecture.md`](.meshkore/docs/architecture/zaelar-architecture.md) · [`zaelar-memory.md`](.meshkore/docs/architecture/zaelar-memory.md) · [`zaelar-i18n.md`](.meshkore/docs/architecture/zaelar-i18n.md) · [the MeshKore network](.meshkore/docs/architecture/zaelar-meshkore-network.md) |
-| **Modules** | [modules](.meshkore/docs/modules/zaelar-modules.md) · [first run](.meshkore/docs/modules/zaelar-first-run.md) · [search](.meshkore/docs/modules/zaelar-search.md) · [update channel](.meshkore/docs/modules/zaelar-update-channel.md) |
-| **Security** | [`zaelar-security.md`](.meshkore/docs/security/zaelar-security.md) · [daemon threat model](.meshkore/docs/security/zaelar-daemon-security.md) |
-| **Contributing & testing** | [`tests/README.md`](tests/README.md) · [conventions](.meshkore/docs/conventions/zaelar-conventions.md) |
+| **Architecture (source)** | `zaelar-architecture.md` (note `docs/architecture/zaelar-architecture`) · `zaelar-memory.md` (note `docs/architecture/zaelar-memory`) · `zaelar-i18n.md` (note `docs/architecture/zaelar-i18n`) · the MeshKore network (note `docs/architecture/zaelar-meshkore-network`) |
+| **Modules** | modules (note `docs/modules/zaelar-modules`) · first run (note `docs/modules/zaelar-first-run`) · search (note `docs/modules/zaelar-search`) · update channel (note `docs/modules/zaelar-update-channel`) |
+| **Security** | `zaelar-security.md` (note `docs/security/zaelar-security`) · daemon threat model (note `docs/security/zaelar-daemon-security`) |
+| **Contributing & testing** | [`tests/README.md`](tests/README.md) · conventions (note `docs/conventions/zaelar-conventions`) |
 
 ## Testing
 

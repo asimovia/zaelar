@@ -1,7 +1,7 @@
 """V2-750 — a document that CALLS itself the source of truth is not one until something measures it.
 
 Found 2026-09-22 while the operator asked for the context to be pruned and kept current. §8 of
-`.meshkore/docs/architecture/zaelar-architecture.md` opens with
+The architecture doc (`docs/architecture/zaelar-architecture` in the project notes) opens with
 
     «**This is the single source of truth for the FlashBrain's function-calling catalog**
      (`nucleo/flash/router.py::TOOLS`) (…) no dead/stale entries.»
@@ -29,14 +29,16 @@ from __future__ import annotations
 import pathlib
 import re
 
+from tests import _project
+
 ENGINE = pathlib.Path(__file__).resolve().parents[3]
-DOC = ENGINE / ".meshkore" / "docs" / "architecture" / "zaelar-architecture.md"
+DOC = "docs/architecture/zaelar-architecture"   # in the project notes (tests/_project.py)
 HEADING = "## 8. The model's tool catalog"
 
 
 def _documented() -> set[str]:
     """The tool names in §8's table — the first backticked token of every table row."""
-    src = DOC.read_text(encoding="utf-8")
+    src = _project.doc(DOC)
     start = src.index(HEADING)
     end = src.index("\n## ", start + len(HEADING))
     names = set()

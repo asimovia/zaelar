@@ -66,7 +66,7 @@ def test_every_kind_and_label_written_in_the_package_is_in_the_contract_and_on_t
     assert len(sites) >= 20
     bad = [s for s in sites if s[1] not in KINDS or (s[2] is not None and s[2] not in KINDS[s[1]])]
     assert not bad, bad
-    m = json.loads((ENGINE / ".meshkore/docs/architecture/zaelar-architecture-map.json").read_text())
+    m = json.loads((ENGINE / "observability/architecture-map.json").read_text())
     drawn = {k for p in m["pieces"] if p["id"].startswith("c_") for k in p.get("emits", [])}
     assert set(KINDS) <= drawn, sorted(set(KINDS) - drawn)
     assert {s[1] for s in sites} == set(KINDS)

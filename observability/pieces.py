@@ -1,6 +1,6 @@
 """Which architecture piece an event comes from (`piece`), derived from the code that emitted it.
 
-The canonical map (`.meshkore/docs/architecture/zaelar-architecture-map.json`) names every piece with the
+The canonical map (`observability/architecture-map.json`) names every piece with the
 `paths` that implement it. Every representation (the web, the session player, this stream) is aligned to that
 map; an event that only carried `kind` + `label` left each reader to GUESS its box from the words. So the event
 names its piece itself, by construction:
@@ -29,7 +29,7 @@ from loguru import logger
 UNMAPPED = "unmapped"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-MAP_PATH = os.path.join(ROOT, ".meshkore", "docs", "architecture", "zaelar-architecture-map.json")
+MAP_PATH = os.path.join(ROOT, "observability", "architecture-map.json")
 
 # Relays of the stream (an event passes through them, it is never FROM them; the first frame outside them is the
 # emitter) are declared by the map itself, under `relays` — the architecture says which modules carry the stream.
