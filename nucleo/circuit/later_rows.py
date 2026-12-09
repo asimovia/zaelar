@@ -89,11 +89,11 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     lives, bad = lifetime(sch, now, until)
     if bad:
         return {"ok": False, "error": bad}
-    if sch["type"] == "once" and (rings := ringing_at(int(sch["next_run"]))) is not None:
-        return {"ok": True, "existed": True, **rings}            # one instant rings once (V2-781 pair 3)
     mode = "scheduled" if sch["type"] == "once" else "recurring"
-    uid, name = f"{_l.PREFIX}{secrets.token_hex(5)}", str(title or what)[:120]
     spec = _spec_of(str(when).strip(), sch)
+    if (rings := ringing_at(int(sch["next_run"]) if mode == "scheduled" else spec, does, what, parent)) is not None:
+        return {"ok": True, "existed": True, **rings}            # the same notice asked again is one (V2-781 pair 3)
+    uid, name = f"{_l.PREFIX}{secrets.token_hex(5)}", str(title or what)[:120]
     from nucleo.circuit import waits
     waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
                        "spec": spec}, now, title=name, goal=what if does == "goal" else name, due_at=int(sch["next_run"]),
@@ -116,15 +116,19 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
             "next": int(sch["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives))}
 
 
-def ringing_at(at: int) -> dict | None:
-    """What already rings at that minute, any writer's: a timed row (by its `#n`) or an older job — or None."""
-    for j in _sch().list_jobs(active_only=True):
-        if j.get("type") == "once" and isinstance(j.get("next_run"), (int, float)) and int(j["next_run"]) // 60 == at // 60:
-            key = str(j.get("key") or "")
-            row = _ts().task_get(key.split(":", 1)[1]) if key.startswith(f"{_l.ORIGIN}:") else None
-            return {"task": str(row["id"]), "num": row.get("num"), "when": j.get("schedule"), "next": at,
-                    "until": ""} if row else {"task": f"cron:{j['id']}", "num": None, "when": j.get("schedule"),
-                                              "next": at, "until": ""}
+def ringing_at(at, does: str, what: str, parent: str = "") -> dict | None:
+    """The live row that already says THIS at that time, under the same parent — or None. A duplicate is what it says
+    (`scheduler.key_for`) plus its time — the minute of a one-off (`at` an instant), the cadence of a repeat (`at` its
+    spec): his yes said twice, or an errand relaunched (same parent) asking for its reminder again. Another notice at
+    the same minute is another notice: it is never lost behind an «ok»."""
+    key, once = _sch().key_for(what), isinstance(at, int)
+    for r in live():
+        art = _ts().artifact_get(str(r["id"]), _l.SLOT) or {}
+        when = int(art.get("at") or 0) // 60 == at // 60 if once else str(art.get("when") or "") == at
+        if (r.get("mode") == ("scheduled" if once else "recurring") and art.get("does") == does and when
+                and str(r.get("parent_id") or "") == parent and _sch().key_for(art.get(does)) == key):
+            return {"task": str(r["id"]), "num": r.get("num"), "when": art.get("display"), "next": next_run(r),
+                    "until": ""}
     return None
 
 

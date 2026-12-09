@@ -131,11 +131,19 @@ def annotate(jid, **fields) -> None:
 # ── the operator's BOARD (V2-728) ─────────────────────────────────────────────────────────────────────────
 # A scheduled job is a commission with a clock on it: `nucleo/circuit/ledger.py` owns the translation, this
 # file owns WHEN. One function for every mutation point, so no writer can forget it.
+#: Who owns a job's clock besides the scheduler (INI-090 S1): `"module:fn"` of an owner whose `ORIGIN` names its jobs.
+#: Every move of one of them — cancelled by ANY door (`cancel`, `/api/cron/remove`, `unschedule`), rung, closed — is
+#: told to its owner, whose row follows its clock (never a row alive with none, which boot would ring again).
+CLOCK_OWNERS = ("nucleo.circuit.later:job_moved",)
+
+
 def _board(jid) -> None:
     try:
         from nucleo.circuit import ledger as _tasks
         entry = _journal.get(int(jid))
-        if entry:
+        if entry and (owner := _owner_of(entry)):
+            owner(entry)                 # the owner's row follows its clock: never mirrored as a reminder
+        elif entry:
             _tasks.scheduled_mirrored(entry)
     except Exception:  # noqa: BLE001 — a board that failed to update must never lose the reminder
         pass
@@ -285,4 +293,4 @@ from nucleo.pulse.scheduler_notices import (  # noqa: E402,F401 — moved by con
 from nucleo.pulse.scheduler_when import (  # noqa: E402,F401 — moved by concern (refactor2710-10b)
     _day_and_month, _strip_accents_sched, dated_mentions, parse_when)
 from nucleo.pulse.scheduler_refs import (  # noqa: E402,F401 — a job as an object: its reader and door (V2-883)
-    FIELD, LABEL_CHARS, TURN_ACTS, _lang_line, find, label_of, ref_index, unschedule)
+    FIELD, LABEL_CHARS, TURN_ACTS, _lang_line, _owner_of, find, label_of, ref_index, unschedule)

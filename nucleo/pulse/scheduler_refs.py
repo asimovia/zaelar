@@ -77,7 +77,7 @@ def unschedule(ref) -> dict:
     if job is None:
         return {"ok": False, "id": None, "label": "", "error": hit["needs"], "candidates": hit["candidates"],
                 "message": _missed_line(hit["candidates"])}
-    _cancel(job["id"])
+    _m.cancel(job["id"])
     if _consequence.dry():   # a closed door (a dry turn) changes nothing by design: its neutral is the answer
         return {"ok": True, "id": job["id"], "label": job["label"], "error": None, "candidates": [], "dry": True}
     gone = not _listed(job["id"])
@@ -85,17 +85,14 @@ def unschedule(ref) -> dict:
             "candidates": [] if gone else [job["label"]], "message": "" if gone else _missed_line([])}
 
 
-def _cancel(jid) -> None:
-    """A clock a task row owns (key `task:<uid>`, INI-090 S1) is stopped through its row — the row cancelled with its
-    clock, never a row left alive with none (boot would ring it again); any other job is cancelled here."""
-    full = next((j for j in _m.list_jobs(active_only=True) if str(j["id"]) == str(jid)), {})
-    key = str(full.get("key") or "")
-    if str(full.get("origin") or "") == "task" and key.startswith("task:"):
-        from nucleo.circuit import later
-        if later.mine((__import__("nucleo.circuit.ledger", fromlist=["x"]).store().task_get(key[5:]) or {})):
-            later.stop(key[5:])
-            return
-    _m.cancel(jid)
+def _owner_of(entry: dict):
+    """The `CLOCK_OWNERS` hook whose owner's `ORIGIN` is this job's origin — or None (the scheduler's own job)."""
+    for ref in _m.CLOCK_OWNERS:
+        mod, fn = ref.split(":")
+        m = __import__(mod, fromlist=["x"])
+        if m.ORIGIN == (entry.get("detail") or {}).get("origin"):
+            return getattr(m, fn)
+    return None
 
 
 def _missed_line(candidates: list) -> str:

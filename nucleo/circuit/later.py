@@ -220,10 +220,12 @@ def _parked_already(parent: str, action: str, payload: dict, at: float) -> str |
 
 
 def parked_by(uid: str, since: float = 0.0) -> bool:
-    """Did THIS run of task `uid` (started at `since`) keep an act for later? Its delivery is that park. A park of an
-    earlier run is not this run's work: his new words to the task (a second send) still have to be done."""
+    """Did THIS run of task `uid` (started at `since`) keep an ACT for later? Its delivery is that park. A park of an
+    earlier run is not this run's work: his new words to the task (a second send) still have to be done. A reminder
+    (`does` say/goal) it scheduled is one more delivery, never its verdict: the errand is still judged by its end state."""
     try:
         return bool(uid) and any(str(r.get("parent_id") or "") == uid and float(r.get("created_at") or 0) >= since - 1
+                                 and (_ts().artifact_get(str(r["id"]), SLOT) or {}).get("does", "act") == "act"
                                  for r in __import__("nucleo.circuit.later_fire", fromlist=["x"])._rows(("waiting", "running")))
     except Exception as e:  # noqa: BLE001 — unreadable: the task is judged by its own end state, as before
         logger.debug(f"later: parked_by({uid}) unreadable ({e!r})")

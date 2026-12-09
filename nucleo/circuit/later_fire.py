@@ -178,7 +178,7 @@ def job_moved(entry: dict) -> None:
     row = _ts().task_get(uid) or {}
     if _job_of(row) != str(entry.get("id") or "") and _job_of(row):
         return                                    # an OLD clock of the row (`task_change` wrote the new one first)
-    if str(row.get("state") or "") == "waiting":
+    if str(row.get("state") or "") in ("waiting", "running"):      # a row mid-fire too: it never comes back to rest
         from nucleo import circuit
         circuit.settle(row=uid, state="cancelled", why="withdrawn")
 
@@ -210,7 +210,7 @@ def reconcile(now: float | None = None) -> dict:
             _ts().task_claim(str(r["id"]), "running", "waiting")
         else:
             cut.append(r)
-    live = {str(r["id"]) for r in _rows()}         # a row waiting for his answer is alive too, with no clock
+    live = {str(r["id"]) for r in _rows(("waiting", "running"))}   # waiting for his answer or cut mid-act: alive too
     for r in _rows():
         if r.get("waiting_for") == _l.TIME:
             if _rebuilt(r, now):

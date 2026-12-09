@@ -267,11 +267,19 @@ def test_three_dated_runs_are_three_rows_and_every_weekday_is_one():
     assert len([r for r in later.live() if r["mode"] == "recurring"]) == 1
 
 
-def test_one_instant_rings_once_whoever_asks_again():
+def test_the_same_notice_asked_again_is_one_row_and_another_at_that_minute_is_another():
+    """A duplicate is WHAT it says plus its instant (`scheduler.key_for`), never the minute alone: another notice at the
+    same minute is his too and is never lost behind an «ok»; the same words asked again (his yes twice, an errand
+    relaunched under the same parent) are one row."""
     at = time.strftime("%Y-%m-%d 09:00", time.localtime(time.time() + 4 * 86400))
     first = _say(at, "Renew the insurance")
-    again = later.schedule("say", at, say="Renew the insurance today")
-    assert again["existed"] and again["task"] == first["task"] and len(later.live()) == 1
+    other = _say(at, "Llama al veterinario")
+    again = later.schedule("say", at, say="  renew the   Insurance ")
+    assert not other.get("existed") and other["task"] != first["task"], "another notice at that minute is kept"
+    assert again["existed"] and again["task"] == first["task"]
+    relaunch = [later.schedule("say", at, say="Water the plants", parent="row-errand9") for _ in range(2)]
+    assert relaunch[1]["existed"] and relaunch[1]["task"] == relaunch[0]["task"]
+    assert len(later.live()) == 3
 
 
 # ── R · the board: at rest in Periódicas/Programadas, in En curso only while it fires ───────────────────────────────
@@ -286,25 +294,67 @@ def test_the_board_shows_it_at_rest_and_puts_it_in_live_only_while_it_fires():
     assert live and live[0]["scheduled"] is True and live[0]["fire"] == 1
 
 
-def test_a_rows_clock_cancelled_as_a_job_stops_its_row():
-    """The old door over jobs (`unschedule`, the worker's and the turn's) reaches a row's clock: it stops the ROW, never
-    leaves it alive with no clock (boot would ring it again)."""
+@pytest.mark.parametrize("door", ["unschedule", "cancel"])
+def test_a_rows_clock_cancelled_by_any_door_stops_its_row(door):
+    """Every door that cancels a job (`unschedule` of the worker and the turn, `/api/cron/remove` and the `cron.cancel`
+    door, which are `scheduler.cancel`) reaches a row's clock through its owner: the ROW stops with it — never a row
+    left alive with no clock, which boot would ring again."""
     from nucleo.pulse import scheduler_refs
     got = _say("every 10m", "Mira el horno")
-    assert scheduler_refs.unschedule(_job(got["task"]))["ok"]
-    assert _row(got["task"])["state"] == "cancelled" and scheduler.is_pending(_job(got["task"])) is False
+    job = _job(got["task"])
+    assert (scheduler_refs.unschedule(job)["ok"] if door == "unschedule" else scheduler.cancel(job))
+    assert _row(got["task"])["state"] == "cancelled" and scheduler.is_pending(job) is False
+    later.reconcile()
+    assert scheduler.is_pending(job) is False and not later.live(), "boot rings nothing again"
 
 
-def test_the_worker_hangs_its_reminder_on_the_errands_row_so_it_is_its_delivery():
-    """A worker's `act schedule` names the errand's ROW (not its session) as the timed row's parent: the circuit reads
-    the row as the errand's delivery (`later.parked_by`) and never relaunches it to schedule it again."""
+def test_a_firing_rows_clock_cancelled_stops_it_and_it_never_comes_back_to_rest():
+    got = _say("every 10m", "Mira el horno")
+    job = _job(got["task"])
+    ledger.store().task_claim(got["task"], "waiting", "running")          # mid-fire
+    assert scheduler.cancel(job) and _row(got["task"])["state"] == "cancelled"
+    later.reconcile()
+    assert not later.live() and scheduler.is_pending(job) is False
+
+
+def test_disarm_with_no_clock_owner_a_cancelled_clock_leaves_its_row_alive(monkeypatch):
+    monkeypatch.setattr(scheduler, "CLOCK_OWNERS", ())
+    got = _say("every 10m", "Mira el horno")
+    scheduler.cancel(_job(got["task"]))
+    assert _row(got["task"])["state"] == "waiting", "the owner map is what makes any door reach the row"
+
+
+def test_a_changed_rows_old_clock_cancelled_leaves_the_row_alive():
+    """Only the clock a row NAMES is the row's: the old clock a change replaced goes alone."""
+    got = _say("every 10m", "Mira el horno")
+    old = _job(got["task"])
+    assert later.change(got["task"], when="every 20m")["ok"]
+    assert scheduler.is_pending(old) is False and _row(got["task"])["state"] == "waiting"
+
+
+def test_a_reminder_never_makes_a_failed_errand_done_and_its_relaunch_makes_no_second_one(monkeypatch):
+    """«Research X and remind me tomorrow», the research failed: the reminder is one more delivery, never the errand's
+    verdict — the circuit still judges it unmet and relaunches it. The worker names the errand's ROW as the reminder's
+    parent, so the relaunched worker asking for the same reminder finds it (one row, never two)."""
     from types import SimpleNamespace
 
+    from nucleo import circuit
+    from nucleo.acts import errand
     from nucleo.cli import worker_api_schedule
-    rec = SimpleNamespace(uid="row-errand1", task_id="w_session1")
-    out = asyncio.run(worker_api_schedule.run("schedule", {"when": "every 10m", "say": "Mira el horno"}, rec))
-    assert out["ok"], out
-    assert later.parked_by("row-errand1", time.time() - 60) and not later.parked_by("w_session1", time.time() - 60)
+    rec = SimpleNamespace(uid="row-errand1", task_id="w_session1", status="done", handoff="", goal="w_g",
+                          kind="generic", trace_id="", result_summary="", done_when={}, depth=0, relay_gen=0,
+                          started=time.time() - 5)
+    ask = {"when": "every 10m", "say": "Mira el horno"}
+    assert asyncio.run(worker_api_schedule.run("schedule", ask, rec))["ok"]
+    monkeypatch.setattr(circuit, "verdict_of", lambda r: ("unmet", "w_research_missing"))
+    monkeypatch.setattr(circuit, "declined", lambda uid: {})
+    launched = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    assert circuit._close(rec, 3) == "started" and launched, "a reminder is no verdict: the failed research relaunches"
+    rec.task_id = "w_session2"
+    assert asyncio.run(worker_api_schedule.run("schedule", ask, rec))["ok"]
+    mine = [r for r in later.live() if r.get("parent_id") == "row-errand1"]
+    assert len(mine) == 1, "the relaunch's same reminder is the same row"
 
 
 # ── observability: every step of a timed row leaves its event with the evidence to audit it ─────────────────────────

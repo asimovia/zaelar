@@ -17,7 +17,7 @@ async def run(action: str, payload: dict, rec) -> dict:
         when = str(payload.get("when") or payload.get("schedule") or "").strip()
         what = str(payload.get("say") or payload.get("prompt") or payload.get("text") or payload.get("what") or "").strip()
         tid = str(getattr(rec, "task_id", "") or "")
-        uid = str(getattr(rec, "uid", "") or "") or tid       # its timed rows name the errand's ROW: they are its delivery (`later.parked_by`)
+        uid = str(getattr(rec, "uid", "") or "") or tid       # its timed rows name the errand's ROW: a relaunch finds them
         if not what:
             return {"ok": False, "error": "falta `say`: la frase que él oirá cuando llegue el momento, escrita para él."}
         if not when:
