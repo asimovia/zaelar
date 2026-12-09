@@ -151,7 +151,8 @@
   «Recording · Return to ride».
 - «Local time» in `totals` is HIS zone: its owner is the engine's settings (`config/settings.py` `user_zone`: the zone
   his screen says, applied to the process `TZ`), so `astimezone()` reads it — the same clock the agenda reads. The
-  week's first day has no owner in the engine yet: Monday, kept in ONE place (`totals.WEEK_STARTS`), reported.
+  week's first day has no owner in the engine yet (the agenda holds its own Monday too): Monday, kept in ONE place
+  (`totals.WEEK_STARTS`, read only by `week_start`); the day an owner exists, the widget reads it from there.
 
 ## The list of rides (V2-961 P2)
 
