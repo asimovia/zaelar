@@ -50,8 +50,10 @@ def filled_view(cyc) -> dict:
 
 _MOUNT = """async (data) => {
   const host = document.getElementById('host');
+  const pageOf = (d) => ({ ok: true, rows: (d.rides || []).map((r) => ({ ...r, month: String(r.started_at).slice(0, 7), kind: null,
+    pr: false, path: '' })), next: null, matching: (d.rides || []).length, years: [2026], months: {} });
   const dev = { details: async () => ({ sensors: {} }), location: async () => ({ error: 'unavailable' }) };
-  const ctx = { action: async () => ({ ok: true }), device: async () => dev, state: async () => ({}), t: null, lang: 'en',
+  const ctx = { action: async (a) => (a === 'rides_page' ? pageOf(data) : { ok: true }), device: async () => dev, state: async () => ({}), t: null, lang: 'en',
     close() {}, top() {}, running: true };
   const mod = await import('/widgets/cycling/widget.js');
   await mod.render(host, data, ctx);
@@ -149,9 +151,9 @@ def test_a_push_patches_the_same_nodes_of_the_home(cyc, phone_page):
     assert got["same"], got                             # no node rebuilt
     assert got["last"].startswith("Evening sprint") and got["seg"] == "The long drag" and got["km"] == "123.4", got
     # disarm: a screen that rebuilds on update does not keep its nodes (the guard can see the difference)
-    page.evaluate("() => window.__show({view: 'history'})")
+    page.evaluate("() => window.__show({view: 'bikes'})")                   # a screen still on the legacy adapter
     page.evaluate("() => { window.__nodes = [...document.querySelectorAll('#host .cy-screen *')]; }")
-    page.evaluate("(d) => window.__data({...d, ui: {view: 'history', n: 1e9}})", pushed)
+    page.evaluate("(d) => window.__data({...d, ui: {view: 'bikes', n: 1e9}})", pushed)
     assert not page.evaluate("""() => [...document.querySelectorAll('#host .cy-screen *')].every((n, i) => n === window.__nodes[i])""")
     assert not page._errors, page._errors
 
@@ -184,6 +186,8 @@ def test_the_zone_sheet_shows_the_age_the_zones_were_worked_out_from(cyc, phone_
 
 _HARNESS = """async (base) => {
   const host = document.getElementById('host');
+  const pageOf = (d) => ({ ok: true, rows: (d.rides || []).map((r) => ({ ...r, month: String(r.started_at).slice(0, 7), kind: null,
+    pr: false, path: '' })), next: null, matching: (d.rides || []).length, years: [2026], months: {} });
   window.__calls = []; window.__states = [];
   const ride = { ok: true, ride: { id: 3, name: 'Morning loop 3', started_at: '2026-11-13T08:00:00Z', distance_km: 20,
       duration_sec: 3600 }, route: [[41.4, 2.1, 10], [41.41, 2.1, 12], [41.42, 2.1, 14]], hr: [], elevation: [], stats: null,
@@ -194,7 +198,7 @@ _HARNESS = """async (base) => {
   const ctx = { device: async () => dev, t: null, lang: 'en', close() {}, top() {}, running: true,
     state: async (p) => { window.__states.push(p); return {}; },
     action: async (name, p) => { window.__calls.push(name);
-      return name === 'ride_detail' ? ride : name === 'segment_detail' ? seg : { ok: true }; } };
+      return name === 'ride_detail' ? ride : name === 'segment_detail' ? seg : name === 'rides_page' ? pageOf(base) : { ok: true }; } };
   const mod = await import('/widgets/cycling/widget.js');
   let n = 100;
   window.__base = base;
@@ -238,7 +242,8 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     page.evaluate("() => window.__show({view: 'menu'})")
     _tap(page, ".cy-tab", "Rides")                       # by taps, through the strip and the screens
     assert _seen(page)["screen"] == "history"
-    _tap(page, ".cy-hist .cy-rowbtn")
+    page.wait_for_selector("#host .cy-rrow .cy-ropen")
+    _tap(page, ".cy-rrow .cy-ropen")
     assert _seen(page)["screen"] == "ride"
     _tap(page, ".cy-btn2", "Create a segment")
     assert _seen(page)["screen"] == "editor"
@@ -360,6 +365,7 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
             home = page.evaluate(_MEASURE)
             assert home["out"] == [] and home["chipRows"] == 1 and home["segs"] == 3, (w, home)
             page.evaluate(_MOUNT, {**view, "ui": {"view": "history", "n": 1}})
+            page.wait_for_selector("#host .cy-rrow")
             got[w] = page.evaluate("""() => { const tabs = [...document.querySelectorAll('#host .cy-tab')]
               .map((t) => t.getBoundingClientRect()); const body = document.querySelector('#host .cy-body').getBoundingClientRect();
               return { rows: new Set(tabs.map((r) => Math.round(r.top))).size, cols: new Set(tabs.map((r) => Math.round(r.left))).size,
@@ -377,7 +383,7 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 # ── The legacy screens only go down (V2-961 B10) ───────────────────────────────────────────────────────────────────
 # A screen not yet written mount-once runs through ONE adapter (`legacy` in js/kit.js: its update clears and paints).
 # Each phase that rewrites a screen on the kit lowers this number in the same PR; it is zero at the last phase.
-LEGACY_SCREENS_MAX = 8
+LEGACY_SCREENS_MAX = 7
 
 
 def test_the_legacy_screens_only_go_down(phone_page):

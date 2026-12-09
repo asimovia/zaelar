@@ -25,6 +25,7 @@ from . import engine as E
 from . import segments as SG
 from . import ghost as G
 from . import recorder as R
+from . import rides as RD
 from . import totals as TT
 from . import tracks as T
 
@@ -32,7 +33,8 @@ WID = "cycling"
 DB_VERSION = 2   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`)
 log = logging.getLogger("widgets.cycling")
 
-RIDES_IN_VIEW = 100
+RIDES_IN_VIEW = 20      # the newest rides pushed with every state (each 5-s batch of a recording); the list pages the
+                        # rest through `rides_page` (rides.py)
 LIVE_ROUTE_POINTS = 400
 DETAIL_ROUTE_POINTS = 800
 PROFILE_POINTS = 240
@@ -342,6 +344,7 @@ ACTIONS = {
     "set_zone": _a_set_zone,
     "show": _a_show,
     "ride_detail": _a_ride_detail,
+    "rides_page": RD.a_rides_page,
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,

@@ -152,3 +152,18 @@
 - Known limit of `totals`: «local time» is the ENGINE's zone. On an engine hosted in another zone a ride near
   midnight lands on the neighbouring day (or week, month, year). Before the stats screen reads this function, the zone
   is taken from its owner in the engine (the one the agenda reads), never a second rule here.
+
+## The list of rides (V2-961 P2)
+
+- ONE read, `rides_page` (rides.py), serves the list: filters (kind, year), search (name or town, folded) and sort
+  (newest, longest, fastest) run there over every ride, 20 a page, by cursor. The cursor is the sort key of the last
+  row and ends in the ride's id, so two rides that tie are never lost at a page boundary.
+- The pushed state carries only the newest 20 rides and `rides_total`: it is sent with every 5-s batch of a ride,
+  and nothing on the card reads further back than that (the home reads the newest, a page reads its own detail).
+- Month headers group the list only in time order and carry `totals(db, "month")`: the home's week and the list's
+  months are the same sum.
+- A row's thumbnail (an SVG path in a 100×100 box) and its moving time are derived from the track and cached in
+  `rides/<id>.thumb.json`, stamped with the track file's mtime and size; deleting a ride deletes it.
+- The screen keeps its rows, filters and scroll in module state, so a return from a ride's page shows the list where
+  he left it without asking again; a push that changes the newest rides or the total asks again for what was shown.
+

@@ -212,6 +212,17 @@
       "ref": "ride",
       "internal": true
     },
+    "rides_page": {
+      "desc": "A page of his rides for the list, filtered, searched and sorted (sent by the widget itself).",
+      "payload": {
+        "cursor": "",
+        "q": "coast",
+        "kind": "pedal",
+        "year": 2026,
+        "sort": "newest"
+      },
+      "internal": true
+    },
     "segment_detail": {
       "desc": "One segment's full page data (sent by the widget itself).",
       "payload": {
@@ -703,6 +714,7 @@
       "claim",
       "samples",
       "ride_detail",
+      "rides_page",
       "segment_detail",
       "enrich"
     ],

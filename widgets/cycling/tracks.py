@@ -73,9 +73,14 @@ def merge(ride_id, points: list) -> int:
     return len(points)
 
 
+def thumb_path(ride_id) -> str:
+    """Where the ride's derived thumbnail is cached, beside its track (rides.thumb)."""
+    return os.path.join(_dir(), f"{int(ride_id)}.thumb.json")
+
+
 def delete(ride_id) -> None:
-    try:
-        os.remove(path(ride_id))
-    except (OSError, ValueError, TypeError) as e:
-        _log.debug("cycling.tracks: %s", e)   # said, never silent
-        pass
+    for p in (path(ride_id), thumb_path(ride_id)):
+        try:
+            os.remove(p)
+        except (OSError, ValueError, TypeError) as e:
+            _log.debug("cycling.tracks: %s", e)   # said, never silent

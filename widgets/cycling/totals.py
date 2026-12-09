@@ -31,7 +31,8 @@ def _previous(period: str, start: datetime) -> datetime:
     return start.replace(year=start.year - 1)
 
 
-def _local(iso) -> datetime | None:
+def local(iso) -> datetime | None:
+    """An ISO instant as an aware datetime in the engine's zone (the known limit in notes.md), or None."""
     ms = E.ts_ms(iso) if iso else None
     return datetime.fromtimestamp(ms / 1000).astimezone() if ms else None
 
@@ -49,7 +50,7 @@ def totals(db: dict, period: str = "week", now: datetime | None = None) -> dict:
     now = (now or datetime.now()).astimezone()
     start = _start(period, now)
     before = _previous(period, start)
-    done = [(s, _local(s.get("started_at"))) for s in db.get("sessions") or [] if s.get("status") == "done"]
+    done = [(s, local(s.get("started_at"))) for s in db.get("sessions") or [] if s.get("status") == "done"]
     cur = [s for s, t in done if t and start <= t <= now]
     prev = [s for s, t in done if t and before <= t < start]
     out = {"period": period, "start": start.date().isoformat(), **_sum(cur), "previous": _sum(prev)}
