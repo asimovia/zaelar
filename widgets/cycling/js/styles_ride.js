@@ -7,7 +7,6 @@
 export const RIDE_CSS = `
   .hb-cycling .cy-where{font-size:.75rem;color:var(--cy-muted);text-align:center}
   .hb-cycling .cy-pages{display:flex;gap:var(--cy-2);flex:none;background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1)}
-  .hb-cycling .cy-pages[hidden]{display:none}
   .hb-cycling .cy-page{flex:1;margin:0;padding:var(--cy-2);height:56px;background:transparent;color:var(--cy-muted);border:0;border-radius:var(--cy-rm);
     display:flex;align-items:center;justify-content:center;gap:var(--cy-2);cursor:pointer;font-weight:700}
   .hb-cycling .cy-page-ico{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;transition:background var(--cy-t)}
@@ -20,7 +19,6 @@ export const RIDE_CSS = `
   @keyframes cy-tab-approach{to{box-shadow:0 0 0 4px color-mix(in srgb,var(--cy-risk) 50%,transparent);background:color-mix(in srgb,var(--cy-risk) 18%,transparent)}}
 
   .hb-cycling .cy-live{display:flex;flex-direction:column;gap:var(--cy-2);min-height:100%}
-  .hb-cycling .cy-live [hidden]{display:none !important}
   .hb-cycling .cy-live.is-over > :not(.cy-topbar):not(.cy-overlay){display:none !important}
   .hb-cycling .cy-lpage{display:flex;flex-direction:column;gap:var(--cy-2);flex:1 1 auto;min-height:0}
 

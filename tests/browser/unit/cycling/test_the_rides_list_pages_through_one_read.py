@@ -253,7 +253,7 @@ def test_the_list_holds_a_page_pages_on_and_keeps_its_place(cyc, phone_page):
     page.evaluate("() => { window.__calls = []; }")
     page.evaluate("() => document.querySelectorAll('#host .cy-ropen')[25].click()")   # a tap where he scrolled to
     page.wait_for_function("() => !document.querySelector('#host .cy-rrow')", timeout=5000)
-    page.click("#host .cy-topbar button")
+    page.click("#host .cy-topbar button >> visible=true")         # the header he sees (a hidden one takes no room)
     _ready(page, held)
     page.wait_for_timeout(100)
     s = page.evaluate(_SEEN)

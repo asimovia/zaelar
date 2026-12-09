@@ -247,12 +247,12 @@ def _bikes_line(db: dict) -> str:
 
 
 def read_query(question: str) -> str:
-    """The saved rides, the segments and the Stats screen's totals as records (`widgets/read.py`'s seam): a ride's id, its
+    """The Stats screen's totals first, then the saved rides and the segments as records (`widgets/read.py`'s seam): the
+    totals answer «how much», the rows only name a thing (`stats.said`), so no total is a sum of rows; a ride's id, its
     riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it can be
     cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
     rows whatever is asked: the row is chosen by the model, never by matching words here."""
     try:
-        stamp = store.version(WID)
         db = _load()
         saved = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                  if s.get("status") == "done"]
@@ -265,13 +265,13 @@ def read_query(question: str) -> str:
     from .ride_page import restorable
     def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
         return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
-    return "\n".join([f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
+    return "\n".join([ST.said(db), f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
+                      f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
                      + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
                      + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
                      + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
-                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs]
-                     + [ST.said(db, RD.saved_rev(stamp, db))])
+                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs])
 
 
 def confirm_values(action: str, payload: dict) -> dict:

@@ -97,8 +97,15 @@ def test_a_period_is_read_once_per_saved_rev_and_a_track_once_per_ride(rides, mo
     assert len(loads) == 6                                                         # no ride's own figures did
 
 
-def test_the_voice_reads_the_figures_the_screen_shows(rides):
+def test_the_voice_reads_the_figures_the_screen_shows(rides, monkeypatch):
+    """The voice says the screen's totals FIRST, before rows that only name a ride, and reads no track for them (the
+    zones are the screen's: a read to rename a ride never pays every ride's track)."""
+    loads = []
+    monkeypatch.setattr(T, "load", lambda i: loads.append(i) or [])
+    ST._MEMO.clear(); ST._ZONES.clear()
     said = rides.read_query("how much did I ride")
+    assert loads == [] and said.index("Totals") < said.index("Saved rides")
+    assert "never the sum of these rows" in said
     m, y = ST.stats(rides._load(), "month", "r"), ST.stats(rides._load(), "year", "r")
     assert f"this month (from {m['start']}): {m['km']} km, {m['time_sec'] // 60} min riding" in said
     assert f"the year before: {y['previous']['km']} km" in said

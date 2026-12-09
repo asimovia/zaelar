@@ -222,7 +222,7 @@ def _seen(page):
 
 
 def _tap(page, selector, text=None):
-    loc = page.locator(f"#host {selector}")
+    loc = page.locator(f"#host {selector} >> visible=true")       # what he can tap: a hidden node takes no room
     if text:
         loc = loc.filter(has_text=text)
     loc.first.click()

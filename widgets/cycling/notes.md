@@ -367,7 +367,18 @@
   the ride (`_ZONES`); the whole answer is kept per `saved_rev`, period, day and age (`_MEMO`). With hundreds of rides,
   the first read of «all» reads every track once; after that a period switch or a push costs a dictionary lookup.
 - The screen reads a period once, again only when `saved_rev` moves; a read that is out keeps the figures shown.
-- The voice: `read_query` states the same figures (`stats.said`: each period with the one before, this year by month,
-  every year, weeks in a row); `show` takes `stats` with its period as `part`, and the card reports `part`.
+- The voice: `read_query` OPENS with the same totals (`stats.said`: each period with the one before, this year by
+  month, every year, weeks in a row), built from `totals.totals` and the streak only — no track is read for a voice
+  read; the zones are the screen's. The rides that follow are there to name a ride, and their header says totals are
+  above, never the sum of those rows. `show` takes `stats` with its period as `part` (a value set: the parts the
+  screens declare), and the card reports `part`.
+- OPEN (the core's, not closed by P6): opening Stats ON the asked period. Measured 6 of 16 by text: the model sends
+  `show {view: stats}` with no `part`, or `{range: …}`; the door's refusal names no field to use and no values, and the
+  retry drops the period. Class: a door refusal does not name the field and its values. Not fixed here by a field
+  alias, a required `part` or a guess from the last read. Two holes left for the `data.py` split: `part` is one flat
+  set, so a part of another view passes the door; and `show`'s end state reads `report.screen` only (a `{part?}`
+  clause would become «report.part present» for a plain `show`).
+- A hidden node takes no room: ONE rule, `.hb-cycling [hidden]{display:none !important}`, in place of a list of
+  classes (a hidden bar column or zone row kept its place).
 - The bars (`charts.bars`) and the zone share (`charts.zoneShare`) are one atom each: the home's week and a ride's page
   draw with them too.

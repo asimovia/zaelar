@@ -14,7 +14,7 @@ from tests.browser.unit.cycling.test_the_card_draws_inside_its_frame import fill
 def _period(p, km, prev_km):
     return {"ok": True, "period": p, "start": "2026-12-01" if p == "month" else "2026-01-01", "km": km, "time_sec": 5400,
             "climb_m": 610, "rides": 3, "previous": {"km": prev_km, "time_sec": 3600, "climb_m": 700, "rides": 2},
-            "bars": [0, km] + [0] * (29 if p == "month" else 10), "kinds": [{"kind": "pedal", "km": km, "time_sec": 5400, "rides": 3}],
+            "bars": [0, km] + [0] * ({"week": 7, "month": 31, "year": 12}[p] - 2), "kinds": [{"kind": "pedal", "km": km, "time_sec": 5400, "rides": 3}],
             "zones": [], "records": {"longest_km": {"value": 42.0, "ride": 1, "name": "Coast"}},
             "prs": [{"segment": 4, "name": "Coll", "time_sec": 280, "ride": 1}], "streak": {"weeks": 3, "best": 5}}
 
@@ -38,7 +38,7 @@ _HARNESS = """async ([base]) => {
 
 def test_stats_is_one_screen_whose_part_is_the_period(cyc, phone_page):
     page = phone_page
-    got = {"month": _period("month", 90.5, 55.5), "year": _period("year", 146.0, 61.0)}
+    got = {"month": _period("month", 90.5, 55.5), "year": _period("year", 146.0, 61.0), "week": _period("week", 20.0, 9.0)}
     page.evaluate(_HARNESS, [filled_view(cyc)])
     assert page.locator("#host .cy-tab").nth(3).inner_text().strip() == "Stats"          # the fourth section
     page.evaluate("() => window.__show({view: 'stats', part: 'month'})")
@@ -61,4 +61,14 @@ def test_stats_is_one_screen_whose_part_is_the_period(cyc, phone_page):
     held = page.locator("#host .cy-st-fig .cy-stat-val").first
     assert held.is_visible() and held.text_content() == "146.00"                         # held read: kept on screen
     assert [c[1]["period"] for c in page.evaluate("() => window.__calls") if c[0] == "stats"] == ["month", "year", "year"]
+    page.evaluate("(g) => window.__answer(g)", got)
+    page.locator("#host .cy-ptab", has_text="Week").click()                              # 31 columns built, 7 shown
+    page.wait_for_function("() => window.__held.length === 1")
+    page.evaluate("(g) => window.__answer(g)", got)
+    page.wait_for_function("() => document.querySelector('#host .cy-st-fig .cy-stat-val').textContent === '20.00'")
+    span = page.evaluate("""() => { const box = document.querySelector('#host .cy-screen .cy-bars').getBoundingClientRect();
+      const on = [...document.querySelectorAll('#host .cy-screen .cy-bars .cy-bar')].filter((c) => c.getBoundingClientRect().width > 0);
+      const hid = [...document.querySelectorAll('#host .cy-screen .cy-bars .cy-bar[hidden]')];
+      return [on.length, hid.length, (on[on.length - 1].getBoundingClientRect().right - on[0].getBoundingClientRect().left) / box.width]; }""")
+    assert span[0] == 7 and span[1] == 24 and span[2] > 0.9, span                     # a hidden column keeps no place
     assert not page._errors, page._errors

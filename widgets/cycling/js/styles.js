@@ -28,7 +28,7 @@ const BASE_CSS = `
   .hb-cycling .cy-screen{min-height:100%;display:flex;flex-direction:column;gap:var(--cy-3);min-width:0}
   .hb-cycling .cy-nav{display:flex;gap:var(--cy-1);flex:none;min-width:0;padding:var(--cy-1);border-radius:var(--cy-r);
     background:var(--cy-card);border:1px solid var(--cy-line2)}
-  .hb-cycling .cy-nav[hidden]{display:none}
+  .hb-cycling [hidden]{display:none !important}   /* ONE rule: a hidden node takes no room, whatever its own display */
   .hb-cycling .cy-tab{flex:1 1 0;min-width:0;min-height:48px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:2px;padding:var(--cy-1) var(--cy-2);background:transparent;border:0;border-radius:var(--cy-rm);color:var(--cy-muted);cursor:pointer;
     font-size:var(--fs-caption,.8125rem);font-weight:600;transition:background var(--cy-t),color var(--cy-t)}

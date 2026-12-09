@@ -114,7 +114,7 @@ export function zoneShare(host) {
     for (const p of parts) {
       const x = zones.find((z) => z.zone === p.k), w = x ? (100 * x.sec) / total : 0;
       p.seg.style.left = left + "%"; p.seg.style.width = w + "%"; left += w;
-      p.row.hidden = !x;
+      p.row.hidden = !(x && x.sec > 0);                       // a zone with no time has no row
       if (x) { p.range.textContent = x.min + "–" + x.max; p.v.textContent = fmtSec(x.sec) + " · " + Math.round(w) + "%"; }
     }
   };

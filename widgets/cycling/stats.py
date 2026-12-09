@@ -11,7 +11,7 @@ age (`_MEMO`), so a period read again, or a push, adds nothing until a saved rid
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from . import bikes as BK
 from . import engine as E
@@ -87,14 +87,18 @@ def stats(db: dict, period: str, rev: str = "", now=None) -> dict:
     return out
 
 
-def said(db: dict, rev: str = "") -> str:
+def said(db: dict, now=None) -> str:
     """The figures the Stats screen shows, as the voice reads them (`data.read_query`): each period with the one before,
-    the year by month and every year (riding time in minutes)."""
+    the year by month and every year (riding time in minutes). Only `totals.totals` and the streak: the zones need every
+    track and are worked out when the screen asks, never for a voice read that does not say them."""
     def line(name, t):
         return f"{name}: {t['km']} km, {t['time_sec'] // 60} min riding, {t['climb_m']} m climb, {t['rides']} rides"
-    out = ["Totals (the Stats screen; weeks start on Monday):"]
+    now = (now or datetime.now()).astimezone()
+    day = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[TT.WEEK_STARTS]
+    out = [f"Totals (the Stats screen; weeks start on {day}) — every total he asks for is one of these, never a sum of"
+           " the rides listed below:"]
     for p in TT.PERIODS:
-        st = stats(db, p, rev)
+        st = {**TT.totals(db, p, now), "streak": streak(db, now) if p == "all" else None}
         out.append(line(f"this {p} (from {st['start']})" if p != "all" else f"all time (from {st['start']})", st))
         if st["previous"]:
             out.append(line(f"the {p} before", st["previous"]))

@@ -20,9 +20,6 @@ export const HOME_CSS = `
   .hb-cycling .cy-zline:hover{background:var(--cy-hover)}
   .hb-cycling .cy-zline-v{flex:1;min-width:0;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-cycling .cy-hsec{display:flex;flex-direction:column;gap:var(--cy-2);min-width:0}
-  .hb-cycling .cy-hsec[hidden],.hb-cycling .cy-hrow[hidden],.hb-cycling .cy-note[hidden],.hb-cycling .cy-toast[hidden],
-    .hb-cycling .cy-card[hidden],.hb-cycling .cy-lt[hidden],.hb-cycling .cy-pillbar[hidden],.hb-cycling .cy-hchips[hidden],
-    .hb-cycling .cy-zline[hidden],.hb-cycling .cy-muted[hidden]{display:none}
   .hb-cycling .cy-hsec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-2);min-width:0}
   .hb-cycling .cy-lights{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:var(--cy-2)}
   .hb-cycling .cy-lt{display:flex;align-items:center;gap:var(--cy-2);padding:var(--cy-2) var(--cy-3);border-radius:var(--cy-rm);background:var(--cy-card);
