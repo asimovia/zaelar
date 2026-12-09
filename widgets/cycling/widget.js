@@ -58,14 +58,16 @@ function load(ctx, repaint, data) {
   if (!k) return null;
   const c = N.cache[k];
   if (c && c.stamp === stamp(data) && c.data) return c.data;
-  if (c && c.pending) return null;
-  N.cache[k] = { pending: true, stamp: stamp(data) };
+  // While a newer read is out the screen keeps what it has (any saved ride moving moves `rides_rev`); a page says
+  // the thing is gone only when a read says so.
+  if (c && c.pending) return c.data || null;
+  N.cache[k] = { pending: true, stamp: stamp(data), data: c && c.data };
   const [kind, id] = k.split(":");
   Promise.resolve(ctx.action(kind === "ride" ? "ride_detail" : "segment_detail", { [kind]: String(id) })).then((r) => {
     N.cache[k] = { data: r && r.ok ? r : { missing: true }, stamp: stamp(data) };
     if (cacheKey() === k) repaint();
   }).catch(() => { N.cache[k] = { data: { missing: true }, stamp: stamp(data) }; repaint(); });
-  return null;
+  return (c && c.data) || null;
 }
 
 // What the last save on THIS screen did, said once at the top of the screen it landed on.

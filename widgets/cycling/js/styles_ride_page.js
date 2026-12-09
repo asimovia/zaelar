@@ -27,8 +27,7 @@ export const RIDE_PAGE_CSS = `
   .hb-cycling .cy-ch-hr .cy-chart-line{stroke:var(--cy-red)}
   .hb-cycling .cy-chart-rule{stroke:var(--cy-line3);stroke-width:1;vector-effect:non-scaling-stroke}
   .hb-cycling .cy-chart-dot{fill:var(--cy-ink)}
-  .hb-cycling .cy-zbar{display:flex;height:14px;border-radius:var(--cy-rs);overflow:hidden;margin:var(--cy-2) 0}
-  .hb-cycling .cy-zseg{flex-basis:0;min-width:0}
+  .hb-cycling .cy-zbar.is-share{margin:var(--cy-2) 0} .hb-cycling .cy-zbar.is-share .cy-zseg{opacity:1}
   .hb-cycling .cy-zrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:var(--cy-2);padding:var(--cy-1) 0;align-items:center}
   .hb-cycling .cy-zkey{border-radius:var(--cy-rs);text-align:center;font-weight:800;color:var(--cy-dark);font-size:.75rem;padding:2px 0}
   .hb-cycling .cy-sbars{display:flex;align-items:flex-end;gap:2px;height:64px;margin:var(--cy-2) 0}

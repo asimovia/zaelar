@@ -14,21 +14,24 @@ import { chart, scrub } from "./charts.js";
 export const PARTS = ["figures", "charts", "splits", "segments"];
 const PART_LABEL = { figures: () => tt("part_figures", null, "Figures"), charts: () => tt("part_charts", null, "Charts"),
   splits: () => tt("part_splits", null, "Splits"), segments: () => tt("part_segments", null, "Segments") };
-const METRICS = [{ id: "speed", col: 4, key: "m_speed", fb: "Speed" }, { id: "hr", col: 5, key: "m_hr", fb: "Heart rate" },
-  { id: "elev", col: 3, key: "m_elev", fb: "Elevation" }];
+const METRICS = [{ id: "speed", col: "speed", key: "m_speed", fb: "Speed" }, { id: "hr", col: "hr", key: "m_hr", fb: "Heart rate" },
+  { id: "elev", col: "alt", key: "m_elev", fb: "Elevation" }];
+// The series' columns by name, resolved ONCE from the read's own `cols` (the read owns the row's shape).
+export const colsOf = (det) => Object.fromEntries((det.cols || []).map((c, i) => [c, i]));
+const at = (C, r) => [r[C.lat], r[C.lng]];
 const BANDS = 5;
 const num = (v, d = 0) => (v == null ? dash : Number(v).toFixed(d));
 const card = (title) => { const c = txt("div", "cy-card"); if (title) c.appendChild(txt("h3", "cy-h3 cy-flush", title)); return c; };
 
 // The route in runs of one colour: each row takes the band of its value among the ride's own (quantiles), a row with
 // no value is grey; a run carries the next row so the line stays whole.
-export function colourRuns(rows, col) {
+export function colourRuns(rows, C, col) {
   const vs = rows.map((r) => r[col]).filter((v) => v != null).sort((a, b) => a - b);
   const cut = [...Array(BANDS - 1)].map((_, k) => vs[Math.floor(((k + 1) * vs.length) / BANDS)] ?? Infinity);
   const band = (v) => (v == null || !vs.length ? 0 : 1 + cut.filter((c) => v >= c).length);
   const runs = [];
   for (const r of rows) {
-    const b = band(r[col]), last = runs[runs.length - 1], pt = [r[1], r[2]];
+    const b = band(r[col]), last = runs[runs.length - 1], pt = at(C, r);
     if (last && last.b === b) last.pts.push(pt);
     else runs.push({ b, pts: last ? [last.pts[last.pts.length - 1], pt] : [pt] });
   }
@@ -52,9 +55,9 @@ function drawMap(h, det) {
   const rows = det.series || [], m = METRICS.find((x) => x.id === h.metric) || METRICS[0];
   h.mapCard.hidden = rows.length < 2;
   if (rows.length < 2) return;
-  const segs = (det.attempts || []).filter((x) => x.rows).map((x) => ({ pts: rows.slice(x.rows[0], x.rows[1] + 1).map((r) => [r[1], r[2]]), cls: "cy-segline" }));
-  const pts = rows.map((r) => [r[1], r[2]]);
-  h.map = tileMap(h.mapBox, { lines: [...colourRuns(rows, m.col), ...segs], fitTo: pts,
+  const C = h.C, segs = (det.attempts || []).filter((x) => x.rows).map((x) => ({ pts: rows.slice(x.rows[0], x.rows[1] + 1).map((r) => at(C, r)), cls: "cy-segline" }));
+  const pts = rows.map((r) => at(C, r));
+  h.map = tileMap(h.mapBox, { lines: [...colourRuns(rows, C, C[m.col]), ...segs], fitTo: pts,
     dots: [{ at: pts[0], cls: "cy-start" }, { at: pts[pts.length - 1], cls: "cy-fin" }] }, "ride:" + det.ride.id + ":" + rows.length);
   tabs(h.metricBar, METRICS.map((x) => ({ id: x.id, base: "cy-mchip", label: tt(x.key, null, x.fb) })), m.id, (id) => { h.metric = id; drawMap(h, det); });
 }
@@ -75,9 +78,12 @@ function figures(box, det, a) {
   c.appendChild(bk);
   box.appendChild(c);
   if ((det.zones || []).length) {
-    const z = card(tt("in_zone", null, "Time in heart-rate zone")), bar = txt("div", "cy-zbar"), total = det.zones.reduce((s, x) => s + x.sec, 0) || 1;
+    // the live screen's zone bar (one atom): each zone a segment placed by its left and width, here its share of time
+    const z = card(tt("in_zone", null, "Time in heart-rate zone")), bar = txt("div", "cy-zbar is-share"), total = det.zones.reduce((s, x) => s + x.sec, 0) || 1;
+    let left = 0;
     for (const x of det.zones) {
-      const seg = txt("i", "cy-zseg cy-" + x.zone); seg.style.flexGrow = String(x.sec); seg.title = x.zone.toUpperCase(); bar.appendChild(seg);
+      const seg = txt("i", "cy-zseg cy-" + x.zone), w = (100 * x.sec) / total;
+      seg.style.left = left + "%"; seg.style.width = w + "%"; seg.title = x.zone.toUpperCase(); bar.appendChild(seg); left += w;
     }
     z.appendChild(bar);
     for (const x of det.zones) {
@@ -115,17 +121,18 @@ function charts(box, det, h) {
   if (rows.length < 2) { box.appendChild(txt("div", "cy-card cy-muted", tt("no_gps", null, "No GPS data"))); return; }
   const c = card(), host = txt("div", "cy-charts"), km = txt("div", "cy-chart-km");
   c.appendChild(km); c.appendChild(host); box.appendChild(c);
-  const list = [chart(host, rows, 3, { cls: "cy-ch-elev", label: tt("m_elev", null, "Elevation"), fmt: (v) => (v == null ? dash : Math.round(v) + " m") }),
-    chart(host, rows, 4, { cls: "cy-ch-speed", label: tt("m_speed", null, "Speed"), fmt: (v) => (v == null ? dash : v.toFixed(1) + " km/h") }),
-    chart(host, rows, 5, { cls: "cy-ch-hr", label: tt("m_hr", null, "Heart rate"), fmt: (v) => (v == null ? dash : "♥ " + v) })];
+  const C = h.C, ax = (y) => ({ x: C.km, y });
+  const list = [chart(host, rows, ax(C.alt), { cls: "cy-ch-elev", label: tt("m_elev", null, "Elevation"), fmt: (v) => (v == null ? dash : Math.round(v) + " m") }),
+    chart(host, rows, ax(C.speed), { cls: "cy-ch-speed", label: tt("m_speed", null, "Speed"), fmt: (v) => (v == null ? dash : v.toFixed(1) + " km/h") }),
+    chart(host, rows, ax(C.hr), { cls: "cy-ch-hr", label: tt("m_hr", null, "Heart rate"), fmt: (v) => (v == null ? dash : "♥ " + v) })];
   list.forEach((x, k) => { if (x.empty) host.children[k].hidden = true; });
   h.at = (i) => {
     h.i = i; const r = rows[i];
     list.forEach((x) => x.at(i));
-    km.textContent = r[0].toFixed(2) + " km · " + fmtSec(r[6]);
-    if (h.map) h.map.cursor([r[1], r[2]]);
+    km.textContent = r[C.km].toFixed(2) + " km · " + fmtSec(r[C.t]);
+    if (h.map) h.map.cursor(at(C, r));
   };
-  scrub(host, rows, h.at);
+  scrub(host, rows, C.km, h.at);
   h.at(Math.min(h.i || 0, rows.length - 1));
 }
 
@@ -181,7 +188,7 @@ function segments(box, det, a) {
 const SECTION = { figures, charts: (box, det, a, h) => charts(box, det, h), splits, segments };
 
 function paint(h, det, a) {
-  h.det = det; h.drawn = {};
+  h.det = det; h.drawn = {}; h.C = colsOf(det);
   for (const p of PARTS) h.sec[p].textContent = "";
   drawMap(h, det);
 }
@@ -192,7 +199,8 @@ function part(h, a) {
     (id) => a.nav.go("ride", { ride: h.det.ride.id, part: id, replace: true }));
   for (const k of PARTS) h.sec[k].hidden = k !== p;
   if (!h.drawn[p]) { h.drawn[p] = true; SECTION[p](h.sec[p], h.det, a, h); }   // a section is drawn the first time it is seen
-  if (h.map) h.map.cursor(p === "charts" && h.det.series && h.det.series[h.i || 0] ? [h.det.series[h.i || 0][1], h.det.series[h.i || 0][2]] : null);
+  const r = (h.det.series || [])[h.i || 0];
+  if (h.map) h.map.cursor(p === "charts" && r ? at(h.C, r) : null);
 }
 
 export const RIDE = {

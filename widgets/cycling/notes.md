@@ -232,15 +232,22 @@
 - ONE kit screen (`js/ride_page.js`, mount once) at the ride's address `(ride, part)`; no new screen value. Its
   sections are the `part`: figures · charts · splits · segments, switched in place by the kit's `tabs()` (the
   address follows, back is not added). The map stays on top; a section is drawn the first time it is seen, and the
-  page draws again only when its read is new (the saved rides moved: `rides_rev`).
-- ONE read, `ride_detail` → `ride_page.detail`: the ride as one series of rows `[km, lat, lng, alt, speed, hr, t]`
-  (≤ 400). The charts, the map's colour (five bands of the ride's own values; grey: no reading) and the scrubber read
-  the same rows, so a row index is one instant everywhere. Time in zone counts a heart-rate reading until the next
-  one, never across a hole over 30 s. The saved `laps` are read here first (shown under the splits).
+  page draws again only when its read is new (the saved rides moved: `rides_rev`). While that new read is out the
+  page keeps what it has (`load()` serves the last read; «gone» only when a read says so).
+- ONE read, `ride_detail` → `ride_page.detail`: the ride as one series of rows (≤ 400, every k-th point: a peak
+  between two kept rows is in the figures, not on the chart) whose columns the read names in `cols`; the card
+  resolves its indexes from it once. The charts, the map's colour (five bands of the ride's own values; grey: no
+  reading) and the scrubber read the same rows, so a row index is one instant everywhere; a chart's line breaks
+  where a row has no value. Time in zone counts a heart-rate reading until the next one, never across a GPS gap
+  (`E.GAP_THRESHOLD_SEC`) nor a pause (no samples). The saved `laps` are read here first (under the splits).
+  `route` (the plain line) stays for the segment editor until P5 rewrites it.
 - `js/charts.js` is the card's one chart builder: a line over distance with a cursor; `at(i)` moves the cursor and
   rewrites the value, never the line. One scrubber over the three charts moves the map's cursor (`tileMap(...).cursor`).
-- Segments crossed: time, Δ to the PR and his position, both as he is compared now (`bikes.compared`: with «only the
-  same kind» on, among rides of the kind in use); each is drawn on the map from its place on the series.
+- Segments crossed: time, Δ to the PR and his position; with «only the same kind» on, among rides of THIS ride's
+  kind (never the bike in use today: the kinds are not compared); each is drawn on the map from its place on the
+  series.
+- The time-in-zone bar is the live screen's zone bar (one atom, segments placed by left and width), here each zone's
+  share of the time.
 - Not yet (P4b): trim (a confirmed action that keeps `<id>.orig.jsonl` and re-derives through the save's own
   arithmetic) and export GPX (desktop; the phone hand-off is unverified).
 
