@@ -20,7 +20,8 @@ import time
 
 from nucleo.circuit import later as _l
 
-DOES = ("say", "act", "goal")
+SAY, ACT, GOAL = "say", "act", "goal"     # what a timed row does: its sentence, a held act, fresh work (F2)
+DOES = (SAY, ACT, GOAL)
 #: How long a repetition lives when he names no end: a cadence of minutes for a while, a daily or weekly one a year.
 SHORT_LIFE_S = 2 * 3600
 LONG_LIFE_S = 365 * 86400
