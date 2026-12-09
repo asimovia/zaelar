@@ -132,7 +132,7 @@ def test_a_timeout_raises_ready_and_says_no_word():
 
 def test_a_screen_that_joins_after_ready_hears_it_again():
     src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
-    assert 'ctx.room.on("participant_connected"' in src and "if air.lifted" in src
+    assert 'ctx.room.on("participant_connected"' in src and "air.again()" in src
 
 
 def test_the_mic_says_connecting_until_ready():

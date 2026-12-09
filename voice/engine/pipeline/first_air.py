@@ -106,6 +106,14 @@ class FirstAir:
         except Exception:                             # noqa: BLE001
             logger.debug("first_air: ready() failed", exc_info=True)
 
+    def again(self) -> None:
+        """Say ready again to a screen that joined after it was raised (a reload, a reconnect). Only once lifted."""
+        if self.lifted:
+            try:
+                self._ready()
+            except Exception:                         # noqa: BLE001
+                logger.debug("first_air: ready() again failed", exc_info=True)
+
     async def _net(self, seconds: float) -> None:
         try:
             await asyncio.sleep(seconds)

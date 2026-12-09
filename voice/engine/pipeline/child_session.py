@@ -168,7 +168,7 @@ async def entrypoint(ctx: JobContext) -> None:
     air = FirstAir(ready=boot.ready, emit=_emit)
     # A screen that joins AFTER ready (reload, reconnect) never saw it: say it again to the room, the word is not
     # repeated (it is said once, at the instant ready is first raised).
-    ctx.room.on("participant_connected", lambda _p: boot.ready() if air.lifted else None)
+    ctx.room.on("participant_connected", lambda _p: air.again())
 
     def _on_state(state: State) -> None:
         if state.value == "speaking":
