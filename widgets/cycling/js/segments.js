@@ -20,10 +20,25 @@ function hav(a, b) { const dl = (b[0] - a[0]) * rad, dn = (b[1] - a[1]) * rad;
 function nearestIdx(pts, ll) { let bi = 0, bd = Infinity;
   pts.forEach((p, i) => { const d = (p[0] - ll[0]) ** 2 + (p[1] - ll[1]) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; }
 
-// «Create segment» / «Redo the path»: first, which ride to draw it on. Rides under 1 minute or 500 m are tests.
+// The segments: every one he has (each opens its page), then «Create segment» / «Redo the path»: which ride to draw
+// it on. Rides under 1 minute or 500 m are tests.
 export function renderPicker(el, d, ctx, nav) {
   const redo = nav.local.redoSeg;
-  el.appendChild(topbar(back(), () => nav.back("menu"), redo ? tt("redo_path", null, "Redo the path") : tt("create_seg", null, "Create segment")));
+  el.appendChild(topbar(back(), () => nav.back("menu"), redo ? tt("redo_path", null, "Redo the path") : tt("segments", null, "Segments")));
+  if (!redo && (d.segments || []).length) {
+    const mine = txt("div", "cy-list");
+    for (const s of d.segments) {
+      const row = btn("cy-rowbtn cy-card cy-hrow cy-segrow", null, () => nav.go("segment", { segment: s.id }));
+      const top = txt("div", "cy-row-top");
+      top.appendChild(txt("strong", null, s.name || tt("segment", null, "Segment")));
+      row.appendChild(top);
+      row.appendChild(txt("div", "cy-row-sub", [((s.distance_m || 0) / 1000).toFixed(2) + " km",
+        tt("pr_short", { t: s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash }, "PR {t}"), (s.attempts || 0) + " " + tt("attempts", null, "attempts")].join(" · ")));
+      mine.appendChild(row);
+    }
+    el.appendChild(mine);
+    el.appendChild(txt("h3", "cy-h3", tt("create_seg", null, "Create segment")));
+  }
   const help = txt("div", "cy-card");
   help.appendChild(txt("div", "cy-muted", tt("pick_help", null,
     "Choose an earlier ride to mark the segment's start and end on it. Rides under 1 minute or 500 m are left out (they are usually tests).")));

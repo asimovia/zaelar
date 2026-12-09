@@ -59,7 +59,7 @@ export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.wan
 // Started ONLY for a ride he began: his tap here, or — in the phone app — his request (the app he carries).
 // The sensors start FIRST and the claim follows, as in Activity: a screen whose sensors fail never holds the ride,
 // so another screen (the phone) can still take it. A failure is not retried for the same ride.
-async function ensureSensors(cur, ctx, repaint) {
+export async function ensureSensors(cur, ctx, repaint) {
   if (S.session || S.starting || S.failedFor === cur.id) return;
   if (cur.owner && cur.owner !== S.owner) return;
   S.starting = true;

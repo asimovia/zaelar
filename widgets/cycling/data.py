@@ -25,6 +25,7 @@ from . import engine as E
 from . import segments as SG
 from . import ghost as G
 from . import recorder as R
+from . import totals as TT
 from . import tracks as T
 
 WID = "cycling"
@@ -202,14 +203,17 @@ def view_data(q: str = "") -> dict:
         db = _load()
         now = time.time() * 1000
         rides = sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+        last = SG.last_times(db)
         out = {
             "status": db.get("status", "idle"),
             "zone": zones(db),
             "rides": [ride_summary(s) for s in rides[:RIDES_IN_VIEW]],
             "rides_total": len(rides),
-            "segments": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "attempts",
-                                                 "start_lat", "start_lng", "end_lat", "end_lng", "created_at")}
+            "segments": [{**{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "attempts",
+                                                   "start_lat", "start_lng", "end_lat", "end_lng", "created_at")},
+                          "last_time_sec": last.get(s.get("id"))}
                          for s in sorted(db.get("segments") or [], key=lambda s: -int(s.get("id") or 0))],
+            "week": TT.totals(db, "week"),
             "ui": db.get("ui") or {"view": "menu", "n": 0},
             "readiness": db.get("readiness"),
             "paused": False,

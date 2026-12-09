@@ -249,8 +249,12 @@ def find_segment_passes(trackpoints: list, seg: dict, threshold_m: float = 25) -
 # ── Heart-rate zones (the source's defaults: HR max = 220 − age) ──────────────────────────────────────────────────
 
 def default_hr_zones(age) -> dict:
-    mx = 220 - (int(age) if _num(age) and age > 0 else 30)
+    """The zones of an age, and the age they were worked out from (the default when he has not said his): the card
+    shows that one number wherever it shows his age."""
+    used = int(age) if _num(age) and age > 0 else 30
+    mx = 220 - used
     return {
+        "age": used,
         "z1": {"min": 0, "max": jround(mx * 0.6), "name": "Recovery"},
         "z2": {"min": jround(mx * 0.6), "max": jround(mx * 0.7), "name": "Endurance"},
         "z3": {"min": jround(mx * 0.7), "max": jround(mx * 0.8), "name": "Tempo"},

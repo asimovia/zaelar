@@ -132,3 +132,20 @@
   The root is `height:100%` so the body is the box that scrolls on every host (`ctx.top()` and the voice's scroll act
   on it). A screen's box never gets a definite height while it holds controls directly (it would be wrapped into
   columns the same way). Leaving a thing that no longer exists (a delete) REPLACES its address in the back stack.
+- The home (V2-961 P1b) is the first mount-once screen (`js/home.js`): its nodes are built once and a push patches
+  their text and visibility (a fixed slot per row: one last ride, three segments, seven day-bars). Start (64 px) with
+  three chips (bike, heart-rate source, GPS), the zone in ONE line, «Ready to ride?» (a light without data is
+  hidden), this week, the last ride, the three most-ridden segments with their latest time against the PR. With no
+  ride: one sentence and Start. The zone, bike, strap and GPS settings live in sheets (`js/sheet.js`): absolute
+  inside the root with the scrim, never fixed; a sheet closes when the screen changes. Control heights are `height`,
+  not `min-height` (the phone shell floors every control's min-height with a stronger selector). «All segments →»
+  opens `segments`, which now lists every segment above «Create segment».
+- What a period adds up to is ONE function, `totals(db, period)` (`totals.py`: week Monday–Sunday in local time,
+  month, year; saved rides only; the span before comes with it). `view_data()["week"]` is its week; the stats screen
+  reads the other periods from it.
+- The age the zones are worked out from is said by the engine (`zone.defaults.age`, 30 when unset): the zone line and
+  its field show that ONE number. (The field read the raw stored age while the line used the client's own default —
+  one value decided twice.) The top-level `zone.age` stays the stored value: `set_zone` answers it to the voice.
+- A ride in flight: opening the card, or a start, lands on the live ride; he may leave it (its back) without stopping
+  anything — the sensors are the module's, started from `render` — and every other screen carries the pill
+  «Recording · Return to ride».
