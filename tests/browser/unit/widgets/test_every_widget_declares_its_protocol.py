@@ -34,7 +34,8 @@ _OFFERED = {"activity": 2, "cycling": 23, "agenda": 34, "archivos": 22, "clock":
             "imagenes": 11, "map": 4, "markets": 3, "mensajeria": 40, "musica": 33, "navegador": 12, "results": 14,
             "search": 0, "timer": 4, "youtube": 47}
 # cycling 22 → 23 on 2026-12-09 (V2-961 P3b): `lap` — a lap had no act on any layer; one control scoped `on`
-# `recording` (the index does not grow on other screens), its figures worked out at the save.
+# `recording` at first; measured by text, a lap asked from another screen was not served (a stop and a start ran
+# instead), so it is offered from every screen like `pause`. Its figures are worked out at the save.
 # mensajeria 38 → 39 on 2026-11-26 (4.635): `discard_draft` was a row verb nothing could reach (the OPEN row names no
 # verbs, the widget door refuses a row verb), so a held draft could not be dropped by voice; it is offered now.
 # mensajeria 39 → 40 on 2026-12-01 (V2-955 M5c): `edit_group` — a group's name, description, a member's role and

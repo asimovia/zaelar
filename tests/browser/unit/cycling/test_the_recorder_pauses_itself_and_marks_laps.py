@@ -5,8 +5,9 @@ Auto-pause is an interval of TIME like his own pauses: standing still for 10 s o
 closes it, and one late batch gives the same ride as many small ones; a pause he made never closes by moving; the
 option off records as before. A lap is a mark in time, its figures worked out at the save from the trackpoints, so
 a batch that arrives after the mark lands in the right lap. The live row carries the age of the last fix (the card
-and the voice say no speed past 15 s). A ride that received nothing for 10 min is saved up to its last sample. Nothing
-of this is written into a SAVED ride per batch: `rides_rev` does not move while it records.
+and the voice say no speed past 15 s). A ride that received nothing for 10 min, saved from a screen that does not record
+it, is saved up to its last sample; its owner's save or the voice's keeps the clock (a locked phone is silent, not
+dead). Nothing of this is written into a SAVED ride per batch: `rides_rev` does not move while it records.
 """
 from __future__ import annotations
 
@@ -74,6 +75,10 @@ def test_one_late_batch_gives_the_same_pauses_as_many(cyc, clock):
     assert round(many["distance_km"], 4) == round(one["distance_km"], 4)
 
 
+def test_auto_pause_is_off_unless_he_turned_it_on(cyc, clock):
+    assert cyc.apply_action("start", {})["ok"] and cyc._load()["current"]["auto_pause"] is False
+
+
 def test_the_option_off_and_his_own_pause_never_end_by_moving(cyc, clock):
     cur = _start(cyc, auto=False)
     _feed(cyc, _ride_stop_ride(cur["warmup_until_ms"] + 1000))
@@ -114,12 +119,18 @@ def test_the_live_row_says_how_old_its_fix_is_and_nothing_saved_moves_per_batch(
     cur = _start(cyc)
     t = cur["warmup_until_ms"] + 1000
     rev = cyc.view_data()["rides_rev"]
-    _feed(cyc, ride_samples(t, 60)[0])
+    a, lat, seq = ride_samples(t, 60)
+    _feed(cyc, a)
     clock[0] = t + 62_000
     assert cyc.view_data()["current"]["fix_age_s"] <= 3
-    clock[0] = t + 80_000
+    assert cyc.apply_action("lap", {})["ok"] and cyc.view_data()["rides_rev"] == rev          # a lap batch
+    b, _, _ = ride_samples(t + 62_000, 15, speed_mps=0.0, lat0=lat, seq0=seq)
+    _feed(cyc, b)
+    assert cyc._load()["current"]["pauses"] and cyc.view_data()["rides_rev"] == rev          # a stand-still batch
+    clock[0] = t + 100_000
     v = cyc.view_data()
     assert v["current"]["fix_age_s"] >= 20 and v["rides_rev"] == rev
+    assert v["current"]["stale_after_s"] == 15 and v["current"]["unfinished_after_s"] == 600   # the recorder's numbers
     assert "speed not available" in cyc.prompt_digest()
 
 
@@ -129,5 +140,16 @@ def test_an_unfinished_ride_is_saved_up_to_its_last_sample(cyc, clock):
     _feed(cyc, ride_samples(t, 120)[0])
     clock[0] = t + 3 * 3600_000                                                      # the phone died: hours later
     assert cyc.view_data()["current"]["idle_s"] > 600
-    r = cyc.apply_action("stop", {})
-    assert 120 <= r["summary"]["duration_sec"] <= 124, r["summary"]                  # «save what there is»
+    r = cyc.apply_action("stop", {"owner": "desktop"})                              # «save what there is», elsewhere
+    assert 120 <= r["summary"]["duration_sec"] <= 124, r["summary"]
+
+
+@pytest.mark.parametrize("who", ["phone", ""])
+def test_a_silent_ride_saved_by_its_owner_or_by_voice_keeps_the_clock(cyc, clock, who):
+    cur = _start(cyc)                                                                # a locked phone holds its samples
+    t = cur["warmup_until_ms"] + 1000
+    _feed(cyc, ride_samples(t, 120)[0])
+    clock[0] = t + 120_000 + 11 * 60_000                                             # 11 min with nothing received
+    assert cyc.view_data()["current"]["idle_s"] > 600
+    r = cyc.apply_action("stop", {"owner": who} if who else {})
+    assert r["summary"]["duration_sec"] >= 775, r["summary"]                         # not cut 11 min early

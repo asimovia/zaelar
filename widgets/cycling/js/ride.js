@@ -31,7 +31,7 @@ function keepQueue() {
 // The sensor session of THIS screen (module state: it outlives the re-renders every data push causes).
 const kept = loadQueue();
 export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, tapped: false, ctx: null, error: null, failedFor: null, want: null,
-  zoom: "mid", endPrompt: null, seenEv: null, toast: null, notice: null };
+  zoom: "mid", endPrompt: null, seenEv: null, toast: null, notice: null, answered: null };   // answered: the unfinished face he answered (ride:last sample)
 
 export async function flush() {
   if (!S.queue.length || !S.ctx) return;
@@ -50,7 +50,7 @@ export async function stopSensors() {
 }
 
 // The ride is over (saved or thrown away, here or elsewhere): what this screen still held for it goes too.
-export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.want = null; keepQueue(); }
+export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.want = null; S.answered = null; keepQueue(); }
 
 // Started ONLY for a ride he began: his tap here, or — in the phone app — his request (the app he carries).
 // The sensors start FIRST and the claim follows, as in Activity: a screen whose sensors fail never holds the ride,

@@ -20,7 +20,7 @@ _RUN = """(o) => { const now = Date.now(); return { ...window.__base, status: 'r
   current: { id: 9, owner: null, countdown_until_ms: now + o.cd, started_ms: now - 10000, paused: false, elapsed_s: 10,
     distance_km: 0.05 + o.km, speed_kmh: o.v, avg_speed_kmh: 18, max_speed_kmh: 22, altitude_m: 12, heart_rate: 131,
     has_heart_rate: true, zone: { min: 120, max: 140 }, zone_status: 'in', has_location: true,
-    fix_age_s: o.age ?? 1, idle_s: o.idle ?? 1, last_sample_ms: 7, auto_paused: false, lap: o.lap ?? null,
+    fix_age_s: o.age ?? 1, idle_s: o.idle ?? 1, last_sample_ms: 7, auto_paused: false, lap: o.lap ?? null, stale_after_s: 15, unfinished_after_s: 600,
     route: [[41.4, 2.1], [41.4 + o.km / 111, 2.1]], last: [41.4 + o.km / 111, 2.1], events: [],
     ghost: o.ga == null ? { inside: [], nearby: [], selected: null, approach: null, active: null, attempts: [] }
       : { inside: [], nearby: [], selected: 1, approach: null, attempts: [{ id: 5, time_sec: 300, is_pr: true, session_name: 'Prior' }],

@@ -54,7 +54,7 @@ def a_start(action: str, p: dict) -> dict:
         BK.pref(db)["current"] = bike["id"]                      # the bike he rides is the one in use from now on
     now = _now()
     rid = SG._next_id(db, "session")
-    cur = R.new_ride(rid, now, zmin, zmax, auto_pause=BK.pref(db).get("auto_pause", True))
+    cur = R.new_ride(rid, now, zmin, zmax, auto_pause=BK.pref(db).get("auto_pause", False))
     cur["bike_id"] = bike["id"] if bike else None
     db["current"], db["status"] = cur, "running"
     db.setdefault("sessions", []).append({
@@ -75,7 +75,7 @@ def a_pause(action: str, p: dict) -> dict:
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
     if R.is_paused(cur):
-        del cur["pauses"][-1][2:]                      # his own pause now: moving no longer ends an auto-pause
+        R.claim_pause(cur)
         _d._save(db)
         return {"ok": True, "paused": True, "already": True}
     cur.setdefault("pauses", []).append([_now(), None])
@@ -101,7 +101,7 @@ def a_stop(action: str, p: dict) -> dict:
     cur = db.get("current")
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
-    now = R.end_ms(cur, _now())          # a batch can carry fixes stamped after this call; an unfinished ride ends at its data
+    now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
     if R.is_paused(cur):
         cur["pauses"][-1][1] = now
     sm = R.summary(cur, now)

@@ -202,18 +202,25 @@
 ## The recorder pauses itself and marks laps (V2-961 P3b)
 
 - Auto-pause lives in `recorder.py`, an option of the ride read at its start (`bike_pref.auto_pause`, the one prefs
-  block; default on). Standing still (the raw speed under 1 km/h) for 10 s opens a pause that starts at the 10th
-  second; moving at 3 km/h closes it. It is an interval of TIME like his own pauses (`pauses` rows carry `"auto"` as a
-  third item), so one late batch gives the same ride as many. A pause he made never closes by moving, and «pause»
-  said while auto-paused makes the pause his. No Setup switch yet (P7): the option is stored, not shown.
+  block; default OFF until P7 brings its switch, and the default is decided then). Standing still (the raw speed under 1 km/h) for 10 s opens a pause that starts at the 10th
+  second; moving at 3 km/h closes it. It is an interval of TIME like his own pauses, so one late batch gives the same
+  ride as many. The pause row's shape is the recorder's (`is_auto_paused`, `claim_pause`): a pause he made never
+  closes by moving, and «pause» said while auto-paused makes the pause his. No Setup switch yet (P7).
 - A lap (`lap`, a control scoped `on` `recording`) is a mark in time (`cur.laps`). The live row shows the lap running
   (number, riding time); what each lap covered (riding time without pauses, distance from the trackpoints) is worked
   out ONCE at the save into the ride's `laps`, so a batch that arrives after the mark lands in the right lap.
 - The pushed row carries `fix_age_s` (seconds since the last fix was taken), `idle_s` (since the last sample of any
-  kind), `last_sample_ms`, `auto_paused` and `lap`. A fix older than 15 s is not «now»: the card shows «–» for the
-  speed, the digest says the speed is not available.
-- A ride that has received nothing for 10 min is unfinished: `recording` shows its face (Resume · Save what there is ·
-  Discard = `resume`, `stop`, `discard`; no new screen or state). Saving it ends it at its last sample, not at the tap.
+  kind), `last_sample_ms`, `auto_paused`, `lap`, and the recorder's own limits (`stale_after_s`, `unfinished_after_s`:
+  the card and the replay read them, nothing decides them twice). A fix older than the limit is not «now»: the card
+  shows «–» for the speed, the digest says the speed is not available.
+- Unfinished is «nobody is feeding it», not silence: a locked phone holds its samples and sends them in one batch. A
+  screen that does NOT record the ride shows its face after `unfinished_after_s` of nothing (Resume · Save what there
+  is · Discard = `resume`, `stop`, `discard`; no new screen or state); the phone that records it never does. A save
+  from such a screen (the card's `stop` carries its screen token, a `screen_only` key) ends the ride at its last
+  sample; the owner's save (it flushes first) and a save with no screen behind it (the voice) keep the clock.
+  Limit: the engine cannot tell a locked phone from a dead one; a save from another screen while the phone is only
+  locked cuts the ride at what has arrived, and the late batch is refused. A liveness fact from the owner (a claim
+  renewed on wake) would settle it; not in P3b.
 - Announcements are kinds in the ride's `events` (`lap`, `auto_pause`, `auto_resume`), shown by the toast and seen by
   the voice; whether they are spoken is the host's.
 - Nothing that changes per batch is written into a saved ride: laps are written at the save, `rides_rev` does not move

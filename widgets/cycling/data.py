@@ -184,8 +184,9 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "has_location": cur.get("last_lat") is not None, "route": E.thin(cur.get("route") or [], LIVE_ROUTE_POINTS),
         "last": [cur["last_lat"], cur["last_lng"]] if cur.get("last_lat") is not None else None,
         "reconstructed": cur.get("reconstructed") or 0, "events": (cur.get("events") or [])[-5:],
-        "bike_id": cur.get("bike_id"), "compare_kind": kind, "auto_paused": R.is_paused(cur) and len(cur["pauses"][-1]) > 2,
+        "bike_id": cur.get("bike_id"), "compare_kind": kind, "auto_paused": R.is_auto_paused(cur),
         "fix_age_s": R.fix_age_s(cur, now_ms), "idle_s": R.idle_s(cur, now_ms), "last_sample_ms": cur.get("last_t"),
+        "stale_after_s": R.FIX_STALE_S, "unfinished_after_s": R.UNFINISHED_S,
         "lap": R.lap_live(cur, now_ms),
         "ghost": {
             "inside": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}

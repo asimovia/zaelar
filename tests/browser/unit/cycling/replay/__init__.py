@@ -59,7 +59,7 @@ def observe(cyc, seen: set) -> list:
     """What the row shows after a batch: the cases reached by name (its event kinds, a fix older than 15 s)."""
     cur = cyc.view_data().get("current") or {}
     seen.update(e.get("kind") for e in cur.get("events") or [])
-    if (cur.get("fix_age_s") or 0) > 15:
+    if (cur.get("fix_age_s") or 0) > cur.get("stale_after_s", float("inf")):
         seen.add("stale")
     return cur.get("events") or []
 

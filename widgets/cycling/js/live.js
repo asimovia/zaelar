@@ -19,7 +19,7 @@ export const PAGES = [
 ];
 export const pageOf = (part) => (PAGES.some(([k]) => k === part) ? part : "data");
 const ZOOMS = [["far", 13, "zoom_far", "Far"], ["mid", 15, "zoom_mid", "Mid"], ["near", 18, "zoom_near", "Near"]];
-const HOLD_MS = 1000, RESULT_MS = 15000, STALE_S = 15, UNFINISHED_S = 600;
+const HOLD_MS = 1000, RESULT_MS = 15000;
 
 // The strip of pages, built once in the card's frame (beside the section strip, outside the scroller); shown on the
 // live ride only. The Ghost tab says when a segment is near or entered, whichever page he is on.
@@ -39,7 +39,7 @@ const elapsedNow = (h) => { const c = h.a.d.current || {}; return c.paused || Da
 const show = (n, on) => { n.hidden = !on; };
 // How old the last fix is NOW (the push says it, the clock runs on): past 15 s the speed is not «now» and shows «–».
 const fixAge = (h, cur) => cur.fix_age_s == null ? null : cur.fix_age_s + Math.max(0, (Date.now() - h.at) / 1000);
-const fresh = (h, cur) => !!cur.has_location && (fixAge(h, cur) ?? 0) <= STALE_S;
+const fresh = (h, cur) => !!cur.has_location && (fixAge(h, cur) ?? 0) <= (cur.stale_after_s ?? Infinity);   // the recorder's numbers
 const idleNow = (h, cur) => (cur.idle_s || 0) + Math.max(0, (Date.now() - h.at) / 1000);
 
 function mount(box, a) {
@@ -275,8 +275,10 @@ const askEnd = (h) => { S.endPrompt = "main"; tick(h); };
 
 // The countdown and the end question: the only thing in sight while they are up (they cover the whole screen).
 function overlay(h, cur, now) {
-  // A ride that received nothing for 10 min is unfinished: its own face until he answers (Resume keeps it going).
-  const stuck = now >= cur.countdown_until_ms && idleNow(h, cur) > UNFINISHED_S && S.answered !== cur.id + ":" + cur.last_sample_ms;
+  // Unfinished is «nobody is feeding it»: a ride silent past the recorder's limit, seen from a screen that does not
+  // record it (the one that does holds its samples, e.g. while locked). Its own face until he answers.
+  const stuck = now >= cur.countdown_until_ms && recorderOf(cur) !== "here" && idleNow(h, cur) > (cur.unfinished_after_s ?? Infinity)
+    && S.answered !== cur.id + ":" + cur.last_sample_ms;
   const key = S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : stuck ? "unfinished" : "");
   show(h.ov, !!key);
   h.box.className = "cy-screen cy-live" + (key ? " is-over" : "");
@@ -284,7 +286,8 @@ function overlay(h, cur, now) {
   if (key === h.ovKey) return;
   h.ovKey = key; h.ov.textContent = ""; h.cdNum = null;
   const ctx = h.a.ctx, again = () => tick(h), box = txt("div", "cy-end-inner");
-  const end = async (act, notice) => { S.endPrompt = null; await stopSensors(); const r = await ctx.action(act, {}); forgetRide(); S.notice = notice(r); };
+  const end = async (act, notice) => { S.endPrompt = null; await stopSensors();
+    const r = await ctx.action(act, act === "stop" ? { owner: S.owner } : {}); forgetRide(); S.notice = notice(r); };   // who saves it
   if (key === "countdown") {
     h.ov.appendChild(txt("div", "cy-cd-lbl", tt("calibrating", null, "Calibrating GPS")));
     h.cdNum = txt("div", "cy-cd-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000))); h.ov.appendChild(h.cdNum);

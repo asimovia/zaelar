@@ -40,6 +40,7 @@ HR_FRESH_MS = 15000
 ROUTE_STEP_M = 8            # the live map's trace keeps a point every few metres
 ROUTE_MAX = 1500
 AUTO_STILL_MS = 10_000      # auto-pause: standing still this long opens a pause...
+AUTO_STILL_KMH = 1.0        # ...still is under this raw speed...
 AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
 FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
 UNFINISHED_S = 600          # nothing received for this long: the ride is unfinished
@@ -89,10 +90,27 @@ def idle_s(cur: dict, now_ms: float) -> int:
     return max(0, E.jround((now_ms - (cur.get("last_t") or cur["started_ms"])) / 1000))
 
 
-def end_ms(cur: dict, now_ms: float) -> float:
-    """Where a save ends the ride: now, or its last sample when it is unfinished («save what there is»)."""
+def end_ms(cur: dict, now_ms: float, caller: str = "") -> float:
+    """Where a save ends the ride: now, or its last sample when it is unfinished («save what there is»).
+
+    Silence alone is not «unfinished»: a locked phone holds its samples and sends them in one batch. The ride is cut
+    at its data only when a SCREEN that is not the one recording it saves it after UNFINISHED_S of nothing; its
+    owner has flushed before it saves, and a save with no screen behind it (the voice) keeps the wall clock."""
     last = max(float(cur.get("last_t") or 0), float((cur.get("last_acc") or [0])[0]))
-    return last if last and idle_s(cur, now_ms) > UNFINISHED_S else max(now_ms, last)
+    cut = last and caller and caller != cur.get("owner") and idle_s(cur, now_ms) > UNFINISHED_S
+    return last if cut else max(now_ms, last)
+
+
+def is_auto_paused(cur: dict) -> bool:
+    """The pause running now is the recorder's own (moving ends it), not his."""
+    ps = cur.get("pauses") or []
+    return bool(ps) and ps[-1][1] is None and ps[-1][2:] == ["auto"]
+
+
+def claim_pause(cur: dict) -> None:
+    """He says «pause» while auto-paused: the pause becomes his, and moving no longer ends it."""
+    if is_auto_paused(cur):
+        del cur["pauses"][-1][2:]
 
 
 def lap(cur: dict, t_ms: float) -> int:
@@ -132,11 +150,11 @@ def _auto(cur: dict, t: float, raw_kmh: float, paused: bool) -> None:
     """Auto-pause: still for AUTO_STILL_MS opens a pause at that instant; moving closes the pause it opened."""
     ps = cur.setdefault("pauses", [])
     if paused:
-        if ps and ps[-1][1] is None and len(ps[-1]) > 2 and ps[-1][2] == "auto" and raw_kmh >= AUTO_MOVE_KMH:
+        if is_auto_paused(cur) and raw_kmh >= AUTO_MOVE_KMH:
             ps[-1][1], cur["still_since"] = t, None
             G._event(cur, "auto_resume")
         return
-    if raw_kmh >= 1.0:
+    if raw_kmh >= AUTO_STILL_KMH:
         cur["still_since"] = None
         return
     if cur.get("still_since") is None:
