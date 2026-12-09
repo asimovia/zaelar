@@ -249,3 +249,20 @@ def test_disarm_the_old_fuse_reds_the_class_test(runstate, no_credit, monkeypatc
     monkeypatch.setattr(energy_lease, "_blow_fuse", old_fuse)
     with pytest.raises(AssertionError):
         test_a_denied_lease_leaves_the_agent_running_and_power_does_not_bounce(runstate, None)
+
+
+def test_while_the_boot_lease_is_pending_voice_and_chat_say_starting(runstate, no_credit):
+    """Boot asked and nobody answered yet: a refusal now is «wait», never «no credit» — a 402 sent the page's
+    voice into a loop that opened and closed the microphone. The state is not marked either."""
+    from server import livekit_api, screens_api
+    energy_lease._booting = True
+    try:
+        t = livekit_api.token()
+        assert t.status_code == 503 and _body(t) == {"error": "voice_starting"}
+        r = asyncio.run(screens_api.chat(text="hola", dev="", cid=""))
+        assert r.status_code == 503 and _body(r)["reason"] == "starting"
+        assert account_limits.exhausted() is None
+    finally:
+        energy_lease._booting = False
+    t = livekit_api.token()
+    assert t.status_code == 402 and _body(t) == {"error": "no_credit"}, "with no request pending it is out of credit"

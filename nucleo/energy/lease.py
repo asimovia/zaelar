@@ -85,6 +85,11 @@ def _near_expiry() -> bool:
     return exp > 0 and time.time() >= exp - _EXPIRY_MARGIN_S
 
 
+def asking() -> bool:
+    """A lease request is pending and none is healthy yet (boot): a refusal now is «wait», never «no credit»."""
+    return enabled() and _in_flight() and not (float(_state["granted"]) > 0 and not _state.get("cause"))
+
+
 def _in_flight() -> bool:
     """Is a lease request pending (boot, renewal, recovery)? Then no stop decision: the answer is seconds away."""
     return _renewing or _recovering or _booting

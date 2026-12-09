@@ -50,7 +50,7 @@ import { chatOpen, setChatOpen, setChatTab, openChatFrom, orbDock, setOrbDock, a
 import * as power from "../services/power.js?v=1";
 import { APPS_ICON, FACE_ICON, FACE_OFF_ICON } from "../lib/icons.js?v=1"; import { presenceOn, togglePresence } from "../presence/state.js?v=1";   // V2-928: the bar's swap is the face toggle
 import { ProcessCount } from "./ProcessCount.js?v=1";
-import { accountLink, noCredit } from "../core/account-link.js?v=2";
+import { accountLink, noCredit, noticeKind } from "../core/account-link.js?v=2";
 import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
 import * as api from "../services/api.js?v=2";
 
@@ -211,7 +211,7 @@ function injectStyles(){
   #wrail .wr-topup{display:none;align-items:center;height:32px;padding:0 14px;border-radius:16px;white-space:nowrap;
     text-decoration:none;font:600 13px/1 var(--sans,system-ui);color:var(--canvas,#0B0D10);
     background:var(--hb-accent-fill,#AE90FF)}
-  body.hb-free #wrail .wr-topup{display:flex}
+  body.hb-free #wrail .wr-topup:not(.unknown){display:flex}   /* V2-801: no top-up without a known empty account */
   `; document.head.appendChild(s);
 }
 
@@ -447,7 +447,7 @@ export function WidgetRail(){
                      const href=accountLink(store.accountUrl(), inNativeApp() ? "" : "buy");
                      if (href) topup.href=href; else topup.removeAttribute("href");
                      topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free.top_up");
-                     topup.title=t("energy.free.label"); });
+                     topup.title=t("energy.free.label"); topup.classList.toggle("unknown", noticeKind(store.energy())!=="out"); });
   createEffect(()=>{ apps.classList.toggle("on", !!store.appsWindowOpen()); });
   left.append(fold,proc);
   tools.append(topup,hide,show,comp,fitA,apps);

@@ -37,7 +37,7 @@ import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import * as wake from "./wake.js?v=1";
 import { connectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { accountOpen } from "./AccountSheet.js?v=1";
-import { accountLink, noCredit } from "../../../app/core/account-link.js?v=2";
+import { accountLink, noCredit, noticeKind } from "../../../app/core/account-link.js?v=2";
 import { inNativeApp } from "../../../app/core/native.js?v=1";   // V2-870: no purchase path inside the app
 
 const SW = `viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
@@ -233,9 +233,9 @@ export function DockBar() {
         }),
       }, raw(VOICE_LOCK_ICON)),
 
-      // FREE MODE: the way back to credit — the account page's top-up (in the app, the account page itself).
+      // FREE MODE: the way back to credit — only when the account is KNOWN empty, never on a lease nobody could renew.
       h("a", {
-        class: "zm-topup zm-free-only",
+        class: () => "zm-topup zm-free-only" + (noticeKind(store.energy()) === "out" ? "" : " zm-hide"),   // V2-801
         href: () => accountLink(store.accountUrl(), inNativeApp() ? "" : "buy") || null,
         target: "_blank", rel: "noopener",
         onClick: () => api.uiEvent("energy:top_up", { where: "dock" }),

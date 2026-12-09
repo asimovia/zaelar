@@ -48,7 +48,8 @@ async def chat(text: str = Body(..., embed=True), dev: str = Body("", embed=True
         return JSONResponse({"ok": False, "reason": "stopped"}, status_code=409)
     from nucleo.energy import lease as energy_lease
     if not energy_lease.check("llm"):        # out of credit: a typed line would only reach a model that may not think
-        return JSONResponse({"ok": False, "reason": "no_credit"}, status_code=402)
+        return JSONResponse({"ok": False, "reason": "starting" if energy_lease.asking() else "no_credit"},
+                            status_code=503 if energy_lease.asking() else 402)
     t = str(text or "").strip()             # whole: a line he typed is never cut
     if not t:
         return JSONResponse({"ok": False, "reason": "empty"}, status_code=400)

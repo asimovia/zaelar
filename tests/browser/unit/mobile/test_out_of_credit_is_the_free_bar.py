@@ -103,3 +103,10 @@ def test_a_courtesy_lot_is_said_and_the_bar_stays_normal(phone):
     }""")
     assert msg == {"msg": "Nova te presta 50 de Energy para acabar lo que estaba haciendo", "tone": "info"}, msg
     assert phone.evaluate(_SHOWN)["mic"], "a courtesy lot put the free bar up"
+
+
+def test_no_top_up_while_the_account_is_not_known_empty(phone):
+    """V2-801: a lease nobody could renew (network) keeps the free bar but never pushes a top-up."""
+    got = _dock(phone, "{cloud: true, known: true, balance: 300, capacity: 500, exhausted: {reason: 'lease_unrenewed'}}")
+    assert got["pwr"] and not got["mic"] and not got["topup"], got
+    _dock(phone, BACK)
