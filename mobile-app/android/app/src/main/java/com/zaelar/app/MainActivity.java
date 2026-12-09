@@ -37,6 +37,7 @@ public class MainActivity extends BridgeActivity {
         // document-start script is in place for it.
         registerPlugin(InAppPlugin.class);
         registerPlugin(AudioPlugin.class);   // the voice's audio: route, speaker, calls (window.ZaelarNative.audio)
+        registerPlugin(ScreenPlugin.class);  // the screen stays on while the agent is on (window.ZaelarNative.screen)
         super.onCreate(savedInstanceState);
 
         WebView webView = bridge.getWebView();

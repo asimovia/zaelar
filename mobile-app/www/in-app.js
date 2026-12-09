@@ -25,6 +25,8 @@
 //     `reason`, or `{phase: began|ended|reset, shouldResume?, reason?, t}` (a call, Siri, another app). It never sets
 //     a LEVEL: the agent's voice level is the page's own (a Web Audio gain on iOS, the element's volume elsewhere),
 //     and the system volume is the person's.
+//   · `window.ZaelarNative.screen`: `keepAwake(on)` → Promise — the screen does not turn off by itself while on (iOS: the
+//     idle timer; Android: the window's keep-screen-on flag), through the `ZaelarScreen` plugin. He can still lock it.
 (function () {
   if (typeof ZAELAR_APP_ORIGIN !== 'string' || location.origin !== ZAELAR_APP_ORIGIN) return;
   var root = document.documentElement;
@@ -151,5 +153,16 @@
       },
     };
   })();
-})();
 
+  // The screen stays on while the agent is on (INI-090 S6.3): the shell's holder (`services/screen-awake.js`) calls this
+  // in place of the web lock. One plugin on both platforms (`ZaelarScreen`); he can still lock the screen by hand.
+  native.screen = {
+    keepAwake: function (on) {
+      try {
+        var cap = window.Capacitor;
+        var p = cap && ((cap.Plugins && cap.Plugins.ZaelarScreen) || (cap.registerPlugin && cap.registerPlugin('ZaelarScreen')));
+        return p ? p.keepAwake({ on: !!on }).catch(function () {}) : Promise.resolve();
+      } catch (_) { return Promise.resolve(); }
+    },
+  };
+})();
