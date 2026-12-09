@@ -10,9 +10,9 @@ const card = (title) => { const c = txt("div", "cy-card"); if (title) c.appendCh
 
 export function renderDetail(el, det, ctx, nav, d = {}) {
   const r = det.ride;
-  el.appendChild(titleBar(nav, () => nav.go("history"), { value: r.name, shown: rideTitle(r) }, tt("name_ph", null, "Name this ride"),
+  el.appendChild(titleBar(nav, () => nav.back("history"), { value: r.name, shown: rideTitle(r) }, tt("name_ph", null, "Name this ride"),
     (name) => ctx.action("rename_ride", { ride: String(r.id), name }),
-    async () => { await ctx.action("delete_ride", { ride: String(r.id) }); nav.go("history"); }, tt("delete_ride", null, "Delete ride")));
+    async () => { await ctx.action("delete_ride", { ride: String(r.id) }); nav.go("history", { replace: true }); }, tt("delete_ride", null, "Delete ride")));
   const sub = [date(r.started_at, { weekday: "long", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })];
   if (r.locality) sub.push(r.locality);
   if (r.weather_temp_c != null) sub.push(Math.round(r.weather_temp_c) + "°C");

@@ -121,3 +121,14 @@
   engine.py, to keep data.py under its shape.
 - 2026-12-06 — The ghost is an accessory of the recording: its steps on the sample path and in the view run through `ghost.aside` (a failure is logged and yields no rivals / no path; the batch, the distance and the track are kept). No rival to race — none of the kind in use, an unassigned bike, a segment nobody rode — is a normal state, never an error.
 - 2026-12-06 — The look is the source app's, screen by screen (structure, hierarchy, sizes), in this theme's tokens: each source colour maps to the token with the same role (`--cy-*` aliases on the root, `js/styles*.js`), never to its hex. Phone first; the wider faces are container queries on the card (`hbcyc`). The ride fills the height the card is given (root `min-height:100%`, flex panes, sticky actions): no viewport units, nothing fixed. The countdown and the save question are the only thing drawn while they are up. Kept from here, not in the source: heart rate in the ghost column, the strip outside a segment, bike-kind colours with their legend, the bike row, the age field.
+- The card's frame (V2-961 P0+P1a): the ROOT is the host's box and holds no control of its own — one frame with a
+  strip of tabs (`role="tablist"`, a rail on a card ≥ 1024 px) and a body (`data-hb-scroller`) every screen draws in.
+  A host stylesheet that reshapes a box holding controls (the phone shell's touch floor wraps one) once sent the home's
+  rides, segments and strap to a clipped second column. Screens are declared once (`SCREENS` in widget.js, their tab
+  and back parent in `js/nav.js`); `js/kit.js` mounts a screen once and patches it, and a screen not yet written that
+  way runs through ONE legacy adapter (clear and paint) whose count only goes down. Back is a stack of addresses. The
+  sensor session stays the module's (`S` in `js/ride.js`), never a screen's. Client modules sit flat in `js/` — the
+  engine serves `widgets/<id>/js/<name>.js` with no sub-folder.
+  The root is `height:100%` so the body is the box that scrolls on every host (`ctx.top()` and the voice's scroll act
+  on it). A screen's box never gets a definite height while it holds controls directly (it would be wrapped into
+  columns the same way). Leaving a thing that no longer exists (a delete) REPLACES its address in the back stack.

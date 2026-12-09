@@ -1,7 +1,7 @@
 // Cycling — bike rides with the phone's GPS and a heart-rate strap, the ghost rider, segments and their PRs (V2-901).
 // Ported from the person's previous app to work the same here. This file is the shell: one navigation transition,
-// the menu (heart-rate zone, «ready to ride?», start, rides, segments, strap) and the history; the ride being
-// recorded, a ride's page and the segment screens are in ./js. No network and no map library: data.py answers
+// the frame (a strip of tabs and the body every screen draws in, ./js/kit.js), every screen declared once, and the
+// menu (heart-rate zone, «ready to ride?», start, rides, segments, strap); the other screens are in ./js. No network and no map library: data.py answers
 // everything through ctx.action, and the maps are OpenStreetMap tiles drawn as plain images.
 
 import { setT, tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, topbar, light } from "./js/util.js";
@@ -10,15 +10,18 @@ import { S, renderRide, stopSensors, forgetRide, recorderOf } from "./js/ride.js
 import { renderDetail } from "./js/detail.js";
 import { renderPicker, renderEditor, renderRanking, renderSegment } from "./js/segments.js";
 import { renderBikes, bikePicker } from "./js/bikes.js";
+import { frame, show, legacy } from "./js/kit.js";
+import { renderHistory } from "./js/history.js";
+import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/nav.js";
 
 // The card's navigation (module state: it outlives the re-renders every data push causes). A screen change is ONE
-// transition, `go`, whoever asks for it: a tap here, or a view the brain pushed through `show` (ui.n moved).
-const N = { view: "menu", ride: null, segment: null, local: {}, cache: {}, seenN: null, readyAsked: false,
-  enriching: false, enrichCount: 0, last: null };
+// transition, `go`, whoever asks for it: a tap here, the strip, or a view the brain pushed through `show` (ui.n moved).
+// Where the card is lives in ./js/nav.js; the frame and the screens' mount/update in ./js/kit.js.
+const NAV = makeAddresses();
+const N = { local: {}, cache: {}, seenN: null, readyAsked: false, enriching: false, enrichCount: 0, last: null, nav: null };
 
-function needs(view) { return view === "ride" || view === "editor" ? "ride" : view === "segment" ? "segment" : null; }
-
-function makeNav(el, data, ctx) {
+function makeNav(el, ctx) {
+  const moved = (keep) => { N.local = keep; nav.local = N.local; try { if (ctx.top) ctx.top(); } catch (_) {} nav.repaint(); };
   const nav = {
     local: N.local,
     repaint: () => { if (el.isConnected && N.last) render(el, N.last.data, N.last.ctx); },
@@ -26,26 +29,24 @@ function makeNav(el, data, ctx) {
       const keep = view === "ranking" ? { ranking: N.local.ranking }
         : view === "segments" && p.keepRedo ? { redoSeg: N.local.redoSeg, redoName: N.local.redoName }
           : view === "editor" ? { redoSeg: N.local.redoSeg, redoName: N.local.redoName } : {};
-      N.view = view; N.ride = p.ride != null ? p.ride : null; N.segment = p.segment != null ? p.segment : null;
-      N.local = keep; nav.local = N.local;
-      try { if (ctx.top) ctx.top(); } catch (_) {}
-      nav.repaint();
+      if (NAV.go(view, p)) moved(keep); else nav.repaint();
     },
+    back: (fallback) => { NAV.back(fallback); moved({}); },
     reload: () => { const k = cacheKey(); if (k) delete N.cache[k]; nav.repaint(); },
   };
   return nav;
 }
 
 function cacheKey() {
-  const kind = needs(N.view);
-  return kind === "ride" ? "ride:" + N.ride : kind === "segment" ? "segment:" + N.segment : null;
+  const a = NAV.at, kind = (ADDRESSES[a.view] || {}).needs;
+  return kind === "ride" ? "ride:" + a.ride : kind === "segment" ? "segment:" + a.segment : null;
 }
 
 // The summary row of what a page shows: when it changes (renamed by voice, a new attempt), the page reloads.
 function stamp(data) {
-  const kind = needs(N.view);
-  if (kind === "ride") return JSON.stringify((data.rides || []).find((r) => r.id === N.ride) || null);
-  if (kind === "segment") return JSON.stringify((data.segments || []).find((s) => s.id === N.segment) || null);
+  const a = NAV.at, kind = (ADDRESSES[a.view] || {}).needs;
+  if (kind === "ride") return JSON.stringify((data.rides || []).find((r) => r.id === a.ride) || null);
+  if (kind === "segment") return JSON.stringify((data.segments || []).find((s) => s.id === a.segment) || null);
   return "";
 }
 
@@ -64,52 +65,96 @@ function load(ctx, repaint, data) {
   return null;
 }
 
+// What the last save on THIS screen did, said once at the top of the screen it landed on.
+function notice(box) {
+  if (S.notice && S.notice.until > Date.now()) {
+    const t = txt("div", "cy-toast", S.notice.text); t.setAttribute("role", "status"); box.appendChild(t);
+  } else S.notice = null;
+}
+
+// A page about ONE ride or segment: its data comes from the detail action, and it says so while it loads or when the
+// thing is gone. `shown` is what the card reports it shows.
+const page = (paint) => legacy((box, a) => { notice(box); paint(box, a); });
+const detailed = (paint, title) => page((box, a) => {
+  const det = load(a.ctx, a.nav.repaint, a.d);
+  if (!det) { box.appendChild(txt("div", "cy-card cy-muted", tt("loading", null, "Loading…"))); return; }
+  if (det.missing) {
+    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), dash));
+    box.appendChild(txt("div", "cy-card cy-muted", tt("not_found", null, "It is no longer there.")));
+    return;
+  }
+  paint(box, det, a); a.shown = title(det);
+});
+const rideName = (det) => det.ride.name || String(det.ride.started_at || "").slice(0, 10);
+
+// Every screen, declared once: what it paints. Where it lives in the strip and where back goes are in ./js/nav.js.
+const SCREENS = {
+  menu: page((box, a) => renderMenu(box, a.d, a.ctx, a.nav)),
+  history: page((box, a) => renderHistory(box, a.d, a.ctx, a.nav)),
+  ride: detailed((box, det, a) => renderDetail(box, det, a.ctx, a.nav, a.d), rideName),
+  editor: detailed((box, det, a) => renderEditor(box, det, a.ctx, a.nav), rideName),
+  segment: detailed((box, det, a) => renderSegment(box, det, a.ctx, a.nav, a.d), (det) => det.segment.name || ""),
+  segments: page((box, a) => renderPicker(box, a.d, a.ctx, a.nav)),
+  ranking: page((box, a) => { renderRanking(box, a.d, a.ctx, a.nav); a.shown = (N.local.ranking || {}).name || ""; }),
+  bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
+    topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),
+  recording: legacy((box, a) => renderRide(box, a.d, a.ctx, a.nav.repaint)),
+};
+
+// The strip: one tab per section and the gear, built once, its selection patched on every paint. Hidden while a ride
+// is recorded: the live ride is a mode that takes the whole card.
+function strip(fr, recording) {
+  const s = fr.strip;
+  if (!s._tabs) {
+    s._tabs = TABS.map((t) => {
+      const label = tt(t.key, null, t.fb);
+      const b = btn("cy-tab" + (t.gear ? " cy-tab-gear" : ""), null, () => N.nav.go(t.view, { fromStrip: true }), label);
+      b.setAttribute("role", "tab");
+      b.appendChild(txt("span", "cy-tab-ico", t.gear ? "⚙" : ""));
+      b.appendChild(txt("span", "cy-tab-lbl", label));
+      s.appendChild(b);
+      return [t, b];
+    });
+  }
+  const tab = (ADDRESSES[NAV.at.view] || {}).tab;
+  for (const [t, b] of s._tabs) {
+    b.className = "cy-tab" + (t.gear ? " cy-tab-gear" : "") + (t.view === tab ? " is-on" : "");
+    b.setAttribute("aria-selected", t.view === tab ? "true" : "false");
+    const label = tt(t.key, null, t.fb);                       // the words follow a language switch
+    b.lastChild.textContent = label; b.title = label; b.setAttribute("aria-label", label);
+  }
+  s.hidden = !!recording;
+}
+
 export function render(el, data, ctx) {
   setT(ctx);
   injectStyles();
   el.className = "hb-cycling";
-  el.textContent = "";
-  clearInterval(el._cyTick);
+  const fr = frame(el);
   const d = data || {};
   N.last = { data: d, ctx };
-  const nav = makeNav(el, d, ctx);
+  const nav = N.nav = makeNav(el, ctx);
   const ui = d.ui || {};
   if (ui.n !== N.seenN) {                        // a view pushed by the brain (or the first paint): one transition
     N.seenN = ui.n;
     const v = ui.view === "segment" && !ui.segment ? "segments" : ui.view || "menu";
-    N.view = v; N.ride = ui.ride != null ? ui.ride : null; N.segment = ui.segment != null ? ui.segment : null; N.local = {}; nav.local = N.local;
+    NAV.go(v, { ride: ui.ride, segment: ui.segment, part: ui.part }); N.local = {}; nav.local = N.local;
   }
 
-  if (d.status === "running" && d.current) {
-    renderRide(el, d, ctx, nav.repaint);
-    reportShown(ctx, d, "recording", "");
-    return;
+  const running = d.status === "running" && d.current;
+  // The sensor session belongs to this module (./js/ride.js `S`), never to a screen: no screen's mount or unmount
+  // starts or stops it. A ride that is over (here or elsewhere) stops what this screen still read for it.
+  if (!running) {
+    if (S.session) stopSensors();
+    if (S.ride != null || S.kept) forgetRide();
+    if (NAV.at.view === "recording") NAV.reset(address("menu"));
   }
-  if (S.session) stopSensors();
-  if (S.ride != null || S.kept) forgetRide();
-  if (N.view === "recording") N.view = "menu";
-  if (S.notice && S.notice.until > Date.now()) {   // what the save on THIS screen did, said once where it landed
-    const t = txt("div", "cy-toast", S.notice.text); t.setAttribute("role", "status"); el.appendChild(t);
-  } else S.notice = null;
-
-  let shown = "";
-  const kind = needs(N.view);
-  const det = kind ? load(ctx, nav.repaint, d) : null;
-  if (kind && !det) {
-    el.appendChild(txt("div", "cy-card cy-muted", tt("loading", null, "Loading…")));
-  } else if (det && det.missing) {
-    el.appendChild(topbar(tt("back", null, "Back"), () => nav.go("menu"), dash));
-    el.appendChild(txt("div", "cy-card cy-muted", tt("not_found", null, "It is no longer there.")));
-  } else if (N.view === "ride") { renderDetail(el, det, ctx, nav, d); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
-  else if (N.view === "editor") { renderEditor(el, det, ctx, nav); shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10); }
-  else if (N.view === "segment") { renderSegment(el, det, ctx, nav, d); shown = det.segment.name || ""; }
-  else if (N.view === "segments") renderPicker(el, d, ctx, nav);
-  else if (N.view === "ranking") { renderRanking(el, d, ctx, nav); shown = (N.local.ranking || {}).name || ""; }
-  else if (N.view === "history") renderHistory(el, d, ctx, nav);
-  else if (N.view === "bikes") renderBikes(el, d, ctx, nav, topbar(tt("back", null, "Back"), () => nav.go("menu"), tt("bikes", null, "Bikes")));
-  else renderMenu(el, d, ctx, nav);
-  enrich(d, ctx);
-  reportShown(ctx, d, N.view === "ranking" ? "segment" : N.view, shown);
+  const at = running ? address("recording") : NAV.at;
+  strip(fr, running);
+  const args = { d, ctx, nav, shown: "" };
+  show(fr, running ? "recording" : keyOf(at), SCREENS[at.view] || SCREENS.menu, args);
+  if (!running) enrich(d, ctx);
+  reportShown(ctx, d, running ? "recording" : at.view === "ranking" ? "segment" : at.view, args.shown);
 }
 
 // ── The menu ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -317,26 +362,6 @@ function renderMenu(el, d, ctx, nav) {
   el.appendChild(cols);
 
   strapPanel(el, ctx, nav.repaint);
-}
-
-// Every ride, as the source's list: the day, one line of figures, the town and the heart rate under it.
-function renderHistory(el, d, ctx, nav) {
-  el.appendChild(topbar(tt("back", null, "Back"), () => nav.go("menu"), tt("rides", null, "Rides")));
-  const list = txt("div", "cy-list");
-  for (const r of d.rides || []) {
-    const row = txt("div", "cy-hist");
-    row.appendChild(txt("div", "cy-hist-time", date(r.started_at, { day: "numeric", month: "short" })));
-    const body = btn("cy-rowbtn", null, () => nav.go("ride", { ride: r.id }));
-    body.appendChild(txt("div", "cy-hist-desc", (r.name ? r.name + " · " : "") + fmtKm(r.distance_km || 0) + " km · " + fmtSec(r.duration_sec || 0) +
-      " · " + (r.avg_speed_kmh ? Number(r.avg_speed_kmh).toFixed(1) : dash) + " km/h"));
-    body.appendChild(txt("div", "cy-muted", (r.locality ? r.locality + " · " : "") + tt("hr_line", { avg: r.avg_hr || dash, max: r.max_hr || dash }, "HR avg {avg} · max {max}")));
-    row.appendChild(body);
-    row.appendChild(r.status === "active" ? txt("span", "cy-hist-on", tt("active", null, "active")) : txt("span"));
-    row.appendChild(r.status !== "active" ? confirmBtn("cy-link cy-danger", "🗑", () => ctx.action("delete_ride", { ride: String(r.id) }), tt("delete_ride", null, "Delete ride")) : txt("span"));
-    list.appendChild(row);
-  }
-  if (!(d.rides || []).length) list.appendChild(txt("div", "cy-card cy-muted", tt("no_rides_yet", null, "No rides recorded yet.")));
-  el.appendChild(list);
 }
 
 // The town each ride started in and the temperature it was ridden in, filled one ride at a time.
