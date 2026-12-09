@@ -89,7 +89,7 @@ export function PresenceLayer({ covered = null } = {}) {
     const hearing = !speaking && store.micLevel() > HEAR;
     if (hearing) heardAt = heardAt || now; else if (heardAt) { if (now - heardAt > 0.6) thinkUntil = now + THINK_S; heardAt = 0; }
     if (speaking) thinkUntil = 0;
-    const stopped = state === "off" || state === "stalled";
+    const stopped = state === "off" || state === "stalled" || state === "free";   // free: on, but it cannot talk
     const mood = stopped ? "idle" : now < thinkUntil ? "thinking" : "listening";
     face.setState({ mood, hearing, speaking });
     speech = { hearing, speaking };

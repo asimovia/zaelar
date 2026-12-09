@@ -90,6 +90,19 @@ def _publish() -> None:
         logger.debug(f"account_limits: could not publish the energy state: {e!r}")
 
 
+def note_courtesy(courtesy) -> None:
+    """The lease endpoint may say a grant was a COURTESY lot (`{"granted": n, "left": k}`) lent so the work in course
+    can finish: the screen says so once, and the normal bar stays — out of credit is only «no lease». Never raises."""
+    try:
+        granted = float((courtesy or {}).get("granted") or 0) if isinstance(courtesy, dict) else 0.0
+        if granted <= 0:
+            return
+        from voice.observer import emit
+        emit("energy", "courtesy", extra={"courtesy": granted, "courtesy_left": (courtesy or {}).get("left")})
+    except Exception as e:  # noqa: BLE001 — a lost notice leaves the lease itself intact
+        logger.debug(f"account_limits: could not publish the courtesy lot: {e!r}")
+
+
 def note_exhausted(reason: str) -> None:
     if _exhausted["reason"] == reason:
         return

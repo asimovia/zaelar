@@ -1,9 +1,9 @@
 # ENERGY LEASE — a local spending ceiling the instance enforces on itself.
 # The endpoint (CONTROL_PLANE_URL + ZAELAR_USER_ID) grants Energy with an expiry; each metered op is an in-process
-# subtraction (no network), renewal is asked in the background at ENERGY_LEASE_RENEW_AT. No renewal → the instance
-# STOPS ITSELF (`runstate.stop()`, same switch as ⏻) and a later lease restarts only a stop it caused itself.
+# subtraction (no network), renewal is asked in the background at ENERGY_LEASE_RENEW_AT. No renewal → the account is
+# OUT OF CREDIT: what thinks is refused (`families.py`), everything manual keeps working, ⏻ stays the person's own.
 # A SPENT LEASE IS NOT AN EMPTY ACCOUNT (V2-801): running out asks again at once, with a short bounded backoff, and
-# stops only on a persisted cause — `energy_denied` (the endpoint ANSWERED `"ok": false`, any reason) or
+# goes out of credit only on a persisted cause — `energy_denied` (the endpoint ANSWERED `"ok": false`, any reason) or
 # `lease_unrenewed` (no answer: network, timeout, 5xx, no `ok`). While a request is in flight the fuse never blows.
 # Self-host (no ZAELAR_USER_ID): `allowed()` is always True, no state, no network.
 from __future__ import annotations
@@ -14,7 +14,7 @@ import time
 
 from loguru import logger
 
-STOP_SRC = "energy_lease"   # who stopped us: a renewal never undoes the operator's own stop
+STOP_SRC = "energy_lease"   # the old fuse's stop source: undone once at boot (`_maybe_resume`), never the person's
 _RENEW_AT = float(os.getenv("ENERGY_LEASE_RENEW_AT", "0.5"))   # half: room for a slow round trip, off the hot path
 # Renew this long before expiry even with balance left.
 _EXPIRY_MARGIN_S = float(os.getenv("ENERGY_LEASE_EXPIRY_MARGIN_S", "120"))
@@ -29,7 +29,7 @@ _loaded = False
 _renewing = False
 _recovering = False       # a recovery (`_renew_or_blow`) is between attempts: still no stop decision
 
-# A stop's two causes, shown via `account_limits.request_close(cause)`.
+# Out of credit's two causes, shown via `account_limits.request_close(cause)`.
 CAUSE_DENIED = "energy_denied"          # the endpoint answered no
 CAUSE_UNRENEWED = "lease_unrenewed"     # no answer could be had
 
@@ -107,6 +107,7 @@ def start_at_boot():
     global _booting
     if not enabled():
         return None
+    _maybe_resume()
     _booting = True
     return asyncio.get_running_loop().create_task(_boot_lease())
 
@@ -166,7 +167,7 @@ def note_spend(energy: float) -> None:
         logger.warning(f"energy_lease.note_spend falló (no fatal): {e}")
 
 
-# Retry while stopped for energy: renewal fires on SPEND and a stopped machine spends nothing, so without this
+# Retry while out of credit: renewal fires on SPEND and a machine without credit spends nothing, so without this
 # a top-up would never wake it (found deploying, not reasoning).
 _RETRY_S = float(os.getenv("ENERGY_LEASE_RETRY_S", "60"))
 _retry_task = None

@@ -50,6 +50,9 @@ import { chatOpen, setChatOpen, setChatTab, openChatFrom, orbDock, setOrbDock, a
 import * as power from "../services/power.js?v=1";
 import { APPS_ICON, FACE_ICON, FACE_OFF_ICON } from "../lib/icons.js?v=1"; import { presenceOn, togglePresence } from "../presence/state.js?v=1";   // V2-928: the bar's swap is the face toggle
 import { ProcessCount } from "./ProcessCount.js?v=1";
+import { accountLink, noCredit } from "../core/account-link.js?v=2";
+import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
+import * as api from "../services/api.js?v=2";
 
 function injectStyles(){
   if(document.getElementById("wrail-css")) return;
@@ -197,6 +200,18 @@ function injectStyles(){
     pointer-events:none;color:var(--hb-muted,#A7AFBC)}
   #wrail .wr-orbslot.sec .wr-orbsec{visibility:visible}
   #wrail .wr-orbslot:hover .wr-orbpwr{color:var(--hb-ink,#F2F4F7)}
+  /* FREE MODE (INI-089): out of credit the controls that think aloud leave the bar — the chat chevron and its count,
+     and the lid's mic, speaker, captions, wake word, «only my voice» and chat — the centre is the plain ⏻ (lit: the
+     agent runs), and a Top up pill joins the tools. The credit coming back undoes it, the body class being derived. */
+  body.hb-free #wrail .wr-fold,body.hb-free #wrail .wr-proc,body.hb-free [data-ctl="mic"],body.hb-free [data-ctl="spk"],
+  body.hb-free [data-ctl="cap"],body.hb-free [data-ctl="bot"],body.hb-free [data-ctl="lock"],
+  body.hb-free [data-ctl="chat"]{display:none!important}
+  #wrail .wr-orbslot.free #orb{visibility:hidden}
+  #wrail .wr-orbslot.free .wr-orbpwr{visibility:visible;color:var(--hb-accent,#AE90FF)}
+  #wrail .wr-topup{display:none;align-items:center;height:32px;padding:0 14px;border-radius:16px;white-space:nowrap;
+    text-decoration:none;font:600 13px/1 var(--sans,system-ui);color:var(--canvas,#0B0D10);
+    background:var(--hb-accent-fill,#AE90FF)}
+  body.hb-free #wrail .wr-topup{display:flex}
   `; document.head.appendChild(s);
 }
 
@@ -379,6 +394,7 @@ export function WidgetRail(){
   slot.onclick=(e)=>{ e.stopPropagation(); power.centreTap("bar"); };
   createEffect(()=>{ const s=screenState();
                      slot.classList.toggle("off", s==="off");
+                     slot.classList.toggle("free", s==="free");
                      slot.classList.toggle("sec", s==="secondary");
                      slot.dataset.state=s;
                      slot.title=s==="secondary"?t("orb.centre_secondary"):t("orb.power_"+agentState()); });
@@ -424,9 +440,17 @@ export function WidgetRail(){
   comp.onclick=()=>{ const d=desk(); if(d){ d.compact(); refresh(el); } };
   fitA.onclick=()=>{ const d=desk(); if(d){ d.arrange(); refresh(el); } };
   apps.onclick=(e)=>{ e.stopPropagation(); store.setAppsWindowOpen(!store.appsWindowOpen()); };
+  // FREE MODE (INI-089): the body class every shell rule above reads, and the way back to credit.
+  const topup=document.createElement("a"); topup.className="wr-topup"; topup.target="_blank"; topup.rel="noopener";
+  topup.onclick=()=>api.uiEvent("energy:top_up", { where: "bar" });
+  createEffect(()=>{ document.body.classList.toggle("hb-free", noCredit(store.energy()));
+                     const href=accountLink(store.accountUrl(), inNativeApp() ? "" : "buy");
+                     if (href) topup.href=href; else topup.removeAttribute("href");
+                     topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free.top_up");
+                     topup.title=t("energy.free.label"); });
   createEffect(()=>{ apps.classList.toggle("on", !!store.appsWindowOpen()); });
   left.append(fold,proc);
-  tools.append(hide,show,comp,fitA,apps);
+  tools.append(topup,hide,show,comp,fitA,apps);
   el.append(left,chips,orbzone,tools);
   el.classList.add("on");   // V2-619: visible from birth — the bar never hides, widgets or none
   document.addEventListener("hb:canvas-changed",()=>refresh(el));

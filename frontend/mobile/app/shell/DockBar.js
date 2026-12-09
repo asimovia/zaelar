@@ -13,6 +13,9 @@
 // Mic and speaker stay here because the voice belongs to ONE device and the hand that opens them takes it there, and
 // muting your mic is a privacy gesture that must take one tap. The mic is the ONE mic indicator (P-19). A long press on
 // any control says its name (P-13). Glyphs are the desktop Orb.js's, byte for byte (the host-contract test).
+// FREE MODE (INI-089): out of credit, every control that THINKS aloud (`zm-thinks`: chat, wake word, the voice bar,
+// mic, speaker, «only my voice») leaves the dock, ⏻ takes the centre and the Top up (`zm-free-only`) arrives — ☰
+// and ▦ stay. One class on the dock swaps them (styles.css); the credit coming back brings the normal dock by itself.
 
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
@@ -34,6 +37,8 @@ import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import * as wake from "./wake.js?v=1";
 import { connectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { accountOpen } from "./AccountSheet.js?v=1";
+import { accountLink, noCredit } from "../../../app/core/account-link.js?v=2";
+import { inNativeApp } from "../../../app/core/native.js?v=1";   // V2-870: no purchase path inside the app
 
 const SW = `viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
 const MIC_ON  = `<svg ${SW}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
@@ -99,7 +104,7 @@ export function DockBar() {
   const let_go = () => { clearTimeout(lp); setTimeout(() => tip.classList.remove("show"), 900); };
   // the stop by his mute, and the mic that opens again hides it
   const mute = () => { mic.setMuted(true, "dock"); offerStop(true); api.uiEvent("mobile:mic", { state: "muted" }); };
-  return h("nav", { class: () => "zm-dock st-" + store.screenState(), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
+  return h("nav", { class: () => "zm-dock st-" + store.screenState() + (noCredit(store.energy()) ? " zm-free" : ""), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
     onPointercancel: let_go, onContextmenu: (e) => e.preventDefault(),
     ref: (el) => el.addEventListener("click", (e) => { if (said) { said = false; e.stopPropagation(); e.preventDefault(); } }, true) },
 
@@ -117,7 +122,7 @@ export function DockBar() {
       // as the desktop's bar): since the unified menu (2026-11-16) the processes are the chat's second tab, as on the
       // desktop's wall, so the count rides the button that opens them. With processes running it opens on that tab.
       h("button", {
-        class: () => cls(store.chatOpen()) + " zm-chat",
+        class: () => cls(store.chatOpen()) + " zm-chat zm-thinks",
         "aria-label": () => (store.liveProcessCount() > 0
           ? t("mobile.chat_processes", { n: store.liveProcessCount() }) : t("camera.chat_title")),
         onClick: () => {
@@ -130,7 +135,7 @@ export function DockBar() {
       // THE WAKE WORD (2026-11-16). ON (blue) = he says the name once and keeps talking; OFF (grey) = always listening.
       // The long press says the word itself, with today's name — the one question this button raises.
       h("button", {
-        class: () => cls(wake.on()), "data-ctl": "bot",
+        class: () => cls(wake.on()) + " zm-thinks", "data-ctl": "bot",
         "aria-label": () => (wake.on() ? t("mobile.wake_on", { name: store.assistantName() })
                                        : t("mobile.wake_off", { name: store.assistantName() })),
         onClick: () => wake.toggle(),
@@ -138,7 +143,7 @@ export function DockBar() {
     ),
 
     // ── THE BAR: the agent's voice on the dock's top edge (visualizer.js writes --lv). Hidden with the agent off. ──
-    h("span", { class: "zm-vbar", "aria-hidden": "true" }, h("i", { class: "a" }), h("i", { class: "b" })),
+    h("span", { class: "zm-vbar zm-thinks", "aria-hidden": "true" }, h("i", { class: "a" }), h("i", { class: "b" })),
 
     // ── CENTRE: the MIC (V2-956 T7). Stopped → the big ⏻ and nothing else. BOTH faces are built ONCE and swapped by
     //    VISIBILITY — never `() => cond ? a : b`, which mints new nodes on every change (V2-124, node 4.19). ──
@@ -147,13 +152,15 @@ export function DockBar() {
       h("div", { class: () => "zm-vflash" + (store.voiceFlash().show ? " show" : "") }, () => store.voiceFlash().text),
       // ⏻ over the mic for 5 s after HIS mute — the one stop of a running agent on the phone (two taps, his cost).
       h("button", {
-        class: () => "zm-popoff" + (stopShown() && store.screenState() !== "off" ? " show" : ""),
+        class: () => "zm-popoff zm-thinks" + (stopShown() && store.screenState() !== "off" ? " show" : ""),
         "aria-label": () => t("mobile.orb_stop"), "aria-hidden": () => String(!stopShown()),
         onClick: () => { offerStop(false); power.setPower(true, "dock"); },
       }, raw(PWR)),
+      // ⏻ — stopped: grey, a tap switches the agent on. FREE (INI-089, out of credit): lit, a tap switches it off.
       h("button", {
-        class: () => "zm-ic zm-pwr pwr-off off" + (store.screenState() === "off" ? "" : " zm-hide"),
-        "aria-label": () => t("orb.power_off"),
+        class: () => "zm-ic zm-pwr " + (store.screenState() === "free" ? "on" : "pwr-off off")
+          + (["off", "free"].includes(store.screenState()) ? "" : " zm-hide"),
+        "aria-label": () => t("orb.power_" + store.screenState()),
         onClick: () => consent.gate(() => power.centreTap("dock")),
       }, raw(PWR)),
       h("button", {
@@ -167,7 +174,7 @@ export function DockBar() {
         class: () => cls(store.agentLive() && micOn()) + " zm-mic pwr-" + store.agentState()
           + (store.mediaHeld() ? " held" : store.micHealth().ok ? "" : " problem")
           + (inCall() ? " callq" : "") + (store.audioBlocked() ? " zm-blocked" : "")
-          + (store.screenState() === "off" ? " zm-hide" : ""),
+          + (store.screenState() === "off" ? " zm-hide" : "") + " zm-thinks",
         // `data-ctl="mic"` is what the CAPTURE GLOW is scoped to, the same marker the desktop orb bar uses.
         "data-ctl": "mic",
         // The icon IS the level meter (2026-08-10): it scales with the REAL mic RMS through a CSS custom property, so
@@ -192,7 +199,7 @@ export function DockBar() {
       }, () => raw(micOn() && !store.mediaHeld() ? MIC_ON : MIC_OFF), h("span", { class: "zm-callq", "aria-hidden": "true" }, raw(PHONE))),
       // What the mic's state means, in one line over the dock: held by media (and what a tap does), in call quality,
       // the red mic's reason, and the voice training's sentence and its outcome (voz a tope R3).
-      h("div", { class: () => "zm-micnote" + (store.mediaHeld() ? " held show" : inCall() ? " callq show"
+      h("div", { class: () => "zm-micnote zm-thinks" + (store.mediaHeld() ? " held show" : inCall() ? " callq show"
           : store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
         () => (store.mediaHeld() ? t("mobile.mic_held_by_media") : inCall() ? t("mobile.mic_call")
           : store.micBlocked().show ? store.micBlocked().msg : lockNote()),
@@ -205,7 +212,7 @@ export function DockBar() {
       h("button", {
         // Lilac only while the agent's voice really comes out of THIS screen (V2-792 §9): with the agent stopped or
         // the voice on another screen nothing is said here, whatever the toggle underneath says.
-        class: () => cls(store.agentLive() && !store.botMuted()),
+        class: () => cls(store.agentLive() && !store.botMuted()) + " zm-thinks",
         "aria-label": () => (store.botMuted() ? t("orb.speaker_muted") : t("orb.speaker_unmuted")),
         onClick: () => {
           if (store.botMuted() && session.openSpeakerHere) consent.gate(() => session.openSpeakerHere("dock"));
@@ -218,13 +225,21 @@ export function DockBar() {
       // enrolled filters nothing, so it is grey (`wait`) and says «learn your voice»; the tap TEACHES it (voz a tope
       // R3): the mic opens if closed, and the line over the dock gives each sentence to read (`lockNote`).
       h("button", {
-        class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())), "data-ctl": "lock",
+        class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())) + " zm-thinks", "data-ctl": "lock",
         "aria-label": () => t(lockTitleKey({ teaches: true })),
         onClick: () => consent.gate(() => {
           if (!voiceEnrolled() && !voiceTraining() && store.micMuted() && session.openMicHere) session.openMicHere("voice-train");
           return pressVoiceLock("dock").then(sayLockResult);
         }),
       }, raw(VOICE_LOCK_ICON)),
+
+      // FREE MODE: the way back to credit — the account page's top-up (in the app, the account page itself).
+      h("a", {
+        class: "zm-topup zm-free-only",
+        href: () => accountLink(store.accountUrl(), inNativeApp() ? "" : "buy") || null,
+        target: "_blank", rel: "noopener",
+        onClick: () => api.uiEvent("energy:top_up", { where: "dock" }),
+      }, () => t(inNativeApp() ? "energy.free.account" : "energy.free.top_up")),
 
       h("button", {
         class: () => cls(appsOpen()), "data-ctl": "apps",

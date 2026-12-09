@@ -1,5 +1,5 @@
-# ENERGY LEASE — RENEWAL AND THE FUSE: ask, recover a spent lease, stop when none can be had, retry while
-# stopped. State and the public face stay in `nucleo/energy/lease.py`.
+# ENERGY LEASE — RENEWAL AND THE FUSE: ask, recover a spent lease, mark the account out of credit when none can be
+# had, retry meanwhile. State and the public face stay in `nucleo/energy/lease.py`.
 from __future__ import annotations
 
 import asyncio
@@ -67,20 +67,14 @@ def _schedule(coro) -> None:
 
 
 def _blow_fuse(*, verdict: bool = False) -> None:
-    """No lease and none coming: stop for real, and VISIBLY. Never while a request is IN FLIGHT (booting is not
-    exhausted; a stop-then-resume flicker protects nothing). `verdict` = the cloud ANSWERED no, which runs inside
-    the request itself — without it a denied boot lease never stopped anything (2026-10-22)."""
+    """No lease and none coming: the account is OUT OF CREDIT — a state of the lease, never of `runstate` (⏻ belongs
+    to the person alone; wiring this to it stopped every widget and made ⏻ bounce). Records the state for the
+    screen, closes the voice session, and keeps asking. Never while a request is IN FLIGHT (booting is not
+    exhausted). `verdict` = the cloud ANSWERED no, which runs inside the request itself (2026-10-22)."""
     if _m._in_flight() and not verdict:
-        logger.debug("energy_lease: a lease request is in flight — no stop decision yet")
+        logger.debug("energy_lease: a lease request is in flight — no out-of-credit decision yet")
         return
     cause = _m.CAUSE_DENIED if verdict else (_m._state.get("cause") or _m.CAUSE_UNRENEWED)
-    try:
-        from nucleo import runstate
-        if not runstate.stopped():     # already stopped: the notice and the retry below still have to happen
-            logger.warning("energy_lease: arriendo agotado — PARANDO las operaciones de pago")
-            _m._schedule(runstate.stop(src=_m.STOP_SRC))
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"energy_lease: no se pudo parar por arriendo agotado: {e}")
     try:
         from nucleo.energy import limits as account_limits
         account_limits.request_close(cause)
@@ -178,7 +172,12 @@ async def _request(reason: str) -> bool:
         # ANY answered no is a VERDICT meaning «don't spend»; the reason is logged, never branched on (a new
         # reason must not be silently ignored). A network FAULT returned earlier, leaving the lease alive.
         motivo = data.get("error") or data.get("reason") or "sin_motivo"
-        logger.warning(f"energy_lease: la nube NIEGA el arriendo ({motivo}) — se paran las operaciones de pago")
+        if _m.remaining() > 0 and not _m.expired():
+            # A renewal asked EARLY (half spent, near expiry) and answered no: what the lease still holds was granted
+            # and is spent first — out of credit begins when it runs out, never while Energy is left in the lease.
+            logger.warning(f"energy_lease: renewal DENIED ({motivo}, {reason}) — spending the {_m.remaining():.2f} left")
+            return True
+        logger.warning(f"energy_lease: the lease is DENIED ({motivo}) — out of credit, thinking work refused")
         _m._state.update({"granted": 0.0, "spent": 0.0, "expires_at": 0.0, "at": time.time(), "cause": _m.CAUSE_DENIED})
         _m._persist()
         _m._blow_fuse(verdict=True)
@@ -190,24 +189,26 @@ async def _request(reason: str) -> bool:
     _m._persist()
     logger.info(f"energy_lease: arriendo de {granted:.2f} Energy por {ttl:.0f}s ({reason}), "
                 f"user={cloud_account.my_user_id()}")
-    _m._maybe_resume()
     try:
         from nucleo.energy import limits as account_limits
         account_limits.clear_exhausted()            # a lease is the end of "out of energy", whatever caused it
+        account_limits.note_courtesy(data.get("courtesy"))   # a lot the endpoint lent to finish the work in course
     except Exception as e:  # noqa: BLE001
         logger.debug(f"energy_lease: could not clear the out-of-energy state: {e!r}")
     return True
 
 
 def _maybe_resume() -> None:
-    """A new lease arrived: restart only a stop WE caused, never one the operator made by hand."""
+    """MIGRATION: an engine that ran out of credit used to STOP itself through ⏻'s switch (src `energy_lease`), and that
+    stop is persisted. Out of credit no longer touches ⏻, so a stop WE caused is undone at boot; one the person made
+    by hand never is."""
     try:
         from nucleo import runstate
         if runstate.stopped() and runstate.snapshot().get("src") == _m.STOP_SRC:
-            logger.info("energy_lease: arriendo repuesto — se reanuda lo que paramos por energía")
+            logger.info("energy_lease: undoing a stop left by the old out-of-energy fuse")
             _m._schedule(runstate.start(src=_m.STOP_SRC))
     except Exception as e:  # noqa: BLE001
-        logger.warning(f"energy_lease: no se pudo reanudar tras renovar: {e}")
+        logger.warning(f"energy_lease: could not undo the old out-of-energy stop: {e}")
 
 
 # Last, so either import order works: `_m` is only read at call time.

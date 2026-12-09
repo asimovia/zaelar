@@ -16,7 +16,8 @@ WHAT IS PINNED HERE:
   · a 5xx or a body without `ok` is a failed renewal, never a verdict; an answered `ok: false` stops at once;
   · the stop carries its CAUSE — `energy_denied` (the endpoint said no) or `lease_unrenewed` (no answer) — and only
     the first is told as an empty account (voice line and notice);
-  · after a failed recovery the allowance is closed, also across a restart (the cause is persisted);
+  · after a failed recovery the allowance is closed, also across a restart (the cause is persisted) — as the
+    out-of-credit STATE, never by switching ⏻ (INI-089: `test_out_of_credit_is_not_power_off.py`);
   · at boot a FRESH lease is asked for and no stop decision is taken while it is in flight;
   · the notice and the battery cannot contradict each other (`noticeKind`, run in Node);
   · DISARMS: each guard is mutated and its test is seen red.
@@ -177,14 +178,16 @@ def test_a_body_without_ok_is_not_an_answer(_clean, monkeypatch):
 
 
 def test_an_unreachable_endpoint_stops_as_unrenewed_never_as_empty(_clean, monkeypatch):
-    """Lease spent and the endpoint unreachable → paid work stops. Fail-closed — but said as what happened."""
+    """Lease spent and the endpoint unreachable → thinking work is refused. Fail-closed — but said as what happened,
+    and never by switching the agent off (INI-089)."""
     from i18n import langs
     _holding()
     boom = httpx.ConnectError("down")
     ep = _endpoint(monkeypatch, boom, boom, boom)
     _run(_spend_and_settle(155.5))
     assert len(ep.calls) == 3, "the recovery must try a bounded number of times before stopping"
-    assert _clean["stops"] == [energy_lease.STOP_SRC], "an unreachable endpoint with the lease spent must stop"
+    assert not _clean["stops"], "out of credit is a state of the lease, never ⏻'s switch"
+    assert not energy_lease.allowed(), "an unreachable endpoint with the lease spent must refuse paid work"
     reason = account_limits.exhausted()["reason"]
     assert reason == energy_lease.CAUSE_UNRENEWED
     assert not account_limits.says_account_empty(reason)
@@ -193,21 +196,23 @@ def test_an_unreachable_endpoint_stops_as_unrenewed_never_as_empty(_clean, monke
 
 
 def test_an_answered_no_stops_at_once_as_denied(_clean, monkeypatch):
-    """Any `ok: false` is a verdict, whatever its reason (a new reason must not slip through) — one request, stop."""
+    """Any `ok: false` is a verdict, whatever its reason (a new reason must not slip through) — one request, out of
+    credit at once (and ⏻ untouched)."""
     from i18n import langs
     _holding()
     ep = _endpoint(monkeypatch, _Resp(200, {"ok": False, "error": "a_reason_added_next_year", "balance": 0}))
     _run(_spend_and_settle(155.5))
     assert len(ep.calls) == 1, "a verdict must not be retried as if it were an outage"
-    assert _clean["stops"] == [energy_lease.STOP_SRC]
+    assert not _clean["stops"] and not energy_lease.allowed()
     reason = account_limits.exhausted()["reason"]
     assert reason == energy_lease.CAUSE_DENIED and account_limits.says_account_empty(reason)
     assert account_limits.spoken_line(reason) == langs.current_language().energy_exhausted
 
 
-def test_a_grant_after_a_stop_clears_the_cause_and_resumes(_clean, monkeypatch):
+def test_a_grant_clears_the_cause_and_the_out_of_credit_state(_clean, monkeypatch):
+    """The retry finds a lease: the cause and the state end, and ⏻ is not touched — it was never thrown (INI-089)."""
     _holding(spent=60.0, cause=energy_lease.CAUSE_UNRENEWED)
-    _clean["stops"].append(energy_lease.STOP_SRC)
+    account_limits.note_exhausted(energy_lease.CAUSE_UNRENEWED)
     starts = []
 
     async def _start(src=""):
@@ -219,7 +224,7 @@ def test_a_grant_after_a_stop_clears_the_cause_and_resumes(_clean, monkeypatch):
         await energy_lease.ensure(reason="retry_after_exhaustion", force=True)
         await _settled("the resume to run")
     _run(go())
-    assert energy_lease.stop_cause() is None and starts == [energy_lease.STOP_SRC]
+    assert energy_lease.stop_cause() is None and account_limits.exhausted() is None and starts == []
 
 
 # ── the gate during and after a recovery ─────────────────────────────────────────────────────────────────────
@@ -228,7 +233,7 @@ def test_a_grant_after_a_stop_clears_the_cause_and_resumes(_clean, monkeypatch):
 
 def test_boot_asks_for_a_fresh_lease_before_any_stop_decision(_clean, monkeypatch):
     """The persisted lease is spent (177 of 50, as left by the previous process). Boot must ask the endpoint for a
-    fresh lease — not adopt the stale one — and nothing may stop the agent while that request is pending."""
+    fresh lease — not adopt the stale one — and nothing may mark it out of credit while that request is pending."""
     _holding(spent=177.0)
     gate = asyncio.Event
     released = {}
@@ -250,14 +255,14 @@ def test_boot_asks_for_a_fresh_lease_before_any_stop_decision(_clean, monkeypatc
         monkeypatch.setattr(httpx, "AsyncClient", slow_client)
         task = energy_lease.start_at_boot()
         assert energy_lease._in_flight(), "the in-flight mark must be set before the task's first step"
-        energy_lease._blow_fuse()                         # anything deciding to stop meanwhile…
+        energy_lease._blow_fuse()                         # anything deciding «out of credit» meanwhile…
         await asyncio.sleep(0.01)
-        assert not _clean["stops"], "…must not: the boot answer is pending"
+        assert account_limits.exhausted() is None, "…must not: the boot answer is pending"
         released["ev"].set()
         await task
         assert ep.calls and ep.calls[0]["reason"] == "boot" and ep.calls[0]["spent"] == 177.0
     _run(go())
-    assert energy_lease.allowed() and not _clean["stops"] and not energy_lease._in_flight()
+    assert energy_lease.allowed() and account_limits.exhausted() is None and not energy_lease._in_flight()
 
 
 def test_the_server_boots_through_the_fresh_lease_door():

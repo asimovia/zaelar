@@ -375,8 +375,8 @@
  "secret_not_found": "No tengo guardado ese secreto.",
  "secret_saved": "Hecho, la he guardado cifrada en tu bóveda de secretos.",
  "secret_need_vault": "Puedo guardártela cifrada, pero primero necesito que crees una contraseña maestra para tu bóveda. Te la abro.",
- "energy_exhausted": "Se ha agotado tu Energía. Paga una cuota o compra más para seguir usando tu agente.",
- "energy_unconfirmed": "Me he parado porque no he podido confirmar tu energía con el servicio. Lo reintento solo y vuelvo en cuanto responda.",
+ "energy_exhausted": "Te has quedado sin crédito. Tu agente sigue encendido y lo puedes usar a mano; la voz vuelve cuando recargues.",
+ "energy_unconfirmed": "No he podido confirmar tu crédito con el servicio, así que dejo la voz en pausa. Lo puedes usar a mano y vuelvo en cuanto responda.",
  "music": {
   "no_provider": "No tengo ninguna cuenta de música conectada. Conéctame Spotify (u otra) desde la configuración y podré ponerte lo que quieras.",
   "done": "Hecho.",

@@ -8,7 +8,10 @@ request `_blow_fuse` exempts as «still asking».
 
 WHAT IS PINNED HERE:
   · the gate's own semantics (self-host always admits; no lease refuses and blows the fuse; a request in flight
-    refuses quietly; an expired lease with energy left admits once and asks for a renewal; a DENIAL stops);
+    refuses quietly; an expired lease with energy left admits once and asks for a renewal; a DENIAL is out of
+    credit). The fuse is a state of the lease, never ⏻ (INI-089, `test_out_of_credit_is_not_power_off.py`);
+  · every kind a door asks for is DECLARED in the spend families (`nucleo/energy/families.py`), the table the
+    gate reads to tell thinking from a service;
   · each door refuses with no lease — model egress, the hot model client (before its relay loop, so no healthy
     tier is marked), paid search keys, opening a worker, the decision model, the boot search probe;
   · the voice turn says the out-of-energy line instead of «the brain is down»;
@@ -20,6 +23,7 @@ WHAT IS PINNED HERE:
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 from pathlib import Path
 
@@ -221,6 +225,27 @@ def test_paid_work_passes_the_lease_gate():
             gaps.append(rel)
     assert not gaps, ("these files meter paid spend and pass no lease door — on a cloud machine with no lease "
                       f"they spend anyway: {gaps}. Gate them (energy_lease.check/admit) or exempt with a reason.")
+
+
+_KIND = re.compile(r"""(?:\.check|\.admit|\["check"\]\)\.check)\(\s*["']([a-z_]+)["']""")
+
+
+def test_every_kind_a_door_asks_is_declared():
+    """A door's kind is read by the gate (`families.thinks`): an undeclared one thinks, which refuses a service door
+    without credit as if it were a model. Every literal kind passed to `check`/`admit` in product code is declared."""
+    from nucleo.energy import families
+    files = subprocess.run(["git", "ls-files", "*.py"], cwd=ENGINE, capture_output=True, text=True).stdout.split()
+    asked = {}
+    for rel in files:
+        if rel.startswith(("tests/", "scripts/")):
+            continue
+        src = (ENGINE / rel).read_text(encoding="utf-8", errors="ignore")
+        if "lease" not in src:
+            continue
+        for kind in _KIND.findall(src):
+            asked.setdefault(kind, rel)
+    assert {"llm", "worker", "decision", "agent", "search", "embed", "voice"} <= set(asked), asked
+    assert {k: r for k, r in asked.items() if k not in families.FAMILY} == {}
 
 
 def test_every_exemption_still_exists():

@@ -41,7 +41,8 @@ import { heardAloud, clearWall } from "./wall-bridge.js?v=1";   // the wall hear
 import * as health from "./device-health.js?v=1";
 import { MIC_MODES as _MIC_MODES, defaultMicMode, captureConstraints } from "./mic-profile.js?v=1";
 import * as micDenial from "./mic-denial.js?v=1";
-import * as arrival from "./voice-arrival.js?v=1";   // V2-873: «ready» only with the agent in the room
+import * as arrival from "./voice-arrival.js?v=2";   // V2-873: «ready» only with the agent in the room
+import { noCredit } from "../core/account-link.js?v=2";   // INI-089: out of credit, no voice session is asked for
 import { createMicDevice, inputAttributes, declaredAec } from "./mic-device.js?v=1";   // 2026-11-11: a closed mic hands the device back
 import { createMicRecover } from "./mic-recover.js?v=1";   // V2-910: the red mic's tap
 
@@ -547,7 +548,17 @@ function _applyMicTransport(want) {
 }
 let _capturePaused = false;   // R5: his capture is being revived — the ear waits for it (the state every beat re-sends)
 const _sendTap = () => _publish("zaelar-tap", { parked: _tapParked || !!_train || vol.voiceHeld(), capture: _capturePaused ? "paused" : "ok" });   // training pauses the agent too, and so does a card's recording
-createEffect(() => { vol.voiceHeld(); _sendTap(); });   // V2-955 M4b: a card's recording parks the ear at once, not at the next beat
+createEffect(() => { vol.voiceHeld(); _sendTap(); });
+// INI-089 — FREE MODE follows the credit: running out closes the voice here (the engine closed its side), and the
+// credit coming back opens it again unless ⏻ is off. Only the transition acts, never the steady state.
+let _freeWas = false;
+createEffect(() => {
+  const free = noCredit(store.energy());
+  if (free === _freeWas) return;
+  _freeWas = free;
+  if (free) { if (started || starting) stop().catch(() => {}); }
+  else if (!store.powerOff()) start().catch(() => {});
+});   // V2-955 M4b: a card's recording parks the ear at once, not at the next beat
 const _pauseCapture = (on) => { if (_capturePaused !== on) { _capturePaused = on; _sendTap(); } };
 export function setTapParked(parked) {   // park/unpark WITHOUT touching the switch, same transport; no-op when unchanged
   const next = !!parked;
@@ -694,6 +705,9 @@ function _abortedStartup(gen, captured) {
 export async function start() {
   if (started || starting) return;
   if (store.mediaHeld()) return;   // held by media: EVERY road that restarts the voice comes here; only its tap lifts it
+  // INI-089 — out of credit there is no voice to open (the engine answers `no_credit`); every road comes here, so the
+  // boot veil lifts and nothing is asked of the microphone. The effect below brings the voice back with the credit.
+  if (noCredit(store.energy())) { if (!_everBooted) _unblockBoot(false); return; }
   _want = true;
   // Another tab holds the session and the 3 s retry below is armed: only that timer retries. main.js's
   // `ensureVoice` effect re-runs the moment `starting` drops, so without this line a tab that lost the lock
@@ -837,6 +851,14 @@ export async function start() {
       return _noAgent(_startingRetry);
     }
     _startingRetry.reset();
+    if (arrival.tokenVerdict(tk) === "no_credit") {
+      // INI-089 — out of credit is not ⏻: release what this start opened and leave the switch where it is.
+      started = false; store.setStarted(false); _want = false; api.obsSessionEnd("no_credit");
+      try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+      starting = false; store.setStarting(false); store.setConnState("—");
+      if (!_everBooted) _unblockBoot(false);
+      return;
+    }
     // Backstop for the gate above: if the server stopped right in this gap (between the initial check and
     // here), `/api/token` says so with a 409 instead of a JWT. Undo what's ALREADY open (mic + observability
     // session) instead of carrying `token: undefined` forward into a LiveKit room that will never connect.
