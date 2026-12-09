@@ -5,7 +5,7 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
   start      `acts.errand.escalate_to_slowbrain`, the ONE gateway every errand is born through (its refusals, its
              parking, a stopped agent, the capability gate: all the door's)
   reopen     `task_recall.voice_turn`: a finished errand and its sheet brought back, or a question which
-  stop       `dispatch.cancel_soon` through the row's one cancel door, by its #n
+  stop       `dispatch.cancel_soon` through the row's one cancel door, by its #n; a timed row by `later.stop`
   unschedule `pulse.scheduler.unschedule`, by its reference — said as it ended, found or not
   sign_in    `request.web_login.start` / `finish`: the real browser opened for HIM to sign in, and his «done»
   note       `support_note.spoken`: his report kept on the timeline and sent to the feedback list (the form's door)
@@ -119,6 +119,8 @@ def numbered(which) -> dict | None:
     from nucleo.circuit import ledger
     w = str(which or "").strip().lstrip("#")       # a number is its #n, anything else its uid: never one tried as the other
     row = (ledger.store().task_by_num(w) if w.isdigit() else ledger.store().task_get(w)) if w else None
+    if row and __import__("nucleo.circuit.later", fromlist=["x"]).mine(row):   # a timed row (INI-090 S1): no lane
+        return row
     return row if row and row.get("owner") and row.get("owner") != __import__("nucleo.queue", fromlist=["x"]).CONVERSATION else None
 
 
@@ -151,6 +153,11 @@ def _stop(args: dict) -> ToolResult:
     row = numbered(which)
     if row is None and which.lower() not in ("all", "*"):
         return _not_open(which)
+    from nucleo.circuit import later
+    if row is not None and later.mine(row):        # a timed row: its receipt is the row and its clock, read back
+        got = later.stop(str(row["id"]))
+        return ToolResult("ok", {"stopped": [got["task"]], "receipt": got}) if got["ok"] else \
+            ToolResult("failed", {"reason": got.get("error") or "not_stopped", "receipt": got})
     if row is not None and not (key := _session_of(str(row["id"]))):   # nothing runs it: it leaves the queue now
         ok = __import__("nucleo.dispatch.control", fromlist=["x"]).cancel_row(str(row["id"])) == "cancelled"
         return ToolResult("ok" if ok else "failed", {"stopped": [f"#{row['num']}"]} if ok else {"reason": "refused"})
@@ -278,10 +285,10 @@ def _ended_row(row: dict) -> ToolResult:
                                  **({"ended": ended} if ended else {}), "relaunch": {"act": "reopen_task", "task": tag}})
 
 
-from nucleo.conversation_host.acts_queue import _move, _pause, _priority  # noqa: E402 — the queue's own order doors
+from nucleo.conversation_host.acts_queue import _change, _move, _pause, _priority  # noqa: E402 — the queue's own order doors
 from nucleo.conversation_host.acts_reopen import SHOWN, _ended, _reopen, _reopen_it  # noqa: E402,F401 — split by concern
 
-DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _start, _reopen, _stop,
+DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _start, _reopen, _stop, _change,
                                              _unschedule, _sign_in, _note)}
 
 

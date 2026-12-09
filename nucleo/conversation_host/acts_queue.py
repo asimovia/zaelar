@@ -1,5 +1,5 @@
 """The `Tools` port's doors on the queue's ORDER (V2-941 Q5, split from `acts_tasks` by concern): his signals on a
-task by its #n — urgent or not (`priority`), before another (`move`), paused or going on (`pause`). Each is a signal of
+task by its #n — urgent or not (`priority`), before another (`move`), paused or going on (`pause`); a timed row's cadence or end (`change`, INI-090 S1). Each is a signal of
 his on the row (`nucleo.queue`, `dispatch.control.pause_row`); `acts_tasks.DOORS` serves them.
 """
 from __future__ import annotations
@@ -51,3 +51,15 @@ def _pause(args: dict) -> ToolResult:
     why = control.pause_row(str(row["id"]), go_on=go_on) if row else "not_open"
     return _not_open(args.get("task")) if why == "not_open" else ToolResult(
         "failed" if why else "ok", {"task": f"#{row['num']}", **({"reason": why} if why else {"paused": not go_on})})
+
+
+def _change(args: dict) -> ToolResult:
+    """A timed row's cadence (`when`) or end (`until`) changed by its `#n` — the same row, its receipt read back."""
+    which = str(args.get("task") or "").strip()
+    from nucleo.circuit import later
+    row = numbered(which) if which else None
+    if row is None or not later.mine(row):
+        return _not_open(which)
+    got = later.change(str(row["id"]), when=str(args.get("when") or ""), until=str(args.get("until") or ""))
+    return ToolResult("ok", {"changed": got["task"], "receipt": got}) if got["ok"] else \
+        ToolResult("failed", {"reason": got.get("error") or "not_changed", "receipt": got})

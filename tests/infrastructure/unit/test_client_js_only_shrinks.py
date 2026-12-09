@@ -187,3 +187,4 @@ JS_TOTAL_MAX += 36 + 15   # 2026-12-09 (V2-961 §12 L0a; +15 on the reading and 
 JS_TOTAL_MAX -= 1    # 2026-12-09 (V2-961 §12.10 L0b): «cannot be trimmed» left the ride page (every ride can be cut now)
 JS_TOTAL_MAX += 9    # 2026-12-10 (V2-961 L1): Home leads the live strip (a ride always has a touch exit), the pill lands on the page he left; owed back in P8
 JS_TOTAL_MAX += 50   # 2026-12-10 (INI-090 S6.3, 4.787): while the agent is on the screen never turns off by itself — `services/screen-awake.js`, the shell's one holder (Wake Lock, or the phone app's native keep-awake), imported by `screens.js`; a lock that resolves after ⏻ is let go
+JS_TOTAL_MAX += 12   # 2026-12-09 (INI-090 S1 F1, §4 as approved): a timed task in «En curso» only while it fires, flagged ⏰ with its run (`side/procesos/model.js`, `process-chips.js`); at rest its #n, next, until and last line, stopped by its row's cancel (`procesos-bridge.js`)

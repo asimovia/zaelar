@@ -30,6 +30,7 @@ export const taskToChip = (r) => ({
   waiting: (r.state === "waiting" && r.waiting_for !== "reply") || r.waiting_on === "user", reply: r.waiting_for === "reply",
   paused: !!r.paused, internal: r.visible === false,
   silentS: typeof r.silent_s === "number" ? r.silent_s : 0, attempts: r.attempts || 0,
+  scheduled: !!r.scheduled, fire: r.fire || 0,      // INI-090 S1 — a timed task, here only while it fires
 });
 
 // V2-608 F7 — the title holds still; what the worker does now goes under it (only when it adds something), and the
@@ -41,6 +42,7 @@ export function liveView(task, now, t, lang) {
     || t("chat.working"));
   const note = (task.note || "").trim(), at = task.startedAt;
   const meta = [
+    task.scheduled ? t("chat.procScheduledFire", { n: task.fire || 1 }) : "",   // ⏰ not something he just asked for
     t(["chat.waitingYou", "chat.sentAwaitingReply", "chat.paused", "chat.running", "chat.queuedInLine"][k]),
     task.stepTag || "",
     (typeof task.pct === "number" && task.pct >= 0 ? task.pct + "%" : ""),
@@ -49,14 +51,20 @@ export function liveView(task, now, t, lang) {
     (task.silentS >= 60 ? t("chat.procSilent", { t: dur(task.silentS * 1000) }) : ""),
     (task.attempts > 0 ? t("chat.procRestarted", { n: task.attempts }) : ""),
   ].filter(Boolean);
-  return { cls: "live " + ["waiting", "reply", "paused", "run", "queued"][k], glyph: ["⏳", "✉", "⏸", "●", "◌"][k], title,
+  return { cls: "live " + ["waiting", "reply", "paused", "run", "queued"][k] + (task.scheduled ? " timed" : ""),
+           glyph: task.scheduled ? "⏰" : ["⏳", "✉", "⏸", "●", "◌"][k], title,
            note: note && note !== title ? note : "", meta };
 }
 
-// A periodic or timed row: its cadence and its next moment — «will this still happen, and when».
+// A periodic or timed row: its cadence and its next moment — «will this still happen, and when». A timed task
+// (INI-090 S1) says it by its #n, with its next ring read from its clock, until when it lives and what it last said.
 export function schedView(task, t, lang) {
-  const sch = task.schedule || {}, next = sch.next_run ? new Date(sch.next_run * 1000) : null;
-  const meta = [sch.display || "", next ? t("chat.taskNextRun", {
-    t: next.toLocaleString(lang || "en", { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) : ""];
-  return { cls: "sched", glyph: "⏱", title: task.title || task.goal || task.id, meta: meta.filter(Boolean).join(" · ") };
+  const sch = task.schedule || {}, at = task.next_run || sch.next_run, next = at ? new Date(at * 1000) : null;
+  const when = (d) => d.toLocaleString(lang || "en", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const last = (task.last_result || "").trim();
+  const meta = [task.cadence || sch.display || "", next ? t("chat.taskNextRun", { t: when(next) }) : "",
+    task.lives_until && task.scheduled && task.mode === "recurring" ? t("chat.taskUntil", { t: when(new Date(task.lives_until * 1000)) }) : "",
+    last ? "«" + (last.length > 60 ? last.slice(0, 59) + "…" : last) + "»" : ""];
+  const title = (task.scheduled && task.num ? "#" + task.num + " " : "") + (task.title || task.goal || task.id);
+  return { cls: "sched", glyph: task.scheduled ? "⏰" : "⏱", title, meta: meta.filter(Boolean).join(" · ") };
 }

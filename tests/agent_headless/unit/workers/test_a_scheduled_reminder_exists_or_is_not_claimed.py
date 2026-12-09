@@ -64,17 +64,24 @@ def test_programar_es_una_accion_CONOCIDA():
     assert worker_policy.classify_act("schedule", {}) == worker_policy.ALLOW
 
 
+def _row(ref: str) -> dict:
+    """The timed row a `#n` names (INI-090 S1 F1: a reminder is a row, its clock derived from it)."""
+    from nucleo.circuit import ledger
+    return ledger.store().task_by_num(ref.lstrip("#")) or {}
+
+
 def test_el_aviso_QUEDA_de_verdad(agenda):
-    out = _act({"when": "el miércoles a las 9", "prompt": "recuérdale llamar al fontanero"})
+    out = _act({"when": "el miércoles a las 9", "say": "llama al fontanero"})
     assert out["ok"], out
     assert len(agenda.entries) == 1, "esto es lo que no existía: la entrada"
-    assert out["result"]["id"] and out["result"]["cuando"]
+    assert out["result"]["task"].startswith("#") and out["result"]["cuando"]
+    assert _row(out["result"]["task"]).get("state") == "waiting", "the row is the registry, its clock derived"
 
 
 def test_el_aviso_dice_QUIEN_lo_puso(agenda):
     """The operator must be able to see where the thing that rings at 9 in the morning came from."""
-    _act({"when": "mañana a las 9", "prompt": "llamar al fontanero"})
-    assert "[worker:t7]" in agenda.entries[0]["title"]
+    out = _act({"when": "mañana a las 9", "say": "llama al fontanero"})
+    assert _row(out["result"]["task"]).get("parent_id") == "t7", "the row names the task that put it"
 
 
 # ── the FILTER ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -113,7 +120,7 @@ def test_sin_CUANDO_no_se_programa_y_se_dice_como(agenda):
 
 def test_sin_QUE_decir_tampoco(agenda):
     out = _act({"when": "mañana a las 9"})
-    assert not out["ok"] and "prompt" in out["error"] and not agenda.entries
+    assert not out["ok"] and "say" in out["error"] and not agenda.entries
 
 
 def test_un_CUANDO_que_no_se_entiende_devuelve_las_formas_validas(agenda):
@@ -140,7 +147,7 @@ def test_al_worker_se_le_DICE_que_puede_programar():
     happened with the interpreter on 2026-08-02 — the worker spent minutes guessing at something that already worked."""
     p = _reads("recuérdale el miércoles llamar al fontanero")
     assert "act schedule" in p
-    assert '"when"' in p and '"prompt"' in p
+    assert '"when"' in p and '"say"' in p
 
 
 def test_y_que_si_FALLA_no_diga_que_lo_ha_programado():
@@ -183,8 +190,8 @@ def test_lo_AMBIGUO_no_se_adivina(agenda):
 # against the world**. The half that the person who EXECUTES the action can provide is to leave proof: a verifiable ref.
 
 def test_el_aviso_devuelve_un_REF_comprobable(agenda):
-    out = _act({"when": "mañana a las 9", "prompt": "llamar al fontanero"})
-    assert out["result"]["ref"] == f"cron:{out['result']['id']}", \
+    out = _act({"when": "mañana a las 9", "say": "llama al fontanero"})
+    assert out["result"]["ref"] == out["result"]["task"] and _row(out["result"]["ref"]).get("num"), \
         "sin un ref, una píldora que diga «programado» no se puede contrastar con nada"
 
 
@@ -197,8 +204,8 @@ def test_programar_DEJA_FILA_en_la_observabilidad(agenda, monkeypatch):
     _act({"when": "mañana a las 9", "prompt": "llamar al fontanero"})
     vistos = [v for v in vistos if v[0][:1] != ("consequence",)]   # the door's own event is not the reminder's row
     assert vistos, "programar en silencio es la mitad del problema que esto cierra"
-    _, kw = vistos[0]
-    assert kw.get("extra", {}).get("cron_id"), "la fila lleva el ID real, que es lo que permite comprobarlo"
+    assert any((kw.get("extra") or {}).get("row") for _, kw in vistos), \
+        "la fila lleva el ID real, que es lo que permite comprobarlo"
 
 
 def test_un_aviso_que_NO_se_pudo_poner_no_deja_fila(agenda, monkeypatch):
@@ -211,41 +218,16 @@ def test_un_aviso_que_NO_se_pudo_poner_no_deja_fila(agenda, monkeypatch):
     assert not vistos
 
 
-def test_la_TERCERA_puerta_al_scheduler_normaliza_como_las_otras_dos(agenda, monkeypatch):
-    """V2-480 — `safe_reminder_prompt` says in its docstring that it exists “so that the TWO doors to the scheduler
-    say the same thing”; this action is the THIRD, was created later (V2-249), and never called it.
-
-    Measured in `find-a-future-release-and-remind-me` (2026-08-29): the task was scheduled with the operator’s
-    RAW phrase inside, so when it rings the agent will read the operator their own words —
-    and, worse, will read them as a request to note down, which is the loop this whole area exists to close.
-    """
-    from nucleo.pulse import scheduler
-
-    creados: list[str] = []
-    real = scheduler.create
-
-    def _spy(prompt, spec, name):
-        creados.append(prompt)
-        return real(prompt, spec, name)
-
-    monkeypatch.setattr(scheduler, "create", _spy, raising=False)
-    out = _act({"when": "mañana a las 9", "prompt": "el jueves tengo que renovar el seguro del coche"})
-    assert out.get("ok"), out
-    from i18n import langs
-    head = langs.words("agenda.notice_prompt").split("{what}")[0]    # the pack's line, in the active language (B4)
-    assert creados and creados[0].startswith(head), creados
-
-
-def test_y_un_prompt_que_YA_es_una_orden_al_agente_no_se_toca(agenda, monkeypatch):
-    """The other direction: over-normalizing would wrap a legitimate command inside another command."""
-    from nucleo.pulse import scheduler
-
-    creados: list[str] = []
-    real = scheduler.create
-    monkeypatch.setattr(scheduler, "create",
-                        lambda p, s, name="": (creados.append(p), real(p, s, name))[1], raising=False)
-    _act({"when": "mañana a las 9", "prompt": "AVISA al operador: estreno de Dexter T2"})
-    assert creados == ["AVISA al operador: estreno de Dexter T2"], creados
+def test_la_frase_es_PARA_EL_y_el_reloj_no_lleva_texto(agenda):
+    """INI-090 S1 F1 (replaces the V2-480 wrapper): the row holds `does: say` — the sentence HE hears, kept as written —
+    and its clock holds NO text: a fixed sentence is never an order the agent reads at another time, and an order
+    for the agent (`goal`) is a field of its own, so the two cannot be confused when it rings."""
+    from nucleo.circuit import later, ledger
+    out = _act({"when": "mañana a las 9", "say": "Mañana renuevas el seguro del coche"})
+    row = _row(out["result"]["task"])
+    art = ledger.store().artifact_get(row["id"], later.SLOT)
+    assert art["does"] == "say" and art["say"] == "Mañana renuevas el seguro del coche"
+    assert all(not e["detail"].get("prompt") for e in agenda.entries), "the clock is an index, never a text"
 
 
 def _reads(goal: str) -> str:

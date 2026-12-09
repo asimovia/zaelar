@@ -77,12 +77,25 @@ def unschedule(ref) -> dict:
     if job is None:
         return {"ok": False, "id": None, "label": "", "error": hit["needs"], "candidates": hit["candidates"],
                 "message": _missed_line(hit["candidates"])}
-    _m.cancel(job["id"])
+    _cancel(job["id"])
     if _consequence.dry():   # a closed door (a dry turn) changes nothing by design: its neutral is the answer
         return {"ok": True, "id": job["id"], "label": job["label"], "error": None, "candidates": [], "dry": True}
     gone = not _listed(job["id"])
     return {"ok": gone, "id": job["id"], "label": job["label"], "error": None if gone else "still_listed",
             "candidates": [] if gone else [job["label"]], "message": "" if gone else _missed_line([])}
+
+
+def _cancel(jid) -> None:
+    """A clock a task row owns (key `task:<uid>`, INI-090 S1) is stopped through its row — the row cancelled with its
+    clock, never a row left alive with none (boot would ring it again); any other job is cancelled here."""
+    full = next((j for j in _m.list_jobs(active_only=True) if str(j["id"]) == str(jid)), {})
+    key = str(full.get("key") or "")
+    if str(full.get("origin") or "") == "task" and key.startswith("task:"):
+        from nucleo.circuit import later
+        if later.mine((__import__("nucleo.circuit.ledger", fromlist=["x"]).store().task_get(key[5:]) or {})):
+            later.stop(key[5:])
+            return
+    _m.cancel(jid)
 
 
 def _missed_line(candidates: list) -> str:

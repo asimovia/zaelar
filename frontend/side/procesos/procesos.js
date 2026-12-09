@@ -49,7 +49,7 @@ export function mount(host, b) {
   };
   const sched = (key, task) => {
     const v = schedView(task, b.t, b.lang());
-    const btn = button(" danger", b.t("chat.delete"), async () => { await b.removeScheduled(String(task.id)); b.fetchScope(b.scope()); });
+    const btn = button(" danger", b.t("chat.delete"), async () => { await b.removeScheduled(String(task.id), task); b.fetchScope(b.scope()); });
     btn.innerHTML = (b.icons && b.icons.trash) || "✕";
     return paint(key, v, el("div", "cw-proc-meta", v.meta), btn);
   };

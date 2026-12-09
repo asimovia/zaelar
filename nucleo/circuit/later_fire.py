@@ -16,7 +16,7 @@ def _ts():
 
 
 def _rows(states: tuple = ("waiting",)) -> list[dict]:
-    return [r for r in _ts().tasks_where(states=states, modes=("scheduled",), visible_only=False, limit=500)
+    return [r for r in _ts().tasks_where(states=states, modes=("scheduled", "recurring"), visible_only=False, limit=500)
             if str(r.get("origin") or "") == _l.ORIGIN]
 
 
@@ -51,13 +51,18 @@ def record(uid: str):
 
 
 async def fire(uid: str, now: float | None = None) -> dict:
-    """The row's time came: taken ONCE, its held act through the door his yes uses; anything else needs him."""
+    """The row's time came: taken ONCE (a second `cron.due` or the boot pass finds it taken), past its life it ends,
+    else what it DOES runs — a `say` row's sentence, a `goal` row's fire, an `act` row's held act."""
     from nucleo import circuit
     ts = _ts()
     if not ts.task_claim(uid, "waiting", "running"):
         return {"ok": False, "error": "taken"}               # a second cron.due, or the boot pass: never twice
     now = time.time() if now is None else now
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
+    if row.get("lives_until") and now > float(row["lives_until"]):
+        return _lived_out(uid, row)
+    if art.get("does") in ("say", "goal"):
+        return await (_fire_say if art["does"] == "say" else _fire_goal)(uid, row, art, now)
     retained = art.get("retained") or {}
     if not retained.get("action"):
         circuit.settle(row=uid, state="failed", why="no_act_held")
@@ -82,6 +87,50 @@ async def fire(uid: str, now: float | None = None) -> dict:
         return res
     why = str((res or {}).get("message") or (res or {}).get("error") or "it did not run")   # his words first
     return needs_you(uid, row, art, why)
+
+
+async def _fire_say(uid: str, row: dict, art: dict, now: float) -> dict:
+    """A fixed sentence for him, through the one notice door with no model, keyed `(row, revision, instant)`: the same
+    fire never reaches him twice, and a fire of an old revision is never said as the new one's."""
+    from nucleo.pulse import notices
+    rev = int((art.get("runs") or {}).get("rev") or 1)
+    got = await notices.notify(str(row.get("title") or "zaelar"), str(art.get("say") or ""), kind="reminder",
+                               key=f"{_l.ORIGIN}:{uid}:{rev}:{int(now // 60)}",
+                               detail={"task_id": uid, "origin": _l.ORIGIN, "interrupts": "rule"})
+    return rest(uid, row, art, now, ok=bool(got.get("id") or got.get("channel")), result=str(art.get("say") or ""))
+
+
+async def _fire_goal(uid: str, row: dict, art: dict, now: float) -> dict:
+    """A `goal` row's fire needs fresh work (a worker's, INI-090 S1 F2) — not built here. Its goal is never spoken as
+    a notice (it is an order to the agent, not a sentence for him): the fire is counted as missed, and the row waits."""
+    return rest(uid, row, art, now, ok=False, result="", why="goal_fire_not_built")
+
+
+def rest(uid: str, row: dict, art: dict, now: float, *, ok: bool, result: str, why: str = "") -> dict:
+    """After a fire: what it did written on the row (`runs`); one instant ends, a repetition waits for its next time."""
+    from nucleo import circuit
+    runs = {**(art.get("runs") or {}), "fire_count": int((art.get("runs") or {}).get("fire_count") or 0) + 1,
+            "last_fired": int(now), "last_ok": ok, "last_result": result[:240], **({"last_why": why} if why else {})}
+    _ts().artifact_put(uid, _l.SLOT, {**art, "runs": runs})
+    if row.get("mode") == "recurring":
+        _ts().task_claim(uid, "running", "waiting")
+    else:
+        circuit.settle(row=uid, state="done" if ok else "failed", outcome=result[:240])
+    _l._event("⏰ a scheduled task fired", f"{row.get('title') or ''} · {result[:120] or why}", uid, ok=ok,
+              does=art.get("does"), rev=int(runs.get("rev") or 1), instant=int(now), fire=runs["fire_count"],
+              outcome="ok" if ok else (why or "failed"), form=art.get("form"), fallback=None, energy=None)
+    return {"ok": ok, "task": uid, "fire": runs["fire_count"], **({"error": why} if why else {})}
+
+
+def _lived_out(uid: str, row: dict) -> dict:
+    """Past its life: the row ends as done (it lived what it was given) and takes its clock."""
+    from nucleo import circuit
+    from nucleo.pulse import scheduler
+    circuit.settle(row=uid, state="done", why="lived_out", outcome=str(row.get("title") or ""))
+    if (job := _job_of(row)) and scheduler.is_pending(job):
+        scheduler.cancel(job)                     # the row is the registry: its clock goes with it, read back
+    _l._event("⌛ a scheduled task lived out", str(row.get("title") or ""), uid, lives_until=row.get("lives_until"))
+    return {"ok": False, "error": "lived_out", "task": uid}
 
 
 def needs_you(uid: str, row: dict, art: dict, why: str) -> dict:
@@ -121,10 +170,15 @@ def job_moved(entry: dict) -> None:
     the job) cancels its row — the row is the registry, never left waiting for a clock that will not ring."""
     d = (entry or {}).get("detail") or {}
     key = str(d.get("key") or "")
-    if str(entry.get("status") or "pending") == "pending" or d.get("last_fired") or not key.startswith(f"{_l.ORIGIN}:"):
+    if str(entry.get("status") or "pending") == "pending" or not key.startswith(f"{_l.ORIGIN}:"):
         return
+    if d.get("last_fired") and (d.get("schedule") or {}).get("type") == "once":
+        return                                    # one instant closed by its own ring: its fire ends the row
     uid = key.split(":", 1)[1]
-    if str((_ts().task_get(uid) or {}).get("state") or "") == "waiting":
+    row = _ts().task_get(uid) or {}
+    if _job_of(row) != str(entry.get("id") or "") and _job_of(row):
+        return                                    # an OLD clock of the row (`task_change` wrote the new one first)
+    if str(row.get("state") or "") == "waiting":
         from nucleo import circuit
         circuit.settle(row=uid, state="cancelled", why="withdrawn")
 
@@ -143,32 +197,53 @@ def on_ended(ev: dict) -> None:
 
 
 def reconcile(now: float | None = None) -> dict:
-    """At boot (C3/C4): every waiting row has its clock, every task clock has its live row, and a row a crash left
-    running is never run again — it needs him."""
+    """At boot (C3/C4): the row is the registry. Every row waiting for its time has its clock (rebuilt from the row's
+    own spec), every task clock has its live row (an orphan is dropped), and a row a crash left running is never run
+    twice: a held act needs him; a `say`/`goal` fire waits for its next time (its delivery key says none twice)."""
     from nucleo.pulse import scheduler
     now = time.time() if now is None else now
     out = {"clock": 0, "dropped": 0, "needs_you": 0}
-    live = set()
+    rebuilt, dropped = [], []
+    cut = []
+    for r in _rows(("running",)):
+        if (_ts().artifact_get(str(r["id"]), _l.SLOT) or {}).get("does") in ("say", "goal"):
+            _ts().task_claim(str(r["id"]), "running", "waiting")
+        else:
+            cut.append(r)
+    live = {str(r["id"]) for r in _rows()}         # a row waiting for his answer is alive too, with no clock
     for r in _rows():
-        if r.get("waiting_for") != _l.TIME:
-            live.add(str(r["id"]))                # it waits for his answer: alive, with no clock
-            continue
-        live.add(str(r["id"]))
-        if scheduler.is_pending(_job_of(r)) is not True:
-            art = _ts().artifact_get(str(r["id"]), _l.SLOT) or {}
-            at = max(float(art.get("at") or r.get("due_at") or now), now + 60)
-            stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
-            job = scheduler.once("", stamp, name=str(r.get("title") or ""), key=f"{_l.ORIGIN}:{r['id']}", origin=_l.ORIGIN)
-            if (job or {}).get("ok"):
-                waits.parked(str(r["id"]), {**(r.get("schedule") or {}), "job": int(job["id"])})
+        if r.get("waiting_for") == _l.TIME:
+            if _rebuilt(r, now):
                 out["clock"] += 1
+                rebuilt.append(str(r["id"]))
     for j in scheduler.list_jobs(active_only=True):
         if str(j.get("origin") or "") == _l.ORIGIN and str(j.get("key") or "").split(":", 1)[-1] not in live:
-            out["dropped"] += int(bool(scheduler.cancel(str(j["id"]))))
-    for r in _rows(("running",)):
+            if scheduler.cancel(str(j["id"])):
+                out["dropped"] += 1
+                dropped.append(str(j["id"]))
+    for r in cut:
         needs_you(str(r["id"]), r, _ts().artifact_get(str(r["id"]), _l.SLOT) or {}, _l._say().later_why_interrupted)
         out["needs_you"] += 1
+    if rebuilt or dropped or cut:                 # what the boot found and did — nothing to say when all agreed
+        _l._event("🔧 scheduled clocks reconciled", f"rebuilt {len(rebuilt)} · dropped {len(dropped)} · cut {len(cut)}",
+                  "", rebuilt=rebuilt, dropped_jobs=dropped, needs_you=[str(r["id"]) for r in cut])
     return out
+
+
+def _rebuilt(row: dict, now: float) -> int:
+    """The row's clock, written again if it is missing — from the row: a repetition from its spec, one instant at its
+    time (or a minute from now when that passed). 1 when a clock was written."""
+    from nucleo.pulse import scheduler
+    if scheduler.is_pending(_job_of(row)) is True:
+        return 0
+    art = _ts().artifact_get(str(row["id"]), _l.SLOT) or {}
+    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(max(float(art.get("at") or row.get("due_at") or now), now + 60)))
+    spec = str(art.get("when") or "") if row.get("mode") == "recurring" else stamp
+    job = scheduler.once("", spec or stamp, name=str(row.get("title") or ""), key=f"{_l.ORIGIN}:{row['id']}", origin=_l.ORIGIN)
+    if (job or {}).get("ok"):
+        waits.parked(str(row["id"]), {**(row.get("schedule") or {}), "job": int(job["id"])})
+        return 1
+    return 0
 
 
 def subscribe() -> None:

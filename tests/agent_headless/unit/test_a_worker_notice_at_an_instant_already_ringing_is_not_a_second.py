@@ -28,5 +28,10 @@ def test_another_instant_is_scheduled():
     assert other["ok"] and not other.get("existed")
 
 
-def test_the_worker_door_uses_it():
-    assert "scheduler.create_unless_ringing, what, spec, name" in open("nucleo/cli/worker_api_schedule.py", encoding="utf-8").read()
+def test_the_worker_door_answers_with_what_already_rings():
+    """INI-090 S1 F1: the worker's door is the timed-row door; an instant that already rings answers it (`existed`)."""
+    from nucleo.circuit import later
+    first = S.create("Recuérdale al operador: Dexter", _D1, name="aviso")
+    again = later.schedule("say", _D1, say="¡Hoy es el día! Dexter")
+    assert again["ok"] and again.get("existed") and again["task"] == f"cron:{first['id']}"
+    assert not later.live(), "no second row, no second clock"

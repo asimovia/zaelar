@@ -20,8 +20,10 @@ export const mountProcesos = (host) => mount(host, {
   t, lang: store.lang, rows: store.taskRows, scope: store.taskScope, showAll: store.taskShowAll,
   setScope: store.setTaskScope, setShowAll: store.setTaskShowAll, fetchScope: store.fetchTaskScope,
   fetchLive: store.fetchTasks, reopen: api.taskReopen, // A message for later (`send:<ref>`) is cancelled by its card's own act, the same door his click on the card takes.
-  removeScheduled: (id) => (String(id).startsWith("send:") ? api.widgetAct("mensajeria", "cancel_send", { ref: String(id).slice(5) })
-                                                         : api.cronAction("remove", id)),
+  // A timed task (INI-090 S1, `task.scheduled`) is stopped by its row's own cancel door: the row and its clock.
+  removeScheduled: (id, task) => (task && task.scheduled ? api.taskCancel(id)
+                                  : String(id).startsWith("send:") ? api.widgetAct("mensajeria", "cancel_send", { ref: String(id).slice(5) })
+                                  : api.cronAction("remove", id)),
   // The card opens through the desktop's house door, the one every other card takes.
   openCard: (id) => { try { document.dispatchEvent(new CustomEvent("hb:open-card", { detail: { id } })); } catch (_) {} },
   entry: ProcessEntry, icons: { trash: TRASH_ICON },

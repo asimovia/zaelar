@@ -1,4 +1,5 @@
-"""nucleo/circuit/later.py — a task with a TIME: the acts it holds run then, approved now (V2-953 #6).
+"""nucleo/circuit/later.py — a task with a TIME: the acts it holds run then, approved now (V2-953 #6); and every timed
+row of the engine, of one type (INI-090 S1: `does` say | act | goal, `mode` scheduled | recurring — `later_rows.py`).
 
 A scheduled task is the same task row as any other: `mode=scheduled`, `due_at`, the act it holds on its artefact (as a
 question holds the act it asks about), and its clock — ONE keyed scheduler job derived from the row. Whatever the act is
@@ -181,8 +182,9 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     uid = f"{PREFIX}{secrets.token_hex(5)}"
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at)}, now, title=title, goal=str(getattr(rec, "goal", "") or prow.get("goal") or title), due_at=int(at),
                  kind=str(getattr(rec, "kind", "") or "generic"), origin=ORIGIN, surface=str(getattr(rec, "surface", "") or ""), parent_id=parent, trace_id=str(getattr(rec, "trace_id", "") or ""))
-    ts.artifact_put(uid, SLOT, {"retained": {"action": action, "payload": payload}, "at": at, "display": display,
-                                "from": parent, "approved": verdict, "parked_at": now})
+    ts.artifact_put(uid, SLOT, {"does": "act", "retained": {"action": action, "payload": payload}, "at": at,
+                                "display": display, "from": parent, "approved": verdict, "parked_at": now})
+    ts.numbered_at_birth(uid)                      # its #n: OPEN lists it, `stop_task #n` stops it
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
     job = scheduler.once("", stamp, name=title, key=f"{ORIGIN}:{uid}", origin=ORIGIN)
     if not (job or {}).get("ok"):
@@ -238,4 +240,6 @@ def _event(label: str, text: str, uid: str, **extra) -> None:
 
 from nucleo.circuit.later_card import _named, card_of, of_card, tell_card  # noqa: E402,F401 — a card's own tasks
 from nucleo.circuit.later_fire import (  # noqa: E402,F401 — moved by concern: the time, the needs-you, the registry
-    _job_of, _rows, claim, fire, job_moved, needs_you, on_claimed, on_ended, reconcile, record, subscribe)
+    _job_of, _rows, claim, fire, job_moved, needs_you, on_claimed, on_ended, reconcile, record, rest, subscribe)
+from nucleo.circuit.later_rows import (  # noqa: E402,F401 — one row type: what it does, when, how long; stop, change
+    DOES, change, facts, lifetime, line, live, mine, receipt, schedule, stop)
