@@ -34,8 +34,15 @@ _LOG_KEEP = int(os.getenv("HOMEOSTASIS_LOG_KEEP", "3"))             # rotated fi
 
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-_LOG_DIR = os.getenv("ZAELAR_LOG_DIR") or os.path.join(_REPO_ROOT, ".meshkore", "logs")
+from nucleo import workspace as _workspace  # noqa: E402
+
+_LOG_DIR = str(_workspace.logs_dir())
 _ROTATABLE = ("timeline-latest.jsonl", "meshkore.jsonl")
+
+
+def _dir_of(name: str) -> str:
+    """The cluster diary lives where journals survive a restart (`journal_dir`); the rest in the log folder."""
+    return str(_workspace.journal_dir() if name == "meshkore.jsonl" else _workspace.logs_dir())
 
 _last_recycle: float = 0.0
 _alerted: set[str] = set()      # operator alerts already given (once per incident)
@@ -208,7 +215,7 @@ async def _tick(app) -> None:
     try:
         sizes = []
         for name in _ROTATABLE:
-            p = os.path.join(_LOG_DIR, name)
+            p = os.path.join(_dir_of(name), name)
             try:
                 sizes.append((p, os.path.getsize(p)))
             except OSError:

@@ -7159,6 +7159,13 @@ DOMAINS: list[dict] = [
         {"id": "7.25", "title": "Un perfil de equipo no arranca a su agente con rutas muertas",
          "ch": UNIT,
          "paths": ["tests/infrastructure/unit/test_a_team_profile_points_at_real_docs.py"]},
+        # 2026-12-09 (runtime off `.meshkore/`): the engine reads and writes nothing under the project-notes folder; an older
+        # install's tokens are copied to the workspace's `credentials/` once, never moved, never overwritten. And the notes
+        # a test reads are found from a git worktree through the main checkout.
+        {"id": "7.162", "title": "El motor no toca `.meshkore/`: sus credenciales y logs viven en el workspace y en `logs/`",
+         "ch": UNIT,
+         "paths": ["tests/infrastructure/unit/test_the_engine_never_touches_meshkore.py",
+                   "tests/infrastructure/unit/test_the_notes_are_found_from_a_worktree.py"]},
         # V2-500 (2026-08-30): the model allocation lived in SIX places nobody compared, so the rule ended up
         # only in a gitignored LOCAL config. Now there is ONE public table (`config/models.default.json`); the
         # four Python consumers READ it, and any deployment config checked out alongside is a copy this node

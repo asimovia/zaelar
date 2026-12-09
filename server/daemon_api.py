@@ -307,7 +307,8 @@ async def daemon_start(request: Request):
     if time.time() - _last_start[0] < _START_COOLDOWN_S:
         return JSONResponse({"ok": True, "started": False, "starting": True})
     root = Path(__file__).resolve().parent.parent
-    logs = root / ".meshkore" / "logs"
+    from nucleo import workspace as _workspace
+    logs = _workspace.logs_dir()
     try:
         logs.mkdir(parents=True, exist_ok=True)
         log = open(logs / "daemon.log", "ab", buffering=0)   # noqa: SIM115 — handed to the child, which keeps it

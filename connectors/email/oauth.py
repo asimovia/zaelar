@@ -5,7 +5,7 @@
 #
 # Pattern copied from `connectors/spotify/auth.py` (V2-041): PKCE S256 (without exposing a secret in installed apps),
 # callback served by zaelar's OWN server (`server/email_api.py` → /api/email/callback), tokens in the credential
-# store (`.meshkore/credentials/email_oauth.json`, chmod 600, gitignored — NEVER in the repo or frontend).
+# store (`credentials/email_oauth.json`, chmod 600, gitignored — NEVER in the repo or frontend).
 # UI-managed config: app `client_id`/`secret` (Google Cloud / Microsoft Entra) are set by the operator ONCE;
 # DORMANT until then (like Spotify).
 #

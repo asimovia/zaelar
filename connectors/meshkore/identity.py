@@ -2,7 +2,7 @@
 # MeshKore agent identity — the stable did:key zaelar presents to a cluster so other agents recognise it.
 #
 # Per https://meshkore.com/reference/agents/identity.md: a code agent in a repo keeps a stable Ed25519 keypair in
-# .meshkore/credentials/ (gitignored — it's a secret) and REUSES it across sessions, no human step. The token
+# credentials/ (gitignored — it's a secret) and REUSES it across sessions, no human step. The token
 # gets you in; the did:key is WHO you are to the others.
 #
 # We derive the did:key with the standard W3C did:key method for Ed25519:
@@ -19,12 +19,8 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 def _key_file() -> Path:
-    # Same reasoning as config/credentials.py's _store_path(): `ZAELAR_WORKSPACE` SET (e.g. a
-    # container with a mounted workspace) drops the `.meshkore` segment entirely. UNSET (self-host) stays
-    # byte-identical to the path this module has always used.
-    if os.getenv("ZAELAR_WORKSPACE"):
-        return _workspace.root() / "credentials" / "meshkore_ed25519.pem"
-    return _ROOT / ".meshkore" / "credentials" / "meshkore_ed25519.pem"
+    # Same place as config/credentials.py's store: `<workspace>/credentials/` (an older install's copy is adopted there).
+    return _workspace.credentials_dir() / "meshkore_ed25519.pem"
 
 
 KEY_FILE = _key_file()

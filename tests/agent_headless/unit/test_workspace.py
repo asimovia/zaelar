@@ -61,11 +61,11 @@ def test_widgets_store_data_dir_moves_with_workspace(monkeypatch, tmp_path):
         _store.DATA_DIR = _isolated          # …including the isolation, which the reload wipes out
 
 
-def test_credentials_store_unchanged_when_workspace_unset(monkeypatch):
+def test_credentials_store_is_the_checkouts_credentials_folder_when_workspace_unset(monkeypatch):
     monkeypatch.delenv("ZAELAR_WORKSPACE", raising=False)
     from config import credentials
 
-    assert credentials._store_path() == credentials._ROOT / ".meshkore" / "credentials" / "zaelar.env"
+    assert credentials._store_path() == credentials._ROOT / "credentials" / "zaelar.env"
 
 
 def test_credentials_store_drops_meshkore_segment_when_workspace_set(monkeypatch, tmp_path):

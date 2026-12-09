@@ -196,8 +196,8 @@ def _main(argv: list[str]) -> int:
     ap.add_argument("--hours", type=float, default=72, help="session logs modified within this window (default 72)")
     ap.add_argument("--logs", default="", help="the sessions folder (default: the engine's own)")
     a = ap.parse_args(argv)
-    folder = a.logs or os.path.join(os.getenv("ZAELAR_LOG_DIR") or os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".meshkore", "logs"), "sessions")
+    from nucleo import workspace as _workspace
+    folder = a.logs or os.path.join(str(_workspace.logs_dir()), "sessions")
     cut = time.time() - a.hours * 3600
     paths = [p for p in glob.glob(os.path.join(folder, "*.jsonl")) if os.path.getmtime(p) >= cut]
     print(json.dumps(calibrate(calibration_rows(paths)), indent=2))

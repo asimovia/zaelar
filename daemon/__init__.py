@@ -1,7 +1,7 @@
 """zaelar-daemon — the LOCAL DAEMON (V2-575 · P0).
 
 ⚠️ NAME COLLISION, read this before deleting anything. `CLAUDE.md` §Daemon says "this repo does NOT start or
-include a daemon of its own — do not create `.meshkore/daemon.py`, no `make meshkore` targets, do not bind port
+include a daemon of its own — do not create a `daemon.py` in the project-notes folder, no `make meshkore` targets, do not bind port
 5570". That rule is about the **MeshKore Standard daemon** (`daemon.meshkore.com`, the shared dev/onboarding
 service) and it is STILL IN FORCE. This is a different thing entirely: the **Zaelar Local Daemon**, a product
 component that runs on the end user's own computer. Package and binary are called `zaelar-daemon`; it binds

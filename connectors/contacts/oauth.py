@@ -2,7 +2,7 @@
 
 Same shape as `connectors/photos/oauth.py` (V2-564) and `connectors/files/oauth.py` (V2-557): PKCE S256 so
 an installed app never ships a secret, the callback served by zaelar's OWN server, tokens in the credential
-store (`.meshkore/credentials/contacts_oauth.json`, chmod 600, gitignored — NEVER in the repo or the
+store (`credentials/contacts_oauth.json`, chmod 600, gitignored — NEVER in the repo or the
 frontend).
 
 UI-managed config (product invariant): the operator registers the OAuth app ONCE from the Connectors tab and

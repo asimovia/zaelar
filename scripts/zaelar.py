@@ -43,9 +43,9 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUNTIME = os.path.join(ROOT, ".meshkore", ".runtime")
+RUNTIME = os.path.join(ROOT, ".runtime")
 PIDFILE = os.path.join(RUNTIME, "pids.json")
-LOGDIR = os.path.join(ROOT, ".meshkore", "logs")
+LOGDIR = os.path.join(ROOT, "logs")
 
 IS_WINDOWS = platform.system() == "Windows"
 
@@ -438,7 +438,7 @@ def cmd_start(wait: float = 180.0, brain: str = "nucleo") -> int:
         while time.time() < deadline and not port_busy(7880):
             time.sleep(0.3)
         if not port_busy(7880):
-            _say("  livekit-server did not come up — see .meshkore/logs/livekit-dev.log")
+            _say("  livekit-server did not come up — see logs/livekit-dev.log")
             return 1
     else:
         _say("livekit-server already up, reusing it.")
@@ -472,7 +472,7 @@ def cmd_start(wait: float = 180.0, brain: str = "nucleo") -> int:
         time.sleep(0.5)
     build = live_build()
     if not build:
-        _say(f"  zaelar did not answer within {int(wait)}s — see .meshkore/logs/server.log")
+        _say(f"  zaelar did not answer within {int(wait)}s — see logs/server.log")
         return 1
 
     head = git_head()

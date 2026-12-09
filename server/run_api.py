@@ -82,8 +82,8 @@ async def desktop_epoch():
     widgets live in browser localStorage, which a server-side deletion cannot reach)."""
     epoch = "0"
     try:
-        _p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          ".meshkore", "logs", "desktop-epoch")
+        from nucleo import workspace as _workspace
+        _p = os.path.join(str(_workspace.logs_dir()), "desktop-epoch")
         with open(_p, encoding="utf-8") as f:
             epoch = f.read().strip() or "0"
     except Exception:

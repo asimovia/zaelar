@@ -107,7 +107,7 @@ async def reset_full(payload: dict | None = None, request: Request = None):
              + (" --factory" if wipe_profile else "") + (" --wipe-files" if wipe_files else ""))
     cmd = (
         f"sleep 1; bash scripts/reset-memory.sh --yes{flags}; "
-        f"nohup make run > .meshkore/logs/run-{ts}.log 2>&1 &"
+        f"nohup make run > logs/run-{ts}.log 2>&1 &"
     )
     try:
         subprocess.Popen(["bash", "-c", cmd], cwd=engine_dir, start_new_session=True,

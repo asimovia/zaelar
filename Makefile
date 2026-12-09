@@ -1,4 +1,4 @@
-# zaelar — personal voice assistant, cerebro propio «Colmena» (nucleo/). Docs: README.md (install); design notes live in the maintainer's local project notes (.meshkore/).
+# zaelar — personal voice assistant, cerebro propio «Colmena» (nucleo/). Docs: README.md (install); design notes live in the maintainer's local project notes (.meshkore/, development only).
 PY=./.venv/bin/python
 
 .PHONY: help start restart status run run-nucleo run-lk lk-server agent-worker daemon stop down sim smoke test tier0 diagnose test-list test-all test-ui test-widgets install-livekit install-stt install-tts install-whatsapp install-telegram reset reset-dry reset-restart flash flash-repl flash-serve doctor
@@ -91,7 +91,7 @@ reset-restart:
 
 # ── DETECTOR de capacidades / informe del sistema (V2-040) ────────────────────────────────────────────────
 # Evalúa la máquina (hardware, Ollama+modelos, claude CLI, livekit, chromium, deps, credenciales) y escribe el
-# informe a .meshkore/logs/system-report.json — el WIZARD web lo lee para pre-configurar el perfil y detectar huecos.
+# informe a logs/system-report.json — el WIZARD web lo lee para pre-configurar el perfil y detectar huecos.
 # Úsalo al instalar o cuando cambie el entorno.  Detalle: initiatives/V2-040-perfiles-wizard-config.md
 doctor:
 	@$(PY) -m config.doctor

@@ -52,11 +52,8 @@ def _unb64u(s: str) -> bytes:
 
 
 def key_path():
-    # Same placement rule as the credential store (`config/credentials.py::_store_path`): a container keeps it on
-    # its volume, a self-hosted checkout in the gitignored `.meshkore/credentials/`.
-    if os.getenv("ZAELAR_WORKSPACE"):
-        return _workspace.root() / "credentials" / "webpush_vapid.pem"
-    return _workspace.root() / ".meshkore" / "credentials" / "webpush_vapid.pem"
+    # Same placement rule as the credential store (`config/credentials.py::_store_path`): the workspace's credentials folder.
+    return _workspace.credentials_dir() / "webpush_vapid.pem"
 
 
 def _private_key() -> ec.EllipticCurvePrivateKey:

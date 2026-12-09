@@ -45,5 +45,5 @@ def test_a_factory_reset_also_forgets_the_errand_playbooks_but_never_a_connector
     factory = SCRIPT[i:SCRIPT.index(")", SCRIPT.index("\n)", i))]
     assert '"config/playbooks.json"' in factory
     for cred in ("config/connectors.json", "connectors/whatsapp/_session", "connectors/telegram/_session",
-                 ".meshkore/credentials"):
+                 "credentials", ".meshkore/credentials"):
         assert f'"{cred}"' not in factory, f"a factory reset must not take {cred}"

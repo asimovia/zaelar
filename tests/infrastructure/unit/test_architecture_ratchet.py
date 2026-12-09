@@ -1112,6 +1112,13 @@ _PACKAGE_CEILINGS["nucleo/memory_agent"] += 181    # same: the one sync places e
 _TOTAL_MAX += 707    # same, measured (+ agenda `record.occurs`, contactos `record.resolve`, `widgets/mint.py`, the recall tool's who/on)
 
 _TOTAL_MAX += 40     # 2026-12-07 INI-084 D2 (node 2.1921): an attendee given as an address is the row that carries it — the directory's account keys read by `contactos/record.resolve`
+_raise("nucleo (top)", 155)    # 2026-12-09 runtime off `.meshkore/` (node 7.162): the one resolver of what a running engine owns — `credentials_dir`/`logs_dir`/`runtime_dir` and the copy-forward of an older install's tokens (`legacy_adoption`: locked, atomic, deletable)
+_raise("nucleo/jev", 1)    # same: the key file read through the resolver
+_raise("search", 1)    # same
+_raise("voice", 5)    # same: its log and pid folders through the resolver
+
+_raise("nucleo/pulse", 4)    # 2026-12-09 V2-962 R6: the diary is rotated where it lives (`_dir_of`)
+
 
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())

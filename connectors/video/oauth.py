@@ -2,7 +2,7 @@
 # oauth.py — OAuth2 (authorization-code + PKCE) for the video-account connectors (V2-597). Same shape as
 # `connectors/photos/oauth.py` (V2-564), which is itself the cleanest copy of the V2-557 flow: PKCE S256 so an
 # installed app never ships a secret, the callback served by zaelar's OWN server, tokens in the credential
-# store (`.meshkore/credentials/video_oauth.json`, chmod 600, gitignored — NEVER in the repo or the frontend).
+# store (`credentials/video_oauth.json`, chmod 600, gitignored — NEVER in the repo or the frontend).
 #
 # UI-managed config (product invariant): the operator registers the OAuth app ONCE from the Connectors tab and
 # the connector stays DORMANT until then — no credentials in `.env`, and nothing here raises to its caller.
