@@ -176,3 +176,27 @@
   (it moves to `rides_page` in P5, with the segments); `enrich` (town and temperature) walks the same 20, so an
   imported ride older than them gets no town and the search by town misses it until it is enriched another way.
 
+
+## The ride being recorded (V2-961 P3a)
+
+- The ride being recorded is ONE screen (`js/live.js`, address `recording`), mounted once while it stays on. Its
+  three pages (data, map, ghost) are its `part`: a tap on the page strip (`role=tablist`, in the frame outside the
+  scroller, built by the kit's one `tabs()`, like the section strip) shows another page in place, never remounts the
+  screen and adds nothing to back; back goes to the home. Pages turn only by their tab, never by a swipe.
+- Stop is held for a second (`HOLD_MS`) before the end question: a hold guards a stray touch. An activation with no
+  pointer (`detail === 0`: keyboard, switch control, screen reader) has no stray touch and asks straight away.
+- A 5-s push patches text, classes and positions: the speed figure, the heart-rate card, the ghost's bar, his mark
+  and the rivals' dots stay the same nodes. The map takes a NEW view only when he has not panned and has ridden out
+  of the middle 30 % of the box, or the zoom changed; otherwise his trace and dot are moved in place. A new view
+  (`tileMap` in `js/map.js`, the one map piece) keeps the tiles it still shows, keyed by z/x/y, adds the ones that
+  enter and removes the ones that leave: no tile on screen is reloaded.
+- The countdown and the end question cover the screen under its Back row; nothing else of it is drawn meanwhile.
+- The sensor session stays in `js/ride.js` (`S`), never in the screen.
+- The recorder's guard is the replay (`tests/browser/unit/cycling/replay/`): a made-up ride with a pause, a GPS loss
+  and a segment, played through `start` (called directly, not through the card's Start and its GPS pre-flight),
+  `claim`, `samples`, `pause`, `resume` and `stop`, saves exactly `golden.json` (figures and a digest of the saved
+  track). A screen change never rewrites it; a recorder change that moves it says so and rewrites it in its own PR.
+- Moved to P3b (they need the recorder or the pushed row, in Python): Lap; a speed that goes stale shown as «–»; an
+  unfinished ride (a running ride whose last sample is old) as a face of `recording` with Resume, Save what there is
+  and Discard. Known limit meanwhile: after a lost GPS the last speed stays on screen.
+- After a pan the map stops following him until a zoom is tapped.

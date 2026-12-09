@@ -75,7 +75,11 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick(); await tick();
   assert.ok(s.calls.some((c) => c[0] === "claim"), "the phone app claims the ride");
   assert.deepEqual(s.calls.find((c) => c[0] === "activity")[1], ["location", "heart_rate"], "only what this phone has");
-  m.render(el, { status: "idle", ui: { view: "history", n: 2 }, rides: [], segments: [], zone: { defaults: {} } }, s.ctx);
+  const away = running(null); away.ui = { view: "menu", n: 3 }; away.current.owner = s.calls.find((c) => c[0] === "claim")[1].owner;
+  m.render(el, away, s.ctx); m.render(el, { ...away, ui: { view: "recording", part: "map", n: 4 } }, s.ctx); await tick();
+  assert.equal(s.stopped, 0, "leaving the live screen or turning its page never stops the sensors");
+  assert.equal(s.calls.filter((c) => c[0] === "activity").length, 1, "nor starts them again");
+  m.render(el, { status: "idle", ui: { view: "history", n: 5 }, rides: [], segments: [], zone: { defaults: {} } }, s.ctx);
   await tick(); await tick();
   assert.equal(s.stopped, 1, "a saved ride stops the sensors");
   assert.equal(s.states.at(-1).screen, "history");

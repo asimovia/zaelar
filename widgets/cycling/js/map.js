@@ -46,21 +46,29 @@ export function tileMap(box, spec, key) {
     : fit(spec.fitTo || [], w0(), h0());
   const cam = () => box._cyCam || auto();
 
+  // The tiles are kept by z/x/y: a new view moves the ones it still shows, adds the ones entering and removes the
+  // ones leaving, so a pan, a re-centre or a push never reloads a tile that stays on screen.
   const draw = () => {
-    box.querySelectorAll(".cy-tile,.cy-ovl,.cy-attr").forEach((n) => n.remove());
+    box.querySelectorAll(".cy-ovl,.cy-attr").forEach((n) => n.remove());
     const w = w0(), h = h0(), { z, cx, cy } = cam();
-    const ox = cx - w / 2, oy = cy - h / 2, max = Math.pow(2, z);
+    const ox = cx - w / 2, oy = cy - h / 2, max = Math.pow(2, z), had = box._cyTiles, now = new Map();
     for (let tx = Math.floor(ox / TILE); tx <= Math.floor((ox + w) / TILE); tx++) {
       for (let ty = Math.floor(oy / TILE); ty <= Math.floor((oy + h) / TILE); ty++) {
         if (ty < 0 || ty >= max) continue;
-        const wx = ((tx % max) + max) % max;
-        const img = document.createElement("img");
-        img.className = "cy-tile"; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
-        img.src = TILES.replace("{z}", z).replace("{x}", wx).replace("{y}", ty);
+        const k = z + "/" + tx + "/" + ty;
+        let img = had.get(k);
+        if (!img) {
+          img = document.createElement("img");
+          img.className = "cy-tile"; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+          img.src = TILES.replace("{z}", z).replace("{x}", ((tx % max) + max) % max).replace("{y}", ty);
+          box.insertBefore(img, box.firstChild);
+        }
         img.style.left = Math.round(tx * TILE - ox) + "px"; img.style.top = Math.round(ty * TILE - oy) + "px";
-        box.insertBefore(img, box.firstChild);
+        now.set(k, img);
       }
     }
+    for (const [k, img] of had) if (!now.has(k)) img.remove();
+    box._cyTiles = now;
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "cy-ovl");
     svg.setAttribute("width", w); svg.setAttribute("height", h);
@@ -86,7 +94,10 @@ export function tileMap(box, spec, key) {
     box._cyZ = z;
   };
 
-  box.textContent = "";
+  // Called again on the same box (a new view of the same map), it keeps the tiles and rebuilds the rest.
+  const kept = box._cyTiles && [...box._cyTiles.values()].every((i) => i.parentNode === box);
+  if (!kept) { box.textContent = ""; box._cyTiles = new Map(); }
+  else [...box.children].forEach((n) => { if (!n.classList.contains("cy-tile")) n.remove(); });
   const ctl = txt("div", "cy-mapctl");
   [["+", 1, tt("zoom_in", null, "Zoom in")], [String.fromCharCode(0x2212), -1, tt("zoom_out", null, "Zoom out")]].forEach(([g, dz, label]) => {
     const b = txt("button", null, g); b.type = "button"; b.title = label; b.setAttribute("aria-label", label);

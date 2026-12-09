@@ -227,6 +227,26 @@ def _tap(page, selector, text=None):
     loc.first.click()
 
 
+def _hold(page, selector, ms=1100):
+    """A press held `ms` on the page's own clock: the hold's timer runs on it, no real second is waited."""
+    if not getattr(page, "_clocked", False):
+        page.clock.install()
+        page._clocked = True
+    page.dispatch_event(f"#host {selector}", "pointerdown")
+    page.clock.run_for(ms)
+    page.dispatch_event(f"#host {selector}", "pointerup")
+
+
+# An overlay of the live ride (countdown, end question) covers the screen from under its Back row to the bottom of the
+# body, and nothing else of the screen is drawn.
+_COVERS = """() => { const b = document.querySelector('#host .cy-body').getBoundingClientRect();
+  const box = document.querySelector('#host .cy-screen'), o = box.querySelector('.cy-overlay'), t = box.querySelector(':scope > .cy-topbar');
+  if (!o || o.hidden || !t) return 'no overlay or no back row';
+  const r = o.getBoundingClientRect(), tr = t.getBoundingClientRect();
+  const others = [...box.children].filter((c) => c !== o && c !== t && (c.getBoundingClientRect().height > 0)).map((c) => c.className);
+  return tr.top >= b.top - 1 && r.top >= tr.bottom - 1 && r.top - tr.bottom <= 16 && r.bottom >= b.bottom - 16 && !others.length || others; }"""
+
+
 def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     view = filled_view(cyc)
     page = phone_page
@@ -322,11 +342,10 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
       return { wide, inside: r.top >= card.top - 1 && r.bottom <= card.bottom + 1 }; }"""
     assert page.evaluate(fits, ".cy-end") == {"wide": 0, "inside": True}
     assert page.evaluate("() => [...document.querySelectorAll('#host .cy-xl')].every((b) => b.getBoundingClientRect().height >= 64)")
-    covers = """() => { const b = document.querySelector('#host .cy-body').getBoundingClientRect();
-      const o = document.querySelector('#host .cy-overlay'); if (!o) return 'none'; const r = o.getBoundingClientRect();
-      return !document.querySelector('#host .cy-screen .cy-topbar') && Math.abs(r.top - b.top) <= 1 && r.bottom >= b.bottom - 1; }"""
-    _tap(page, ".cy-end")
-    assert page.evaluate(covers) is True                # the end question is the only thing drawn (no back row)
+    _tap(page, ".cy-end")                               # a tap is not enough: Stop is held for a second
+    assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
+    _hold(page, ".cy-end")
+    assert page.evaluate(_COVERS) is True               # the end question covers the screen under its Back row
     assert page.evaluate(fits, ".cy-end-save") == {"wide": 0, "inside": True}
     _tap(page, ".cy-end-save")
     page.wait_for_timeout(60)
@@ -383,7 +402,7 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 # ── The legacy screens only go down (V2-961 B10) ───────────────────────────────────────────────────────────────────
 # A screen not yet written mount-once runs through ONE adapter (`legacy` in js/kit.js: its update clears and paints).
 # Each phase that rewrites a screen on the kit lowers this number in the same PR; it is zero at the last phase.
-LEGACY_SCREENS_MAX = 7
+LEGACY_SCREENS_MAX = 6
 
 
 def test_the_legacy_screens_only_go_down(phone_page):

@@ -4,15 +4,16 @@
 // pill back to a ride in flight; the screens are in ./js (the home in ./js/home.js). No network and no map library: data.py answers
 // everything through ctx.action, and the maps are OpenStreetMap tiles drawn as plain images.
 
-import { setT, tt, txt, btn, topbar } from "./js/util.js";
+import { setT, tt, txt, btn, topbar, dash } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
-import { S, renderRide, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
+import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
+import { LIVE, pageStrip } from "./js/live.js";
 import { renderDetail } from "./js/detail.js";
 import { renderPicker, renderEditor, renderRanking, renderSegment } from "./js/segments.js";
 import { renderBikes } from "./js/bikes.js";
 import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
-import { frame, show, legacy } from "./js/kit.js";
+import { frame, show, legacy, tabs } from "./js/kit.js";
 import { HISTORY } from "./js/history.js";
 import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/nav.js";
 
@@ -101,12 +102,7 @@ export const SCREENS = {
   ranking: page((box, a) => { renderRanking(box, a.d, a.ctx, a.nav); a.shown = (N.local.ranking || {}).name || ""; }),
   bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
     topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),
-  recording: legacy((box, a) => {                // its back row, except under the countdown and the end question,
-    const cur = a.d.current || {};                 // which stay the only thing drawn while they are up
-    if (!S.endPrompt && !(Date.now() < cur.countdown_until_ms))
-      box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("recording", null, "Recording")));
-    renderRide(box, a.d, a.ctx, a.nav.repaint);
-  }),
+  recording: LIVE,
 };
 
 // The strip: one tab per section and the gear, built once, its selection patched on every paint. Hidden on the live
@@ -124,26 +120,10 @@ function pill(fr, on) {
 }
 
 function strip(fr, recording) {
-  const s = fr.strip;
-  if (!s._tabs) {
-    s._tabs = TABS.map((t) => {
-      const label = tt(t.key, null, t.fb);
-      const b = btn("cy-tab" + (t.gear ? " cy-tab-gear" : ""), null, () => N.nav.go(t.view, { fromStrip: true }), label);
-      b.setAttribute("role", "tab");
-      b.appendChild(txt("span", "cy-tab-ico", t.gear ? "⚙" : ""));
-      b.appendChild(txt("span", "cy-tab-lbl", label));
-      s.appendChild(b);
-      return [t, b];
-    });
-  }
   const tab = (ADDRESSES[NAV.at.view] || {}).tab;
-  for (const [t, b] of s._tabs) {
-    b.className = "cy-tab" + (t.gear ? " cy-tab-gear" : "") + (t.view === tab ? " is-on" : "");
-    b.setAttribute("aria-selected", t.view === tab ? "true" : "false");
-    const label = tt(t.key, null, t.fb);                       // the words follow a language switch
-    b.lastChild.textContent = label; b.title = label; b.setAttribute("aria-label", label);
-  }
-  s.hidden = !!recording;
+  tabs(fr.strip, TABS.map((t) => ({ id: t.view, base: "cy-tab", flag: t.gear ? "cy-tab-gear" : "", ico: t.gear ? "⚙" : "",
+    label: tt(t.key, null, t.fb) })), tab, (view) => N.nav.go(view, { fromStrip: true }));
+  fr.strip.hidden = !!recording;
 }
 
 export function render(el, data, ctx) {
@@ -179,8 +159,10 @@ export function render(el, data, ctx) {
   N.shownKey = keyOf(at);
   strip(fr, live);
   pill(fr, running && !live);
-  const args = { d, ctx, nav, shown: "" };
-  show(fr, keyOf(at), SCREENS[at.view] || SCREENS.menu, args);
+  // The live ride is one screen whatever page is on: its pages are its `part`, switched in place (never remounted).
+  pageStrip(fr, live, at.part, (part) => nav.go("recording", { part, replace: true }), d.current);
+  const args = { d, ctx, nav, shown: "", part: at.part };
+  show(fr, live ? "recording" : keyOf(at), SCREENS[at.view] || SCREENS.menu, args);
   if (!running) enrich(d, ctx);
   reportShown(ctx, d, at.view === "ranking" ? "segment" : at.view, args.shown);
 }

@@ -7,7 +7,7 @@
 // data push. `legacy(paint)` is the one adapter for a screen not yet written that way: its update clears the box and
 // paints it again, as every screen did before the kit. Their count is a ratchet that only goes down.
 
-import { txt } from "./util.js";
+import { txt, btn } from "./util.js";
 
 export function legacy(paint) {
   const clear = (box) => { clearInterval(box._cyTick); box.textContent = ""; };
@@ -21,7 +21,6 @@ export function frame(el) {
   el.textContent = "";
   const f = txt("div", "cy-frame");
   const strip = txt("div", "cy-nav");
-  strip.setAttribute("role", "tablist");
   strip.setAttribute("data-strip", "1");
   const body = txt("div", "cy-body");
   body.setAttribute("data-hb-scroller", "1");
@@ -43,4 +42,26 @@ export function show(fr, key, screen, args) {
   try { fr.body.scrollTop = 0; } catch (_) { /* a host without layout */ }
   screen.mount(fr.box, args);
   return true;
+}
+
+// One strip of tabs (every strip of the card is a call of this): its buttons built once on `host`, their selection,
+// words and flags patched on every call. items: [{ id, base, label, flag, ico }] — `base` the class (and the prefix of
+// its `-ico` / `-lbl` parts), `flag` an extra class the caller decides, `ico` a text or a function giving a node.
+export function tabs(host, items, selected, go) {
+  host.setAttribute("role", "tablist");
+  host._go = go;
+  if (!host._tabs) host._tabs = new Map(items.map((it) => {
+    const b = btn(null, null, () => host._go(it.id)); b.setAttribute("role", "tab");
+    const ico = txt("span", it.base + "-ico"), i = typeof it.ico === "function" ? it.ico() : it.ico;
+    if (i && i.nodeType) ico.appendChild(i); else ico.textContent = i || "";
+    b.appendChild(ico); b.appendChild(txt("span", it.base + "-lbl"));
+    host.appendChild(b);
+    return [it.id, b];
+  }));
+  for (const it of items) {
+    const b = host._tabs.get(it.id), on = it.id === selected;
+    b.className = it.base + (it.flag ? " " + it.flag : "") + (on ? " is-on" : "");
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.lastChild.textContent = it.label; b.title = it.label; b.setAttribute("aria-label", it.label);
+  }
 }

@@ -173,3 +173,4 @@ JS_TOTAL_MAX += 209  # 2026-12-09 (V2-961 P2): the cycling rides screen written 
 JS_TOTAL_MAX += 16  # 2026-12-09 INI-080: no timer opens the mic — not-ready is an error with a retry, typed lines wait for ready (session-lk +15, outbox +1)
 JS_TOTAL_MAX += 9   # 2026-12-09 INI-080 #681: the not-ready state lives on the mic and orb, a late ok clears it, the screen asks for ready (session-lk +7, Orb +2)
 JS_TOTAL_MAX -= 958   # 2026-12-09 V2-962: the engine's own viewer (◷: `DebugPanel.js`, its helpers and the event-bus subscriber) is gone — the Master is the one viewer; the ceiling follows what is measured
+JS_TOTAL_MAX -= 150  # 2026-12-09 (V2-961 P3a): the live cycling ride is one mount-once screen with three pages (`widgets/cycling/js/live.js`); the old panes went (`js/ghostpane.js`, the panes of `js/ride.js`) and its stylesheet was rewritten; one strip builder (`kit.js` `tabs`); the map keeps the tiles it still shows
