@@ -2832,6 +2832,7 @@
  "widgets.cycling.su_bpm": "♥ {bpm} bpm",
  "widgets.cycling.su_test_busy": "A ride is reading the strap: its heart rate is on the live ride.",
  "widgets.cycling.su_test_none": "No heart rate from the strap yet.",
+ "widgets.cycling.su_test_ended": "Test over: the strap works.",
  "widgets.cycling.seg_name": "Segment name",
  "widgets.cycling.seg_name_ph": "Segment name (e.g. Climb to the village)",
  "widgets.cycling.reset": "Reset",

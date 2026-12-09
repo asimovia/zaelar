@@ -2832,6 +2832,7 @@
  "widgets.cycling.su_bpm": "♥ {bpm} ppm",
  "widgets.cycling.su_test_busy": "Una salida está leyendo la banda: su pulso está en la salida en curso.",
  "widgets.cycling.su_test_none": "Todavía no llega pulso de la banda.",
+ "widgets.cycling.su_test_ended": "Prueba terminada: la banda funciona.",
  "widgets.cycling.seg_name": "Nombre del segmento",
  "widgets.cycling.seg_name_ph": "Nombre del segmento (ej: Subida al pueblo)",
  "widgets.cycling.reset": "Reset",

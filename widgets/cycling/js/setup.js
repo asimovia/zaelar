@@ -85,8 +85,10 @@ function heart(host, h) {
   const say = (node, k, fb, v) => { node.textContent = tt(k, v, fb); };
   const test = (node) => {
     say(node, "su_testing", "Listening to the strap…");
-    testHeart(h.a.ctx, (bpm) => say(node, "su_bpm", "♥ {bpm} bpm", { bpm }), (err) => say(node, err === "busy" ? "su_test_busy" : "su_test_none",
-      err === "busy" ? "A ride is reading the strap: its heart rate is on the live ride." : "No heart rate from the strap yet."));
+    const END = { busy: ["su_test_busy", "A ride is reading the strap: its heart rate is on the live ride."],
+      ended: ["su_test_ended", "Test over: the strap works."] };
+    testHeart(h.a.ctx, (bpm) => say(node, "su_bpm", "♥ {bpm} bpm", { bpm }),
+      (err) => say(node, ...(END[err] || ["su_test_none", "No heart rate from the strap yet."])));
   };
   const draw = (dev) => strapPanel(host, h.a.ctx, dev, read, test);
   read();

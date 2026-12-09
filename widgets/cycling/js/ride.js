@@ -51,19 +51,24 @@ export async function stopSensors() {
 
 // A test of the strap outside a ride (Setup): its own short session on the device door, held by this module (`S.test`),
 // stopped after 30 s, when he leaves Setup or when a ride starts. While a ride reads the strap there is no test.
+// A test is one turn of `S.testing`: a stop (he left Setup, a ride started) ends it at once, and a session that
+// arrives after its turn ended — or once a ride reads the strap — is stopped, never kept by nobody.
 export async function testHeart(ctx, onBpm, onFail) {
   if (S.session || S.starting) { onFail("busy"); return; }
   await stopHeartTest();
+  const me = S.testing = {}, gone = () => S.testing !== me || S.session || S.starting;
   let got = false;
   const dev = await ctx.device();
+  if (gone()) return;
   const r = await dev.activity({ sensors: ["heart_rate"], label: "", kind: "cycling" },
-    (x) => { if (x && x.kind === "heart_rate" && x.bpm) { got = true; onBpm(Math.round(x.bpm)); } });
-  if (!r || r.error) { onFail((r && r.error) || "unavailable"); return; }
+    (x) => { if (!gone() && x && x.kind === "heart_rate" && x.bpm) { got = true; onBpm(Math.round(x.bpm)); } });
+  if (gone()) { if (r && r.stop) await r.stop(); return; }
+  if (!r || r.error) { S.testing = null; onFail((r && r.error) || "unavailable"); return; }
   S.test = r;
-  S.testEnd = setTimeout(() => { if (!got) onFail("none"); stopHeartTest(); }, 30000);
+  S.testEnd = setTimeout(() => { onFail(got ? "ended" : "none"); stopHeartTest(); }, 30000);
 }
 export async function stopHeartTest() {
-  clearTimeout(S.testEnd); const t = S.test; S.test = null;
+  clearTimeout(S.testEnd); const t = S.test; S.test = null; S.testing = null;
   if (t && t.stop) await t.stop();
 }
 

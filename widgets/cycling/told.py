@@ -6,7 +6,6 @@ import logging
 import time
 
 from . import bikes as BK
-from . import data as D  # read at call time: data.py imports this module at its end
 from . import names as NM
 from . import recorder as R
 from . import segment_page as SP
@@ -19,13 +18,15 @@ PARTS = {"recording": ("data", "map", "ghost"), "ride": ("figures", "charts", "s
          "setup": ("bikes", "heart", "zones", "options")}
 
 
+def _options(db: dict) -> str:
+    """His ride options as they stand, every key of `bikes.OPTIONS`: a new option is told with no line here."""
+    return "his options (set_option): " + ", ".join(f"{k} {'on' if BK.pref(db)[k] else 'off'}" for k in BK.OPTIONS)
+
+
 def _bikes_line(db: dict) -> str:
     b, bikes = BK.in_use(db), db.get("bikes") or []
-    if not bikes:
-        return "; no bikes yet"
     names = ", ".join(f"{x.get('name')} ({x.get('kind')})" for x in bikes)
-    return (f"; bikes: {names}; riding: {b.get('name') if b else 'none chosen'}; compares only with the same kind: "
-            f"{'yes' if BK.pref(db)['same_kind'] else 'no'}")
+    return (f"; bikes: {names}; riding: {b.get('name') if b else 'none chosen'}" if bikes else "; no bikes yet") + "; " + _options(db)
 
 
 def read_query(question: str) -> str:
@@ -47,7 +48,7 @@ def read_query(question: str) -> str:
     from .ride_page import restorable
     def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
         return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
-    return "\n".join([ST.said(db), f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
+    return "\n".join([ST.said(db), _options(db) + ".", f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
                       f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{D._ride_label(s)}»: duration_sec {s.get('duration_sec')}"
                      + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
@@ -111,3 +112,7 @@ def prompt_digest() -> str:
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")
         return ""
+
+
+# Imported LAST, as `actions.py` does: data.py imports this module at its end, so either can be imported first.
+from . import data as D  # noqa: E402

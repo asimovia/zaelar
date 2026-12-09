@@ -6,7 +6,7 @@
 
 import { setT, tt, txt, btn } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
-import { S, stopSensors, forgetRide, recorderOf, ensureSensors, stopHeartTest } from "./js/ride.js";
+import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
 import { LIVE, pageStrip } from "./js/live.js";
 import { RIDE } from "./js/ride_page.js";
 import { EDITOR } from "./js/segment_editor.js";
@@ -122,7 +122,6 @@ export function render(el, data, ctx) {
   // starts or stops it. A ride that starts (or is in flight when the card opens) lands on the live ride; he may
   // leave it and come back by the pill. A ride that is over (here or elsewhere) stops what this screen read for it.
   if (running) {
-    if (S.test) stopHeartTest();                 // a strap test gives the strap to the ride
     if (!N.running) NAV.go("recording");
     S.ctx = ctx; ensureSensors(d.current, ctx, nav.repaint);
   } else {

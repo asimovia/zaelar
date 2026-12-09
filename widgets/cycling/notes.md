@@ -395,17 +395,22 @@
 - The ride options are ONE act, `set_option {key, value}`, over `bikes.OPTIONS` (same_kind, auto_pause, ghost_auto),
   kept in the one prefs block (`bike_pref`); the hand's switches and the voice send the same act, and `set_compare` is
   gone. Auto-pause stays off by default and is read by a ride at its start. «Ghost opens by itself» turns the live ride
-  to its ghost page when he enters a segment (once per entry). An unknown key is refused naming the keys.
+  to its ghost page when he enters a segment (once per entry). An unknown key is refused naming the keys; a call with
+  no value (or one that is not true/false) is refused (`value_missing`) and changes nothing. The model is told every
+  option as it stands, in the digest and the read, from `bikes.OPTIONS` (a new option needs no line in `told.py`).
+  The act table is read off the handlers' names (`a_<act>`); a test holds it equal to the manifest's acts.
 - The heart-rate source: chosen and changed through the device door (the home's strap sheet is the same panel); its
-  test shows the live bpm in a session the module holds (`ride.S.test`), stopped when he leaves Setup or a ride
-  starts (the ride takes the strap).
+  test shows the live bpm in a session the module holds (`ride.S.test`), stopped when he leaves Setup (a ride that
+  starts takes the card to the live ride, so Setup goes too). A session that arrives after its test ended, or once a
+  ride reads the strap, is stopped, never kept by nobody. After 30 s the test says it is over.
 - OPEN — units (km/mi): not in P7, and Setup shows no units row (no switch for something that does not happen).
   Class: a figure is formatted in several places, not by one owner per quantity (distance, speed, climb). Counted
   on P7a: 12 JS files (64 formatting sites: `live.js` 10, `ride_page.js` 14, `stats.js` 7, `home.js` 6…), the
   digest and the read (`told.py`, 4), the Stats lines (`stats.py`, 4), `data.py` (1), 16 UI strings with a unit in
   each language bundle and 10 manifest lines. A piece of its own after P8.
-- Spoken announcements: there is no door for a widget's event to be said aloud. The voice primitive
-  (`voice_mouth.passage`) and the out-of-turn notices exist, but the one widget that speaks (`documento`) builds its
-  own walk on them; doing the same here would be the door resolved in one widget. So no switch is shown: the ride's
-  events stay kinds in `events`, shown by the toast (§9 keeps the need).
+- Spoken announcements: the need is the core's — a widget's event, said aloud outside a turn, through one host door
+  (what, how urgent, can it wait for silence). Evidence that it has no owner yet: the voice primitive
+  (`voice_mouth.passage`) and the out-of-turn notices (`pulse/notices.notify`) exist, and the one widget that speaks
+  (`documento`) builds its own walk on them; doing the same here would be the door solved in one widget. So no switch
+  is shown: the ride's events stay kinds in `events`, shown by the toast.
 

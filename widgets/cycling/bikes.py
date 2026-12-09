@@ -236,8 +236,11 @@ def a_set_option(action: str, p: dict) -> dict:
     key, v = str(p.get("key") or ""), p.get("value")
     if key not in OPTIONS:
         return {"ok": False, "error": "unknown_option", "options": list(OPTIONS)}
+    on = v if isinstance(v, bool) else {"true": True, "false": False}.get(str(v).strip().lower())
+    if on is None:                                   # a half-filled call switches nothing on
+        return {"ok": False, "error": "value_missing", "key": key, "value": "true (on) or false (off)"}
     _d = _data()
     db = _d._load()
-    pref(db)[key] = not (v in (False, "false", 0, "0", "off", "no"))
+    pref(db)[key] = on
     _d._save(db)
     return {"ok": True, "key": key, "value": pref(db)[key]}
