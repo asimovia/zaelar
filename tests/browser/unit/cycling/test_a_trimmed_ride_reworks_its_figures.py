@@ -3,7 +3,7 @@
 The replayed ride (a pause, an auto-pause, a lap, a segment crossed; options «on») is saved through the actions the
 phone uses, then cut in TIME (the stretch to keep, on its clock). Its figures are the save's own arithmetic run again on
 the cut timeline: the distance is the recorder's running distance between the cuts, riding time leaves the pauses
-out, the laps add up to it; a segment the cut leaves out loses its time; the rides list and `rides_rev` follow. The
+out, the laps add up to it; a segment the cut leaves out loses its time; the rides list and `saved_rev` follow. The
 original track is kept once (a second trim never overwrites it) and goes with the ride; `restore_ride` gives back the
 ride exactly as it was saved (figures, laps, segment times, track), and a second restore has nothing to do. A ride saved before the
 timeline was kept says it cannot be trimmed; its track as GPX is the full track.
@@ -40,7 +40,7 @@ def _sess(cyc, rid):
 
 
 def test_a_trim_cuts_in_time_and_the_saves_arithmetic_runs_again(cyc, ride):
-    full, before, rev = tracks.load(ride), _sess(cyc, ride), cyc.view_data()["rides_rev"]
+    full, before, rev = tracks.load(ride), _sess(cyc, ride), cyc.view_data()["saved_rev"]
     att = next(a for a in cyc._load()["attempts"] if a["session_id"] == ride)
     tl, mark = before["timeline"], before["timeline"]["laps"][0]          # seconds count in RIDING time
     from_s = R.elapsed_s(tl, ts_ms(att["started_at"])) + 10              # cut the start after the segment begins
@@ -55,7 +55,7 @@ def test_a_trim_cuts_in_time_and_the_saves_arithmetic_runs_again(cyc, ride):
     assert not [a for a in cyc._load()["attempts"] if a["session_id"] == ride]          # disarmed: the old time stays
     assert cyc._load()["segments"][0]["attempts"] == 1
     v = cyc.view_data()
-    assert v["rides_rev"] != rev and next(x for x in v["rides"] if x["id"] == ride)["distance_km"] == s["distance_km"]
+    assert v["saved_rev"] != rev and next(x for x in v["rides"] if x["id"] == ride)["distance_km"] == s["distance_km"]
     kept = tracks.load(ride)
     assert kept and all(ts_ms(p["ts"]) >= cut_at for p in kept) and kept[0]["distance_km"] < 0.05
 
@@ -88,11 +88,11 @@ def test_a_restore_gives_back_the_ride_as_it_was_saved(cyc, ride):
     assert cyc.apply_action("trim_ride", {"ride": str(ride), "from_s": 200})["ok"]
     assert cyc.apply_action("trim_ride", {"ride": str(ride), "to_s": -120})["ok"]
     assert _as_saved(cyc, ride) != saved and RP.detail(cyc._load(), _sess(cyc, ride))["restorable"]
-    rev = cyc.view_data()["rides_rev"]
+    rev = cyc.view_data()["saved_rev"]
     r = cyc.apply_action("restore_ride", {"ride": str(ride)})
     assert r["ok"] and r["segments_passed"] == 1, r
     assert _as_saved(cyc, ride) == saved                                          # disarmed: the cut track stays
-    assert cyc.view_data()["rides_rev"] != rev and "timeline_orig" not in _sess(cyc, ride)
+    assert cyc.view_data()["saved_rev"] != rev and "timeline_orig" not in _sess(cyc, ride)
     assert not os.path.exists(tracks.orig_path(ride)) and not RP.detail(cyc._load(), _sess(cyc, ride))["restorable"]
     assert cyc.apply_action("restore_ride", {"ride": str(ride)})["error"] == "nothing_to_restore"   # twice: harmless
     assert _as_saved(cyc, ride) == saved

@@ -34,7 +34,7 @@ def test_one_series_feeds_the_charts_the_map_and_the_scrubber(cyc):
     assert s[0][0] == 0 and s[-1][0] > 2.3 and all(b[0] >= a[0] for a, b in zip(s, s[1:]))     # km only grows
     assert s[-1][6] == 79 * 5 and s[-1][3] > s[0][3] and s[10][5] == 130 + 10 % 7               # t, altitude, hr
     assert det["laps"] == [{"n": 1, "duration_sec": 200, "distance_km": 1.2}]                    # as saved
-    assert det["splits"] and len(det["route"]) == 80
+    assert det["splits"] and "route" not in det                   # the editor reads its own line (`segment_track`)
 
 
 def test_time_in_zone_counts_readings_and_never_a_hole(cyc):

@@ -4,12 +4,12 @@
 // pill back to a ride in flight; the screens are in ./js (the home in ./js/home.js). No network and no map library: data.py answers
 // everything through ctx.action, and the maps are OpenStreetMap tiles drawn as plain images.
 
-import { setT, tt, txt, btn, topbar, dash } from "./js/util.js";
+import { setT, tt, txt, btn, topbar } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
 import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
 import { LIVE, pageStrip } from "./js/live.js";
 import { RIDE } from "./js/ride_page.js";
-import { renderEditor, renderRanking } from "./js/segments.js";
+import { EDITOR } from "./js/segment_editor.js";
 import { SEGMENTS } from "./js/segments_list.js";
 import { SEGMENT } from "./js/segment_page.js";
 import { renderBikes } from "./js/bikes.js";
@@ -31,9 +31,7 @@ function makeNav(el, ctx) {
     local: N.local,
     repaint: () => { if (el.isConnected && N.last) render(el, N.last.data, N.last.ctx); },
     go: (view, p = {}) => {
-      const keep = view === "ranking" ? { ranking: N.local.ranking }
-        : view === "segments" && p.keepRedo ? { redoSeg: N.local.redoSeg, redoName: N.local.redoName }
-          : view === "editor" ? { redoSeg: N.local.redoSeg, redoName: N.local.redoName } : {};
+      const keep = (view === "segments" && p.keepRedo) || view === "editor" ? { redoSeg: N.local.redoSeg, redoName: N.local.redoName } : {};
       if (NAV.go(view, p)) moved(keep); else nav.repaint();
     },
     back: (fallback) => { NAV.back(fallback); moved({}); },
@@ -47,9 +45,9 @@ function cacheKey() {
 }
 
 // When a page reads its detail again: the saved things moved (a ride renamed by voice, a bike, a new attempt, a
-// segment renamed or redrawn, the comparison switched) — ONE fact, `rides_rev`, never rows the state carries.
+// segment renamed or redrawn, the comparison switched) — ONE fact, `saved_rev`, never rows the state carries.
 function stamp(data) {
-  return (ADDRESSES[NAV.at.view] || {}).needs ? String(data.rides_rev || "") : "";
+  return (ADDRESSES[NAV.at.view] || {}).needs ? String(data.saved_rev || "") : "";
 }
 
 function load(ctx, repaint, data) {
@@ -57,7 +55,7 @@ function load(ctx, repaint, data) {
   if (!k) return null;
   const c = N.cache[k];
   if (c && c.stamp === stamp(data) && c.data) return c.data;
-  // While a newer read is out the screen keeps what it has (any saved ride moving moves `rides_rev`); a page says
+  // While a newer read is out the screen keeps what it has (any saved ride moving moves `saved_rev`); a page says
   // the thing is gone only when a read says so.
   if (c && c.pending) return c.data || null;
   N.cache[k] = { pending: true, stamp: stamp(data), data: c && c.data };
@@ -76,20 +74,8 @@ function notice(box) {
   } else S.notice = null;
 }
 
-// A page about ONE ride or segment: its data comes from the detail action, and it says so while it loads or when the
-// thing is gone. `shown` is what the card reports it shows.
+// A screen not yet written mount-once (bikes): painted again on each push, with what the last save said on top.
 const page = (paint) => legacy((box, a) => { notice(box); paint(box, a); });
-const detailed = (paint, title) => page((box, a) => {
-  const det = load(a.ctx, a.nav.repaint, a.d);
-  if (!det) { box.appendChild(txt("div", "cy-card cy-muted", tt("loading", null, "Loading…"))); return; }
-  if (det.missing) {
-    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), dash));
-    box.appendChild(txt("div", "cy-card cy-muted", tt("not_found", null, "It is no longer there.")));
-    return;
-  }
-  paint(box, det, a); a.shown = title(det);
-});
-const rideName = (det) => det.ride.name || String(det.ride.started_at || "").slice(0, 10);
 
 // Every screen, declared once: what it paints. Where it lives in the strip and where back goes are in ./js/nav.js.
 // `legacy` marks the ones not yet written mount-once (./js/kit.js); their count only goes down.
@@ -97,10 +83,9 @@ export const SCREENS = {
   menu: HOME,
   history: HISTORY,
   ride: RIDE,
-  editor: detailed((box, det, a) => renderEditor(box, det, a.ctx, a.nav), rideName),
+  editor: EDITOR,
   segment: SEGMENT,
   segments: SEGMENTS,
-  ranking: page((box, a) => { renderRanking(box, a.d, a.ctx, a.nav); a.shown = (N.local.ranking || {}).name || ""; }),
   bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
     topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),
   recording: LIVE,
@@ -162,12 +147,12 @@ export function render(el, data, ctx) {
   pill(fr, running && !live);
   // The live ride is one screen whatever page is on: its pages are its `part`, switched in place (never remounted).
   pageStrip(fr, live, at.part, (part) => nav.go("recording", { part, replace: true }), d.current);
-  const args = { d, ctx, nav, shown: "", part: at.part, load: () => load(ctx, nav.repaint, d) };
+  const args = { d, ctx, nav, at, shown: "", part: at.part, load: () => load(ctx, nav.repaint, d) };
   const scr = SCREENS[at.view] || SCREENS.menu;
   // A screen whose parts switch in place (the live ride, a ride's page) keeps its key whatever part is on.
   show(fr, scr.inPlace ? keyOf({ ...at, part: null }) : keyOf(at), scr, args);
   if (!running) enrich(d, ctx);
-  reportShown(ctx, d, at.view === "ranking" ? "segment" : at.view, args.shown);
+  reportShown(ctx, d, at.view, args.shown);
 }
 
 // The town each ride started in and the temperature it was ridden in, filled one ride at a time.

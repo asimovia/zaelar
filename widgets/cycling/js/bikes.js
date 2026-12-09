@@ -61,6 +61,13 @@ function kindSelect(value) {
   return s;
 }
 
+// A name already in use is said in his language, under the form that asked (the model's `note` is never shown).
+function taken(box, r) {
+  if (!r || r.error !== "name_taken") return false;
+  box.appendChild(txt("div", "cy-note cy-warn", tt("bike_name_taken", { name: r.name }, "A bike is already called «{name}».")));
+  return true;
+}
+
 function bikeRow(b, d, ctx, nav) {
   const row = txt("div", "cy-card cy-bike " + kindClass(b.kind));
   const ed = nav.local.editBike === b.id;
@@ -71,7 +78,8 @@ function bikeRow(b, d, ctx, nav) {
     const kind = kindSelect(b.kind);
     row.appendChild(name); row.appendChild(kind);
     row.appendChild(btn("hb-btn hb-btn--primary hb-btn--sm", tt("save_name", null, "Save"), async () => {
-      await ctx.action("edit_bike", { bike: String(b.id), name: name.value.trim(), kind: kind.value });
+      const r = await ctx.action("edit_bike", { bike: String(b.id), name: name.value.trim(), kind: kind.value });
+      if (taken(row, r)) return;
       nav.local.editBike = null; nav.repaint();
     }));
     row.appendChild(btn("hb-btn hb-btn--secondary hb-btn--sm", tt("cancel", null, "Cancel"), () => { nav.local.editBike = null; nav.repaint(); }));
@@ -128,7 +136,7 @@ export function renderBikes(el, d, ctx, nav, header) {
   const kind = kindSelect("pedal");
   const save = btn("hb-btn hb-btn--primary", tt("add", null, "Add"), async () => {
     if (!name.value.trim()) return;
-    await ctx.action("add_bike", { name: name.value.trim(), kind: kind.value });
+    taken(add, await ctx.action("add_bike", { name: name.value.trim(), kind: kind.value }));
   });
   row.appendChild(name); row.appendChild(kind); row.appendChild(save);
   add.appendChild(row);

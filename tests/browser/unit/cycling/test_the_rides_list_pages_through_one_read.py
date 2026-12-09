@@ -146,7 +146,7 @@ def clock(monkeypatch, cyc):
 def test_one_revision_moves_with_a_saved_ride_and_never_with_a_batch(cyc, clock):
     from tests.browser.unit.cycling.conftest import ride_samples
     made_up(cyc, n=30)
-    rev = lambda: cyc.view_data()["rides_rev"]          # noqa: E731
+    rev = lambda: cyc.view_data()["saved_rev"]          # noqa: E731
     r0 = rev()
     assert cyc.apply_action("rename_ride", {"ride": "28", "name": "Old harbour"})["ok"] and rev() != r0   # outside the 20
     r1 = rev()
@@ -178,7 +178,7 @@ def test_a_new_segments_ranking_carries_each_rides_kind(cyc):
         T.append(rid, straight_track(200, t0=1_800_000_000_000 + rid * 10_000_000))
     res = cyc.apply_action("create_segment", {"ride": "1", "from_km": 0.3, "to_km": 1.0, "name": "Test climb"})
     assert res["ok"], res
-    kinds = {a["session_id"]: a["kind"] for a in res["ranking"]}
+    kinds = {a["session_id"]: a["kind"] for a in cyc.apply_action("segment_detail", {"segment": str(res["segment"])})["ranking"]}
     assert kinds == {1: "pedal", 24: "electric"}, kinds   # ride 24 is on the electric bike, and older than the 20
     assert db
 

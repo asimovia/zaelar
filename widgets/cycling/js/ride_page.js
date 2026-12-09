@@ -3,7 +3,7 @@
 // under it the page's sections are its parts, switched in place by the kit's one strip: figures, charts, splits and
 // laps, segments. The charts share ONE scrubber: a finger across them moves a dot on the map and reads the three
 // values — it patches positions and text, nothing is drawn again. Its data is the `ride_detail` read (ride_page.py);
-// a new read (the saved rides moved: `rides_rev`) paints the sections again, a push that brings none patches nothing.
+// a new read (the saved rides moved: `saved_rev`) paints the sections again, a push that brings none patches nothing.
 
 import { tt, txt, btn, dash, fmtSec, fmtKm, date, rideTitle, titleBar, topbar, stat } from "./util.js";
 import { tileMap } from "./map.js";
@@ -111,7 +111,7 @@ function gapsCard(box, det, a) {
   const b = btn("cy-cta", tt("rebuild", null, "Rebuild and save"), async () => {
     b.disabled = true; b.textContent = tt("rebuilding", null, "Rebuilding…");
     const res = await a.ctx.action("reconstruct_gaps", { ride: String(r.id) });
-    L.recon = res && res.ok ? res : null;          // the page reads again when the saved ride moves (`rides_rev`)
+    L.recon = res && res.ok ? res : null;          // the page reads again when the saved ride moves (`saved_rev`)
   });
   b.disabled = !gaps.length;
   const gr = txt("div", "cy-gaprow"); gr.appendChild(b); p.appendChild(gr);

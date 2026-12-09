@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import time
 
-from . import bikes as BK
 from . import engine as E
 from . import ghost as G
+from . import names as NM
 from . import net
 from . import readiness as RD
 from . import segments as SG
@@ -20,53 +20,64 @@ _DETAIL_BUDGET_S = 6.5        # a network action stops starting calls past this 
 
 # ── Segments ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _geometry(db: dict, p: dict) -> tuple[dict | None, str]:
+def _geometry(db: dict, p: dict) -> tuple[dict | None, dict]:
+    """The stretch between two km of the ride (`segments.cut`): the figure his editor's profile shows, by hand or said."""
     s = _d.resolve_ride(db, p.get("ride"))
     if not s:
-        return None, "ride_not_found"
+        return None, _refused("ride_not_found")
     tps = T.load(s["id"])
     if not tps:
-        return None, "this ride has no trackpoints"
-    start, end = p.get("start"), p.get("end")
-    if (not start or not end) and p.get("from_km") is not None and p.get("to_km") is not None:
-        try:
-            start, end = SG.point_at_km(tps, float(p["from_km"])), SG.point_at_km(tps, float(p["to_km"]))
-        except (TypeError, ValueError):
-            return None, "from_km and to_km are numbers"
-    ok = all(isinstance(x, (list, tuple)) and len(x) >= 2 and all(isinstance(v, (int, float)) for v in x[:2])
-             for x in (start, end))
-    if not ok:
-        return None, "mark a start and an end on the ride (start/end as [lat, lng], or from_km/to_km)"
-    geo = SG.segment_from_ride(tps, start, end)
+        return None, _refused("no_track", "this ride has no trackpoints")
+    try:
+        a, b = float(p["from_km"]), float(p["to_km"])
+    except (KeyError, TypeError, ValueError):
+        return None, _refused("km_needed", "from_km and to_km are the km of the ride where it starts and ends")
+    geo = SG.cut(tps, a, b)
     if not geo or (geo["distance_m"] or 0) < 50:
-        return None, "the start and the end are the same place: mark a longer stretch"
-    return geo, ""
+        return None, _refused("too_short", "the start and the end are the same place: mark a longer stretch")
+    return {**geo, "ride": s["id"]}, {}
+
+
+def _refused(err: str, note: str = "") -> dict:
+    """A refusal is a WORD the card says in his language; the guidance for the model rides in its own field."""
+    return {"ok": False, "error": err, **({"note": note} if note else {})}
+
+
+def _ranked(db: dict, seg: dict, before) -> dict:
+    """Every earlier ride ranked on the segment as it now runs (`backfill_segment_attempts`: the matcher and the
+    attempt a saved ride records, the same owner as at the save), said in figures."""
+    res = SG.backfill_segment_attempts(db, seg["id"], T.load)
+    pr = res["segment"]["pr_time_sec"]
+    return {"times_ranked": len(res["ranking"]), "pr_time_sec": pr, "pr_before_sec": before, "pr_changed": pr != before}
+
+
+def _taken(db: dict, name: str, but=None) -> dict | None:
+    """A segment's name names ONE segment (`names.taken`): another one already called so is a refusal by word."""
+    hit = NM.taken(db.get("segments") or [], name, but)
+    return {"ok": False, "error": "name_taken", "segment": hit["id"], "name": hit.get("name"),
+            "note": "redo_segment redraws that segment, rename_segment renames it; or give this one another name"} if hit else None
 
 
 def a_create_segment(action: str, p: dict) -> dict:
     db = _d._load()
     name = str(p.get("name") or "").strip()[:_NAME_MAX]
     if not name:
-        return {"ok": False, "error": "a segment needs a name"}
+        return _refused("name_needed", "a segment needs a name")
+    if _taken(db, name):
+        return _taken(db, name)
     geo, err = _geometry(db, p)
     if not geo:
-        return {"ok": False, "error": err}
+        return err
     seg = {"id": SG._next_id(db, "segment"), "name": name, "distance_m": geo["distance_m"],
            "start_lat": geo["start_lat"], "start_lng": geo["start_lng"], "end_lat": geo["end_lat"],
            "end_lng": geo["end_lng"], "polyline": geo["polyline"], "ele_gain_m": geo["ele_gain_m"],
            "pr_time_sec": None, "pr_session_id": None, "pr_at": None, "attempts": 0,
-           "source": "manual_post", "created_at": E.now_iso()}
+           "source": "manual_post", "created_at": E.now_iso(), "ride": geo["ride"]}
     db.setdefault("segments", []).append(seg)
-    res = SG.backfill_segment_attempts(db, seg["id"], T.load)    # every earlier ride, ranked
-    _ui(db, "segment", segment=seg["id"])
+    got = _ranked(db, seg, None)                                   # every earlier ride, ranked
+    _ui(db, "segment", segment=seg["id"], part="ranking")
     _d._save(db)
-    return {"ok": True, "segment": seg["id"], "name": name, "distance_m": seg["distance_m"],
-            "passes": len(res["ranking"]), "ranking": _ranked(db, res)}
-
-
-def _ranked(db: dict, res: dict) -> list:
-    """The first 20 passes, each with the kind of its ride's bike (the owner says it: the card keeps no ride list)."""
-    return [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in res["ranking"][:20]]
+    return {"ok": True, "segment": seg["id"], "name": name, "distance_m": seg["distance_m"], **got}
 
 
 def a_redo_segment(action: str, p: dict) -> dict:
@@ -74,16 +85,21 @@ def a_redo_segment(action: str, p: dict) -> dict:
     seg = _d.resolve_segment(db, p.get("segment"))
     if not seg:
         return {"ok": False, "error": "segment_not_found"}
-    geo, err = _geometry(db, p)
+    geo, err = _geometry(db, {**p, "ride": p.get("ride") or SG.drawn_on(db, seg)})
     if not geo:
-        return {"ok": False, "error": err}
-    if str(p.get("name") or "").strip():
-        seg["name"] = str(p["name"]).strip()[:_NAME_MAX]
-    seg.update({k: geo[k] for k in ("start_lat", "start_lng", "end_lat", "end_lng", "distance_m", "polyline", "ele_gain_m")})
-    res = SG.backfill_segment_attempts(db, seg["id"], T.load)
+        return err
+    name = str(p.get("name") or "").strip()[:_NAME_MAX]
+    if name and _taken(db, name, seg["id"]):
+        return _taken(db, name, seg["id"])
+    seg["name"] = name or seg.get("name")
+    before = seg.get("pr_time_sec")
+    seg.update({k: geo[k] for k in ("start_lat", "start_lng", "end_lat", "end_lng", "distance_m", "polyline", "ele_gain_m", "ride")})
+    got = _ranked(db, seg, before)                                  # every earlier ride, ranked again on the new path
+    _ui(db, "segment", segment=seg["id"], part="ranking")
     _d._save(db)
-    return {"ok": True, "segment": seg["id"], "distance_m": seg["distance_m"], "passes": len(res["ranking"]),
-            "ranking": _ranked(db, res)}
+    on = SG.get_session(db, geo["ride"]) or {}                     # the ride it counted on: he may not know which
+    return {"ok": True, "segment": seg["id"], "name": seg.get("name"), "distance_m": seg["distance_m"],
+            "ride": {"id": geo["ride"], "name": on.get("name"), "started_at": on.get("started_at")}, **got}
 
 
 def a_rename_segment(action: str, p: dict) -> dict:
@@ -91,7 +107,10 @@ def a_rename_segment(action: str, p: dict) -> dict:
     seg = _d.resolve_segment(db, p.get("segment"))
     if not seg:
         return {"ok": False, "error": "segment_not_found"}
-    seg["name"] = str(p.get("name") or "").strip()[:_NAME_MAX] or seg.get("name") or "Segment"
+    name = str(p.get("name") or "").strip()[:_NAME_MAX] or seg.get("name") or "Segment"
+    if _taken(db, name, seg["id"]):
+        return _taken(db, name, seg["id"])
+    seg["name"] = name
     _d._save(db)
     return {"ok": True, "segment": seg["id"], "name": seg["name"]}
 

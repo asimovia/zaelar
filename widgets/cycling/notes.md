@@ -164,13 +164,13 @@
   months are the same sum.
 - A row's thumbnail (an SVG path in a 100×100 box) and its moving time are derived from the track and cached in
   `rides/<id>.thumb.json`, stamped with the track file's mtime and size; deleting a ride deletes it.
-- What makes the card read again is ONE fact, `rides_rev` (rides.rev, in the pushed state): a digest of the saved
+- What makes the card read again is ONE fact, `saved_rev` (rides.rev, in the pushed state): a digest of the saved
   rides, their segment times and the bikes' kinds. It moves when a saved ride is created, changed or deleted, never on
   a batch of the ride being recorded. The list and a ride's or segment's page read it; nothing calls a reload by hand.
   The ride being recorded takes its figures from the pushed row, and has no thumbnail until it is saved.
 - The screen keeps its rows and filters in module state and its scroll from the body's `scroll` event while mounted
   (a host zeroes the scroller before the screen is unmounted), so a return from a ride's page shows the list where he
-  left it, without asking again unless `rides_rev` moved.
+  left it, without asking again unless `saved_rev` moved.
 - Under a search or a kind the month header says only the month's name: its sum is of all the month's rides.
 - Known limits, each with its phase: `enrich` (town and temperature) walks the same 20, so an
   imported ride older than them gets no town and the search by town misses it until it is enriched another way.
@@ -222,7 +222,7 @@
   renewed on wake) would settle it; not in P3b.
 - Announcements are kinds in the ride's `events` (`lap`, `auto_pause`, `auto_resume`), shown by the toast and seen by
   the voice; whether they are spoken is the host's.
-- Nothing that changes per batch is written into a saved ride: laps are written at the save, `rides_rev` does not move
+- Nothing that changes per batch is written into a saved ride: laps are written at the save, `saved_rev` does not move
   while a ride records.
 - The replay's golden carries both: options off (main's figures) and on (auto-pause, a lap).
 
@@ -231,7 +231,7 @@
 - ONE kit screen (`js/ride_page.js`, mount once) at the ride's address `(ride, part)`; no new screen value. Its
   sections are the `part`: figures · charts · splits · segments, switched in place by the kit's `tabs()` (the
   address follows, back is not added). The map stays on top; a section is drawn the first time it is seen, and the
-  page draws again only when its read is new (the saved rides moved: `rides_rev`). While that new read is out the
+  page draws again only when its read is new (the saved rides moved: `saved_rev`). While that new read is out the
   page keeps what it has (`load()` serves the last read; «gone» only when a read says so).
 - ONE read, `ride_detail` → `ride_page.detail`: the ride as one series of rows (≤ 400, every k-th point: a peak
   between two kept rows is in the figures, not on the chart) whose columns the read names in `cols`; the card
@@ -239,7 +239,6 @@
   reading) and the scrubber read the same rows, so a row index is one instant everywhere; a chart's line breaks
   where a row has no value. Time in zone counts a heart-rate reading until the next one, never across a GPS gap
   (`E.GAP_THRESHOLD_SEC`) nor a pause (no samples). The saved `laps` are read here first (under the splits).
-  `route` (the plain line) stays for the segment editor until P5 rewrites it.
 - `js/charts.js` is the card's one chart builder: a line over distance with a cursor; `at(i)` moves the cursor and
   rewrites the value, never the line. One scrubber over the three charts moves the map's cursor (`tileMap(...).cursor`).
 - Segments crossed: time, Δ to the PR and his position; with «only the same kind» on, among rides of THIS ride's
@@ -263,7 +262,7 @@
   `at` («Keep 32:00–42:00 of 42:07 of «…»?», `confirm_values`), so a wrong stretch is heard before the yes. A refusal
   about the stretch says how it is given. The timeline and the trackpoints are cut (the running distance rebased),
   the ride's segment times leave and it is ranked again (a record can appear or go), and `_derive` runs.
-  `rides_rev` moves by
+  `saved_rev` moves by
   itself. The original track is kept once in `<id>.orig.jsonl` (a second trim never overwrites it), the original
   timeline once in `timeline_orig`; both go with the ride.
 - The way back: `restore_ride` (confirmed; the page's «Undo the cuts» while the ride's original timeline AND kept track are there) puts the
@@ -297,7 +296,7 @@
   attempts of one kind (every one with the switch off), fastest first, the earlier on a tie — the ONE order: the PR
   is its first row, `best_of_kind` reads it, the page lists it. The page's PR names its reference: the kind he compares
   with or every bike, and the day. The trend is his times in the order he rode them, each with its place.
-- `rides_rev` is the one fact every list and page reads again on: saved rides, their segment times, the segments
+- `saved_rev` is the one fact every list and page reads again on: saved rides, their segment times, the segments
   (their path left out of the digest), the bikes' kinds and the comparison (the bike in use, the switch).
 - `js/segments_list.js`: ONE kit screen at (segments, part): the list and «New segment» (the rides long enough to draw
   on, `rides_page` with `long_enough`), switched by the kit's strip; rows keyed by id and patched; a newer revision
@@ -308,9 +307,47 @@
 - The widget's read (`read_query`) lists the segments as records (id, name, length, PR, count; 40, in the list's
   order) beside the rides: measured by text, with only the rides in it «open the lighthouse climb segment» was told
   there was no such segment.
-- Left for P5b: the editor with the elevation profile and its ±10 m nudges, redrawing by voice («from kilometre 3 to
-  5.2»), the ranking a new segment gets (still the legacy screen, filtered by kind in the client), `route` (the plain
-  line the editor reads).
 - A segment's time is ELAPSED time between its two points (`engine.py`), on purpose: a timed stretch is a race, so a
   stop in the middle of a climb is part of it (with riding time a pause would be free and win PRs), and it is what the
   ghost compares live. A ride's length is riding time; a segment's time is not, and is not moved.
+
+
+## Segments: drawn and redrawn in the ride's km (V2-961 P5b)
+
+- ONE km of a ride: `segments.along` over the placed and timed points (`segments.located`). The ride's page charts,
+  the editor's profile and a stretch said by voice count in it, so «from kilometre 3 to 5.2» is the figure he sees.
+  `segments.cut` takes a stretch by two km (each end the first point at or past it, to the metre). There is no
+  lat/lng snap any more: on a loop it could land on the wrong pass.
+- `create_segment` and `redo_segment` take `from_km`/`to_km` only. The editor sends exactly what a voice act sends.
+  A segment keeps the ride it was drawn on (`ride`). A redraw with no ride counts on that one, or on the PR's ride when
+  that one is gone (`segments.drawn_on`; a segment's page offers «Redo the path» straight on it).
+- A create or a redraw ranks every earlier ride through `backfill_segment_attempts`. That is the matcher and the
+  attempt a saved ride records, the same owner that ranks at the save. The result says it in figures:
+  - `times_ranked`;
+  - `pr_time_sec`;
+  - `pr_before_sec`;
+  - `pr_changed`.
+
+  It lands on the segment's page, part ranking (`bikes.ranking`, through `segment_detail`). The legacy ranking screen
+  and its client filter by kind are gone.
+- ONE naming rule (`names.pick`) for every row said by name — a ride, a segment, a bike: the row whose name IS
+  what was said (case and accents aside) wins over a longer one; with none, the one row holding every word of it as a
+  WORD (never a piece of one: «ayer» is not in «Playera», «1» not in «Stretch 12»); several are `ambiguous` with the
+  candidates, never the first in store order. A name given that matches nothing is nothing: a bike's kind is read
+  only when no name was given.
+- One row per name (`names.taken`, the same fold) where the name is the ONLY handle: segments (create, rename,
+  redraw) and bikes (add, edit) refuse `name_taken`, naming the row that has it. Rides are not under it: they are
+  said by name, town, day or «last», are born unnamed and repeat («Morning ride»), so the question with candidates
+  is their answer.
+- A refusal is a WORD (`name_taken`, `too_short`, `ride_not_found`…) the card says in his language; the guidance
+  for the model rides in `note`, which no screen shows.
+- The km of a profile and of a cut is summed between the stored points (`segments.along`); the ride's saved
+  distance is the recorder's running sum over every fix, so a profile may end a little short of it (5.09 on a ride
+  that says 5.17). A `to_km` past the end takes the last point.
+- `segments.ranking` is the ONE order (time, then the earlier); `bikes.ranking` keeps one kind of it, and
+  `refresh_segment_pr` takes its head.
+- `js/segment_editor.js` is ONE kit screen at (editor, ride). It reads `segment_track` (the ride as [km, lat, lng, alt],
+  ≤ 1000 rows) once, and again only when `saved_rev` moves. The marks are km, placed by a tap on the profile (the one
+  chart builder, with `band` shading the stretch) or on the map (`tileMap`), and nudged ±10 m. A push patches nothing.
+- `saved_rev` (was `rides_rev`) is hashed once per write of the store (`rides.saved_rev` on `store.version`). A batch
+  of the ride being recorded is a write, so the digest is computed once per batch, never per reader.

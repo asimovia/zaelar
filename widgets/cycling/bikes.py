@@ -11,6 +11,7 @@ it (and the running ride's, if one runs). Handlers read `data` at call time (`_d
 from __future__ import annotations
 
 from . import engine as E
+from . import names as NM
 from . import segments as SG
 
 KINDS = ("pedal", "electric")
@@ -34,18 +35,13 @@ def kind_of(db: dict, bike_id) -> str | None:
 
 
 def resolve(db: dict, ref=None, kind=None) -> dict | None:
-    """A bike from its id, its name (or words of it), or — said as «the electric one» — its kind when one bike has
-    it. The kind is the model's reading of his words into a declared value, never a word list here."""
+    """A bike from its id, its name (the widget's one naming rule, `names.pick`), or — said as «the electric one» —
+    its kind when one bike has it. The kind is the model's reading of his words into a declared value, never a word
+    list here."""
     bikes = db.get("bikes") or []
     r = str(ref or "").strip().lower()
-    if r:
-        for b in bikes:
-            if str(b.get("id")) == r or str(b.get("name") or "").strip().lower() == r:
-                return b
-        words = [w for w in r.split() if len(w) > 2]
-        hits = [b for b in bikes if words and all(w in str(b.get("name") or "").lower() for w in words)]
-        if len(hits) == 1:
-            return hits[0]
+    if r:                                   # a name was given: it is that bike or none, never one of a kind he did not name
+        return next((b for b in bikes if str(b.get("id")) == r), None) or NM.pick(bikes, ref, lambda b: [b.get("name")], "bike")
     k = str(kind or "").strip().lower()
     of_kind = [b for b in bikes if b.get("kind") == k]
     return of_kind[0] if len(of_kind) == 1 else None
@@ -73,9 +69,7 @@ def session_kind(db: dict, session_id) -> str | None:
 def ranking(db: dict, segment_id, kind: str | None) -> list:
     """A segment's timed attempts ridden on a bike of `kind` (every one with None), fastest first, the earlier first on a
     tie: the ONE order of a ranking — the PR is its first row, the segment's page lists it."""
-    atts = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and (a.get("time_sec") or 0) > 0
-            and (not kind or session_kind(db, a.get("session_id")) == kind)]
-    return sorted(atts, key=lambda a: (a["time_sec"], str(a.get("started_at") or "")))
+    return SG.ranking(db, segment_id, (lambda a: session_kind(db, a.get("session_id")) == kind) if kind else None)
 
 
 def best_of_kind(db: dict, segment_id, kind: str) -> dict | None:
@@ -144,14 +138,20 @@ def a_add_bike(action: str, p: dict) -> dict:
     name, kind = str(p.get("name") or "").strip()[:NAME_MAX], _kind(p)
     if not name or not kind:
         return {"ok": False, "error": "a bike needs a name and a kind (pedal or electric)"}
-    if any(str(b.get("name") or "").lower() == name.lower() for b in db.get("bikes") or []):
-        return {"ok": False, "error": "there is already a bike with that name"}
+    if NM.taken(db.get("bikes") or [], name):
+        return _name_taken(db, name)
     b = {"id": SG._next_id(db, "bike"), "name": name, "kind": kind, "created_at": E.now_iso()}
     db.setdefault("bikes", []).append(b)
     if pref(db)["current"] is None:
         pref(db)["current"] = b["id"]
     _d._save(db)
     return {"ok": True, "bike": b}
+
+
+def _name_taken(db: dict, name: str, but=None) -> dict:
+    hit = NM.taken(db.get("bikes") or [], name, but)
+    return {"ok": False, "error": "name_taken", "bike": hit["id"], "name": hit.get("name"),
+            "note": "a bike's name names one bike: edit_bike changes that one, or give this one another name"}
 
 
 def a_edit_bike(action: str, p: dict) -> dict:
@@ -161,6 +161,8 @@ def a_edit_bike(action: str, p: dict) -> dict:
     if not b:
         return {"ok": False, "error": "bike_not_found", "bikes": [x.get("name") for x in db.get("bikes") or []]}
     name = str(p.get("name") or "").strip()[:NAME_MAX]
+    if name and NM.taken(db.get("bikes") or [], name, b["id"]):
+        return _name_taken(db, name, b["id"])
     if name:
         b["name"] = name
     if _kind(p):

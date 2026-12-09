@@ -7,7 +7,7 @@ option off records as before. A lap is a mark in time, its figures worked out at
 a batch that arrives after the mark lands in the right lap. The live row carries the age of the last fix (the card
 and the voice say no speed past 15 s). A ride that received nothing for 10 min, saved from a screen that does not record
 it, is saved up to its last sample; its owner's save or the voice's keeps the clock (a locked phone is silent, not
-dead). Nothing of this is written into a SAVED ride per batch: `rides_rev` does not move while it records.
+dead). Nothing of this is written into a SAVED ride per batch: `saved_rev` does not move while it records.
 """
 from __future__ import annotations
 
@@ -118,18 +118,18 @@ def test_laps_are_marks_in_time_worked_out_at_the_save(cyc, clock):
 def test_the_live_row_says_how_old_its_fix_is_and_nothing_saved_moves_per_batch(cyc, clock):
     cur = _start(cyc)
     t = cur["warmup_until_ms"] + 1000
-    rev = cyc.view_data()["rides_rev"]
+    rev = cyc.view_data()["saved_rev"]
     a, lat, seq = ride_samples(t, 60)
     _feed(cyc, a)
     clock[0] = t + 62_000
     assert cyc.view_data()["current"]["fix_age_s"] <= 3
-    assert cyc.apply_action("lap", {})["ok"] and cyc.view_data()["rides_rev"] == rev          # a lap batch
+    assert cyc.apply_action("lap", {})["ok"] and cyc.view_data()["saved_rev"] == rev          # a lap batch
     b, _, _ = ride_samples(t + 62_000, 15, speed_mps=0.0, lat0=lat, seq0=seq)
     _feed(cyc, b)
-    assert cyc._load()["current"]["pauses"] and cyc.view_data()["rides_rev"] == rev          # a stand-still batch
+    assert cyc._load()["current"]["pauses"] and cyc.view_data()["saved_rev"] == rev          # a stand-still batch
     clock[0] = t + 100_000
     v = cyc.view_data()
-    assert v["current"]["fix_age_s"] >= 20 and v["rides_rev"] == rev
+    assert v["current"]["fix_age_s"] >= 20 and v["saved_rev"] == rev
     assert v["current"]["stale_after_s"] == 15 and v["current"]["unfinished_after_s"] == 600   # the recorder's numbers
     assert "speed not available" in cyc.prompt_digest()
 

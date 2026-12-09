@@ -22,6 +22,7 @@ import time
 from .. import store
 from . import bikes as BK
 from . import engine as E
+from . import names as NM
 from . import segment_page as SP
 from . import segments as SG
 from . import ghost as G
@@ -113,10 +114,8 @@ def resolve_ride(db: dict, ref) -> dict | None:
     if r in ("last", "latest", "última", "ultima", "la última", "la ultima", "the last one", "last ride"):
         done = [s for s in rides if s.get("status") == "done"]
         return done[0] if done else (rides[0] if rides else None)
-    for s in rides:
-        if r and r in _ride_label(s).lower():
-            return s
-    return None
+    return NM.pick(rides, ref, lambda s: [s.get("name"), s.get("locality"), str(s.get("started_at") or "")[:10],
+                                          _ride_label(s)], "ride")
 
 
 def resolve_segment(db: dict, ref) -> dict | None:
@@ -127,10 +126,7 @@ def resolve_segment(db: dict, ref) -> dict | None:
     r = str(ref).strip().lower()
     if r.isdigit():
         return SG.get_segment(db, int(r))
-    for s in db.get("segments") or []:
-        if r and r in str(s.get("name") or "").lower():
-            return s
-    return None
+    return NM.pick(db.get("segments") or [], ref, lambda s: [s.get("name")], "segment")
 
 
 def ref_index() -> list[dict]:
@@ -205,6 +201,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
 
 def view_data(q: str = "") -> dict:
     try:
+        stamp = store.version(WID)
         db = _load()
         now = time.time() * 1000
         rides = sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
@@ -213,7 +210,7 @@ def view_data(q: str = "") -> dict:
             "zone": zones(db),
             "rides": [ride_summary(s) for s in rides[:RIDES_IN_VIEW]],
             "rides_total": len(rides),
-            "rides_rev": RD.rev(db),
+            "saved_rev": RD.saved_rev(stamp, db),
             "segments": SP.top(db),                     # the home's few; the list and a page are reads (segment_page.py)
             "segments_total": len(db.get("segments") or []),
             "week": TT.totals(db, "week"),
@@ -279,10 +276,11 @@ def confirm_values(action: str, payload: dict) -> dict:
     if action != "trim_ride":
         return {}
     from . import ride_edit as RE
-    s, p = resolve_ride(_load(), (payload or {}).get("ride")), payload or {}
+    p = payload or {}
     try:
+        s = resolve_ride(_load(), p.get("ride"))
         return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
-    except (TypeError, ValueError) as e:      # not seconds: the act refuses it itself, the question names no stretch
+    except (TypeError, ValueError, NM.Ambiguous) as e:   # not seconds, or not one ride: the act refuses it itself
         log.info(f"cycling: confirm_values: {e}")
         return {}
 
@@ -360,6 +358,7 @@ ACTIONS = {
     "ride_detail": _a_ride_detail,
     "rides_page": RD.a_rides_page,
     "segments_page": SP.a_segments_page,
+    "segment_track": SP.a_segment_track,
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,
@@ -389,6 +388,8 @@ def apply_action(action: str, payload: dict) -> dict:
         return {"ok": False, "error": "unknown_action", "action": action, "actions": sorted(ACTIONS)}
     try:
         return handler(action, payload if isinstance(payload, dict) else {})
+    except NM.Ambiguous as e:              # a name that could be more than one row: the act asks, naming them
+        return {"ok": False, "error": "ambiguous", e.what: e.said, "candidates": e.names}
     except Exception as e:  # noqa: BLE001 — an action that breaks says so, it never takes the turn down
         log.warning(f"cycling: {action} failed: {e}")
         return {"ok": False, "error": str(e)[:160]}

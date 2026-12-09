@@ -19,7 +19,6 @@ export const ADDRESSES = {
   editor: { tab: "history", parent: "ride", needs: "ride" },
   segments: { tab: "segments", parent: "menu" },
   segment: { tab: "segments", parent: "segments", needs: "segment" },
-  ranking: { tab: "segments", parent: "segments" },
   bikes: { tab: "bikes", parent: "menu" },
   recording: { tab: null },              // the live ride is a mode: the strip hides
 };

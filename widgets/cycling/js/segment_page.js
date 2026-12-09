@@ -3,7 +3,7 @@
 // and its acts (rename and delete in the title, recount, redraw). Under them its parts, switched in place by the kit's
 // one strip: the ranking (`bikes.ranking` of the kind he compares with, with the existing switch) and the trend of his
 // times (the one chart builder, ./charts.js, and its scrubber). Its data is the `segment_detail` read (segment_page.py),
-// read again on `rides_rev`; while a newer read is out the page keeps what it shows, and a push that brings none
+// read again on `saved_rev`; while a newer read is out the page keeps what it shows, and a push that brings none
 // patches nothing.
 
 import { tt, txt, btn, dash, fmtSec, fmtKm, avgKmh, date, titleBar, topbar } from "./util.js";
@@ -104,12 +104,12 @@ export const SEGMENT = {
     h.recount = btn("cy-btn2", tt("recalc", null, "↻ Recalculate passes"), async () => {
       h.recount.disabled = true; h.recount.textContent = tt("processing", null, "Processing…");
       await a.ctx.action("recalc_segment", { segment: String(h.det.segment.id) });
-      h.recount.disabled = false; h.recount.textContent = tt("recalc", null, "↻ Recalculate passes");   // its times: `rides_rev`
+      h.recount.disabled = false; h.recount.textContent = tt("recalc", null, "↻ Recalculate passes");   // its times: `saved_rev`
     });
     h.acts.appendChild(h.recount);
-    h.acts.appendChild(btn("cy-btn2", tt("redo_path", null, "Redo the path"), () => {
+    h.acts.appendChild(btn("cy-btn2", tt("redo_path", null, "Redo the path"), () => {     // on the ride it was drawn on
       const s = h.det.segment; a.nav.local.redoSeg = s.id; a.nav.local.redoName = s.name || "";
-      a.nav.go("segments", { part: "new", keepRedo: true });
+      if (s.drawn_on != null) a.nav.go("editor", { ride: s.drawn_on }); else a.nav.go("segments", { part: "new", keepRedo: true });
     }));
     h.parts = txt("div", "cy-ptabs"); h.parts.setAttribute("data-strip", "1");
     for (const el of [h.gone, h.wait, h.head, h.hero, h.ref, h.mapCard, h.acts, h.parts]) box.appendChild(el);

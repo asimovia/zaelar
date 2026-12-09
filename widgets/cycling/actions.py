@@ -24,9 +24,9 @@ def _now() -> float:
     return time.time() * 1000
 
 
-def _ui(db: dict, view: str, ride=None, segment=None) -> None:
+def _ui(db: dict, view: str, ride=None, segment=None, part=None) -> None:
     ui = db.setdefault("ui", {"n": 0})
-    ui.update(view=view, ride=ride, segment=segment, n=int(ui.get("n") or 0) + 1)
+    ui.update(view=view, ride=ride, segment=segment, part=part, n=int(ui.get("n") or 0) + 1)
 
 
 def _int_or_none(x):

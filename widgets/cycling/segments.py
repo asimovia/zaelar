@@ -122,13 +122,26 @@ def drop_session_attempts(db: dict, session_id) -> None:
         refresh_segment_pr(db, sid)
 
 
+def drawn_on(db: dict, seg: dict):
+    """The ride a redraw counts its km on: the one it was last drawn on, or the PR's when that one is gone."""
+    return next((r for r in (seg.get("ride"), seg.get("pr_session_id")) if r is not None and get_session(db, r)), None)
+
+
+def ranking(db: dict, segment_id, keep=None) -> list:
+    """A segment's timed attempts (those `keep` takes, every one with None), fastest first, the earlier first on a tie:
+    the ONE order of a ranking — the PR is its first row (`bikes.ranking` keeps one kind)."""
+    atts = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and (a.get("time_sec") or 0) > 0
+            and (keep is None or keep(a))]
+    return sorted(atts, key=lambda a: (a["time_sec"], str(a.get("started_at") or "")))
+
+
 def refresh_segment_pr(db: dict, segment_id) -> None:
-    """PR and count of a segment from the attempts it still has (after a ride is deleted)."""
+    """PR and count of a segment from the attempts it still has (after a ride is deleted): the head of its ranking."""
     seg = get_segment(db, segment_id)
     if not seg:
         return
-    mine = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and a.get("time_sec")]
-    best = min(mine, key=lambda a: (a["time_sec"], str(a.get("started_at"))), default=None)
+    mine = ranking(db, segment_id)
+    best = mine[0] if mine else None
     for a in mine:
         a["is_pr"] = 1 if a is best else 0
     seg["attempts"] = len(mine)
@@ -138,46 +151,38 @@ def refresh_segment_pr(db: dict, segment_id) -> None:
         seg.update(pr_time_sec=None, pr_session_id=None, pr_at=None)
 
 
-def segment_from_ride(trackpoints: list, start, end) -> dict | None:
-    """What the segment editor saves: start and end snapped to the ride's nearest points, the real path between
-    them (curves, not a straight line), its distance and its climb."""
-    tps = _geo(trackpoints or [])
-    if len(tps) < 2 or not start or not end:
-        return None
+def located(tps: list) -> list:
+    """The points a ride's distance is measured over: placed and timed. Its page, the editor and a cut read these."""
+    return [p for p in tps or [] if p.get("lat") is not None and p.get("lng") is not None and p.get("ts")]
 
-    def find_idx(ll):
-        bi, bd = 0, math.inf
-        for i, p in enumerate(tps):
-            d = (p["lat"] - ll[0]) ** 2 + (p["lng"] - ll[1]) ** 2
-            if d < bd:
-                bd, bi = d, i
-        return bi
 
-    i_s, i_e = find_idx(start), find_idx(end)
-    a, b = min(i_s, i_e), max(i_s, i_e)
-    sl = tps[a:b + 1]
+def along(geo: list) -> list:
+    """Each located point with the km covered when he reached it: the ONE km of a ride — its page's charts, the
+    editor's profile and a segment said by voice («from kilometre 3 to 5.2») all count in it."""
+    out, km = [], 0.0
+    for i, p in enumerate(geo):
+        if i:
+            km += haversine_km(geo[i - 1]["lat"], geo[i - 1]["lng"], p["lat"], p["lng"])
+        out.append((km, p))
+    return out
+
+
+def cut(trackpoints: list, from_km: float, to_km: float) -> dict | None:
+    """What a segment saves, from two km of the ride (by hand on the editor or by voice, one figure): the real path
+    between them (curves, not a straight line), its distance and its climb."""
+    lo, hi = sorted((float(from_km), float(to_km)))
+    pts = along(located(trackpoints))
+    # each end: the first point at or past it, in the km as shown (to the metre, as the editor's rows and a voice say it)
+    i = next((k for k, (km, _) in enumerate(pts) if jround(km, 3) >= lo), len(pts))
+    j = next((k for k, (km, _) in enumerate(pts) if jround(km, 3) >= hi), len(pts) - 1)
+    sl = pts[i:j + 1]
     if len(sl) < 2:
         return None
-    dist_m = gain = 0.0
-    for i in range(1, len(sl)):
-        dist_m += haversine_km(sl[i - 1]["lat"], sl[i - 1]["lng"], sl[i]["lat"], sl[i]["lng"]) * 1000
-        if sl[i].get("altitude_m") is not None and sl[i - 1].get("altitude_m") is not None:
-            d = sl[i]["altitude_m"] - sl[i - 1]["altitude_m"]
-            if d > 0:
-                gain += d
-    s, e = tps[i_s], tps[i_e]
+    gain = 0.0
+    for (_, a), (_, b) in zip(sl, sl[1:]):
+        if a.get("altitude_m") is not None and b.get("altitude_m") is not None and b["altitude_m"] > a["altitude_m"]:
+            gain += b["altitude_m"] - a["altitude_m"]
+    s, e = sl[0][1], sl[-1][1]
     return {"start_lat": s["lat"], "start_lng": s["lng"], "end_lat": e["lat"], "end_lng": e["lng"],
-            "distance_m": jround(dist_m), "ele_gain_m": jround(gain), "polyline": [[p["lat"], p["lng"]] for p in sl]}
-
-
-def point_at_km(trackpoints: list, km: float):
-    """The ride's point where `km` of distance has been covered (for a segment said in kilometres)."""
-    tps = _geo(trackpoints or [])
-    if not tps:
-        return None
-    acc = 0.0
-    for i in range(1, len(tps)):
-        acc += haversine_km(tps[i - 1]["lat"], tps[i - 1]["lng"], tps[i]["lat"], tps[i]["lng"])
-        if acc >= km:
-            return [tps[i]["lat"], tps[i]["lng"]]
-    return [tps[-1]["lat"], tps[-1]["lng"]]
+            "distance_m": jround((sl[-1][0] - sl[0][0]) * 1000), "ele_gain_m": jround(gain),
+            "polyline": [[p["lat"], p["lng"]] for _, p in sl]}

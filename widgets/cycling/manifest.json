@@ -243,6 +243,13 @@
       },
       "internal": true
     },
+    "segment_track": {
+      "desc": "A ride's line and altitude by km, for the segment editor (sent by the widget itself).",
+      "payload": {
+        "ride": "3"
+      },
+      "internal": true
+    },
     "segment_detail": {
       "desc": "One segment's full page data (sent by the widget itself).",
       "payload": {
@@ -301,7 +308,7 @@
       "confirm_q": "Keep {kept} of {length} of «{item}» and cut the rest? Its figures and segment times are worked out again, so a record can appear or go.",
       "done_when": {
         "widget": "cycling",
-        "field": "rides_rev",
+        "field": "saved_rev",
         "expect": "changed"
       }
     },
@@ -316,7 +323,7 @@
       "confirm_q": "Put «{item}» back as it was saved? Its figures and segment times are worked out again, so a record can appear or go.",
       "done_when": {
         "widget": "cycling",
-        "field": "rides_rev",
+        "field": "saved_rev",
         "expect": "changed"
       }
     },
@@ -330,8 +337,8 @@
     },
     "create_segment": {
       "direct": true,
-      "desc": "Make a segment (a stretch to race again) from a saved ride, between a start and an end on it; every earlier ride is ranked on it.",
-      "how": "ride names the ride; start/end as [lat, lng] marked on it, or from_km/to_km along it; name is required.",
+      "desc": "Make a segment (a stretch to race again) from a saved ride, between two kilometres of it; every earlier ride is ranked on it, and the result says how many times and the PR.",
+      "how": "ride names the ride; from_km/to_km are the km of that ride where it starts and ends — the figure its page's charts and the segment editor's profile show; name is required.",
       "payload": {
         "ride": "last",
         "name": "The climb",
@@ -341,7 +348,7 @@
       "ref": "ride",
       "done_when": {
         "widget": "cycling",
-        "field": "rides_rev",
+        "field": "saved_rev",
         "expect": "changed"
       },
       "on": [
@@ -350,18 +357,17 @@
     },
     "redo_segment": {
       "direct": true,
-      "desc": "Redraw a segment's start and end on a ride and recompute all its times and the PR.",
-      "how": "segment names it; ride, start/end or from_km/to_km as in create_segment.",
+      "desc": "Redraw a segment between two kilometres of a ride; every earlier ride is ranked again on the new path, and the result says how many times and whether the PR changed.",
+      "how": "segment names it; from_km/to_km as in create_segment, the km of the ride it is drawn on (the one it was last drawn on unless ride names another).",
       "payload": {
         "segment": "The climb",
-        "ride": "last",
         "from_km": 3.0,
         "to_km": 5.1
       },
       "ref": "segment",
       "done_when": {
         "widget": "cycling",
-        "field": "rides_rev",
+        "field": "saved_rev",
         "expect": "changed"
       },
       "on": [
@@ -378,7 +384,7 @@
       "ref": "segment",
       "done_when": {
         "widget": "cycling",
-        "field": "rides_rev",
+        "field": "saved_rev",
         "expect": "changed"
       },
       "on": [
@@ -396,7 +402,7 @@
       "confirm_q": "Delete the segment «{item}» and all its times?",
       "done_when": {
         "widget": "cycling",
-        "field": "rides_rev",
+        "field": "saved_rev",
         "expect": "changed"
       },
       "on": [
@@ -785,6 +791,7 @@
       "ride_detail",
       "rides_page",
       "segments_page",
+      "segment_track",
       "segment_detail",
       "enrich",
       "ride_gpx"
