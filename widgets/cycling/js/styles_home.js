@@ -20,9 +20,6 @@ export const HOME_CSS = `
   .hb-cycling .cy-zline:hover{background:var(--cy-hover)}
   .hb-cycling .cy-zline-v{flex:1;min-width:0;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-cycling .cy-hsec{display:flex;flex-direction:column;gap:var(--cy-2);min-width:0}
-  .hb-cycling .cy-hsec[hidden],.hb-cycling .cy-hrow[hidden],.hb-cycling .cy-note[hidden],.hb-cycling .cy-toast[hidden],
-    .hb-cycling .cy-card[hidden],.hb-cycling .cy-lt[hidden],.hb-cycling .cy-pillbar[hidden],.hb-cycling .cy-hchips[hidden],
-    .hb-cycling .cy-zline[hidden],.hb-cycling .cy-muted[hidden]{display:none}
   .hb-cycling .cy-hsec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-2);min-width:0}
   .hb-cycling .cy-lights{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:var(--cy-2)}
   .hb-cycling .cy-lt{display:flex;align-items:center;gap:var(--cy-2);padding:var(--cy-2) var(--cy-3);border-radius:var(--cy-rm);background:var(--cy-card);
@@ -33,7 +30,7 @@ export const HOME_CSS = `
   .hb-cycling .cy-wfigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cy-2)}
   .hb-cycling .cy-wfig{display:flex;flex-direction:column;min-width:0}
   .hb-cycling .cy-wfig-n{font-size:1.375rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;white-space:nowrap}
-  .hb-cycling .cy-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cy-1);height:64px;align-items:end}
+  .hb-cycling .cy-bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--cy-1);height:64px;align-items:end}
   .hb-cycling .cy-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
   .hb-cycling .cy-bar-f{display:block;width:100%;max-width:24px;border-radius:4px 4px 2px 2px;background:var(--cy-accent);min-height:2px;
     transition:height 180ms ease}

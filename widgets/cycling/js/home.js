@@ -4,10 +4,11 @@
 // «Ready to ride?» (a light with no data is hidden), this week (totals(period) of data.py), the last ride and the
 // segments he rides most. With no ride yet: one sentence and Start, nothing else.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, light, lang } from "./util.js";
+import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, light } from "./util.js";
 import { S } from "./ride.js";
 import { bikePicker, kindMark } from "./bikes.js";
 import { openSheet, patchSheet } from "./sheet.js";
+import { bars, barLabels } from "./charts.js";
 
 const H = { readyAsked: false, gps: null, dev: null, devAsked: false, d: {} };   // d: the last data the home painted
 
@@ -91,12 +92,7 @@ function mount(box, a) {
     const f = txt("div", "cy-wfig"); f.appendChild(txt("span", "cy-wfig-n")); f.appendChild(txt("span", "cy-lbl", tt(key, null, fb)));
     figs.appendChild(f); return f.firstChild;
   });
-  h.bars = txt("div", "cy-bars"); h.bars.setAttribute("aria-hidden", "true"); wk.s.appendChild(h.bars);
-  h.bar = Array.from({ length: 7 }, (_, i) => {
-    const c = txt("div", "cy-bar"); const f = txt("i", "cy-bar-f"); c.appendChild(f);
-    c.appendChild(txt("span", "cy-bar-d", new Date(2024, 0, 1 + i).toLocaleDateString(lang(), { weekday: "narrow" })));
-    h.bars.appendChild(c); return f;
-  });
+  h.bars = bars(wk.s);
   h.delta = txt("div", "cy-muted cy-wdelta"); wk.s.appendChild(h.delta);
 
   const lr = sec(box, "cy-last", tt("last_ride", null, "Last ride"));
@@ -187,12 +183,11 @@ function ready(h, d, ctx) {
 }
 
 function week(h, w) {
-  w = w || { km: 0, time_sec: 0, climb_m: 0, rides: 0, days: [], previous: {} };
+  w = w || { km: 0, time_sec: 0, climb_m: 0, rides: 0, bars: [], previous: {} };
   const t = Math.round((w.time_sec || 0) / 60), hm = Math.floor(t / 60) ? Math.floor(t / 60) + "h " + String(t % 60).padStart(2, "0") + "m" : t + "m";
   const vals = [fmtKm(w.km).replace(/\.?0+$/, "") || "0", hm, String(w.climb_m || 0), String(w.rides || 0)];
   h.wfig.forEach((n, i) => { n.textContent = vals[i]; });
-  const days = w.days || [], top = Math.max(1, ...days);
-  h.bar.forEach((f, i) => { const km = days[i] || 0; f.style.height = (km ? Math.max(6, Math.round((km / top) * 100)) : 0) + "%"; f.title = fmtKm(km) + " km"; });
+  h.bars.set(w.bars || [], barLabels("week", w.start, (w.bars || []).length), (km) => fmtKm(km) + " km");
   const p = w.previous || {}, diff = (w.km || 0) - (p.km || 0);
   h.delta.textContent = !(w.km || p.km) ? "" : tt("vs_last_week", { d: (diff >= 0 ? "+" : "−") + fmtKm(Math.abs(diff)) }, "{d} km vs last week");
   h.delta.hidden = !h.delta.textContent;

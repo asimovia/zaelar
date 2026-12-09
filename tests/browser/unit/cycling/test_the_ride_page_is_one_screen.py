@@ -54,6 +54,7 @@ def _state(page):
         parts: vis('.cy-ptab').length, strip: h.querySelector('.cy-ptabs').getAttribute('role'), charts: vis('.cy-chart').length,
         vals: vis('.cy-chart-val').map((e) => e.textContent), stats: vis('.cy-stats-4 .cy-stat').length,
         zones: [...h.querySelectorAll('.cy-zbar.is-share .cy-zseg')].map((e) => e.getBoundingClientRect().width),
+        zrows: [...h.querySelectorAll('.cy-zrow')].filter((e) => e.getBoundingClientRect().height > 0).length,
         loading: vis('.cy-muted').some((e) => e.textContent === 'Loading…'), laps: vis('.cy-split-n').map((e) => e.textContent).filter((t) => t.startsWith('Lap')),
         cursor: (() => { const c = h.querySelector('.cy-cursor'); return c && c.getAttribute('visibility') === 'visible' ? c.getAttribute('cx') + ',' + c.getAttribute('cy') : null; })(),
         reads: window.__calls.filter((c) => c[0] === 'ride_detail').length }; }""")
@@ -72,6 +73,7 @@ def test_the_ride_page_switches_its_parts_and_scrubs_without_drawing_again(cyc, 
     assert (s["screen"], s["on"], s["parts"], s["strip"], s["stats"]) == ("ride", "Figures", 4, "tablist", 8), s
     timed = [z["sec"] > 0 for z in det["zones"]]
     assert len(s["zones"]) == 5 and all(w > 0 for w, t in zip(s["zones"], timed) if t) and any(timed), s   # measured widths
+    assert s["zrows"] == sum(timed) < 5, s                               # a zone with no time has no box
     assert s["cursor"] is None and s["charts"] == 0, s
 
     page.locator("#host .cy-ptab", has_text="Charts").click()

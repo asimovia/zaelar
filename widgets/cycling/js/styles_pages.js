@@ -96,6 +96,10 @@ export const PAGES_CSS = `
   .hb-cycling .cy-nudge{padding:var(--cy-1) var(--cy-2);border-radius:var(--cy-rs);border:1px solid var(--cy-line);background:var(--cy-card);
     color:var(--cy-ink);font-size:.75rem;font-weight:700;min-height:32px;cursor:pointer}
   .hb-cycling .cy-nudge-km{font-weight:800;font-variant-numeric:tabular-nums;font-size:var(--fs-caption,.8125rem)}
+  .hb-cycling .cy-st-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cy-1)}
+  .hb-cycling .cy-st-vs{grid-column:1/-1;text-align:right}
+  .hb-cycling .cy-st-delta{font-size:.75rem}
+  .hb-cycling .cy-st-kind{padding:var(--cy-1) 0}
   .hb-cycling .cy-chart-band{fill:color-mix(in srgb,var(--hb-c-amber,#FFC53D) 28%,transparent)}
 
 

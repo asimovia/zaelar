@@ -3,7 +3,7 @@
 // value, `band(i, j)` shades the stretch between two rows (none with a null) — neither draws the line again. `scrub(host, rows, onAt)` turns a finger or a pointer sideways over `host`
 // into a row index (the host is a horizontal pan zone: the phone deck does not page on it).
 
-import { txt } from "./util.js";
+import { txt, lang, fmtSec } from "./util.js";
 
 const NS = "http://www.w3.org/2000/svg", W = 1000, H = 100;
 const el = (tag, cls) => { const e = document.createElementNS(NS, tag); if (cls) e.setAttribute("class", cls); return e; };
@@ -49,6 +49,27 @@ export function chart(host, rows, ax, { cls, label, fmt }) {
   return { at, band, empty: !vs.length };
 }
 
+// A period's bars (the home's week, every period of Stats): one column per sub-period, built as needed and patched.
+// `set(values, labels, fmt)` sizes each against the tallest; columns beyond the values hide (a month has 28 to 31 days).
+export function bars(host) {
+  const box = txt("div", "cy-bars"), cols = [];
+  box.setAttribute("aria-hidden", "true"); host.appendChild(box);
+  const set = (vals, labels, fmt) => {
+    while (cols.length < vals.length) {
+      const c = txt("div", "cy-bar"); c.appendChild(txt("i", "cy-bar-f")); c.appendChild(txt("span", "cy-bar-d"));
+      box.appendChild(c); cols.push(c);
+    }
+    const top = Math.max(1, ...vals);
+    cols.forEach((c, i) => {
+      c.hidden = i >= vals.length;
+      const v = vals[i] || 0;
+      c.firstChild.style.height = (v ? Math.max(6, Math.round((v / top) * 100)) : 0) + "%"; c.firstChild.title = fmt(v);
+      c.lastChild.textContent = labels[i] || "";
+    });
+  };
+  return { set };
+}
+
 // The row under a pointer: the nearest by distance to where it is across `host`.
 export function scrub(host, rows, xc, onAt) {
   host.setAttribute("data-hpan", "");
@@ -64,4 +85,38 @@ export function scrub(host, rows, xc, onAt) {
   host.onpointerdown = (e) => { on = true; try { host.setPointerCapture(e.pointerId); } catch (_) {} pick(e); };
   host.onpointermove = (e) => { if (on) pick(e); };
   host.onpointerup = host.onpointercancel = () => { on = false; };
+}
+
+// The words under a period's bars, in his language: a week's days, a month's dates (every fifth), a year's months,
+// every year from `start` (the period's first day, "YYYY-MM-DD", the week starting where `totals` starts it).
+export function barLabels(period, start, n) {
+  const d0 = start ? new Date(start + "T12:00:00") : new Date(), at = (o) => new Date(d0.getTime() + o * 864e5);
+  return Array.from({ length: n }, (_, i) => period === "week" ? at(i).toLocaleDateString(lang(), { weekday: "narrow" })
+    : period === "month" ? (i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : "")
+      : period === "year" ? new Date(d0.getFullYear(), i, 1).toLocaleDateString(lang(), { month: "narrow" })
+        : String(d0.getFullYear() + i));
+}
+
+// Time in each heart-rate zone (a ride's page, a period of Stats): the live screen's zone bar, one atom — each zone a
+// segment placed by its left and width, here its share of the time — and a row per zone, built once, patched by `set`.
+export function zoneShare(host) {
+  const bar = txt("div", "cy-zbar is-share"), Z = ["z1", "z2", "z3", "z4", "z5"];
+  host.appendChild(bar);
+  const parts = Z.map((k) => {
+    const seg = txt("i", "cy-zseg cy-" + k), row = txt("div", "cy-zrow"), range = txt("span", "cy-muted"), v = txt("span");
+    seg.title = k.toUpperCase(); bar.appendChild(seg);
+    row.appendChild(txt("span", "cy-zkey cy-" + k, k.toUpperCase())); row.appendChild(range); row.appendChild(v); host.appendChild(row);
+    return { k, seg, row, range, v };
+  });
+  const set = (zones) => {
+    const total = zones.reduce((s, x) => s + x.sec, 0) || 1;
+    let left = 0;
+    for (const p of parts) {
+      const x = zones.find((z) => z.zone === p.k), w = x ? (100 * x.sec) / total : 0;
+      p.seg.style.left = left + "%"; p.seg.style.width = w + "%"; left += w;
+      p.row.hidden = !(x && x.sec > 0);                       // a zone with no time has no row
+      if (x) { p.range.textContent = x.min + "–" + x.max; p.v.textContent = fmtSec(x.sec) + " · " + Math.round(w) + "%"; }
+    }
+  };
+  return { set };
 }

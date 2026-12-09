@@ -30,5 +30,4 @@ export const RIDES_CSS = `
   .hb-cycling .cy-rename input{width:100%;box-sizing:border-box;height:48px}
   .hb-cycling .cy-rename .cy-btn2{width:auto;height:48px}
   .hb-cycling .cy-rmore{width:100%;height:48px;margin-top:var(--cy-3)}
-  .hb-cycling .cy-rrow [hidden],.hb-cycling .cy-rmore[hidden],.hb-cycling .cy-screen>.cy-card[hidden]{display:none}
 `;

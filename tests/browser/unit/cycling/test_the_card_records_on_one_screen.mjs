@@ -63,7 +63,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick();
   assert.equal(s.calls.filter((c) => c[0] === "claim").length, 0, "a desktop never claims what it did not start");
   assert.equal(s.started, 0);
-  assert.deepEqual(s.states.at(-1), { phase: "running", recorder: "none", screen: "recording", shown: "" });
+  assert.deepEqual(s.states.at(-1), { phase: "running", recorder: "none", screen: "recording", shown: "", part: "" });
 }
 
 // The phone app: the voice-started ride is claimed and read; saving it stops the sensors and opens the history.
@@ -116,7 +116,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick(); await tick();
   assert.deepEqual(s.calls.find((c) => c[0] === "ride_detail")[1], { ride: "3" });
   assert.ok(find(el, (n) => n.tag === "h3" && n.textContent === "Coast"), "the ride's page is painted");
-  assert.deepEqual(s.states.at(-1), { phase: "idle", recorder: "none", screen: "ride", shown: "Coast" });
+  assert.deepEqual(s.states.at(-1), { phase: "idle", recorder: "none", screen: "ride", shown: "Coast", part: "" });
 }
 
 // The ghost's arithmetic: halfway through a 600 m segment after 60 s, a 100-s PR is 10 s ahead, a 140-s ride 10 s behind.
