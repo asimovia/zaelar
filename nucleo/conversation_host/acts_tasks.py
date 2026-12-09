@@ -71,6 +71,10 @@ def _start(args: dict) -> ToolResult:
     from nucleo.conversation_host import acts_life
     if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
+    if (amends := str(args.get("amends") or "").strip()):   # his words are THAT open row's order, by its doors, as a
+        row = numbered(amends)                                # change; a parked start's takes this call's verdicts
+        __import__("nucleo.dispatch.confirm", fromlist=["x"]).restate(str(row["id"]) if row else amends.lstrip("#"), errand_context(args))
+        return _say_one(amends, {"text": request, "reads": "changes"})   # nothing new opens (INI-090 S2)
     if (direct := direct_instead(args) or acts_life.name_it(args)) is not None:     # …or widget work on a tie of his
         return direct
     from nucleo.dispatch import confirm

@@ -82,7 +82,7 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None, ch
     (a spent id the row still lists), `expired` (past the deadline of the row's wait: what the question held never
     runs late — the pulse closes the row and says so) or, for this `text`, `undecided`: a question that holds an act
     (inline consent, or a worker's with a retained act) takes one of its two declared answers (`decision`) and nothing
-    else — save, on a worker's, words the manager's verdict says change its act (`changes`): its worker reads them."""
+    else — save words the manager's verdict says change its act (`changes`): a worker's reads them, a START takes them."""
     e = _entry(corr_id)
     if e is None:
         return CLOSED
@@ -93,7 +93,8 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None, ch
         row = ledger.store().task_get(str(e.get("uid") or "")) or {}
         if row.get("waiting_for") == ledger.USER_ANSWER and row.get("deadline") and time.time() > float(row["deadline"]):
             return EXPIRED
-        holds = (e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT) or (
+        holds = (e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT   # a start's act IS its order: a change is
+                 and not (changes and (e.get("retained") or {}).get("kind") == "start")) or (   # its new one
             (e.get("retained") or {}).get("action") and not changes) or e.get("decides")
         if text is not None and holds and decision(str(e.get("question") or ""), text, choice, e.get("options"),
                                                    corr_id) is None:

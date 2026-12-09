@@ -250,11 +250,11 @@ def ran(key: str, asked: dict, verdict: str = "") -> dict:
         return {"asked": str(art.get("question") or ""), "ask_id": str(art["ask_id"]), "says": "door",
                 "answers": list(art.get("options") or [])}      # its count changed: the same row asks again (P5)
     decided = verdict or str(art.get("decision") or "")
-    if decided not in ("yes", "no"):
+    if decided not in ("yes", "no") and decided != "changed":
         return {"asked": str(asked.get("question") or ""), "ask_id": str(asked.get("ask_id") or ""), "says": "door",
                 "answers": list(asked.get("options") or [])}
-    if decided == "no":
-        return {"answered": "no", "done": "cancelled"}
+    if decided == "no" or decided == "changed":  # his no, or his words as a parked start's new order (started)
+        return {"answered": decided, "done": "cancelled" if decided == "no" else "started"}
     res = art.get("result")
     if res is None and art.get("state") == waits.APPROVED and waits.said_under_way(str(asked.get("ask_id") or ""),
                                                                                    _owed(key, asked)):
