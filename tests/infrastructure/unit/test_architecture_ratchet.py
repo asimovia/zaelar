@@ -2706,3 +2706,4 @@ _raise("nucleo/conversation_host", 12)   # INI-080: `reply.opener` offered first
 _raise("conversation", 11)   # INI-080, measured: a reply that can no longer be said tells the host at once (`hold.unsaid`, `Record.discard`)
 _raise("nucleo/conversation_host", 4)   # INI-080, measured: the record adapter frees the opener a discarded reply carried (`presentation.discard`)
 _raise("voice", 168)   # 2026-12-08 the ready word (INI-080): ONE readiness signal raised by what raised it (logged), one pool word of the language at that instant (`speech/ready_word.py`), the TTS handshake as a bounded check
+_raise("widgets", 82)   # 2026-12-09 V2-961 P1b, measured (R1: `bikes.compared`, a segment's PR and last time under the kind rule): what a cycling period adds up to is ONE function (`widgets/cycling/totals.py`, read by the home and the stats to come), each segment's latest time, the age the zones came from said once by the engine

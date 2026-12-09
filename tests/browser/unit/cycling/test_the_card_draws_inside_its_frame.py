@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import mimetypes
 import os
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -26,11 +27,16 @@ W, H = 393, 852
 _ENGINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 
+def _iso(days_ago: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
 def filled_view(cyc) -> dict:
-    """Eight made-up rides and three segments, written in the store's own format and read back by `view_data()`."""
+    """Eight made-up rides (the last ones this week) and three segments, written in the store's own format and read
+    back by `view_data()`."""
     db = cyc._load()
     db["sessions"] = [{"id": i, "status": "done", "name": f"Morning loop {i}", "locality": "Riverside",
-                       "started_at": f"2026-11-{10 + i:02d}T08:00:00.000Z", "ended_at": f"2026-11-{10 + i:02d}T09:10:00.000Z",
+                       "started_at": _iso((8 - i) * 1.5 + 0.1), "ended_at": _iso((8 - i) * 1.5 + 0.05),
                        "duration_sec": 4200, "distance_km": 30.5 + i, "avg_speed_kmh": 26.1, "max_speed_kmh": 48.2,
                        "avg_hr": 131, "max_hr": 164, "elevation_gain_m": 320, "weather_temp_c": 14,
                        "start_lat": None, "start_lng": None, "bike_id": None} for i in range(1, 9)]
@@ -52,16 +58,20 @@ _MOUNT = """async (data) => {
 }"""
 
 _MEASURE = """() => {
-  const card = document.querySelector('.zm-scroll').getBoundingClientRect();
+  const card = document.querySelector('.zm-scroll, #card').getBoundingClientRect();
   const root = document.getElementById('host');
   const body = root.querySelector('[data-hb-scroller]');
-  const out = (e) => { const r = e.getBoundingClientRect();
-    return !!(r.width || r.height) && (r.right > card.right + 1 || r.left < card.left - 1); };
-  const rows = [...root.querySelectorAll('.cy-hrow, .cy-segcard')];
-  let last = body || root; while (last.lastElementChild) last = last.lastElementChild;
-  return { rows: rows.length, rowsOut: rows.filter(out).length, lastOut: out(last), lastCls: String(last.className),
-    hasBody: !!body, bodyScrolls: !!body && body.scrollHeight > body.clientHeight,
-    cardScrolls: document.querySelector('.zm-scroll').scrollHeight > document.querySelector('.zm-scroll').clientHeight + 1,
+  const seen = (e) => { const r = e.getBoundingClientRect(); return !!(r.width || r.height); };
+  const out = (e) => { const r = e.getBoundingClientRect(); return seen(e) && (r.right > card.right + 1 || r.left < card.left - 1); };
+  const box = root.querySelector('.cy-screen');
+  const count = (sel) => [...box.querySelectorAll(sel)].filter(seen).length;
+  const h = (sel) => Math.round(box.querySelector(sel).getBoundingClientRect().height);
+  return { out: [...box.querySelectorAll('*')].filter(out).map((e) => e.className), start: count('.cy-start'), startH: h('.cy-start'),
+    chips: count('.cy-chip'), chipRows: new Set([...box.querySelectorAll('.cy-chip')].map((c) => Math.round(c.getBoundingClientRect().top))).size,
+    chipH: h('.cy-chip'), zone: count('.cy-zline'), week: count('.cy-week'), bars: count('.cy-bar'), last: count('.cy-last .cy-hrow'),
+    segs: count('.cy-hseg'), empty: count('.cy-empty'), shown: [...box.children].filter(seen).length,
+    zoneText: box.querySelector('.cy-zline-v').textContent, weekKm: box.querySelector('.cy-wfig-n').textContent,
+    hasBody: !!body, cardScrolls: (() => { const c = document.querySelector('.zm-scroll, #card'); return c.scrollHeight > c.clientHeight + 1; })(),
     rootControls: [...root.children].filter((c) => c.matches('button, a[href], input, select')).length };
 }"""
 
@@ -92,17 +102,82 @@ def phone_page():
         b.close()
 
 
-def test_the_filled_home_shows_its_rides_segments_and_strap_inside_the_phone_card(cyc, phone_page):
+def test_the_filled_home_shows_its_parts_inside_the_phone_card(cyc, phone_page):
     view = filled_view(cyc)
-    assert len(view["rides"]) == 8 and len(view["segments"]) == 3
+    assert len(view["rides"]) == 8 and len(view["segments"]) == 3 and view["week"]["rides"] >= 1
     phone_page.evaluate(_MOUNT, view)
     phone_page.wait_for_timeout(150)
     m = phone_page.evaluate(_MEASURE)
     assert not phone_page._errors, phone_page._errors
-    assert m["rows"] == 6 + 3, m                       # six rides on the home, every segment
-    assert m["rowsOut"] == 0 and not m["lastOut"], m    # nothing went to a clipped second column
-    assert m["rootControls"] == 0, m                    # the root holds no control of its own
-    assert m["hasBody"] and m["bodyScrolls"] and not m["cardScrolls"], m   # the declared scroller is the one that scrolls
+    assert (m["start"], m["chips"], m["chipRows"], m["zone"], m["week"], m["bars"], m["last"], m["segs"], m["empty"]) == \
+        (1, 3, 1, 1, 1, 7, 1, 3, 0), m
+    assert m["startH"] >= 64 and m["chipH"] >= 48, m     # Start 64 px, every chip a touch target
+    assert m["zoneText"].endswith("bpm") and "·" in m["zoneText"], m   # the zone is ONE line
+    assert m["weekKm"] not in ("", "0"), m              # this week reads totals(period)
+    assert m["out"] == [], m                            # nothing wider than the card
+    assert m["rootControls"] == 0 and m["hasBody"] and not m["cardScrolls"], m
+
+
+def test_with_no_ride_the_home_is_one_sentence_start_and_its_chips(cyc, phone_page):
+    phone_page.evaluate(_MOUNT, cyc.view_data())          # the chips are Start's status (the only door to the strap)
+    phone_page.wait_for_timeout(100)
+    m = phone_page.evaluate(_MEASURE)
+    assert (m["empty"], m["start"], m["chips"], m["zone"], m["week"], m["last"], m["segs"]) == (1, 1, 3, 0, 0, 0, 0), m
+    assert m["shown"] == 3, m
+    assert not phone_page._errors, phone_page._errors
+
+
+# ── A push patches the home: the same nodes, new values (V2-961 §6) ─────────────────────────────────────────────────
+
+def test_a_push_patches_the_same_nodes_of_the_home(cyc, phone_page):
+    view = filled_view(cyc)
+    page = phone_page
+    page.evaluate(_HARNESS, view)
+    page.wait_for_timeout(100)
+    page.evaluate("""() => { window.__nodes = [...document.querySelectorAll('#host .cy-screen *')];
+      window.__nodes.forEach((n, i) => { n.__mark = i; }); }""")
+    pushed = {**view, "rides": [{**view["rides"][0], "name": "Evening sprint"}] + view["rides"][1:],
+              "segments": [{**view["segments"][0], "attempts": 99, "name": "The long drag"}] + view["segments"][1:],
+              "week": {**view["week"], "km": 123.4}}
+    page.evaluate("(d) => window.__data(d)", pushed)
+    page.wait_for_timeout(60)
+    got = page.evaluate("""() => { const now = [...document.querySelectorAll('#host .cy-screen *')];
+      return { same: now.length === window.__nodes.length && now.every((n, i) => n === window.__nodes[i]),
+        last: document.querySelector('#host .cy-last .cy-hrow strong').textContent,
+        seg: document.querySelector('#host .cy-hseg .cy-hseg-n').textContent,
+        km: document.querySelector('#host .cy-wfig-n').textContent }; }""")
+    assert got["same"], got                             # no node rebuilt
+    assert got["last"].startswith("Evening sprint") and got["seg"] == "The long drag" and got["km"] == "123.4", got
+    # disarm: a screen that rebuilds on update does not keep its nodes (the guard can see the difference)
+    page.evaluate("() => window.__show({view: 'history'})")
+    page.evaluate("() => { window.__nodes = [...document.querySelectorAll('#host .cy-screen *')]; }")
+    page.evaluate("(d) => window.__data({...d, ui: {view: 'history', n: 1e9}})", pushed)
+    assert not page.evaluate("""() => [...document.querySelectorAll('#host .cy-screen *')].every((n, i) => n === window.__nodes[i])""")
+    assert not page._errors, page._errors
+
+
+# ── The age: ONE number wherever the card shows it (the zone's line and its field) ─────────────────────────────────
+
+def test_the_zone_sheet_shows_the_age_the_zones_were_worked_out_from(cyc, phone_page):
+    view = filled_view(cyc)
+    assert view["zone"]["age"] is None and view["zone"]["defaults"]["age"] == 30     # unset: the engine's default
+    page = phone_page
+    page.evaluate(_HARNESS, view)
+    _tap(page, ".cy-zline")
+    page.wait_for_timeout(300)                          # past the slide-up
+    got = page.evaluate("""() => { const s = document.querySelector('#host .cy-sheet');
+      const card = document.querySelector('.zm-scroll').getBoundingClientRect(), r = s.getBoundingClientRect();
+      return { sub: s.querySelector('.cy-muted').textContent, age: s.querySelectorAll('input')[2].value,
+        inside: r.left >= card.left - 1 && r.right <= card.right + 1 && r.bottom <= card.bottom + 1 }; }""")
+    assert got["sub"].startswith("Age 30") and got["age"] == "30" and got["inside"], got
+    _tap(page, ".cy-pill", "Z3")
+    assert "set_zone" in page.evaluate("() => window.__calls")
+    _tap(page, ".cy-sheet-head .cy-link")
+    assert page.evaluate("() => !document.querySelector('#host .cy-sheet')")
+    _tap(page, ".cy-chip-bike")                         # a tap outside the panel closes it too
+    page.wait_for_timeout(250)
+    page.mouse.click(196, 40)
+    assert page.evaluate("() => !document.querySelector('#host .cy-sheet')")
 
 
 # ── Every screen is reached by `show` and by taps; back is a stack; a recorded ride still goes start → save ─────────
@@ -173,17 +248,21 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     assert _seen(page)["screen"] == "history"
     _tap(page, ".cy-tab", "Ride")
     assert _seen(page)["screen"] == "menu"
-    _tap(page, ".cy-segcard")
+    _tap(page, ".cy-hseg")
     assert _seen(page)["screen"] == "segment"
     _tap(page, ".cy-topbar .cy-link")
     assert _seen(page)["screen"] == "menu"
-    _tap(page, ".cy-col-head .cy-link", "Create")
+    _tap(page, ".cy-hsegs .cy-hsec-head .cy-link")      # «All segments →»
+    assert _seen(page)["screen"] == "segments"
+    _tap(page, ".cy-segrow")
+    assert _seen(page)["screen"] == "segment"
+    _tap(page, ".cy-topbar .cy-link")
     assert _seen(page)["screen"] == "segments"
     _tap(page, ".cy-tab-gear")
     assert (_seen(page)["screen"], _seen(page)["tab"]) == ("bikes", "Bikes")
     # leaving a thing that no longer exists REPLACES its address: delete the ride on its page, Back is the home
     _tap(page, ".cy-tab", "Ride")
-    _tap(page, ".cy-hrow .cy-rowbtn")
+    _tap(page, ".cy-last .cy-hrow")
     assert _seen(page)["screen"] == "ride"
     _tap(page, ".cy-topbar .cy-danger")
     _tap(page, ".cy-topbar .cy-danger")                  # «Sure?», then it goes
@@ -219,6 +298,17 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
     page.evaluate("(d) => window.__data(d)", running)
     s = _seen(page)
     assert (s["screen"], s["strip"], s["rootControls"]) == ("recording", False, 0), s
+    # he may leave the live ride without stopping it: the strip comes back with the pill that returns to it
+    _tap(page, ".cy-topbar .cy-link")
+    pill = page.evaluate("""() => { const p = document.querySelector('#host .cy-pillbar');
+      return { shown: !p.hidden && p.getBoundingClientRect().height >= 48, text: p.textContent }; }""")
+    s = _seen(page)
+    assert (s["screen"], s["strip"]) == ("menu", True) and pill == {"shown": True, "text": "Recording · Return to ride"}, (s, pill)
+    page.evaluate("(d) => window.__data(d)", running)    # a push while away keeps him where he is
+    assert _seen(page)["screen"] == "menu"
+    assert "stop" not in page.evaluate("() => window.__calls")
+    _tap(page, ".cy-recpill")
+    assert _seen(page)["screen"] == "recording"
     fits = """(sel) => { const card = document.querySelector('.zm-scroll').getBoundingClientRect();
       const box = document.querySelector('#host .cy-screen');
       const wide = [...box.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect();
@@ -226,7 +316,12 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
       const r = document.querySelector('#host ' + sel).getBoundingClientRect();
       return { wide, inside: r.top >= card.top - 1 && r.bottom <= card.bottom + 1 }; }"""
     assert page.evaluate(fits, ".cy-end") == {"wide": 0, "inside": True}
+    assert page.evaluate("() => [...document.querySelectorAll('#host .cy-xl')].every((b) => b.getBoundingClientRect().height >= 64)")
+    covers = """() => { const b = document.querySelector('#host .cy-body').getBoundingClientRect();
+      const o = document.querySelector('#host .cy-overlay'); if (!o) return 'none'; const r = o.getBoundingClientRect();
+      return !document.querySelector('#host .cy-screen .cy-topbar') && Math.abs(r.top - b.top) <= 1 && r.bottom >= b.bottom - 1; }"""
     _tap(page, ".cy-end")
+    assert page.evaluate(covers) is True                # the end question is the only thing drawn (no back row)
     assert page.evaluate(fits, ".cy-end-save") == {"wide": 0, "inside": True}
     _tap(page, ".cy-end-save")
     page.wait_for_timeout(60)
@@ -234,6 +329,7 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
     page.evaluate("() => window.__show({view: 'history'})")   # the store says the ride is over: the card follows
     s = _seen(page)
     assert (s["screen"], s["strip"]) == ("history", True), s
+    assert page.evaluate("() => document.querySelector('#host .cy-pillbar').hidden")   # the ride is over: no pill
     assert not page._errors, page._errors
 
 
@@ -260,6 +356,9 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 
             page.route("**/*", route)
             page.goto("http://widgets.test/page", wait_until="load")
+            page.evaluate(_MOUNT, view)                    # the home first: nothing wider than the card
+            home = page.evaluate(_MEASURE)
+            assert home["out"] == [] and home["chipRows"] == 1 and home["segs"] == 3, (w, home)
             page.evaluate(_MOUNT, {**view, "ui": {"view": "history", "n": 1}})
             got[w] = page.evaluate("""() => { const tabs = [...document.querySelectorAll('#host .cy-tab')]
               .map((t) => t.getBoundingClientRect()); const body = document.querySelector('#host .cy-body').getBoundingClientRect();
@@ -278,18 +377,15 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 # ── The legacy screens only go down (V2-961 B10) ───────────────────────────────────────────────────────────────────
 # A screen not yet written mount-once runs through ONE adapter (`legacy` in js/kit.js: its update clears and paints).
 # Each phase that rewrites a screen on the kit lowers this number in the same PR; it is zero at the last phase.
-LEGACY_SCREENS_MAX = 9
+LEGACY_SCREENS_MAX = 8
 
 
-def test_the_legacy_screens_only_go_down():
-    import re
-    src = open(os.path.join(_ENGINE, "widgets", "cycling", "widget.js"), encoding="utf-8").read()
-    block = src[src.index("const SCREENS = {"):]
-    block = block[:block.index("\n};")]
-    rows = re.findall(r"^  (\w+): (\w+)\(", block, re.M)
-    assert rows and {name for name, _ in rows} >= {"menu", "history", "ride", "editor", "segments", "segment", "bikes",
-                                                   "recording"}
-    legacy = [name for name, how in rows if how in ("legacy", "page", "detailed")]
-    assert len(legacy) <= LEGACY_SCREENS_MAX, f"a screen went back to the legacy adapter: {legacy}"
-    # disarm: the reader sees a legacy row
-    assert re.findall(r"^  (\w+): (\w+)\(", "  x: page((a) => a),", re.M) == [("x", "page")]
+def test_the_legacy_screens_only_go_down(phone_page):
+    got = phone_page.evaluate("""async () => { const m = await import('/widgets/cycling/widget.js');
+      const k = await import('/widgets/cycling/js/kit.js');
+      return { legacy: Object.entries(m.SCREENS).filter(([, s]) => s.legacy).map(([n]) => n), all: Object.keys(m.SCREENS),
+        adapter: k.legacy(() => {}).legacy === true }; }""")
+    assert set(got["all"]) >= {"menu", "history", "ride", "editor", "segments", "segment", "bikes", "recording"}, got
+    assert got["adapter"], got                          # disarm: the adapter marks what it wraps, so the count sees it
+    assert "menu" not in got["legacy"], got             # the home is mount-once
+    assert len(got["legacy"]) <= LEGACY_SCREENS_MAX, f"a screen went back to the legacy adapter: {got['legacy']}"

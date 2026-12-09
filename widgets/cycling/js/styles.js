@@ -2,11 +2,12 @@
 // screen: enormous figures while riding, cards and lists elsewhere); every colour is a theme token read through the
 // `--cy-*` aliases below (each with its dark fallback), and the widths are container queries on the card itself —
 // the phone is the base, a wider card gets the source's two-column faces. `cy-` prefixes everything of its own.
-// This file: the aliases, the shared atoms, the menu and the history. The ride is in styles_ride.js, the pages
-// (a ride, segments, the editor, the ranking, bikes, maps) in styles_pages.js.
+// This file: the aliases, the frame, the shared atoms and the history. The home and its sheets are in styles_home.js,
+// the ride in styles_ride.js, the pages (a ride, segments, the editor, the ranking, bikes, maps) in styles_pages.js.
 
 import { RIDE_CSS } from "./styles_ride.js";
 import { PAGES_CSS } from "./styles_pages.js";
+import { HOME_CSS } from "./styles_home.js";
 
 const BASE_CSS = `
   .hb-cycling{--cy-ink:var(--hb-ink,#F2F4F7);--cy-muted:var(--hb-muted,#A7B0BE);--cy-bg:var(--hb-bg,#1F242B);--cy-card:var(--hb-bg-soft,#272D35);
@@ -72,73 +73,25 @@ const BASE_CSS = `
   .hb-cycling .cy-pr-badge{font-size:.75rem;font-weight:700;color:var(--cy-gold);white-space:nowrap}
   .hb-cycling .cy-fig{font-variant-numeric:tabular-nums}
 
-  .hb-cycling .cy-zone{padding:var(--cy-3) var(--cy-4)}
-  .hb-cycling .cy-zone-head{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-3);flex-wrap:wrap}
-  .hb-cycling .cy-zone-head .cy-h3{margin:0}
-  .hb-cycling .cy-zone-vals{display:flex;gap:var(--cy-2)}
-  .hb-cycling .cy-zone-val{display:flex;flex-direction:column;gap:var(--cy-1)}
   .hb-cycling .cy-lbl{font-size:.75rem;color:var(--cy-muted);text-transform:uppercase;letter-spacing:1.2px;font-weight:700}
-  .hb-cycling .cy-zone-val input{width:64px;padding:var(--cy-1) var(--cy-2);text-align:center;font-weight:800;font-variant-numeric:tabular-nums;
-    border-radius:var(--cy-rs);border:1px solid var(--cy-line);background:var(--cy-card2);color:var(--cy-ink);font-size:1rem}
-  .hb-cycling .cy-presets{display:flex;gap:var(--cy-2);margin-top:var(--cy-3);flex-wrap:wrap}
-  .hb-cycling .cy-pill{width:auto;background:var(--cy-card2);color:var(--cy-muted);border:1px solid var(--cy-line);font-size:var(--fs-caption,.8125rem);
-    font-weight:500;padding:var(--cy-2) var(--cy-3);border-radius:999px;letter-spacing:.2px;cursor:pointer}
-  .hb-cycling .cy-pill:hover{background:var(--cy-hover)}
-  .hb-cycling .cy-pill.is-on{background:color-mix(in srgb,var(--cy-accent) 18%,transparent);border-color:color-mix(in srgb,var(--cy-accent) 55%,transparent);
-    color:var(--cy-ink);font-weight:700}
   .hb-cycling .cy-bikerow{display:flex;align-items:center;gap:var(--cy-2);flex-wrap:nowrap}
   .hb-cycling .cy-bikesel{flex:1 1 0;min-width:0;margin:0}
   .hb-cycling .cy-card > .cy-bikerow,.hb-cycling .cy-card > .cy-note,.hb-cycling .cy-card > .cy-lbl{margin-top:var(--cy-3)}
-  .hb-cycling .cy-ready{padding:var(--cy-3) var(--cy-4)}
-  .hb-cycling .cy-ready-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--cy-2)}
-  .hb-cycling .cy-ready-head strong{font-size:.875rem;letter-spacing:.2px}
-  .hb-cycling .cy-ready-head .cy-link{font-size:.875rem;padding:var(--cy-1) var(--cy-2)}
-  .hb-cycling .cy-ready-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--cy-2)}
-  .hb-cycling .cy-rd{display:flex;align-items:center;gap:var(--cy-2);padding:var(--cy-2);border-radius:var(--cy-rm);background:var(--cy-card2);
-    border:1px solid var(--cy-line);min-width:0}
-  .hb-cycling .cy-rd-green{border-color:color-mix(in srgb,var(--cy-ok) 40%,transparent)}
-  .hb-cycling .cy-rd-yellow{border-color:color-mix(in srgb,var(--cy-warn) 40%,transparent)}
-  .hb-cycling .cy-rd-red{border-color:color-mix(in srgb,var(--cy-risk) 50%,transparent)}
-  .hb-cycling .cy-rd-info{min-width:0;flex:1}
-  .hb-cycling .cy-rd-title{font-size:.75rem;color:var(--cy-muted);text-transform:uppercase;letter-spacing:.4px}
-  .hb-cycling .cy-rd-lbl{font-size:var(--fs-caption,.8125rem);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-cycling .cy-light{font-size:.75rem;line-height:1;flex:none}
   .hb-cycling .cy-light-green{color:var(--cy-ok)} .hb-cycling .cy-light-yellow{color:var(--cy-warn)}
   .hb-cycling .cy-light-red{color:var(--cy-risk)} .hb-cycling .cy-light-gray{color:var(--cy-muted)}
-  .hb-cycling .cy-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--cy-2) var(--cy-5)}
   .hb-cycling .cy-col{min-width:0}
-  .hb-cycling .cy-col-head{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-2)}
   .hb-cycling .cy-hrow{display:flex;align-items:center;gap:var(--cy-2);padding:var(--cy-3) var(--cy-4);margin-bottom:var(--cy-2)}
   .hb-cycling .cy-rowbtn{flex:1;min-width:0;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;
     border-radius:var(--cy-rs);display:block}
   .hb-cycling .cy-row-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--cy-2)}
   .hb-cycling .cy-row-sub{font-size:var(--fs-caption,.8125rem);color:var(--cy-muted);margin-top:var(--cy-1)}
-  .hb-cycling .cy-segcard{display:block;width:100%;text-align:left;background:var(--cy-card);border:1px solid var(--cy-line);border-radius:var(--cy-r);
-    padding:var(--cy-3) var(--cy-4);margin-bottom:var(--cy-2);cursor:pointer;color:inherit;font:inherit;transition:border-color var(--cy-t),transform var(--cy-t)}
-  .hb-cycling .cy-segcard:hover{border-color:var(--cy-line3)} .hb-cycling .cy-segcard:active{transform:scale(.99)}
-  .hb-cycling .cy-segcard-t{font-weight:800;font-size:1.0625rem;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:var(--cy-2)}
-  .hb-cycling .cy-segcard-v{display:flex;gap:var(--cy-4);flex-wrap:wrap}
-  .hb-cycling .cy-scv{display:flex;align-items:baseline;gap:var(--cy-1)}
-  .hb-cycling .cy-scv-n{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px}
-  .hb-cycling .cy-scv-u{font-size:.75rem;color:var(--cy-muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
-  .hb-cycling .cy-strap{display:flex;align-items:center;gap:var(--cy-3);width:100%;padding:var(--cy-3) var(--cy-4);border-radius:var(--cy-r);cursor:pointer;
-    text-align:left;color:inherit;font:inherit;background:var(--cy-card);border:1px solid var(--cy-line)}
-  .hb-cycling .cy-strap.is-on{background:color-mix(in srgb,var(--cy-ok) 12%,transparent);border-color:color-mix(in srgb,var(--cy-ok) 40%,transparent)}
-  .hb-cycling .cy-strap:disabled{cursor:default}
-  .hb-cycling .cy-strap-dot{width:12px;height:12px;border-radius:50%;background:var(--cy-muted);opacity:.6;flex:none}
-  .hb-cycling .cy-strap.is-on .cy-strap-dot{background:var(--cy-ok);opacity:1;animation:cy-strap 1.4s ease-in-out infinite}
-  .hb-cycling .cy-strap-txt{flex:1;min-width:0;display:flex;flex-direction:column}
-  .hb-cycling .cy-strap:not(.is-on) strong{color:var(--cy-muted)}
-  @keyframes cy-strap{50%{transform:scale(1.15)}}
   .hb-cycling .cy-hist{display:grid;grid-template-columns:50px minmax(0,1fr) auto auto;gap:var(--cy-2);align-items:center;background:var(--cy-card);
     border:1px solid var(--cy-line2);border-radius:var(--cy-r);padding:var(--cy-3) var(--cy-4)}
   .hb-cycling .cy-hist-time{font-variant-numeric:tabular-nums;color:var(--cy-muted);font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .cy-hist-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.875rem}
   .hb-cycling .cy-hist-on{color:var(--cy-ok);font-weight:700;font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .is-armed{color:var(--cy-risk)}
-  @container hbcyc (width >= 720px){
-    .hb-cycling .cy-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  }
   @container hbcyc (width >= 1024px){
     .hb-cycling .cy-frame{flex-direction:row;align-items:stretch}
     .hb-cycling .cy-nav{flex-direction:column;width:168px;align-self:flex-start}
@@ -151,6 +104,6 @@ const BASE_CSS = `
 
 export function injectStyles() {
   if (document.getElementById("hb-cycling-css")) return;
-  const s = document.createElement("style"); s.id = "hb-cycling-css"; s.textContent = BASE_CSS + RIDE_CSS + PAGES_CSS;
+  const s = document.createElement("style"); s.id = "hb-cycling-css"; s.textContent = BASE_CSS + HOME_CSS + RIDE_CSS + PAGES_CSS;
   document.head.appendChild(s);
 }

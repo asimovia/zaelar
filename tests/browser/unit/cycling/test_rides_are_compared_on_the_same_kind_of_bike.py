@@ -156,3 +156,29 @@ def test_a_ghost_that_fails_never_drops_a_sample(cyc, clock, monkeypatch, caplog
     assert v["status"] == "running" and v["current"]["distance_km"] > 0.15, v
     assert len(tracks.load(v["current"]["id"])) >= 5
     assert v["current"]["ghost"]["attempts"] == []
+
+
+def test_the_homes_segment_row_is_judged_as_its_page_judges_it(cyc):
+    """V2-961 P1b (R1): the home's PR and latest time of a segment follow the same rule as its page — with the switch
+    on, a pedal ride after an electric PR is compared with the PEDAL PR, never the electric one; off, every attempt."""
+    pedal, ebike = _seed(cyc)
+    db = cyc._load()                                       # a newer pedal pass at 390 s after the electric 300 s PR
+    db["sessions"].append({"id": 4, "status": "done", "started_at": "2026-11-09T08:00:00.000Z", "bike_id": pedal["id"]})
+    db["attempts"].append({"id": 4, "segment_id": 7, "session_id": 4, "time_sec": 390, "is_pr": 0,
+                           "started_at": "2026-11-09T08:10:00.000Z", "ended_at": "2026-11-09T08:16:30.000Z"})
+    cyc._save(db)
+
+    def page_row():                                        # what the segment's page shows (js/segments.js sameKind)
+        v = cyc.view_data()
+        det = cyc.apply_action("segment_detail", {"segment": "7"})
+        kind = v["bike"]["kind"] if v.get("same_kind") and v.get("bike") else None
+        rows = [a for a in det["attempts"] if not kind or a.get("kind") == kind]
+        latest = max(rows, key=lambda a: a["started_at"]) if rows else None
+        return v["segments"][0]["compared"], {"pr_time_sec": min(a["time_sec"] for a in rows) if rows else None,
+                                              "last_time_sec": latest["time_sec"] if latest else None}
+
+    home, page = page_row()
+    assert home == page == {"pr_time_sec": 390, "last_time_sec": 390}      # pedal: its own PR, no electric «+1:30»
+    cyc.apply_action("set_compare", {"same_kind": False})
+    home, page = page_row()
+    assert home == page == {"pr_time_sec": 300, "last_time_sec": 390}      # switched off: every attempt counts
