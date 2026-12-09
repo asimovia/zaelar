@@ -134,7 +134,7 @@
       "on": [
         "recording"
       ],
-      "desc": "Close the lap running now and start the next one (a mark in time; each lap's time and distance are worked out when the ride is saved).",
+      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts. A mark in time; each lap's time and distance are worked out when the ride is saved. It never opens a screen.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
