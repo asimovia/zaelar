@@ -279,6 +279,46 @@
         "ride"
       ]
     },
+    "trim_ride": {
+      "direct": true,
+      "desc": "Keep only a stretch of a saved ride and cut the rest: from_s and to_s in seconds of riding (its duration_sec, pauses out), a negative value counting back from its end; either may be left out (its start, its end). Cut the first two minutes: from_s 120; the last three: to_s -180; keep only minutes 3 to 13: from_s 180, to_s 780. Its distance, times, laps and segment times are worked out again; the ride as it was saved can be put back (restore_ride).",
+      "payload": {
+        "ride": "last",
+        "from_s": 120,
+        "to_s": -180
+      },
+      "ref": "ride",
+      "confirm": true,
+      "confirm_q": "Keep {kept} of {length} of «{item}» and cut the rest? Its figures and segment times are worked out again, so a record can appear or go.",
+      "done_when": {
+        "widget": "cycling",
+        "field": "rides_rev",
+        "expect": "changed"
+      }
+    },
+    "restore_ride": {
+      "direct": true,
+      "desc": "Undo every trim of a saved ride: its track and figures as they were saved come back, and its segment times are worked out again.",
+      "payload": {
+        "ride": "last"
+      },
+      "ref": "ride",
+      "confirm": true,
+      "confirm_q": "Put «{item}» back as it was saved? Its figures and segment times are worked out again, so a record can appear or go.",
+      "done_when": {
+        "widget": "cycling",
+        "field": "rides_rev",
+        "expect": "changed"
+      }
+    },
+    "ride_gpx": {
+      "desc": "One ride's full track as a GPX file (sent by the widget itself, on a desktop).",
+      "payload": {
+        "ride": "12"
+      },
+      "ref": "ride",
+      "internal": true
+    },
     "create_segment": {
       "direct": true,
       "desc": "Make a segment (a stretch to race again) from a saved ride, between a start and an end on it; every earlier ride is ranked on it.",
@@ -671,6 +711,16 @@
         "collection": "rides",
         "to": "reconstruct_gaps"
       },
+      "trim_ride": {
+        "class": "edit",
+        "collection": "rides",
+        "to": "trim_ride"
+      },
+      "restore_ride": {
+        "class": "edit",
+        "collection": "rides",
+        "to": "restore_ride"
+      },
       "delete_ride": {
         "class": "remove",
         "collection": "rides",
@@ -731,7 +781,8 @@
       "ride_detail",
       "rides_page",
       "segment_detail",
-      "enrich"
+      "enrich",
+      "ride_gpx"
     ],
     "card_only": [
       "editor",

@@ -97,6 +97,9 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     V2-901 added THIRTEEN, one batch: the cycling widget joining main. A ride is named by its name, town, date or
     «last», a segment by its name, so every action on an existing one declares `ref: ride` / `ref: segment`; his bikes (set, edit, delete) `ref: bike`.
 
+    V2-961 P4b added THREE, one batch: new acts on a saved ride, `cycling:trim_ride`, its way back
+    `cycling:restore_ride` and its export `cycling:ride_gpx`, declare `ref: ride` like every other act on a ride.
+
     V2-950 P5b added THREE, one batch: the acts whose question never named WHAT they removed now declare their
     selector, so it is named or «which?» is asked — `mensajeria:trash` (`n`), `musica:delete_playlist` (`playlist`),
     `youtube:delete_list` (`name`)."""
@@ -123,8 +126,8 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
         ("cycling", "create_segment"), ("cycling", "delete_bike"), ("cycling", "delete_ride"), ("cycling", "delete_segment"),
         ("cycling", "edit_bike"), ("cycling", "enrich"), ("cycling", "ghost_select"), ("cycling", "recalc_segment"),
         ("cycling", "reconstruct_gaps"), ("cycling", "redo_segment"), ("cycling", "rename_ride"),
-        ("cycling", "rename_segment"), ("cycling", "ride_detail"), ("cycling", "segment_detail"),
-        ("cycling", "set_bike"), ("cycling", "show"),
+        ("cycling", "rename_segment"), ("cycling", "restore_ride"), ("cycling", "ride_detail"), ("cycling", "ride_gpx"), ("cycling", "segment_detail"),
+        ("cycling", "set_bike"), ("cycling", "show"), ("cycling", "trim_ride"),
         ("documento", "goto"),
         ("imagenes", "select"),
         ("map", "select"),

@@ -12,7 +12,7 @@
 """
 from __future__ import annotations
 
-from . import bikes as BK, engine as E, segments as SG, tracks as T
+from . import bikes as BK, engine as E, recorder as R, segments as SG, tracks as T
 
 SERIES_POINTS = 400
 ROUTE_POINTS = 800
@@ -20,15 +20,32 @@ COLS = ("km", "lat", "lng", "alt", "speed", "hr", "t")
 T_COL = COLS.index("t")
 
 
-def _series(geo: list) -> list:
-    out, km, t0 = [], 0.0, E.ts_ms(geo[0]["ts"]) if geo else 0
+def t0_ms(tps: list):
+    """The ride's first located point."""
+    first = next((p for p in tps if p.get("lat") is not None and p.get("ts")), None)
+    return E.ts_ms(first["ts"]) if first else None
+
+
+def secs(s: dict, tps: list):
+    """The ONE clock of a ride's page, its marks and its cut: RIDING time (`recorder.elapsed_s` over its timeline,
+    pauses out), the length every figure of the ride is said in. A ride with no timeline (it cannot be cut) counts
+    from its first located point."""
+    tl = s.get("timeline")
+    if tl:
+        return lambda ms: R.elapsed_s(tl, ms)
+    t0 = t0_ms(tps) or 0
+    return lambda ms: E.jround((ms - t0) / 1000)
+
+
+def _series(geo: list, at) -> list:
+    out, km = [], 0.0
     for i, p in enumerate(geo):
         if i:
             km += E.haversine_km(geo[i - 1]["lat"], geo[i - 1]["lng"], p["lat"], p["lng"])
         alt, sp = p.get("altitude_m"), p.get("speed_kmh")
         row = {"km": E.jround(km, 3), "lat": p["lat"], "lng": p["lng"], "alt": None if alt is None else E.jround(alt, 1),
                "speed": None if sp is None else E.jround(sp, 1), "hr": p.get("heart_rate") or None,
-               "t": E.jround((E.ts_ms(p["ts"]) - t0) / 1000)}
+               "t": at(E.ts_ms(p["ts"]))}
         out.append([row[c] for c in COLS])
     return out
 
@@ -48,41 +65,47 @@ def zones_of(tps: list, age) -> list:
             for k in keys] if any(sec.values()) else []
 
 
-def _attempts(db: dict, s: dict, series: list) -> list:
+def _attempts(db: dict, s: dict, series: list, at) -> list:
     """The segments crossed, judged among rides of this ride's kind when the kinds are kept apart, and where each sits
     on the series (row indexes)."""
     kind = BK.session_kind(db, s["id"]) if BK.pref(db)["same_kind"] else None
-    t0 = E.ts_ms(s.get("started_at")) if s.get("started_at") else None
     out = []
     for a in SG.list_session_attempts(db, s["id"]):
         same = [x["time_sec"] for x in db.get("attempts") or [] if x.get("segment_id") == a["segment_id"]
                 and (x.get("time_sec") or 0) > 0 and (not kind or BK.session_kind(db, x.get("session_id")) == kind)]
         best = min(same) if kind and same else a.get("pr_time_sec")
         out.append({**a, "pr_time_sec": best, "position": sorted(same).index(a["time_sec"]) + 1 if a["time_sec"] in same else None,
-                    "of": len(same), "rows": _rows(series, a, t0)})
+                    "of": len(same), "rows": _rows(series, a, at)})
     return out
 
 
-def _rows(series: list, a: dict, t0) -> list | None:
-    if not series or t0 is None or not a.get("started_at") or not a.get("ended_at"):
+def _rows(series: list, a: dict, at) -> list | None:
+    if not series or not a.get("started_at") or not a.get("ended_at"):
         return None
-    lo, hi = (E.ts_ms(a["started_at"]) - t0) / 1000, (E.ts_ms(a["ended_at"]) - t0) / 1000
+    lo, hi = at(E.ts_ms(a["started_at"])), at(E.ts_ms(a["ended_at"]))
     idx = [i for i, r in enumerate(series) if lo <= r[T_COL] <= hi]
     return [idx[0], idx[-1]] if idx else None
+
+
+def restorable(s: dict) -> bool:
+    """A trimmed ride whose original is still there: the way back exists (its timeline AND its kept track)."""
+    return bool(s.get("timeline_orig")) and T.has_original(s["id"])
 
 
 def detail(db: dict, s: dict, age=None) -> dict:
     """Everything the ride's page shows, in one read."""
     tps = T.load(s["id"])
     geo = [p for p in tps if p.get("lat") is not None and p.get("ts")]
-    series = E.thin(_series(geo), SERIES_POINTS)
+    at = secs(s, tps)
+    series = E.thin(_series(geo, at), SERIES_POINTS)
     gaps = E.find_gaps(tps)
     return {
         "cols": list(COLS), "series": series,
         "route": E.thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], ROUTE_POINTS),
         "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
-        "laps": s.get("laps") or [], "zones": zones_of(tps, age),
-        "attempts": _attempts(db, s, series),
+        "laps": s.get("laps") or [], "zones": zones_of(tps, age), "trimmable": bool(s.get("timeline")),
+        "restorable": restorable(s),
+        "attempts": _attempts(db, s, series, at),
         "gaps": [{"gap_sec": g["gap_sec"], "idx": g["idx"]} for g in gaps],
         "reconstructed_count": sum(1 for p in tps if p.get("source") == "reconstructed"),
         "trackpoint_count": len(tps),

@@ -262,6 +262,37 @@ def _bikes_line(db: dict) -> str:
             f"{'yes' if BK.pref(db)['same_kind'] else 'no'}")
 
 
+def read_query(question: str) -> str:
+    """The saved rides as records (`widgets/read.py`'s seam), newest first: what an act on a ride counts on — its id,
+    its riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it
+    can be cut or put back. The same rows whatever is asked: the ride is chosen by the model, never by matching words
+    here."""
+    try:
+        done = [s for s in sorted(_load().get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+                if s.get("status") == "done"][:RIDES_IN_VIEW]
+    except Exception as e:  # noqa: BLE001 — a broken read answers nothing, said
+        log.warning(f"cycling: read_query failed: {e}")
+        return ""
+    from .ride_edit import SAY
+    from .ride_page import restorable
+    return "\n".join([f"Saved rides, newest first (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
+                     + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
+                     + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done])
+
+
+def confirm_values(action: str, payload: dict) -> dict:
+    """The blanks of this widget's own questions (`confirm_gate.facts`): what a trim keeps and the ride's length."""
+    if action != "trim_ride":
+        return {}
+    from . import ride_edit as RE
+    s, p = resolve_ride(_load(), (payload or {}).get("ride")), payload or {}
+    try:
+        return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
+    except (TypeError, ValueError) as e:      # not seconds: the act refuses it itself, the question names no stretch
+        log.info(f"cycling: confirm_values: {e}")
+        return {}
+
+
 def prompt_digest() -> str:
     """With the card open: the ride in progress (or the last one), so «how fast am I going?» needs no round trip."""
     try:
@@ -296,8 +327,9 @@ def prompt_digest() -> str:
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
         if done:
             s = done[0]
+            from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
             line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
-                     f"{(s.get('duration_sec') or 0) // 60} min" + (f" from {s['locality']}" if s.get("locality") else ""))
+                     f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
         return line + _bikes_line(db) + "."
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")
@@ -308,7 +340,7 @@ from .actions import (  # noqa: E402 — the handlers read this module through a
     a_start as _a_start, a_lap as _a_lap, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
     a_claim as _a_claim, a_samples as _a_samples, a_set_zone as _a_set_zone, a_show as _a_show,
     a_ride_detail as _a_ride_detail, a_segment_detail as _a_segment_detail, a_rename_ride as _a_rename_ride,
-    a_delete_ride as _a_delete_ride,
+    a_delete_ride as _a_delete_ride, a_trim_ride as _a_trim_ride, a_restore_ride as _a_restore_ride, a_ride_gpx as _a_ride_gpx,
 )
 from .segment_actions import (  # noqa: E402
     a_create_segment as _a_create_segment, a_redo_segment as _a_redo_segment, a_rename_segment as _a_rename_segment,
@@ -336,6 +368,9 @@ ACTIONS = {
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,
+    "trim_ride": _a_trim_ride,
+    "restore_ride": _a_restore_ride,
+    "ride_gpx": _a_ride_gpx,
     "create_segment": _a_create_segment,
     "redo_segment": _a_redo_segment,
     "rename_segment": _a_rename_segment,

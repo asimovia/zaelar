@@ -71,12 +71,13 @@ def is_paused(cur: dict) -> bool:
 
 
 def elapsed_s(cur: dict, now_ms: float) -> int:
-    """Riding time: from the end of the countdown, without the pauses."""
+    """Riding time: from the end of the countdown, without the pauses. A pause counts only what of it lies before
+    `now_ms` (one that begins later counts nothing — it once counted negative, hidden while every pause was later)."""
     if now_ms <= cur["started_ms"]:
         return 0
-    paused = sum((min(p[1] if p[1] is not None else now_ms, now_ms) - max(p[0], cur["started_ms"]))
-                 for p in cur.get("pauses") or [] if (p[1] if p[1] is not None else now_ms) > cur["started_ms"])
-    return max(0, E.jround((now_ms - cur["started_ms"] - max(0, paused)) / 1000))
+    paused = sum(max(0, min(p[1] if p[1] is not None else now_ms, now_ms) - max(p[0], cur["started_ms"]))
+                 for p in cur.get("pauses") or [])
+    return max(0, E.jround((now_ms - cur["started_ms"] - paused) / 1000))
 
 
 def fix_age_s(cur: dict, now_ms: float):
@@ -128,21 +129,22 @@ def lap_live(cur: dict, now_ms: float) -> dict | None:
     return {"n": len(laps) + 1, "elapsed_s": max(0, elapsed_s(cur, now_ms) - elapsed_s(cur, laps[-1]))}
 
 
+def km_at(tps: list, t: float) -> float:
+    """The recorder's running distance at an instant: the last stored fix at or before it (laps and trims read it)."""
+    before = [tp.get("distance_km") or 0 for tp in tps if tp.get("ts") and tp.get("source") == "gps" and E.ts_ms(tp["ts"]) <= t]
+    return before[-1] if before else 0.0
+
+
 def laps_of(cur: dict, tps: list, end: float) -> list:
     """What each lap covered, worked out at the save: riding time without the pauses, distance from the trackpoints."""
     marks = [m for m in cur.get("laps") or [] if cur["started_ms"] < m < end]
     if not marks:
         return []
-    pts = [(E.ts_ms(tp["ts"]), tp.get("distance_km") or 0) for tp in tps if tp.get("ts") and tp.get("source") == "gps"]
-
-    def km_at(t):
-        before = [d for ts, d in pts if ts <= t]
-        return before[-1] if before else 0.0
     out, bounds = [], [cur["started_ms"], *marks, end]
     for i in range(1, len(bounds)):
         a, b = bounds[i - 1], bounds[i]
         out.append({"n": i, "duration_sec": elapsed_s(cur, b) - elapsed_s(cur, a),
-                    "distance_km": E.jround(km_at(b) - km_at(a), 3)})
+                    "distance_km": E.jround(km_at(tps, b) - km_at(tps, a), 3)})
     return out
 
 
@@ -317,10 +319,23 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     return called
 
 
-def summary(cur: dict, now_ms: float) -> dict:
-    """What the source saved at «save»: riding time, distance, mean (over riding time) and top speed."""
-    sec = elapsed_s(cur, now_ms)
-    dist = cur["distance_km"]
+def timeline(cur: dict, end: float) -> dict:
+    """What the save keeps of the ride's clock, so its figures can be worked out again from it (a trim): its start
+    and end, the pauses (closed at the end), the lap marks, and the recorder's own totals (distance over every fix,
+    top speed). Written ONCE at the save; nothing per batch."""
+    end = int(end)
+    return {"started_ms": int(cur["started_ms"]), "ended_ms": end,
+            "pauses": [[int(p[0]), end if p[1] is None else int(p[1]), *p[2:]] for p in cur.get("pauses") or [] if p[0] < end],
+            "laps": [int(m) for m in cur.get("laps") or [] if cur["started_ms"] < m < end],
+            "distance_km": E.jround(cur["distance_km"], 3), "max_speed": cur["max_speed"]}
+
+
+def figures(tl: dict, tps: list) -> dict:
+    """The ride's figures from its timeline and trackpoints — the ONE arithmetic of a save and of a trim: riding time
+    (without the pauses), distance, mean over riding time, top speed, and what each lap covered."""
+    end = tl["ended_ms"]
+    sec = elapsed_s(tl, end)
+    dist = tl["distance_km"]
     return {"duration_sec": sec, "distance_km": dist,
             "avg_speed_kmh": E.jround(dist / (sec / 3600), 1) if dist and sec else None,
-            "max_speed_kmh": cur["max_speed"]}
+            "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}

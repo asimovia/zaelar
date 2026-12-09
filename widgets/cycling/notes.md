@@ -248,6 +248,41 @@
   series.
 - The time-in-zone bar is the live screen's zone bar (one atom, segments placed by left and width), here each zone's
   share of the time.
-- Not yet (P4b): trim (a confirmed action that keeps `<id>.orig.jsonl` and re-derives through the save's own
-  arithmetic) and export GPX (desktop; the phone hand-off is unverified).
+
+## Trim and export (V2-961 P4b)
+
+- The save keeps the ride's `timeline` (start, end, pauses closed at the end, lap marks, the recorder's distance and
+  top speed), written once. ONE function works a saved ride's figures out of it (`recorder.figures`, run with the
+  stats and the segments by `actions._derive`): the save runs it, and so does a trim.
+- `trim_ride` speaks in TIME: the stretch to KEEP, `from_s`/`to_s`, in seconds of RIDING (pauses out) — the one
+  clock of everything the widget shows of a ride: its `duration_sec`, the laps, the page's series `t` (`ride_page.secs`),
+  the scrubber's marks, its `read_query`. A negative value counts back from the end. `ride_edit.at` turns those seconds
+  into an instant (the inverse of `recorder.elapsed_s`: a start on a pause lands after it, an end before it). Every
+  way a cut is said is a copy, never a sum («the first two minutes» from_s 120, «the last ten» from_s -600, «minutes
+  20 to 35» 1200/2100). Measured by text ES+EN: a cut counted on the wall clock, a length nothing else showed, was
+  cut from the riding time the model had in mind. The question says the stretch kept and the length, from the same
+  `at` («Keep 32:00–42:00 of 42:07 of «…»?», `confirm_values`), so a wrong stretch is heard before the yes. A refusal
+  about the stretch says how it is given. The timeline and the trackpoints are cut (the running distance rebased),
+  the ride's segment times leave and it is ranked again (a record can appear or go), and `_derive` runs.
+  `rides_rev` moves by
+  itself. The original track is kept once in `<id>.orig.jsonl` (a second trim never overwrites it), the original
+  timeline once in `timeline_orig`; both go with the ride.
+- The way back: `restore_ride` (confirmed; the page's «Undo the cuts» while the ride's original timeline AND kept track are there) puts the
+  original track and timeline back, drops the ride's segment times and runs the same `_derive`, then removes both
+  originals: the ride is exactly as it was saved. Twice is harmless (the second has nothing to restore). This is what
+  makes a wrong cut cost nothing, whoever asked for it.
+- The running distance at an instant has one owner, `recorder.km_at`: laps and trims read it.
+- A cut start moves `started_at` (anything that names a ride by its date follows the cut ride).
+- A cut start keeps the ride's old town and temperature: `enrich` only fills what is empty.
+- The track is rewritten before the rides are saved: a crash in between leaves a cut track with the old timeline;
+  the original is safe and `restore_ride` puts it back.
+- After a trim the top speed is the highest STORED sample between the cuts (one every 5 s): the recorder's own top
+  speed, taken over every fix, is kept only when nothing was cut.
+- A ride saved before the timeline was kept (or brought in without one) cannot be trimmed: its pauses are not known.
+  It says so; nothing is guessed.
+- Confirmation: `confirm: true` (level «sensitive»); the conversation asks when the order is in doubt, and the card's
+  Cut asks once in place. The page marks a start and an end with the charts' scrubber.
+- Export GPX: the FULL track (every stored point, with altitude and heart rate), through the internal `ride_gpx`, saved
+  as a file by the browser. Offered only where `device.details()` says a desktop browser. Limit: on the phone (the
+  shell and the native app) handing a file over is not proven (V2-961 §9), so the button does not show there.
 

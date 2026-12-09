@@ -114,6 +114,14 @@ def list_segment_attempts(db: dict, segment_id, limit: int = 50) -> list:
     return sorted(out, key=lambda a: str(a.get("started_at")), reverse=True)[:limit]
 
 
+def drop_session_attempts(db: dict, session_id) -> None:
+    """A ride's segment times leave (a delete, a trim); each segment it held the PR of takes it from what remains."""
+    hit = {a["segment_id"] for a in db.get("attempts") or [] if a.get("session_id") == session_id}
+    db["attempts"] = [a for a in db.get("attempts") or [] if a.get("session_id") != session_id]
+    for sid in hit:
+        refresh_segment_pr(db, sid)
+
+
 def refresh_segment_pr(db: dict, segment_id) -> None:
     """PR and count of a segment from the attempts it still has (after a ride is deleted)."""
     seg = get_segment(db, segment_id)

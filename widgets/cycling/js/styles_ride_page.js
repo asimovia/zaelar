@@ -32,5 +32,8 @@ export const RIDE_PAGE_CSS = `
   .hb-cycling .cy-zkey{border-radius:var(--cy-rs);text-align:center;font-weight:800;color:var(--cy-dark);font-size:.75rem;padding:2px 0}
   .hb-cycling .cy-sbars{display:flex;align-items:flex-end;gap:2px;height:64px;margin:var(--cy-2) 0}
   .hb-cycling .cy-sbar{flex:1 1 0;min-width:0;background:var(--cy-info);border-radius:2px 2px 0 0}
+  .hb-cycling .cy-trim-line{font-weight:700;font-variant-numeric:tabular-nums;margin:var(--cy-2) 0}
+  .hb-cycling .cy-trim-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--cy-2)}
+  .hb-cycling .cy-trim-row>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @container hbcyc (width >= 481px){ .hb-cycling .cy-stats-4{grid-template-columns:repeat(4,minmax(0,1fr))} }
 `;
