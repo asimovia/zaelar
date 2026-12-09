@@ -5,8 +5,9 @@ phone uses, then cut in TIME (the stretch to keep, on its clock). Its figures ar
 the cut timeline: the distance is the recorder's running distance between the cuts, riding time leaves the pauses
 out, the laps add up to it; a segment the cut leaves out loses its time; the rides list and `saved_rev` follow. The
 original track is kept once (a second trim never overwrites it) and goes with the ride; `restore_ride` gives back the
-ride exactly as it was saved (figures, laps, segment times, track), and a second restore has nothing to do. A ride saved before the
-timeline was kept says it cannot be trimmed; its track as GPX is the full track.
+ride exactly as it was saved (figures, laps, segment times, track), and a second restore has nothing to do. A bound not
+inside the ride is refused, never clamped in silence (#705: «the first 3 minutes» once cut 181 s); its track as GPX is
+the full track.
 """
 from __future__ import annotations
 
@@ -135,7 +136,10 @@ def test_a_mark_on_the_scrubber_and_the_same_seconds_by_voice_are_one_cut(cyc, r
 
 
 def test_what_cannot_be_trimmed_says_why(cyc, ride):
-    assert cyc.apply_action("trim_ride", {"ride": "1", "from_s": 30})["error"] == "saved_before_trim"
+    length = _sess(cyc, ride)["duration_sec"]
+    for bad in ({"from_s": length + 5}, {"to_s": -length}, {"to_s": length * 2}):   # a bound not inside the ride
+        r = cyc.apply_action("trim_ride", {"ride": str(ride), **bad})
+        assert r["error"] == "outside_ride" and r["length"] == RE.hms(length), r
     assert cyc.apply_action("trim_ride", {"ride": str(ride), "from_s": 0})["error"] == "nothing_to_cut"
     assert cyc.apply_action("trim_ride", {"ride": str(ride), "from_s": 400, "to_s": 430})["error"] == "too_short"
     for bad in ({"from_s": "soon"}, {"trim": "the last three minutes"}):            # a refusal says how it is given

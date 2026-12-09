@@ -155,4 +155,8 @@ def test_a_silent_ride_saved_by_its_owner_or_by_voice_keeps_the_clock(cyc, clock
     clock[0] = t + 120_000 + 11 * 60_000                                             # 11 min with nothing received
     assert cyc.view_data()["current"]["idle_s"] > 600
     r = cyc.apply_action("stop", {"owner": who} if who else {})
-    assert r["summary"]["duration_sec"] >= 775, r["summary"]                         # not cut 11 min early
+    s = next(x for x in cyc._load()["sessions"] if x["id"] == r["ride"])
+    tl = s.get("timeline_orig") or s["timeline"]
+    assert (tl["ended_ms"] - tl["started_ms"]) / 1000 >= 775, tl                     # the save keeps the clock...
+    assert r["still_cut"]["undo"] == "restore_ride" and s["duration_sec"] < 200      # ...and its silent still tail
+    assert cyc.apply_action("restore_ride", {"ride": str(r["ride"])})["duration_sec"] >= 775   # is cut, with its way back

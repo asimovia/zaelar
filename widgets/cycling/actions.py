@@ -125,11 +125,32 @@ def a_stop(action: str, p: dict) -> dict:
     res = _derive(db, sess)
     db["current"], db["status"] = None, "idle"
     _ui(db, "history")
-    _d._save(db)
+    _d._save(db)                                     # the ride is saved FIRST: nothing after this can undo the save
+    still, cut = _cut_still(cur["id"])
+    res, sess = cut or res, SG.get_session(_d._load(), cur["id"]) or sess
     prs = sum(1 for x in res["passes"] if x.get("isPr"))
     return {"ok": True, "status": "idle", "ride": cur["id"], "summary": _d.ride_summary(sess),
             "segments_passed": len(res["passes"]), "prs": prs,
-            "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]]}
+            "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]],
+            **({"still_cut": still} if still else {})}
+
+
+def _cut_still(rid) -> tuple[dict | None, dict | None]:
+    """A saved ride's still ends, cut by itself with no question (§12.10): the cut IS a trim, so restore_ride gives
+    them back. It runs after the save and never undoes it: a cut that fails leaves the ride saved, uncut, and says so."""
+    db, got = _d._load(), {}
+    sess = SG.get_session(db, rid)
+    try:
+        r = RE.trim(db, sess, None, None, lambda d, s: got.update(_derive(d, s)) or got, still=True)
+    except Exception as e:  # noqa: BLE001 — said in the result and the log; the saved ride stays as it was saved
+        _log.warning(f"cycling: the still ends of ride {rid} were not cut: {e!r}")
+        if T.has_original(rid) and not (sess or {}).get("timeline_orig"):
+            T.restore_original(rid)                  # a track rewritten before the failure goes back
+        return {"error": "not_cut", "note": "the ride is saved as recorded; its standing ends were not cut"}, None
+    if not r.get("ok"):
+        return None, None
+    _d._save(db)
+    return {**r["still_cut"], "undo": "restore_ride"}, got
 
 
 def _derive(db: dict, sess: dict) -> dict:
@@ -197,7 +218,7 @@ def a_samples(action: str, p: dict) -> dict:
     samples = p.get("samples") or []
     if len(samples) > R.BATCH_MAX:                      # taken whole or not at all: the screen sends it in pieces
         return {"ok": False, "too_many": True, "max": R.BATCH_MAX, "taken": 0}
-    batch = [s for s in samples if isinstance(s, dict)]
+    batch = [s for s in samples if R.readable(s)]      # one unreadable sample is skipped and counted, never the batch
     kind = BK.compare_kind(db)                          # «only the same kind»: the ghost races that kind's PR
     paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)
@@ -206,7 +227,7 @@ def a_samples(action: str, p: dict) -> dict:
     if sess and sess.get("start_lat") is None and cur.get("start_lat") is not None:
         sess["start_lat"], sess["start_lng"] = cur["start_lat"], cur["start_lng"]
     _d._save(db)
-    return {"ok": True, "taken": taken, "kept": len(tps)}
+    return {"ok": True, "taken": taken, "kept": len(tps), **({"skipped": len(samples) - len(batch)} if len(batch) < len(samples) else {})}
 
 
 # ── Zones, screens ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -300,7 +321,16 @@ def a_delete_ride(db: dict, s: dict, p: dict) -> dict:
 
 @NM.on_row("ride")
 def a_trim_ride(db: dict, s: dict, p: dict) -> dict:
-    """Keep a stretch of a saved ride (`from_s`/`to_s` on its clock); its figures and segment times follow."""
+    """Keep a stretch of a saved ride (`from_s`/`to_s` on its clock, or `still`: from where he starts moving to where
+    he stops); its figures and segment times follow."""
+    if p.get("still") in (True, "true", 1):
+        if any(p.get(k) not in (None, "") for k in ("from_s", "to_s")):
+            return {"ok": False, "error": "still_or_stretch", "how": "still: true cuts the standing ends; from_s/to_s "
+                    "keep a stretch he names; one or the other, never both"}
+        res = RE.trim(db, s, None, None, _derive, still=True)
+        if res.get("ok"):
+            _d._save(db)
+        return res
     try:
         frm, to = (None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))
     except (TypeError, ValueError):

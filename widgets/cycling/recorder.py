@@ -23,6 +23,8 @@ in `data.py`, sample by sample in their own time order, and gives the same resul
 """
 from __future__ import annotations
 
+import math
+
 from . import engine as E
 from . import ghost as G
 from . import net
@@ -45,6 +47,12 @@ AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
 FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
 UNFINISHED_S = 600          # nothing received for this long: a save from another screen ends it at its last sample
 BATCH_MAX = 500             # the most samples one call takes; more is refused whole (the screen sends pieces)
+# Still ends (§12.10): a stretch is still when in every minute of it he ends under STILL_NET_M from where that minute
+# began — NET distance, never the path (GPS drift walks, it does not travel); 1.8 km/h, under a walk and over any
+# drift, read from time and position only, so it holds for any recorder and an imported ride with no speed. A minute
+# is also the least that is cut (a short wait at the start is not a trimmed ride).
+STILL_WINDOW_S = 60
+STILL_NET_M = 30
 
 
 def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_pause: bool = False) -> dict:
@@ -211,6 +219,12 @@ def _gap(cur: dict, frm: dict, to: dict, gap_s: float, out: list, can_route: boo
     return can_route
 
 
+def readable(s) -> bool:
+    """A sample the recorder can read: a kind and a finite time. Anything else is skipped and counted by the door."""
+    t = s.get("t") if isinstance(s, dict) else None
+    return isinstance(s, dict) and isinstance(s.get("kind"), str) and isinstance(t, (int, float)) and math.isfinite(t)
+
+
 def take(cur: dict, samples: list, segments: list, pr_paths: dict | None = None) -> tuple[int, list]:
     """Feed a batch of samples. Returns (how many were new, the trackpoints to append to the ride's file)."""
     out: list = []
@@ -348,3 +362,38 @@ def figures(tl: dict, tps: list) -> dict:
     return {"duration_sec": sec, "distance_km": dist,
             "avg_speed_kmh": E.jround(dist / (sec / 3600), 1) if dist and sec else None,
             "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
+
+
+def still_ends(tps: list, start_ms: float | None = None, end_ms: float | None = None) -> tuple[float | None, float | None] | None:
+    """The stretch to KEEP between a ride's still ends (from_ms, to_ms; an end not cut is None; None when nothing is).
+    Minutes over its CLOCK (`start_ms`..`end_ms`) from each end inward; a still phone sends no fix, so the first and last
+    fix stand for the time before and after them. A minute MOVED when he ends it 30 m or more from where it began, or
+    two fixes in a row inside it are that far (out and back is riding; one spike is not). Never raises (notes.md L0b)."""
+    pts = sorted(((E.ts_ms(p["ts"]), p["lat"], p["lng"]) for p in tps
+                  if p.get("ts") and isinstance(p.get("lat"), (int, float)) and isinstance(p.get("lng"), (int, float))))
+    if not pts:
+        return None
+    t0 = pts[0][0] if start_ms is None else min(start_ms, pts[0][0])
+    t1 = pts[-1][0] if end_ms is None else max(end_ms, pts[-1][0])
+    win, far = STILL_WINDOW_S * 1000, STILL_NET_M / 1000
+
+    def at(t):                                           # the position at an instant: the last fix at or before it
+        return next((p for p in reversed(pts) if p[0] <= t), pts[0])
+
+    def away(a, p):
+        return E.haversine_km(a[1], a[2], p[1], p[2]) >= far
+
+    def moved(a, b):
+        p = at(a)
+        out = [away(p, q) for q in pts if a < q[0] <= b]
+        return away(p, at(b)) or any(x and y for x, y in zip(out, out[1:]))
+
+    n = int((t1 - t0) // win)
+    first = next((k for k in range(n) if moved(t0 + k * win, t0 + (k + 1) * win)), None)
+    if first is None:
+        return None
+    last = next((k for k in range(n) if moved(t1 - (k + 1) * win, t1 - k * win)), 0)
+    a, b = (t0 + first * win) if first else None, (t1 - last * win) if last else None
+    if (a is None and b is None) or (a is not None and b is not None and b - a < win):
+        return None                                      # nothing to cut, or the ends overlap: in doubt, nothing
+    return a, b

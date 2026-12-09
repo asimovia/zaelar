@@ -50,7 +50,7 @@ def read_query(question: str) -> str:
         return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
     return "\n".join([ST.said(db), _options(db) + ".", f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
                       f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{D._ride_label(s)}»: duration_sec {s.get('duration_sec')}"
-                     + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
+                     + ("" if s.get("timeline") else ", its pauses were not kept (a trim takes its clock)")
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
                      + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
                      + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
@@ -65,10 +65,43 @@ def confirm_values(action: str, payload: dict) -> dict:
     p = payload or {}
     try:
         s = D.resolve_ride(D._load(), p.get("ride"))
-        return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
+        if s and p.get("still") in (True, "true", 1):
+            got = RE.said(s, None, None, still=True)
+        else:
+            got = RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
+        return {**got, "after": _after(got)} if got else {}
     except (TypeError, ValueError, NM.Ambiguous) as e:   # not seconds, or not one ride: the act refuses it itself
         log.info(f"cycling: confirm_values: {e}")
         return {}
+
+
+def _after(got: dict) -> str:
+    """The question's last sentence: what follows the cut — and, for a ride whose pauses were never kept, the riding
+    time it had and the one it will have (its riding time becomes its clock, and can grow)."""
+    from i18n import runtime as rt
+    if got.get("had"):
+        return rt.text("widgets.cycling.trim_after_made", "Its riding time goes from {had} to {will}: its pauses were "
+                       "never kept, so its clock becomes its riding time. Its figures and segment times are worked out "
+                       "again.").format(had=got["had"], will=got["will"])
+    return rt.text("widgets.cycling.trim_after", "Its figures and segment times are worked out again, so a record can "
+                   "appear or go.")
+
+
+def would_refuse(action: str, payload: dict) -> dict | None:
+    """The refusal a trim WOULD get, read before anyone is asked (`contract.would_refuse`): both ways of giving the
+    stretch at once, or a still cut with nothing to cut, is said dry — never after a question."""
+    p = payload or {}
+    if action != "trim_ride" or p.get("still") not in (True, "true", 1):
+        return None
+    if any(p.get(k) not in (None, "") for k in ("from_s", "to_s")):
+        return {"ok": False, "error": "still_or_stretch"}
+    from . import ride_edit as RE
+    try:
+        s = D.resolve_ride(D._load(), p.get("ride"))
+        return RE.dry(s, True) if s else None
+    except NM.Ambiguous as e:                            # not one ride: the act's own door asks which
+        log.info(f"cycling: would_refuse: {e}")
+        return None
 
 
 def prompt_digest() -> str:
