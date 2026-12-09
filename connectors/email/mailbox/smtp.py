@@ -1,176 +1,201 @@
-"""SMTP: the connection with its IPv4 fallback, the SASL strings both transports authenticate with, and the three
-sends. Mixed into `Mailbox`; `_connect_smtp` / `_smtp_login` are what a test stubs to keep the network out."""
+"""SMTP: opening the connection (with an IPv4-only second attempt), authenticating it, and the three sends. Mixed into
+`Mailbox`; `_connect_smtp` / `_smtp_login` / `_deliver` are the seams a test stubs to keep the network out."""
 import base64
 import smtplib
 import socket
 import ssl
-import uuid
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formatdate
+from email.utils import formatdate, make_msgid
 
 _SMTP_CONNECT_TIMEOUT = 30
 
 
-def _b64(raw: bytes) -> str:
-    return base64.b64encode(raw).decode("ascii")
-
-
 def xoauth2_sasl(user: str, token: str) -> str:
-    """SASL XOAUTH2 string (RFC 7628) for IMAP/SMTP with OAuth2 — Gmail and Outlook use it over the SAME IMAP/SMTP
-    transport (the token replaces the password). Format: 'user=<u>^Aauth=Bearer <t>^A^A'. Pure/testable."""
-    return f"user={user}\x01auth=Bearer {token}\x01\x01"
+    """The SASL XOAUTH2 initial response (RFC 7628) used by Gmail and Outlook over plain IMAP/SMTP: the access
+    token stands in for the password. Fields are separated by ^A and the response ends with two of them."""
+    sep = "\x01"
+    return sep.join((f"user={user}", f"auth=Bearer {token}", "", ""))
 
 
-# ── SMTP with IPv4 fallback (networks without IPv6 route hang until timeout) ────────────────────────────────────
-def _ipv4_connection(host: str, port: int, timeout: float):
-    last = None
-    for family, socktype, proto, _c, sockaddr in socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM):
-        sock = socket.socket(family, socktype, proto)
+# ── Connecting ──────────────────────────────────────────────────────────────────────────────────────────────────
+# Some networks resolve the server to an IPv6 address they cannot route: the first connect then hangs until its
+# timeout. The second attempt resolves IPv4 addresses only. `smtplib` opens its socket in `_get_socket`, the one
+# documented-by-source hook, so the IPv4 variants override just that.
+def _connect_ipv4(host: str, port: int, timeout: float) -> socket.socket:
+    failure: OSError = OSError(f"sin IPv4 para {host}:{port}")
+    for family, kind, proto, _canon, address in socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM):
+        sock = socket.socket(family, kind, proto)
         sock.settimeout(timeout)
         try:
-            sock.connect(sockaddr)
-            return sock
+            sock.connect(address)
         except OSError as e:
-            last = e
             sock.close()
-    raise last or OSError(f"sin IPv4 para {host}:{port}")
+            failure = e
+            continue
+        return sock
+    raise failure
 
 
-class _IPv4SMTP(smtplib.SMTP):
-    def _get_socket(self, host, port, timeout):            # noqa: D401
-        return _ipv4_connection(host, port, timeout)
+class _IPv4Only:
+    """Mixin for `smtplib.SMTP` / `SMTP_SSL`: the TCP socket goes to an IPv4 address; implicit TLS still checks the
+    certificate against the host NAME."""
+
+    def _get_socket(self, host, port, timeout):
+        sock = _connect_ipv4(host, port, timeout)
+        if isinstance(self, smtplib.SMTP_SSL):
+            return self.context.wrap_socket(sock, server_hostname=host)
+        return sock
 
 
-class _IPv4SMTP_SSL(smtplib.SMTP_SSL):
-    def _get_socket(self, host, port, timeout):            # noqa: D401
-        return self.context.wrap_socket(_ipv4_connection(host, port, timeout),
-                                        server_hostname=getattr(self, "_host", host))
+class _SMTPv4(_IPv4Only, smtplib.SMTP):
+    pass
 
 
-def _message_id(address: str) -> str:
-    domain = address.split("@")[-1] if "@" in address else "zaelar.local"
-    return f"<zaelar-{uuid.uuid4().hex[:12]}@{domain}>"
+class _SMTPSv4(_IPv4Only, smtplib.SMTP_SSL):
+    pass
 
 
+def _close_quietly(s) -> None:
+    try:
+        s.quit()
+    except Exception:
+        s.close()
+
+
+# ── Building a message ──────────────────────────────────────────────────────────────────────────────────────────
 def _cc_header(cc: list | None, to_addr: str) -> list[str]:
-    return [str(a).strip() for a in (cc or []) if str(a).strip() and str(a).strip().lower() != to_addr.lower()]
+    """The Cc list without blanks and without the main recipient."""
+    out = []
+    for a in cc or []:
+        a = str(a).strip()
+        if a and a.lower() != to_addr.lower():
+            out.append(a)
+    return out
+
+
+def _with_text(body: str, attachments: list | None):
+    """The message body: a bare text/plain part, or a multipart/mixed holding it plus the files. (msg, error)."""
+    text = MIMEText(body or "", "plain", "utf-8")
+    if not attachments:
+        return text, None
+    from connectors.email import attachments as _att
+    msg = MIMEMultipart("mixed")
+    msg.attach(text)
+    return msg, _att.attach(msg, attachments)
 
 
 class _SmtpMixin:
     def _smtp_login(self, s: smtplib.SMTP) -> None:
-        """Authenticate an already-established SMTP connection: password or XOAUTH2 (OAuth)."""
-        if self.auth_mode == "oauth":
-            s.ehlo()
-            sasl = xoauth2_sasl(self.address, self.token).encode()
-            code, resp = s.docmd("AUTH", "XOAUTH2 " + _b64(sasl))
-            if code not in (235, 334):
-                raise smtplib.SMTPAuthenticationError(code, resp)
-        else:
+        """Authenticate an open SMTP connection: password, or XOAUTH2 in OAuth mode."""
+        if self.auth_mode != "oauth":
             s.login(self.address, self.password)
+            return
+        s.ehlo()
+        initial = base64.b64encode(xoauth2_sasl(self.address, self.token).encode()).decode("ascii")
+        code, resp = s.docmd("AUTH", f"XOAUTH2 {initial}")
+        if code not in (235, 334):
+            raise smtplib.SMTPAuthenticationError(code, resp)
+
+    def _open_smtp(self, plain_cls, tls_cls, ctx) -> smtplib.SMTP:
+        """One connection attempt: implicit TLS on 465, STARTTLS on any other port."""
+        if self.smtp_port == 465:
+            return tls_cls(self.smtp_host, self.smtp_port, timeout=_SMTP_CONNECT_TIMEOUT, context=ctx)
+        s = plain_cls(self.smtp_host, self.smtp_port, timeout=_SMTP_CONNECT_TIMEOUT)
+        try:
+            s.starttls(context=ctx)
+        except Exception:
+            s.close()
+            raise
+        return s
 
     def _connect_smtp(self) -> smtplib.SMTP:
+        """A TLS-protected SMTP connection, ready for `_smtp_login`. A certificate error is final; any other
+        network failure gets one more attempt over IPv4."""
         ctx = ssl.create_default_context()
-
-        def _do(ipv4: bool):
-            if self.smtp_port == 465:
-                cls = _IPv4SMTP_SSL if ipv4 else smtplib.SMTP_SSL
-                return cls(self.smtp_host, self.smtp_port, timeout=_SMTP_CONNECT_TIMEOUT, context=ctx)
-            cls = _IPv4SMTP if ipv4 else smtplib.SMTP
-            s = cls(self.smtp_host, self.smtp_port, timeout=_SMTP_CONNECT_TIMEOUT)
-            try:
-                s.starttls(context=ctx)
-            except Exception:
-                s.close()
-                raise
-            return s
         try:
-            return _do(ipv4=False)
+            return self._open_smtp(smtplib.SMTP, smtplib.SMTP_SSL, ctx)
         except ssl.SSLError:
             raise
-        except (socket.timeout, TimeoutError, ConnectionError, OSError):
-            return _do(ipv4=True)          # IPv4 retry (unreachable IPv6)
+        except OSError:
+            return self._open_smtp(_SMTPv4, _SMTPSv4, ctx)
+
+    def _stamp(self, msg, to_addr: str, subject: str, cc: list | None = None) -> str:
+        """Address and date `msg` from this mailbox; returns its new Message-ID."""
+        msg["From"] = self.address
+        msg["To"] = to_addr
+        cc_list = _cc_header(cc, to_addr)
+        if cc_list:
+            msg["Cc"] = ", ".join(cc_list)
+        msg["Subject"] = subject
+        msg["Date"] = formatdate(localtime=True)
+        domain = self.address.rsplit("@", 1)[-1] if "@" in self.address else "zaelar.local"
+        msg["Message-ID"] = mid = make_msgid(idstring="zaelar", domain=domain)
+        return mid
 
     def _deliver(self, msg, mid: str) -> tuple[bool, str]:
-        """One connection per send: login, send, quit. Returns (ok, message_id|error). The one SMTP seam, so the
-        connector call is recorded here (`connectors/messaging/calls.sent`): reply or send, ok, ms, the cause."""
+        """One connection per send: connect, log in, send, close. Returns (ok, message_id|error). The one SMTP seam,
+        so the connector call is recorded here (`connectors/messaging/calls.sent`): reply or send, ok, ms, cause."""
         import time as _t
         from connectors.messaging import calls as _calls
         t0 = _t.monotonic()
         op = "reply" if msg.get("In-Reply-To") else "send"
+        error = None
         try:
             s = self._connect_smtp()
             try:
                 self._smtp_login(s)
                 s.send_message(msg)
             finally:
-                try:
-                    s.quit()
-                except Exception:
-                    s.close()
-            _calls.sent("email", op, ok=True, ms=int((_t.monotonic() - t0) * 1000), to=msg.get("To"))
-            return True, mid
+                _close_quietly(s)
         except Exception as e:
-            _calls.sent("email", op, ok=False, ms=int((_t.monotonic() - t0) * 1000), to=msg.get("To"),
-                        error=f"{type(e).__name__}: {e}")
-            return False, str(e)
+            error = e
+        ms = int((_t.monotonic() - t0) * 1000)
+        if error is None:
+            _calls.sent("email", op, ok=True, ms=ms, to=msg.get("To"))
+            return True, mid
+        _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=f"{type(error).__name__}: {error}")
+        return False, str(error)
 
     def send_invitation(self, to_addr: str, subject: str, body: str, ics_text: str,
                         method: str = "REQUEST", cc: list | None = None) -> tuple[bool, str]:
         """Send a meeting invitation the recipient's CALENDAR can accept, not a link in a paragraph (V2-718).
 
-        This is the second rung of the ladder described in `connectors/calendar/ics.py`: the first is adding
-        the person as a guest on a calendar account we hold, where Google mails the invitation itself. Here
-        there is no calendar behind the meeting, so the invitation has to be built and carried by us.
+        The second rung of the ladder in `connectors/calendar/ics.py`: no calendar account holds this meeting, so
+        the invitation is built and carried here. Its SHAPE is what calendar clients read:
 
-        The SHAPE is what makes a mail an invitation rather than a mail with a file stuck to it, and every
-        part of it is load-bearing:
+          · `multipart/alternative` with `text/plain` AND `text/calendar; method=REQUEST` — Apple Mail, Outlook and
+            Gmail show Accept / Decline from it; a client that reads neither still shows the text.
+          · the same object again as an `.ics` attachment, for clients that only offer «add to calendar» from a file.
+          · `method=` on the Content-Type too: a `text/calendar` part without it reads as a published calendar and
+            shows no buttons.
 
-          · `multipart/alternative` holding `text/plain` AND `text/calendar; method=REQUEST` — this is what
-            Apple Mail, Outlook and Gmail read to show Accept / Decline inline. A client that understands
-            neither still shows the plain text, which is why the text is written to stand alone.
-          · the same object AGAIN as an `.ics` attachment, because several clients (older Outlook, most
-            webmail on mobile) only offer «add to calendar» from a file.
-          · `method=REQUEST` on the Content-Type, not only inside the object: a part typed
-            `text/calendar` with no method is treated as a published calendar, which is a different thing
-            and shows no buttons at all.
-
-        ⚠️ The ORGANIZER inside `ics_text` must be THIS mailbox. A REQUEST that claims to come from somebody
-        else is both the shape spam filters reject and a reply routed to an address nobody is reading.
+        ⚠️ The ORGANIZER inside `ics_text` must be THIS mailbox, or filters reject it and replies go nowhere.
         """
         to_addr = (to_addr or "").strip()
         if not to_addr:
             return False, "sin destinatario"
         if not str(ics_text or "").strip():
             return False, "sin invitación que mandar"
-        alt = MIMEMultipart("alternative")
-        alt.attach(MIMEText(body or "", "plain", "utf-8"))
         cal = MIMEText(ics_text, "calendar", "utf-8")
         cal.replace_header("Content-Type", f'text/calendar; charset="utf-8"; method={method}')
-        alt.attach(cal)
-        msg = MIMEMultipart("mixed")
-        msg.attach(alt)
+        alt = MIMEMultipart("alternative")
+        for part in (MIMEText(body or "", "plain", "utf-8"), cal):
+            alt.attach(part)
         att = MIMEApplication(ics_text.encode("utf-8"), _subtype="ics", name="invite.ics")
         att.add_header("Content-Disposition", "attachment", filename="invite.ics")
-        msg.attach(att)
-        msg["From"] = self.address
-        msg["To"] = to_addr
-        cc_list = _cc_header(cc, to_addr)
-        if cc_list:
-            msg["Cc"] = ", ".join(cc_list)
-        msg["Subject"] = subject or "Invitación"
-        msg["Date"] = formatdate(localtime=True)
-        mid = _message_id(self.address)
-        msg["Message-ID"] = mid
+        msg = MIMEMultipart("mixed")
+        for part in (alt, att):
+            msg.attach(part)
+        mid = self._stamp(msg, to_addr, subject or "Invitación", cc)
         return self._deliver(msg, mid)
 
     def send_message(self, to_addr: str, subject: str, body: str, attachments: list | None = None) -> tuple[bool, str]:
         """A NEW message (no «Re:», no thread) carrying files — what forwarding an invoice to somebody is.
 
-        `attachments` are local paths; each travels with its own filename and a type guessed from it. A path that
-        cannot be read fails the send rather than dropping the file in silence: a mail announcing an invoice
-        that arrives without it is the failure this exists to avoid. Returns (ok, message_id|error)."""
+        `attachments` are local paths, each with its own filename and a type guessed from it. A path that cannot be
+        read fails the send rather than dropping the file in silence. Returns (ok, message_id|error)."""
         from connectors.email import attachments as _att
         to_addr = (to_addr or "").strip()
         if not to_addr:
@@ -180,46 +205,26 @@ class _SmtpMixin:
         err = _att.attach(msg, attachments)
         if err:
             return False, err
-        msg["From"] = self.address
-        msg["To"] = to_addr
-        msg["Subject"] = subject or ""
-        msg["Date"] = formatdate(localtime=True)
-        mid = _message_id(self.address)
-        msg["Message-ID"] = mid
+        mid = self._stamp(msg, to_addr, subject or "")
         return self._deliver(msg, mid)
 
     def send_reply(self, to_addr: str, subject: str, body: str, in_reply_to: str = "",
                    cc: list | None = None, attachments: list | None = None) -> tuple[bool, str]:
-        """Send a reply by SMTP with correct threading (In-Reply-To/References, subject Re:). Returns
-        (ok, message_id|error).
+        """A reply in the original's thread: «Re:» subject, In-Reply-To/References. Returns (ok, message_id|error).
 
-        `cc` (V2-680) is what turns this into a reply-ALL: the other recipients of the original, already
-        stripped of the sender and of our own address when they were parsed. Empty or absent means a plain
-        reply, byte-for-byte what this method sent before — so no caller that omits it changes behaviour."""
+        `cc` (V2-680) makes it a reply-ALL: the original's other recipients, already stripped of the sender and of
+        our own address at parse time. Absent or empty → a plain reply. The Cc HEADER is all that is needed:
+        `send_message` derives the envelope from To+Cc+Bcc itself."""
         to_addr = (to_addr or "").strip()
         if not to_addr:
             return False, "sin destinatario"
         subj = subject or ""
         if not subj.lower().startswith("re:"):
             subj = f"Re: {subj}" if subj else "Re:"
-        msg = MIMEText(body or "", "plain", "utf-8")
-        if attachments:                   # files picked in the card travel with the reply too
-            from connectors.email import attachments as _att
-            msg = MIMEMultipart("mixed")
-            msg.attach(MIMEText(body or "", "plain", "utf-8"))
-            if (err := _att.attach(msg, attachments)):
-                return False, err
-        msg["From"] = self.address
-        msg["To"] = to_addr
-        # The Cc HEADER is what the recipients see, and `send_message` derives the envelope from To+Cc+Bcc
-        # on its own — so there is no second list to keep in sync here.
-        cc_list = _cc_header(cc, to_addr)
-        if cc_list:
-            msg["Cc"] = ", ".join(cc_list)
-        msg["Subject"] = subj
-        msg["Date"] = formatdate(localtime=True)
-        mid = _message_id(self.address)
-        msg["Message-ID"] = mid
+        msg, err = _with_text(body, attachments)
+        if err:
+            return False, err
+        mid = self._stamp(msg, to_addr, subj, cc)
         if in_reply_to:
             msg["In-Reply-To"] = in_reply_to
             msg["References"] = in_reply_to

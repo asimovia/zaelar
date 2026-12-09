@@ -1,4 +1,7 @@
-"""The INBOX reads (read/unread, new, scrollback, activity): BODY.PEEK, never raising upward. Mixed into `Mailbox`."""
+"""The INBOX reads (read/unread, new, scrollback, activity). Every body is fetched with BODY.PEEK[] so reading never
+sets \\Seen, and no read raises upward. Mixed into `Mailbox`."""
+import contextlib
+import datetime as _dt
 import logging
 import re
 
@@ -16,188 +19,130 @@ def _logout(im) -> None:
         _log.debug(f"Email: IMAP logout failed: {e!r}")
 
 
+def _uid_list(im, *criteria) -> list[str]:
+    """`UID SEARCH <criteria>` → UIDs as strings in the server's order; [] on a non-OK or empty answer."""
+    status, data = im.uid("search", None, *criteria)
+    if status != "OK" or not data or not data[0]:
+        return []
+    return [u.decode() if isinstance(u, bytes) else str(u) for u in data[0].split()]
+
+
 def _fetch_parsed(im, uid: str, media_dir: str | None) -> dict | None:
     """One UID, fetched with BODY.PEEK and parsed; None when the server has nothing or the parse fails."""
-    st, msg_data = im.uid("fetch", uid, "(BODY.PEEK[])")
-    if st != "OK" or not msg_data or not msg_data[0]:
+    status, data = im.uid("fetch", uid, "(BODY.PEEK[])")
+    if status != "OK" or not data or not data[0]:
         return None
     try:
-        parsed = parse_message(uid, msg_data[0][1], media_dir=media_dir)
+        return parse_message(uid, data[0][1], media_dir=media_dir)
     except Exception:
-        parsed = None
-    return parsed
+        return None
+
+
+def _collect(im, uids, media_dir: str | None, into: list) -> list:
+    """Fetch and parse `uids` in order, appending to `into` as it goes (a failure keeps what was already read)."""
+    for uid in uids:
+        parsed = _fetch_parsed(im, str(uid), media_dir)
+        if parsed is not None:
+            into.append(parsed)
+    return into
 
 
 class _ReadsMixin:
-    def inbox_split(self) -> tuple[set[str], list[str]]:
-        """`(uids ALREADY READ, uids UNREAD oldest-first)` — what `seen` should be seeded with, and what should not.
-
-        V2-606. `all_uids` seeded `seen` with the WHOLE inbox, so the widget could only ever show mail arriving
-        AFTER the connector started. Measured on the operator's real mailbox: 1110 in INBOX, **1088 of them
-        UNSEEN** — every one of which was marked «already seen» on connect, and again on every restart, because
-        `_seen` lives in memory. The connector authenticated, reported «Conectado» and showed him nothing,
-        forever, which is exactly what he reported as «the Gmail thing doesn't work».
-
-        The line the seeding should draw is the one the operator already draws: mail he has READ is dealt with
-        and does not come back; mail he has NOT read is the thing he is asking to see. Two searches instead of
-        one, and IMAP does the work — no flag is written and no body is fetched here.
-
-        Fail-soft: on any failure returns `(everything, [])`, which is the OLD behaviour — a connector that
-        cannot tell read from unread must not suddenly dump a whole mailbox into the widget.
-        """
-        try:
-            im = self._imap()
-        except Exception:
-            return self.all_uids(), []
+    @contextlib.contextmanager
+    def _inbox(self):
+        """An IMAP connection with INBOX selected, logged out on the way out (a no-op on a poll's shared one)."""
+        im = self._imap()
         try:
             im.select("INBOX")
+            yield im
+        finally:
+            _logout(im)
 
-            def _search(query: str) -> list[str]:
-                st, data = im.uid("search", None, query)
-                if st != "OK" or not data or not data[0]:
-                    return []
-                return [u.decode() if isinstance(u, bytes) else str(u) for u in data[0].split()]
+    def inbox_split(self) -> tuple[set[str], list[str]]:
+        """`(UIDs already READ, UIDs UNREAD oldest-first)` — what the connector's `seen` set is seeded with, and what
+        it must still show (V2-606). Seeding `seen` with the whole INBOX hid every unread mail on connect; the line
+        drawn here is the operator's own: what he has read is dealt with, what he has not is what he wants to see.
 
-            read, unread = set(_search("SEEN")), _search("UNSEEN")
-            if not read and not unread:          # nothing came back at all → do not treat it as an empty mailbox
-                return self.all_uids(), []
-            return read, unread
+        Fail-soft: any failure, or a server that answers neither search, returns `(everything, [])` — a connector
+        that cannot tell read from unread must not dump a whole mailbox into the widget."""
+        try:
+            with self._inbox() as im:
+                read, unread = set(_uid_list(im, "SEEN")), _uid_list(im, "UNSEEN")
         except Exception:
             return self.all_uids(), []
-        finally:
-            try:
-                im.logout()
-            except Exception:
-                pass
+        if not read and not unread:
+            return self.all_uids(), []
+        return read, unread
 
     def inbox_validity(self) -> int | None:
         """INBOX's `UIDVALIDITY` (the epoch its UIDs are numbered in), or None when the server did not say — then no
         cursor applies and the connector seeds as on a first connect."""
-        raw, im = "", None
+        answer, im = "", None
         try:
             im = self._imap()
-            st, data = im.status("INBOX", "(UIDVALIDITY)")
-            if st == "OK" and data and data[0]:
-                raw = data[0].decode() if isinstance(data[0], bytes) else str(data[0])
+            status, data = im.status("INBOX", "(UIDVALIDITY)")
+            if status == "OK" and data and data[0]:
+                answer = data[0].decode() if isinstance(data[0], bytes) else str(data[0])
         except Exception as e:  # noqa: BLE001
             _log.info(f"Email: INBOX UIDVALIDITY unreadable ({type(e).__name__}) — no cursor this connect")
         finally:
             _logout(im)
-        m = re.search(r"UIDVALIDITY\s+(\d+)", raw, re.I)
-        return int(m.group(1)) if m and int(m.group(1)) > 0 else None
+        found = re.search(r"UIDVALIDITY\s+(\d+)", answer, re.I)
+        epoch = int(found.group(1)) if found else 0
+        return epoch or None
 
     def all_uids(self) -> set[str]:
-        """All current INBOX UIDs. Kept as the fail-soft floor for `inbox_split`."""
-        out: set[str] = set()
+        """Every current INBOX UID ({} on failure). The fail-soft floor of `inbox_split`."""
         try:
-            im = self._imap()
-            try:
-                im.select("INBOX")
-                status, data = im.uid("search", None, "ALL")
-                if status == "OK" and data and data[0]:
-                    out = {u.decode() if isinstance(u, bytes) else str(u) for u in data[0].split()}
-            finally:
-                im.logout()
+            with self._inbox() as im:
+                return set(_uid_list(im, "ALL"))
+        except Exception:
+            return set()
+
+    def fetch_new(self, seen: set[str], media_dir: str | None = None) -> list[dict]:
+        """INBOX mail whose UID is not in `seen`, parsed (BODY.PEEK: nothing is marked read). `seen` is NOT
+        mutated — the caller adds to it after publishing. `media_dir` (V2-543): where attachments go; None reads
+        text only."""
+        out: list[dict] = []
+        try:
+            with self._inbox() as im:
+                _collect(im, (u for u in _uid_list(im, "ALL") if u not in seen), media_dir, out)
         except Exception:
             pass
         return out
 
-    def fetch_new(self, seen: set[str], media_dir: str | None = None) -> list[dict]:
-        """Return INBOX emails whose UID is not in `seen`, parsed and normalized (without marking \\Seen — uses
-        BODY.PEEK). Does NOT mutate `seen` (caller does it after publishing). Never raises upward.
-        `media_dir` (V2-543): destination for attachments; None keeps the old text-only behavior."""
-        results: list[dict] = []
-        try:
-            im = self._imap()
-        except Exception:
-            return results
-        try:
-            im.select("INBOX")
-            status, data = im.uid("search", None, "ALL")
-            if status != "OK" or not data or not data[0]:
-                return results
-            for raw_uid in data[0].split():
-                uid = raw_uid.decode() if isinstance(raw_uid, bytes) else str(raw_uid)
-                if uid in seen:
-                    continue
-                parsed = _fetch_parsed(im, uid, media_dir)
-                if parsed is not None:
-                    results.append(parsed)
-        except Exception:
-            pass
-        finally:
-            try:
-                im.logout()
-            except Exception:
-                pass
-        return results
-
     def fetch_older(self, address: str, before_uid: str, limit: int = 30,
                     media_dir: str | None = None) -> tuple[list[dict], bool]:
-        """Mail from `address` OLDER than `before_uid` ("load previous"). Returns (messages, reached_start).
-
-        UIDs are monotonic per mailbox, so "older" is a numeric comparison and needs no date arithmetic. Uses
-        BODY.PEEK like every other read here: fetching the scrollback of a conversation must not mark it read."""
+        """Mail from `address` with a UID below `before_uid` («load previous»). Returns (messages, reached_start).
+        UIDs only grow within a mailbox, so «older» is a number comparison; BODY.PEEK keeps it unread."""
         try:
             cutoff = int(str(before_uid))
         except (TypeError, ValueError):
             return [], False
-        results: list[dict] = []
-        reached_start = False
+        out: list[dict] = []
         try:
-            im = self._imap()
+            with self._inbox() as im:
+                sender = (address or "").replace('"', "")
+                from_them = _uid_list(im, "FROM", f'"{sender}"')
+                if not from_them:
+                    return out, True             # nothing from them at all: no earlier mail to offer
+                older = sorted(n for n in map(int, from_them) if n < cutoff)
+                _collect(im, older[-limit:], media_dir, out)
+                return out, len(older) <= limit
         except Exception:
-            return results, False
-        try:
-            im.select("INBOX")
-            safe = (address or "").replace('"', "")
-            st, data = im.uid("search", None, "FROM", f'"{safe}"')
-            if st != "OK" or not data or not data[0]:
-                return results, True          # nothing from them at all: there is no earlier mail to offer
-            older = sorted((int(u) for u in data[0].split() if int(u) < cutoff))
-            reached_start = len(older) <= limit
-            for uid in older[-limit:]:
-                parsed = _fetch_parsed(im, str(uid), media_dir)
-                if parsed is not None:
-                    results.append(parsed)
-        except Exception:
-            return results, False
-        finally:
-            try:
-                im.logout()
-            except Exception:
-                pass
-        return results, reached_start
+            return out, False
 
     def search_since(self, hours: float, limit: int = 100,
                      media_dir: str | None = None) -> list[dict]:
-        """INBOX mail from the last `hours` hours, newest capped at `limit`, parsed (V2-624 — the platform-wide
-        pull: «tráete la actividad de las últimas 72 horas»). IMAP's SINCE compares the internal date at DAY
-        granularity, so the search over-fetches to the start of the cutoff day and the SERVICE trims by the
-        message's own timestamp — this method promises «no older than the cutoff day», not the exact hour.
-        BODY.PEEK like every read here: pulling activity must not mark anything read."""
-        import datetime as _dt
-        results: list[dict] = []
+        """INBOX mail from the last `hours`, the newest `limit`, parsed (V2-624 — the platform-wide activity pull).
+        IMAP SINCE has DAY granularity, so this returns everything from the cutoff's day on and the SERVICE trims
+        by each message's own timestamp. BODY.PEEK: pulling activity marks nothing read."""
+        out: list[dict] = []
         try:
-            im = self._imap()
-        except Exception:
-            return results
-        try:
-            im.select("INBOX")
-            since = (_dt.datetime.now() - _dt.timedelta(hours=float(hours))).strftime("%d-%b-%Y")
-            st, data = im.uid("search", None, "SINCE", since)
-            if st != "OK" or not data or not data[0]:
-                return results
-            uids = sorted(int(u) for u in data[0].split())
-            for uid in uids[-max(1, int(limit)):]:
-                parsed = _fetch_parsed(im, str(uid), media_dir)
-                if parsed is not None:
-                    results.append(parsed)
+            day = (_dt.datetime.now() - _dt.timedelta(hours=float(hours))).strftime("%d-%b-%Y")
+            with self._inbox() as im:
+                recent = sorted(map(int, _uid_list(im, "SINCE", day)))
+                _collect(im, recent[-max(1, int(limit)):], media_dir, out)
         except Exception:
             pass
-        finally:
-            try:
-                im.logout()
-            except Exception:
-                pass
-        return results
+        return out
