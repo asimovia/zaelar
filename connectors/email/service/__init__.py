@@ -8,7 +8,7 @@
 # → publish NEW emails to the messaging widget (connector.msg), which triages/saves/notifies. Drains:
 #   · msg.mark_read (MarkReadInbox) → mailbox.mark_seen (marks \Seen in IMAP).
 #   · msg.reply      (ReplyInbox)   → mailbox.send_reply (SMTP with In-Reply-To/References threading).
-# Direct duo/hermes path (fallback): triages with the shared classifier and writes the store like WhatsApp/Telegram.
+# Direct path (when the v2 ingest is off): triages with the shared classifier and writes the store like WhatsApp/Telegram.
 #
 # This module is the FACADE (refactor2710-13): state, loop and lifecycle live here; the drains (`inbound`, `orders`,
 # `history`) are imported back and called through these globals, so patching `service._drain_fetch` governs the loop.

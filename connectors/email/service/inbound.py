@@ -35,7 +35,7 @@ async def _ingest_new(mb) -> None:
                 _svc._published.add(mid)
                 ingest.publish_msg(_svc.PLATFORM, m)
         return
-    # Direct path (duo/hermes): triage + store + notification, like WhatsApp/Telegram.
+    # Direct path (v2 ingest off): triage + store + notification, like WhatsApp/Telegram.
     verdicts = await triage.classify(msgs, config.operator_name() or None)
     # V2-607 — the direct path splits the same two questions as the v2 owner: what is NEW goes into his
     # inbox, and only then is a notice considered. Before, `notify.surface` decided BOTH, so flipping the

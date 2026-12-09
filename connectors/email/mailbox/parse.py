@@ -101,51 +101,61 @@ def _is_own_address(addr: str) -> bool:
     return bool(own) and (addr or "").strip().lower() == own
 
 
+def _sent_at(msg) -> float | None:
+    """The Date: header as an epoch, or None when it is missing or unreadable."""
+    from email.utils import parsedate_to_datetime
+    try:
+        dt = parsedate_to_datetime(msg.get("Date", ""))
+    except Exception:
+        return None
+    return dt.timestamp() if dt is not None else None
+
+
+def _media(msg, uid: str, media_dir: str | None) -> dict:
+    """The media fields of a parsed mail (`hasMedia`, `mediaType`, `mediaUrls`), {} when nothing was saved."""
+    if not media_dir:
+        return {}
+    try:
+        kind, paths = extract_attachments(msg, uid, media_dir)
+    except Exception as e:  # noqa: BLE001 — a broken attachment never loses the message itself
+        import logging
+        logging.getLogger("zaelar.email").warning(f"attachments of message {uid} not extracted: {e}")
+        return {}
+    return {"hasMedia": True, "mediaType": kind, "mediaUrls": paths} if kind else {}
+
+
 def parse_message(uid: str, raw_bytes: bytes, media_dir: str | None = None) -> dict | None:
-    """Raw email (RFC822) → normalized dict for triage/store, or None if it should be ignored (automatic).
-    `uid` = IMAP UID (str) → used as messageId (stable per mailbox). RFC Message-ID goes in `msgid`.
-    `media_dir` (V2-543): where to save attachments; None (tests/legacy callers) skips them — parsing stays
-    pure unless a destination is handed in."""
+    """Raw RFC822 → the normalized dict triage and the store work on, or None for mail that is not for him (sent by
+    a robot, or his own echo). `uid` (IMAP UID) is the `messageId` — stable per mailbox, the dedup and mark-seen
+    key; the RFC Message-ID goes in `msgid` for threading. `media_dir` (V2-543): where attachments are saved;
+    None keeps parsing pure."""
     msg = email_lib.message_from_bytes(raw_bytes)
     from_raw = msg.get("From", "")
-    from_addr = extract_email_address(from_raw)
-    headers = dict(msg.items())
-    if is_automated_sender(from_addr, headers) or _is_own_address(from_addr):
+    sender = extract_email_address(from_raw)
+    if is_automated_sender(sender, dict(msg.items())) or _is_own_address(sender):
         return None
     subject = decode_header_value(msg.get("Subject", "(sin asunto)"))
-    body = (extract_text_body(msg) or "").strip()[:MAX_BODY_LENGTH]
-    authok, why = verify_sender_authentication(msg, from_addr)
+    text = (extract_text_body(msg) or "").strip()[:MAX_BODY_LENGTH]
+    if subject and not subject.startswith("Re:"):
+        text = f"[Asunto: {subject}]\n{text}"
+    authenticated, auth_reason = verify_sender_authentication(msg, sender)
     out = {
-        "senderName": display_name(from_raw, from_addr),
-        "isGroup": False,                     # personal email is 1:1 (the thread is the "chat")
+        "senderName": display_name(from_raw, sender),
+        "isGroup": False,                     # personal mail is 1:1: the sender IS the conversation
         "chatName": None,
-        "body": (f"[Asunto: {subject}]\n{body}" if subject and not subject.startswith("Re:") else body) or "(vacío)",
-        "messageId": str(uid),                # IMAP UID → dedup + mark-seen
-        "chatId": from_addr,                  # the sender IS the thread/chat
-        "senderId": from_addr,
+        "body": text or "(vacío)",
+        "messageId": str(uid),
+        "chatId": sender,
+        "senderId": sender,
         "subject": subject,
-        "msgid": msg.get("Message-ID", ""),   # RFC Message-ID → reply threading
-        "authenticated": authok,
-        "auth_reason": why,
-        # Everyone else the message went to (V2-680) — the only thing that makes a REPLY-ALL real. Without
-        # it, offering the choice would send the identical single reply under a second name, which is worse
-        # than not offering it: the operator would believe the other recipients were answered.
-        "recipients": _other_recipients(msg, from_addr),
+        "msgid": msg.get("Message-ID", ""),
+        "authenticated": authenticated,
+        "auth_reason": auth_reason,
+        # The other recipients (V2-680): what makes a REPLY-ALL real rather than the same reply under a new name.
+        "recipients": _other_recipients(msg, sender),
     }
-    try:
-        from email.utils import parsedate_to_datetime
-        dt = parsedate_to_datetime(msg.get("Date", ""))
-        if dt is not None:
-            out["timestamp"] = dt.timestamp()
-    except Exception:
-        pass
-    if media_dir:
-        try:
-            mtype, paths = extract_attachments(msg, uid, media_dir)
-        except Exception:
-            mtype, paths = None, []
-        if mtype:
-            out["hasMedia"] = True
-            out["mediaType"] = mtype
-            out["mediaUrls"] = paths
+    ts = _sent_at(msg)
+    if ts is not None:
+        out["timestamp"] = ts
+    out.update(_media(msg, uid, media_dir))
     return out

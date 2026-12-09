@@ -1,6 +1,7 @@
 """\\Seen on and off, and the FLAGS line reader (V2-546). Mixed into `Mailbox`. What the operator did in his OWN
 client: the server keeps per-message FLAGS (\\Seen = opened, \\Answered = replied, wherever he did it), so everything
 the widget needed was one FETCH away — `membership.check` is that FETCH, and `_FLAG_RE` is how it reads each row."""
+import contextlib
 import re
 
 
@@ -8,24 +9,19 @@ class _FlagsMixin:
     _FLAG_RE = re.compile(rb"UID\s+(\d+).*?FLAGS\s+\(([^)]*)\)", re.IGNORECASE | re.DOTALL)
 
     def _store_flags(self, uids: list[str], op: str) -> bool:
-        """`+FLAGS` / `-FLAGS` (\\Seen) on each UID, batch best-effort. True if the connection held."""
-        uids = [u for u in (uids or []) if u]
-        if not uids:
+        """`+FLAGS` / `-FLAGS` (\\Seen) on each UID; one UID the server refuses does not stop the rest. True if the
+        connection held."""
+        wanted = [u for u in (uids or []) if u]
+        if not wanted:
             return True
         try:
-            im = self._imap()
-            try:
-                im.select("INBOX")
-                for uid in uids:
-                    try:
+            with self._inbox() as im:
+                for uid in wanted:
+                    with contextlib.suppress(Exception):
                         im.uid("store", uid, op, "(\\Seen)")
-                    except Exception:
-                        pass
-            finally:
-                im.logout()
-            return True
         except Exception:
             return False
+        return True
 
     def mark_seen(self, uids: list[str]) -> bool:
         """Mark the given UIDs as \\Seen (read on the server). True if OK (batch best-effort)."""
