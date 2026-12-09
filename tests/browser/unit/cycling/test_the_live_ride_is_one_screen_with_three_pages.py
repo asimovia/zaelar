@@ -220,3 +220,24 @@ def test_lap_a_stale_speed_and_an_unfinished_ride_on_the_live_screen(cyc, phone_
     _tap(page, ".cy-overlay .cy-end-btn", "▶ RESUME")          # answered: it keeps recording, the pages come back
     assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
     assert not page._errors, page._errors
+
+
+def test_the_controls_fit_a_phone_in_the_longest_language(cyc, phone_page):
+    """At 393 px in Spanish (the longest bundle) every control's label fits its button: on a narrow card Stop takes
+    its own row under Pause and Lap; a label is one line inside its box."""
+    import json
+    words = json.loads((Path(__file__).resolve().parents[4] / "i18n" / "genesis" / "es" / "ui.json").read_text())
+    page = phone_page
+    page.evaluate(_HARNESS, filled_view(cyc))
+    run = page.evaluate(f"(o) => ({_RUN})(o)", {"n": 900, "cd": -5000, "km": 0.0, "v": 20, "ga": None, "lap": 2})
+    page.evaluate("""async ([d, words]) => { const mod = await import('/widgets/cycling/widget.js');
+      await mod.render(document.getElementById('host'), d, { device: async () => ({ details: async () => ({ sensors: {} }) }),
+        lang: 'es', top() {}, state: async () => ({}), action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""", [run, words])
+    page.wait_for_timeout(80)
+    got = page.evaluate("""() => [...document.querySelectorAll('#host .cy-actions .cy-xl')].map((b) => {
+      const r = document.createRange(); r.selectNodeContents(b);
+      const lines = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, t = r.getBoundingClientRect(), o = b.getBoundingClientRect();
+      return { t: b.textContent, fits: lines === 1 && t.left >= o.left && t.right <= o.right && b.scrollWidth <= b.clientWidth }; })""")
+    assert [g["t"] for g in got] == ["⏸ PAUSAR", "VUELTA", "■ Mantén para terminar"], got
+    assert all(g["fits"] for g in got), got
+    assert not page._errors, page._errors

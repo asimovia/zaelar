@@ -8,7 +8,7 @@ import { setT, tt, txt, btn, topbar, dash } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
 import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
 import { LIVE, pageStrip } from "./js/live.js";
-import { renderDetail } from "./js/detail.js";
+import { RIDE } from "./js/ride_page.js";
 import { renderPicker, renderEditor, renderRanking, renderSegment } from "./js/segments.js";
 import { renderBikes } from "./js/bikes.js";
 import { HOME } from "./js/home.js";
@@ -58,14 +58,16 @@ function load(ctx, repaint, data) {
   if (!k) return null;
   const c = N.cache[k];
   if (c && c.stamp === stamp(data) && c.data) return c.data;
-  if (c && c.pending) return null;
-  N.cache[k] = { pending: true, stamp: stamp(data) };
+  // While a newer read is out the screen keeps what it has (any saved ride moving moves `rides_rev`); a page says
+  // the thing is gone only when a read says so.
+  if (c && c.pending) return c.data || null;
+  N.cache[k] = { pending: true, stamp: stamp(data), data: c && c.data };
   const [kind, id] = k.split(":");
   Promise.resolve(ctx.action(kind === "ride" ? "ride_detail" : "segment_detail", { [kind]: String(id) })).then((r) => {
     N.cache[k] = { data: r && r.ok ? r : { missing: true }, stamp: stamp(data) };
     if (cacheKey() === k) repaint();
   }).catch(() => { N.cache[k] = { data: { missing: true }, stamp: stamp(data) }; repaint(); });
-  return null;
+  return (c && c.data) || null;
 }
 
 // What the last save on THIS screen did, said once at the top of the screen it landed on.
@@ -95,7 +97,7 @@ const rideName = (det) => det.ride.name || String(det.ride.started_at || "").sli
 export const SCREENS = {
   menu: HOME,
   history: HISTORY,
-  ride: detailed((box, det, a) => renderDetail(box, det, a.ctx, a.nav, a.d), rideName),
+  ride: RIDE,
   editor: detailed((box, det, a) => renderEditor(box, det, a.ctx, a.nav), rideName),
   segment: detailed((box, det, a) => renderSegment(box, det, a.ctx, a.nav, a.d), (det) => det.segment.name || ""),
   segments: page((box, a) => renderPicker(box, a.d, a.ctx, a.nav)),
@@ -161,8 +163,10 @@ export function render(el, data, ctx) {
   pill(fr, running && !live);
   // The live ride is one screen whatever page is on: its pages are its `part`, switched in place (never remounted).
   pageStrip(fr, live, at.part, (part) => nav.go("recording", { part, replace: true }), d.current);
-  const args = { d, ctx, nav, shown: "", part: at.part };
-  show(fr, live ? "recording" : keyOf(at), SCREENS[at.view] || SCREENS.menu, args);
+  const args = { d, ctx, nav, shown: "", part: at.part, load: () => load(ctx, nav.repaint, d) };
+  const scr = SCREENS[at.view] || SCREENS.menu;
+  // A screen whose parts switch in place (the live ride, a ride's page) keeps its key whatever part is on.
+  show(fr, scr.inPlace ? keyOf({ ...at, part: null }) : keyOf(at), scr, args);
   if (!running) enrich(d, ctx);
   reportShown(ctx, d, at.view === "ranking" ? "segment" : at.view, args.shown);
 }

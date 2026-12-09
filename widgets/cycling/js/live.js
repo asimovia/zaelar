@@ -63,7 +63,7 @@ function unmount(box) {
   box._h = null;
 }
 
-export const LIVE = { mount, update, unmount };
+export const LIVE = { inPlace: true, mount, update, unmount };   // its pages are its part, switched in place
 
 // ── what a push changes ───────────────────────────────────────────────────────────────────────────────────────────
 function patch(h) {

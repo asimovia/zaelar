@@ -28,9 +28,6 @@ export const PAGES_CSS = `
   .hb-cycling .cy-stat{min-width:0}
   .hb-cycling .cy-stat-val{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.1;margin-top:2px;white-space:nowrap}
   .hb-cycling .cy-stat.is-accent .cy-stat-val{color:var(--cy-accent)}
-  .hb-cycling .cy-spark{width:100%;height:60px;background:var(--cy-card2);border-radius:var(--cy-rs);margin-top:var(--cy-1)}
-  .hb-cycling .cy-spark polyline{fill:none;stroke-width:2;stroke-linejoin:round}
-  .hb-cycling .cy-spark-hr polyline{stroke:var(--cy-red)} .hb-cycling .cy-spark-elev polyline{stroke:var(--hb-c-teal,#2DD4BF)}
   .hb-cycling .cy-splits{display:flex;flex-direction:column;gap:var(--cy-2)}
   .hb-cycling .cy-split{display:grid;grid-template-columns:50px 70px minmax(0,1fr) auto auto;gap:var(--cy-2);align-items:center;padding:var(--cy-2) var(--cy-3);
     background:var(--cy-card2);border:1px solid var(--cy-line2);border-radius:var(--cy-rs);font-size:var(--fs-caption,.8125rem);font-variant-numeric:tabular-nums}

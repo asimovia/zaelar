@@ -206,7 +206,7 @@
   second; moving at 3 km/h closes it. It is an interval of TIME like his own pauses, so one late batch gives the same
   ride as many. The pause row's shape is the recorder's (`is_auto_paused`, `claim_pause`): a pause he made never
   closes by moving, and «pause» said while auto-paused makes the pause his. No Setup switch yet (P7).
-- A lap (`lap`, a control scoped `on` `recording`) is a mark in time (`cur.laps`). The live row shows the lap running
+- A lap (`lap`, offered from every screen like `pause`: scoped to `recording` it was not served from another one) is a mark in time (`cur.laps`). The live row shows the lap running
   (number, riding time); what each lap covered (riding time without pauses, distance from the trackpoints) is worked
   out ONCE at the save into the ride's `laps`, so a batch that arrives after the mark lands in the right lap.
 - The pushed row carries `fix_age_s` (seconds since the last fix was taken), `idle_s` (since the last sample of any
@@ -226,3 +226,28 @@
 - Nothing that changes per batch is written into a saved ride: laps are written at the save, `rides_rev` does not move
   while a ride records.
 - The replay's golden carries both: options off (main's figures) and on (auto-pause, a lap).
+
+## One saved ride's page (V2-961 P4a)
+
+- ONE kit screen (`js/ride_page.js`, mount once) at the ride's address `(ride, part)`; no new screen value. Its
+  sections are the `part`: figures · charts · splits · segments, switched in place by the kit's `tabs()` (the
+  address follows, back is not added). The map stays on top; a section is drawn the first time it is seen, and the
+  page draws again only when its read is new (the saved rides moved: `rides_rev`). While that new read is out the
+  page keeps what it has (`load()` serves the last read; «gone» only when a read says so).
+- ONE read, `ride_detail` → `ride_page.detail`: the ride as one series of rows (≤ 400, every k-th point: a peak
+  between two kept rows is in the figures, not on the chart) whose columns the read names in `cols`; the card
+  resolves its indexes from it once. The charts, the map's colour (five bands of the ride's own values; grey: no
+  reading) and the scrubber read the same rows, so a row index is one instant everywhere; a chart's line breaks
+  where a row has no value. Time in zone counts a heart-rate reading until the next one, never across a GPS gap
+  (`E.GAP_THRESHOLD_SEC`) nor a pause (no samples). The saved `laps` are read here first (under the splits).
+  `route` (the plain line) stays for the segment editor until P5 rewrites it.
+- `js/charts.js` is the card's one chart builder: a line over distance with a cursor; `at(i)` moves the cursor and
+  rewrites the value, never the line. One scrubber over the three charts moves the map's cursor (`tileMap(...).cursor`).
+- Segments crossed: time, Δ to the PR and his position; with «only the same kind» on, among rides of THIS ride's
+  kind (never the bike in use today: the kinds are not compared); each is drawn on the map from its place on the
+  series.
+- The time-in-zone bar is the live screen's zone bar (one atom, segments placed by left and width), here each zone's
+  share of the time.
+- Not yet (P4b): trim (a confirmed action that keeps `<id>.orig.jsonl` and re-derives through the save's own
+  arithmetic) and export GPX (desktop; the phone hand-off is unverified).
+

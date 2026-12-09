@@ -35,6 +35,7 @@ export function fit(points, w, h, pad = 32, maxZ = 16) {
 }
 
 // spec: {lines:[{pts, cls}], dots:[{at:[lat,lng], cls, label}], fitTo:[[lat,lng]…] | follow:{at, z}, onTap(latlng)}
+// The returned `cursor(latlng)` moves ONE dot (a scrub on a chart) without drawing anything else again.
 // The camera is kept on `box._cyCam` once he pans or zooms, until `key` (what is drawn) changes.
 export function tileMap(box, spec, key) {
   box.classList.add("cy-map");
@@ -89,9 +90,20 @@ export function tileMap(box, spec, key) {
       if (d.label) { const t = document.createElementNS(NS, "title"); t.textContent = d.label; c.appendChild(t); }
       svg.appendChild(c);
     }
+    const cur = document.createElementNS(NS, "circle");
+    cur.setAttribute("class", "cy-dot cy-cursor"); cur.setAttribute("r", 6);
+    svg.appendChild(cur);
+    box._cyPx = px; box._cyCur = cur; place();
     box.appendChild(svg);
     box.appendChild(txt("div", "cy-attr", "© OpenStreetMap"));
     box._cyZ = z;
+  };
+  const place = () => {
+    const c = box._cyCur, at = spec.cursor;
+    if (!c) return;
+    if (!at) { c.setAttribute("visibility", "hidden"); return; }
+    const [x, y] = box._cyPx(at);
+    c.setAttribute("visibility", "visible"); c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1));
   };
 
   // Called again on the same box (a new view of the same map), it keeps the tiles and rebuilds the rest.
@@ -137,7 +149,7 @@ export function tileMap(box, spec, key) {
     box._cyRO.observe(box);
   }
   draw();
-  return { redraw: draw };
+  return { redraw: draw, cursor: (at) => { spec.cursor = at; place(); } };
 }
 
 // The point of a polyline at a fraction 0..1 of its length (where a rival stands on the segment).

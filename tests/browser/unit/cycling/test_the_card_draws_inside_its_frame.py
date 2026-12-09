@@ -402,7 +402,7 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 # ── The legacy screens only go down (V2-961 B10) ───────────────────────────────────────────────────────────────────
 # A screen not yet written mount-once runs through ONE adapter (`legacy` in js/kit.js: its update clears and paints).
 # Each phase that rewrites a screen on the kit lowers this number in the same PR; it is zero at the last phase.
-LEGACY_SCREENS_MAX = 6
+LEGACY_SCREENS_MAX = 5
 
 
 def test_the_legacy_screens_only_go_down(phone_page):
