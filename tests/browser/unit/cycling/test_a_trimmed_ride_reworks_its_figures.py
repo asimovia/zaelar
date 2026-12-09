@@ -112,7 +112,8 @@ def test_a_stretch_across_a_pause_keeps_that_much_riding_and_is_said_before_the_
     assert f"in {RE.hms(total)} of riding" in cyc.prompt_digest()                  # to the second, never «13 min»
     q = gate.own_question("cycling", "trim_ride", {"ride": str(ride), "from_s": 300, "to_s": 600})
     assert q and "5:00–10:00" in q and f"{total // 60}:{total % 60:02d}" in q, q     # disarmed (no values): a hole
-    assert cyc.apply_action("trim_ride", {"ride": str(ride), "from_s": 300, "to_s": 600})["ok"]
+    r = cyc.apply_action("trim_ride", {"ride": str(ride), "from_s": 300, "to_s": 600})
+    assert r["ok"] and r["kept"] == "5:00–10:00" and r["length"] == RE.hms(total), r   # the result says what it kept
     got = _sess(cyc, ride)
     assert got["duration_sec"] == 300 and got["timeline"]["ended_ms"] - got["timeline"]["started_ms"] > 300_000
     assert cyc.apply_action("restore_ride", {"ride": str(ride)})["ok"]

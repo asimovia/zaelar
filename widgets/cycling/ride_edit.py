@@ -94,10 +94,11 @@ def trim(db: dict, sess: dict, from_s: float | None, to_s: float | None, derive)
     if isinstance(got, str):
         return {"ok": False, "error": got}
     new_tl, kept = got
+    stretch_said = said(sess, from_s, to_s)          # before the cut: the stretch kept, of the length he had
     T.keep_original(sess["id"])
     sess.setdefault("timeline_orig", tl)
     T.rewrite(sess["id"], kept)
-    return _rederive(db, sess, new_tl, kept, derive, trimmed=sess["id"])
+    return {**_rederive(db, sess, new_tl, kept, derive, trimmed=sess["id"]), **stretch_said, "undo": "restore_ride"}
 
 
 def restore(db: dict, sess: dict, derive) -> dict:
