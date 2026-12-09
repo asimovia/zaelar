@@ -163,10 +163,11 @@ def _same_organization(a: str, b: str) -> bool:
 
 
 def _results(header: str) -> list[tuple[str, str, dict]]:
-    """One Authentication-Results value → [(method, result, {property: value})], one entry per `;` clause. The
-    first clause is the authserv-id and carries no method."""
+    """One Authentication-Results value → [(method, result, {property: value})], one entry per `;` clause. A clause
+    whose first token is not `method=result` (the authserv-id, `none`) carries no verdict and is skipped; some
+    receivers (Exchange Online) write no authserv-id, so the first clause can be a verdict too."""
     out = []
-    for clause in " ".join(str(header).split()).split(";")[1:]:
+    for clause in " ".join(str(header).split()).split(";"):
         tokens = clause.strip().split()
         if not tokens or "=" not in tokens[0]:
             continue

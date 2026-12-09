@@ -6094,6 +6094,7 @@ DOMAINS: list[dict] = [
             "paths": ["tests/connectors/unit/email/test_a_pasted_link_is_not_an_app_password.py"]},
         {"id": "5.1", "title": "Email", "ch": UNIT, "paths": [
             "tests/connectors/unit/email/test_mailbox.py", "tests/connectors/unit/email/test_oauth.py",
+            "tests/connectors/unit/email/test_the_receivers_stamp_is_read_whatever_its_shape.py",
             "tests/connectors/unit/email/test_providers.py"]},
         # The exit door: every order to a connector carries the lane that asked for it, is counted, and is held —
         # answered as «not sent» — when the lane is unknown. No variable holds a declared lane.
