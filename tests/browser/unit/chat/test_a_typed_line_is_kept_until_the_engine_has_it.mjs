@@ -64,4 +64,13 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   await reloaded.drain();
   assert.deepEqual(tries, [["w1", "c_abc"], ["w1", "c_abc"]]);
 }
+// 7 · the pipeline is not ready (`hold`) → nothing is sent, the line is kept, and it goes the moment the hold lifts
+{
+  const s = store(), sent = []; let held = true;
+  const ob = createOutbox({ storage: s, hold: () => held, send: async (t) => { sent.push(t); return { ok: true }; }, schedule: () => 1 });
+  ob.add("while connecting"); await flush();
+  assert.deepEqual(sent, []); assert.equal(ob.size(), 1);
+  held = false; await ob.drain();
+  assert.deepEqual(sent, ["while connecting"]); assert.equal(ob.size(), 0);
+}
 console.log("ok");

@@ -83,14 +83,22 @@ def test_ready_is_raised_once_and_says_what_raised_it():
     assert raised == [1] and air.by == "checks" and logged == [{"ready_by": "checks"}]
 
 
-def test_the_timeout_is_logged_as_the_timeout():
-    raised, logged = [], []
-    air = FirstAir(ready=lambda: raised.append(1), emit=lambda *a, **k: logged.append(k.get("extra")))
+def test_a_slow_start_is_not_a_failure():
+    got, logged = [], []
+    air = FirstAir(ready=lambda ok=True: got.append(ok), emit=lambda *a, **k: logged.append(a[1]))
 
     async def go():
         await air._net(0.01)
     asyncio.run(go())
-    assert air.by == "timeout" and {"ready_by": "timeout"} in logged
+    assert not air.lifted and got == [], "the net only says it is slow: a failed check is what says not ready"
+    assert any("slow start" in m for m in logged)
+
+
+def test_a_timeout_is_upgraded_when_the_checks_pass_late():
+    got = []
+    air = FirstAir(ready=lambda ok=True: got.append(ok))
+    air.lift("timeout"); air.lift("checks"); air.lift("greeted")
+    assert got == [False, True] and air.by == "checks"
 
 
 def test_the_checks_wait_for_the_tts_handshake_and_are_bounded():
@@ -109,25 +117,56 @@ def test_the_checks_wait_for_the_tts_handshake_and_are_bounded():
 def test_the_session_raises_ready_then_plays_the_word_from_the_language_pool():
     src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
     body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
-    assert body.index("air.lift(") < body.index("ready_word.play("), "the word sounds AFTER the one signal"
+    assert body.index("_lift_by_mouth(air)") < body.index("ready_word.play("), "the word sounds AFTER the one signal"
     assert "ready_words" in body and "add_to_chat_ctx" not in body
     assert "_ready_and_word(air, session, tts, ctx)" in src
 
 
-def test_the_client_opens_the_mic_on_ready_and_the_wait_is_bounded():
+def test_the_client_opens_the_mic_on_ready_only():
     js = (ROOT / "frontend/app/services/session-lk.js").read_text()
     assert re.search(r"const _micHeld = \(\) => _tapParked \|\| _waitReady;", js)
     assert "closed: mic.muted() || _micHeld()" in js, "the track is PUBLISHED closed until ready"
-    assert re.search(r'm\.type === "ready"\) \{ _micReady\("ready"\)', js)
-    assert re.search(r"READY_WAIT_MS = \d+", js) and 'setTimeout(() => _micReady("timeout")' in js
+    assert '_micReady("ready")' in js and "m.ok === false" in js
+    assert "READY_WAIT_MS" not in js and '_micReady("timeout")' not in js, "no timer opens the mic"
+    assert 'setTimeout(() => _micNotReady("silence")' in js and "alert_not_ready" in js, "silence is an error with a retry"
     assert js.index("_holdMicUntilReady();") < js.index("await room.connect(url, token)")
 
 
-def test_a_timeout_raises_ready_and_says_no_word():
-    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
-    body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
-    t = body.index('air.lift("timeout")')
-    assert body.index("return", t) < body.index("ready_word.play("), "a mouth that never came up says nothing"
+def test_only_a_failed_mouth_says_not_ready_a_slow_one_says_nothing():
+    from voice.engine.pipeline import child_session as cs
+    from voice.engine.speech import tts as _tts
+
+    async def run(make):
+        got = []
+        air = FirstAir(ready=lambda ok=True: got.append(ok))
+        orig = _tts.pending_prewarm
+        _tts.pending_prewarm = lambda: [make()]
+        cs.READY_WAIT_S = 0.05
+        try:
+            up = await cs._lift_by_mouth(air)
+        finally:
+            _tts.pending_prewarm = orig
+        return up, got
+
+    async def failing():
+        raise RuntimeError("tts handshake failed")
+
+    async def slow():
+        await asyncio.sleep(5)
+
+    async def fine():
+        return 1
+
+    async def go():
+        return (await run(lambda: asyncio.ensure_future(fine())),
+                await run(lambda: asyncio.ensure_future(failing())),
+                await run(lambda: asyncio.ensure_future(slow())))
+    saved = cs.READY_WAIT_S
+    try:
+        ok, bad, slow_ = asyncio.run(go())
+    finally:
+        cs.READY_WAIT_S = saved
+    assert ok == (True, [True]) and bad == (False, [False]) and slow_ == (False, []), (ok, bad, slow_)
 
 
 def test_a_screen_that_joins_after_ready_hears_it_again():
@@ -138,3 +177,44 @@ def test_a_screen_that_joins_after_ready_hears_it_again():
 def test_the_mic_says_connecting_until_ready():
     js = (ROOT / "frontend/app/services/session-lk.js").read_text()
     assert "export function micConnecting()" in js and "_setConnectingSig(true)" in js and "_setConnectingSig(false)" in js
+
+
+def test_a_veil_lifted_by_timeout_says_the_pipeline_is_not_ready():
+    got = []
+    air = FirstAir(ready=lambda ok=True: got.append(ok))
+    air.lift("timeout"); air.again()
+    assert got == [False, False]
+    fine = []
+    good = FirstAir(ready=lambda ok=True: fine.append(ok))
+    good.lift("checks")
+    assert fine == [True]
+
+
+def test_typed_lines_wait_for_ready_and_go_when_it_opens():
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert "hold: () => _waitReady" in js
+    body = js[js.index("function _micReady"):js.index("function _micNotReady")]
+    assert "_drainOutbox()" in body
+
+
+def test_a_screen_can_ask_for_the_barrier_and_the_error_lives_on_the_mic():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    assert 'topic == "zaelar-ready"' in src
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert js.count('_publish("zaelar-ready"') == 2, "on connect and when the agent joins"
+    assert "hold: () => _waitReady && !_notReadyShown" in js, "an error is not a hold: lines go out"
+    assert "store.hideAlert()" in js[js.index("function _micReady"):js.index("function _micNotReady")], "a late ok clears it"
+    orb = (ROOT / "frontend/app/components/Orb.js").read_text()
+    assert "micNotReady" in orb and "retry_not_ready" in orb
+
+
+def test_a_greeting_that_never_sounds_still_raises_ready_by_the_mouth():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    body = src[src.index("async def _greet"):src.index("async def _ready_and_word")]
+    assert "await greeting" in body and "if not air.lifted" in body and "when_live(" in body
+    assert "_lift_by_mouth(air)" in body
+
+
+def test_the_not_ready_caption_never_erases_a_real_mic_block():
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert "if (!store.micBlocked().show)" in js and "if (_ownCaption) store.setMicBlocked" in js

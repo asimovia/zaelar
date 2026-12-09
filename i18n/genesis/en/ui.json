@@ -949,6 +949,7 @@
  "viz.mic_in_use": "🔇 Microphone in use by another app — I can't hear you",
  "viz.mic_silent": "🔇 I can't pick up your mic · is another app using it (SuperWhisper)?",
  "voice.alert_lost_audio": "Lost the audio connection with zaelar.",
+ "voice.alert_not_ready": "The agent did not get ready. Tap to retry.",
  "voice.alert_lost_network": "Lost the voice connection (did the network change?). Retrying on its own…",
  "voice.alert_no_browser_stt": "This browser has no built-in speech recognition. Use Chrome or Edge, or change STT_PROVIDER.",
  "voice.alert_tap_audio": "Tap to enable zaelar's audio.",

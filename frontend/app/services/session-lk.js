@@ -423,22 +423,39 @@ export function isActive() { return started; }
 let _tapParked = false;
 // THE MIC OPENS WHEN THE PIPELINE IS READY, NOT WHEN THE ROOM IS: the track is published CLOSED and stays so until the
 // agent raises `ready` on the boot channel (STT, TTS and manager live; the ready word sounds at that instant), or a
-// bounded wait runs out (logged). A third veto beside the switch and the park, never persisted, never drawn as his mute.
-let _waitReady = false, _readyTimer = null;
-const READY_WAIT_MS = 15000;   // past the engine's own 12 s net: only a missing signal gets here
+// pipeline says it is NOT ready (`ready` with `ok:false`) or says nothing for far too long. There is no timer that opens
+// it: a mic that hears nothing is worse than a mic that waits. A third veto beside the switch and the park, never
+// persisted, never drawn as his mute. Typed lines wait with it (`_outbox` hold) and go out the instant it opens.
+let _waitReady = false, _readyTimer = null, _notReadyShown = false, _ownCaption = false;
+const READY_SILENCE_MS = 45000;   // no signal at all (the engine's own net answers at 12 s): an error with a retry, never an open mic
 const _micHeld = () => _tapParked || _waitReady;
+const [_notReadySig, _setNotReadySig] = createSignal(false);
+export function micNotReady() { return _notReadySig(); }   // reactive: the pipeline is NOT ready — the mic and orb say so, not only a banner
 const [_connectingSig, _setConnectingSig] = createSignal(false);
 export function micConnecting() { return _connectingSig(); }   // reactive: «connecting» until the pipeline says ready
 function _micReady(by) {
   if (!_waitReady) return;
   clearTimeout(_readyTimer); _readyTimer = null;
-  _waitReady = false; _setConnectingSig(false);
+  if (_notReadyShown) { store.hideAlert(); if (_ownCaption) store.setMicBlocked({ show: false, msg: "" }); _ownCaption = false; }   // a late `ok:true` clears the error
+  _waitReady = false; _setConnectingSig(false); _notReadyShown = false; _setNotReadySig(false);
   try { api.clientLog("🎙️ mic opened on ready", { text: by, state: "ready_" + by }); } catch (_) {}
   _applyMicTransport(mic.muted());
+  _drainOutbox();   // what he typed while it connected goes now
+}
+// The pipeline never got ready: say so plainly, keep the mic CLOSED, offer the retry. Idempotent (a rejoin repeats it).
+function _micNotReady(why) {
+  if (!_waitReady || _notReadyShown) return;
+  _notReadyShown = true; clearTimeout(_readyTimer); _readyTimer = null; _setConnectingSig(false); _setNotReadySig(true);
+  if (!store.micBlocked().show) { store.setMicBlocked({ show: true, msg: t("voice.alert_not_ready") }); _ownCaption = true; }   // on the orb itself; a real mic block keeps its own caption
+  _drainOutbox();   // an error is not a hold: his lines go over HTTP now (the engine takes them as text)
+  try { api.clientLog("🎙️ pipeline not ready", { text: why, state: "not_ready_" + why }); } catch (_) {}
+  if (!_everBooted) _unblockBoot(false);
+  store.showAlert(t("voice.alert_not_ready"), () => { _notReadyShown = false; reconnect(); });
 }
 function _holdMicUntilReady() {
   _waitReady = true; _setConnectingSig(true); clearTimeout(_readyTimer);
-  _readyTimer = setTimeout(() => _micReady("timeout"), READY_WAIT_MS);
+  _notReadyShown = false;
+  _readyTimer = setTimeout(() => _micNotReady("silence"), READY_SILENCE_MS);
 }
 const [_parkedSig, _setParkedSig] = createSignal(false);
 // 2026-11-11 — his CLOSED mic releases the device (the red dot goes out); opening it reacquires it (`mic-device.js`).
@@ -920,6 +937,7 @@ export async function start() {
       _agentRetry.reset();
       health.setCondition("mic", "no_agent", false, "agent joined");
       try { api.clientLog("🤖 agent in the room", { text: String((p && p.identity) || ""), state: "agent_joined" }); } catch (_) {}
+      _publish("zaelar-ready", {});   // ask for the barrier: a `ready` raised before this screen joined is not lost
     });
     // voz a tope V3 (session 25e4c7d0): the agent leaving a room still `Connected` left the page deaf until the lock
     // expired. An empty room is an empty room however it got empty: the bounded way out of a room no agent joined.
@@ -931,7 +949,10 @@ export async function start() {
       if (topic !== "vl2") return;
       try {
         const m = JSON.parse(new TextDecoder().decode(payload));
-        if (m.type === "ready") { _micReady("ready"); if (!_everBooted) _unblockBoot(); }
+        if (m.type === "ready") {
+          if (m.ok === false) _micNotReady("engine_timeout");
+          else { _micReady("ready"); if (!_everBooted) _unblockBoot(); }
+        }
         else if (m.type === "boot" && m.phase && !_everBooted) _bootPhase(m.phase);
       } catch (_) {}
     });
@@ -949,7 +970,7 @@ export async function start() {
     });
 
     store.setConnState(t("voice.conn_connecting"));
-    _holdMicUntilReady();   // published closed below; `ready` (or the bounded wait) opens it
+    _holdMicUntilReady();   // published closed below; only `ready` opens it
     await room.connect(url, token);
     // Connecting to the room is the longest `await` of all. If we were invalidated during it, `stream` is null and
     // this very line would blow up just like the `initMic` one — and we would leave a connected room behind as well.
@@ -961,6 +982,7 @@ export async function start() {
     const micTrack = stream.getAudioTracks()[0];
     await publishMic({ track: micTrack, closed: mic.muted() || _micHeld(),
                        wrap: (tr) => new LocalAudioTrack(tr), publish: (lt) => room.localParticipant.publishTrack(lt) });
+    _publish("zaelar-ready", {});   // the agent may already be ready: ask, never wait for a push that went out before we joined
     _declareInput();   // R11.1: which mic, at what rate, through which route
     // V2-654: registering APPLIES — a track that was just published must be born in the state the icon already
     // shows. This is the reconnect hole: the mute survived in localStorage and on screen, the new publication
@@ -1127,7 +1149,7 @@ async function _down() {
   // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.
   wake.stop();
   _tapParked = false; _setParkedSig(false);   // not through the transport: a reacquire mid-teardown leaked a capture (measured)
-  _waitReady = false; _setConnectingSig(false); clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
+  _waitReady = false; _notReadyShown = false; _setNotReadySig(false); _setConnectingSig(false); clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
   const a = botAudioEl;
   try { if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   _stopHeartbeat();   // stop renewing the lock; the server TTL releases it, or `pagehide` does when the tab closes
@@ -1256,7 +1278,7 @@ export async function reconnect() {
 // never says whether anything received a line, so typed text no longer rides it at all: the outbox below sends
 // over HTTP and keeps each line until the engine answers that it has it.
 // THE OUTBOX (operator, 2026-11-08) — every typed line is kept until the engine has it; see `outbox.js`.
-const _outbox = createOutbox({ storage: localStorage, send: (t, cid) => api.chatText(t, cid), onNoSession: arrival.noSession(
+const _outbox = createOutbox({ storage: localStorage, hold: () => _waitReady && !_notReadyShown, send: (t, cid) => api.chatText(t, cid), onNoSession: arrival.noSession(
   () => ({ started, starting, watching: !!_agentWatch, agent: arrival.agentPresent(room) }), () => start(), () => reconnect(), api.clientLog) });
 const _drainOutbox = () => _outbox.drain();
 if (_outbox.size()) _outbox.later(1500);           // a reload with his lines still undelivered
