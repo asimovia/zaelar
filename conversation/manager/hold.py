@@ -69,6 +69,12 @@ def park(conv, r, batch, text: str, steps: int) -> None:
     _emit(conv, "held", r, waits_for="voice_open")
 
 
+def unsaid(conv, w) -> None:
+    """Run `w`'s reply will never sound: the host gives back what it declared on it, at once."""
+    if (discard := getattr(conv.record, "discard", None)) is not None:
+        discard(w.run_id)
+
+
 def drop(conv, why: str, w=None) -> None:
     """A stop (of our voice, of the run, of everything; the button's cancel) — or a line that waited whose facts he
     changed since, or that has no true words now (`say._reread`, the run `w` about to publish it): the reply that waits
@@ -80,6 +86,7 @@ def drop(conv, why: str, w=None) -> None:
     if conv.waiting is w:
         conv.waiting = None
     w.parked = None
+    unsaid(conv, w)
     now = conv.clock.now_ms()
     conv.inbox.account(list(w.batch_ids), "silent", now, reason="stopped")
     for req in w.requests:
@@ -126,6 +133,7 @@ def his(conv) -> None:
         return
     from conversation.manager.ending import _emit
     w.parked = None
+    unsaid(conv, w)
     _emit(conv, "command", w, command="reply_died")
     if not w.claimed:
         conv.waiting = None
@@ -221,6 +229,7 @@ def drop_parked(conv) -> None:
         park(conv, r, batch, text, steps)
         return
     r, _parked = _unpark(conv)
+    unsaid(conv, r)                             # its reply is never said
     try:
         _checkpoint(conv, r)
     except _Stalled:                            # here, off any await: the line is owed, never dropped

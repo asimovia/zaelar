@@ -2703,3 +2703,5 @@ _raise("config", 4)
 _raise("nucleo/conversation_host", 2)
 _raise("nucleo/conversation_host", 4)   # INI-080, measured: the adapter hands the reply to `presentation.present` (the opener first by code) and the `told` field carries each point with the words that carry it
 _raise("nucleo/conversation_host", 12)   # INI-080: `reply.opener` offered first (after `lang`) while the opener is owed
+_raise("conversation", 11)   # INI-080, measured: a reply that can no longer be said tells the host at once (`hold.unsaid`, `Record.discard`)
+_raise("nucleo/conversation_host", 4)   # INI-080, measured: the record adapter frees the opener a discarded reply carried (`presentation.discard`)

@@ -227,6 +227,8 @@ class Record(Protocol):
     `typed`)."""
     def pair(self, account: str, said: str, answered: str, *, ref: str, channel: str = "voice") -> None: ...
 
+    def discard(self, ref: str) -> None: ...      # run `ref`'s reply will never sound: give back what it declared (optional)
+
 
 # ── memory (read only) ───────────────────────────────────────────────────────────────────────────────────────────
 

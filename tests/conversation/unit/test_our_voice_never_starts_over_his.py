@@ -327,3 +327,39 @@ def test_disarmed_a_dead_reply_that_only_requeues_loses_what_he_asked_to_a_no_re
     h.at(_close(h, ["w3", "w4"], h.t0)).pump()
     h.settle(6000)
     assert [t for t, _ in _said(h)] == []
+
+
+class _Discards:
+    def __init__(self):
+        self.refs = []
+
+    def pair(self, account, said, answered, *, ref, channel="voice"):
+        pass
+
+    def discard(self, ref):
+        self.refs.append(ref)
+
+
+def test_a_reply_that_can_no_longer_be_said_gives_back_what_the_host_declared_on_it(store):
+    """INI-080: the parked reply dies on his new words and a stop drops one that waits: the host is told at once, so
+    the opener it carried is owed again without the in-flight window."""
+    h = _ready_then_he_speaks(store)
+    h.conv.record = rec = _Discards()
+    waiting = h.conv.waiting.run_id if h.conv.waiting is not None else h.conv.current.run_id
+    h.model.default = lambda ids: [reply("w8"), Done()]
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(3000)
+    assert rec.refs.count(waiting) == 1 and waiting in rec.refs
+
+
+def test_disarmed_without_the_hand_back_the_declaration_stays_until_the_guard(store, monkeypatch):
+    from conversation.manager import hold
+    monkeypatch.setattr(hold, "unsaid", lambda conv, w: None)
+    h = _ready_then_he_speaks(store)
+    h.conv.record = rec = _Discards()
+    h.model.default = lambda ids: [reply("w8"), Done()]
+    _talks(h, 1000)
+    h.at(_close(h, ["w3", "w4"], h.t0)).pump()
+    h.settle(3000)
+    assert rec.refs == []

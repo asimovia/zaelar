@@ -44,6 +44,10 @@ class MemoryRecord:
         _ingest(said, channel, ref)
 
 
+    def discard(self, ref: str) -> None:
+        __import__("nucleo.self.presentation", fromlist=["x"]).discard(ref)    # frees the opener it carried at once
+
+
 def _presented(ref: str, answered: str) -> None:
     """What sounded of run `ref` settles the presentation points that run declared (INI-080): only when it sounded whole."""
     from nucleo.self import presentation
