@@ -47,6 +47,34 @@ def test_the_acts_are_exactly_the_manifests():
     assert sorted(data.ACTIONS) == sorted(man["actions"])
 
 
+def test_every_end_state_reads_what_the_card_reports():
+    """An end state over a collection the card does not declare is never verifiable: the circuit says «not confirmed»
+    over an act that worked (measured: «renamed» told as not done). Each names a field of the view or a declared one."""
+    import json
+    from pathlib import Path
+    from widgets import rows
+    from widgets.cycling import data
+    man = json.loads((Path(data.__file__).parent / "manifest.json").read_text())
+    golden = json.loads((Path(data.__file__).parent / "golden.json").read_text())["view_data_shape"]
+
+    def clauses(dw):
+        return [c for x in (dw.get("any") or dw.get("all") or [dw]) for c in clauses(x)] if ("any" in dw or "all" in dw) else [dw]
+    for name, a in man["actions"].items():
+        for c in clauses(a.get("done_when") or {}) if a.get("done_when") else []:
+            assert c.get("collection") in rows.declared("cycling") if c.get("collection") else \
+                str(c["field"]).split(".")[0] in {*golden, "report"}, (name, c)
+
+
+def test_a_zone_said_as_its_number_is_that_zone_and_an_unknown_one_starts_nothing(cyc):
+    from widgets.cycling import engine as E
+    z3 = E.default_hr_zones(None)["z3"]
+    assert cyc.apply_action("set_zone", {"zone": 3})["ok"] and (cyc._load()["zone"]["min"], cyc._load()["zone"]["max"]) == (z3["min"] or None, z3["max"])
+    r = cyc.apply_action("start", {"zone": "tempo"})
+    assert (r["ok"], r["zones"]) == (False, ["z1", "z2", "z3", "z4", "z5"]) and not cyc._load().get("current")
+    assert cyc.apply_action("start", {"zone": "2"})["zone"] == [cyc.zones(cyc._load())["defaults"]["z2"]["min"] or None,
+                                                               cyc.zones(cyc._load())["defaults"]["z2"]["max"]]
+
+
 def test_the_model_is_told_every_option_as_it_stands(cyc, monkeypatch):
     from widgets.cycling import told
     cyc.apply_action("set_option", {"key": "auto_pause", "value": True})

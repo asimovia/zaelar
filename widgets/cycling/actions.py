@@ -42,6 +42,16 @@ def _int_or_none(x):
 
 # ── The ride: start, pause, resume, save, discard, and the screen that records it ───────────────────────────────
 
+ZONES = [f"z{n}" for n in range(1, 6)]   # the five presets of `engine.default_hr_zones`
+
+
+def zone_key(v) -> str:
+    """The one reader of a zone preset, for `start` and `set_zone`: «z3», «Z3» or its bare number 3 is z3; anything else
+    is given back as said, and the act refuses it naming the zones — never a ride started on another zone in silence."""
+    s = str(v if v is not None else "").strip().lower()
+    return f"z{s}" if s.isdigit() else s
+
+
 def a_start(action: str, p: dict) -> dict:
     db = _d._load()
     cur = db.get("current")
@@ -49,8 +59,10 @@ def a_start(action: str, p: dict) -> dict:
         return {"ok": True, "already": True, "status": "running", "ride": cur["id"]}
     z = _d.zones(db)
     zmin, zmax = _int_or_none(p.get("hr_zone_min")) or z["min"], _int_or_none(p.get("hr_zone_max")) or z["max"]
-    preset = str(p.get("zone") or "").lower()
-    if preset in z["defaults"] and isinstance(z["defaults"][preset], dict):
+    preset = zone_key(p.get("zone"))
+    if preset:
+        if not isinstance(z["defaults"].get(preset), dict):
+            return {"ok": False, "error": f"unknown zone '{p.get('zone')}'", "zones": ZONES}
         zmin, zmax = z["defaults"][preset]["min"] or None, z["defaults"][preset]["max"]
     bike = BK.resolve(db, p.get("bike"), p.get("kind")) if (p.get("bike") or p.get("kind")) else BK.in_use(db)
     if bike:
@@ -203,10 +215,10 @@ def a_set_zone(action: str, p: dict) -> dict:
             return {"ok": False, "error": "age must be between 8 and 100"}
         z["age"] = age
     d = E.default_hr_zones(_age(db))
-    preset = str(p.get("zone") or "").lower()
+    preset = zone_key(p.get("zone"))
     if preset:
-        if preset not in d or not isinstance(d[preset], dict):
-            return {"ok": False, "error": f"unknown zone '{preset}'", "zones": ["z1", "z2", "z3", "z4", "z5"]}
+        if not isinstance(d.get(preset), dict):
+            return {"ok": False, "error": f"unknown zone '{p.get('zone')}'", "zones": ZONES}
         z["min"], z["max"] = d[preset]["min"] or None, d[preset]["max"]
     if p.get("min") is not None or p.get("max") is not None:
         lo, hi = _int_or_none(p.get("min")) or z.get("min"), _int_or_none(p.get("max")) or z.get("max")

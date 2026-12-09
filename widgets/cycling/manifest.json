@@ -286,10 +286,8 @@
       "ref": "ride",
       "done_when": {
         "widget": "cycling",
-        "collection": "rides",
-        "where": {
-          "name~": "{name}"
-        }
+        "field": "saved_rev",
+        "expect": "changed"
       },
       "on": [
         "ride"
@@ -506,11 +504,8 @@
       ],
       "done_when": {
         "widget": "cycling",
-        "collection": "bikes",
-        "where": {
-          "name~": "{name}"
-        },
-        "expect": "added"
+        "field": "bikes",
+        "expect": "changed"
       }
     },
     "edit_bike": {

@@ -116,8 +116,13 @@ def resolve_ride(db: dict, ref) -> dict | None:
     if r in ("last", "latest", "última", "ultima", "la última", "la ultima", "the last one", "last ride"):
         done = [s for s in rides if s.get("status") == "done"]
         return done[0] if done else (rides[0] if rides else None)
-    return NM.pick(rides, ref, lambda s: [s.get("name"), s.get("locality"), str(s.get("started_at") or "")[:10],
-                                          _ride_label(s)], "ride")
+    return NM.pick(rides, ref, ride_names, "ride")
+
+
+def ride_names(s: dict) -> list:
+    """Every name a ride answers to — its name, its town, its day, its full label (the one a question shows, last): read
+    by this widget's resolver and declared in the index the core resolves against, so the two never disagree."""
+    return [s.get("name"), s.get("locality"), str(s.get("started_at") or "")[:10], _ride_label(s)]
 
 
 def resolve_segment(db: dict, ref) -> dict | None:
@@ -135,7 +140,7 @@ def ref_index() -> list[dict]:
     """The rides and segments a spoken reference can name («yesterday's ride», «the climb»)."""
     try:
         db = _load()
-        out = [{"id": str(s["id"]), "label": _ride_label(s), "field": "ride", "hint": "ride"}
+        out = [{"id": str(s["id"]), "label": _ride_label(s), "also": [n for n in ride_names(s)[:-1] if n], "field": "ride", "hint": "ride"}
                for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)[:40]]
         out += [{"id": str(s["id"]), "label": str(s.get("name") or ""), "field": "segment", "hint": "segment"}
                 for s in SP.ordered(db)]

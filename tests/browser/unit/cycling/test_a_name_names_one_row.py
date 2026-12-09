@@ -114,3 +114,17 @@ def test_a_row_that_is_not_there_is_refused_once_for_every_act(named, act, kind)
 def test_the_act_is_handed_the_row_it_named(named):
     assert named.apply_action("rename_ride", {"ride": "Evening", "name": "Night"})["ride"] == 3
     assert NM.on_row("ride")(lambda db, row, p: {"ok": True, "id": row["id"]})("x", {"ride": "Playera"}) == {"ok": True, "id": 4}
+
+
+# ── What a ride answers to is declared ONCE (P7b) ─────────────────────────────────────────────────────────────────
+# The widget's resolver and the index the core resolves a spoken reference against read the same `ride_names`: a ride
+# named by its name, its town or its day is the same row to both (measured by text: «Night spin», «Reus» were refused
+# by the core's index, which knew only the full label, while the widget took them).
+@pytest.mark.parametrize("said, want", [("Evening", ["3"]), ("Vic", ["3"]), ("2026-11-04", ["4"]), ("Sitges", ["1", "2"])])
+def test_the_core_index_knows_every_name_the_widget_takes(named, said, want):
+    from widgets import refs
+    rides = [r for r in named.ref_index() if r["field"] == "ride"]
+    assert sorted(r["id"] for r in refs.identify(said, rides)) == want          # a town of two rides is a question
+    for r in rides:
+        s = next(x for x in named._load()["sessions"] if str(x["id"]) == r["id"])
+        assert set(named.ride_names(s)) - {None, ""} == {r["label"], *r["also"]}    # the one list, both readers
