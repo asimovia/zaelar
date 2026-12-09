@@ -85,6 +85,26 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   assert.equal(s.states.at(-1).screen, "history");
 }
 
+// A silent ride (V2-961 P3b): the phone that holds its session (locked, its samples not sent yet) never shows the
+// unfinished face; a screen that does not record it does, past the recorder's own limit.
+{
+  const silent = (owner) => { const d = running(owner);
+    Object.assign(d.current, { idle_s: 700, unfinished_after_s: 600, stale_after_s: 15, fix_age_s: 700, last_sample_ms: 1 }); return d; };
+  const ov = (el) => find(el, (n) => (n.className || "").includes("cy-overlay"));
+  const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?silent");
+  const s = screen(true, ["location"]);
+  const el = document.createElement("div");
+  m.render(el, running(null), s.ctx);
+  await tick(); await tick(); await tick();
+  const me = s.calls.find((c) => c[0] === "claim")[1].owner;
+  m.render(el, silent(me), s.ctx); await tick();
+  assert.equal(ov(el).hidden, true, "the phone that records a silent ride shows no unfinished face");
+  const d = await import(join(ROOT, "widgets/cycling/widget.js") + "?silent-desk");
+  const desk = document.createElement("div");
+  d.render(desk, silent("another-phone"), screen(false).ctx); await tick();
+  assert.equal(ov(desk).hidden, false, "a screen that does not record it shows the face");
+}
+
 // A view the brain pushes: «show me the coast ride» → ui.n moves → the card asks for that ride's page and paints it.
 {
   const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?push");

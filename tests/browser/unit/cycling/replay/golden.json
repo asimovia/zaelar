@@ -1,46 +1,125 @@
 {
- "attempts": [
-  [
-   1,
-   1,
-   250,
-   true
+ "off": {
+  "attempts": [
+   [
+    1,
+    1,
+    250,
+    true
+   ],
+   [
+    1,
+    2,
+    300,
+    false
+   ]
   ],
-  [
-   1,
-   2,
-   300,
-   false
-  ]
- ],
- "events": [
-  "approach",
-  "enter",
-  "finish",
-  "gap_straight"
- ],
- "passes": [
-  {
-   "pr": false,
-   "segment": "Replay climb",
-   "time_sec": 300
-  }
- ],
- "prs": 0,
- "ride": {
-  "avg_hr": 133,
-  "avg_speed_kmh": 22.9,
-  "distance_km": 5.339,
-  "duration_sec": 839,
-  "elevation_gain_m": 34,
-  "ended_at": "2027-01-15T08:15:04.000Z",
-  "max_hr": 153,
-  "max_speed_kmh": 28.77,
-  "start_lat": 41.4004791,
-  "start_lng": 2.1,
-  "started_at": "2027-01-15T08:00:05.000Z",
-  "status": "done"
+  "events": [
+   "approach",
+   "enter",
+   "finish",
+   "gap_straight"
+  ],
+  "laps": null,
+  "passes": [
+   {
+    "pr": false,
+    "segment": "Replay climb",
+    "time_sec": 300
+   }
+  ],
+  "prs": 0,
+  "ride": {
+   "avg_hr": 133,
+   "avg_speed_kmh": 22.2,
+   "distance_km": 5.174,
+   "duration_sec": 839,
+   "elevation_gain_m": 34,
+   "ended_at": "2027-01-15T08:15:04.000Z",
+   "max_hr": 153,
+   "max_speed_kmh": 28.77,
+   "start_lat": 41.4004791,
+   "start_lng": 2.1,
+   "started_at": "2027-01-15T08:00:05.000Z",
+   "status": "done"
+  },
+  "seen": [
+   "approach",
+   "enter",
+   "finish",
+   "gap_straight",
+   "stale"
+  ],
+  "track_sha1": "c9401077ae204329b141d6331bdc57629182867f",
+  "trackpoints": 142
  },
- "track_sha1": "5615e59f8e7aaa4a2d6706526e633d504e5d0ac3",
- "trackpoints": 142
+ "on": {
+  "attempts": [
+   [
+    1,
+    1,
+    250,
+    true
+   ],
+   [
+    1,
+    2,
+    300,
+    false
+   ]
+  ],
+  "events": [
+   "lap",
+   "finish",
+   "gap_straight",
+   "auto_pause",
+   "auto_resume"
+  ],
+  "laps": [
+   {
+    "distance_km": 1.871,
+    "duration_sec": 295,
+    "n": 1
+   },
+   {
+    "distance_km": 3.289,
+    "duration_sec": 524,
+    "n": 2
+   }
+  ],
+  "passes": [
+   {
+    "pr": false,
+    "segment": "Replay climb",
+    "time_sec": 300
+   }
+  ],
+  "prs": 0,
+  "ride": {
+   "avg_hr": 133,
+   "avg_speed_kmh": 22.7,
+   "distance_km": 5.174,
+   "duration_sec": 819,
+   "elevation_gain_m": 34,
+   "ended_at": "2027-01-15T08:15:04.000Z",
+   "max_hr": 153,
+   "max_speed_kmh": 28.77,
+   "start_lat": 41.4004791,
+   "start_lng": 2.1,
+   "started_at": "2027-01-15T08:00:05.000Z",
+   "status": "done"
+  },
+  "seen": [
+   "approach",
+   "auto_pause",
+   "auto_resume",
+   "enter",
+   "finish",
+   "gap_straight",
+   "lap",
+   "stale"
+  ],
+  "track_sha1": "5960d32df60eebaadc38c6b83d86f7859c6993d1",
+  "trackpoints": 142
+ }
 }

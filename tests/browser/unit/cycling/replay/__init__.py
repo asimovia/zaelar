@@ -32,8 +32,9 @@ def samples_at(batch: list, t0: int = T0) -> list:
     return [{**s, "t": t0 + s["t"]} for s in batch]
 
 
-def seed(cyc, ride: dict) -> None:
-    """The prior ride (saved, with its track) and the segment made from it through today's `create_segment`."""
+def seed(cyc, ride: dict, auto_pause: bool = False) -> None:
+    """The prior ride (saved, with its track), the segment made from it through today's `create_segment`, and the
+    ride's options (auto-pause off: the figures main's recorder gave)."""
     from widgets.cycling import tracks
     from widgets.cycling.engine import iso
     p = ride["prior"]
@@ -42,6 +43,7 @@ def seed(cyc, ride: dict) -> None:
                        "ended_at": iso(p["t0"] + p["points"][-1][0]), "duration_sec": p["points"][-1][0] // 1000,
                        "distance_km": p["distance_km"], "avg_speed_kmh": p["avg_speed_kmh"], "bike_id": None}]
     db["next_id"].update(session=2)
+    db.setdefault("bike_pref", {"current": None, "same_kind": True})["auto_pause"] = auto_pause
     cyc._save(db)
     tracks.append(1, [{"ts": iso(p["t0"] + t), "lat": la, "lng": lo, "altitude_m": al, "heart_rate": hr,
                        "speed_kmh": p["avg_speed_kmh"], "source": "gps"} for t, la, lo, al, hr in p["points"]])
@@ -50,27 +52,41 @@ def seed(cyc, ride: dict) -> None:
     assert r.get("ok"), r
 
 
-def play(cyc, clock: list, ride: dict | None = None) -> dict:
+OPTIONS = {"off": False, "on": True}     # off: no auto-pause and no lap pressed (main's recorder); on: both
+
+
+def observe(cyc, seen: set) -> list:
+    """What the row shows after a batch: the cases reached by name (its event kinds, a fix older than 15 s)."""
+    cur = cyc.view_data().get("current") or {}
+    seen.update(e.get("kind") for e in cur.get("events") or [])
+    if (cur.get("fix_age_s") or 0) > cur.get("stale_after_s", float("inf")):
+        seen.add("stale")
+    return cur.get("events") or []
+
+
+def play(cyc, clock: list, ride: dict | None = None, options: str = "off") -> dict:
     """Every step of the file through the actions, the clock at each step's instant; the figures the save left."""
-    ride = ride or load()
-    seed(cyc, ride)
-    owner, events = "replay-phone", []
+    ride, on = ride or load(), OPTIONS[options]
+    seed(cyc, ride, on)
+    owner, events, seen = "replay-phone", [], set()
     for st in ride["steps"]:
         clock[0] = T0 + st["at"]
         a = st["action"]
+        if a == "lap" and not on:
+            continue
         if a == "samples":
             r = cyc.apply_action("samples", {"owner": owner, "samples": samples_at(st["samples"])})
         else:
             r = cyc.apply_action(a, {"owner": owner} if a == "claim" else {})
         assert r.get("ok"), (st["at"], a, r)
         if a == "samples":
-            events = (cyc.view_data().get("current") or {}).get("events") or events
+            events = observe(cyc, seen) or events
         if a == "stop":
-            return figures(cyc, r, events)
+            return figures(cyc, r, events, seen)
     raise AssertionError("the file never saves the ride")
 
 
-def figures(cyc, stop: dict, events: list) -> dict:
+def figures(cyc, stop: dict, events: list, seen: set) -> dict:
     """What the save left, the part of it a screen change must not move."""
     from widgets.cycling import tracks
     db = cyc._load()
@@ -84,4 +100,4 @@ def figures(cyc, stop: dict, events: list) -> dict:
             "passes": stop["passes"], "prs": stop["prs"],
             "attempts": sorted([[a["segment_id"], a["session_id"], a["time_sec"], bool(a.get("is_pr"))]
                                 for a in db.get("attempts") or []]),
-            "events": [e.get("kind") for e in events]}
+            "events": [e.get("kind") for e in events], "laps": s.get("laps"), "seen": sorted(k for k in seen if k)}

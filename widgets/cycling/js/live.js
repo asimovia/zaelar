@@ -37,6 +37,10 @@ export function pageStrip(fr, on, part, go, cur) {
 const elapsedNow = (h) => { const c = h.a.d.current || {}; return c.paused || Date.now() < c.countdown_until_ms ? c.elapsed_s || 0
   : (c.elapsed_s || 0) + Math.max(0, Math.floor((Date.now() - h.at) / 1000)); };
 const show = (n, on) => { n.hidden = !on; };
+// How old the last fix is NOW (the push says it, the clock runs on): past 15 s the speed is not «now» and shows «–».
+const fixAge = (h, cur) => cur.fix_age_s == null ? null : cur.fix_age_s + Math.max(0, (Date.now() - h.at) / 1000);
+const fresh = (h, cur) => !!cur.has_location && (fixAge(h, cur) ?? 0) <= (cur.stale_after_s ?? Infinity);   // the recorder's numbers
+const idleNow = (h, cur) => (cur.idle_s || 0) + Math.max(0, (Date.now() - h.at) / 1000);
 
 function mount(box, a) {
   const h = box._h = { a, box, at: Date.now(), ovKey: null, result: null, bikesKey: null };
@@ -79,6 +83,7 @@ function patch(h) {
       : S.error ? tt("no_sensors", { why: S.error }, "This screen cannot read the GPS ({why}).") : tt("waiting", null, "Waiting for the screen that records it.");
   for (const [k, p] of Object.entries(h.pages)) show(p, k === page);
   h.pause.textContent = cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE");
+  h.lapBtn.textContent = tt("lap", null, "LAP");
   patchBike(h, d, ctx, cur);
   tick(h);
 }
@@ -101,6 +106,7 @@ function dataPage(h) {
   h.spLbl = txt("div", "cy-lbl"); sp.appendChild(h.spLbl);
   const num = txt("div", "cy-lspeed-num"); h.spInt = txt("span", "cy-sp-int"); h.spDec = txt("span", "cy-sp-dec");
   num.appendChild(h.spInt); num.appendChild(h.spDec); sp.appendChild(num); p.appendChild(sp);
+  h.lapLine = txt("div", "cy-lapline"); p.appendChild(h.lapLine);
   const grid = txt("div", "cy-rgrid");
   h.fTime = fig("cy-rstat", tt("time", null, "TIME"), dash); h.fDist = fig("cy-rstat", tt("dist", null, "DIST"), dash);
   h.fAvg = fig("cy-rstat", tt("avg_kmh", null, "AVG (km/h)"), dash); h.fAlt = fig("cy-rstat", tt("alt", null, "ALT"), dash);
@@ -121,9 +127,11 @@ function dataPage(h) {
 }
 
 function patchData(h, cur) {
-  const v = Math.max(0, Number(cur.speed_kmh) || 0), gps = !!cur.has_location;
-  h.spLbl.textContent = cur.paused ? tt("paused", null, "⏸ paused") : tt("speed_kmh", null, "SPEED (km/h)");
-  h.spInt.textContent = gps ? String(Math.floor(v)) : dash; h.spDec.textContent = gps ? "." + Math.floor((v * 10) % 10) : "";
+  const v = Math.max(0, Number(cur.speed_kmh) || 0), gps = !!cur.has_location, now = fresh(h, cur);
+  h.spLbl.textContent = cur.auto_paused ? tt("auto_paused", null, "⏸ auto-paused") : cur.paused ? tt("paused", null, "⏸ paused") : tt("speed_kmh", null, "SPEED (km/h)");
+  h.spInt.textContent = now ? String(Math.floor(v)) : dash; h.spDec.textContent = now ? "." + Math.floor((v * 10) % 10) : "";
+  const lap = cur.lap, lapS = lap ? lap.elapsed_s + (cur.paused ? 0 : Math.max(0, Math.floor((Date.now() - h.at) / 1000))) : 0;
+  h.lapLine.textContent = lap ? tt("lap_line", { n: lap.n, t: fmtSec(lapS) }, "Lap {n} · {t}") : ""; show(h.lapLine, !!lap);
   h.sp.className = "cy-lspeed" + (cur.paused ? " is-paused" : "");
   h.fTime.set(fmtSec(elapsedNow(h)));
   h.fDist.set(gps ? fmtKm(cur.distance_km) : dash);
@@ -171,7 +179,7 @@ function strip(p) {
 }
 
 function patchStrip(st, h, cur, third) {
-  st.speed.set(cur.has_location ? String(Math.round(cur.speed_kmh || 0)) : dash);
+  st.speed.set(fresh(h, cur) ? String(Math.round(cur.speed_kmh || 0)) : dash);
   st.hr.set(cur.heart_rate != null ? String(cur.heart_rate) : dash);
   st.third.set(third != null ? third : cur.has_location ? fmtKm(cur.distance_km) : dash);
   st.time.set(fmtSec(elapsedNow(h)));
@@ -258,7 +266,8 @@ function controls(h) {
   const stop = h.stop = btn("cy-xl cy-end", tt("hold_finish", null, "■ Hold to finish"), (e) => { if (e && e.detail === 0) askEnd(h); });
   stop.onpointerdown = () => { stop.classList.add("is-holding"); clearTimeout(h.hold); h.hold = setTimeout(() => { stop.classList.remove("is-holding"); askEnd(h); }, HOLD_MS); };
   stop.onpointerup = stop.onpointerleave = stop.onpointercancel = () => { clearTimeout(h.hold); stop.classList.remove("is-holding"); };
-  acts.appendChild(h.pause); acts.appendChild(stop);
+  h.lapBtn = btn("cy-xl cy-lap", "", () => h.a.ctx.action("lap", {}));
+  acts.appendChild(h.pause); acts.appendChild(h.lapBtn); acts.appendChild(stop);
   return acts;
 }
 
@@ -266,19 +275,30 @@ const askEnd = (h) => { S.endPrompt = "main"; tick(h); };
 
 // The countdown and the end question: the only thing in sight while they are up (they cover the whole screen).
 function overlay(h, cur, now) {
-  const key = S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : "");
+  // Unfinished is «nobody is feeding it»: a ride silent past the recorder's limit, seen from a screen that does not
+  // record it (the one that does holds its samples, e.g. while locked). Its own face until he answers.
+  const stuck = now >= cur.countdown_until_ms && recorderOf(cur) !== "here" && idleNow(h, cur) > (cur.unfinished_after_s ?? Infinity)
+    && S.answered !== cur.id + ":" + cur.last_sample_ms;
+  const key = S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : stuck ? "unfinished" : "");
   show(h.ov, !!key);
   h.box.className = "cy-screen cy-live" + (key ? " is-over" : "");
   if (key === "countdown" && h.cdNum) h.cdNum.textContent = String(Math.max(1, Math.ceil((cur.countdown_until_ms - now) / 1000)));
   if (key === h.ovKey) return;
   h.ovKey = key; h.ov.textContent = ""; h.cdNum = null;
   const ctx = h.a.ctx, again = () => tick(h), box = txt("div", "cy-end-inner");
-  const end = async (act, notice) => { S.endPrompt = null; await stopSensors(); const r = await ctx.action(act, {}); forgetRide(); S.notice = notice(r); };
+  const end = async (act, notice) => { S.endPrompt = null; await stopSensors();
+    const r = await ctx.action(act, act === "stop" ? { owner: S.owner } : {}); forgetRide(); S.notice = notice(r); };   // who saves it
   if (key === "countdown") {
     h.ov.appendChild(txt("div", "cy-cd-lbl", tt("calibrating", null, "Calibrating GPS")));
     h.cdNum = txt("div", "cy-cd-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000))); h.ov.appendChild(h.cdNum);
     h.ov.appendChild(txt("div", "cy-cd-hint", tt("dont_move", null, "Don't move until it starts")));
     box.appendChild(btn("cy-end-cancel", tt("cancel_ride", null, "Cancel"), () => end("discard", () => null)));
+  } else if (key === "unfinished") {
+    box.appendChild(txt("div", "cy-end-q", tt("unfinished_q", { m: Math.round(idleNow(h, cur) / 60) }, "This ride has received nothing for {m} min")));
+    box.appendChild(btn("cy-end-btn cy-end-save", tt("resume", null, "▶ RESUME"), () => {
+      S.answered = cur.id + ":" + cur.last_sample_ms; if (cur.paused) ctx.action("resume", {}); again(); }));
+    box.appendChild(btn("cy-end-btn cy-end-save", tt("save_what", null, "SAVE WHAT THERE IS"), () => end("stop", savedNotice)));
+    box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
   } else if (key === "main") {
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
     box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("stop", savedNotice)));

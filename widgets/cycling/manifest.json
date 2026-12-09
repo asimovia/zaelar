@@ -129,10 +129,21 @@
         "is": "false"
       }
     },
+    "lap": {
+      "direct": true,
+      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts. A mark in time; each lap's time and distance are worked out when the ride is saved.",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "lap",
+        "expect": "changed"
+      }
+    },
     "stop": {
       "direct": true,
       "desc": "End and SAVE the ride being recorded; it is matched against his segments (times, PRs).",
       "payload": {},
+      "screen_only": ["owner"],
       "done_when": {
         "widget": "cycling",
         "field": "status",
@@ -625,6 +636,10 @@
       "resume": {
         "class": "control",
         "to": "resume"
+      },
+      "lap": {
+        "class": "control",
+        "to": "lap"
       },
       "stop": {
         "class": "control",

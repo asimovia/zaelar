@@ -20,6 +20,7 @@ _RUN = """(o) => { const now = Date.now(); return { ...window.__base, status: 'r
   current: { id: 9, owner: null, countdown_until_ms: now + o.cd, started_ms: now - 10000, paused: false, elapsed_s: 10,
     distance_km: 0.05 + o.km, speed_kmh: o.v, avg_speed_kmh: 18, max_speed_kmh: 22, altitude_m: 12, heart_rate: 131,
     has_heart_rate: true, zone: { min: 120, max: 140 }, zone_status: 'in', has_location: true,
+    fix_age_s: o.age ?? 1, idle_s: o.idle ?? 1, last_sample_ms: 7, auto_paused: false, lap: o.lap ?? null, stale_after_s: 15, unfinished_after_s: 600,
     route: [[41.4, 2.1], [41.4 + o.km / 111, 2.1]], last: [41.4 + o.km / 111, 2.1], events: [],
     ghost: o.ga == null ? { inside: [], nearby: [], selected: null, approach: null, active: null, attempts: [] }
       : { inside: [], nearby: [], selected: 1, approach: null, attempts: [{ id: 5, time_sec: 300, is_pr: true, session_name: 'Prior' }],
@@ -33,8 +34,8 @@ _NODES = """() => { const box = document.querySelector('#host .cy-screen'); wind
     tileNodes: tiles }; }"""
 
 
-def _push(page, n, cd=-5000, km=0.0, v=20, ga=None):
-    page.evaluate(f"(o) => window.__data(({_RUN})(o))", {"n": n, "cd": cd, "km": km, "v": v, "ga": ga})
+def _push(page, n, cd=-5000, km=0.0, v=20, ga=None, **more):
+    page.evaluate(f"(o) => window.__data(({_RUN})(o))", {"n": n, "cd": cd, "km": km, "v": v, "ga": ga, **more})
     page.wait_for_timeout(80)
 
 
@@ -138,8 +139,9 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
     from datetime import datetime, timezone
     from tests.browser.unit.cycling import replay
     page, ride = phone_page, replay.load()
-    replay.seed(cyc, ride)
+    replay.seed(cyc, ride, auto_pause=True)                  # the card plays the ride with its options on
     stops: list = []
+    seen: set = set()
 
     def py(name, payload):
         r = cyc.apply_action(name, payload)
@@ -171,7 +173,11 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
         elif a == "samples":
             page.evaluate("(b) => b.forEach((s) => window.__cb(s))", replay.samples_at(st["samples"]))
             to(st["at"] + 5000)                              # the card's 5-s beat sends the queue
-            events = (cyc.view_data().get("current") or {}).get("events") or events
+            events = replay.observe(cyc, seen) or events
+        elif a == "lap":
+            page.locator("#host .cy-lap").click()            # the card's own Lap
+            page.wait_for_function("() => true")
+            assert cyc.view_data().get("lap") == 1
         elif a in ("pause", "resume"):
             page.locator("#host .cy-pause").click()          # the card's own button
             page.wait_for_function("() => true")
@@ -189,5 +195,28 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
         page.evaluate("(d) => window.__data(d)", cyc.view_data())
     assert stops, "the card never saved the ride"
     with open(replay.GOLDEN, encoding="utf-8") as f:
-        assert replay.figures(cyc, stops[0], events) == json.load(f)
+        assert replay.figures(cyc, stops[0], events, seen) == json.load(f)["on"]
+    assert not page._errors, page._errors
+
+
+def test_lap_a_stale_speed_and_an_unfinished_ride_on_the_live_screen(cyc, phone_page):
+    page = phone_page
+    page.evaluate(_HARNESS, filled_view(cyc))
+    _push(page, 900, v=24.6)
+    sp = "() => document.querySelector('#host .cy-sp-int').textContent"
+    assert page.evaluate(sp) == "24" and page.evaluate("() => document.querySelector('#host .cy-lapline').hidden")
+    _tap(page, ".cy-lap")                                    # Lap is the recorder's action, nothing local
+    page.wait_for_timeout(40)
+    assert "lap" in page.evaluate("() => window.__calls")
+    _push(page, 900, v=24.6, lap={"n": 2, "elapsed_s": 75})
+    assert page.evaluate("() => document.querySelector('#host .cy-lapline').textContent") == "Lap 2 · 1:15"
+    _push(page, 900, v=24.6, age=16)                         # the last fix is 16 s old: no speed «now»
+    assert page.evaluate(sp) == "–", page.evaluate(sp)
+    assert page.evaluate("() => getComputedStyle(document.querySelector('#host .cy-end')).touchAction") == "none"
+    _push(page, 900, idle=700)                               # nothing for 11 min: the unfinished face covers it
+    assert page.evaluate(_COVERS) is True
+    btns = page.evaluate("() => [...document.querySelectorAll('#host .cy-overlay button')].map((b) => b.textContent)")
+    assert btns == ["▶ RESUME", "SAVE WHAT THERE IS", "DISCARD"], btns
+    _tap(page, ".cy-overlay .cy-end-btn", "▶ RESUME")          # answered: it keeps recording, the pages come back
+    assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
     assert not page._errors, page._errors
