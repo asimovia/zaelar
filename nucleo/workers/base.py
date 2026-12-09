@@ -1,8 +1,8 @@
 """nucleo/workers/base.py — contrato AGNÓSTICO de los Brain Workers (V2-038).
 
 Un **Brain Worker** es una sesión de trabajo VIVA, interactiva y bidireccional (conducir el navegador, crear/
-modificar un widget, hacer un estudio…), orquestada por el FlashBrain. El motor concreto (Claude Code hoy; Codex,
-Cursor o Hermes mañana, incluso mezclados) es un **backend SUSTITUIBLE por config**. El resto del sistema —dispatch,
+modificar un widget, hacer un estudio…), orquestada por el FlashBrain. El motor concreto (Claude Code hoy; Codex o
+Cursor mañana, incluso mezclados) es un **backend SUSTITUIBLE por config**. El resto del sistema —dispatch,
 FlashBrain, ESTADO, UI— habla SIEMPRE este contrato, NUNCA un CLI concreto. Esa es la agnosticidad (objetivo O1).
 
 Tres piezas:

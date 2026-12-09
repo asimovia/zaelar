@@ -87,7 +87,7 @@ def create_app() -> FastAPI:
     # messaging_router is the UI-managed connect/disconnect API for the messaging connectors (WhatsApp/Telegram):
     # the whole point is that a user connects them from the widget, never by editing .env.
     # cron_router = the «Colmena» brain's OWN proactivity (nucleo/pulse/cron_api.py over nucleo/pulse/scheduler.py) — replaces
-    # Hermes' old /api/cron; the same frontend ⏰ panel consumes it.
+    # the retired brain's /api/cron; the same frontend ⏰ panel consumes it.
     routers = [pages_router, voice_router, canvas_router, widgets_router, meshkore_router, messaging_router,
                files_router, memory_viewer_router,
                vault_router, wizard_router, spotify_router, config_router, i18n_router,

@@ -172,7 +172,7 @@
   --hb-focus-ring:0 0 0 2px var(--canvas), 0 0 0 4px color-mix(in srgb,var(--hb-accent) 70%,transparent);
   --hb-warn-bg:rgba(242,206,107,.12); --hb-warn-border:rgba(242,206,107,.32); --hb-warn-ink:#F2CE6B;
   /* dark "console" surface for log-like views that deliberately stay dark regardless of theme (a terminal/log
-     reads the same in light or dark mode by convention) — shared by the Hermes update log and DebugPanel. */
+     reads the same in light or dark mode by convention) — shared by the engine update log and DebugPanel. */
   --hb-console-bg:#16191E; --hb-console-line:rgba(255,255,255,.14); --hb-console-ink:#F2F4F7; --hb-console-muted:#BAC2CE;
   --hb-update:#F2CE6B; --hb-update2:#E6B45C;
   /* desktop ground layers (V2-617): dot-grid + accent halo painted by .canvas; profiles tune or zero them */

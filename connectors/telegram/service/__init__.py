@@ -1,13 +1,12 @@
 #
 # service/ — Telegram connector ENGINE integrated into zaelar. Runs IN-PROCESS in the server lifespan
 # (gated by TG_ENABLED, always-on), as an asyncio task — Telethon is a pure asyncio client, with NO Node subprocess
-# or bridge to vendor (unlike WhatsApp). Telegram is "black-box lib": a third-party library (Telethon), with no Hermes
-# dependency.
+# or bridge to vendor (unlike WhatsApp). Telegram is "black-box lib": a third-party library (Telethon).
 #
 # Flow: QR login (client.qr_login(), QR rendered IN THE WIDGET via segno) -> listen to events.NewMessage -> classify
 # with the SHARED LOCAL model (connectors/messaging/triage) -> write the UNIFIED store
 # (widgets/_data/mensajeria.json, platform="telegram") -> drain pending_read by marking read (send_read_acknowledge).
-# The classifier does NOT go through the Hermes agent (privacy + voice ACP invariant). Read-only + mark-read.
+# The classifier does NOT go through the brain (privacy invariant). Read-only + mark-read.
 #
 # FACADE: the connection, the inboxes and the loop live here; the drains, by concern, in the sibling modules (and the
 # account operations in ../account_ops.py), each reading this module back at call time (`_svc.…`) — one source.

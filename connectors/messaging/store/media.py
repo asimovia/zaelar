@@ -51,7 +51,7 @@ def media_refs(paths) -> list[dict]:
 
 def _media_entries(m: dict) -> list[dict]:
     """Local media paths → asset URLs the widget can render. A file already inside the widget's data dir is
-    referenced in place; one elsewhere (e.g. a legacy ~/.hermes cache from an old bridge process) is COPIED
+    referenced in place; one elsewhere (e.g. a cache left by an old bridge process) is COPIED
     in. Best-effort per file: a missing/unreadable file is skipped, never an error — the message must land
     with or without its picture."""
     urls: list[dict] = []

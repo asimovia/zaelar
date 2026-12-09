@@ -46,7 +46,7 @@ RUN apt-get update \
 
 # App code — one COPY per domain package (no .venv/.env/logs/harness — see .dockerignore). Módulos VIVOS del
 # estándar (cluster.yaml): el cerebro «Colmena» (nucleo/), la memoria central (memory/), el bus (bus/) y los
-# conectores. `brains/` YA NO EXISTE (Hermes retirado, V2-009) — copiarlo reventaba el build.
+# connectors. `brains/` no longer exists (retired brain, V2-009) — copying it broke the build.
 COPY server ./server
 COPY voice ./voice
 COPY nucleo ./nucleo

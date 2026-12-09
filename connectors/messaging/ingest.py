@@ -8,7 +8,7 @@
 #   • connector.status  — link state + QR for a platform, reflected by the widget in its card.
 #   • msg.mark_read     — widget order to the right connector to mark-read in its app (routed by platform).
 #
-# STRANGLER-FIG: gated on BRAIN=nucleo. Under duo/hermes (the default until burial, V2-009), connectors keep their
+# STRANGLER-FIG: gated on BRAIN=nucleo. Under any other brain (a baseline), connectors keep their
 # usual DIRECT path (service.py -> triage+store+notify), intact and live-verified. The v2 path runs in parallel,
 # without regression, until cutover. See EPIC §2 (migration invariants).
 #

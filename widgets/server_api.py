@@ -513,7 +513,7 @@ def _refused(wid: str, action, refused: dict) -> dict:
 
 async def brain_action(wid: str, action: str, payload: dict) -> dict:
     """SAME mutation path as POST /widgets/{id}/action (off-loop, bounded pool, hard timeout) — the in-process
-    call used by the brain-side [[widget.data:ID]] tag (widgets/__init__.py:dispatch_tag), so Hermes can change
+    call used by the brain-side [[widget.data:ID]] tag (widgets/__init__.py:dispatch_tag), so the brain can change
     a widget's OWN stored data with the exact contract its UI buttons already use. No HTTP round-trip: same
     process, same isolation guarantees. Never raises — degrades to {"error": …}.
 

@@ -9,7 +9,7 @@
 //
 // PROFILE (2026-07-08): "simple" (default, minimal/timeline, no per-message borders) vs "completo" (original
 // design, bordered cards + color badges). LOCAL preference (localStorage, cosmetic only); does not touch the store
-// contract or pass through Hermes. Settings replaces the old footer with "connected" chips.
+// contract or pass through the brain. Settings replaces the old footer with "connected" chips.
 import { CSS } from "./js/style.js";
 import { LOOK } from "./js/look.js";
 import { S, ORDER, PLAT, _chatKind, selectPlatform, tt } from "./js/state.js";

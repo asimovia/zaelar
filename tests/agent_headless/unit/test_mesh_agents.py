@@ -98,7 +98,7 @@ def test_the_oracle_is_asked_through_prompt_because_that_is_what_parses(monkeypa
 
 # ── the call contract ─────────────────────────────────────────────────────────────────────────────────────
 def test_the_free_text_field_is_prompt_not_query(monkeypatch):
-    """The gotcha `integrations/openclaw-plugin` already paid for: real agents branch on `body.prompt` and
+    """Measured against real agents on the network: they branch on `body.prompt` and
     ignore `query`, so a well-formed `{"query": …}` comes back 400. Both are sent."""
     seen = {}
     monkeypatch.setattr(m, "_post", lambda url, body, timeout=None: (seen.update(body) or (200, {"count": 0})))

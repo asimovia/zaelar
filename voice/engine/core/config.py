@@ -9,9 +9,8 @@ zaelar adaptations:
     MISTRAL_API_KEY, DEEPGRAM_API_KEY, GEMINI_API_KEY). Z.AI NO: it is only for the Brain Worker
     (inside Claude Code), per the operator's 2026-08-30 rule — its catalog lives in nucleo/workers/providers/.
   * web_port 43917, room "zaelar", English prompt/greeting.
-  * llm_provider defaults to the ``BRAIN`` env (hermes|duo|direct) when set — the
-    hermes/duo/direct LLM providers are added later by another change; this only
-    lets the name flow through.
+  * llm_provider defaults to the ``BRAIN`` env (nucleo|direct|local) when set; this
+    only lets the name flow through.
   * log_dir -> logs/voice (`nucleo.workspace.logs_dir()`).
 """
 from __future__ import annotations
@@ -27,7 +26,7 @@ from .profile import PROFILE, pick
 
 
 def _llm_provider_default() -> str:
-    # BRAIN (hermes|duo|direct) wins when set; else the profile's llm default,
+    # BRAIN (nucleo|direct|local) wins when set; else the profile's llm default,
     # overridable by ZAELAR_LLM_PROVIDER.
     return env("BRAIN") or pick("ZAELAR_LLM_PROVIDER", "llm")
 
@@ -100,8 +99,8 @@ class Settings:
     # STT/TTS/LLM default BY PROFILE; an explicit env var overrides (hybrids).
     stt_provider: str = pick("ZAELAR_STT", "stt")          # voxtral|deepgram|whisper_local
     tts_provider: str = pick("ZAELAR_TTS", "tts")          # cartesia|kokoro_local
-    # BRAIN (hermes|duo|direct) wins; then profile default; then ZAELAR_LLM_PROVIDER.
-    llm_provider: str = _llm_provider_default()            # hermes|duo|direct|openai|gemini|claude|local
+    # BRAIN (nucleo|direct|local) wins; then profile default; then ZAELAR_LLM_PROVIDER.
+    llm_provider: str = _llm_provider_default()            # nucleo|direct|openai|gemini|claude|local
 
     # --- Model ids ----------------------------------------------------------
     # Empty -> each LLM provider falls back to its own sensible default model.

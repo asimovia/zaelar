@@ -277,9 +277,8 @@ Zaelar is **[fair-code](https://faircode.io)**, distributed under the
   purposes, modify it, read every line.
 - **Not free to commercialize** — you may not sell it, offer it as a hosted service, or build a
   commercial product on top of it. Commercial hosting is what [Zaelar Cloud](https://zaelar.com) is.
-- Third-party components keep their own licenses — notably `connectors/whatsapp/bridge/` is
-  MIT-licensed code vendored from [Hermes Agent](https://github.com/NousResearch/hermes-agent)
-  (Nous Research); see the LICENSE file in that directory.
+- Third-party components keep their own licenses — notably `connectors/whatsapp/bridge/` holds
+  MIT-licensed third-party code; see the LICENSE file in that directory.
 
 This is a source-available license, not an OSI-approved open-source license: the source is public and
 yours to run, but the commercial rights stay with Zaelar.

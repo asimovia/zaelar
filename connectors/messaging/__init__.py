@@ -3,15 +3,15 @@
 # Telegram and, later, email): per-platform connectors (connectors/whatsapp, connectors/telegram) handle transport +
 # pairing; THIS layer provides what is common to all:
 #
-#   · triage.py  — the LOCAL, platform-agnostic classifier (Ollama by default; does NOT go through the Hermes agent
+#   · triage.py  — the LOCAL, platform-agnostic classifier (Ollama by default; does NOT go through the brain
 #                  -> privacy + voice ACP invariant). Promoted from connectors/whatsapp.
 #   · store.py   — the UNIFIED store (widgets/_data/mensajeria.json): per-platform link state + one item list across
 #                  ALL platforms + pending_read queue (with its platform).
 #   · notify.py  — the shared proactive notice (voice + [SYSTEM] note) and "what deserves attention" filter.
 #   · brief.py   — the combined NUMBERED brief the brain sees (one list -> [[msg.read:N]] maps correctly).
 #
-# Boundary with Hermes: the classifier is LOCAL and
-# NEVER goes through the Hermes agent; no personal data leaves the machine.
+# Boundary with the brain: the classifier is LOCAL and
+# NEVER goes through the brain; no personal data leaves the machine.
 #
 
 

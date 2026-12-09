@@ -1,7 +1,7 @@
 """connectors/spotify/auth.py — OAuth 2.0 (Authorization Code + PKCE) for Spotify (V2-041).
 
 Spotify controls playback with a USER token. The flow is PKCE (S256, NO client-secret: safe for an installed app)
-and is served by zaelar's own server (`server/spotify_api.py`) — not a separate HTTP thread like in the Hermes donor:
+and is served by zaelar's own server (`server/spotify_api.py`) — no separate HTTP thread:
 the redirect returns to `http://127.0.0.1:<port>/api/spotify/callback`, which is ALREADY our endpoint.
 
 UI-managed config (product invariant):

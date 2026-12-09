@@ -1,7 +1,7 @@
 """config/v2.py — v2 «Colmena» configuration schema (ADDITIVE, INI V2-001).
 
 Coexists with `config/settings.py` (⚙: STT/TTS/voice/language) and `config/connectors.py` without touching them —
-nothing is deleted yet (Hermes/duo config cleanup is V2-009). The NEW v2 brain config lives here:
+the retired brains' config was cleaned up in V2-009. The v2 brain config lives here:
 
   - **model routing** — the FlashBrain model (fast non-reasoning layer) and the SlowBrain CodeAgent model.
     **Model PER INVOCATION** (hard rule): this stores DEFAULTS that the caller reads and passes for each invocation;
@@ -219,7 +219,7 @@ _DEFAULTS: dict[str, dict] = {
         "observability": True,     # the agent's events are STORED for debugging (capture and live screens never stop)
         "obfuscate": True,         # stored events carry tags instead of personal data ([PERSON], [PLACE], [PHONE] …)
     },
-    # v2 deployment flags. After Hermes' burial (V2-009), the default brain is «Colmena» itself.
+    # v2 deployment flags. Since V2-009 the default brain is «Colmena» itself.
     "flags": {
         "brain": "nucleo",                                  # active brain: 'nucleo' (own) · 'direct'/'local' (baselines)
         "memory_enabled": True,                             # central memory (V2-002/003)
@@ -391,9 +391,9 @@ def external_worker_env() -> dict:
 
 
 def active_brain() -> str:
-    """Selected brain for this run. SINGLE source after Hermes' burial (V2-009): it used to live in
-    `brains/__init__.py`. Env-first (`BRAIN`, what `make run` sets = nucleo) → store `flags.brain` → default
-    `nucleo`. Read AFTER `config.settings.load_into_env()` so live overrides are honored."""
+    """Selected brain for this run. SINGLE source since V2-009. Env-first (`BRAIN`, what `make run` sets = nucleo)
+    → store `flags.brain` → default `nucleo`. Read AFTER `config.settings.load_into_env()` so live overrides are
+    honored."""
     env = os.getenv("BRAIN")
     if env:
         return env.lower()

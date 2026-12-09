@@ -1,6 +1,6 @@
 // StatusPanel — system health at a glance. Toggled by the ◉ status button in the TopBar (store.statusOpen).
-// Lists each subsystem (Hermes · voz · LLM · STT · TTS · cluster) with a colored dot and a one-line detail, so a
-// problem — no saldo/cuota, credencial inválida, Hermes caído, cluster desconectado — is visible and explained.
+// Lists each subsystem (brain · voice · LLM · STT · TTS · cluster) with a colored dot and a one-line detail, so a
+// problem — no credit/quota, invalid credential, brain down, cluster disconnected — is visible and explained.
 // The data is polled into store.status() by services/status.js (also refreshed on SSE alert/error for an instant
 // red). This panel just renders it and offers a manual ⟳ refresh.
 import { h, raw } from "../core/dom.js?v=2";

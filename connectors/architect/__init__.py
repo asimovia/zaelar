@@ -1,6 +1,6 @@
 #
 # Architect connector — zaelar's link to the shared MeshKore daemon (the Architect "remote control"): one more
-# CODE/PROJECT PROVIDER in the catalog, next to the ones that already build widgets (headless Claude Code, Hermes).
+# CODE/PROJECT PROVIDER in the catalog, next to the one that already builds widgets (headless Claude Code).
 # The brain DECIDES (emits [[architect.*]] tags); the work is done by each project's architect-master inside the
 # daemon; the result comes back through voice/proactive (voice+UI) and voice/brain_notes ([SISTEMA] note) — the
 # same async fire-and-forget loop the widget generator uses. All activity is visible in the operator's cockpit.

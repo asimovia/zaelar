@@ -190,7 +190,7 @@ def save(widget_id: str, data: dict) -> dict:
         __import__("loguru").logger.debug(f"store: state ledger skipped for {widget_id}: {e!r}")
     __import__("nucleo.memory_agent.records", fromlist=["x"]).touched(canvas_id(widget_id))   # INI-084: its entries
     # THE single choke point for "this widget's data CHANGED" — every mutation path (a widget's own ctx.action,
-    # Hermes via [[widget.data]], a connector writing directly, the generator seeding defaults) ends up here, so
+    # the brain via [[widget.data]], a connector writing directly, the generator seeding defaults) ends up here, so
     # this is the ONE place that needs to notify the canvas. The open widget (if any) gets pushed one SSE event and
     # re-fetches/re-renders itself exactly once (frontend/app/widgets/desktop.js).
     try:

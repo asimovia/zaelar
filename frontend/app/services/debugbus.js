@@ -5,7 +5,7 @@
 // never comes up (which is exactly when you need to debug). Everything zaelar
 // emits via voice/observer.py lands here: transcript (user/bot), widget
 // show/close/create/modify/delete, brain prompts/replies + [[deep]] escalations
-// to Hermes, LLM/STT/TTS metrics (the local qwen fast layer, Kokoro, Whisper),
+// to the deep brain, LLM/STT/TTS metrics (the local qwen fast layer, Kokoro, Whisper),
 // connector dispatches (cluster/cron/architect/whatsapp), alerts and errors.
 //
 // It keeps a capped ring buffer (so a freshly-opened panel shows recent backlog)

@@ -2,7 +2,7 @@
 # triage.py — SHARED classifier (promoted from connectors/whatsapp). Given a batch of inbound messages from
 # ANY platform (WhatsApp, Telegram, ...), returns for each one whether it DESERVES the operator's attention and
 # whether it is ADDRESSED to them. DIRECT call to a model (LOCAL by default, Ollama) through an OpenAI-compatible
-# endpoint — does NOT go through the Hermes agent (privacy + voice ACP invariant intact).
+# endpoint — does NOT go through the brain (privacy invariant intact).
 #
 # It is platform-agnostic: receives dicts with {senderName, chatName?, isGroup, body} and returns the same list
 # enriched with {importante, dirigido_a_mi, urgencia, motivo}. The connector adds platform/ids later.

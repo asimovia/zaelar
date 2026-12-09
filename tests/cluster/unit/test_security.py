@@ -245,10 +245,10 @@ def test_rest_guard_token_mode(monkeypatch):
 
 
 # ── HARD tool gate (v2 «Colmena», V2-009): the cluster channel has NO tools (no terminal/
-# files/tools), so there is no tool permission to grant in an untrusted peer turn. Hermes' former ACP gate
-# (`HermesACP._decide_permission`, deny-tools) is retired with Hermes; its INVARIANT—that untrusted input
+# files/tools), so there is no tool permission to grant in an untrusted peer turn. The retired brain's tool
+# gate (deny-tools) left with it; its INVARIANT—that untrusted input
 # never reaches an agent with tools—is reimplemented and retested on the SlowBrain CodeAgent in
-# V2-010. The neutralization/redaction/allowlist tests below (independent of Hermes) are retained.
+# V2-010. The neutralization/redaction/allowlist tests below (independent of any brain) are retained.
 
 
 # ── security hardening · adversarial regression tests (each is RED against pre-fix code, GREEN against the fix) ───────────
@@ -511,7 +511,7 @@ def test_stall_guard_escalates_repeat_to_assertive_then_silence(monkeypatch):
     assert len(turns) == 3
 
 
-# S-08 · V7/V8 — the untrusted-turn permission gate (Hermes ACP `_decide_permission`) is retired with Hermes
+# S-08 · V7/V8 — the untrusted-turn permission gate of the retired brain left with it
 # (V2-009); its invariant moves to the SlowBrain CodeAgent deny-tools gate in V2-010. See the note above.
 
 

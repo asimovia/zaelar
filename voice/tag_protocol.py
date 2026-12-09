@@ -2,8 +2,7 @@
 # voice/tag_protocol.py — zaelar brain-canvas silent tag protocol
 #
 # Parses the tags that ANY brain emits in its reply to drive the widget canvas.
-# Brain-agnostic: imported by hermes_llm.py and any future brain adapter
-# (gemini_llm.py, direct_llm.py, ...) so the logic is never duplicated.
+# Brain-agnostic: imported by every brain adapter so the logic is never duplicated.
 #
 # Tag vocabulary:
 #   [[show:ID]]                       — show a widget (loads its own data)
@@ -16,9 +15,9 @@
 #   [[modify:ID]]<change>[[/modify]]  — edit an existing widget live
 #   [[delete:ID]]                     — remove a widget FOR GOOD (folder + its private store)
 #   [[widget.data:ID]]{"action":..,"payload":{..}}[[/widget.data]] — mutate a widget's OWN stored data (same
-#       contract as that widget's apply_action) — e.g. add/remove an agenda item. HERMES-ONLY: the fast/duo layer
+#       contract as that widget's apply_action) — e.g. add/remove an agenda item. DEEP-BRAIN ONLY: the fast layer
 #       must never emit this directly — any
-#       widget data change goes through Hermes via [[deep]] first. See widgets/__init__.py:dispatch_tag.
+#       widget data change goes through the deep brain via [[deep]] first. See widgets/__init__.py:dispatch_tag.
 #
 # MeshKore cluster channel (connectors/meshkore/) — talk to OTHER agents, never spoken:
 #   [[cluster.connect]]{json}[[/cluster.connect]]     — join a cluster ({name,cluster_id,token,handle})
@@ -26,12 +25,12 @@
 #   [[cluster.done:NAME]]                             — the joint task is concluded (stops the heartbeat)
 #   [[cluster.disconnect:NAME]]                       — leave a cluster
 #
-# Native Hermes cron channel (brains/hermes/cron.py) — schedule proactive tasks/reminders, never spoken:
+# Cron channel (nucleo/pulse/) — schedule proactive tasks/reminders, never spoken:
 #   [[cron.create]]{json}[[/cron.create]]   — schedule a job ({schedule:"30m"|"every 2h"|"0 9 * * *", prompt, name, repeat})
 #   [[cron.cancel:NAME]]                     — cancel a job by name/id
 #
-# Two-speed escalation (brains/duo/) — the fast orchestrator hands a turn to the deep brain (Hermes), never spoken:
-#   [[deep]]<request for the deep brain>[[/deep]]  — run this in the background on Hermes (memory/tools/reasoning);
+# Two-speed escalation — the fast orchestrator hands a turn to the deep brain, never spoken:
+#   [[deep]]<request for the deep brain>[[/deep]]  — run this in the background on the deep brain (memory/tools/reasoning);
 #                                                    the fast brain speaks a holding line FIRST, then emits this.
 #
 # Architect provider (connectors/architect/) — delegate project/code work to the MeshKore daemon, never spoken:
@@ -55,7 +54,7 @@ TAG_RE    = re.compile(r"\[\[\s*(show|close|delete|fullscreen|aparte|ask)\s*(?::
 # top|bottom (+ combinations such as top-left) or their Spanish synonyms (izquierda/derecha/centro/arriba/abajo).
 MOVE_RE   = re.compile(r"\[\[\s*move\s*:\s*([a-zA-Z0-9_-]+)\s*:\s*([a-zA-Záéíóúñ -]+?)\s*\]\]", re.I)
 # [[resize:ID]]{"width":200,"height":340}[[/resize]] — resize a widget (width/height in pixels). The body
-# is JSON with optional width and/or height. HERMES-ONLY (not safe). Emitted in a separate fragment (never spoken).
+# is JSON with optional width and/or height. DEEP-BRAIN ONLY (not safe). Emitted in a separate fragment (never spoken).
 RESIZE_RE = re.compile(r"\[\[\s*resize\s*:\s*([a-zA-Z0-9_-]+)\s*\]\](.*?)\[\[\s*/?\s*resize\s*\]\]", re.S | re.I)
 PUSH_RE   = re.compile(r"\[\[\s*push\s*:\s*([a-zA-Z0-9_-]+)\s*\]\](.*?)\[\[\s*/\s*push\s*\]\]", re.S | re.I)
 CREATE_RE = re.compile(r"\[\[\s*create\s*:\s*([a-zA-Z0-9_-]+)\s*\]\](.*?)\[\[\s*/\s*create\s*\]\]", re.S | re.I)
@@ -71,11 +70,11 @@ CRON_CREATE_RE = re.compile(r"\[\[\s*cron\.create\s*\]\](.*?)\[\[\s*/\s*cron\.cr
 #: The reference is an id or a job's NAME as he says it (V2-883): spaces and accents included — a narrower class left
 #: «[[cron.cancel:seguimiento del paquete]]» unmatched, dropped as a malformed tag, and the turn's «deleted» stood.
 CRON_CANCEL_RE = re.compile(r"\[\[\s*cron\.cancel\s*(?::\s*([^\[\]]*?))?\s*\]\]", re.I)
-# Two-speed: the fast brain escalates a turn to Hermes. Block form only (always carries the request body); the
-# body may be empty (the duo processor then falls back to the raw user utterance). Never spoken.
+# Two-speed: the fast brain escalates a turn to the deep brain. Block form only (always carries the request body); the
+# body may be empty (the processor then falls back to the raw user utterance). Never spoken.
 DEEP_RE = re.compile(r"\[\[\s*deep\s*\]\](.*?)\[\[\s*/\s*deep\s*\]\]", re.S | re.I)
 # Safety net: a fast/non-reasoning brain can answer a data question with raw JSON(-ish) prose instead of wrapping
-# it in a proper tag (seen live: BRAIN=duo describing the widget catalog as spoken JSON —
+# it in a proper tag (seen live: the fast layer describing the widget catalog as spoken JSON —
 # 2026-07-05; a botched tool-call attempt writing `{q: "..."}` with an UNQUOTED key — 2026-07-08 early morning,
 # deep-dive wave A). Never speak that. Matches the OPENING of an object with a key (quoted `{"title":` or
 # a bare identifier `{q:`) — a pattern that's essentially never legitimate prose in any of our target languages.
@@ -167,7 +166,7 @@ def strip_tags(buf: str, emit_fn, final: bool):
         emit_fn("modify", {"id": m.group(1).lower(), "change": (m.group(2) or "").strip()})
         buf = buf[:m.start()] + buf[m.end():]
 
-    # Remove complete widget.data blocks (mutate a widget's OWN store; HERMES-ONLY, never spoken).
+    # Remove complete widget.data blocks (mutate a widget's OWN store; deep brain only, never spoken).
     while True:
         m = WIDGET_DATA_RE.search(buf)
         if not m:
@@ -196,7 +195,7 @@ def strip_tags(buf: str, emit_fn, final: bool):
         emit_fn("cluster.pact", {"name": m.group(1).lower(), "data": parse_json(m.group(2))})
         buf = buf[:m.start()] + buf[m.end():]
 
-    # Remove complete cron.create blocks (JSON body → native Hermes cron; never spoken).
+    # Remove complete cron.create blocks (JSON body → the scheduler; never spoken).
     while True:
         m = CRON_CREATE_RE.search(buf)
         if not m:
@@ -229,7 +228,7 @@ def strip_tags(buf: str, emit_fn, final: bool):
         emit_fn("msg." + m.group(1).lower(), extra)
         buf = buf[:m.start()] + buf[m.end():]
 
-    # Remove complete deep blocks (fast→Hermes escalation; never spoken). The body is the request for the deep brain.
+    # Remove complete deep blocks (fast→deep escalation; never spoken). The body is the request for the deep brain.
     while True:
         m = DEEP_RE.search(buf)
         if not m:
@@ -245,7 +244,7 @@ def strip_tags(buf: str, emit_fn, final: bool):
         emit_fn("move", {"id": m.group(1).lower(), "where": (m.group(2) or "").strip().lower()})
         buf = buf[:m.start()] + buf[m.end():]
 
-    # Remove complete resize blocks (HERMES-ONLY resize; JSON body with width/height; never spoken).
+    # Remove complete resize blocks (deep-brain-only resize; JSON body with width/height; never spoken).
     while True:
         m = RESIZE_RE.search(buf)
         if not m:
@@ -293,7 +292,7 @@ def strip_tags(buf: str, emit_fn, final: bool):
         m = JSON_LEAK_RE.search(buf)
         if m:
             # Untruncated: a caller (duo.py, 2026-07-08) parses this as JSON to recover a botched tool call —
-            # a fast layer that meant to call escalate_to_hermes/set_style_directive but wrote the JSON body as
+            # a fast layer that meant to call a tool (escalation, set_style_directive) but wrote the JSON body as
             # plain content instead. 4000 chars comfortably covers any realistic turn (max_tokens caps it lower).
             emit_fn("json_leak_dropped", {"text": buf[m.start():m.start() + 4000]})
             buf = buf[:m.start()]
