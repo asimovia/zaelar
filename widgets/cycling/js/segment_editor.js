@@ -98,6 +98,14 @@ function paint(h, a) {
   h.save.disabled = !(both && hi - lo >= 0.05 && h.E.name.trim() && !h.saving);
 }
 
+// A refusal is a word said in his language; the model's guidance (`note`) is never shown here.
+const ERR = { name_taken: (r) => tt("seg_name_taken", { name: r.name }, "A segment is already called «{name}»."),
+  too_short: () => tt("seg_too_short", null, "Mark a longer stretch."),
+  ride_not_found: () => tt("ride_gone", null, "That ride is no longer saved."),
+  segment_not_found: () => tt("seg_gone", null, "That segment is no longer saved."),
+  no_track: () => tt("no_track", null, "This ride has no track to draw on.") };
+const refusal = (r) => (ERR[r && r.error] || (() => tt("seg_not_saved", null, "It could not be saved.")))(r || {});
+
 async function save(h, a) {
   const E = h.E, redo = a.nav.local.redoSeg || null;
   h.saving = true; h.save.textContent = tt("processing", null, "Processing…"); paint(h, a);
@@ -105,7 +113,7 @@ async function save(h, a) {
   const res = redo ? await a.ctx.action("redo_segment", { ...p, segment: String(redo) }) : await a.ctx.action("create_segment", p);
   h.saving = false; h.save.textContent = tt("save_seg", null, "✓ Save");
   if (res && res.ok) { a.nav.local.editor = null; a.nav.local.redoSeg = null; a.nav.go("segment", { segment: res.segment, part: "ranking" }); return; }
-  h.err.hidden = false; h.err.textContent = String((res && res.error) || "error"); paint(h, a);
+  h.err.hidden = false; h.err.textContent = refusal(res); paint(h, a);
 }
 
 export const EDITOR = {

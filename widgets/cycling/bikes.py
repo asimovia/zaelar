@@ -40,10 +40,8 @@ def resolve(db: dict, ref=None, kind=None) -> dict | None:
     list here."""
     bikes = db.get("bikes") or []
     r = str(ref or "").strip().lower()
-    if r:
-        hit = next((b for b in bikes if str(b.get("id")) == r), None) or NM.pick(bikes, ref, lambda b: [b.get("name")], "bike")
-        if hit:
-            return hit
+    if r:                                   # a name was given: it is that bike or none, never one of a kind he did not name
+        return next((b for b in bikes if str(b.get("id")) == r), None) or NM.pick(bikes, ref, lambda b: [b.get("name")], "bike")
     k = str(kind or "").strip().lower()
     of_kind = [b for b in bikes if b.get("kind") == k]
     return of_kind[0] if len(of_kind) == 1 else None
@@ -140,14 +138,20 @@ def a_add_bike(action: str, p: dict) -> dict:
     name, kind = str(p.get("name") or "").strip()[:NAME_MAX], _kind(p)
     if not name or not kind:
         return {"ok": False, "error": "a bike needs a name and a kind (pedal or electric)"}
-    if any(str(b.get("name") or "").lower() == name.lower() for b in db.get("bikes") or []):
-        return {"ok": False, "error": "there is already a bike with that name"}
+    if NM.taken(db.get("bikes") or [], name):
+        return _name_taken(db, name)
     b = {"id": SG._next_id(db, "bike"), "name": name, "kind": kind, "created_at": E.now_iso()}
     db.setdefault("bikes", []).append(b)
     if pref(db)["current"] is None:
         pref(db)["current"] = b["id"]
     _d._save(db)
     return {"ok": True, "bike": b}
+
+
+def _name_taken(db: dict, name: str, but=None) -> dict:
+    hit = NM.taken(db.get("bikes") or [], name, but)
+    return {"ok": False, "error": "name_taken", "bike": hit["id"], "name": hit.get("name"),
+            "note": "a bike's name names one bike: edit_bike changes that one, or give this one another name"}
 
 
 def a_edit_bike(action: str, p: dict) -> dict:
@@ -157,6 +161,8 @@ def a_edit_bike(action: str, p: dict) -> dict:
     if not b:
         return {"ok": False, "error": "bike_not_found", "bikes": [x.get("name") for x in db.get("bikes") or []]}
     name = str(p.get("name") or "").strip()[:NAME_MAX]
+    if name and NM.taken(db.get("bikes") or [], name, b["id"]):
+        return _name_taken(db, name, b["id"])
     if name:
         b["name"] = name
     if _kind(p):

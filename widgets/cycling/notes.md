@@ -331,10 +331,19 @@
   It lands on the segment's page, part ranking (`bikes.ranking`, through `segment_detail`). The legacy ranking screen
   and its client filter by kind are gone.
 - ONE naming rule (`names.pick`) for every row said by name — a ride, a segment, a bike: the row whose name IS
-  what was said (case and accents aside) wins over a longer one; with none, the one row holding every word of it;
-  several are `ambiguous` with the candidates, never the first in store order.
-- A segment's name names ONE segment: create, rename and redraw refuse a name another segment has (case aside) and
-  say which one has it and how to redraw or rename it (measured by text: a redraw said loosely became a create).
+  what was said (case and accents aside) wins over a longer one; with none, the one row holding every word of it as a
+  WORD (never a piece of one: «ayer» is not in «Playera», «1» not in «Stretch 12»); several are `ambiguous` with the
+  candidates, never the first in store order. A name given that matches nothing is nothing: a bike's kind is read
+  only when no name was given.
+- One row per name (`names.taken`, the same fold) where the name is the ONLY handle: segments (create, rename,
+  redraw) and bikes (add, edit) refuse `name_taken`, naming the row that has it. Rides are not under it: they are
+  said by name, town, day or «last», are born unnamed and repeat («Morning ride»), so the question with candidates
+  is their answer.
+- A refusal is a WORD (`name_taken`, `too_short`, `ride_not_found`…) the card says in his language; the guidance
+  for the model rides in `note`, which no screen shows.
+- The km of a profile and of a cut is summed between the stored points (`segments.along`); the ride's saved
+  distance is the recorder's running sum over every fix, so a profile may end a little short of it (5.09 on a ride
+  that says 5.17). A `to_km` past the end takes the last point.
 - `segments.ranking` is the ONE order (time, then the earlier); `bikes.ranking` keeps one kind of it, and
   `refresh_segment_pr` takes its head.
 - `js/segment_editor.js` is ONE kit screen at (editor, ride). It reads `segment_track` (the ride as [km, lat, lng, alt],

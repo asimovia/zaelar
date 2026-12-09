@@ -9,6 +9,7 @@ import time
 
 from . import engine as E
 from . import ghost as G
+from . import names as NM
 from . import net
 from . import readiness as RD
 from . import segments as SG
@@ -19,22 +20,27 @@ _DETAIL_BUDGET_S = 6.5        # a network action stops starting calls past this 
 
 # ── Segments ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _geometry(db: dict, p: dict) -> tuple[dict | None, str]:
+def _geometry(db: dict, p: dict) -> tuple[dict | None, dict]:
     """The stretch between two km of the ride (`segments.cut`): the figure his editor's profile shows, by hand or said."""
     s = _d.resolve_ride(db, p.get("ride"))
     if not s:
-        return None, "ride_not_found"
+        return None, _refused("ride_not_found")
     tps = T.load(s["id"])
     if not tps:
-        return None, "this ride has no trackpoints"
+        return None, _refused("no_track", "this ride has no trackpoints")
     try:
         a, b = float(p["from_km"]), float(p["to_km"])
     except (KeyError, TypeError, ValueError):
-        return None, "from_km and to_km are the km of the ride where it starts and ends"
+        return None, _refused("km_needed", "from_km and to_km are the km of the ride where it starts and ends")
     geo = SG.cut(tps, a, b)
     if not geo or (geo["distance_m"] or 0) < 50:
-        return None, "the start and the end are the same place: mark a longer stretch"
-    return {**geo, "ride": s["id"]}, ""
+        return None, _refused("too_short", "the start and the end are the same place: mark a longer stretch")
+    return {**geo, "ride": s["id"]}, {}
+
+
+def _refused(err: str, note: str = "") -> dict:
+    """A refusal is a WORD the card says in his language; the guidance for the model rides in its own field."""
+    return {"ok": False, "error": err, **({"note": note} if note else {})}
 
 
 def _ranked(db: dict, seg: dict, before) -> dict:
@@ -46,23 +52,22 @@ def _ranked(db: dict, seg: dict, before) -> dict:
 
 
 def _taken(db: dict, name: str, but=None) -> dict | None:
-    """A segment's name names ONE segment (it is how he and the resolver say which): another one already called so."""
-    key = name.casefold()
-    hit = next((s for s in db.get("segments") or [] if s.get("id") != but and str(s.get("name") or "").casefold() == key), None)
-    return {"ok": False, "error": f"a segment is already called «{hit.get('name')}» (segment {hit['id']}): redo_segment "
-            "redraws it, rename_segment renames it, or give this one another name"} if hit else None
+    """A segment's name names ONE segment (`names.taken`): another one already called so is a refusal by word."""
+    hit = NM.taken(db.get("segments") or [], name, but)
+    return {"ok": False, "error": "name_taken", "segment": hit["id"], "name": hit.get("name"),
+            "note": "redo_segment redraws that segment, rename_segment renames it; or give this one another name"} if hit else None
 
 
 def a_create_segment(action: str, p: dict) -> dict:
     db = _d._load()
     name = str(p.get("name") or "").strip()[:_NAME_MAX]
     if not name:
-        return {"ok": False, "error": "a segment needs a name"}
+        return _refused("name_needed", "a segment needs a name")
     if _taken(db, name):
         return _taken(db, name)
     geo, err = _geometry(db, p)
     if not geo:
-        return {"ok": False, "error": err}
+        return err
     seg = {"id": SG._next_id(db, "segment"), "name": name, "distance_m": geo["distance_m"],
            "start_lat": geo["start_lat"], "start_lng": geo["start_lng"], "end_lat": geo["end_lat"],
            "end_lng": geo["end_lng"], "polyline": geo["polyline"], "ele_gain_m": geo["ele_gain_m"],
@@ -82,7 +87,7 @@ def a_redo_segment(action: str, p: dict) -> dict:
         return {"ok": False, "error": "segment_not_found"}
     geo, err = _geometry(db, {**p, "ride": p.get("ride") or SG.drawn_on(db, seg)})
     if not geo:
-        return {"ok": False, "error": err}
+        return err
     name = str(p.get("name") or "").strip()[:_NAME_MAX]
     if name and _taken(db, name, seg["id"]):
         return _taken(db, name, seg["id"])
@@ -92,7 +97,9 @@ def a_redo_segment(action: str, p: dict) -> dict:
     got = _ranked(db, seg, before)                                  # every earlier ride, ranked again on the new path
     _ui(db, "segment", segment=seg["id"], part="ranking")
     _d._save(db)
-    return {"ok": True, "segment": seg["id"], "name": seg.get("name"), "distance_m": seg["distance_m"], **got}
+    on = SG.get_session(db, geo["ride"]) or {}                     # the ride it counted on: he may not know which
+    return {"ok": True, "segment": seg["id"], "name": seg.get("name"), "distance_m": seg["distance_m"],
+            "ride": {"id": geo["ride"], "name": on.get("name"), "started_at": on.get("started_at")}, **got}
 
 
 def a_rename_segment(action: str, p: dict) -> dict:

@@ -50,7 +50,8 @@ def test_a_redraw_ranks_every_ride_again_through_the_saves_owner_and_says_it(cyc
     assert sorted(map(key, db["attempts"])) == sorted(map(key, saved["attempts"]))
     assert saved["segments"][0]["pr_time_sec"] == db["segments"][0]["pr_time_sec"]
     twin = cyc.apply_action("create_segment", {"ride": "Monday", "name": "the CLIMB", "from_km": 0.9, "to_km": 2.1})
-    assert not twin["ok"] and "redo_segment" in twin["error"] and len(cyc._load()["segments"]) == 1   # a name names one
+    assert (twin["error"], twin["segment"]) == ("name_taken", 1) and "redo_segment" in twin["note"]   # a name names one
+    assert len(cyc._load()["segments"]) == 1
     cyc.apply_action("create_segment", {"ride": "Monday", "name": "Other", "from_km": 0.2, "to_km": 0.9})
     assert not cyc.apply_action("rename_segment", {"segment": "Other", "name": "The climb"})["ok"]
     again = cyc.apply_action("redo_segment", {"segment": "The climb", "from_km": 0.2, "to_km": 0.9})
@@ -83,6 +84,7 @@ _HARNESS = """async ([base, track]) => {
     lang: 'en', close() {}, top() {}, running: true, state: async () => ({}),
     action: async (name, p) => { window.__calls.push([name, p]);
       if (name === 'segment_track') return track;
+      if (name === 'create_segment' && p.name === 'Taken') return { ok: false, error: 'name_taken', segment: 3, name: 'Taken', note: 'redo_segment redraws that segment' };
       if (name === 'create_segment') return { ok: true, segment: 7, times_ranked: 2 };
       if (name === 'segment_detail') return { ok: false };
       return { ok: true, rows: [], next: null, total: 0 }; } };
@@ -117,11 +119,16 @@ def test_the_editor_is_one_screen_whose_marks_are_the_rides_km(cyc, phone_page):
     page.evaluate("() => window.__push()")
     same = page.evaluate("() => { const now = window.__own(); return now.length === window.__nodes.length && now.every((n, i) => n === window.__nodes[i]); }")
     assert same
+    page.locator("#host .cy-name-input").fill("Taken")                                    # a refusal: his words, never the note
+    page.locator("#host .cy-bbtn.is-primary").click()
+    page.wait_for_selector("#host .cy-warn:not([hidden])")
+    assert page.locator("#host .cy-warn").text_content() == "A segment is already called «Taken»."
+    assert "redo_segment" not in page.locator("#host .cy-screen").inner_text()
     page.locator("#host .cy-name-input").fill("Lighthouse ramp")
     page.locator("#host .cy-bbtn.is-primary").click()
     page.wait_for_function("() => window.__calls.some((c) => c[0] === 'create_segment')")
     calls = page.evaluate("() => window.__calls")
-    sent = next(c[1] for c in calls if c[0] == "create_segment")
+    sent = [c[1] for c in calls if c[0] == "create_segment"][-1]
     assert sent == {"ride": "1", "name": "Lighthouse ramp", "from_km": 1.0, "to_km": 3.01}, sent   # what a voice act sends
     assert [c[0] for c in calls].count("segment_track") == 1
     assert not page._errors, page._errors
