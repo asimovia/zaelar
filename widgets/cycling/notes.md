@@ -164,6 +164,15 @@
   months are the same sum.
 - A row's thumbnail (an SVG path in a 100×100 box) and its moving time are derived from the track and cached in
   `rides/<id>.thumb.json`, stamped with the track file's mtime and size; deleting a ride deletes it.
-- The screen keeps its rows, filters and scroll in module state, so a return from a ride's page shows the list where
-  he left it without asking again; a push that changes the newest rides or the total asks again for what was shown.
+- What makes the card read again is ONE fact, `rides_rev` (rides.rev, in the pushed state): a digest of the saved
+  rides, their segment times and the bikes' kinds. It moves when a saved ride is created, changed or deleted, never on
+  a batch of the ride being recorded. The list and a ride's or segment's page read it; nothing calls a reload by hand.
+  The ride being recorded takes its figures from the pushed row, and has no thumbnail until it is saved.
+- The screen keeps its rows and filters in module state and its scroll from the body's `scroll` event while mounted
+  (a host zeroes the scroller before the screen is unmounted), so a return from a ride's page shows the list where he
+  left it, without asking again unless `rides_rev` moved.
+- Under a search or a kind the month header says only the month's name: its sum is of all the month's rides.
+- Known limits, each with its phase: the «Create segment» picker lists the rides among the 20 the state carries
+  (it moves to `rides_page` in P5, with the segments); `enrich` (town and temperature) walks the same 20, so an
+  imported ride older than them gets no town and the search by town misses it until it is enriched another way.
 

@@ -108,7 +108,7 @@ export function titleBar(nav, onBack, title, placeholder, rename, del, delLabel)
   if (nav.local.editingName) {
     const inp = document.createElement("input");
     inp.className = "cy-title-input"; inp.value = title.value || ""; inp.maxLength = 60; inp.placeholder = placeholder;
-    const save = async () => { nav.local.editingName = false; await rename(inp.value.trim()); nav.reload(); };
+    const save = async () => { nav.local.editingName = false; await rename(inp.value.trim()); nav.repaint(); };
     inp.onkeydown = (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { nav.local.editingName = false; nav.repaint(); } };
     wrap.appendChild(inp);
     wrap.appendChild(btn("cy-link cy-sm", "✓", save, tt("save_name", null, "Save")));

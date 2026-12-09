@@ -2,7 +2,9 @@
 // `rides_page` (rides.py): a page of 20 by cursor, the filters (kind, year), the search and the sort run there, over
 // every ride. Rows are keyed by ride id and grouped under month headers that carry the month's totals; «More» (or
 // reaching it while scrolling) asks for the next page. The list and its scroll are kept when he comes back from a
-// ride's page. A row's «⋯» opens a sheet with today's acts: rename, change bike, delete (asked twice).
+// ride's page. A row's «⋯» opens a sheet with today's acts: rename, change bike, delete (asked twice). What makes it
+// read again is ONE fact, `rides_rev` (rides.rev): it moves when a saved ride changes, never on a recording's batch;
+// the ride being recorded takes its figures from the pushed state.
 
 import { tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, topbar, icon } from "./util.js";
 import { bikePicker } from "./bikes.js";
@@ -12,7 +14,7 @@ const SIZE = 20;
 const BOLT = [["p", "M13 2 4 14h7l-1 8 9-12h-7z"]];
 // What the list shows (module state: it outlives the screen, so a return from a ride's page finds it as it was).
 const L = { f: { q: "", kind: "", year: "", sort: "newest" }, rows: [], months: {}, years: [], next: null, matching: 0,
-  gen: 0, busy: false, loaded: false, scroll: 0, stamp: null, ctx: null, nav: null };
+  gen: 0, busy: false, loaded: false, scroll: 0, rev: null, pushed: [], ctx: null, nav: null };
 
 const fetchPage = (cursor) => L.ctx.action("rides_page", { cursor, ...L.f, year: L.f.year ? Number(L.f.year) : null });
 
@@ -47,8 +49,11 @@ async function more(box) {
 }
 
 function mount(box, a) {
-  L.ctx = a.ctx; L.nav = a.nav;
-  const h = box._h = { rows: new Map(), heads: new Map() };
+  L.ctx = a.ctx; L.nav = a.nav; L.pushed = a.d.rides || [];
+  const h = box._h = { rows: new Map(), heads: new Map(), body: box.parentNode };
+  // where he is in the list, kept while it is on screen (a host zeroes the scroller before the screen is unmounted)
+  h.onScroll = () => { L.scroll = h.body.scrollTop; };
+  if (h.body) h.body.addEventListener("scroll", h.onScroll, { passive: true });
   box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("rides", null, "Rides")));
   const bar = txt("div", "cy-rfilters");
   h.q = document.createElement("input");
@@ -80,22 +85,21 @@ function mount(box, a) {
     h.io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(box); }, { root: box.parentNode, rootMargin: "200px" });
     h.io.observe(h.more);
   }
-  const stamp = stampOf(a.d);
-  if (!L.loaded || L.stamp !== stamp) { L.stamp = stamp; reload(box, Math.max(SIZE, L.rows.length)); }
-  else { paint(box); const body = box.parentNode, y = L.scroll; requestAnimationFrame(() => { if (body) body.scrollTop = y; }); }
+  h.restore = L.scroll;                                      // put back once the rows are there (paint)
+  if (!L.loaded || L.rev !== a.d.rides_rev) { L.rev = a.d.rides_rev; reload(box, Math.max(SIZE, L.rows.length)); }
+  else paint(box);
 }
 
-// What a push can change in the list: how many rides, and the newest ones as the state carries them.
-const stampOf = (d) => JSON.stringify([d.rides_total, (d.rides || []).map((r) => [r.id, r.name, r.bike_id, r.distance_km, r.locality])]);
-
 function update(box, a) {
-  const stamp = stampOf(a.d);
-  if (stamp !== L.stamp) { L.stamp = stamp; reload(box, Math.max(SIZE, L.rows.length)); }
+  L.ctx = a.ctx; L.nav = a.nav; L.pushed = a.d.rides || [];
+  if (a.d.rides_rev !== L.rev) { L.rev = a.d.rides_rev; reload(box, Math.max(SIZE, L.rows.length)); }
+  else if (L.rows.some((r) => r.status === "active")) paint(box);      // the ride in flight: its figures from the push
 }
 
 function unmount(box) {
-  if (box._h && box._h.io) box._h.io.disconnect();
-  L.scroll = box.parentNode ? box.parentNode.scrollTop : 0;
+  const h = box._h;
+  if (h && h.io) h.io.disconnect();
+  if (h && h.body) h.body.removeEventListener("scroll", h.onScroll);
   box._h = null;
 }
 
@@ -104,6 +108,8 @@ function patchHead(head, key) {
   if (!head.firstChild) { head.appendChild(txt("strong")); head.appendChild(txt("span", "cy-muted")); }
   const m = L.months[key] || {};
   head.firstChild.textContent = date(key + "-15T12:00:00", { month: "long", year: "numeric" });
+  // the month's sum is of ALL its rides: under a search or a kind it would sit above other rows, so only the name
+  head.lastChild.hidden = !!(L.f.q || L.f.kind);
   head.lastChild.textContent = [tt("bike_rides", { n: m.rides || 0 }, "{n} rides"), fmtKm(m.km) + " km",
     fmtSec(m.time_sec || 0), "+" + (m.climb_m || 0) + " m"].join(" · ");
 }
@@ -162,7 +168,8 @@ function paint(box) {
     }
     let row = h.rows.get(r.id);
     if (!row) { row = rowNode(r, box); h.rows.set(r.id, row); }
-    patchRow(row, r); keep.add(r.id);
+    const live = r.status === "active" && L.pushed.find((x) => x.id === r.id);
+    patchRow(row, live ? { ...r, distance_km: live.distance_km, duration_sec: live.duration_sec, moving_sec: null } : r); keep.add(r.id);
     h.list.appendChild(row);
   }
   for (const [id, n] of h.rows) if (!keep.has(id)) { n.remove(); h.rows.delete(id); }
@@ -171,6 +178,9 @@ function paint(box) {
   h.more.hidden = !L.next; h.more.disabled = L.busy;
   h.empty.hidden = !L.loaded || L.rows.length > 0;
   h.empty.textContent = L.f.q || L.f.kind || L.f.year ? tt("no_match", null, "No ride matches.") : tt("no_rides_yet", null, "No rides recorded yet.");
+  if (h.restore != null && L.loaded && !L.busy) {
+    const y = h.restore; h.restore = null; if (h.body) h.body.scrollTop = y;      // the rows are drawn: it fits
+  }
 }
 
 // «⋯»: the acts a ride already has, on the ride he pointed at.
@@ -183,14 +193,14 @@ function rowSheet(r, box) {
     const ren = txt("div", "cy-rename"); ren.setAttribute("data-strip", "1");
     ren.appendChild(name);
     ren.appendChild(btn("cy-btn2", tt("save_name", null, "Save"), async () => {
-      await ctx.action("rename_ride", { ride: String(r.id), name: name.value.trim() }); close(); reload(box, L.rows.length); }));
+      await ctx.action("rename_ride", { ride: String(r.id), name: name.value.trim() }); close(); }));
     body.appendChild(ren);
     const bk = txt("div", "cy-bikerow"); bk.setAttribute("data-strip", "1");
     bk.appendChild(txt("span", "cy-muted", tt("riding_on", null, "Bike")));
     bk.appendChild(bikePicker(L.bikes || {}, ctx, { ride: r.id, current: r.bike_id }));
     body.appendChild(bk);
     body.appendChild(confirmBtn("cy-btn2 cy-danger", tt("delete_ride", null, "Delete ride"), async () => {
-      await ctx.action("delete_ride", { ride: String(r.id) }); closeSheet(); reload(box, L.rows.length); }));
+      await ctx.action("delete_ride", { ride: String(r.id) }); closeSheet(); }));
   });
 }
 

@@ -135,6 +135,54 @@ def test_disarm_a_cursor_that_skips_a_tie_is_seen(cyc):
         mod._key = real
 
 
+@pytest.fixture
+def clock(monkeypatch, cyc):
+    import time as _time
+    now = [1_800_000_000_000.0]
+    monkeypatch.setattr(_time, "time", lambda: now[0] / 1000.0)
+    return now
+
+
+def test_one_revision_moves_with_a_saved_ride_and_never_with_a_batch(cyc, clock):
+    from tests.browser.unit.cycling.conftest import ride_samples
+    made_up(cyc, n=30)
+    rev = lambda: cyc.view_data()["rides_rev"]          # noqa: E731
+    r0 = rev()
+    assert cyc.apply_action("rename_ride", {"ride": "28", "name": "Old harbour"})["ok"] and rev() != r0   # outside the 20
+    r1 = rev()
+    assert cyc.apply_action("set_bike", {"bike": "2", "ride": "29"})["ok"] and rev() != r1
+    r2 = rev()
+    assert cyc.apply_action("start", {})["ok"] and cyc.apply_action("claim", {"owner": "phone"})["ok"]
+    cur = cyc._load()["current"]
+    assert rev() == r2                                   # a ride being recorded is not saved yet
+    batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 60)
+    cyc.apply_action("samples", {"owner": "phone", "samples": batch})
+    assert cyc.view_data()["current"]["distance_km"] > 0 and rev() == r2   # a batch moves the ride, not the revision
+    assert RD.thumb(next(s for s in cyc._load()["sessions"] if s["id"] == cur["id"])) == {"path": "", "moving_sec": None}
+    clock[0] += 120_000
+    assert cyc.apply_action("stop", {})["ok"] and rev() != r2                    # saved: it moves once
+    r3 = rev()
+    assert cyc.apply_action("delete_ride", {"ride": "30"})["ok"] and rev() != r3
+
+
+@pytest.mark.parametrize("cursor", ["{}", "[\"a\"]", "nope", "[1, null]", "true"])
+def test_a_cursor_that_is_not_a_sort_key_is_the_first_page(cyc, cursor):
+    db = made_up(cyc, n=30)
+    assert RD.page(db, cursor)["rows"] == RD.page(db)["rows"]
+
+
+def test_a_new_segments_ranking_carries_each_rides_kind(cyc):
+    from tests.browser.unit.cycling.conftest import straight_track
+    db = made_up(cyc, n=25)
+    for rid in (1, 24):                                  # the newest ride and one outside the pushed 20
+        T.append(rid, straight_track(200, t0=1_800_000_000_000 + rid * 10_000_000))
+    res = cyc.apply_action("create_segment", {"ride": "1", "from_km": 0.3, "to_km": 1.0, "name": "Test climb"})
+    assert res["ok"], res
+    kinds = {a["session_id"]: a["kind"] for a in res["ranking"]}
+    assert kinds == {1: "pedal", 24: "electric"}, kinds   # ride 24 is on the electric bike, and older than the 20
+    assert db
+
+
 # ── The screen, in the phone deck's real stylesheets ────────────────────────────────────────────────────────────────
 
 pytest.importorskip("playwright.sync_api")
@@ -144,8 +192,11 @@ _MOUNT = """async (data) => {
   const host = document.getElementById('host');
   const dev = { details: async () => ({ sensors: {} }), location: async () => ({ error: 'unavailable' }) };
   window.__calls = [];
-  const ctx = { action: async (a, p) => { window.__calls.push(a); return JSON.parse(await window.py(a, JSON.stringify(p || {}))); },
-    device: async () => dev, state: async () => ({}), t: null, lang: 'en', close() {}, top() {}, running: true };
+  const READS = ['rides_page', 'ride_detail', 'segment_detail', 'enrich'];
+  // as the host does: an action that writes is followed by a push of the new state
+  const ctx = { action: async (a, p) => { window.__calls.push(a); const r = JSON.parse(await window.py(a, JSON.stringify(p || {})));
+    if (!READS.includes(a) && window.pyview) await window.__data({ ...JSON.parse(await window.pyview()), ui: data.ui }); return r; },
+    device: async () => dev, state: async () => ({}), t: null, lang: 'en', close() {}, top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, running: true };
   const mod = await import('/widgets/cycling/widget.js');
   window.__ctx = ctx; window.__data = (d) => mod.render(host, d, ctx);
   await mod.render(host, data, ctx);
@@ -176,6 +227,7 @@ def test_the_list_holds_a_page_pages_on_and_keeps_its_place(cyc, phone_page):
     newest = max(db["sessions"], key=lambda s: s["started_at"])["id"]
     page = phone_page
     page.expose_function("py", lambda a, p: json.dumps(cyc.apply_action(a, json.loads(p))))
+    page.expose_function("pyview", lambda: json.dumps(cyc.view_data()))
     view = cyc.view_data()
     page.evaluate(_MOUNT, {**view, "ui": {"view": "history", "n": 1}})
     _ready(page, 20)
@@ -211,6 +263,11 @@ def test_the_list_holds_a_page_pages_on_and_keeps_its_place(cyc, phone_page):
     page.click("#host .cy-rchips button:nth-child(3)")
     page.wait_for_function("() => document.querySelector('#host .cy-rcount').textContent === '166 rides'", timeout=5000)
     assert page.evaluate("() => document.querySelectorAll('#host .cy-rrow').length") == 20
+    # under a kind (or a search) the month's sum is of other rows too: the header says only the month's name
+    assert page.evaluate("() => [...document.querySelectorAll('#host .cy-rmonth span')].every((e) => e.hidden)")
+    page.click("#host .cy-rchips button:nth-child(1)")
+    page.wait_for_function("() => document.querySelector('#host .cy-rcount').textContent === '500 rides'", timeout=5000)
+    assert page.evaluate("() => [...document.querySelectorAll('#host .cy-rmonth span')].every((e) => !e.hidden && e.textContent)")
     assert newest
 
 
@@ -218,6 +275,7 @@ def test_the_rows_menu_is_a_sheet_with_the_acts_a_ride_has(cyc, phone_page):
     made_up(cyc, n=3)
     page = phone_page
     page.expose_function("py", lambda a, p: json.dumps(cyc.apply_action(a, json.loads(p))))
+    page.expose_function("pyview", lambda: json.dumps(cyc.view_data()))
     page.evaluate(_MOUNT, {**cyc.view_data(), "ui": {"view": "history", "n": 1}})
     _ready(page, 3)
     page.click("#host .cy-rrow .cy-rmenu")

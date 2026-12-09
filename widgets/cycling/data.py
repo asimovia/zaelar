@@ -211,6 +211,7 @@ def view_data(q: str = "") -> dict:
             "zone": zones(db),
             "rides": [ride_summary(s) for s in rides[:RIDES_IN_VIEW]],
             "rides_total": len(rides),
+            "rides_rev": RD.rev(db),
             "segments": [{**{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "pr_session_id", "attempts",
                                                    "start_lat", "start_lng", "end_lat", "end_lng", "created_at")},
                           "compared": cmp.get(s.get("id"))}

@@ -54,7 +54,7 @@ _MOUNT = """async (data) => {
     pr: false, path: '' })), next: null, matching: (d.rides || []).length, years: [2026], months: {} });
   const dev = { details: async () => ({ sensors: {} }), location: async () => ({ error: 'unavailable' }) };
   const ctx = { action: async (a) => (a === 'rides_page' ? pageOf(data) : { ok: true }), device: async () => dev, state: async () => ({}), t: null, lang: 'en',
-    close() {}, top() {}, running: true };
+    close() {}, top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, running: true };
   const mod = await import('/widgets/cycling/widget.js');
   await mod.render(host, data, ctx);
 }"""
@@ -195,7 +195,7 @@ _HARNESS = """async (base) => {
   const seg = { ok: true, segment: { id: 2, name: 'Hill climb number 2', distance_m: 2000, pr_time_sec: 302,
       start_lat: 41.4, start_lng: 2.1, end_lat: 41.41, end_lng: 2.11 }, polyline: [], attempts: [] };
   const dev = { details: async () => ({ sensors: {} }), location: async () => ({ error: 'unavailable' }) };
-  const ctx = { device: async () => dev, t: null, lang: 'en', close() {}, top() {}, running: true,
+  const ctx = { device: async () => dev, t: null, lang: 'en', close() {}, top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, running: true,
     state: async (p) => { window.__states.push(p); return {}; },
     action: async (name, p) => { window.__calls.push(name);
       return name === 'ride_detail' ? ride : name === 'segment_detail' ? seg : name === 'rides_page' ? pageOf(base) : { ok: true }; } };
@@ -284,7 +284,7 @@ def test_the_strip_speaks_the_language_it_is_switched_to(cyc, phone_page):
     page.evaluate("""async () => { const mod = await import('/widgets/cycling/widget.js');
       const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.bikes': 'Bicis' };
       await mod.render(document.getElementById('host'), { ...window.__base, ui: { view: 'menu', n: 1 } },
-        { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() {}, state: async () => ({}),
+        { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, state: async () => ({}),
           action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""")
     labels = page.evaluate("() => [...document.querySelectorAll('#host .cy-tab-lbl')].map((e) => e.textContent)")
     assert labels == ["Rodar", "Rutas", "Bicis"], labels

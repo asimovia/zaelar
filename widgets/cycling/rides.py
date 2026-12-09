@@ -10,7 +10,9 @@ A row carries a route thumbnail and the moving time, DERIVED from the ride's tra
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import os
 import unicodedata
 from datetime import datetime, timedelta
@@ -20,10 +22,21 @@ from . import engine as E
 from . import totals as TT
 from . import tracks as T
 
+_log = logging.getLogger(__name__)
+
 SIZE = 20
 SORTS = ("newest", "longest", "fastest")
 KINDS = ("pedal", "electric")
 THUMB_POINTS = 48
+
+
+def rev(db: dict) -> str:
+    """One fact for re-reading: a digest of every SAVED ride, its segment times and the kinds of the bikes. It moves when
+    a saved ride is created, changed or deleted, and never on a batch of the ride being recorded (not saved yet)."""
+    saved = {s.get("id") for s in db.get("sessions") or [] if s.get("status") == "done"}
+    facts = [[s for s in db.get("sessions") or [] if s.get("id") in saved],
+             [a for a in db.get("attempts") or [] if a.get("session_id") in saved], db.get("bikes") or []]
+    return hashlib.sha1(json.dumps(facts, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()[:16]
 
 
 def _fold(v) -> str:
@@ -50,6 +63,8 @@ def thumb(s: dict) -> dict:
     """The ride's route as an SVG path in a 100×100 box (its shape kept) and its moving time, from the track, cached
     beside it while the track stays the same file."""
     rid = s.get("id")
+    if s.get("status") != "done":
+        return {"path": "", "moving_sec": None}         # the ride being recorded has no thumbnail until it is saved
     try:
         st = os.stat(T.path(rid))
         stamp = [st.st_mtime_ns, st.st_size]
@@ -61,8 +76,8 @@ def thumb(s: dict) -> dict:
             got = json.load(f)
         if got.get("stamp") == stamp:
             return {"path": got.get("path") or "", "moving_sec": got.get("moving_sec")}
-    except (OSError, ValueError):
-        pass                                             # not derived yet, or a torn file: derived again below
+    except (OSError, ValueError) as e:
+        _log.debug("cycling.rides: thumbnail of %s derived again: %s", rid, e)   # not derived yet, or a torn file
     tps = E._geo(T.load(rid))
     stats = E.compute_session_stats(tps) or {}
     out = {"path": _svg_path(tps), "moving_sec": stats.get("moving_time_sec")}
@@ -71,8 +86,8 @@ def thumb(s: dict) -> dict:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({**out, "stamp": stamp}, f, separators=(",", ":"))
         os.replace(tmp, cache)
-    except OSError:
-        pass                                             # a cache that cannot be written is derived again next time
+    except OSError as e:
+        _log.debug("cycling.rides: thumbnail of %s not cached: %s", rid, e)      # derived again next time
     return out
 
 
@@ -113,6 +128,8 @@ def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "
         after = json.loads(cursor) if cursor else None
     except ValueError:
         after = None
+    if not (isinstance(after, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in after)):
+        after = None                                     # a cursor that is not a sort key is no cursor: the first page
     todo = [s for s in rides if after is None or _key(s, sort) > after]
     rows, prs, months = todo[:SIZE], _prs(db), {}
     out_rows = []
