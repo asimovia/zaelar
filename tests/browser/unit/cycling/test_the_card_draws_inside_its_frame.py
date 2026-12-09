@@ -60,7 +60,8 @@ _MEASURE = """() => {
   const rows = [...root.querySelectorAll('.cy-hrow, .cy-segcard')];
   let last = body || root; while (last.lastElementChild) last = last.lastElementChild;
   return { rows: rows.length, rowsOut: rows.filter(out).length, lastOut: out(last), lastCls: String(last.className),
-    hasBody: !!body, bodyScrolls: body ? getComputedStyle(body).overflowY : '',
+    hasBody: !!body, bodyScrolls: !!body && body.scrollHeight > body.clientHeight,
+    cardScrolls: document.querySelector('.zm-scroll').scrollHeight > document.querySelector('.zm-scroll').clientHeight + 1,
     rootControls: [...root.children].filter((c) => c.matches('button, a[href], input, select')).length };
 }"""
 
@@ -101,7 +102,7 @@ def test_the_filled_home_shows_its_rides_segments_and_strap_inside_the_phone_car
     assert m["rows"] == 6 + 3, m                       # six rides on the home, every segment
     assert m["rowsOut"] == 0 and not m["lastOut"], m    # nothing went to a clipped second column
     assert m["rootControls"] == 0, m                    # the root holds no control of its own
-    assert m["hasBody"] and m["bodyScrolls"] == "auto", m
+    assert m["hasBody"] and m["bodyScrolls"] and not m["cardScrolls"], m   # the declared scroller is the one that scrolls
 
 
 # ── Every screen is reached by `show` and by taps; back is a stack; a recorded ride still goes start → save ─────────
@@ -151,8 +152,8 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     view = filled_view(cyc)
     page = phone_page
     page.evaluate(_HARNESS, view)
-    tabs = {"menu": "Ride", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Segments",
-            "segment": "Segments", "bikes": "Bikes"}
+    tabs = {"menu": "Ride", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Ride",
+            "segment": "Ride", "bikes": "Bikes"}
     for v, tab in tabs.items():                          # by `show`: the triple the store keeps in `ui`
         page.evaluate("(ui) => window.__show(ui)", {"view": v, "ride": 3, "segment": 2})
         s = _seen(page)
@@ -176,11 +177,33 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     assert _seen(page)["screen"] == "segment"
     _tap(page, ".cy-topbar .cy-link")
     assert _seen(page)["screen"] == "menu"
-    _tap(page, ".cy-tab", "Segments")
+    _tap(page, ".cy-col-head .cy-link", "Create")
     assert _seen(page)["screen"] == "segments"
     _tap(page, ".cy-tab-gear")
     assert (_seen(page)["screen"], _seen(page)["tab"]) == ("bikes", "Bikes")
+    # leaving a thing that no longer exists REPLACES its address: delete the ride on its page, Back is the home
+    _tap(page, ".cy-tab", "Ride")
+    _tap(page, ".cy-hrow .cy-rowbtn")
+    assert _seen(page)["screen"] == "ride"
+    _tap(page, ".cy-topbar .cy-danger")
+    _tap(page, ".cy-topbar .cy-danger")                  # «Sure?», then it goes
+    assert _seen(page)["screen"] == "history"
+    _tap(page, ".cy-topbar .cy-link")
+    assert _seen(page)["screen"] == "menu"
     assert not page._errors, page._errors
+
+
+def test_the_strip_speaks_the_language_it_is_switched_to(cyc, phone_page):
+    page = phone_page
+    page.evaluate(_HARNESS, filled_view(cyc))
+    page.evaluate("""() => window.__data({ ...window.__base, ui: { view: 'menu', n: 1 } })""")
+    page.evaluate("""async () => { const mod = await import('/widgets/cycling/widget.js');
+      const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.bikes': 'Bicis' };
+      await mod.render(document.getElementById('host'), { ...window.__base, ui: { view: 'menu', n: 1 } },
+        { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() {}, state: async () => ({}),
+          action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""")
+    labels = page.evaluate("() => [...document.querySelectorAll('#host .cy-tab-lbl')].map((e) => e.textContent)")
+    assert labels == ["Rodar", "Rutas", "Bicis"], labels
 
 
 def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
@@ -196,7 +219,15 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
     page.evaluate("(d) => window.__data(d)", running)
     s = _seen(page)
     assert (s["screen"], s["strip"], s["rootControls"]) == ("recording", False, 0), s
+    fits = """(sel) => { const card = document.querySelector('.zm-scroll').getBoundingClientRect();
+      const box = document.querySelector('#host .cy-screen');
+      const wide = [...box.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect();
+        return (r.width || r.height) && (r.right > card.right + 1 || r.left < card.left - 1); }).length;
+      const r = document.querySelector('#host ' + sel).getBoundingClientRect();
+      return { wide, inside: r.top >= card.top - 1 && r.bottom <= card.bottom + 1 }; }"""
+    assert page.evaluate(fits, ".cy-end") == {"wide": 0, "inside": True}
     _tap(page, ".cy-end")
+    assert page.evaluate(fits, ".cy-end-save") == {"wide": 0, "inside": True}
     _tap(page, ".cy-end-save")
     page.wait_for_timeout(60)
     assert "stop" in page.evaluate("() => window.__calls")
@@ -214,7 +245,7 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
         b = pw.chromium.launch()
         got = {}
         for w in (820, 1280):
-            page = b.new_context(viewport={"width": w, "height": 900}).new_page()
+            page = b.new_context(viewport={"width": w, "height": 520}).new_page()   # shorter than the list
 
             def route(r):
                 path = r.request.url.split("://", 1)[1].split("/", 1)[1].split("?")[0]
@@ -229,14 +260,18 @@ def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
 
             page.route("**/*", route)
             page.goto("http://widgets.test/page", wait_until="load")
-            page.evaluate(_MOUNT, view)
+            page.evaluate(_MOUNT, {**view, "ui": {"view": "history", "n": 1}})
             got[w] = page.evaluate("""() => { const tabs = [...document.querySelectorAll('#host .cy-tab')]
               .map((t) => t.getBoundingClientRect()); const body = document.querySelector('#host .cy-body').getBoundingClientRect();
               return { rows: new Set(tabs.map((r) => Math.round(r.top))).size, cols: new Set(tabs.map((r) => Math.round(r.left))).size,
-                bodyRight: tabs.every((r) => r.right <= body.left || r.bottom <= body.top), over: document.scrollingElement.scrollWidth - innerWidth }; }""")
+                bodyRight: tabs.every((r) => r.right <= body.left || r.bottom <= body.top), over: document.scrollingElement.scrollWidth - innerWidth,
+                bodyScrolls: (() => { const b = document.querySelector('#host .cy-body'); return b.scrollHeight > b.clientHeight; })(),
+                cardScrolls: (() => { const c = document.getElementById('card'); return c.scrollHeight > c.clientHeight + 1; })() }; }""")
         b.close()
-    assert (got[820]["rows"], got[820]["cols"], got[820]["over"]) == (1, 4, 0), got
-    assert (got[1280]["rows"], got[1280]["cols"], got[1280]["over"]) == (4, 1, 0), got
+    assert (got[820]["rows"], got[820]["cols"], got[820]["over"]) == (1, 3, 0), got
+    assert (got[1280]["rows"], got[1280]["cols"], got[1280]["over"]) == (3, 1, 0), got
+    for w in (820, 1280):                               # the declared scroller scrolls, the card does not
+        assert got[w]["bodyScrolls"] and not got[w]["cardScrolls"], (w, got[w]["bodyScrolls"], got[w]["cardScrolls"])
     assert got[1280]["bodyRight"] and got[820]["bodyRight"], got
 
 

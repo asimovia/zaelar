@@ -18,10 +18,10 @@ const BASE_CSS = `
     --cy-1:var(--sp-1,4px);--cy-2:var(--sp-2,8px);--cy-3:var(--sp-3,12px);--cy-4:var(--sp-4,16px);--cy-5:var(--sp-5,24px);--cy-6:var(--sp-6,32px);
     --cy-ring:var(--hb-focus-ring,0 0 0 2px #AE90FF);--cy-t:var(--hb-t-fast,120ms);
     container:hbcyc/inline-size;font-family:var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);color:var(--cy-ink);
-    width:100%;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;position:relative;font-size:1rem;
+    width:100%;height:100%;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;position:relative;font-size:1rem;
     line-height:var(--hb-lh-tight,1.35)}
   .hb-cycling .cy-frame{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:var(--cy-3);min-width:0}
-  .hb-cycling .cy-body{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overflow-x:hidden;display:block}
+  .hb-cycling .cy-body{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;display:block}
   .hb-cycling .cy-screen{min-height:100%;display:flex;flex-direction:column;gap:var(--cy-3);min-width:0}
   .hb-cycling .cy-nav{display:flex;gap:var(--cy-1);flex:none;min-width:0;padding:var(--cy-1);border-radius:var(--cy-r);
     background:var(--cy-card);border:1px solid var(--cy-line2)}

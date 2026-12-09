@@ -165,7 +165,7 @@ export function renderSegment(el, det, ctx, nav, d = {}) {
   const prTime = compareKind(d) ? (best[0] ? best[0].time_sec : null) : s.pr_time_sec;   // the PR of the kind in use
   el.appendChild(titleBar(nav, () => nav.back("menu"), { value: s.name, shown: s.name || tt("segment", null, "Segment") }, tt("seg_name", null, "Segment name"),
     (name) => ctx.action("rename_segment", { segment: String(s.id), name }),
-    async () => { await ctx.action("delete_segment", { segment: String(s.id) }); nav.go("menu"); }, tt("delete_seg", null, "Delete segment")));
+    async () => { await ctx.action("delete_segment", { segment: String(s.id) }); nav.go("menu", { replace: true }); }, tt("delete_seg", null, "Delete segment")));
 
   const hero = txt("div", "cy-card cy-hero");
   const cell = (n, l, acc) => { const c = txt("div", "cy-hero-cell"); c.appendChild(txt("div", "cy-hero-n" + (acc ? " is-accent" : ""), n)); c.appendChild(txt("div", "cy-hero-l", l)); hero.appendChild(c); };

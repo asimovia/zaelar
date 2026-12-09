@@ -120,6 +120,8 @@ function strip(fr, recording) {
   for (const [t, b] of s._tabs) {
     b.className = "cy-tab" + (t.gear ? " cy-tab-gear" : "") + (t.view === tab ? " is-on" : "");
     b.setAttribute("aria-selected", t.view === tab ? "true" : "false");
+    const label = tt(t.key, null, t.fb);                       // the words follow a language switch
+    b.lastChild.textContent = label; b.title = label; b.setAttribute("aria-label", label);
   }
   s.hidden = !!recording;
 }

@@ -129,3 +129,6 @@
   way runs through ONE legacy adapter (clear and paint) whose count only goes down. Back is a stack of addresses. The
   sensor session stays the module's (`S` in `js/ride.js`), never a screen's. Client modules sit flat in `js/` — the
   engine serves `widgets/<id>/js/<name>.js` with no sub-folder.
+  The root is `height:100%` so the body is the box that scrolls on every host (`ctx.top()` and the voice's scroll act
+  on it). A screen's box never gets a definite height while it holds controls directly (it would be wrapped into
+  columns the same way). Leaving a thing that no longer exists (a delete) REPLACES its address in the back stack.

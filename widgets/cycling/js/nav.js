@@ -8,7 +8,6 @@
 export const TABS = [
   { view: "menu", key: "tab_ride", fb: "Ride" },
   { view: "history", key: "rides", fb: "Rides" },
-  { view: "segments", key: "segments", fb: "Segments" },
   { view: "bikes", key: "bikes", fb: "Bikes", gear: true },
 ];
 
@@ -17,9 +16,9 @@ export const ADDRESSES = {
   history: { tab: "history", parent: "menu" },
   ride: { tab: "history", parent: "history", needs: "ride" },
   editor: { tab: "history", parent: "ride", needs: "ride" },
-  segments: { tab: "segments", parent: "menu" },
-  segment: { tab: "segments", parent: "menu", needs: "segment" },
-  ranking: { tab: "segments", parent: "menu" },
+  segments: { tab: "menu", parent: "menu" },        // the segments live on the home until their list (P5)
+  segment: { tab: "menu", parent: "menu", needs: "segment" },
+  ranking: { tab: "menu", parent: "menu" },
   bikes: { tab: "bikes", parent: "menu" },
   recording: { tab: null },              // the live ride is a mode: the strip hides
 };
@@ -39,7 +38,9 @@ export function makeNav() {
     const next = address(view, p);
     if (keyOf(next) === keyOf(N.at)) return false;
     const tabRoot = TABS.some((t) => t.view === next.view);
-    N.stack = tabRoot && p.fromStrip ? [] : [...N.stack, N.at].slice(-20);
+    // From the strip a section starts afresh; leaving a thing that no longer exists (a delete) REPLACES the address.
+    N.stack = tabRoot && p.fromStrip ? [] : p.replace ? N.stack : [...N.stack, N.at].slice(-20);
+    if (p.replace && N.stack.length && keyOf(N.stack[N.stack.length - 1]) === keyOf(next)) N.stack.pop();
     N.at = next;
     return true;
   };
