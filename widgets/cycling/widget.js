@@ -9,7 +9,9 @@ import { injectStyles } from "./js/styles.js";
 import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
 import { LIVE, pageStrip } from "./js/live.js";
 import { RIDE } from "./js/ride_page.js";
-import { renderPicker, renderEditor, renderRanking, renderSegment } from "./js/segments.js";
+import { renderEditor, renderRanking } from "./js/segments.js";
+import { SEGMENTS } from "./js/segments_list.js";
+import { SEGMENT } from "./js/segment_page.js";
 import { renderBikes } from "./js/bikes.js";
 import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
@@ -44,13 +46,10 @@ function cacheKey() {
   return kind === "ride" ? "ride:" + a.ride : kind === "segment" ? "segment:" + a.segment : null;
 }
 
-// When a page reads its detail again: the saved rides' revision moved (renamed by voice, a bike, a new attempt), or
-// the segment's own row did. Read from `rides_rev`, never from the 20 rides the state carries.
+// When a page reads its detail again: the saved things moved (a ride renamed by voice, a bike, a new attempt, a
+// segment renamed or redrawn, the comparison switched) — ONE fact, `rides_rev`, never rows the state carries.
 function stamp(data) {
-  const a = NAV.at, kind = (ADDRESSES[a.view] || {}).needs;
-  if (kind === "ride") return String(data.rides_rev || "");
-  if (kind === "segment") return (data.rides_rev || "") + JSON.stringify((data.segments || []).find((s) => s.id === a.segment) || null);
-  return "";
+  return (ADDRESSES[NAV.at.view] || {}).needs ? String(data.rides_rev || "") : "";
 }
 
 function load(ctx, repaint, data) {
@@ -99,8 +98,8 @@ export const SCREENS = {
   history: HISTORY,
   ride: RIDE,
   editor: detailed((box, det, a) => renderEditor(box, det, a.ctx, a.nav), rideName),
-  segment: detailed((box, det, a) => renderSegment(box, det, a.ctx, a.nav, a.d), (det) => det.segment.name || ""),
-  segments: page((box, a) => renderPicker(box, a.d, a.ctx, a.nav)),
+  segment: SEGMENT,
+  segments: SEGMENTS,
   ranking: page((box, a) => { renderRanking(box, a.d, a.ctx, a.nav); a.shown = (N.local.ranking || {}).name || ""; }),
   bikes: page((box, a) => renderBikes(box, a.d, a.ctx, a.nav,
     topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("bikes", null, "Bikes")))),

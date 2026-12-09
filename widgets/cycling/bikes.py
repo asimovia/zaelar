@@ -70,11 +70,18 @@ def session_kind(db: dict, session_id) -> str | None:
     return kind_of(db, s.get("bike_id")) if s else None
 
 
+def ranking(db: dict, segment_id, kind: str | None) -> list:
+    """A segment's timed attempts ridden on a bike of `kind` (every one with None), fastest first, the earlier first on a
+    tie: the ONE order of a ranking — the PR is its first row, the segment's page lists it."""
+    atts = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and (a.get("time_sec") or 0) > 0
+            and (not kind or session_kind(db, a.get("session_id")) == kind)]
+    return sorted(atts, key=lambda a: (a["time_sec"], str(a.get("started_at") or "")))
+
+
 def best_of_kind(db: dict, segment_id, kind: str) -> dict | None:
     """The fastest attempt on a segment ridden on a bike of that kind: the PR the comparison is against."""
-    atts = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and (a.get("time_sec") or 0) > 0
-            and session_kind(db, a.get("session_id")) == kind]
-    return min(atts, key=lambda a: a["time_sec"]) if atts else None
+    r = ranking(db, segment_id, kind)
+    return r[0] if r else None
 
 
 def segments_for(db: dict, kind: str | None) -> list:
@@ -91,14 +98,19 @@ def segments_for(db: dict, kind: str | None) -> list:
 
 
 def compared(db: dict) -> dict:
-    """Segment id → its PR and its latest time AS HE IS COMPARED NOW: with «only the same kind» on, both are of the
-    kind in use (the segment's page and the ghost judge the same way); off, every attempt counts."""
+    """Segment id → its PR (time, ride, day), its latest time and how many times he rode it AS HE IS COMPARED NOW: with
+    «only the same kind» on, all of the kind in use (`kind`; the segment's page and the ghost judge the same way); off,
+    every attempt counts."""
     kind = compare_kind(db)
-    out = {s.get("id"): {"pr_time_sec": s.get("pr_time_sec"), "last_time_sec": None} for s in segments_for(db, kind)}
+    out = {s.get("id"): {"pr_time_sec": s.get("pr_time_sec"), "pr_session_id": s.get("pr_session_id"), "pr_at": None,
+                         "last_time_sec": None, "attempts": 0, "kind": kind} for s in segments_for(db, kind)}
     for a in sorted(db.get("attempts") or [], key=lambda a: str(a.get("started_at") or "")):
         row = out.get(a.get("segment_id"))
         if row is not None and (a.get("time_sec") or 0) > 0 and (not kind or session_kind(db, a.get("session_id")) == kind):
             row["last_time_sec"] = a["time_sec"]
+            row["attempts"] += 1
+            if a.get("session_id") == row["pr_session_id"] and a["time_sec"] == row["pr_time_sec"]:
+                row["pr_at"] = a.get("started_at")          # the PR's day: the page names its reference
     return out
 
 

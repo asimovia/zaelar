@@ -65,7 +65,7 @@ def test_rename_recalc_and_delete_by_the_name_he_says(cyc, three):
     r = cyc.apply_action("recalc_segment", {"segment": "hill"})
     assert r["ok"] and r["passes"] == 2
     d = cyc.apply_action("segment_detail", {"segment": "Hill"})
-    assert d["ok"] and len(d["top3"]) == 2 and d["pr_speed_kmh"] and len(d["polyline"]) >= 2
+    assert d["ok"] and d["ranked"] == 2 and d["pr"]["time_sec"] == d["ranking"][0]["time_sec"] and len(d["polyline"]) >= 2
     labels = {(x["field"], x["label"]) for x in cyc.ref_index()}
     assert ("segment", "Hill") in labels and any(f == "ride" and "Monday" in lab for f, lab in labels)
     assert cyc.apply_action("delete_segment", {"segment": "Hill"})["ok"]

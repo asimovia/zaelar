@@ -255,7 +255,8 @@ def a_segment_detail(action: str, p: dict) -> dict:
     s = _d.resolve_segment(db, p.get("segment"))
     if not s:
         return {"ok": False, "error": "segment_not_found"}
-    return {"ok": True, **_d.segment_detail(db, s)}
+    from . import segment_page as SP
+    return {"ok": True, **SP.detail(db, s)}
 
 
 # ── Rides: rename, delete ────────────────────────────────────────────────────────────────────────────────────────

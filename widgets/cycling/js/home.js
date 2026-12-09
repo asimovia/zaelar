@@ -154,14 +154,13 @@ function update(box, a) {
     h.lastS.textContent = [fmtKm(last.distance_km) + " km", fmtSec(last.duration_sec),
       (last.avg_speed_kmh ? Number(last.avg_speed_kmh).toFixed(1) : dash) + " km/h"].join(" · ");
   }
-  const top = [...(d.segments || [])].sort((x, y) => (y.attempts || 0) - (x.attempts || 0)).slice(0, 3);
+  const top = d.segments || [];                       // the three he rides most, as he is compared now (segment_page.top)
   h.segRows.forEach((r, i) => {
     const s = top[i]; r.hidden = !s; r._id = s ? s.id : null;
     if (!s) return;
     r.children[0].textContent = s.name || tt("segment", null, "Segment");
-    const c = s.compared || {};                       // his PR and latest time as he is compared now (bikes.compared)
-    r.children[1].textContent = tt("pr_short", { t: c.pr_time_sec ? fmtSec(c.pr_time_sec) : dash }, "PR {t}");
-    const dl = c.last_time_sec != null && c.pr_time_sec ? c.last_time_sec - c.pr_time_sec : null;
+    r.children[1].textContent = tt("pr_short", { t: s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash }, "PR {t}");
+    const dl = s.last_delta_sec;
     r.children[2].textContent = dl == null ? "" : dl <= 0 ? tt("pr_badge", null, "🏆 PR") : "+" + fmtDelta(dl);
     r.children[2].className = "cy-hseg-d" + (dl != null && dl <= 0 ? " is-pr" : "");
   });

@@ -172,8 +172,7 @@
   (a host zeroes the scroller before the screen is unmounted), so a return from a ride's page shows the list where he
   left it, without asking again unless `rides_rev` moved.
 - Under a search or a kind the month header says only the month's name: its sum is of all the month's rides.
-- Known limits, each with its phase: the «Create segment» picker lists the rides among the 20 the state carries
-  (it moves to `rides_page` in P5, with the segments); `enrich` (town and temperature) walks the same 20, so an
+- Known limits, each with its phase: `enrich` (town and temperature) walks the same 20, so an
   imported ride older than them gets no town and the search by town misses it until it is enriched another way.
 
 
@@ -286,3 +285,30 @@
   as a file by the browser. Offered only where `device.details()` says a desktop browser. Limit: on the phone (the
   shell and the native app) handing a file over is not proven (V2-961 §9), so the button does not show there.
 
+
+## Segments: the list and a segment's page (V2-961 P5a)
+
+- The segments are READ, never carried: the pushed state keeps the home's three most-ridden (`segments`, from
+  `segment_page.top`) and how many there are (`segments_total`), whatever their number. The list is ONE internal read,
+  `segments_page` (a page of 20 by cursor, sorted in `segment_page.py` over every segment: most ridden, newest,
+  longest); a segment's page is `segment_detail` (`segment_page.detail`). The order of the list is also the order of
+  the resolver's index and of the widget's read.
+- Every PR, latest time and count is as he is compared now (`bikes.compared`), and a ranking is `bikes.ranking` — the
+  attempts of one kind (every one with the switch off), fastest first, the earlier on a tie — the ONE order: the PR
+  is its first row, `best_of_kind` reads it, the page lists it. The page's PR names its reference: the kind he compares
+  with or every bike, and the day. The trend is his times in the order he rode them, each with its place.
+- `rides_rev` is the one fact every list and page reads again on: saved rides, their segment times, the segments
+  (their path left out of the digest), the bikes' kinds and the comparison (the bike in use, the switch).
+- `js/segments_list.js`: ONE kit screen at (segments, part): the list and «New segment» (the rides long enough to draw
+  on, `rides_page` with `long_enough`), switched by the kit's strip; rows keyed by id and patched; a newer revision
+  reads again while the rows stay. «Redo the path» lands on «New segment» with the segment kept (`nav.local.redoSeg`).
+- `js/segment_page.js`: ONE kit screen at (segment, part): figures, the PR's reference, the map and its acts (rename and
+  delete in the title, recount, redraw) on top; the ranking (with the comparison switch) and the trend (the one chart
+  builder and its scrubber) as parts.
+- The widget's read (`read_query`) lists the segments as records (id, name, length, PR, count; 40, in the list's
+  order) beside the rides: measured by text, with only the rides in it «open the lighthouse climb segment» was told
+  there was no such segment.
+- Left for P5b: the editor with the elevation profile and its ±10 m nudges, redrawing by voice («from kilometre 3 to
+  5.2»), the ranking a new segment gets (still the legacy screen, filtered by kind in the client), `route` (the plain
+  line the editor reads). A segment's time is still the wall clock between its two trackpoints (`engine.py`); riding
+  time for it belongs to the owner that ranks at the save, with the redraw.
