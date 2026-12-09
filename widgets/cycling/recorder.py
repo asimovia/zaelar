@@ -115,7 +115,7 @@ def laps_of(cur: dict, tps: list, end: float) -> list:
     marks = [m for m in cur.get("laps") or [] if cur["started_ms"] < m < end]
     if not marks:
         return []
-    pts = [(E.ts_ms(p["ts"]), p.get("distance_km") or 0) for p in tps if p.get("ts") and p.get("source") == "gps"]
+    pts = [(E.ts_ms(tp["ts"]), tp.get("distance_km") or 0) for tp in tps if tp.get("ts") and tp.get("source") == "gps"]
 
     def km_at(t):
         before = [d for ts, d in pts if ts <= t]

@@ -222,6 +222,7 @@ def view_data(q: str = "") -> dict:
             "ui": db.get("ui") or {"view": "menu", "n": 0},
             "readiness": db.get("readiness"),
             "paused": False,
+            "lap": 0,
             **BK.summary(db),
         }
         cur = db.get("current")

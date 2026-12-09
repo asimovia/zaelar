@@ -2,6 +2,7 @@
   "view_data_shape": {
     "bike": "NoneType",
     "bikes": "list",
+    "lap": "int",
     "paused": "bool",
     "readiness": "NoneType",
     "rides": "list",
