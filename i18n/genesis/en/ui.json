@@ -2814,7 +2814,7 @@
  "widgets.cycling.sure": "Sure?",
  "widgets.cycling.confirm.discard": "Throw this ride away? Its recording is deleted for good.",
  "widgets.cycling.confirm.delete_ride": "Delete the ride «{item}»? Its track and segment times go too.",
- "widgets.cycling.confirm.trim_ride": "Cut «{item}»? Its figures and segment times are worked out again, so a record can appear or go.",
+ "widgets.cycling.confirm.trim_ride": "Keep {kept} of {length} of «{item}» and cut the rest? Its figures and segment times are worked out again, so a record can appear or go.",
  "widgets.cycling.confirm.restore_ride": "Put «{item}» back as it was saved? Its figures and segment times are worked out again, so a record can appear or go.",
  "widgets.cycling.confirm.delete_segment": "Delete the segment «{item}» and all its times?",
  "widgets.cycling.about": "Record your bike rides with the phone's GPS and your heart-rate strap: speed, distance, climb and your heart-rate zone live, a ghost rider racing your earlier attempts on each segment, every ride with its route, splits and segments, and your segments with their records.",

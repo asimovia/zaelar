@@ -89,14 +89,7 @@ def ride_summary(s: dict) -> dict:
     keys = ("id", "name", "started_at", "ended_at", "status", "duration_sec", "distance_km", "avg_speed_kmh",
             "max_speed_kmh", "avg_hr", "max_hr", "elevation_gain_m", "weather_temp_c", "locality", "start_lat",
             "start_lng", "locality_tried", "temp_tried", "bike_id")
-    return {**{k: s.get(k) for k in keys}, "clock_sec": clock_sec(s)}
-
-
-def clock_sec(s: dict) -> int | None:
-    """A ride's length by the clock, start to end with its pauses: the figure a trim counts on (`trim_ride`)."""
-    if not (s.get("started_at") and s.get("ended_at")):
-        return None
-    return int(round((E.ts_ms(s["ended_at"]) - E.ts_ms(s["started_at"])) / 1000))
+    return {k: s.get(k) for k in keys}
 
 
 def _ride_label(s: dict) -> str:
@@ -271,9 +264,9 @@ def _bikes_line(db: dict) -> str:
 
 def read_query(question: str) -> str:
     """The saved rides as records (`widgets/read.py`'s seam), newest first: what an act on a ride counts on — its id,
-    its clock (`clock_sec`, pauses included: what a trim counts on; the riding time is left out, as a model subtracted
-    from it when it was here) and whether it can be cut or put back. The same rows whatever is asked: the ride is
-    chosen by the model, never by matching words here."""
+    its riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it
+    can be cut or put back. The same rows whatever is asked: the ride is chosen by the model, never by matching words
+    here."""
     try:
         done = [s for s in sorted(_load().get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"][:RIDES_IN_VIEW]
@@ -281,9 +274,23 @@ def read_query(question: str) -> str:
         log.warning(f"cycling: read_query failed: {e}")
         return ""
     from .ride_edit import SAY
-    return "\n".join([f"Saved rides, newest first (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: clock_sec {clock_sec(s)}"
+    from .ride_page import restorable
+    return "\n".join([f"Saved rides, newest first (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
                      + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
-                     + (", trimmed (restore_ride puts it back)" if s.get("timeline_orig") else "") for s in done])
+                     + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done])
+
+
+def confirm_values(action: str, payload: dict) -> dict:
+    """The blanks of this widget's own questions (`confirm_gate.facts`): what a trim keeps and the ride's length."""
+    if action != "trim_ride":
+        return {}
+    from . import ride_edit as RE
+    s, p = resolve_ride(_load(), (payload or {}).get("ride")), payload or {}
+    try:
+        return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
+    except (TypeError, ValueError) as e:      # not seconds: the act refuses it itself, the question names no stretch
+        log.info(f"cycling: confirm_values: {e}")
+        return {}
 
 
 def prompt_digest() -> str:
@@ -320,8 +327,9 @@ def prompt_digest() -> str:
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
         if done:
             s = done[0]
+            from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
             line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
-                     f"{(s.get('duration_sec') or 0) // 60} min" + (f" from {s['locality']}" if s.get("locality") else ""))
+                     f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
         return line + _bikes_line(db) + "."
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")

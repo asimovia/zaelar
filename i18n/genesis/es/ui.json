@@ -2814,7 +2814,7 @@
  "widgets.cycling.sure": "¿Seguro?",
  "widgets.cycling.confirm.discard": "¿Descarto esta ruta? Su registro se borra para siempre.",
  "widgets.cycling.confirm.delete_ride": "¿Borro la ruta «{item}»? Se van también su trazado y sus tiempos de segmento.",
- "widgets.cycling.confirm.trim_ride": "¿Recorto «{item}»? Sus cifras y tiempos de segmento se calculan de nuevo: puede aparecer o irse un récord.",
+ "widgets.cycling.confirm.trim_ride": "¿Dejo {kept} de {length} de «{item}» y corto el resto? Sus cifras y tiempos de segmento se vuelven a calcular, así que un récord puede aparecer o irse.",
  "widgets.cycling.confirm.restore_ride": "¿Devuelvo «{item}» a como se guardó? Sus cifras y tiempos de segmento se vuelven a calcular, así que un récord puede aparecer o irse.",
  "widgets.cycling.confirm.delete_segment": "¿Borro el segmento «{item}» y todos sus tiempos?",
  "widgets.cycling.about": "Graba tus salidas en bici con el GPS del móvil y tu pulsera de pulso: velocidad, distancia, desnivel y tu zona de pulso en directo, un fantasma que compite contra tus intentos anteriores en cada segmento, cada ruta con su recorrido, splits y segmentos, y tus segmentos con sus récords.",

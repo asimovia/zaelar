@@ -136,7 +136,6 @@ def test_a_trim_is_marked_in_time_asked_once_undone_where_it_can_be_and_export_i
     sent = [c[1] for c in page.evaluate("() => window.__calls") if c[0] == "trim_ride"]
     ts = {r[det["cols"].index("t")] for r in det["series"]}
     assert len(sent) == 1 and sent[0]["ride"] == str(rid), sent
-    assert det["t_from_start_s"] == 0                                                 # the series' t on the ride's clock
     assert sent[0]["from_s"] in ts and sent[0]["to_s"] in ts and 0 < sent[0]["from_s"] < sent[0]["to_s"], sent   # TIME
     assert page.locator("#host .cy-trim .cy-btn2", has_text="Undo the cuts").count() == 0   # nothing to put back yet
 

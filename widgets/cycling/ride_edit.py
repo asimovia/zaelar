@@ -1,11 +1,11 @@
 """Cycling — what changes a saved ride's track (V2-961 P4b): trim its start or end, and its track as a GPX file.
 
 A trim speaks in TIME, never in row indexes (the series is thinned): the stretch to KEEP, `from_s` to `to_s`, in
-seconds on the ride's clock (`clock_sec`, start to end with the pauses, which its row states); a negative value counts
-back from the end. So every way a cut is said is a copy, never a sum: «the first two minutes» from_s 120, «the last
-three» to_s −180, «only minutes 3 to 13» 180 and 780 (measured by text: a pair of «seconds off each end» made the
-model subtract from the clock, and it got the middle stretch wrong in both languages). The page's marks are its
-series' `t`, moved onto the same clock. It cuts the ride's timeline (start, end, pauses, lap marks, distance) and its trackpoints, keeps
+seconds of RIDING (pauses out: the ride's `duration_sec`, the length every figure of it is said in, the page's series'
+`t`); a negative value counts back from the end. Every way a cut is said is a copy, never a sum («the first two
+minutes» from_s 120, «the last ten» from_s −600, «minutes 3 to 13» 180 and 780). `at` turns those seconds into an
+instant, the inverse of `recorder.elapsed_s`. Measured by text: a cut counted on the wall clock, a length nothing
+else shows, was cut wrong from the riding time the model had in mind. It cuts the ride's timeline (start, end, pauses, lap marks, distance) and its trackpoints, keeps
 the original track once beside it (`<id>.orig.jsonl`, never overwritten by a second trim) and the original timeline
 once in the ride (`restore` puts both back and removes them), then runs the SAVE's own arithmetic again (`actions._derive`: figures, laps, stats, segment times).
 A ride saved before the timeline was kept cannot be trimmed: its pauses are not known, and it says so.
@@ -19,28 +19,59 @@ from xml.sax.saxutils import escape
 
 from . import engine as E, recorder as R, ride_page as RP, segments as SG, tracks as T
 
-MIN_RIDE_S = 60                     # a trim leaves at least this much of the ride
-# How the stretch is given, said with every refusal that is about the stretch: a refusal that only names the error
-# left the model to work the end out by itself, from the wrong figure (measured by text).
-SAY = ("from_s and to_s: the stretch to keep, in seconds on the ride's clock (clock_sec, pauses included); a negative "
-       "value counts back from its end — the last three minutes off: to_s -180; only minutes 3 to 13: from_s 180, to_s 780")
+MIN_RIDE_S = 60                     # a trim leaves at least this much riding
+# How the stretch is given, said with every refusal about it and in the widget's read; the examples live once, in the
+# act's description.
+SAY = ("from_s and to_s: the stretch to keep, in seconds of riding (the ride's duration_sec, pauses out); a negative "
+       "value counts back from its end; either may be left out")
 
 
-def at(tl: dict, s: float | None, default: float) -> float:
-    """An instant of the ride's clock: seconds from its start, or back from its end when negative; None is `default`."""
-    return default if s is None else (tl["ended_ms"] if s < 0 else tl["started_ms"]) + s * 1000
+def at(tl: dict, s: float, edge: str) -> float:
+    """The instant `s` seconds of RIDING after the ride's start (negative: back from its end) — the inverse of
+    `recorder.elapsed_s`. Walks the pauses: a start that falls on a pause lands after it, an end before it."""
+    total = R.elapsed_s(tl, tl["ended_ms"])
+    left, t = max(0.0, total + s if s < 0 else s) * 1000, tl["started_ms"]
+    for p0, p1, *_ in sorted(tl.get("pauses") or []):
+        p0, p1 = max(p0, t), min(p1, tl["ended_ms"])
+        if p1 <= t:
+            continue
+        if t + left < p0 or (edge == "end" and t + left == p0):
+            break
+        left, t = left - (p0 - t), p1
+    return min(t + left, tl["ended_ms"])
+
+
+def stretch(tl: dict, from_s: float | None, to_s: float | None) -> tuple[float, float]:
+    """The two instants a trim keeps between (None: the ride's start, its end)."""
+    return (tl["started_ms"] if from_s is None else at(tl, from_s, "start"),
+            tl["ended_ms"] if to_s is None else at(tl, to_s, "end"))
+
+
+def hms(x) -> str:
+    """Seconds as the page shows them (`fmtSec`): «42:07», «1:02:07» — every length said of a ride, to the second."""
+    x = int(round(x or 0))
+    return (f"{x // 3600}:{x % 3600 // 60:02d}" if x >= 3600 else f"{x // 60}") + f":{x % 60:02d}"
+
+
+def said(sess: dict, from_s: float | None, to_s: float | None) -> dict:
+    """The blanks of a trim's question, from the SAME instants the cut takes and in the figure the page shows: the
+    stretch kept and the ride's length, both riding time («32:00–42:00», «42:07»)."""
+    tl = sess.get("timeline")
+    if not tl:
+        return {}
+    a, b = stretch(tl, from_s, to_s)
+    return {"kept": f"{hms(R.elapsed_s(tl, a))}–{hms(R.elapsed_s(tl, b))}", "length": hms(R.elapsed_s(tl, tl["ended_ms"]))}
 
 
 def cut(tl: dict, tps: list, from_s: float | None, to_s: float | None) -> tuple[dict, list] | str:
-    """The ride's timeline and trackpoints between two instants of its clock (`at`); an error word when the cut leaves
-    nothing to keep."""
+    """The ride's timeline and trackpoints between two instants of its riding time (`stretch`); an error word when the
+    cut leaves nothing to keep."""
     if RP.t0_ms(tps) is None:
         return "no_track"
-    a = max(tl["started_ms"], at(tl, from_s, tl["started_ms"]))
-    b = min(tl["ended_ms"], at(tl, to_s, tl["ended_ms"]))
+    a, b = stretch(tl, from_s, to_s)
     if a <= tl["started_ms"] and b >= tl["ended_ms"]:
         return "nothing_to_cut"
-    if b - a < MIN_RIDE_S * 1000:
+    if R.elapsed_s(tl, b) - R.elapsed_s(tl, a) < MIN_RIDE_S:
         return "too_short"
     base, top = R.km_at(tps, a), tl["distance_km"] if b >= tl["ended_ms"] else R.km_at(tps, b)
     kept = [{**tp, "distance_km": E.jround(max(0.0, (tp.get("distance_km") or 0) - base), 3)} if tp.get("distance_km") is not None else tp

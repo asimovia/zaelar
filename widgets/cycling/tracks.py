@@ -89,6 +89,10 @@ def keep_original(ride_id) -> None:
         shutil.copyfile(path(ride_id), orig_path(ride_id))
 
 
+def has_original(ride_id) -> bool:
+    return os.path.exists(orig_path(ride_id))
+
+
 def restore_original(ride_id) -> bool:
     """Put the track as it was saved back in place (the kept original is moved over); False when none was kept."""
     if not os.path.exists(orig_path(ride_id)):

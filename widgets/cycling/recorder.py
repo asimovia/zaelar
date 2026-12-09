@@ -71,12 +71,13 @@ def is_paused(cur: dict) -> bool:
 
 
 def elapsed_s(cur: dict, now_ms: float) -> int:
-    """Riding time: from the end of the countdown, without the pauses."""
+    """Riding time: from the end of the countdown, without the pauses. A pause counts only what of it lies before
+    `now_ms` (one that begins later counts nothing — it once counted negative, hidden while every pause was later)."""
     if now_ms <= cur["started_ms"]:
         return 0
-    paused = sum((min(p[1] if p[1] is not None else now_ms, now_ms) - max(p[0], cur["started_ms"]))
-                 for p in cur.get("pauses") or [] if (p[1] if p[1] is not None else now_ms) > cur["started_ms"])
-    return max(0, E.jround((now_ms - cur["started_ms"] - max(0, paused)) / 1000))
+    paused = sum(max(0, min(p[1] if p[1] is not None else now_ms, now_ms) - max(p[0], cur["started_ms"]))
+                 for p in cur.get("pauses") or [])
+    return max(0, E.jround((now_ms - cur["started_ms"] - paused) / 1000))
 
 
 def fix_age_s(cur: dict, now_ms: float):

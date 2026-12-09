@@ -1,5 +1,5 @@
 // Cycling — what the ride's page changes of the ride (V2-961 P4b). Trim: the charts' scrubber marks a start and/or an
-// end in TIME (the series' `t`, moved onto the ride's clock), sent as the stretch to keep, and «Cut» asks once in place like any
+// end in TIME (the series' `t`: riding time, the clock of every figure on the page), sent as the stretch to keep, and «Cut» asks once in place like any
 // destructive button; the engine cuts and works the figures and segment times out again (`trim_ride`), and the page
 // reads again by itself when the saved rides move. Export: the ride's FULL track as a GPX file, offered only where the
 // host can hand a file over — a desktop browser (`device.details()`); on a phone the hand-off is not proven.
@@ -27,9 +27,8 @@ export function trimBar(box, det, h, a) {
   row.appendChild(btn("cy-btn2", tt("trim_end", null, "End here"), () => { T.to = here(); if (T.from != null && T.from >= T.to) T.from = null; show(); }));
   const cut = confirmBtn("cy-cta cy-danger", tt("trim_cut", null, "Cut"), async () => {
     cut.disabled = true;
-    const off = det.t_from_start_s || 0;                                         // the series' t=0 on the ride's clock
-    const res = await a.ctx.action("trim_ride", { ride: String(det.ride.id), ...(T.from != null ? { from_s: T.from + off } : {}),
-      ...(T.to != null ? { to_s: T.to + off } : {}) });
+    const res = await a.ctx.action("trim_ride", { ride: String(det.ride.id), ...(T.from != null ? { from_s: T.from } : {}),
+      ...(T.to != null ? { to_s: T.to } : {}) });
     note.textContent = said(res, () => tt("trim_done", null, "Cut. Figures and segment times worked out again."));
     T.from = T.to = null; show();
   });

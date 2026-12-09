@@ -254,19 +254,20 @@
 - The save keeps the ride's `timeline` (start, end, pauses closed at the end, lap marks, the recorder's distance and
   top speed), written once. ONE function works a saved ride's figures out of it (`recorder.figures`, run with the
   stats and the segments by `actions._derive`): the save runs it, and so does a trim.
-- `trim_ride` speaks in TIME: the stretch to KEEP, `from_s`/`to_s`, seconds on the ride's CLOCK (`clock_sec`, start
-  to end with the pauses, on every ride row and in the widget's `read_query`); a negative value counts back from the
-  end. Every way a cut is said is then a copy, never a sum: «the first two minutes» from_s 120, «the last three»
-  to_s -180, «only minutes 3 to 13» 180/780. Measured by text ES+EN, in order: seconds from the first point made «the
-  last three» a guess; seconds off each end made the middle stretch a subtraction the model got wrong in both
-  languages; a read that showed the riding time beside the clock made it subtract from the riding time. Each was
-  removed at its piece (contract, read, the refusal that says how a stretch is given). The page's marks are the
-  series' `t` moved onto the clock (`t_from_start_s`). The timeline and the trackpoints are cut (the running distance
-  rebased), the ride's segment times leave and it is ranked again (a record can appear or go), and `_derive` runs.
+- `trim_ride` speaks in TIME: the stretch to KEEP, `from_s`/`to_s`, in seconds of RIDING (pauses out) — the one
+  clock of everything the widget shows of a ride: its `duration_sec`, the laps, the page's series `t` (`ride_page.secs`),
+  the scrubber's marks, its `read_query`. A negative value counts back from the end. `ride_edit.at` turns those seconds
+  into an instant (the inverse of `recorder.elapsed_s`: a start on a pause lands after it, an end before it). Every
+  way a cut is said is a copy, never a sum («the first two minutes» from_s 120, «the last ten» from_s -600, «minutes
+  20 to 35» 1200/2100). Measured by text ES+EN: a cut counted on the wall clock, a length nothing else showed, was
+  cut from the riding time the model had in mind. The question says the stretch kept and the length, from the same
+  `at` («Keep 32:00–42:00 of 42:07 of «…»?», `confirm_values`), so a wrong stretch is heard before the yes. A refusal
+  about the stretch says how it is given. The timeline and the trackpoints are cut (the running distance rebased),
+  the ride's segment times leave and it is ranked again (a record can appear or go), and `_derive` runs.
   `rides_rev` moves by
   itself. The original track is kept once in `<id>.orig.jsonl` (a second trim never overwrites it), the original
   timeline once in `timeline_orig`; both go with the ride.
-- The way back: `restore_ride` (confirmed; the page's «Undo the cuts» where the ride has an original) puts the
+- The way back: `restore_ride` (confirmed; the page's «Undo the cuts» while the ride's original timeline AND kept track are there) puts the
   original track and timeline back, drops the ride's segment times and runs the same `_derive`, then removes both
   originals: the ride is exactly as it was saved. Twice is harmless (the second has nothing to restore). This is what
   makes a wrong cut cost nothing, whoever asked for it.
