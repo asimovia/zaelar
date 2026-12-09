@@ -22,13 +22,14 @@ def _prior() -> dict:
 
 def _ride() -> list:
     """The steps: start, claim, then a batch every 10 s (5 fixes and 5 readings); a fix and a heart rate every 2 s; a
-    pause at 6:06 for 60 s
-    (standing still), the GPS lost from 10:00 for 45 s (heart rate goes on), and the speed swinging 5–8 m/s."""
+    pause at 6:06 for 60 s (standing still), the GPS lost from 10:00 for 45 s (heart rate goes on), standing still
+    without a pause from 12:40 for 30 s (fixes keep coming: auto-pause's case), and the speed swinging 5–8 m/s."""
     steps = [{"at": 0, "action": "start"}, {"at": 200, "action": "claim"}]
     lat, seq, batch, t = LAT0, 0, [], 0
     PAUSE, RESUME, LOST, BACK, END = 366_000, 426_000, 600_000, 645_000, 900_000   # pause and resume on the 2-s grid
+    STILL, MOVE = 760_000, 790_000
     while t <= END:
-        v = 0.0 if PAUSE <= t < RESUME else 6.5 + 1.5 * math.sin(t / 47_000)
+        v = 0.0 if PAUSE <= t < RESUME or STILL <= t < MOVE else 6.5 + 1.5 * math.sin(t / 47_000)
         if t:
             lat += v * 2 / M_PER_DEG_LAT
         if not (LOST <= t < BACK):
