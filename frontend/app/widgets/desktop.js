@@ -3,7 +3,7 @@
 //
 // This is the painter's canvas: it owns how widgets appear, where they go, drag-and-drop, z-order and the
 // loading/boop choreography. It talks to the backend ONLY through the widgets HTTP contract, and it exposes a
-// small API that the voice/SSE layer (and, later, the Hermes bot) drives:
+// small API that the voice/SSE layer (and the brain, through its tags) drives:
 //
 //   const desk = new Desktop(stageEl)
 //   desk.show(id, {q})   // instant placeholder → async load → render → "boop". Tiles in free space; if none, on top.
@@ -1084,7 +1084,7 @@ export class Desktop {
   }
 
   // Live data, NO POLLING: widgets/store.py emits ONE SSE "widget/data" event whenever a widget's store is
-  // actually written (its own ctx.action, or Hermes via [[widget.data]]) — sse.js routes it here. Re-fetch once
+  // actually written (its own ctx.action, or the brain via [[widget.data]]) — sse.js routes it here. Re-fetch once
   // and re-render ONLY if the data actually changed (diff by JSON signature) and ONLY if the widget is open.
   async refreshData(id){
     const w = this.wins.get(id);
@@ -1566,7 +1566,7 @@ export class Desktop {
   }
 
   // Resize an OPEN widget to given dimensions (width/height in px). `opts` = {width?:number, height?:number}.
-  // Clamped to viewport limits. Pure UI — idempotent, persists. HERMES-ONLY (not safe for the fast layer).
+  // Clamped to viewport limits. Pure UI — idempotent, persists. Deep brain only (not safe for the fast layer).
   resize(id, opts = {}){
     const w = this.wins.get(id); if(!w || !w.card) return false;
     const card = w.card;

@@ -745,7 +745,7 @@ export async function start() {
   if (_blockedRetry) { clearTimeout(_blockedRetry); _blockedRetry = null; }
   if (!_everBooted) {
     clearTimeout(_bootTimer);
-    // 60s: generous on purpose. A cold boot pays Hermes's briefing fetch (≤15s) PLUS the fast layer's own
+    // 60s: generous on purpose. A cold boot pays the brain's briefing fetch (≤15s) PLUS the fast layer's own
     // first-turn latency on a LOCAL Ollama model (measured 4-36s depending on how warm it is) — bailing early
     // would unblock the UI before zaelar actually greets you, which reads as more broken, not less.
     // V2-873: past it, «ready» only if the agent IS in the room; otherwise the arrival watch keeps asking (bounded).

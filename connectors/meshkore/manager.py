@@ -3,7 +3,7 @@
 #
 # zaelar can be subscribed to 1..N MeshKore clusters at once (each its own WS via MeshKoreClient). The manager
 # owns that registry, exposes connect/disconnect/send, and funnels every inbound frame from every cluster into a
-# SINGLE async sink (set by the bridge). Nothing here knows about Hermes or any brain — this is pure I/O.
+# SINGLE async sink (set by the bridge). Nothing here knows about any brain — this is pure I/O.
 #
 import os
 

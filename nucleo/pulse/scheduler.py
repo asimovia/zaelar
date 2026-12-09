@@ -63,7 +63,7 @@ def create(prompt: str, schedule: str, name: str = "", repeat: str = "",
     painted back as a system task; everything else is `cron` («avísame cada lunes»).
     """
     now = time.time() if now is None else now
-    # `repeat` inherited from the Hermes brief: if provided, force interval recurrence.
+    # `repeat` inherited from the old cron brief: if provided, force interval recurrence.
     spec = schedule
     if repeat and not _RE_EVERY.match((schedule or "").strip()):
         spec = f"every {repeat}"

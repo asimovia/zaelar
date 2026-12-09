@@ -7,7 +7,7 @@ env override for any component always wins, which is what makes hybrids possible
 (e.g. local STT+TTS + remote LLM on a weak machine).
 
 zaelar note: the ``llm`` default here is only a fallback. In practice
-``config._llm_provider_default`` lets the ``BRAIN`` env (hermes|duo|direct)
+``config._llm_provider_default`` lets the ``BRAIN`` env (nucleo|direct|local)
 override it, so these values apply when BRAIN is unset.
 
 ⚠️ The ``llm`` default is ``nucleo`` — the PRODUCT's own brain — and this is a boot-integrity rule, not a

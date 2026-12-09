@@ -1,14 +1,14 @@
 #
 # supervisor.py — HOST for "backed" widgets (kind:"backed"), designed in zaelar-modules.md §Widget-apps and built
 # with the browser (first backed widget). A "passive" widget (the usual kind) has no process: view_data reads
-# on demand and its only writer is its own ctx.action or Hermes. A "backed" widget is a small APP with a live backend
+# on demand and its only writer is its own ctx.action or the brain. A "backed" widget is a small APP with a live backend
 # (the browser has a headless Chromium inside): its folder provides an `owner.py` with
 # `async start()/stop()/handle(action,payload)`, and THIS supervisor —started in server lifespan, in the SAME loop as
 # voice— discovers it in the catalog, imports it, and governs it:
 #
 #   • SINGLE WRITER by construction: the owner is the only writer to widgets/_data/<id>/ (via store.save → SSE refresh
 #     of the open card). The face (data.py + widget.js) becomes READ-ONLY + ENQUEUE: an operator action (ctx.action) or
-#     Hermes ([[widget.data]]) does NOT touch the store; it leaves the command in the MAILBOX (an asyncio.Queue) that
+#     the brain ([[widget.data]]) does NOT touch the store; it leaves the command in the MAILBOX (an asyncio.Queue) that
 #     the owner drains in order. Removes the two-writer race by design, not with locks.
 #   • SUPERVISION: if the owner blows up, retry with exponential backoff; after MAX_FAILS consecutive failures,
 #     DISABLE it (degrade to last known frozen state instead of hammering) — a down owner can never bring down voice or

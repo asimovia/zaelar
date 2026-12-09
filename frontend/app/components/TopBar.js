@@ -30,7 +30,7 @@ export function TopBar() {
     EnergyGauge(),
     h("div", { class: "tr" },
     // System status: the health beacon lives at the LEFT extreme of the toolbar. A dot that greens/ambers/reds
-    // (blinks on error) so a problem (no saldo, Hermes caído, cluster desconectado) grabs attention without
+    // (blinks on error) so a problem (no credit, brain down, cluster disconnected) grabs attention without
     // opening anything. Click → the status panel with the per-item detail.
     // CLOUD profile (ZAELAR_USER_ID set): the header se reduce a PERFIL + tema. En cuanto /api/config dice cloud_profile (=
     // ZAELAR_USER_ID puesto) se ocultan estado/observabilidad/config/wizard/reset. En self-host cloudProfile es

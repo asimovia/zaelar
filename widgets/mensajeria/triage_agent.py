@@ -8,7 +8,7 @@
 # PRIVACY (hard invariant): triage runs with a LOCAL model by default (Ollama), so nothing personal leaves the
 # machine. The classifier implementation (prompt + few-shot + defensive parsing) remains in
 # connectors/messaging/triage.py as a STATELESS, platform-agnostic utility; this agent invokes it. Physically moving
-# the file into the widget is deferred until burial (V2-009), by strangler-fig, because today's duo/hermes path still
+# the file into the widget is deferred (strangler-fig), because the connectors' direct path still
 # uses it. Using a CLOUD CodeAgent (Claude Code) for triage is an OPEN product decision that collides with this
 # privacy invariant; see the V2-008 log.
 #

@@ -1,9 +1,9 @@
 // ============================================================================
 // status.js — polls /api/status into the store so the ◉ icon reflects live
-// system health (Hermes, LLM/STT/TTS credit, cluster) even with the panel closed.
+// system health (brain, LLM/STT/TTS credit, cluster) even with the panel closed.
 //
 // TWO sources of truth, merged so the panel is PRECISE:
-//   · SERVER (/api/status) — the pieces only the server knows (Hermes up, model
+//   · SERVER (/api/status) — the pieces only the server knows (brain up, model
 //     credit, cluster). If the fetch FAILS (server restarting/crashed) we surface
 //     a RED "server not responding" → the ◉ blinks red immediately (no stale green).
 //   · CLIENT (this browser) — the VOICE row. The server's `active.count()` is the

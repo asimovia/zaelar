@@ -1,7 +1,7 @@
 #
 # HTTP surface for the «Colmena» cron — the Tasks tab's periodic and scheduled rows (frontend/app/components/ChatWall.js).
 #
-# v2 «Colmena» (V2-005/009): replaces the old Hermes `/api/cron` (brains/hermes/cron_api.py, retired).
+# v2 «Colmena» (V2-005/009): replaces the retired brain's `/api/cron`.
 # The engine's OWN proactivity lives in `nucleo/pulse/scheduler.py` (tasks persisted in `memory.journal`,
 # fired by the orchestrator loop `nucleo/pulse/loop.py`). This router is only the MANUAL surface: list and delete.
 # A job is CREATED by asking the agent (V2-883): the hand-filled form and its `/api/cron/create` route were removed —
@@ -23,7 +23,7 @@ class RefBody(BaseModel):
 @router.get("/api/cron")
 async def list_cron():
     # The panel expects {jobs:[{id,name,schedule,prompt,state,paused,...}]}. `state`/`paused` are from
-    # the Hermes era (pause/resume); this scheduler does not pause — a task is active until it is met
+    # the retired brain's cron (pause/resume); this scheduler does not pause — a task is active until it is met
     # or deleted.
     jobs = []
     for j in scheduler.list_jobs(active_only=True):

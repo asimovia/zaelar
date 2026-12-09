@@ -226,7 +226,7 @@ class _EventsMixin:
             self._stall.pop(_dk, None)
         # SSE/timeline/observer copy is REDACTED: a peer message can carry a secret-shaped value (or echo back
         # one of our own tokens) and this surface persists to logs + streams to the UI (audit V6). The brain
-        # copy below stays raw (fenced) — Hermes needs the real content to collaborate; the fence handles trust.
+        # copy below stays raw (fenced) — the brain needs the real content to collaborate; the fence handles trust.
         frm_lbl = peer_h                                   # V2-069: unique peer key (neutralized above)
         _b._emit("cluster", f"⇠ {cluster}·{frm_lbl}", text=store.redact(text), role="peer",
               extra={"cluster": cluster, "peer": frm_lbl, "dir": "in", "media": media})

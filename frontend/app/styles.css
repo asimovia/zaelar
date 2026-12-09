@@ -513,7 +513,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .mfoot{display:flex;align-items:center;gap:12px;margin-top:4px}
 .mfoot button{background:var(--hb-accent);border:none;color:var(--canvas);font-weight:700;border-radius:9px;padding:9px 16px;font-size:0.8125rem;cursor:pointer}
 .mfoot .msg{font-size:var(--fs-micro);color:var(--hb-accent2)}
-/* Hermes update row inside the settings modal (mirror of the top banner) */
+/* Engine update row inside the settings modal (mirror of the top banner) */
 .cfgm .updrow{align-items:center;gap:10px;justify-content:space-between;background:var(--hb-warn-bg);border:1px solid var(--hb-warn-border);border-radius:10px;padding:9px 12px;margin:0 0 12px}
 .cfgm .updrow .note{margin:0;color:var(--hb-warn-ink)}
 .cfgm .updrow-btn{flex:0 0 auto;background:var(--hb-update);border:none;color:var(--canvas);font-weight:700;border-radius:8px;padding:7px 12px;font-size:0.75rem;cursor:pointer}
@@ -1238,7 +1238,7 @@ canvas#orb.frozen{opacity:.32;filter:grayscale(1)}
   .orbwrap{bottom:84px} canvas#orb{width:120px;height:120px}
   .chatwall{left:12px;right:12px;width:auto;max-width:none;top:auto;bottom:96px;height:min(56vh,440px)} }
 
-/* ---------- HERMES UPDATE BANNER + OVERLAY ---------- */
+/* ---------- ENGINE UPDATE BANNER + OVERLAY ---------- */
 /* the bar itself is a deliberate ATTENTION color (update available), tokenized (--hb-update/--hb-update2) instead
    of duplicated raw hex — the card below is a LOG/console view, which stays dark by convention regardless of
    theme (a terminal reads the same in light or dark mode), via the shared --hb-console-* tokens (2026-07-22). */
@@ -1253,7 +1253,7 @@ canvas#orb.frozen{opacity:.32;filter:grayscale(1)}
 .upd-btn:hover{background:#fff7ed}
 .upd-x{background:transparent;border:none;color:rgba(255,255,255,.75);cursor:pointer;font-size:1.0625rem;padding:0 4px;line-height:1}
 /* z-index 100002: above the voice orb (100000) and the settings modal (100001) so the
-   blocked-UI overlay truly covers everything while Hermes is updating. */
+   blocked-UI overlay truly covers everything while the engine is updating. */
 .upd-ovl{position:fixed;inset:0;z-index:100002;background:rgba(13,22,34,.78);
   backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center}
 .upd-ovl.on{display:flex}

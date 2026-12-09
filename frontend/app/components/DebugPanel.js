@@ -6,7 +6,7 @@
 //
 // It renders the WHOLE event firehose from services/debugbus.js (a dedicated SSE
 // subscriber): every transcript (user/bot), widget show/close/create/modify/delete,
-// brain prompt/reply + [[deep]] escalation to Hermes, LLM/STT/TTS metric (the local
+// brain prompt/reply + [[deep]] escalation to the deep brain, LLM/STT/TTS metric (the local
 // qwen fast layer, Whisper, Kokoro), and connector dispatch (cluster/cron/architect/
 // whatsapp), each stamped h:m:s.mmm. A filter box narrows by kind/label/text. Rows
 // are inserted imperatively (a live log of ~800 rows shouldn't re-render wholesale).

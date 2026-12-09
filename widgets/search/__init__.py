@@ -1,1 +1,1 @@
-"""Search/Weather widget (Jarvis-style live lookup)."""
+"""Search/Weather widget (live lookup)."""

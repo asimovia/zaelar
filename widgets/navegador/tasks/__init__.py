@@ -3,7 +3,7 @@
 # structured results, and an optional question for the operator.
 #
 # The ORCHESTRATOR (fast layer) owns the FLEET — creates tasks, routes operator answers, knows what is in progress /
-# done / waiting; Hermes plans each task; owner.py EXECUTES it in its tab and writes progress here; data.py serves
+# done / waiting; the brain plans each task; owner.py EXECUTES it in its tab and writes progress here; data.py serves
 # per-task state to the canvas card. 1:1: card(canvas) ↔ tab(Chrome) ↔ task(this registry).
 #
 # In-memory on purpose: a task lives while its tab lives, and a restart kills tabs. owner/data/duo share this dict.

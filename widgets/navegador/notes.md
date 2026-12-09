@@ -20,7 +20,7 @@ capture. Operator clicks/scrolls map back to page coordinates -> Chromium -> new
   player when `mode==="youtube"`), and initial state with shortcuts.
 - `manifest.json`: `kind:"backed"`, `backend.owner`. Navigation (`open/search/youtube/back/forward/reload/scroll`)
   is `safe:true`, so the fast voice layer drives it. `click/type/press` is `safe:false`, so automation inside a
-  website (filling forms) escalates to Hermes.
+  website (filling forms) escalates to the deep brain.
 
 ## YouTube
 Exception: a capture does not play video/audio, so the owner resolves `videoId` by scraping result HTML with no API
@@ -55,9 +55,9 @@ from system Chrome because they are Keychain-encrypted and fragile.
 ## State / Future
 - v0.1.0: open website, search Google, play YouTube, click/scroll over the capture, back/forward. Base for vision:
   **drive navigation by voice and automate** (for example, opening Wallapop and searching for a motorcycle under a
-  budget/year constraint), based on `click/type/press` actions plus Hermes escalation.
+  budget/year constraint), based on `click/type/press` actions plus deep-brain escalation.
 - Chromium stays alive after first use, so reopening is instant. Future: close on inactivity to free RAM; semantic
-  navigation ("click the second result") through Hermes reading the DOM.
+  navigation ("click the second result") through the deep brain reading the DOM.
 
 ## V2-571 (2026-09-03) — the task card retired for errands with a sheet
 - An errand's browser now renders inside its results sheet's PROCESS tab (`dispatch.sheet_browser`). So:

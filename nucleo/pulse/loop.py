@@ -1,7 +1,7 @@
 """nucleo/pulse/loop.py — Orchestrator loop (~1 Hz), the v2 brain's "thread of time" (V2-005 · T70).
 
 An async loop at ~1 Hz that runs in the server process (the SAME loop as voice, alongside the widget
-supervisor). It is zaelar's own heartbeat — it replaces **Hermes' native cron**, which dies with it. On each tick:
+supervisor). It is zaelar's own heartbeat — it replaces the retired brain's native cron. On each tick:
 
   - **scheduled tasks** — fires overdue tasks from its own scheduler (`nucleo/pulse/scheduler.py`, backed by
     `memory.journal`) and delivers their prompt through the proactive rails (voice + UI).

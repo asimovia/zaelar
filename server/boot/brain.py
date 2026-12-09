@@ -14,7 +14,7 @@ from bus.sse import publish as _sse_publish   # ONLY gate into the observer topi
 
 def orchestrator_loop(active_brain) -> bool:
     # v2 «Colmena» — orchestrator loop (nucleo/pulse/loop.py, V2-005): the v2 brain's OWN heartbeat (scheduled tasks +
-    # 🔥 sparks + memory consolidation) — completely replaces Hermes' old native cron. ONLY with BRAIN=nucleo. Same
+    # 🔥 sparks + memory consolidation) — completely replaces the retired brain's cron. ONLY with BRAIN=nucleo. Same
     # loop as voice; never blocks the hot path (heavy work goes to a thread). Disabled by flag for clones that do
     # not want it.
     loop_on = active_brain() == "nucleo" and os.getenv("ZAELAR_LOOP", "1") == "1"
@@ -68,7 +68,7 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
     # v2 «Colmena» — SlowBrain dispatcher (nucleo/dispatch.py, V2-007): consumes FlashBrain escalations (bus
     # `escalate.requested`), dispatches them to async work agents (web/code/generic), and delivers the result by
     # voice+UI+[SYSTEM]. ONLY with BRAIN=nucleo (the listener only reacts to a topic emitted by the nucleo provider;
-    # duo/hermes never touch it). Disabled by flag for clones that do not want it.
+    # a baseline brain never touches it). Disabled by flag for clones that do not want it.
     slow_on = active_brain() == "nucleo" and os.getenv("ZAELAR_SLOWBRAIN", "1") == "1"
     if not slow_on:
         return slow_on

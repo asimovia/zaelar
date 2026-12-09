@@ -173,7 +173,7 @@ async def debug_conversation_reset():
 
 @router.get("/api/status")
 async def status():
-    """SYSTEM STATUS for the ⓘ panel: is Hermes up, is voice live, are the external APIs (LLM/STT/TTS) healthy or
+    """SYSTEM STATUS for the ⓘ panel: is the brain up, is voice live, are the external APIs (LLM/STT/TTS) healthy or
     out of credit, is the cluster connected. Each item is {key,label,state,detail}; `state` ∈ ok|warn|error|off.
     `overall` is the worst of them (drives the top icon: green/amber/red-blink). Credit/outage errors come from the
     reactive health guard (voice/health_state.py) — we can't poll a balance, so we surface the LAST real failure.

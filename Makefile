@@ -58,7 +58,7 @@ status:
 # Voice app on LiveKit: servidor LiveKit (binario NATIVO, sin Docker) + web con worker EMBEBIDO.
 # Docker es solo fallback si no está el binario → `make install-livekit`.
 # Cerebro = «Colmena» PROPIO (BRAIN=nucleo, EPIC-v2-colmena): FlashBrain (nucleo/) + memoria central + SlowBrain,
-# SIN Hermes. Modelo rápido POR INVOCACIÓN (config/v2, gestionado por la UI).
+# Fast model chosen PER INVOCATION (config/v2, managed from the UI).
 run:
 	BRAIN=nucleo bash scripts/run-livekit.sh
 

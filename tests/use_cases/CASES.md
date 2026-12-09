@@ -585,9 +585,8 @@ Currently gated:
    three connectors since V2-521; what is missing is one step earlier in the sentence — *who* «the
    agent of Pedro» is. Kept in the catalog rather than silently dropped, so the gap stays visible.
 
-Competitor products (OpenAI Operator/ChatGPT-agent, Manus) already cover tiers 1-4 as isolated
-single-agent actions well. Tier 5's memory-triggered standing tasks and tiers 6-7's person-to-person
-agent coordination are where this catalog goes past both — the same promise the web already makes
+Tiers 1-4 are isolated single-agent actions. Tier 5's memory-triggered standing tasks and tiers 6-7's
+person-to-person agent coordination are where this catalog goes further — the same promise the web already makes
 (`web/src/components/Scenarios.astro`: *"Coordinated with a friend's agent to lock the reservation."*).
 
 ### What a conversation can prove past tier 4 — the HORIZON (2026-08-18)

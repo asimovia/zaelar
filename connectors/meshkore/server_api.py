@@ -1,7 +1,7 @@
 #
 # MeshKore connector HTTP API — /api/meshkore/*  (always mounted; the connector is native, not brain-gated).
 #
-# The PRIMARY flow is brain-driven: the operator pastes creds + speaks the goal → Hermes emits [[cluster.*]]
+# The PRIMARY flow is brain-driven: the operator pastes creds + speaks the goal → the brain emits [[cluster.*]]
 # tags → the bridge acts. These endpoints are the out-of-band controls: paste-staging, a status readout for the
 # UI, and manual connect/send/disconnect for testing or a form-based path. Tokens are never echoed back.
 #

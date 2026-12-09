@@ -10,9 +10,9 @@
 #
 # Replaces files/server_api.py: the
 # operator pastes an image or drags a file onto the frontend (frontend/app/main.js), and it lands here. Instead of
-# the old flat files/uploads/ tray plus a [SYSTEM] note containing the path (which was for Hermes file
+# the old flat files/uploads/ tray plus a [SYSTEM] note containing the path (which was for the retired brain's file
 # tools), the binary now goes to EPISODIC memory (bytes in the data directory, searchable embedded summary) →
-# the brain's retriever finds it on its own, without an absolute path or Hermes tools. No auth: the same
+# the brain's retriever finds it on its own, without an absolute path or file tools. No auth: the same
 # trust model as the rest of the local API.
 #
 import asyncio

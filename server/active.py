@@ -1,7 +1,7 @@
 """Registry of LIVE voice sessions so the agent can be force-stopped.
 
 Each running `run_bot` registers a `shutdown` coroutine that tears the WHOLE session down (pipeline worker +
-silence watchdog + Hermes agent). Two things trigger it:
+silence watchdog + brain session). Two things trigger it:
   - the OFF button → POST /api/hangup → stop_all()  (deterministic; doesn't wait for WebRTC to notice the close)
   - a NEW /api/offer → stop_all() first, so only ONE bot ever runs (no orphaned workers whose silence watchdog
     keeps making the bot talk).

@@ -2,7 +2,7 @@
 # What the BRAIN needs to know about the MeshKore channel: the outbound tag protocol + live cluster status.
 #
 # Injected two ways:
-#   • into the voice kickoff brief (voice/agent.py) so Hermes knows the protocol from turn one of a voice session;
+#   • into the voice kickoff brief (voice/agent.py) so the brain knows the protocol from turn one of a voice session;
 #   • prepended to every off-pipeline cluster turn by the bridge (so it works even with no browser ever opened).
 #
 # COMPACT: re-sent every turn via history → keep terse. Tags + the few rules that matter.

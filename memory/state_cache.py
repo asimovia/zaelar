@@ -5,8 +5,8 @@ The problem (V2-004 → V2-011): the port to `nucleo/` put the COMPLETE memory r
 reinforcement) SYNCHRONOUSLY in the event loop before the LLM, on every turn. The T113 baseline confirms it: 112–452
 ms per turn, blocking the loop.
 
-V1 (`brains/duo/briefing.py`) NEVER queried memory per turn: it requested a briefing ONCE at startup and CACHED it
-(TTL 300 s), injecting the string into the prompt. This module is the v2 equivalent without Hermes: the block
+The retired v1 brain NEVER queried memory per turn: it requested a briefing ONCE at startup and CACHED it
+(TTL 300 s), injecting the string into the prompt. This module is the v2 equivalent: the block
 comes from the PROPER central memory — from the **fixed state table** (`memory.state()`, name/address/location/
 topics/recent items: the "startup memory" that neutralizes "who are you?") — and is cached per process with a
 short TTL + **async refresh** + **invalidation through the bus's `memory.updated` signal**. The turn reads the

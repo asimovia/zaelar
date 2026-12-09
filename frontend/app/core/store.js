@@ -521,7 +521,7 @@ export const [energy, setEnergy] = createSignal({ cloud: false, known: false, ba
 export const [accountUrl, setAccountUrl] = createSignal("");
 export const [energyNoticeClosed, setEnergyNoticeClosed] = createSignal("");
 
-// ---- system status (ⓘ panel: Hermes / voz / LLM / STT / TTS / cluster · credit + health) ----
+// ---- system status (ⓘ panel: brain / voice / LLM / STT / TTS / cluster · credit + health) ----
 export const [statusOpen, setStatusOpen] = createSignal(false);            // status panel visible?
 export const [status, setStatus]         = createSignal({ overall: "unknown", items: [] });
 

@@ -1,6 +1,6 @@
 """nucleo/llm/fast_client.py — client for the FlashBrain's FAST non-reasoning model (V2-004 · T60).
 
-Own port of `brains/duo/fast_client.py` (which dies with Hermes in V2-009), with the KEY difference of
+Own port of the retired v1 brain's fast client (V2-009), with the KEY difference of
 the v2 brain:
 
   - **Model PER INVOCATION** (hard project rule): model/base_url/api_key/provider are passed on EACH
@@ -677,7 +677,7 @@ class FastClient:
         try:
             # try/finally (no "recorre y luego dispara"): el consumidor puede `return` desde DENTRO de su propio
             # `async for` (p. ej. deriva de idioma) → cierra este generador con GeneratorExit a mitad. Sin el
-            # finally, una tool call ya acumulada se perdería en silencio (bug real corregido en duo 2026-07-08).
+            # finally, una tool call ya acumulada se perdería en silencio (bug real corregido en el cerebro v1 2026-07-08).
             while (chunk := _held.pop(0) if _held else await anext(stream, None)) is not None:   # held, then the rest
                 # `usage` REAL si el proveedor lo incluye en algún chunk (muchos lo mandan en el último). No lo
                 # PEDIMOS con stream_options (riesgo de 400 en proxies que no lo soportan) — lo leemos si viene.

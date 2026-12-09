@@ -171,13 +171,13 @@ export function routeEvent(desktop, d) {
       else if (d.label === "close" && !_eco) _ack(d.id ? desktop.close(d.id, { by: "engine" }) : desktop.closeAll({ by: "engine" }));
       else if (d.label === "arrange") desktop.arrange && desktop.arrange();       // V2-464: rejilla alineada (showcase/API)
       else if (d.label === "move" && d.id) _ack(desktop.move(d.id, d.where));            // reposition on the canvas (left/right/…)
-      else if (d.label === "resize" && d.id) _ack(desktop.resize(d.id, d.data));         // resize a widget (HERMES-ONLY)
+      else if (d.label === "resize" && d.id) _ack(desktop.resize(d.id, d.data));         // resize a widget (deep brain only)
       // V2-759: `on` carries the DIRECTION (true enters, false leaves, absent = the old toggle). Leaving needs no
       // id — «sal de pantalla completa» names no card, and the desktop knows which one covers the screen.
       else if (d.label === "fullscreen" && (d.id || d.on === false))
         _ack(desktop.fullscreen(d.id || "", d.on === true ? true : (d.on === false ? false : undefined)));
       else if (d.label === "minimize" && d.id) _ack(desktop.shrink(d.id));               // V2-635: one honest step down
-      // A widget's STORED data changed (its own ctx.action, or Hermes via [[widget.data]]) — widgets/store.py is
+      // A widget's STORED data changed (its own ctx.action, or the brain via [[widget.data]]) — widgets/store.py is
       // the single choke point that emits this. No polling anywhere: re-fetch + re-render ONLY if that widget
       // happens to be open right now; otherwise there's nothing on screen to update.
       else if (d.label === "data" && d.id) desktop.refreshData(d.id);

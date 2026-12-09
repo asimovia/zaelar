@@ -10,7 +10,7 @@
 #
 # UNAMBIGUOUS provider-error signatures ONLY. NOT plain words like "quota"/"credit"/"billing"/"rate limit" —
 # zaelar debates AI models, pricing and quotas with peers, so those words appear in NORMAL replies and must never
-# trigger a false "no balance". Hermes surfaces a real provider failure with one of these exact error tokens.
+# trigger a false "no balance". A brain surfaces a real provider failure with one of these exact error tokens.
 _ERR_MARKERS = (
     "api call failed", "error code:", "http 429", "http 401", "http 403", "http 400",
     "http 500", "http 502", "http 503", "http 504", "resource_exhausted", "insufficient_quota",

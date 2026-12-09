@@ -1,8 +1,7 @@
 """nucleo/ — cerebro propio de zaelar v2 «Colmena» (EPIC-v2-colmena).
 
-It replaces `brains/` (Hermes retirement, V2-009). For now this package is the brain's **SKELETON**:
-docstrings and signatures that define the contract. Nothing is wired to voice yet (`BRAIN=duo`/`hermes`
-remains the default until V2-009). The pieces are filled in during V2-004→V2-007.
+It replaces the retired `brains/` (V2-009). The package started as the brain's **SKELETON** (docstrings and
+signatures that define the contract); the pieces were filled in during V2-004→V2-007.
 
 Dos velocidades:
 

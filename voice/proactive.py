@@ -1,6 +1,6 @@
 #
-# PROACTIVE DELIVERY — how zaelar reaches the operator on its OWN initiative (no user turn), e.g. when a native
-# Hermes cron fires. Two surfaces, brain-agnostic:
+# PROACTIVE DELIVERY — how zaelar reaches the operator on its OWN initiative (no user turn), e.g. when a scheduled
+# task fires. Two surfaces, brain-agnostic:
 #   • UI  — always: emit an SSE event ("notify") so the frontend shows it (chat wall + toast) whenever a browser
 #           is connected, even with no active voice turn.
 #   • VOICE— if a live voice session registered a speaker, speak the text through the TTS stage.

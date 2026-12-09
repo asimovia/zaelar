@@ -42,7 +42,7 @@ def test_defaults(v2):
     # (in the cloud, direct → broker; in SELF-HOST, only the primary, because whoever self-hosts pays for their APIs and
     # must not be surprised by a provider they did not choose).
     assert fast["providers"] == []
-    assert v2.active_brain() == "nucleo"        # after Hermes's burial (V2-009): own brain by default
+    assert v2.active_brain() == "nucleo"        # own brain by default (V2-009)
     assert v2.get("flags")["memory_enabled"] is True
 
 

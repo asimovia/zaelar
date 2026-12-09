@@ -30,7 +30,7 @@ Oracle (or the agent's own card) reports, and anything that is not unambiguously
 Payment Required` challenge is returned to the caller as a fact, never paid, never retried. When paid agents
 become a product decision, this is the single place that changes.
 
-## Gotchas, all verified live and all previously paid for by `integrations/openclaw-plugin`
+## Gotchas, all verified live against real agents on the network
 
   · the free-text field is **`prompt`**, not `query`, on BOTH hops. A real agent given a well-formed
     `{"query": …}` answers `400 missing_fields`, which at least says so. The Oracle instead answers
