@@ -173,10 +173,10 @@ class Settings:
     deepseek_base_url: str = env("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
     cartesia_api_key: str = env("CARTESIA_API_KEY")
     elevenlabs_api_key: str = env("ELEVENLABS_API_KEY")    # reliable cloud TTS (V2-035) — key in the credential store
-    # 2026-07-13: turbo_v2_5 (more ACCENT-STABLE than flash) + native CASTILIAN voice (Sara Martin, es/peninsular).
-    # With the CREATOR tier (credits + unlocked library voices), this is the primary voice: stable Castilian accent,
-    # without the English/Portuguese drift produced by the free tier's Anglo premade voice. The `language` lock (es) is set in the provider.
-    elevenlabs_model: str = env("ELEVENLABS_MODEL", "eleven_turbo_v2_5")  # turbo = low latency and stable accent
+    # eleven_v4_turbo (2026-12-09): text-to-dialogue socket, needs the plugin >= 1.8.9.
+    elevenlabs_model: str = env("ELEVENLABS_MODEL", "eleven_v4_turbo")
+    # Shortest text sent as one sentence; the plugin's 20 holds a short opening back (first audio 0.4-1.4 s, not 0.3).
+    elevenlabs_min_sentence_chars: int = int(env("ZAELAR_ELEVENLABS_MIN_SENTENCE", "6"))
     # LAST resort only, and EMPTY by default since V2-672. It used to hardcode a Castilian voice, which the
     # multilingual model then used for every language — the operator's own report: «la voz por defecto en
     # español habla bien español, pero habla mal inglés». The voice is now resolved per language in

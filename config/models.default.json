@@ -169,10 +169,10 @@
     "tts": {
       "label": "Voice · TTS (text to speech)",
       "titular": {
-        "provider": "inworld",
+        "provider": "elevenlabs",
         "model": "",
         "base_url": "",
-        "key_env": "INWORLD_API_KEY"
+        "key_env": "ELEVENLABS_API_KEY"
       },
       "failover": {
         "provider": "openai",
@@ -180,7 +180,7 @@
         "base_url": "",
         "key_env": "OPENAI_API_KEY"
       },
-      "why": "Operator, 2026-09-26: Inworld first; 2026-11-06: Inworld is the first and only paid voice, the stand-in is free and local. Measured through the engine's own LiveKit plugins (V2-774): inworld-tts-2 first audio 185/168 ms (es/en) vs 194/175 for eleven_turbo_v2_5, at half the price ($25 vs ~$50 per 1M chars). The model is chosen by the builder (`voice/engine/speech/tts/inworld.py`, env ZAELAR_INWORLD_TTS_MODEL) and billed per CHARACTER by `energy_tariffs`, not per token, so it is not named here. Cartesia was ruled out on cost and Kokoro is local.",
+      "why": "2026-12-09: ElevenLabs eleven_v4_turbo, same latency class as Inworld TTS-2 once the plugin's sentence floor is lowered (first audio 139-151 ms whole sentence, 261-329 ms word by word, vs 169-171 / 302-336 for Inworld TTS-2) at twice the price ($40 vs $20 per 1M chars); the model and the sentence floor live in `voice/engine/speech/tts/elevenlabs.py` + `core/config.py`. Before: Operator, 2026-09-26: Inworld first; 2026-11-06: Inworld is the first and only paid voice, the stand-in is free and local. Measured through the engine's own LiveKit plugins (V2-774): inworld-tts-2 first audio 185/168 ms (es/en) vs 194/175 for eleven_turbo_v2_5, at half the price ($25 vs ~$50 per 1M chars). The model is chosen by the builder (`voice/engine/speech/tts/inworld.py`, env ZAELAR_INWORLD_TTS_MODEL) and billed per CHARACTER by `energy_tariffs`, not per token, so it is not named here. Cartesia was ruled out on cost and Kokoro is local.",
       "failover_why": "OpenAI gpt-4o-mini-tts (operator, 2026-11-12, V2-889 row 10: we always have OpenAI credit; Kokoro cannot sound in a container, so a cloud agent went mute on the titular's first outage). It keeps the gender of his chosen voice and is told the language. Before: Kokoro, local and free (operator, 2026-11-06: no ElevenLabs account any more, and its key answered 401 in the speech bench, so the stand-in was mute). Measured in `tests.voice.bench.speech_bench`: round-trip WER 0.0-0.08, first audio 0.14-0.84 s on Metal. Where Kokoro cannot sound (no Metal, no Kokoro server, no kokoro-onnx — a cloud container today) its builder refuses, so no dead stand-in is offered and Inworld serves alone. Since V2-778 F0-7 the engine fails over on its own: a titular that cannot be built (no key) is replaced by this row at boot, and when both build LiveKit's FallbackAdapter switches to it when a synthesis fails for good (a 402 out of credit). The switch raises an `alert` event; the meter bills the provider that spoke."
     },
     "triage": {

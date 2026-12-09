@@ -8,6 +8,7 @@ a good cloud TTS with a CHEAP/fast model (`eleven_flash_v2_5`, multilingual → 
 """
 from __future__ import annotations
 
+from livekit.agents import tokenize as _tokenize
 from livekit.plugins import elevenlabs as _eleven
 
 from ...core.config import SETTINGS
@@ -26,9 +27,11 @@ def build():
     from nucleo.energy import egress as llm_egress
     base_url, api_key = llm_egress.route_url(llm_egress.base_of("elevenlabs"), SETTINGS.elevenlabs_api_key or "")
     kwargs = dict(
-        model=SETTINGS.elevenlabs_model or "eleven_turbo_v2_5",
+        model=SETTINGS.elevenlabs_model or "eleven_v4_turbo",
         api_key=api_key or None,
         base_url=base_url,
+        # One SENTENCE at a time; a 20-char floor would hold a short opening until the next sentence is written.
+        word_tokenizer=_tokenize.blingfire.SentenceTokenizer(min_sentence_len=SETTINGS.elevenlabs_min_sentence_chars),
     )
     # Voice: the one selected by the operator in ⚙ (voces.py provider 'elevenlabs') > env ELEVENLABS_VOICE_ID > the
     # Castilian Spanish config default. ElevenLabs identifies the voice by voice_id.

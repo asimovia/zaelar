@@ -39,7 +39,7 @@ from loguru import logger
 #   voxtral   — mistral.ai/news/voxtral-transcribe-2 ($0.006/min realtime, $0.003/min batch; the
 #               cloud profile runs `voxtral-mini-transcribe-realtime-*`, so REALTIME is the rate)
 #   deepgram  — deepgram.com/pricing (Nova-3, pay-as-you-go, monolingual)
-#   elevenlabs— elevenlabs.io/pricing/api (Flash/Turbo v2.5)
+#   elevenlabs— elevenlabs.io/pricing/api, verified 2026-12-09 (v4 Turbo, Flash/Turbo v2.5: $40/1M chars)
 #   cartesia  — cartesia.ai/pricing (Sonic, pay-as-you-go)
 #   inworld   — inworld.ai/pricing, verified 2026-09-26 (Realtime TTS-2 on-demand $25/1M chars; the engine
 #               runs `inworld-tts-2`. TTS-2 Flash is $15/1M — bill at the dearer model until a rate says so)
@@ -59,7 +59,7 @@ DEFAULT_STT_USD_PER_MIN: dict[str, float] = {
 }
 
 DEFAULT_TTS_USD_PER_1K_CHARS: dict[str, float] = {
-    "elevenlabs": 0.05,
+    "elevenlabs": 0.04,
     "cartesia": 0.04,
     "inworld": 0.025,
     "openai": 0.019,

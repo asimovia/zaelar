@@ -1,4 +1,4 @@
-"""V2-774 — Inworld is the default cloud TTS, ElevenLabs the second, and every surface that names a TTS knows it.
+"""V2-774 — Inworld was the default cloud TTS until 2026-12-09 (ElevenLabs v4 Turbo since), still buildable, and every surface that names a TTS knows it.
 
 A provider that is buildable but missing from one surface fails SILENTLY, never loudly: dropped from the ⚙
 (`_ENGINE_TTS` filters unknown values out of settings.json), billed at the catch-all (no tariff row), or shown
@@ -12,10 +12,10 @@ import os
 ENG = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
-def test_the_table_names_inworld_first_and_a_remote_stand_in_second():
+def test_the_table_names_elevenlabs_first_and_a_remote_stand_in_second():
     t = json.load(open(os.path.join(ENG, "config/models.default.json")))["services"]["tts"]
-    assert t["titular"]["provider"] == "inworld"
-    assert t["titular"]["key_env"] == "INWORLD_API_KEY"
+    assert t["titular"]["provider"] == "elevenlabs"
+    assert t["titular"]["key_env"] == "ELEVENLABS_API_KEY"
     # Operator, 2026-11-12 (V2-889 row 10): OpenAI, where we always have credit — Kokoro cannot sound in a container.
     assert t["failover"]["provider"] == "openai" and t["failover"]["key_env"] == "OPENAI_API_KEY"
 
@@ -34,7 +34,7 @@ def test_every_surface_knows_the_provider():
     assert "inworld" in settings._ENGINE_TTS
     assert "inworld" in settings._TTS_LABELS
     assert energy_tariffs.DEFAULT_TTS_USD_PER_1K_CHARS["inworld"] > 0
-    assert profile._DEFAULTS["remote"]["tts"] == "inworld"
+    assert profile._DEFAULTS["remote"]["tts"] == "elevenlabs"
 
 
 def test_each_variant_speaks_with_its_measured_voice():
