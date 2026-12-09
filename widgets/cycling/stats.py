@@ -18,6 +18,7 @@ from . import engine as E
 from . import segments as SG
 from . import totals as TT
 from . import tracks as T
+from . import ride_page as RPG
 from .ride_page import zones_of
 
 _ZONES: dict = {}
@@ -64,7 +65,7 @@ def streak(db: dict, now) -> dict:
 
 
 def stats(db: dict, period: str, rev: str = "", now=None) -> dict:
-    age = (db.get("zone") or {}).get("age")
+    age = RPG.age(db)
     period, start, now, cur, _ = TT.window(db, period, now)
     key = (rev, period, now.date(), age)
     if rev and key in _MEMO:

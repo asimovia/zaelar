@@ -1,0 +1,109 @@
+"""Cycling — what the widget tells the model: its read (`read_query`), the digest with the card open (`prompt_digest`)
+and the blanks of its own questions (`confirm_values`). `data.py` re-exports them: the host looks them up there."""
+from __future__ import annotations
+
+import logging
+import time
+
+from . import bikes as BK
+from . import data as D  # read at call time: data.py imports this module at its end
+from . import names as NM
+from . import recorder as R
+from . import segment_page as SP
+from . import stats as ST
+
+log = logging.getLogger("widgets.cycling")
+
+
+def _bikes_line(db: dict) -> str:
+    b, bikes = BK.in_use(db), db.get("bikes") or []
+    if not bikes:
+        return "; no bikes yet"
+    names = ", ".join(f"{x.get('name')} ({x.get('kind')})" for x in bikes)
+    return (f"; bikes: {names}; riding: {b.get('name') if b else 'none chosen'}; compares only with the same kind: "
+            f"{'yes' if BK.pref(db)['same_kind'] else 'no'}")
+
+
+def read_query(question: str) -> str:
+    """The Stats screen's totals first, then the saved rides and the segments as records (`widgets/read.py`'s seam): the
+    totals answer «how much», the rows only name a thing (`stats.said`), so no total is a sum of rows; a ride's id, its
+    riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it can be
+    cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
+    rows whatever is asked: the row is chosen by the model, never by matching words here."""
+    try:
+        db = D._load()
+        saved = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+                 if s.get("status") == "done"]
+        every = SP.ordered(db)
+        done, segs = saved[:D.RIDES_IN_VIEW], every[:D.SEGMENTS_IN_READ]
+    except Exception as e:  # noqa: BLE001 — a broken read answers nothing, said
+        log.warning(f"cycling: read_query failed: {e}")
+        return ""
+    from .ride_edit import SAY, hms
+    from .ride_page import restorable
+    def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
+        return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
+    return "\n".join([ST.said(db), f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
+                      f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{D._ride_label(s)}»: duration_sec {s.get('duration_sec')}"
+                     + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
+                     + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
+                     + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
+                     + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
+                        f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs])
+
+
+def confirm_values(action: str, payload: dict) -> dict:
+    """The blanks of this widget's own questions (`confirm_gate.facts`): what a trim keeps and the ride's length."""
+    if action != "trim_ride":
+        return {}
+    from . import ride_edit as RE
+    p = payload or {}
+    try:
+        s = D.resolve_ride(D._load(), p.get("ride"))
+        return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
+    except (TypeError, ValueError, NM.Ambiguous) as e:   # not seconds, or not one ride: the act refuses it itself
+        log.info(f"cycling: confirm_values: {e}")
+        return {}
+
+
+def prompt_digest() -> str:
+    """With the card open: the ride in progress (or the last one), so «how fast am I going?» needs no round trip."""
+    try:
+        db = D._load()
+        cur = db.get("current")
+        if db.get("status") == "running" and cur:
+            v = D._live(db, cur, time.time() * 1000)
+            bits = [f"ride running for {v['elapsed_s'] // 60} min" + (" (auto-paused: standing still)" if v["auto_paused"]
+                                                                   else " (paused)" if v["paused"] else "")
+                    + (f", lap {v['lap']['n']}" if v["lap"] else ""),
+                    f"{v['distance_km']:.2f} km", (f"{v['speed_kmh']} km/h now" if (v["fix_age_s"] or 0) <= R.FIX_STALE_S
+                                                   else f"speed not available (no GPS fix for {v['fix_age_s']} s)")]
+            if v["avg_speed_kmh"] is not None:
+                bits.append(f"avg {v['avg_speed_kmh']} km/h")
+            if v["heart_rate"] is not None:
+                bits.append(f"heart rate {v['heart_rate']} bpm (zone {v['zone']['min']}-{v['zone']['max']}: "
+                            f"{v['zone_status']})")
+            elif v["has_heart_rate"]:
+                bits.append("heart rate: strap not sending right now")
+            else:
+                bits.append("no heart-rate strap")
+            a = v["ghost"]["active"]
+            if a:
+                el = (time.time() * 1000 - a["entered_ms"]) / 1000
+                pr = f", PR {a['pr_time_sec']} s" if a.get("pr_time_sec") else ""
+                bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
+            elif v["ghost"]["approach"]:
+                bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
+            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "."
+        done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+                if s.get("status") == "done"]
+        line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
+        if done:
+            s = done[0]
+            from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
+            line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
+                     f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
+        return line + _bikes_line(db) + "."
+    except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
+        log.warning(f"cycling: prompt_digest failed: {e}")
+        return ""

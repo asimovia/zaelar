@@ -104,16 +104,6 @@ def list_session_attempts(db: dict, session_id) -> list:
     return sorted(out, key=lambda a: str(a.get("started_at")))
 
 
-def list_segment_attempts(db: dict, segment_id, limit: int = 50) -> list:
-    out = []
-    for a in db.get("attempts") or []:
-        if a.get("segment_id") != segment_id:
-            continue
-        s = get_session(db, a["session_id"]) or {}
-        out.append({**a, "temp_c": s.get("weather_temp_c"), "session_name": s.get("name")})
-    return sorted(out, key=lambda a: str(a.get("started_at")), reverse=True)[:limit]
-
-
 def drop_session_attempts(db: dict, session_id) -> None:
     """A ride's segment times leave (a delete, a trim); each segment it held the PR of takes it from what remains."""
     hit = {a["segment_id"] for a in db.get("attempts") or [] if a.get("session_id") == session_id}

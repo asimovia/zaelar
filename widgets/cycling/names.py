@@ -7,6 +7,7 @@ candidates (`Ambiguous`), never the first in store order. The same `fold` says w
 """
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 
@@ -48,3 +49,17 @@ def pick(rows: list, said, labels, what: str) -> dict | None:
     if len(hits) > 1:
         raise Ambiguous(what, str(said), [str(labels(r)[-1]) for r in hits[:8]])
     return hits[0] if hits else None
+
+
+def on_row(kind: str):
+    """An act on ONE saved ride or segment: the row its `ride`/`segment` names is found in the store, and a name that
+    names nothing is refused here, once for every such act. The act gets (db, row, p)."""
+    def wrap(act):
+        @functools.wraps(act)
+        def run(action: str, p: dict) -> dict:
+            from . import data as D                    # read at call time: data imports the acts
+            db = D._load()
+            row = (D.resolve_ride if kind == "ride" else D.resolve_segment)(db, p.get(kind))
+            return act(db, row, p) if row else {"ok": False, "error": kind + "_not_found"}
+        return run
+    return wrap
