@@ -67,7 +67,7 @@ Objetivo del corpus: crecer a ~1000 por el protocolo de tandas + `EXIGENCIA.md` 
 ### Fundamento del estado del arte (por qué estas dimensiones — WebSearch 2026-07-11)
 
 > **La TEORÍA canónica** (cómo se evalúa un sistema de memoria, las 5 competencias de MemoryAgentBench, la
-> metodología de 3 superficies, las fronteras y las mejoras) vive en `.meshkore/docs/architecture/zaelar-memory.md`
+> metodología de 3 superficies, las fronteras y las mejoras) vive en note `docs/architecture/zaelar-memory`
 > **§ Evaluación de la memoria**. Este doc es el MAPA operativo (dimensiones + cobertura para no duplicar).
 
 La literatura de benchmarking de memoria de agentes converge en un puñado de **habilidades núcleo**. Nuestras

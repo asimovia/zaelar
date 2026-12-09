@@ -6,7 +6,7 @@ before the packs: a French install heard English from 268 spoken lines and Spani
 connector tables, which fell back to `es` for anything they did not know.
 
 The DECLARED exceptions are regex safety/routing vocabularies and model-facing prose with incident history behind
-them (see `.meshkore/docs/architecture/zaelar-i18n.md`). Their counts can only shrink.
+them (see note `docs/architecture/zaelar-i18n`). Their counts can only shrink.
 """
 from __future__ import annotations
 

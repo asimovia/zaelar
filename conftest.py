@@ -131,13 +131,15 @@ from connectors.google import app as _google_app  # noqa: E402 — after the env
 
 _google_app.CREDENTIALS_DIR = _Path(tempfile.mkdtemp(prefix="zaelar-test-google-credentials-"))
 
-# V2-780 — and the INCIDENTS inbox. The use-case harness files a failing case there, and its unit tests drive
-# that filing with fake verdicts: unpinned, every run of the suite would open «Use case fails» tasks in the
-# operator's real `.meshkore/modules/tester/tasks/` for cases that never ran.
+# V2-780 — and the INCIDENTS inbox and the use-case workspaces. The use-case harness files a failing case there,
+# and its unit tests drive that filing with fake verdicts: unpinned, every run of the suite would open «Use case
+# fails» tasks and initiatives in the operator's real project notes (`.meshkore/`) for cases that never ran.
+# Both point at an EMPTY folder (no notes → filing is a no-op); a test that checks filing builds its own scratch
+# project (`tests/_project.scratch`).
 from tests import incidents as _incidents  # noqa: E402
+from tests.use_cases.e2e.agent import initiative as _initiative  # noqa: E402
 
-_incidents.MODULES = _Path(tempfile.mkdtemp(prefix="zaelar-test-incidents-"))
-_incidents.TASKS = _incidents.MODULES / "tester" / "tasks"
+_incidents.PROJECT = _initiative.PROJECT = _Path(tempfile.mkdtemp(prefix="zaelar-test-notes-"))
 
 # 2026-09-15 — THE SAME INVARIANT, one store further: which widgets the operator has DELETED.
 #

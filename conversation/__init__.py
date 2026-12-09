@@ -14,7 +14,7 @@ Pieces (each a folder, each a box of the architecture map):
   mouth/     say, acks per device, what was heard, the reply channel
   manager/   the policy table, the model's commands, one run, the loop, numeric claims
 
-Design: `.meshkore/docs/modules/zaelar-conversation.md`. Adapter facts: `zaelar-conversation-adapter.md`.
+Design: note `docs/modules/zaelar-conversation`. Adapter facts: `zaelar-conversation-adapter.md`.
 """
 from conversation.config import Config as Config
 from conversation.envelopes import SCHEMA as SCHEMA, Envelope as Envelope, EnvelopeError as EnvelopeError, Refs as Refs

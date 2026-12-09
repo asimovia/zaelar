@@ -6,7 +6,7 @@ worker sessions, browser steps, memory writes, notify—is sealed with that id i
 (`voice/observer.py::emit` attaches it automatically). This lets observability answer the system-quality
 question: did this phrase enter the correct rail and result in the corresponding set of events?
 
-Design (initiative `.meshkore/roadmap/initiatives/V2-044-trazabilidad-texto-accion-rail.md`):
+Design (initiative note `V2-044`):
 
 - **ContextVar** `(trace_id, span)`: travels ONLY through `asyncio.create_task` and `asyncio.to_thread` (both copy the
   context) → most of the turn is traced for FREE. Loop/thread crossings that do NOT copy context

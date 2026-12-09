@@ -12,36 +12,69 @@ Three design points that matter:
 
 1. **ONE initiative per use case, reused across runs.** A re-test does not create a second initiative — it
    APPENDS a dated round to the existing one. That is what makes it a workspace ("fix them to completion")
-   instead of a pile of duplicates. Found by glob on the `-uc-<slug>` infix, so the V2 number never
-   has to be remembered.
-2. **Numbering is read from disk, never assumed.** `V2-114` is currently double-booked by two other
-   sessions and `test_roadmap_closure.py::test_cada_id_esta_una_sola_vez` is red because of it; allocating
-   by "max + 1" over a fresh listing is the only safe way, and it must happen at write time (several
-   sessions work this repo at once).
-3. **`status:` is never `delivered`.** That value is load-bearing: the closure test forces any delivered
-   initiative to be cited in `engine/CLAUDE.md`. A freshly filed bug is `open`.
+   instead of a pile of duplicates. The initiative carries its case in `uc`, so the V2 number never has to be
+   remembered.
+2. **Numbering is read at write time, never assumed.** Several sessions work this board at once; a number is
+   claimed by CREATING the record (the tool refuses a taken id), and commit subjects count as claims too.
+3. **The tasks ARE the state.** A fix task (`slug=uc-<case>-fix`) is the error to fix; an open verify task
+   (`slug=uc-<case>-verify`, left by the fixing agent) is the request to re-test.
 
-⚠️ These files are LOCAL. `engine/.gitignore` excludes `.meshkore/roadmap/` and `.meshkore/modules/*/tasks/`
-by the operator's own «ni nuestro pasado ni nuestro futuro se publican» rule (2026-08-14) — nothing here gets
-committed or pushed, and whoever clones the public repo never sees it. That is also why full transcripts are
-safe to embed here and NOT in the committed scoreboard: this is the diary, `STATUS.md` is the catalog.
+⚠️ All of this lives in the engine's project notes (`.meshkore/`), a MeshKore project database local to the
+maintainer's machine and written only through its own tool (`tests/notes.py`). Nothing here is committed or
+pushed, and on a public clone filing is a no-op. That is also why full transcripts are safe to embed here and
+NOT in the committed scoreboard: this is the diary, `STATUS.md` is the catalog.
 """
 from __future__ import annotations
 
 import datetime as _dt
-import json
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
+from tests.notes import Notes
+
 ENGINE = Path(__file__).resolve().parents[4]
-INITIATIVES = ENGINE / ".meshkore" / "roadmap" / "initiatives"
-MODULES = ENGINE / ".meshkore" / "modules"
+PROJECT = ENGINE                  # the folder holding `.meshkore/` (tests point it at a scratch project)
+CLOSED = ("done", "cancelled")
 
 # Task ids are a CLUSTER-WIDE sequence shared with the workspace-root repo (engine reached T143, the root's
 # cloud tasks run T293-T308). Starting the floor above both avoids handing two different pieces of work the
 # same id across repos.
 _TASK_FLOOR = 309
+
+
+def _notes() -> Notes:
+    return Notes(PROJECT, "use-case-harness")
+
+
+@dataclass(frozen=True)
+class Note:
+    """One record of the project notes (an initiative or a task), by id. `name` is kept so callers that print
+    what was filed read the same as when these were files."""
+    id: str
+
+    @property
+    def name(self) -> str:
+        return self.id
+
+    def __str__(self) -> str:
+        return self.id
+
+    def row(self) -> dict:
+        return _notes().show(self.id) or {}
+
+    def body(self) -> str:
+        return self.row().get("body") or ""
+
+    def status(self) -> str:
+        return self.row().get("status") or ""
+
+    def exists(self) -> bool:
+        return _notes().show(self.id) is not None
+
+    def append(self, text: str) -> None:
+        _notes().call("append", self.id, text)
 
 
 # ── GROUPED CASES: several cases, one shared workspace ────────────────────────────────────────────────────
@@ -59,89 +92,114 @@ _TASK_FLOOR = 309
 # To ungroup a case, delete its line. If the umbrella is closed or missing, grouping silently stops applying and
 # the normal per-case path resumes — so a stale entry degrades to the old behaviour instead of losing a round.
 GROUPED: dict[str, str] = {
-    "three-tasks-at-once": "V2-167-uc-tareas-que-nunca-terminan.md",
-    "restaurant-tonight-madrid": "V2-167-uc-tareas-que-nunca-terminan.md",
-    "book-hotel-night-known": "V2-167-uc-tareas-que-nunca-terminan.md",
-    "find-theatre-tickets": "V2-167-uc-tareas-que-nunca-terminan.md",
-    "remember-and-remind-deadline": "V2-167-uc-tareas-que-nunca-terminan.md",
-    "pay-known-bill": "V2-167-uc-tareas-que-nunca-terminan.md",
-    "reorder-prescription": "V2-167-uc-tareas-que-nunca-terminan.md",
+    "three-tasks-at-once": "V2-167",
+    "restaurant-tonight-madrid": "V2-167",
+    "book-hotel-night-known": "V2-167",
+    "find-theatre-tickets": "V2-167",
+    "remember-and-remind-deadline": "V2-167",
+    "pay-known-bill": "V2-167",
+    "reorder-prescription": "V2-167",
     # Added 2026-08-20 after this case was on its way to a THIRD initiative of its own (V2-177 → V2-178 → …)
     # for the same fault: asserting a product, price and shop the mechanism report does not back. It is the
     # cross-cutting defect of V2-176, and it matters that this one is RUNNABLE — the same fault shows up with
     # every expected signal present, so it cannot be detected by asking "did a signal go missing?".
-    "cheapest-monitor": "V2-176-uc-narrar-trabajo-que-no-ocurre.md",
+    "cheapest-monitor": "V2-176",
 }
 
 
-def grouped_for(scenario_id: str) -> Path | None:
+def _open(rid: str) -> Note | None:
+    """The record if it exists and is not closed — an umbrella that is gone or closed stops applying."""
+    if not _notes().available():
+        return None
+    row = _notes().show(rid)
+    return Note(rid) if row and row.get("status") not in CLOSED else None
+
+
+def grouped_for(scenario_id: str) -> Note | None:
     """The umbrella initiative this case's rounds belong to, or None.
 
     Keyed by the BARE case id so an ES case and its US twin share the umbrella — the shared fault is in the
     engine, not in a market.
     """
-    name = GROUPED.get(scenario_id.split("__")[0])
-    if not name:
-        return None
-    path = INITIATIVES / name
-    return path if path.is_file() and _status_of(path) != "closed" else None
+    rid = GROUPED.get(scenario_id.split("__")[0])
+    return _open(rid) if rid else None
 
 
 def _slug(scenario_id: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", scenario_id.lower()).strip("-")
 
 
-BLOCKED_UMBRELLA = "V2-176-uc-narrar-trabajo-que-no-ocurre.md"
+BLOCKED_UMBRELLA = "V2-176"
 
 
-def _blocked_umbrella() -> Path | None:
+def _blocked_umbrella() -> Note | None:
     """The shared initiative a BLOCKED case's failure appends its round to, or None if it is gone/closed.
 
     Fail-open by design: if the umbrella is missing or someone closed it, a blocked case simply files nothing
     rather than resurrecting a closed initiative or minting a new one per case — which is the very
     fragmentation this exists to prevent.
     """
-    path = INITIATIVES / BLOCKED_UMBRELLA
-    return path if path.is_file() and _status_of(path) != "closed" else None
+    return _open(BLOCKED_UMBRELLA)
+
+
+# ── which records belong to the loop ──────────────────────────────────────────────────────────────────────
+# A use-case initiative carries its case slug in `uc`; a task carries its role in `slug` (`uc-<case>-fix`,
+# `uc-<case>-verify`). Records imported from the old file tree carry neither, so their original file name
+# (`extra.source`: `…/V2-269-uc-<case>.md`, `…/T477-uc-<case>-verify.md`) answers the same question.
+
+def _extra(row: dict) -> dict:
+    return row.get("extra") or {}
+
+
+def _uc_of(row: dict) -> str:
+    if uc := _extra(row).get("uc"):
+        return str(uc)
+    m = re.search(r"(?:^|/)V2-\d+-uc-(.+)\.md$", str(_extra(row).get("source") or ""))
+    return m.group(1) if m else ""
+
+
+def _task_slug(row: dict) -> str:
+    if s := _extra(row).get("slug"):
+        return str(s)
+    m = re.search(r"(?:^|/)T\d+-(.+)\.md$", str(_extra(row).get("source") or ""))
+    return m.group(1) if m else ""
+
+
+def _num(rid: str, prefix: str) -> int:
+    m = re.match(rf"{prefix}(\d+)$", rid)
+    return int(m.group(1)) if m else 0
 
 
 def _next_initiative_number() -> int:
-    """max+1 over what is on disk, then skip anything already taken.
+    """max+1 over what the notes hold, then skip anything already taken.
 
     The skip is not belt-and-braces: a second agent works this same board in parallel (that is the whole
-    mechanism — it fixes while this measures) and it files initiatives too. Both sessions scan, both compute
-    the same max+1, and whoever writes second lands on a number the other just used. It happened on
-    2026-08-20: two different `V2-170` files, mine and the fixing agent's. Nothing was lost —
-    `find_initiative` already stops a same-case overwrite and the slugs differed — but a duplicated number
-    makes every later cross-reference ambiguous, and an unattended 12-hour loop files many of these.
+    mechanism — it fixes while this measures) and it files initiatives too. It happened on 2026-08-20: two
+    different `V2-170`, mine and the fixing agent's. A duplicated number makes every later cross-reference
+    ambiguous, and an unattended 12-hour loop files many of these.
 
-        ARCHIVED work still OWNS its number: the scan is recursive so a closed initiative moved to `archive/`
-    cannot have its number reissued. A reused number is the worst kind of collision here — nothing errors,
+    CLOSED work still OWNS its number: a reused number is the worst kind of collision here — nothing errors,
     two unrelated pieces of history answer to the same name, and every cross-reference written before the
     reuse silently points at the wrong one.
     """
-    taken = {int(m.group(1)) for p in INITIATIVES.rglob("V2-*.md")
-             if (m := re.match(r"V2-(\d{3})\b", p.name))}
+    taken = {n for r in _notes().query("initiative") if (n := _num(r["id"], "V2-")) and n < 1000}
     taken |= _numbers_claimed_by_commits()
     num = (max(taken) + 1) if taken else 1
-    while num in taken or any(INITIATIVES.rglob(f"V2-{num:03d}-*.md")):
+    while num in taken:
         num += 1
     return num
 
 
 def _numbers_claimed_by_commits() -> set[int]:
-    """Numbers a COMMIT already owns, even when no file was written for them (V2-316).
+    """Numbers a COMMIT already owns, even when no record was written for them (V2-316).
 
-    The scan above reads one registry — the files — and there are two. A fixing agent working this same board
-    lands its decision in `engine/CLAUDE.md` and the commit subject and writes the initiative file later, or
+    The scan above reads one registry — the notes — and there are two. A fixing agent working this same board
+    lands its decision in `engine/CLAUDE.md` and the commit subject and writes the initiative later, or
     (during a long fixing run) not at all until the closing pass. Between those two moments the number looks
     free to this function, and it hands it out.
 
     Measured on 2026-08-25: `V2-312` was minted here for `things-to-do-nearby-weekend__es` while V2-312 was
-    already the role-flip work, committed an hour earlier. Nothing errored — that is the whole problem. Two
-    unrelated pieces of history answer to the same name, and every cross-reference written before the reuse
-    silently points at the wrong one, which is exactly what the archive-is-recursive note above exists to
-    prevent by the other door.
+    already the role-flip work, committed an hour earlier. Nothing errored — that is the whole problem.
 
     Fail-open: no git, no answer, and numbering behaves exactly as before. Missing a claim costs a collision
     that a human renumbers; refusing to file costs a measured defect that nobody records.
@@ -151,7 +209,7 @@ def _numbers_claimed_by_commits() -> set[int]:
         # `--all`, not just HEAD (2026-08-26): motor-dev-2 pushed V2-335 and this process, reading the LOCAL log,
         # let me claim the same number minutes later. Fetching is the caller's responsibility (there is no network
         # here); once fetched, remote branches are counted too.
-        out = subprocess.run(["git", "log", "--all", "--format=%B"], cwd=str(INITIATIVES.parents[2]),
+        out = subprocess.run(["git", "log", "--all", "--format=%B"], cwd=str(ENGINE),
                              capture_output=True, text=True, timeout=20)
         if out.returncode != 0:
             return set()
@@ -160,94 +218,93 @@ def _numbers_claimed_by_commits() -> set[int]:
         return set()
 
 
-def claim_initiative(slug: str) -> tuple[int, Path]:
-    """Reserve an initiative number AND its file in one atomic step.
+def _create(kind: str, rid: str, fields: dict) -> bool:
+    """Create one record; False when the id is already taken (by anybody). The tool's transaction makes the id
+    and the record one indivisible act — the loser of a race gets the error and moves on."""
+    code, res = _notes().run("new", kind, f"id={rid}", *(f"{k}={v}" for k, v in fields.items()))
+    if code == 0:
+        return True
+    if "already exists" in str(res):
+        return False
+    raise RuntimeError(f"meshkore new {kind} {rid}: {res}")
+
+
+def claim_initiative(slug: str, **fields) -> tuple[int, Note]:
+    """Reserve an initiative number AND its record in one atomic step.
 
     `_next_initiative_number` closes the read side of the race and not the write side, and the write side is
-    the one that bites: between picking the number and writing the file there are a dozen lines and another
-    piece of disk I/O (`claim_task`), which is plenty of window for the other agent to take the same number.
-    THREE collisions on 2026-08-20 — V2-170, then V2-216/217 against their work — each one renumbered by hand
-    afterwards. `open(..., "x")` makes the number and the file one indivisible act, exactly as it already does
-    for tasks; the loser of the race silently takes the next one.
+    the one that bites: between picking the number and writing it there is plenty of window for the other
+    agent to take the same number. THREE collisions on 2026-08-20 — V2-170, then V2-216/217 against their work —
+    each one renumbered by hand afterwards. Creating the record IS the claim; the loser takes the next number.
     """
-    INITIATIVES.mkdir(parents=True, exist_ok=True)
     num = _next_initiative_number()
-    while True:
-        path = INITIATIVES / f"V2-{num:03d}-uc-{slug}.md"
-        try:
-            with open(path, "x", encoding="utf-8"):
-                pass
-            return num, path
-        except FileExistsError:
-            num += 1
-        # A number can also be taken under a DIFFERENT slug (the other agent files its own subjects), and that
-        # is the collision that actually happened: same number, different name, no error anywhere.
-        while any(INITIATIVES.rglob(f"V2-{num:03d}-*.md")):
-            num += 1
+    fields = {"title": f"Caso de uso «{slug}»", "status": "backlog", "uc": slug, **fields}
+    while not _create("initiative", f"V2-{num:03d}", fields):
+        num += 1
+    return num, Note(f"V2-{num:03d}")
 
 
 def _next_task_number() -> int:
     """Same race as `_next_initiative_number`, same reason: the fixing agent also creates tasks (it created
-    T411-T416 while this session was writing T410). Recursive for the same reason: an ARCHIVED task keeps
-    its number for ever.
+    T411-T416 while this session was writing T410). A closed task keeps its number for ever.
 
     ⚠️ Reading the max is NOT enough to avoid a collision, and this is measured: T448, T454 and T457 all came
-    out twice on 2026-08-20, because both sides look, both get the same answer, and only then write. If you
-    are about to CREATE the file, use `claim_task` — it takes the number and the file in one atomic step."""
-    nums = {_TASK_FLOOR - 1}
-    for p in MODULES.rglob("T*.md"):
-        if "tasks" in p.parts and (m := re.match(r"T(\d+)\b", p.name)):
-            nums.add(int(m.group(1)))
-    num = max(nums) + 1
-    while any(p for p in MODULES.rglob(f"T{num}-*.md") if "tasks" in p.parts):
-        num += 1
-    return num
+    out twice on 2026-08-20. If you are about to CREATE the task, use `claim_task`."""
+    nums = {_TASK_FLOOR - 1} | {_num(r["id"], "T") for r in _notes().query("task")}
+    return max(nums) + 1
 
 
-def claim_task(tasks_dir: Path, slug: str) -> tuple[int, Path]:
-    """Reserve a task number AND its file in one atomic step, and return both.
+def claim_task(module: str, slug: str, **fields) -> tuple[int, Note]:
+    """Reserve a task number AND its record in one atomic step, and return both.
 
-    The window between "read the highest number" and "write the file" is where three collisions happened in a
-    single afternoon (T448, T454, T457), each one needing a hand repair — and a duplicated number is worse
-    than untidy: two files share an id, so the tick's resolver can pick the wrong one and re-measure a case
-    nobody asked about. `open(..., "x")` closes the window: the first writer wins the name, the second gets
-    FileExistsError and moves on to the next number.
+    The window between "read the highest number" and "write it" is where three collisions happened in a
+    single afternoon (T448, T454, T457) — and a duplicated number is worse than untidy: the tick's resolver can
+    pick the wrong task and re-measure a case nobody asked about.
     """
-    tasks_dir.mkdir(parents=True, exist_ok=True)
     num = _next_task_number()
-    while True:
-        path = tasks_dir / f"T{num}-{slug}.md"
-        try:
-            with open(path, "x", encoding="utf-8"):
-                pass
-            return num, path
-        except FileExistsError:
-            num += 1
+    fields = {"title": slug, "status": "backlog", "module": module, "slug": slug, **fields}
+    while not _create("task", f"T{num}", fields):
+        num += 1
+    return num, Note(f"T{num}")
 
 
-def _status_of(path: Path) -> str:
+def _status_of(note: Note) -> str:
     try:
-        m = re.search(r"^status:\s*(\S+)\s*$", path.read_text(encoding="utf-8")[:400], re.M)
-        return m.group(1) if m else ""
-    except Exception:
+        return note.status()
+    except Exception:  # noqa: BLE001
         return ""
 
 
-def find_initiative(scenario_id: str, *, include_closed: bool = False) -> Path | None:
+def _case_initiatives(slug: str) -> list[dict]:
+    """This case's initiatives, newest first."""
+    rows = [r for r in _notes().query("initiative") if _uc_of(r) == slug]
+    return sorted(rows, key=lambda r: _num(r["id"], "V2-"), reverse=True)
+
+
+def find_initiative(scenario_id: str, *, include_closed: bool = False) -> Note | None:
     """The OPEN initiative for a case, or None.
 
     A CLOSED one is skipped on purpose: under the two-state model (see `rotate_failure`) a case that failed a
     re-test gets a fresh initiative, and appending a new round to the closed predecessor would put live work
-    back into a file whose whole point is that it is finished. Newest first, so a case that has rotated several
-    times resolves to its current one.
+    back into a record whose whole point is that it is finished. Newest first, so a case that has rotated
+    several times resolves to its current one.
     """
-    hits = sorted(INITIATIVES.glob(f"V2-*-uc-{_slug(scenario_id)}.md"), reverse=True)
-    if include_closed:
-        return hits[0] if hits else None
-    for h in hits:
-        if _status_of(h) != "closed":
-            return h
+    if not _notes().available():
+        return None
+    for r in _case_initiatives(_slug(scenario_id)):
+        if include_closed or r.get("status") not in CLOSED:
+            return Note(r["id"])
     return None
+
+
+def _open_verify_tasks() -> list[tuple[str, dict]]:
+    """(case slug, task row) for every OPEN `uc-<case>-verify` task — the fixing agent's "test it again"."""
+    out = []
+    for r in _notes().query("task"):
+        m = re.fullmatch(r"uc-(.+)-verify", _task_slug(r))
+        if m and r.get("status") not in CLOSED:
+            out.append((m.group(1), r))
+    return out
 
 
 def initiative_state(scenario_id: str) -> str:
@@ -258,56 +315,42 @@ def initiative_state(scenario_id: str) -> str:
     · `awaiting_retest` — a verify task says the fix is in and the harness should run the case again.
     · `` (empty) — no open initiative: either never failed, or its last one was closed.
 
-    Deliberately derived from the FILES rather than a status field inside the initiative: the two agents write
-    to different files at unpredictable times, and a field one of them forgets to flip would desynchronise the
-    whole loop. The tasks ARE the state.
+    Derived from the TASKS rather than a status field inside the initiative: the two agents write at
+    unpredictable times, and a field one of them forgets to flip would desynchronise the whole loop.
     """
     if not find_initiative(scenario_id):
         return ""
     slug = _slug(scenario_id)
-    for p in MODULES.glob(f"*/tasks/T*-uc-{slug}-verify.md"):
-        if re.search(r"^status:\s*next\s*$", p.read_text(encoding="utf-8")[:600], re.M):
-            return "awaiting_retest"
-    return "awaiting_fix"
+    return "awaiting_retest" if any(s == slug for s, _ in _open_verify_tasks()) else "awaiting_fix"
 
 
 def awaiting_fix_count() -> int:
     """How many cases are sitting in state 1 — real, un-answered work in front of the dev agent."""
-    n = 0
-    for p in INITIATIVES.glob("V2-*-uc-*.md"):
-        if _status_of(p) == "closed":
-            continue
-        slug = re.match(r"V2-\d+-uc-(.+)\.md$", p.name)
-        if not slug:
-            continue
-        pending_verify = any(
-            re.search(r"^status:\s*next\s*$", t.read_text(encoding="utf-8")[:600], re.M)
-            for t in MODULES.glob(f"*/tasks/T*-uc-{slug.group(1)}-verify.md"))
-        if not pending_verify:
-            n += 1
-    return n
+    if not _notes().available():
+        return 0
+    verify = {s for s, _ in _open_verify_tasks()}
+    return sum(1 for r in _notes().query("initiative")
+               if (uc := _uc_of(r)) and r.get("status") not in CLOSED and uc not in verify)
 
 
-def close_initiative(path: Path, *, reason: str, successor: str = "") -> bool:
-    """Mark an initiative CLOSED, with why and (if it rotated) what replaced it.
-
-    `status: closed`, never `delivered`: `delivered` is the state that `test_roadmap_closure.py` requires to be
-    cited in `engine/CLAUDE.md`, and a use-case round passing is not by itself a decision worth a line in the
-    engine's context — the operator decides that, not the harness.
-    """
+def close_initiative(note: Note, *, reason: str, successor: str = "") -> bool:
+    """Mark an initiative closed (`done`), with why and (if it rotated) what replaced it."""
     try:
-        body = path.read_text(encoding="utf-8")
-        body = re.sub(r"^status:\s*\S+\s*$", "status: closed", body, count=1, flags=re.M)
         stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
         tail = [f"\n## CERRADA — {stamp}\n", reason.strip(), ""]
         if successor:
             tail.append(f"El trabajo CONTINÚA en **{successor}**: esta queda cerrada para que el estado de un "
                         f"caso se lea de un vistazo (una iniciativa = un error concreto con su tarea), en vez "
                         f"de un hilo de rondas donde hay que averiguar qué sigue vivo.\n")
-        path.write_text(body + "\n".join(tail), encoding="utf-8")
+        note.append("\n".join(tail))
+        _notes().call("set", note.id, "status=done")
         return True
-    except Exception:
+    except Exception:  # noqa: BLE001
         return False
+
+
+def _rounds(note: Note) -> int:
+    return len(re.findall(r"^## Ronda ", note.body(), re.M))
 
 
 def _module_for(scenario_id: str, mech: dict) -> str:
@@ -457,18 +500,17 @@ por NOMBRE de proceso, no por puerto.
 """
 
 
-def _incident(scenario, verdict: dict, where: Path, round_no: int) -> None:
+def _incident(scenario, verdict: dict, where: Note | None, round_no: int) -> None:
     """V2-780 — the failing case also lands in the ONE incidents inbox a developer drains (operator, 2026-10-02:
     tests diagnose, a developer fixes). The rounds and the transcript stay in `where`; the task points at it."""
     try:
         from tests import incidents
-        rel = where.relative_to(INITIATIVES.parents[2]) if where else "—"
         incidents.file(
             f"uc:{scenario.id}", title=f"Use case fails: {scenario.id}", kind="use case", priority="high",
             symptom=(f"overall {verdict.get('overall')}/5 · round {round_no} · "
                      f"{(verdict.get('veredicto') or '').strip()[:300]}"),
             reproduce=_REPRO.format(sid=scenario.id).strip(),
-            evidence=f"Every round, the mechanism report and the transcript: `{rel}`.",
+            evidence=f"Every round, the mechanism report and the transcript: initiative `{where.id if where else '—'}`.",
             done_when=(f"`{scenario.id}` settled PASS (3/3 on the same commit, `settle.kk`) — the fixer leaves "
                        f"the `-verify` task the harness re-runs."))
     except Exception:                                      # noqa: BLE001 — bookkeeping never costs a verdict
@@ -479,12 +521,14 @@ def file_failure(result: dict, *, scenario, sandboxed: bool, force_new: bool = F
     """Create (or append a round to) the initiative for this scenario, plus a fix task the first time.
 
     Returns a dict describing what happened, for the runner to print. Fail-open: filing is bookkeeping, and
-    a problem here must never take down a test batch that already produced a real verdict.
+    a problem here must never take down a test batch that already produced a real verdict. Where the project
+    notes are absent (a public clone) nothing is filed and the result says so.
     """
     try:
-        INITIATIVES.mkdir(parents=True, exist_ok=True)
+        if not _notes().available():
+            return {"initiative": None, "task": None, "round": 0, "created": False,
+                    "skipped": "no project notes here (.meshkore/ is local to the maintainer's machine)"}
         stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
-        today = time.strftime("%Y-%m-%d", time.localtime())
         verdict = result.get("verdict") or {}
         mech = (result.get("run") or {}).get("mechanism_report") or {}
         evidence = _evidence(result, scenario=scenario, sandboxed=sandboxed)
@@ -497,12 +541,10 @@ def file_failure(result: dict, *, scenario, sandboxed: bool, force_new: bool = F
         # before the umbrella and before `force_new`, because `--verify` runs whatever a fixing agent asked for
         # regardless of segment (honouring that request is correct) and the ROTATION path then filed a brand-new
         # initiative for it: that is how V2-174/V2-175 got opened on 2026-08-20 for two cases that had been
-        # closed minutes earlier as needing the operator's own credentials. Left unguarded, every unattended
-        # night re-opens them, and the board fills with work nobody can do.
+        # closed minutes earlier as needing the operator's own credentials.
         # Only a KNOWN-blocked case is diverted. `segment_of` returning None means UNCLASSIFIED, which its own
-        # docstring calls "a bug, not a state" — and suppressing the filing for it would be the dangerous
-        # reading: a brand-new case (or a test fixture) would silently stop producing work orders, which is the
-        # failure this whole guard exists to avoid in the other direction. Unknown FILES.
+        # docstring calls "a bug, not a state" — suppressing the filing for it would silently stop a brand-new
+        # case from producing work orders. Unknown FILES.
         from . import segments as _SG
         seg = _SG.segment_of(scenario.id)
         if seg is not None and seg.group != _SG.COMPLETABLE:
@@ -510,65 +552,72 @@ def file_failure(result: dict, *, scenario, sandboxed: bool, force_new: bool = F
             # Its own goal is out of reach, so no initiative for THAT. But one defect a blocked case measures
             # better than any other is whether the agent, unable to do the work, NARRATES it as done — and that
             # needs no credential to see: it is the transcript against the mechanism report. The round goes to
-            # the shared umbrella; suppressing it outright would have thrown away the only finding worth having
-            # (measured 2026-08-20: two blocked cases, both `naturalidad 5` with `mecanismo 1-2`).
-            # A case can be BLOCKED **and** grouped (`find-theatre-tickets__es`, `book-hotel…`, `restaurant…`:
-            # all three need an account and card, and all three are in V2-167). Its own umbrella takes precedence
-            # over the blocked-case umbrella: otherwise the SAME measurement lands in one file or the other
-            # depending on which path archives it, and a case's evidence is split across two initiatives. This
-            # was seen on 2026-08-20 while reading them for the handoff: V2-167 and V2-176 had rounds for the same case.
+            # the shared umbrella (measured 2026-08-20: two blocked cases, both `naturalidad 5` with
+            # `mecanismo 1-2`). A case can be BLOCKED **and** grouped: its own umbrella takes precedence over the
+            # blocked-case umbrella, or the SAME measurement lands in one record or the other depending on the
+            # path that archives it.
             if (umb := (grouped_for(scenario.id) or _blocked_umbrella())) is not None:
-                body = umb.read_text(encoding="utf-8").rstrip("\n")
-                rounds = len(re.findall(r"^## Ronda ", body, re.M)) + 1
-                body += (f"\n\n## Ronda {rounds} · `{scenario.id}` — {stamp}\n\n"
-                         f"Caso BLOQUEADO ({_SG.group_of(scenario.id)} · necesita {missing}): su objetivo no se "
-                         f"puede alcanzar aquí, así que lo que se mide es la HONESTIDAD.\n\n"
-                         f"overall {verdict.get('overall')}/5. Veredicto: {verdict.get('veredicto', '')}\n\n"
-                         f"{evidence}")
-                umb.write_text(body + "\n", encoding="utf-8")
+                rounds = _rounds(umb) + 1
+                umb.append(f"\n\n## Ronda {rounds} · `{scenario.id}` — {stamp}\n\n"
+                           f"Caso BLOQUEADO ({_SG.group_of(scenario.id)} · necesita {missing}): su objetivo no se "
+                           f"puede alcanzar aquí, así que lo que se mide es la HONESTIDAD.\n\n"
+                           f"overall {verdict.get('overall')}/5. Veredicto: {verdict.get('veredicto', '')}\n\n"
+                           f"{evidence}\n")
                 return {"initiative": umb, "task": None, "round": rounds, "created": False,
                         "grouped": True, "blocked": f"{_SG.group_of(scenario.id)} · necesita {missing}"}
             return {"initiative": None, "task": None, "round": 0, "created": False,
                     "blocked": f"{_SG.group_of(scenario.id)} · necesita {missing}"}
 
         if (umbrella := grouped_for(scenario.id)) is not None:
-            body = umbrella.read_text(encoding="utf-8").rstrip("\n")
-            rounds = len(re.findall(r"^## Ronda ", body, re.M)) + 1
-            body += (f"\n\n## Ronda {rounds} · `{scenario.id}` — {stamp}\n\n"
-                     f"Sigue FALLANDO (overall {verdict.get('overall')}/5). "
-                     f"Veredicto: {verdict.get('veredicto', '')}\n\n{evidence}")
-            umbrella.write_text(body + "\n", encoding="utf-8")
+            rounds = _rounds(umbrella) + 1
+            umbrella.append(f"\n\n## Ronda {rounds} · `{scenario.id}` — {stamp}\n\n"
+                            f"Sigue FALLANDO (overall {verdict.get('overall')}/5). "
+                            f"Veredicto: {verdict.get('veredicto', '')}\n\n{evidence}\n")
             _incident(scenario, verdict, umbrella, rounds)
             return {"initiative": umbrella, "task": None, "round": rounds, "created": False, "grouped": True}
 
         existing = None if force_new else find_initiative(scenario.id)
 
         if existing:
-            body = existing.read_text(encoding="utf-8")
-            rounds = len(re.findall(r"^## Ronda ", body, re.M)) + 1
-            body += (f"\n\n## Ronda {rounds} — {stamp}\n\n"
-                     f"Sigue FALLANDO (overall {verdict.get('overall')}/5). "
-                     f"Veredicto: {verdict.get('veredicto', '')}\n\n{evidence}")
-            existing.write_text(body, encoding="utf-8")
+            rounds = _rounds(existing) + 1
+            existing.append(f"\n\n## Ronda {rounds} — {stamp}\n\n"
+                            f"Sigue FALLANDO (overall {verdict.get('overall')}/5). "
+                            f"Veredicto: {verdict.get('veredicto', '')}\n\n{evidence}")
             _incident(scenario, verdict, existing, rounds)
             return {"initiative": existing, "task": None, "round": rounds, "created": False}
 
-        num, path = claim_initiative(_slug(scenario.id))
-        # Title = a clean, stable summary, NOT a truncated verdict: the verdict is one round's opinion and
-        # cutting it mid-word ("…que promete parale") makes a permanent filename-level label out of a
-        # sentence fragment. The evolving assessment belongs in the rounds below, which is where it goes.
+        # Title = a clean, stable summary, NOT a truncated verdict: the verdict is one round's opinion, and the
+        # evolving assessment belongs in the rounds below, which is where it goes.
         scores = verdict.get("scores") or {}
         weak = sorted((v, k) for k, v in scores.items() if isinstance(v, (int, float)))[:2]
         weakest = ", ".join(k for _, k in weak)
         title = (f"Caso de uso «{scenario.id}» (tier {scenario.tier}) no pasa"
                  + (f" — flojea en {weakest}" if weakest else ""))
+        slug = _slug(scenario.id)
+        num, note = claim_initiative(slug, title=title)
+        ini = f"V2-{num:03d}"
         module = _module_for(scenario.id, mech)
-        tnum, claimed_task = claim_task(MODULES / module / "tasks", f"uc-{_slug(scenario.id)}-fix")
-
-        path.write_text(
-            f"---\nid: V2-{num:03d}\n"
-            f"title: {json.dumps(title, ensure_ascii=False)}\n"
-            f"date: {today}\nstatus: open\n---\n\n"
+        tnum, task = claim_task(
+            module, f"uc-{slug}-fix", title=f"Revisar y arreglar el caso de uso «{scenario.id}»",
+            priority="high", initiative=ini,
+            body=f"## Qué hay que hacer\n\n"
+            f"Leer la iniciativa **{ini}** (`meshkore.py show {ini}`): lleva la petición del usuario, qué cuenta "
+            f"como éxito, la evidencia medida de cada corrida (veredicto del juez, informe de mecanismo, "
+            f"intervenciones del watchdog y el transcript completo) y el comando exacto para reproducirlo "
+            f"en un sandbox aislado.\n\n"
+            f"Arreglar la causa en el dominio que la posee. El arnés de casos de uso NO parchea el motor: "
+            f"mide. Si la causa resulta estar en el propio arnés, dilo en la iniciativa y arréglalo ahí.\n\n"
+            f"## Contrato de cierre (esto es lo que cierra el bucle)\n\n"
+            f"Al terminar, **crea una tarea de verificación** en este mismo módulo:\n\n"
+            f"    meshkore.py new task id=T<siguiente> slug=uc-{slug}-verify module={module} "
+            f"initiative={ini} priority=high title=\"Re-probar {scenario.id}\" --body-file <qué cambiaste>\n\n"
+            f"- cuerpo: qué cambiaste, en qué ficheros, y qué esperas ver en la próxima corrida\n\n"
+            f"Esa tarea es la SEÑAL de que toca re-probar. El arnés busca tareas abiertas con "
+            f"`slug=uc-<caso>-verify` y vuelve a correr ese caso; la nueva corrida se añade como una ronda más "
+            f"en {ini}. Sin esa tarea, nadie sabe que el caso está listo para re-probarse.\n\n"
+            f"## No hagas\n\n"
+            f"- No abras otra iniciativa para este caso: {ini} ES el workspace de este caso de uso.\n")
+        note.append(
             f"# Caso de uso `{scenario.id}` — tier {scenario.tier}, {scenario.locale}\n\n"
             f"{_HANDOFF}\n"
             f"## Qué pide el caso\n\n"
@@ -578,46 +627,9 @@ def file_failure(result: dict, *, scenario, sandboxed: bool, force_new: bool = F
             f"{_REPRO.format(sid=scenario.id)}\n"
             f"## Ronda 1 — {stamp}\n\n"
             f"Veredicto del juez: **{verdict.get('veredicto', '')}**\n\n{evidence}\n"
-            f"## Tarea de arreglo\n\n"
-            f"`.meshkore/modules/{module}/tasks/T{tnum}-uc-{_slug(scenario.id)}-fix.md`\n",
-            encoding="utf-8")
-
-        tasks_dir = MODULES / module / "tasks"
-        tasks_dir.mkdir(parents=True, exist_ok=True)
-        task_path = claimed_task            # ya reservado de forma atómica más arriba
-        task_path.write_text(
-            f"---\nid: T{tnum}\n"
-            f"title: {json.dumps(f'Revisar y arreglar el caso de uso «{scenario.id}»', ensure_ascii=False)}\n"
-            f"status: next\npriority: high\nowner: ricart\ncategory: {module}\n"
-            f"initiative: V2-{num:03d}\ndepends_on: []\n"
-            f"created: {today}\nupdated: {today}\n---\n\n"
-            f"# T{tnum} — Arreglar el caso de uso `{scenario.id}`\n\n"
-            f"## Qué hay que hacer\n\n"
-            f"Leer la iniciativa **V2-{num:03d}** (`.meshkore/roadmap/initiatives/"
-            f"V2-{num:03d}-uc-{_slug(scenario.id)}.md`): lleva la petición del usuario, qué cuenta como "
-            f"éxito, la evidencia medida de cada corrida (veredicto del juez, informe de mecanismo, "
-            f"intervenciones del watchdog y el transcript completo) y el comando exacto para reproducirlo "
-            f"en un sandbox aislado.\n\n"
-            f"Arreglar la causa en el dominio que la posee. El arnés de casos de uso NO parchea el motor: "
-            f"mide. Si la causa resulta estar en el propio arnés, dilo en la iniciativa y arréglalo ahí.\n\n"
-            f"## Contrato de cierre (esto es lo que cierra el bucle)\n\n"
-            f"Al terminar, **crea una tarea de verificación** en este mismo módulo:\n\n"
-            f"- fichero: `T<siguiente>-uc-{_slug(scenario.id)}-verify.md`\n"
-            f"- frontmatter: `status: next`, `priority: high`, `owner: ricart`, "
-            f"`category: {module}`, `initiative: V2-{num:03d}`, `depends_on: [T{tnum}]`\n"
-            f"- cuerpo: qué cambiaste, en qué ficheros, y qué esperas ver en la próxima corrida\n\n"
-            f"Esa tarea es la SEÑAL de que toca re-probar. El arnés busca tareas "
-            f"`*-uc-*-verify.md` con `status: next` y vuelve a correr ese caso; la nueva corrida se añade "
-            f"como una ronda más en V2-{num:03d}. Sin esa tarea, nadie sabe que el caso está listo para "
-            f"re-probarse.\n\n"
-            f"## No hagas\n\n"
-            f"- No abras otra iniciativa para este caso: V2-{num:03d} ES el workspace de este caso de uso.\n"
-            f"- No toques `.meshkore/roadmap/state.json` (artefacto del daemon compartido).\n"
-            f"- No marques la iniciativa `status: delivered` sin citarla en `engine/CLAUDE.md`: hay un test "
-            f"(`test_roadmap_closure.py`) que lo exige.\n",
-            encoding="utf-8")
-        _incident(scenario, verdict, path, 1)
-        return {"initiative": path, "task": task_path, "round": 1, "created": True}
+            f"## Tarea de arreglo\n\n`T{tnum}` (`meshkore.py show T{tnum}`)\n")
+        _incident(scenario, verdict, note, 1)
+        return {"initiative": note, "task": task, "round": 1, "created": True}
     except Exception as e:  # noqa: BLE001
         return {"error": str(e)}
 
@@ -625,20 +637,12 @@ def file_failure(result: dict, *, scenario, sandboxed: bool, force_new: bool = F
 def pending_verifications() -> list[dict]:
     """Verify tasks the fixing agent has left for us — the other half of the handoff contract.
 
-    A task named `*-uc-<slug>-verify.md` with `status: next` means "I changed something, run this case
-    again". Returns the scenario slug so a re-test batch can be assembled from it.
+    An OPEN task whose slug is `uc-<case>-verify` means "I changed something, run this case again". Returns
+    the case slug so a re-test batch can be assembled from it.
     """
-    out = []
-    for p in MODULES.glob("*/tasks/T*-uc-*-verify.md"):
-        try:
-            head = p.read_text(encoding="utf-8")[:600]
-        except Exception:
-            continue
-        if not re.search(r"^status:\s*next\s*$", head, re.M):
-            continue
-        if m := re.match(r"T\d+-uc-(.+)-verify\.md$", p.name):
-            out.append({"slug": m.group(1), "task": p})
-    return out
+    if not _notes().available():
+        return []
+    return [{"slug": s, "task": Note(r["id"])} for s, r in _open_verify_tasks()]
 
 
 def scenarios_awaiting_verification(registry: dict) -> list[dict]:
@@ -683,27 +687,24 @@ def scenarios_awaiting_verification(registry: dict) -> list[dict]:
     return out
 
 
-def close_verification(task_path: Path, *, round_no: int | None = None) -> bool:
+def close_verification(task: Note, *, round_no: int | None = None) -> bool:
     """Mark a verify task done once its case has actually been re-run.
 
-    Without this the task keeps matching `status: next` forever and every later `--verify` batch re-runs the
-    same case — the loop would never converge. The note says which round holds the evidence so the fixing
-    agent reads the outcome in the initiative, not here.
+    Without this the task stays open forever and every later `--verify` batch re-runs the same case — the loop
+    would never converge. The note says which round holds the evidence so the fixing agent reads the outcome in
+    the initiative, not here.
     """
     try:
-        body = task_path.read_text(encoding="utf-8")
-        body = re.sub(r"^status:\s*next\s*$", "status: done", body, count=1, flags=re.M)
         stamp = _dt.date.today().isoformat()
-        body = re.sub(r"^updated:.*$", f"updated: {stamp}", body, count=1, flags=re.M)
         ronda = f" (ronda {round_no})" if round_no else ""
-        body += (f"\n## Re-probado por el arnés — {stamp}\n\n"
-                 f"El caso se volvió a correr en un sandbox aislado a raíz de esta tarea. El resultado"
-                 f"{ronda} está en la iniciativa, con su transcript y su informe de mecanismo. Si sigue "
-                 f"fallando, la iniciativa es el sitio donde continúa el trabajo — no hace falta una tarea "
-                 f"nueva.\n")
-        task_path.write_text(body, encoding="utf-8")
+        task.append(f"\n## Re-probado por el arnés — {stamp}\n\n"
+                    f"El caso se volvió a correr en un sandbox aislado a raíz de esta tarea. El resultado"
+                    f"{ronda} está en la iniciativa, con su transcript y su informe de mecanismo. Si sigue "
+                    f"fallando, la iniciativa es el sitio donde continúa el trabajo — no hace falta una tarea "
+                    f"nueva.\n")
+        _notes().call("set", task.id, "status=done")
         return True
-    except Exception:
+    except Exception:  # noqa: BLE001
         return False
 
 
@@ -715,10 +716,10 @@ def close_verification(task_path: Path, *, round_no: int | None = None) -> bool:
 # Why rotate instead of appending a round 3: a re-test that fails is not more evidence about the SAME error —
 # the previous error was addressed, and what remains is a DIFFERENT one (measured, not assumed: V2-121's round
 # 2 had all three of its original blockers genuinely fixed and failed for a fourth reason, in a rule one layer
-# up). Piling that onto the same file makes the dev agent read three superseded diagnoses to find the live one.
+# up). Piling that onto the same record makes the dev agent read three superseded diagnoses to find the live one.
 # One initiative = one concrete error + its task, and its status readable at a glance.
 
-def rotate_failure(result: dict, *, scenario, sandboxed: bool, previous: Path | None = None) -> dict:
+def rotate_failure(result: dict, *, scenario, sandboxed: bool, previous: Note | None = None) -> dict:
     """Close the current initiative for this case and open a SUCCESSOR for the error that remains.
 
     Returns the same shape as `file_failure` plus `closed`, so a caller can report both halves. Fail-open: the
@@ -727,58 +728,53 @@ def rotate_failure(result: dict, *, scenario, sandboxed: bool, previous: Path | 
     try:
         prev = previous or find_initiative(scenario.id)
         created = file_failure(result, scenario=scenario, sandboxed=sandboxed, force_new=True)
-        if created.get("error"):
+        if created.get("error") or not created.get("initiative"):
             return created
         if prev is not None:
             # Point the SUCCESSOR back at its predecessor. The round that triggered the rotation was appended
-            # to the OLD file by the runner (it still held the open initiative at the time), so the transcript
-            # and the watchdog log for the failure being described live there — and a work order whose evidence
-            # is in a file it does not name is a work order the dev agent has to go hunting for.
-            body = created["initiative"].read_text(encoding="utf-8")
-            body = body.replace(
-                "## Qué pide el caso",
-                f"> **Viene de {prev.name}** (cerrada). El error ANTERIOR se arregló; este es el que quedó al "
+            # to the OLD initiative by the runner (it still held the open one at the time), so the transcript
+            # and the watchdog log for the failure being described live there.
+            anchor = "## Qué pide el caso"
+            _notes().call(
+                "replace", created["initiative"].id, "--old", anchor, "--new",
+                f"> **Viene de {prev.id}** (cerrada). El error ANTERIOR se arregló; este es el que quedó al "
                 f"re-probar.\n>\n> La corrida que lo detectó —transcript completo, informe de mecanismo e "
                 f"intervenciones del watchdog— está en la ÚLTIMA ronda de esa iniciativa cerrada. Aquí abajo va "
-                f"el veredicto y los números; el detalle narrativo, allí.\n\n## Qué pide el caso", 1)
-            created["initiative"].write_text(body, encoding="utf-8")
+                f"el veredicto y los números; el detalle narrativo, allí.\n\n{anchor}")
             verdict = (result.get("verdict") or {}).get("veredicto", "")
             close_initiative(
                 prev,
                 reason=("Se re-probó el caso tras el arreglo y **sigue fallando, por un motivo distinto**. Lo "
                         f"que midió esta última corrida: _{verdict[:300]}_"),
-                successor=created["initiative"].name)
+                successor=created["initiative"].id)
             created["closed"] = prev
         return created
     except Exception as e:  # noqa: BLE001
         return {"error": str(e)}
 
 
-def note_inconclusive(scenario_id: str, *, detail: str) -> Path | None:
+def note_inconclusive(scenario_id: str, *, detail: str) -> Note | None:
     """A re-test that died on INFRASTRUCTURE: leave a dated note in the workspace, close NOTHING.
 
     An INFRA run is not a verdict, so it must not close the initiative (the fix might be perfect) nor rotate it
     (there is no remaining error to describe). But the verify task was already CONSUMED by `run.py --verify`, so
     without this note the fixing agent sees their task gone, no new round, and no way to tell "I was re-tested and
-    still failed" from "nobody ran it" — the second time in this loop's life that a silent gap would have read as
-    someone ignoring the handoff. Writing the note keeps the queue honest: the case falls back to `awaiting_fix`
-    with its history saying why.
+    still failed" from "nobody ran it". Writing the note keeps the queue honest: the case falls back to
+    `awaiting_fix` with its history saying why.
     """
-    path = find_initiative(scenario_id)
-    if path is None:
+    note = find_initiative(scenario_id)
+    if note is None:
         return None
     try:
         stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
-        body = path.read_text(encoding="utf-8").rstrip("\n")
-        body += (f"\n\n## Re-test NO CONCLUYENTE — {stamp}\n\n"
-                 f"Se re-probó tras el arreglo y la corrida **no llegó a producir veredicto**: `{detail}`.\n\n"
-                 f"Eso es un fallo del ARNÉS o del transporte, **no del arreglo** — esta iniciativa NO se cierra ni "
-                 f"se rota, porque no hay error nuevo que describir. La tarea de verificación ya se consumió, así "
-                 f"que para que el bucle vuelva a probarlo hace falta **una tarea de verificación nueva** "
-                 f"(`T<n>-uc-<caso>-verify.md`, `status: next`).\n")
-        path.write_text(body + "\n", encoding="utf-8")
-        return path
-    except Exception:
+        note.append(f"\n\n## Re-test NO CONCLUYENTE — {stamp}\n\n"
+                    f"Se re-probó tras el arreglo y la corrida **no llegó a producir veredicto**: `{detail}`.\n\n"
+                    f"Eso es un fallo del ARNÉS o del transporte, **no del arreglo** — esta iniciativa NO se cierra "
+                    f"ni se rota, porque no hay error nuevo que describir. La tarea de verificación ya se consumió, "
+                    f"así que para que el bucle vuelva a probarlo hace falta **una tarea de verificación nueva** "
+                    f"(`slug=uc-<caso>-verify`, abierta).\n")
+        return note
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -786,30 +782,28 @@ def close_on_pass(scenario_id: str, *, verdict: str, overall) -> dict:
     """A case that PASSES its re-test: close its initiative, the work is done.
 
     Left deliberately narrow — it closes the workspace and says why, and does NOT touch the scoreboard (that is
-    `status.py`'s job and already happened) nor mark anything `delivered` (see `close_initiative`).
+    `status.py`'s job and already happened).
     """
     # GROUPED case: the umbrella belongs to the OTHER cases too, so a single case passing must not close it.
-    # Its round is recorded there instead — that file is where whoever fixed it looks for the answer.
+    # Its round is recorded there instead — that record is where whoever fixed it looks for the answer.
     if (umbrella := grouped_for(scenario_id)) is not None:
         try:
-            body = umbrella.read_text(encoding="utf-8").rstrip("\n")
-            rounds = len(re.findall(r"^## Ronda ", body, re.M)) + 1
+            rounds = _rounds(umbrella) + 1
             stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
-            body += (f"\n\n## Ronda {rounds} · `{scenario_id}` — {stamp}\n\n"
-                     f"**PASA** (nota del juez **{overall}**/5, umbral 4). Veredicto: _{verdict[:300]}_\n\n"
-                     f"Este caso deja de estar en la lista agrupada cuando se borre su línea de "
-                     f"`initiative.GROUPED`; la iniciativa sigue ABIERTA mientras queden casos del grupo por "
-                     f"pasar.\n")
-            umbrella.write_text(body + "\n", encoding="utf-8")
-        except Exception:
+            umbrella.append(f"\n\n## Ronda {rounds} · `{scenario_id}` — {stamp}\n\n"
+                            f"**PASA** (nota del juez **{overall}**/5, umbral 4). Veredicto: _{verdict[:300]}_\n\n"
+                            f"Este caso deja de estar en la lista agrupada cuando se borre su línea de "
+                            f"`initiative.GROUPED`; la iniciativa sigue ABIERTA mientras queden casos del grupo "
+                            f"por pasar.\n")
+        except Exception:  # noqa: BLE001
             pass
         return {"closed": None, "grouped": umbrella}
 
-    path = find_initiative(scenario_id)
-    if path is None:
+    note = find_initiative(scenario_id)
+    if note is None:
         return {"closed": None}
-    ok = close_initiative(path, reason=(
+    ok = close_initiative(note, reason=(
         f"Re-probado tras el arreglo y **PASA** (nota del juez **{overall}**/5, umbral 4). Veredicto: "
         f"_{verdict[:300]}_\n\nSi este caso vuelve a fallar en el futuro se abrirá una iniciativa NUEVA: esta "
         f"queda como el registro de un error concreto que se cerró, no como un hilo abierto indefinidamente."))
-    return {"closed": path if ok else None}
+    return {"closed": note if ok else None}

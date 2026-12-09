@@ -76,7 +76,7 @@ checks it).
 
 **Tests diagnose; they never fix (V2-780, operator 2026-10-02).** `make diagnose` runs the wide sweep with
 `--file-incidents`: every red test and every hang becomes ONE task in the incidents inbox
-(`.meshkore/modules/tester/tasks/`, initiative V2-780) — symptom, reproduce, evidence, kind, done-when. A
+(tasks of module `tester` in the local project notes, initiative V2-780) — symptom, reproduce, evidence, kind, done-when. A
 repeat appends an occurrence; a red after the task is `done` opens a new one marked as a regression. A failing
 use case (completable) lands there too, keyed `uc:<case>`. A developer drains the inbox one task at a time.
 
@@ -163,7 +163,7 @@ And by what the diff touches:
 | an event a piece emits, or a module that moves | `test_every_event_names_its_piece.py` |
 | `CLAUDE.md`, the context or the criteria | `test_claude_md_ratchet.py`, `test_the_criteria_are_one_and_current.py`, `test_context_points_at_real_docs.py` |
 
-Which ceilings may move: `.meshkore/context/principles.md` §«Fix the class, never the case».
+Which ceilings may move: note `context/principles` §«Fix the class, never the case».
 
 **Never two wide sweeps at once on one checkout.** The runner takes a lock and refuses. Narrow, explicit runs
 are not locked — they are cheap and must stay nestable. The watchdog's `--impacted <ref>` selector exists for
@@ -241,7 +241,7 @@ none of this is filled with a model call):
 2. `tests/run_testmap.py` — ownership of deterministic pytest files by domain/step.
 3. Rich catalog providers — scenario/corpus metadata and executable actions.
 4. `tests/platform/SCHEMA.md` — normalized `suite → step → group → case` contract.
-5. `.meshkore/docs/ops/zaelar-testing.md` — complete testing and diagnosis playbook.
+5. note `docs/ops/zaelar-testing` — complete testing and diagnosis playbook.
 
 There must be no alternative `test/` or `tester/` root. Historical reports and run artifacts may exist below
 their owning suite, but executable testing code belongs under `tests/<suite>/`.
@@ -357,7 +357,7 @@ Three explicit tiers, from cheapest/most-certain to most-expensive/most-realisti
    Runs in an **isolated sandbox engine** (`--sandbox`), which also means each run appears as a distinct
    install/`user_id` in observability rather than mixing into the operator's own session. What this tier
    FINDS does not get fixed inline: each failing use case gets its own MeshKore initiative + task
-   (`tests/use_cases/e2e/agent/initiative.py` → `.meshkore/roadmap/initiatives/`), so the agent that owns
+   (`tests/use_cases/e2e/agent/initiative.py` → the local project notes), so the agent that owns
    the FlashBrain/frontend code has a workspace per use case with the real evidence in it, and hands the
    case back for re-testing when it's ready. Operator's rule (2026-08-18): *una iniciativa por caso de
    uso* — the tester reports and files, it does not patch.

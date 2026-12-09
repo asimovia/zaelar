@@ -1098,9 +1098,8 @@ def _run_batch(chosen: list, *, sandboxed: bool, args_no_file: bool = False,
             rounds[r["scenario"]] = filed.get("round")
             if filed.get("initiative"):
                 workspaces[r["scenario"]] = {
-                    "initiative": str(filed["initiative"].relative_to(initiativemod.ENGINE)),
-                    "task": str(filed["task"].relative_to(initiativemod.ENGINE))
-                    if filed.get("task") else "",
+                    "initiative": filed["initiative"].id,
+                    "task": filed["task"].id if filed.get("task") else "",
                 }
 
     # Point the board AT the workspaces just filed, so "which cases fail?" and "where do I work on them?" are

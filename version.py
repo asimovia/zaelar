@@ -34,7 +34,7 @@ import time
 # meeting errand measured end to end: message → «Ok» → 20 s → real calendar row, Meet link minted, link
 # sent back — with a conversation that now REMEMBERS its gestión while the commitment is ahead, so the other
 # side can call it off and the row that errand wrote is unwritten without asking. Written where every spawn
-# reads it (`.meshkore/context/principles.md`): mechanisms, not rules — a rail on CONSEQUENCES stays, a rail
+# reads it (note `context/principles`): mechanisms, not rules — a rail on CONSEQUENCES stays, a rail
 # on JUDGEMENT goes. Also: voice metrics had been dead since 09-10 (a copied import), and the WhatsApp bridge
 # is now a sidecar `stop` owns and `restart` keeps.
 #

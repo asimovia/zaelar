@@ -39,4 +39,4 @@
   `save_to_library`, one owned file) and returns the sheet's fields for the task's `document` artifact
   (`nucleo/docsheet._keep`). This sheet holds ONE document and the next report overwrites it, so `restore` is how
   the reopen door (`nucleo/turn/task_recall._kept_document`) puts back the report a chat reference names. A PDF is
-  never copied (it was never ours); an empty sheet keeps nothing. `.meshkore/docs/modules/zaelar-chat-refs.md`.
+  never copied (it was never ours); an empty sheet keeps nothing. note `docs/modules/zaelar-chat-refs`.

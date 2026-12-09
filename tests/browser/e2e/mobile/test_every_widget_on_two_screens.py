@@ -5,7 +5,7 @@ then from the phone, in two real browsers on one engine, and must do what its ow
 a `shared` reflection stays open on both, a `single` card that takes the device's sound or picture moves to the phone
 and leaves the computer. A widget added tomorrow is in this test the moment it is in the catalogue. The harness is
 `two_screens.py` beside this file; the operator's manual pass with a real phone is
-`.meshkore/docs/ops/zaelar-two-screen-test.md`.
+note `docs/ops/zaelar-two-screen-test`.
 """
 from __future__ import annotations
 

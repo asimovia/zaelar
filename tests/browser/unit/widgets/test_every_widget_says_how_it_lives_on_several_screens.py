@@ -162,22 +162,26 @@ def test_a_shared_card_never_moves(two_screens, monkeypatch):
 
 # ── The rule lives where every future widget is made (operator, 2026-10-25: «que yo no tenga que explicarlo nunca más»)
 
-DOC = ".meshkore/docs/ops/zaelar-two-screen-test.md"
+DOC = "docs/ops/zaelar-two-screen-test"   # project notes ids (tests/_project.py); a path is a repo file
 
 
 @pytest.mark.parametrize("where", [
-    ".meshkore/context/constraints.md",                        # the invariant context every session loads
-    ".meshkore/context/glossary.md",
+    "context/constraints",                        # the invariant context every session loads
+    "context/glossary",
     "widgets/AGENTS.md",                                       # hand editors of a widget
-    ".meshkore/docs/ops/zaelar-new-widget-or-connector-workflow.md",   # «make a widget for Y» / a new native app
+    "docs/ops/zaelar-new-widget-or-connector-workflow",   # «make a widget for Y» / a new native app
     DOC,
 ])
 def test_the_rule_is_written_where_widgets_are_made(where):
-    text = (ENGINE / where).read_text(encoding="utf-8")
+    if "/" in where and where.endswith(".md"):
+        text = (ENGINE / where).read_text(encoding="utf-8")
+    else:
+        from tests import _project
+        text = _project.doc(where)
     assert '"screens"' in text or "`screens`" in text or "Screens" in text, f"{where} does not name the policy"
     assert "shared" in text and "single" in text, f"{where} does not name both values"
-    if where != DOC and where != ".meshkore/context/glossary.md":
-        assert "zaelar-two-screen-test.md" in text, f"{where} does not point at the two-screen test"
+    if where != DOC and where != "context/glossary":
+        assert "zaelar-two-screen-test" in text, f"{where} does not point at the two-screen test"
 
 
 def test_the_code_agent_is_told_a_shared_copy_may_be_mounted_twice_and_will_be_tested_on_two_screens():

@@ -8,7 +8,7 @@ his own words, a creation time, an active flag and an optional `until`.
     anchors = path(cls="messaging.send_new", channel="email", widget="mensajeria", action="send_draft")
     gate(anchors)                 # "allow" | "ask" | "never" | ""
 
-Design: `.meshkore/docs/architecture/zaelar-rules.md`. The safety rails (a missing fact, a doubt about which,
+Design: note `docs/architecture/zaelar-rules`. The safety rails (a missing fact, a doubt about which,
 the radius of a sweep) are NOT rules and live in `nucleo/consent.decide`, out of this table's reach.
 """
 from __future__ import annotations

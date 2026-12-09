@@ -9,19 +9,19 @@ A workflow that someone has to remember to run gets forgotten. This is the AUTOM
 what can be checked without leaving the engine repo.
 
 What it checks:
-  1. Every `V2-xxx` initiative cited as a decision in `CLAUDE.md` has its file in `.meshkore/roadmap/`.
+  1. Every `V2-xxx` initiative cited as a decision in `CLAUDE.md` has its record in the project notes.
      (The typical failure: the decision is written down and the initiative is forgotten — or vice versa.)
   2. IDs are not repeated across files. It has happened before: V2-090 and V2-091 were taken, and the new work started
      numbered as V2-090, which also overwrote two unrelated files via sed.
-  3. The `id:` in the frontmatter matches the filename.
+  3. Every V2 initiative's id is its number (`show V2-046` finds it).
   4. Every `delivered` initiative is cited in `CLAUDE.md`. Delivering without leaving the decision written down is
      exactly how six versions of drift accumulate.
 
 What it CANNOT check from here (and why): alignment with `web/` and the content log lives in the
 PRIVATE root repo, and this repo is PUBLIC — a test here cannot depend on a file that does not travel with
-it. That half is covered by `.meshkore/docs/ops/zaelar-initiative-closure.md` in the root.
+it. That half is covered by the closure workflow of the workspace root.
 
-⚠️ **`.meshkore/roadmap/` is intentionally GITIGNORED** (`.gitignore`: “roadmap/iniciativas (el futuro)”), so
+⚠️ **The project notes (`.meshkore/`) never travel with this repo** (tests/_project.py), so
 the initiatives are LOCAL to the operator’s machine and do not travel with the public repo. This is therefore a
 LOCAL HYGIENE guard, not a CI gate: where there is no roadmap, it skips entirely instead of failing. The first version
 of this file did not do that, and a test was committed that blew up in any clean clone — the same mistake that had
@@ -35,47 +35,52 @@ from pathlib import Path
 
 import pytest
 
+from tests import _project
+
 ENGINE = Path(__file__).resolve().parents[3]
-ROADMAP = ENGINE / ".meshkore/roadmap/initiatives"
-# 2026-09-15 — the decision log moved OUT of CLAUDE.md (which is a rules file, loaded whole by every agent)
-# into `.meshkore/docs/decisions.md`. The property this guard protects is unchanged — «delivering without
-# writing the decision down is how the next agent repeats the work» — only where it is written. Both the live
-# log and its archive count: an archive pass leaves the citation in the live log's index, and a citation that
-# has aged into the archive is still a citation.
-_DOCS = ENGINE / ".meshkore" / "docs"
+# The initiatives, tasks and the decision log are records of the local project database (tests/_project.py).
+# 2026-09-15 — the decision log moved OUT of CLAUDE.md (which is a rules file, loaded whole by every agent) into its
+# own note, `docs/decisions`. The property this guard protects is unchanged — «delivering without writing the decision
+# down is how the next agent repeats the work» — only where it is written. Both the live log and its archive count:
+# an archive pass leaves the citation in the live log's index, and a citation that has aged into the archive is
+# still a citation.
 
 
 def _decisions() -> str:
     out = (ENGINE / "CLAUDE.md").read_text(encoding="utf-8")
-    for name in ("decisions.md", "decisions-archive.md"):
-        f = _DOCS / name
-        if f.is_file():
-            out += f.read_text(encoding="utf-8")
+    for ref in ("docs/decisions", "docs/decisions-archive"):
+        if _project.exists(ref):
+            out += _project.doc(ref)
     return out
 
 
 CLAUDE = ENGINE / "CLAUDE.md"
 
 _ID_RE = re.compile(r"\bV2-(\d{3})\b")
+#: An initiative's id is its number, or its number and a short part letter (`V2-776-J`, a part of V2-776).
+_OWN_ID = re.compile(r"V2-\d{3}(?:-[A-Z][A-Za-z0-9]{0,2})?")
 
 
-# Initiative annexes, not initiatives: `V2-046-PROMPT-encargo-…` is the assignment accompanying
-# `V2-046-sistema-arena.md`, and `V2-851-annex-f0-baselines` is a working sheet of V2-851. They intentionally share an ID.
+def _key(rid: str) -> str:
+    return rid if _OWN_ID.fullmatch(rid) else f"V2-{_ID_RE.search(rid).group(1)}"
+
+
+# Initiative annexes, not initiatives: `V2-046-PROMPT-encargo-…` was the assignment accompanying `V2-046`, and
+# `V2-851-annex-f0-baselines` a working sheet of V2-851. They are docs now (`docs/roadmap/…`, `initiative: V2-xxx`).
 _ANNEX = ("-PROMPT-", "-annex-")
 
 
-def _initiative_files() -> dict[str, Path]:
-    out: dict[str, Path] = {}
-    # RECURSIVE: an ARCHIVED initiative still exists. On 2026-08-20, 110 were moved to
-    # `initiatives/archive/`, and this guard — which only looked at the root — started saying that 55 decisions cited
-    # in `CLAUDE.md` had no initiative. It checks that the decision has its file, not where it is
-    # stored; archiving is not deletion. Verified unambiguously: no ID appears in both places.
-    for f in sorted(ROADMAP.rglob("V2-*.md")):
-        if any(a in f.name for a in _ANNEX):
-            continue
-        m = _ID_RE.search(f.name)
-        if m:
-            out.setdefault(f"V2-{m.group(1)}", f)
+def _initiative_rows() -> list[dict]:
+    if not _project.available():
+        return []
+    return [r for r in _project.query("initiative") if _ID_RE.search(r["id"]) and not any(a in r["id"] for a in _ANNEX)]
+
+
+def _initiatives() -> dict[str, dict]:
+    """V2-nnn → its record. Archived initiatives count: archiving is not deletion."""
+    out: dict[str, dict] = {}
+    for r in _initiative_rows():
+        out.setdefault(_key(r["id"]), r)
     return out
 
 
@@ -94,63 +99,44 @@ _DEUDA_SIN_INICIATIVA = {
 }
 
 
-def _frontmatter_id(p: Path) -> str:
-    for line in p.read_text(encoding="utf-8").splitlines()[:12]:
-        if line.startswith("id:"):
-            return line.split(":", 1)[1].strip()
-    return ""
+def _delivered(r: dict) -> bool:
+    return str((r.get("extra") or {}).get("status_was", "")).lower() == "delivered"
 
 
-def _status(p: Path) -> str:
-    for line in p.read_text(encoding="utf-8").splitlines()[:12]:
-        if line.startswith("status:"):
-            return line.split(":", 1)[1].strip().lower()
-    return ""
-
-
-# The roadmap does not travel with the repo (see the docstring note): without it there is nothing to check, and skipping is
-# the correct response — do not fail, and certainly do not silently “pass” while pretending something was verified.
-pytestmark = pytest.mark.skipif(
-    not ROADMAP.is_dir() or not list(ROADMAP.glob("V2-*.md")),
-    reason="`.meshkore/roadmap/` es local a la máquina del operador (gitignoreado): nada que verificar aquí")
+# The roadmap does not travel with the repo: without it there is nothing to check, and skipping is the correct
+# response — do not fail, and certainly do not silently “pass” while pretending something was verified.
+pytestmark = _project.skip_if_absent
 
 
 def test_hay_iniciativas():
-    assert _initiative_files(), "hay ficheros V2-*.md pero ninguno parseable: ¿cambió el formato del nombre?"
+    assert _initiatives(), "hay iniciativas pero ninguna con id V2-nnn: ¿cambió el formato del id?"
 
 
 def test_cada_id_esta_una_sola_vez():
     """It happened before and cost us: V2-090/091 were taken, the new work was numbered V2-090, and a `sed` renumbering
     overwrote two unrelated files (the observability initiative and the public-boundary initiative)."""
     vistos: dict[str, list[str]] = {}
-    for f in sorted(ROADMAP.glob("V2-*.md")):
-        if any(a in f.name for a in _ANNEX):
-            continue
-        m = _ID_RE.search(f.name)
-        if m:
-            vistos.setdefault(f"V2-{m.group(1)}", []).append(f.name)
+    for r in _initiative_rows():
+        vistos.setdefault(_key(r["id"]), []).append(r["id"])
     repes = {k: v for k, v in vistos.items() if len(v) > 1}
     assert not repes, f"ids duplicados en el roadmap: {repes}"
 
 
-def test_el_frontmatter_coincide_con_el_nombre_del_fichero():
-    malos = []
-    for iid, f in _initiative_files().items():
-        got = _frontmatter_id(f)
-        if got and got != iid:
-            malos.append(f"{f.name}: id={got}")
-    assert not malos, f"frontmatter descuadrado (rompe cualquier búsqueda por id): {malos}"
+def test_cada_iniciativa_responde_a_su_numero():
+    """`show V2-046` has to find V2-046: an initiative whose id is a longer stem breaks every lookup by number."""
+    malos = [r["id"] for r in _initiative_rows() if not _OWN_ID.fullmatch(r["id"])]
+    assert not malos, f"iniciativas cuyo id no es su número (rompe cualquier búsqueda por id): {malos}"
 
 
 def test_toda_decision_citada_en_CLAUDE_tiene_su_iniciativa():
     """The decision is written in `CLAUDE.md` and the file is forgotten — or vice versa. Either half
     on its own leaves the context telling half a story."""
     body = _decisions()
-    files = _initiative_files()
+    files = _initiatives()
     citados = {f"V2-{m}" for m in _ID_RE.findall(body)}
     faltan = sorted(i for i in citados if i not in files and i not in _DEUDA_SIN_INICIATIVA)
     assert not faltan, (
-        f"el diario cita {faltan} y no existe su iniciativa en .meshkore/roadmap/initiatives/. "
+        f"el diario cita {faltan} y no existe su iniciativa en el proyecto (meshkore.py query initiative). "
         f"Cerrar una iniciativa son las DOS mitades — o añádela, o (si es deuda vieja de verdad) declárala en "
         f"_DEUDA_SIN_INICIATIVA con un motivo.")
 
@@ -158,26 +144,26 @@ def test_toda_decision_citada_en_CLAUDE_tiene_su_iniciativa():
 def test_la_deuda_no_crece_ni_se_queda_rancia():
     """The ratchet works both ways: the debt list cannot grow, and if someone documents one of these,
     they must DELETE it from here (otherwise the guard would stop watching an ID that is already covered)."""
-    files = _initiative_files()
+    files = _initiatives()
     ya_cubiertas = sorted(i for i in _DEUDA_SIN_INICIATIVA if i in files)
     assert not ya_cubiertas, (
         f"{ya_cubiertas} ya tienen iniciativa: quítalas de _DEUDA_SIN_INICIATIVA para que el guarda las vigile")
     assert len(_DEUDA_SIN_INICIATIVA) <= 21, "la deuda histórica solo puede BAJAR"
 
 
-@pytest.mark.parametrize("iid", sorted(i for i, f in _initiative_files().items() if _status(f) == "delivered"))
+@pytest.mark.parametrize("iid", sorted(i for i, r in _initiatives().items() if _delivered(r)))
 def test_toda_iniciativa_entregada_esta_citada_en_CLAUDE(iid):
     """`delivered` without a citation in `CLAUDE.md` = completed work that the next agent will not find. That is how
     six versions of drift accumulated."""
     body = _decisions()
     assert iid in body, (
-        f"{iid} está entregada y no se menciona en .meshkore/docs/decisions.md — añade su decisión clave o baja el status")
+        f"{iid} está entregada y no se menciona en docs/decisions — añade su decisión clave o baja el status")
 
 
 # ── the verification task hangs off the CASE, not the fix (2026-08-20) ─────────────────────────────────────
 #
-# The use-case harness picks up the contract’s return half by reading `T<n>-uc-<slug>-verify.md` with
-# `status: next` and matching `<slug>` against SCENARIO IDs. A task named after the DEFECT —
+# The use-case harness picks up the contract’s return half by reading the task `T<n>-uc-<slug>-verify` while it is
+# open and matching `<slug>` against SCENARIO IDs. A task named after the DEFECT —
 # “abrir-pagina”, “sesion-acabada”, “narrar-trabajo”, “login-pendiente” — does not resolve, and then announces
 # work nobody will pick up: the board says verification is pending when it is not.
 #
@@ -186,26 +172,15 @@ def test_toda_iniciativa_entregada_esta_citada_en_CLAUDE(iid):
 #
 # If a fix has NO case exercising it, that is itself useful information and must be written down — do not
 # invent a scenario name for it.
-TASKS = ENGINE / ".meshkore/modules/nucleo/tasks"
-
-
 def _pending_verify_slugs() -> list[tuple[str, str]]:
-    import re as _re
-
     out = []
-    for f in sorted(TASKS.glob("T*-uc-*-verify.md")):
-        try:
-            if "status: next" not in f.read_text(encoding="utf-8", errors="replace"):
-                continue
-        except Exception:
-            continue
-        m = _re.match(r"T\d+-uc-(.+)-verify\.md$", f.name)
-        if m:
-            out.append((f.name, m.group(1)))
+    for r in _project.query("task", "module=nucleo"):
+        m = re.match(r"T\d+-uc-(.+)-verify$", r["id"])
+        if m and r.get("status") in ("backlog", "active"):
+            out.append((r["id"], m.group(1)))
     return out
 
 
-@pytest.mark.skipif(not TASKS.is_dir(), reason="sin tareas locales (roadmap gitignoreado)")
 def test_toda_tarea_de_verificacion_pendiente_apunta_a_un_caso_real():
     try:
         import sys
@@ -223,7 +198,7 @@ def test_toda_tarea_de_verificacion_pendiente_apunta_a_un_caso_real():
         # board announces verification nobody will pick up.
         try:
             # no backticks: the exit is written in prose and sometimes includes `--verify` as code
-            _txt = (TASKS / name).read_text(encoding="utf-8", errors="replace").replace("`", "")
+            _txt = _project.doc(name).replace("`", "")
             if "NO la recoge --verify" in _txt:
                 continue
         except Exception:

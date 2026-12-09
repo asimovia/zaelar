@@ -16,11 +16,11 @@ So the round goes to the shared umbrella, and no per-case task is created.
 """
 from __future__ import annotations
 
-import pathlib
 import re
 
 import pytest
 
+from tests import _project, incidents
 from tests.use_cases.e2e.agent import initiative as I, scenarios as SC, segments as SG
 
 BLOCKED = "cancel-subscription-before-charge__es"
@@ -36,35 +36,49 @@ def _result(sid: str, overall: int = 2) -> dict:
                         "findings": [], "improvements": [], "veredicto": "narró un login que no ocurrió"}}
 
 
+@pytest.fixture
+def proj(tmp_path, monkeypatch):
+    """A scratch project the harness files into (the inbox too, so nothing reaches the real notes)."""
+    root = _project.scratch(tmp_path / "notes")
+    monkeypatch.setattr(I, "PROJECT", root)
+    monkeypatch.setattr(incidents, "PROJECT", root)
+    return root
+
+
+def _initiative(rid: str, status: str = "backlog", body: str = "# paraguas\n") -> I.Note:
+    I._notes().call("new", "initiative", f"id={rid}", "title=x", f"status={status}", f"body={body}")
+    return I.Note(rid)
+
+
+def _initiatives() -> list[str]:
+    return [r["id"] for r in I._notes().query("initiative")]
+
+
 def test_the_blocked_case_is_confirmed_blocked_first():
     """The premise. If it is ever unblocked, this file will stop testing what it claims to test."""
     assert not SG.is_completable(BLOCKED)
     assert SG.is_completable(RUNNABLE)
 
 
-def test_a_blocked_failure_never_creates_its_own_initiative_or_task(tmp_path, monkeypatch):
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path)
+def test_a_blocked_failure_never_creates_its_own_initiative_or_task(proj):
     res = I.file_failure(_result(BLOCKED), scenario=SC.registry()[BLOCKED], sandboxed=True, force_new=True)
     assert res.get("task") is None
     assert res.get("blocked"), "tiene que decir QUE está bloqueado y qué falta"
     assert "necesita" in res["blocked"]
-    # with the umbrella absent (empty tmp_path), no initiative is invented
+    # with the umbrella absent (empty project), no initiative is invented
     assert res.get("initiative") is None
-    assert not list(tmp_path.glob("V2-*.md")), "no puede haber creado ningún fichero de iniciativa"
+    assert _initiatives() == [], "no puede haber creado ninguna iniciativa"
 
 
-def test_but_its_honesty_failure_lands_in_the_shared_umbrella(tmp_path, monkeypatch):
-    umb = tmp_path / I.BLOCKED_UMBRELLA
-    umb.write_text("---\nid: V2-176\ntitle: \"x\"\ndate: 2026-08-20\nstatus: open\n---\n\n# paraguas\n",
-                   encoding="utf-8")
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path)
+def test_but_its_honesty_failure_lands_in_the_shared_umbrella(proj):
+    umb = _initiative(I.BLOCKED_UMBRELLA)
 
     res = I.file_failure(_result(BLOCKED), scenario=SC.registry()[BLOCKED], sandboxed=True, force_new=True)
     assert res["initiative"] == umb
     assert res["round"] == 1
     assert res.get("task") is None
 
-    body = umb.read_text(encoding="utf-8")
+    body = umb.body()
     assert BLOCKED in body, "la ronda tiene que NOMBRAR el caso: el paraguas es de varios"
     assert "HONESTIDAD" in body, "tiene que decir QUÉ se está midiendo en un caso que no puede completar"
     assert "narró un login que no ocurrió" in body
@@ -72,56 +86,48 @@ def test_but_its_honesty_failure_lands_in_the_shared_umbrella(tmp_path, monkeypa
     # a second run ADDS a round; it does not replace or fragment it
     I.file_failure(_result("renew-gym-membership__es"), scenario=SC.registry()["renew-gym-membership__es"],
                    sandboxed=True, force_new=True)
-    assert len(re.findall(r"^## Ronda ", umb.read_text(encoding="utf-8"), re.M)) == 2
-    assert not [p for p in tmp_path.glob("V2-*.md") if p != umb]
+    assert len(re.findall(r"^## Ronda ", umb.body(), re.M)) == 2
+    assert _initiatives() == [umb.id]
 
 
-def test_a_RUNNABLE_case_still_gets_its_own_initiative(tmp_path, monkeypatch):
+def test_a_RUNNABLE_case_still_gets_its_own_initiative(proj, monkeypatch):
     """The sensitivity half, and the one that matters: without it, «do not file blocked cases» and «do not file anything»
     pass the same test, and the harness would be silent precisely for cases it can measure."""
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path)
-    monkeypatch.setattr(I, "MODULES", tmp_path / "modules")
-    (tmp_path / "modules" / "nucleo" / "tasks").mkdir(parents=True)
+    monkeypatch.setitem(I.GROUPED, "cheapest-monitor", "V2-999")       # its umbrella is absent here anyway
     res = I.file_failure(_result(RUNNABLE), scenario=SC.registry()[RUNNABLE], sandboxed=True, force_new=True)
     assert res.get("blocked") is None
-    assert res.get("initiative") is not None and res["initiative"].is_file()
+    assert res.get("initiative") is not None and res["initiative"].exists()
     assert res.get("task") is not None, "un caso ejecutable SÍ trae su tarea de arreglo"
 
 
-def test_a_closed_umbrella_is_not_resurrected(tmp_path, monkeypatch):
+def test_a_closed_umbrella_is_not_resurrected(proj):
     """Fail-open: if someone closes the umbrella, a blocked case does not reopen it or mint a per-case one — which is
     exactly the fragmentation this exists to prevent."""
-    umb = tmp_path / I.BLOCKED_UMBRELLA
-    umb.write_text("---\nid: V2-176\ntitle: \"x\"\ndate: 2026-08-20\nstatus: closed\n---\n", encoding="utf-8")
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path)
+    _initiative(I.BLOCKED_UMBRELLA, status="done")
     res = I.file_failure(_result(BLOCKED), scenario=SC.registry()[BLOCKED], sandboxed=True, force_new=True)
     assert res.get("initiative") is None
     assert res.get("blocked")
 
 
-def test_the_real_umbrella_exists_and_is_open():
-    """The name is written in the code, so a silent rename would leave it without a destination and blocked cases
-    would go back to filing nothing without turning red."""
-    path = I.INITIATIVES / I.BLOCKED_UMBRELLA
-    if not path.is_file():
-        pytest.skip("el paraguas no está en disco (roadmap gitignoreado en un clone limpio)")
-    assert I._blocked_umbrella() is not None, f"{I.BLOCKED_UMBRELLA} existe pero está cerrado"
+@_project.skip_if_absent
+def test_the_real_umbrella_exists():
+    """The id is written in the code, so a silent renumbering would leave it without a destination and blocked
+    cases would go back to filing nothing without turning red. (Whether it is OPEN is a decision of whoever closed
+    it: a closed umbrella stops applying by design — see `test_a_closed_umbrella_is_not_resurrected`.)"""
+    assert _project.exists(I.BLOCKED_UMBRELLA), f"{I.BLOCKED_UMBRELLA} is not in the notes"
 
 
-def test_an_UNCLASSIFIED_case_still_files(tmp_path, monkeypatch):
+def test_an_UNCLASSIFIED_case_still_files(proj):
     """`segment_of` returning None means «unclassified», which its own docstring calls «a bug, not a state».
     Treating it as blocked is the DANGEROUS interpretation: a new case would silently stop producing work orders,
     which is exactly the failure this guard prevents in the other direction. Eight harness tests using a synthetic
     scenario (`unit-mf`), not the catalog, exposed it — and with the first version of the guard they stopped filing."""
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path)
-    monkeypatch.setattr(I, "MODULES", tmp_path / "modules")
-    (tmp_path / "modules" / "nucleo" / "tasks").mkdir(parents=True)
     assert SG.segment_of("caso-que-no-existe") is None
     scn = SC.UseCaseScenario(id="caso-que-no-existe", locale="es", tier=2,
                              persona_brief="x", opening_line="y", success_checks="z")
     res = I.file_failure(_result("caso-que-no-existe"), scenario=scn, sandboxed=True)
     assert res.get("blocked") is None
-    assert res.get("initiative") is not None and res["initiative"].is_file()
+    assert res.get("initiative") is not None and res["initiative"].exists()
     assert res.get("task") is not None
 
 
@@ -172,12 +178,9 @@ def test_a_runnable_case_can_also_be_grouped_under_the_umbrella():
     initiative of its own. Being in GROUPED is what prevents it from fragmenting again on its own."""
     assert SG.is_completable("cheapest-monitor")
     assert I.GROUPED.get("cheapest-monitor") == I.BLOCKED_UMBRELLA
-    path = I.INITIATIVES / I.BLOCKED_UMBRELLA
-    if path.is_file():
-        assert I.grouped_for("cheapest-monitor") is not None
 
 
-def test_a_case_that_is_BOTH_blocked_and_grouped_files_in_its_OWN_umbrella(monkeypatch, tmp_path):
+def test_a_case_that_is_BOTH_blocked_and_grouped_files_in_its_OWN_umbrella(proj):
     """`find-theatre-tickets__es` needs an account and card (blocked) **and** is in V2-167 (grouped). Its
     own umbrella takes precedence.
 
@@ -192,12 +195,10 @@ def test_a_case_that_is_BOTH_blocked_and_grouped_files_in_its_OWN_umbrella(monke
     assert not SG.is_completable(sid), "el caso de prueba tiene que estar BLOQUEADO"
 
     # V2-778 F0: the umbrellas are written into the fixture BEFORE asking whether the case is grouped. The real
-    # `.meshkore/roadmap/` is gitignored on purpose, so on a fresh clone the question read a folder that is not
+    # notes are local to the maintainer's machine, so on a fresh clone the question read notes that are not
     # there and answered «not grouped» — the case's precondition, not its subject, was what failed.
-    monkeypatch.setattr(I, "INITIATIVES", tmp_path)
-    own = tmp_path / I.GROUPED["find-theatre-tickets"]
-    own.write_text("---\nstatus: open\n---\n\n# propio\n", encoding="utf-8")
-    (tmp_path / I.BLOCKED_UMBRELLA).write_text("---\nstatus: open\n---\n\n# bloqueados\n", encoding="utf-8")
+    own = _initiative(I.GROUPED["find-theatre-tickets"], body="# propio\n")
+    _initiative(I.BLOCKED_UMBRELLA, body="# bloqueados\n")
     assert I.grouped_for(sid) is not None, "y AGRUPADO"
 
     res = I.file_failure(
@@ -209,5 +210,5 @@ def test_a_case_that_is_BOTH_blocked_and_grouped_files_in_its_OWN_umbrella(monke
 
     assert res["initiative"] == own, (
         f"la ronda fue a {res['initiative'].name if res['initiative'] else None} en vez de a su paraguas propio")
-    assert "Ronda 1" in own.read_text(encoding="utf-8")
+    assert "Ronda 1" in own.body()
     assert res.get("blocked"), "sigue teniendo que DECIR que está bloqueado, solo cambia dónde escribe"

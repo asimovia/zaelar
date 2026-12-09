@@ -316,7 +316,7 @@ oye sale de `desc` (`_human_confirm_question`); queda como documentación en los
   it. Every historical name is re-exported, so `invite.py`, `sweep.py` and the tests are untouched.
 - Manifest 0.2.0 → 0.3.0: nine actions for the section, `done`/`drop` re-described, `whenToUse` rewritten
   to 267 chars so it reaches the model whole.
-- Module doc: `.meshkore/docs/modules/zaelar-agenda-task-lists.md`. Nodes 4.200 · 4.201 · 8.10.
+- Module doc: note `docs/modules/zaelar-agenda-task-lists`. Nodes 4.200 · 4.201 · 8.10.
 
 ## Session 2026-09-21b: the number was DERIVED and still unsayable (V2-747)
 

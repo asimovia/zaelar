@@ -1,4 +1,4 @@
-# zaelar — personal voice assistant, cerebro propio «Colmena» (nucleo/). Docs: README.md (install) + .meshkore/docs/.
+# zaelar — personal voice assistant, cerebro propio «Colmena» (nucleo/). Docs: README.md (install); design notes live in the maintainer's local project notes (.meshkore/).
 PY=./.venv/bin/python
 
 .PHONY: help start restart status run run-nucleo run-lk lk-server agent-worker daemon stop down sim smoke test tier0 diagnose test-list test-all test-ui test-widgets install-livekit install-stt install-tts install-whatsapp install-telegram reset reset-dry reset-restart flash flash-repl flash-serve doctor
@@ -166,7 +166,7 @@ tier0:
 	&& $(PY) tests/watchdog.py --impacted HEAD --together
 
 # DIAGNOSE (V2-780) — the wide sweep, and every red or hang written as a task in the incidents inbox
-# (`.meshkore/modules/tester/tasks/`, initiative V2-780). Tests diagnose; a developer drains the inbox.
+# (tasks of module `tester` in the local project notes, initiative V2-780). Tests diagnose; a developer drains the inbox.
 diagnose:
 	$(PY) tests/watchdog.py --file-incidents
 

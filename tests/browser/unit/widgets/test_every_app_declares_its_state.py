@@ -62,8 +62,10 @@ def test_the_code_agent_and_the_docs_are_taught_state():
     for word in ('"order"', '"report"', '"facts"', '"static"', '"by": "host"', '"adopt"', "ctx.state(", "applied: true"):
         assert word in agents, f"the agent is not told {word}"
     assert '**Declare `"state"` in `manifest.json`**' in agents and '"static"' in agents and '"by": "host"' in agents
-    flow = (ENGINE / ".meshkore/docs/ops/zaelar-new-widget-or-connector-workflow.md").read_text(encoding="utf-8")
-    assert '`"state"` declared (V2-884' in flow
+    from tests import _project
+    if _project.available():
+        flow = _project.doc("docs/ops/zaelar-new-widget-or-connector-workflow")
+        assert '`"state"` declared (V2-884' in flow
 
 
 def test_an_undeclared_app_on_disk_is_named_loud_once(tmp_path, monkeypatch):

@@ -1,106 +1,69 @@
-"""A team profile's `refs:` are the context that agent starts with — and they had decayed.
+"""A team member's `context` is what that agent reads before working — and it had decayed.
 
-Same shape as `test_context_points_at_real_docs.py`, one folder over. `.meshkore/team/*.md` carry a `refs:`
-list in their front-matter: the documents that member reads before working. Nothing loads them at runtime in
-this repo, so a renamed doc breaks nothing — the next session just opens a missing file and works without the
-context the pointer existed to give.
+Same shape as `test_context_points_at_real_docs.py`, one table over. Each member of the project notes carries a
+`context` list: the notes that member starts with. Nothing loads them at runtime in this repo, so a renamed note
+breaks nothing — the next session just starts without the context the pointer existed to give.
 
-Measured on the first run (2026-08-29): **12 dead paths across 8 of the 9 profiles**. They were written
-against a `.meshkore/context/` and a `.meshkore/workflows/` layout that no longer exists, and had been dead
-long enough that nobody could say when. Every profile except `ui-reviewer` was handing its agent at least one
-path into thin air.
+Measured on the first run (2026-08-29): **12 dead pointers across 8 of the 9 profiles**, written against a layout
+that no longer existed.
 
-**Skips when the folder is absent**, and that is not laziness: `.meshkore/team/` is gitignored by the «neither
-our past nor our future is published» rule, so on a fresh clone it legitimately does not exist — the same
-exclusion the sibling guard already makes for `roadmap/` and `modules/*/tasks/`.
+**Skips on a clone without the notes** (`tests/_project.py`): the team lives in the local project database, which
+never travels in this repository.
 """
-import re
-from pathlib import Path
-
 import pytest
 
-ENGINE = Path(__file__).resolve().parents[3]
-TEAM = ENGINE / ".meshkore" / "team"
+from tests import _project
 
-_REF = re.compile(r"^\s*-\s+(\S+)\s*$", re.M)
+pytestmark = _project.skip_if_absent
 
-
-def _perfiles() -> list[Path]:
-    return sorted(TEAM.glob("*.md")) if TEAM.is_dir() else []
+ENGINE = _project.ENGINE
 
 
-def _refs(p: Path) -> list[str]:
-    s = p.read_text(encoding="utf-8")
-    m = re.match(r"^---\n(.*?)\n---", s, re.S)
-    if not m:
-        return []
-    # Only the list following `refs:` — the front matter contains other lists and other dashes.
-    bloque = m.group(1).split("refs:", 1)
-    if len(bloque) < 2:
-        return []
-    salida = []
-    for ln in bloque[1].splitlines():
-        r = _REF.match(ln)
-        if r:
-            salida.append(r.group(1))
-        elif ln.strip() and not ln.startswith(" "):
-            break                      # se acabó la lista: empieza otra clave del front-matter
-    return salida
+def _members() -> list[dict]:
+    return _project.query("member") if _project.available() else []
 
 
-@pytest.mark.skipif(not TEAM.is_dir(), reason=".meshkore/team/ no viaja en el repo (gitignorado)")
-@pytest.mark.parametrize("perfil", [p.name for p in _perfiles()])
-def test_cada_ref_de_un_perfil_existe(perfil):
-    p = TEAM / perfil
-    muertas = [r for r in _refs(p) if not (ENGINE / r).exists()]
-    assert not muertas, (
-        f"«{perfil}» arranca a su agente con {muertas}, que no existe. Un puntero que no lleva a ninguna parte "
-        f"es peor que no tenerlo: nadie falla, el agente simplemente trabaja sin ese contexto.")
+@pytest.mark.parametrize("member", [m["id"] for m in _members()])
+def test_every_context_pointer_of_a_member_exists(member):
+    rec = _project.record(member)
+    refs = list(rec.get("context") or []) + list((rec.get("extra") or {}).get("refs") or [])
+    dead = [r for r in refs if not _project.exists(r) and not (ENGINE / r).exists()]
+    assert not dead, (
+        f"«{member}» starts its agent with {dead}, which does not exist. A pointer to nowhere is worse than none: "
+        f"nothing fails, the agent simply works without that context.")
 
 
-@pytest.mark.skipif(not TEAM.is_dir(), reason=".meshkore/team/ no viaja en el repo (gitignorado)")
-def test_hay_perfiles_que_comprobar():
-    """Sensitivity: if the glob stopped finding them, the test above would pass empty and silently — the THREE
-    ways for a test not to run, again."""
-    assert len(_perfiles()) >= 5
+def test_there_are_members_to_check():
+    """Sensitivity: if the query stopped finding them, the test above would pass empty and silently."""
+    assert len(_members()) >= 5
 
 
-@pytest.mark.skipif(not TEAM.is_dir(), reason=".meshkore/team/ no viaja en el repo (gitignorado)")
-def test_el_de_casos_de_uso_existe_y_lleva_lo_que_hace_falta_para_arrancar():
-    """The profile that allows the measurement to resume from an empty context. The pieces WITHOUT which
-    that session cannot start are checked: the map, harness, stages, and marker."""
-    p = TEAM / "use-case-tester.md"
-    assert p.exists(), "sin este perfil, retomar la medición exige reconstruir el contexto a mano"
-    cuerpo = p.read_text(encoding="utf-8")
-    for pieza in ("tests/run_testmap.py", "tests.use_cases.lab", "tests.use_cases.e2e.agent.run",
+def test_the_use_case_tester_carries_what_it_needs_to_start():
+    """The profile that lets the measurement resume from an empty context: the map, harness, stages and marker."""
+    body = _project.doc("use-case-tester")
+    for piece in ("tests/run_testmap.py", "tests.use_cases.lab", "tests.use_cases.e2e.agent.run",
                   "tests/use_cases/STATUS.md", "43921", "43922"):
-        assert pieza in cuerpo, f"el perfil no dice «{pieza}», que hace falta para arrancar"
+        assert piece in body, f"the profile does not say «{piece}», which it needs to start"
 
 
-@pytest.mark.skipif(not TEAM.is_dir(), reason=".meshkore/team/ no viaja en el repo (gitignorado)")
-@pytest.mark.parametrize("perfil", ["use-case-tester.md", "dev-main.md", "dev-memory.md", "dev-mobile.md"])
-def test_los_dos_que_se_hablan_saben_POR_DONDE(perfil):
-    """The tester measures and the developer fixes; they coordinate through a private cluster. If a profile does not say where
-    its credentials are, that session falls back to copy-paste by the operator — exactly what the cluster
-    exists to eliminate. The POINTER is checked, never a value."""
-    cuerpo = (TEAM / perfil).read_text(encoding="utf-8")
-    assert "cluster-use-cases.env" in cuerpo, f"«{perfil}» no dice dónde están las credenciales del cluster"
+@pytest.mark.parametrize("member", ["use-case-tester", "dev-main", "dev-memory", "dev-mobile"])
+def test_the_two_that_talk_know_THROUGH_WHERE(member):
+    """The tester measures and the developer fixes; they coordinate through a private cluster. A profile that does
+    not say where its credentials are falls back to copy-paste by the operator. The POINTER is checked, never a
+    value."""
+    body = _project.doc(member)
+    assert "cluster-use-cases.env" in body, f"«{member}» does not say where the cluster credentials are"
     for var in ("MESHKORE_UC_CLUSTER_ID", "MESHKORE_UC_TOKEN"):
-        assert var in cuerpo, f"«{perfil}» no nombra {var}"
+        assert var in body, f"«{member}» does not name {var}"
     assert (ENGINE / ".meshkore/credentials/cluster-use-cases.env").exists(), (
-        "el fichero de credenciales que los perfiles citan no está en el store")
+        "the credential file the profiles cite is not in the store")
 
 
-@pytest.mark.skipif(not TEAM.is_dir(), reason=".meshkore/team/ no viaja en el repo (gitignorado)")
-def test_el_perfil_de_MEMORIA_dice_por_donde_se_empieza():
-    """The profile that allows memory to resume from an empty context. The pieces WITHOUT which
-    that session cannot start are checked: the module design, its territory, the operator's REAL database (which is only
-    touched in a copy), the sandboxes with the turn's EVIDENCE —the only thing distinguishing «it did not reach it» from «it did not
-    obey»— and the inherited backend trap, which makes cases that measure nothing pass green."""
-    p = TEAM / "dev-memory.md"
-    assert p.exists(), "sin este perfil, retomar la memoria exige reconstruir el contexto a mano"
-    cuerpo = p.read_text(encoding="utf-8")
-    for pieza in ("zaelar-memory.md", "memory/_data/zaelar.db", "sandbox.db", "events",
+def test_the_MEMORY_profile_says_where_to_start():
+    """The profile that lets memory work resume from an empty context: the module design, the operator's REAL
+    database (only touched in a copy), the sandboxes with the turn's EVIDENCE, and the inherited backend trap."""
+    body = _project.doc("dev-memory")
+    for piece in ("zaelar-memory", "memory/_data/zaelar.db", "sandbox.db", "events",
                   "ZAELAR_EMBED_BACKEND", "tests/run_testmap.py", "test_memory_owes_nucleo_nothing.py",
                   "mem_processor.py", "python -m tests run memory"):
-        assert pieza in cuerpo, f"el perfil no dice «{pieza}», que hace falta para arrancar"
+        assert piece in body, f"the profile does not say «{piece}», which it needs to start"

@@ -15,18 +15,22 @@ ENGINE = Path(__file__).resolve().parents[3]
 if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
 
+from tests import _project  # noqa: E402
 from tests import incidents  # noqa: E402
 from tests import watchdog as W  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def inbox(tmp_path, monkeypatch):
-    modules = tmp_path / "modules"
-    monkeypatch.setattr(incidents, "MODULES", modules)
-    monkeypatch.setattr(incidents, "TASKS", modules / "tester" / "tasks")
-    (modules / "nucleo" / "tasks").mkdir(parents=True)
-    (modules / "nucleo" / "tasks" / "T600-someone-elses.md").write_text("---\nid: T600\n---\n")
-    return modules / "tester" / "tasks"
+    """A scratch project holding one task of another module, so numbering has to be global."""
+    root = _project.scratch(tmp_path)
+    monkeypatch.setattr(incidents, "PROJECT", root)
+    incidents._call("new", "task", "id=T600", "title=someone else's", "module=nucleo")
+    return root
+
+
+def _tester_tasks() -> list[dict]:
+    return incidents._call("query", "task", "module=tester")["results"]
 
 
 def _file(key="test:tests/x/test_a.py::test_b", symptom="AssertionError: 2 != 3"):
@@ -36,28 +40,28 @@ def _file(key="test:tests/x/test_a.py::test_b", symptom="AssertionError: 2 != 3"
 
 def test_the_first_red_opens_one_task_in_the_inbox_initiative(inbox):
     res = _file()
-    assert res["created"] and res["task"].parent == inbox
-    text = res["task"].read_text()
-    assert res["task"].name.startswith("T601-"), "numbering is GLOBAL across modules"
-    for must in ("initiative: V2-780", "status: next", "key: test:tests/x/test_a.py::test_b",
-                 "## Symptom", "## Reproduce", "## Evidence", "## Diagnosis", "## Kind", "## Done when"):
-        assert must in text, must
+    assert res["created"] and res["task"] == "T601", "numbering is GLOBAL across modules"
+    row = incidents._call("show", "T601")
+    assert (row["module"], row["initiative"], row["status"]) == ("tester", "V2-780", "backlog")
+    assert row["extra"]["key"] == "test:tests/x/test_a.py::test_b"
+    for must in ("## Symptom", "## Reproduce", "## Evidence", "## Diagnosis", "## Kind", "## Done when"):
+        assert must in row["body"], must
 
 
 def test_the_same_red_again_is_an_occurrence_not_a_duplicate(inbox):
     first = _file()["task"]
     again = _file(symptom="AssertionError: 2 != 4")
     assert not again["created"] and again["task"] == first
-    assert len(list(inbox.glob("T*.md"))) == 1
-    assert "## Occurrences" in first.read_text() and "2 != 4" in first.read_text()
+    assert len(_tester_tasks()) == 1
+    assert "## Occurrences" in incidents.body(first) and "2 != 4" in incidents.body(first)
 
 
 def test_a_red_after_the_fix_is_a_NEW_regression_task(inbox):
     first = _file()["task"]
-    first.write_text(first.read_text().replace("status: next", "status: done"))
+    incidents._call("set", first, "status=done")
     second = _file()
     assert second["created"] and second["task"] != first
-    assert "Regression" in second["task"].read_text() and first.name in second["task"].read_text()
+    assert "Regression" in incidents.body(second["task"]) and first in incidents.body(second["task"])
 
 
 def test_the_sweep_files_reds_and_hangs_and_never_touches_anything_else(inbox, tmp_path):
@@ -69,8 +73,14 @@ def test_the_sweep_files_reds_and_hangs_and_never_touches_anything_else(inbox, t
     ]
     filed = W.file_incidents(results, tmp_path / "report.json")
     assert [f["node"] for f in filed] == ["tests/x/test_a.py::test_b", "tests/y/test_c.py::test_d"]
-    names = sorted(p.name for p in inbox.glob("T*.md"))
-    assert len(names) == 2 and any("hangs" in n for n in names)
+    titles = sorted(t["title"] for t in _tester_tasks())
+    assert len(titles) == 2 and any(t.startswith("Hangs") for t in titles)
+
+
+def test_without_the_notes_filing_is_a_no_op(tmp_path, monkeypatch):
+    """A public clone has no project notes: the sweep must still run, and say it filed nothing."""
+    monkeypatch.setattr(incidents, "PROJECT", tmp_path)
+    assert "skipped" in _file() and incidents.find("anything") == []
 
 
 def test_the_chunk_names_each_red_test_and_why():

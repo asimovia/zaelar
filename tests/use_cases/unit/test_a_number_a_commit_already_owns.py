@@ -11,7 +11,17 @@ prevents through the other route.
 """
 import re
 
+import pytest
+
+from tests import _project
 from tests.use_cases.e2e.agent import initiative as I
+
+
+@pytest.fixture
+def proj(tmp_path, monkeypatch):
+    root = _project.scratch(tmp_path)
+    monkeypatch.setattr(I, "PROJECT", root)
+    return root
 
 
 def test_lee_los_numeros_del_LOG_no_solo_los_del_disco():
@@ -32,17 +42,16 @@ def test_los_numeros_MEDIDOS_estan_reclamados(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: _R())
     n = I._numbers_claimed_by_commits()
     assert 314 in n and 315 in n
-    assert not list(I.INITIATIVES.rglob("V2-314-*.md")), "the case is a number with NO file"
 
 
-def test_el_siguiente_numero_los_RESPETA():
+def test_el_siguiente_numero_los_RESPETA(proj):
     """Half the wiring: the read can be correct and fail to reach the code that assigns numbers (V2-199)."""
     n = I._next_initiative_number()
     assert n not in I._numbers_claimed_by_commits()
-    assert not list(I.INITIATIVES.rglob(f"V2-{n:03d}-*.md"))
+    assert I._notes().show(f"V2-{n:03d}") is None
 
 
-def test_falla_ABIERTO_sin_git(monkeypatch):
+def test_falla_ABIERTO_sin_git(proj, monkeypatch):
     """Without git, archiving does not stop: losing a claim costs a collision that can be renumbered by hand;
     refusing to archive costs a measured defect that is not recorded anywhere."""
     def _boom(*a, **k):

@@ -30,6 +30,6 @@ six==1.17.0; sys_platform == "win32"
 
 # Not here, on purpose:
 #   a global hotkey library — the optional «bring Zaelar to front» shortcut is deferred (see
-#   `.meshkore/docs/ops/zaelar-daemon-build.md` §«The tray»): every cross-platform option adds more than one
+#   note `docs/ops/zaelar-daemon-build` §«The tray»): every cross-platform option adds more than one
 #   dependency, and on macOS it needs one more system permission prompt.
 #   a WebSocket client for the relay — owned by the relay's own change.

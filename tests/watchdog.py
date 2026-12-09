@@ -384,7 +384,7 @@ def file_incidents(results: list[dict], report: Path) -> list[dict]:
                 done_when=f"`{node}` green alone and in `tests/watchdog.py`.")
             filed.append({"node": node, **res})
             if res.get("task"):
-                print(f"  ✎ incident {'NEW' if res.get('created') else 'again'}: {label_of(res['task'])}")
+                print(f"  ✎ incident {'NEW' if res.get('created') else 'again'}: task {res['task']}")
     return filed
 
 

@@ -10,7 +10,7 @@ Tres piezas:
   - `WorkerSpec`   — parámetros de una sesión (modelo POR INVOCACIÓN, tools, token de bridges, límites de cadena…).
   - `WorkerBackend`— la interfaz de sesión interactiva: start / send (↓ inyectar) / events (↑) / stop (kill cortés).
 
-Diseño canónico: `.meshkore/roadmap/initiatives/V2-038-brain-workers-interactivos.md`.
+Diseño canónico: note `V2-038`.
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 
 Implements the agnostic `connectors.music.base.MusicProvider` contract. The music registry loads it lazily through
 the `provider` symbol (a singleton instance). See `connectors/music/` (seam) and
-`.meshkore/roadmap/initiatives/V2-041-conectores-musica.md`.
+note `V2-041`.
 """
 from __future__ import annotations
 

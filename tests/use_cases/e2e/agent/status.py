@@ -457,8 +457,8 @@ def _render(led: dict) -> None:
                   "Includes 🔒 capped cases whose REACHABLE half fell short: the cap keeps them out of the "
                   "score, not out of the work.", "",
                   "One initiative per use case — that initiative IS the workspace for it, and it carries the "
-                  "transcript, the mechanism report and the reproduce command. Both folders are gitignored "
-                  "(«ni nuestro pasado ni nuestro futuro se publican»), so these paths are local-only.", "",
+                  "transcript, the mechanism report and the reproduce command. Both live in the local project "
+                  "notes (`meshkore.py show <id>`), never in this repository.", "",
                   "| scenario | initiative (the workspace) | fix task |", "|---|---|---|"]
         for sid in sorted(work):
             w = work[sid]
@@ -522,12 +522,12 @@ def summary_line() -> str:
 def attach_workspaces(mapping: dict) -> None:
     """Record WHERE the work on each failing case happens, so the board is the entry point to it.
 
-    The initiative is the workspace for a use case, but it lives among 100+ others in a gitignored folder —
-    a fixing agent handed only "quick-fact-opening-hours is failing" has to know the naming convention to find
-    anything. This closes that gap: the board names the file. Only PATHS are stored, never content — the paths
-    are already-public case ids, while the initiative itself holds the transcript and stays local.
+    The initiative is the workspace for a use case, but it lives among 100+ others in the local project notes —
+    a fixing agent handed only "quick-fact-opening-hours is failing" has to find it. This closes that gap: the
+    board names the record. Only IDS are stored, never content — the initiative itself holds the transcript and
+    stays local.
 
-    Called AFTER filing (the paths do not exist before it), so it updates and re-renders rather than being
+    Called AFTER filing (the ids do not exist before it), so it updates and re-renders rather than being
     folded into `record()`.
     """
     if not mapping:

@@ -311,7 +311,7 @@ def test_every_row_carries_a_face(_page):
 # ── THE HOUSE HEADER STANDARD (his second report, the same day) ─────────────────────────────────────────
 # «Esto es un sistema operativo, con lo cual esas barras ya tienen un formato estándar y nos llevan al
 # sistema de conectores.» The contract lives in
-# `.meshkore/docs/conventions/zaelar-widget-header-standard.md`; these cases are what holds it.
+# note `docs/conventions/zaelar-widget-header-standard`; these cases are what holds it.
 
 def test_the_widget_adds_ONE_bar_and_it_does_not_repeat_the_window(_page):
     """V2-715 — his correction to the V2-699 shape he had asked for himself: «la barra del sistema parece

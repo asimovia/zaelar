@@ -1,6 +1,6 @@
 """The architecture map is the code's portrait, and it may not drift (operator, 2026-11-07).
 
-`.meshkore/docs/architecture/zaelar-architecture-map.json` is the ONE representation of the agent's pieces that the
+`observability/architecture-map.json` is the ONE representation of the agent's pieces that the
 others are aligned to (the web's Technology pages, the session player, the pieces events declare). The code is its
 source; this test is what keeps it true:
 
@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-MAP = json.loads((ROOT / ".meshkore/docs/architecture/zaelar-architecture-map.json").read_text(encoding="utf-8"))
+MAP = json.loads((ROOT / "observability/architecture-map.json").read_text(encoding="utf-8"))
 BOXES = MAP["pieces"] + MAP["external"]
 
 

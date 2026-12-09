@@ -37,29 +37,16 @@ config/daemon/
 # the install's last good genome generation (per machine) and the session scratch folder
 config/genome/
 /TMP/
-# `engine/.meshkore/` es una CARPETA REAL (2026-07-28, revierte la decisión 2026-07-24 de excluirla entera).
-# engine es el repo PÚBLICO OSS y DEBE llevar su contexto MeshKore Standard — arquitectura, convenciones,
-# módulos, seguridad, roadmap del MOTOR, roles de agente (team/), public/cluster.yaml y STANDARD_VERSION —
-# para que quien clone diga «carga el estándar MeshKore» y tenga todo el contexto/tareas. La gestión de
-# NEGOCIO/proyecto (cloud/GTM, launch-readiness…) NO vive aquí: vive en `../.meshkore/` (raíz del workspace,
-# fuera de este repo). Lo único que se ignora = estado runtime PRIVADO del self-hoster, nunca al repo:
-.meshkore/credentials/
-.meshkore/logs/
-.meshkore/timeline/
-.meshkore/snapshots/
-.meshkore/agents/
-.meshkore/.runtime/
-.meshkore/**/*.env
+# `.meshkore/` holds the maintainer's project notes: a MeshKore project database (docs, initiatives, tasks, team)
+# with its own private history, plus the runtime state under it. It is local to the machine and never travels in
+# this repository; tests that read the notes go through tests/_project.py and skip when it is absent.
+/.meshkore
 
 # voice-lab-2 is its OWN git repo (reference engine for the LiveKit migration) — not tracked here
 voice-lab-2/
 # local backup of prior voice-lab experiments
 .bkp/
 
-# MeshKore module diario ("diario de actuaciones") is DOCUMENTATION, not runtime logs — must be tracked
-# despite the broad `logs/` rule above (which still ignores root logs/, voice/logs/, .meshkore/logs/, …).
-!.meshkore/modules/**/logs/
-!.meshkore/modules/**/logs/**
 
 # widget generator in-flight job journal (runtime, ephemeral)
 widgets/_data/_jobs.json
@@ -144,12 +131,6 @@ i18n/generated/
 # tests/TESTMAP.md y el catálogo de escenarios).
 tests/voice/e2e/agent/reports/
 tester/reports/
-# Bitácoras y tareas por módulo (el pasado) y roadmap/iniciativas (el futuro).
-.meshkore/modules/*/logs/
-.meshkore/modules/*/tasks/
-.meshkore/roadmap/
-# Roles internos de los agentes del equipo.
-.meshkore/team/
 
 # render-check screenshots (V2-520 and friends) — evidence of a run, never repo content
 tests/browser/e2e/*/_out/
@@ -177,17 +158,17 @@ library/images/
 # `bba7aac8` collapsed five byte-identical 400 KB files — `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
 # `.clinerules`, `.cursor/rules/meshkore.mdc` — into two, because four of them were already a batch behind
 # and each one was ready to hand old rules to whoever read it. It edited the RENDERS and not the SOURCE,
-# so the MeshKore daemon, which renders all five from `.meshkore/public/AGENT_INSTRUCTIONS.md`, put them
+# so the MeshKore daemon, which rendered all five from the project's agent instructions, put them
 # straight back on 2026-09-16 at 400 KB each — the split undone by a process, in one pass, silently.
 #
-# Fixed at the source instead (2026-09-17): the operator content in `AGENT_INSTRUCTIONS.md` IS the split
+# Fixed at the source instead (2026-09-17): the operator content in the project's instructions IS the split
 # one now, so every render the daemon writes is small and current, and none of them can fall behind —
 # that was the whole point of collapsing them. `CLAUDE.md` and `AGENTS.md` stay tracked because a clone
 # has to carry the rules for both audiences; the other three are ignored, because the daemon will keep
 # writing them and the repo does not need five copies of one file to say one thing.
 #
-# ⚠️ All of these are RENDERS. If you find yourself editing one, edit `.meshkore/public/AGENT_INSTRUCTIONS.md`
-# — anything else is undone by the next daemon pass, which is exactly what happened here.
+# ⚠️ All of these are RENDERS (`meshkore.py render`, from the project's `operator_block`). Editing one by hand
+# is undone by the next render, which is exactly what happened here.
 GEMINI.md
 .clinerules
 .cursor/
@@ -204,14 +185,7 @@ tests/use_cases/e2e/agent/private/
 # These are written by people and by generators on the operator's machine and read by humans and a few
 # tests, but they are a DIARY, not the product: they named people, accounts and private runs. They stay on
 # disk and keep being written; they just never enter the public repo again. The public, tracked canon of
-# what the engine must do is `.meshkore/docs/criteria.md`; tests that read these skip when they are absent.
-.meshkore/log/
-.meshkore/docs/decisions.md
-.meshkore/docs/decisions-archive.md
-.meshkore/docs/architecture/zaelar-audit.md
-.meshkore/docs/architecture/zaelar-audit-20*.md
-.meshkore/docs/architecture/harbee-audit-*.md
-.meshkore/docs/ops/comment-language-migration.md
+# what the engine must do is the criteria in the project notes; tests that read these skip when they are absent.
 tests/memory/e2e/bot/runs/
 tests/memory/e2e/bot/resultados/
 tests/use_cases/status.json

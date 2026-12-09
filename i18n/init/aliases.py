@@ -4,7 +4,7 @@ i18n.init.aliases — per-language voice-command alias packs for the native syst
 The fast, hardcoded es/en aliases in `widgets/system_surfaces.py` (and their frontend mirror,
 `system-surfaces.js`) are ~50 ms local accelerators for the name resolver (`widgets/runtime.py::identify`) —
 not a requirement. An uncovered language simply falls through to the LLM router (a touch slower, still
-correct). `.meshkore/docs/architecture/zaelar-i18n.md` already names this as a deferred extension point:
+correct). note `docs/architecture/zaelar-i18n` already names this as a deferred extension point:
 generate a per-language pack of alias words for the same closed set of surfaces, wired ADDITIVELY so the
 resolver's matching logic itself never changes — only the candidate list it matches against grows.
 

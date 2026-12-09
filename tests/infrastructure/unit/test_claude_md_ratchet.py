@@ -6,8 +6,8 @@
 #
 # He is right, and the size was the symptom of the category error. Three invariants now:
 #   · CLAUDE.md stays SMALL — it is loaded whole by every agent on every session, so a decision entry there is
-#     a tax on every turn of every session forever. The diary goes to `.meshkore/docs/decisions.md`;
-#   · the DIARY has its own ceiling, paid by ARCHIVING byte-for-byte into `decisions-archive.md` and leaving a
+#     a tax on every turn of every session forever. The diary goes to the `docs/decisions` note;
+#   · the DIARY has its own ceiling, paid by ARCHIVING byte-for-byte into `docs/decisions-archive` and leaving a
 #     one-line citation — never by deleting (that history is the only record of what was already tried);
 #   · every initiative cited in the archive stays cited in the live log — `test_roadmap_closure` requires a
 #     delivered initiative to be written down somewhere findable, and an archive pass that drops an index line
@@ -19,10 +19,13 @@ from pathlib import Path
 
 import pytest
 
+from tests import _project
+
 ENGINE = Path(__file__).resolve().parents[3]
 CLAUDE = ENGINE / "CLAUDE.md"
-DECISIONS = ENGINE / ".meshkore" / "docs" / "decisions.md"
-ARCHIVE = ENGINE / ".meshkore" / "docs" / "decisions-archive.md"
+# The diary and its archive are notes in the local project database (tests/_project.py), never repo files.
+DECISIONS = "docs/decisions"
+ARCHIVE = "docs/decisions-archive"
 
 # CLAUDE.md was 394_000 bytes on 2026-09-15 and came out at ~55_000 once the diary and the dense module
 # inventory moved to their own docs. The headroom is for rules, not for entries.
@@ -30,13 +33,10 @@ CLAUDE_CEILING_BYTES = 80_000
 # The live diary: compacted to 211KB on 2026-09-06, ~21KB/day ⇒ an archive pass every week or two.
 DECISIONS_CEILING_BYTES = 400_000
 
-# Since 2026-10-10 the diary and its archive are LOCAL-ONLY (gitignored): they named people and private runs,
-# so they left the public repo. They still live and grow on the operator's machine, where these guards keep
-# biting; on a fresh clone or in CI they are absent by design, and absence there is not a regression.
-diary_is_local = pytest.mark.skipif(
-    not (DECISIONS.is_file() and ARCHIVE.is_file()),
-    reason="decisions.md / decisions-archive.md are local-only (gitignored since 2026-10-10); absent on a clone",
-)
+# Since 2026-10-10 the diary and its archive are LOCAL-ONLY: they named people and private runs, so they left the
+# public repo. They still live and grow on the operator's machine, where these guards keep biting; on a fresh clone
+# or in CI they are absent by design, and absence there is not a regression.
+diary_is_local = _project.skip_if_absent
 
 
 def test_claude_md_stays_a_rules_file():
@@ -44,7 +44,7 @@ def test_claude_md_stays_a_rules_file():
     assert size <= CLAUDE_CEILING_BYTES, (
         f"CLAUDE.md is {size} bytes (> {CLAUDE_CEILING_BYTES}). It is loaded WHOLE by every agent on every "
         "session: what belongs here is rules and pointers. A decision entry goes to "
-        ".meshkore/docs/decisions.md; a dense inventory goes to its doc under .meshkore/docs/. Never raise "
+        "the docs/decisions note; a dense inventory goes to its own doc in the project notes. Never raise "
         "this ceiling."
     )
 
@@ -53,40 +53,40 @@ def test_the_diary_is_not_in_the_rules_file():
     """The category error, made red. A `V2-xxx` may be CITED here (a rule can name where it came from); what
     may not live here is the log itself."""
     body = CLAUDE.read_text(encoding="utf-8")
-    assert "decisions.md" in body, "CLAUDE.md no longer points readers at the diary"
+    assert "docs/decisions" in body, "CLAUDE.md no longer points readers at the diary"
     refs = len(re.findall(r"\bV2-\d{3}\b", body))
     assert refs <= 40, (
         f"CLAUDE.md cites {refs} initiatives — the decision log is creeping back in. An entry belongs in "
-        ".meshkore/docs/decisions.md; here, a rule may name at most the initiative it came from."
+        "the docs/decisions note; here, a rule may name at most the initiative it came from."
     )
 
 
 @diary_is_local
 def test_the_diary_fits_under_its_own_ceiling():
-    size = DECISIONS.stat().st_size
+    size = len(_project.doc(DECISIONS).encode("utf-8"))
     assert size <= DECISIONS_CEILING_BYTES, (
-        f".meshkore/docs/decisions.md is {size} bytes (> {DECISIONS_CEILING_BYTES}). Pay it with an archive "
-        "pass — move the oldest full entries to decisions-archive.md and leave their one-line index entry, as "
+        f"docs/decisions is {size} bytes (> {DECISIONS_CEILING_BYTES}). Pay it with an archive "
+        "pass — move the oldest full entries to docs/decisions-archive and leave their one-line index entry, as "
         "the note at the top of that file describes. Never raise this ceiling and never delete an entry."
     )
 
 
 @diary_is_local
 def test_the_archive_and_the_policy_note_exist():
-    assert ARCHIVE.is_file(), "the decisions archive vanished — the index points at nothing"
-    assert DECISIONS.is_file(), "the decision log vanished — CLAUDE.md points at nothing"
-    body = DECISIONS.read_text(encoding="utf-8")
-    assert "decisions-archive.md" in body, "the live log no longer points readers at the archive"
+    assert _project.exists(ARCHIVE), "the decisions archive vanished — the index points at nothing"
+    assert _project.exists(DECISIONS), "the decision log vanished — CLAUDE.md points at nothing"
+    body = _project.doc(DECISIONS)
+    assert "decisions-archive" in body, "the live log no longer points readers at the archive"
     assert "### Archived decisions — index" in body, "the citation index section was removed"
-    assert "## Moved on " in ARCHIVE.read_text(encoding="utf-8"), "archive passes must keep their dated markers"
+    assert "## Moved on " in _project.doc(ARCHIVE), "archive passes must keep their dated markers"
 
 
 @diary_is_local
 def test_no_citation_is_lost_to_the_archive():
     """Everything cited in the archive is still cited in the live log (its index line carries the refs)."""
     ref = re.compile(r"\b(?:V2|INI)-\d{3}\b")
-    live = set(ref.findall(DECISIONS.read_text(encoding="utf-8")))
-    archived = set(ref.findall(ARCHIVE.read_text(encoding="utf-8")))
+    live = set(ref.findall(_project.doc(DECISIONS)))
+    archived = set(ref.findall(_project.doc(ARCHIVE)))
     lost = sorted(archived - live)
     assert not lost, (
         f"archived entries cite {lost} but the live log no longer does — an archive pass dropped index "
@@ -103,9 +103,9 @@ ARCHIVE_FLOOR_LINES = 10_456
 
 @diary_is_local
 def test_the_archive_only_grows():
-    n = ARCHIVE.read_text(encoding="utf-8").count("\n")
+    n = _project.doc(ARCHIVE).count("\n")
     assert n >= ARCHIVE_FLOOR_LINES, (
-        f"decisions-archive.md has {n} lines (< {ARCHIVE_FLOOR_LINES}). The archive is append-only: an archive pass "
+        f"docs/decisions-archive has {n} lines (< {ARCHIVE_FLOOR_LINES}). The archive is append-only: an archive pass "
         "adds a dated «## Moved on …» section and never rewrites what is below it. If it shrank, restore it from git "
-        "(`git log -- .meshkore/docs/decisions-archive.md`) before anything else. Never lower this floor."
+        "(`meshkore.py history docs/decisions-archive`) before anything else. Never lower this floor."
     )

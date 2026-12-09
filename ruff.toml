@@ -20,6 +20,6 @@ ignore = ["F401"]
 # Tests monkeypatch and re-import aggressively; F811 (redefinition) is a normal pattern there.
 # tests: a dead variable is usually a call kept for its side effect — not the audited production class.
 "tests/**" = ["F811", "F841"]
-# tests/use_cases is arnes-use-cases' territory (see engine/.meshkore/team/): its files are not touched from
+# tests/use_cases is arnes-use-cases' territory (see the team in the local project notes): its files are not touched from
 # here, not even for a byte-level autofix — the lint gate simply does not look inside.
 "tests/use_cases/**" = ["F"]

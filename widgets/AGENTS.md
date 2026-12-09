@@ -1,7 +1,7 @@
 # Widget house style — READ THIS before creating or editing any widget
 
 The one-page map of the pieces (manifest fields, voice, storage, i18n, layout, who creates and changes a widget and
-how) is `.meshkore/docs/modules/zaelar-widget-spec.md`; the rules themselves are here.
+how) is note `docs/modules/zaelar-widget-spec`; the rules themselves are here.
 
 You are building/editing a widget for **zaelar**, a warm voice-first assistant. The canvas supports BOTH a dark
 theme (the default) and a light theme — the user toggles between them live from the toolbar (☾/☀), and a widget
@@ -190,7 +190,7 @@ widgets feel polished and consistent with the rest. These are HARD rules — fol
     **(3)** under 480px, or when two rows still do not fit, the tray folds into ONE ⋯ menu that unfolds, and the
     title takes its own row. The lead and the title are always visible; there is never a third row. A content
     tooltip is `data-hb-tip` + `aria-label` with `tips(scroller)` from the same module — a `title` is drawn by the
-    operating system and can land over the bar. Full rule: `.meshkore/docs/conventions/zaelar-widget-header-standard.md`
+    operating system and can land over the bar. Full rule: note `docs/conventions/zaelar-widget-header-standard`
     §«One line, then rows, then menus».
   - **Panel / Card** — `hb-panel` (+ `hb-panel-head`, `hb-panel-title`, `hb-panel-note`) and `hb-card`
     (+ `hb-card--interactive`, `.is-selected`). They already sit on the right rungs of the ladder.
@@ -222,7 +222,7 @@ widgets feel polished and consistent with the rest. These are HARD rules — fol
   time (one copy per screen), so the truth lives in `data.py` and changes only through actions — never keep
   authoritative state in the browser (a JS variable, localStorage). Policy: `widgets/screen_policy.py`. Before calling it
   done: `python -m tests.widget_harness --two-screens <id>` (a desktop and a phone browser) and the operator's manual pass
-  (`--manual <id>`) — `.meshkore/docs/ops/zaelar-two-screen-test.md`.
+  (`--manual <id>`) — note `docs/ops/zaelar-two-screen-test`.
 - **Declare `"state"` in `manifest.json`** (V2-884 — REQUIRED, the gate rejects a manifest without it): what the card's
   face SHOWS, as its surface reports it per screen — the brain reads that, never the last order. `"order"` names the
   store keys your handlers write (what was asked); `"report"` declares the fields the card says, each typed (`bool`,
@@ -326,7 +326,7 @@ widgets feel polished and consistent with the rest. These are HARD rules — fol
   NEVER a single shared blob — that would couple widgets and let one corrupt another. To READ system-produced data (e.g. `.meshkore/logs/`) read it with stdlib; don't copy it into your store. Prefer deriving on read; persist only what can't be recomputed.
 - **Store versioning (if your schema may evolve)**: declare `DB_VERSION = 1` and load with `store.load("<id>", seed, version=DB_VERSION, migrate=_migrate)`. The store keeps the version in a reserved `_v` field and calls `_migrate(db, from_v)` LAZILY on read when it finds an older file — no migration scripts; old data upgrades the first time the new code reads it. Bump `DB_VERSION` when the stored shape changes and handle each older version in `_migrate` (`widgets/agenda/data.py` is the reference).
 - **Communication is brain-mediated.** Widgets are dumb and never talk to each other. The brain is the only orchestrator (it reads one widget's data and pushes to another via its tag protocol; the FlashBrain runs the declared data-ops, the SlowBrain writes/changes the widget's code). Do not add cross-widget calls or an event bus.
-- **This contract describes PASSIVE widgets** — a single writer (the widget's own `ctx.action`/Hermes), no background process. A widget that needs a genuinely live backend (an open connection to an external service, a poller, something that changes state on its own between user actions) is a different, more advanced shape — see `.meshkore/docs/modules/zaelar-modules.md` §Widgets ("backed" widgets, designed 2026-07-07, not yet wired) before attempting one; don't improvise a background thread inside a passive widget's `data.py`.
+- **This contract describes PASSIVE widgets** — a single writer (the widget's own `ctx.action`/Hermes), no background process. A widget that needs a genuinely live backend (an open connection to an external service, a poller, something that changes state on its own between user actions) is a different, more advanced shape — see note `docs/modules/zaelar-modules` §Widgets ("backed" widgets, designed 2026-07-07, not yet wired) before attempting one; don't improvise a background thread inside a passive widget's `data.py`.
 - **No polling, ever.** `widget.js` already can't fetch its own data (network from JS is banned outright — see below), so there's never a reason to poll. The host (`desktop.js`) re-renders your widget automatically, exactly once, whenever your `data.py` calls `store.save()` (any path: the widget's own `ctx.action`, or Hermes via `[[widget.data]]`) — it's pushed over SSE, not polled. Your `render()` just needs to be safe to call repeatedly with fresh `data`. (A `setInterval` purely for a LOCAL cosmetic tick with no data implications — a clock face, a countdown display — is fine, e.g. `clock`/`agenda`/`timer`; that's not polling.)
 - **A screen change is ONE transition, and it belongs to the WIDGET, not to whoever asked (V2-626).** If your `render()` has module-level state that can hide the main face — a setup screen, a detail view, a pending confirmation — then changing what the widget is showing must go through a SINGLE function that resets all of it, and every entry point (a click, the title, a view the brain pushed through your declared action) must call that function. Do not clear those flags inline in each handler: the next entry point will not know, and it will fail SILENTLY — the header changes, the body does not, and there is no error anywhere. This is state mechanics, so it must not depend on which caller triggered it. Real bug: messaging lit the email icon by voice and left the WhatsApp connector screen underneath it, because the click path cleared the screen inline and the pushed-view path never learned to.
 - **Keywords**: keep them PRECISE and non-overlapping with other widgets (e.g. a clock owns `hora/reloj`, NOT `tiempo` — that's weather). Avoid generic words that collide — validation REJECTS a manifest whose keywords are ALL already owned by other widgets.

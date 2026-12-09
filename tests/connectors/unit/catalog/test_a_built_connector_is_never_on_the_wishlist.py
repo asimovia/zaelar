@@ -1,6 +1,6 @@
 """V2-686 — the mechanical half of the «a new connector is DONE» checklist, enforced instead of remembered.
 
-The connector workflow (`.meshkore/docs/ops/zaelar-new-widget-or-connector-workflow.md`) lists the places a
+The connector workflow (note `docs/ops/zaelar-new-widget-or-connector-workflow`) lists the places a
 new connector has to be wired, and its own rule is that NONE of them fails with noise: every one of them
 fails EMPTY, or renders in the wrong place, or offers the operator something he already has. A checklist
 nobody runs drifts — and when this file was written it found three live drifts at once:

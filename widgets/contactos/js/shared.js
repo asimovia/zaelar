@@ -22,7 +22,7 @@ export const CHANNELS = [
 // ── The HOUSE HEADER (V2-699) — the same two bars every widget with a connector wears ────────────────────
 // Operator, 2026-09-15: «esto es un sistema operativo, con lo cual esas barras ya tienen un formato estándar
 // y nos llevan al sistema de conectores». The contract is written up in
-// `.meshkore/docs/conventions/zaelar-widget-header-standard.md`; the shape copied here is the agenda's
+// note `docs/conventions/zaelar-widget-header-standard`; the shape copied here is the agenda's
 // (V2-679), which copied messaging's. Icons, class names and behaviour are deliberately one-for-one.
 import * as I from "/frontend/app/lib/icons.js";
 export const SVG_NS = "http://www.w3.org/2000/svg";

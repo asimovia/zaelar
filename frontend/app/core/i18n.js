@@ -3,7 +3,7 @@
 //
 // SINGLE SOURCE OF TRUTH = the backend JSON bundles under config/i18n/ (English
 // is the base/manifest; Spanish is preset; ANY other language is generated on
-// the fly by the i18n engine — see .meshkore/docs/architecture/zaelar-i18n.md).
+// the fly by the i18n engine — see note docs/architecture/zaelar-i18n).
 // The frontend never hardcodes copy: it FETCHES the active bundle from
 // /api/i18n/bundle/<code> and caches it in localStorage, so repeat visits paint
 // instantly (no flash) while the boot veil covers the very first fetch.

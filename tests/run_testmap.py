@@ -3354,7 +3354,7 @@ DOMAINS: list[dict] = [
         # V2-699 — la ficha de contacto que PARECE una ficha (todos los campos básicos presentes aunque
         # estén vacíos, los canales con su handle y el ★ del preferido) y el ESTÁNDAR de cabecera de la casa:
         # dos barras, los iconos de cada fuente y el botón Conectores que abre su pantalla. El contrato del
-        # estándar vive en `.meshkore/docs/conventions/zaelar-widget-header-standard.md`.
+        # estándar vive en note `docs/conventions/zaelar-widget-header-standard`.
         {"id": "4.176", "title": "Una ficha de contacto parece una ficha, y el widget lleva la cabecera "
                                  "estándar con su tira de conectores y su caja de sincronización"
                                  " · The contacts source icons are STATUS, never a control (V2-887 step 9): lit = connected, dimmed = not, no hand and no button; clicking one moves nothing — the contacts are always all and the plug is the one door to the sources",
@@ -7148,11 +7148,10 @@ DOMAINS: list[dict] = [
         {"id": "7.70", "title": "No errand found: the results sheet the phrase names by its title is shown (demo pass "
                                 "89, S1)",
          "ch": UNIT, "paths": ["tests/agent_headless/unit/flash/test_a_sheet_named_by_what_it_shows_is_reopened.py"]},
-        # V2-492 (2026-08-29): los perfiles de `.meshkore/team/` arrancan a cada agente con una lista de
-        # documentos, y **12 de esas rutas estaban muertas** en 8 de los 9 perfiles — escritas contra un
-        # `.meshkore/context/` y un `.meshkore/workflows/` que ya no existen. No falla nada: el agente
-        # simplemente trabaja sin el contexto que el puntero existía para darle. Mismo defecto que el 7.16
-        # sobre CLAUDE.md, una carpeta más allá. Se salta en un clon limpio (team/ va gitignorada).
+        # V2-492 (2026-08-29): each team member starts its agent with a list of notes, and **12 of those
+        # pointers were dead** in 8 of the 9 profiles. Nothing fails: the agent simply works without the
+        # context the pointer existed to give. Same defect as 7.16 on CLAUDE.md, one table over. Skips on a
+        # clone without the local project notes.
         {"id": "7.25", "title": "Un perfil de equipo no arranca a su agente con rutas muertas",
          "ch": UNIT,
          "paths": ["tests/infrastructure/unit/test_a_team_profile_points_at_real_docs.py"]},

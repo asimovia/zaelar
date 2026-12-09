@@ -1,6 +1,6 @@
 """Every observability event names the architecture piece it comes from (`piece`), by construction.
 
-The canonical map (`.meshkore/docs/architecture/zaelar-architecture-map.json`) is what the web, the session player
+The canonical map (`observability/architecture-map.json`) is what the web, the session player
 and the event stream are aligned to. An event names its piece from the module that emitted it (read once from the
 stack against the map's `paths` + `emitters`), or from an explicit `piece=` where one module hosts several.
 

@@ -1,6 +1,6 @@
 """The messaging card's header is ONE compact bar, the same for every channel, and the chat list's tools share a row.
 
-V2-831 T-04 (the header standard, `.meshkore/docs/conventions/zaelar-widget-header-standard.md`): the operator found
+V2-831 T-04 (the header standard, note `docs/conventions/zaelar-widget-header-standard`): the operator found
 the WhatsApp screen spending four rows before the first chat (new chat · new group · the kind filters · a full-width
 search), a plug drawn as an emoji that disappears on the dark ground, and a settings glyph a size smaller than every
 icon beside it. RENDERED at the card's default size, on the WhatsApp lens and the mail lens, because every one of those

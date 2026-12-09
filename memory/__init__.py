@@ -5,7 +5,7 @@ written by FlashBrain, the SlowBrain memory agent, and widgets, and read by the 
 **Human-like**, **100% local** memory, a single SQLite file `zaelar.db` (WAL) — no server or broker (cross-platform;
 mobile in the future).
 
-> Full design (do not reopen): `.meshkore/docs/architecture/zaelar-memory.md`. This initiative (V2-002) BUILDS that
+> Full design (do not reopen): note `docs/architecture/zaelar-memory`. This initiative (V2-002) BUILDS that
 > design; the public/curated diagram version lives in `web/` under `/technology/memory`.
 
 Pieces (built throughout V2-002):
