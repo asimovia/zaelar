@@ -2744,6 +2744,6 @@ _raise("nucleo/pulse", 18)   # 2026-12-09 INI-090 S1 F1: a declared clock-owner 
 # INI-090 S2 (2.1928), measured: his words that continue an open row go to the row the model names — `start_task`'s
 # `amends` hands them to that row by its own doors, and a parked START takes a change as its new order on its own row,
 # judged again by its class (`confirm.amend_start`, `restate`; the answer door's `holds` lets a start's change through).
-_raise("nucleo/dispatch", 45)
-_raise("nucleo/conversation_host", 4)
+_raise("nucleo/dispatch", 45 + 6)   # +6: the refinements' bounds named once (`REFINEMENTS_KEPT`, `REFINEMENT_CHARS`)
+_raise("nucleo/conversation_host", 4 + 19)   # +19: the `amends` door in its own module (`acts_amend.py`), off `acts_tasks`
 _raise("nucleo/cli", 1)

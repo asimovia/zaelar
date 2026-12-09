@@ -233,6 +233,11 @@ async def unlicensed_gate(task: "Task", key: str, req: str, *, wait_s: float = 2
     return True
 
 
+#: What a parked errand keeps of what he adds or changes while it waits: his last few sentences, each cut to a length
+#: that holds one order — they travel inside the relaunched request, so they stay a short addendum, never a transcript.
+REFINEMENTS_KEPT, REFINEMENT_CHARS = 5, 300
+
+
 # ── what he adds ────────────────────────────────────────────────────────────────────────────────────────────────
 def absorb_refinement(task_id: str, text: str) -> str:
     """Fold a repeated/refined request into the errand parked as `task_id` instead of opening a second one.
@@ -246,8 +251,8 @@ def absorb_refinement(task_id: str, text: str) -> str:
     refs = list(p.get("refinements") or [])
     t = (text or "").strip()
     if t and t not in refs and t != p.get("request"):
-        refs.append(t[:300])
-    _write(p, refinements=refs[-5:])
+        refs.append(t[:REFINEMENT_CHARS])
+    _write(p, refinements=refs[-REFINEMENTS_KEPT:])
     return str(p.get("question") or "")
 
 
@@ -427,7 +432,8 @@ def amend_start(uid: str, entry: dict, text: str) -> dict | None:
     from nucleo.circuit import ask_trace, asker
     from nucleo.request import inline_ask
     new, p, ask_id, t = "", _of(uid, str(entry.get("ask_id") or ""), entry), str(entry.get("ask_id") or ""), (text or "").strip()
-    p["refinements"] = (list(p.get("refinements") or []) + ([t[:300]] if t and t != p.get("request") else []))[-5:]
+    p["refinements"] = (list(p.get("refinements") or []) + ([t[:REFINEMENT_CHARS]] if t and t != p.get("request")
+                                                           else []))[-REFINEMENTS_KEPT:]
     verdict = (p.get("context") or {}).get("errand_class")
     verdict = verdict if isinstance(verdict, dict) else None
     if errand.asks_first(cls := errand.class_of(verdict, _order(p)), confirmed=False, verdict=verdict):
