@@ -81,7 +81,7 @@ def seen():
     except Exception:  # pragma: no cover
         pytest.skip("playwright not installed")
     out = {"desk": {}, "phone": {}, "tap": {}}
-    with TwoScreens(desk_init="localStorage.setItem('hb_orb_dock','bar');", spy=False) as ts:
+    with TwoScreens(desk_init="localStorage.setItem('hb_orb_dock','bar');", spy=False, own_voice=True) as ts:
         for name, code in STATES.items():
             for side, pg, read in (("desk", ts.desk, DESK_READ), ("phone", ts.phone, PHONE_READ)):
                 got = pg.evaluate(SET, code)
