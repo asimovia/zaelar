@@ -7738,6 +7738,11 @@ DOMAINS: list[dict] = [
         {"id": "8.29", "title": "ElevenLabs speaks with v4 Turbo, a short opening goes out alone, at 24 kHz",
             "ch": UNIT,
             "paths": ["tests/voice/unit/test_elevenlabs_speaks_a_short_opening_alone.py"]},
+        # INI-088 — a transport cause a plugin logged explains only the failure right behind it (a few seconds), and
+        # a plugin package serving both families labels neither.
+        {"id": "8.30", "title": "A logged transport cause never labels a later, unrelated failure",
+            "ch": UNIT,
+            "paths": ["tests/voice/unit/test_a_logged_cause_never_labels_a_later_failure.py"]},
         # V2-672 — el operador, viendo su instalación recién reseteada: «me pide los idiomas, pero por detrás
         # está hablando ya en un idioma por defecto». Era una DECISIÓN escrita en agent.py, no un despiste. Y
         # la otra mitad: una única voz castellana cableada para TODOS los idiomas, así que el inglés salía con

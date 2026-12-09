@@ -9,11 +9,13 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import time
 
 from loguru import logger
 
 _STATE: dict[str, dict] = {}
 _UNKNOWN: set[str] = set()
+_FRESH_S = 5.0          # a logged transport cause explains only a failure this close to it (a reconnect may succeed)
 
 
 def track(family: str, pairs) -> None:
@@ -36,7 +38,7 @@ def track(family: str, pairs) -> None:
         on = getattr(inst, "on", None)
         if callable(on):
             on("error", lambda err, _n=name: None if getattr(err, "recoverable", False)   # a retry that may succeed
-               else st["cause"].__setitem__(_n, _describe(_root(err, st["transport"].pop(_n, None)))))
+               else st["cause"].__setitem__(_n, _explain(st, _n, err)))
 
 
 def note(family: str, inst, err, *, cut: bool = False) -> None:
@@ -46,7 +48,7 @@ def note(family: str, inst, err, *, cut: bool = False) -> None:
     st = _STATE.get(family) or {}
     name = st.get("insts", {}).get(id(inst))
     if name and not st["cause"].get(name):
-        st["cause"][name] = _describe(_root(err, st["transport"].pop(name, None)))
+        st["cause"][name] = _explain(st, name, err)
     if name and cut:
         st.setdefault("cut", set()).add(name)
 
@@ -87,30 +89,28 @@ def _precise(e) -> bool:
         or getattr(e, "status_code", None) not in (None, -1)
 
 
-def _root(err, captured=None):
-    """The most precise error behind `err`: its own chain (`__cause__`/`__context__`) first, then the transport error
-    its plugin logged while handling it (`captured`), else `err`. A plugin that wraps a refused socket or a 402 at the
+def _explain(st: dict, name: str, err) -> str:
+    """The most precise cause behind `err`: its own chain (`__cause__`/`__context__`) first, then the transport error
+    its plugin logged while handling it, if FRESH, else `err`. A plugin that wraps a refused socket or a 402 at the
     upgrade in a bare `APIConnectionError()` loses the cause from the chain, never from the exception it was handling."""
-    e, seen = getattr(err, "error", err), 0
+    (at, logged), e, seen = st["transport"].pop(name, (0.0, "")), getattr(err, "error", err), 0
     while e is not None and seen < 6:
         if _precise(e):
-            return e
+            return _describe(e)
         e, seen = e.__cause__ or e.__context__, seen + 1
-    return captured if captured is not None and _precise(captured) else err
+    return logged if logged and time.monotonic() - at <= _FRESH_S else _describe(err)
 
 
 class _PluginErrors(logging.Handler):
-    """Every LiveKit plugin logs through `livekit.plugins.<name>`. A warning or error logged INSIDE an `except` carries
-    the live exception (`sys.exc_info()`): kept as the transport cause of the provider that plugin serves."""
+    """A `livekit.plugins.<x>` warning logged INSIDE an `except` carries the live exception: kept described and timed
+    (never its frames) as the cause of the ONE provider that plugin serves; serving both families, it is nobody's."""
 
     def emit(self, record) -> None:
         exc = sys.exc_info()[1] or (record.exc_info[1] if record.exc_info else None)
-        if exc is None or not _precise(exc):
-            return
-        for st in _STATE.values():
-            name = st.get("mods", {}).get(".".join(record.name.split(".")[:3]))
-            if name:
-                st["transport"][name] = exc
+        mod = ".".join(record.name.split(".")[:3])
+        whose = [(st, n) for st in _STATE.values() if (n := st["mods"].get(mod))] if exc and _precise(exc) else []
+        if len(whose) == 1:
+            whose[0][0]["transport"][whose[0][1]] = (time.monotonic(), _describe(exc))
 
 
 _HANDLER = _PluginErrors(level=logging.WARNING)
