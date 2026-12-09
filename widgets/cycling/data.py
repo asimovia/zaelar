@@ -182,14 +182,14 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "distance_km": E.jround(cur["distance_km"], 3), "speed_kmh": cur.get("speed") or 0,
         "avg_speed_kmh": E.jround(cur["distance_km"] / (el / 3600), 2) if el and cur["distance_km"] else None,
         "max_speed_kmh": cur.get("max_speed") or 0, "altitude_m": cur.get("altitude"),
-        "heart_rate": hr, "has_heart_rate": bool(cur.get("hr")),
+        "heart_rate": hr, "has_heart_rate": bool(cur.get("hr")), "strap": cur.get("strap"),
         "zone": {"min": zmin, "max": zmax}, "zone_status": E.hr_zone_status(hr, zmin, zmax),
         "has_location": cur.get("last_lat") is not None, "route": E.thin(cur.get("route") or [], LIVE_ROUTE_POINTS),
         "last": [cur["last_lat"], cur["last_lng"]] if cur.get("last_lat") is not None else None,
         "reconstructed": cur.get("reconstructed") or 0, "events": (cur.get("events") or [])[-5:],
         "bike_id": cur.get("bike_id"), "compare_kind": kind, "auto_paused": R.is_auto_paused(cur),
         "fix_age_s": R.fix_age_s(cur, now_ms), "idle_s": R.idle_s(cur, now_ms), "last_sample_ms": cur.get("last_t"),
-        "stale_after_s": R.FIX_STALE_S, "unfinished_after_s": R.UNFINISHED_S,
+        "stale_after_s": R.FIX_STALE_S, "batch_max": R.BATCH_MAX, "still": R.still(cur),
         "lap": R.lap_live(cur, now_ms),
         "ghost": {
             "inside": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}

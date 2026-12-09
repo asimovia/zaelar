@@ -179,8 +179,10 @@ def a_claim(action: str, p: dict) -> dict:
         return {"ok": False, "error": "no ride to claim" if not cur else "owner is required"}
     if cur.get("owner") and cur["owner"] != owner:
         return {"ok": False, "owned_by_another_screen": True}
-    if not cur.get("owner"):
-        cur["owner"] = owner
+    st = p.get("strap")                      # the strap chosen on the recording phone, or none (every claim says it)
+    strap = {"name": str(st.get("name") or "")[:60]} if isinstance(st, dict) else None
+    if not cur.get("owner") or cur.get("strap") != strap:
+        cur["owner"], cur["strap"] = owner, strap
         _d._save(db)
     return {"ok": True, "owner": owner, "countdown_until_ms": cur["countdown_until_ms"]}
 
@@ -189,10 +191,13 @@ def a_samples(action: str, p: dict) -> dict:
     db = _d._load()
     cur = db.get("current")
     if not cur:
-        return {"ok": False, "error": "no ride is being recorded"}
+        return {"ok": False, "error": "no ride is being recorded", "ride_over": True}
     if cur.get("owner") != str(p.get("owner") or ""):
         return {"ok": False, "owned_by_another_screen": True}
-    batch = [s for s in (p.get("samples") or [])[:5000] if isinstance(s, dict)]
+    samples = p.get("samples") or []
+    if len(samples) > R.BATCH_MAX:                      # taken whole or not at all: the screen sends it in pieces
+        return {"ok": False, "too_many": True, "max": R.BATCH_MAX, "taken": 0}
+    batch = [s for s in samples if isinstance(s, dict)]
     kind = BK.compare_kind(db)                          # «only the same kind»: the ghost races that kind's PR
     paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)

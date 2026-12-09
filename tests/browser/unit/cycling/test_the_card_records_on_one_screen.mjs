@@ -32,7 +32,7 @@ const find = (n, pred) => { if (pred(n)) return n; for (const c of n.children ||
 function screen(native, sensors = ["location", "heart_rate", "altitude", "motion"]) {
   const calls = [], states = [];
   let started = 0, stopped = 0;
-  const avail = Object.fromEntries(sensors.map((k) => [k, { available: true }]));
+  const avail = Object.fromEntries(sensors.map((k) => [k, { available: true, saved_strap: k === "heart_rate" }]));
   const dev = {
     details: async () => ({ platform: native ? "ios" : "web", background_sessions: native, sensors: native ? avail : { location: { available: true } } }),
     activity: async (o) => { started++; calls.push(["activity", o.sensors]); return { background: native, stop: async () => { stopped++; } }; },
@@ -71,9 +71,12 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?phone");
   const s = screen(true, ["location", "heart_rate", "motion"]);
   const el = document.createElement("div");
+  localStorage.setItem("hb-cycling-strap", "Polar H10");
   m.render(el, running(null), s.ctx);
   await tick(); await tick(); await tick();
   assert.ok(s.calls.some((c) => c[0] === "claim"), "the phone app claims the ride");
+  assert.deepEqual(s.calls.find((c) => c[0] === "claim")[1].strap, { name: "Polar H10" }, "the strap chosen on this phone is said");
+  localStorage.removeItem("hb-cycling-strap");
   assert.deepEqual(s.calls.find((c) => c[0] === "activity")[1], ["location", "heart_rate"], "only what this phone has");
   const away = running(null); away.ui = { view: "menu", n: 3 }; away.current.owner = s.calls.find((c) => c[0] === "claim")[1].owner;
   m.render(el, away, s.ctx); m.render(el, { ...away, ui: { view: "recording", part: "map", n: 4 } }, s.ctx); await tick();
@@ -85,12 +88,15 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   assert.equal(s.states.at(-1).screen, "history");
 }
 
-// A silent ride (V2-961 P3b): the phone that holds its session (locked, its samples not sent yet) never shows the
-// unfinished face; a screen that does not record it does, past the recorder's own limit.
+// A silent ride (V2-961 §12.5): no screen shows a face of its own for it. The phone that holds its session (locked,
+// its samples not sent yet) keeps the live ride; a screen that does not record it is a viewer: the ONE state line says
+// since when nothing came, and its controls are the normal ones.
 {
   const silent = (owner) => { const d = running(owner);
-    Object.assign(d.current, { idle_s: 700, unfinished_after_s: 600, stale_after_s: 15, fix_age_s: 700, last_sample_ms: 1 }); return d; };
+    Object.assign(d.current, { idle_s: 700, stale_after_s: 15, fix_age_s: 700, last_sample_ms: Date.UTC(2026, 11, 9, 17, 42) }); return d; };
   const ov = (el) => find(el, (n) => (n.className || "").includes("cy-overlay"));
+  const line = (el) => find(el, (n) => (n.className || "").split(" ").includes("cy-state"));
+  const ctl = (el) => find(el, (n) => (n.className || "").split(" ").includes("cy-actions"));
   const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?silent");
   const s = screen(true, ["location"]);
   const el = document.createElement("div");
@@ -98,11 +104,38 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick(); await tick();
   const me = s.calls.find((c) => c[0] === "claim")[1].owner;
   m.render(el, silent(me), s.ctx); await tick();
-  assert.equal(ov(el).hidden, true, "the phone that records a silent ride shows no unfinished face");
+  assert.equal(ov(el).hidden, true, "the phone that records a silent ride is never asked about it");
+  assert.equal(line(el).textContent, "No GPS", "on the recording screen a stale fix is lost GPS, said once");
+  assert.ok(line(el).className.includes("is-warn"));
+  assert.equal(find(el, (n) => (n.className || "").includes("cy-hrz")).hidden, true, "no strap: no heart card");
+  const sp = () => find(el, (n) => (n.className || "").split(" ").includes("cy-lspeed"));
+  assert.ok(sp().className.includes("is-dim"), "lost GPS: the 0 is dimmed");
+  // Standing at a light: the phone sends no position while it does not move. The recorder says its last fix was
+  // already about nothing (`still`): 0, undimmed, and no line — never «No GPS» at every stop.
+  { const d = silent(me); Object.assign(d.current, { speed_kmh: 0.4, still: true }); m.render(el, d, s.ctx); await tick(); }
+  assert.equal(line(el).hidden, true, "standing is not lost GPS");
+  assert.ok(!sp().className.includes("is-dim"), "standing: 0, undimmed");
   const d = await import(join(ROOT, "widgets/cycling/widget.js") + "?silent-desk");
   const desk = document.createElement("div");
   d.render(desk, silent("another-phone"), screen(false).ctx); await tick();
-  assert.equal(ov(desk).hidden, false, "a screen that does not record it shows the face");
+  assert.equal(ov(desk).hidden, true, "a viewer shows no face for a silent ride");
+  assert.ok(line(desk).textContent.startsWith("No data since "), line(desk).textContent);
+  assert.equal(line(desk).hidden, false); assert.equal(ctl(desk).hidden, false, "the viewer keeps the normal controls");
+}
+
+// A new page or a new start of the phone app: the owner token lives in the screen's own storage, so the screen that
+// owns the ride re-attaches by itself — no tap, no question — and goes on recording.
+{
+  const R = await import(join(ROOT, "widgets/cycling/js/ride.js"));
+  assert.equal(localStorage.getItem("hb-cycling-owner"), R.S.owner, "the token outlives the page");
+  await R.stopSensors(); R.forgetRide(); R.S.failedFor = null;
+  const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?reattach");
+  const s = screen(false), el = document.createElement("div");
+  m.render(el, running(R.S.owner), s.ctx); await tick(); await tick(); await tick();
+  assert.equal(s.started, 1, "the owner reads its sensors again by itself");
+  assert.equal(s.calls.find((c) => c[0] === "claim")[1].owner, R.S.owner);
+  assert.equal(s.calls.find((c) => c[0] === "claim")[1].strap, null, "no strap chosen on this screen: the claim says none");
+  await R.stopSensors(); R.forgetRide();
 }
 
 // A view the brain pushes: «show me the coast ride» → ui.n moves → the card asks for that ride's page and paints it.
@@ -142,6 +175,33 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await R.flush();
   assert.deepEqual(sent, [3]); assert.equal(localStorage.getItem("hb-cycling-queue"), null);
   R.forgetRide();
+}
+// A long silence sends in pieces the engine takes WHOLE: a piece too big is refused whole and the screen splits by the
+// engine's own size; a piece leaves the queue only when the engine says it took it; a failed piece stays, in order.
+{
+  const R = await import(join(ROOT, "widgets/cycling/js/ride.js"));
+  const took = []; let fail = 0;
+  R.S.max = 0; R.S.ride = 9;
+  R.S.ctx = { action: async (name, p) => {
+    if (p.samples.length > 3) return { ok: false, too_many: true, max: 3, taken: 0 };
+    if (fail-- > 0) return { ok: false, error: "timeout" };
+    took.push(...p.samples.map((x) => x.seq)); return { ok: true, taken: p.samples.length }; } };
+  R.S.queue.splice(0, R.S.queue.length, ...Array.from({ length: 8 }, (_, i) => ({ seq: i + 1 })));
+  await R.flush();
+  assert.deepEqual(took, [1, 2, 3, 4, 5, 6, 7, 8], "every sample taken, in order, in pieces of the engine's size");
+  assert.equal(R.S.max, 3); assert.equal(R.S.queue.length, 0);
+  R.S.queue.push({ seq: 9 }, { seq: 10 }, { seq: 11 }, { seq: 12 }); fail = 1;
+  await R.flush();
+  assert.deepEqual(R.S.queue.map((x) => x.seq), [9, 10, 11, 12], "a piece the engine did not take stays, nothing after it jumps ahead");
+  await R.flush();
+  assert.deepEqual(took.slice(8), [9, 10, 11, 12]); assert.equal(R.S.queue.length, 0);
+  R.S.queue.push({ seq: 2, t: 20 }, { seq: 3, t: 30 }, { seq: 1, t: 10 }, { seq: 4, t: 40 }); took.length = 0;
+  await R.flush();                                   // a kept copy put in front of live ones: sent in time order
+  assert.deepEqual(took, [1, 2, 3, 4], "a queue out of order arrives whole, in time order");
+  R.S.ctx = { action: async () => ({ ok: false, error: "no ride is being recorded", ride_over: true }) };
+  R.S.queue.push({ seq: 13 }); await R.flush();
+  assert.equal(R.S.queue.length, 0, "a ride that is over takes what was held for it");
+  R.forgetRide(); R.S.max = 0;
 }
 console.log("ok");
 process.exit(0);   // the card's 1 s clock and 5 s flush intervals would keep node alive

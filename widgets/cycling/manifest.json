@@ -172,7 +172,7 @@
     "claim": {
       "desc": "The screen that reads the sensors claims the ride (sent by the widget itself).",
       "payload": {
-        "owner": "screen-token"
+        "owner": "screen-token", "strap": "{name} of the strap chosen on this phone, or null"
       },
       "internal": true
     },

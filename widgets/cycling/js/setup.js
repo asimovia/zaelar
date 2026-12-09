@@ -7,7 +7,7 @@
 import { tt, txt, btn, dash, topbar } from "./util.js";
 import { tabs } from "./kit.js";
 import { bikesPart, optionToggle } from "./bikes.js";
-import { testHeart, stopHeartTest } from "./ride.js";
+import { testHeart, stopHeartTest, strapName } from "./ride.js";
 
 export const PARTS = ["bikes", "heart", "zones", "options"];
 const LABEL = { bikes: ["bikes", "Bikes"], heart: ["su_heart", "Heart rate"], zones: ["su_zones", "Zones"], options: ["su_options", "Options"] };
@@ -17,7 +17,7 @@ const OPTIONS = [["same_kind", "su_same_kind", "Compare me only with the same ki
 
 // The heart-rate source this phone uses: the phone app remembers the strap, the widget the name it was given.
 const STRAP_KEY = "hb-cycling-strap";
-export const strapName = () => { try { return localStorage.getItem(STRAP_KEY) || ""; } catch (_) { return ""; } };
+export { strapName };
 const keepStrapName = (n) => { try { localStorage.setItem(STRAP_KEY, n); } catch (_) { /* storage blocked */ } };
 
 // The zone: the numbers and the three presets. The age shown is the one the zones were worked out from, as the
