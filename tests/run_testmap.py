@@ -7733,6 +7733,11 @@ DOMAINS: list[dict] = [
             "ch": UNIT,
             "paths": ["tests/voice/unit/test_inworld_is_the_default_tts.py",
                       "tests/voice/unit/test_an_onboarded_language_has_inworld_voices.py"]},
+        # INI-088 — ElevenLabs v4 Turbo as a selectable voice: its builder declares the model, a 6-character sentence
+        # minimum (the stock 20 held a streamed answer until a long sentence built up) and the 24 kHz rate.
+        {"id": "8.29", "title": "ElevenLabs speaks with v4 Turbo, a short opening goes out alone, at 24 kHz",
+            "ch": UNIT,
+            "paths": ["tests/voice/unit/test_elevenlabs_speaks_a_short_opening_alone.py"]},
         # V2-672 — el operador, viendo su instalación recién reseteada: «me pide los idiomas, pero por detrás
         # está hablando ya en un idioma por defecto». Era una DECISIÓN escrita en agent.py, no un despiste. Y
         # la otra mitad: una única voz castellana cableada para TODOS los idiomas, así que el inglés salía con

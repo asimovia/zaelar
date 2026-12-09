@@ -85,8 +85,8 @@ def test_llm_cost_to_energy_handles_none_tokens():
 
 
 def test_tts_cost_to_energy():
-    # 2000 chars @ $0.05/1k (ElevenLabs Flash v2.5) = $0.10 raw, × the configured multiplier / unit price = 40 Energy.
-    assert energy_meter.tts_cost_to_energy(characters=2000, provider="elevenlabs") == pytest.approx(40.0)
+    # 2000 chars @ $0.04/1k (ElevenLabs v4 Turbo, INI-088) = $0.08 raw, × the configured multiplier / unit price = 32 Energy.
+    assert energy_meter.tts_cost_to_energy(characters=2000, provider="elevenlabs") == pytest.approx(32.0)
 
 
 def test_tts_cost_to_energy_handles_none_characters():

@@ -1,16 +1,16 @@
 # Dependencias de zaelar (Python 3.12). Motor de voz: LiveKit Agents (Pipecat retirado).
 #
 # --- Motor de voz LiveKit ---------------------------------------------------------------------------------------
-livekit-agents[silero,turn-detector]>=1.6,<2   # AgentSession: streaming, turnos, VAD, barge-in, preemptive-gen
-livekit-plugins-openai==1.6.6                          # LLM OpenAI-compat (direct/local/openai) + STT/TTS OpenAI
-livekit-plugins-cartesia==1.6.6                        # TTS Sonic (remoto)
-livekit-plugins-inworld==1.6.6                          # TTS Inworld (cloud, titular · V2-774)
-livekit-plugins-elevenlabs==1.6.6                       # TTS ElevenLabs (cloud fiable, eleven_flash_v2_5 barato/multilingüe · V2-035)
-livekit-plugins-deepgram==1.6.6                        # STT nova-3 (alternativa)
-livekit-plugins-mistralai==1.6.6                       # STT Voxtral (default remoto)
-livekit-plugins-anthropic==1.6.6                       # LLM Claude (ramas async)
-livekit-plugins-google==1.6.6                          # LLM Gemini (cerebro rápido del duo)
-livekit-plugins-silero==1.6.6                          # VAD local (ambos perfiles)
+livekit-agents[silero,turn-detector]>=1.8.13,<2  # AgentSession: streaming, turnos, VAD, barge-in, preemptive-gen
+livekit-plugins-openai==1.8.13                          # LLM OpenAI-compat (direct/local/openai) + STT/TTS OpenAI
+livekit-plugins-cartesia==1.8.13                        # TTS Sonic (remoto)
+livekit-plugins-inworld==1.8.13                          # TTS Inworld (cloud, titular · V2-774)
+livekit-plugins-elevenlabs==1.8.13                      # TTS ElevenLabs (cloud, eleven_v4_turbo needs >= 1.8.9; the whole livekit family moves together · INI-088)
+livekit-plugins-deepgram==1.8.13                        # STT nova-3 (alternativa)
+livekit-plugins-mistralai==1.8.13                       # STT Voxtral (default remoto)
+livekit-plugins-anthropic==1.8.13                       # LLM Claude (ramas async)
+livekit-plugins-google==1.8.13                          # LLM Gemini (cerebro rápido del duo)
+livekit-plugins-silero==1.8.13                          # VAD local (ambos perfiles)
 livekit-plugins-noise-cancellation==0.3.2              # agent-side voice isolation (ZAELAR_VOICE_ISOLATION, off by default; needs a LiveKit Cloud project, fails open elsewhere · V2-812)
 livekit-api                                     # firma de tokens JWT en el servidor web
 faster-whisper>=1.1                             # STT local: CPU (universal) + NVIDIA CUDA
@@ -63,7 +63,7 @@ sqlite-vec==0.1.9                 # vector store embebido (asg017) — memory/db
 #   2) fallback SIN server = fastembed (ONNX-Runtime, sin GPU) — descomentar si no hay Ollama en la máquina.
 # Ambos opcionales en runtime: memory/embeddings.py degrada a un embedding determinista local si ninguno está
 # disponible (los tests nunca dependen de red/infra). Ollama no es un paquete pip (servicio aparte).
-fastembed==0.8.0                  # (1) fallback de embeddings sin server + (2) RERANKER LOCAL cross-encoder
+fastembed==0.9.1                  # (1) fallback de embeddings sin server + (2) RERANKER LOCAL cross-encoder
 #                                   ONNX/CPU (memory/rerank_local.py, TextCrossEncoder) — V2-030, cero GPU.
 #
 # --- Bóveda de secretos del operador (V2-060) -------------------------------------------------------------------

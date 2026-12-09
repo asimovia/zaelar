@@ -59,7 +59,7 @@ DEFAULT_STT_USD_PER_MIN: dict[str, float] = {
 }
 
 DEFAULT_TTS_USD_PER_1K_CHARS: dict[str, float] = {
-    "elevenlabs": 0.05,
+    "elevenlabs": 0.04,   # eleven_v4_turbo list price, $40 per 1M characters (INI-088)
     "cartesia": 0.04,
     "inworld": 0.025,
     "openai": 0.019,
