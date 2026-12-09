@@ -2,7 +2,7 @@
 (`segments_page`), a segment's page is ONE read (`segment_detail`) with its PR naming its reference, the ranking of
 the kind he compares with (`bikes.ranking`, the one order) and the trend of his times. The pushed state keeps only the
 home's three most-ridden, whatever the number of segments. Both screens are kit screens at (view, segment, part): a
-push with the same `rides_rev` reads nothing and keeps the nodes; a segment renamed, or the switch moved, moves it.
+push with the same `saved_rev` reads nothing and keeps the nodes; a segment renamed, or the switch moved, moves it.
 """
 from __future__ import annotations
 
@@ -50,16 +50,16 @@ def test_a_segments_page_ranks_within_the_kind_he_compares_with_and_names_it(cyc
     det = cyc.apply_action("segment_detail", {"segment": "7"})
     assert [x["time_sec"] for x in det["ranking"]] == [400] and det["ranked"] == 1      # only the pedal ride
     assert det["pr"] == {"time_sec": 400, "at": "2026-11-01T08:10:00.000Z", "ride": 1, "kind": "pedal"}
-    rev = cyc.view_data()["rides_rev"]
+    rev = cyc.view_data()["saved_rev"]
     cyc.apply_action("set_compare", {"same_kind": False})
-    assert cyc.view_data()["rides_rev"] != rev                                          # the pages read again on it
+    assert cyc.view_data()["saved_rev"] != rev                                          # the pages read again on it
     det = cyc.apply_action("segment_detail", {"segment": "7"})
     assert [(x["place"], x["time_sec"], x["kind"]) for x in det["ranking"]] == [(1, 300, "electric"), (2, 380, None), (3, 400, "pedal")]
     assert det["pr"]["kind"] is None and det["pr"]["time_sec"] == 300                   # every bike, its best
     assert [r["time_sec"] for r in det["trend"]] == [400, 300, 380] and [r["place"] for r in det["trend"]] == [3, 1, 2]
-    rev = cyc.view_data()["rides_rev"]
+    rev = cyc.view_data()["saved_rev"]
     cyc.apply_action("rename_segment", {"segment": "7", "name": "The wall"})
-    assert cyc.view_data()["rides_rev"] != rev                                          # a renamed segment moves it too
+    assert cyc.view_data()["saved_rev"] != rev                                          # a renamed segment moves it too
 
 
 def test_every_segment_act_moves_the_field_its_end_state_reads_on_a_segment_the_home_does_not_carry(cyc):
@@ -111,7 +111,7 @@ _HARNESS = """async ([base, det, rides]) => {
   const mod = await import('/widgets/cycling/widget.js');
   let n = 100, last = base.ui;
   window.__show = async (ui) => { last = { ...ui, n: ++n }; await mod.render(host, { ...base, ui: last }, ctx); };
-  window.__push = async (rev) => { if (rev) base = { ...base, rides_rev: rev }; await mod.render(host, { ...base, ui: last }, ctx); };
+  window.__push = async (rev) => { if (rev) base = { ...base, saved_rev: rev }; await mod.render(host, { ...base, ui: last }, ctx); };
   await mod.render(host, base, ctx);
 }"""
 

@@ -35,10 +35,12 @@ def three(cyc):
 def test_a_segment_said_in_km_ranks_every_saved_ride(cyc, three):
     r = cyc.apply_action("create_segment", {"ride": "Monday", "name": "The climb", "from_km": 0.3, "to_km": 1.5})
     assert r["ok"] and 1150 <= r["distance_m"] <= 1250, r
-    assert r["passes"] == 2 and r["ranking"][0]["time_sec"] < r["ranking"][1]["time_sec"]
+    assert r["times_ranked"] == 2 and r["pr_before_sec"] is None and r["pr_changed"]      # what it did, in figures
+    det = cyc.apply_action("segment_detail", {"segment": str(r["segment"])})
+    assert [x["time_sec"] for x in det["ranking"]][0] == r["pr_time_sec"] < det["ranking"][1]["time_sec"]
     seg = cyc.view_data()["segments"][0]
-    assert seg["name"] == "The climb" and seg["attempts"] == 2 and seg["pr_time_sec"] == r["ranking"][0]["time_sec"]
-    assert cyc.view_data()["ui"]["view"] == "segment"
+    assert seg["name"] == "The climb" and seg["attempts"] == 2 and seg["pr_time_sec"] == r["pr_time_sec"]
+    assert (cyc.view_data()["ui"]["view"], cyc.view_data()["ui"]["part"]) == ("segment", "ranking")
     assert not cyc.apply_action("create_segment", {"ride": "Monday", "from_km": 0.3, "to_km": 1.5})["ok"]   # needs a name
     assert not cyc.apply_action("create_segment", {"ride": "Monday", "name": "x", "from_km": 1, "to_km": 1})["ok"]
 

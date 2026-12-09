@@ -28,7 +28,7 @@ _HARNESS = """async ([base, det]) => {
   const mod = await import('/widgets/cycling/widget.js');
   let n = 100, last = base.ui;
   window.__show = async (ui) => { last = { ...ui, n: ++n }; await mod.render(host, { ...base, ui: last }, ctx); };
-  window.__push = async (rev) => { if (rev) base = { ...base, rides_rev: rev }; await mod.render(host, { ...base, ui: last }, ctx); };   // the same address, pushed again
+  window.__push = async (rev) => { if (rev) base = { ...base, saved_rev: rev }; await mod.render(host, { ...base, ui: last }, ctx); };   // the same address, pushed again
   await mod.render(host, base, ctx);
 }"""
 
@@ -140,7 +140,7 @@ def test_a_trim_is_marked_in_time_asked_once_undone_where_it_can_be_and_export_i
     assert page.locator("#host .cy-trim .cy-btn2", has_text="Undo the cuts").count() == 0   # nothing to put back yet
 
     det["restorable"] = True                                                          # the way back, where there is one
-    page.evaluate(_HARNESS, [{**filled_view(cyc), "rides_rev": "cut"}, det])          # the saved rides moved: read again
+    page.evaluate(_HARNESS, [{**filled_view(cyc), "saved_rev": "cut"}, det])          # the saved rides moved: read again
     page.evaluate("() => window.__show({view: 'history'})")
     page.evaluate("(r) => window.__show({view: 'ride', ride: r})", rid)
     _state(page)

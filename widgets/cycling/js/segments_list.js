@@ -2,7 +2,7 @@
 // «New segment» (the ride to draw one on), switched in place by the kit's one strip. Both come from internal reads over
 // EVERY segment or ride, paged by cursor: `segments_page` (segment_page.py: sorted there; each PR, latest time and
 // count as he is compared now) and `rides_page` with `long_enough` (rides.py). Rows are keyed by id and patched. What
-// makes them read again is ONE fact, `rides_rev`; a push that brings no new one patches nothing. Redrawing a segment
+// makes them read again is ONE fact, `saved_rev`; a push that brings no new one patches nothing. Redrawing a segment
 // lands on «New segment» with the segment kept (`nav.local.redoSeg`): the list is not offered then.
 
 import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, topbar } from "./util.js";
@@ -105,7 +105,8 @@ function paint(h, p) {
     patch(n, r); keep.add(r.id); u.list.appendChild(n);
   }
   for (const [id, n] of u.rows) if (!keep.has(id)) { n.remove(); u.rows.delete(id); }
-  u.count.textContent = !s.loaded ? tt("loading", null, "Loading…") : p === "list"
+  // «Loading…» only while there is nothing to count: a new revision keeps the count it had until its read lands
+  u.count.textContent = !s.loaded && !s.rows.length ? tt("loading", null, "Loading…") : p === "list"
     ? tt("n_segments", { n: s.total }, "{n} segments") : tt("bike_rides", { n: s.total }, "{n} rides");
   u.more.hidden = !s.next; u.more.disabled = s.busy;
   u.empty.hidden = !s.loaded || s.rows.length > 0;
@@ -138,8 +139,8 @@ export const SEGMENTS = {
       (id) => a.nav.go("segments", { part: id, replace: true }));
     h.parts.hidden = !!redo;
     for (const k of PARTS) h.sec[k].hidden = k !== p;
-    if (a.d.rides_rev !== L.rev) {               // the saved things moved: what is out or held is read again
-      L.rev = a.d.rides_rev;
+    if (a.d.saved_rev !== L.rev) {               // the saved things moved: what is out or held is read again
+      L.rev = a.d.saved_rev;
       for (const k of PARTS) Object.assign(L.lists[k], { loaded: false, busy: false, gen: L.lists[k].gen + 1 });
     }
     if (!L.lists[p].loaded && !L.lists[p].busy) readAgain(h, p); else paint(h, p);

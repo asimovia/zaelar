@@ -73,9 +73,7 @@ def session_kind(db: dict, session_id) -> str | None:
 def ranking(db: dict, segment_id, kind: str | None) -> list:
     """A segment's timed attempts ridden on a bike of `kind` (every one with None), fastest first, the earlier first on a
     tie: the ONE order of a ranking — the PR is its first row, the segment's page lists it."""
-    atts = [a for a in db.get("attempts") or [] if a.get("segment_id") == segment_id and (a.get("time_sec") or 0) > 0
-            and (not kind or session_kind(db, a.get("session_id")) == kind)]
-    return sorted(atts, key=lambda a: (a["time_sec"], str(a.get("started_at") or "")))
+    return SG.ranking(db, segment_id, (lambda a: session_kind(db, a.get("session_id")) == kind) if kind else None)
 
 
 def best_of_kind(db: dict, segment_id, kind: str) -> dict | None:

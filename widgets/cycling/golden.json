@@ -6,7 +6,7 @@
     "paused": "bool",
     "readiness": "NoneType",
     "rides": "list",
-    "rides_rev": "str",
+    "saved_rev": "str",
     "rides_total": "int",
     "same_kind": "bool",
     "segments": "list",

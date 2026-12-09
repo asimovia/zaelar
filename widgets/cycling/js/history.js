@@ -3,7 +3,7 @@
 // every ride. Rows are keyed by ride id and grouped under month headers that carry the month's totals; «More» (or
 // reaching it while scrolling) asks for the next page. The list and its scroll are kept when he comes back from a
 // ride's page. A row's «⋯» opens a sheet with today's acts: rename, change bike, delete (asked twice). What makes it
-// read again is ONE fact, `rides_rev` (rides.rev): it moves when a saved ride changes, never on a recording's batch;
+// read again is ONE fact, `saved_rev` (rides.rev): it moves when a saved ride changes, never on a recording's batch;
 // the ride being recorded takes its figures from the pushed state.
 
 import { tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, topbar, icon } from "./util.js";
@@ -86,13 +86,13 @@ function mount(box, a) {
     h.io.observe(h.more);
   }
   h.restore = L.scroll;                                      // put back once the rows are there (paint)
-  if (!L.loaded || L.rev !== a.d.rides_rev) { L.rev = a.d.rides_rev; reload(box, Math.max(SIZE, L.rows.length)); }
+  if (!L.loaded || L.rev !== a.d.saved_rev) { L.rev = a.d.saved_rev; reload(box, Math.max(SIZE, L.rows.length)); }
   else paint(box);
 }
 
 function update(box, a) {
   L.ctx = a.ctx; L.nav = a.nav; L.pushed = a.d.rides || [];
-  if (a.d.rides_rev !== L.rev) { L.rev = a.d.rides_rev; reload(box, Math.max(SIZE, L.rows.length)); }
+  if (a.d.saved_rev !== L.rev) { L.rev = a.d.saved_rev; reload(box, Math.max(SIZE, L.rows.length)); }
   else if (L.rows.some((r) => r.status === "active")) paint(box);      // the ride in flight: its figures from the push
 }
 

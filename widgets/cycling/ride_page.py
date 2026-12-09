@@ -8,14 +8,12 @@
 - `laps`: the laps the recorder worked out at the save (their first reader); `splits`: every km, as before.
 - `attempts`: each segment the ride crossed, with the PR, the delta and his position; with «only the same kind» on,
   among rides of THIS ride's kind (the kinds are never compared), and where on the series it starts and ends.
-- `route`: the plain line, for the segment editor until P5 rewrites it.
 """
 from __future__ import annotations
 
 from . import bikes as BK, engine as E, recorder as R, segments as SG, tracks as T
 
 SERIES_POINTS = 400
-ROUTE_POINTS = 800
 COLS = ("km", "lat", "lng", "alt", "speed", "hr", "t")
 T_COL = COLS.index("t")
 
@@ -38,10 +36,8 @@ def secs(s: dict, tps: list):
 
 
 def _series(geo: list, at) -> list:
-    out, km = [], 0.0
-    for i, p in enumerate(geo):
-        if i:
-            km += E.haversine_km(geo[i - 1]["lat"], geo[i - 1]["lng"], p["lat"], p["lng"])
+    out = []
+    for km, p in SG.along(geo):                     # the ONE km of a ride (the editor and a cut count in it too)
         alt, sp = p.get("altitude_m"), p.get("speed_kmh")
         row = {"km": E.jround(km, 3), "lat": p["lat"], "lng": p["lng"], "alt": None if alt is None else E.jround(alt, 1),
                "speed": None if sp is None else E.jround(sp, 1), "hr": p.get("heart_rate") or None,
@@ -95,13 +91,12 @@ def restorable(s: dict) -> bool:
 def detail(db: dict, s: dict, age=None) -> dict:
     """Everything the ride's page shows, in one read."""
     tps = T.load(s["id"])
-    geo = [p for p in tps if p.get("lat") is not None and p.get("ts")]
+    geo = SG.located(tps)
     at = secs(s, tps)
     series = E.thin(_series(geo, at), SERIES_POINTS)
     gaps = E.find_gaps(tps)
     return {
         "cols": list(COLS), "series": series,
-        "route": E.thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], ROUTE_POINTS),
         "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
         "laps": s.get("laps") or [], "zones": zones_of(tps, age), "trimmable": bool(s.get("timeline")),
         "restorable": restorable(s),

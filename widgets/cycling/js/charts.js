@@ -1,6 +1,6 @@
 // Cycling — the ONE chart builder of the card: a column of a ride's series drawn as a line over distance, with a
 // cursor (a vertical rule and a dot) and the value it reads. Built once; `at(i)` moves the cursor and rewrites the
-// value — it never draws the line again. `scrub(host, rows, onAt)` turns a finger or a pointer sideways over `host`
+// value, `band(i, j)` shades the stretch between two rows (none with a null) — neither draws the line again. `scrub(host, rows, onAt)` turns a finger or a pointer sideways over `host`
 // into a row index (the host is a horizontal pan zone: the phone deck does not page on it).
 
 import { txt } from "./util.js";
@@ -28,9 +28,10 @@ export function chart(host, rows, ax, { cls, label, fmt }) {
     if (r[col] == null) { pen = "M"; return ""; }
     const s = pen + x(r).toFixed(1) + "," + y(r[col]).toFixed(1); pen = "L"; return s;
   }).join(""));
-  const rule = el("line", "cy-chart-rule"), dot = el("circle", "cy-chart-dot");
+  const rule = el("line", "cy-chart-rule"), dot = el("circle", "cy-chart-dot"), shade = el("rect", "cy-chart-band");
   rule.setAttribute("y1", 0); rule.setAttribute("y2", H); dot.setAttribute("r", 3);
-  svg.appendChild(line); svg.appendChild(rule); svg.appendChild(dot);
+  shade.setAttribute("y", 0); shade.setAttribute("height", H); shade.setAttribute("width", 0);
+  svg.appendChild(shade); svg.appendChild(line); svg.appendChild(rule); svg.appendChild(dot);
   box.appendChild(svg);
   host.appendChild(box);
   const at = (i) => {
@@ -41,7 +42,11 @@ export function chart(host, rows, ax, { cls, label, fmt }) {
     dot.setAttribute("cx", cx); dot.setAttribute("cy", r[col] != null ? y(r[col]).toFixed(1) : -10);
     val.textContent = fmt(r[col]);
   };
-  return { at, empty: !vs.length };
+  const band = (i, j) => {
+    const a = rows[i], b = rows[j];
+    shade.setAttribute("x", a && b ? x(a).toFixed(1) : 0); shade.setAttribute("width", a && b ? Math.max(0, x(b) - x(a)).toFixed(1) : 0);
+  };
+  return { at, band, empty: !vs.length };
 }
 
 // The row under a pointer: the nearest by distance to where it is across `host`.

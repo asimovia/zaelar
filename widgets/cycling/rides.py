@@ -41,6 +41,17 @@ def rev(db: dict) -> str:
     return hashlib.sha1(json.dumps(facts, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()[:16]
 
 
+_REV = {"of": None, "rev": ""}
+
+
+def saved_rev(stamp, db: dict) -> str:
+    """`rev` once per write of the store (`store.version`, taken before the read): every push and reader between two
+    writes gets the digest without hashing the saved rides again."""
+    if stamp is None or stamp != _REV["of"]:
+        _REV.update(of=stamp, rev=rev(db))
+    return _REV["rev"]
+
+
 def _fold(v) -> str:
     n = unicodedata.normalize("NFKD", str(v or ""))
     return "".join(c for c in n if not unicodedata.combining(c)).lower().strip()

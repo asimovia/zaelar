@@ -2,7 +2,8 @@
 HERE over every segment), and `segment_detail`, one segment's page (its PR naming its reference, the ranking, the trend
 of his times). Every PR, latest time and count is as he is compared now (`bikes.compared`) and the ranking is
 `bikes.ranking` of the kind he compares with: no second copy of either. The pushed state carries only the home's three
-most-ridden (`top`), never a row per segment.
+most-ridden (`top`), never a row per segment. `segment_track` is the editor's read: the ride's line in its ONE km
+(`segments.along`), bounded, so a mark by hand and a stretch said by voice are the same figure.
 """
 from __future__ import annotations
 
@@ -12,12 +13,15 @@ from . import bikes as BK
 from . import engine as E
 from . import ghost as G
 from . import rides as RD
+from . import segments as SG
+from . import tracks as T
 
 SIZE = 20
 TOP = 3
 RANK_ROWS = 50                 # the ranking's rows on the page (how many there are is said beside it)
 TREND_ROWS = 200               # his latest times drawn in the trend
 SORTS = ("ridden", "newest", "longest")
+EDIT_POINTS = 1000             # the editor's profile and line: at most this many points, the marks are km, never rows
 
 
 def _key(r: dict, sort: str) -> list:
@@ -82,7 +86,8 @@ def detail(db: dict, seg: dict) -> dict:
     places = {a.get("id"): i + 1 for i, a in enumerate(ranked)}
     by_day = sorted(ranked, key=lambda a: str(a.get("started_at") or ""))[-TREND_ROWS:]
     return {"segment": {**{k: seg.get(k) for k in ("id", "name", "distance_m", "ele_gain_m", "start_lat", "start_lng",
-                                                   "end_lat", "end_lng", "created_at")}, "grade_pct": _grade(seg)},
+                                                   "end_lat", "end_lng", "created_at")}, "grade_pct": _grade(seg),
+                        "drawn_on": SG.drawn_on(db, seg)},
             "polyline": E.thin(G.polyline_for(seg, g.get("pr_polyline")) or [], 300),
             "pr": {"time_sec": c.get("pr_time_sec"), "at": c.get("pr_at"), "ride": c.get("pr_session_id"),
                    "kind": c.get("kind")},
@@ -94,3 +99,17 @@ def detail(db: dict, seg: dict) -> dict:
 def a_segments_page(action: str, p: dict) -> dict:
     from . import data as _d
     return {"ok": True, **page(_d._load(), p.get("cursor"), p.get("sort") or "ridden")}
+
+
+def track(s: dict) -> dict:
+    """The editor's read: the ride as [km, lat, lng, alt] rows in its one km, thinned to EDIT_POINTS (ends kept)."""
+    rows = [[E.jround(km, 3), p["lat"], p["lng"], None if p.get("altitude_m") is None else E.jround(p["altitude_m"], 1)]
+            for km, p in SG.along(SG.located(T.load(s["id"])))]
+    return {"ride": {"id": s["id"], "name": s.get("name"), "started_at": s.get("started_at")},
+            "cols": ["km", "lat", "lng", "alt"], "rows": E.thin(rows, EDIT_POINTS), "km": rows[-1][0] if rows else 0}
+
+
+def a_segment_track(action: str, p: dict) -> dict:
+    from . import data as _d
+    s = _d.resolve_ride(_d._load(), p.get("ride"))
+    return {"ok": True, **track(s)} if s else {"ok": False, "error": "ride_not_found"}

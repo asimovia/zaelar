@@ -91,32 +91,19 @@ export const PAGES_CSS = `
   .hb-cycling .cy-bbtn:hover{background:var(--cy-hover)} .hb-cycling .cy-bbtn:disabled{opacity:.5;cursor:not-allowed}
   .hb-cycling .cy-bbtn.is-primary{background:var(--cy-accent);color:var(--cy-dark);border-color:var(--cy-accent)}
   .hb-cycling .cy-bbtn.is-primary:hover{filter:brightness(1.08);background:var(--cy-accent)}
+  .hb-cycling .cy-edit{display:flex;flex-direction:column;gap:var(--cy-3)}
+  .hb-cycling .cy-nudges{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-1)}
+  .hb-cycling .cy-nudge{padding:var(--cy-1) var(--cy-2);border-radius:var(--cy-rs);border:1px solid var(--cy-line);background:var(--cy-card);
+    color:var(--cy-ink);font-size:.75rem;font-weight:700;min-height:32px;cursor:pointer}
+  .hb-cycling .cy-nudge-km{font-weight:800;font-variant-numeric:tabular-nums;font-size:var(--fs-caption,.8125rem)}
+  .hb-cycling .cy-chart-band{fill:color-mix(in srgb,var(--hb-c-amber,#FFC53D) 28%,transparent)}
 
-  .hb-cycling .cy-ranks{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:var(--cy-2)}
-  .hb-cycling .cy-rank{display:grid;grid-template-columns:28px auto minmax(0,1fr);gap:var(--cy-2);align-items:center;padding:var(--cy-2) var(--cy-3);background:var(--cy-card2);
-    border:1px solid var(--cy-line2);border-left:3px solid var(--cy-k,var(--cy-line2));border-radius:var(--cy-r)}
-  .hb-cycling .cy-rk-num{width:26px;height:26px;border-radius:50%;background:var(--cy-card);color:var(--cy-muted);display:inline-flex;align-items:center;justify-content:center;
-    font-weight:800;font-size:.75rem;border:1px solid var(--cy-line)}
-  .hb-cycling .cy-rank.is-pr{border-color:color-mix(in srgb,var(--cy-gold) 65%,transparent);border-left-color:var(--cy-k,var(--cy-gold));
-    background:color-mix(in srgb,var(--cy-gold) 7%,var(--cy-card2))}
-  .hb-cycling .cy-rank.is-pr .cy-rk-num{background:var(--cy-gold);color:var(--cy-dark);border-color:var(--cy-gold)}
-  .hb-cycling .cy-rk-time{font-weight:800;font-size:1.1875rem;font-variant-numeric:tabular-nums;letter-spacing:-.5px;min-width:60px}
-  .hb-cycling .cy-rank.is-pr .cy-rk-time{color:var(--cy-gold)}
-  .hb-cycling .cy-rk-data{display:flex;flex-direction:column;gap:var(--cy-1);min-width:0}
-  .hb-cycling .cy-rk-date{font-size:var(--fs-caption,.8125rem);color:var(--cy-muted)} .hb-cycling .cy-rk-date::first-letter{text-transform:uppercase}
-  .hb-cycling .cy-rk-stats{display:flex;flex-wrap:wrap;gap:var(--cy-1) var(--cy-2);font-size:.75rem}
-  .hb-cycling .cy-rk-stat{display:inline-flex;align-items:baseline;gap:var(--cy-1);white-space:nowrap}
-  .hb-cycling .cy-rk-unit{color:var(--cy-muted);font-size:.75rem}
 
   .hb-cycling .cy-bike{display:flex;flex-direction:column;gap:var(--cy-2);border-left:3px solid var(--cy-k,transparent)}
   .hb-cycling .cy-addrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--cy-2)}
 
   @container hbcyc (width >= 481px){
     .hb-cycling .cy-mapbox-ride{height:380px}
-    .hb-cycling .cy-rank{grid-template-columns:32px auto minmax(0,1fr);gap:var(--cy-3);padding:var(--cy-3) var(--cy-4)}
-    .hb-cycling .cy-rk-num{width:30px;height:30px;font-size:.875rem}
-    .hb-cycling .cy-rk-time{font-size:1.375rem;min-width:70px}
-    .hb-cycling .cy-rk-stats{gap:var(--cy-2) var(--cy-3);font-size:var(--fs-caption,.8125rem)}
     .hb-cycling .cy-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
   }
   @container hbcyc (width >= 720px){

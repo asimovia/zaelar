@@ -205,6 +205,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
 
 def view_data(q: str = "") -> dict:
     try:
+        stamp = store.version(WID)
         db = _load()
         now = time.time() * 1000
         rides = sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
@@ -213,7 +214,7 @@ def view_data(q: str = "") -> dict:
             "zone": zones(db),
             "rides": [ride_summary(s) for s in rides[:RIDES_IN_VIEW]],
             "rides_total": len(rides),
-            "rides_rev": RD.rev(db),
+            "saved_rev": RD.saved_rev(stamp, db),
             "segments": SP.top(db),                     # the home's few; the list and a page are reads (segment_page.py)
             "segments_total": len(db.get("segments") or []),
             "week": TT.totals(db, "week"),
@@ -360,6 +361,7 @@ ACTIONS = {
     "ride_detail": _a_ride_detail,
     "rides_page": RD.a_rides_page,
     "segments_page": SP.a_segments_page,
+    "segment_track": SP.a_segment_track,
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,
