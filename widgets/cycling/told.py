@@ -134,14 +134,25 @@ def _on_screen(db: dict) -> tuple[str, str]:
     return ui.get("view") or "menu", ui.get("part") or ""
 
 
-def _pages_line(db: dict) -> str:
-    """During a ride, every turn: the page on screen by its name and the three live pages by theirs (`show` part)."""
+def sections() -> list[str]:
+    """The addresses `show` opens by view with a name of their own: a screen the card reports (`data.views`) that the
+    bundle names (`name_<address>`) — a row's page and the live ride are reached another way."""
+    from i18n import runtime as rt
+    return [v for v in D.views() if rt.text(f"widgets.cycling.name_{v}", "")]
+
+
+def _pages_line(db: dict, live: bool) -> str:
+    """Every turn, every address by its name (the bundle's, never a copy): the sections (`show` view) and, during a
+    ride, the page on screen and the three live pages (`show` part)."""
+    out = "Its sections: " + ", ".join(f"«{name(k)}» (show {k})" for k in sections()) + "."
+    if not live:
+        return out
     view, part = _on_screen(db)
     here = name(part if part in PARTS["recording"] else "data") if view == "recording" else \
-        name(view) if view in ("menu", "history", "segments", "stats", "setup") else f"a {view}'s page"
+        name(view) if view in sections() else f"a {view}'s page"
     pages = ", ".join(f"«{name(k)}» (part {k})" for k in PARTS["recording"])
-    return (f"Page on screen: «{here}». The live ride's pages: {pages}; «{name('menu')}» is show menu. With the ride "
-            f"on, show with part alone opens that live page.")
+    return (f"{out} Page on screen: «{here}». The live ride's pages: {pages}. With the ride on, show with part alone "
+            f"opens that live page.")
 
 
 def prompt_digest() -> str:
@@ -174,7 +185,7 @@ def prompt_digest() -> str:
                 bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
             elif v["ghost"]["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + ". " + _pages_line(db)
+            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + ". " + _pages_line(db, True)
         done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"]
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
@@ -183,7 +194,7 @@ def prompt_digest() -> str:
             from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
             line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
                      f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
-        return line + _bikes_line(db) + "."
+        return line + _bikes_line(db) + ". " + _pages_line(db, False)
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")
         return ""

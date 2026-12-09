@@ -415,6 +415,9 @@
 
 - **P7b measured: non-live acts pass except the ones listed; live acts failed rule 1 (2 turns) and rule 2 (1 turn)
   and are OPEN until the §12 rework is measured.** P7b is not passed: it is measured and open.
+- **The whole EN column below is void**: its sandbox was installed in Spanish (the harness clicked «Español (España)»
+  first for both languages), so English was said to a Spanish install. ES stands. Every EN cell is re-run with L2's
+  measure.
 - Every non-internal act, by text, with the real models, on a sandbox engine of this tree: ES and EN (install language =
   turn language), 4 runs per act and language (one from another screen, one loose naming for a row act), on a seeded
   store (21 rides, 3 segments, 2 bikes). Marks read from the acts that ran. The table, the wrong turns and their owner
@@ -561,8 +564,26 @@
   («home») is refused naming them, never guessed. With a ride on, `part` alone opens that live page
   (`actions.view_of`, the one answer the door and the end state read: `told.spec_call` renders «the card shows it»
   over the screen the door opens).
-- During a ride the digest says, every turn, the page on screen by its name (what the card reports, else the last
-  address it was sent to) and the three live pages by theirs. The segments he is inside, numbered, come with L3.
+- Every turn the digest names the sections from the bundle (`show <view>`) and, during a ride, the page on screen
+  (what the card reports, else the last address it was sent to) and the three live pages (`show` part). The manifest
+  keeps the ids and what each screen holds, never a copy of a name; the section screens' titles read the same
+  `name_<address>` key. The segments he is inside, numbered, come with L3.
+- The names test reads the JS sources for the keys the strip, the live pages and the section titles use: a FOURTH
+  reader added with another key is not seen by it (the bundle has no other key with an address's word except the
+  week's «rides» count and the ride page's own «Segments» part, which name other things).
+- With no ride on, a live page (`show part map`) says no ride is being recorded (`no_ride`), not «no such page».
+- §12.3 measured (by text, ES and EN, the card in front, a ride recording): navigation ES 10/12, EN 9/12 — every miss
+  is the core's shortcut answering «abre el mapa» / «open the map» by the Map widget's name with no model call
+  (5 turns); without them 10/10 and 9/9, Ghost 3/3 in each. Pause ES 6/6, EN 5/6; resume ES 6/6, EN 5/6; lap ES 5/6
+  («cierra esta vuelta y empieza otra» ran stop then start: L2), EN 5/6. The Ghost misses of the earlier pass were
+  the harness: a miss left the Map widget in front of the next runs, so the cycling digest was not in their prompts.
+  Not passed: Map by those words is the core's, lap by «vuelta» is L2's.
 - `ghost_select` chooses which segment the ghost races; it opens no page (the Ghost page is `show part ghost`).
-- For L2 (noted, not built): `stop` with nothing recorded saves a 0 km ride; with nothing recorded there is nothing
-  to save — the end choice discards it and the result says the ride was not kept.
+- For L2 (noted, not built):
+  - `stop` with nothing recorded saves a 0 km ride; with nothing recorded there is nothing to save — the end choice
+    discards it and the result says the ride was not kept.
+  - Home in the live strip becomes a BUTTON that leaves, not a tab that is never selected, with the widget's own
+    sections icon, not a house (the host's bar has a house that means another thing).
+  - The digest names the live CONTROLS by their button labels in his language, with their acts, exactly as it names
+    the pages (the Spanish Lap button says «Vuelta», and nothing tells the model that word on this screen is `lap`);
+    the lap measure is repeated with that word. Until then laps go by touch, never by voice: «vuelta» may end the ride.

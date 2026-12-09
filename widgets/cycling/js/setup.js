@@ -103,7 +103,7 @@ export const SETUP = {
   inPlace: true,
   mount(box, a) {
     const h = box._h = { a, patch: {} };
-    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("setup", null, "Setup")));
+    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("name_setup", null, "Setup")));
     h.strip = txt("div", "cy-ptabs"); h.strip.setAttribute("data-strip", "1"); box.appendChild(h.strip);
     h.parts = {};
     for (const p of PARTS) { h.parts[p] = txt("div", "cy-list cy-su-" + p); box.appendChild(h.parts[p]); }

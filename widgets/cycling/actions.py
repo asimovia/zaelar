@@ -280,9 +280,11 @@ def a_show(action: str, p: dict) -> dict:
         if not s:
             return {"ok": False, "error": view + "_not_found"}
         ride, seg = (s["id"], None) if view == "ride" else (None, s["id"])
-    if view == "recording" and db.get("status") != "running":
-        view = "menu"
     part = str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period); it says its own
+    if db.get("status") != "running" and (view == "recording" or view == "menu" and part in PARTS["recording"]):
+        if part in PARTS["recording"]:                      # a live page with no ride: say so, not «no such page»
+            return {"ok": False, "error": "no_ride", "message": "no ride is being recorded: its live pages exist only during one"}
+        view = "menu"
     if part and part not in PARTS.get(view, ()):
         return {"ok": False, "error": "unknown_part", "view": view, "parts": list(PARTS.get(view, ()))}
     _ui(db, view, ride=ride, segment=seg, part=part)

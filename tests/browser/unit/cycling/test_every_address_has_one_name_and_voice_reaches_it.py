@@ -45,6 +45,10 @@ def test_the_strip_and_the_live_pages_read_the_same_names():
     pages = re.findall(r'\["(\w+)", "(name_\w+)", "', live)
     assert tabs and pages and all(k == f"name_{v}" for v, k in tabs + pages), (tabs, pages)
     assert "topbar(" not in live                       # the live screen has no bar and no title of its own
+    for view, js in (("history", "history"), ("segments", "segments_list"), ("stats", "stats"), ("setup", "setup")):
+        with open(os.path.join(ROOT, "widgets", "cycling", "js", f"{js}.js"), encoding="utf-8") as f:
+            src = f.read()                             # each section's own title reads its address's name
+        assert f'tt("name_{view}", null,' in src and f'tt("{view if view != "history" else "rides"}", null,' not in src, js
 
 
 def _ride(cyc, monkeypatch):
@@ -68,9 +72,11 @@ def test_with_a_ride_on_every_address_is_a_target_and_a_part_alone_is_the_live_p
     assert cyc.apply_action("show", {"view": "recording", "part": "map"})["part"] == "map"
 
 
-def test_without_a_ride_a_live_part_alone_is_refused(cyc):
-    r = cyc.apply_action("show", {"part": "map"})
-    assert r["ok"] is False and r["error"] == "unknown_part", r
+def test_without_a_ride_a_live_page_says_no_ride_is_on(cyc):
+    for p in ({"part": "map"}, {"view": "recording", "part": "ghost"}):
+        r = cyc.apply_action("show", p)
+        assert r["ok"] is False and r["error"] == "no_ride", r
+    assert cyc.apply_action("show", {"view": "recording"})["view"] == "menu"      # the screen alone: Home, as before
 
 
 def test_the_digest_says_the_page_on_screen_and_the_live_pages_every_turn(cyc, monkeypatch):
@@ -100,3 +106,18 @@ def test_a_show_with_a_part_alone_owes_the_screen_its_door_opens(cyc, monkeypatc
     got = spec.render("cycling", "show", {"part": "map"})
     assert got and got.get("is") == "recording", got
     assert spec.render("cycling", "show", {"view": "stats"}).get("is") == "stats"
+
+
+def test_the_names_live_only_in_the_bundle_and_the_digest_says_them(cyc, monkeypatch):
+    """The manifest keeps ids and what each screen holds; the names are said by the digest from the bundle, ride or no
+    ride (one owner, no second copy)."""
+    from i18n import runtime as rt
+    with open(os.path.join(ROOT, "widgets", "cycling", "manifest.json"), encoding="utf-8") as f:
+        desc = json.load(f)["actions"]["show"]["desc"]
+    for lang in ("en", "es"):
+        b = _bundle(lang)
+        words = [b[f"widgets.cycling.name_{a}"] for a in ADDRESSES]
+        assert not [w for w in words if re.search(rf"\b{re.escape(w)}\b", desc)], (lang, desc)
+        monkeypatch.setattr(rt, "active_code", lambda lang=lang: lang)
+        d = told.prompt_digest()
+        assert all(f"«{b[f'widgets.cycling.name_{a}']}» (show {a})" in d for a in told.sections()), d

@@ -54,7 +54,7 @@ function mount(box, a) {
   // where he is in the list, kept while it is on screen (a host zeroes the scroller before the screen is unmounted)
   h.onScroll = () => { L.scroll = h.body.scrollTop; };
   if (h.body) h.body.addEventListener("scroll", h.onScroll, { passive: true });
-  box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("rides", null, "Rides")));
+  box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("name_history", null, "Rides")));
   const bar = txt("div", "cy-rfilters");
   h.q = document.createElement("input");
   h.q.type = "search"; h.q.className = "cy-rsearch"; h.q.value = L.f.q;

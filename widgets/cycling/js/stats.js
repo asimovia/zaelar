@@ -107,7 +107,7 @@ export const STATS = {
   inPlace: true,
   mount(box, a) {
     const h = box._h = {};
-    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("stats", null, "Stats")));
+    box.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back("menu"), tt("name_stats", null, "Stats")));
     h.parts = txt("div", "cy-ptabs"); h.parts.setAttribute("data-strip", "1"); box.appendChild(h.parts);
     h.note = txt("div", "cy-muted cy-rcount"); box.appendChild(h.note);
     h.body = txt("div", "cy-st"); box.appendChild(h.body); build(h.body, h);
