@@ -10,30 +10,37 @@ from pathlib import Path
 
 import pytest
 
-from nucleo import workspace
+import threading
+
+from nucleo import legacy_adoption, workspace
 
 ENGINE = Path(__file__).resolve().parents[3]
 # What may name the folder: the workspace's one-time copy, the developer-tool denylist that keeps an agent out of it.
-ALLOWED = {"nucleo/workspace.py", "daemon/security/denylist.py"}
+ALLOWED = {"nucleo/workspace.py", "nucleo/legacy_adoption.py", "daemon/security/denylist.py",
+           "scripts/reset-memory.sh"}       # the reset script keeps both folders out of its sweep, the old one as legacy
 RUNTIME = ("a2a", "bus", "config", "connectors", "conversation", "daemon", "files", "library", "memory", "nucleo",
            "observability", "scrape", "search", "server", "update", "voice", "widgets", "genome", "rules")
 PATH_USE = re.compile(r"""["']\.meshkore["']|\.meshkore/""")
 
 
-def test_no_runtime_module_builds_a_path_under_meshkore():
+def test_no_runtime_file_builds_a_path_under_meshkore():
+    """Python, shell, PowerShell and JS runtime files; comments may still tell the history, code and the texts a user
+    reads may not."""
     offenders = []
-    for pkg in RUNTIME:
-        for f in (ENGINE / pkg).rglob("*.py"):
-            rel = f.relative_to(ENGINE).as_posix()
-            if rel in ALLOWED or "/tests/" in rel or "node_modules" in rel:
+    files = [f for pkg in RUNTIME for ext in ("*.py", "*.js", "*.mjs") for f in (ENGINE / pkg).rglob(ext)]
+    files += list((ENGINE / "scripts").rglob("*.*")) + [ENGINE / "zaelar.ps1", ENGINE / "Makefile"]
+    files += list((ENGINE / "i18n" / "genesis").rglob("*.json"))
+    for f in files:
+        rel = f.relative_to(ENGINE).as_posix()
+        if rel in ALLOWED or "/tests/" in rel or "node_modules" in rel or not f.is_file():
+            continue
+        for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            s = line.strip()
+            if s.startswith(("#", "//", '"""', "`", "*")) or "meshkore.com" in line:
                 continue
-            for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                s = line.strip()
-                if PATH_USE.search(line) and not s.startswith(("#", '"""', "`")) and "meshkore.com" not in line:
-                    offenders.append(f"{rel}:{n}: {s[:100]}")
-    # comments and docstrings may still tell the history; code may not
-    code = [o for o in offenders if re.search(r"""["']\.meshkore["']""", o)]
-    assert not code, "runtime code names `.meshkore`:\n" + "\n".join(code)
+            if PATH_USE.search(line) or ".meshkore\\" in line:
+                offenders.append(f"{rel}:{n}: {s[:100]}")
+    assert not offenders, "runtime files name `.meshkore`:\n" + "\n".join(offenders)
 
 
 @pytest.fixture()
@@ -50,7 +57,7 @@ def legacy_install(tmp_path, monkeypatch):
     for f in (old / "calendar_oauth.json", old / "zaelar.env"):
         f.chmod(0o600)
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(base))
-    workspace._adopted.clear()
+    legacy_adoption._done.clear()
     return base
 
 
@@ -90,3 +97,57 @@ def test_logs_and_runtime_state_live_in_the_codes_own_folders(monkeypatch):
     assert workspace.runtime_dir() == workspace._REPO_ROOT / ".runtime"
     monkeypatch.setenv("ZAELAR_LOG_DIR", "/tmp/somewhere")
     assert workspace.logs_dir() == Path("/tmp/somewhere")
+
+
+def test_two_first_resolves_at_once_copy_each_file_whole_and_once(legacy_install):
+    big = legacy_install / ".meshkore" / "credentials" / "contacts_oauth.json"
+    big.write_text('{"refresh_token": "' + "x" * 2_000_000 + '"}')
+    seen, errors = [], []
+
+    def go():
+        try:
+            workspace.credentials_dir()
+            p = legacy_install / "credentials" / "contacts_oauth.json"
+            if p.exists():
+                seen.append(len(p.read_text()))
+        except Exception as e:      # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=go) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert not errors
+    assert set(seen) <= {len(big.read_text())}, "a reader saw a half-written file"
+    assert not list((legacy_install / "credentials").glob(".*adopting*")), "no temp file is left behind"
+
+
+def test_a_writer_that_created_the_target_first_is_kept_not_blocked(legacy_install, monkeypatch):
+    (legacy_install / "credentials").mkdir()
+    real = legacy_adoption.os.link
+
+    def racing_link(src, dst, *a, **k):
+        Path(dst).write_text("WRITER")      # the engine wrote its own file between our check and our link
+        return real(src, dst, *a, **k)
+
+    monkeypatch.setattr(legacy_adoption.os, "link", racing_link)
+    workspace.adopt_legacy()
+    assert (legacy_install / "credentials" / "zaelar.env").read_text() == "WRITER"
+
+
+def test_a_failed_copy_is_tried_again_not_marked_done(legacy_install, monkeypatch):
+    monkeypatch.setattr(legacy_adoption, "_copy", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
+    assert workspace.adopt_legacy() == []
+    monkeypatch.undo()
+    legacy_adoption._done.clear()
+    monkeypatch.setenv("ZAELAR_WORKSPACE", str(legacy_install))
+    assert "credentials/zaelar.env" in workspace.adopt_legacy()
+
+
+def test_the_cluster_diary_of_a_container_volume_is_adopted_and_stays_on_the_volume(legacy_install, monkeypatch):
+    monkeypatch.delenv("ZAELAR_LOG_DIR", raising=False)
+    old = legacy_install / ".meshkore" / "logs"
+    old.mkdir(parents=True)
+    (old / "meshkore.jsonl").write_text('{"t":1}\n')
+    assert workspace.journal_dir() == legacy_install / "logs"
+    assert (legacy_install / "logs" / "meshkore.jsonl").read_text() == '{"t":1}\n'
+    assert workspace.logs_dir() == workspace._REPO_ROOT / "logs", "the other logs stay out of the volume"

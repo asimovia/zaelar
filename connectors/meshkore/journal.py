@@ -18,7 +18,7 @@ def _log_file() -> Path:
     # code directory is replaced on each start, and `last_exchange` — rebuilding which messages went unanswered —
     # reads this file precisely after a restart. Unset, the workspace is the checkout: the same path as before.
     from nucleo import workspace as _workspace
-    return _workspace.logs_dir() / "meshkore.jsonl"
+    return _workspace.journal_dir() / "meshkore.jsonl"
 
 
 LOG_FILE = _log_file()

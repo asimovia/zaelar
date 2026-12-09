@@ -119,14 +119,14 @@ function Invoke-Start {
     if ($p -and $p.ProcessName -match "python") { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
   }
 
-  New-Item -ItemType Directory -Force -Path ".meshkore\logs" | Out-Null
+  New-Item -ItemType Directory -Force -Path "logs" | Out-Null
   $nodeIp = Get-PrimaryIP
   Write-Host "-> LiveKit dev server (native binary, no Docker) - node-ip=$nodeIp"
   $lkProc = Start-Process -FilePath $lk `
     -ArgumentList @("--dev", "--bind", "127.0.0.1", "--node-ip=$nodeIp") `
     -PassThru -WindowStyle Hidden `
-    -RedirectStandardOutput ".meshkore\logs\livekit-dev.log" `
-    -RedirectStandardError ".meshkore\logs\livekit-dev.err.log"
+    -RedirectStandardOutput "logs\livekit-dev.log" `
+    -RedirectStandardError "logs\livekit-dev.err.log"
 
   try {
     if (-not (Wait-Port 7880 30)) { Write-Host "WARN: LiveKit dev server did not come up in time - continuing anyway." }

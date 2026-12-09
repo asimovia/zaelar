@@ -207,3 +207,4 @@ tests/voice/bench/_audio/
 # Runtime state of a running engine (see `nucleo/workspace.py`): what a person grants it, and its pid files.
 /credentials/
 /.runtime/
+/.adopting.lock

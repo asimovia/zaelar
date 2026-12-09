@@ -66,7 +66,8 @@ SUBDIRS = (
 # project notes the maintainers develop with, and a clone does not have it. Everything a running engine owns lives under
 # `root()` — the same three folders on a laptop (the checkout) and in a container (`/data`):
 #   <root>/credentials/   what a person grants the engine at runtime (OAuth refresh tokens, the cluster identity, the key store)
-#   <repo>/logs/          its logs and journals      (`ZAELAR_LOG_DIR` overrides) — the code's own folder, not the volume
+#   <repo>/logs/          its logs                   (`ZAELAR_LOG_DIR` overrides) — the code's own folder, not the volume
+#   <root>/logs/          the journals that must survive a restart (`journal_dir()`; the volume in a container)
 #   <repo>/.runtime/      pid files and locks of the processes it starts (machine-local, like the logs)
 def credentials_dir() -> Path:
     adopt_legacy()
@@ -74,57 +75,32 @@ def credentials_dir() -> Path:
 
 
 def logs_dir() -> Path:
+    """The engine's logs: the code's own `logs/` (ephemeral in a container), `ZAELAR_LOG_DIR` overriding."""
     env = (os.getenv("ZAELAR_LOG_DIR") or "").strip()
-    adopt_legacy()
     return Path(env) if env else _REPO_ROOT / "logs"
+
+
+def journal_dir() -> Path:
+    """Logs that must SURVIVE a restart (the cluster diary): `<root>/logs` — the checkout on a laptop, the volume in a
+    container — so they sit next to the data they describe, not in the image."""
+    adopt_legacy()
+    return root() / "logs"
 
 
 def runtime_dir() -> Path:
     return _REPO_ROOT / ".runtime"
 
 
-# What an install that predates this layout kept under `<root>/.meshkore/`. COPIED (never moved, never overwriting a file
-# the new place already has, permissions kept) the first time a path is resolved, so an upgrade keeps every connector
-# connected without anyone re-granting anything; the old copy is left for its owner to delete. Names, not a scan: a file
-# a developer keeps there for the test tools is not the engine's.
-_LEGACY_CREDENTIALS = ("zaelar.env", "*_oauth.json", "spotify.json", "*.pem", "jev.md",
-                       "google-connector-client_secret_*.json", "a2a")
-_LEGACY_LOGS = ("meshkore.jsonl", "system-report.json", "desktop-epoch")   # small state; the session logs are not carried over
-_adopted: set[str] = set()
-
-
 def adopt_legacy() -> list[str]:
-    """Copy the runtime state an older install kept under `.meshkore/` into the places above. Idempotent, cheap after the
-    first call per root, and NEVER raises. Returns the relative names it copied (empty on every call but the first)."""
-    base = root()
-    key = f"{base}|{_REPO_ROOT}"
-    if key in _adopted:
+    """Carry an older install's runtime state forward (see `nucleo/legacy_adoption.py`, which can be deleted once no
+    install predates this layout). Cheap after the first call per root, and NEVER raises."""
+    try:
+        from nucleo import legacy_adoption
+        return legacy_adoption.adopt(root())
+    except Exception as e:      # noqa: BLE001 — booting beats migrating; the old copy is still where it was
+        from loguru import logger
+        logger.warning(f"workspace: legacy adoption unavailable ({type(e).__name__}: {e})")
         return []
-    _adopted.add(key)
-    import fnmatch
-    import shutil
-    copied: list[str] = []
-    for old_dir, new_dir, patterns in ((base / ".meshkore" / "credentials", base / "credentials", _LEGACY_CREDENTIALS),
-                                       (_REPO_ROOT / ".meshkore" / "logs", _REPO_ROOT / "logs", _LEGACY_LOGS)):
-        if not old_dir.is_dir():
-            continue
-        for entry in sorted(old_dir.iterdir()):
-            if not any(fnmatch.fnmatch(entry.name, pat) for pat in patterns):
-                continue
-            dest = new_dir / entry.name
-            try:
-                new_dir.mkdir(parents=True, exist_ok=True)
-                if entry.is_dir():
-                    if not dest.exists():
-                        shutil.copytree(entry, dest, copy_function=shutil.copy2)
-                        copied.append(f"{new_dir.name}/{entry.name}/")
-                elif not dest.exists():
-                    shutil.copy2(entry, dest)
-                    copied.append(f"{new_dir.name}/{entry.name}")
-            except Exception as e:      # noqa: BLE001 — booting beats migrating; the old copy is still where it was
-                from loguru import logger
-                logger.warning(f"workspace: {entry} could not be copied to {new_dir} ({type(e).__name__}: {e})")
-    return copied
 
 
 def ensure() -> Path:
