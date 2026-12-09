@@ -23,7 +23,7 @@ function nearestIdx(pts, ll) { let bi = 0, bd = Infinity;
 // «Create segment» / «Redo the path»: first, which ride to draw it on. Rides under 1 minute or 500 m are tests.
 export function renderPicker(el, d, ctx, nav) {
   const redo = nav.local.redoSeg;
-  el.appendChild(topbar(back(), () => nav.go("menu"), redo ? tt("redo_path", null, "Redo the path") : tt("create_seg", null, "Create segment")));
+  el.appendChild(topbar(back(), () => nav.back("menu"), redo ? tt("redo_path", null, "Redo the path") : tt("create_seg", null, "Create segment")));
   const help = txt("div", "cy-card");
   help.appendChild(txt("div", "cy-muted", tt("pick_help", null,
     "Choose an earlier ride to mark the segment's start and end on it. Rides under 1 minute or 500 m are left out (they are usually tests).")));
@@ -55,7 +55,7 @@ export function renderEditor(el, det, ctx, nav) {
   const status = E.mode === "start" ? tt("tap_start", null, "📍 Tap the map to mark the start")
     : E.mode === "end" ? tt("tap_end", null, "🏁 Tap the map to mark the end")
       : E.start != null && E.end != null ? tt("both_marked", null, "✓ Start and end marked") : tt("press_mark", null, "Press a button to mark");
-  el.appendChild(topbar(back(), () => nav.go("ride", { ride: det.ride.id }), txt("h2", "cy-h2", redo ? tt("redo_path", null, "Redo the path") : tt("create_seg", null, "Create segment")),
+  el.appendChild(topbar(back(), () => nav.back("ride"), txt("h2", "cy-h2", redo ? tt("redo_path", null, "Redo the path") : tt("create_seg", null, "Create segment")),
     txt("span", "cy-status", status)));
   if (pts.length < 2) { el.appendChild(txt("div", "cy-card cy-muted", tt("no_gps_ride", null, "This ride has no GPS points."))); return; }
 
@@ -163,7 +163,7 @@ export function renderSegment(el, det, ctx, nav, d = {}) {
   const atts = sameKind(det.attempts || [], d, (a) => a.kind);
   const best = atts.filter((a) => a.time_sec != null).sort((x, y) => x.time_sec - y.time_sec);
   const prTime = compareKind(d) ? (best[0] ? best[0].time_sec : null) : s.pr_time_sec;   // the PR of the kind in use
-  el.appendChild(titleBar(nav, () => nav.go("menu"), { value: s.name, shown: s.name || tt("segment", null, "Segment") }, tt("seg_name", null, "Segment name"),
+  el.appendChild(titleBar(nav, () => nav.back("menu"), { value: s.name, shown: s.name || tt("segment", null, "Segment") }, tt("seg_name", null, "Segment name"),
     (name) => ctx.action("rename_segment", { segment: String(s.id), name }),
     async () => { await ctx.action("delete_segment", { segment: String(s.id) }); nav.go("menu"); }, tt("delete_seg", null, "Delete segment")));
 

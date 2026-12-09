@@ -1,0 +1,53 @@
+// Cycling — where the card is. An address is the triple the store keeps in `ui`, `show` takes and the card reports:
+// (view, ride|segment, part). ONE transition, `go`, whoever asks: a tap, the strip, or a view the brain pushed. Back
+// is a stack of the addresses he came through; with none, a screen goes back to the parent it declares.
+//
+// The strip's tabs are declared here once: each screen says which tab it lives under (`tab`) and where back goes
+// when he arrived from nowhere (`parent`). A screen enters by declaring its row, never with an `if`.
+
+export const TABS = [
+  { view: "menu", key: "tab_ride", fb: "Ride" },
+  { view: "history", key: "rides", fb: "Rides" },
+  { view: "segments", key: "segments", fb: "Segments" },
+  { view: "bikes", key: "bikes", fb: "Bikes", gear: true },
+];
+
+export const ADDRESSES = {
+  menu: { tab: "menu" },
+  history: { tab: "history", parent: "menu" },
+  ride: { tab: "history", parent: "history", needs: "ride" },
+  editor: { tab: "history", parent: "ride", needs: "ride" },
+  segments: { tab: "segments", parent: "menu" },
+  segment: { tab: "segments", parent: "menu", needs: "segment" },
+  ranking: { tab: "segments", parent: "menu" },
+  bikes: { tab: "bikes", parent: "menu" },
+  recording: { tab: null },              // the live ride is a mode: the strip hides
+};
+
+export function address(view, p = {}) {
+  const v = ADDRESSES[view] ? view : "menu";
+  return { view: v, ride: p.ride != null ? p.ride : null, segment: p.segment != null ? p.segment : null,
+    part: p.part != null ? p.part : null };
+}
+
+export const keyOf = (a) => [a.view, a.ride, a.segment, a.part].join(":");
+
+// The navigation state outlives every re-render a data push causes (module state of the widget).
+export function makeNav() {
+  const N = { at: address("menu"), stack: [], local: {} };
+  N.go = (view, p = {}) => {
+    const next = address(view, p);
+    if (keyOf(next) === keyOf(N.at)) return false;
+    const tabRoot = TABS.some((t) => t.view === next.view);
+    N.stack = tabRoot && p.fromStrip ? [] : [...N.stack, N.at].slice(-20);
+    N.at = next;
+    return true;
+  };
+  N.back = (fallback) => {
+    const prev = N.stack.pop();
+    N.at = prev || address(fallback || (ADDRESSES[N.at.view] || {}).parent || "menu", { ride: N.at.ride, segment: N.at.segment });
+    return true;
+  };
+  N.reset = (a) => { N.at = a; N.stack = []; };
+  return N;
+}
