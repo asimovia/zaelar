@@ -7,7 +7,12 @@ on each live page (data · map · ghost) with a strap sending, a bike chosen and
 
 - the body's content height is ≤ its box (nothing to scroll);
 - no control's box intersects any card's box;
-- every button's text fits its box, on one line.
+- every button's text fits its box, on one line;
+- every card's bottom is inside its page (the page clips: a card cut by the edge is hidden as surely as one under a
+  control); the countdown and the end question fit the same box.
+
+On a wide card (from 1024 px the frame is the strip's rail beside the body) the state line and the controls are
+still rows of the column that holds the body: under the page, as wide as it (#706 R4).
 """
 from __future__ import annotations
 
@@ -68,8 +73,15 @@ _MEASURE = """() => {
     }
     return b.scrollWidth > b.clientWidth + 1;
   }).map((b) => b.textContent.trim());
+  const pb = page && page.getBoundingClientRect();
+  const cut = cards.filter((k) => k.getBoundingClientRect().bottom > pb.bottom + 0.5).map((k) => k.className);
+  const ov = host.querySelector('.cy-overlay'), bb = body.getBoundingClientRect();
+  const ovOut = ov && !ov.hidden ? [...ov.querySelectorAll('*')].filter(seen)
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > bb.bottom + 0.5 || r.top < bb.top - 0.5; })
+    .map((e) => e.className || e.tagName) : [];
+  const a = host.querySelector('.cy-actions').getBoundingClientRect();
   return { scroll: body.scrollHeight - body.clientHeight, overlaps, unfit, controls: ctrls.length, cards: cards.length,
-           page: page && page.className };
+           page: page && page.className, cut, ovOut, under: a.top >= bb.bottom - 0.5, wide: Math.abs(a.width - bb.width) <= 1 };
 }"""
 
 
@@ -144,7 +156,84 @@ def test_every_live_page_fits_with_its_controls_outside_the_scroller(cyc, browse
             assert m["scroll"] <= 1, (w, h, lang, part, m)                       # the live ride does not scroll
             assert not m["overlaps"], (w, h, lang, part, m)                      # no control over a card
             assert not m["unfit"], (w, h, lang, part, m)                         # every label fits its button
+            assert not m["cut"], (w, h, lang, part, m)                           # no card cut by the page's edge
             assert page.evaluate("() => !document.querySelector('#host .cy-actions').closest('[data-hb-scroller]')"), part
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def _over(page, view, words, lang, key):
+    """The countdown (a ride whose countdown has not ended) or the end question (the state Stop sets)."""
+    if key == "countdown":
+        import time
+        view = {**view, "current": {**view["current"], "countdown_until_ms": time.time() * 1000 + 4000}}
+    view = {**view, "ui": {"view": "recording", "n": view["ui"]["n"] + 1, "part": "data"}}
+    page.evaluate("async (k) => { const R = await import('/widgets/cycling/js/ride.js'); R.S.endPrompt = k; }",
+                  None if key == "countdown" else key)
+    page.evaluate(_RENDER, [view, words, lang])
+    page.wait_for_timeout(120)
+    return page.evaluate(_MEASURE)
+
+
+@pytest.mark.parametrize("w, h", SIZES)
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_countdown_and_the_end_question_fit_the_same_box(cyc, browser, w, h, lang):
+    view, words = _riding(cyc), _words(lang)
+    ctx, page, errors = _page(browser, w, h)
+    try:
+        for key in ("countdown", "main", "confirm"):
+            m = _over(page, view, words, lang, key)
+            assert m["scroll"] <= 1 and not m["ovOut"] and not m["unfit"], (w, h, lang, key, m)
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_on_a_wide_card_the_state_line_and_the_controls_stay_rows_under_the_page(cyc, browser, lang):
+    view, words = _riding(cyc), _words(lang)
+    view["current"] = {**view["current"], "owner": "another-screen"}        # a desktop viewer: the state line is up
+    ctx, page, errors = _page(browser, 1280, 800)
+    try:
+        for part in PAGES:
+            view = {**view, "ui": {"view": "recording", "n": view["ui"]["n"] + 1, "part": part}}
+            page.evaluate(_RENDER, [view, words, lang])
+            page.wait_for_timeout(120)
+            m = page.evaluate(_MEASURE)
+            assert m["under"] and m["wide"], (part, m)              # under the page, as wide as it — not a column
+            assert m["scroll"] <= 1 and not m["overlaps"] and not m["unfit"] and not m["cut"], (part, m)
+            st = page.evaluate("""() => { const s = document.querySelector('#host .cy-state').getBoundingClientRect(),
+              b = document.querySelector('#host .cy-body').getBoundingClientRect();
+              return { above: s.bottom <= b.top + 0.5, wide: Math.abs(s.width - b.width) <= 1, h: s.height }; }""")
+            assert st["above"] and st["wide"] and st["h"] > 0, (part, st)
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("lang, looking", [("es", "Buscando Polar H10"), ("en", "Looking for Polar H10")])
+def test_the_heart_card_follows_the_strap_chosen_or_the_bpm_arriving(cyc, browser, lang, looking):
+    """V2-961 L0c (amends §12.6 and #706 item 4): the heart card follows «a strap is chosen on the recording phone»
+    (the phone app's `saved_strap`, carried by the claim) OR «bpm is arriving», never bpm alone — on the first real ride
+    the band never connected and the card said «no strap» for four different states. Chosen and silent: the card stays
+    and says it is looking for it; none chosen: no card, no heart cell; bpm arriving: the number."""
+    view, words = _riding(cyc), _words(lang)
+    ctx, page, errors = _page(browser, 393, 852)
+    read = """() => { const c = document.querySelector('#host .cy-hrz');
+      return { shown: !c.hidden, num: c.querySelector('.cy-hr-num').textContent, unit: c.querySelector('.cy-hr-unit').textContent }; }"""
+    try:
+        for cur, want in (
+            ({"heart_rate": 151, "has_heart_rate": True, "strap": {"name": "Polar H10"}}, {"shown": True, "num": "151"}),
+            ({"heart_rate": None, "has_heart_rate": False, "strap": {"name": "Polar H10"}}, {"shown": True, "unit": looking}),
+            ({"heart_rate": None, "has_heart_rate": False, "strap": None}, {"shown": False}),
+        ):
+            view = {**view, "ui": {"view": "recording", "n": view["ui"]["n"] + 1, "part": "data"},
+                    "current": {**view["current"], **cur}}
+            page.evaluate(_RENDER, [view, words, lang])
+            page.wait_for_timeout(80)
+            got = page.evaluate(read)
+            assert {k: got[k] for k in want} == want, (cur, got)
         assert not errors, errors
     finally:
         ctx.close()

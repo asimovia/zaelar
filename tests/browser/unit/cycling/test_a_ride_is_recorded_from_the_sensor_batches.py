@@ -143,3 +143,54 @@ def test_a_batch_is_taken_whole_or_not_at_all(cyc, clock):
     assert cyc._load()["current"]["distance_km"] > 0
     cyc.apply_action("stop", {})
     assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[:1]})["ride_over"] is True
+
+
+def test_a_phone_app_started_again_is_still_heard(cyc, clock):
+    """#706 R1: «already taken» belongs to the RIDE, never to the counter of the process that sent it — the phone app
+    started again counts from 1, and its samples are taken because they are LATER than the last of their kind; the
+    same piece sent twice still counts once."""
+    cur = _start(cyc)
+    first, lat, seq = ride_samples(cur["warmup_until_ms"] + 1000, 60, seq0=5000)    # the old process: seq high
+    assert cyc.apply_action("samples", {"owner": "phone", "samples": first})["ok"]
+    before = cyc.view_data()["current"]["distance_km"]
+    again, _, _ = ride_samples(cur["warmup_until_ms"] + 61_000, 60, lat0=lat, seq0=0)  # the new process: seq from 1
+    r = cyc.apply_action("samples", {"owner": "phone", "samples": again})
+    assert r["ok"] and r["taken"] == len(again), r
+    after = cyc.view_data()["current"]["distance_km"]
+    assert after > before + 0.3, (before, after)
+    assert cyc.apply_action("samples", {"owner": "phone", "samples": again})["taken"] == 0
+    assert cyc.view_data()["current"]["distance_km"] == after
+
+
+def test_silence_after_a_still_fix_is_standing_and_after_a_moving_one_is_lost_gps(cyc, clock):
+    """#706 R3: the phone sends no position while it does not move, so silence alone says nothing. The recorder
+    says which it is from its last fix: already about nothing (the auto-pause's own «moving» speed) → `still`;
+    moving → not still, and a stale fix is lost GPS. The digest says the same."""
+    cur = _start(cyc)
+    moving, lat, seq = ride_samples(cur["warmup_until_ms"] + 1000, 30)
+    cyc.apply_action("samples", {"owner": "phone", "samples": moving})
+    clock[0] = cur["warmup_until_ms"] + 60_000                       # 30 s of silence after riding at 6 m/s
+    v = cyc.view_data()["current"]
+    assert v["still"] is False and v["fix_age_s"] > v["stale_after_s"]
+    from widgets.cycling import told
+    assert "speed not available" in told.prompt_digest()
+    stop, _, _ = ride_samples(cur["warmup_until_ms"] + 31_000, 8, speed_mps=0.2, lat0=lat, seq0=seq)
+    cyc.apply_action("samples", {"owner": "phone", "samples": stop})
+    v = cyc.view_data()["current"]
+    assert v["still"] is True and v["fix_age_s"] > v["stale_after_s"], v["fix_age_s"]
+    assert "standing still (0 km/h)" in told.prompt_digest()
+
+
+def test_the_strap_chosen_on_the_recording_phone_is_said_in_three_states(cyc, clock):
+    """V2-961 L0c: the claim carries the strap chosen on the recording phone (or none), so «is my band connected?»
+    has an answer: none chosen; chosen and no reading (looking for it); the number."""
+    from widgets.cycling import told
+    cur = _start(cyc)                                                           # claimed with no strap
+    assert cyc.view_data()["current"]["strap"] is None and "no heart-rate strap chosen" in told.prompt_digest()
+    assert cyc.apply_action("claim", {"owner": "phone", "strap": {"name": "Polar H10"}})["ok"]   # the same phone again
+    assert cyc.view_data()["current"]["strap"] == {"name": "Polar H10"}
+    assert "looking for Polar H10" in told.prompt_digest()
+    batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 5, hr=142)
+    cyc.apply_action("samples", {"owner": "phone", "samples": batch})
+    clock[0] = cur["warmup_until_ms"] + 6000
+    assert "heart rate 142 bpm" in told.prompt_digest()

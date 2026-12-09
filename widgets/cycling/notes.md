@@ -480,3 +480,31 @@
   in Setup, and by voice). The test is 4.784: the phone shell's geometry with its bar and dock, 375×667 and 393×852,
   ES and EN, each live page with a strap, a bike and a segment on — red on the code before L0 (the body scrolled
   288 px at 375×667 and the controls covered the figures).
+- On the reading (#706): «already taken» is a fact about the RIDE, never a counter of the process that sent it —
+  per kind, a sample is new when its time is after the last one taken of that kind (`recorder.take`, `last_of`).
+  The phone app's counter starts again at 1 with its process; with the old rule (`seq` ≤ `last_seq`) a re-attached
+  phone sent, the engine answered ok taking nothing, and the screen forgot it. The screen sorts its queue by time
+  before it cuts pieces (a kept copy from a reload is put in front of the live samples).
+- Standing is not lost GPS: the phone sends no position while it does not move 5 m, so silence alone says nothing.
+  The recorder says which it is (`still`): its last fix under the speed that ends an auto-pause → standing (0,
+  undimmed, no line; the digest says «standing still»); a moving last fix gone stale → «No GPS».
+- On a wide card the frame is the strip's rail beside a column (`.cy-main`, from `kit.frame`) that holds the body;
+  a screen's own rows (the pill, the live pages, the state line, the controls) go in that column, never in the frame.
+- The heart card (L0c, amends §12.6): it follows «a strap is chosen on the recording phone» (the phone app's
+  `saved_strap`, carried by every `claim` with the name the widget gave it) OR «bpm is arriving» — never bpm alone.
+  Chosen and silent: «Looking for <name>»; none chosen: no card, no heart cell; bpm arriving: the number. The
+  digest says the same three states. When the device door relays the strap's own state (looking · connected ·
+  lost · Bluetooth off), the card reads it; until then it infers from bpm (§12.8 need).
+- Limits of L0a, one line each:
+  - A piece the engine answers with an error stays at the head of the queue for ever (before, it was dropped). Right
+    for a network failure; for a sample the engine cannot read it stops the ride's feed. The engine should skip one
+    unreadable sample and say how many, never fail the batch (carried by L0b).
+  - Two pages of one browser share the token (it was per tab): both re-attach and both read the position; the
+    browser's samples carry no counter, and the rule by time takes one of two equal samples.
+  - Re-attaching still restarts the native session; what the native side held is handed over only at the next
+    lock/unlock or the stop. A sample arriving live just after the screen comes back can move the door's «last seen»
+    mark before the drain runs (a §12.8 need of the device door).
+  - A phone that lost its token and saves before 10 min of silence keeps the clock running to the tap (unchanged).
+  - The bike picker left the live page: the bike of the ride in flight changes from Setup or by voice (`set_bike`).
+  - The activity widget keeps a per-process counter as «already taken» (`widgets/activity/data.py`): same class,
+    not touched here.

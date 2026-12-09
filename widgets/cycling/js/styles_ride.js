@@ -116,7 +116,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-end.is-holding{background-size:100% 100%;transition:background-size 1s linear}
 
   .hb-cycling .cy-overlay{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--cy-5);text-align:center;
-    padding:var(--cy-5) var(--cy-2)}
+    padding:var(--cy-5) var(--cy-2);min-height:0;container:hbov / size}
   .hb-cycling .cy-cd-lbl{font-size:1.125rem;color:var(--cy-muted);letter-spacing:2px;text-transform:uppercase}
   .hb-cycling .cy-cd-num{font-size:min(13.75rem,60cqi);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;animation:cy-cd-pop 1s ease-out infinite;
     text-shadow:0 0 40px color-mix(in srgb,var(--cy-accent) 50%,transparent)}

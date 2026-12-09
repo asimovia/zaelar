@@ -2767,7 +2767,7 @@
  "widgets.cycling.dist": "DIST",
  "widgets.cycling.alt": "ALT",
  "widgets.cycling.bpm": "ppm",
- "widgets.cycling.hr_waiting": "la pulsera no envía",
+ "widgets.cycling.hr_looking": "Buscando {name}",
  "widgets.cycling.zone_in": "en zona",
  "widgets.cycling.zone_below": "subir",
  "widgets.cycling.zone_above": "bajar",

@@ -15,11 +15,14 @@ export function frame(el) {
   const f = txt("div", "cy-frame");
   const strip = txt("div", "cy-nav");
   strip.setAttribute("data-strip", "1");
+  // The column that holds the body: a screen's own rows (the live ride's pages, state line and controls) go here,
+  // so they stay rows on a wide card, where the frame is the strip's rail beside this column.
+  const main = txt("div", "cy-main");
   const body = txt("div", "cy-body");
   body.setAttribute("data-hb-scroller", "1");
-  f.appendChild(strip); f.appendChild(body);
+  main.appendChild(body); f.appendChild(strip); f.appendChild(main);
   el.appendChild(f);
-  el._cy = { frame: f, strip, body, key: null, screen: null, box: null };
+  el._cy = { frame: f, strip, main, body, key: null, screen: null, box: null };
   return el._cy;
 }
 

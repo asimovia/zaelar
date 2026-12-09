@@ -220,7 +220,7 @@ _SEEN = """() => { const root = document.getElementById('host');
   const on = root.querySelector('.cy-tab.is-on .cy-tab-lbl');
   const strip = root.querySelector('.cy-nav');
   return { screen: (window.__states.at(-1) || {}).screen, tab: on ? on.textContent : '', strip: !strip.hidden,
-    rootControls: [...root.querySelectorAll(':scope > *, :scope > .cy-frame > *')]
+    rootControls: [...root.querySelectorAll(':scope > *, :scope > .cy-frame > *, :scope > .cy-frame > .cy-main > *')]
       .filter((c) => c.matches('button, a[href], input, select')).length }; }"""
 
 

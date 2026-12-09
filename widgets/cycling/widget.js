@@ -89,7 +89,7 @@ function pill(fr, on) {
     const b = btn("cy-recpill", null, () => N.nav.go("recording"));
     b.appendChild(txt("i", "cy-recdot")); b.appendChild(txt("span"));
     fr.pill.appendChild(b);
-    fr.frame.insertBefore(fr.pill, fr.body);
+    fr.main.insertBefore(fr.pill, fr.body);
   }
   fr.pill.firstChild.lastChild.textContent = tt("rec_pill", null, "Recording · Return to ride");
   fr.pill.hidden = !on;

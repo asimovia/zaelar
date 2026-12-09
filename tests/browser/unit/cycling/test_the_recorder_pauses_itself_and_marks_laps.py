@@ -134,7 +134,7 @@ def test_the_live_row_says_how_old_its_fix_is_and_nothing_saved_moves_per_batch(
     v = cyc.view_data()
     assert v["current"]["fix_age_s"] >= 20 and v["saved_rev"] == rev
     assert v["current"]["stale_after_s"] == 15 and v["current"]["batch_max"] == 500   # the recorder's numbers
-    assert "speed not available" in cyc.prompt_digest()
+    assert "standing still (0 km/h)" in cyc.prompt_digest()      # silence after a still fix is standing (#706 R3)
 
 
 def test_an_unfinished_ride_is_saved_up_to_its_last_sample(cyc, clock):

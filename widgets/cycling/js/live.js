@@ -28,7 +28,7 @@ const HOLD_MS = 1000, RESULT_MS = 15000;
 export function pageStrip(fr, on, part, go, cur) {
   if (!fr.pages) {
     fr.pages = txt("div", "cy-pages"); fr.pages.setAttribute("data-strip", "1");
-    fr.frame.insertBefore(fr.pages, fr.body);
+    fr.main.insertBefore(fr.pages, fr.body);
   }
   fr.pages.hidden = !on;
   const g = (cur && cur.ghost) || {}, page = pageOf(part);
@@ -44,6 +44,12 @@ const dim = (n, on) => { n.className = n.className.split(" ").filter((c) => c &&
 // it shows 0 dimmed, and the state line says why.
 const fixAge = (h, cur) => cur.fix_age_s == null ? null : cur.fix_age_s + Math.max(0, (Date.now() - h.at) / 1000);
 const fresh = (h, cur) => !!cur.has_location && (fixAge(h, cur) ?? 0) <= (cur.stale_after_s ?? Infinity);   // the recorder's numbers
+// Silence after a fix that was already about nothing is standing (the phone sends no position while it does not move):
+// 0, undimmed, no line. Silence after a moving fix is lost GPS. The recorder says which (`still`).
+// The heart card's three states: bpm arriving → the number; a strap chosen (or one that sent) and silent → «Looking
+// for <name>»; none chosen → no card.
+const heartShown = (cur) => cur.heart_rate != null || !!cur.strap || !!cur.has_heart_rate;
+const standing = (h, cur) => !fresh(h, cur) && !!cur.has_location && !!cur.still;
 const idleNow = (h, cur) => (cur.idle_s || 0) + Math.max(0, (Date.now() - h.at) / 1000);
 const clockAt = (ms, lang) => new Date(ms).toLocaleTimeString(lang || undefined, { hour: "2-digit", minute: "2-digit" });
 
@@ -53,7 +59,7 @@ const clockAt = (ms, lang) => new Date(ms).toLocaleTimeString(lang || undefined,
 function stateLine(h, cur, now) {
   if (now < cur.countdown_until_ms) return null;
   const rec = recorderOf(cur);
-  if (rec === "here") return fresh(h, cur) ? null : { text: tt("no_gps", null, "No GPS"), warn: true };
+  if (rec === "here") return fresh(h, cur) || standing(h, cur) ? null : { text: tt("no_gps", null, "No GPS"), warn: true };
   if (S.error && rec === "none") return { text: tt("no_sensors", { why: S.error }, "This screen cannot read the GPS ({why})."), warn: true };
   if (idleNow(h, cur) > (cur.stale_after_s ?? Infinity))
     return { text: tt("no_data_since", { t: clockAt(cur.last_sample_ms || cur.started_ms, h.a.ctx && h.a.ctx.lang) }, "No data since {t}"), warn: true };
@@ -69,7 +75,7 @@ function mount(box, a) {
   h.ov = txt("div", "cy-overlay"); box.appendChild(h.ov);
   // The state line and the controls are rows of the card's FRAME, around the body: the body holds the page only, at
   // its height (`.cy-live` is 100% of it), so there is nothing to scroll.
-  h.body = box.parentNode; h.frame = h.body && h.body.parentNode;
+  h.body = box.parentNode; h.frame = h.body && h.body.parentNode;   // the body's column (`.cy-main`)
   h.state = txt("div", "cy-state"); h.state.setAttribute("role", "status"); h.acts = controls(h);
   if (h.frame) { h.frame.insertBefore(h.state, h.body); h.frame.appendChild(h.acts); }
   else { box.insertBefore(h.state, box.firstChild); box.appendChild(h.acts); }
@@ -153,16 +159,16 @@ function patchData(h, cur) {
   h.spInt.textContent = String(Math.floor(v)); h.spDec.textContent = "." + Math.floor((v * 10) % 10);
   const lap = cur.lap, lapS = lap ? lap.elapsed_s + (cur.paused ? 0 : Math.max(0, Math.floor((Date.now() - h.at) / 1000))) : 0;
   h.lapLine.textContent = lap ? tt("lap_line", { n: lap.n, t: fmtSec(lapS) }, "Lap {n} · {t}") : ""; show(h.lapLine, !!lap);
-  h.sp.className = "cy-lspeed" + (cur.paused ? " is-paused" : "") + (now ? "" : " is-dim");
+  h.sp.className = "cy-lspeed" + (cur.paused ? " is-paused" : "") + (now || standing(h, cur) ? "" : " is-dim");
   h.fTime.set(fmtSec(elapsedNow(h)));
   h.fDist.set(fmtKm(cur.distance_km || 0));
   h.fAvg.set((Number(cur.avg_speed_kmh) || 0).toFixed(1));
   h.fAlt.set(Math.round(Number(cur.altitude_m) || 0) + " m");
-  const bpm = cur.heart_rate, z = cur.zone || {}, strap = bpm != null || !!cur.has_heart_rate;
-  show(h.hr, strap);                                        // no strap: no heart card (nothing to show is not a dash)
+  const bpm = cur.heart_rate, z = cur.zone || {};
+  show(h.hr, heartShown(cur));          // a strap chosen on the recording phone, or bpm arriving; none chosen: no card
   h.hr.className = "cy-card cy-hrz cy-zone-" + (cur.zone_status || "none") + (bpm != null ? "" : " is-dim");
   h.hrNum.textContent = String(bpm != null ? bpm : 0);
-  h.hrUnit.textContent = bpm != null ? tt("bpm", null, "bpm") : tt("hr_waiting", null, "strap not sending");
+  h.hrUnit.textContent = bpm != null ? tt("bpm", null, "bpm") : tt("hr_looking", { name: (cur.strap && cur.strap.name) || tt("strap_saved_unnamed", null, "a saved strap") }, "Looking for {name}");
   const word = { in: tt("zone_in", null, "in zone"), below: tt("zone_below", null, "push harder"), above: tt("zone_above", null, "ease off") }[cur.zone_status];
   h.hrWord.textContent = word ? tt("zone_line", { min: z.min, max: z.max, word }, "zone {min}–{max} · {word}") : tt("zone_short", { min: z.min, max: z.max }, "zone {min}–{max}");
   // five zones on one bar (his age's, the engine's), the target band over them, a marker at his heart rate
@@ -193,8 +199,8 @@ function strip(p) {
 
 function patchStrip(st, h, cur, third) {
   const now = fresh(h, cur);
-  st.speed.set(String(now ? Math.round(cur.speed_kmh || 0) : 0)); dim(st.speed, !now);
-  show(st.hr, cur.heart_rate != null || !!cur.has_heart_rate); st.hr.set(String(cur.heart_rate != null ? cur.heart_rate : 0));
+  st.speed.set(String(now ? Math.round(cur.speed_kmh || 0) : 0)); dim(st.speed, !now && !standing(h, cur));
+  show(st.hr, heartShown(cur)); st.hr.set(String(cur.heart_rate != null ? cur.heart_rate : 0));
   st.third.set(third != null ? third : fmtKm(cur.distance_km || 0));
   st.time.set(fmtSec(elapsedNow(h)));
 }

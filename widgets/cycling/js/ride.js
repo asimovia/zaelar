@@ -44,6 +44,7 @@ export function flush() {
   return S.flushing;
 }
 async function sendQueue() {
+  S.queue.sort((a, b) => (a.t || 0) - (b.t || 0));   // in time order: the engine takes what is LATER than it has
   while (S.queue.length && S.ctx) {
     const piece = S.queue.slice(0, S.max || S.queue.length);
     let r = null;
@@ -92,6 +93,9 @@ export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.wan
 // Started ONLY for a ride he began: his tap here, or — in the phone app — his request (the app he carries).
 // The sensors start FIRST and the claim follows, as in Activity: a screen whose sensors fail never holds the ride,
 // so another screen (the phone) can still take it. A failure is not retried for the same ride.
+// The name the widget gave the strap this phone uses (the phone app keeps the strap itself: `saved_strap`).
+export const strapName = () => { try { return localStorage.getItem("hb-cycling-strap") || ""; } catch (_) { return ""; } };
+
 export async function ensureSensors(cur, ctx, repaint) {
   S.max = cur.batch_max || S.max;                    // the engine's own piece size, said in the live row
   if (S.session || S.starting || S.failedFor === cur.id) return;
@@ -109,7 +113,8 @@ export async function ensureSensors(cur, ctx, repaint) {
     if (!r || r.error) { S.error = (r && r.error) || "unavailable"; S.failedFor = cur.id; }
     else if (S.want !== cur.id) { if (r.stop) await r.stop(); }          // the ride ended while the sensors were starting
     else {
-      const c = await ctx.action("claim", { owner: S.owner });
+      const hr = info.sensors && info.sensors.heart_rate;   // a strap chosen on this phone: the card looks for it
+      const c = await ctx.action("claim", { owner: S.owner, strap: hr && hr.available && hr.saved_strap ? { name: strapName() } : null });
       if (!c || !c.ok) { if (r.stop) await r.stop(); }                   // another screen took it first: it records
       else {
         if (S.kept && S.kept.ride === cur.id) S.queue.unshift(...S.kept.samples);   // what a reload left unsent

@@ -32,7 +32,7 @@ const find = (n, pred) => { if (pred(n)) return n; for (const c of n.children ||
 function screen(native, sensors = ["location", "heart_rate", "altitude", "motion"]) {
   const calls = [], states = [];
   let started = 0, stopped = 0;
-  const avail = Object.fromEntries(sensors.map((k) => [k, { available: true }]));
+  const avail = Object.fromEntries(sensors.map((k) => [k, { available: true, saved_strap: k === "heart_rate" }]));
   const dev = {
     details: async () => ({ platform: native ? "ios" : "web", background_sessions: native, sensors: native ? avail : { location: { available: true } } }),
     activity: async (o) => { started++; calls.push(["activity", o.sensors]); return { background: native, stop: async () => { stopped++; } }; },
@@ -71,9 +71,12 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?phone");
   const s = screen(true, ["location", "heart_rate", "motion"]);
   const el = document.createElement("div");
+  localStorage.setItem("hb-cycling-strap", "Polar H10");
   m.render(el, running(null), s.ctx);
   await tick(); await tick(); await tick();
   assert.ok(s.calls.some((c) => c[0] === "claim"), "the phone app claims the ride");
+  assert.deepEqual(s.calls.find((c) => c[0] === "claim")[1].strap, { name: "Polar H10" }, "the strap chosen on this phone is said");
+  localStorage.removeItem("hb-cycling-strap");
   assert.deepEqual(s.calls.find((c) => c[0] === "activity")[1], ["location", "heart_rate"], "only what this phone has");
   const away = running(null); away.ui = { view: "menu", n: 3 }; away.current.owner = s.calls.find((c) => c[0] === "claim")[1].owner;
   m.render(el, away, s.ctx); m.render(el, { ...away, ui: { view: "recording", part: "map", n: 4 } }, s.ctx); await tick();
@@ -105,6 +108,13 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   assert.equal(line(el).textContent, "No GPS", "on the recording screen a stale fix is lost GPS, said once");
   assert.ok(line(el).className.includes("is-warn"));
   assert.equal(find(el, (n) => (n.className || "").includes("cy-hrz")).hidden, true, "no strap: no heart card");
+  const sp = () => find(el, (n) => (n.className || "").split(" ").includes("cy-lspeed"));
+  assert.ok(sp().className.includes("is-dim"), "lost GPS: the 0 is dimmed");
+  // Standing at a light: the phone sends no position while it does not move. The recorder says its last fix was
+  // already about nothing (`still`): 0, undimmed, and no line — never «No GPS» at every stop.
+  { const d = silent(me); Object.assign(d.current, { speed_kmh: 0.4, still: true }); m.render(el, d, s.ctx); await tick(); }
+  assert.equal(line(el).hidden, true, "standing is not lost GPS");
+  assert.ok(!sp().className.includes("is-dim"), "standing: 0, undimmed");
   const d = await import(join(ROOT, "widgets/cycling/widget.js") + "?silent-desk");
   const desk = document.createElement("div");
   d.render(desk, silent("another-phone"), screen(false).ctx); await tick();
@@ -124,6 +134,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   m.render(el, running(R.S.owner), s.ctx); await tick(); await tick(); await tick();
   assert.equal(s.started, 1, "the owner reads its sensors again by itself");
   assert.equal(s.calls.find((c) => c[0] === "claim")[1].owner, R.S.owner);
+  assert.equal(s.calls.find((c) => c[0] === "claim")[1].strap, null, "no strap chosen on this screen: the claim says none");
   await R.stopSensors(); R.forgetRide();
 }
 
@@ -184,6 +195,9 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   assert.deepEqual(R.S.queue.map((x) => x.seq), [9, 10, 11, 12], "a piece the engine did not take stays, nothing after it jumps ahead");
   await R.flush();
   assert.deepEqual(took.slice(8), [9, 10, 11, 12]); assert.equal(R.S.queue.length, 0);
+  R.S.queue.push({ seq: 2, t: 20 }, { seq: 3, t: 30 }, { seq: 1, t: 10 }, { seq: 4, t: 40 }); took.length = 0;
+  await R.flush();                                   // a kept copy put in front of live ones: sent in time order
+  assert.deepEqual(took, [1, 2, 3, 4], "a queue out of order arrives whole, in time order");
   R.S.ctx = { action: async () => ({ ok: false, error: "no ride is being recorded", ride_over: true }) };
   R.S.queue.push({ seq: 13 }); await R.flush();
   assert.equal(R.S.queue.length, 0, "a ride that is over takes what was held for it");

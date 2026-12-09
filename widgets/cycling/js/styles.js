@@ -24,6 +24,7 @@ const BASE_CSS = `
     width:100%;height:100%;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;position:relative;font-size:1rem;
     line-height:var(--hb-lh-tight,1.35)}
   .hb-cycling .cy-frame{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:var(--cy-3);min-width:0}
+  .hb-cycling .cy-main{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column;gap:var(--cy-3)}
   .hb-cycling .cy-body{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;display:block}
   .hb-cycling .cy-screen{min-height:100%;display:flex;flex-direction:column;gap:var(--cy-3);min-width:0}
   .hb-cycling .cy-nav{display:flex;gap:var(--cy-1);flex:none;min-width:0;padding:var(--cy-1);border-radius:var(--cy-r);
@@ -93,7 +94,7 @@ const BASE_CSS = `
     .hb-cycling .cy-tab{flex:none;flex-direction:row;justify-content:flex-start;padding:var(--cy-2) var(--cy-3);font-size:.9375rem}
     .hb-cycling .cy-tab-gear{min-width:0} .hb-cycling .cy-tab-gear .cy-tab-lbl{display:inline}
     .hb-cycling .cy-tab-gear .cy-tab-ico{font-size:1rem}
-    .hb-cycling .cy-body{flex:1 1 0}
+    .hb-cycling .cy-main{flex:1 1 0}
   }
 `;
 

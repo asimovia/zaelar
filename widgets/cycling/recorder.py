@@ -52,7 +52,7 @@ def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_p
     return {
         "id": ride_id, "created_ms": now_ms, "started_ms": start, "started_at": E.iso(start),
         "countdown_until_ms": start, "warmup_until_ms": start + WARMUP_AFTER_S * 1000,
-        "owner": owner, "last_seq": -1, "hr_zone_min": zone_min, "hr_zone_max": zone_max,
+        "owner": owner, "last_of": {}, "hr_zone_min": zone_min, "hr_zone_max": zone_max,
         "pauses": [], "was_paused": False, "buf": [], "buf_reset": False,
         "last_disp_speed": 0.0, "speed": 0.0, "max_speed": 0.0, "distance_km": 0.0,
         "last_lat": None, "last_lng": None, "last_acc": None, "altitude": None, "baro": None, "hr": None,
@@ -85,6 +85,13 @@ def fix_age_s(cur: dict, now_ms: float):
     """Seconds since the last GPS fix was taken (None before the first)."""
     la = cur.get("last_acc")
     return max(0, E.jround((now_ms - la[0]) / 1000)) if la else None
+
+
+def still(cur: dict) -> bool:
+    """The last fix was already about nothing (under the speed that ends an auto-pause). A phone that does not move
+    sends no position, so silence after it is STANDING; silence after a moving fix is lost GPS."""
+    k = cur.get("last_kmh")
+    return k is not None and k < AUTO_MOVE_KMH
 
 
 def idle_s(cur: dict, now_ms: float) -> int:
@@ -209,13 +216,16 @@ def take(cur: dict, samples: list, segments: list, pr_paths: dict | None = None)
     out: list = []
     taken = 0
     routed = False
+    # «Already taken» is a fact about the RIDE, never a counter of the process that sent it: per kind, a sample is
+    # new when its time is after the last one taken of that kind. A piece sent twice counts once, and a phone app
+    # started again (its counter back at 1) is still heard.
+    last = cur.setdefault("last_of", {})
     for s in sorted((x for x in samples or [] if isinstance(x, dict)), key=lambda x: (x.get("t") or 0)):
-        seq = s.get("seq")
-        if isinstance(seq, int):
-            if seq <= cur["last_seq"]:
-                continue                     # a batch sent twice (the retry after the locked screen) counts once
-        taken += 1
         kind, t = s.get("kind"), float(s.get("t") or 0)
+        if t <= float(last.get(kind, -1)):
+            continue
+        last[kind] = t
+        taken += 1
         cur["last_t"] = max(float(cur.get("last_t") or 0), t)
         if kind == "heart_rate":
             bpm = s.get("bpm")
@@ -226,9 +236,6 @@ def take(cur: dict, samples: list, segments: list, pr_paths: dict | None = None)
                 cur["baro"] = float(s["relative_m"])
         elif kind == "location":
             routed = _location(cur, s, t, out, segments, pr_paths, routed) or routed
-    seqs = [x.get("seq") for x in samples or [] if isinstance(x, dict) and isinstance(x.get("seq"), int)]
-    if seqs:
-        cur["last_seq"] = max(cur["last_seq"], max(seqs))
     cur["n_tps"] = int(cur.get("n_tps") or 0) + len(out)
     return taken, out
 
@@ -279,6 +286,7 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     if smoothed is None:
         return False
     smoothed = 0.0 if smoothed < 1.0 else min(smoothed, CAP_KMH)
+    cur["last_kmh"] = raw * 3.6 if raw is not None else smoothed
     if cur.get("auto_pause"):
         _auto(cur, t, raw * 3.6 if raw is not None else smoothed, paused)
         paused = paused_at(cur, t)

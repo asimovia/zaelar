@@ -82,16 +82,18 @@ def prompt_digest() -> str:
                                                                    else " (paused)" if v["paused"] else "")
                     + (f", lap {v['lap']['n']}" if v["lap"] else ""),
                     f"{v['distance_km']:.2f} km", (f"{v['speed_kmh']} km/h now" if (v["fix_age_s"] or 0) <= R.FIX_STALE_S
+                                                   else "standing still (0 km/h)" if v["still"]
                                                    else f"speed not available (no GPS fix for {v['fix_age_s']} s)")]
             if v["avg_speed_kmh"] is not None:
                 bits.append(f"avg {v['avg_speed_kmh']} km/h")
             if v["heart_rate"] is not None:
                 bits.append(f"heart rate {v['heart_rate']} bpm (zone {v['zone']['min']}-{v['zone']['max']}: "
                             f"{v['zone_status']})")
-            elif v["has_heart_rate"]:
-                bits.append("heart rate: strap not sending right now")
+            elif v["strap"] or v["has_heart_rate"]:
+                name = (v["strap"] or {}).get("name") or "the strap"
+                bits.append(f"heart rate: looking for {name} (chosen on the recording phone, no reading arriving)")
             else:
-                bits.append("no heart-rate strap")
+                bits.append("no heart-rate strap chosen")
             a = v["ghost"]["active"]
             if a:
                 el = (time.time() * 1000 - a["entered_ms"]) / 1000

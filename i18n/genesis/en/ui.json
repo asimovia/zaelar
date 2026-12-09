@@ -2767,7 +2767,7 @@
  "widgets.cycling.dist": "DIST",
  "widgets.cycling.alt": "ALT",
  "widgets.cycling.bpm": "bpm",
- "widgets.cycling.hr_waiting": "strap not sending",
+ "widgets.cycling.hr_looking": "Looking for {name}",
  "widgets.cycling.zone_in": "in zone",
  "widgets.cycling.zone_below": "push harder",
  "widgets.cycling.zone_above": "ease off",

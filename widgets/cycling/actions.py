@@ -179,8 +179,10 @@ def a_claim(action: str, p: dict) -> dict:
         return {"ok": False, "error": "no ride to claim" if not cur else "owner is required"}
     if cur.get("owner") and cur["owner"] != owner:
         return {"ok": False, "owned_by_another_screen": True}
-    if not cur.get("owner"):
-        cur["owner"] = owner
+    st = p.get("strap")                      # the strap chosen on the recording phone, or none (every claim says it)
+    strap = {"name": str(st.get("name") or "")[:60]} if isinstance(st, dict) else None
+    if not cur.get("owner") or cur.get("strap") != strap:
+        cur["owner"], cur["strap"] = owner, strap
         _d._save(db)
     return {"ok": True, "owner": owner, "countdown_until_ms": cur["countdown_until_ms"]}
 
