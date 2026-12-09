@@ -25,8 +25,8 @@ from . import tracks as T
 _log = logging.getLogger(__name__)
 
 SIZE = 20
-SORTS = ("newest", "longest", "fastest")
-KINDS = ("pedal", "electric")
+_SORT_BY = {"longest": "distance_km", "fastest": "avg_speed_kmh"}   # the field a sort ranks by; anything else is the newest first
+KINDS = BK.KINDS                                                    # one declaration of the bike kinds (`bikes.py`)
 THUMB_POINTS = 48
 
 
@@ -47,11 +47,8 @@ def _fold(v) -> str:
 def _key(s: dict, sort: str) -> list:
     """The order of a ride in the list, ascending, ending in its id so two rides never tie (the cursor is this key)."""
     t, i = E.ts_ms(s.get("started_at")) or 0, int(s.get("id") or 0)
-    if sort == "longest":
-        return [-(s.get("distance_km") or 0), -t, -i]
-    if sort == "fastest":
-        return [-(s.get("avg_speed_kmh") or 0), -t, -i]
-    return [-t, -i]
+    field = _SORT_BY.get(sort)
+    return [-(s.get(field) or 0), -t, -i] if field else [-t, -i]
 
 
 def _month_end(d: datetime) -> datetime:
@@ -111,7 +108,7 @@ def _prs(db: dict) -> set:
 
 
 def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "newest") -> dict:
-    sort = sort if sort in SORTS else "newest"
+    sort = sort if sort in _SORT_BY else "newest"
     kind = kind if kind in KINDS else None
     rides = list(db.get("sessions") or [])
     years = sorted({t.year for t in (TT.local(s.get("started_at")) for s in rides) if t}, reverse=True)
