@@ -7763,6 +7763,14 @@ DOMAINS: list[dict] = [
                                 "levanta con el primer fotograma de audio (no cuando el motor está MONTADO)",
             "ch": UNIT,
             "paths": ["tests/voice/unit/test_a_greeting_that_has_not_sounded_cannot_be_cut.py"]},
+        # The mic was granted 1-2 s before the agent joined, his VAD was on within 0.2 s of the join and `ready` went out
+        # at once with no check and no sound. One readiness signal (the boot channel's `ready`, raised once, by what
+        # raised it — the timeout path logged); the client keeps the mic closed until it; at that instant one word of the
+        # language's pool sounds, never a turn, never history.
+        # Disarmed 2026-12-08 (word repeats · word enters the history · timeout unlogged · mic not held) → red.
+        {"id": "8.12", "title": "The mic opens when the pipeline is ready, not when the room is: ONE ready signal, the timeout path logged, and one random word of the language's pool sounds at that instant (never a turn, never history)",
+            "ch": UNIT,
+            "paths": ["tests/voice/unit/test_the_ready_word_is_one_signal.py"]},
         # V2-747 — la sesión 981dd54c: una frase suya volvió DEL REVÉS y duplicada («Porque no he dicho
         # no he dicho la palabra Johnny, Pero no deberías escucharme, ¿no?»), y esa cadena llegó al
         # prompt, a Jev, al procesador de memoria y a su muro. Dos causas: la cola pelada se volvía a

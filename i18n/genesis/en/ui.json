@@ -8,6 +8,7 @@
  "camera.chat_aria": "Open chat",
  "camera.chat_title": "Text chat with the agent",
  "camera.mic_mute": "Mute mic",
+ "camera.mic_connecting": "Connecting…",
  "camera.mic_unmute": "Turn on mic",
  "camera.move": "Move",
  "camera.off": "camera off",

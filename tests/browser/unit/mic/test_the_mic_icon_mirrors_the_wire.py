@@ -42,7 +42,7 @@ def test_the_mirror_and_the_closed_birth():
 def test_the_session_publishes_already_closed_and_hands_over_its_probe():
     s = _code(APP / "services" / "session-lk.js")
     assert "publishTrack(new LocalAudioTrack" not in s, "a bare publish comes up OPEN and is muted only afterwards"
-    pub = s.index("await publishMic({ track: micTrack, closed: mic.muted() || _tapParked")
+    pub = s.index("await publishMic({ track: micTrack, closed: mic.muted() || _micHeld()")
     reg = s.index("mic.useTransport(_applyMicTransport, () => wireOpen(room));")
     assert pub < reg, "the track is born closed BEFORE the transport is registered, never muted after it went out"
     assert "if (mic.muted()) captured.getAudioTracks().forEach((tr) => { tr.enabled = false; });" in s, \
