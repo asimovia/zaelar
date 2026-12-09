@@ -33,7 +33,7 @@ from . import totals as TT
 from . import tracks as T
 
 WID = "cycling"
-DB_VERSION = 2   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`)
+DB_VERSION = 3   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`); 3: moving time (`moving_sec`)
 log = logging.getLogger("widgets.cycling")
 
 RIDES_IN_VIEW = 20      # the newest rides pushed with every state (each 5-s batch of a recording); the list pages the
@@ -60,13 +60,20 @@ def _default() -> dict:
             "bikes": [], "bike_pref": {"current": None, "same_kind": True}}
 
 
-def _migrate(db: dict, _from_v) -> dict:
-    """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which."""
+def _migrate(db: dict, from_v) -> dict:
+    """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which.
+    2 → 3: every saved ride gets its moving time from its track (`rides.thumb`, cached beside the track) and its
+    average over it; the store runs this on read and keeps it at the next write."""
     base = _default()
     for k, v in base.items():
         db.setdefault(k, v)
     for sess in db.get("sessions") or []:
         sess.setdefault("bike_id", None)
+        if (from_v or 0) < 3 and sess.get("status") == "done" and "moving_sec" not in sess:
+            mv = RD.thumb(sess)["moving_sec"]
+            sess["moving_sec"] = mv
+            if mv:
+                sess["avg_speed_kmh"] = E.avg_kmh(sess.get("distance_km"), mv)
     return db
 
 
@@ -180,7 +187,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "id": cur["id"], "owner": cur.get("owner"), "started_ms": cur["started_ms"],
         "countdown_until_ms": cur["countdown_until_ms"], "paused": R.is_paused(cur), "elapsed_s": el,
         "distance_km": E.jround(cur["distance_km"], 3), "speed_kmh": cur.get("speed") or 0,
-        "avg_speed_kmh": E.jround(cur["distance_km"] / (el / 3600), 2) if el and cur["distance_km"] else None,
+        "avg_speed_kmh": E.avg_kmh(cur["distance_km"], cur.get("moving_s"), 2),
         "max_speed_kmh": cur.get("max_speed") or 0, "altitude_m": cur.get("altitude"),
         "heart_rate": hr, "has_heart_rate": bool(cur.get("hr")), "strap": cur.get("strap"),
         "zone": {"min": zmin, "max": zmax}, "zone_status": E.hr_zone_status(hr, zmin, zmax),

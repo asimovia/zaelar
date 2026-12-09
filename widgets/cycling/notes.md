@@ -587,3 +587,17 @@
   - The digest names the live CONTROLS by their button labels in his language, with their acts, exactly as it names
     the pages (the Spanish Lap button says «Vuelta», and nothing tells the model that word on this screen is `lap`);
     the lap measure is repeated with that word. Until then laps go by touch, never by voice: «vuelta» may end the ride.
+## Moving time has one owner, and the average is over it
+
+- Moving is a speed at or over `engine.MOVING_KMH` (3 km/h): the number at which the recorder's auto-pause ends and
+  `recorder.still` stops calling a fix standing (`AUTO_MOVE_KMH` reads it). A step between two fixes counts its
+  seconds as moving when the fix's own speed reaches it, else the speed its positions give (`engine.moving_s`); GPS
+  drift while standing has a speed of zero and is not riding.
+- The live ride (`moving_s` counted per fix), the save and a trim (`compute_session_stats` over the track, kept on
+  the ride as `moving_sec`), the Stats record (the ride's own average) and the totals' riding time read that one
+  figure. The average is distance over moving time (`engine.avg_kmh`): a stop is not slow riding. A ride with no
+  track to read it from counts its clock in the totals.
+- An imported ride whose fixes carry no speed gets its moving time from its positions.
+- A ride saved before this gets its moving time from its track on read (store migration 3, through the thumbnail's
+  cache beside the track) and keeps it at the next write.
+- The replayed ride's average is the same with auto-pause on and off (22.6 km/h): standing still is left out either way.

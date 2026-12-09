@@ -34,7 +34,7 @@ def _seed(cyc):
 def test_an_old_store_opens_with_every_ride_unassigned(cyc):
     store.save("cycling", {"_v": 1, "status": "idle", "sessions": [{"id": 1, "status": "done"}], "segments": []})
     db = cyc._load()
-    assert db["_v"] == 2 and db["bikes"] == [] and db["sessions"][0]["bike_id"] is None
+    assert db["_v"] == cyc.DB_VERSION and db["bikes"] == [] and db["sessions"][0]["bike_id"] is None
     assert db["bike_pref"] == {"current": None, "same_kind": True}
 
 

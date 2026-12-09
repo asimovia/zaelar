@@ -57,9 +57,14 @@ def local(iso) -> datetime | None:
     return datetime.fromtimestamp(ms / 1000).astimezone() if ms else None
 
 
+def _moving(r: dict) -> float:
+    """A ride's riding time: its moving time (`engine.moving_s`); a ride with no track to read it from, its clock."""
+    return r["moving_sec"] if r.get("moving_sec") is not None else r.get("duration_sec") or 0
+
+
 def add_up(rides: list[dict]) -> dict:
     return {"km": E.jround(sum(r.get("distance_km") or 0 for r in rides), 2),
-            "time_sec": int(sum(r.get("duration_sec") or 0 for r in rides)),
+            "time_sec": int(sum(_moving(r) for r in rides)),
             "climb_m": int(round(sum(r.get("elevation_gain_m") or 0 for r in rides))),
             "rides": len(rides)}
 

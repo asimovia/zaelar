@@ -79,8 +79,7 @@ def stats(db: dict, period: str, rev: str = "", now=None) -> dict:
            "zones": _zones(rides, age),
            "records": {"longest_km": _record(rides, lambda s: s.get("distance_km")),
                        "most_climb_m": _record(rides, lambda s: s.get("elevation_gain_m")),
-                       "fastest_avg_kmh": _record(rides, lambda s: (s.get("distance_km") or 0) * 3600 / s["duration_sec"]
-                                                  if (s.get("duration_sec") or 0) > 0 else None)},
+                       "fastest_avg_kmh": _record(rides, lambda s: s.get("avg_speed_kmh"))},   # over moving time
            "prs": _prs(db, {s["id"] for s in rides})}
     if rev:
         _MEMO.clear() if len(_MEMO) > 32 else None

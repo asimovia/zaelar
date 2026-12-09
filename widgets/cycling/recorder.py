@@ -43,7 +43,7 @@ ROUTE_STEP_M = 8            # the live map's trace keeps a point every few metre
 ROUTE_MAX = 1500
 AUTO_STILL_MS = 10_000      # auto-pause: standing still this long opens a pause...
 AUTO_STILL_KMH = 1.0        # ...still is under this raw speed...
-AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
+AUTO_MOVE_KMH = E.MOVING_KMH  # ...and moving (`engine.MOVING_KMH`, the one number of «moving») closes it
 FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
 UNFINISHED_S = 600          # nothing received for this long: a save from another screen ends it at its last sample
 BATCH_MAX = 500             # the most samples one call takes; more is refused whole (the screen sends pieces)
@@ -319,6 +319,7 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     # The stretch across a blackout is counted ONCE, by the gap (the source also added this direct step: a double count).
     if not paused and not gap and cur.get("last_lat") is not None:
         km = E.haversine_km(cur["last_lat"], cur["last_lng"], lat, lng)
+        cur["moving_s"] = (cur.get("moving_s") or 0) + E.moving_s(km, (t - la[0]) / 1000 if la else 0, cur["last_kmh"])
         if 0.001 < km < 0.5:
             cur["distance_km"] += km
     cur["last_lat"], cur["last_lng"] = lat, lng
@@ -353,15 +354,14 @@ def timeline(cur: dict, end: float) -> dict:
             "distance_km": E.jround(cur["distance_km"], 3), "max_speed": cur["max_speed"]}
 
 
-def figures(tl: dict, tps: list) -> dict:
-    """The ride's figures from its timeline and trackpoints — the ONE arithmetic of a save and of a trim: riding time
-    (without the pauses), distance, mean over riding time, top speed, and what each lap covered."""
+def figures(tl: dict, tps: list, moving_sec=None) -> dict:
+    """The ride's figures — the ONE arithmetic of a save and of a trim: time without the pauses, distance, moving time
+    (the track's, `engine.moving_s`), the average over it, top speed, and what each lap covered."""
     end = tl["ended_ms"]
     sec = elapsed_s(tl, end)
     dist = tl["distance_km"]
-    return {"duration_sec": sec, "distance_km": dist,
-            "avg_speed_kmh": E.jround(dist / (sec / 3600), 1) if dist and sec else None,
-            "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
+    return {"duration_sec": sec, "distance_km": dist, "moving_sec": moving_sec,
+            "avg_speed_kmh": E.avg_kmh(dist, moving_sec), "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
 
 
 def still_ends(tps: list, start_ms: float | None = None, end_ms: float | None = None) -> tuple[float | None, float | None] | None:

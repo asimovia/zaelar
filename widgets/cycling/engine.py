@@ -111,8 +111,27 @@ def _geo(tps: list) -> list:
     return [p for p in tps if p.get("lat") is not None and p.get("lng") is not None]
 
 
+#: MOVING is a speed at or over this: the number at which the recorder's auto-pause ends and `recorder.still` stops
+#: calling a fix standing. Moving time — the ride's, its average's, the totals' — counts the steps at this speed or more.
+MOVING_KMH = 3.0
+
+
+def moving_s(d_km: float, d_sec: float, speed_kmh=None) -> float:
+    """The seconds of a step between two fixes that count as moving: all of them when its speed — the fix's own
+    (`speed_kmh`, what the device or the recorder measured), else the one its positions give — is MOVING_KMH or more."""
+    if not 0 < d_sec <= 600:
+        return 0.0
+    v = speed_kmh if _num(speed_kmh) else (d_km / d_sec) * 3600
+    return d_sec if v >= MOVING_KMH else 0.0
+
+
+def avg_kmh(dist_km, moving_sec, nd: int = 1):
+    """The average speed: distance over MOVING time (never the clock: a stop is not slow riding). None with no moving."""
+    return jround(dist_km / (moving_sec / 3600), nd) if dist_km and moving_sec else None
+
+
 def compute_session_stats(trackpoints: list) -> dict | None:
-    """Stats from the trackpoints: moving time (over 2 km/h), elevation ± on a smoothed altitude, gaps over 10 min
+    """Stats from the trackpoints: moving time (`moving_s`), elevation ± on a smoothed altitude, gaps over 10 min
     left out, the speed cap at 100 km/h."""
     tps = _geo(trackpoints or [])
     if len(tps) < 2:
@@ -130,8 +149,7 @@ def compute_session_stats(trackpoints: list) -> dict | None:
         v = (d_km / d_sec) * 3600
         if max_speed < v < 100:
             max_speed = v
-        if v > 2:
-            moving += d_sec
+        moving += moving_s(d_km, d_sec, b.get("speed_kmh"))
         if alt[i] is not None and alt[i - 1] is not None:
             da = alt[i] - alt[i - 1]
             if da > 0:
@@ -145,7 +163,7 @@ def compute_session_stats(trackpoints: list) -> dict | None:
             hr_max = max(hr_max, hr)
     total = jround((ts_ms(tps[-1]["ts"]) - ts_ms(tps[0]["ts"])) / 1000)
     dist_km = dist_m / 1000
-    avg = dist_km / (moving / 3600) if moving > 0 else 0
+    avg = avg_kmh(dist_km, moving, 2) or 0
     return {
         "duration_sec": total,
         "moving_time_sec": jround(moving),

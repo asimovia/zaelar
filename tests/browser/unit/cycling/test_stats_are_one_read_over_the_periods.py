@@ -22,7 +22,8 @@ NOW = datetime(2026, 12, 9, 18, 0).astimezone()          # a Wednesday
 
 def _ride(i, when, km, sec, climb, bike=None, avg=None):
     return {"id": i, "status": "done", "started_at": E.iso(when.timestamp() * 1000), "distance_km": km, "name": f"R{i}",
-            "duration_sec": sec, "elevation_gain_m": climb, "bike_id": bike, "avg_speed_kmh": avg}
+            "duration_sec": sec, "elevation_gain_m": climb, "bike_id": bike,
+            "avg_speed_kmh": avg if avg is not None else E.avg_kmh(km, sec)}   # as a save writes it (no stop here)
 
 
 def _hr(when, beats, every=5):
@@ -36,7 +37,7 @@ def rides(cyc):
     mon = NOW.replace(hour=8) - timedelta(days=2)
     db["bikes"] = [{"id": 1, "name": "Road", "kind": "pedal"}, {"id": 2, "name": "Volt", "kind": "electric"}]
     db["sessions"] = [
-        _ride(1, mon, 42.0, 5400, 610, bike=1, avg=99.0),            # this week; a stored average from another clock
+        _ride(1, mon, 42.0, 5400, 610, bike=1),                       # this week
         _ride(2, NOW - timedelta(hours=3), 18.5, 2000, 120, bike=2),  # this week
         _ride(3, mon - timedelta(days=3), 30.0, 3000, 300, bike=1),   # last week, this month
         _ride(4, NOW.replace(month=11, day=4), 55.5, 7200, 900),       # last month, no bike
@@ -79,7 +80,7 @@ def test_zones_records_prs_and_weeks_in_a_row(rides):
     assert {z["zone"]: z["sec"] for z in w["zones"] if z["sec"]} == {"z2": 60, "z4": 35}    # the hour's hole not counted
     r = w["records"]
     assert (r["longest_km"]["ride"], r["most_climb_m"]["ride"]) == (1, 1)
-    assert (r["fastest_avg_kmh"]["ride"], r["fastest_avg_kmh"]["value"]) == (2, 33.3)    # over riding time, not stored
+    assert (r["fastest_avg_kmh"]["ride"], r["fastest_avg_kmh"]["value"]) == (2, 33.3)    # the ride's own (moving time)
     assert [p["segment"] for p in w["prs"]] == [1]
     assert [p["segment"] for p in ST.stats(db, "year", "r1", now=NOW)["prs"]] == [1]
     assert w["streak"] == {"weeks": 2, "best": 2}
