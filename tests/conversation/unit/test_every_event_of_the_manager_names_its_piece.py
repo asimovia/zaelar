@@ -33,10 +33,8 @@ def test_every_event_says_its_piece_and_family(store, monkeypatch):
     h.settle(9000)
     conv = [e for e in got if str(e.get("kind", "")).startswith("conv_")]
     assert {e["kind"] for e in conv} >= {"conv_ear", "conv_inbox", "conv_run", "conv_ledger", "conv_close"}
-    import json
-    with open(pieces.MAP_PATH, encoding="utf-8") as f:
-        drawn = {p["id"] for p in json.load(f)["pieces"]}
-    bad = sorted({(e["kind"], e.get("piece"), e.get("piece_src")) for e in conv if e.get("piece") not in drawn})
+    from tests import _architecture as arch              # the reader's map (project notes); skips without them
+    bad = sorted({(e["kind"], e.get("piece_src")) for e in conv if arch.of_event(e) == arch.UNMAPPED})
     assert not bad, bad
-    assert {e["kind"]: e["piece"] for e in conv if e["kind"] == "conv_inbox"} == {"conv_inbox": "c_inbox"}
+    assert {e["kind"]: arch.of_event(e) for e in conv if e["kind"] == "conv_inbox"} == {"conv_inbox": "c_inbox"}
     assert {e.get("cat") for e in conv} == {"conversation"}

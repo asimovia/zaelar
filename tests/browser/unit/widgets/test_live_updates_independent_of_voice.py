@@ -76,7 +76,6 @@ def test_stopping_the_voice_does_not_close_the_event_stream(path):
 # column renders its rows MANUALLY (it does not re-render from data), so it must be notified or it keeps showing
 # the history of a session that no longer exists. `clearDebugBuffer()` —which the reset already called— empties the RING, not
 # the DOM: it was exactly half the job.
-DEBUG_PANEL = APP / "components" / "DebugPanel.js"
 STORE = APP / "core" / "store.js"
 
 
@@ -91,64 +90,3 @@ def test_a_reset_announces_the_new_session_to_the_ui():
     assert any("newSession()" in l for l in code), (
         "el handler de session/RESET debe avisar de la sesión nueva; sin eso la observabilidad se queda con las "
         "filas de la sesión anterior")
-
-
-def test_the_observability_column_empties_itself_on_a_new_session():
-    code = list(_code_lines(DEBUG_PANEL))
-    assert any("sessionEpoch()" in l for l in code), "el panel debe reaccionar a la sesión nueva"
-    assert any("clearAll()" in l for l in code), "…vaciándose"
-
-
-# ── NEWEST AT THE TOP, AND SCROLL BELONGS TO THE OPERATOR (2026-08-10) ──────────────────────────────────────
-# History: the column “followed” the latest event by pinning the bottom, and the operator reported that after 10–15 messages
-# it stopped following without them touching anything. It was hardened twice (an rAF guard that hung with the background
-# tab, `stick` that any scroll—including ours—would release), and even then the state could still lie.
-#
-# The operator proposed removing the problem instead of hardening it: **the list grows UPWARD**. The newest item is attached
-# to the header, so there is nothing to chase; scrolling becomes 100% manual. This removed ALL the machinery
-# (following, gestures, rAF, indicator, and its two i18n keys) — these tests prevent it from returning.
-def test_the_newest_event_goes_on_top():
-    """Insertion at the top IS the mechanism: if someone uses `appendChild` on the list again, the column will once more
-    need someone to chase the bottom."""
-    code = list(_code_lines(DEBUG_PANEL))
-    assert any("insertBefore" in l and "firstChild" in l for l in code), \
-        "las filas entran por ARRIBA (prepend), no por el final"
-    assert not any("listEl.appendChild" in l for l in code), \
-        "una fila añadida al final resucita el problema del seguimiento"
-    # MAX_ROWS trimming must remove the OLD rows, which are now at the end
-    assert any("lastElementChild" in l for l in code), "el recorte debe podar por el final (las más viejas)"
-
-
-def test_no_scroll_following_machinery_comes_back():
-    """No following state: neither the flag, nor the indicator, nor the gestures, nor the rAF that used to hang. Invisible
-    state that can lie about what you are seeing does not return to this panel."""
-    code = list(_code_lines(DEBUG_PANEL))
-    for muerto in ("stick", "pinTail", "pinPending", "followBtn", "lastGesture",
-                   "requestAnimationFrame", "scrollTop = el.scrollHeight"):
-        assert not any(muerto in l for l in code), f"vuelve la maquinaria de seguimiento: «{muerto}»"
-    assert not any('addEventListener("scroll"' in l for l in code), \
-        "el scroll es del operador: no lo escuchamos para decidir nada"
-    import json
-    for lang in ("en", "es"):
-        b = json.loads((ENGINE / "i18n" / "genesis" / lang / "ui.json").read_text(encoding="utf-8"))
-        for k in ("debug.follow_on", "debug.follow_off"):
-            assert k not in b, f"{k} sigue en {lang}: ya no hay estado de seguimiento que rotular"
-
-
-def test_reading_further_down_is_not_pushed_around():
-    """Growing upward shifts the content below. It is compensated manually —and browser anchoring is disabled— so
-    what the operator has beneath their eyes does not move, and so behavior is the SAME in Safari
-    (which does not implement scroll anchoring) as in Chrome (where its adjustment would be added to ours)."""
-    body = DEBUG_PANEL.read_text(encoding="utf-8")
-    assert "el.scrollTop +=" in body, "sin compensar, cada evento le empuja el texto al operador"
-    css = (APP / "styles.css").read_text(encoding="utf-8")
-    assert "overflow-anchor:none" in css.replace(" ", ""), \
-        "con el anclaje del navegador activo la compensación se aplicaría DOS veces"
-
-
-def test_the_filter_config_survives_a_reload():
-    """The key that was written (`hb_dbg_kinds_off`) was not the one that was read (`…_v2`): the operator’s filter configuration
-    was lost on every reload and the default values were re-applied as if it were the first time."""
-    body = DEBUG_PANEL.read_text(encoding="utf-8")
-    claves = set(re.findall(r"hb_dbg_kinds_off\w*", body))
-    assert claves == {"hb_dbg_kinds_off_v2"}, f"la clave de lectura y la de escritura deben ser UNA: {claves}"

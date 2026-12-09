@@ -24,7 +24,6 @@ export const DESKTOP_PANELS = [
   ["wizard", _is("wizard", store.wizardOpen)],
   ["vault", _is("vault", store.vaultOpen)],
   ["memory-map", _is("memory-map", store.memOpen)],
-  ["debug", _is("debug", store.debugOpen)],
   ["status", _is("status", store.statusOpen)],
   ["feedback", _is("feedback", store.feedbackOpen)],
   ["chat", _chat(store.chatOpen)],

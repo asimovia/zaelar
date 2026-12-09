@@ -17,16 +17,16 @@ stack against the map's `paths` + `emitters`), or from an explicit `piece=` wher
 from __future__ import annotations
 
 import ast
-import json
 import os
 from pathlib import Path
 
 import pytest
 
 from observability import pieces
+from tests import _architecture as arch
 
 ROOT = Path(pieces.ROOT)
-MAP = json.loads(Path(pieces.MAP_PATH).read_text(encoding="utf-8"))
+MAP = arch.MAP
 PIECE_IDS = {p["id"] for p in MAP["pieces"]}
 
 # A bus topic the observer stream re-publishes as one kind (server/boot/nervous_system.py::memory_sse_bridge).
@@ -48,16 +48,21 @@ _MAP_FILES = sorted({x for p in MAP["pieces"] for x in p.get("paths") or []}
 
 
 def _pattern_pieces(fn: ast.FunctionDef) -> list[str]:
-    """A helper that names the piece by a path pattern — `pieces.piece_for(f"connectors/{platform}/…", kind)`:
-    every piece the map draws for a path that matches it."""
+    """A helper that names the source module by a path pattern — `return f"connectors/{platform}/service/inbound.py"`
+    — or the piece by `piece_for(f"…", kind)`: every piece the map draws for a path that matches it."""
     import re
     out = []
     for n in ast.walk(fn):
-        if (isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "piece_for"
-                and n.args and isinstance(n.args[0], ast.JoinedStr)):
-            rx = "".join(re.escape(v.value) if isinstance(v, ast.Constant) else "[^/]+" for v in n.args[0].values)
+        pat, kind = None, ""
+        if isinstance(n, ast.Return) and isinstance(n.value, ast.JoinedStr):
+            pat = n.value
+        elif (isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "piece_for"
+              and n.args and isinstance(n.args[0], ast.JoinedStr)):
+            pat = n.args[0]
             kind = n.args[1].value if len(n.args) > 1 and isinstance(n.args[1], ast.Constant) else ""
-            out += [pieces.piece_for(f, kind) for f in _MAP_FILES if re.fullmatch(rx, f)]
+        if pat is not None:
+            rx = "".join(re.escape(v.value) if isinstance(v, ast.Constant) else "[^/]+" for v in pat.values)
+            out += [arch.piece_for(f, kind) for f in _MAP_FILES if re.fullmatch(rx, f)]
     return out
 
 
@@ -80,7 +85,7 @@ def _module_constants(tree: ast.Module) -> tuple[dict, dict]:
 
 def _override(call: ast.Call, tables: dict) -> list[str] | None:
     for kw in call.keywords:
-        if kw.arg != "piece":
+        if kw.arg not in ("piece", "src"):
             continue
         v = kw.value
         if isinstance(v, ast.Constant) and isinstance(v.value, str):
@@ -120,7 +125,7 @@ def emit_sites() -> dict[str, set[str]]:
             if not kind:
                 continue
             kind = TOPIC_AS_KIND.get(kind, kind)
-            got = _override(node, tables) or [pieces.piece_for(rel, kind)]
+            got = _override(node, tables) or [arch.piece_for(rel, kind)]
             sites.setdefault(kind, set()).update(got)
     return sites
 
@@ -159,7 +164,7 @@ def observer_sites() -> set[tuple[str, str, str]]:
                     else strs.get(a0.id) if isinstance(a0, ast.Name) else None)
             if kind:
                 kind = TOPIC_AS_KIND.get(kind, kind)
-                out |= {(rel, kind, str(p)) for p in _override(node, tables) or [pieces.piece_for(rel, kind)]}
+                out |= {(rel, kind, str(p)) for p in _override(node, tables) or [arch.piece_for(rel, kind)]}
     return out
 
 
@@ -214,47 +219,47 @@ def observer(monkeypatch):
     return obs
 
 
-def test_emit_stamps_the_piece_of_the_module_that_emitted(observer):
+def test_emit_stamps_the_module_that_emitted_and_the_reader_maps_it(observer):
     ev = _emit_from("voice/attention_lines.py", "ev = emit('ambient', 'x')", emit=observer.emit)
-    assert ev["piece"] == "c_ear"
+    assert ev["piece_src"] == "voice/attention_lines.py" and "piece" not in ev, "the engine stamps no piece"
+    assert arch.of_event(ev) == "c_ear"
     # one module, several pieces: the map routes by kind
     ev = _emit_from("voice/engine/pipeline/agent_events.py", "ev = emit('tts', 'say')", emit=observer.emit)
-    assert ev["piece"] == "f_mouth"
+    assert arch.of_event(ev) == "f_mouth"
     ev = _emit_from("voice/engine/pipeline/agent_events.py", "ev = emit('vad', 'start')", emit=observer.emit)
-    assert ev["piece"] == "f_ear"
+    assert arch.of_event(ev) == "f_ear"
 
 
-def test_an_explicit_piece_wins_and_an_unknown_one_says_so(observer):
+def test_a_declared_piece_travels_and_an_unknown_one_reads_as_unmapped(observer):
     ev = _emit_from("voice/engine/pipeline/agent_events.py", "ev = emit('transcript', 't', piece='u_chat')",
                     emit=observer.emit)
-    assert ev["piece"] == "u_chat"
+    assert ev["piece"] == "u_chat" and arch.of_event(ev) == "u_chat"
     ev = _emit_from("voice/attention_lines.py", "ev = emit('ambient', 'x', piece='no_such_box')",
                     emit=observer.emit)
-    assert ev["piece"] == pieces.UNMAPPED and "no_such_box" in ev["piece_src"]
+    assert arch.of_event(ev) == arch.UNMAPPED
 
 
 def test_an_unmapped_module_says_so_instead_of_guessing(observer):
     rel = "nucleo/danger.py"            # (nucleo/request/ is drawn since 2026-11-13: the order's row)
-    assert pieces.piece_for(rel, "brain") == pieces.UNMAPPED, "pick a module the map does not draw"
+    assert arch.piece_for(rel, "brain") == arch.UNMAPPED, "pick a module the map does not draw"
     ev = _emit_from(rel, "ev = emit('brain', 'x')", emit=observer.emit)
-    assert ev["piece"] == pieces.UNMAPPED
-    assert ev["piece_src"] == rel
+    assert ev["piece_src"] == rel and arch.of_event(ev) == arch.UNMAPPED
 
 
 def test_a_hand_built_dict_on_the_bus_is_stamped_too(observer):
     ev = _emit_from("nucleo/pulse/signals.py", "ev = {'kind': 'pulse', 'label': 'beat'}\nstamp(ev)",
                     stamp=observer.stamp_identity)
-    assert ev["piece"] == "b_pulse"
+    assert ev["piece_src"] == "nucleo/pulse/signals.py" and arch.of_event(ev) == "b_pulse"
 
 
-def test_the_event_log_stores_the_piece_as_a_column():
+def test_the_event_log_stores_the_source_and_the_declared_piece_as_columns():
     from bus import log
     names = [c[0] for c in log._COLUMNS]
-    assert "piece" in names
-    row = log._row({"topic": "observer", "ts_ms": 1.0, "payload": {"kind": "ambient", "piece": "c_ear"}})
-    assert row[3 + names.index("piece")] == "c_ear"
-    # a topic whose payload carries no piece takes the publisher's, read on the publishing thread
-    # a topic whose payload carries no piece: the bus reads the publisher's path at dispatch, the writer maps it
+    assert "piece" in names and "src" in names
+    row = log._row({"topic": "observer", "ts_ms": 1.0,
+                    "payload": {"kind": "ambient", "piece": "c_ear", "piece_src": "voice/attention_lines.py"}})
+    assert row[3 + names.index("piece")] == "c_ear" and row[3 + names.index("src")] == "voice/attention_lines.py"
+    # a topic whose payload carries no source: the bus reads the publisher's path at dispatch
     import bus
     got = []
     bus.add_sink(got.append)
@@ -263,19 +268,20 @@ def test_the_event_log_stores_the_piece_as_a_column():
     finally:
         bus.remove_sink(got.append)
     rec = next(r for r in got if r["topic"] == "memory.updated")
-    assert log._row(rec)[3 + names.index("piece")] == "m_queue"
+    assert log._row(rec)[3 + names.index("src")] == "memory/queue.py"
     assert "piece" not in rec["payload"], "the payload is shared with the subscribers: never written into"
 
 
-def test_an_inbound_message_is_from_its_platforms_piece():
+def test_an_inbound_message_is_from_its_platforms_module():
     from connectors.messaging import calls
-    assert [calls._inbound_piece(p) for p in ("whatsapp", "telegram", "email")] == ["o_wa", "o_tg", "o_mail"]
-    assert calls._inbound_piece("nowhere") == pieces.UNMAPPED
+    assert [arch.piece_for(calls._inbound_src(p), "connector") for p in ("whatsapp", "telegram", "email")] == [
+        "o_wa", "o_tg", "o_mail"]
+    assert arch.piece_for(calls._inbound_src("nowhere"), "connector") == arch.UNMAPPED
 
 
-def test_the_conversation_managers_events_name_the_package_piece_that_emitted(observer, monkeypatch):
-    """Through the host's own telemetry chain (the proof's counter, the observer's port), a manager event is the
-    package module's piece — `c_manager`, `c_ear`… — never `unmapped` at the counter it passed through."""
+def test_the_conversation_managers_events_name_the_package_module_that_emitted(observer, monkeypatch):
+    """Through the host's own telemetry chain (the proof's counter, the observer's port), a manager event names the
+    package module — never the counter it passed through."""
     from nucleo.conversation_host import proof
     from nucleo.conversation_host.telemetry import ObserverTelemetry
     got: list = []
@@ -286,4 +292,4 @@ def test_the_conversation_managers_events_name_the_package_piece_that_emitted(ob
     tel = proof.Counting(ObserverTelemetry(()), "w_acct")
     _emit_from("conversation/manager/run.py", "tel.emit('conv_run', 'started', {})", tel=tel)
     _emit_from("conversation/ear/arbiter.py", "tel.emit('conv_ear', 'opened', {})", tel=tel)
-    assert [ev["piece"] for ev in got] == ["c_manager", "c_ear"], [ev.get("piece_src") for ev in got]
+    assert [arch.of_event(ev) for ev in got] == ["c_manager", "c_ear"], [ev.get("piece_src") for ev in got]

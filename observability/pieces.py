@@ -1,134 +1,39 @@
-"""Which architecture piece an event comes from (`piece`), derived from the code that emitted it.
+"""WHERE an event comes from: the engine path of the code that emitted it (`piece_src`).
 
-The canonical map (`observability/architecture-map.json`) names every piece with the
-`paths` that implement it. Every representation (the web, the session player, this stream) is aligned to that
-map; an event that only carried `kind` + `label` left each reader to GUESS its box from the words. So the event
-names its piece itself, by construction:
+The engine only CAPTURES. It does not know the architecture map, which is part of the project notes (development only,
+read by the web build, the Master and the public-repo gate): the Master turns an event's `piece_src` into its piece
+when it reads it, from the map as it stands then. So an event names its source by construction:
 
-- the emitting module is read ONCE from the call stack (the first frame that is engine code and not a relay
-  of the stream: the observer, the bus, this module), never tagged by hand at a thousand call sites;
-- its path is matched against the map: the `emitters` table's exact file first (a module that hosts several
-  pieces is routed there by kind), then a piece's own `paths` file, then the deepest folder of either; when a file
-  belongs to several pieces, the one whose `emits` lists the event's kind wins, then the first that emits
-  anything (a store box never speaks);
-- a module that hosts several pieces passes `piece=` explicitly (`observer.emit(..., piece="w_tools")`);
-- a module the map does not draw says so: `piece="unmapped"` and `piece_src=<its path>` — never a guess.
+- the emitting module is read ONCE from the call stack (the first frame that is engine code and not a relay of the
+  stream: the observer, the bus, this module), never tagged by hand at a thousand call sites;
+- a module that hosts several pieces may DECLARE its own (`observer.emit(..., piece="w_tools")`): that claim travels as
+  `piece`, and the reader checks it against the map; a module that emits for another one's path passes `src=`;
+- an event whose source cannot be read says so (`piece_src="?"`) — never a guess.
 
-Cost: one stack walk per event, cached by code file (a dict read after the first event of each file). If the map
-cannot be read, no piece is stamped at all (absent = unknown, honestly).
+Cost: one stack walk per event, cached by code file (a dict read after the first event of each file).
 """
 from __future__ import annotations
 
-import json
 import os
 import sys
-import threading
 
 from loguru import logger
 
-UNMAPPED = "unmapped"
-
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-MAP_PATH = os.path.join(ROOT, "observability", "architecture-map.json")
 
-# Relays of the stream (an event passes through them, it is never FROM them; the first frame outside them is the
-# emitter) are declared by the map itself, under `relays` — the architecture says which modules carry the stream.
+# Relays of the stream: an event passes through them, it is never FROM them; the first frame outside them is the
+# emitter. A new relay is one line here (and in the map, which the Master reads).
+def relays() -> frozenset:
+    """The relays, as a function so the list is data of this module, not a word table."""
+    return _RELAYS
 
-_lock = threading.Lock()
-_index: dict | None = None          # {"files": {rel: [piece…]}, "dirs": [(rel_dir, [piece…])], "emits": {id: set}}
+
+_RELAYS = frozenset(r for r in (
+    "voice/observer.py", "voice/observer_link.py", "bus/__init__.py", "bus/sse.py", "bus/log.py",
+    "observability/pieces.py", "conversation/telemetry.py", "conversation/guard.py",
+    "nucleo/conversation_host/telemetry.py", "nucleo/conversation_host/proof.py"))
+
 _rel_cache: dict[str, str | None] = {}   # co_filename → engine-relative path (None = outside the engine)
-_piece_cache: dict[tuple, str] = {}      # (rel, kind) → piece
-
-
-def _load() -> dict | None:
-    global _index
-    if _index is not None:
-        return _index or None
-    with _lock:
-        if _index is not None:
-            return _index or None
-        try:
-            with open(MAP_PATH, encoding="utf-8") as f:
-                m = json.load(f)
-        except Exception as e:  # noqa: BLE001 — no map, no stamp; the stream never breaks over it
-            logger.warning(f"observability.pieces: the architecture map cannot be read ({e!r}) — events carry no piece")
-            _index = {}
-            return None
-        files: dict[str, list] = {}       # a piece's own file → [piece…] (a file can be drawn in several boxes)
-        dirs: dict[str, object] = {}      # folder → [piece…] (from paths) or an emitters value
-        emits: dict[str, set] = {}
-        for p in m.get("pieces") or []:
-            pid = p.get("id")
-            if not pid:
-                continue
-            emits[pid] = set(p.get("emits") or [])
-            for path in p.get("paths") or []:
-                path = str(path).strip("/")
-                if path.endswith(".py"):
-                    files.setdefault(path, []).append(pid)
-                else:
-                    dirs.setdefault(path, []).append(pid)
-        routes: dict[str, object] = {}    # emitters' exact files
-        for path, val in (m.get("emitters") or {}).items():
-            if path.startswith("_"):
-                continue
-            path = str(path).strip("/")
-            if path.endswith(".py"):
-                routes[path] = val
-            else:
-                dirs[path] = val          # the emitters table speaks for a folder over a piece's sample path
-        _index = {"relays": frozenset(str(r).strip("/") for r in m.get("relays") or ()), "files": files, "routes": routes,
-                  "dirs": sorted(dirs.items(), key=lambda kv: -len(kv[0])),   # deeper folder first
-                  "emits": emits}
-        return _index
-
-
-def known(piece: str) -> bool:
-    idx = _load()
-    return bool(idx) and piece in idx["emits"]
-
-
-def _choose(val, kind: str) -> str | None:
-    """One entry → a piece: an emitters value (id or {kind: id, '*': id}) or a list of pieces drawing the file."""
-    if isinstance(val, str):
-        return val
-    if isinstance(val, dict):
-        return val.get(kind) or val.get("*")
-    if isinstance(val, list) and val:
-        emits = (_load() or {}).get("emits", {})
-        return (next((c for c in val if kind and kind in emits.get(c, ())), None)
-                or next((c for c in val if emits.get(c)), None)
-                or val[0])
-    return None
-
-
-def _entry(rel: str):
-    idx = _load()
-    if not idx:
-        return None
-    if rel in idx["routes"]:
-        return idx["routes"][rel]
-    if rel in idx["files"]:
-        return idx["files"][rel]
-    for d, val in idx["dirs"]:
-        if rel == d or rel.startswith(d + "/"):
-            return val
-    return None
-
-
-def piece_for(rel: str, kind: str = "") -> str:
-    """The piece of an event of `kind` emitted from engine file `rel` (`UNMAPPED` when the map does not draw it).
-
-    Order: the emitters table's exact file, then a piece's own file, then the deepest folder of either."""
-    key = (rel, kind)
-    hit = _piece_cache.get(key)
-    if hit is not None:
-        return hit
-    out = _choose(_entry(rel), kind) or UNMAPPED
-    _piece_cache[key] = out
-    return out
-
-
 _code_cache: dict = {}                  # code object → engine-relative path, or "" (a relay / not engine code)
 
 
@@ -141,7 +46,7 @@ def _classify(filename: str) -> str:
             if real.startswith(ROOT + os.sep):
                 out = real[len(ROOT) + 1:].replace(os.sep, "/")
         _rel_cache[filename] = out
-    return "" if (out is None or out in ((_load() or {}).get("relays") or ()) or out.startswith(".venv/")) else out
+    return "" if (out is None or out in _RELAYS or out.startswith(".venv/")) else out
 
 
 def emitter() -> str | None:
@@ -162,40 +67,16 @@ def emitter() -> str | None:
     return None
 
 
-def stamp(ev: dict, piece: str | None = None, kind: str | None = None) -> dict:
-    """Write `piece` (and `piece_src` when unmapped) on an event dict. Idempotent: a piece already there stays.
+def stamp(ev: dict, piece: str | None = None, kind: str | None = None, src: str | None = None) -> dict:
+    """Write `piece_src` (and the declared `piece`, when given) on an event dict. Idempotent: what is there stays.
 
-    `piece` given explicitly wins (a module hosting several pieces names its own); otherwise it is derived from
-    the emitting module. `kind` = the observer kind it will be read as, when the dict's own `kind` means something
-    else (a `memory.updated` payload's `kind` is the memory's kind). Never raises."""
+    `src` given explicitly wins over the stack (a module that records another module's traffic). `kind` is accepted
+    for the callers that name it; the reading side uses the event's own. Never raises."""
     try:
-        if ev.get("piece"):
-            return ev
-        if not _load():
-            return ev
-        if piece:
-            ev["piece"] = piece if known(piece) else UNMAPPED
-            if ev["piece"] == UNMAPPED:
-                ev["piece_src"] = f"piece={piece}"
-            return ev
-        rel = emitter()
-        if rel is None:
-            ev["piece"] = UNMAPPED
-            ev["piece_src"] = "?"
-            return ev
-        ev["piece"] = piece_for(rel, str(kind if kind is not None else (ev.get("kind") or "")))
-        if ev["piece"] == UNMAPPED:
-            ev["piece_src"] = rel
+        if piece and not ev.get("piece"):
+            ev["piece"] = piece
+        if not ev.get("piece_src"):
+            ev["piece_src"] = src or emitter() or "?"
     except Exception as e:  # noqa: BLE001 — the stream never breaks over a stamp
-        logger.debug(f"observability.pieces.stamp: no piece for this event ({e!r})")
+        logger.debug(f"observability.pieces.stamp: no source for this event ({e!r})")
     return ev
-
-
-def reset_cache() -> None:
-    """Forget the map and the caches (tests that swap the map)."""
-    global _index
-    with _lock:
-        _index = None
-        _rel_cache.clear()
-        _piece_cache.clear()
-        _code_cache.clear()
