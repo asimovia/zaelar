@@ -39,7 +39,7 @@ def _push(page, n, cd=-5000, km=0.0, v=20, ga=None, **more):
     page.wait_for_timeout(80)
 
 
-def test_the_countdown_covers_the_screen_under_its_back_row(cyc, phone_page):
+def test_the_countdown_covers_the_screen(cyc, phone_page):
     page = phone_page
     page.evaluate(_HARNESS, filled_view(cyc))
     _push(page, 900, cd=4000)
@@ -58,7 +58,7 @@ def test_the_pages_switch_in_place_and_a_push_patches_the_same_nodes(cyc, phone_
     strip = page.evaluate("""() => { const p = document.querySelector('#host .cy-pages');
       return { role: p.getAttribute('role'), inBody: !!p.closest('[data-hb-scroller]'), shown: !p.hidden,
         tabs: [...p.querySelectorAll('[role=tab]')].length, on: p.querySelector('.is-on').textContent }; }""")
-    assert strip == {"role": "tablist", "inBody": False, "shown": True, "tabs": 3, "on": "Ride"}, strip
+    assert strip == {"role": "tablist", "inBody": False, "shown": True, "tabs": 4, "on": "Riding"}, strip
 
     first = page.evaluate("() => { const n = (" + _NODES + ")(); window.__speed = n.speed; return n.speedText; }")
     assert first == "20"
@@ -97,8 +97,12 @@ def test_the_pages_switch_in_place_and_a_push_patches_the_same_nodes(cyc, phone_
       return [b === window.__g[0], b.querySelector('.cy-gbar-me') === window.__g[1], b.querySelector('.cy-gdot') === window.__g[2],
         !!window.__g[2], window.__g[1].style.left !== window.__gl]; }""")
     assert ghost == [True, True, True, True, True], ghost
-    _tap(page, ".cy-topbar .cy-link")                        # back skips the pages: they are not places he came from
-    assert _seen(page)["screen"] == "menu"
+    on = page.evaluate("() => [...document.querySelectorAll('#host .cy-pages [role=tab]')].map((b) => b.getAttribute('aria-selected'))")
+    assert on == ["false", "false", "false", "true"], on     # Home leads the strip and is never its selected tab
+    _tap(page, ".cy-page-home")                              # a way out that leaves the ride recording
+    assert _seen(page)["screen"] == "menu" and "stop" not in page.evaluate("() => window.__calls || []")
+    _tap(page, ".cy-recpill")                                # the pill lands on the page he left
+    assert page.evaluate("() => document.querySelector('#host .cy-lghost').hidden === false")
     assert not page._errors, page._errors
 
 

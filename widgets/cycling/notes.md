@@ -545,3 +545,24 @@
 - Why a saved ride had no timeline: there is ONE save path (`a_stop`) and it writes the timeline whoever saves —
   the phone that records, another screen after the silence, the voice (tested). A ride without one was saved by a
   build from before the timeline was kept.
+
+## L1 — one name per address, and voice reaches every page during a ride (V2-961 §12.1, §12.3)
+
+- An address's name is the bundle's `name_<address>` (menu, history, segments, stats, setup, data, map, ghost): the
+  section strip, the live page strip and the digest read that key, so there is no table of names and no synonym
+  table. Home is «Inicio» / «Home»; «Rodar» / «Riding» names only the live data page. A test holds that no two
+  addresses share a name in any bundle.
+- The live screen has no bar and no title of its own: the page strip names the page, the state line says the state.
+  Home leads that strip (decided by the orchestrator: a ride always has a touch exit). It is the same strip and the
+  same `tabs()`, a way out that leaves the ride recording, never the selected tab; the pill on every other screen
+  brings him back to the page he left. At 375 px in Spanish four labelled tabs do not fit («Fantasma» is cut), so
+  Home shows its icon alone with its name as the tab's accessible label; the strip's gap is the small one.
+- `show` names its address ids as a value set (`types.view`, held equal to the screens the card reports): a name
+  («home») is refused naming them, never guessed. With a ride on, `part` alone opens that live page
+  (`actions.view_of`, the one answer the door and the end state read: `told.spec_call` renders «the card shows it»
+  over the screen the door opens).
+- During a ride the digest says, every turn, the page on screen by its name (what the card reports, else the last
+  address it was sent to) and the three live pages by theirs. The segments he is inside, numbered, come with L3.
+- `ghost_select` chooses which segment the ghost races; it opens no page (the Ghost page is `show part ghost`).
+- For L2 (noted, not built): `stop` with nothing recorded saves a 0 km ride; with nothing recorded there is nothing
+  to save — the end choice discards it and the result says the ride was not kept.

@@ -243,7 +243,7 @@ def ride_detail(db: dict, s: dict) -> dict:
     return {"ride": ride_summary(s), **ride_page.detail(db, s, ride_page.age(db))}
 
 
-from .told import confirm_values, prompt_digest, read_query, would_refuse  # noqa: E402,F401 — the host reads them here
+from .told import confirm_values, prompt_digest, read_query, spec_call, would_refuse  # noqa: E402,F401 — the host reads them here
 # Every act, read off its handler's own name (`a_<act>`) in the modules that hold them: one name, no second table.
 # Imported LAST: the handlers read this module back through an alias.
 from . import actions as _AC, segment_actions as _SA  # noqa: E402

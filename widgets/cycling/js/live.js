@@ -4,21 +4,26 @@
 // frame, outside the scroller) or the address — never by a swipe: one finger sideways is the deck's page turn.
 // The sensor session is the module's (ride.js `S`): nothing here starts or stops it on mount or unmount. The countdown
 // and the end question cover the whole screen; Stop is held for a second, so a stray touch never ends a ride.
+// No bar and no title of its own (§12.1): the strip names the page, the state line says the state.
 // It does not scroll (§12.7): the card's frame is rows — page strip · state line (when there is one) · the page, which
 // takes what is left · the controls, a row of the FRAME outside the scroller. Every figure is a number (§12.6): 0
 // before the start and standing still; with no strap the heart card is not shown; lost GPS is said on the state line.
 
-import { tt, txt, btn, fmtSec, fmtKm, fig, icon, topbar } from "./util.js";
+import { tt, txt, btn, fmtSec, fmtKm, fig, icon } from "./util.js";
 import { tileMap, project } from "./map.js";
 import * as G from "./ghost.js";
 import { tabs } from "./kit.js";
 import { S, stopSensors, forgetRide, recorderOf, eventText, savedNotice } from "./ride.js";
 
 export const PAGES = [
-  ["data", "pane_control", "Ride", [["p", "M12 2a10 10 0 0 0-10 10c0 2.4.85 4.6 2.27 6.32"], ["p", "M21.73 18.32A10 10 0 0 0 12 2"], ["p", "M12 12l4-3"], ["c", 12, 12, 1.5, true]]],
-  ["map", "pane_map", "Map", [["p", "M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2-6-2z"], ["p", "M9 4v14M15 6v14"]]],
-  ["ghost", "pane_ghost", "Ghost", [["p", "M12 2a8 8 0 0 0-8 8v11l3-2 3 2 2-2 3 2 2-2 3 2V10a8 8 0 0 0-8-8z"], ["c", 9.5, 11, 1, true], ["c", 14.5, 11, 1, true]]],
+  ["data", "name_data", "Riding", [["p", "M12 2a10 10 0 0 0-10 10c0 2.4.85 4.6 2.27 6.32"], ["p", "M21.73 18.32A10 10 0 0 0 12 2"], ["p", "M12 12l4-3"], ["c", 12, 12, 1.5, true]]],
+  ["map", "name_map", "Map", [["p", "M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2-6-2z"], ["p", "M9 4v14M15 6v14"]]],
+  ["ghost", "name_ghost", "Ghost", [["p", "M12 2a8 8 0 0 0-8 8v11l3-2 3 2 2-2 3 2 2-2 3 2V10a8 8 0 0 0-8-8z"], ["c", 9.5, 11, 1, true], ["c", 14.5, 11, 1, true]]],
 ];
+// Home leads the strip: a ride always has a touch exit (the ride goes on recording; the pill on every other screen
+// brings him back to the page he left). It is a way out, never the live screen's selected tab. At 375 px in Spanish
+// four labelled tabs do not fit («Fantasma» is cut): Home shows its icon alone, its name the tab's accessible label.
+const HOME = ["menu", "name_menu", "Home", [["p", "M3 11l9-8 9 8"], ["p", "M5 10v10h5v-6h4v6h5V10"]]];
 export const pageOf = (part) => (PAGES.some(([k]) => k === part) ? part : "data");
 const ZOOMS = [["far", 13, "zoom_far", "Far"], ["mid", 15, "zoom_mid", "Mid"], ["near", 18, "zoom_near", "Near"]];
 const HOLD_MS = 1000, RESULT_MS = 15000;
@@ -32,8 +37,9 @@ export function pageStrip(fr, on, part, go, cur) {
   }
   fr.pages.hidden = !on;
   const g = (cur && cur.ghost) || {}, page = pageOf(part);
-  tabs(fr.pages, PAGES.map(([k, key, fb, shape]) => ({ id: k, base: "cy-page", ico: () => icon(shape), label: tt(key, null, fb),
-    flag: k !== "ghost" || page === "ghost" ? "" : (g.inside || []).length ? "is-blink" : g.approach ? "is-approach" : "" })), page, go);
+  tabs(fr.pages, [HOME, ...PAGES].map(([k, key, fb, shape]) => ({ id: k, base: "cy-page", ico: () => icon(shape), label: tt(key, null, fb),
+    flag: k === "menu" ? "cy-page-home" : k !== "ghost" || page === "ghost" ? "" : (g.inside || []).length ? "is-blink"
+      : g.approach ? "is-approach" : "" })), page, go);
 }
 
 const elapsedNow = (h) => { const c = h.a.d.current || {}; return c.paused || Date.now() < c.countdown_until_ms ? c.elapsed_s || 0
@@ -68,7 +74,6 @@ function stateLine(h, cur, now) {
 
 function mount(box, a) {
   const h = box._h = { a, box, at: Date.now(), ovKey: null, result: null };
-  box.appendChild(topbar(tt("back", null, "Back"), () => h.a.nav.back("menu"), tt("recording", null, "Recording")));
   h.toast = txt("div", "cy-toast"); h.toast.setAttribute("role", "status"); box.appendChild(h.toast);
   h.pages = { data: dataPage(h), map: mapPage(h), ghost: ghostPage(h) };
   for (const p of Object.values(h.pages)) box.appendChild(p);

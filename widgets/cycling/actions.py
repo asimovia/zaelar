@@ -259,9 +259,19 @@ def a_set_zone(action: str, p: dict) -> dict:
     return {"ok": True, "zone": [zz["min"], zz["max"]], "age": zz["age"], "hr_max": zz["defaults"]["hr_max"]}
 
 
+def view_of(db: dict, p: dict) -> str:
+    """The screen a `show` call opens: the one it names, else the row it names, else — with a ride on — the live
+    ride's page its `part` names, else Home. Its door and its end state (`told.spec_call`) read this one answer."""
+    from .told import PARTS                                   # read at call time: told.py reads data, which reads us
+    live = db.get("status") == "running"
+    return str(p.get("view") or "").lower() or ("ride" if p.get("ride") else "segment" if p.get("segment")
+                                                else "recording" if live and str(p.get("part") or "").lower() in PARTS["recording"] else "menu")
+
+
 def a_show(action: str, p: dict) -> dict:
     db = _d._load()
-    view = str(p.get("view") or "").lower() or ("ride" if p.get("ride") else "segment" if p.get("segment") else "menu")
+    from .told import PARTS                                   # read at call time: told.py reads data, which reads us
+    view = view_of(db, p)
     if view not in _d.views():
         return {"ok": False, "error": f"unknown view '{view}'", "views": _d.views()}
     ride = seg = None
@@ -273,7 +283,6 @@ def a_show(action: str, p: dict) -> dict:
     if view == "recording" and db.get("status") != "running":
         view = "menu"
     part = str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period); it says its own
-    from .told import PARTS                                   # read at call time: told.py reads data, which reads us
     if part and part not in PARTS.get(view, ()):
         return {"ok": False, "error": "unknown_part", "view": view, "parts": list(PARTS.get(view, ()))}
     _ui(db, view, ride=ride, segment=seg, part=part)
