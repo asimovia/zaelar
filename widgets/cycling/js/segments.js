@@ -4,7 +4,7 @@
 
 import { tt, txt, btn, dash, fmtSec, fmtKm, avgKmh, date, topbar, titleBar } from "./util.js";
 import { tileMap } from "./map.js";
-import { compareKind, compareToggle, kindClass, kindMark, kindOfRide, legend } from "./bikes.js";
+import { compareKind, compareToggle, kindClass, kindMark, legend } from "./bikes.js";
 
 // The attempts he is compared with: with «only the same kind» on, those ridden on a bike of the kind in use.
 function sameKind(rows, d, kindOf) {
@@ -139,7 +139,7 @@ export function renderEditor(el, det, ctx, nav) {
 
 // The ranking a new segment gets over every earlier ride: the place in a disc, the time, the day and its figures.
 export function renderRanking(el, d, ctx, nav) {
-  const kindOf = (p) => kindOfRide(d, p.session_id);
+  const kindOf = (p) => p.kind;                    // each pass carries its ride's kind (segment_actions._ranked)
   const res = nav.local.ranking || {};
   const seg = (d.segments || []).find((s) => s.id === res.segment) || {};
   el.appendChild(topbar(back(), () => nav.go("menu"), tt("ranking_title", null, "🏆 Ranking")));
@@ -201,7 +201,7 @@ export function renderSegment(el, det, ctx, nav, d = {}) {
   row.appendChild(btn("cy-btn2", nav.local.recalcBusy ? tt("processing", null, "Processing…") : tt("recalc", null, "↻ Recalculate passes"), async () => {
     nav.local.recalcBusy = true; nav.repaint();
     await ctx.action("recalc_segment", { segment: String(s.id) });
-    nav.local.recalcBusy = false; nav.reload();
+    nav.local.recalcBusy = false; nav.repaint();   // read again when its attempts move (`rides_rev`)
   }));
   row.appendChild(btn("cy-btn2", tt("redo_path", null, "Redo the path"), () => {
     nav.local.redoSeg = s.id; nav.local.redoName = s.name || ""; nav.go("segments", { keepRedo: true });

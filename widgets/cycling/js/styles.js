@@ -8,6 +8,7 @@
 import { RIDE_CSS } from "./styles_ride.js";
 import { PAGES_CSS } from "./styles_pages.js";
 import { HOME_CSS } from "./styles_home.js";
+import { RIDES_CSS } from "./styles_rides.js";
 
 const BASE_CSS = `
   .hb-cycling{--cy-ink:var(--hb-ink,#F2F4F7);--cy-muted:var(--hb-muted,#A7B0BE);--cy-bg:var(--hb-bg,#1F242B);--cy-card:var(--hb-bg-soft,#272D35);
@@ -86,11 +87,6 @@ const BASE_CSS = `
     border-radius:var(--cy-rs);display:block}
   .hb-cycling .cy-row-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--cy-2)}
   .hb-cycling .cy-row-sub{font-size:var(--fs-caption,.8125rem);color:var(--cy-muted);margin-top:var(--cy-1)}
-  .hb-cycling .cy-hist{display:grid;grid-template-columns:50px minmax(0,1fr) auto auto;gap:var(--cy-2);align-items:center;background:var(--cy-card);
-    border:1px solid var(--cy-line2);border-radius:var(--cy-r);padding:var(--cy-3) var(--cy-4)}
-  .hb-cycling .cy-hist-time{font-variant-numeric:tabular-nums;color:var(--cy-muted);font-size:var(--fs-caption,.8125rem)}
-  .hb-cycling .cy-hist-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.875rem}
-  .hb-cycling .cy-hist-on{color:var(--cy-ok);font-weight:700;font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .is-armed{color:var(--cy-risk)}
   @container hbcyc (width >= 1024px){
     .hb-cycling .cy-frame{flex-direction:row;align-items:stretch}
@@ -104,6 +100,6 @@ const BASE_CSS = `
 
 export function injectStyles() {
   if (document.getElementById("hb-cycling-css")) return;
-  const s = document.createElement("style"); s.id = "hb-cycling-css"; s.textContent = BASE_CSS + HOME_CSS + RIDE_CSS + PAGES_CSS;
+  const s = document.createElement("style"); s.id = "hb-cycling-css"; s.textContent = BASE_CSS + HOME_CSS + RIDES_CSS + RIDE_CSS + PAGES_CSS;
   document.head.appendChild(s);
 }

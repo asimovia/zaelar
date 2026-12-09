@@ -13,13 +13,6 @@ export function kindLabel(kind) {
 export function kindClass(kind) { return "cy-k-" + (KINDS.includes(kind) ? kind : "none"); }
 export function kindMark(kind) { return kind === "electric" ? "⚡" : ""; }
 
-// The kind of a saved ride, read from the rides and bikes the view carries.
-export function kindOfRide(d, rideId) {
-  const r = (d.rides || []).find((x) => x.id === rideId);
-  const b = r && (d.bikes || []).find((x) => x.id === r.bike_id);
-  return b ? b.kind : null;
-}
-
 // The kind every comparison is narrowed to: the bike in use, while the switch is on.
 export function compareKind(d) { return d.same_kind && d.bike ? d.bike.kind : null; }
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import time
 
+from . import bikes as BK
 from . import engine as E
 from . import ghost as G
 from . import net
@@ -60,7 +61,12 @@ def a_create_segment(action: str, p: dict) -> dict:
     _ui(db, "segment", segment=seg["id"])
     _d._save(db)
     return {"ok": True, "segment": seg["id"], "name": name, "distance_m": seg["distance_m"],
-            "passes": len(res["ranking"]), "ranking": res["ranking"][:20]}
+            "passes": len(res["ranking"]), "ranking": _ranked(db, res)}
+
+
+def _ranked(db: dict, res: dict) -> list:
+    """The first 20 passes, each with the kind of its ride's bike (the owner says it: the card keeps no ride list)."""
+    return [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in res["ranking"][:20]]
 
 
 def a_redo_segment(action: str, p: dict) -> dict:
@@ -77,7 +83,7 @@ def a_redo_segment(action: str, p: dict) -> dict:
     res = SG.backfill_segment_attempts(db, seg["id"], T.load)
     _d._save(db)
     return {"ok": True, "segment": seg["id"], "distance_m": seg["distance_m"], "passes": len(res["ranking"]),
-            "ranking": res["ranking"][:20]}
+            "ranking": _ranked(db, res)}
 
 
 def a_rename_segment(action: str, p: dict) -> dict:

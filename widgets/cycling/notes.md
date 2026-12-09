@@ -152,3 +152,27 @@
 - Known limit of `totals`: «local time» is the ENGINE's zone. On an engine hosted in another zone a ride near
   midnight lands on the neighbouring day (or week, month, year). Before the stats screen reads this function, the zone
   is taken from its owner in the engine (the one the agenda reads), never a second rule here.
+
+## The list of rides (V2-961 P2)
+
+- ONE read, `rides_page` (rides.py), serves the list: filters (kind, year), search (name or town, folded) and sort
+  (newest, longest, fastest) run there over every ride, 20 a page, by cursor. The cursor is the sort key of the last
+  row and ends in the ride's id, so two rides that tie are never lost at a page boundary.
+- The pushed state carries only the newest 20 rides and `rides_total`: it is sent with every 5-s batch of a ride,
+  and nothing on the card reads further back than that (the home reads the newest, a page reads its own detail).
+- Month headers group the list only in time order and carry `totals(db, "month")`: the home's week and the list's
+  months are the same sum.
+- A row's thumbnail (an SVG path in a 100×100 box) and its moving time are derived from the track and cached in
+  `rides/<id>.thumb.json`, stamped with the track file's mtime and size; deleting a ride deletes it.
+- What makes the card read again is ONE fact, `rides_rev` (rides.rev, in the pushed state): a digest of the saved
+  rides, their segment times and the bikes' kinds. It moves when a saved ride is created, changed or deleted, never on
+  a batch of the ride being recorded. The list and a ride's or segment's page read it; nothing calls a reload by hand.
+  The ride being recorded takes its figures from the pushed row, and has no thumbnail until it is saved.
+- The screen keeps its rows and filters in module state and its scroll from the body's `scroll` event while mounted
+  (a host zeroes the scroller before the screen is unmounted), so a return from a ride's page shows the list where he
+  left it, without asking again unless `rides_rev` moved.
+- Under a search or a kind the month header says only the month's name: its sum is of all the month's rides.
+- Known limits, each with its phase: the «Create segment» picker lists the rides among the 20 the state carries
+  (it moves to `rides_page` in P5, with the segments); `enrich` (town and temperature) walks the same 20, so an
+  imported ride older than them gets no town and the search by town misses it until it is enriched another way.
+

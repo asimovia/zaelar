@@ -13,7 +13,7 @@ import { renderBikes } from "./js/bikes.js";
 import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
 import { frame, show, legacy } from "./js/kit.js";
-import { renderHistory } from "./js/history.js";
+import { HISTORY } from "./js/history.js";
 import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/nav.js";
 
 // The card's navigation (module state: it outlives the re-renders every data push causes). A screen change is ONE
@@ -34,7 +34,6 @@ function makeNav(el, ctx) {
       if (NAV.go(view, p)) moved(keep); else nav.repaint();
     },
     back: (fallback) => { NAV.back(fallback); moved({}); },
-    reload: () => { const k = cacheKey(); if (k) delete N.cache[k]; nav.repaint(); },
   };
   return nav;
 }
@@ -44,11 +43,12 @@ function cacheKey() {
   return kind === "ride" ? "ride:" + a.ride : kind === "segment" ? "segment:" + a.segment : null;
 }
 
-// The summary row of what a page shows: when it changes (renamed by voice, a new attempt), the page reloads.
+// When a page reads its detail again: the saved rides' revision moved (renamed by voice, a bike, a new attempt), or
+// the segment's own row did. Read from `rides_rev`, never from the 20 rides the state carries.
 function stamp(data) {
   const a = NAV.at, kind = (ADDRESSES[a.view] || {}).needs;
-  if (kind === "ride") return JSON.stringify((data.rides || []).find((r) => r.id === a.ride) || null);
-  if (kind === "segment") return JSON.stringify((data.segments || []).find((s) => s.id === a.segment) || null);
+  if (kind === "ride") return String(data.rides_rev || "");
+  if (kind === "segment") return (data.rides_rev || "") + JSON.stringify((data.segments || []).find((s) => s.id === a.segment) || null);
   return "";
 }
 
@@ -93,7 +93,7 @@ const rideName = (det) => det.ride.name || String(det.ride.started_at || "").sli
 // `legacy` marks the ones not yet written mount-once (./js/kit.js); their count only goes down.
 export const SCREENS = {
   menu: HOME,
-  history: page((box, a) => renderHistory(box, a.d, a.ctx, a.nav)),
+  history: HISTORY,
   ride: detailed((box, det, a) => renderDetail(box, det, a.ctx, a.nav, a.d), rideName),
   editor: detailed((box, det, a) => renderEditor(box, det, a.ctx, a.nav), rideName),
   segment: detailed((box, det, a) => renderSegment(box, det, a.ctx, a.nav, a.d), (det) => det.segment.name || ""),

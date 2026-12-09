@@ -122,7 +122,7 @@ export function renderDetail(el, det, ctx, nav, d = {}) {
       nav.local.reconBusy = true; nav.repaint();
       const res = await ctx.action("reconstruct_gaps", { ride: String(r.id) });
       nav.local.reconBusy = false; nav.local.recon = res && res.ok ? res : null;
-      nav.reload();
+      nav.repaint();                               // the page reads again when the saved ride moves (`rides_rev`)
     });
     b.disabled = !gaps.length || !!nav.local.reconBusy;
     const gr = txt("div", "cy-gaprow"); gr.appendChild(b);
