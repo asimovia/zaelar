@@ -1,43 +1,47 @@
-"""The first-run presentation is said ONCE per install, in his language, and then never again (V2-929).
+"""The first-run presentation is declared once as CONTENT, and its only fixed text is the opener (V2-929, INI-080).
 
-The operator, 2026-11-17: on a new install the agent's first words say that it is Johnny, that it answers everything
-and listens all the time for now but word activation makes it answer only when called by name, that its name is his
-to change, that it answers to one operator though others may talk with it — and ask his name. Said once, marked, never
-repeated; a reset that starts the relationship over says it again.
-
-What is pinned, each with its red disarm:
-1. the first prompt of an install carries THE language's presentation, with the catalogue's name in it (es · en);
-2. the turn that carried it settles it only when its reply named the agent — and then the next first turn of a new
-   session carries no presentation (said once), but the bare offer is not repeated either (the presentation told it);
-3. the flag is an agent-side key, so the reset that starts over drops it.
+What it tells lives in the genome (`persona.presentation.points`: an id and what to convey), never as a sentence in a
+language pack: the words are the turn's model's, in his language. Each language carries one short opener with the
+agent's name in it. Every point a person may ask about again has its own `about_self` topic, so «one person» is one.
 """
 from __future__ import annotations
-
-import asyncio
 
 import pytest
 
 from i18n import langs
+from nucleo.self import about, presentation
+
+#: the five points of the first run: who it is, name and voice are his to change, word activation, one person, his name
+FIVE = ["who", "name_and_voice", "wake_word", "one_person", "his_name"]
 
 
-class _Q:
-    def __init__(self):
-        self.items: asyncio.Queue = asyncio.Queue()
-
-    async def get(self):
-        return await self.items.get()
-
-
-SAID = {"es": "¡Hola! Soy Johnny. Ahora te escucho siempre y respondo a todo; si activas la palabra de activación…",
-        "en": "Hi! I'm Johnny. Right now I listen all the time and answer everything; turn on word activation…"}
+def test_the_points_are_declared_once_as_content():
+    pts = presentation.points()
+    assert [p["id"] for p in pts] == FIVE
+    assert all(str(p.get("tell") or "").strip() for p in pts)
+    assert [p for p in pts if p.get("unless")] == [p for p in pts if p["id"] == "his_name"]
 
 
 @pytest.mark.parametrize("code", ["es", "en"])
-def test_each_language_says_every_part_in_its_own_words(code):
-    """The five parts the operator listed, in the pack of each language — not a translation done at speaking time."""
-    words = langs.words("introduction.presentation", code)
-    parts = {"es": ["{name}", "palabra de activación", "nombre", "una sola persona", "¿Cómo te llamas?"],
-             "en": ["{name}", "word activation", "name", "one person", "What's your name?"]}[code]
-    assert all(p in words for p in parts), words
-    assert len(words.split()) <= 70, "too long to speak comfortably"
+def test_each_language_carries_one_short_opener_and_no_fixed_presentation(code):
+    opener = langs.words("introduction.opener", code)
+    assert "{name}" in opener and len(opener.split()) <= 5, opener
+    assert not langs.words("introduction.presentation", code, default=""), "a fixed presentation text is back"
+    named = langs.words("introduction.opener_named", code)            # his name known: the opener greets him by it
+    assert "{name}" in named and "{user}" in named and len(named.split()) <= 6, named
 
+
+@pytest.mark.parametrize("code", ["es", "en"])
+def test_one_person_is_a_topic_the_agent_can_answer(code):
+    assert "one_person" in about.topics()
+    assert (about.words(code).get("topics") or {}).get("one_person", {}).get("what")
+
+
+def test_the_bound_is_declared_next_to_the_points_and_no_point_asserts_the_current_mode():
+    """A reply never tells every point (the monologue in new words); and a point states what is always true, never the
+    mode that may be on already (word activation) — that comes from STATE."""
+    from genome import persona
+    cap = persona.presentation().get("max_points_per_reply")
+    assert isinstance(cap, int) and 0 < cap < len(presentation.points())
+    wake = next(p for p in presentation.points() if p["id"] == "wake_word")["tell"]
+    assert "STATE" in wake and "for now" not in wake and "answer everything" not in wake

@@ -125,12 +125,16 @@ def test_start_task_on_a_direct_action_hands_it_back_and_on_work_opens_it(monkey
 
 
 def test_disarmed_a_direct_action_asked_as_a_task_starts_a_worker(monkeypatch):
+    """With the direct door out of the way, an order HE asked for reaches the worker: the errand door is CALLED (not only
+    an `ok` that a refusal or a no-task answer could also carry)."""
     from nucleo.acts import errand
     from nucleo.conversation_host import acts_tasks
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: "t-1")
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: sent.append(request) or "t-1")
     monkeypatch.setattr(acts_tasks, "direct_instead", lambda args: None)
     monkeypatch.setattr("nucleo.request.asked.read", lambda *a, **k: "requested")     # his words asked for the work
     assert acts_tasks._start({"request": "w", "widget": "mensajeria", "action": "search_archive"}).status == "ok"
+    assert sent == ["w"]
 
 
 @pytest.fixture

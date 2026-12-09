@@ -897,7 +897,7 @@
   "stop_all": "he asks to stop everything: your voice, what plays, his errands"
  },
  "arrived": "arrived for him while you talk, owed to him by voice: say it in this reply, briefly and keeping its facts, beside what you answer; after this reply it is not said again",
- "presentation": "owed once on this install, never said yet: say it nearly as written, in his language, beside whatever else you answer; when you already know his name, greet him by it instead of asking",
+ "presentation": {"owed": "present yourself, owed once on this install: first answer what he said (never instead of it), then add a short part of your reply that presents you, in your own words and his language, telling only the points listed below that fit this turn (what does not fit, because he moved on or interrupted, waits). For each point you tell, name in `reply.told` its id and, in `said`, the exact words of your reply that carry it — a point counts only if those words are in the reply", "bound": "the points offered this turn (tell no more than these)", "opener": "the first words of your message, already decided: write them in `opener` and let `text` go on from them as one message — never greet him or say your name again", "field": "the first words of your message, the one in `lang`: copy it exactly; `text` continues straight after it, so do not greet or say your name again"},
  "own_silences": [
   "empty_reply",
   "order_as_text",

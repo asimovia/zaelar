@@ -175,9 +175,9 @@ too (`acts_network.py`): a cluster joined after his yes on the Clusters tab's ro
 (connect, share) — a message into a cluster or to a friend's agent is a leaving type (`cluster.send`, `a2a.message`):
 the manager carries no tool for it and its type is held at the gateway; what the network holds
 is the `network` topic of `read_state`. A listings hunt is a worker's task, whose first resource is the search
-service's listing route. The first-run presentation (once per install,
-language data, `nucleo/self/presentation.py`) rides every run as a PRESENT block while it is owed, and the batch whose
-reply named the agent settles it. A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
+service's listing route. The first-run presentation (`nucleo/self/presentation.py`, points declared
+in the genome) rides every run as a PRESENT block while points are owed — an instruction, never text to read — and a
+reply that sounded whole settles the ids it named in `told`. A process of his in course or waiting on him is not routed before the model: it sees it in TASKS and answers it with
 `task_say`, by the one delivery door (R-3). An errand the model starts carries what it decided — its kind, its consent class, the surface he will look
 at and the declared action it starts with, `start_task`'s arguments whose choices are read from the modules that own
 them — with his words; a widget it orders built is his sure order (C4). Before the model only the Route's first stage acts, the Shortcut (`conversation_host/shortcut.py`, node 13.134):

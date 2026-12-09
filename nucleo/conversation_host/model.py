@@ -23,6 +23,7 @@ from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptP
 
 from conversation.manager.claims import OPS       # the package's own operations, never a second list
 from nucleo.conversation_host.declared import declared
+from nucleo.self import presentation as _presentation
 
 #: the shapes of a claim (`declared.json`, data the code reads): a figure that IS in the evidence, and one computed
 #: from it — its operation (the package's own, never a second list) and operands part of the claim, never optional
@@ -36,7 +37,13 @@ ORDERS = {
                                                   "fr…) — read off his words, never off the widgets' names"},
         "text": {"type": "string", "description": "in `lang`"},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
-        "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"}}},
+        "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"},
+        **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
+            "type": "object", "required": ["id", "said"], "properties": {
+                "id": {"type": "string", "enum": _presentation.ids()},
+                "said": {"type": "string", "description": "the exact words of THIS reply that carry the point"}}},
+                     "description": "the presentation points (PRESENT) this reply tells"}}
+           if _presentation.ids() else {})}},   # a genome with no points offers no empty enum
     "no_reply": {"type": "object", "required": ["reason"], "properties": {
         "reason": {"type": "string"}, "complete": {"type": "boolean"}, "not_his": {"type": "boolean"}}},
     **{name: {"type": "object", "properties": {}} for name in declared()["stops"]},   # each stop takes no argument at all
@@ -66,9 +73,21 @@ def _fn(name: str, schema: dict, about: str = "") -> dict:
     return {"type": "function", "function": fn}
 
 
+def _reply_with_opener(schema: dict, openers: list[str]) -> dict:
+    """`reply` with its `opener` right after `lang` and before `text`: the model writes its first words (the opener of
+    its language, the only value allowed) and `text` goes on from them, in one message — never a second greeting."""
+    props = dict(schema["properties"])
+    after = {"opener": {"type": "string", "enum": openers, "description": declared()["presentation"]["field"]}}
+    ordered = {"lang": props.pop("lang"), **after, **props}
+    return {**schema, "properties": ordered}
+
+
 def tools_for(catalog: list[ToolSpec]) -> list[dict]:
     stops = declared()["stops"]                     # a stop says what it stops: the model chooses it from his words
-    return [_fn(t.name, t.schema, t.about) for t in catalog] + [_fn(n, s, stops.get(n, "")) for n, s in ORDERS.items()]
+    from nucleo.self import snapshot
+    openers = _presentation.openers(snapshot.name()) if _presentation.window() else []
+    orders = {**ORDERS, **({"reply": _reply_with_opener(ORDERS["reply"], openers)} if openers else {})}
+    return [_fn(t.name, t.schema, t.about) for t in catalog] + [_fn(n, s, stops.get(n, "")) for n, s in orders.items()]
 
 
 def _result(res: ToolResult) -> str:
@@ -189,6 +208,9 @@ class FastModel:
             return
         for name, args in calls:
             if name in ORDERS:
+                if name == "reply" and isinstance(args, dict):   # the opener goes first by code; its points settle by what sounds
+                    from nucleo.self import snapshot
+                    args = _presentation.present(run_id, args, snapshot.name())
                 yield Command(name, _measured(args if isinstance(args, dict) else {}))
             else:
                 yield ToolCall(f"{run_id}:c{next(self._ids)}", name, args if isinstance(args, dict) else {})
