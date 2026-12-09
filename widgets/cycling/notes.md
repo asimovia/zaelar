@@ -248,6 +248,25 @@
   series.
 - The time-in-zone bar is the live screen's zone bar (one atom, segments placed by left and width), here each zone's
   share of the time.
-- Not yet (P4b): trim (a confirmed action that keeps `<id>.orig.jsonl` and re-derives through the save's own
-  arithmetic) and export GPX (desktop; the phone hand-off is unverified).
+
+## Trim and export (V2-961 P4b)
+
+- The save keeps the ride's `timeline` (start, end, pauses closed at the end, lap marks, the recorder's distance and
+  top speed), written once. ONE function works a saved ride's figures out of it (`recorder.figures`, run with the
+  stats and the segments by `actions._derive`): the save runs it, and so does a trim.
+- `trim_ride` speaks in TIME, the way a cut is said: `cut_start_s` seconds go after the ride's first point,
+  `cut_end_s` before its last (measured by text: «from_s/to_s» from the first point made «the last three minutes» a
+  guess in both languages). The timeline and the trackpoints are cut (the running distance rebased), the ride's
+  segment times leave and it is ranked again (a record can appear or go), and `_derive` runs. `rides_rev` moves by
+  itself. The original track is kept once in `<id>.orig.jsonl` (a second trim never overwrites it), the original
+  timeline once in `timeline_orig`; both go with the ride. Undo is not offered yet.
+- After a trim the top speed is the highest STORED sample between the cuts (one every 5 s): the recorder's own top
+  speed, taken over every fix, is kept only when nothing was cut.
+- A ride saved before the timeline was kept (or brought in without one) cannot be trimmed: its pauses are not known.
+  It says so; nothing is guessed.
+- Confirmation: `confirm: true` (level «sensitive»); the conversation asks when the order is in doubt, and the card's
+  Cut asks once in place. The page marks a start and an end with the charts' scrubber.
+- Export GPX: the FULL track (every stored point, with altitude and heart rate), through the internal `ride_gpx`, saved
+  as a file by the browser. Offered only where `device.details()` says a desktop browser. Limit: on the phone (the
+  shell and the native app) handing a file over is not proven (V2-961 §9), so the button does not show there.
 

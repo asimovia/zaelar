@@ -12,6 +12,7 @@ from . import engine as E
 from . import segments as SG
 from . import ghost as G
 from . import recorder as R
+from . import ride_edit as RE
 from . import tracks as T
 
 _log = logging.getLogger(__name__)
@@ -270,11 +271,8 @@ def a_rename_ride(action: str, p: dict) -> dict:
 
 
 def _drop_ride(db: dict, rid) -> None:
-    hit = {a["segment_id"] for a in db.get("attempts") or [] if a.get("session_id") == rid}
-    db["attempts"] = [a for a in db.get("attempts") or [] if a.get("session_id") != rid]
+    SG.drop_session_attempts(db, rid)       # a deleted ride's time no longer stands as a PR
     db["sessions"] = [s for s in db.get("sessions") or [] if s.get("id") != rid]
-    for sid in hit:
-        SG.refresh_segment_pr(db, sid)      # a deleted ride's time no longer stands as a PR
     T.delete(rid)
 
 
@@ -291,6 +289,31 @@ def a_delete_ride(action: str, p: dict) -> dict:
         _ui(db, "history")
     _d._save(db)
     return {"ok": True, "deleted": s["id"]}
+
+
+def a_trim_ride(action: str, p: dict) -> dict:
+    """Cut seconds off a saved ride's start and/or end; its figures and segment times follow."""
+    db = _d._load()
+    s = _d.resolve_ride(db, p.get("ride"))
+    if not s:
+        return {"ok": False, "error": "ride_not_found"}
+    try:
+        cs, ce = float(p.get("cut_start_s") or 0), float(p.get("cut_end_s") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "cut_start_s and cut_end_s are the seconds cut off the start and the end"}
+    res = RE.trim(db, s, cs, ce, _derive)
+    if res.get("ok"):
+        _d._save(db)
+    return res
+
+
+def a_ride_gpx(action: str, p: dict) -> dict:
+    db = _d._load()
+    s = _d.resolve_ride(db, p.get("ride"))
+    if not s:
+        return {"ok": False, "error": "ride_not_found"}
+    name = s.get("name") or str(s.get("started_at") or "")[:10]
+    return {"ok": True, "name": name, "gpx": RE.gpx(s, name)}
 
 
 # Imported LAST, after every handler exists: `data` imports these handlers back for its table, so either module can be

@@ -10,6 +10,7 @@ import { tileMap } from "./map.js";
 import { bikePicker } from "./bikes.js";
 import { tabs } from "./kit.js";
 import { chart, scrub } from "./charts.js";
+import { trimBar, gpxButton } from "./ride_edit.js";
 
 export const PARTS = ["figures", "charts", "splits", "segments"];
 const PART_LABEL = { figures: () => tt("part_figures", null, "Figures"), charts: () => tt("part_charts", null, "Charts"),
@@ -97,6 +98,7 @@ function figures(box, det, a) {
   }
   gapsCard(box, det, a);
   box.appendChild(btn("cy-btn2", tt("make_segment", null, "Create a segment from this ride"), () => a.nav.go("editor", { ride: r.id })));
+  gpxButton(box, det, a);
 }
 
 function gapsCard(box, det, a) {
@@ -116,7 +118,7 @@ function gapsCard(box, det, a) {
   box.appendChild(p);
 }
 
-function charts(box, det, h) {
+function charts(box, det, a, h) {
   const rows = det.series || [];
   if (rows.length < 2) { box.appendChild(txt("div", "cy-card cy-muted", tt("no_gps", null, "No GPS data"))); return; }
   const c = card(), host = txt("div", "cy-charts"), km = txt("div", "cy-chart-km");
@@ -134,6 +136,7 @@ function charts(box, det, h) {
   };
   scrub(host, rows, C.km, h.at);
   h.at(Math.min(h.i || 0, rows.length - 1));
+  if (det.trimmable) trimBar(box, det, h, a);
 }
 
 function splits(box, det) {
@@ -185,7 +188,7 @@ function segments(box, det, a) {
   box.appendChild(c);
 }
 
-const SECTION = { figures, charts: (box, det, a, h) => charts(box, det, h), splits, segments };
+const SECTION = { figures, charts, splits, segments };
 
 function paint(h, det, a) {
   h.det = det; h.drawn = {}; h.C = colsOf(det);

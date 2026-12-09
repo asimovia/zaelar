@@ -20,8 +20,14 @@ COLS = ("km", "lat", "lng", "alt", "speed", "hr", "t")
 T_COL = COLS.index("t")
 
 
+def t0_ms(tps: list):
+    """The instant the series' `t` counts from: the ride's first located point (a trim speaks in the same seconds)."""
+    first = next((p for p in tps if p.get("lat") is not None and p.get("ts")), None)
+    return E.ts_ms(first["ts"]) if first else None
+
+
 def _series(geo: list) -> list:
-    out, km, t0 = [], 0.0, E.ts_ms(geo[0]["ts"]) if geo else 0
+    out, km, t0 = [], 0.0, t0_ms(geo) or 0
     for i, p in enumerate(geo):
         if i:
             km += E.haversine_km(geo[i - 1]["lat"], geo[i - 1]["lng"], p["lat"], p["lng"])
@@ -81,7 +87,7 @@ def detail(db: dict, s: dict, age=None) -> dict:
         "cols": list(COLS), "series": series,
         "route": E.thin([[p["lat"], p["lng"], p.get("altitude_m")] for p in geo], ROUTE_POINTS),
         "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
-        "laps": s.get("laps") or [], "zones": zones_of(tps, age),
+        "laps": s.get("laps") or [], "zones": zones_of(tps, age), "trimmable": bool(s.get("timeline")),
         "attempts": _attempts(db, s, series),
         "gaps": [{"gap_sec": g["gap_sec"], "idx": g["idx"]} for g in gaps],
         "reconstructed_count": sum(1 for p in tps if p.get("source") == "reconstructed"),

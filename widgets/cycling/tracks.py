@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 
 from .. import store
 
@@ -65,12 +66,27 @@ def merge(ride_id, points: list) -> int:
     allp = load(ride_id) + list(points)
     from .engine import ts_ms
     allp.sort(key=lambda p: ts_ms(p.get("ts")))
+    rewrite(ride_id, allp)
+    return len(points)
+
+
+def rewrite(ride_id, points: list) -> None:
+    """Replace a closed ride's track in one step (written aside, then moved over)."""
     tmp = path(ride_id) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        for p in allp:
+        for p in points:
             f.write(json.dumps(p, separators=(",", ":")) + "\n")
     os.replace(tmp, path(ride_id))
-    return len(points)
+
+
+def orig_path(ride_id) -> str:
+    """The track as it was saved, kept once by the first trim (a second trim never overwrites it)."""
+    return os.path.join(_dir(), f"{int(ride_id)}.orig.jsonl")
+
+
+def keep_original(ride_id) -> None:
+    if not os.path.exists(orig_path(ride_id)) and os.path.exists(path(ride_id)):
+        shutil.copyfile(path(ride_id), orig_path(ride_id))
 
 
 def thumb_path(ride_id) -> str:
@@ -79,7 +95,7 @@ def thumb_path(ride_id) -> str:
 
 
 def delete(ride_id) -> None:
-    for p in (path(ride_id), thumb_path(ride_id)):
+    for p in (path(ride_id), thumb_path(ride_id), orig_path(ride_id)):
         try:
             os.remove(p)
         except (OSError, ValueError, TypeError) as e:

@@ -279,6 +279,31 @@
         "ride"
       ]
     },
+    "trim_ride": {
+      "direct": true,
+      "desc": "Cut seconds off the start and/or the end of a saved ride, by the clock: cut_start_s go from its start, cut_end_s from its end (either or both; the first two minutes = cut_start_s 120). Its distance, times, laps and segment times are worked out again; the original track is kept.",
+      "payload": {
+        "ride": "last",
+        "cut_start_s": 120,
+        "cut_end_s": 180
+      },
+      "ref": "ride",
+      "confirm": true,
+      "confirm_q": "Cut «{item}»? Its figures and segment times are worked out again, so a record can appear or go.",
+      "done_when": {
+        "widget": "cycling",
+        "field": "rides_rev",
+        "expect": "changed"
+      }
+    },
+    "ride_gpx": {
+      "desc": "One ride's full track as a GPX file (sent by the widget itself, on a desktop).",
+      "payload": {
+        "ride": "12"
+      },
+      "ref": "ride",
+      "internal": true
+    },
     "create_segment": {
       "direct": true,
       "desc": "Make a segment (a stretch to race again) from a saved ride, between a start and an end on it; every earlier ride is ranked on it.",
@@ -671,6 +696,11 @@
         "collection": "rides",
         "to": "reconstruct_gaps"
       },
+      "trim_ride": {
+        "class": "edit",
+        "collection": "rides",
+        "to": "trim_ride"
+      },
       "delete_ride": {
         "class": "remove",
         "collection": "rides",
@@ -731,7 +761,8 @@
       "ride_detail",
       "rides_page",
       "segment_detail",
-      "enrich"
+      "enrich",
+      "ride_gpx"
     ],
     "card_only": [
       "editor",

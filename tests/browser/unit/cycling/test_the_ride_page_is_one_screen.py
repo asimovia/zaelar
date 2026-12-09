@@ -18,7 +18,8 @@ from widgets.cycling import segments as SG, tracks  # noqa: E402
 _HARNESS = """async ([base, det]) => {
   const host = document.getElementById('host');
   window.__states = []; window.__calls = [];
-  const ctx = { device: async () => ({ details: async () => ({ sensors: {} }), location: async () => ({ error: 'x' }) }), t: null, lang: 'en',
+  const ctx = { device: async () => ({ details: async () => (window.__desk ? { platform: 'web', form: 'desktop', sensors: {} } : { sensors: {} }),
+      location: async () => ({ error: 'x' }) }), t: null, lang: 'en',
     close() {}, top() {}, running: true, state: async (p) => { window.__states.push(p); return {}; },
     action: async (name, p) => { window.__calls.push([name, p]);
       if (name !== 'ride_detail') return { ok: true };
@@ -108,4 +109,44 @@ def test_the_ride_page_switches_its_parts_and_scrubs_without_drawing_again(cyc, 
     assert s["on"] == "Splits" and s["laps"] == ["Lap 1", "Lap 2"] and s["cursor"] is None, s
     page.locator("#host .cy-ptab", has_text="Figures").click()
     assert _state(page)["on"] == "Figures"
+    assert not page._errors, page._errors
+
+
+def test_a_trim_is_marked_in_time_asked_once_and_export_is_offered_only_on_a_desktop(cyc, phone_page):
+    page = phone_page
+    rid, det = _ride(cyc)
+    det["trimmable"] = True
+    page.evaluate(_HARNESS, [filled_view(cyc), det])
+    page.evaluate("(r) => window.__show({view: 'ride', ride: r})", rid)
+    _state(page)
+    assert page.locator("#host .cy-btn2", has_text="Export GPX").count() == 0         # a phone: no file hand-off
+    page.locator("#host .cy-ptab", has_text="Charts").click()
+    _state(page)
+    for frac, mark in ((0.3, "Start here"), (0.8, "End here")):
+        page.locator("#host .cy-charts").scroll_into_view_if_needed()
+        box = page.locator("#host .cy-charts").bounding_box()
+        page.mouse.click(box["x"] + box["width"] * frac, box["y"] + box["height"] * 0.5)
+        page.locator("#host .cy-trim .cy-btn2", has_text=mark).click()
+    cut = page.locator("#host .cy-trim .cy-cta")
+    cut.click()
+    page.wait_for_timeout(60)
+    assert not [c for c in page.evaluate("() => window.__calls") if c[0] == "trim_ride"]   # asked once first
+    cut.click()
+    page.wait_for_timeout(80)
+    sent = [c[1] for c in page.evaluate("() => window.__calls") if c[0] == "trim_ride"]
+    ts = {r[det["cols"].index("t")] for r in det["series"]}
+    assert len(sent) == 1 and sent[0]["ride"] == str(rid), sent
+    last = det["series"][-1][det["cols"].index("t")]
+    assert sent[0]["cut_start_s"] in ts and last - sent[0]["cut_end_s"] in ts, sent                       # TIME, off each end
+    assert 0 < sent[0]["cut_start_s"] < last - sent[0]["cut_end_s"] < last, sent
+
+    page.evaluate("() => { window.__desk = true; }")                                  # a desktop browser
+    page.evaluate("(r) => window.__show({view: 'history'})", rid)
+    page.evaluate("(r) => window.__show({view: 'ride', ride: r})", rid)
+    _state(page)
+    page.locator("#host .cy-ptab", has_text="Figures").click()
+    page.wait_for_timeout(80)
+    page.locator("#host .cy-btn2", has_text="Export GPX").click()
+    page.wait_for_timeout(80)
+    assert [c for c in page.evaluate("() => window.__calls") if c[0] == "ride_gpx"]
     assert not page._errors, page._errors

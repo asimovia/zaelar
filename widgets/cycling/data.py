@@ -308,7 +308,7 @@ from .actions import (  # noqa: E402 — the handlers read this module through a
     a_start as _a_start, a_lap as _a_lap, a_pause as _a_pause, a_resume as _a_resume, a_stop as _a_stop, a_discard as _a_discard,
     a_claim as _a_claim, a_samples as _a_samples, a_set_zone as _a_set_zone, a_show as _a_show,
     a_ride_detail as _a_ride_detail, a_segment_detail as _a_segment_detail, a_rename_ride as _a_rename_ride,
-    a_delete_ride as _a_delete_ride,
+    a_delete_ride as _a_delete_ride, a_trim_ride as _a_trim_ride, a_ride_gpx as _a_ride_gpx,
 )
 from .segment_actions import (  # noqa: E402
     a_create_segment as _a_create_segment, a_redo_segment as _a_redo_segment, a_rename_segment as _a_rename_segment,
@@ -336,6 +336,8 @@ ACTIONS = {
     "segment_detail": _a_segment_detail,
     "rename_ride": _a_rename_ride,
     "delete_ride": _a_delete_ride,
+    "trim_ride": _a_trim_ride,
+    "ride_gpx": _a_ride_gpx,
     "create_segment": _a_create_segment,
     "redo_segment": _a_redo_segment,
     "rename_segment": _a_rename_segment,
