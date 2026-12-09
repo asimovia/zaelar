@@ -65,7 +65,7 @@ def _a_show_view(action, payload) -> dict:
     _cl.ask(db, platform)
     _d.store.save(_d.WIDGET_ID, db)
     out = _d.view_data()
-    chats = _view_rows(db, platform, kind, out)
+    chats = view_rows(db, platform, kind, out)
     result = {"platform": platform or "all", "count": len(chats),
               "chats": [{"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"),
                          "count": c.get("count")} for c in chats[:12]]}
@@ -75,7 +75,7 @@ def _a_show_view(action, payload) -> dict:
     return {"ok": True, "result": result, **out}
 
 
-def _view_rows(db: dict, platform: str, kind, out: dict | None = None) -> list[dict]:
+def view_rows(db: dict, platform: str, kind, out: dict | None = None) -> list[dict]:
     """The numbered rows a view shows: the one inbox for the chats (V2-955 M3), the mail items for the mail section."""
     if not platform or platform in _cl.LIST_PLATFORMS:
         from ..views import inbox

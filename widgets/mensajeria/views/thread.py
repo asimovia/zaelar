@@ -171,10 +171,10 @@ def _peek_answer(payload: dict) -> dict:
         hit = named[0] if named else None
     elif db.get("active_chat"):
         hit = dict(db["active_chat"])
-    if hit is None:
-        return {"ok": False,
-                "error": "no sé qué conversación leer — vuelve a llamar a peek con `name` (como aparece en la "
-                         "lista) o con la conversación ya abierta"}
+    if hit is None:      # names the chats it can read, so the next call is right (INI-090 S4)
+        from ..actions.open import view_rows
+        return {"ok": False, "field": "name", "options": [str(c.get("name")) for c in view_rows(db, "", "all")[:8]],
+                "error": "no sé qué conversación leer — vuelve a llamar a peek con `name` (uno de `options`)"}
     from widgets.messages import thread as _th
     platform, chat_id = hit.get("platform"), hit.get("chatId")
     msgs = _th.window(db, platform, chat_id)

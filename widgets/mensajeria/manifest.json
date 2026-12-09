@@ -164,9 +164,9 @@
       },
       "safe": true
     },
-    "readchat": {"hint": "MARKS a chat read in WhatsApp/Telegram/mail; reading: peek", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
+    "readchat": {"hint": "MARKS a chat read in his app; read: peek; new: show_view", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
-      "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat ni para ver si hay algo nuevo: eso es peek o show_view, que no marcan nada",
+      "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat (peek) ni para ver si hay algo nuevo (show_view sin plataforma: todos sus chats con lo reciente primero), que no marcan nada",
       "payload": {
         "n": "int opcional (número del chat en la lista; sin él, el chat ABIERTO)"
       },
@@ -603,7 +603,7 @@
       "direct": true,
       "desc": "LEE una conversación entera (hasta 40 mensajes guardados) y te la DEVUELVE para que TÚ la resumas, la analices o extraigas lo relevante («resume el grupo del viaje», «la esencia de esos correos») — sin abrir nada en pantalla y sin tocar la memoria. Si necesita más pasado: open + load_more primero",
       "payload": {
-        "name": "string opcional (el chat/grupo tal como aparece; sin él usa la conversación abierta)",
+        "name": "string opcional (el chat/grupo tal como aparece; sin él usa la conversación abierta). Lo reciente de todos sus chats no es peek: es show_view sin plataforma",
         "limit": "int opcional (máx 40)"
       },
       "view": true,
