@@ -364,29 +364,36 @@ def figures(tl: dict, tps: list) -> dict:
             "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
 
 
-def still_ends(tps: list) -> tuple[float | None, float | None] | None:
-    """The stretch to KEEP between the still ends of a ride: (from_ms, to_ms). Minutes are counted from each end of
-    the track inward; a minute is still when he ends it under STILL_NET_M from where it began (the position at a
-    minute's mark is the last fix at or before it). The ride begins at the mark of the first minute that moved and
-    ends at the mark after the last one, so a still end is cut by whole minutes and only when it is one or more; an
-    end with nothing still is None (the clock there is not the track's to judge). None when no minute moved (nothing
-    is cut from a ride that never moved). Inner stops are not this rule's."""
+def still_ends(tps: list, start_ms: float | None = None, end_ms: float | None = None) -> tuple[float | None, float | None] | None:
+    """The stretch to KEEP between a ride's still ends (from_ms, to_ms; an end not cut is None; None when nothing is).
+    Minutes over its CLOCK (`start_ms`..`end_ms`) from each end inward; a still phone sends no fix, so the first and last
+    fix stand for the time before and after them. A minute MOVED when he ends it 30 m or more from where it began, or
+    two fixes in a row inside it are that far (out and back is riding; one spike is not). Never raises (notes.md L0b)."""
     pts = sorted(((E.ts_ms(p["ts"]), p["lat"], p["lng"]) for p in tps
                   if p.get("ts") and isinstance(p.get("lat"), (int, float)) and isinstance(p.get("lng"), (int, float))))
-    if len(pts) < 2:
+    if not pts:
         return None
-    win, t0, t1 = STILL_WINDOW_S * 1000, pts[0][0], pts[-1][0]
+    t0 = pts[0][0] if start_ms is None else min(start_ms, pts[0][0])
+    t1 = pts[-1][0] if end_ms is None else max(end_ms, pts[-1][0])
+    win, far = STILL_WINDOW_S * 1000, STILL_NET_M / 1000
 
-    def at(t):
+    def at(t):                                           # the position at an instant: the last fix at or before it
         return next((p for p in reversed(pts) if p[0] <= t), pts[0])
 
+    def away(a, p):
+        return E.haversine_km(a[1], a[2], p[1], p[2]) >= far
+
     def moved(a, b):
-        p, q = at(a), at(b)
-        return E.haversine_km(p[1], p[2], q[1], q[2]) * 1000 >= STILL_NET_M
+        p = at(a)
+        out = [away(p, q) for q in pts if a < q[0] <= b]
+        return away(p, at(b)) or any(x and y for x, y in zip(out, out[1:]))
 
     n = int((t1 - t0) // win)
     first = next((k for k in range(n) if moved(t0 + k * win, t0 + (k + 1) * win)), None)
     if first is None:
         return None
-    last = next(k for k in range(n) if moved(t1 - (k + 1) * win, t1 - k * win))
-    return (t0 + first * win) if first else None, (t1 - last * win) if last else None
+    last = next((k for k in range(n) if moved(t1 - (k + 1) * win, t1 - k * win)), 0)
+    a, b = (t0 + first * win) if first else None, (t1 - last * win) if last else None
+    if (a is None and b is None) or (a is not None and b is not None and b - a < win):
+        return None                                      # nothing to cut, or the ends overlap: in doubt, nothing
+    return a, b

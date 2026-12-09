@@ -118,7 +118,8 @@ def test_a_saved_ride_is_cut_by_the_same_door_and_given_back(cyc):
     tps = _tail_ride()
     before = _saved(cyc, tps)
     from widgets.cycling import told                       # the question before the yes says the same stretch
-    assert told.confirm_values("trim_ride", {"ride": "1", "still": True}) == {"kept": "0:00–20:25", "length": "34:25"}
+    got = told.confirm_values("trim_ride", {"ride": "1", "still": True})
+    assert (got["kept"], got["length"], "had" in got) == ("0:00–20:25", "34:25", False), got
     r = cyc.apply_action("trim_ride", {"ride": "1", "still": True})
     assert r["ok"] and r["still_cut"] == {"start": "0:00", "end": "14:00"} and r["undo"] == "restore_ride", r
     s = _row(cyc)
@@ -155,11 +156,18 @@ def test_an_inner_stop_is_not_this_rules_and_a_ride_with_no_still_end_is_not_mar
 def test_a_ride_with_no_timeline_gets_one_is_cut_and_is_restored_byte_for_byte(cyc):
     tps = _tail_ride()
     _saved(cyc, tps, timeline=False, laps=[{"n": 1, "duration_sec": 600}, {"n": 2, "duration_sec": 1466}])
-    row_before = json.dumps(_row(cyc), sort_keys=True)
     with open(tracks.path(1), "rb") as f:
         track_before = f.read()
+    db = cyc._load()
+    next(x for x in db["sessions"] if x["id"] == 1)["duration_sec"] = 1800    # it HAD pauses: 30 min of riding
+    cyc._save(db)
+    row_before = json.dumps(_row(cyc), sort_keys=True)
+    from widgets.cycling import told                        # #707 R4: its riding time becomes its clock, and grows
+    q = told.confirm_values("trim_ride", {"ride": "1", "still": True})
+    assert (q["had"], q["will"]) == ("30:00", "20:25") and "30:00" in q["after"] and "20:25" in q["after"], q
     r = cyc.apply_action("trim_ride", {"ride": "1", "still": True})
     assert r["ok"] and r["still_cut"]["end"] == "14:00" and "pauses were kept" in r["pauses_unknown"], r
+    assert (r["was"], r["length"]) == ("30:00", "20:25"), r
     assert _row(cyc)["timeline"]["made"] is True
     assert cyc.apply_action("restore_ride", {"ride": "1"})["ok"]
     assert json.dumps(_row(cyc), sort_keys=True) == row_before
@@ -201,7 +209,7 @@ def test_every_save_cuts_its_still_ends_by_itself(cyc, monkeypatch):
     r = cyc.apply_action("stop", {"owner": "phone"})
     assert r["ok"] and r["still_cut"]["undo"] == "restore_ride", r
     s = _row(cyc, r["ride"])
-    assert R.still_ends(tracks.load(r["ride"])) == (None, None)            # what is left has no still end
+    assert R.still_ends(tracks.load(r["ride"])) is None                     # what is left has no still end
     assert s["timeline_orig"]["ended_ms"] - s["timeline"]["ended_ms"] >= 360_000
     assert 300 <= s["duration_sec"] < 300 + 60                             # by whole minutes: under one kept
 
@@ -234,3 +242,78 @@ def test_one_unreadable_sample_is_skipped_and_counted(cyc, monkeypatch):
     bad = [{"kind": "location", "t": "soon"}, "noise", {"t": 5}, {"kind": "location", "t": float("nan")}]
     r = cyc.apply_action("samples", {"owner": "phone", "samples": batch[:10] + bad + batch[10:]})
     assert r["ok"] and r["skipped"] == 4 and r["taken"] == len(batch), r
+
+
+def test_the_save_never_depends_on_the_cut(cyc, monkeypatch):
+    """#707 R2: the ride is saved FIRST and its still ends cut after; a cut that fails leaves a saved, uncut ride and
+    says so. A short track whose minutes counted from each end disagree never raises."""
+    import time as _time
+    now = [float(T0)]
+    monkeypatch.setattr(_time, "time", lambda: now[0] / 1000.0)
+    short = [_pt(T0 + i * 1000, 0, 6 * min(i, 10), 1.0) for i in range(0, 125, 5)]  # 10 s moving, then standing
+    assert R.still_ends(short, T0, T0 + 125_000) is None      # the marks from each end disagree: nothing is cut
+    assert cyc.apply_action("start", {})["ok"] and cyc.apply_action("claim", {"owner": "phone"})["ok"]
+    cur = cyc._load()["current"]
+    batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 200)
+    assert cyc.apply_action("samples", {"owner": "phone", "samples": batch})["ok"]
+    now[0] = cur["warmup_until_ms"] + 600_000
+
+    def boom(*a, **k):
+        raise RuntimeError("a cut that fails")
+    monkeypatch.setattr(R, "still_ends", boom)
+    r = cyc.apply_action("stop", {"owner": "phone"})
+    assert r["ok"] and r["still_cut"]["error"] == "not_cut", r
+    s = _row(cyc, r["ride"])
+    assert s["status"] == "done" and s["timeline"] and "timeline_orig" not in s and cyc._load()["current"] is None
+
+
+def test_a_silent_end_is_read_over_the_clock(cyc):
+    """#707 R1: a phone that does not move sends no position, so a clean stop of ten minutes before the save leaves no
+    points, and «start pressed in the garage» is minutes with no fix. The rule reads the ride's clock: the first fix
+    stands for the time before it, the last fix for the time after it."""
+    out = []
+    _, y = _ride(T0 + 180_000, out, 1200)                    # 3 silent minutes, 20 min riding, then 10 silent minutes
+    end = E.ts_ms(out[-1]["ts"]) + 600_000
+    assert R.still_ends(out) is None or R.still_ends(out) == (None, None)   # the track alone sees nothing
+    assert R.still_ends(out, T0, end) == (T0 + 180_000, end - 600_000)
+    s = _saved(cyc, out)
+    db = cyc._load()
+    row = next(x for x in db["sessions"] if x["id"] == 1)
+    row["timeline"].update(started_ms=T0, ended_ms=end)
+    cyc._save(db)
+    r = cyc.apply_action("trim_ride", {"ride": "1", "still": True})
+    assert r["ok"] and r["still_cut"] == {"start": "3:00", "end": "10:00"}, r
+
+
+def test_a_minute_ridden_out_and_back_is_riding_and_one_spike_is_not(cyc):
+    """#707 R3: never cut riding. A minute moved when he ends it 30 m away, or when two fixes in a row inside it are
+    30 m or more from where it began (150 m out and back in the last minute); one 80 m spike alone does not count."""
+    out = []
+    t, y = _ride(T0, out, 600)
+    base = y - 30                                            # where the last riding fix is
+    for i in range(2, 61, 2):                                # the last minute: 150 m out and back, net 0
+        out.append(_pt(t - 5000 + i * 1000, 0, base + 150 - abs(150 - 5 * i), 18.0, km=base / 1000))
+    assert R.still_ends(out) in (None, (None, None)), R.still_ends(out)
+    tail = _tail_ride()
+    end = E.ts_ms(tail[-1]["ts"])
+    spike = next(p for p in tail if E.ts_ms(p["ts"]) == end - 200_000)
+    spike.update(_pt(end - 200_000, 128, E.haversine_km(41.40, 2.10, spike["lat"], 2.10) * 1000, 0.0, acc=40))
+    assert R.still_ends(tail) == (None, end - 14 * 60_000)
+
+
+def test_a_still_cut_is_refused_dry_before_any_question(cyc):
+    """#707 N1, N2, N5: `still` with a stretch is refused (one or the other); a still cut with nothing to cut is said
+    before he is asked; a ride with no start or end on its row says it has no clock."""
+    from widgets.cycling import told
+    out = []
+    _ride(T0, out, 600)
+    _saved(cyc, out)
+    assert told.would_refuse("trim_ride", {"ride": "1", "still": True})["error"] == "nothing_to_cut"
+    assert told.would_refuse("trim_ride", {"ride": "1", "still": True, "to_s": -60})["error"] == "still_or_stretch"
+    assert cyc.apply_action("trim_ride", {"ride": "1", "still": True, "from_s": 60})["error"] == "still_or_stretch"
+    assert told.would_refuse("trim_ride", {"ride": "1", "to_s": -60}) is None
+    db = cyc._load()
+    s = next(x for x in db["sessions"] if x["id"] == 1)
+    s.pop("timeline"), s.pop("ended_at")
+    cyc._save(db)
+    assert cyc.apply_action("trim_ride", {"ride": "1", "still": True})["error"] == "no_clock"

@@ -510,12 +510,19 @@
 
 ## L0b — a ride is saved from where he starts moving to where he stops (V2-961 §12.10)
 
-- The rule, read in ONE place (`recorder.still_ends`): minutes are counted from each end of the track inward; a
-  minute is still when he ends it under 30 m (`STILL_NET_M`) from where it began — NET distance at the minute's marks,
-  never the path (GPS drift walks, it does not travel), from time and position only, so an imported ride with no
-  speed is cut the same. The ride begins at the mark of the first minute that moved and ends at the mark after the
-  last one: a still end is cut by whole minutes (60 s, `STILL_WINDOW_S`, is the rule's resolution and its minimum),
-  and an end with no still minute is not touched (the clock past the last point is not the track's to judge).
+- The rule, read in ONE place (`recorder.still_ends`): minutes are counted over the ride's CLOCK (its timeline's
+  start to end) from each end inward — a phone that does not move sends no position, so the first fix stands for any
+  time before it and the last fix for any time after (a ten-minute silent stop before the save is cut; so is «start
+  pressed in the garage»). A minute MOVED when he ends it 30 m (`STILL_NET_M`) or more from where it began, or when
+  two fixes in a row inside it are that far from its start (150 m out and back is riding; one spike is not); else it
+  is still — net distance, never the path (GPS drift walks, it does not travel), from time and position only, so an
+  imported ride with no speed is cut the same. The ride begins at the mark of the first minute that moved and ends at
+  the mark after the last one: a still end is cut by whole minutes (60 s, `STILL_WINDOW_S`, is the rule's resolution
+  and its minimum). It never raises; in doubt (the two ends overlap) nothing is cut.
+- Limit: a stretch ridden with no GPS at an end is cut as still (it has no track and no distance either);
+  `restore_ride` gives it back.
+- The save never depends on the cut: `a_stop` saves the ride FIRST and cuts after (`_cut_still`); a cut that fails
+  leaves the ride saved and uncut, and the result says so (`still_cut.error: not_cut`).
 - The cut IS a trim (`ride_edit.trim(still=True)`): at every save by itself, with no question, and on a saved ride
   by `trim_ride {ride, still: true}` (its question says the stretch kept, from the same instants). The result says
   it in figures (`still_cut`: start and end cut, `restore_ride` puts it back).
@@ -524,7 +531,14 @@
   known pair: the live auto-pause reads the device's speed, this rule reads position after the fact.
 - A ride with no timeline gets one when it is first cut (`ride_edit.made`): its clock from its row, its laps' marks,
   no pauses (none are known, and the result says so: its riding time is its clock). Its row as it was is kept once
-  (`row_orig`) with the original track, and `restore_ride` gives both back byte for byte.
+  (`row_orig`) with the original track, and `restore_ride` gives both back byte for byte. Because its riding time
+  becomes its clock, it can GROW: the question before the yes and the result both say the riding time it had and
+  the one it will have (`had`/`will`, `was`/`length`). A row with no start or end has no clock (`no_clock`).
+- `still` and `from_s`/`to_s` together are refused (`still_or_stretch`); a still cut with nothing to cut is refused
+  dry, before any question (`would_refuse`).
+- Said, not solved: every ride with a standing end now keeps a second copy of its track for good (the original a
+  restore needs). The card's «saved» notice does not say the amount cut yet; the ride page shows «trimmed» and its
+  undo without the figure (goes with L2, which touches that screen).
 - A trim bound not inside the ride is refused (`outside_ride`, with the ride's length), never clamped in silence.
 - The samples door skips a sample it cannot read (no kind, or no finite time) and says how many (`skipped`); a
   batch is never failed for one (#706 N1).

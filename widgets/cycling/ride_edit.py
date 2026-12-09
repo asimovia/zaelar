@@ -80,8 +80,17 @@ def span(sess: dict, tl: dict, tps: list | None, from_s, to_s, still: bool) -> t
     """The two instants a trim keeps: its still ends' stretch, or the seconds he gave."""
     if not still:
         return stretch(tl, from_s, to_s)
-    se = R.still_ends(T.load(sess["id"]) if tps is None else tps) or (None, None)
+    se = R.still_ends(T.load(sess["id"]) if tps is None else tps, tl["started_ms"], tl["ended_ms"]) or (None, None)
     return max(se[0] or tl["started_ms"], tl["started_ms"]), min(se[1] or tl["ended_ms"], tl["ended_ms"])
+
+
+def dry(sess: dict, still: bool) -> dict | None:
+    """The refusal a still cut WOULD get, read before any question is asked: nothing to cut is said dry."""
+    tl = sess.get("timeline") or made(sess)
+    if not tl:
+        return {"ok": False, "error": "no_clock"}
+    a, b = span(sess, tl, None, None, None, still)
+    return {"ok": False, "error": "nothing_to_cut"} if a <= tl["started_ms"] and b >= tl["ended_ms"] else None
 
 
 def said(sess: dict, from_s: float | None, to_s: float | None, still: bool = False) -> dict:
@@ -91,7 +100,10 @@ def said(sess: dict, from_s: float | None, to_s: float | None, still: bool = Fal
     if not tl or (not still and outside(tl, from_s, to_s)):
         return {}
     a, b = span(sess, tl, None, from_s, to_s, still)
-    return {"kept": f"{hms(R.elapsed_s(tl, a))}–{hms(R.elapsed_s(tl, b))}", "length": hms(R.elapsed_s(tl, tl["ended_ms"]))}
+    out = {"kept": f"{hms(R.elapsed_s(tl, a))}–{hms(R.elapsed_s(tl, b))}", "length": hms(R.elapsed_s(tl, tl["ended_ms"]))}
+    if tl.get("made"):                                   # its pauses are not known: its riding time becomes its clock,
+        out.update(had=hms(sess.get("duration_sec") or 0), will=hms((b - a) / 1000))   # so both figures are said
+    return out
 
 
 def cut(tl: dict, tps: list, a: float, b: float) -> tuple[dict, list] | str:
@@ -120,7 +132,7 @@ def trim(db: dict, sess: dict, from_s: float | None, to_s: float | None, derive,
     stops. A refused trim keeps nothing (not even a made timeline)."""
     tl = sess.get("timeline") or made(sess)
     if not tl:
-        return {"ok": False, "error": "no_track"}
+        return {"ok": False, "error": "no_clock"}             # no start or end on its row: nothing to read a cut on
     tps = T.load(sess["id"])
     bad = None if still else outside(tl, from_s, to_s)
     if bad:
@@ -138,7 +150,8 @@ def trim(db: dict, sess: dict, from_s: float | None, to_s: float | None, derive,
     sess.setdefault("timeline_orig", tl)
     T.rewrite(sess["id"], kept)
     out = _rederive(db, sess, new_tl, kept, derive, trimmed=sess["id"])   # the length said is the one it has NOW
-    out = {**out, **stretch_said, "was": stretch_said["length"], "length": hms(sess.get("duration_sec") or 0), "undo": "restore_ride"}
+    was = hms(sess["row_orig"].get("duration_sec") or 0) if tl.get("made") else stretch_said["length"]   # the riding time it HAD
+    out = {**out, **stretch_said, "was": was, "length": hms(sess.get("duration_sec") or 0), "undo": "restore_ride"}
     if still:                                                 # said in figures, on the ride's clock
         out["still_cut"] = {"start": hms((new_tl["started_ms"] - tl["started_ms"]) / 1000),
                             "end": hms((tl["ended_ms"] - new_tl["ended_ms"]) / 1000)}

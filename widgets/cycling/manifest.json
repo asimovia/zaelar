@@ -321,7 +321,7 @@
       },
       "ref": "ride",
       "confirm": true,
-      "confirm_q": "Keep {kept} of {length} of «{item}» and cut the rest? Its figures and segment times are worked out again, so a record can appear or go.",
+      "confirm_q": "Keep {kept} of {length} of «{item}» and cut the rest? {after}",
       "done_when": {
         "widget": "cycling",
         "field": "saved_rev",
