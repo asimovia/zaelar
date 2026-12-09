@@ -118,8 +118,8 @@ def _show_view(payload: dict) -> dict | None:
     platform, kind, why = view_of(payload, db)
     if why:
         return {"ok": False, "error": why}
-    from .actions.open import _view_rows
-    chats = _view_rows(db, platform, kind)
+    from .actions.open import view_rows
+    chats = view_rows(db, platform, kind)
     result = {"platform": platform or "all", "count": len(chats),
               "chats": [{"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"),
                          "count": c.get("count")} for c in chats[:12]]}

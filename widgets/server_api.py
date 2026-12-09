@@ -505,7 +505,9 @@ def _refused(wid: str, action, refused: dict) -> dict:
         from voice.observer import emit as _emit
         _emit("widget", "action_refused", text=str(refused.get("message") or refused.get("detail") or "")[:160],
               extra={"id": wid, "action": str(action), "error": str(refused.get("error") or ""),
-                     "field": str(refused.get("field") or ""), "is_error": True})
+                     "field": str(refused.get("field") or ""), "is_error": True,
+                     # does it name what the act takes (its declared keys, a value set, his rows)? INI-090 S4
+                     "names_values": bool(refused.get("payload") or refused.get("values") or refused.get("options"))})
     except Exception as e:  # noqa: BLE001 — bookkeeping never turns a refusal into an execution
         __import__("loguru").logger.debug(f"server_api: action_refused not emitted ({e!r})")
     return refused
@@ -542,15 +544,15 @@ async def brain_action(wid: str, action: str, payload: dict) -> dict:
     except Exception:
         pass
     from . import contract as _contract   # the brain's door: asked dry what a model's call would get — the coded
+    from widgets.action_shape import on_refusal as _shape   # a refusal at either door hands back the declared shape
     if (refused := _contract.would_refuse(wid, str(action), payload or {})) is not None:   # day (H7b), the owner's no
-        return _refused(wid, action, refused)    # observed at this door too: a model's refused call is an event
+        return _refused(wid, action, _shape(wid, str(action), payload, refused))   # observed at this door too (INI-090 S4)
     if _inst.strip() and isinstance(payload, dict) and not payload.get("sheet") and not payload.get("q"):
         payload = {**payload, "q": _inst.strip()}
     from . import late_report as _late
     _late.note_agent_order(wid)          # a late failure of what this starts is said (`late_report`)
     res = await _dispatch(wid, action, payload or {})
     res = {"error": "no data module"} if res is _MISSING else res
-    from widgets.action_shape import on_refusal as _shape
     res = _shape(wid, str(action), payload, res)      # a refusal hands back the declared payload (V2-860 T2.7)
     try:
         if isinstance(res, dict) and (res.get("error") or res.get("ok") is False):

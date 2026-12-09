@@ -3,7 +3,10 @@
 Measured in watch-a-video-not-listen-to-it__us: `youtube.set_volume {}` was refused as `bad_level` and the refusal
 reached nobody who could act on it. Manifest payloads are prose (`{"level": "0-100"}`), not a schema, so nothing can
 coerce a call; the refusal is what carries level 2 of the action. Called by `server_api.brain_action`, the one door
-Flash, the card and a worker share.
+Flash, the card and a worker share — at BOTH its doors: the dry one a model's call crosses first (`would_refuse`) and
+the funnel's result (INI-090 S4: an undeclared key refused at the dry door came back with no shape, and the turn ended
+in «couldn't»). A field the refusal names that declares a value SET (`types`) carries that set as `values`, unless the
+refusal already names its own (V2-964 need 8: a refusal that names the field and not its values costs a retry).
 """
 from __future__ import annotations
 
@@ -29,4 +32,9 @@ def on_refusal(wid: str, action: str, payload, res):
     missing = [k for k in decl if k not in (payload if isinstance(payload, dict) else {})]
     if not out.get("field") and missing:
         out["field"] = missing[0]
+    if not out.get("values"):
+        from widgets import field_types
+        kind = field_types.declared(wid, action).get(str(out.get("field") or ""))
+        if isinstance(kind, list) and kind:
+            out["values"] = [str(v) for v in kind]
     return out
