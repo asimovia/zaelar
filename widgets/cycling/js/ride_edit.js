@@ -6,8 +6,7 @@
 
 import { tt, txt, btn, confirmBtn, fmtSec } from "./util.js";
 
-const ERR = { saved_before_trim: () => tt("trim_old", null, "This ride was saved before its pauses were kept: it cannot be cut."),
-  too_short: () => tt("trim_short", null, "That would leave less than a minute."),
+const ERR = { too_short: () => tt("trim_short", null, "That would leave less than a minute."),
   nothing_to_cut: () => tt("trim_nothing", null, "Mark a start or an end first."),
   nothing_to_restore: () => tt("trim_none", null, "Nothing to put back.") };
 const said = (res, ok) => (res && res.ok ? ok() : (ERR[res && res.error] || (() => (res && res.error) || ""))());

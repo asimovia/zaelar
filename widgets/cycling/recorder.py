@@ -23,6 +23,8 @@ in `data.py`, sample by sample in their own time order, and gives the same resul
 """
 from __future__ import annotations
 
+import math
+
 from . import engine as E
 from . import ghost as G
 from . import net
@@ -45,6 +47,12 @@ AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
 FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
 UNFINISHED_S = 600          # nothing received for this long: a save from another screen ends it at its last sample
 BATCH_MAX = 500             # the most samples one call takes; more is refused whole (the screen sends pieces)
+# Still ends (§12.10): a stretch is still when in every minute of it he ends under STILL_NET_M from where that minute
+# began — NET distance, never the path (GPS drift walks, it does not travel); 1.8 km/h, under a walk and over any
+# drift, read from time and position only, so it holds for any recorder and an imported ride with no speed. A minute
+# is also the least that is cut (a short wait at the start is not a trimmed ride).
+STILL_WINDOW_S = 60
+STILL_NET_M = 30
 
 
 def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_pause: bool = False) -> dict:
@@ -211,6 +219,12 @@ def _gap(cur: dict, frm: dict, to: dict, gap_s: float, out: list, can_route: boo
     return can_route
 
 
+def readable(s) -> bool:
+    """A sample the recorder can read: a kind and a finite time. Anything else is skipped and counted by the door."""
+    t = s.get("t") if isinstance(s, dict) else None
+    return isinstance(s, dict) and isinstance(s.get("kind"), str) and isinstance(t, (int, float)) and math.isfinite(t)
+
+
 def take(cur: dict, samples: list, segments: list, pr_paths: dict | None = None) -> tuple[int, list]:
     """Feed a batch of samples. Returns (how many were new, the trackpoints to append to the ride's file)."""
     out: list = []
@@ -348,3 +362,31 @@ def figures(tl: dict, tps: list) -> dict:
     return {"duration_sec": sec, "distance_km": dist,
             "avg_speed_kmh": E.jround(dist / (sec / 3600), 1) if dist and sec else None,
             "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
+
+
+def still_ends(tps: list) -> tuple[float | None, float | None] | None:
+    """The stretch to KEEP between the still ends of a ride: (from_ms, to_ms). Minutes are counted from each end of
+    the track inward; a minute is still when he ends it under STILL_NET_M from where it began (the position at a
+    minute's mark is the last fix at or before it). The ride begins at the mark of the first minute that moved and
+    ends at the mark after the last one, so a still end is cut by whole minutes and only when it is one or more; an
+    end with nothing still is None (the clock there is not the track's to judge). None when no minute moved (nothing
+    is cut from a ride that never moved). Inner stops are not this rule's."""
+    pts = sorted(((E.ts_ms(p["ts"]), p["lat"], p["lng"]) for p in tps
+                  if p.get("ts") and isinstance(p.get("lat"), (int, float)) and isinstance(p.get("lng"), (int, float))))
+    if len(pts) < 2:
+        return None
+    win, t0, t1 = STILL_WINDOW_S * 1000, pts[0][0], pts[-1][0]
+
+    def at(t):
+        return next((p for p in reversed(pts) if p[0] <= t), pts[0])
+
+    def moved(a, b):
+        p, q = at(a), at(b)
+        return E.haversine_km(p[1], p[2], q[1], q[2]) * 1000 >= STILL_NET_M
+
+    n = int((t1 - t0) // win)
+    first = next((k for k in range(n) if moved(t0 + k * win, t0 + (k + 1) * win)), None)
+    if first is None:
+        return None
+    last = next(k for k in range(n) if moved(t1 - (k + 1) * win, t1 - k * win))
+    return (t0 + first * win) if first else None, (t1 - last * win) if last else None

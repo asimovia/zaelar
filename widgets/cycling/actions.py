@@ -122,14 +122,19 @@ def a_stop(action: str, p: dict) -> dict:
     sess = SG.get_session(db, cur["id"])
     sess.update(status="done", start_lat=cur.get("start_lat"), start_lng=cur.get("start_lng"),
                 timeline=R.timeline(cur, now))       # written once, at the save: never a per-batch figure
-    res = _derive(db, sess)
+    res: dict = {}
+    # Its still ends are cut by itself, with no question (§12.10): the cut IS a trim, so restore_ride gives them back.
+    still = RE.trim(db, sess, None, None, lambda d, s: res.update(_derive(d, s)) or res, still=True)
+    if not still.get("ok"):
+        res = _derive(db, sess)
     db["current"], db["status"] = None, "idle"
     _ui(db, "history")
     _d._save(db)
     prs = sum(1 for x in res["passes"] if x.get("isPr"))
     return {"ok": True, "status": "idle", "ride": cur["id"], "summary": _d.ride_summary(sess),
             "segments_passed": len(res["passes"]), "prs": prs,
-            "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]]}
+            "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]],
+            **({"still_cut": {**still["still_cut"], "undo": "restore_ride"}} if still.get("ok") else {})}
 
 
 def _derive(db: dict, sess: dict) -> dict:
@@ -197,7 +202,7 @@ def a_samples(action: str, p: dict) -> dict:
     samples = p.get("samples") or []
     if len(samples) > R.BATCH_MAX:                      # taken whole or not at all: the screen sends it in pieces
         return {"ok": False, "too_many": True, "max": R.BATCH_MAX, "taken": 0}
-    batch = [s for s in samples if isinstance(s, dict)]
+    batch = [s for s in samples if R.readable(s)]      # one unreadable sample is skipped and counted, never the batch
     kind = BK.compare_kind(db)                          # «only the same kind»: the ghost races that kind's PR
     paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)
@@ -206,7 +211,7 @@ def a_samples(action: str, p: dict) -> dict:
     if sess and sess.get("start_lat") is None and cur.get("start_lat") is not None:
         sess["start_lat"], sess["start_lng"] = cur["start_lat"], cur["start_lng"]
     _d._save(db)
-    return {"ok": True, "taken": taken, "kept": len(tps)}
+    return {"ok": True, "taken": taken, "kept": len(tps), **({"skipped": len(samples) - len(batch)} if len(batch) < len(samples) else {})}
 
 
 # ── Zones, screens ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -300,7 +305,13 @@ def a_delete_ride(db: dict, s: dict, p: dict) -> dict:
 
 @NM.on_row("ride")
 def a_trim_ride(db: dict, s: dict, p: dict) -> dict:
-    """Keep a stretch of a saved ride (`from_s`/`to_s` on its clock); its figures and segment times follow."""
+    """Keep a stretch of a saved ride (`from_s`/`to_s` on its clock, or `still`: from where he starts moving to where
+    he stops); its figures and segment times follow."""
+    if p.get("still") in (True, "true", 1):
+        res = RE.trim(db, s, None, None, _derive, still=True)
+        if res.get("ok"):
+            _d._save(db)
+        return res
     try:
         frm, to = (None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))
     except (TypeError, ValueError):

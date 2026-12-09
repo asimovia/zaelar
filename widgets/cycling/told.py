@@ -50,7 +50,7 @@ def read_query(question: str) -> str:
         return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
     return "\n".join([ST.said(db), _options(db) + ".", f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
                       f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{D._ride_label(s)}»: duration_sec {s.get('duration_sec')}"
-                     + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
+                     + ("" if s.get("timeline") else ", its pauses were not kept (a trim takes its clock)")
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
                      + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
                      + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
@@ -65,6 +65,8 @@ def confirm_values(action: str, payload: dict) -> dict:
     p = payload or {}
     try:
         s = D.resolve_ride(D._load(), p.get("ride"))
+        if s and p.get("still") in (True, "true", 1):
+            return RE.said(s, None, None, still=True)
         return RE.said(s, *(None if p.get(k) in (None, "") else float(p[k]) for k in ("from_s", "to_s"))) if s else {}
     except (TypeError, ValueError, NM.Ambiguous) as e:   # not seconds, or not one ride: the act refuses it itself
         log.info(f"cycling: confirm_values: {e}")

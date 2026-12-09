@@ -2955,7 +2955,6 @@
  "widgets.cycling.trim_restored": "Vuelve a estar como se guardó.",
  "widgets.cycling.trim_none": "No hay nada que devolver.",
  "widgets.cycling.trim_note": "Sus cifras y tiempos de segmento se calculan de nuevo: puede aparecer o irse un récord. La ruta tal como se guardó se puede recuperar.",
- "widgets.cycling.trim_old": "Esta ruta se guardó antes de que se guardaran sus pausas: no se puede recortar.",
  "widgets.cycling.trim_short": "Quedaría menos de un minuto.",
  "widgets.cycling.trim_nothing": "Marca antes un inicio o un fin.",
  "widgets.cycling.export_gpx": "Exportar GPX",

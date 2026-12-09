@@ -273,7 +273,7 @@
   the original is safe and `restore_ride` puts it back.
 - After a trim the top speed is the highest STORED sample between the cuts (one every 5 s): the recorder's own top
   speed, taken over every fix, is kept only when nothing was cut.
-- A ride saved before the timeline was kept (or brought in without one) cannot be trimmed: its pauses are not known.
+- A ride saved before the timeline was kept (or brought in without one) gets one when it is first cut (L0b, below).
   It says so; nothing is guessed.
 - Confirmation: `confirm: true` (level «sensitive»); the conversation asks when the order is in doubt, and the card's
   Cut asks once in place. The page marks a start and an end with the charts' scrubber.
@@ -438,7 +438,6 @@
 
 ## Open limits (the widget's final state after P7b)
 
-- Older rides cannot be trimmed: a ride saved without a timeline has no known pauses (P4b).
 - Opening Stats ON a period: the core's door refusal does not name the field and its values (P6).
 - A file handed over on the phone (GPX export) is not proven, so the button shows on a desktop browser only (P4b).
 - Units (km/mi): one owner per quantity does not exist yet (P7a).
@@ -508,3 +507,27 @@
   - The bike picker left the live page: the bike of the ride in flight changes from Setup or by voice (`set_bike`).
   - The activity widget keeps a per-process counter as «already taken» (`widgets/activity/data.py`): same class,
     not touched here.
+
+## L0b — a ride is saved from where he starts moving to where he stops (V2-961 §12.10)
+
+- The rule, read in ONE place (`recorder.still_ends`): minutes are counted from each end of the track inward; a
+  minute is still when he ends it under 30 m (`STILL_NET_M`) from where it began — NET distance at the minute's marks,
+  never the path (GPS drift walks, it does not travel), from time and position only, so an imported ride with no
+  speed is cut the same. The ride begins at the mark of the first minute that moved and ends at the mark after the
+  last one: a still end is cut by whole minutes (60 s, `STILL_WINDOW_S`, is the rule's resolution and its minimum),
+  and an end with no still minute is not touched (the clock past the last point is not the track's to judge).
+- The cut IS a trim (`ride_edit.trim(still=True)`): at every save by itself, with no question, and on a saved ride
+  by `trim_ride {ride, still: true}` (its question says the stretch kept, from the same instants). The result says
+  it in figures (`still_cut`: start and end cut, `restore_ride` puts it back).
+- Inner stops are not this rule's: only the two ends are read. Whether a stop in the middle is riding time is the
+  pauses' business (his pause, or the auto-pause). Two ways to say «not moving» stand side by side, written as a
+  known pair: the live auto-pause reads the device's speed, this rule reads position after the fact.
+- A ride with no timeline gets one when it is first cut (`ride_edit.made`): its clock from its row, its laps' marks,
+  no pauses (none are known, and the result says so: its riding time is its clock). Its row as it was is kept once
+  (`row_orig`) with the original track, and `restore_ride` gives both back byte for byte.
+- A trim bound not inside the ride is refused (`outside_ride`, with the ride's length), never clamped in silence.
+- The samples door skips a sample it cannot read (no kind, or no finite time) and says how many (`skipped`); a
+  batch is never failed for one (#706 N1).
+- Why a saved ride had no timeline: there is ONE save path (`a_stop`) and it writes the timeline whoever saves —
+  the phone that records, another screen after the silence, the voice (tested). A ride without one was saved by a
+  build from before the timeline was kept.

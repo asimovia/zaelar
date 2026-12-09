@@ -2955,7 +2955,6 @@
  "widgets.cycling.trim_restored": "Back as it was saved.",
  "widgets.cycling.trim_none": "Nothing to put back.",
  "widgets.cycling.trim_note": "Its figures and segment times are worked out again: a record can appear or go. The ride as it was saved can be put back.",
- "widgets.cycling.trim_old": "This ride was saved before its pauses were kept: it cannot be cut.",
  "widgets.cycling.trim_short": "That would leave less than a minute.",
  "widgets.cycling.trim_nothing": "Mark a start or an end first.",
  "widgets.cycling.export_gpx": "Export GPX",
