@@ -146,7 +146,7 @@ preshed==3.0.13
 prometheus_client==0.25.0
 propcache==0.5.2
 proto-plus==1.28.1
-protobuf==7.36.2
+protobuf==6.33.6
 psutil==7.2.2
 py_rust_stemmers==0.1.8
 pyaes==1.6.1
@@ -199,7 +199,7 @@ tqdm==4.69.0
 transformers==5.12.1
 truststore==0.10.5
 typer==0.27.0
-types-protobuf==7.35.1.20261122
+types-protobuf==7.34.1.20260518
 typing-inspection==0.4.2
 typing_extensions==4.16.0
 uritemplate==4.2.0

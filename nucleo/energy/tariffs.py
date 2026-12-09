@@ -35,17 +35,21 @@ from loguru import logger
 # Real published pricing. These are the FALLBACK, not the authority — a tariff table delivered with the
 # lease wins. Keep them honest anyway: they are what an instance meters with before its first lease.
 #
-# Sources verified 2026-08-16:
+# Sources, each with the date it was last checked (the first rows 2026-08-16):
 #   voxtral   — mistral.ai/news/voxtral-transcribe-2 ($0.006/min realtime, $0.003/min batch; the
 #               cloud profile runs `voxtral-mini-transcribe-realtime-*`, so REALTIME is the rate)
 #   deepgram  — deepgram.com/pricing (Nova-3, pay-as-you-go, monolingual)
-#   elevenlabs— elevenlabs.io/pricing/api (Flash/Turbo v2.5)
+#   elevenlabs— elevenlabs.io/pricing/api, checked 2026-12-09 (v4 Turbo $40/1M chars; the builder's default model)
 #   cartesia  — cartesia.ai/pricing (Sonic, pay-as-you-go)
 #   inworld   — inworld.ai/pricing, verified 2026-09-26 (Realtime TTS-2 on-demand $25/1M chars; the engine
 #               runs `inworld-tts-2`. TTS-2 Flash is $15/1M — bill at the dearer model until a rate says so)
 #   openai    — the voice stand-ins (V2-896), openai.com/api/pricing: gpt-4o-mini-transcribe $0.003/min;
 #               gpt-4o-mini-tts ≈ $0.015 per minute of AUDIO, priced here per 1K chars at the measured pace of its
 #               slower language (2026-11-13: Spanish 791 chars/min, English 1,038) → $0.019, the dearer side
+#
+# ⚠️ KEYED BY PROVIDER, NOT BY MODEL: a rate is the price of the model the provider's builder runs BY DEFAULT. A model
+# override (ELEVENLABS_MODEL, ZAELAR_INWORLD_TTS_MODEL) is billed at this rate without anything failing — the class
+# the STT rate had when it was one flat number. Changing a builder's default model means checking its row here.
 #
 # LOCAL BACKENDS ARE DELIBERATELY ABSENT. `whisper_local`/`kokoro_local` are free, and free is a
 # PROPERTY OF THE PROVIDER, not a rate of zero somebody can later mistake for "unpriced". The caller
@@ -59,7 +63,7 @@ DEFAULT_STT_USD_PER_MIN: dict[str, float] = {
 }
 
 DEFAULT_TTS_USD_PER_1K_CHARS: dict[str, float] = {
-    "elevenlabs": 0.04,   # eleven_v4_turbo list price, $40 per 1M characters (INI-088)
+    "elevenlabs": 0.04,
     "cartesia": 0.04,
     "inworld": 0.025,
     "openai": 0.019,

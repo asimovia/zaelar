@@ -6,7 +6,9 @@ Child metrics keep their plugin `label`, so each one is billed to the plugin tha
 """
 from __future__ import annotations
 
+import logging
 import os
+import sys
 
 from loguru import logger
 
@@ -24,13 +26,17 @@ def track(family: str, pairs) -> None:
             clash.add(label)                     # two providers on one plugin class: a label cannot tell them apart
         labels[label] = name
     st = {"active": pairs[0][0], "labels": {k: v for k, v in labels.items() if k and k not in clash}, "cause": {},
-          "insts": {id(inst): name for name, inst in pairs}}
+          "insts": {id(inst): name for name, inst in pairs}, "mods": {}, "transport": {}}
+    for name, inst in pairs:                     # the plugin package that logs for it (`livekit.plugins.<x>`)
+        mod = ".".join(type(inst).__module__.split(".")[:3])
+        st["mods"][mod] = None if mod in st["mods"] else name     # two providers on one plugin: not attributable
     _STATE[family] = st
+    _listen_to_plugins()
     for name, inst in pairs:
         on = getattr(inst, "on", None)
         if callable(on):
             on("error", lambda err, _n=name: None if getattr(err, "recoverable", False)   # a retry that may succeed
-               else st["cause"].__setitem__(_n, _describe(err)))
+               else st["cause"].__setitem__(_n, _describe(_root(err, st["transport"].pop(_n, None)))))
 
 
 def note(family: str, inst, err, *, cut: bool = False) -> None:
@@ -40,7 +46,7 @@ def note(family: str, inst, err, *, cut: bool = False) -> None:
     st = _STATE.get(family) or {}
     name = st.get("insts", {}).get(id(inst))
     if name and not st["cause"].get(name):
-        st["cause"][name] = _describe(err)
+        st["cause"][name] = _describe(_root(err, st["transport"].pop(name, None)))
     if name and cut:
         st.setdefault("cut", set()).add(name)
 
@@ -74,6 +80,48 @@ def name_of(family: str, inst) -> str:
     return (_STATE.get(family) or {}).get("insts", {}).get(id(inst), "") or str(getattr(inst, "label", ""))
 
 
+def _precise(e) -> bool:
+    """An error that says WHAT happened on the wire: a socket errno or an HTTP status."""
+    os_err = getattr(e, "os_error", None) or (e if isinstance(e, OSError) else None)
+    return bool(getattr(os_err, "errno", None)) or isinstance(getattr(e, "status", None), int) \
+        or getattr(e, "status_code", None) not in (None, -1)
+
+
+def _root(err, captured=None):
+    """The most precise error behind `err`: its own chain (`__cause__`/`__context__`) first, then the transport error
+    its plugin logged while handling it (`captured`), else `err`. A plugin that wraps a refused socket or a 402 at the
+    upgrade in a bare `APIConnectionError()` loses the cause from the chain, never from the exception it was handling."""
+    e, seen = getattr(err, "error", err), 0
+    while e is not None and seen < 6:
+        if _precise(e):
+            return e
+        e, seen = e.__cause__ or e.__context__, seen + 1
+    return captured if captured is not None and _precise(captured) else err
+
+
+class _PluginErrors(logging.Handler):
+    """Every LiveKit plugin logs through `livekit.plugins.<name>`. A warning or error logged INSIDE an `except` carries
+    the live exception (`sys.exc_info()`): kept as the transport cause of the provider that plugin serves."""
+
+    def emit(self, record) -> None:
+        exc = sys.exc_info()[1] or (record.exc_info[1] if record.exc_info else None)
+        if exc is None or not _precise(exc):
+            return
+        for st in _STATE.values():
+            name = st.get("mods", {}).get(".".join(record.name.split(".")[:3]))
+            if name:
+                st["transport"][name] = exc
+
+
+_HANDLER = _PluginErrors(level=logging.WARNING)
+
+
+def _listen_to_plugins() -> None:
+    plugins = logging.getLogger("livekit.plugins")
+    if _HANDLER not in plugins.handlers:
+        plugins.addHandler(_HANDLER)
+
+
 def _describe(err) -> str:
     """Type, status and message. LiveKit's own `APIError` quotes its payload after a colon (`… for text: <the
     sentence>`): only what comes before it is kept — no words the agent was about to say in an alert."""
@@ -90,6 +138,7 @@ def _describe(err) -> str:
 
 def take_cause(family: str, name: str) -> str:
     """The last error `name` raised since its cause was last read, or ''. Reading clears it: a cause is one episode's."""
+    (_STATE.get(family) or {}).get("transport", {}).pop(name, None)
     return (_STATE.get(family) or {}).get("cause", {}).pop(name, "")
 
 
