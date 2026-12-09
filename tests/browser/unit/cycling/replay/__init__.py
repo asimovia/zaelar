@@ -52,27 +52,41 @@ def seed(cyc, ride: dict, auto_pause: bool = False) -> None:
     assert r.get("ok"), r
 
 
-def play(cyc, clock: list, ride: dict | None = None, auto_pause: bool = False) -> dict:
+OPTIONS = {"off": False, "on": True}     # off: no auto-pause and no lap pressed (main's recorder); on: both
+
+
+def observe(cyc, seen: set) -> list:
+    """What the row shows after a batch: the cases reached by name (its event kinds, a fix older than 15 s)."""
+    cur = cyc.view_data().get("current") or {}
+    seen.update(e.get("kind") for e in cur.get("events") or [])
+    if (cur.get("fix_age_s") or 0) > 15:
+        seen.add("stale")
+    return cur.get("events") or []
+
+
+def play(cyc, clock: list, ride: dict | None = None, options: str = "off") -> dict:
     """Every step of the file through the actions, the clock at each step's instant; the figures the save left."""
-    ride = ride or load()
-    seed(cyc, ride, auto_pause)
-    owner, events = "replay-phone", []
+    ride, on = ride or load(), OPTIONS[options]
+    seed(cyc, ride, on)
+    owner, events, seen = "replay-phone", [], set()
     for st in ride["steps"]:
         clock[0] = T0 + st["at"]
         a = st["action"]
+        if a == "lap" and not on:
+            continue
         if a == "samples":
             r = cyc.apply_action("samples", {"owner": owner, "samples": samples_at(st["samples"])})
         else:
             r = cyc.apply_action(a, {"owner": owner} if a == "claim" else {})
         assert r.get("ok"), (st["at"], a, r)
         if a == "samples":
-            events = (cyc.view_data().get("current") or {}).get("events") or events
+            events = observe(cyc, seen) or events
         if a == "stop":
-            return figures(cyc, r, events)
+            return figures(cyc, r, events, seen)
     raise AssertionError("the file never saves the ride")
 
 
-def figures(cyc, stop: dict, events: list) -> dict:
+def figures(cyc, stop: dict, events: list, seen: set) -> dict:
     """What the save left, the part of it a screen change must not move."""
     from widgets.cycling import tracks
     db = cyc._load()
@@ -86,4 +100,4 @@ def figures(cyc, stop: dict, events: list) -> dict:
             "passes": stop["passes"], "prs": stop["prs"],
             "attempts": sorted([[a["segment_id"], a["session_id"], a["time_sec"], bool(a.get("is_pr"))]
                                 for a in db.get("attempts") or []]),
-            "events": [e.get("kind") for e in events]}
+            "events": [e.get("kind") for e in events], "laps": s.get("laps"), "seen": sorted(k for k in seen if k)}

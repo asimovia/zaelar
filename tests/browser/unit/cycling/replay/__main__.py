@@ -13,13 +13,17 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     from widgets import store
-    store.DATA_DIR = tempfile.mkdtemp()
     from widgets.cycling import data as cyc, net
+    from widgets.cycling import ghost as G
     net.get_json = lambda *a, **k: (_ for _ in ()).throw(OSError("offline in the replay"))
-    from . import GOLDEN, T0, play
+    from . import GOLDEN, OPTIONS, T0, play
     clock = [T0]
     _time.time = lambda: clock[0] / 1000.0
-    out = play(cyc, clock)
+    out = {}
+    for opt in OPTIONS:                                  # each played on an empty store of its own
+        store.DATA_DIR = tempfile.mkdtemp()
+        G._GHOST_CACHE.clear()
+        out[opt] = play(cyc, clock, options=opt)
     with open(GOLDEN, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, sort_keys=True)
         f.write("\n")

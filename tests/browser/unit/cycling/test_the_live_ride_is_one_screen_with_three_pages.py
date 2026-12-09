@@ -139,8 +139,9 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
     from datetime import datetime, timezone
     from tests.browser.unit.cycling import replay
     page, ride = phone_page, replay.load()
-    replay.seed(cyc, ride)
+    replay.seed(cyc, ride, auto_pause=True)                  # the card plays the ride with its options on
     stops: list = []
+    seen: set = set()
 
     def py(name, payload):
         r = cyc.apply_action(name, payload)
@@ -172,7 +173,11 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
         elif a == "samples":
             page.evaluate("(b) => b.forEach((s) => window.__cb(s))", replay.samples_at(st["samples"]))
             to(st["at"] + 5000)                              # the card's 5-s beat sends the queue
-            events = (cyc.view_data().get("current") or {}).get("events") or events
+            events = replay.observe(cyc, seen) or events
+        elif a == "lap":
+            page.locator("#host .cy-lap").click()            # the card's own Lap
+            page.wait_for_function("() => true")
+            assert cyc.view_data().get("lap") == 1
         elif a in ("pause", "resume"):
             page.locator("#host .cy-pause").click()          # the card's own button
             page.wait_for_function("() => true")
@@ -190,7 +195,7 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
         page.evaluate("(d) => window.__data(d)", cyc.view_data())
     assert stops, "the card never saved the ride"
     with open(replay.GOLDEN, encoding="utf-8") as f:
-        assert replay.figures(cyc, stops[0], events) == json.load(f)
+        assert replay.figures(cyc, stops[0], events, seen) == json.load(f)["on"]
     assert not page._errors, page._errors
 
 
