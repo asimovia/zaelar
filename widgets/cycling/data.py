@@ -255,18 +255,21 @@ def read_query(question: str) -> str:
     rows whatever is asked: the row is chosen by the model, never by matching words here."""
     try:
         db = _load()
-        done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
-                if s.get("status") == "done"][:RIDES_IN_VIEW]
-        segs = SP.ordered(db)[:SEGMENTS_IN_READ]
+        saved = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
+                 if s.get("status") == "done"]
+        every = SP.ordered(db)
+        done, segs = saved[:RIDES_IN_VIEW], every[:SEGMENTS_IN_READ]
     except Exception as e:  # noqa: BLE001 — a broken read answers nothing, said
         log.warning(f"cycling: read_query failed: {e}")
         return ""
     from .ride_edit import SAY, hms
     from .ride_page import restorable
-    return "\n".join([f"Saved rides, newest first (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
+    def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
+        return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
+    return "\n".join([f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} (trim_ride: {SAY}):"] + [f"ride {s['id']} «{_ride_label(s)}»: duration_sec {s.get('duration_sec')}"
                      + ("" if s.get("timeline") else ", cannot be trimmed (saved before its pauses were kept)")
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
-                     + [f"Segments, most ridden first ({len(db.get('segments') or [])}):"]
+                     + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
                      + [f"segment {g['id']} «{g.get('name') or ''}»: {(g.get('distance_m') or 0) / 1000:.2f} km, PR "
                         f"{hms(g['pr_time_sec']) if g.get('pr_time_sec') else 'none'}, {g['attempts']} attempts" for g in segs])
 

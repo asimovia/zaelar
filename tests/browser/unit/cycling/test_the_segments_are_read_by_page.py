@@ -40,7 +40,9 @@ def test_the_list_is_one_paged_read_and_the_state_does_not_grow_per_segment(cyc)
     assert v["segments"] == cyc.apply_action("segments_page", {})["rows"][:3]       # the home's rows ARE the list's first
     assert cyc.apply_action("segments_page", {"cursor": "not a key"})["rows"][0]["id"] == v["segments"][0]["id"]
     read = cyc.read_query("which segments")                                       # the widget's read names them as records
-    assert f"segment {v['segments'][0]['id']} «{v['segments'][0]['name']}»" in read and "Segments, most ridden first (45)" in read
+    assert f"segment {v['segments'][0]['id']} «{v['segments'][0]['name']}»" in read
+    assert "Segments, most ridden first — 40 of 45 shown; any other is named by its name:" in read   # a cut list says so
+    assert "Saved rides, newest first — 1 of 1 shown (" in read                                       # a whole one too
 
 
 def test_a_segments_page_ranks_within_the_kind_he_compares_with_and_names_it(cyc):
@@ -58,6 +60,37 @@ def test_a_segments_page_ranks_within_the_kind_he_compares_with_and_names_it(cyc
     rev = cyc.view_data()["rides_rev"]
     cyc.apply_action("rename_segment", {"segment": "7", "name": "The wall"})
     assert cyc.view_data()["rides_rev"] != rev                                          # a renamed segment moves it too
+
+
+def test_every_segment_act_moves_the_field_its_end_state_reads_on_a_segment_the_home_does_not_carry(cyc):
+    """R1: an act proves it ran on what its `done_when` reads. A field the state no longer carries per segment (the
+    home's three) does not move for a segment outside them: a delete that ran would be judged «unmet»."""
+    import json
+    from pathlib import Path
+    from tests.browser.unit.cycling.conftest import straight_track
+    from widgets.cycling import tracks
+    _many(cyc, 8)
+    db = cyc._load()
+    db["sessions"][0].update(duration_sec=600, distance_km=3.6)
+    cyc._save(db)
+    tracks.append(1, straight_track(120, 6.0, climb_per_pt=0.4))
+    acts = json.loads((Path(cyc.__file__).parent / "manifest.json").read_text())["actions"]
+    home = {r["id"] for r in cyc.view_data()["segments"]}
+    far = next(r["id"] for r in reversed(cyc.apply_action("segments_page", {})["rows"]) if r["id"] not in home)
+    runs = [("rename_segment", {"segment": str(far), "name": "Renamed far one"}),
+            ("redo_segment", {"segment": str(far), "ride": "1", "from_km": 0.5, "to_km": 1.5}),
+            ("create_segment", {"ride": "1", "name": "Brand new", "from_km": 1.0, "to_km": 2.0}),
+            ("delete_segment", {"segment": str(far)})]
+    for name, payload in runs:
+        field = acts[name]["done_when"]["field"]
+        before = cyc.view_data()[field]
+        res = cyc.apply_action(name, payload)
+        assert res["ok"], name
+        if name == "delete_segment":                                    # what it did, said in figures and by name
+            assert (res["deleted_segment"], res["name"], res["times_deleted"]) == (far, "Renamed far one", res["times_deleted"])
+            assert isinstance(res["times_deleted"], int) and "deleted" not in res
+        assert cyc.view_data()[field] != before, (name, field)          # what proves it moved
+        assert far not in {r["id"] for r in cyc.view_data()["segments"]} or name == "create_segment"
 
 
 pytest.importorskip("playwright.sync_api")

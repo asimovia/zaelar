@@ -310,5 +310,7 @@
   there was no such segment.
 - Left for P5b: the editor with the elevation profile and its ±10 m nudges, redrawing by voice («from kilometre 3 to
   5.2»), the ranking a new segment gets (still the legacy screen, filtered by kind in the client), `route` (the plain
-  line the editor reads). A segment's time is still the wall clock between its two trackpoints (`engine.py`); riding
-  time for it belongs to the owner that ranks at the save, with the redraw.
+  line the editor reads).
+- A segment's time is ELAPSED time between its two points (`engine.py`), on purpose: a timed stretch is a race, so a
+  stop in the middle of a climb is part of it (with riding time a pause would be free and win PRs), and it is what the
+  ghost compares live. A ride's length is riding time; a segment's time is not, and is not moved.

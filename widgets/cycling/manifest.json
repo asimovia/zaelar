@@ -341,11 +341,8 @@
       "ref": "ride",
       "done_when": {
         "widget": "cycling",
-        "collection": "segments",
-        "where": {
-          "name~": "{name}"
-        },
-        "expect": "added"
+        "field": "rides_rev",
+        "expect": "changed"
       },
       "on": [
         "ride"
@@ -364,7 +361,7 @@
       "ref": "segment",
       "done_when": {
         "widget": "cycling",
-        "field": "segments",
+        "field": "rides_rev",
         "expect": "changed"
       },
       "on": [
@@ -381,10 +378,8 @@
       "ref": "segment",
       "done_when": {
         "widget": "cycling",
-        "collection": "segments",
-        "where": {
-          "name~": "{name}"
-        }
+        "field": "rides_rev",
+        "expect": "changed"
       },
       "on": [
         "segment"
@@ -401,7 +396,7 @@
       "confirm_q": "Delete the segment «{item}» and all its times?",
       "done_when": {
         "widget": "cycling",
-        "field": "segments",
+        "field": "rides_rev",
         "expect": "changed"
       },
       "on": [
