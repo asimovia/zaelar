@@ -83,14 +83,22 @@ def test_ready_is_raised_once_and_says_what_raised_it():
     assert raised == [1] and air.by == "checks" and logged == [{"ready_by": "checks"}]
 
 
-def test_the_timeout_is_logged_as_the_timeout():
-    raised, logged = [], []
-    air = FirstAir(ready=lambda: raised.append(1), emit=lambda *a, **k: logged.append(k.get("extra")))
+def test_a_slow_start_is_not_a_failure():
+    got, logged = [], []
+    air = FirstAir(ready=lambda ok=True: got.append(ok), emit=lambda *a, **k: logged.append(a[1]))
 
     async def go():
         await air._net(0.01)
     asyncio.run(go())
-    assert air.by == "timeout" and {"ready_by": "timeout"} in logged
+    assert not air.lifted and got == [], "the net only says it is slow: a failed check is what says not ready"
+    assert any("slow start" in m for m in logged)
+
+
+def test_a_timeout_is_upgraded_when_the_checks_pass_late():
+    got = []
+    air = FirstAir(ready=lambda ok=True: got.append(ok))
+    air.lift("timeout"); air.lift("checks"); air.lift("greeted")
+    assert got == [False, True] and air.by == "checks"
 
 
 def test_the_checks_wait_for_the_tts_handshake_and_are_bounded():
@@ -129,6 +137,7 @@ def test_a_timeout_raises_ready_and_says_no_word():
     body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
     t = body.index('air.lift("timeout")')
     assert body.index("return", t) < body.index("ready_word.play("), "a mouth that never came up says nothing"
+    assert "READY_LATE_S" in body and body.index('air.lift("checks")') > t, "a mouth up late upgrades the timeout"
 
 
 def test_a_screen_that_joins_after_ready_hears_it_again():
@@ -157,3 +166,14 @@ def test_typed_lines_wait_for_ready_and_go_when_it_opens():
     assert "hold: () => _waitReady" in js
     body = js[js.index("function _micReady"):js.index("function _micNotReady")]
     assert "_drainOutbox()" in body
+
+
+def test_a_screen_can_ask_for_the_barrier_and_the_error_lives_on_the_mic():
+    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
+    assert 'topic == "zaelar-ready"' in src
+    js = (ROOT / "frontend/app/services/session-lk.js").read_text()
+    assert js.count('_publish("zaelar-ready"') == 2, "on connect and when the agent joins"
+    assert "hold: () => _waitReady && !_notReadyShown" in js, "an error is not a hold: lines go out"
+    assert "store.hideAlert()" in js[js.index("function _micReady"):js.index("function _micNotReady")], "a late ok clears it"
+    orb = (ROOT / "frontend/app/components/Orb.js").read_text()
+    assert "micNotReady" in orb and "retry_not_ready" in orb

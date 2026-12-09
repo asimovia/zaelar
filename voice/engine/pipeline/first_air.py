@@ -93,6 +93,14 @@ class FirstAir:
         will never greet — on those there is simply nothing to wait for. `by` says what raised it, and it is
         LOGGED: how often ready comes from the timeout instead of the checks is the number to watch."""
         if self.lifted:
+            if self.by == "timeout" and by != "timeout":   # the checks DID pass, late: a timeout is upgraded, never final
+                self.by = by
+                self._publish_ready()
+                if callable(self._emit):
+                    try:
+                        self._emit("brain", f"ready by {by} (after a timeout)", role="system", extra={"ready_by": by})
+                    except Exception:                     # noqa: BLE001
+                        logger.debug("first_air: upgrade log failed", exc_info=True)
             return
         self.lifted = True
         self.by = by
@@ -126,14 +134,12 @@ class FirstAir:
             await asyncio.sleep(seconds)
             if not self.lifted:
                 if callable(self._emit):
-                    self._emit("brain", f"⏱ velo de arranque levantado sin voz tras {seconds:.0f}s "
-                                        "— el saludo no llegó a sonar", role="system")
-                self.lift("timeout")
+                    self._emit("brain", f"⏱ slow start: {seconds:.0f}s and the checks have not answered yet "
+                                        "(still waiting; only a failed check says not ready)", role="system")
         except asyncio.CancelledError:                # the session is being torn down
             raise
         except Exception:                             # noqa: BLE001 — a net that throws is no net
             logger.debug("first_air: safety net failed", exc_info=True)
-            self.lift("timeout")
 
     async def when_live(self, pending, seconds: float) -> bool:
         """Wait (bounded) for the handshakes the mouth needs — the TTS connection — then say so. True when they were

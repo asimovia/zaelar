@@ -34,6 +34,7 @@ logger = logging.getLogger("zaelar.voice-process")
 
 #: How long the readiness checks (the TTS handshake) may take before ready is raised by timeout instead (logged).
 READY_WAIT_S = 8.0
+READY_LATE_S = 40.0      # a mouth that comes up after the first wait still upgrades «not ready» to ready
 
 #: The live session of this process, for the control routes (`child.py`). One at a time (`take`).
 LIVE: dict = dict(session=None, ctx=None, loop=None, aliases={}, room="", started=0.0, sessions=0, conv_says=set())
@@ -229,10 +230,12 @@ async def _ready_and_word(air, session, tts, ctx) -> None:
     it by timeout, and that is logged (`FirstAir.lift`)."""
     from ..speech import ready_word, tts as _tts_mod, voices
     from ..core import langs
-    if not await air.when_live(_tts_mod.pending_prewarm(), READY_WAIT_S):
-        air.lift("timeout")                          # a mouth that never came up says nothing: ready, no word
-        return
-    air.lift("checks")
+    pending = _tts_mod.pending_prewarm()
+    if not await air.when_live(pending, READY_WAIT_S):
+        air.lift("timeout")                          # the mouth is not up: NOT ready (`ok:false`), the screen says so
+        if not await air.when_live(pending, READY_LATE_S):
+            return                                   # it never came up: no word, the mic stays closed
+    air.lift("checks")                               # (a mouth that came up late upgrades the timeout to ready)
     words = getattr(langs.current_language(), "ready_words", ()) or ()
     provider, voice = SETTINGS.tts_provider, voices.selected_voice() or ""
     got = await ready_word.play(session, tts, words, provider, voice)
@@ -349,6 +352,9 @@ def _wire(session, ctx, link, sm, _emit, tts, boot) -> None:
             logger.debug(f"{__name__}: {_swallowed!r}")   # said, never silent (the ratchet)
             return
         link.send({"k": "data", "topic": topic, "data": raw})
+        if topic == "zaelar-ready":                      # a screen asks for the barrier (it joined after it was raised)
+            air.again()
+            return
         tap = getattr(session, "_zaelar_tap", None)
         if topic == "zaelar-tap" and tap is not None:   # the device's capture stopped delivering, or delivers again
             try:

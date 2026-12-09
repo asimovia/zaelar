@@ -171,15 +171,17 @@ export function Orb() {
         // published capture sending?), never the switch alone. Session af04be1f: a slashed 🎤 over a mic the engine
         // was transcribing. A sending mic is drawn open even under a closed switch or a fault, so a mismatch shows.
         class: () => devClass(micOn()) + (store.agentLive() && mic.shownOpen() && !waiting() ? " vu" : "")
-                     + (store.micHealth().ok ? "" : " problem"),
+                     + (store.micHealth().ok && !(session.micNotReady && session.micNotReady()) ? "" : " problem"),
         style: { "--vu": () => (store.agentLive() && mic.shownOpen() ? String(Math.min(1, store.micLevel() * 6)) : "0") },
-        title: () => (!store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
+        title: () => (session.micNotReady && session.micNotReady() ? t("voice.alert_not_ready")
+                      : !store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
                       : session.micConnecting && session.micConnecting() ? t("camera.mic_connecting")
                       : micOn() ? t("camera.mic_mute") : t("camera.mic_unmute")),
         // Opening the mic by hand brings the voice to this surface (session.openMicHere); closing it is local.
         // 2026-11-16 — a RED mic (no usable microphone: permission, device, a dead track, no agent) is a tap to
         // RECOVER it (`session.recoverMic`), never a toggle: muting a mic nobody can hear would only hide the fault.
         onClick: () => {
+          if (session.micNotReady && session.micNotReady()) { api.uiEvent("orb:mic", { state: "retry_not_ready" }); session.reconnect(); return; }
           // The tap does what the icon SHOWS: an open glyph closes (off wins, even over a fault — a sending mic is
           // closed first, recovered after), a closed one opens or, red, recovers.
           if (micOn()) { mic.setMuted(true, "orb"); api.uiEvent("orb:mic", { state: "muted" }); return; }
