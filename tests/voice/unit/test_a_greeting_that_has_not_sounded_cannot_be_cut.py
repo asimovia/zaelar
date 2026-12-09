@@ -122,12 +122,13 @@ def test_a_barrier_whose_publish_throws_still_counts_as_lifted():
     assert air.lifted is True
 
 
-def test_a_greeting_that_never_sounds_still_lifts_the_veil():
-    """BOUNDED, and the bound is the point: the client's own 60 s net chose this direction first."""
+def test_the_safety_net_only_logs_it_never_lifts():
+    """No timer opens the mic (the operator's rule, #681): a greeting that never sounds is lifted by the mouth check
+    (`_greet` → `_lift_by_mouth`, held in test_the_ready_word_is_one_signal), never by the net, which only logs."""
     air, lifts = _air()
     air.park(_Handle(allow=False), on_air=air.lift)
     asyncio.run(air._net(0.02))
-    assert lifts == [1]
+    assert lifts == [] and air.lifted is False
 
 
 def test_the_safety_net_does_not_lift_a_veil_that_already_went_up():
