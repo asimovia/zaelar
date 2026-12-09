@@ -140,7 +140,19 @@ class _PassThrough:
 
 def _with_failover(pairs):
     from livekit.agents.tts import FallbackAdapter
-    from livekit.agents.tts.fallback_adapter import DEFAULT_FALLBACK_API_CONNECT_OPTIONS, FallbackSynthesizeStream
+    from livekit.agents.tts.fallback_adapter import (DEFAULT_FALLBACK_API_CONNECT_OPTIONS, FallbackChunkedStream,
+                                                      FallbackSynthesizeStream)
+
+    class _Chunked(FallbackChunkedStream):
+        async def _try_synthesize(self, *, tts, recovering=False):
+            """A one-piece synthesis (a greeting, a ready word) names its cause like a streamed one (INI-088)."""
+            try:
+                async for audio in super()._try_synthesize(tts=tts, recovering=recovering):
+                    yield audio
+            except Exception as e:  # noqa: BLE001 — recorded for the switch alert, then the adapter's
+                if not recovering:
+                    relay.note("tts", tts, e)
+                raise
 
     class _Stream(FallbackSynthesizeStream):
         async def _run(self, output_emitter) -> None:
@@ -179,6 +191,9 @@ def _with_failover(pairs):
 
         def stream(self, *, conn_options=DEFAULT_FALLBACK_API_CONNECT_OPTIONS):
             return _Stream(tts=self, conn_options=conn_options)
+
+        def synthesize(self, text, *, conn_options=DEFAULT_FALLBACK_API_CONNECT_OPTIONS):
+            return _Chunked(tts=self, input_text=text, conn_options=conn_options)
 
     names = [n for n, _ in pairs]
     adapter = _Adapter([t for _, t in pairs], max_retry_per_tts=1)

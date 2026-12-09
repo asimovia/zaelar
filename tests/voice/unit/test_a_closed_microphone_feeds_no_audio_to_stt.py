@@ -51,6 +51,8 @@ class RemoteTrack:
     """The subscribed microphone: an endless stream of 20 ms frames, delivered when he speaks. A muted remote
     publication still delivers frames at the agent — which is why the browser's mute alone is not enough."""
 
+    sid = "TR_mic"
+
     def __init__(self) -> None:
         self.q: asyncio.Queue = asyncio.Queue()
 
@@ -118,9 +120,10 @@ class Rig:
             auto_gain_control=False, pre_connect_audio_handler=None)
         self.session.input.audio = self.room_input
         self.track = RemoteTrack()
-        pub = SimpleNamespace(source=rtc.TrackSource.SOURCE_MICROPHONE, audio_features=[], track=None)
+        pub = SimpleNamespace(source=rtc.TrackSource.SOURCE_MICROPHONE, audio_features=[], track=None, sid="PUB_mic")
+        # livekit-agents >= 1.8 hands the task the stream it reads (the stand-in track is that stream too).
         self._tasks.append(asyncio.ensure_future(self.room_input._forward_task(
-            None, self.track, pub, SimpleNamespace(identity="him"))))
+            None, self.track, self.track, pub, SimpleNamespace(identity="him"))))
         self._tasks.append(asyncio.ensure_future(self._downstream()))
 
     async def _downstream(self) -> None:

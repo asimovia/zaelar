@@ -458,6 +458,60 @@ def test_the_real_plugins_refusal_is_named_in_the_switch(world, case):
     assert "127.0.0.1" not in causes[0], "the cause says what happened, never the endpoint (P3)"
 
 
+def test_disarmed_without_the_plugins_log_the_refusal_is_not_named(world, monkeypatch):
+    """RED proof: the plugin hands the adapter a bare `APIConnectionError()` — the refusal comes back only through the
+    exception its plugin logged while handling it (`relay._PluginErrors`)."""
+    import logging
+    said, _ = world
+    logging.getLogger("livekit.plugins").removeHandler(relay._HANDLER)
+    monkeypatch.setattr(relay, "_listen_to_plugins", lambda: None)
+    _real_inworld_against(None)
+    causes = _alerts(said)
+    assert causes and "refused" not in causes[0], causes
+
+
+class _Refusing(lk_tts.TTS):
+    """A titular that refuses a one-piece synthesis before LiveKit's stream exists: no `error` event is ever fired."""
+    def __init__(self):
+        super().__init__(capabilities=lk_tts.TTSCapabilities(streaming=False), sample_rate=RATE, num_channels=1)
+
+    def synthesize(self, text, *, conn_options=lk_tts.tts.DEFAULT_API_CONNECT_OPTIONS):
+        from livekit.agents._exceptions import APIStatusError
+        raise APIStatusError("Method Not Allowed", status_code=405, retryable=False)
+
+
+@pytest.mark.parametrize("armed", [True, False])
+def test_a_one_piece_synthesis_names_its_cause_too(world, monkeypatch, armed):
+    """A greeting goes through `synthesize`, not `stream`: only the streamed path noted what the adapter caught, so a
+    one-piece failure with no `error` event said «no error reported». Disarmed (LiveKit's own chunked stream): lost."""
+    said, _ = world
+    if not armed:
+        from livekit.agents.tts import FallbackAdapter
+        monkeypatch.setattr(T, "_with_failover", lambda pairs: _plain_adapter(pairs, FallbackAdapter))
+    voice = T._with_failover([("inworld", _Refusing()), ("openai", _StandIn())])
+
+    async def say() -> int:
+        got = 0
+        async with voice.synthesize("Hola, ya estoy.") as s:
+            async for ev in s:
+                got += ev.frame.data.tobytes().count(_B)
+        await voice.aclose()
+        return got
+    assert asyncio.run(asyncio.wait_for(say(), 10)) > 0
+    causes = _alerts(said)
+    assert causes and (("405" in causes[0]) == armed), causes
+
+
+def _plain_adapter(pairs, FallbackAdapter):
+    names = [n for n, _ in pairs]
+    adapter = FallbackAdapter([t for _, t in pairs], max_retry_per_tts=1)
+    relay.track("tts", pairs)
+    adapter.on("tts_availability_changed", lambda ev: relay.switched(
+        "tts", names, adapter._tts_instances.index(ev.tts), ev.available, [s.available for s in adapter._status],
+        T._note))
+    return adapter
+
+
 # ── a titular that HANGS (P1-4) ───────────────────────────────────────────────────────────────────────────────────
 def _bound(monkeypatch, **kw):
     from voice.engine.speech import relay_bound
@@ -479,7 +533,9 @@ async def _hung_upgrade(_req):
     await asyncio.sleep(3600)
 
 
-@pytest.mark.parametrize("handler,clock", [(_mute_ws, "no first audio"), (_hung_upgrade, "no sentence sent")])
+# The Inworld plugin (>= 1.8) marks a sentence started when it takes the text, before its socket is up: a hung upgrade
+# is timed by the first-audio clock. The ready clock (a plugin that never takes the sentence) is pinned just below.
+@pytest.mark.parametrize("handler,clock", [(_mute_ws, "no first audio"), (_hung_upgrade, "no first audio")])
 def test_an_armed_bound_switches_a_hung_titular_once_without_a_retry(world, monkeypatch, handler, clock):
     """The REAL plugin against a socket that accepts and stays mute (measured before: 140 s, two 70 s attempts on the
     same socket) and against an upgrade that never answers (up to the HTTP client's 300 s)."""
@@ -489,6 +545,45 @@ def test_an_armed_bound_switches_a_hung_titular_once_without_a_retry(world, monk
     causes = _alerts(said)
     assert out["stand_in_audio"] > 0 and out["s"] < 3.0, out
     assert causes and clock in causes[0] and "APITimeoutError" in causes[0], causes
+
+
+def _unstarted_titular():
+    """A voice that never takes the sentence (never marks it started) and never answers: only the ready clock sees it."""
+    class _Never(lk_tts.SynthesizeStream):
+        async def _run(self, out) -> None:
+            out.initialize(request_id="r", sample_rate=RATE, num_channels=1, mime_type="audio/pcm", stream=True)
+            await asyncio.sleep(3600)
+
+    class _NeverVoice(_ScriptedVoice):
+        def stream(self, *, conn_options=lk_tts.tts.DEFAULT_API_CONNECT_OPTIONS):
+            return _Never(tts=self, conn_options=conn_options)
+    return _NeverVoice([])
+
+
+@pytest.mark.parametrize("mode,switches", [("armed", True), ("shadow", False)])
+def test_a_titular_that_never_takes_the_sentence_is_timed_by_the_ready_clock(world, monkeypatch, mode, switches):
+    """Armed: switched on «no sentence sent», the stand-in speaks. Disarmed (shadow): no switch, no alert."""
+    said, _ = world
+    _bound(monkeypatch, mode=mode, tts_first_byte_s=0.4, tts_ready_s=0.4)
+    voice = T._with_failover([("inworld", _unstarted_titular()), ("openai", _StandIn())])
+
+    async def speak() -> int:
+        got = 0
+        async with voice.stream() as s:
+            s.push_text("Hola, sigo aquí. ")
+            s.end_input()
+            async for ev in s:
+                got += ev.frame.data.tobytes().count(_B)
+        return got
+    try:
+        got = asyncio.run(asyncio.wait_for(speak(), 2.5))
+    except asyncio.TimeoutError:
+        got = 0
+    causes = _alerts(said)
+    if switches:
+        assert got > 0 and causes and "no sentence sent" in causes[0], (got, causes)
+    else:
+        assert got == 0 and not causes, (got, causes)
 
 
 def _slow_titular(delay: float) -> list:
