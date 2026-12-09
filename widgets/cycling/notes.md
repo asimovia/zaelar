@@ -330,6 +330,9 @@
 
   It lands on the segment's page, part ranking (`bikes.ranking`, through `segment_detail`). The legacy ranking screen
   and its client filter by kind are gone.
+- ONE naming rule (`names.pick`) for every row said by name — a ride, a segment, a bike: the row whose name IS
+  what was said (case and accents aside) wins over a longer one; with none, the one row holding every word of it;
+  several are `ambiguous` with the candidates, never the first in store order.
 - A segment's name names ONE segment: create, rename and redraw refuse a name another segment has (case aside) and
   say which one has it and how to redraw or rename it (measured by text: a redraw said loosely became a create).
 - `segments.ranking` is the ONE order (time, then the earlier); `bikes.ranking` keeps one kind of it, and

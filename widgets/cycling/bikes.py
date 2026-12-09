@@ -11,6 +11,7 @@ it (and the running ride's, if one runs). Handlers read `data` at call time (`_d
 from __future__ import annotations
 
 from . import engine as E
+from . import names as NM
 from . import segments as SG
 
 KINDS = ("pedal", "electric")
@@ -34,18 +35,15 @@ def kind_of(db: dict, bike_id) -> str | None:
 
 
 def resolve(db: dict, ref=None, kind=None) -> dict | None:
-    """A bike from its id, its name (or words of it), or — said as «the electric one» — its kind when one bike has
-    it. The kind is the model's reading of his words into a declared value, never a word list here."""
+    """A bike from its id, its name (the widget's one naming rule, `names.pick`), or — said as «the electric one» —
+    its kind when one bike has it. The kind is the model's reading of his words into a declared value, never a word
+    list here."""
     bikes = db.get("bikes") or []
     r = str(ref or "").strip().lower()
     if r:
-        for b in bikes:
-            if str(b.get("id")) == r or str(b.get("name") or "").strip().lower() == r:
-                return b
-        words = [w for w in r.split() if len(w) > 2]
-        hits = [b for b in bikes if words and all(w in str(b.get("name") or "").lower() for w in words)]
-        if len(hits) == 1:
-            return hits[0]
+        hit = next((b for b in bikes if str(b.get("id")) == r), None) or NM.pick(bikes, ref, lambda b: [b.get("name")], "bike")
+        if hit:
+            return hit
     k = str(kind or "").strip().lower()
     of_kind = [b for b in bikes if b.get("kind") == k]
     return of_kind[0] if len(of_kind) == 1 else None

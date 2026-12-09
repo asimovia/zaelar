@@ -112,9 +112,10 @@ def test_the_editor_is_one_screen_whose_marks_are_the_rides_km(cyc, phone_page):
     kms = page.locator("#host .cy-nudge-km").all_text_contents()
     assert kms == ["km 1.00", "km 3.01"], kms                                             # the profile's km, nudged 10 m
     assert page.locator("#host .cy-sstat-v").first.text_content() == "2.01 km"
-    page.evaluate("() => { window.__nodes = [...document.querySelectorAll('#host .cy-screen *')]; }")
-    page.evaluate("() => window.__push()")                                                # a push: same nodes, nothing read
-    same = page.evaluate("() => { const now = [...document.querySelectorAll('#host .cy-screen *')]; return now.length === window.__nodes.length && now.every((n, i) => n === window.__nodes[i]); }")
+    # a push: same nodes, nothing read (the map's own overlay is redrawn by its resize observer, so it is left out)
+    page.evaluate("() => { window.__own = () => [...document.querySelectorAll('#host .cy-screen *')].filter((n) => !n.closest('.cy-mapbox')); window.__nodes = window.__own(); }")
+    page.evaluate("() => window.__push()")
+    same = page.evaluate("() => { const now = window.__own(); return now.length === window.__nodes.length && now.every((n, i) => n === window.__nodes[i]); }")
     assert same
     page.locator("#host .cy-name-input").fill("Lighthouse ramp")
     page.locator("#host .cy-bbtn.is-primary").click()
