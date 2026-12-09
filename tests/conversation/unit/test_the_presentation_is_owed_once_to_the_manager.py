@@ -294,7 +294,7 @@ def test_the_opener_greets_him_by_his_name_when_it_is_known_so_the_model_has_no_
     install["_him"]["operator_name"] = "W_Alex"
     assert presentation.opener("W_Zed") == "W_hi W_Alex, I'm W_Zed."
     assert "W_hi W_Alex, I'm W_Zed." in _reply_props(install)[1]["opener"]["enum"]
-    assert f"«W_hi W_Alex, I'm W_Zed.»" in _carried()
+    assert "«W_hi W_Alex, I'm W_Zed.»" in _carried()
 
 
 def test_the_opener_does_not_name_him_when_his_name_is_unknown(install):
