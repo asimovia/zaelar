@@ -33,8 +33,8 @@ from ..core.state import State, StateMachine
 logger = logging.getLogger("zaelar.voice-process")
 
 #: How long the readiness checks (the TTS handshake) may take before ready is raised by timeout instead (logged).
-READY_WAIT_S = 8.0
-READY_LATE_S = 40.0      # a mouth that comes up after the first wait still upgrades «not ready» to ready
+READY_WAIT_S = 120.0     # how long the engine keeps asking the mouth; it is NOT a verdict: only a failed handshake says not ready
+#                          (a screen shows its own error at 45 s and a late ready clears it)
 
 #: The live session of this process, for the control routes (`child.py`). One at a time (`take`).
 LIVE: dict = dict(session=None, ctx=None, loop=None, aliases={}, room="", started=0.0, sessions=0, conv_says=set())
@@ -231,9 +231,22 @@ async def _greet(air, session, text: str) -> None:
     except Exception as _err:  # noqa: BLE001 — a greeting that failed is not a pipeline that failed: the mouth decides
         logger.debug(f"{__name__}: greeting failed: {_err!r}")
     if not air.lifted:
-        from ..speech import tts as _tts_mod
-        up = await air.when_live(_tts_mod.pending_prewarm(), READY_WAIT_S)
-        air.lift("checks" if up else "timeout")
+        await _lift_by_mouth(air)
+
+
+async def _lift_by_mouth(air) -> bool:
+    """Raise the barrier from what the mouth actually did: handshake done → ready; handshake FAILED (a task that
+    errored or was cancelled) → `failed` (`ok:false`); still pending → nothing is raised (a slow start is not a
+    failure; the screen stays «connecting» and its own ceiling speaks). True when the mouth is up."""
+    from ..speech import tts as _tts_mod
+    pending = list(_tts_mod.pending_prewarm() or ())
+    if not await air.when_live(pending, READY_WAIT_S):
+        return False
+    if any(t.cancelled() or t.exception() for t in pending):
+        air.lift("failed")
+        return False
+    air.lift("checks")
+    return True
 
 
 async def _ready_and_word(air, session, tts, ctx) -> None:
@@ -241,14 +254,10 @@ async def _ready_and_word(air, session, tts, ctx) -> None:
     its manager answered (`_conv`, awaited above): ONE signal, raised once, and the instant it is raised the ready word
     sounds — a pool word at random, never a turn, never history (`speech/ready_word.py`). A wait that runs out raises
     it by timeout, and that is logged (`FirstAir.lift`)."""
-    from ..speech import ready_word, tts as _tts_mod, voices
+    from ..speech import ready_word, voices
     from ..core import langs
-    pending = _tts_mod.pending_prewarm()
-    if not await air.when_live(pending, READY_WAIT_S):
-        air.lift("timeout")                          # the mouth is not up: NOT ready (`ok:false`), the screen says so
-        if not await air.when_live(pending, READY_LATE_S):
-            return                                   # it never came up: no word, the mic stays closed
-    air.lift("checks")                               # (a mouth that came up late upgrades the timeout to ready)
+    if not await _lift_by_mouth(air):
+        return                                       # the mouth failed or is still coming up: no word, the mic stays closed
     words = getattr(langs.current_language(), "ready_words", ()) or ()
     provider, voice = SETTINGS.tts_provider, voices.selected_voice() or ""
     got = await ready_word.play(session, tts, words, provider, voice)

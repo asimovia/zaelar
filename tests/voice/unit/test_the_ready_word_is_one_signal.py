@@ -117,7 +117,7 @@ def test_the_checks_wait_for_the_tts_handshake_and_are_bounded():
 def test_the_session_raises_ready_then_plays_the_word_from_the_language_pool():
     src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
     body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
-    assert body.index("air.lift(") < body.index("ready_word.play("), "the word sounds AFTER the one signal"
+    assert body.index("_lift_by_mouth(air)") < body.index("ready_word.play("), "the word sounds AFTER the one signal"
     assert "ready_words" in body and "add_to_chat_ctx" not in body
     assert "_ready_and_word(air, session, tts, ctx)" in src
 
@@ -132,12 +132,41 @@ def test_the_client_opens_the_mic_on_ready_only():
     assert js.index("_holdMicUntilReady();") < js.index("await room.connect(url, token)")
 
 
-def test_a_timeout_raises_ready_and_says_no_word():
-    src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
-    body = src[src.index("async def _ready_and_word"):src.index("async def _conv")]
-    t = body.index('air.lift("timeout")')
-    assert body.index("return", t) < body.index("ready_word.play("), "a mouth that never came up says nothing"
-    assert "READY_LATE_S" in body and body.index('air.lift("checks")') > t, "a mouth up late upgrades the timeout"
+def test_only_a_failed_mouth_says_not_ready_a_slow_one_says_nothing():
+    from voice.engine.pipeline import child_session as cs
+    from voice.engine.speech import tts as _tts
+
+    async def run(make):
+        got = []
+        air = FirstAir(ready=lambda ok=True: got.append(ok))
+        orig = _tts.pending_prewarm
+        _tts.pending_prewarm = lambda: [make()]
+        cs.READY_WAIT_S = 0.05
+        try:
+            up = await cs._lift_by_mouth(air)
+        finally:
+            _tts.pending_prewarm = orig
+        return up, got
+
+    async def failing():
+        raise RuntimeError("tts handshake failed")
+
+    async def slow():
+        await asyncio.sleep(5)
+
+    async def fine():
+        return 1
+
+    async def go():
+        return (await run(lambda: asyncio.ensure_future(fine())),
+                await run(lambda: asyncio.ensure_future(failing())),
+                await run(lambda: asyncio.ensure_future(slow())))
+    saved = cs.READY_WAIT_S
+    try:
+        ok, bad, slow_ = asyncio.run(go())
+    finally:
+        cs.READY_WAIT_S = saved
+    assert ok == (True, [True]) and bad == (False, [False]) and slow_ == (False, []), (ok, bad, slow_)
 
 
 def test_a_screen_that_joins_after_ready_hears_it_again():
@@ -183,7 +212,7 @@ def test_a_greeting_that_never_sounds_still_raises_ready_by_the_mouth():
     src = (ROOT / "voice/engine/pipeline/child_session.py").read_text()
     body = src[src.index("async def _greet"):src.index("async def _ready_and_word")]
     assert "await greeting" in body and "if not air.lifted" in body and "when_live(" in body
-    assert 'air.lift("checks" if up else "timeout")' in body
+    assert "_lift_by_mouth(air)" in body
 
 
 def test_the_not_ready_caption_never_erases_a_real_mic_block():

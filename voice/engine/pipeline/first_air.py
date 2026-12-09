@@ -93,7 +93,7 @@ class FirstAir:
         will never greet — on those there is simply nothing to wait for. `by` says what raised it, and it is
         LOGGED: how often ready comes from the timeout instead of the checks is the number to watch."""
         if self.lifted:
-            if self.by == "timeout" and by != "timeout":   # the checks DID pass, late: a timeout is upgraded, never final
+            if self.by in ("timeout", "failed") and by not in ("timeout", "failed"):   # the checks DID pass, late: a timeout is upgraded, never final
                 self.by = by
                 self._publish_ready()
                 if callable(self._emit):
@@ -116,7 +116,7 @@ class FirstAir:
 
     def _publish_ready(self) -> None:
         """A veil lifted by the timeout is not a ready pipeline: say so (`ok=False`), the client keeps the mic closed."""
-        if self.by == "timeout":
+        if self.by in ("timeout", "failed"):
             self._ready(ok=False)
         else:
             self._ready()
