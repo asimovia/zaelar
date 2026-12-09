@@ -470,6 +470,48 @@ def test_disarmed_without_the_plugins_log_the_refusal_is_not_named(world, monkey
     assert causes and "refused" not in causes[0], causes
 
 
+class _Refusing(lk_tts.TTS):
+    """A titular that refuses a one-piece synthesis before LiveKit's stream exists: no `error` event is ever fired."""
+    def __init__(self):
+        super().__init__(capabilities=lk_tts.TTSCapabilities(streaming=False), sample_rate=RATE, num_channels=1)
+
+    def synthesize(self, text, *, conn_options=lk_tts.tts.DEFAULT_API_CONNECT_OPTIONS):
+        from livekit.agents._exceptions import APIStatusError
+        raise APIStatusError("Method Not Allowed", status_code=405, retryable=False)
+
+
+@pytest.mark.parametrize("armed", [True, False])
+def test_a_one_piece_synthesis_names_its_cause_too(world, monkeypatch, armed):
+    """A greeting goes through `synthesize`, not `stream`: only the streamed path noted what the adapter caught, so a
+    one-piece failure with no `error` event said «no error reported». Disarmed (LiveKit's own chunked stream): lost."""
+    said, _ = world
+    if not armed:
+        from livekit.agents.tts import FallbackAdapter
+        monkeypatch.setattr(T, "_with_failover", lambda pairs: _plain_adapter(pairs, FallbackAdapter))
+    voice = T._with_failover([("inworld", _Refusing()), ("openai", _StandIn())])
+
+    async def say() -> int:
+        got = 0
+        async with voice.synthesize("Hola, ya estoy.") as s:
+            async for ev in s:
+                got += ev.frame.data.tobytes().count(_B)
+        await voice.aclose()
+        return got
+    assert asyncio.run(asyncio.wait_for(say(), 10)) > 0
+    causes = _alerts(said)
+    assert causes and (("405" in causes[0]) == armed), causes
+
+
+def _plain_adapter(pairs, FallbackAdapter):
+    names = [n for n, _ in pairs]
+    adapter = FallbackAdapter([t for _, t in pairs], max_retry_per_tts=1)
+    relay.track("tts", pairs)
+    adapter.on("tts_availability_changed", lambda ev: relay.switched(
+        "tts", names, adapter._tts_instances.index(ev.tts), ev.available, [s.available for s in adapter._status],
+        T._note))
+    return adapter
+
+
 # ── a titular that HANGS (P1-4) ───────────────────────────────────────────────────────────────────────────────────
 def _bound(monkeypatch, **kw):
     from voice.engine.speech import relay_bound
