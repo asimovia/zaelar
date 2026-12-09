@@ -35,6 +35,7 @@ DESK, PHONE = "desktop:twoscrdesk", "mobile:twoscrphone"
 
 PREVIEW = '''
 import sys; sys.path.insert(0, %r)
+import os
 import uvicorn
 from fastapi import FastAPI, Body
 from fastapi.staticfiles import StaticFiles
@@ -42,6 +43,9 @@ from server import pages, i18n_api, voice_api, canvas_api, screens_api, livekit_
 from widgets import server_api as widgets_api
 from voice import observer
 app = FastAPI()
+if os.environ.get("ZAELAR_PREVIEW_OWN_VOICE") == "1":   # each page owns its voice-holder state: no lock between the two
+    for _p in ("acquire", "heartbeat", "steal"):
+        app.add_api_route("/api/session/" + _p, lambda: {"ok": True}, methods=["POST"])
 for r in (livekit_api.router, pages.router, i18n_api.router, voice_api.router, canvas_api.router, screens_api.router,
           widgets_api.router):
     app.include_router(r)
@@ -74,9 +78,10 @@ def _free_port() -> int:
 class TwoScreens:
     """A preview of the engine + a desktop page + a phone page. Use as a context manager."""
 
-    def __init__(self, headed: bool = False, desk_init: str = "", spy: bool = True):
+    def __init__(self, headed: bool = False, desk_init: str = "", spy: bool = True, own_voice: bool = False):
         self.headed = headed
         self.desk_init = desk_init      # extra JS run before the desktop page loads (e.g. the orb docked in the bar)
+        self.own_voice = own_voice      # the two pages never contend for the preview's one voice lock (state set by hand)
         self.spy = spy                  # record show/close instead of executing them (the catalogue check needs it)
         self.base = ""
         self._proc = self._pw = self._browser = None
@@ -91,7 +96,7 @@ class TwoScreens:
             [sys.executable, "-c", PREVIEW % (ENGINE, os.path.join(ENGINE, "frontend"), port)], cwd=ENGINE,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             # a temp workspace has no language chosen; the gate would keep the agent stopped
-            env={**os.environ, "ZAELAR_LANGUAGE_GATE": "0"})
+            env={**os.environ, "ZAELAR_LANGUAGE_GATE": "0", "ZAELAR_PREVIEW_OWN_VOICE": "1" if self.own_voice else "0"})
         deadline = time.time() + 60.0
         while time.time() < deadline:
             try:
