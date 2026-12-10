@@ -16,7 +16,7 @@ from widgets.mensajeria import data as mens
 
 def test_a_reply_that_names_no_conversation_is_refused_before_the_question():
     d = confirm_gate.decide("mensajeria", "reply", {"text": "Hola Raquel, te esperamos en casa."})
-    assert d["kind"] == "refused" and d["refusal"]["error"] in ("selector_missing", "no_target")
+    assert d["kind"] == "refused" and d["refusal"]["error"].split(":")[0] in ("selector_missing", "no_target")
     assert "question" not in d and "op" not in d          # nothing to register: a yes has nothing to run
 
 
@@ -26,10 +26,10 @@ def test_a_send_of_a_draft_that_is_not_there_is_refused_before_the_question():
 
 
 def test_an_act_that_can_run_is_still_asked(monkeypatch):
-    from nucleo.workers import exit_risk                    # the chat it answers, as the card reads it (P5b)
-    monkeypatch.setattr(exit_risk, "_card_values", lambda *a: {"who": "w_Quinn", "channel": "WhatsApp"})
+    from nucleo.workers import exit_risk                    # the chat it answers, as the card reads it (P5b, V2-965)
+    monkeypatch.setattr(exit_risk, "_card_values", lambda *a: {"who": "w_Quinn", "item": "w_Quinn", "channel": "WhatsApp"})
     monkeypatch.setattr(mens, "would_refuse", lambda *_a: None)
-    d = confirm_gate.decide("mensajeria", "reply", {"n": 1, "text": "hola"})
+    d = confirm_gate.decide("mensajeria", "reply", {"messageId": "whatsapp|c1|m1", "text": "hola"})   # by id (V2-965)
     assert d["kind"] == "ask" and d["op"]["action"] == "reply"
 
 

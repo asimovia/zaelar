@@ -22,12 +22,21 @@ async def dispatch_tag(action: str, extra: dict) -> None:
     """Route a [[msg.*]] emitted by the brain (voice/chat/duo — never cluster turns: operator-only).
 
     read:N / dismiss:N / clear -> same mutation as the unified widget buttons (apply_action over the unified store).
+    N is a place of the brief's numbered list, which is the screen's: it reaches the act as the row's stable id
+    (`screen_index.at`), never as a number; a place the screen does not have acts on nothing.
     The action does NOT need to know the platform: item N already carries its `platform`, and each connector drains
     its part of `pending_read` (actual mark-read on its platform). Never raises."""
     try:
         from widgets.mensajeria import data
         name = action.split(".", 1)[1] if "." in action else action
-        payload = {"n": extra.get("n")} if extra.get("n") is not None else {}
+        payload = {}
+        if extra.get("n") is not None:      # a place on the screen: its id, by the card's own index (V2-965)
+            from widgets.mensajeria import screen_index
+            field = "chatId" if name in ("open", "readchat") else "messageId"
+            rid = screen_index.at(extra.get("n"), field)
+            if rid is None:
+                return
+            payload = {field: rid}
         data.apply_action(name, payload)
     except Exception:
         pass

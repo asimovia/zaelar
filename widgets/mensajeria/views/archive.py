@@ -210,7 +210,9 @@ def _search_archive_answer(payload: dict) -> dict:
             "platform": r.get("platform"), "dir": r.get("direction"),
             "chat": r.get("chat_name") or r.get("chat_id"),
             "from": "yo" if r.get("direction") == "out" else (r.get("sender") or "?"),
-            "body": (r.get("body") or "")[:_ARCHIVE_MAX_BODY]})
+            "body": (r.get("body") or "")[:_ARCHIVE_MAX_BODY],
+            # V2-965: the id every row act takes (`read`, `reply`, `archive`…), the same one `rowid.find` reads back
+            "messageId": f"{r.get('platform')}|{r.get('chat_id')}|{r.get('msg_id')}"})
     coverage = (datetime.fromtimestamp(float(oldest)).strftime("%Y-%m-%d") if oldest else None)
     if matches:
         detail = (f"{len(matches)} mensaje(s) del ARCHIVO permanente — contesta con nombres y fechas; "

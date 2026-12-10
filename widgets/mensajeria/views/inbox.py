@@ -124,7 +124,7 @@ def _drafts_and_failures(db: dict, convs: dict, platforms) -> None:
 
 def numbered(db: dict, platform: str = "", kind: str = "all") -> list[dict]:
     """The rows of the one list as he SEES them — under the platform mark and the kind — numbered from 1: what a
-    `show_view` answers with and what «abre el N» opens (`actions/open.row_at`)."""
+    `show_view` answers with and what the card's `ref_index` numbers (`screen_index.list_rows`)."""
     from .. import chatlist
     rows = [c for c in listed(db) if not c["key"].startswith("d:") and (not platform or platform in c["platforms"])
             and chatlist.matches(c, kind or "all")]

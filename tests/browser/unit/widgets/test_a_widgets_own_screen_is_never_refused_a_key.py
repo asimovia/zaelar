@@ -104,6 +104,8 @@ def test_no_widget_screen_writes_a_key_its_act_refuses():
 
 
 def test_the_scan_sees_a_screen_key_the_act_does_not_declare():
-    """Negative control: without its declaration, the chat list's tap (`open` with `chatId`) is caught."""
-    assert any("mensajeria.open" in b and "chatId" in b for b in _refused(_ROOT, drop=(("mensajeria", "open", "chatId"),)))
+    """Negative control: without its declaration, a row's «hide here» (`dismiss` with the message's `messageId`) is
+    caught. (`open`'s `chatId` is its own ref since V2-965: a filled ref is never refused.)"""
+    assert any("mensajeria.dismiss" in b and "messageId" in b
+               for b in _refused(_ROOT, drop=(("mensajeria", "dismiss", "messageId"),)))
     assert _keys("platform: p, chatId: c, ...rest, nested: {a: 1, b: 2}") == ["platform", "chatId", "nested"]

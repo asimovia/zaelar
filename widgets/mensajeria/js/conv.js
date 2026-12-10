@@ -3,7 +3,7 @@
 // message with its platform's mark when the person is on more than one, and every act of a message or of the chat in
 // a menu — never a row of buttons under each bubble. The acts are the card's declared ones, the same the voice takes.
 import { S, PLAT, tt } from "./state.js";
-import { el } from "./dom.js";
+import { el, rowId } from "./dom.js";
 import { brand, icon } from "./glyph.js";
 import { avatar } from "./inbox.js";
 import { linkify, mediaBlock, isBareMediaLabel, displayBody } from "./media.js";
@@ -72,6 +72,7 @@ function bubble(m, ctx, pane, ctxAll){
   }
   const open = (x, y) => {
     const ab = (ctxAll.abilities || {})[m.platform] || {};
+    const a0 = ctxAll.active || {}, mid = rowId({platform: m.platform || a0.platform, chatId: m.chatId ?? a0.chatId, messageId: m.messageId});
     const items = [["reply", tt("reply", null, "Responder"), () => {
                       S.quote = {platform: m.platform, chatId: m.chatId, from: m.from, body: m.body, id: m.messageId};
                       const a = ctxAll.active;      // a quote leaves by the quoted message's own chat
@@ -81,11 +82,11 @@ function bubble(m, ctx, pane, ctxAll){
                       }
                       ctxAll.repaint(); }],
                    ["copy", tt("copy", null, "Copiar"), () => { try{ navigator.clipboard.writeText(String(m.body || "")); }catch(_){} }]];
-    if(m.n != null) items.push(["eyeOff", tt("hide_here", null, "Ocultar solo aquí"), () => ctx.action("dismiss", {n: m.n})]);
+    if(m.n != null && m.messageId != null) items.push(["eyeOff", tt("hide_here", null, "Ocultar solo aquí"), () => ctx.action("dismiss", {messageId: mid})]);
     if(out && ab.unsend && m.messageId)
       items.push(["trash", tt("unsend_on", {platform: (PLAT[m.platform] || {}).label || m.platform},
                                  `Eliminar en ${(PLAT[m.platform] || {}).label || m.platform} para todos…`),
-                  () => ctx.action("unsend", {messageId: m.messageId}), true]);
+                  () => ctx.action("unsend", {messageId: mid}), true]);
     menu(pane, {x, y}, items);
   };
   b.addEventListener("contextmenu", e => { e.preventDefault(); open(e.clientX, e.clientY); });

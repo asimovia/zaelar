@@ -84,10 +84,10 @@ def test_a_bare_send_still_means_the_last_one_he_touched():
 
 
 def test_a_draft_is_never_keyed_on_the_POSITIONAL_number():
-    """`n` is reassigned on every save (`_renumber`), so keying on it would hand one conversation's
-    half-written reply to whatever message inherited that number next."""
+    """A place is reassigned on every save (`_renumber`), so keying on it would hand one conversation's
+    half-written reply to whatever message inherited that number next: a draft names its message by id (V2-965)."""
     _seed(_mail("uid-a", "ana@x.com"), _mail("uid-b", "luis@x.com"))
-    data.apply_action("draft", {"n": 1, "text": "Para el primero"})
+    data.apply_action("draft", {"messageId": "email|ana@x.com|uid-a", "text": "Para el primero"})
     key = next(iter(data.view_data()["drafts"]))
     assert key == "m:uid-a", key            # addressed by identity, not by position
 

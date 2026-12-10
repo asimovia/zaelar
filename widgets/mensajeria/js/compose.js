@@ -18,8 +18,7 @@ export function _sendFailText(res, platform){
 }
 
 export function _composeKey(targetPayload, activeChat){
-  if(targetPayload && (targetPayload.messageId != null || targetPayload.n != null))
-    return "m:" + (targetPayload.messageId != null ? targetPayload.messageId : targetPayload.n);
+  if(targetPayload && targetPayload.messageId != null) return "m:" + targetPayload.messageId;
   if(activeChat) return "c:" + activeChat.platform + ":" + activeChat.chatId;
   return "?";
 }
@@ -27,9 +26,7 @@ export function _composeKey(targetPayload, activeChat){
 export function _draftMatches(draft, targetPayload, activeChat){
   if(!draft || !draft.target) return false;
   const t = draft.target;
-  if(targetPayload && (targetPayload.messageId != null || targetPayload.n != null))
-    return (targetPayload.messageId != null && t.messageId === targetPayload.messageId) ||
-           (targetPayload.n != null && t.n === targetPayload.n);
+  if(targetPayload && targetPayload.messageId != null) return t.messageId === targetPayload.messageId;
   if(activeChat) return t.platform === activeChat.platform && String(t.chatId) === String(activeChat.chatId);
   return false;
 }

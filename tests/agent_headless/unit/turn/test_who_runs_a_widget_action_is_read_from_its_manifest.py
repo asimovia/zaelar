@@ -101,18 +101,19 @@ def test_disarmed_each_incoherence_of_the_sweep_is_red_again(monkeypatch, wid, a
 
 
 def test_disarmed_a_leaving_acts_prose_puts_a_second_door_in_front_of_its_exit(monkeypatch):
-    """`friction` reads no irreversibility guess on an act that leaves; disarmed, `reply`'s prose asks again."""
-    reply = next(s for w, a, s in CASES if (w, a) == ("mensajeria", "reply"))
-    assert actions.friction(reply, "reply") == actions.FAST
+    """`friction` reads no irreversibility guess on an act that leaves; disarmed, `send_draft`'s prose asks again.
+    (`reply` declares no sentence of its own since V2-965: its one question is the send line, at its exit door.)"""
+    send = next(s for w, a, s in CASES if (w, a) == ("mensajeria", "send_draft"))
+    assert actions.friction(send, "send_draft") == actions.FAST
     monkeypatch.setattr(actions, "_leaves", lambda spec: False)
-    assert actions.friction(reply, "reply") == actions.CONFIRM
+    assert actions.friction(send, "send_draft") == actions.CONFIRM
 
 
 def test_a_leaving_acts_yes_is_its_exit_doors_by_its_type():
     """With no `confirm`, a reply, a send and an invitation to somebody new still ask him — at their one door: the exit
     asks by the declared type (`exit_risk.asks_by_itself`); a message too, a task like any act that leaves."""
     from nucleo.workers import exit_risk
-    for w, a, p in (("mensajeria", "reply", {"n": 1, "text": "w_hola"}),
+    for w, a, p in (("mensajeria", "reply", {"messageId": "w_m1", "text": "w_hola"}),
                     ("mensajeria", "send_draft", {}), ("mensajeria", "compose", {"to": "w_ana", "text": "w_hi"}),
                     ("agenda", "invite", {"who": "w_stranger@example.com"})):
         assert exit_risk.asks_by_itself(w, a, p), f"{w}:{a}"

@@ -168,7 +168,7 @@ def test_read_action_publishes_mark_read(iso, monkeypatch):
                                         "senderName": "Ana", "isGroup": False, "body": "hola"})
         await o._triage_batch()
         assert data.view_data()["count"] == 1
-        await o.handle("read", {"n": 1})
+        await o.handle("read", {"messageId": "telegram|c1|m1"})
 
     asyncio.run(run())
     # the item was removed from the widget...

@@ -4,7 +4,8 @@
 # in the widget. When NO chat is open, the numbered list is CHATS (one per conversation, with its pending count) and
 # N targets [[msg.open:N]]/[[msg.readchat:N]]. When the operator (or prior voice turn) opened a chat, the numbered
 # list becomes MESSAGES for THAT chat and N targets [[msg.read:N]]/[[msg.dismiss:N]] — two DIFFERENT numberings,
-# never active at the same time.
+# never active at the same time. N is the SCREEN's place (`widgets/mensajeria/screen_index`): the tag door turns it
+# into the row's stable id, which each line also carries (`id …`) for the acts that take it (V2-965).
 #
 # COMPACT and NON-BLOCKING: reads the unified store (stdlib, fast); re-injected every turn. Never raises.
 #
@@ -18,7 +19,7 @@ PROTOCOL = """[MENSAJERÍA] Buzón personal UNIFICADO del operador (WhatsApp + T
   [[msg.read:N]] — con un chat YA ABIERTO: marca como LEÍDO (en su app de origen) el mensaje N de ESE chat.
   [[msg.dismiss:N]] — con un chat YA ABIERTO: descarta el mensaje N del widget SIN marcarlo leído en su app.
   [[msg.clear]] — marca como leído TODO lo que hay ahora en el widget (todos los chats).
-  [[widget.data:mensajeria]]{"action":"hide","payload":{"n":N}} — silencia TODO el canal/chat del mensaje N (con un chat abierto) o del chat N (con la lista de chats): oculta sus mensajes actuales y futuros, sin marcar leído en la app. Seguro de usar (safe).
+  [[widget.data:mensajeria]]{"action":"hide","payload":{"chatId":"<id>"}} — silencia TODO ese canal/chat (el `id` que lleva su línea abajo; sin chatId, el chat abierto): oculta sus mensajes actuales y futuros, sin marcar leído en la app. Seguro de usar (safe).
   [[widget.data:mensajeria]]{"action":"unhide","payload":{"platform":"...","chatId":...}} — reactiva un canal silenciado.
   [[widget.data:mensajeria]]{"action":"show_view","payload":{"platform":"all"}} — VOLVER a la lista principal unificada («la lista general/principal de mensajes»); con "whatsapp"|"telegram"|"email" filtra SOLO ese canal. Es la única forma de cambiar la vista: volver a mostrar el widget NO la cambia. Devuelve los chats que casan en `result.chats` — contesta con sus nombres.
 Si el operador se refiere a alguien por nombre ("lo de mi madre", "el chat de fulano"), busca su número en la lista de abajo — NO le pidas que diga el número él (también vale {"action":"open","payload":{"name":"..."}})."""
@@ -158,15 +159,18 @@ def for_brain() -> str:
             who = it.get("from", "?")
             urg = "URGENTE " if it.get("urgencia") == "alta" else ""
             msgbody = (it.get("body") or "").replace("\n", " ")[:100]
-            lines.append(f"  {it['n']}. {urg}{who}: \"{msgbody}\"")
+            lines.append(f"  {it['n']}. {urg}{who}: \"{msgbody}\" (id {it.get('platform') or active.get('platform')}|"
+                         f"{it.get('chatId') if it.get('chatId') is not None else active.get('chatId')}|{it.get('messageId')})")
         return (body + f"\n[Mensajería — chat ABIERTO: {plat} · {name} — usa msg.read/msg.dismiss/msg.close]\n"
                 + "\n".join(lines))
 
     chats = v.get("chats", [])
     if not chats:
         return body + "\n[Mensajería ahora] nada pendiente que atender."
+    places = _screen_places()
     lines = []
-    for c in chats:
+    for c in sorted(chats, key=lambda c: places.get(f"{c.get('platform')}|{c.get('chatId')}", 10 ** 6)):
+        place = places.get(f"{c.get('platform')}|{c.get('chatId')}")
         plat = _LABEL.get(c.get("platform"), c.get("platform") or "?")
         urg = "URGENTE " if c.get("urgencia") == "alta" else ""
         para = " (para ti)" if c.get("dirigido_a_mi") else ""
@@ -174,11 +178,21 @@ def for_brain() -> str:
         where = "" if c.get("highlight") else " [solo en su sección, NO en el resumen]"
         preview = (c.get("lastBody") or "").replace("\n", " ")[:100]
         pend = "1 mensaje" if c.get("count") == 1 else f"{c.get('count')} mensajes"
-        lines.append(f"  {c['n']}. [{plat}] {urg}{c.get('name', '?')}{para}{where} — {pend} pendientes: "
-                     f"\"{preview}\"")
+        lines.append(f"  {place if place is not None else '·'}. [{plat}] {urg}{c.get('name', '?')}{para}{where} — {pend} pendientes: "
+                     f"\"{preview}\" (id {c.get('platform')}|{c.get('chatId')})")
     return (body + _summary_split(chats)
             + "\n[Mensajería ahora — lista de CHATS, usa msg.open/msg.readchat/msg.clear]\n"
             + "\n".join(lines))
+
+
+def _screen_places() -> dict:
+    """`{"platform|chatId": place}` of the list on screen (`screen_index`): the brief numbers a chat where HE sees it,
+    so `[[msg.open:N]]` opens the row N he sees; a chat the screen does not list carries no number. {} unreadable."""
+    try:
+        from widgets.mensajeria import screen_index
+        return {r["id"]: r["no"] for r in screen_index.ref_index() if r.get("field") == "chatId" and "no" in r}
+    except Exception:  # noqa: BLE001 — no screen read: the lines keep their ids, and carry no number
+        return {}
 
 
 def _summary_split(chats: list) -> str:

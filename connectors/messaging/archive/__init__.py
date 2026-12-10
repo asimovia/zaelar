@@ -205,7 +205,7 @@ def chats(platform: str, limit: int = 600) -> list[dict]:
 
 # The siblings import this module back at their bottom, so they come AFTER every name they read here.
 from connectors.messaging.archive.lookup import (  # noqa: E402,F401
-    _fts_term, _naming_terms, _ranked_by_name, doc_count, ranked, search)
+    _fts_term, _naming_terms, _ranked_by_name, by_id, doc_count, ranked, search)
 from connectors.messaging.archive.backfill import (  # noqa: E402,F401
     backfill_mark, backfill_state, backfill_stats, count, held, oldest, served, want, wanted)
 from connectors.messaging.archive.stats import PAGE_CAP, page, per_day, stats, totals  # noqa: E402,F401

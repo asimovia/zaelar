@@ -42,7 +42,7 @@ def box(tmp_path, monkeypatch):
 def test_the_invoice_of_the_message_on_the_list_travels_with_the_send(box):
     r = box.apply_action("send_to", {"contact": "Quinn", "channel": "email", "subject": "Acme invoice",
                                      "text": "We're already testing Acme — please book this invoice.",
-                                     "attach_from": 1})
+                                     "attach_from": "100001"})
     assert r["ok"] and r["result"]["attachments"] == 1, r
     order = box.load_db()["pending_send"][0]
     assert order["to"] == "quinn@example.com"
@@ -50,13 +50,13 @@ def test_the_invoice_of_the_message_on_the_list_travels_with_the_send(box):
 
 
 def test_asked_for_and_absent_is_a_refusal_not_a_mail_without_its_file(box):
-    r = box.apply_action("send_to", {"contact": "Quinn", "channel": "email", "text": "here", "attach_from": 9})
+    r = box.apply_action("send_to", {"contact": "Quinn", "channel": "email", "text": "here", "attach_from": "uid-9"})
     assert r["ok"] is False and r["error"] == "no_attachment"
     assert not box.load_db().get("pending_send")
 
 
 def test_the_original_goes_back_to_unread_in_his_app(box):
-    r = box.apply_action("unread", {"n": 1})
+    r = box.apply_action("unread", {"messageId": "100001"})
     assert r["ok"], r
     assert box.load_db()["pending_unread"] == [{"platform": "email", "chatId": "billing@acme-cloud.example",
                                                  "messageId": "100001", "senderId": "billing@acme-cloud.example"}]
@@ -107,7 +107,7 @@ def test_the_connector_sends_a_new_mail_with_the_file_and_takes_seen_off(tmp_pat
 def test_forward_is_one_name_for_a_send_with_the_files(box):
     """Measured 2026-09-28 (E block): for «send the invoice to quinn» the model reached for `reply` — to the
     SENDER — and the files never travelled. `forward` names what he asks: the message's files, to a person."""
-    r = box.apply_action("forward", {"contact": "Quinn", "n": 1, "text": "Please book this invoice."})
+    r = box.apply_action("forward", {"contact": "Quinn", "messageId": "100001", "text": "Please book this invoice."})
     assert r["ok"] and r["result"]["attachments"] == 1, r
     order = box.load_db()["pending_send"][0]
     assert order["to"] == "quinn@example.com" and order["subject"] == "Fwd: Your receipt"
@@ -149,8 +149,8 @@ def test_the_mail_he_names_is_the_one_that_opens(box):
     reference fell on the floor and the card showed the list instead of the receipt."""
     from widgets import refs
     res = refs.resolve("mensajeria", "open", "Acme Cloud", {})
-    assert res.ok and res.payload == {"name": "Acme Cloud"}, res
-    assert refs.resolve("mensajeria", "unread", "Acme", {}).payload == {"from": "Acme"}
+    assert res.ok and res.payload == {"chatId": "Acme Cloud"}, res      # an `open` ref: his words where the id goes
+    assert refs.resolve("mensajeria", "unread", "Acme", {}).payload == {"messageId": "Acme"}
     r = box.apply_action("open", res.payload)
     assert r.get("ok") is not False, r
 
@@ -166,7 +166,7 @@ def test_open_it_after_talking_about_one_mail_is_declared_that_mail():
 
 
 # ── demo pass 37 (2026-09-29), E3: the refusal reaches the turn ──────────────────────────────────────────────────
-# `forward {n: 1}` pointed at a message with no files; the owner refused it `no_attachment` out of sight and the
+# `forward` pointed at a message with no files; the owner refused it `no_attachment` out of sight and the
 # turn went on as if the invoice had gone to Quinn. The pre-check that runs BEFORE the order is queued says it.
 
 def test_a_forward_of_a_message_without_files_is_refused_before_it_is_queued(box):
@@ -175,7 +175,7 @@ def test_a_forward_of_a_message_without_files_is_refused_before_it_is_queued(box
                            "senderId": "ago@x.invalid", "from": "Quinn", "subject": "Re: invoice", "body": "ok"})
     from widgets import store
     store.save("mensajeria", db)
-    r = box.answer_action("forward", {"n": 1, "contact": "Quinn", "text": "please book it"})
+    r = box.answer_action("forward", {"messageId": "999", "contact": "Quinn", "text": "please book it"})
     assert r and r["ok"] is False and "adjuntos" in r["error"], r
     assert "NUNCA reenvíes el mensaje de otro remitente" in r["error"], "the refusal invites a stand-in sender"
 
@@ -206,7 +206,7 @@ def test_a_description_finds_the_message_it_describes(box):
 def test_note_is_the_text_and_item_is_the_from():
     from widgets import contract, refs
     assert contract.fold_aliases("mensajeria", "forward", {"contact": "Quinn", "note": "book it"})["text"] == "book it"
-    assert refs.id_field_for_action("mensajeria", "forward") == "from"
+    assert refs.id_field_for_action("mensajeria", "forward") == "messageId"     # V2-965: a row act takes its id
 
 
 def test_a_description_finds_a_mail_that_only_lives_in_its_thread(box):

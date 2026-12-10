@@ -76,7 +76,7 @@ def test_the_same_unread_mail_is_announced_once_across_restarts(iso, urgent_tria
 def test_a_message_he_dismissed_does_not_come_back_after_a_restart(iso, urgent_triage):
     _deliver(_mk_owner(), "219719")
     assert data.view_data()["count"] == 1
-    data.apply_action("dismiss", {"n": 1})
+    data.apply_action("dismiss", {"messageId": "219719"})
     assert data.view_data()["count"] == 0, "precondition: the dismissal took"
 
     _deliver(_mk_owner(), "219719")         # still unread in Gmail, so it is delivered again

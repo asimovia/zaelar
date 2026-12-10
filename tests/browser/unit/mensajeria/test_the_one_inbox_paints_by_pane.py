@@ -123,7 +123,7 @@ def test_a_message_acts_by_its_menu(browser):
     items = pg.locator(".mxpop .mxmi").all_inner_texts()
     assert "Responder" in items and "Copiar" in items and any("Eliminar en WhatsApp" in i for i in items), items
     pg.locator(".mxpop .mxmi", has_text="Eliminar en WhatsApp").click()
-    assert _calls(pg, "unsend") == [{"messageId": "w2"}]
+    assert _calls(pg, "unsend") == [{"messageId": "whatsapp|34600111222@s.whatsapp.net|w2"}]   # the stable id (V2-965)
     pg.close()
 
 

@@ -47,8 +47,8 @@ def _call(wid: str, action: str) -> tuple[dict, list[str]]:
     """A call carrying every fact its act declares, and the words each must leave in its question."""
     spec, p, want = SPECS[(wid, action)], {}, []
     field = refs.id_field_for_action(wid, action)
-    if field:
-        p[field] = "w_item"
+    if field and field != str(((spec.get("slots") or {}).get("recipient") or {}).get("key") or ""):
+        p[field] = "w_item"           # a send whose ref IS its recipient (`reply` by messageId) names it by its person
         want.append("w_lbl_w_item")
     for role, slot in (spec.get("slots") or {}).items():
         key = str((slot or {}).get("key") or "")
@@ -134,12 +134,12 @@ def test_his_yes_trashes_the_mail_its_question_named_whatever_arrives_meanwhile(
     from widgets.mensajeria.actions import fetch
     stores.save("mensajeria", {"items": [_mail(1), _mail(2)]})
     first = md._renumber(md.load_db()["items"])[0]
-    got = acts_widget._ask("mensajeria", "trash", {"n": first["n"]})
+    got = acts_widget._ask("mensajeria", "trash", {"messageId": first["messageId"]})   # by its id (V2-965)
     assert got.status == "ok" and first["subject"] in str(got.data.get("asked")), got.data
     from nucleo.circuit import asker
     (row,) = [a for a in worker_api.open_asks() if (asker.artefact(a["task_id"]).get("retained") or {}).get("action") == "trash"]
     kept = dict((asker.artefact(row["task_id"]).get("retained") or {}).get("payload") or {})
-    assert kept.get("messageId") == first["messageId"] and "n" not in kept, kept
+    assert [i.rsplit("|", 1)[-1] for i in kept.get("messageIds") or []] == [first["messageId"]] and "n" not in kept, kept
     db = md.load_db()
     db["items"] = [_mail(9)] + db["items"]                          # a new mail arrives: the list renumbers
     stores.save("mensajeria", db)
@@ -159,7 +159,7 @@ def test_the_new_selectors_name_their_real_item(lang, stores):
     q = confirm_gate.own_question("youtube", "delete_list", {"name": "w_gym"})
     assert "w_Gym" in q, q
     stores.save("mensajeria", {"items": [_mail(1)]})
-    q = confirm_gate.own_question("mensajeria", "trash", {"n": 1})
+    q = confirm_gate.own_question("mensajeria", "trash", {"messageId": "w_mid_1"})
     assert "w_subject 1" in q, q
 
 

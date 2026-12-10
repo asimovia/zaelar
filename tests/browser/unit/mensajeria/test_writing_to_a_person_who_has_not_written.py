@@ -215,7 +215,7 @@ def test_the_manifest_declares_it_and_does_NOT_ask_again(box):
     assert a["confirm"] is False, "he already gave the order; a second ask is the one that stalled the errand"
     assert set(a["payload"]) >= {"contact", "text", "channel", "objective"}
     from nucleo.workers import exit_risk     # the OTHER act keeps its gate, at its exit by its type (CRIT-T2e)
-    assert exit_risk.asks_by_itself("mensajeria", "reply", {"n": 1, "text": "w_x"}), \
+    assert exit_risk.asks_by_itself("mensajeria", "reply", {"messageId": "uid-1", "text": "w_x"}), \
         "and the OTHER door keeps its gate — this is not a blanket opening of the mouth"
 
 
@@ -228,7 +228,7 @@ def test_answering_a_conversation_still_works_exactly_as_before(box):
                     "senderId": "ana@x.com", "from": "Ana", "subject": "Reunión", "msgid": "<m1>",
                     "dir": "in", "body": "¿Confirmamos?", "ts": 1}]
     store.save(box.WIDGET_ID, db)
-    box.apply_action("reply", {"n": 1, "text": "Sí, confirmado"})     # returns the view, as it always has
+    box.apply_action("reply", {"messageId": "uid-1", "text": "Sí, confirmado"})     # returns the view, as it always has
     queued = box.load_db()["pending_reply"]
     assert len(queued) == 1 and queued[0]["to"] == "ana@x.com"
     assert queued[0]["text"] == "Sí, confirmado" and queued[0]["msgid"] == "<m1>"

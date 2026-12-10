@@ -188,11 +188,9 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         return _parked
     from nucleo.workers import taint as _taint      # a stranger's text this act renders marks THIS session (§4a)
     with _taint.during(rec, source=str((payload or {}).get("tool") or action)):
-        if _released:                              # a send his order released: followed to its receipt like a yes
-            from nucleo.request import send_receipt
-            res = await send_receipt.run_followed(rec, action, payload or {}, lambda: _exec_allow(action, payload or {}, rec))
-        else:
-            res = await _exec_allow(action, payload or {}, rec)
+        from nucleo.request import send_receipt    # a send his order released, or any act with its own outbox row:
+        res = await send_receipt.run_followed(     # followed to its receipt like a yes (V2-965: an errand ends with it)
+            rec, action, payload or {}, lambda: _exec_allow(action, payload or {}, rec), released=bool(_released))
     return missing_datum.after(rec, action, payload or {}, res)
 
 

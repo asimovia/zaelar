@@ -102,7 +102,11 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
 
     V2-950 P5b added THREE, one batch: the acts whose question never named WHAT they removed now declare their
     selector, so it is named or «which?» is asked — `mensajeria:trash` (`n`), `musica:delete_playlist` (`playlist`),
-    `youtube:delete_list` (`name`)."""
+    `youtube:delete_list` (`name`).
+
+    V2-965 P1 took FOUR out: every messaging row act names its row by the collection's id, so `mensajeria:open`
+    (`chatId`), `forward`, `unread` and `trash` (`messageId`) follow the convention again — a place on the screen is
+    only an alias the card's `ref_index` turns into that id."""
     from widgets import runtime
 
     def sufijo_solo(wid: str, action: str):
@@ -131,7 +135,6 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
         ("documento", "goto"),
         ("imagenes", "select"),
         ("map", "select"),
-        ("mensajeria", "forward"), ("mensajeria", "open"), ("mensajeria", "trash"), ("mensajeria", "unread"),
         ("musica", "delete_playlist"),
         ("youtube", "delete_list"), ("youtube", "move"), ("youtube", "play_item"), ("youtube", "remove"),
     ], cambian

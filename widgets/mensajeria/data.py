@@ -27,6 +27,7 @@ from widgets.messages import outbound as _outbound
 from . import forward_files as _forward_files
 from widgets.messages import sent as _sent
 from . import groups as _groups
+from .screen_index import ref_index  # noqa: F401 — V2-965: the card's hook, the rows on screen keyed by id
 from widgets.messages import names as _names   # V2-819: one resolver names every conversation the card shows
 # The READ side lives in views.py (names, thread/activity views, peek, the open reference,
 # the effective notify policy). One direction only: views.py lazy-imports this module where it needs the store.
@@ -262,22 +263,22 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
     pending = db.get("pending_read", [])
 
     if action in ("read", "dismiss"):
-        n = payload.get("n")
-        n = int(n) if isinstance(n, str) and n.strip().isdigit() else n   # a worker's bridge passes fields as text
-        mid = payload.get("messageId")
-        if not any((n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid) for it in items):
-            from .actions.open import no_row      # never on a row that is not there, never another one in its place
+        # V2-965: by the message's STABLE id (`messageId`, several in `messageIds`), never a position. `read` reaches
+        # a message of a kept conversation too (it marks it read in his app); `dismiss` hides a row of this list.
+        from widgets.messages import rowid
+        hits = []
+        for mid in rowid.ids_of(payload):
+            hit, no = rowid.find(db, mid)
+            if hit is None or (action == "dismiss" and not hit.get("in_list")):
+                return {**(no or rowid.refusal("no_message")), "messageId": mid, **view_data()}
+            hits.append(hit)
+        if not hits:
             from widgets.contract import ASKS_WHICH
-            return {"ok": False, **ASKS_WHICH, "error": no_row(n) if n is not None else "no encuentro ese mensaje: ¿cuál quiere?",
-                    **view_data()}
-        keep = []
-        for it in items:
-            hit = (n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid)
-            if hit and action == "read":
-                pending.append(_key(it))
-            elif not hit:
-                keep.append(it)
-        db["items"] = keep
+            return {"ok": False, **ASKS_WHICH, "error": "which message: its id", **view_data()}
+        gone = {rowid.key(h) for h in hits}
+        if action == "read":
+            pending += [_key(h) for h in hits]
+        db["items"] = [it for it in items if rowid.key(it) not in gone]
     elif action == "clear":
         for it in items:
             pending.append(_key(it))

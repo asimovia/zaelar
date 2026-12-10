@@ -53,7 +53,9 @@ def _contacts(c, *names):
 
 def test_a_reply_to_a_number_names_the_conversation_it_reaches(world):
     m, _c = world
-    assert m.recipients_of("reply", {"n": 1, "text": "Hola Raquel, estoy de camino."}) == ["CLAUDIA RIVERO"]
+    # V2-965: the row is named by its id (a place on his screen became that id first, through the card's `ref_index`)
+    assert m.recipients_of("reply", {"messageId": f"whatsapp|{CLAUDIA}|m1", "text": "Hola Raquel, estoy de camino."}) \
+        == ["CLAUDIA RIVERO"]
 
 
 def test_the_conversation_open_on_screen_needs_no_name(world, monkeypatch):
@@ -113,4 +115,5 @@ def test_a_store_written_before_the_door_loses_its_feeds(world):
     db = m.load_db()
     assert "whatsapp|status@broadcast" not in db["threads"]
     assert all(it["chatId"] != "status@broadcast" for it in db["items"])
-    assert m.recipients_of("reply", {"n": 1, "text": "x"}) == ["CLAUDIA RIVERO"], "chat 1 is a person again"
+    assert m.recipients_of("reply", {"messageId": "m1", "text": "x"}) == ["CLAUDIA RIVERO"], "the feed is gone, the person stays"
+    assert m.recipients_of("reply", {"messageId": "s1", "text": "x"}) == [], "a feed's message names nobody to reach"

@@ -32,9 +32,9 @@ def answer_action(action: str, payload: dict | None = None) -> dict | None:
     if action in ("archive", "trash"):
         return _archive_or_trash(action, payload)
     if action in ("readchat", "hide"):
-        return _by_number(action, payload)
+        return _chat_by_id(action, payload)
     if action in ("read", "dismiss"):
-        return _message_by_number(payload)
+        return _message_by_id(action, payload)
     if action in ("discard_draft", "cancel_send"):
         return _held_row(action, payload)
     return None
@@ -63,31 +63,29 @@ def _named(payload: dict, ans: dict | None) -> dict | None:
     return {**ans, "result": {**(ans.get("result") or {}), "ref": str(payload.get("ref") or "") or _d._outbound.new_ref()}}
 
 
-def _message_by_number(payload: dict) -> dict | None:
-    """`read`/`dismiss` of a message by number or id: refused before the owner runs it when the list has no such
-    message (None = it is there, the act answers for itself)."""
-    n, mid = payload.get("n"), payload.get("messageId")
-    n = int(n) if isinstance(n, str) and n.strip().isdigit() else n
-    items = _d._renumber(_d.load_db().get("items", []))
-    if any((n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid) for it in items):
-        return None
-    return {"ok": False, **ASKS_WHICH, "error": _no_message(n)}
-
-
-def _by_number(action: str, payload: dict) -> dict:
-    """A write in his real app by number (`readchat`, `hide`): WHICH chat it will reach, by the act's own reader, or the
-    refusal of a row the list he sees does not have — said before the owner runs it, never a past."""
-    from .actions.groups import hide_target
-    from .actions.open import no_row, row_at
+def _message_by_id(action: str, payload: dict) -> dict | None:
+    """`read`/`dismiss` by the message's stable id (V2-965): refused before the owner runs it when an id names no message
+    (`dismiss`: none of this list) — the act's own reader, `rowid.find` (None = every id is there)."""
+    from widgets.messages import rowid
     db = _d.load_db()
-    n = payload.get("n")
-    if action == "readchat":
-        m = row_at(db, n) if n is not None else None
-        hit = (m["platform"], m["chatId"], m.get("name") or "") if m else None
-    else:
-        hit = hide_target(db, n)
+    ids = rowid.ids_of(payload)
+    if not ids:
+        return {"ok": False, **ASKS_WHICH, "error": "which message: its id"}
+    for mid in ids:
+        hit, no = rowid.find(db, mid)
+        if hit is None or (action == "dismiss" and not hit.get("in_list")):
+            return {**ASKS_WHICH, **(no or rowid.refusal("no_message")), "messageId": mid}
+    return None
+
+
+def _chat_by_id(action: str, payload: dict) -> dict:
+    """A write in his real app on a chat (`readchat`, `hide`): WHICH chat it will reach, by the act's own reader
+    (`hide_target`: `platform` + `chatId`, or the one open), or the refusal of an id that names none — said before the
+    owner runs it, never a past."""
+    from .actions.groups import hide_target
+    hit = hide_target(_d.load_db(), payload)
     if not hit:
-        return {"ok": False, **ASKS_WHICH, "error": no_row(n)}
+        return {"ok": False, **ASKS_WHICH, "error": "which chat: its platform and chatId"}
     return {"ok": True, "result": {"will": action, "chat": hit[2], "platform": hit[0]}}
 
 
@@ -118,11 +116,10 @@ def _show_view(payload: dict) -> dict | None:
     platform, kind, why = view_of(payload, db)
     if why:
         return {"ok": False, "error": why}
-    from .actions.open import view_rows
+    from .actions.open import listed, view_rows
     chats = view_rows(db, platform, kind)
     result = {"platform": platform or "all", "count": len(chats),
-              "chats": [{"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"),
-                         "count": c.get("count")} for c in chats[:12]]}
+              "chats": [listed(c) for c in chats[:12]]}
     # V2-624 — PREVIEW of the criterion the owner is about to persist: `window_h` answers with that window's rows NOW.
     if platform and "window_h" in payload:
         try:
@@ -171,11 +168,11 @@ def _fetch_now(payload: dict) -> dict | None:
 
 
 def _open(payload: dict) -> dict | None:
-    n, name = _d._open_ref(payload)
-    if n is None and not name:
+    name = _d._open_ref(payload)
+    if not name:
         return None
     from .actions.open import _NOT_FOUND, resolve_ref, several   # the action's own resolver: never refuse what it opens
-    hit = resolve_ref(_d.load_db(), n, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
+    hit = resolve_ref(_d.load_db(), name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
     if hit is None:
         return {"ok": False, "error": _NOT_FOUND}
     if hit.get("several"):
@@ -203,23 +200,12 @@ def _load_more(payload: dict) -> dict | None:
 
 
 def _archive_or_trash(action: str, payload: dict) -> dict | None:
-    n = payload.get("n")
-    mid = payload.get("messageId")
-    items = _d._visible_items(_d.load_db())
-    hit = next((it for it in items
-                if (n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid)), None)
-    if hit is None:
-        return {"ok": False, **ASKS_WHICH,
-                "error": _no_message(n)}
-    if hit.get("platform") != "email":
-        return {"ok": False,
-                "error": ("archivar/borrar en la app real solo está soportado para EMAIL hoy — para "
-                          "WhatsApp/Telegram usa read (marcar leído) o dismiss (descartar del widget)")}
+    """The mails an archive/trash names, by the act's own reader (`fetch.disposal_targets`), or its refusal: queued for
+    the owner, not done yet."""
+    from .actions.fetch import disposal_targets
     from widgets.chat_names import sender_of
-    return {"result": {"will": action, "from": sender_of(hit), "subject": hit.get("subject", "")}}   # queued for the owner: not done yet
-
-
-def _no_message(n) -> str:
-    """The refusal of a write by number on a message the list does not have (`actions/open.no_row`)."""
-    from widgets.mensajeria.actions.open import no_row
-    return no_row(n) if n is not None else "no encuentro ese mensaje: ¿cuál quiere?"
+    hits, refused = disposal_targets(_d.load_db(), payload)
+    if refused:
+        return refused if refused.get("error") == "email_only" else {**ASKS_WHICH, **refused}
+    return {"result": {"will": action, "count": len(hits),
+                       "mails": [{"from": sender_of(h), "subject": h.get("subject", "")} for h in hits]}}

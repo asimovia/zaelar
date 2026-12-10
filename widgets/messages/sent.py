@@ -107,17 +107,25 @@ def outbox_open(db: dict, ref: str, target: dict, text: str, *, not_before: floa
 OTHER = "other"
 
 
-def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = False, reached: dict | None = None) -> bool:
+def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = False, reached: dict | None = None,
+                  part: str = "") -> bool:
     """The outcome of the send `ref`. Only a QUEUED row moves: a late echo never turns a failure into a success,
     nor a failure reported twice into two — save the connector's own retry of a send that failed on the link
     (`retried`, V2-854 F4): that echo IS the message leaving, so its failed row becomes sent. `reached` ({id, name})
     is the person the receipt's chat belongs to when that is NOT the person of the order: the row is then `other`,
-    her id kept beside his. True when a row changed."""
+    her id kept beside his. An order of N parts (`outbox_parts`) is crossed off one `part` (`platform|chatId`) per
+    receipt and is sent only when all N are; one failure fails the whole row, saying how many had left. True when a row
+    changed."""
     movable, moved = ("queued", "failed") if (retried and ok) else ("queued",), False
     for r in db.get("outbox") or []:      # the order's row, and every order that was not queued because it was this one
+        if ok and isinstance(r, dict) and r.get("ref") == str(ref or "") and r.get("parts") and r.get("state") == "queued":
+            return outbox_part_done(db, ref, [part])       # ONE part of an order of N left: crossed off, not the row
         if isinstance(r, dict) and str(ref or "") in (r.get("ref"), r.get("same_as")) and r.get("state") in movable:
             r["state"] = (OTHER if reached else "sent") if ok else "failed"
-            r["reason"] = "" if ok else str(reason or "")[:300]
+            r["reason"] = str(reason or "")[:300]      # on a success, how it left (a reply outside its thread)
+            if r.get("parts") and not ok:      # the receipt says how many of the N had left before it failed
+                r["done"] = int(r["parts"]) - len(r.get("waiting") or [])
+                r["reason"] = f"{r['done']}/{int(r['parts'])} · {r['reason'] or 'failed'}"
             if ok and reached:
                 r.update(reached=str(reached.get("id") or ""), reachedName=str(reached.get("name") or ""))
             r["settled"] = moved = time.time()
@@ -143,6 +151,32 @@ def outbox_wait(db: dict, ref: str, keys: list[str]) -> None:
     for r in db.get("outbox") or []:
         if isinstance(r, dict) and r.get("ref") == str(ref):
             r["waiting"] = [str(k) for k in keys]
+
+
+def outbox_parts(db: dict, ref: str, keys: list[str], names: list[str] | None = None) -> None:
+    """ONE order made of N parts (V2-965: a batch of replies, the archive of N mails): its ONE row waits on each part's
+    `platform|chatId` key — a key once per part, the same chat may hold several — and is `sent` only when all N are."""
+    for r in db.get("outbox") or []:
+        if isinstance(r, dict) and r.get("ref") == str(ref):
+            r.update(waiting=[str(k) for k in keys], parts=len(keys), done=0,
+                     **({"names": [str(n) for n in names]} if names else {}))
+
+
+def outbox_part_done(db: dict, ref, keys) -> bool:
+    """The platform says these parts of the order `ref` are done: each key crosses off ONE part it names (the first
+    part left when it names none); the row settles sent with the last. True when the row changed."""
+    for r in db.get("outbox") or []:
+        if isinstance(r, dict) and r.get("ref") == str(ref or "") and r.get("state") == "queued" and r.get("parts"):
+            left = list(r.get("waiting") or [])
+            for k in keys or [""]:
+                if left:
+                    left.remove(k if k in left else left[0])
+            changed = left != list(r.get("waiting") or [])
+            r["waiting"], r["done"] = left, int(r["parts"]) - len(left)
+            if not left:
+                r["state"], r["reason"], r["settled"] = "sent", "", time.time()
+            return changed
+    return False
 
 
 def outbox_gone(db: dict, ref, platform: str, chat_ids) -> bool:

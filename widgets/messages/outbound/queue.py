@@ -163,7 +163,10 @@ def same_send_s() -> float:
 
 
 def _send_key(t: dict) -> str:
-    return f"{t.get('platform') or ''}|{str(t.get('to') or t.get('chatId') or '').strip().lower()}"
+    """Where a message goes: the chat — and, for a reply to ONE message, that message (V2-965: «yes» to two of her
+    messages is two replies, never one repeated)."""
+    key = f"{t.get('platform') or ''}|{str(t.get('to') or t.get('chatId') or '').strip().lower()}"
+    return f"{key}|{t['messageId']}" if t.get("messageId") not in (None, "") and not t.get("new") else key
 
 
 def _file_key(paths) -> list[str]:
@@ -190,6 +193,8 @@ def _same(db: dict, typed: bool, ref: str, target: dict, text, attachments) -> d
     outcome. Else it is remembered, and None. What he `typed` in the card's own box is his to repeat: always queued."""
     from widgets.messages import sent as _sent
     dup = None if typed else just_sent(db, target, text, attachments)
+    if dup and str(dup.get("ref") or "") == str(ref or ""):
+        dup = None                      # another part of the SAME order (a batch of replies): its own message
     if dup:
         _sent.outbox_same(db, ref, str(dup.get("ref") or ""), target, text)
         return {"ref": dup.get("ref"), "already_sent": True}
