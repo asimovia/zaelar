@@ -92,6 +92,33 @@ def _search_door(q: str, n: int = 5, latest: bool = False) -> tuple[list, dict]:
     return hits, rec
 
 
+def _row_ids(node):
+    """The video ids of every row the card holds (its band, its list, what plays, its history kept in the store)."""
+    if isinstance(node, dict):
+        if isinstance(node.get("videoId"), str) and node["videoId"]:
+            yield node["videoId"]
+        for v in node.values():
+            yield from _row_ids(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _row_ids(v)
+
+
+def not_from_the_door(vids, p, db) -> dict | None:
+    """An id this act names that came by no door (INI-090 S5, class 1): refused, and the act is told to ask by name —
+    the media door then applies his condition. The engine's own swaps (`pick: ours`) went through the door already."""
+    if str(p.get("pick") or "") == "ours":
+        return None
+    from search import media as _media
+    held = set(_row_ids(db))
+    foreign = [v for v in vids if v and not _media.from_the_door(v, held)]
+    if not foreign:
+        return None
+    return {"ok": False, "error": "not_from_the_door", "videoIds": foreign,
+            "detail": "That video id did not come from a search of this card or from him: ask for it by name "
+                      "(`query`), so the video search finds it with his condition."}
+
+
 def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bool = False, where: dict = None) -> dict:
     """Best-effort: resolve a phrase ("Messi goal") to the first YouTube video. Stdlib, 6s, fail-open.
     With `latest` (the call's `order: latest`), sort by upload date.

@@ -251,6 +251,8 @@ def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, v
     if cond and not out["candidates"]:
         out["nothing_matched"] = True
         out["outside"] = [public(c) for c in _newest_first(cands)[:_OUTSIDE]]
+    _hand(out.get("outside") or [], refused_in=_hooks.turn_key() or "-")
+    _hand(out["candidates"])
     whole = named_whole(q, out["candidates"])
     _hooks.note("search", "🎵 media search", role="system", text=q[:160],
                 extra={"route": "media", "kind": kind, "source": out["source"], "n": len(out["candidates"]),
@@ -430,6 +432,41 @@ def fits(row: dict, cond: dict, now: float | None = None) -> bool:
         if (lo_s and d < lo_s) or (hi_s and d > hi_s):
             return False
     return True
+
+
+#: The video ids a media door handed back lately, newest last, each with the turn that REFUSED it: "" for a row the
+#: door handed back as meeting the request; a turn's key for a row it named outside the condition — playable only in a
+#: later turn (his answer to «there is none from today, there is this»), never in the turn that refused it.
+_HANDED: dict[str, str] = {}
+_HANDED_MAX = 600
+
+
+def _hand(rows: list[dict], refused_in: str = "") -> None:
+    for r in rows or []:
+        vid = str((r or {}).get("video_id") or "")
+        if vid:
+            _HANDED.pop(vid, None)
+            _HANDED[vid] = refused_in
+    while len(_HANDED) > _HANDED_MAX:
+        _HANDED.pop(next(iter(_HANDED)))
+
+
+def from_the_door(video_id: str, held=()) -> bool:
+    """May an act play this video id? Inside a turn, only when HE handed it over (the id is in his words this turn), a
+    media door handed it back (one it named outside the condition: not in the turn that refused it), or the card holds
+    its row (`held`: the video ids of the card's own rows). An id the agent found by another road (a web search, a page
+    it read) is not a second way to play: it asks the door by name. Outside a turn — his hand on the card — every id
+    is his. Identity, never words: the id itself is compared."""
+    vid = str(video_id or "").strip()
+    said = _hooks.turn_sentence()
+    if not vid or not said:
+        return True
+    if vid in said or vid in set(held or ()):
+        return True
+    if vid not in _HANDED:
+        return False
+    refused_in = _HANDED[vid]
+    return not refused_in or refused_in != _hooks.turn_key()
 
 
 def as_where(cond: dict, now: float | None = None) -> dict:

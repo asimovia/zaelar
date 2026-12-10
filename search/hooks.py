@@ -39,6 +39,8 @@ proxy: Callable[[], str | None] | None = None
 model: Callable[[str, str], str | None] | None = None
 #: The words of the turn running now (`nucleo.request.model.heard` in the engine), or "".
 sentence: Callable[[], str] | None = None
+#: The identity of the turn running now (its trace), so a refusal of this turn is told from a later answer.
+turn: Callable[[], str] | None = None
 
 
 def egress_proxy() -> str | None:
@@ -96,6 +98,15 @@ def ask_model(system: str, user: str) -> str | None:
     except Exception as e:  # noqa: BLE001
         logger.debug(f"search.hooks: the model hook raised ({e!r})")
         return None
+
+
+def turn_key() -> str:
+    """The turn running now as an identity (its trace; his words when it has none), or "" with no turn."""
+    try:
+        return str((turn() if turn is not None else "") or "") or turn_sentence()
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"search.hooks: the turn hook raised ({e!r})")
+        return turn_sentence()
 
 
 def turn_sentence() -> str:

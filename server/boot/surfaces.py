@@ -121,6 +121,7 @@ def prewarm_and_seams(app, active_brain) -> None:
             _search_hooks.model = lambda system, user: _mllm.chat_sync("media_condition", system, user, max_tokens=160,
                                                                         temperature=0.0, timeout=4)
             _search_hooks.sentence = _request.heard
+            _search_hooks.turn = lambda: str((_request.current() or {}).get("trace") or "")
             # V2-846: scrape's seams — the fast model that maps a site's listing keys once, and the one per-source
             # record (CRIT-E17) where a wall a read hit is noted next to the browser's and the workers'.
             from scrape import hooks as _scrape_hooks
