@@ -140,21 +140,29 @@ widgets feel polished and consistent with the rest. These are HARD rules — fol
   - **The phone — copy the platform's own app for your genre, never a pattern of your own** (2026-11-17, the video
     widget, modelled on the YouTube app after the operator called its phone view «malísimo»). Below ~520px of
     container (`@container`, never a viewport breakpoint):
-    - **Sections are a chip row that scrolls sideways**, one tap each, the current one in the selection shape. Never a
-      ⋯ dropdown laid over the content (it lands on the keyboard's own Paste/Select callout). Mark the row
-      `data-hpan`: the phone deck pages on a sideways swipe and only leaves alone what declares it scrolls sideways.
+    - **Sections are a bar of ICONS that fits without scrolling** (V2-952 final design, 2026-12-10: the operator
+      rejected text chips that scroll sideways). At most five destinations, each a 44px icon button from the shared
+      media vocabulary (`widgets/ICONS.md` §«Media vocabulary», constants in `frontend/app/lib/icons.js`) with
+      `aria-label` and tooltip; the current one in the selection shape. Labels show beside the icon only from ~600px.
+      A player is a PAGE opened from an item or the now-playing bar, never a section. Never a ⋯ dropdown laid over
+      the content (it lands on the keyboard's own Paste/Select callout). Any part that scrolls sideways (a chart, a
+      map, a strip) declares `data-hpan`: the phone deck pages on a sideways swipe and only leaves alone what declares it.
     - **One search door.** The bar's 🔍 turns the bar itself into the field (← · field · ✕); an empty field lists his
       recent searches; the results page keeps the query in that field. Never a second search box in the body.
     - **Loading is skeleton rows** in the shape of what is coming. Never «0 results · searching…» over an empty page.
     - **Lists are ONE column**: full-width media (16:9 for video) with its badge (a duration) in a corner, then the
-      title clamped to two lines, then «source · age». Per-item actions go behind a ⋮ that opens a SHEET inside the
-      card (sticky to its foot, z-index ≤ 5, a scrim inside the card) — never buttons overlaid on the picture. If the
+      title clamped to two lines, then «source · age». An item carries at most ONE visible action icon at its end
+      («Save to…» on a found item, delete on an item of a list he owns) — never a ⋮, never buttons overlaid on the
+      picture. «Save to…» is the one sheet left (inside the card, sticky to its foot, z-index ≤ 5, scrim inside). A
+      list he can reorder (a queue, his own playlist) shows a drag grip at the row's start: one gesture moves an item
+      up, down or to the top, and the drop is ONE `move` action. Tapping the picture plays it now. If the
       voice addresses items by number, the ordinal is a small muted index beside the title, not a badge on the image.
       At ≥ ~600px the same item becomes a row (media left, text right).
     - **A now-playing bar is slim**: one row ≤ 64px at the card's foot (thumb · title/source · play/pause · next),
       a thin progress line on its top edge, hidden while a field has focus (the keyboard would float it mid-screen).
     - **A media page is the platform's watch page**: the media full width, a seek bar under it, then title and
-      source, a scrollable row of action chips, then what comes next. Never a lone row of icons under the picture.
+      source, ONE row that fits: its actions as icons from the media vocabulary, tinted when on, then what comes next with its autoplay switch. The player block (media, seek, controls) is its own
+      surface, flush to the top. Never text chips that scroll sideways.
     - **The header names the WIDGET.** The shells use `data.title` as the card's header only when the manifest
       declares `"live_title": true` — for a card whose content IS its identity (a document, a page). A player's
       current item is not.

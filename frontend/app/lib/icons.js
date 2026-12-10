@@ -105,3 +105,10 @@ export const SIDEBAR_ICON = `<svg ${S}><rect x="3" y="4" width="18" height="16" 
 // V2-928 — the agent's face (presence) on/off: a face, and the same face crossed out.
 export const FACE_ICON = `<svg ${S}><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>`;
 export const FACE_OFF_ICON = `<svg ${S}><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path class="face-slash" d="m4 4 16 16"/></svg>`;
+// V2-952 — the media vocabulary (video and music widgets share these; table in widgets/ICONS.md).
+export const CAPTIONS_ICON = `<svg ${S}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 10.5a2 2 0 1 0 0 3"/><path d="M17 10.5a2 2 0 1 0 0 3"/></svg>`;
+export const FULLSCREEN_ICON = `<svg ${S}><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
+export const EYE_ICON = `<svg ${S}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+export const BAN_ICON = `<svg ${S}><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>`;
+export const AUTOPLAY_ICON = `<svg ${S}><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="m10 9 5 3-5 3z"/></svg>`;
+export const QUEUE_ADD_ICON = `<svg ${S}><path d="M3 6h13"/><path d="M3 12h9"/><path d="M3 18h7"/><path d="M18 13v8"/><path d="M14 17h8"/></svg>`;
