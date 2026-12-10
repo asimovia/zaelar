@@ -25,7 +25,7 @@ def _voice_open(p: Pipe, t0: int = 0, lang_tok=("w1", "w2")):
 
 def _voice_close(p: Pipe, t: int, toks=("w1", "w2", "w3")):
     p.signal(span(1, 2, True, words(*toks, t0=0), stream="d1"), S.VadEdge("d1", "fall", t - 300),
-             beats(t - 300, t, stream="d1"), S.EotHint("d1", "flux", "end", .9, t))
+             beats(t - 300, t, stream="d1"), S.EotHint("d1", "flux", "end", .9, t, True))
 
 
 def test_x1_a_correction_typed_while_he_speaks_is_one_batch_in_the_order_he_began(store, clock, telemetry):
@@ -91,7 +91,8 @@ def test_x8_a_voice_that_ends_incomplete_releases_the_text_and_asks_for_the_end(
     _voice_open(p, 0)
     p.signal(beats(240, 400, stream="d1"), S.TypedSubmit("d2", "c1", "w9", 400), S.VadEdge("d1", "fall", 400))
     p.signal(S.Tick(400 + 2000))                                     # his voice fell and the stream stopped beating
-    b = p.at(2400).batch()
+    assert p.at(2400).batch() is None                                # an end nobody knows waits as half a sentence…
+    b = p.at(2400 + p.cfg.nonterminal_start_ms).batch()              # …and he did not go on
     assert kinds(b) == [UTT, TEXT] and str(b.envelopes[0].body.coverage) == "incomplete"
 
 
@@ -129,7 +130,7 @@ def test_minor_3_a_text_stays_behind_another_voice_that_began_before_it(store, c
     p.signal(S.VadEdge("d3", "rise", 100), span(1, 1, False, words("w7", t0=100), stream="d3"))
     p.signal(S.TypedSubmit("d2", "c1", "w9", 300))
     p.signal(span(1, 2, True, words("w1", "w2", t0=0), stream="d1"), S.VadEdge("d1", "fall", 900),
-             beats(900, 1200, stream="d1"), S.EotHint("d1", "flux", "end", .9, 1200))
+             beats(900, 1200, stream="d1"), S.EotHint("d1", "flux", "end", .9, 1200, True))
     b = p.at(1600).batch()
     assert kinds(b) == [UTT]                                       # the text is not released yet
     assert [r["held_behind"] for r in p.inbox.rows() if r["kind"] == TEXT][0] is not None

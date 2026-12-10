@@ -19,7 +19,7 @@ from conversation.ear import signals as S
 from conversation.ports import Done, ToolCall
 from conversation.replay import Replay, load
 from conversation.testing.scripted_model import reply
-from tests.conversation.unit.convkit import Harness
+from tests.conversation.unit.convkit import Harness, before_the_mark
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "sessions"
 
@@ -43,7 +43,7 @@ def _go_on(h: Harness, toks, *, ep="d1", close=True, once: list | None = None):
             if close:
                 end = ws[-1][2]
                 h.hear(S.VadEdge(ep, "fall", end + 10), h.beats(end, end + 300, ep),
-                       S.EotHint(ep, "flux", "end", .9, end + 300))
+                       S.EotHint(ep, "flux", "end", .9, end + 300, True))
     return step
 
 
@@ -165,7 +165,7 @@ def test_s2_nothing_is_said_while_a_resumed_voice_is_open(think_ms):
     goes out while a voice that resumed after the batch's last entry is open on that device — within the hold's bound
     from that entry's close (past it the batch runs as it is, by design; these recordings carry the old pipeline's VAD,
     whose falls come late or never, so their voices stay open long)."""
-    rep = Replay(load((FIX / "s2.jsonl").read_text().splitlines()), think_ms=think_ms).run()
+    rep = Replay(before_the_mark(load((FIX / "s2.jsonl").read_text().splitlines())), think_ms=think_ms).run()
     W = []
     opened, ended, closes, starts = {}, {}, [], []
     for k, lab, p in rep.tel.events:
@@ -204,7 +204,7 @@ def test_a_stop_while_the_run_is_held_cancels_it_and_nothing_is_said(store):
     assert [(lab, p["reason"]) for lab, p in h.closes()] == [("silent", "stopped")]
     t = h.clock.mono
     h.hear(S.WordSpan("d1", 77, 2, True, h.words(["w3", "w4"], t), (t, t + 400)),
-           S.VadEdge("d1", "fall", t + 410), h.beats(t + 400, t + 800), S.EotHint("d1", "flux", "end", .9, t + 800))
+           S.VadEdge("d1", "fall", t + 410), h.beats(t + 400, t + 800), S.EotHint("d1", "flux", "end", .9, t + 800, True))
     h.pump()
     prompts = [c.prompt.input for c in h.model.calls[1:]]
     assert all("«w1 w2»" not in p for p in prompts)            # the stopped sentence never runs again

@@ -31,7 +31,7 @@ from conversation.replay import KEEP_TIME_MS, Replay
 from conversation.testing.generate import SPEC, check
 from conversation.testing.scripted_model import reply
 from tests.conversation.benchmarks.audio.score import score
-from tests.conversation.unit.convkit import Harness
+from tests.conversation.unit.convkit import Harness, before_the_mark
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "audio3a"
 LABELS = json.loads((FIX / "labels.json").read_text(encoding="utf-8"))["scenarios"]
@@ -41,7 +41,8 @@ TV_GOES_ON_MS = 40_000
 
 
 def _signals(sid: str) -> list[dict]:
-    sig = [json.loads(line) for line in (FIX / f"{sid}.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    sig = before_the_mark([json.loads(line) for line in (FIX / f"{sid}.jsonl").read_text(encoding="utf-8").splitlines()
+                           if line])
     if sid != "en-tv-and-cough":
         return sig
     # the TV does not stop when the recording does: the provider keeps beating and its turn keeps growing with the
@@ -152,7 +153,7 @@ def test_the_providers_end_before_the_fall_costs_nothing(store):
     discards it at once (no voice), and the run is not held for the cap."""
     h = Harness(store)
     end = _first_part(h)
-    h.hear(S.EotHint("d1", "flux", "end", .9, end + 200))
+    h.hear(S.EotHint("d1", "flux", "end", .9, end + 200, True))
     h.hear(S.VadEdge("d1", "fall", end + 230), h.beats(end + 240, end + 600))
     discarded = [p for k, lab, p in h.tel.events if k == "conv_ear" and lab == "discarded"]
     assert [p["reason"] for p in discarded] == ["no_voice"] and discarded[0]["t_ms"] == end + 230
@@ -168,12 +169,12 @@ def test_another_voice_in_the_pause_travels_with_his_sentence_and_nothing_is_sai
     line said before, no word in two interventions."""
     h = Harness(store)
     end = _first_part(h)
-    h.hear(S.EotHint("d1", "flux", "end", .9, end + 200))               # no fall: the voice is still up
+    h.hear(S.EotHint("d1", "flux", "end", .9, end + 200, True))               # no fall: the voice is still up
     assert not h.model.calls, "a run started while a voice was open on his device"
     t = end + 300
     ws = h.words(["w3", "w4", "w5"], t)
     h.hear(S.WordSpan("d1", 2, 1, True, ws, (ws[0][1], ws[-1][2])), S.VadEdge("d1", "fall", ws[-1][2] + 10),
-           h.beats(ws[-1][2], ws[-1][2] + 300), S.EotHint("d1", "flux", "end", .9, ws[-1][2] + 300))
+           h.beats(ws[-1][2], ws[-1][2] + 300), S.EotHint("d1", "flux", "end", .9, ws[-1][2] + 300, True))
     h.settle()
     assert len(h.model.calls) == 1 and len(h.mouth.orders) == 1
     said = h.model.calls[0].prompt.input
@@ -206,7 +207,7 @@ def test_he_goes_on_while_the_watermark_catches_up_and_no_half_answer_is_said(st
     h.hear(S.WordSpan("d1", 1, 1, True, ws, (ws[0][1], end)),
            h.beats(end, end + (290 if variant == "caught_up" else 100)))
     fall = end + 550 if variant == "late_fall" else end + 10                  # the VAD's fall, stamped after its tail
-    h.hear(S.VadEdge("d1", "fall", fall), S.EotHint("d1", "flux", "end", .9, end + 300))
+    h.hear(S.VadEdge("d1", "fall", fall), S.EotHint("d1", "flux", "end", .9, end + 300, True))
     h.hear(S.VadEdge("d1", "rise", end + 328))                               # he goes on, 28 ms after the end
     h.hear(S.Watermark("d1", end + 568))
     assert "half" not in [o.text for o in h.mouth.orders]
@@ -252,7 +253,7 @@ def test_a_voice_open_before_the_run_starts_holds_it(store):
     assert not h.model.calls
     ws = h.words(["w3"], end + 60)
     h.hear(S.WordSpan("d1", 50, 1, True, ws, (ws[0][1], ws[-1][2])), S.VadEdge("d1", "fall", ws[-1][2] + 10),
-           h.beats(ws[-1][2], ws[-1][2] + 300), S.EotHint("d1", "flux", "end", .9, ws[-1][2] + 300))
+           h.beats(ws[-1][2], ws[-1][2] + 300), S.EotHint("d1", "flux", "end", .9, ws[-1][2] + 300, True))
     h.pump()
     assert len(h.model.calls) == 1 and "«w3»" in h.model.calls[0].prompt.input
 

@@ -44,7 +44,7 @@ class EotHint:
     prob: float | None
     t_ms: int
     #: on an end: did the provider close its transcript with a sentence end (the language pack declares which marks
-    #: do)? None: the provider does not punctuate — read as a sentence end
+    #: do)? None: nobody knows — he may go on, as after no mark (`envelopes.may_go_on`)
     terminal: bool | None = None
 
 

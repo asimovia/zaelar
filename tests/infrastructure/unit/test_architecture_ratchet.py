@@ -2803,3 +2803,4 @@ _raise("widgets", 179)   # V2-952 T2/T4 (4.810, 4.811), measured: saved video li
 _raise("nucleo/queue", 1)
 _raise("nucleo/request", 3)
 _raise("search", 3)
+_raise("conversation", 3)   # INI-090 E-F1, measured: one predicate `envelopes.may_go_on` (an end nobody knows waits like no mark), read by the inbox and the grace oracle

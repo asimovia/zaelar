@@ -480,7 +480,7 @@ def _due(voice: list[dict], rest: bool = False) -> int | None:
 
 def _graces(case, inbox_rows) -> list[str]:
     """§1.6 ter and quater, judged from the design's numbers (the review of A6c): no voice reply — and no silent close
-    the model read as incomplete — before the grace its batch got; at most one line per run; no run before `nonterminal_start` after a close with no mark; no line of a run after a stop accepted in its
+    the model read as incomplete — before the grace its batch got; at most one line per run; no run before `nonterminal_start` after a close he may go on from; no line of a run after a stop accepted in its
     flow; a reply waiting for its grace and superseded by a new entry of his is never said; no line owed and no
     resumed line while a reply waits for its grace."""
     envs = {r["id"]: r["env"] for r in inbox_rows}
@@ -498,8 +498,7 @@ def _graces(case, inbox_rows) -> list[str]:
         r, t = p["refs"], p["t_ms"]
         if k == "conv_run" and lab == "started":
             batch[r["run"]], trace[r["run"]] = [envs[e] for e in p["batch_envs"] if e in envs], p["trace"]
-            early = [e for e in batch[r["run"]] if e["kind"] == "user.utterance" and e["body"].get("terminal") is False
-                     and t - e["sealed_ms"] < SPEC["nonterminal_start_ms"]]
+            early = [e for e in batch[r["run"]] if E.may_go_on(e) and t - e["sealed_ms"] < SPEC["nonterminal_start_ms"]]
             if early:
                 out.append(f"grace: {r['run']} started {t - early[0]['sealed_ms']} ms after a close with no mark")
         elif k == "conv_run" and lab == "command" and p.get("command") in ("reply", "no_reply"):

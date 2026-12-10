@@ -134,7 +134,7 @@ def test_a_text_typed_while_a_voice_is_open_waits_behind_it_and_both_go_in_one_r
     h.at(2000).pump()
     assert not h.model.calls                                            # the text waits behind the open voice
     h.hear(S.WordSpan("d1", 1, 2, True, ws, (100, ws[-1][2])), S.VadEdge("d1", "fall", 2010), h.beats(2010, 2400),
-           S.EotHint("d1", "flux", "end", .9, 2400))
+           S.EotHint("d1", "flux", "end", .9, 2400, True))
     h.pump()
     assert len(h.model.calls) == 1
     said = h.model.calls[0].prompt.input
