@@ -45,7 +45,7 @@ class UtteranceBody:
     coverage: Coverage = Coverage.FULL      # INCOMPLETE: it ended without its final words — the run asks for the end
     amends: str | None = None
     reason: str | None = None               # why it is incomplete (a stalled stream, no final at the cap)
-    terminal: bool | None = None            # the provider closed it with a sentence end (None: unknown, read as yes)
+    terminal: bool | None = None            # the provider closed it with a sentence end (None: unknown, `may_go_on`)
 
 
 @dataclass(frozen=True)
@@ -91,6 +91,11 @@ KINDS: dict[EnvelopeKind, tuple[type, Authority, frozenset[Channel], tuple[str, 
                                 ("button:", "chat:", "ear:", "guard:")),
     EnvelopeKind.EVENT: (EventBody, Authority.SOURCE, frozenset({Channel.EVENT}), ("event:",)),
 }
+
+
+def may_go_on(env: dict) -> bool:
+    """A stored voice entry he may go on after: only its provider's sentence mark says he finished (no mark = unknown)."""
+    return env["kind"] == str(EnvelopeKind.USER_UTTERANCE) and env["body"].get("terminal") is not True
 
 
 def producer_allowed(env: "Envelope") -> bool:

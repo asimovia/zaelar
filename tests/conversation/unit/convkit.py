@@ -13,6 +13,11 @@ from conversation.testing.scripted_model import ScriptedModel
 ACCT = "acct-test"
 
 
+#: how `utter` closes a turn unless the test says otherwise: with the provider's sentence mark (a finished sentence).
+#: A test about a piece he may go on from passes `terminal=False` (no mark) or `terminal=None` (an end nobody knows).
+SENTENCE_END = True
+
+
 class Harness:
     def __init__(self, store, *, script: dict | None = None, config: Config | None = None, prefix: str = "RULES",
                  tasks=None, grace: bool = True, prefs=None, shadow: bool = False) -> None:
@@ -71,7 +76,7 @@ class Harness:
         return [S.Watermark(ep, t) for t in range(t0, t1 + 1, 240)]
 
     def utter(self, parts: list[tuple[list[str], int]], *, ep: str = "d1", mid: str = "eager_resumed",
-              end_pause: int = 300, terminal: bool | None = None, at: int | None = None) -> int:
+              end_pause: int = 300, terminal: bool | None = SENTENCE_END, at: int | None = None) -> int:
         """Say `parts` (tokens, pause after) as ONE provider turn; returns the time of the end of turn. Between parts
         the provider sends an eager hint and, when the person goes on, a resumed one (or `mid='end'`: an end of turn, then a
         new provider turn — the cut Flux made at a 900 ms pause in the adapter probe)."""
@@ -109,3 +114,11 @@ class Harness:
 
     def closes(self) -> list[tuple[str, dict]]:
         return [(lab, p) for k, lab, p in self.tel.events if k == "conv_close"]
+
+
+def before_the_mark(signals: list[dict]) -> list[dict]:
+    """A recording made before the provider reported its sentence end carries no `terminal` on its ends. They were
+    read as finished then and are read so here: what such a fixture tests is boundaries and holds, never an end
+    nobody knows (that one waits, `E.may_go_on`; its own tests say so)."""
+    return [dict(s, terminal=True) if s.get("sig") == "EotHint" and s.get("kind") == "end" and "terminal" not in s
+            else s for s in signals]

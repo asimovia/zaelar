@@ -38,7 +38,7 @@ def _close(h, toks, t0, ep="d1", turn=77):
     ws = h.words(toks, t0)
     end = ws[-1][2]
     h.hear(S.WordSpan(ep, turn, 9, True, ws, (t0, end)), S.VadEdge(ep, "fall", end + 10),
-           h.beats(end, end + 300, ep), S.EotHint(ep, "flux", "end", .9, end + 300))
+           h.beats(end, end + 300, ep), S.EotHint(ep, "flux", "end", .9, end + 300, True))
     return end + 300
 
 
@@ -81,7 +81,7 @@ def _ended_with_his_voice_up(store):
     ws = h.words(["w1", "w2"], t)
     end = ws[-1][2]
     h.hear(S.WordSpan("d1", 1, 1, True, ws, (t, end)), h.beats(end, end + 300),
-           S.EotHint("d1", "flux", "end", .9, end + 300))           # the provider ends the turn, his voice still up
+           S.EotHint("d1", "flux", "end", .9, end + 300, True))           # the provider ends the turn, his voice still up
     h.t0 = end + 300
     return h
 
@@ -239,13 +239,13 @@ def _rises_mid_run(store, *, with_word):
     return h, seen
 
 
-def test_a_rise_with_no_word_cuts_no_run_and_only_its_words_do(store):
+@pytest.mark.parametrize("with_word", [False, True])
+def test_a_rise_with_no_word_cuts_no_run_and_only_its_words_do(store, with_word):
     """INI-080 change 2: a voice with no word (a breath, the room, the tail of the piece before) holds our SAY but
-    stops no run; the first word is what cuts it."""
-    h, seen = _rises_mid_run(store, with_word=False)
-    assert seen["interrupt"] is None and not h.mouth.orders
-    h, seen = _rises_mid_run(store, with_word=True)
-    assert seen["interrupt"] == "resumed"
+    stops no run; the first word is what cuts it. One store each: a second harness on the first one's store would
+    recover its open voice as an entry of its own."""
+    h, seen = _rises_mid_run(store, with_word=with_word)
+    assert seen["interrupt"] == ("resumed" if with_word else None) and (with_word or not h.mouth.orders)
 
 
 def test_a_reply_waiting_its_grace_is_held_by_the_rise_and_cut_only_by_the_word(store):

@@ -2,7 +2,8 @@
 
 The provider says whether it closed its transcript with a sentence end (`terminal`, from the language pack's marks —
 the package only sees the boolean). After a close with NO mark he goes on most of the time: the batch is not eligible
-for `nonterminal_start_ms`; after a close with a mark (or unknown) the run starts at once. A READY reply goes out
+for `nonterminal_start_ms`; an end nobody knows (no final at the cap, a stalled stream: `terminal` None) waits alike
+(`E.may_go_on`); only after a close with a mark does the run start at once. A READY reply goes out
 `complete_grace_ms` after the close of the batch's last voice entry whatever the marks or the model read of his thought
 (INI-080 change 1); if his words come back within the grace on a device that contributed to the batch, the batch
 waits for them and both travel in one prompt; a text has no grace. A provider's eager hint decides nothing.
@@ -77,8 +78,110 @@ def test_with_nobody_going_on_the_answer_goes_at_its_grace_once(store, terminal)
     closed = h.utter([(["w1"], 0)], terminal=terminal)
     _run_clock(h, closed + 9000)
     said = _say_times(h)
-    when = max(h.conv.cfg.complete_grace_ms, h.conv.cfg.nonterminal_start_ms if terminal is False else 0)
+    when = max(h.conv.cfg.complete_grace_ms, h.conv.cfg.nonterminal_start_ms if terminal is not True else 0)
     assert len(said) == 1 and abs(said[0] - (closed + when)) <= 100
+
+
+@pytest.mark.parametrize("terminal", [False, None])
+def test_a_piece_he_may_go_on_from_is_not_eligible_before_its_wait(store, terminal):
+    """The one predicate (`E.may_go_on`): no mark and an end nobody knows wait alike; a mark runs at once. Disarm:
+    `terminal is False` in the inbox → the unknown end starts at once → red."""
+    h = Harness(store, grace=True)
+    closed = h.utter([(["w1"], 0)], terminal=terminal)
+    _run_clock(h, closed + h.conv.cfg.nonterminal_start_ms - 200)
+    assert not _started(h), "a run started before the wait of a piece he may go on from"
+
+
+def _cut_at_the_cap(h: Harness, toks: list[str], at: int) -> int:
+    """His voice, words and no final from the provider: the ear closes it INCOMPLETE, with an end nobody knows
+    (`terminal` None) — the shape of T15 («Mientras tanto, recuérdame…»)."""
+    t = at + 10
+    h.hear(S.VadEdge("d1", "rise", t), S.WordSpan("d1", 900 + t, 1, False, h.words(toks, t), (t, t + 300)),
+           S.Watermark("d1", t + 320), S.VadEdge("d1", "fall", t + 320))
+    _run_clock(h, t + 320 + h.conv.cfg.close_cap_ms + 200)
+    closes = [p["t_ms"] for k, lab, p in h.tel.events if k == "conv_ear" and lab == "incomplete"]
+    assert closes, "the ear did not close the piece incomplete"
+    return closes[-1]
+
+
+def test_a_piece_cut_at_the_cap_and_his_next_question_are_answered_once_together(store):
+    """T15/16: the piece whose end nobody knows waits; his next words come inside the wait, and ONE answer carries the
+    whole thought — nothing was said to the first half."""
+    h = Harness(store, grace=True)
+    closed = _cut_at_the_cap(h, ["w1", "w2"], 0)
+    assert not _started(h)
+    h.utter([(["w3", "w4"], 0)], terminal=True, at=closed + h.conv.cfg.nonterminal_start_ms // 2)
+    _run_clock(h, h.clock.mono + 6000)
+    assert len(h.mouth.orders) == 1 and len(h.model.calls) == 1
+    said = h.model.calls[-1].prompt.input
+    assert "«w1 w2»" in said and "«w3 w4»" in said
+
+
+def test_a_piece_cut_at_the_cap_and_his_question_after_the_wait_supersede_the_first_answer(store):
+    """He goes on past the wait, while the first half's run thinks: that run, with nothing claimed, is superseded; its
+    batch goes back and the next run reads both pieces — the first answer is never said."""
+    h = Harness(store, grace=True)
+    went: list = []
+
+    def he_goes_on():
+        if not went:
+            went.append(1)
+            h.utter([(["w3", "w4"], 0)], terminal=True, at=h.clock.mono + 10)
+
+    h.model.script["iv_000001"] = [[he_goes_on, reply("w9"), Done()]]
+    _cut_at_the_cap(h, ["w1", "w2"], 0)
+    _run_clock(h, h.clock.mono + h.conv.cfg.nonterminal_start_ms + 200)
+    _run_clock(h, h.clock.mono + 6000)
+    assert went and len(h.mouth.orders) == 1 and len(h.model.calls) == 2        # the first run's reply never went out
+    assert "«w3 w4»" not in h.model.calls[0].prompt.input
+    said = h.model.calls[-1].prompt.input
+    assert "«w1 w2»" in said and "«w3 w4»" in said
+
+
+def test_an_end_the_body_brought_with_no_mark_waits(store):
+    """The door, not the kit: an end fact with no `terminal` (or with no text) crosses `ear_in` as unknown and the
+    piece waits like half a sentence."""
+    from nucleo.conversation_host import ear_in
+    h = Harness(store, grace=True)
+    t = 10
+    ws = h.words(["w1"], t)
+    h.hear(S.VadEdge("d1", "rise", t), S.WordSpan("d1", 1, 1, True, ws, (t, ws[-1][2])), *h.beats(t, ws[-1][2] + 300),
+           S.VadEdge("d1", "fall", ws[-1][2] + 10))
+    h.hear(*ear_in.signals({"t": "eot", "stream": "d1", "kind": "end", "prob": .9, "t_ms": ws[-1][2] + 300}))
+    closed = ws[-1][2] + 300
+    _run_clock(h, closed + h.conv.cfg.nonterminal_start_ms - 200)
+    assert not _started(h)
+    _run_clock(h, closed + 4000)
+    assert len(_started(h)) == 1 and len(h.mouth.orders) == 1
+
+
+def test_a_stop_said_over_our_line_and_cut_with_no_end_cuts_the_line_at_his_words_and_is_read_after_the_wait(store):
+    """No word of his is read to stop (plan v3.2 §3): what stops our voice is his own words at the device's tap
+    (`ear_tap` barge, before the ear), whatever the inbox waits; the model reads «w_stop» once, after the wait."""
+    from conversation.mouth import SayEnded
+    from voice.engine.pipeline import ear_tap
+    from tests.conversation.unit.test_a_wordless_barge_in_gives_the_line_back import _speaking
+    tap, cuts = ear_tap.Tap("d1", lambda f: None), []
+    tap.on_barge, tap.min_barge_ms, tap.line = (lambda: cuts.append(1)), 500, "w1 w2 w3 w4"
+    tap.playback(True, now_ms=0)
+    tap.heard = ("w_stop",)
+    for t in range(1000, 1000 + ear_tap.WORDLESS_BARGE_MS + 300, 30):
+        tap.edges.frame(True, t)
+    assert cuts, "his own words did not cut our line at the tap"
+    h = Harness(store)
+    sid = _speaking(h)
+    h.conv.ack(SayEnded(sid, "cut", 3, 700, "d1", "agent_estimate"))     # the tap's cut, acked
+    closed = _cut_at_the_cap(h, ["w_stop"], 700)
+    assert len(_started(h)) == 1                                          # only our line's run so far
+    _run_clock(h, closed + h.conv.cfg.nonterminal_start_ms + 2000)
+    assert len(_started(h)) == 2 and "«w_stop»" in h.model.calls[-1].prompt.input
+
+
+def test_a_short_order_with_its_mark_is_run_at_once(store):
+    """«para.»: a piece closed with its mark never waits — the order is read at once."""
+    h = Harness(store, grace=True)
+    closed = h.utter([(["w1"], 0)], terminal=True)
+    assert _started(h) and _started(h)[0] - closed <= 50
 
 
 def test_with_a_zero_grace_the_answer_goes_at_once(store):

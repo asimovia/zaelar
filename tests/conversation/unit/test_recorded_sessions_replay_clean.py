@@ -21,6 +21,7 @@ import pytest
 from conversation.replay import Replay, load
 from conversation.testing.generate import check
 from conversation.types import EnvelopeKind
+from tests.conversation.unit.convkit import before_the_mark
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "sessions"
 LABELS = json.loads((FIX / "labels.json").read_text())
@@ -36,7 +37,7 @@ WHOLE_SPLIT_CEILING = {"s1": 1}
 
 
 def _replay(name: str) -> tuple[Replay, list[dict]]:
-    sig = load((FIX / f"{name}.jsonl").read_text().splitlines())
+    sig = before_the_mark(load((FIX / f"{name}.jsonl").read_text().splitlines()))
     return Replay(sig, think_ms=THINK_MS).run(), sig
 
 
@@ -101,8 +102,9 @@ def test_the_sentence_reaches_the_model_whole_in_one_prompt_both_ways(name, reco
 def test_a_closed_intervention_reaches_the_prompt_within_a_second(name):
     """Within a second of its close — unless a voice was already open on its device when it closed (the voice still
     up: its successor, v3.1 §1.6 bis E2). Then within the hold's bound when that voice brought no word, and — when it
-    did: he was still saying his thought — within the monologue's ceiling, with the piece that follows. These
-    recordings carry the old pipeline's VAD, whose falls come late or never."""
+    did: he was still saying his thought — within the monologue's ceiling, with the piece that follows. A close that
+    joins a piece cut with an end nobody knows (`incomplete`, within `nonterminal_start_ms` before it) waits with that
+    piece: within that wait and the hold's bound after it, a limit of its own. These recordings carry the old pipeline's VAD, whose falls come late or never."""
     rep, _sig = _replay(name)
     ev = rep.tel.events
     closed = [(p["t_ms"], p["refs"].get("endpoint")) for k, lab, p in ev if k == "conv_ear" and lab == "closed"]
@@ -114,13 +116,18 @@ def test_a_closed_intervention_reaches_the_prompt_within_a_second(name):
         return any(t <= p <= t + within for p in prompts)
 
     held = {(t, ep) for t, ep in closed if (t, ep) in set(opened)}       # a voice open there as it closed
+    cut = [(p["t_ms"], p["refs"].get("endpoint")) for k, lab, p in ev if k == "conv_ear" and lab == "incomplete"]
+    joins = {(t, ep) for t, ep in closed                                  # it joins a piece he may go on from
+             if any(e == ep and 0 <= t - c <= rep.config.nonterminal_start_ms for c, e in cut)}
     stopped = {p["t_ms"] for k, lab, p in ev if k == "conv_inbox" and lab == "accounted" and p.get("reason") == "stopped"}
-    late = [t for t, ep in closed if (t, ep) not in held and not reached(t, 1000)]
+    late = [t for t, ep in closed if (t, ep) not in held | joins and not reached(t, 1000)]
     chained = {t for t, ep in held if reached(t, rep.config.monologue_max_ms)}   # his voice went on with words
     unbounded = [t for t, ep in closed if not reached(t, bound) and t not in chained   # a stop pressed while it
                  and not any(t <= s <= t + bound for s in stopped)]                    # waited cancels it
     assert closed and not late, f"{len(late)} of {len(closed)} closes waited more than 1 s for the model"
     assert not unbounded, f"{len(unbounded)} closes waited past the hold's bound"
+    joined = rep.config.nonterminal_start_ms + rep.config.resume_hold_max_ms   # the cut piece's wait, then the hold
+    assert not [t for t, ep in joins if not reached(t, joined)], "a close joined to a cut piece waited past its bound"
 
 
 @pytest.mark.parametrize("name", SESSIONS)

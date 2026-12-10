@@ -222,8 +222,9 @@ def test_the_tail_of_a_voice_that_closed_is_not_evidence_that_nothing_is_his(sto
     _talks(h, 1000)
     assert h.conv.waiting is not None
     h.conv._discarded(S.VoiceDiscarded("d1", "iv_tail", h.clock.mono, "no_voice"))
-    _talks(h, 4000)
-    assert h.mouth.orders == [] and h.conv.waiting is not None
+    _talks(h, 4000)                         # past the close cap with no final: a piece whose end nobody knows, and he
+    assert h.mouth.orders == [] and h.conv.waiting is None and h.conv.inbox.pending()   # goes on: the reply went back
+    assert [r["env"]["body"]["text"] for r in h.conv.inbox.rows() if r["state"] == "queued"] == ["w1 w2", "w3 w4"]
 
 
 # ── a stop that stops nothing ────────────────────────────────────────────────────────────────────────────────────────

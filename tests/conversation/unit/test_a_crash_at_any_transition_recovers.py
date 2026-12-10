@@ -60,7 +60,7 @@ def _speak(p: Process, clock) -> None:
     ws = (("w1", t, t + 150, 1.0), ("w2", t + 160, t + 300, 1.0))
     for sig in (S.VadEdge("d1", "rise", t), S.WordSpan("d1", 1, 1, True, ws, (t, t + 300)),
                 S.VadEdge("d1", "fall", t + 310), S.Watermark("d1", t + 400), S.EotHint("d1", "flux", "end", .9,
-                                                                                             t + 450)):
+                                                                                             t + 450, True)):
         clock.mono = max(clock.mono, getattr(sig, "t_ms", None) or getattr(sig, "processed_through_ms", 0))
         p.conv.hear(sig)
     p.pump()

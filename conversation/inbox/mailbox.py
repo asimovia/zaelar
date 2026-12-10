@@ -244,12 +244,11 @@ class Inbox:
         return Batch(seq, envs, reason)
 
     def _waits_for_voice(self, tx, pick: list[dict], now: int) -> bool:
-        """Not yet: a voice entry closed with no sentence mark is not eligible before `nonterminal_start_ms` from its
-        close (he goes on, most of the time), and the publication hold applies before a run starts too
-        (`ordering.waits_for_voice`, the one predicate)."""
+        """Not yet: a voice entry he may go on after (`E.may_go_on`: no sentence mark, or an end nobody knows) is not
+        eligible before `nonterminal_start_ms` from its close, and the publication hold applies before a run starts
+        too (`ordering.waits_for_voice`, the one predicate)."""
         envs = [r["env"] for r in pick]
-        if any(e["kind"] == str(EnvelopeKind.USER_UTTERANCE) and e["body"].get("terminal") is False
-               and now - e["sealed_ms"] < self.cfg.nonterminal_start_ms for e in envs):
+        if any(E.may_go_on(e) and now - e["sealed_ms"] < self.cfg.nonterminal_start_ms for e in envs):
             return True
         first = self._chained(tx, pick)
         if first is not None:                   # his voice goes on with words: the next piece joins this one — until

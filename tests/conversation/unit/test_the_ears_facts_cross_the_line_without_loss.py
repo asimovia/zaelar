@@ -130,3 +130,16 @@ def test_a_hole_ends_what_the_ear_was_hearing_incomplete(store):
     assert inc and inc[-1]["reason"] == "link_gap" and inc[-1]["refs"].get("iv")
     h.at(t + 2000).pump()
     assert "· cut off" in h.model.calls[-1].prompt.input                   # its run asks for it again
+
+
+@pytest.mark.parametrize("fact", [{}, {"terminal": None}, {"terminal": "yes"}])
+def test_an_end_whose_mark_nobody_sent_crosses_as_unknown(fact):
+    """INI-090 E-F1: an end fact with no boolean `terminal` is an end nobody knows (None), never a sentence end."""
+    hint, = ear_in.signals({"t": "eot", "stream": "d1", "kind": "end", "prob": 0.7, "t_ms": 30, **fact})
+    assert hint.terminal is None
+
+
+def test_an_end_with_no_text_has_no_mark():
+    from voice.engine.pipeline import ear_tap
+    assert ear_tap.terminal_of({"transcript": "", "words": []}) is None
+    assert ear_tap.terminal_of({"transcript": "w1 w2."}) is True and ear_tap.terminal_of({"transcript": "w1"}) is False
