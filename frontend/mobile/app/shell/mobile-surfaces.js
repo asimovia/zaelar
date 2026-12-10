@@ -30,6 +30,7 @@ import { AccountSheet } from "./AccountSheet.js?v=1";
 import { DevicesSheet } from "./DevicesSheet.js?v=1";
 import { PresenceSheet } from "./PresenceSheet.js?v=1";
 import { PresenceLayer } from "../../../app/presence/PresenceLayer.js?v=1";
+import { UiLockOverlay } from "./ui-lock.js?v=1";
 
 // The face is seen only on the home: a card or a page in front of it covers it whole, so it stops drawing (V2-928 T11).
 const faceCovered = () => !document.querySelector(".zm-home.live") || !!document.querySelector(".zm-page.open");
@@ -78,6 +79,9 @@ export const MOBILE_SURFACES = [
   // its one button wakes, switches on and brings the voice here (it replaced the phone's own «your voice is on the
   // computer» notice, and the desktop's separate stopped-agent veil).
   { id: "veil",            comp: Veil,          target: "body", phase: "overlay", label: "Stopped / asleep / voice on another device — one veil", shared: true },
+  // INI-090 S6.5 — the screen lock's veil: transparent, above every surface, it swallows every touch while the dock's
+  // padlock (the one control above it) holds the screen locked (its z-index is over every shell surface).
+  { id: "uilock",          comp: UiLockOverlay, target: "body", phase: "overlay", label: "Screen lock veil: the screen lit, touches swallowed, media playing; the dock's padlock (1 s hold) is the key", shared: false },
   // V2-792 — what the agent did on the OTHER screen, one tap away (a report opened on the computer, a video there).
   { id: "elsewhere",       comp: ElsewhereChips, target: "body", phase: "overlay", label: "Opened on another screen — open here", shared: true },
 ];

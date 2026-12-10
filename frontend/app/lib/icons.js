@@ -17,6 +17,8 @@ export const COMPASS_ICON = `<svg ${S}><circle cx="12" cy="12" r="10"/><path d="
 export const DOCS_ICON = `<svg ${S}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>`;
 export const KEY_ICON = `<svg ${S}><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21.2 2.8-8.5 8.5"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>`;
 export const LOCK_ICON = `<svg ${S}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+// the same padlock, open — the phone dock's screen lock while the screen is NOT locked (INI-090 S6.5).
+export const UNLOCK_ICON = `<svg ${S}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
 export const PIN_ICON = `<svg ${S}><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`;
 export const CHEVRON_LEFT_ICON = `<svg ${S}><path d="m15 18-6-6 6-6"/></svg>`;
 export const CHEVRON_RIGHT_ICON = `<svg ${S}><path d="m9 18 6-6-6-6"/></svg>`;

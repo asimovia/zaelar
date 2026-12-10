@@ -167,7 +167,7 @@ def test_an_account_is_never_asked_its_email_in_feedback(phone):
 
 
 def test_the_dock_is_three_a_side_over_the_full_width(phone):
-    """V2-956 T7 (operator, 2026-12-03): ☰ · chat · wake word | MIC | speaker · «only my voice» · widgets — seven visible
+    """V2-956 T7 (operator, 2026-12-03; INI-090 S6.5): ☰ · chat · wake word | MIC | speaker · 🔒 screen lock · widgets — seven visible
     targets with the mic, the six side buttons sharing the full width (a third of a side each, ≥ 48pt) and 48pt tall.
     Before: four a side around the orb (2026-11-18), ≈35pt wide at 393."""
     _only(phone, "chat")
