@@ -197,12 +197,15 @@ def prompt_digest() -> str:
                 bits.append(f"heart rate: looking for {name} (chosen on the recording phone, no reading arriving)")
             else:
                 bits.append("no heart-rate strap chosen")
-            a = v["ghost"]["active"]
-            if a:
-                el = (time.time() * 1000 - a["entered_ms"]) / 1000
-                pr = f", PR {a['pr_time_sec']} s" if a.get("pr_time_sec") else ""
-                bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
-            elif v["ghost"]["approach"]:
+            gh = v["ghost"]
+            if gh["inside"]:                             # THE order, numbered as the bar shows it: 1 is the main one
+                now_ms = time.time() * 1000
+                segs = "; ".join(f"{s['n']} «{s['name']}» ({int((now_ms - s['entered_ms']) / 1000)} s in"
+                                 + (f", PR {s['pr_time_sec']} s" if s.get("pr_time_sec") else "")
+                                 + (", the one the ghost races" if s["id"] == gh["selected"] else "") + ")"
+                                 for s in gh["inside"])
+                bits.append(f"inside {len(gh['inside'])} segment(s), numbered as on his bar (1 is the main one): {segs}")
+            elif gh["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
             return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + _controls_line(v) + " "
                     + _pages_line(db, True))

@@ -23,6 +23,11 @@ export function competitors(g, now) {
   });
 }
 
+// The reference he races: the PR, else the fastest earlier attempt.
+export function reference(rivals) {
+  return rivals.find((r) => r.is_pr) || rivals.slice().sort((x, y) => x.time_sec - y.time_sec)[0] || null;
+}
+
 export function myY(rivals) {                 // first (nobody ahead) at the top, last at the bottom
   if (!rivals.length) return 50;
   const ahead = rivals.filter((r) => r.deltaSec > 0).length;

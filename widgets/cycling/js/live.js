@@ -14,6 +14,7 @@ import { tileMap, project } from "./map.js";
 import * as G from "./ghost.js";
 import { tabs } from "./kit.js";
 import { S, stopSensors, forgetRide, recorderOf, eventText, savedNotice } from "./ride.js";
+import { segBar, patchBar, outsideLine } from "./segbar.js";
 
 export const PAGES = [
   ["data", "name_data", "Riding", [["p", "M12 2a10 10 0 0 0-10 10c0 2.4.85 4.6 2.27 6.32"], ["p", "M21.73 18.32A10 10 0 0 0 12 2"], ["p", "M12 12l4-3"], ["c", 12, 12, 1.5, true]]],
@@ -88,8 +89,9 @@ function mount(box, a) {
   // its height (`.cy-live` is 100% of it), so there is nothing to scroll.
   h.body = box.parentNode; h.frame = h.body && h.body.parentNode;   // the body's column (`.cy-main`)
   h.state = txt("div", "cy-state"); h.state.setAttribute("role", "status"); h.acts = controls(h);
-  if (h.frame) { h.frame.insertBefore(h.state, h.body); h.frame.appendChild(h.acts); }
-  else { box.insertBefore(h.state, box.firstChild); box.appendChild(h.acts); }
+  h.segbar = segBar(h, () => h.a.nav && h.a.nav.go("recording", { part: "ghost", replace: true }));
+  if (h.frame) { h.frame.insertBefore(h.state, h.body); h.frame.insertBefore(h.segbar, h.body); h.frame.appendChild(h.acts); }
+  else { box.insertBefore(h.segbar, box.firstChild); box.insertBefore(h.state, box.firstChild); box.appendChild(h.acts); }
   h.tick = setInterval(() => { if (box.isConnected) tick(h); }, 1000);
   patch(h);
 }
@@ -100,7 +102,7 @@ function unmount(box) {
   const h = box._h;
   if (h) {
     clearInterval(h.tick); clearTimeout(h.hold); try { if (h.mapBox._cyRO) h.mapBox._cyRO.disconnect(); } catch (_) { /* none */ }
-    h.state.remove(); h.acts.remove();
+    h.state.remove(); h.segbar.remove(); h.acts.remove();
   }
   box._h = null;
 }
@@ -133,8 +135,12 @@ function patch(h) {
 function tick(h) {
   const cur = h.a.d.current || {}, now = Date.now(), page = pageOf(h.a.part);
   overlay(h, cur, now);
-  const st = h.ovKey ? null : stateLine(h, cur, now);
-  h.state.textContent = st ? st.text : ""; h.state.className = "cy-state" + (st && st.warn ? " is-warn" : ""); show(h.state, !!st);
+  // ONE row for the state line and the segment bar (§12.2/§12.5): a warning wins it (the gap would not be «now»),
+  // else the bar while he is inside a segment, else the state line.
+  const st = h.ovKey ? null : stateLine(h, cur, now), g = cur.ghost || {};
+  const barOn = !h.ovKey && (g.inside || []).length > 0 && !(st && st.warn);
+  h.state.textContent = st ? st.text : ""; h.state.className = "cy-state" + (st && st.warn ? " is-warn" : ""); show(h.state, !!st && !barOn);
+  patchBar(h, g, now, barOn);
   const t = S.toast && S.toast.until > now ? S.toast.text : "";
   h.toast.textContent = t; show(h.toast, !!t);
   if (page === "data") patchData(h, cur);
@@ -243,8 +249,6 @@ function patchMap(h, cur) {
 // ── Ghost: the gap to the reference, huge; the segment as a bar with every earlier attempt on it ──────────────────
 function ghostPage(h) {
   const p = txt("div", "cy-lpage cy-lghost");
-  h.gAp = txt("div", "cy-approach"); p.appendChild(h.gAp);
-  h.gPick = txt("div", "cy-gpicks"); h.gPick.setAttribute("data-strip", "1"); p.appendChild(h.gPick);
   h.gHead = txt("div", "cy-ghead"); h.gName = txt("strong", "cy-gname"); h.gRef = txt("span", "cy-muted");
   h.gHead.appendChild(h.gName); h.gHead.appendChild(h.gRef); p.appendChild(h.gHead);
   h.gGap = txt("div", "cy-ggap"); p.appendChild(h.gGap);
@@ -252,23 +256,17 @@ function ghostPage(h) {
   h.gBar.appendChild(h.gFill); h.gBar.appendChild(h.gMe); h.gDots = new Map(); p.appendChild(h.gBar);
   h.gNote = txt("div", "cy-note"); p.appendChild(h.gNote);
   h.gRes = txt("div", "cy-card cy-gres"); h.gRes.setAttribute("role", "status"); p.appendChild(h.gRes);
-  h.gStrip = strip(p);
+  h.gStrip = strip(p); h.gStripBox = p.lastChild;
   return p;
 }
 
 function patchGhost(h, cur, now) {
-  const g = cur.ghost || {}, a = g.active, nSegs = h.a.d.segments_total || 0, inside = g.inside || [];
-  h.gAp.textContent = g.approach ? tt("approaching", null, "Approaching") + " · " + (g.approach.name || "") + " · " + (g.approach.dist_m || 0) + " m" : "";
-  show(h.gAp, !!g.approach && !a);
-  const pk = inside.map((s) => s.id + ":" + (s.id === g.selected)).join();
-  if (pk !== h.gPickKey) {                                      // the segments he is inside (they can overlap)
-    h.gPickKey = pk; h.gPick.textContent = "";
-    if (inside.length > 1) for (const s of inside) h.gPick.appendChild(btn("cy-pill" + (s.id === g.selected ? " is-on" : ""), s.name || "",
-      () => h.a.ctx.action("ghost_select", { segment: String(s.id) })));
-  }
-  const rivals = a ? G.competitors(g, now) : [], ref = rivals.find((r) => r.is_pr) || rivals.slice().sort((x, y) => x.time_sec - y.time_sec)[0];
-  show(h.gHead, !!a); show(h.gGap, !!a && !!ref); show(h.gBar, !!a);
-  h.gNote.textContent = !nSegs ? tt("ghost_empty", null, "No segments defined yet.") : tt("ghost_wait", null, "The ghost appears when you enter a segment.");
+  // The view of the segment the ghost races (the bar above says which, and switches it). Outside one: one line and
+  // the next segment near, no empty gauges (§12.2).
+  const g = cur.ghost || {}, a = g.active, nSegs = h.a.d.segments_total || 0;
+  const rivals = a ? G.competitors(g, now) : [], ref = G.reference(rivals);
+  show(h.gHead, !!a); show(h.gGap, !!a && !!ref); show(h.gBar, !!a); show(h.gStripBox, !!a);
+  h.gNote.textContent = outsideLine(g, nSegs);
   show(h.gNote, !a);
   if (a) {
     h.gName.textContent = a.name || "";

@@ -48,6 +48,13 @@ OFF_ROUTE_CONFIRM = 4
 EVENTS_MAX = 20
 
 
+def order(inside: list) -> list:
+    """THE order of the segments he is inside (V2-961 §12.2), one function read by the view, the bar, the act and the
+    digest: longest first, so number 1 — «the main one» — is the one that holds the others; ties by the earlier entry,
+    then the id (stable). What «main» means is decided here and only here."""
+    return sorted(inside or [], key=lambda s: (-(s.get("distance_m") or 0), s.get("entered_ms") or 0, str(s.get("id"))))
+
+
 def new_state() -> dict:
     return {"inside": [], "nearby": [], "approach": None, "abandoned": [], "selected": None}
 
@@ -121,19 +128,19 @@ def tick(cur: dict, segments: list, lat: float, lng: float, t_ms: float, pr_path
         ins["last"] = [lat, lng]
 
     ids_inside = {s["id"] for s in still}
-    for e in entered:
+    for e in entered:                                   # a new inner segment never steals a selection
         _event(cur, "enter", segment=e["id"], name=e["name"])
-        if not g.get("selected") or g["selected"] not in ids_inside:
-            g["selected"] = e["id"]
+    if entered and (not g.get("selected") or g["selected"] not in ids_inside):
+        g["selected"] = order(still)[0]["id"]
     for ex in exited:
         delta = ex["elapsed"] - ex["pr_time_sec"] if ex.get("pr_time_sec") else None
         _event(cur, "finish", segment=ex["id"], name=ex["name"], time_sec=ex["elapsed"], delta_sec=delta)
-        if g.get("selected") == ex["id"]:
-            g["selected"] = still[0]["id"] if still else None
+        if g.get("selected") == ex["id"]:               # its result is shown (the finish event); the next one takes over
+            g["selected"] = order(still)[0]["id"] if still else None
     for ab in abandoned:
         _event(cur, "abandon", segment=ab["id"], name=ab["name"])
         if g.get("selected") == ab["id"]:
-            g["selected"] = still[0]["id"] if still else None
+            g["selected"] = order(still)[0]["id"] if still else None
 
     cands = sorted((x for x in with_dist if x["seg"]["id"] not in ids_inside and x["d_start"] <= APPROACH_M),
                    key=lambda x: x["seg"].get("distance_m") or 0)

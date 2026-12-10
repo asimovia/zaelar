@@ -214,8 +214,8 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "stale_after_s": R.FIX_STALE_S, "batch_max": R.BATCH_MAX, "still": R.still(cur),
         "lap": R.lap_live(cur, now_ms),
         "ghost": {
-            "inside": [{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}
-                       for s in g.get("inside") or []],
+            "inside": [{"n": i, **{k: s.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}}
+                       for i, s in enumerate(G.order(g.get("inside")), 1)],   # THE order, numbered: 1 is the main one
             "selected": sel, "approach": approach, "nearby": nearby,
             "active": ({k: act.get(k) for k in ("id", "name", "distance_m", "pr_time_sec", "entered_ms", "dist_accum")}
                        if act else None),
@@ -248,6 +248,7 @@ def view_data(q: str = "") -> dict:
             "readiness": db.get("readiness"),
             "paused": False,
             "held": False,
+            "ghost_selected": None,                     # the segment the ghost races, while riding inside one
             "lap": 0,
             **BK.summary(db),
         }
@@ -255,6 +256,9 @@ def view_data(q: str = "") -> dict:
         if db.get("status") == "running" and cur:
             out["current"] = _live(db, cur, now)
             out["paused"], out["held"] = out["current"]["paused"], out["current"]["held"]
+            gh = out["current"]["ghost"]           # which one the ghost races, as the bar numbers it (1 is the main one)
+            out["ghost_selected"] = next(({"id": s["id"], "n": s["n"], "name": s["name"]} for s in gh["inside"]
+                                          if s["id"] == gh["selected"]), None)
             out["lap"] = len(cur.get("laps") or [])
         return out
     except Exception as e:  # noqa: BLE001 — a broken store is an empty card that says so, never a dead turn
