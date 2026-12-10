@@ -107,22 +107,24 @@ async def _fire_goal(uid: str, row: dict, art: dict, now: float) -> dict:
 
 
 def rest(uid: str, row: dict, art: dict, now: float, *, ok: bool, result: str, why: str = "", first: bool = False,
-         runs: dict | None = None) -> dict:
+         runs: dict | None = None, pending: bool = False) -> dict:
     """After a fire: what it did written on the row (`runs`); one instant ends, a repetition waits for its next time.
-    `first` (a `goal` row's run at creation): written and told, its state untouched — the clock has not rung."""
+    `first` (a `goal` row's run at creation): written and told, its state untouched — the clock has not rung.
+    `pending` (a run whose worker started, or one skipped): no result yet — the last one stays, and its worker's end
+    writes the new one (`later_goal.ended`), which is also when a one-off `goal` row closes."""
     from nucleo import circuit
     runs = {**(art.get("runs") or {}), "fire_count": int((art.get("runs") or {}).get("fire_count") or 0) + 1,
-            "last_fired": int(now), "last_ok": ok, "last_result": result[:240], **({"last_why": why} if why else {}),
-            **(runs or {})}
+            "last_fired": int(now), **({} if pending else {"last_ok": ok, "last_result": result[:240]}),
+            **({"last_why": why} if why else {}), **(runs or {})}
     _ts().artifact_put(uid, _l.SLOT, {**art, "runs": runs})
     if not first and row.get("mode") == "recurring":
         _ts().task_claim(uid, "running", "waiting")
-    elif not first:
+    elif not first and not (pending and ok):
         circuit.settle(row=uid, state="done" if ok else "failed", outcome=result[:240])
     form = "worker" if art.get("does") == "goal" else art.get("form")
     _l._event("⏰ a scheduled task fired", f"{row.get('title') or ''} · {result[:120] or why}", uid, ok=ok,
               does=art.get("does"), rev=int(runs.get("rev") or 1), instant=int(now), fire=runs["fire_count"],
-              outcome="ok" if ok else (why or "failed"), form=form, fallback=None, energy=None, first=first,
+              outcome=("started" if pending else "ok") if ok else (why or "failed"), form=form, fallback=None, energy=None, first=first,
               worker=runs.get("worker") if form == "worker" else None, skipped=runs.get("skipped", 0))
     return {"ok": ok, "task": uid, "fire": runs["fire_count"], **({"error": why} if why else {})}
 
@@ -198,7 +200,8 @@ def on_ended(ev: dict) -> None:
     """`task.ended`: a scheduled row that ended (cancelled on the board, failed) takes its clock with it."""
     uid = str((ev or {}).get("task_id") or "")
     if not uid.startswith(_l.PREFIX):
-        return
+        from nucleo.circuit import later_goal       # a run's worker that ended: its outcome on its row
+        return later_goal.ended(uid)
     job = _job_of(_ts().task_get(uid) or {})
     from nucleo.pulse import scheduler
     if job and scheduler.is_pending(job):

@@ -459,9 +459,17 @@ def workers(monkeypatch):
     return got
 
 
-def _worker_row(tid: int, state: str) -> None:
+def _worker_row(tid: int, state: str, parent_id: str = "", **more) -> None:
     ledger.store().task_put({"id": ledger.task_uid(tid), "title": "w_run", "goal": "w_run", "kind": "generic",
-                             "mode": "now", "state": state, "visible": False, "origin": "cron"})
+                             "mode": "now", "state": state, "visible": False, "origin": "cron", "parent_id": parent_id})
+    if more:
+        ledger.store().task_patch(ledger.task_uid(tid), **more)
+
+
+def _ends(tid: int, row: str, state: str, outcome: str, verdict: str = "") -> None:
+    """The run's worker ends: its row as the circuit leaves it, then `task.ended` (the bus seam) for it."""
+    _worker_row(tid, state, parent_id=row, outcome=outcome, **({"verdict": verdict} if verdict else {}))
+    later.on_ended({"task_id": ledger.task_uid(tid), "state": state})
 
 
 @pytest.mark.parametrize("goal", ["w_tell him the gold price", "w_dile el precio del bitcoin"])
@@ -516,7 +524,9 @@ def test_a_one_off_goal_runs_at_its_time_not_at_its_creation(heard, workers):
     got = later.schedule("goal", at, goal="w_mira si ha bajado el vuelo")
     assert workers == []
     asyncio.run(later.fire(got["task"]))
-    assert len(workers) == 1 and _row(got["task"])["state"] == "done"
+    assert len(workers) == 1 and _row(got["task"])["state"] == "running", "it closes when its work ends, not at spawn"
+    _ends(9001, got["task"], "done", "w_the flight is 40 cheaper")
+    assert _row(got["task"])["state"] == "done" and _row(got["task"])["outcome"] == "w_the flight is 40 cheaper"
 
 
 def test_the_worker_schedules_a_goal_row_when_each_time_needs_fresh_work(workers):
@@ -596,3 +606,41 @@ def test_a_broken_source_is_said_never_silence(heard):
                                                           "form": {"kind": "recipe", "recipe": [{"widget": "w_none"}]}})
     asyncio.run(later.fire(got["task"]))
     assert heard, "a fire never says nothing"
+
+
+# ── F2 review: the run's outcome is its worker's, written when it ends ─────────────────────────────────────────────
+@pytest.mark.parametrize("state,verdict,ok", [("done", "met", True), ("failed", "", False), ("done", "unmet", False)])
+def test_a_runs_outcome_is_its_workers_ending_and_the_next_brief_carries_it(heard, workers, state, verdict, ok):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert "last_ok" not in runs and "last_result" not in runs, "a started run has no result yet"
+    _ends(9001, got["task"], state, "w_gold is 2650 an ounce", verdict)
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert runs["last_ok"] is ok and runs["last_result"] == "w_gold is 2650 an ounce"
+    asyncio.run(later.fire(got["task"]))
+    assert "last: w_gold is 2650 an ounce" in workers[1][0], workers[1][0]
+
+
+def test_a_one_off_goal_whose_worker_fails_closes_failed(heard, workers):
+    at = time.strftime("%Y-%m-%d 09:00", time.localtime(time.time() + 2 * 86400))
+    got = later.schedule("goal", at, goal="w_check the flight")
+    asyncio.run(later.fire(got["task"]))
+    _ends(9001, got["task"], "failed", "w_the airline site did not answer")
+    assert _row(got["task"])["state"] == "failed"
+
+
+def test_a_skip_keeps_the_last_result(heard, workers):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+    _ends(9001, got["task"], "done", "w_gold is 2650 an ounce", "met")
+    asyncio.run(later.fire(got["task"]))
+    _worker_row(9002, "running", parent_id=got["task"])
+    asyncio.run(later.fire(got["task"], now=time.time() + 120))
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert runs["skipped"] == 1 and runs["last_result"] == "w_gold is 2650 an ounce" and runs["last_ok"] is True
+
+
+def test_an_ending_that_is_not_the_rows_current_run_writes_nothing(heard, workers):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+    _ends(9050, got["task"], "done", "w_an old run")
+    assert "last_result" not in ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+
