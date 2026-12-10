@@ -357,6 +357,32 @@ def test_a_reminder_never_makes_a_failed_errand_done_and_its_relaunch_makes_no_s
     assert len(mine) == 1, "the relaunch's same reminder is the same row"
 
 
+@pytest.mark.parametrize("reminded", [True, False])
+def test_a_reminder_is_a_delivery_so_an_errand_that_set_one_is_never_nothing_delivered(monkeypatch, reminded):
+    """Measured on a sandbox (EN): a reminder errand opened an empty results sheet, read «nothing delivered», was
+    relaunched and its worker set the reminder again in other words — two rows. The reminder it set is a delivery;
+    with none (the disarm) the empty sheet still relaunches, as before."""
+    from types import SimpleNamespace
+
+    from nucleo import circuit
+    from nucleo.acts import errand
+    from nucleo.circuit import breadth
+    from nucleo.cli import worker_api_schedule
+    rec = SimpleNamespace(uid=f"row-rem-{reminded}", task_id="w_s", status="done", handoff="", goal="w_g",
+                          kind="generic", trace_id="", result_summary="", done_when={}, depth=0, relay_gen=0,
+                          started=time.time() - 5)
+    if reminded:
+        assert asyncio.run(worker_api_schedule.run("schedule", {"when": "every 30m", "say": "Stretch"}, rec))["ok"]
+    monkeypatch.setattr(circuit, "verdict_of", lambda r: ("met", ""))
+    monkeypatch.setattr(circuit, "declined", lambda uid: {})
+    monkeypatch.setattr(breadth, "another_round", lambda r: "")
+    monkeypatch.setattr(breadth, "delivered_nothing", lambda r: breadth.NOTHING_DELIVERED)
+    launched = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    got = circuit._close(rec, 3)
+    assert (got != "started" and not launched) if reminded else (got == "started" and launched), got
+
+
 # ── observability: every step of a timed row leaves its event with the evidence to audit it ─────────────────────────
 def test_every_step_of_a_timed_row_emits_its_evidence(heard, monkeypatch):
     seen = []
