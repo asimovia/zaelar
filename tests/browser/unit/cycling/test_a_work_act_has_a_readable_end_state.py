@@ -1,9 +1,10 @@
 """V2-961 — a work act's end state is readable even when the run changes nothing.
 
 `recalc_segment` over rides that did not change leaves every time and the PR as they were; `reconstruct_gaps` on a
-ride with no gap adds nothing. The act still ran, and «done» must be readable: each run writes `work` (which act,
-on which row, and a count that moves on every run), and both acts declare it as their `done_when` — the act is
-`work.act` and `work.n` changed since the order was born. Read here the way the verifier reads it: the manifest's
+ride with no gap adds nothing. The work is still finished, and «done» must be readable: each FINISHED run writes
+`work` (which act, and a count that moves on every finished run), and both acts declare it as their `done_when` — the
+act is `work.act` and `work.n` changed since the order was born. A rebuild that rebuilt nothing (the road service
+answering nothing) is not finished: `work` unmoved, not met, and the answer a refusal naming the cause. Read here the way the verifier reads it: the manifest's
 own clauses, by dotted path over `view_data`.
 """
 from __future__ import annotations
@@ -47,3 +48,18 @@ def test_recalc_and_reconstruct_are_confirmed_when_they_change_nothing(cyc):
     assert r["ok"] and r["gaps_found"] == 0 and _met(cyc, "reconstruct_gaps", before), (r, cyc.view_data()["work"])
     assert not _met(cyc, "recalc_segment", before)       # the last work act was the other one
     assert "done_when_unreadable" not in _MAN["recalc_segment"] and "done_when_unreadable" not in _MAN["reconstruct_gaps"]
+
+
+def test_a_rebuild_that_rebuilt_nothing_is_not_done(cyc):
+    """Gaps found and the road service answering nothing (offline here): not finished — `work.n` unmoved, the
+    declaration not met, and the answer a refusal that names the cause with its figures."""
+    from widgets.cycling.engine import iso, ts_ms
+    track = straight_track(80, 6.0, hr=130)
+    for p in track[40:]:                                 # a 2-min hole in the recording
+        p["ts"] = iso(ts_ms(p["ts"]) + 120_000)
+    rid = _saved(cyc, track, "Holey")
+    before = cyc.view_data()
+    r = cyc.apply_action("reconstruct_gaps", {"ride": str(rid)})
+    assert not r["ok"] and r["error"] == "route_failed" and r["gaps_found"] == 1 and r["failures"] == 1, r
+    assert "road-routing" in r["why"]
+    assert cyc.view_data()["work"]["n"] == before["work"]["n"] and not _met(cyc, "reconstruct_gaps", before)

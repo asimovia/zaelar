@@ -240,7 +240,7 @@ def view_data(q: str = "") -> dict:
             "rides": [ride_summary(s) for s in rides[:RIDES_IN_VIEW]],
             "rides_total": len(rides),
             "saved_rev": RD.saved_rev(stamp, db),
-            "work": db.get("work") or {"act": None, "on": None, "n": 0},   # the last work act, done even if it changed nothing
+            "work": db.get("work") or {"act": None, "n": 0},   # the last work act, done even if it changed nothing
             "segments": SP.top(db),                     # the home's few; the list and a page are reads (segment_page.py)
             "segments_total": len(db.get("segments") or []),
             "week": TT.totals(db, "week"),
