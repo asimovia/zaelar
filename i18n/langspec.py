@@ -220,6 +220,8 @@ class LangSpec:
     later_why_unasked: str = ""   # …because the door would ask now and nothing was asked when it was scheduled
     later_why_changed: str = ""   # …because what would run now differs from what he approved
     later_why_interrupted: str = ""   # …because the process stopped while it ran
+    later_goal_not_run: str = ""      # a `goal` timed row's fire that did not run: what and why ({what}, {why})
+    later_why_not_started: str = ""   # …because its worker could not be started
     later_refused_past: str = ""     # a «Programar» time already passed: pick one still to come (he reads it under his text)
     later_refused_too_far: str = ""  # …further than the 30 days a task may be kept
     later_refused_bad_time: str = ""  # …a time that cannot be read

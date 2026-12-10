@@ -112,6 +112,9 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     waits.parked(uid, {**(_ts().task_get(uid) or {}).get("schedule", {}), "job": int(job["id"])})
     _l._event("⏰ a task is scheduled", f"{name} — {sch.get('display') or spec}", uid, job=job["id"], does=does,
               mode=mode, spec=spec, num=num, next_run=int(sch["next_run"]), lives_until=int(lives), parent=parent)
+    if does == "goal" and mode == "recurring":    # its first run is now (F2): the clock rings the later ones
+        from nucleo.circuit import later_goal
+        later_goal.run_goal(uid, _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}, now, first=True)
     return {"ok": True, "task": uid, "num": num, "mode": mode, "when": sch.get("display") or spec,
             "next": int(sch["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives))}
 

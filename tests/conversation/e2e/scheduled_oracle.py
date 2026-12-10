@@ -71,6 +71,8 @@ def judge_make(want: dict, new: list[dict], now: float) -> dict:
         out["lives_s"] = bool(rows) and all(abs(float(r.get("lives_until") or 0) - now - want["lives_s"]) < 900 for r in rows)
     if "does" in want:
         out["does"] = bool(rows) and all(r.get("does") == want["does"] for r in rows)
+    if want.get("ran"):          # a `goal` row's first run is at its creation: a worker started from the row
+        out["ran"] = bool(rows) and all(int(r.get("fire_count") or 0) >= 1 for r in rows)
     return out
 
 

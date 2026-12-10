@@ -15,7 +15,8 @@ async def run(action: str, payload: dict, rec) -> dict:
         # INI-090 S1 F1: a reminder is a timed ROW (`later.schedule`, does=say): its #n, its lifetime, its clock derived
         # from it. `say` is the sentence HE hears when it rings, spoken as written, with no model at that time.
         when = str(payload.get("when") or payload.get("schedule") or "").strip()
-        what = str(payload.get("say") or payload.get("prompt") or payload.get("text") or payload.get("what") or "").strip()
+        goal = str(payload.get("goal") or "").strip()      # F2: fresh work each time (a worker), not a sentence
+        what = goal or str(payload.get("say") or payload.get("prompt") or payload.get("text") or payload.get("what") or "").strip()
         tid = str(getattr(rec, "task_id", "") or "")
         uid = str(getattr(rec, "uid", "") or "") or tid       # its timed rows name the errand's ROW: a relaunch finds them
         if not what:
@@ -36,7 +37,8 @@ async def run(action: str, payload: dict, rec) -> dict:
             if len(mias) >= _m._SCHEDULE_CAP:
                 return {"ok": False, "error": f"ya has programado {len(mias)} avisos en esta tarea, que es el "
                                               f"tope. Si necesitas otro, cancela uno o dilo en tu entrega."}
-            out = await asyncio.to_thread(later.schedule, "say", spec, say=what, until=str(payload.get("until") or ""),
+            does = "goal" if goal else "say"
+            out = await asyncio.to_thread(later.schedule, does, spec, **{does: what}, until=str(payload.get("until") or ""),
                                           title=str(payload.get("name") or what)[:80], parent=uid)
             if not out.get("ok"):
                 return {"ok": False, "error": f"no se pudo programar ({out.get('error')}). " + _m._CUANDO_VALE}

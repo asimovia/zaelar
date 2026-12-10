@@ -101,24 +101,29 @@ async def _fire_say(uid: str, row: dict, art: dict, now: float) -> dict:
 
 
 async def _fire_goal(uid: str, row: dict, art: dict, now: float) -> dict:
-    """A `goal` row's fire needs fresh work (a worker's, INI-090 S1 F2) — not built here. Its goal is never spoken as
-    a notice (it is an order to the agent, not a sentence for him): the fire is counted as missed, and the row waits."""
-    return rest(uid, row, art, now, ok=False, result="", why="goal_fire_not_built")
+    """A `goal` row's fire is fresh work (`run_goal`): its goal is an order to the agent, never spoken as a notice."""
+    from nucleo.circuit import later_goal
+    return later_goal.run_goal(uid, row, art, now)
 
 
-def rest(uid: str, row: dict, art: dict, now: float, *, ok: bool, result: str, why: str = "") -> dict:
-    """After a fire: what it did written on the row (`runs`); one instant ends, a repetition waits for its next time."""
+def rest(uid: str, row: dict, art: dict, now: float, *, ok: bool, result: str, why: str = "", first: bool = False,
+         runs: dict | None = None) -> dict:
+    """After a fire: what it did written on the row (`runs`); one instant ends, a repetition waits for its next time.
+    `first` (a `goal` row's run at creation): written and told, its state untouched — the clock has not rung."""
     from nucleo import circuit
     runs = {**(art.get("runs") or {}), "fire_count": int((art.get("runs") or {}).get("fire_count") or 0) + 1,
-            "last_fired": int(now), "last_ok": ok, "last_result": result[:240], **({"last_why": why} if why else {})}
+            "last_fired": int(now), "last_ok": ok, "last_result": result[:240], **({"last_why": why} if why else {}),
+            **(runs or {})}
     _ts().artifact_put(uid, _l.SLOT, {**art, "runs": runs})
-    if row.get("mode") == "recurring":
+    if not first and row.get("mode") == "recurring":
         _ts().task_claim(uid, "running", "waiting")
-    else:
+    elif not first:
         circuit.settle(row=uid, state="done" if ok else "failed", outcome=result[:240])
+    form = "worker" if art.get("does") == "goal" else art.get("form")
     _l._event("⏰ a scheduled task fired", f"{row.get('title') or ''} · {result[:120] or why}", uid, ok=ok,
               does=art.get("does"), rev=int(runs.get("rev") or 1), instant=int(now), fire=runs["fire_count"],
-              outcome="ok" if ok else (why or "failed"), form=art.get("form"), fallback=None, energy=None)
+              outcome="ok" if ok else (why or "failed"), form=form, fallback=None, energy=None, first=first,
+              worker=runs.get("worker") if form == "worker" else None, skipped=runs.get("skipped", 0))
     return {"ok": ok, "task": uid, "fire": runs["fire_count"], **({"error": why} if why else {})}
 
 
@@ -157,12 +162,18 @@ def _push(uid: str, text: str) -> None:
         from nucleo import dispatch
         from nucleo.pulse import notices
         loop = getattr(dispatch, "_LOOP", None)
+        said = notices.notify("zaelar", text, task_id=uid, carry=False)
         if loop is not None and loop.is_running():
-            asyncio.run_coroutine_threadsafe(notices.notify("zaelar", text, task_id=uid, carry=False), loop)
-        else:
-            asyncio.get_running_loop().create_task(notices.notify("zaelar", text, task_id=uid, carry=False))
+            asyncio.run_coroutine_threadsafe(said, loop)
+        else:                                         # no engine loop: this thread's, or one of its own
+            asyncio.get_running_loop().create_task(said) if _running() else asyncio.run(said)
     except Exception as e:  # noqa: BLE001 — the question is on the row and on screen; only the push failed
         logger.warning(f"later: the notice of {uid} was not pushed ({e!r})")
+
+
+def _running() -> bool:
+    import asyncio
+    return asyncio._get_running_loop() is not None       # the documented no-raise read of the running loop
 
 
 def job_moved(entry: dict) -> None:

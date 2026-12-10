@@ -24,6 +24,10 @@
     {"say": "recuérdame el día {d1}, el {d2} y el {d3} a las 9 que riegue las plantas", "make": {"mode": "scheduled", "count": 3, "lives": true}}]},
   {"id": "Q2-en", "group": "Q", "lang": "en", "phase": "F1", "turns": [
     {"say": "every weekday at 9 remind me to review my calendar", "make": {"mode": "recurring", "count": 1, "spec": "0 9 * * 1-5", "lives": true, "lives_s": 31536000}}]},
+  {"id": "A1-en", "group": "A", "lang": "en", "phase": "F2", "turns": [
+    {"say": "every hour tell me the weather in Seville", "make": {"mode": "recurring", "count": 1, "cadence_s": 3600, "lives": true, "does": "goal", "ran": true}}]},
+  {"id": "A1-es", "group": "A", "lang": "es", "phase": "F2", "turns": [
+    {"say": "cada hora dime qué tiempo hace en Bilbao", "make": {"mode": "recurring", "count": 1, "cadence_s": 3600, "lives": true, "does": "goal", "ran": true}}]},
   {"id": "O1-en", "group": "O", "lang": "en", "phase": "F3", "turns": [
     {"say": "every 2 minutes tell me the bitcoin price", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal"}}]},
   {"id": "O1-es", "group": "O", "lang": "es", "phase": "F3", "turns": [
