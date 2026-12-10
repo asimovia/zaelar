@@ -88,7 +88,7 @@
       "hint": "one video now, by url or name; the newest: order=latest",
       "payload": {
         "url": "URL o id de YouTube (opcional)",
-        "videoId": "id de 11 caracteres (opcional)",
+        "videoId": "id de 11 caracteres (opcional): solo uno que él dio o que salió de una búsqueda de esta tarjeta; cualquier otro se pide por nombre (query)",
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
         "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)",
@@ -111,7 +111,7 @@
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "AÑADE A LA COLA un vídeo por su nombre («añade a la cola un vídeo de X», «pon después X» → query) o uno o varios enlaces (el texto con todos en 'url', o 'urls' como lista) — nunca reproduce solo",
       "payload": {
-        "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional)",
+        "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional); solo enlaces que él dio o que salieron de una búsqueda de esta tarjeta",
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
         "urls": "lista de URLs (opcional)",

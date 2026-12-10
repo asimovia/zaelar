@@ -2788,3 +2788,7 @@ _raise("connectors", 9)
 # INI-090 S5 review of step 3: a provider declares that it asks by upload time (`Provider.windows`), read by the door
 # (`search.media._windowed`) instead of naming a source.
 _raise("search", 3)
+# INI-090 S5 class 1 (3.260), measured: no second road to play a video — the door records the ids it hands back and
+# answers whether an act may play one (`search.media._hand`, `from_the_door`); the card refuses any other.
+_raise("search", 23)
+_raise("widgets", 20)

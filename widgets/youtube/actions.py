@@ -30,6 +30,8 @@ def _a_load(action, p, db) -> dict:
     had_video = bool(db.get("videoId"))
     raw = str(p.get("url") or p.get("videoId") or "").strip()
     vid = _d._extract_id(raw)
+    if (refused := _d.not_from_the_door([vid], p, db)) is not None:
+        return refused
     # V2-634 — provenance decides what a playback block may do (availability.py); internal swaps pass
     # pick:"ours" so re-loading through this branch never claims the operator's authorship.
     explicit = bool(vid) and str(p.get("pick") or "") != "ours"
@@ -102,6 +104,8 @@ def _a_add(action, p, db) -> dict:
     # one sentence and the model emits ONE `add` with the pasted text — taking only the first id silently
     # dropped the rest. Every id in the text lands; the single-id path below stays byte-identical.
     vids = _d._YT_RE.findall(raw)
+    if (refused := _d.not_from_the_door(vids or [_d._extract_id(raw)], p, db)) is not None:
+        return refused
     if len(vids) > 1:
         added, positions = [], []
         lst = db.setdefault("list", [])
