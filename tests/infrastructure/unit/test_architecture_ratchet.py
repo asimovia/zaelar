@@ -2773,3 +2773,7 @@ _raise("nucleo/memory_agent", 3)   # its route: `media_condition` on the errand_
 # private Data API call folded into that door (connectors -36) and iTunes rows dated, podcast episodes (`itunes.episodes`).
 _raise("search", 128)
 _raise("connectors", 4)
+# INI-090 S5 step 2 review: the Data API goes through egress like every keyed provider — `youtube` family and its
+# stand-in key (`nucleo/energy`), the header and the 503-as-not-keyed reading in `search/video._api_get`.
+_raise("search", 12)
+_raise("nucleo/energy", 3)

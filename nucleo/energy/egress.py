@@ -203,6 +203,8 @@ _UPSTREAMS: tuple[tuple[str, str], ...] = (
     ("tavily", "https://api.tavily.com"),
     ("foursquare", "https://places-api.foursquare.com"),
     ("brightdata", "https://api.brightdata.com"),
+    # The video door's Data API (`search/video._api_get`, INI-090 S5): keyed though not paid, so routed all the same.
+    ("youtube", "https://www.googleapis.com/youtube/v3"),
 )
 
 #: The provider keys this process's own egress credential STANDS IN FOR (see `stand_in_for_provider_keys`): the

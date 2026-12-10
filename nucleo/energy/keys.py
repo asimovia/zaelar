@@ -41,6 +41,7 @@ _ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("tavily.com", "TAVILY_API_KEY"),
     ("foursquare.com", "FOURSQUARE_SERVICE_KEY"),
     ("brightdata.com", "BRIGHTDATA_API_TOKEN"),
+    ("www.googleapis.com/youtube", "YOUTUBE_API_KEY"),
 )
 
 
