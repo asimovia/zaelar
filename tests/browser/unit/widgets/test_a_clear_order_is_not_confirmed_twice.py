@@ -37,7 +37,7 @@ _RUNS = [
     ("agenda", "cancel_meeting", {"title": "Dentista"}, "borra la cita del dentista"),
     ("contactos", "remove_contact", {"contactId": "c17"}, "borra el contacto Juan"),
     ("archivos", "delete_file", {"fileId": "f9"}, "borra el informe.pdf"),
-    ("mensajeria", "trash", {"n": 3}, "tira ese correo"),
+    ("mensajeria", "trash", {"messageId": "email|ana@example.com|m3"}, "tira ese correo"),   # V2-965: by its id
     # an EMPTY named list is one thing: deleting it removes nothing else (its radius is 1, `youtube/library.radius`)
     ("youtube", "delete_list", {"name": "Rock"}, "borra la lista Rock (vacía)"),
     ("archivos", "torrent_remove", {"id": "t3"}, "cancela esa descarga"),   # V2-764: was torrent:remove

@@ -72,7 +72,7 @@ export function mailLetter(it, ctx, meta){
     wrap.appendChild(body);
   }
   if(media) wrap.appendChild(media);
-  if(it.dir !== "out" && it.n != null) wrap.appendChild(messageActions(it, ctx));
+  if(it.dir !== "out" && it.messageId != null) wrap.appendChild(messageActions(it, ctx));
   return wrap;
 }
 
@@ -89,9 +89,9 @@ export function mailDetail(it, data, ctx, closeMail, rerender){
   pane.appendChild(mailLetter({...it, who: it.from}, ctx, {chatId: it.chatId}));
   wrap.appendChild(pane);
 
-  // V2-611 — reply to THIS mail specifically: `n`+`messageId` address it unambiguously, the same identity
-  // read/dismiss/archive/trash already use (never the chat-grouping numbering, which the flat email list
-  // does not have). Outgoing mail (his own, echoed into the thread) has nothing to reply TO.
-  if(it.dir !== "out") wrap.appendChild(composeBar(ctx, data, {n: it.n, messageId: it.messageId}, null, rerender, it));
+  // V2-611, V2-965 — reply to THIS mail specifically: its `messageId` addresses it unambiguously, the same identity
+  // read/dismiss/archive/trash use (never a place in a list). Outgoing mail (his own, echoed into the thread) has
+  // nothing to reply TO.
+  if(it.dir !== "out") wrap.appendChild(composeBar(ctx, data, {messageId: it.messageId}, null, rerender, it));
   return wrap;
 }

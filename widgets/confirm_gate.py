@@ -273,6 +273,8 @@ def own_question(wid: str, action: str, payload: dict) -> str | None:
         from nucleo.workers import exit_risk
         if not tpl and exit_risk.family(wid, action, payload) == "send":
             tpl = _say().send_ready_confirm              # a send with no verb of its own: the one send line
+            if int(exit_risk._card_values(wid, action, payload).get("parts") or 1) > 1:
+                tpl = _say().send_ready_confirm_many     # ONE order of several messages: each person with her text
         if action == "send_to" and str((payload or {}).get("objective") or "").strip():
             tpl = _say().send_to_confirm_mandate          # its yes is the mandate for the exchange that follows
         got = facts(wid, action, payload) if tpl else None

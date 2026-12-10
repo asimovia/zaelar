@@ -121,8 +121,8 @@ def test_reading_a_message_here_empties_the_inbox_and_KEEPS_the_thread(msg):
     _inbound(ms, "m1", "uno", now - 300)
     _inbound(ms, "m2", "dos", now - 100)
     d.apply_action("open", {"name": "Francisco"})
-    d.apply_action("read", {"n": 1})
-    d.apply_action("read", {"n": 1})
+    d.apply_action("read", {"messageId": f"whatsapp|{CHAT}|m1"})
+    d.apply_action("read", {"messageId": f"whatsapp|{CHAT}|m2"})
 
     view = d.view_data()
     assert ms.load()["items"] == []
@@ -131,12 +131,12 @@ def test_reading_a_message_here_empties_the_inbox_and_KEEPS_the_thread(msg):
 
 
 def test_a_read_message_offers_no_action_it_cannot_perform(msg):
-    """Once out of the inbox a row has no `n`, which is what the ✓/✕ buttons address. widget.js hides them
-    on exactly that condition — a button whose payload cannot resolve is a lie about what pressing it does."""
+    """Once out of the inbox a row has no place in it, which is what the ✓/✕ buttons hang on. widget.js hides them
+    on exactly that condition — a button whose act has nothing to do is a lie about what pressing it does."""
     d, ms = msg
     _inbound(ms, "m1", "uno", time.time() - 100)
     d.apply_action("open", {"name": "Francisco"})
-    d.apply_action("read", {"n": 1})
+    d.apply_action("read", {"messageId": f"whatsapp|{CHAT}|m1"})
     assert d.view_data()["active_items"][0].get("n") is None
 
 

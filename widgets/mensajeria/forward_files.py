@@ -98,7 +98,7 @@ def attachments_of(db: dict, ref: dict) -> list[str]:
 def forward_without_files(db: dict, payload: dict) -> dict | None:
     """The refusal a `forward` would get from the owner for pointing at a message with no files, computed BEFORE
     the order is queued so it reaches the turn (the owner's refusal is out of sight). None when it has files."""
-    src = {k: payload[k] for k in ("n", "messageId", "from") if payload.get(k) not in (None, "")}
+    src = {k: payload[k] for k in ("messageId", "from") if payload.get(k) not in (None, "")}
     if attachments_of(db, src):
         return None
     # What is forwarded is what HE pointed at, never a stand-in from another sender that has files.

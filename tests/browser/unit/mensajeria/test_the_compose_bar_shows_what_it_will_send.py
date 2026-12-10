@@ -102,7 +102,7 @@ def test_the_box_is_empty_and_send_is_disabled_with_no_draft(_page):
 
 
 def test_a_matching_draft_prefills_the_box(_page):
-    _mount(_page, _base(draft={"text": "Sí, a las 10", "target": {"messageId": "uid-ana", "n": 1}}))
+    _mount(_page, _base(draft={"text": "Sí, a las 10", "target": {"messageId": "uid-ana"}}))
     _open_email_lens(_page)
     _page.get_by_text("Reunión de mañana").click()
     assert _page.locator(".composebox").input_value() == "Sí, a las 10"
@@ -112,7 +112,7 @@ def test_a_matching_draft_prefills_the_box(_page):
 def test_a_draft_for_a_different_mail_does_not_leak_into_this_screen(_page):
     other = {**_MAIL, "n": 9, "messageId": "uid-other", "subject": "Otro asunto"}
     _mount(_page, _base(items=[_MAIL, other],
-                        draft={"text": "Esto es de OTRO correo", "target": {"messageId": "uid-other", "n": 9}}))
+                        draft={"text": "Esto es de OTRO correo", "target": {"messageId": "uid-other"}}))
     _open_email_lens(_page)
     _page.get_by_text("Reunión de mañana", exact=True).click()
     assert _page.locator(".composebox").input_value() == ""
@@ -139,7 +139,7 @@ def test_clicking_send_sends_the_boxs_own_text_in_one_order(_page):
     assert "draft" not in [c[0] for c in calls]
     send = next(c for c in calls if c[0] == "send_draft")
     assert send[1]["text"] == "Perfecto a las 10" and send[1]["ref"]
-    assert send[1]["n"] == 1 and send[1]["messageId"] == "uid-ana"
+    assert "n" not in send[1] and send[1]["messageId"] == "uid-ana"
 
 
 def test_the_compose_bar_also_renders_inside_an_open_thread_with_no_target_id(_page):

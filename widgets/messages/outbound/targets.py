@@ -49,18 +49,19 @@ def _directory():
 # One direction only, the `views` contract: data.py imports this at the top, and the store-shape helpers these
 # need (`_renumber`, `_key`) are read back LAZILY.
 
-def resolve_reply_target(db: dict, n=None, mid: str | None = None) -> dict | None:
-    """The identity `draft`/`send_draft` reply to (V2-611); `reply` keeps its own resolution.
-
-    `n`/`messageId` resolve against the flat renumbered list (an ITEM, as in read/dismiss/archive/trash/hide, never
-    a `_group_chats` row). With NEITHER and a thread open, it is the conversation itself: «the person I'm talking
-    to», not a specific past message."""
-    from .. import shape as _d
-    if n is not None or mid:
-        # Renumber first: a stored item carries no `n` until `_renumber` assigns it, so a bare `n` would never resolve.
-        items = _d._renumber(db.get("items", []))
-        return next((it for it in items
-                     if (n is not None and it.get("n") == n) or (mid and it.get("messageId") == mid)), None)
+def resolve_reply_target(db: dict, mid: str | None = None) -> dict | None:
+    """The identity a reply answers (V2-611, V2-965): the message its STABLE id names (`rowid.find` — the pending list,
+    the kept conversations, the archive), never a position. With no id and a thread open, it is the conversation
+    itself: «the person I'm talking to», not a specific past message. None when nothing is named or found."""
+    from .. import rowid
+    if mid:
+        hit, _no = rowid.find(db, mid)
+        if hit is None:
+            return None
+        if hit.get("in_list"):          # the live row, so the queue drops it from the list once answered
+            live = next((it for it in db.get("items", []) if rowid.key(it) == rowid.key(hit)), None)
+            return live if live is not None else hit
+        return hit
     active = db.get("active_chat")
     if active is None:
         return None
@@ -340,12 +341,16 @@ def describe(payload: dict | None = None) -> dict:
 
 
 def _message_ref(db: dict, ref: dict) -> dict | None:
-    """ONE message the operator points at: `n` of the list on screen, a `messageId`, or — with neither — the
-    last message received in the conversation that is OPEN (what «this email» means). Its item or thread row."""
+    """ONE message the operator points at: its `messageId` (V2-965: never a position), his words about it (`from`, or the
+    words an `open` ref left where the id goes), or — with neither — the last message received in the conversation that
+    is OPEN (what «this email» means)."""
     from .. import shape as _d
+    from .. import rowid
     ref = ref if isinstance(ref, dict) else {}
-    n, mid = ref.get("n"), str(ref.get("messageId") or "").strip()
+    mid = str(ref.get("messageId") or "").strip()
     who = str(ref.get("from") or "").strip().lower()
+    if mid and not who and rowid.find(db, mid)[0] is None and not rowid.split(mid)[0]:
+        who, mid = mid.lower(), ""      # the act's ref is declared `open`: words that name no row are his description
     if who:
         # BY WHO SENT IT or WHAT IT IS ABOUT («the Inworld one») — the list on screen first, then every
         # conversation this card keeps, so the model never has to guess an `n`.
@@ -396,19 +401,13 @@ def _message_ref(db: dict, ref: dict) -> dict | None:
                        + [str(m.get("who") or "") for m in (th.get("msgs") or []) if m.get("dir") == "in"]).lower()
         if not hay.strip() or not any(w in hay for w in words):
             return None
-        n, mid = None, ""
-    if n is not None or mid:
-        for it in _d._visible_items(db):
-            if (n is not None and str(it.get("n")) == str(n)) or (mid and str(it.get("messageId")) == mid):
-                return it
-        if not mid:
-            return None
+        mid = ""
+    if mid:
+        return rowid.find(db, mid)[0]
     chat = db.get("active_chat")
     if not chat:
         return None
     msgs = [m for m in _th.window(db, chat.get("platform"), chat.get("chatId")) if m.get("dir") == "in"]
-    if mid:
-        msgs = [m for m in msgs if str(m.get("id")) == mid]
     if not msgs:
         return None
     m = msgs[-1]

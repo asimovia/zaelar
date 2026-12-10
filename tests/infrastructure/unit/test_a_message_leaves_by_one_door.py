@@ -55,7 +55,7 @@ LEAVE = {
 QUEUE = {
     "widgets/messages/outbound/queue.py::enqueue_reply": 1,      # the queue itself: `pending_reply`
     "widgets/messages/outbound/queue.py::enqueue": 1,            # the queue itself: `pending_send`
-    "widgets/mensajeria/actions/send.py::_a_reply": 2,
+    "widgets/mensajeria/actions/send.py::_a_reply": 1,     # V2-965: one road, every part of a batch through it
     "widgets/mensajeria/actions/send.py::_a_send_draft": 2,
     "widgets/mensajeria/actions/send.py::_a_send_to": 1,
     "widgets/mensajeria/card_send.py::send": 2,                    # his hand on the card: a reply, or — 2026-12-01 (V2-955 M5c-2c) — a FIRST message from a conversation opened empty (the road that opens one)

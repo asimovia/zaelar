@@ -7,6 +7,8 @@ advertises \\All (All Mail) and no \\Archive — there, expunging from INBOX IS 
 documented default behavior of its IMAP bridge."""
 import re
 
+from loguru import logger
+
 
 class _DisposeMixin:
     _FALLBACK_ARCHIVE = ("Archive", "Archivo")
@@ -98,6 +100,68 @@ class _DisposeMixin:
                 im.logout()
             except Exception:
                 pass
+
+    @staticmethod
+    def _uid_in_inbox(im, key: dict) -> str | None:
+        """The INBOX UID of the mail `key` names (V2-965): its stored UID while that mail is still there, else the one its
+        RFC Message-ID has now (`UID SEARCH HEADER Message-ID`) — a mail found in the archive, or listed before the
+        inbox moved. None when it is no longer in INBOX. INBOX must already be selected."""
+        mid = str(key.get("messageId") or "")
+        msgid = str(key.get("msgid") or (mid[4:] if mid.startswith("mid:") else "")).strip()
+        uid = mid if mid.isdigit() else (mid.rpartition(":")[2] if mid.upper().startswith("INBOX:") else "")
+        if uid:
+            try:
+                st, data = im.uid("SEARCH", None, f"UID {uid}")
+                if st == "OK" and data and uid in (data[0] or b"").decode("ascii", "ignore").split():
+                    return uid
+            except Exception as e:  # noqa: BLE001 — the UID unread: its Message-ID is asked next
+                logger.debug(f"Email: UID {uid} not searched ({e!r})")
+        if msgid:
+            try:
+                st, data = im.uid("SEARCH", None, "HEADER", "Message-ID", f'"{msgid}"')
+                got = (data[0] or b"").decode("ascii", "ignore").split() if st == "OK" and data else []
+                return got[-1] if got else None
+            except Exception as e:  # noqa: BLE001 — not found in INBOX: the order counts it as already out
+                logger.debug(f"Email: Message-ID not searched ({e!r})")
+                return None
+        return None
+
+    def locate(self, keys: list[dict]) -> list[str | None]:
+        """For each key, the INBOX UID its mail has now, or None (already out of the inbox). One login. Raises on login."""
+        im = self._imap()
+        try:
+            im.select("INBOX")
+            return [self._uid_in_inbox(im, k) for k in keys]
+        finally:
+            self._bye(im)
+
+    @staticmethod
+    def _bye(im) -> None:
+        try:
+            im.logout()
+        except Exception as e:  # noqa: BLE001 — the session ends either way
+            logger.debug(f"Email: logout ({e!r})")
+
+    def message_id_of(self, uid: str) -> str:
+        """The RFC Message-ID of the INBOX mail `uid` — what a reply threads on when the order did not carry it. ''."""
+        try:
+            im = self._imap()
+        except Exception as e:  # noqa: BLE001 — no login: the reply leaves unthreaded, as before
+            logger.debug(f"Email: no Message-ID for {uid} ({e!r})")
+            return ""
+        try:
+            im.select("INBOX", readonly=True)
+            st, data = im.uid("FETCH", str(uid), "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+            for part in data or []:
+                if isinstance(part, tuple) and len(part) > 1:
+                    m = re.search(rb"Message-ID:\s*(<[^>]+>)", part[1] or b"", re.IGNORECASE)
+                    if m:
+                        return m.group(1).decode("utf-8", "replace")
+        except Exception as e:  # noqa: BLE001 — unread: the reply leaves unthreaded, as before
+            logger.debug(f"Email: Message-ID of {uid} unread ({e!r})")
+        finally:
+            self._bye(im)
+        return ""
 
     def archive(self, uids: list[str]) -> tuple[bool, str]:
         """Archive the given INBOX UIDs in the REAL mailbox. Returns (ok, human reason)."""

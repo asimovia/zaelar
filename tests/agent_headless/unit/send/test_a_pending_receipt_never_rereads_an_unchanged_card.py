@@ -64,6 +64,8 @@ def test_an_unchanged_card_is_read_once_however_long_the_receipt_takes(followed)
 
 
 def test_a_receipt_that_lands_is_read_at_the_next_poll(followed, stores):
+    from nucleo.request import errand_end
+    errand_end.close("u1")        # its session already ended (V2-965): this act is the errand's last, its line is said
     async def run():
         task = asyncio.ensure_future(send_receipt.follow("u1", "mensajeria", "send_to", {}, {"ref": "r1"}, None,
                                                          receipt_s=9, late_s=5, poll_s=0.005))

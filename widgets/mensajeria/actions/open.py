@@ -67,12 +67,20 @@ def _a_show_view(action, payload) -> dict:
     out = _d.view_data()
     chats = view_rows(db, platform, kind, out)
     result = {"platform": platform or "all", "count": len(chats),
-              "chats": [{"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"),
-                         "count": c.get("count")} for c in chats[:12]]}
+              "chats": [listed(c) for c in chats[:12]]}
     result.update(_d._activity_answer(_d.load_db(), platform))
     if kind:                            # the chat list's filter: the rows it shows now, by name
         result.update(_cl.of_kind(db, platform, kind))
     return {"ok": True, "result": result, **out}
+
+
+def listed(c: dict) -> dict:
+    """One row of a view as an answer names it (V2-965): its place, its name and its `chatId` — the composite
+    `platform|chatId` an act takes, never the place."""
+    chats = c.get("chats") or [c]
+    last = next((h for h in chats if h.get("platform") == c.get("platform")), chats[0])
+    return {"n": c.get("n"), "name": c.get("name"), "platform": c.get("platform"), "count": c.get("count"),
+            "chatId": f"{last.get('platform')}|{last.get('chatId')}"}
 
 
 def view_rows(db: dict, platform: str, kind, out: dict | None = None) -> list[dict]:
@@ -84,7 +92,7 @@ def view_rows(db: dict, platform: str, kind, out: dict | None = None) -> list[di
     return [c for c in items or [] if c.get("platform") == platform]
 
 
-_NOT_FOUND = "no encuentro ese chat — vuelve a llamar a open con el `n` de la lista o con `name` tal como aparece en ella"
+_NOT_FOUND = "no encuentro ese chat — vuelve a llamar a open con su `chatId` o con `name` tal como aparece en la lista"
 #: How many of the chats a name may mean are named back when he is asked which.
 _SEVERAL_MAX = 6
 
@@ -97,13 +105,11 @@ def several(match: dict, act: str = "open") -> dict:
                      + f" — pregúntale cuál y vuelve a llamar a {act} con el nombre entero o con `platform`"}
 
 
-def resolve_ref(db: dict, n, name, platform: str = ""):
+def resolve_ref(db: dict, name, platform: str = ""):
     """The ONE resolver the veto (`answers._open`) and the action both ask (demo b136, E2: the veto did not know the
-    last find): `n` on the list; `name` on the list, the chats held, then the last find by a shared word; neither →
-    the last find («open it»)."""
+    last find): `name` on the list, the chats held, then the last find by a shared word; none → the last find («open
+    it»). A position never reaches here: the voice's resolver turned it into a `chatId` (V2-965)."""
     lf = _d.last_found(db)
-    if n is not None:      # `n` addresses the LIST on screen and nothing else: never guess a conversation outside it
-        return row_at(db, n)
     named = _d._one_named(_d._chats_named(db, name, platform)) if name else []
     if len(named) > 1:     # several chats answer to that name: he is asked which, none is picked for him
         return {"several": [f"{c.get('name')} ({c.get('platform')})" for c in named[:_SEVERAL_MAX]]}
@@ -117,33 +123,13 @@ def resolve_ref(db: dict, n, name, platform: str = ""):
     return match
 
 
-def row_at(db: dict, n):
-    """The conversation at place `n` of the list he SEES: a platform's chat list (WhatsApp, Telegram — its kind filter
-    and window included) when that is on screen, else the main list's numbering. None past its end."""
-    view = db.get("view") or {}
-    platform = str(view.get("platform") or "")
-    if (platform in _cl.LIST_PLATFORMS or not platform) and not db.get("active_chat"):
-        # V2-955 M3: the list he sees is the ONE inbox, under the platform mark and the kind he picked — «abre el 3»
-        # is its third row, and it opens where that conversation last spoke.
-        try:
-            i = int(n)
-        except (TypeError, ValueError):
-            logger.debug(f"mensajeria: «{n!r}» names no row of the list he sees: it is not a number")
-            return None
-        from ..views import inbox
-        rows = inbox.numbered(db, platform, str(view.get("kind") or "all"))
-        if not 0 < i <= len(rows):
-            return None
-        c = rows[i - 1]
-        last = next((h for h in c["chats"] if h["platform"] == (platform or c["platform"])), c["chats"][0])
-        return {"platform": last["platform"], "chatId": last["chatId"], "name": c["name"], "kind": c["kind"]}
-    return next((c for c in _d._group_chats(_d._visible_items(db)) if c.get("n") == n), None)
-
-
-# Open/close a chat thread: pure navigation by click or voice (N = the CHAT `n`; see _group_chats), or by NAME
-# (V2-543): containment over accent-stripped forms, both ways.
 def _a_open(action, payload) -> dict:
-    n, name = _d._open_ref(payload)
+    cid = str(payload.get("chatId") or "")
+    if "|" in cid and not payload.get("platform"):     # the composite id the screen's index publishes (V2-965)
+        plat, _, rest = cid.partition("|")
+        payload = {**payload, "platform": plat, "chatId": rest}
+
+    name = _d._open_ref(payload)
     db = _d.load_db()
     if payload.get("contact") or payload.get("_memberId") or payload.get("_contactId") or payload.get("_address"):   # a PERSON, with or without a conversation yet
         from .. import person
@@ -153,7 +139,7 @@ def _a_open(action, payload) -> dict:
     if tab and tab not in _gr.TABS:
         return {"ok": False, "error": f"`tab` es uno de {', '.join(_gr.TABS)}", **_d.view_data()}
     active = db.get("active_chat")
-    if tab and active and n is None and not name and payload.get("chatId") is None:
+    if tab and active and not name and payload.get("chatId") is None:
         # A tab of the group already open (Chat · Members · Files): the same chat, another screen of it.
         if tab == "members":                 # its page and his search are that screen's state (V2-955 M5b)
             was = active.get("tab")
@@ -179,7 +165,7 @@ def _a_open(action, payload) -> dict:
         if face is not None:                # on the Info face already: the link's face alone, never the card again
             return {"ok": True, "group_link": face, **({} if was_here else _d.view_data())}
         return _d.view_data()
-    result = _open(db, n, name, payload)
+    result = _open(db, name, payload)
     db = _d.load_db()
     active = db.get("active_chat")
     if result.get("ok") is not False and active and _gr.is_group(db, active):
@@ -200,14 +186,14 @@ def _members_answer(db: dict, active: dict) -> dict:
                               **_gr.members_view(_gr._cl.row(db, platform, cid) or {}, active, platform)}}
 
 
-def _open(db: dict, n, name, payload: dict) -> dict:
-    """ONE door: a reference (`n`, a `name`, «open it») resolves to its identity and opens like a DIRECT one (by name
+def _open(db: dict, name, payload: dict) -> dict:
+    """ONE door: a reference (a `name`, «open it») resolves to its identity and opens like a DIRECT one (by name
     only the pointer used to move, and a list row held nothing of closed back to the list as an empty thread)."""
-    if payload.get("platform") and payload.get("chatId") is not None and n is None and not name:
+    if payload.get("platform") and payload.get("chatId") is not None and not name:
         return _open_chat(db, payload.get("platform"), payload.get("chatId"))
-    match = resolve_ref(db, n, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
+    match = resolve_ref(db, name, _d._PLAT_ALIASES.get(str(payload.get("platform") or "").strip().lower(), ""))
     if not match:
-        return {"ok": False, "error": _NOT_FOUND, **_d.view_data()} if (n is not None or name) else _d.view_data()
+        return {"ok": False, "error": _NOT_FOUND, **_d.view_data()} if name else _d.view_data()
     if match.get("several"):
         return {**several(match), **_d.view_data()}
     return _open_chat(db, match["platform"], match["chatId"], known=match)
@@ -365,13 +351,15 @@ def _a_chats_more(action, payload) -> dict:
             **out}
 
 
-# Mark an entire chat read without opening it (voice: [[msg.readchat:N]], N = the CHAT `n`).
+# Mark an entire chat read without opening it: the chat by its id (`platform` + `chatId`), or the one open.
 def _a_readchat(action, payload) -> dict:
     db = _d.load_db()
-    match = row_at(db, payload.get("n")) if payload.get("n") is not None else _open_one(db)
-    if not match:          # a write in his real app: never on a row that is not there
+    from .groups import hide_target            # V2-965: the chat by `platform` + `chatId`, or the one OPEN
+    got = hide_target(db, payload)
+    if not got:            # a write in his real app: never on a chat that is not named
         from widgets.contract import ASKS_WHICH
-        return {"ok": False, **ASKS_WHICH, "error": no_row(payload.get("n")), **_d.view_data()}
+        return {"ok": False, **ASKS_WHICH, "error": "which chat: its platform and chatId", **_d.view_data()}
+    match = {"platform": got[0], "chatId": got[1], "name": got[2]}
     key = (match["platform"], str(match["chatId"]))
     pending = db.get("pending_read", [])
     keep = []
@@ -391,9 +379,3 @@ def _open_one(db: dict) -> dict | None:
     """The conversation open on the card, as a row (`{platform, chatId, name}`): «this chat», with no number."""
     a = db.get("active_chat")
     return {"platform": a["platform"], "chatId": a["chatId"], "name": ""} if a and a.get("platform") else None
-
-
-def no_row(n) -> str:
-    """The refusal of an act by number on a row the list he sees does not have: that row, and the question — never
-    another row named or invited (a write in his real app reaches only the row HE named)."""
-    return f"no hay ninguna fila {n} en la lista que se ve: ¿cuál quiere?"

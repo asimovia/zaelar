@@ -40,44 +40,33 @@ def _seed(items):
 
 # ── outbound.resolve_reply_target: the identity bug this closes ────────────────────────────────────────────────────────
 
-def test_n_addresses_the_flat_email_list_directly_not_a_chat_number(sandbox):
-    """The bug: `reply`'s old fallback resolved `n` against `_group_chats`' OWN numbering. Two single-message
-    email chats renumber identically to two flat items (1, 2 either way) here, so this alone would not have
-    caught it — the real proof is `test_email_and_chat_numbering_can_legitimately_differ` below."""
+def test_a_message_is_answered_by_its_stable_id_never_by_a_place(sandbox):
+    """V2-965: a reply names its message by the id `read` and the list return — bare, or composite
+    (`platform|chatId|messageId`) — and nothing answers to a place in a list."""
     _seed([_EMAIL, _EMAIL2])
     db = msg.load_db()
-    t = _outbound().resolve_reply_target(db, n=2)
-    assert t is not None and t["messageId"] == "uid-2"
+    assert _outbound().resolve_reply_target(db, "uid-2")["chatId"] == "banco@x.com"
+    assert _outbound().resolve_reply_target(db, "email|banco@x.com|uid-2")["messageId"] == "uid-2"
+    assert _outbound().resolve_reply_target(db, "2") is None
 
 
-def test_email_and_chat_numbering_can_legitimately_differ(sandbox):
-    """Two messages from the SAME sender collapse into ONE chat — so item n=2 (second message) is chat n=1
-    (only chat), not chat n=2. Resolving item `n` against chat numbering would silently reply to nothing, or
-    to the wrong sender, on a flat list that has no chats at all in its own UI."""
-    same_sender_2 = {**_EMAIL2, "n": 2, "chatId": "ana@x.com", "messageId": "uid-2b", "senderId": "ana@x.com"}
-    _seed([_EMAIL, same_sender_2])
+def test_a_bare_id_two_chats_share_is_refused_as_ambiguous(sandbox):
+    """Telegram numbers per chat: the same bare id in two chats is never guessed — the composite one names it."""
+    a = {**_WA, "platform": "telegram", "chatId": "1", "messageId": "7"}
+    b = {**_WA, "platform": "telegram", "chatId": "2", "messageId": "7", "from": "Luis"}
+    _seed([a, b])
     db = msg.load_db()
-    t = _outbound().resolve_reply_target(db, n=2)
-    assert t is not None and t["messageId"] == "uid-2b"          # NOT resolved as "chat n=2" (there is none)
+    assert _outbound().resolve_reply_target(db, "7") is None
+    from widgets.messages import rowid
+    assert rowid.find(db, "7")[1]["error"] == "ambiguous_id"
+    assert _outbound().resolve_reply_target(db, "telegram|2|7")["from"] == "Luis"
 
 
-def test_n_resolves_even_when_items_carry_no_stored_n_at_all(sandbox):
-    """Real storage NEVER persists `n` on an item — it exists only once `_renumber` assigns it (data.py:128),
-    the same way read/dismiss/archive/trash/hide already rely on it. Every other test in this file seeds
-    items WITH a literal `n` for readability, which would hide a resolver that forgot to renumber first (it
-    did, once): this one seeds the REAL shape, with no `n` key present anywhere."""
-    bare = [{k: v for k, v in it.items() if k != "n"} for it in (_EMAIL, _EMAIL2)]
-    _seed(bare)
-    db = msg.load_db()
-    t = _outbound().resolve_reply_target(db, n=2)
-    assert t is not None and t["messageId"] == "uid-2"
-
-
-def test_messageId_resolves_unambiguously_regardless_of_n(sandbox):
+def test_messageId_resolves_to_the_live_row(sandbox):
     _seed([_EMAIL, _EMAIL2])
     db = msg.load_db()
     t = _outbound().resolve_reply_target(db, mid="uid-2")
-    assert t is not None and t["n"] == 2
+    assert t is not None and t["subject"] == "Extracto"
 
 
 def test_an_open_thread_with_no_n_targets_its_last_message(sandbox):
@@ -111,7 +100,7 @@ def test_no_target_and_no_open_thread_resolves_to_nothing(sandbox):
 
 def test_a_draft_is_visible_before_anything_sends(sandbox):
     _seed([_EMAIL])
-    r = msg.apply_action("draft", {"n": 1, "text": "Sí, a las 10 nos va bien"})
+    r = msg.apply_action("draft", {"messageId": "uid-1", "text": "Sí, a las 10 nos va bien"})
     assert r["ok"] and r["text"] == "Sí, a las 10 nos va bien"
     d = msg.view_data()
     assert d["draft"]["text"] == "Sí, a las 10 nos va bien"
@@ -121,8 +110,8 @@ def test_a_draft_is_visible_before_anything_sends(sandbox):
 
 def test_send_draft_sends_exactly_the_boxs_current_text(sandbox):
     _seed([_EMAIL])
-    msg.apply_action("draft", {"n": 1, "text": "borrador a medias"})
-    msg.apply_action("draft", {"n": 1, "text": "Sí, a las 10 nos va bien"})   # edited before sending
+    msg.apply_action("draft", {"messageId": "uid-1", "text": "borrador a medias"})
+    msg.apply_action("draft", {"messageId": "uid-1", "text": "Sí, a las 10 nos va bien"})   # edited before sending
     r = msg.apply_action("send_draft", {})
     assert r["ok"] and r["text"] == "Sí, a las 10 nos va bien" and r["to"] == "ana@x.com"
     d = msg.load_db()
@@ -139,15 +128,15 @@ def test_send_draft_with_nothing_dictated_says_so(sandbox):
 
 def test_an_empty_draft_clears_it_instead_of_storing_blank_text(sandbox):
     _seed([_EMAIL])
-    msg.apply_action("draft", {"n": 1, "text": "algo"})
-    r = msg.apply_action("draft", {"n": 1, "text": "   "})
+    msg.apply_action("draft", {"messageId": "uid-1", "text": "algo"})
+    r = msg.apply_action("draft", {"messageId": "uid-1", "text": "   "})
     assert r["ok"] and r.get("cleared") is True
     assert msg.view_data()["draft"] is None
 
 
 def test_a_draft_with_no_resolvable_target_is_refused(sandbox):
     _seed([])
-    r = msg.apply_action("draft", {"n": 99, "text": "hola"})
+    r = msg.apply_action("draft", {"messageId": "uid-99", "text": "hola"})
     assert r["ok"] is False and r["error"] == "no_target"
 
 
@@ -155,8 +144,8 @@ def test_send_draft_re_resolves_against_the_live_item_not_a_stale_copy(sandbox):
     """If the item is dismissed elsewhere between drafting and sending, `send_draft` must not blindly reuse
     the identity captured at draft time — it re-resolves, exactly like the fallback `reply` already trusts."""
     _seed([_EMAIL])
-    msg.apply_action("draft", {"n": 1, "text": "Confirmado"})
-    msg.apply_action("dismiss", {"n": 1})                          # item leaves `items` before sending
+    msg.apply_action("draft", {"messageId": "uid-1", "text": "Confirmado"})
+    msg.apply_action("dismiss", {"messageId": "uid-1"})                          # item leaves `items` before sending
     r = msg.apply_action("send_draft", {})
     # No live item left: falls back to the STORED target identity (still enough to address a real send to).
     assert r["ok"] and r["to"] == "ana@x.com"

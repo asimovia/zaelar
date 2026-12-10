@@ -303,6 +303,7 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
         decoded = _unstring_lists(declared, pl)
         if decoded:
             pl = {**pl, **decoded}
+        pl = _drop_stale_place(widget_id, action, declared, pl)
         folded: dict = {}
         for key in declared:
             if str(pl.get(key) if pl.get(key) is not None else "").strip():
@@ -326,6 +327,24 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
         return {**pl, **folded}
     except Exception:  # noqa: BLE001
         return pl
+
+
+#: The key a call written before V2-965 named a row by — its PLACE on a screen. A stored call (a held question, a
+#: restored end state, a task for later) may still carry it.
+STALE_PLACE = "n"
+
+
+def _drop_stale_place(widget_id: str, action: str, declared: dict, pl: dict) -> dict:
+    """A stored call that names its row by its stable id AND by a place the act no longer declares: the place goes,
+    the id names the row (V2-965). Alone, a place stays — and the act that does not declare it refuses it and asks
+    which (`undeclared`): a place read long after it was written names whatever sits there now."""
+    if STALE_PLACE not in pl or STALE_PLACE in declared:
+        return pl
+    from . import refs
+    key = refs.id_field_for_action(str(widget_id or "").strip().lower(), str(action or "").strip())
+    if not key or not any(str(pl.get(k) if pl.get(k) is not None else "").strip() for k in (key, key + "s")):
+        return pl
+    return {k: v for k, v in pl.items() if k != STALE_PLACE}
 
 
 def _fold_text_field(widget_id: str, action: str, declared: dict, pl: dict) -> dict:

@@ -48,7 +48,7 @@ def agenda(tmp_path, monkeypatch):
     ("agenda", "drop", "taskId"),
     ("agenda", "drop_project", "projectId"),
     ("contactos", "remove_contact", "contactId"),
-    ("mensajeria", "trash", "n"),
+    ("mensajeria", "trash", "messageId"),   # V2-965: its row by id
     ("youtube", "remove", "item"),
     ("archivos", "delete_file", "fileId"),
 ])

@@ -116,19 +116,19 @@
     },
     "open": {
       "direct": true,
-      "ref": {"key": "name", "optional": true},
-      "desc": "Abre UN chat por `name` o `n`. «Ábrelo / open it» tras hablar de un correo o mensaje es ESE, no la bandeja; sin `name` ni `n` = lo último encontrado; `name` nunca lleva la frase de la orden",
+      "ref": {"key": "chatId", "open": true, "optional": true},
+      "desc": "Abre UN chat por su id (`chatId`) o por `name`. «Ábrelo / open it» tras hablar de un correo o mensaje es ESE, no la bandeja; sin `name` ni `chatId` = lo último encontrado; `name` nunca lleva la frase de la orden",
       "payload": {
         "name": "string opcional (nombre del chat/persona tal como aparece)",
         "contact": "opcional: el nombre de un CONTACTO, para abrir su conversación aunque todavía no exista («abre el chat con Ana»); con `platform` si nombra el canal",
-        "n": "int opcional (número del chat en la lista)",
+        "chatId": "opcional: el id del chat (`plataforma|chatId`, como lo dan la lista y rows.list)",
         "platform": "whatsapp | telegram | email — SOLO si él nombra el canal",
-        "tab": "opcional, solo en un GRUPO: chat | members | files | info («enséñame los miembros del grupo» = members; «la info del grupo» = info; sin `name` ni `n`, cambia la pestaña del grupo abierto)",
+        "tab": "opcional, solo en un GRUPO: chat | members | files | info («enséñame los miembros del grupo» = members; «la info del grupo» = info; sin `name` ni `chatId`, cambia la pestaña del grupo abierto)",
         "search": "opcional, con tab members: busca un miembro por nombre, teléfono o usuario («busca a Marta en el grupo»); vacío quita la búsqueda",
         "more": "opcional, con tab members: true = enseña la página siguiente de miembros",
         "link": "opcional, con tab info: 'show' = enseña EN SU PANTALLA el enlace de invitación del grupo (nunca se dice en voz ni se escribe); 'create' = crea uno si no tiene"
       },
-      "screen_only": ["chatId", "ask"],
+      "screen_only": ["ask"],
       "done_when": {"all": [{"widget": "mensajeria", "field": "report.thread_open", "has": "{name}"},
                             {"widget": "mensajeria", "field": "report.thread_open", "has": "{platform?}"}]},
       "safe": true,
@@ -145,40 +145,47 @@
       "view": true,
       "worker": false
     },
-    "read": {"hint": "MARKS msg N read in WhatsApp/Telegram/mail; reading: peek", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
+    "read": {"hint": "MARKS a msg read in WhatsApp/Telegram/mail; reading: peek", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
-      "desc": "ESCRIBE en su app real: con un chat ABIERTO, marca como leído el mensaje N de ese chat (quita el no-leído en WhatsApp/Telegram/correo) — solo cuando él pide marcarlo. NO sirve para leer un mensaje: eso es peek, que no marca nada",
+      "ref": {"key": "messageId"},
+      "desc": "ESCRIBE en su app real: marca como leído el mensaje que nombra su id (quita el no-leído en WhatsApp/Telegram/correo) — solo cuando él pide marcarlo. NO sirve para leer un mensaje: eso es peek, que no marca nada",
       "payload": {
-        "n": "int (número del mensaje en el chat abierto)"
+        "messageId": "el id del mensaje (`messageId` tal como lo dan read, rows.list y search_archive; vale el id completo `plataforma|chatId|id`)",
+        "messageIds": "opcional: varios ids de mensaje en una sola llamada (una lista)"
       },
+      "types": {"messageIds": "list"},
       "safe": true
     },
     "unread": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
-      "ref": "from",
-      "desc": "ESCRIBE en su app real: marca SIN LEER un mensaje ya leído (el N de la lista o el ABIERTO) — «déjalo como no leído», «mark it unread». NO contesta si hay mensajes nuevos ni sin leer: eso es show_view",
+      "ref": {"key": "messageId", "open": true, "optional": true},
+      "desc": "ESCRIBE en su app real: marca SIN LEER un mensaje ya leído (por su id, por de quién es, o el ABIERTO) — «déjalo como no leído», «mark it unread». NO contesta si hay mensajes nuevos ni sin leer: eso es show_view",
       "payload": {
-        "from": "de quién es o de qué va («el de Inworld»)",
-        "n": "opcional: número en la lista, solo si lo ves",
-        "messageId": "opcional"
+        "from": "opcional: de quién es o de qué va («el de Inworld»)",
+        "messageId": "opcional: el id del mensaje"
       },
       "safe": true
     },
     "readchat": {"hint": "MARKS a chat read on his account; read: peek; new: show_view", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
-      "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat (peek) ni para ver si hay algo nuevo (show_view sin plataforma: todos sus chats con lo reciente primero), que no marcan nada",
+      "ref": {"key": "chatId", "optional": true},
+      "desc": "ESCRIBE en su app real: marca TODO un chat como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído ese chat»). NO sirve para leer lo que dice un chat (peek) ni para ver si hay algo nuevo (show_view sin plataforma: todos sus chats con lo reciente primero), que no marcan nada",
       "payload": {
-        "n": "int opcional (número del chat en la lista; sin él, el chat ABIERTO)"
+        "chatId": "opcional: el id del chat (`plataforma|chatId`, o con `platform`); sin él, el chat ABIERTO",
+        "platform": "opcional: whatsapp | telegram | email"
       },
       "safe": true
     },
-    "dismiss": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
+    "dismiss": {"done_when_unreadable": "a row of the card's own list leaves it and nothing is recorded about it: the list keeps no trace of what was hidden",
       "direct": true,
-      "desc": "Solo OCULTA el mensaje N de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
+      "ref": {"key": "messageId"},
+      "desc": "Solo OCULTA un mensaje (por su id) de ESTA lista; nunca sale ni borra un grupo o un chat de su app — «quítalo de aquí». «Déjalo sin leer» NO es esto: eso es `unread`",
       "hint": "hides it here only; to leave a group: leave_group",
       "payload": {
-        "n": "int"
+        "messageId": "el id del mensaje (`messageId` tal como lo dan read, rows.list y search_archive; vale el id completo `plataforma|chatId|id`)",
+        "messageIds": "opcional: varios ids de mensaje en una sola llamada (una lista)"
       },
+      "types": {"messageIds": "list"},
       "safe": true
     },
     "clear": {"hint": "MARKS all read in WhatsApp/Telegram/mail; only on his ask", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
@@ -187,32 +194,38 @@
       "payload": {},
       "safe": true
     },
-    "archive": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
+    "archive": {"done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "archive", "state": "sent"}, "expect": "added"},
       "direct": true,
-      "desc": "ARCHIVA el correo N en el buzón REAL (sale de Recibidos allí también). Solo email; para WhatsApp/Telegram usa read o dismiss",
+      "ref": {"key": "messageId"},
+      "desc": "ARCHIVA en el buzón REAL (sale de Recibidos allí también) el correo que nombra su id, o varios a la vez con messageIds — esté o no en la lista. Solo email; para WhatsApp/Telegram usa read o dismiss. Su recibo es la fila de su orden: hecha cuando el buzón confirma el último",
       "payload": {
-        "n": "int (número del correo en la lista)"
+        "messageId": "el id del mensaje (`messageId` tal como lo dan read, rows.list y search_archive; vale el id completo `plataforma|chatId|id`)",
+        "messageIds": "opcional: varios ids de mensaje en una sola llamada (una lista)"
       },
+      "types": {"messageIds": "list"},
       "safe": true
     },
-    "trash": {"done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
+    "trash": {"done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "trash", "state": "sent"}, "expect": "added"},
       "direct": true,
-      "desc": "BORRA el correo N en el buzón REAL (a la papelera del proveedor). Solo email. Es permanente en la práctica Un mensaje que mandamos NOSOTROS por WhatsApp se borra con `unsend`.",
+      "desc": "BORRA en el buzón REAL (a la papelera del proveedor) el correo que nombra su id, o varios con messageIds. Solo email. Es permanente en la práctica. Un mensaje que mandamos NOSOTROS por WhatsApp se borra con `unsend`.",
       "payload": {
-        "n": "int (número del correo en la lista)"
+        "messageId": "el id del mensaje (`messageId` tal como lo dan read, rows.list y search_archive; vale el id completo `plataforma|chatId|id`)",
+        "messageIds": "opcional: varios ids de mensaje en una sola llamada (una lista)"
       },
+      "types": {"messageIds": "list"},
       "confirm": true,
-      "ref": "n",
-      "confirm_q": "¿Borro el correo «{item}» de tu buzón real? Irá a la papelera del proveedor."
+      "ref": {"key": "messageId"},
+      "confirm_q": "¿Borro de tu buzón real {item}? Irá a la papelera del proveedor."
     },
-    "hide": {"done_when_unreadable": "named by its place in a list that renumbers; it names the item it acted on once the door resolves the place to an id",
+    "hide": {"done_when_unreadable": "the muted channels are a list the card's view does not report: the grammar reads no change in it",
       "direct": true,
+      "ref": {"key": "chatId", "optional": true},
       "desc": "Silencia un canal entero: oculta todos sus mensajes actuales y futuros sin marcarlos como leídos en la app",
       "payload": {
-        "n": "int opcional (número del item en la lista; sin él, el chat ABIERTO)"
+        "chatId": "opcional: el id del chat (`plataforma|chatId`, o con `platform`); sin él, el chat ABIERTO",
+        "platform": "opcional: whatsapp | telegram | email"
       },
-      "safe": true,
-      "worker": false
+      "safe": true
     },
     "unhide": {"done_when_unreadable": "the muted channels are a list of the view, and the grammar reads a row's absence only from a declared collection",
       "direct": true,
@@ -221,21 +234,23 @@
         "platform": "string (whatsapp|telegram|email)",
         "chatId": "int|string"
       },
-      "safe": true,
-      "worker": false
+      "safe": true
     },
     "reply": {
-      "desc": "Enviar una respuesta al mensaje/chat N por su propio canal (email con hilo, WhatsApp y Telegram como respuesta al mensaje). El envío real lo hace el conector de esa plataforma.",
+      "ref": {"key": "messageId", "optional": true},
+      "desc": "Contesta a un mensaje que llegó, por su propio canal y en su hilo (email con In-Reply-To, WhatsApp y Telegram como respuesta al mensaje), nombrado por su id; varias respuestas a la vez van en `replies` (una sola acción, una sola confirmación). Sin id, con un chat ABIERTO, contesta a esa conversación. El envío real lo hace el conector de esa plataforma.",
       "payload": {
-        "n": "int (número del mensaje/chat en la lista)",
-        "text": "string (el texto a enviar)"
+        "messageId": "el id del mensaje (`messageId` tal como lo dan read, rows.list y search_archive; vale el id completo `plataforma|chatId|id`)",
+        "text": "string (el texto a enviar)",
+        "replies": "opcional: varias respuestas en UNA llamada — lista de {messageId, text}, una por mensaje"
       },
-      "usage": "Contesta a algo que YA llegó. Enviar no se deshace: su confirmación es el mismo paso que en `send_to` (su regla, sus palabras en esta tarea con `confirmed_by`, y si no, el motor se lo pregunta una vez).",
+      "types": {"replies": "list"},
+      "usage": "Una respuesta a un mensaje que llegó es `reply` por su id (el que dan read, rows.list o search_archive): sale en su hilo. `send_to` empieza una conversación nueva. Enviar no se deshace: su confirmación es el mismo paso que en `send_to` (su regla, sus palabras en esta tarea con `confirmed_by`, y si no, el motor se lo pregunta una vez, nombrando a cada persona con su texto).",
       "consent_class": "messaging.send_new",
       "effects": [
         "external.send"
       ],
-      "slots": {"recipient": {"key": "n", "from": "card"}, "text": {"key": "text", "from": "composed"}},
+      "slots": {"recipient": {"key": "messageId", "from": "card"}, "text": {"key": "text", "from": "composed"}},
       "done_when": {
         "widget": "mensajeria",
         "collection": "sent",
@@ -251,11 +266,10 @@
                                     {"widget": "mensajeria", "field": "report.screen", "is": "group"},
                                     {"widget": "mensajeria", "field": "report.screen", "is": "letter"}]},
       "event": "messaging.draft_write",
-      "hint": "ONLY to leave it written, unsent; «tell X…» is send_to", "desc": "Deja ESCRITO un mensaje en el CUADRO del widget SIN enviarlo — solo cuando pide dejarlo escrito o prepararlo para revisarlo: respuesta (n) o mensaje NUEVO a una persona (contact). «Dile / mándale / escríbele a X…» NO es esto: es `send_to` (o `reply`), una sola tarea. Es un paso de quien conduce la tarea: al acabar le dice que está escrito y sin enviar.",
+      "hint": "ONLY to leave it written, unsent; «tell X…» is send_to", "desc": "Deja ESCRITO un mensaje en el CUADRO del widget SIN enviarlo — solo cuando pide dejarlo escrito o prepararlo para revisarlo: respuesta (messageId) o mensaje NUEVO a una persona (contact). «Dile / mándale / escríbele a X…» NO es esto: es `send_to` (o `reply`), una sola tarea. Es un paso de quien conduce la tarea: al acabar le dice que está escrito y sin enviar.",
       "payload": {
         "text": "string (el texto dictado)",
-        "n": "opcional: número de un email concreto (si no hay conversación abierta)",
-        "messageId": "opcional, alternativa a n",
+        "messageId": "opcional: el id del mensaje al que responde (si no hay conversación abierta)",
         "reply_all": "opcional, solo email: true para responder también a los demás destinatarios del original",
         "contact": "opcional: para un mensaje NUEVO, a quién (el nombre tal y como lo dijo, o su dirección de correo)",
         "subject": "opcional, solo email nuevo: el asunto",
@@ -273,8 +287,7 @@
       "desc": "Envía un borrador que YA estaba escrito y que él ordena enviar.",
       "taken_back_by": "discard_draft",
       "payload": {
-        "n": "opcional: el email concreto cuyo borrador se envía (sin esto va el último borrador tocado)",
-        "messageId": "opcional, alternativa a n",
+        "messageId": "opcional: el id del mensaje cuyo borrador de respuesta se envía (sin esto va el último borrador tocado)",
         "contact": "opcional: a quién va el borrador que se envía (un mensaje nuevo se nombra así)",
         "key": "opcional: la clave exacta del borrador (la usa el botón Enviar del borrador abierto)"
       },
@@ -336,7 +349,7 @@
         "channel": "opcional: whatsapp | telegram | email — sin esto va por su canal preferido",
         "subject": "opcional, solo email",
         "objective": "opcional: si esto abre una gestión que habrá que seguir («organizar una reunión esta tarde»), para qué, con las palabras del operador",
-        "attach_from": "opcional: el mensaje cuyos ADJUNTOS van en el envío — su `n` en la lista, {\"messageId\": …}, o {} para el que está ABIERTO; por cualquier canal",
+        "attach_from": "opcional: el mensaje cuyos ADJUNTOS van en el envío — su `messageId`, o {} para el que está ABIERTO; por cualquier canal",
         "files": "opcional: ficheros que el operador adjuntó en la app (sus nombres); una foto sola también es un mensaje"
       },
       "confirm": false,
@@ -484,6 +497,7 @@
       "payload": {
         "contact": "string (de quién es el chat, tal como lo dijo; sin esto, el chat abierto)",
         "text": "opcional: palabras del mensaje que hay que borrar; sin esto, el último que mandamos en ese chat",
+        "messageId": "opcional: el id del mensaje NUESTRO (`plataforma|chatId|messageId`, como lo dan la conversación y rows.list); manda sobre `contact` y `text`",
         "channel": "opcional: whatsapp"
       },
       "effects": ["external.send"],
@@ -492,14 +506,14 @@
     },
     "forward": {
       "always_leaves": true,
-      "ref": "from",
+      "ref": {"key": "messageId", "open": true, "optional": true},
       "confirm_q": "Voy a reenviar «{item}» a {who}{says}. ¿Lo envío?",
-      "desc": "REENVÍA por correo un mensaje que llegó, con sus ADJUNTOS (factura, PDF…), a una PERSONA: «mándale a Quinn la factura de este correo». Sin `n`, el correo ABIERTO. No es `reply`",
+      "desc": "REENVÍA por correo un mensaje que llegó, con sus ADJUNTOS (factura, PDF…), a una PERSONA: «mándale a Quinn la factura de este correo». Sin `messageId` ni `from`, el correo ABIERTO. No es `reply`",
       "payload": {
         "contact": "string (a quién, el nombre tal como lo dijo el operador, o una dirección)",
         "text": "string (la nota corta que acompaña)",
         "from": "de QUIÉN es o de QUÉ va el correo a reenviar, tal como lo dijo («Inworld», «la factura de Vodafone») — lo más fiable",
-        "n": "opcional: número del mensaje en la lista SOLO si lo ves en ella (sin n ni from, el que está abierto)",
+        "messageId": "opcional: el id del mensaje a reenviar",
         "subject": "opcional (por defecto «Fwd: …» del original)",
         "channel": "opcional: whatsapp | telegram | email (por defecto email)"
       },
@@ -533,8 +547,7 @@
       },
       "types": {"speak": "bool", "interrupt_min": "int"},
       "safe": true,
-      "usage": "«Avísame cada vez que llegue un mensaje» → set_notify {platform:'email', notify:'all'}. «De Telegram avísame solo de mensajes directos» → {platform:'telegram', notify:'direct'}. «Que WhatsApp no me interrumpa hablando» → {platform:'whatsapp', speak:false}. «Enséñame también lo importante en la lista principal» → {platform:'email', highlight:'important'}. Para silenciar UN chat concreto usa hide, no esto.",
-      "worker": false
+      "usage": "«Avísame cada vez que llegue un mensaje» → set_notify {platform:'email', notify:'all'}. «De Telegram avísame solo de mensajes directos» → {platform:'telegram', notify:'direct'}. «Que WhatsApp no me interrumpa hablando» → {platform:'whatsapp', speak:false}. «Enséñame también lo importante en la lista principal» → {platform:'email', highlight:'important'}. Para silenciar UN chat concreto usa hide, no esto."
     },
     "load_more": {"done_when_unreadable": "the card reports no count of the rows it shows",
       "direct": true,
@@ -562,16 +575,14 @@
       "payload": {
         "days": "7 | 14 | 30 | 90 | 0 (0 = guardar siempre)"
       },
-      "safe": true,
-      "worker": false
+      "safe": true
     },
     "set_signature": {"done_when": {"widget": "mensajeria", "field": "email_signature", "expect": "changed"},
       "direct": true,
       "desc": "Fija la firma de EMAIL entera, una línea por elemento (ej. nombre / cargo / contacto). Se añade sola a cada correo que se envíe, nunca por el operador ni por Gmail — no lo prometas dos veces",
       "payload": {
         "lines": "array de strings, una por línea (máx. 10)"
-      },
-      "worker": false
+      }
     },
     "set_signature_line": {"done_when": {"widget": "mensajeria", "field": "email_signature", "has": "{text}"},
       "direct": true,
@@ -579,16 +590,14 @@
       "payload": {
         "line": "int (1, 2, 3…)",
         "text": "string (el texto de esa línea)"
-      },
-      "worker": false
+      }
     },
     "clear_signature": {"done_when": {"widget": "mensajeria", "field": "email_signature", "expect": "absent"},
       "direct": true,
       "desc": "Borra la firma de email entera",
       "confirm_q": "¿Borro tu firma de correo entera?",
       "payload": {},
-      "confirm": true,
-      "worker": false
+      "confirm": true
     },
     "fetch_now": {"done_when_unreadable": "the connector writes no landing of the fetch yet",
       "direct": true,
@@ -641,8 +650,7 @@
       },
       "effects": [
         "state.change"
-      ],
-      "worker": false
+      ]
     },
     "mail_more": {"done_when_unreadable": "the card reports no count of the rows it shows",
       "direct": true,
@@ -771,8 +779,15 @@
   "collections": {
     "items": {
       "his": ["from"],
-      "id": "n",
+      "id": "messageId",
       "label": "from",
+      "ops": [
+        "list"
+      ]
+    },
+    "chats": {
+      "id": "chatId",
+      "label": "name",
       "ops": [
         "list"
       ]

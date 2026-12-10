@@ -37,6 +37,24 @@ def search(q: str | None = None, *, sender: str | None = None, chat: str | None 
         return []
 
 
+def by_id(msg_id: str, *, platform: str | None = None, chat: str | None = None, limit: int = 5) -> list[dict]:
+    """The archived rows whose own id is `msg_id` (V2-965): a message the archive returned, read again by its id — in
+    one chat when `platform` and `chat` name it, else every chat holding that id (a bare id may repeat across chats).
+    Newest first; [] on any failure."""
+    try:
+        conn = _svc._conn()
+        where, args = ["m.msg_id = ?"], [str(msg_id)]
+        if platform:
+            where.append("m.platform = ?"); args.append(str(platform))
+        if chat:
+            where.append("m.chat_id = ?"); args.append(str(chat))
+        sql = "SELECT m.* FROM messages m WHERE " + " AND ".join(where) + " ORDER BY m.ts DESC LIMIT ?"
+        return [dict(r) for r in conn.execute(sql, [*args, max(1, int(limit))]).fetchall()]
+    except Exception as e:  # noqa: BLE001 — an unread archive finds nothing: the act then says «no such message»
+        __import__("loguru").logger.debug(f"archive.by_id unread: {e!r}")
+        return []
+
+
 def _fts_term(t: str) -> str:
     return '"' + str(t).replace('"', "") + '"'
 

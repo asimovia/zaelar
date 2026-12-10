@@ -1285,7 +1285,7 @@
  "widgets.mensajeria.confirm.leave_group": "He encontrado {groups}. ¿Confirmas que salga y los borre de tus chats? No se puede deshacer.",
  "widgets.mensajeria.confirm.discard_draft": "¿Descarto ese borrador? Se borra y no se envía.",
  "widgets.mensajeria.confirm.clear_signature": "¿Borro tu firma de correo entera?",
- "widgets.mensajeria.confirm.trash": "¿Borro el correo «{item}» de tu buzón real? Irá a la papelera del proveedor.",
+ "widgets.mensajeria.confirm.trash": "¿Borro de tu buzón real {item}? Irá a la papelera del proveedor.",
  "widgets.mensajeria.confirm.forward": "Voy a reenviar «{item}» a {who}{says}. ¿Lo envío?",
  "widgets.mensajeria.confirm.send_draft": "Voy a enviar el borrador{named} a {who}{says}. ¿Se lo mando{when}?",
  "widgets.mensajeria.confirm.unsend": "¿Borro para todos «{text}» del chat de {who}? No se puede deshacer.",
@@ -3633,5 +3633,11 @@
  "energy.free.account": "Tu cuenta",
  "energy.free.label": "Sin crédito: puedes usar tu agente a mano",
  "orb.power_free": "Sin crédito: tu agente sigue encendido y lo usas a mano — pulsa para apagarlo",
- "energy.courtesy": "{name} te presta {n} de Energy para acabar lo que estaba haciendo"
+ "energy.courtesy": "{name} te presta {n} de Energy para acabar lo que estaba haciendo",
+ "widgets.mensajeria.reply_needs_both": "Cada respuesta lleva el id de su mensaje y su texto.",
+ "widgets.mensajeria.reply_listed_one": "{who}: «{text}»",
+ "widgets.mensajeria.which_mail": "Dime qué correo: su id.",
+ "widgets.mensajeria.archive_email_only": "Archivar o borrar en la app real solo funciona con el correo: en WhatsApp o Telegram puedo marcarlo leído u ocultarlo aquí.",
+ "widgets.messages.id_ambiguous": "Ese id corresponde a mensajes de varios chats: vuelve a llamar con su id completo.",
+ "widgets.messages.id_unknown": "No tengo ningún mensaje con ese id."
 }

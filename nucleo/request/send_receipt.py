@@ -1,13 +1,11 @@
 """nucleo/request/send_receipt.py — his yes sent it; the connector says what happened; he hears ONE final line (V2-931).
 
-Measured on his engine (2026-11-17, 23:07): the send was queued at :52, a worker looked 2 s later and said «it is
-queued, not confirmed yet», the connector's receipt landed at :56, and the doubtful line was spoken at :57 — after the
-card already showed it sent. A final line said before the receipt can only be a guess.
+A final line said before the connector's receipt can only be a guess.
 
 So the engine itself follows the order it just queued (`follow`): it reads the connector's own receipt — the order's
 own outbox row, by its `ref`; the card's declared end state for an act with none — and says the line from it: «Message
 sent.», or «could not be sent: why». With no receipt inside `RECEIPT_S` it says ONCE that it is not confirmed yet, keeps
-looking, and tells him when it lands. The task's row ends with that verdict; no session is resumed for any of it.
+looking, and tells him when it lands. The errand's row ends when its last act's receipt does (`errand_end`).
 """
 from __future__ import annotations
 
@@ -15,6 +13,7 @@ import asyncio
 import time
 
 from loguru import logger
+from nucleo.request import errand_end
 
 
 def _note(e: Exception) -> None:
@@ -184,7 +183,7 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
     from nucleo import wording
     fam = family(wid, action, payload)
     _following.add(uid)
-    _taken[uid] = time.time()
+    _taken[uid] = time.time(); errand_end.began(uid)       # noqa: E702
     for old in sorted(_taken, key=_taken.get)[:max(0, len(_taken) - 64)]:
         _taken.pop(old, None)
     seen, read_at = None, None
@@ -200,10 +199,11 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
                 state, why = receipt(wid, ref, done_when)
             if state == "sent":
                 _mark_landed(uid, wid, action, payload, terms)
-                await _say(uid, "sent", wording.line(fam, "done"))
-                circuit.settle(row=uid, verdict="met", why="send_confirmed")
+                if errand_end.landed(uid):          # the errand's LAST act: its line, its verdict
+                    await errand_end.end(uid, fam)
                 return "sent"
             if state in ("failed", "other"):        # not done: it did not leave, or it reached somebody else
+                errand_end.failed(uid)
                 await _say(uid, state, wording.line(fam, state), why=why)
                 circuit.settle(row=uid, verdict="unmet", why=_UNMET[state], outcome=str(why or ""))
                 return state
@@ -220,7 +220,7 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
         circuit.settle(row=uid, verdict="unverifiable", why="receipt_lost", outcome=repr(e))
         return "unconfirmed"
     finally:
-        _following.discard(uid)
+        _following.discard(uid) if errand_end.let_go(uid) else None      # the errand's other acts still followed
 
 
 def follow_again(uid: str) -> bool:
@@ -230,6 +230,7 @@ def follow_again(uid: str) -> bool:
     e = spec.of_task(uid) or {}
     if e.get("source") != "send" or not (e.get("widget") and e.get("action") and e.get("done_when")):
         return False
+    errand_end.close(uid)          # after a restart its session is over: the receipt alone ends the row
     follow_soon(uid, str(e["widget"]), str(e["action"]), dict(e.get("call") or {}), {"ref": str(e.get("ref") or "")},
                 e["done_when"])
     return True
@@ -268,9 +269,8 @@ def followed(uid: str) -> bool:
 
 def owns_the_verdict(uid: str) -> bool:
     """Did the engine take this task's send to the connector's receipt (now, or it already landed)? Then the RECEIPT
-    is the task's verdict and ends its row: the session's own close never reads its goal as unmet nor relaunches it.
-    Measured 2026-11-18: a session ended two seconds before its receipt, was judged «unmet», relaunched on another
-    model, re-verified a message that had been sent and said so a second time — twice."""
+    is the task's verdict and ends its row (`errand_end`): the session's own close never reads its goal as unmet nor
+    relaunches it — a session that ended before its receipt was judged «unmet» and relaunched a sent message."""
     return bool(uid) and (uid in _following or uid in _taken)
 
 

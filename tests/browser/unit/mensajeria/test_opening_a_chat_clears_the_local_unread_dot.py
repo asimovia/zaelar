@@ -59,11 +59,11 @@ def test_open_by_identity_clears_the_local_unread_dot(tmp_path, monkeypatch):
     assert len(db["items"]) == 1, "pending-attention state is separate from having looked"
 
 
-def test_open_by_number_clears_the_local_unread_dot(tmp_path, monkeypatch):
-    """Same through the chat-list numbering ([[msg.open:N]] by voice)."""
+def test_open_by_id_clears_the_local_unread_dot(tmp_path, monkeypatch):
+    """Same through the chat's id — what a place on the list ([[msg.open:N]] by voice) resolves to (V2-965)."""
     monkeypatch.setattr(wstore, "DATA_DIR", str(tmp_path))
     _seed()
-    data.apply_action("open", {"n": 1})
+    data.apply_action("open", {"chatId": "whatsapp|raquel"})
     db = data.load_db()
     assert db["active_chat"] == {"platform": "whatsapp", "chatId": "raquel"}
     assert _unread_dot(db) == 0

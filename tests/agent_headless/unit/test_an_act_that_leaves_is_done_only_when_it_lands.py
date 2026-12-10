@@ -76,7 +76,7 @@ class _Sent:
 def test_a_reply_is_born_with_the_end_state_of_a_new_message_that_left(monkeypatch):
     sent = _Sent(monkeypatch)
     sent.left("old-1", "Estoy de camino.")
-    dw = spec.render("mensajeria", "reply", {"n": 1, "text": "estoy de camino"})
+    dw = spec.render("mensajeria", "reply", {"messageId": "m1", "text": "estoy de camino"})
     assert dw["expect"] == "added" and dw["where"]["queued"] == "false"
     assert dw["baseline_ids"] == ["old-1"], "what already left is the baseline, taken at birth"
     assert verify.check(dw) is False, "last week's identical message is not the one he just asked for"
@@ -101,7 +101,7 @@ def test_the_same_holds_in_another_language_and_another_send(monkeypatch):
 
 def test_a_row_that_cannot_be_named_reads_unverifiable_never_met(monkeypatch):
     sent = _Sent(monkeypatch)
-    dw = spec.render("mensajeria", "reply", {"n": 1, "text": "hola"})
+    dw = spec.render("mensajeria", "reply", {"messageId": "m1", "text": "hola"})
     sent.rows.append({"id": "", "body": "hola", "name": "Raquel", "queued": False})
     assert verify.check(dw) is None
 

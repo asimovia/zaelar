@@ -79,5 +79,5 @@ def test_the_open_descriptor_offers_the_bare_open_and_keeps_his_order_out_of_nam
     import json, pathlib
     import widgets.mensajeria as pkg
     desc = json.loads((pathlib.Path(pkg.__file__).parent / "manifest.json").read_text())["actions"]["open"]["desc"]
-    assert "sin `name` ni `n` = lo último encontrado" in desc
+    assert "sin `name` ni `chatId` = lo último encontrado" in desc
     assert "`name` nunca lleva la frase de la orden" in desc

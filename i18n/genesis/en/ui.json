@@ -1285,7 +1285,7 @@
  "widgets.mensajeria.confirm.leave_group": "I found {groups}. Shall I leave them and remove them from your chats? This cannot be undone.",
  "widgets.mensajeria.confirm.discard_draft": "Shall I discard that draft? It is deleted and nothing is sent.",
  "widgets.mensajeria.confirm.clear_signature": "Shall I delete your whole email signature?",
- "widgets.mensajeria.confirm.trash": "Shall I delete the email “{item}” from your real inbox? It'll go to the provider's trash.",
+ "widgets.mensajeria.confirm.trash": "Shall I delete {item} from your real inbox? It'll go to the provider's trash.",
  "widgets.mensajeria.confirm.forward": "I'll forward “{item}” to {who}{says}. Shall I send it?",
  "widgets.mensajeria.confirm.send_draft": "I'll send the draft{named} to {who}{says}. Shall I send it{when}?",
  "widgets.mensajeria.confirm.unsend": "Shall I delete “{text}” for everyone in the chat with {who}? This cannot be undone.",
@@ -3633,5 +3633,11 @@
  "energy.free.account": "Your account",
  "energy.free.label": "No credit: you can use your agent by hand",
  "orb.power_free": "No credit: your agent stays on and you use it by hand — click to switch it off",
- "energy.courtesy": "{name} lends you {n} Energy to finish what it was doing"
+ "energy.courtesy": "{name} lends you {n} Energy to finish what it was doing",
+ "widgets.mensajeria.reply_needs_both": "Each reply names its message's id and its text.",
+ "widgets.mensajeria.reply_listed_one": "{who}: “{text}”",
+ "widgets.mensajeria.which_mail": "Tell me which mail: its id.",
+ "widgets.mensajeria.archive_email_only": "Archiving or deleting in the real app works for mail only: for WhatsApp or Telegram I can mark it read or hide it here.",
+ "widgets.messages.id_ambiguous": "That id names messages in several chats: call again with its full id.",
+ "widgets.messages.id_unknown": "I don't have a message with that id."
 }

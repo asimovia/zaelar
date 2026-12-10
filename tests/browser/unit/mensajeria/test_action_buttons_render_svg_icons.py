@@ -119,7 +119,7 @@ def test_the_email_thread_offers_archive_and_trash_as_icons(_page):
 
 def test_the_menus_fire_the_same_declared_actions(_page):
     """The acts of the old row are the menus' now, the same declared acts: «ocultar solo aquí» is `dismiss` of that
-    message, and the chat's ⋮ marks it read (`readchat`) or silences it (`hide`) — the open chat, no number needed."""
+    message, and the chat's ⋮ marks it read (`readchat`) or silences it (`hide`) — the open chat, no number needed; a message by its stable id (V2-965)."""
     _mount(_page, _data([_WA], {"platform": "whatsapp", "chatId": "111"}), "simple")
     _page.locator(".mxb").first.click(button="right")
     _page.locator(".mxpop .mxmi", has_text="Ocultar solo aquí").click()
@@ -128,4 +128,4 @@ def test_the_menus_fire_the_same_declared_actions(_page):
     _page.locator(".mxhd .mxib[title='Más']").click()
     _page.locator(".mxpop .mxmi", has_text="Marcar como leído").click()
     calls = _page.evaluate("() => window.__calls")
-    assert ["dismiss", {"n": 1}] in calls and ["hide", {}] in calls and ["readchat", {}] in calls, calls
+    assert ["dismiss", {"messageId": "whatsapp|111|w1"}] in calls and ["hide", {}] in calls and ["readchat", {}] in calls, calls

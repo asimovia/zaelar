@@ -33,8 +33,8 @@ def is_card_send(payload: dict) -> bool:
 
 def _target(db: dict, payload: dict) -> dict | None:
     """The conversation this order names — never «whatever was touched last»."""
-    if payload.get("n") is not None or payload.get("messageId"):
-        return _d._outbound.resolve_reply_target(db, payload.get("n"), payload.get("messageId"))
+    if payload.get("messageId"):        # the message it answers, by its stable id (V2-965)
+        return _d._outbound.resolve_reply_target(db, payload.get("messageId"))
     chat = payload.get("chat") if isinstance(payload.get("chat"), dict) else None
     if not chat or not chat.get("platform") or chat.get("chatId") in (None, ""):
         return None

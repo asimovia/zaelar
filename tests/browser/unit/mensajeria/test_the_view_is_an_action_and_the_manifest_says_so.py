@@ -131,18 +131,19 @@ def test_open_accepts_the_spoken_name_accent_and_case_insensitive(msg):
     assert (r.get("active_chat") or {}).get("chatId") == "111"
 
 
-def test_open_accepts_a_reference_landed_in_n(msg):
-    """widget_data's item convention drops a natural reference into the primary payload key — a digit
-    string coerces, a NAME reroutes (V2-544: `widget_data(open, item='Francisco')` missed every chat)."""
+def test_open_takes_the_chat_id_the_list_answers_with_or_his_words_for_it(msg):
+    """widget_data's item convention drops a natural reference into the primary payload key, `chatId` (V2-965): the
+    id `show_view` answers each row with opens it, and a NAME there is his words — the ref is declared `open`
+    (V2-544: `widget_data(open, item='Francisco')` missed every chat)."""
     _seed(msg)
     chats = msg.answer_action("show_view", {"platform": "all"})["result"]["chats"]
-    jv_n = next(c["n"] for c in chats if c["name"] == "JOSE VICENTE")
-    r = msg.apply_action("open", _as_the_canvas_sends_it({"n": str(jv_n)}))
+    jv = next(c["chatId"] for c in chats if c["name"] == "JOSE VICENTE")
+    r = msg.apply_action("open", _as_the_canvas_sends_it({"chatId": jv}))
     assert (r.get("active_chat") or {}).get("chatId") == "111"
     msg.apply_action("close", _as_the_canvas_sends_it({}))
-    r2 = msg.apply_action("open", _as_the_canvas_sends_it({"n": "jose vicente"}))
+    r2 = msg.apply_action("open", _as_the_canvas_sends_it({"chatId": "jose vicente"}))
     assert (r2.get("active_chat") or {}).get("chatId") == "111"
-    ans = msg.answer_action("open", {"n": "jose vicente"})
+    ans = msg.answer_action("open", {"chatId": "jose vicente"})
     assert ans["result"]["found"] == "JOSE VICENTE" and "opened" not in ans["result"]   # resolved, not done
 
 
@@ -158,11 +159,11 @@ def test_open_with_an_unknown_name_teaches_instead_of_guessing(msg):
 def test_archive_is_email_only_and_enqueues_for_the_connector(msg):
     ms = _seed(msg)
     items = msg.view_data()["items"]
-    wa_n = next(i["n"] for i in items if i["platform"] == "whatsapp")
-    bad = msg.apply_action("archive", _as_the_canvas_sends_it({"n": wa_n}))
-    assert bad["ok"] is False and "EMAIL" in bad["error"]
-    em_n = next(i["n"] for i in msg.view_data()["items"] if i["platform"] == "email")
-    ok = msg.apply_action("archive", _as_the_canvas_sends_it({"n": em_n}))
+    wa = next(i["messageId"] for i in items if i["platform"] == "whatsapp")
+    bad = msg.apply_action("archive", _as_the_canvas_sends_it({"messageId": wa}))
+    assert bad["ok"] is False and bad["error"] == "email_only"
+    em = next(i["messageId"] for i in msg.view_data()["items"] if i["platform"] == "email")
+    ok = msg.apply_action("archive", _as_the_canvas_sends_it({"messageId": em}))
     assert ok["ok"] and ok["result"]["action"] == "archive"
     q = ms.take_pending_disposal("archive")
     assert q and q[0]["platform"] == "email" and q[0]["messageId"] == "42"
@@ -171,8 +172,8 @@ def test_archive_is_email_only_and_enqueues_for_the_connector(msg):
 
 def test_trash_enqueues_its_own_queue_not_the_archive_one(msg):
     ms = _seed(msg)
-    em_n = next(i["n"] for i in msg.view_data()["items"] if i["platform"] == "email")
-    msg.apply_action("trash", _as_the_canvas_sends_it({"n": em_n}))
+    em = next(i["messageId"] for i in msg.view_data()["items"] if i["platform"] == "email")
+    msg.apply_action("trash", _as_the_canvas_sends_it({"messageId": em}))
     assert ms.take_pending_disposal("archive") == []
     q = ms.take_pending_disposal("trash")
     assert q and q[0]["messageId"] == "42"
@@ -195,8 +196,8 @@ def test_answer_action_vetoes_an_invalid_order_with_the_teaching_error(msg):
     _seed(msg)
     assert msg.answer_action("show_view", {"platform": "instagram"})["ok"] is False
     assert msg.answer_action("open", {"name": "nadie"})["ok"] is False
-    wa_n = next(i["n"] for i in msg.view_data()["items"] if i["platform"] == "whatsapp")
-    assert "EMAIL" in msg.answer_action("archive", {"n": wa_n})["error"]
+    wa = next(i["messageId"] for i in msg.view_data()["items"] if i["platform"] == "whatsapp")
+    assert msg.answer_action("archive", {"messageId": wa})["error"] == "email_only"
     assert msg.answer_action("clear", {}) is None, "actions with nothing to answer stay on the old path"
 
 

@@ -33,7 +33,8 @@ class _Apply:
             other = _f._reached_other(ev) if ev.get("ref") else None    # it left, but to somebody else's chat
             if ev.get("ref"):
                 _f._repoint_fresh(ev)            # a conversation opened empty by an address follows its real key
-                _f._settle(ev.get("ref"), True, retried=bool(ev.get("retried")), reached=other)
+                _f._settle(ev.get("ref"), True, retried=bool(ev.get("retried")), reached=other,
+                           part=f"{platform}|{ev.get('chatId')}")
             # The directory learns WHO that conversation is (V2-693): the handle → chat id mapping the connector
             # resolved exists nowhere else, and dropping it makes one person two contacts. And every message he
             # wrote to a person counts as traffic (V2-849): closeness and the default channel read both directions.
@@ -150,6 +151,10 @@ class _Apply:
             ev = ev if isinstance(ev, dict) else {}
             platform, ids = str(ev.get("platform") or ""), [str(c) for c in ev.get("chatIds") or []]
             if not platform or not ids:
+                continue
+            if ev.get("disposed"):       # mails moved out of his inbox (`archive`/`trash` of N): parts of ONE order
+                if ev.get("ref"):
+                    _f._settle_parts(ev["ref"], [f"{platform}|{c}" for c in ids])
                 continue
             if ev.get("messageId"):      # ONE message of ours deleted for everyone (`unsend`): the chat stays
                 msgstore.drop_message(platform, ids[0], ev["messageId"])

@@ -225,31 +225,32 @@ def _a_clear_signature(action, payload) -> dict:
     return {"ok": True, "lines": []}
 
 
-# Mute channel: N addresses the same way as read/dismiss depending on context. With an open chat it is a
-# message `n` from `items`; with the chat list it is a chat `n` from `_group_chats`. Same duality already
-# documented in brief.py for read/dismiss/hide.
-def hide_target(db: dict, n) -> tuple | None:
-    """`(platform, chatId, name)` of the channel `hide {n}` names: with a chat open, its message `n`; else the row `n` of
-    the list he sees (`row_at`). None when there is no such row."""
-    if n is None:                       # no number: «this chat», the one open on the card
-        from .open import _open_one
-        one = _open_one(db)
-        return (one["platform"], one["chatId"], "") if one else None
-    if db.get("active_chat") is not None:
-        it = next((it for it in _d._renumber(db.get("items", [])) if it.get("n") == n), None)
-        return (it.get("platform"), it.get("chatId"), it.get("group") or it.get("from") or "") if it else None
-    from .open import row_at
-    match = row_at(db, n)
-    return (match["platform"], match["chatId"], match.get("name") or "") if match else None
+# Mute a channel (V2-965): the chat by its STABLE id — `platform` + `chatId` (as `read`, `rows.list` and the chat list
+# return it) — or, with neither, the conversation OPEN. Never a position.
+def hide_target(db: dict, payload: dict) -> tuple | None:
+    """`(platform, chatId, name)` of the chat `hide`/`readchat` names (`platform` + `chatId`, a composite `platform|chatId`,
+    or the one open); None when it names no single chat he has."""
+    from widgets.messages import rowid
+    got = rowid.chat_of(payload, db)
+    if not got:
+        return None
+    plat, cid = got
+    th = (db.get("threads") or {}).get(f"{plat}|{cid}")
+    row = _d._chatlist.row(db, plat, cid)
+    pending = next((it for it in db.get("items") or [] if (it.get("platform"), str(it.get("chatId"))) == (plat, cid)), None)
+    active = db.get("active_chat") or {}
+    if th is None and row is None and pending is None and (active.get("platform"), str(active.get("chatId"))) != (plat, cid):
+        return None                    # an id that names no chat he has: never a write in his app on it
+    return plat, cid, str((th or {}).get("name") or (row or {}).get("name") or (pending or {}).get("group")
+                          or (pending or {}).get("from") or "")
 
 
 def _a_hide(action, payload) -> dict:
     db = _d.load_db()
-    target = hide_target(db, payload.get("n"))
+    target = hide_target(db, payload)
     if not target or not target[0] or target[1] is None:
-        from .open import no_row
         from widgets.contract import ASKS_WHICH
-        return {"ok": False, **ASKS_WHICH, "error": no_row(payload.get("n")), **_d.view_data()}
+        return {"ok": False, **ASKS_WHICH, "error": "which chat: its platform and chatId", **_d.view_data()}
     platform, chat_id, group = target
     key = (platform, str(chat_id))
     muted = db.get("muted_channels", [])

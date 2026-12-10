@@ -2804,3 +2804,10 @@ _raise("nucleo/queue", 1)
 _raise("nucleo/request", 3)
 _raise("search", 3)
 _raise("conversation", 3)   # INI-090 E-F1, measured: one predicate `envelopes.may_go_on` (an end nobody knows waits like no mark), read by the inbox and the grace oracle
+# 2026-12-10 V2-965 P1 (4.628, 4.814, 4.815): a declared new mechanism — every messaging row act by its stable id
+# (`widgets/messages/rowid.py`, the card's `ref_index` in `widgets/mensajeria/screen_index.py`), a batch of replies as
+# ONE act with one outbox row of N parts, an errand ended by its LAST act (`nucleo/request/errand_end.py`), and the
+# mailbox finding a mail by its Message-ID (`connectors/email/mailbox/dispose.py`).
+_raise("connectors", 121)   # measured growth of the package: +125
+_raise("nucleo/request", 99)
+_raise("widgets", 358)

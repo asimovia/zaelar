@@ -85,6 +85,8 @@ def _norm(m: dict, direction: str) -> dict:
         out["subject"] = str(m.get("subject"))
     if m.get("senderId"):
         out["senderId"] = str(m.get("senderId"))
+    if m.get("msgid"):              # V2-965: a reply to it by its id threads (In-Reply-To) once it left the list
+        out["msgid"] = str(m.get("msgid"))
     if m.get("recipients"):
         out["recipients"] = [str(a) for a in m.get("recipients") if str(a).strip()][:25]
     return out

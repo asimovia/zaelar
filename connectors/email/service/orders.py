@@ -65,6 +65,8 @@ async def _drain_replies(mb) -> None:
                                                                           # trim signatures on reply look for it
         subject = r.get("subject") or ""
         in_reply_to = r.get("msgid") or ""
+        if not in_reply_to and str(r.get("messageId") or "").isdigit():   # V2-965: a reply by id threads, always
+            in_reply_to = await asyncio.to_thread(mb.message_id_of, str(r["messageId"]))
         # V2-680 — reply-ALL travels as a list of addresses, decided in the widget and resolved from the
         # ORIGINAL message's own recipients. An empty list is a plain reply, which is every other caller.
         cc = [str(a) for a in (r.get("cc") or []) if str(a).strip()]
@@ -144,25 +146,40 @@ async def _drain_sends(mb) -> None:
 async def _drain_disposals(mb) -> None:
     """Drain archive/delete orders (V2-543) and execute them in the REAL mailbox. The widget already removed
     the item and (for trash) the confirm gate already asked; a failure is TOLD, never silently retried — same
-    policy as replies."""
+    policy as replies. V2-965: each mail is found in INBOX by its id (its UID while it is there, else its Message-ID),
+    a mail already out of the inbox counts as done, and the order hears its receipt: one part per mail."""
     if not ingest.v2_enabled():
         return
     for inbox, verb in ((_svc._archive_inbox, "archive"), (_svc._trash_inbox, "trash")):
         if inbox is None:
             continue
-        keys = inbox.drain()
+        keys = [k for k in inbox.drain() if k.get("messageId") or k.get("msgid")]
         if not keys:
             continue
-        uids = [k.get("messageId") for k in keys if k.get("messageId")]
-        fn = mb.archive if verb == "archive" else mb.trash
-        ok, why = await asyncio.to_thread(fn, uids)
         label = "archivar" if verb == "archive" else "borrar"
+        try:
+            uids = await asyncio.to_thread(mb.locate, keys)
+        except Exception as e:  # noqa: BLE001
+            uids, why = None, f"IMAP: {e}"
+        ok = uids is not None
+        if ok and any(uids):
+            fn = mb.archive if verb == "archive" else mb.trash
+            ok, why = await asyncio.to_thread(fn, [u for u in uids if u])
+        elif ok:
+            why = "ya fuera de Recibidos"
         if ok:
-            logger.info(f"Email: {label} {len(uids)} → {why}")
+            logger.info(f"Email: {label} {len([u for u in uids if u])}/{len(keys)} → {why}")
         else:
             logger.warning(f"Email: fallo al {label}: {why}")
             _tell_the_voice(f"[SISTEMA] No se pudo {label} el correo en el buzón real ({why}). "
                             "Avísale al operador.")
+        from connectors.messaging import group_leave
+        for ref in dict.fromkeys(str(k.get("ref") or "") for k in keys if k.get("ref")):
+            mine = [k for k in keys if str(k.get("ref") or "") == ref]
+            if ok:
+                group_leave.publish_chats_gone(_svc.PLATFORM, [str(k.get("chatId") or "") for k in mine], ref, disposed=verb)
+            else:
+                ingest.publish_send_failed({**mine[0], "platform": _svc.PLATFORM, "ref": ref}, str(why))
 
 
 from connectors.email import service as _svc  # noqa: E402 — the facade: this module reads its inboxes back

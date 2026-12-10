@@ -112,18 +112,14 @@ def _group_chats(items: list) -> list:
 
 # ── Reading what the CALLER referred to, and what the card must show about policy ──────────────────────────
 
-def _open_ref(payload: dict) -> tuple:
-    """(n, name) normalized for open: widget_data drops a natural reference into the primary key, so `n` can
-    arrive as "1" (coerced) or as a NAME (rerouted) (V2-544)."""
-    n = payload.get("n")
-    name = str(payload.get("name") or payload.get("chat") or "").strip()
-    if isinstance(n, str):
-        n = n.strip()
-        if n.isdigit():
-            n = int(n)
-        else:
-            name, n = (name or n), None
-    return n, name
+def _open_ref(payload: dict) -> str:
+    """The words `open` names a chat by (V2-965): a chat is opened by its id (`platform` + `chatId`) or by his words
+    (`name`) — never by a position, which the voice's resolver (`refs.resolve`, the card's `ref_index`) has already
+    turned into its `chatId`. The ref is declared `open`: words in `chatId` that are no id (no `platform`, no composite
+    `platform|chatId`) are his name for it."""
+    cid = str(payload.get("chatId") or "").strip()
+    words = cid if cid and "|" not in cid and not payload.get("platform") else ""
+    return str(payload.get("name") or payload.get("chat") or words).strip()
 
 
 def _notify_policy_view(db: dict) -> dict:
