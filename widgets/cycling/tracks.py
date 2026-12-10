@@ -56,10 +56,14 @@ def load(ride_id) -> list:
     except (OSError, ValueError, TypeError) as e:
         _log.debug("cycling.tracks: %s", e)   # said, never silent
         return []
+    return _once(out)
+
+
+def _once(points: list) -> list:
+    """Time order, each fix once (same time, place and source): what `load` reads and what `rewrite` writes."""
     from .engine import ts_ms
-    out.sort(key=lambda p: ts_ms(p.get("ts")))
     seen, once = set(), []
-    for p in out:
+    for p in sorted(points, key=lambda p: ts_ms(p.get("ts"))):
         k = (p.get("ts"), p.get("lat"), p.get("lng"), p.get("source"))
         if k not in seen:
             seen.add(k)
@@ -71,18 +75,15 @@ def merge(ride_id, points: list) -> int:
     """Add points to a closed ride (reconstructed gaps) keeping the file in time order."""
     if not points:
         return 0
-    allp = load(ride_id) + list(points)
-    from .engine import ts_ms
-    allp.sort(key=lambda p: ts_ms(p.get("ts")))
-    rewrite(ride_id, allp)
+    rewrite(ride_id, load(ride_id) + list(points))      # the same points merged twice are written once
     return len(points)
 
 
 def rewrite(ride_id, points: list) -> None:
-    """Replace a closed ride's track in one step (written aside, then moved over)."""
+    """Replace a closed ride's track in one step (written aside, then moved over), in time order and each fix once."""
     tmp = path(ride_id) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        for p in points:
+        for p in _once(points):
             f.write(json.dumps(p, separators=(",", ":")) + "\n")
     os.replace(tmp, path(ride_id))
 

@@ -16,7 +16,7 @@ import json
 import os
 
 from tests.browser.unit.cycling.conftest import T0, ride_samples, straight_track
-from widgets.cycling import engine as E, recorder as R, tracks
+from widgets.cycling import engine as E, trackstats as TS, recorder as R, tracks
 
 
 def _feed(cyc, samples):
@@ -125,7 +125,7 @@ def test_a_track_with_no_speed_field_counts_moving_from_its_positions():
         p.update(ts=E.iso(E.ts_ms(last["ts"]) + (i + 1) * 5000), lat=last["lat"], lng=last["lng"])
     for p in tps:
         p.pop("speed_kmh")
-    st = E.compute_session_stats(tps)
+    st = TS.compute_session_stats(tps)
     assert st["moving_time_sec"] == 59 * 5, st
     assert abs(st["avg_speed_kmh"] - 21.6) < 0.5, st
 
@@ -223,10 +223,10 @@ def _drift_track(drift_steps=3786, moving_steps=20, step_ms=2500):
 
 
 def test_a_ride_of_hours_of_drift_and_seconds_of_riding_is_not_fast():
-    """The average is the moving steps' km over their seconds: the drift's metres stay in the distance, never in the
-    average, which is never above the ride's top speed."""
-    st = E.compute_session_stats(_drift_track())
-    assert st["moving_time_sec"] <= 60 and st["distance_km"] > 1, st          # the distance keeps the drift
+    """The average is the moving steps' km over their seconds, never above the ride's top speed. The distance is the
+    one rule of what a ride counts (`engine.counted`): sub-metre drift is no step, as the recorder never adds it."""
+    st = TS.compute_session_stats(_drift_track())
+    assert st["moving_time_sec"] <= 60 and 0.15 < st["distance_km"] < 0.3, st    # the riding, not hours of drift
     assert 12 < st["avg_speed_kmh"] < 16 and st["avg_speed_kmh"] <= st["max_speed_kmh"], st
 
 
@@ -279,14 +279,17 @@ def _jumpy_track():
 
 
 def test_a_step_the_distance_leaves_out_is_never_moving():
-    """One rule (`engine.counted`) for the steps the distance counts, read by `moving`: a jump of the fix (2 km in 5 s)
-    is in neither, so the moving km are never above the distance a recorder keeps, and the average stays the riding."""
+    """One rule (`engine.counted`) for the steps the distance counts, read by `moving` and the stats' sum: a jump of the
+    fix (2 km in 5 s) is in none, and the average stays the riding. «Moving km ≤ distance» holds on these rides, NOT by
+    construction: a stored distance can come from elsewhere (an import, an older rule, a stretch `reconstruct_gaps`
+    added) — so it is tested, never clamped."""
     tps = _jumpy_track()
     pts = [(E.ts_ms(p["ts"]), p) for p in tps]
     dist = sum(E.haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]) for (ta, a), (tb, b) in zip(pts, pts[1:])
                if E.counted(E.haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]), (tb - ta) / 1000))
     sec, km = E.moving(tps)
     assert km <= dist + 1e-6 and 13.5 < dist < 14.5, (km, dist)
+    assert abs(TS.compute_session_stats(tps)["distance_km"] - dist) < 0.01       # the stats' sum: the same rule
     assert 21 < E.avg_kmh(km, sec) < 22.5, E.avg_kmh(km, sec)
     assert E.counted(1.44, 240) and not E.counted(2.0, 5)               # a tunnel counts its line; a jump never
 
@@ -322,8 +325,23 @@ def test_the_shape_of_the_ride_measured_two_teleports_and_every_fix_twice(cyc):
                        "duration_sec": 2345, "distance_km": 14.07, "avg_speed_kmh": 10.6, "max_speed_kmh": 23.0,
                        "bike_id": None}]
     store.save("cycling", db)
-    tracks.rewrite(1, doubled)
+    tracks.append(1, doubled)                            # a file as the import left it: every fix twice
     assert len(tracks.load(1)) == len(tps)               # each fix read once
     s = cyc._load()["sessions"][0]
     assert 21 < s["avg_speed_kmh"] < 22.5 and s["avg_speed_kmh"] <= s["max_speed_kmh"], s
     assert s["avg_speed_kmh"] * s["moving_sec"] / 3600 <= s["distance_km"] + 0.05, s
+
+
+def test_the_same_points_written_twice_leave_the_track_as_once(cyc):
+    """The writers of a closed ride (`rewrite`, `merge`) write each fix once: the same input merged twice — a
+    `reconstruct_gaps` run again — leaves the file as one run, and rewriting a doubled file cleans it."""
+    tps = straight_track(40, speed_mps=5.0, every_s=5)
+    tracks.rewrite(7, tps[:20])
+    tracks.merge(7, tps[20:])
+    tracks.merge(7, tps[20:])
+    with open(tracks.path(7), encoding="utf-8") as f:
+        assert sum(1 for line in f if line.strip()) == 40
+    tracks.append(7, tps)                                # every fix twice on disk
+    tracks.rewrite(7, [q for p in tps for q in (p, dict(p))])
+    with open(tracks.path(7), encoding="utf-8") as f:
+        assert sum(1 for line in f if line.strip()) == 40
