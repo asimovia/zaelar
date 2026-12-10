@@ -24,7 +24,6 @@ def _isolated(tmp_path, monkeypatch):
     from nucleo.pulse import scheduler
     from widgets import store
     monkeypatch.setattr(store, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(scheduler, "supersede_loose_notices", lambda display, **k: [])
     notice_today.take_move(NOON, within_s=1e12)
 
 

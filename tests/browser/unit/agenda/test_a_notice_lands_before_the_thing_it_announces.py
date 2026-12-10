@@ -42,48 +42,52 @@ def test_a_missing_slot_is_asked_never_guessed():
     assert notice.bound({"notice_at": "next wednesday"}, NOW)["verdict"] == "asked", "words are not a slot"
 
 
-def _line(what: str, code: str | None = None) -> str:
+def _heads() -> set:
+    """The first clause of the agenda's old instruction to the agent (`agenda.notice_prompt`), in every language."""
     from i18n import langs
-    return langs.words("agenda.notice_prompt", code).format(what=what)
+    return {str(langs.words("agenda.notice_prompt", c) or "").split("{what}")[0].split(",")[0].strip().casefold()
+            for c in langs.LANGUAGES}
 
 
-@pytest.mark.parametrize("code", ["es", "en"])
-def test_the_job_tells_the_agent_to_notify_in_his_language(monkeypatch, code):
-    """The instruction is the language pack's line, never a Spanish sentence fixed in the engine (V2-950 B4)."""
+@pytest.mark.parametrize("code,what", [("es", "renovar el seguro del coche"), ("en", "renew the car insurance")])
+def test_the_row_says_his_words_never_our_instruction(monkeypatch, _scheduler_never_touches_the_live_journal, code, what):
+    """INI-090 S1 F4: a notice is a `say` row with what he asked to be told — not his words wrapped in an order to the
+    agent (the old `prompt_for`), which reached him as that order when it rang."""
     from i18n import langs
+    from widgets.agenda import data
     monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[code])
-    said = notice.prompt_for({"commitment": "renew the car insurance"})
-    assert said == _line("renew the car insurance", code)
-    assert notice.prompt_for({"commitment": said}) == said, "our own instruction is never wrapped twice"
-    assert notice.prompt_for({}) == ""
+    out = data.apply_action("add_reminder", {"notice_at": "2099-03-04 09:00", "commitment": what})
+    said = [j["prompt"] for j in _scheduler_never_touches_the_live_journal.values()]
+    assert out.get("ok") and said == [what], (out, said)
+    assert not any(h and said[0].casefold().startswith(h) for h in _heads())
 
 
 def test_the_door_bounds_a_one_off_and_leaves_a_cadence_alone():
     made = []
 
-    def create(prompt, when, name="", repeat=""):
-        made.append((prompt, when))
+    def write(say, when, title=""):
+        made.append((say, when))
         return {"ok": True}
-    r, v = notice.schedule(create, {"schedule": "every 30m", "prompt": "check the oven"})
+    r, v = notice.schedule(write, {"schedule": "every 30m", "prompt": "check the oven"})
     assert v == "started" and made[-1] == ("check the oven", "every 30m"), "a cadence is the model's own"
-    r, v = notice.schedule(create, {"schedule": "2020-01-01 09:00", "prompt": "renew the insurance"})
+    r, v = notice.schedule(write, {"schedule": "2020-01-01 09:00", "prompt": "renew the insurance"})
     assert v == "cannot" and not r["ok"] and len(made) == 1, "a day gone schedules nothing"
-    r, v = notice.schedule(create, {"notice_at": "2099-01-01 09:00", "prompt": "I have to renew the insurance"})
-    assert v == "met" and made[-1] == (_line("I have to renew the insurance"), "2099-01-01 09:00")
+    r, v = notice.schedule(write, {"notice_at": "2099-01-01 09:00", "prompt": "I have to renew the insurance"})
+    assert v == "met" and made[-1] == ("I have to renew the insurance", "2099-01-01 09:00"), "his words, as he said them"
+    r, v = notice.schedule(write, {"schedule": "", "repeat": "2h", "prompt": "stretch"})
+    assert made[-1] == ("stretch", "every 2h"), "the old brief's `repeat` is an interval"
 
 
-def test_add_reminder_is_the_agendas_own_action(monkeypatch):
-    """The standalone notice is `add_reminder` of the agenda: no moment → asked; a moment → on the scheduler."""
-    from nucleo.pulse import scheduler
+def test_add_reminder_is_the_agendas_own_action(_scheduler_never_touches_the_live_journal):
+    """The standalone notice is `add_reminder` of the agenda: no moment → asked; a moment → a timed row, numbered."""
     from widgets.agenda import data
-    made = []
-    monkeypatch.setattr(scheduler, "create", lambda prompt, when, name="", repeat="":
-                        made.append((prompt, when, name)) or {"ok": True, "display": when, "id": "job7"})
+    jobs = _scheduler_never_touches_the_live_journal
     out = data.apply_action("add_reminder", {"commitment": "renew the insurance"})
-    assert out.get("verdict") == "asked" and not made
+    assert out.get("verdict") == "asked" and not jobs
     out = data.apply_action("add_reminder", {"notice_at": "2099-03-04 09:00", "commitment": "renew the insurance"})
-    assert out.get("ok") and made == [(_line("renew the insurance"), "2099-03-04 09:00", "renew the insurance")]
-    assert (out["id"], out["name"]) == ("job7", "renew the insurance"), "its entry is named and its id returned (B3)"
+    job = list(jobs.values())[-1]
+    assert out.get("ok") and (job["prompt"], job["schedule"]) == ("renew the insurance", "2099-03-04 09:00"), (out, jobs)
+    assert str(out["id"]).startswith("later-") and out["num"] and out["name"] == "renew the insurance", out
 
 
 def test_offsets_read_only_iso_durations():

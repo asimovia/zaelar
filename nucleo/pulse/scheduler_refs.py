@@ -56,14 +56,6 @@ def find(ref) -> dict:
     return {"job": row, "needs": "" if row else "no_match", "candidates": [] if row else [i["label"] for i in idx]}
 
 
-def any_scheduled() -> bool:
-    """A job of his is scheduled — the state that offers the turn's `cancel_scheduled` tool. Unreadable: not offered."""
-    try:
-        return bool(_m.list_jobs(active_only=True))
-    except Exception:  # noqa: BLE001
-        return False
-
-
 def _listed(jid) -> bool:
     return any(str(j["id"]) == str(jid) for j in _m.list_jobs(active_only=True))
 

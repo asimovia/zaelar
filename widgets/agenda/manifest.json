@@ -672,6 +672,7 @@
   "positional": false,
   "collections": {
     "meetings": {
+      "clock": "reminder_id",
       "his": ["title", "location"],
       "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
       "id": "meetingId",

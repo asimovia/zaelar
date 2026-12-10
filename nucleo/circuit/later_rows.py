@@ -89,26 +89,17 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     lives, bad = lifetime(sch, now, until)
     if bad:
         return {"ok": False, "error": bad}
-    mode = "scheduled" if sch["type"] == "once" else "recurring"
+    mode = _mode(sch)
     spec = _spec_of(str(when).strip(), sch)
     if (rings := ringing_at(int(sch["next_run"]) if mode == "scheduled" else spec, does, what, parent)) is not None:
         return {"ok": True, "existed": True, **rings}            # the same notice asked again is one (V2-781 pair 3)
-    uid, name = f"{_l.PREFIX}{secrets.token_hex(5)}", str(title or what)[:120]
-    from nucleo.circuit import waits
-    waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
-                       "spec": spec}, now, title=name, goal=what if does == "goal" else name, due_at=int(sch["next_run"]),
-                 kind="scheduled", origin=_l.ORIGIN, surface=surface, parent_id=parent, mode=mode)
-    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives), mode=mode,
-                 due_at=int(sch["next_run"]))
-    _ts().artifact_put(uid, _l.SLOT, {"does": does, does: what, "when": spec, "display": sch.get("display") or spec,
-                                      "at": int(sch["next_run"]), "from": parent, "parked_at": now,
-                                      "runs": {"fire_count": 0, "rev": 1}})
-    num = _ts().numbered_at_birth(uid)
+    uid, name, num = opened(does, what, sch, spec, lives, title=title, parent=parent, surface=surface, now=now)
     job = clock(uid, spec, name)
     if job is None:
         from nucleo import circuit
         circuit.settle(row=uid, state="failed", why="clock_not_written")
         return {"ok": False, "error": "clock_not_written"}
+    from nucleo.circuit import waits
     waits.parked(uid, {**(_ts().task_get(uid) or {}).get("schedule", {}), "job": int(job["id"])})
     _l._event("⏰ a task is scheduled", f"{name} — {sch.get('display') or spec}", uid, job=job["id"], does=does,
               mode=mode, spec=spec, num=num, next_run=int(sch["next_run"]), lives_until=int(lives), parent=parent)
@@ -117,6 +108,27 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
         later_goal.run_goal(uid, _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}, now, first=True)
     return {"ok": True, "task": uid, "num": num, "mode": mode, "when": sch.get("display") or spec,
             "next": int(sch["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives))}
+
+
+def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: str = "", parent: str = "",
+           surface: str = "", now: float, runs: dict | None = None) -> tuple[str, str, int]:
+    """Write a timed row with no clock yet — its `#n`, lifetime and what it does: `(uid, title, num)`. The caller gives
+    it its clock (`schedule` a new one, `later_migrate` an existing one it adopts)."""
+    uid, name, mode = f"{_l.PREFIX}{secrets.token_hex(5)}", str(title or what)[:120], _mode(sch)
+    from nucleo.circuit import waits
+    waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
+                       "spec": spec}, now, title=name, goal=what if does == "goal" else name, due_at=int(sch["next_run"]),
+                 kind="scheduled", origin=_l.ORIGIN, surface=surface, parent_id=parent, mode=mode)
+    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives), mode=mode,
+                 due_at=int(sch["next_run"]))
+    _ts().artifact_put(uid, _l.SLOT, {"does": does, does: what, "when": spec, "display": sch.get("display") or spec,
+                                      "at": int(sch["next_run"]), "from": parent, "parked_at": now,
+                                      "runs": runs or {"fire_count": 0, "rev": 1}})
+    return uid, name, _ts().numbered_at_birth(uid)
+
+
+def _mode(sch: dict) -> str:
+    return "scheduled" if sch.get("type") == "once" else "recurring"
 
 
 def ringing_at(at, does: str, what: str, parent: str = "") -> dict | None:

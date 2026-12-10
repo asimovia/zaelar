@@ -138,7 +138,8 @@ def test_disarmed_a_missing_what_is_scheduled_again(_scheduler_never_touches_the
         src.write_text(original.replace(check, "    no_what, no_when = False, "), encoding="utf-8")
         mutated = importlib.reload(notice)
         r = mutated._a_add_reminder("add_reminder", {"notice_at": f"{FAR} 17:00"}, {}, {})
-        assert r.get("ok") is True, "the mutation did not land"
+        # the row door refuses an empty «what» too (INI-090 S1 F4), so nothing rings — but he is no longer ASKED it:
+        assert r.get("ok") is False and r.get("verdict") != "asked" and not r.get("say"), "the mutation did not land"
     finally:
         src.write_text(original, encoding="utf-8")
         for pyc in (src.parent / "__pycache__").glob("notice.*.pyc"):

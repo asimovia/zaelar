@@ -10,7 +10,7 @@ Scheduled tasks are persisted in `memory.journal` and fired by the orchestrator 
 
 A fired task delivers its `prompt` through the proactive rails (voice + UI); no agent runs per task.
 This module is the public face and owns the state; parsing, spoken dates and loose-notice dedupe live in
-`scheduler_cron`, `scheduler_when` and `scheduler_notices`, re-exported at the bottom.
+`scheduler_cron` and `scheduler_when`, re-exported at the bottom.
 """
 from __future__ import annotations
 
@@ -129,8 +129,8 @@ def annotate(jid, **fields) -> None:
 
 
 # ── the operator's BOARD (V2-728) ─────────────────────────────────────────────────────────────────────────
-# A scheduled job is a commission with a clock on it: `nucleo/circuit/ledger.py` owns the translation, this
-# file owns WHEN. One function for every mutation point, so no writer can forget it.
+# A scheduled job is a clock; its row (`nucleo/circuit/later`) or its appointment owns what it is, this file owns
+# WHEN. One function for every mutation point, so no writer can forget to tell the owner.
 #: Who owns a job's clock besides the scheduler (INI-090 S1): `"module:fn"` of an owner whose `ORIGIN` names its jobs.
 #: Every move of one of them — cancelled by ANY door (`cancel`, `/api/cron/remove`, `unschedule`), rung, closed — is
 #: told to its owner, whose row follows its clock (never a row alive with none, which boot would ring again).
@@ -138,15 +138,15 @@ CLOCK_OWNERS = ("nucleo.circuit.later:job_moved",)
 
 
 def _board(jid) -> None:
+    """A clock moved: its owner is told (its row follows its clock), and the next due instant is reported. There is
+    no copy of a clock on the board any more (INI-090 S1 F4): a timed row IS the board's line, an appointment's notice
+    lives on its appointment."""
     try:
-        from nucleo.circuit import ledger as _tasks
         entry = _journal.get(int(jid))
         if entry and (owner := _owner_of(entry)):
-            owner(entry)                 # the owner's row follows its clock: never mirrored as a reminder
-        elif entry:
-            _tasks.scheduled_mirrored(entry)
-    except Exception:  # noqa: BLE001 — a board that failed to update must never lose the reminder
-        pass
+            owner(entry)
+    except Exception as e:  # noqa: BLE001 — the clock stands; its owner's boot pass (`later.reconcile`) heals the row
+        __import__("logging").getLogger("zaelar.scheduler").warning(f"scheduler: owner of {jid} not told: {e!r}")
     try:
         from nucleo.pulse import wake        # V2-796 — the next due instant may have moved: report it (debounced)
         wake.note_changed()
@@ -162,22 +162,6 @@ def next_due() -> float | None:
         if isinstance(nr, (int, float)) and (best is None or nr < best):
             best = float(nr)
     return best
-
-
-def reconcile_board() -> int:
-    """Put every PENDING job on the board. Returns how many, so it can be counted rather than assumed.
-
-    Called once at startup: jobs older than the board, and the self-heal for any write whose mirror failed
-    (which is why the mirror may fail soft).
-    """
-    n = 0
-    try:
-        for e in _scheduled(_journal.list_entries(status="pending")):
-            _board(e["id"])
-            n += 1
-    except Exception:  # noqa: BLE001
-        return n
-    return n
 
 
 def list_jobs(active_only: bool = True) -> list[dict]:
@@ -288,8 +272,6 @@ def cancel(ref: str) -> bool:
 
 from nucleo.pulse.scheduler_cron import (  # noqa: E402,F401 — moved by concern (refactor2710-10b)
     _advance, _cron_fields, _parse_field, next_cron, parse_schedule)
-from nucleo.pulse.scheduler_notices import (  # noqa: E402,F401 — moved by concern (refactor2710-10b)
-    _refresh_loose_notice, create_unless_ringing, supersede_loose_notices)
 from nucleo.pulse.scheduler_when import (  # noqa: E402,F401 — moved by concern (refactor2710-10b)
     _day_and_month, _strip_accents_sched, dated_mentions, parse_when)
 from nucleo.pulse.scheduler_refs import (  # noqa: E402,F401 — a job as an object: its reader and door (V2-883)

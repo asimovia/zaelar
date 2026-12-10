@@ -33,14 +33,33 @@ def _scheduler_never_touches_the_live_journal(monkeypatch):
     # (an appointment's own notice vs a standing cron) is assertable here.
     def _create(prompt, schedule, name="", repeat="", now=None, origin="cron"):
         seq["n"] += 1
-        jid = f"test-{seq['n']}"
-        jobs[jid] = {"prompt": prompt, "schedule": schedule, "name": name, "origin": origin}
+        jid = 900000 + seq["n"]                  # a whole number, as the journal's: a timed row stores it as its clock
+        jobs[str(jid)] = {"prompt": prompt, "schedule": schedule, "name": name, "origin": origin}
         return {"ok": True, "id": jid, "schedule": schedule, "error": None, "display": schedule}
+
+    # `once` is the keyed door every writer uses (an appointment's notice, a timed row's clock): the same key at the
+    # same instant of the same writer IS that job. A timed row's clock carries no text (INI-090 S1 F4: the row says
+    # it), so `prompt` records what the ROW says — what each test asserts he will be told.
+    def _once(prompt, schedule, name="", *, key, origin="cron", repeat=""):
+        for jid, j in jobs.items():
+            if j.get("key") == key and j["schedule"] == schedule and j["origin"] == origin:
+                return {"ok": True, "id": int(jid), "display": schedule, "existed": True, "error": None}
+        r = scheduler.create(prompt, schedule, name=name, **({"repeat": repeat} if repeat else {}),   # as the real
+                             **({"origin": origin} if origin != "cron" else {}))   # `once` calls it: a test's spy sees it
+        if str(r.get("id")) not in jobs:
+            return r
+        jobs[str(r["id"])]["key"] = key
+        if key.startswith("task:"):
+            from nucleo.circuit import later, ledger
+            art = ledger.store().artifact_get(key.split(":", 1)[1], later.SLOT) or {}
+            jobs[str(r["id"])]["prompt"] = str(art.get("say") or art.get("goal") or "")
+        return r
 
     def _cancel(ref):
         return jobs.pop(str(ref), None) is not None
 
     monkeypatch.setattr(scheduler, "create", _create)
+    monkeypatch.setattr(scheduler, "once", _once)
     monkeypatch.setattr(scheduler, "cancel", _cancel)
     return jobs
 

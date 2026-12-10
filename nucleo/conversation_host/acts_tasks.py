@@ -6,7 +6,6 @@ Declared in `declared.json` (`acts`, door `task`), each to its one door — neve
              parking, a stopped agent, the capability gate: all the door's)
   reopen     `task_recall.voice_turn`: a finished errand and its sheet brought back, or a question which
   stop       `dispatch.cancel_soon` through the row's one cancel door, by its #n; a timed row by `later.stop`
-  unschedule `pulse.scheduler.unschedule`, by its reference — said as it ended, found or not
   sign_in    `request.web_login.start` / `finish`: the real browser opened for HIM to sign in, and his «done»
   note       `support_note.spoken`: his report kept on the timeline and sent to the feedback list (the form's door)
   say        `switchboard.act.deliver`, the one door his words take to a process, unread: a waiting question's answer
@@ -168,14 +167,6 @@ def _stop(args: dict) -> ToolResult:
     return ToolResult("ok" if tids else "failed", {"stopped": tids} if tids else {"reason": "no_such_task"})
 
 
-def _unschedule(args: dict) -> ToolResult:
-    from nucleo.pulse import scheduler
-    r = scheduler.unschedule(str(args.get("job") or "").strip())
-    if r.get("ok"):
-        return ToolResult("ok", {"cancelled": r.get("label") or r.get("id")})
-    return ToolResult("failed", {"reason": "no_such_job", **{k: v for k, v in r.items() if k != "ok"}})
-
-
 def _sign_in(args: dict) -> ToolResult:
     from nucleo.request import web_login
     if str(args.get("done") or "").lower() in ("true", "1", "yes"):
@@ -289,7 +280,7 @@ from nucleo.conversation_host.acts_queue import _change, _move, _pause, _priorit
 from nucleo.conversation_host.acts_reopen import SHOWN, _ended, _reopen, _reopen_it  # noqa: E402,F401 — split by concern
 
 DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _start, _reopen, _stop, _change,
-                                             _unschedule, _sign_in, _note)}
+                                             _sign_in, _note)}
 
 
 def run(op: str, args: dict) -> ToolResult:

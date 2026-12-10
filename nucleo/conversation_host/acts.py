@@ -13,7 +13,7 @@ whose act is a leaving type of the event vocabulary would be refused by the gate
           `confirm` act asks his yes on its row through the one asker; an act that is work opens its task (C16); music
           and video are widgets like any other,
           their play, pause and load their cards' own actions. An act whose output lives in its card brings the card
-  task    his errands: start, resume, reopen, stop, unschedule, sign in (`acts_tasks.py`)
+  task    his errands: start, resume, reopen, stop (a timed row too, by its #n), sign in (`acts_tasks.py`)
   self    its name, how it listens, his rules and style, its own controls (`acts_self.py`)
   life    a widget built, deleted, restored or named, and pictures shown (`acts_life.py`)
   network his clusters and his friends' agents: join (asked), write, a collaboration's goal, share (`acts_network.py`)

@@ -32,7 +32,6 @@ def journal(monkeypatch):
     monkeypatch.setattr(scheduler, "list_jobs", lambda active_only=True: [   # the keyed door reads the live jobs here
         {"id": j["id"], "name": j["detail"]["name"], "schedule": j["detail"]["schedule"]["display"],
          "origin": j["detail"]["origin"]} for j in jobs])
-    monkeypatch.setattr(scheduler, "supersede_loose_notices", lambda *a, **k: [])
     monkeypatch.setattr(scheduler, "cancel", lambda ref: cancelled.append(str(ref)) or True)
     return {"jobs": jobs, "cancelled": cancelled}
 

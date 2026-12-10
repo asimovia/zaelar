@@ -693,59 +693,10 @@ def pruned(max_age_days: float = 30.0, now: float | None = None) -> int:
 
 
 # ── scheduled work (V2-005) ──────────────────────────────────────────────────────────────────────────────
-#: A parsed schedule's `type` → the task's mode. `once` fires and closes; `interval` and `cron` repeat. The
-#: operator reads those as two DIFFERENT lists, and until V2-728 they were one: «enséñame las tareas
-#: programadas» opened the things that repeat, with no error to notice it by.
-_SCHED_MODE = {"once": "scheduled", "interval": "recurring", "cron": "recurring"}
-
-
 def scheduled_uid(job_id) -> str:
-    """The task id of a scheduled job. Namespaced on its `journal` row id, which is a durable primary key."""
+    """The id the board's COPY of a scheduler clock had before INI-090 S1 F4 (`cron:<journal id>`): a timed row is
+    now its own line, so only the migration reads it, to drop the old copies (`later_migrate.copies`)."""
     return f"cron:{str(job_id or '').strip()}"
-
-
-def scheduled_mirrored(entry: dict) -> None:
-    """Keep the `tasks` row of a scheduled job in step with its `journal` row.
-
-    WHY A MIRROR and not a move. The plan for this phase was to move the scheduler's storage onto `tasks`
-    outright. It is not worth the risk and the reason is specific: a `journal` row holds the scheduler's own
-    WORKING state — the parsed schedule, `fire_count`, `last_fired` — and migrating live rows means migrating
-    the operator's standing commitments. The worst failure available here is a reminder that silently stops
-    existing, which is exactly what a botched migration produces and exactly what nobody notices until the
-    day it fails to sound (V2-121). So the scheduler keeps writing where it works, and this gives the board
-    the row it needs.
-
-    The move stays on the table; it is written down in V2-728 as deferred, not as done.
-    """
-    if not isinstance(entry, dict) or not entry.get("id"):
-        return
-    d = entry.get("detail") or {}
-    sch = d.get("schedule") or {}
-    mode = _SCHED_MODE.get(str(sch.get("type") or ""), "scheduled")
-    nxt = sch.get("next_run")
-    closed = str(entry.get("status") or "pending") != "pending"
-    uid = scheduled_uid(entry["id"])
-    _ts.task_put({
-        "id": uid,
-        "title": str(d.get("name") or entry.get("title") or ""),
-        "goal": str(d.get("prompt") or entry.get("title") or ""),
-        "kind": "reminder",
-        "mode": mode,
-        "state": "pending",              # live; a closed job is settled below, and an ended row is never rewound
-        "visible": True,
-        # WHO put the clock on it (`scheduler.create(origin=…)`). An appointment's notice says `agenda`, and
-        # that is the one value the agenda's own reader filters out — otherwise every meeting would appear
-        # twice on the calendar: once as the appointment and once as its own alarm.
-        "origin": str(d.get("origin") or "cron"),
-        "schedule": {"type": sch.get("type"), "display": sch.get("display") or "",
-                     "next_run": int(nxt) if isinstance(nxt, (int, float)) else None,
-                     "fire_count": int(d.get("fire_count") or 0)},
-        "surface": "voz",
-        "created_at": int(entry.get("created") or 0),
-        "due_at": int(nxt) if isinstance(nxt, (int, float)) and not closed else 0,
-    })
-    if closed:      # a closed ONE-SHOT has done its job; a closed recurring one was cancelled. The list says which.
-        _settle(row=uid, state="done" if mode == "scheduled" else "cancelled", now=int(entry.get("updated") or 0) or None)
 
 
 # ── thin reads, so `memory.tasks_store` keeps ONE importer ───────────────────────────────────────────────

@@ -124,14 +124,6 @@ def test_the_orphan_sweep_and_a_restart_cut_are_settled(fresh_db, states):
     assert _of(states, "fedcba-9") == [("failed", "settle")]
 
 
-def test_a_mirror_ends_through_settle_once_and_is_never_rewound(fresh_db, states):
-    """A scheduled job's mirror row (an errand is no mirror since INI-078 C7: its row is its task of the queue)."""
-    job = {"id": 5, "status": "fired", "updated": int(time.time()), "detail": {"schedule": {"type": "once"}}}
-    T.scheduled_mirrored(job)
-    T.scheduled_mirrored(job)
-    assert _of(states, "cron:5") == [("done", "settle")]
-
-
 def test_an_upsert_never_rewinds_an_ended_row(fresh_db):
     _put("c0ffee-9")
     circuit.settle(row="c0ffee-9", state="cancelled")
