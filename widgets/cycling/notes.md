@@ -639,6 +639,7 @@
   distance (a dry run on a real store: a ride of 0.57 km, most of it standing drift). The still-ends cut removes it
   at both ends of a new ride; the middle is not solved here. The shown distance stays the ride's distance — the km the
   segments, laps, splits and totals are cut by.
+
 ## L2 — stop ends nothing: the ride is held and ONE choice is asked (V2-961 §12.4)
 
 - `stop` (held for a second, or voice) holds the clock — the pause, his (an auto-pause becomes his, so moving never
@@ -646,9 +647,11 @@
   the voice see the same choice, Save · Discard · Continue. It is the pause with three buttons, not a new face.
 - Continue (also «cancel» the stop) is the act `resume`, not a new one: the clock back on, `held` gone. `save` saves with no further
   question and lands on the ride's page (`ui` = ride); from a running ride it is stop + save in one. `discard` keeps
-  its one question (the host's `confirm`); its «no» calls nothing, so the ride stays held with the choice open.
+  its one question (the host's `confirm`); nothing is saved or discarded until he answers.
 - A misheard «stop» now costs one word, never a saved ride. A lap never ends, holds or saves.
-- A ride with nothing recorded (no distance or no moving time) is not kept: `save` drops it and says why; no 0 km row.
+- Save never loses a track: a ride with distance is saved even with no moving second (a bike pushed, a walk:
+  `moving_sec` None). Only a ride with no distance is not kept: `save` drops it and says `saved: false` with why —
+  a word of its own, so the reply cannot read as a save; no 0 km row.
 - The saved notice says the still-ends cut in figures («Standing cut: 1:20 at the start, 14:00 at the end»), on the
   ride's page where the save lands.
 - While held there is no saved row: `delete_ride` refuses the ride being recorded («discard it instead»), so P7b's EN

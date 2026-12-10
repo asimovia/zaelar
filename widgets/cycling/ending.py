@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 
-from . import engine as E
 from . import segments as SG
 from . import recorder as R
 from . import ride_edit as RE
