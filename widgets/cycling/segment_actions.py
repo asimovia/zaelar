@@ -146,16 +146,25 @@ def a_recalc_segment(db: dict, seg: dict, p: dict) -> dict:
 
 
 def a_ghost_select(action: str, p: dict) -> dict:
+    """Which of the segments he is inside the ghost races: by its number in THE order (`ghost.order`, 1 is the main
+    one) or by its name (said among the ones he is inside first). One act, the bar's tap and the voice."""
     db = _d._load()
     cur = db.get("current")
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
-    seg = _d.resolve_segment(db, p.get("segment"))
+    inside = G.order((cur.get("ghost") or {}).get("inside"))
+    n, ref = p.get("n"), p.get("segment")
+    if n not in (None, ""):
+        k = int(n) if str(n).strip().isdigit() else 0
+        seg = inside[k - 1] if 0 < k <= len(inside) else None
+    else:
+        seg = NM.pick(inside, ref, lambda s: [s.get("name")], "segment") or _d.resolve_segment(db, ref)
     if not seg or not G.select(cur, seg["id"]):
         return {"ok": False, "error": "not inside that segment now",
-                "inside": [s["name"] for s in (cur.get("ghost") or {}).get("inside") or []]}
+                "inside": [f"{i} · {s['name']}" for i, s in enumerate(inside, 1)]}
     _d._save(db)
-    return {"ok": True, "selected": seg["id"]}
+    return {"ok": True, "selected": seg["id"], "n": next(i for i, s in enumerate(inside, 1) if s["id"] == seg["id"]),
+            "name": seg.get("name")}
 
 
 # ── Readiness, gaps, the ride's town and temperature (the network actions) ───────────────────────────────────────

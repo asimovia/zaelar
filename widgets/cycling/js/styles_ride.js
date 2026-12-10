@@ -7,6 +7,18 @@
 export const RIDE_CSS = `
   .hb-cycling .cy-state{flex:none;font-size:.9375rem;font-weight:600;color:var(--cy-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-cycling .cy-state.is-warn{color:var(--cy-warn);font-weight:800}
+  .hb-cycling .cy-segbar{flex:none;display:flex;flex-direction:column;gap:var(--cy-1);background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1) var(--cy-2);cursor:pointer;min-width:0}
+  .hb-cycling .cy-segbar[hidden]{display:none}
+  .hb-cycling .cy-segrow{display:flex;align-items:center;gap:var(--cy-2);min-width:0}
+  .hb-cycling .cy-segpills{display:flex;gap:var(--cy-1);flex:1 1 auto;min-width:0;overflow:hidden}
+  .hb-cycling .cy-segpill{flex:none;max-width:100%;margin:0;padding:0 var(--cy-2);height:36px;border:0;border-radius:999px;background:transparent;
+    color:var(--cy-muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .hb-cycling .cy-segpill.is-on{background:var(--cy-violet);color:var(--cy-dark)}
+  .hb-cycling .cy-segmore{flex:none;align-self:center;color:var(--cy-muted);font-weight:700;white-space:nowrap}
+  .hb-cycling .cy-seggap{flex:none;font-size:1.375rem;font-weight:900;font-variant-numeric:tabular-nums}
+  .hb-cycling .cy-seggap.is-ahead{color:var(--cy-ok)} .hb-cycling .cy-seggap.is-behind{color:var(--cy-risk)}
+  .hb-cycling .cy-segprog{height:3px;border-radius:2px;background:color-mix(in srgb,var(--cy-muted) 25%,transparent);overflow:hidden}
+  .hb-cycling .cy-segprog > i{display:block;height:100%;background:var(--cy-violet)}
   .hb-cycling .is-dim{opacity:.4}
   .hb-cycling .cy-pages{display:flex;gap:var(--cy-1);flex:none;background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1)}
   .hb-cycling .cy-page{flex:1;margin:0;padding:var(--cy-2);height:56px;background:transparent;color:var(--cy-muted);border:0;border-radius:var(--cy-rm);
@@ -77,10 +89,6 @@ export const RIDE_CSS = `
   .hb-cycling .cy-gd{background:var(--cy-card);border:1px solid var(--cy-line);border-radius:var(--cy-r);padding:var(--cy-1);min-width:0;overflow:hidden}
   .hb-cycling .cy-gd-val{font-size:min(1.875rem,5.2cqi);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1.05;margin-top:1px;white-space:nowrap}
 
-  .hb-cycling .cy-approach{border-radius:var(--cy-r);padding:var(--cy-3) var(--cy-4);border:2px solid var(--cy-warn);font-weight:700;
-    background:color-mix(in srgb,var(--cy-warn) 18%,transparent);animation:cy-approach .9s ease-in-out infinite alternate}
-  @keyframes cy-approach{to{background:color-mix(in srgb,var(--cy-risk) 28%,transparent);border-color:var(--cy-risk)}}
-  .hb-cycling .cy-gpicks{display:flex;flex-wrap:wrap;gap:var(--cy-2)}
   .hb-cycling .cy-ghead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--cy-2)}
   .hb-cycling .cy-gname{font-size:1.375rem;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hb-cycling .cy-ggap{text-align:center;font-size:min(5.5rem,24cqi);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:1}

@@ -105,7 +105,7 @@ def _riding(cyc) -> dict:
         "zone_status": "above", "has_location": True, "fix_age_s": 1, "idle_s": 1, "last_sample_ms": now - 1000,
         "auto_paused": False, "lap": {"n": 2, "elapsed_s": 312}, "stale_after_s": 15,
         "route": [[41.40, 2.10], [41.41, 2.11]], "last": [41.41, 2.11], "events": [], "bike_id": view["bikes"][0]["id"],
-        "ghost": {"inside": [{"id": 1, "name": "Hill climb number 1", "distance_m": 1900, "entered_ms": now - 60_000, "dist_accum": 700}],
+        "ghost": {"inside": [{"n": 1, "id": 1, "name": "Hill climb number 1", "distance_m": 1900, "entered_ms": now - 60_000, "dist_accum": 700}],
                   "nearby": [], "selected": 1, "approach": None,
                   "active": {"id": 1, "name": "Hill climb number 1", "distance_m": 1900, "entered_ms": now - 60_000, "dist_accum": 700},
                   "attempts": [{"id": 5, "time_sec": 300, "is_pr": True, "session_name": "Morning loop 1", "kind": "pedal"}]}}
@@ -207,7 +207,8 @@ def test_on_a_wide_card_the_state_line_and_the_controls_stay_rows_under_the_page
             m = page.evaluate(_MEASURE)
             assert m["under"] and m["wide"], (part, m)              # under the page, as wide as it — not a column
             assert m["scroll"] <= 1 and not m["overlaps"] and not m["unfit"] and not m["cut"], (part, m)
-            st = page.evaluate("""() => { const s = document.querySelector('#host .cy-state').getBoundingClientRect(),
+            st = page.evaluate("""() => { const s = [...document.querySelectorAll('#host .cy-state, #host .cy-segbar')]
+                .find((e) => !e.hidden && getComputedStyle(e).display !== 'none').getBoundingClientRect(),
               b = document.querySelector('#host .cy-body').getBoundingClientRect();
               return { above: s.bottom <= b.top + 0.5, wide: Math.abs(s.width - b.width) <= 1, h: s.height }; }""")
             assert st["above"] and st["wide"] and st["h"] > 0, (part, st)
