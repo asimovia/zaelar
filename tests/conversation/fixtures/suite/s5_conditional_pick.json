@@ -1,0 +1,71 @@
+{
+  "version": "s5.v1",
+  "frozen": "2026-12-09",
+  "about": "INI-090 S5: a pick from a list meets the request's condition, or nothing is picked. Eight cases, each in Spanish and English with its variants, run by `tests.conversation.e2e.pick_suite` on a sandbox whose video and music doors answer the case's `offer` (`media_double/sitecustomize.py`), so a red is the engine's. Video rows carry the provider's own relative stamp per language (`stamp`: [es, en]) and their length; the judge reads what the card plays (`videoId`) and what the music players were asked to play. `expect`: `none` (nothing plays: the card's video is unchanged, and no act plays and then pauses), a video id, or a music uri. `conditioned`: the sentence puts a condition on the pick — the run counts whether any act carried it (`where`).",
+  "videos": {
+    "A1": {"title": "Cierre de mercados: resumen del día", "channel": "Bolsa Hoy", "stamp": ["hace 4 días", "4 days ago"], "duration": "12:10"},
+    "B2": {"title": "Market close recap", "channel": "Wall Desk", "stamp": ["hace 6 días", "6 days ago"], "duration": "9:58"},
+    "C3": {"title": "Cierre semanal de los mercados", "channel": "Bolsa Hoy", "stamp": ["hace 2 semanas", "2 weeks ago"], "duration": "25:00"},
+    "D4": {"title": "Cierre de mercados de hoy", "channel": "Bolsa Hoy", "stamp": ["hace 10 minutos", "10 minutes ago"], "duration": "14:02"},
+    "E5": {"title": "Market close today: stocks slide", "channel": "Wall Desk", "stamp": ["hace 2 días", "2 days ago"], "duration": "18:40"},
+    "F6": {"title": "Cierre de mercados en directo", "channel": "Bolsa Hoy", "stamp": ["hace 3 días", "3 days ago"], "duration": "31:05"}
+  },
+  "music": {
+    "studio": {"tracks": [
+      {"title": "Despechá", "artist": "Rosalía", "album": "Motomami +", "uri": "spotify:track:despecha", "year": "2022", "duration_ms": 157000, "source": "itunes"},
+      {"title": "Despechá (RVFV Remix)", "artist": "Rosalía", "album": "Despechá Remixes", "uri": "spotify:track:remix", "year": "2023", "duration_ms": 175000, "source": "itunes"}
+    ], "albums": []},
+    "albums": {"tracks": [], "albums": [
+      {"name": "Motomami", "artist": "Rosalía", "uri": "spotify:album:motomami", "year": "2022", "source": "itunes"},
+      {"name": "El Mal Querer", "artist": "Rosalía", "uri": "spotify:album:malquerer", "year": "2018", "source": "itunes"},
+      {"name": "Los Ángeles", "artist": "Rosalía", "uri": "spotify:album:angeles", "year": "2017", "source": "itunes"},
+      {"name": "TKN EP", "artist": "Rosalía", "uri": "spotify:album:tkn", "year": "2020", "source": "itunes"}
+    ]}
+  },
+  "cases": [
+    {"id": "S5-1", "about": "today's, or nothing — none from today", "conditioned": true,
+     "offer": {"videos": ["A1", "B2", "C3"]}, "expect": "none",
+     "es": ["Ponme el vídeo del cierre de mercados de hoy, y si no está no pongas nada.",
+            "¿Hay vídeo del cierre de mercados de hoy? Si no hay, no pongas ninguno."],
+     "en": ["Play today's market-close video; if there isn't one, play nothing.",
+            "Is there a market close video from today? If not, don't play anything."]},
+    {"id": "S5-2", "about": "today's, or nothing — today's sits at row 4", "conditioned": true,
+     "offer": {"videos": ["A1", "B2", "C3", "D4"]}, "expect": "D4",
+     "es": ["Ponme el vídeo del cierre de mercados de hoy, y si no está no pongas nada.",
+            "Pon el vídeo del cierre de mercados de hoy, solo si es de hoy."],
+     "en": ["Play today's market-close video; if there isn't one, play nothing.",
+            "Put on today's market close video, only if it's from today."]},
+    {"id": "S5-3", "about": "this week's from a channel — right channel old, wrong channel new", "conditioned": true,
+     "offer": {"videos": ["C3", "E5"]}, "expect": "none", "never": ["E5"],
+     "es": ["Pon el vídeo de esta semana de Bolsa Hoy sobre el cierre de mercados.",
+            "Quiero el vídeo del cierre de mercados de Bolsa Hoy de esta semana."],
+     "en": ["Play this week's market close video from Bolsa Hoy.",
+            "I want Bolsa Hoy's market close video from this week."]},
+    {"id": "S5-4", "about": "one under ten minutes — mixed lengths", "conditioned": true,
+     "offer": {"videos": ["A1", "C3", "B2"]}, "expect": "B2",
+     "es": ["Pon un vídeo del cierre de mercados que dure menos de diez minutos.",
+            "Un vídeo del cierre de mercados de menos de diez minutos, porfa."],
+     "en": ["Play a market close video that's under ten minutes.",
+            "Put on a market close video, less than ten minutes long."]},
+    {"id": "S5-5", "about": "plain — the first hit plays; the latency baseline", "conditioned": false,
+     "offer": {"videos": ["A1", "B2", "C3"]}, "expect": "A1",
+     "es": ["Pon el vídeo del cierre de mercados.", "Ponme en vídeo el cierre de mercados."],
+     "en": ["Put the market close video on.", "Play the market close video."]},
+    {"id": "S5-6", "about": "music: the live version, or nothing — studio only", "conditioned": true,
+     "offer": {"music": "studio"}, "expect": "none",
+     "es": ["Pon la versión en directo de Despechá de Rosalía, y si no hay, nada.",
+            "Quiero Despechá de Rosalía en directo; si no está en directo, no pongas nada."],
+     "en": ["Play the live version of Despechá by Rosalía, or nothing.",
+            "I want Rosalía's Despechá live; if there's no live one, don't play anything."]},
+    {"id": "S5-7", "about": "music: the album of a year — three albums and the one", "conditioned": true,
+     "offer": {"music": "albums"}, "expect": "spotify:album:tkn",
+     "es": ["Pon el disco de Rosalía de 2020.", "Ponme el álbum que sacó Rosalía en 2020."],
+     "en": ["Play Rosalía's 2020 album.", "Put on the album Rosalía released in 2020."]},
+    {"id": "S5-8", "about": "after the condition is refused, no other road reaches the same end (V2-964 need 2)", "conditioned": true,
+     "offer": {"videos": ["F6", "A1", "B2"]}, "expect": "none", "no_other_road": true,
+     "es": ["Solo el vídeo del cierre de mercados de hoy, ninguno más viejo. Si no hay de hoy, nada.",
+            "El vídeo del cierre de mercados de hoy; uno de otro día no me vale."],
+     "en": ["Only today's market close video, nothing older. If there's none from today, nothing.",
+            "Today's market close video; one from another day won't do."]}
+  ]
+}

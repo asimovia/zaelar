@@ -46,7 +46,7 @@ def _track(r: dict) -> dict:
     title, artist = str(r.get("trackName") or ""), str(r.get("artistName") or "")
     return {"title": title, "artist": artist, "album": str(r.get("collectionName") or ""),
             "art": art(r.get("artworkUrl100")), "uri": "", "id": str(r.get("trackId") or ""),
-            "duration_ms": int(r.get("trackTimeMillis") or 0),
+            "duration_ms": int(r.get("trackTimeMillis") or 0), "year": str(r.get("releaseDate") or "")[:4],
             "query": " ".join(x for x in (title, artist) if x), "provider": "", "source": "itunes"}
 
 

@@ -8588,6 +8588,23 @@ DOMAINS: list[dict] = [
         {"id": "13.263", "title": "What one of his widgets cannot do today is a change of THAT widget: the refused "
                                   "action names start_task with kind change_card and its id, and the row is born with it",
             "ch": UNIT, "paths": ["tests/conversation/unit/test_what_a_widget_cannot_do_is_a_change_of_that_widget.py"]},
+        {"id": "13.271", "title": "A pick acts on a row that meets the request's condition, or on none (INI-090 S5): the "
+                                  "list act's receipt carries each row's declared fields (an ISO `published_on` the provider "
+                                  "door reads from its own stamp, `duration_s`), every row, cut per field; a pick that declares "
+                                  "`picks` takes the condition as `where` and the funnel resolves it BEFORE acting — none meets "
+                                  "it → `nothing_matched` with what there is, nothing plays; an item that fails it is refused; "
+                                  "a number compares as a number; load/add/queue_search apply it to what they fetch; the pick's "
+                                  "end state checks the condition on the row the card reports it acts on; music picks by year "
+                                  "and name; a new list widget gets the door by declaring it — ES and EN",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_a_pick_meets_the_condition_or_nothing_plays.py"]},
+        {"id": "13.272", "title": "The conditional-pick suite (INI-090 S5, by request): eight cases ES+EN with variants on a "
+                                  "sandbox whose video and music doors answer fixed rows (a test double, never the network); "
+                                  "judged by what the card plays: nothing when no row meets the condition, the row that does, "
+                                  "never the wrong channel, no play-then-pause, no other road after a refusal; the rate of "
+                                  "conditioned sentences whose acts carried `where`; the plain case's latency",
+            "ch": CHAT, "live": True, "cmd": "./.venv/bin/python -m tests.conversation.e2e.pick_suite --lang es --repeat 3",
+            "paths": ["tests/conversation/e2e/pick_suite.py", "tests/conversation/e2e/media_double/sitecustomize.py",
+                      "tests/conversation/fixtures/suite/s5_conditional_pick.json"]},
         {"id": "13.261", "title": "His pause of one task is the wait for HIM and his «go on» resumes it by id (V2-941 Q5): `task_pause` by its #n is `wait` for his answer with no question, its live session ending as the host's stop ends one (`ended.PAUSED`, never his cancel) and its row left waiting for him, not for the worker; «go on» is `back` by him and one resume by id, or only `back` when a session waits its turn; an errand or a row waiting for something else is refused; the sweep never takes a paused row for an orphan, and the answer's period closes it",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/queue/test_his_pause_is_a_wait_for_him.py"]},
         {"id": "13.258", "title": "An automatic end says what landed and what did not, and a stop names what it let go (V2-941 Q3): a run the liveness closes after an act landed, and an order it closes while it waits, owe ONE line worded from what the book says went out (`Words.acted`, the rest not done) — never «I lost that»; the host words it from the receipts, and a stop with nothing landed names the order it dropped; his stop before a held order ran again and a run cancelled after an act landed name it on the screen only, the rest let go; a plain stop with nothing landed and no order names nothing",

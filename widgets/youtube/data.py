@@ -72,7 +72,7 @@ def _search_many(q: str, n: int = 5, latest: bool = False) -> list:
     return _video.find_videos(q, n, latest=bool(latest), accept_language=_accept_language())
 
 
-def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bool = False) -> dict:
+def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bool = False, where: dict = None) -> dict:
     """Best-effort: resolve a phrase ("Messi goal") to the first YouTube video. Stdlib, 6s, fail-open.
     With `latest` (the call's `order: latest`), sort by upload date.
     Returns {videoId,title,channel,published,latest} — publication date lets the operator VERIFY it is the correct
@@ -91,6 +91,12 @@ def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bo
     from . import embed_check   # V2-877 #6: nor one whose owner refuses the embed (the first hits, checked at once)
     bad = embed_check.refused([h["videoId"] for h in hits[:3]])
     hits = [h for h in hits if h["videoId"] not in bad]
+    if isinstance(where, dict) and where:          # INI-090 S5: the first hit that meets his condition, or none
+        from widgets import rows as _rows
+        got = _rows.pick(WID, "search_results", where, rows=hits)
+        if not got.get("ok"):
+            return {**out, "refused": got}
+        hits = hits[got["index"]:]
     if hits:
         h = hits[0]
         out.update({"videoId": h["videoId"], "title": h["title"] or q,

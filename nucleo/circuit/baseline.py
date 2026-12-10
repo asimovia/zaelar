@@ -32,12 +32,22 @@ def snapshot(done_when) -> None:
                 c["baseline_ids"] = ids
 
 
-def hits(clause: dict, wid: str, coll: str) -> list[dict]:
-    """The rows of `coll` the clause's `where` and `with` select."""
+def hits(clause: dict, wid: str, coll: str) -> list[dict] | None:
+    """The rows of `coll` the clause's `where` and `with` select — and, with `acted` (a field the card reports, holding
+    the row's id: `report.playing_id`), only the row it reports it acts on, so a pick's condition is checked on the row
+    that plays, never on «some row meets it» (INI-090 S5). None when that field cannot be read."""
     from widgets import rows
     matched = rows.select(wid, coll, clause.get("where") if isinstance(clause.get("where"), dict) else {})
     stated = [rows._fold(v) for v in (clause.get("with") or {}).values() if str(v).strip()]
-    return [r for r in matched if all(v in rows._fold(r) for v in stated)]   # T-19 R2: a bare row is not it
+    found = [r for r in matched if all(v in rows._fold(r) for v in stated)]   # T-19 R2: a bare row is not it
+    if not clause.get("acted"):
+        return found
+    from nucleo.circuit import verify
+    cur = verify.current_value({"widget": wid, "field": str(clause["acted"])})
+    if cur in (None, ""):
+        return None
+    idf = str(rows.spec(wid, coll).get("id") or "id")
+    return [r for r in found if rows._fold(r.get(idf)) == rows._fold(cur)]
 
 
 def left(clause: dict) -> dict:

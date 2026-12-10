@@ -603,6 +603,7 @@
   "lookup_intent": "comprueba primero lo que te pidió averiguar y díselo: «{q}»"
  },
  "search": {
+  "age_units": [["segundo", "segundos"], ["minuto", "minutos"], ["hora", "horas"], ["día", "días", "dia", "dias"], ["semana", "semanas"], ["mes", "meses"], ["año", "años"]],
   "fact_labels": {
    "origin": "Origen",
    "phone": "Teléfono",

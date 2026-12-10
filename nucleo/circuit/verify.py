@@ -12,7 +12,8 @@ every caller. Closed in OPERATORS, open in CONTENT.
               "where": {"title~": "Cryptonite", "date": "2026-09-17"},
               "with": {"email": "rowan@example.com"},  # optional: data the order gave THAT row, in any field
               "expect": "present" | "absent" | "added", # default: present; added = NEW since birth (baseline.py)
-              "count": 3 | {"min": 1, "max": 5}}       # optional, exact or bounded
+              "count": 3 | {"min": 1, "max": 5},       # optional, exact or bounded
+              "acted": "report.playing_id"}            # optional: only the row the card reports it acts on (S5)
 
 `where` is `widgets/rows.py`'s expression (`field`, `field~`, `>=` `<=` `>` `<`, `field!`, a list = any; folded).
 
@@ -180,9 +181,8 @@ def check_clause(clause: dict, now: float | None = None) -> bool | None:
             coll = next(iter(declared))
         if coll not in rows.declared(wid):
             return None
-        found = _baseline.hits(clause, wid, coll)
-        if "count" in clause:
-            return _count_ok(len(found), clause["count"])
+        if (found := _baseline.hits(clause, wid, coll)) is None or "count" in clause:      # None: `acted` unread
+            return None if found is None else _count_ok(len(found), clause["count"])
         expect = str(clause.get("expect") or "present").strip().lower()
         if expect not in EXPECTS["rows"]:
             return None
