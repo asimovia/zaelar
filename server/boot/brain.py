@@ -91,6 +91,8 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
         try:                     # V2-953 #6: scheduled tasks claim their clocks; the row is the registry
             from nucleo.circuit import later as nucleo_later
             nucleo_later.subscribe()
+            from nucleo.circuit import later_migrate     # INI-090 S1 F4: clocks written before rows, onto rows
+            later_migrate.migrate()
             nucleo_later.reconcile()
         except Exception as e:
             logger.warning(f"scheduled tasks at boot failed (voice/chat unaffected): {e}")

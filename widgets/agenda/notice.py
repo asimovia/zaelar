@@ -11,8 +11,8 @@ What it bounds, and only that:
   · a notice that would ring AFTER the thing it announces is not scheduled there (V2-167: «remind me on Wednesday»
     asked on a Wednesday landed six days after the Thursday deadline) — it is `asked`, never moved by a guess;
   · an instant already gone TODAY rings soon (`SOON_S`); a day already gone schedules nothing (`cannot`);
-  · the job carries an instruction to NOTIFY, never his first-person sentence (V2-214: «I have to renew…» fired
-    as «file this»).
+  · it is a `say` row (INI-090 S1 F4) that tells him what he asked to be told, as a notice — never an order to the
+    agent (V2-214: «I have to renew…» fired as «file this»), never his words wrapped in our instruction.
 No slot to place it → `asked`. Pure; `now` is injectable.
 """
 from __future__ import annotations
@@ -23,9 +23,6 @@ from loguru import logger
 
 #: How soon a notice rings when the instant he gave already passed today.
 SOON_S = 300
-#: The instruction a notice's job carries (the agent reads it when it fires): the language pack's line
-#: (`agenda.notice_prompt`), never a sentence fixed here (V2-950 B4).
-_PROMPT = "agenda.notice_prompt"
 _UNITS = {"D": 86400, "H": 3600, "M": 60, "S": 1}
 
 
@@ -82,32 +79,30 @@ def bound(payload: dict, now: _dt.datetime | None = None) -> dict:
     return {"verdict": "met", "at": at.strftime("%Y-%m-%d %H:%M"), "why": ""}
 
 
-def prompt_for(payload: dict) -> str:
-    """What the job hands the agent when it fires: an instruction to NOTIFY, carrying what he asked to be told."""
-    from i18n import langs
-    what = str((payload or {}).get("commitment") or "").strip()
-    heads = {str(langs.words(_PROMPT, code) or "").split("{what}")[0].split(",")[0].strip().casefold()
-             for code in langs.LANGUAGES}         # its first clause, in any language: «avisa al operador…»
-    if not what or any(h and what.casefold().startswith(h) for h in heads):
-        return what                                  # already our own instruction: never wrapped twice
-    return str(langs.words(_PROMPT, default="{what}")).format(what=what)[:300]
-
-
-def schedule(create, data: dict) -> tuple[dict, str]:
-    """Put the model's notice on the scheduler through `create(prompt, when, name=, repeat=)`: `(result, verdict)`.
-    A ONE-OFF instant (the slots, or a `schedule` that is an ISO instant) is bounded here and always tells the agent
-    to NOTIFY; a cadence («every 30m», a cron line) is the model's own and goes as it is."""
+def schedule(write, data: dict) -> tuple[dict, str]:
+    """Put the model's notice on a timed row through `write(say, when, title)`: `(result, verdict)`. A ONE-OFF instant
+    (the slots, or a `schedule` that is an ISO instant) is bounded here; a cadence («every 30m», a cron line, or a
+    `repeat`) is the model's own and goes as it is. The row SAYS what he asked to be told, in his words (INI-090 S1 F4:
+    never an instruction to the agent wrapped around them)."""
     d = data if isinstance(data, dict) else {}
     when = str(d.get("schedule") or d.get("when") or "").strip()
-    raw = str(d.get("prompt") or d.get("task") or "").strip()
+    what = str(d.get("commitment") or d.get("prompt") or d.get("task") or "").strip()
     name = str(d.get("name") or "").strip()
     if not any(d.get(k) for k in ("notice_at", "before")) and _instant(when) is None:
-        return create(raw, when, name=name, repeat=str(d.get("repeat") or "")), "started"
+        if (rep := str(d.get("repeat") or "").strip()) and _cadence(when) != "interval":
+            when = f"every {rep}"                         # the old brief's `repeat`: an interval, as it always was
+        return write(what, when, name), "started"
     slots = {"notice_at": when, **d} if when and not d.get("notice_at") else d
     b = bound(slots)
     if b["verdict"] != "met":
         return {"ok": False, "error": b["why"]}, b["verdict"]
-    return create(prompt_for({"commitment": d.get("commitment") or raw}), b["at"], name=name), b["verdict"]
+    return write(what, b["at"], name), b["verdict"]
+
+
+def _cadence(spec: str) -> str:
+    """The type the scheduler's own parser reads in `spec` (`once`, `interval`, `cron`), "" when none."""
+    from nucleo.pulse import scheduler
+    return str((scheduler.parse_schedule(spec) or {}).get("type") or "")
 
 
 #: The hour a notice rings when its slots give a day and no hour — the card's own rule for an all-day item.
@@ -216,13 +211,14 @@ def _a_add_reminder(action, payload, db, _extra) -> dict:
         return {"ok": False, "verdict": "asked", "say": _ASKS[(no_what, no_when)],     # the question is the card's
                 "error": "missing " + " and ".join(n for n, m in (("what to say (commitment)", no_what),
                          ("a moment to ring at (notice_at, or a date and a time)", no_when)) if m)}
-    from nucleo.pulse import scheduler as _sched
+    from nucleo.circuit import later
     what, name = _what(p), entry_name(p)
-    def once(prompt, when, name="", repeat=""):    # the same thing at the same instant asked again is that notice
-        return _sched.create(prompt, when, name=name, repeat=repeat) if repeat else \
-            _sched.once(prompt, when, name, key=_sched.key_for(name))
-    r, verdict = schedule(once, {**p, "prompt": what, "name": name})
+
+    def write(say, when, title=""):                # ONE row door: the same thing at the same time asked again is it
+        got = later.schedule("say", when, say=say, title=title)
+        return {**got, "id": got.get("task"), "display": got.get("when") or ""}
+    r, verdict = schedule(write, {**p, "commitment": what, "name": name})
     return {"ok": bool(r.get("ok")), "verdict": verdict, "display": r.get("display") or "",
             **({"existed": True, "say": "widgets.agenda.notice_already"} if r.get("existed") else {}),
-            **({"id": r["id"], "name": name} if r.get("ok") and r.get("id") else {}),   # the entry, to move or cancel
+            **({"id": r["id"], "num": r.get("num"), "name": name} if r.get("ok") and r.get("id") else {}),   # its row
             **({} if r.get("ok") else {"error": r.get("error") or "not scheduled"})}

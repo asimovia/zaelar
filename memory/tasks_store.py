@@ -218,9 +218,8 @@ def tasks_clear(states: tuple = DONE_STATES, modes: tuple = ("now",)) -> int:
 
     This is the RESET's door and nothing else's. `modes=("now",)` is not a detail: a `scheduled` or
     `recurring` row is a standing commitment of the operator's — «avísame cada lunes» — and a reset of the
-    work in progress has never meant «forget what I asked you to remember». Deleting those would also be
-    pointless, since they are mirrors of the scheduler's own rows and `scheduler.reconcile_board()` would
-    put them straight back, which is the worst of both: destructive AND ineffective.
+    work in progress has never meant «forget what I asked you to remember»: such a row IS the reminder, and its clock
+    is derived from it (INI-090 S1 F4).
     """
     if not states:
         return 0

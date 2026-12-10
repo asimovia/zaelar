@@ -572,8 +572,8 @@ def test_ratchet_no_clock_text_reaching_the_notice_door_starts_with_a_prompt_hea
 
 
 def test_disarm_a_clock_text_wrapped_as_an_order_is_seen_by_the_ratchet(heard):
-    from widgets.agenda import notice
-    got = _say("every 2m", notice.prompt_for({"commitment": "w_drink some water"}))
+    from i18n import langs             # the agenda's old wrapper (its `prompt_for` is gone since F4), built by hand
+    got = _say("every 2m", langs.words("agenda.notice_prompt").format(what="w_drink some water"))
     asyncio.run(later.fire(got["task"]))
     assert _ordered(heard), "the ratchet cannot see the head it guards against"
 

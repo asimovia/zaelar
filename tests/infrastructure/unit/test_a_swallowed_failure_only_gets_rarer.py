@@ -92,7 +92,6 @@ PER_FILE: dict[str, int] = {
     'widgets/validator_actions.py': 3,
     'widgets/generator_folders.py': 2,
     'nucleo/pulse/scheduler_when.py': 3,
-    'nucleo/pulse/scheduler_notices.py': 1,
     'nucleo/pulse/scheduler_cron.py': 1,
     'nucleo/energy/meter_report.py': 3,
     'nucleo/energy/lease_renewal.py': 2,

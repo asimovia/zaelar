@@ -405,23 +405,6 @@
     }
    }
   },
-  "cancel_scheduled": {
-   "act": "schedule.cancel", "done_when": {"door": "task", "reads": "the schedule row the door re-reads"},
-   "door": "task",
-   "op": "unschedule",
-   "about": "cancel one of his scheduled jobs by what it is",
-   "schema": {
-    "type": "object",
-    "required": [
-     "job"
-    ],
-    "properties": {
-     "job": {
-      "type": "string"
-     }
-    }
-   }
-  },
   "sign_in": {
    "act": "web.sign_in", "done_when": {"started": "a sign-in task opens: he signs in on the page"},
    "door": "task",

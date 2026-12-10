@@ -40,7 +40,6 @@ def ag(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     from nucleo.pulse import scheduler as S
     monkeypatch.setattr(S, "create", lambda prompt, stamp, **k: {"ok": True, "id": "1", "display": stamp})
-    monkeypatch.setattr(S, "supersede_loose_notices", lambda *a, **k: None)
     from widgets.agenda import data as d
     return d
 
