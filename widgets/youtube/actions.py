@@ -58,6 +58,10 @@ def _a_load(action, p, db) -> dict:
         db["loading"], db["loading_query"] = True, q
         _d.store.save(_d.WID, db)
         r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db), latest=_d._wants_latest(p))
+        if r.get("refused"):                         # no video meets the request's condition: nothing plays
+            db["loading"], db["loading_query"] = False, ""
+            _d.store.save(_d.WID, db)
+            return r["refused"]
         vid = r["videoId"]
         latest = r["latest"]
         if vid and not title:
@@ -240,7 +244,7 @@ def _a_search(action, p, db) -> dict:
     blocked = db.get("blocked_channels") or []
     bids = _d._blocked_ids(db)
     # Fetch a few extra when a filter exists, so blocking a channel does not shrink every search.
-    hits = _d._search_many(q, n + (4 if blocked else 0) + (4 if bids else 0), latest=_d._wants_latest(p))
+    hits, rec = _d._search_door(q, n + (4 if blocked else 0) + (4 if bids else 0), latest=_d._wants_latest(p))
     hits, n_blocked = _d._drop_blocked(hits, blocked)
     hits = [h for h in hits if h["videoId"] not in bids]      # V2-634: the refused never come back
     hits = _ec.keep_playable(db, hits)[:n]          # V2-877 #6: nor is one offered that the player would refuse
@@ -248,6 +252,9 @@ def _a_search(action, p, db) -> dict:
     db["adding"] = ""
     if not hits:
         _d.store.save(_d.WID, db)                          # turn the state off even when nothing was found
+        if rec.get("nothing_matched"):               # results exist, none meets his condition (INI-090 S5)
+            return {"ok": False, "error": "nothing_matched", "query": q, **rec,
+                    "detail": "No video meets the request's condition: nothing was listed."}
         if n_blocked:
             # Results existed and the operator's own filter removed them — saying «no videos» would read
             # as a worse search and invite retries against a wall he built himself (V2-414's confound).
@@ -274,7 +281,7 @@ def _a_search(action, p, db) -> dict:
     _d._goto(db, "inicio")
     _d.store.save(_d.WID, db)
     out = {"ok": True, "results": _receipt_rows(db["search_results"]),
-           "count": len(db["search_results"]), "query": q}
+           "count": len(db["search_results"]), "query": q, **rec}
     if n_blocked:
         out["blocked_out"] = n_blocked               # the ack can say «and N more from blocked channels»
     return out

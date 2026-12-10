@@ -129,19 +129,32 @@ def named_whole(query: str, candidates: list[dict], kind: str = "") -> "dict | N
     return best
 
 
-def _videos(query: str, k: int, after: float | None = None, before: float | None = None) -> list[dict]:
-    from .video import find_videos
-    hits = find_videos(query, k, after=after, before=before) or []
-    return sorted((_candidate("video", {**h, "source": "youtube"}, query, "channel") for h in hits if isinstance(h, dict)), key=lambda c: -c["fit"])
+def _videos(query: str, k: int, after: float | None = None, before: float | None = None, latest: bool = False,
+            accept_language: str = "", source=None) -> list[dict]:
+    """Video candidates, best name fit first; each keeps `order`, its place in the SOURCE's ranking (a list that shows
+    the index's order reads it). `source(query, k, after=, before=, latest=)` is a caller's own fetcher over the one
+    video door (a card's, with its filters); without one the door is asked directly."""
+    if source is None:
+        from .video import find_videos
+        kw = {"accept_language": accept_language} if accept_language else {}
+        hits = find_videos(query, k, after=after, before=before, latest=latest, **kw) or []
+    else:
+        hits = source(query, k, after=after, before=before, latest=latest) or []
+    cands = [{**_candidate("video", {**h, "source": "youtube"}, query, "channel"), "order": i}
+             for i, h in enumerate(h for h in hits if isinstance(h, dict))]
+    return sorted(cands, key=lambda c: -c["fit"])
 
 
+#: The longest the door waits for the condition once the rows are in (the reader's own call times out at 4 s).
+_READ_WAIT = 5
 #: How many rows the door reads before a condition filters them (it hands back `k` of what fits).
 _READ_K = 12
 #: How many rows outside the condition it names when none fits — what the reply can offer instead, newest first.
 _OUTSIDE = 3
 
 
-def _gather(q: str, kind: str, k: int, catalogue, video: bool, episodes) -> tuple[list[dict], str]:
+def _gather(q: str, kind: str, k: int, catalogue, video: bool, episodes, latest: bool = False,
+            lang: str = "", source=None) -> tuple[list[dict], str]:
     """The candidates the sources answer for `q`, unfiltered, and the source that answered."""
     if kind == "podcast" and episodes is not None:
         eps = [_candidate("episode", it, q, "owner") for it in (episodes(q) or []) if isinstance(it, dict)]
@@ -153,7 +166,7 @@ def _gather(q: str, kind: str, k: int, catalogue, video: bool, episodes) -> tupl
         if cands:
             return cands[:max(k, 1) * 4], str(answer.get("source") or "")
     if video or kind == "video":
-        vids = _videos(q, max(k, _READ_K))
+        vids = _videos(q, max(k, _READ_K), latest=latest, accept_language=lang, source=source)
         if vids:
             return vids, "youtube"
     return [], ""
@@ -162,18 +175,27 @@ def _gather(q: str, kind: str, k: int, catalogue, video: bool, episodes) -> tupl
 def _reading(fut) -> dict:
     """The parallel reading, or no condition when it did not come back in time — a slow reader never costs the rows."""
     try:
-        return fut.result(timeout=8) or {}
+        return fut.result(timeout=_READ_WAIT) or {}
     except Exception as e:  # noqa: BLE001
         logger.info(f"search.media: the condition reading did not come back ({type(e).__name__}); no condition")
         return {}
 
 
 def _newest_first(cands: list[dict]) -> list[dict]:
-    return sorted(cands, key=lambda c: -((_published(c) or (0.0, 0.0))[0]))
+    """Each row once (by its id: the second ask inside the window can answer rows the first already had), the ones
+    published last first."""
+    seen, once = set(), []
+    for c in cands:
+        key = c.get("video_id") or c.get("uri") or c.get("url") or (c.get("name"), c.get("owner"))
+        if key not in seen:
+            seen.add(key)
+            once.append(c)
+    return sorted(once, key=lambda c: -((_published(c) or (0.0, 0.0))[0]))
 
 
 def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, video: bool = True,
-               condition: dict | None = None, episodes=None) -> dict:
+               condition: dict | None = None, episodes=None, latest: bool = False, accept_language: str = "",
+               videos=None) -> dict:
     """{query, kind, source, candidates, condition} — what can be played that his words name, and only what meets
     the condition his request states (INI-090 S5). `catalogue(query) -> answer` is the music catalogue the caller owns
     (the connector's `catalog.search`); `episodes(query) -> [episode]` its podcast-episode index (`kind="podcast"`);
@@ -199,14 +221,15 @@ def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, v
         pool.shutdown(wait=False)
     cands, kept, n_in = [], [], 0
     try:
-        cands, out["source"] = _gather(q, kind, k, catalogue, video, episodes)
+        cands, out["source"] = _gather(q, kind, k, catalogue, video, episodes, latest, accept_language, videos)
         n_in = len(cands)
         cond = _reading(reading) if reading is not None else condition_of(condition or {})
         out["condition"] = cond
         kept = [c for c in cands if fits(c, cond)] if cond else cands
         win = window(cond) if cond else None
         if cond and not kept and win and (kind == "video" or out["source"] in ("youtube", "")) and (video or kind == "video"):
-            again = _videos(cond.get("topic") or q, max(k, _READ_K), after=win[0], before=win[1])
+            again = _videos(cond.get("topic") or q, max(k, _READ_K), after=win[0], before=win[1],
+                            accept_language=accept_language, source=videos)
             n_in += len(again)
             kept = [c for c in again if fits(c, cond)]
             if again:
@@ -400,6 +423,40 @@ def fits(row: dict, cond: dict, now: float | None = None) -> bool:
         if (lo_s and d < lo_s) or (hi_s and d > hi_s):
             return False
     return True
+
+
+def as_where(cond: dict, now: float | None = None) -> dict:
+    """The condition in the rows grammar (`widgets/rows.py`) a receipt and a pick read: the window as ISO days, the
+    band as seconds. A window that starts and ends inside one day still bounds by day: rows carry `published_on`."""
+    import datetime as _dt
+    where: dict = {}
+    win = window(cond or {}, now)
+    if win:
+        day = lambda t: _dt.datetime.fromtimestamp(t).date().isoformat()  # noqa: E731
+        where["published_on>="] = day(win[0])
+        where["published_on<="] = day(win[1] - 1)
+    lo, hi = (cond or {}).get("min_s"), (cond or {}).get("max_s")
+    if lo and hi and lo == hi:
+        lo, hi = int(lo * (1 - ABOUT_BAND)), int(hi * (1 + ABOUT_BAND))
+    if lo:
+        where["duration_s>="] = int(lo)
+    if hi:
+        where["duration_s<="] = int(hi)
+    return where
+
+
+def receipt(got: dict, now: float | None = None) -> dict:
+    """What an act that went through the door carries for whoever reads its receipt: the condition, its window as
+    local times and the rows-grammar `where` — empty when the request stated none."""
+    import datetime as _dt
+    cond = (got or {}).get("condition") or {}
+    if not cond:
+        return {}
+    out = {"condition": {k: v for k, v in cond.items() if k != "topic"}, "where": as_where(cond, now)}
+    win = window(cond, now)
+    if win:
+        out["window"] = [_dt.datetime.fromtimestamp(t).isoformat(timespec="minutes") for t in win]
+    return out
 
 
 def public(candidate: dict) -> dict:
