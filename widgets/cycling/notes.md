@@ -623,3 +623,19 @@
 - On the track shaped like a measured ride (20 min riding, then a standing tail), the average is 21.7 km/h before
   the still-ends cut and 21.7 after it (1195 s moving both times; its clock said 12.6). The replayed ride: 23.1 km/h
   with auto-pause off, 23.3 on (an auto-pause cuts the moving step that ends it).
+
+## The average over the moving steps' own km (store migration 4)
+
+- The average is the km covered in the moving steps over their seconds (`engine.moving` returns both, one set of
+  steps). The ride's distance is unchanged: it still counts every step, drift while standing included, so saved
+  distances, the totals and segment matching do not move.
+- Why: the distance over the moving time divided two figures counted by two rules; a ride of hours of drift and tens
+  of seconds of riding showed tens of km/h. Now the average is never above the ride's top speed.
+- Migration 4 works every saved ride's average out again from its track, each in its own guard as migration 3.
+  Normal rides move by a few tenths of a km/h (the replay: −0.2). «Never above the top speed» holds on the tested
+  rides, not by construction: the top speed is the filtered display speed, the average comes from positions.
+- Measured and open, its own class: **the distance counts drift while standing.** The recorder's step rule adds the
+  metres of every step, so a long stop in the middle of a ride with auto-pause off adds its drift to the ride's
+  distance (a dry run on a real store: a ride of 0.57 km, most of it standing drift). The still-ends cut removes it
+  at both ends of a new ride; the middle is not solved here. The shown distance stays the ride's distance — the km the
+  segments, laps, splits and totals are cut by.

@@ -6,7 +6,9 @@ auto-pause ends). A still phone sends no fix, so a stop is one long step that it
 while standing moves the positions and the fix's own speed calls it still. `engine.moving_time` counts a track inside
 the ride's clock only (no second of a pause): the live ride adds its new steps with it, the save counts the whole
 track with it, so the two agree. The ride's page, the list, the Stats record and the totals read the ride's own
-`moving_sec`. A ride saved before gets it from its track on read (store migration 3), written once.
+`moving_sec`. The average is the km of the moving steps over their seconds (`engine.moving`), one set of steps: the
+ride's distance also counts drift while standing, and over the moving time it would put hours of drift into seconds
+of riding. A ride saved before gets both from its track on read (store migrations 3 and 4), written once.
 """
 from __future__ import annotations
 
@@ -42,9 +44,11 @@ def _ride(cyc, monkeypatch, pieces, end_after_ms, between=None):
 
 
 def _sound(s):
-    """Any saved ride: average × moving time is its distance, and moving time never exceeds its clock."""
+    """Any saved ride: moving time never exceeds its clock; average × moving time is the km of the moving steps, never
+    more than its distance; and the average is never above its top speed."""
     assert 0 < s["moving_sec"] <= s["duration_sec"], s
-    assert abs(s["avg_speed_kmh"] * s["moving_sec"] / 3600 - s["distance_km"]) < 0.05, s
+    assert s["avg_speed_kmh"] * s["moving_sec"] / 3600 <= s["distance_km"] + 0.05, s
+    assert s["avg_speed_kmh"] <= s["max_speed_kmh"], s
 
 
 def test_a_three_minute_stop_with_no_fix_is_not_moving_live_or_saved(cyc, monkeypatch):
@@ -200,7 +204,62 @@ def test_a_ride_in_flight_across_an_update_counts_its_moving_time_once_from_its_
         if i == 1:
             db = cyc._load()
             db["current"].pop("moving_s", None)
+            db["current"].pop("moving_km", None)
             db["current"].pop("last_tp", None)
             cyc._save(db)
     live, s = _ride(cyc, monkeypatch, pieces, 600_000, between)
     assert abs(live["avg_speed_kmh"] - s["avg_speed_kmh"]) < 0.3 and s["moving_sec"] >= 580, (live, s)
+
+
+def _drift_track(drift_steps=3786, moving_steps=20, step_ms=2500):
+    """A ride that hardly moved: tens of seconds riding at ~14 km/h, then hours standing whose positions drift a few
+    tenths of a metre each fix (the fix's own speed says still). Its distance over every step is mostly drift."""
+    tps = straight_track(moving_steps + 1, speed_mps=4.0, every_s=step_ms / 1000)
+    last = tps[-1]
+    for i in range(drift_steps):
+        tps.append({**last, "ts": E.iso(E.ts_ms(last["ts"]) + (i + 1) * step_ms), "speed_kmh": 0.0,
+                    "lat": last["lat"] + (3e-6 if i % 2 else 0.0)})
+    return tps
+
+
+def test_a_ride_of_hours_of_drift_and_seconds_of_riding_is_not_fast():
+    """The average is the moving steps' km over their seconds: the drift's metres stay in the distance, never in the
+    average, which is never above the ride's top speed."""
+    st = E.compute_session_stats(_drift_track())
+    assert st["moving_time_sec"] <= 60 and st["distance_km"] > 1, st          # the distance keeps the drift
+    assert 12 < st["avg_speed_kmh"] < 16 and st["avg_speed_kmh"] <= st["max_speed_kmh"], st
+
+
+def test_a_ride_migrated_by_3_gets_its_average_over_the_moving_steps_on_read(cyc):
+    """Store v3: the drift ride's average was its whole distance over seconds of moving (tens of km/h on a ride that
+    hardly moved). Migration 4 works it out again from its track; its distance is not moved; written once."""
+    from widgets import store
+    tps = _drift_track()
+    db = cyc._load()
+    db["_v"] = 3
+    db["sessions"] = [{"id": 1, "status": "done", "started_at": tps[0]["ts"], "ended_at": tps[-1]["ts"],
+                       "duration_sec": 9482, "distance_km": 2.1, "moving_sec": 49, "avg_speed_kmh": 154.3,
+                       "max_speed_kmh": 16.0, "bike_id": None}]
+    store.save("cycling", db)
+    tracks.rewrite(1, tps)
+    s = cyc._load()["sessions"][0]
+    assert s["distance_km"] == 2.1 and s["moving_sec"] <= 60, s
+    assert 12 < s["avg_speed_kmh"] < 16 and s["avg_speed_kmh"] <= s["max_speed_kmh"], s
+    with open(os.path.join(store.DATA_DIR, "cycling", "state.json"), encoding="utf-8") as f:
+        assert json.load(f)["sessions"][0]["avg_speed_kmh"] == s["avg_speed_kmh"]
+
+
+def test_a_store_stamped_2_whose_rides_carry_moving_sec_gets_the_new_average(cyc):
+    """An older image writing a newer store stamps it 2 and keeps `moving_sec`: coming forward every saved ride is
+    worked out again all the same — the field is not a sign the average is right."""
+    from widgets import store
+    tps = _drift_track()
+    db = cyc._load()
+    db["_v"] = 2
+    db["sessions"] = [{"id": 1, "status": "done", "started_at": tps[0]["ts"], "ended_at": tps[-1]["ts"],
+                       "duration_sec": 9482, "distance_km": 2.1, "moving_sec": 49, "avg_speed_kmh": 154.3,
+                       "max_speed_kmh": 16.0, "bike_id": None}]
+    store.save("cycling", db)
+    tracks.rewrite(1, tps)
+    s = cyc._load()["sessions"][0]
+    assert s["distance_km"] == 2.1 and 12 < s["avg_speed_kmh"] < 16, s

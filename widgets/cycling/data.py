@@ -33,7 +33,8 @@ from . import totals as TT
 from . import ride_edit as RE
 
 WID = "cycling"
-DB_VERSION = 3   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`); 3: moving time (`moving_sec`)
+DB_VERSION = 4   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`); 3: moving time (`moving_sec`);
+#                 4: the average over the moving steps' own km (`engine.moving`), not the ride's whole distance
 log = logging.getLogger("widgets.cycling")
 
 RIDES_IN_VIEW = 20      # the newest rides pushed with every state (each 5-s batch of a recording); the list pages the
@@ -62,8 +63,11 @@ def _default() -> dict:
 
 def _migrate(db: dict, from_v) -> dict:
     """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which.
-    2 → 3: every saved ride gets its moving time from its track by the one counting (`engine.moving_time`, inside
-    its timeline when it has one) and its average over it; `_load` writes the store once right after. It never raises:
+    2 → 3: every saved ride gets its moving time from its track by the one counting (`engine.moving`, inside its
+    timeline when it has one) and its average over it; 3 → 4: the same, since the average is now the moving steps'
+    km over their seconds (a ride migrated by 3 divided its whole distance, drift included). One step for every saved
+    ride of a store stamped under 4, whatever fields it carries (an older image writing a newer store stamps it lower
+    and keeps them). `_load` writes the store once right after. It never raises:
     the host's store answers a raising migration with the seed, and the next write would save that over his rides —
     so each ride is worked out inside its own guard, and one that cannot be keeps its row untouched, said."""
     base = _default()
@@ -73,12 +77,13 @@ def _migrate(db: dict, from_v) -> dict:
         if not isinstance(sess, dict):
             continue
         sess.setdefault("bike_id", None)
-        if (from_v or 0) < 3 and sess.get("status") == "done" and "moving_sec" not in sess:
+        if sess.get("status") == "done" and (from_v or 0) < 4:   # 3 and 4 are one step: both figures from the track
             db["_migrated"] = True
+            row = dict(sess)
             try:
                 RE.moving(sess)
-            except Exception as e:  # noqa: BLE001 — one odd ride keeps its row; the others go on
-                sess.pop("moving_sec", None)
+            except Exception as e:  # noqa: BLE001 — one odd ride keeps its row untouched; the others go on
+                sess.clear(); sess.update(row)
                 log.warning(f"cycling: ride {sess.get('id')} kept without its moving time: {e}")
     return db
 
@@ -197,7 +202,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "id": cur["id"], "owner": cur.get("owner"), "started_ms": cur["started_ms"],
         "countdown_until_ms": cur["countdown_until_ms"], "paused": R.is_paused(cur), "elapsed_s": el,
         "distance_km": E.jround(cur["distance_km"], 3), "speed_kmh": cur.get("speed") or 0,
-        "avg_speed_kmh": E.avg_kmh(cur["distance_km"], cur.get("moving_s"), 2),
+        "avg_speed_kmh": E.avg_kmh(cur.get("moving_km"), cur.get("moving_s"), 2),
         "max_speed_kmh": cur.get("max_speed") or 0, "altitude_m": cur.get("altitude"),
         "heart_rate": hr, "has_heart_rate": bool(cur.get("hr")), "strap": cur.get("strap"),
         "zone": {"min": zmin, "max": zmax}, "zone_status": E.hr_zone_status(hr, zmin, zmax),
