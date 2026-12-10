@@ -472,6 +472,10 @@ def _play(query: str, uri: str, prefer: str = "", kind: str = "") -> MusicResult
             return same
 
         found = _found(query) if (query and not uri) else {}
+        if found.get("nothing_matched"):              # the catalogue answered; nothing meets his condition (S5)
+            return MusicResult(ok=False, provider=prov.name, action="play", reason="nothing_matched",
+                               message=_msg("nothing_matched"),
+                               extra={k: found[k] for k in ("condition", "window", "where", "outside") if k in found})
         whole = _named_whole(query, kind, found) if found else None
         elsewhere = whole is not None and bool(prefer) and str(whole.get("uri") or "").split(":", 1)[0] != prefer  # he NAMED another provider («ponlo por YouTube», 2026-11-14): his words go there as said
         if whole is not None and not elsewhere:
@@ -512,8 +516,11 @@ def _found(query: str) -> dict:
         def _catalogue(q: str) -> dict:
             held.update(catalog.search(q))
             return held
-        got = _media.find_media(query, catalogue=_catalogue, video=False, condition={})   # S5 step 4 reads it
-        return {"answer": held, "candidates": got["candidates"]}
+        got = _media.find_media(query, catalogue=_catalogue, video=False)   # with the request's condition (S5)
+        out = {"answer": held, "candidates": got["candidates"], **_media.receipt(got)}
+        if got.get("nothing_matched"):
+            out.update({"nothing_matched": True, "outside": got.get("outside") or []})
+        return out
     except Exception as e:  # noqa: BLE001 — an unreadable catalogue leaves the song road as it was
         logger.debug(f"music: catalogue unreadable for {query!r}: {e!r}")
         return {}

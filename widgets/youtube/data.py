@@ -63,13 +63,33 @@ def _accept_language() -> str:
     return "en-US,en;q=0.9" if code == "en" else f"{code},en;q=0.5"
 
 
-def _search_many(q: str, n: int = 5, latest: bool = False) -> list:
+def _search_many(q: str, n: int = 5, latest: bool = False, after: float | None = None,
+                 before: float | None = None) -> list:
     """Top-N DISTINCT videos for a phrase, in the results-page order — the search service's video door
     (`search/video.py`, V2-833 F1: the page, then the warm Chromium; every call reports its outcome). A media SEARCH
     («find me videos about X») lands several candidates in the player's list (V2-402); an unnamed hit is never one
     (V2-469). Sorted by upload date when the call asks for the most recent (`order: latest`)."""
     from search import video as _video
-    return _video.find_videos(q, n, latest=bool(latest), accept_language=_accept_language())
+    return _video.find_videos(q, n, latest=bool(latest), accept_language=_accept_language(), after=after, before=before)
+
+
+def _search_door(q: str, n: int = 5, latest: bool = False) -> tuple[list, dict]:
+    """(hits, receipt) through the search service's MEDIA door (INI-090 S5): the condition his request states —
+    «today's», «under ten minutes» — is read once and applied by code, so every hit meets it; none does → no hits and
+    the receipt says `nothing_matched` with what there was. Hits keep the source's order and every field it gave."""
+    from search import media as _media
+    got = _media.find_media(q, "video", n, latest=bool(latest), accept_language=_accept_language(),
+                            videos=lambda q_, k, **kw: _search_many(q_, k, **kw))
+    kept = sorted(got.get("candidates") or [], key=lambda c: c.get("order", 0))    # the list keeps the index's order
+    hits = [{**c["item"], "published_on": c.get("published_on") or c["item"].get("published_on") or "",
+             "duration_s": c.get("duration_s")} for c in kept]
+    rec = _media.receipt(got)
+    if got.get("nothing_matched"):
+        rec.update({"nothing_matched": True, "outside": [
+            {"title": str(o.get("name") or "")[:48], "channel": str(o.get("owner") or "")[:24],
+             "published_on": o.get("published_on") or "", "duration_s": o.get("duration_s")}
+            for o in got.get("outside") or []]})
+    return hits, rec
 
 
 def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bool = False, where: dict = None) -> dict:
@@ -83,7 +103,14 @@ def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bo
     channel he told us to filter out."""
     q = (q or "").strip()
     out = {"videoId": "", "title": "", "channel": "", "published": "", "latest": bool(latest)}
-    hits = _search_many(q, 6 if (blocked or blocked_ids) else 3, latest=bool(latest))
+    if isinstance(where, dict) and where:          # the act wrote its own condition: the rows are fetched as they come
+        hits = _search_many(q, 6 if (blocked or blocked_ids) else 3, latest=bool(latest))
+    else:                                          # else the door reads the request's own (INI-090 S5 step 4)
+        hits, rec = _search_door(q, 6 if (blocked or blocked_ids) else 3, latest=bool(latest))
+        out.update(rec)
+        if rec.get("nothing_matched"):
+            return {**out, "refused": {"ok": False, "error": "nothing_matched", **rec,
+                                       "detail": "No video meets the request's condition: nothing was played."}}
     if blocked:
         hits, _ = _drop_blocked(hits, blocked)
     if blocked_ids:   # V2-634: a video the player already refused is never offered again

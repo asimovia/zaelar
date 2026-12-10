@@ -2780,3 +2780,8 @@ _raise("nucleo/energy", 3)
 # INI-090 S5 step 3 (3.258), measured: the media door applies the condition — read in parallel with the sources,
 # rows outside it dropped by code, one ask inside the window when none fits, `nothing_matched` with what there is.
 _raise("search", 75)
+# INI-090 S5 step 4 (3.259), measured: video and music orders go through the media door — the condition on the receipt
+# (`media.as_where`, `receipt`), the card's fetcher as the door's video source, rows named once; the cards' wiring.
+_raise("search", 57)
+_raise("widgets", 31)
+_raise("connectors", 9)

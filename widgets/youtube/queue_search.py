@@ -57,6 +57,7 @@ def _a_queue_search(action, p, db) -> dict:
     if idx < 0:
         return {"ok": False, "error": "no_video", "message": say("youtube", "say_no_videos_for_that", "I couldn't find videos of that.")}
     r = _d._play_pos(db, idx, "play_item")
+    r.update({k: found[k] for k in ("condition", "window", "where") if k in found})   # what the door applied (S5)
     r.update({"queued": [str(t.get("title") or "") for t in picks], "count": len(lst),
               "query": found.get("query") or ""})
     return r

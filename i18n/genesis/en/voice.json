@@ -375,6 +375,7 @@
  "energy_exhausted": "You're out of credit. Your agent stays on and you can use it by hand; the voice comes back when you top up.",
  "energy_unconfirmed": "I couldn't confirm your credit with the service, so the voice is paused. You can use it by hand, and I'll be back as soon as it answers.",
  "music": {
+  "nothing_matched": "Nothing I found meets that, so I'm not playing anything.",
   "no_provider": "I don't have a music account connected yet. Connect Spotify (or another) from settings and I'll play whatever you like.",
   "done": "Done.",
   "ask_more": "I couldn't pin down that song. Can you give me the artist or a few more words from the lyrics?",
