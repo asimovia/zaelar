@@ -386,7 +386,7 @@
    "act": "schedule.change", "done_when": {"door": "task", "reads": "the timed row and its clock the door re-reads"},
    "door": "task",
    "op": "change",
-   "about": "he changes a scheduled task he names by its #number in OPEN — how often it rings (when: «every 5m», «every 2h», a 5-field cron «0 9 * * 1-5», or one ISO local «YYYY-MM-DD HH:MM») or until when it lives (until: ISO local, or «2h» from now); the same #number stays",
+   "about": "he changes a scheduled task he names by its #number in OPEN — how often it rings (when: «every 5m», «every 2h», a 5-field cron «minute hour day-of-month month day-of-week» such as «0 9 * * 1-5» or «0 9 19 8 *», or one ISO local «YYYY-MM-DD HH:MM») or the end he names (until: ISO local, or «2h» from now; with none it lives on); the same #number stays",
    "schema": {
     "type": "object",
     "required": [

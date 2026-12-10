@@ -110,9 +110,9 @@ def adopt(entry: dict, now: float) -> str:
 
     Two writes (the row, then the clock re-keyed to it), so a cut between them is resumed, never repeated: a row this
     clock already opened is reused; if a boot's `reconcile` meanwhile gave that row a clock of its own, the loose one
-    is the duplicate and is cancelled — one row, one clock, either way. A migrated row lives the LONG life whatever its
-    cadence (`later_rows.LONG_LIFE_S`): it predates the lifetime rule, it says a fixed sentence with no model, and it
-    must not end silently — it is seen and stopped by its `#n` like any other."""
+    is the duplicate and is cancelled — one row, one clock, either way. A migrated row gets no end
+    (`later_rows.NO_END`): he named none, and a repetition with no end named lives on until he stops it — it is seen
+    and stopped by its `#n` like any other."""
     from nucleo.circuit import later_rows, waits
     journal = _sch()._journal            # the clocks' store, reached through their one owner (the scheduler)
     d, jid = dict(entry.get("detail") or {}), int(entry["id"])
@@ -130,7 +130,7 @@ def adopt(entry: dict, now: float) -> str:
         return uid
     num = (_l._ts().task_get(uid) or {}).get("num") if uid else None
     if not uid:
-        uid, _name, num = later_rows.opened("say", what, sch, _spec(sch), now + later_rows.LONG_LIFE_S, title=title,
+        uid, _name, num = later_rows.opened("say", what, sch, _spec(sch), later_rows.NO_END, title=title,
                                             now=now, runs={"fire_count": int(d.get("fire_count") or 0), "rev": 1,
                                                            "migrated_from": jid})
     journal.update(jid, status="pending", detail={**d, "key": f"{_l.ORIGIN}:{uid}", "origin": _l.ORIGIN,

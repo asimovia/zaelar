@@ -1,5 +1,5 @@
 {
- "_doc": "INI-090 S1 F0 — the scheduled-task oracle, by text against a disposable engine (tests/conversation/e2e/scheduled_oracle.py). Each case varies the THING (what, cadence, kind), never only the phrase, in Spanish and English. What is judged is the ROW and its CLOCK read from the board (/api/tasks), never the prose: `make` wants the timed rows a turn leaves (mode, how many, cadence, a lifetime), `see` wants the reply to name each live row by its #n, `stop` wants the named row gone and every other one alive, `stop_missing` wants nothing ended, `change` wants the same #n with the new cadence. Groups follow INI-090 S1 (Advisor 2's A-N, Advisor 3's O-R); a group whose phase is not built yet is marked `phase`.",
+ "_doc": "INI-090 S1 F0 — the scheduled-task oracle, by text against a disposable engine (tests/conversation/e2e/scheduled_oracle.py). Each case varies the THING (what, cadence, kind), never only the phrase, in Spanish and English. What is judged is the ROW and its CLOCK read from the board (/api/tasks), never the prose: `make` wants the timed rows a turn leaves (mode, how many, cadence, the end he named — none for a repetition unless he names one), `see` wants the reply to name each live row by its #n, `stop` wants the named row gone and every other one alive, `stop_missing` wants nothing ended, `change` wants the same #n with the new cadence. Groups follow INI-090 S1 (Advisor 2's A-N, Advisor 3's O-R); a group whose phase is not built yet is marked `phase`.",
  "cases": [
   {"id": "B1-es", "group": "B", "lang": "es", "phase": "F1", "turns": [
     {"say": "recuérdame cada hora que beba agua", "make": {"mode": "recurring", "count": 1, "cadence_s": 3600, "lives": true, "does": "say"}},
@@ -14,7 +14,7 @@
     {"say": "quita el del dentista", "stop_missing": true},
     {"say": "cancela el de la ropa", "stop": 0}]},
   {"id": "F1-en", "group": "F", "lang": "en", "phase": "F1", "turns": [
-    {"say": "every 2 minutes remind me to check the oven", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "lives_s": 7200, "does": "say"}},
+    {"say": "every 2 minutes for the next hour remind me to check the oven", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "lives_s": 3600, "does": "say"}},
     {"say": "and every 3 hours remind me to water the plants", "make": {"mode": "recurring", "count": 2, "lives": true, "does": "say"}},
     {"say": "stop the oven one", "stop": 0}]},
   {"id": "G1-es", "group": "G", "lang": "es", "phase": "F1", "turns": [
@@ -23,7 +23,9 @@
   {"id": "Q1-es", "group": "Q", "lang": "es", "phase": "F4", "turns": [
     {"say": "recuérdame el día {d1}, el {d2} y el {d3} a las 9 que riegue las plantas", "make": {"mode": "scheduled", "count": 3, "lives": true, "does": "say"}}]},
   {"id": "Q2-en", "group": "Q", "lang": "en", "phase": "F1", "turns": [
-    {"say": "every weekday at 9 remind me to review my calendar", "make": {"mode": "recurring", "count": 1, "spec": "0 9 * * 1-5", "lives": true, "lives_s": 31536000, "does": "say"}}]},
+    {"say": "every weekday at 9 remind me to review my calendar", "make": {"mode": "recurring", "count": 1, "spec": "0 9 * * 1-5", "lives": true, "does": "say"}}]},
+  {"id": "Q3-es", "group": "Q", "lang": "es", "phase": "F1", "turns": [
+    {"say": "recuérdame cada 19 de agosto a las 9 que es mi cumpleaños", "make": {"mode": "recurring", "count": 1, "spec": "0 9 19 8 *", "lives": true, "does": "say"}}]},
   {"id": "A1-en", "group": "A", "lang": "en", "phase": "F2", "turns": [
     {"say": "every hour tell me the weather in Seville", "make": {"mode": "recurring", "count": 1, "cadence_s": 3600, "lives": true, "does": "goal", "ran": true}}]},
   {"id": "A1-es", "group": "A", "lang": "es", "phase": "F2", "turns": [
