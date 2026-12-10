@@ -11,11 +11,13 @@ agent, phone included (measured on his Machine: three `run stop` from the deskto
   icons      → grey off/closed, lilac on/open; the mic and the speaker lilac only while really live on THIS screen.
 
 The PHONE since V2-956 T7 (2026-12-03) has no orb: its centre is the mic, its stop is the ⏻ that rises over the mic
-after his mute, and «the agent talks here» is the voice bar on the dock's edge turning orange.
+after his mute, and «the agent talks here» is the voice bar on the dock's edge turning orange. The DESKTOP bar mirrors
+it since 2026-12-10 (lib/bar-order.js): the mic at the centre, the ⏻ there while stopped, the stop of a running agent
+the ⏻ in its ☰, and the same voice bar on its top edge.
 
-Two real browsers (a 1280 desktop with the orb in the bar, a 390 phone) on one preview of the engine; every state is
-set on the page's own store and READ from the rendered page — classes, computed colours, the orb canvas's own
-pixels, and which request a tap sends. A source check cannot see a ⏻ face showing over the orb.
+Two real browsers (a 1280 desktop with the eye docked in the bar, a 390 phone) on one preview of the engine; every
+state is set on the page's own store and READ from the rendered page — classes, computed colours, and which request a
+tap sends. A source check cannot see a ⏻ face showing in the mic's place.
 """
 from __future__ import annotations
 
@@ -39,12 +41,6 @@ SET = """async (code) => { const s = await import('/static/app/core/store.js?v=2
   s.setMicMuted && s.setMicMuted(false); s.setBotMuted(false); s.setChatOpen(true);
   new Function('s', code)(s); await new Promise(r => setTimeout(r, 1300)); return s.screenState(); }"""
 
-# The orb canvas's own pixels: warm = clearly more red than blue in the brightest part of the disc.
-WARM = """() => { const c = document.getElementById('orb'); if (!c || !c.width) return null;
-  const x = c.getContext('2d'); const d = x.getImageData(0, 0, c.width, c.height).data; let r = 0, b = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 240) { r += d[i]; b += d[i + 2]; n++; } }
-  return n ? (r - b) / n : null; }"""
-
 COLOURS = """(sel) => { const css = getComputedStyle(document.documentElement);
   const probe = (v) => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.appendChild(e);
     const c = getComputedStyle(e).color; e.remove(); return c; };
@@ -53,13 +49,12 @@ COLOURS = """(sel) => { const css = getComputedStyle(document.documentElement);
     const c = e ? getComputedStyle(e).color : null; out[k] = c === lilac ? 'lilac' : c === grey ? 'grey' : c; }
   return out; }"""
 
-DESK_READ = """() => { const slot = document.querySelector('#wrail .wr-orbslot');
-  const vis = (e) => !!e && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
-  return { state: slot && slot.dataset.state, pwrFace: vis(document.querySelector('#wrail .wr-orbpwr')),
-           secMark: vis(document.querySelector('#wrail .wr-orbsec')),
-           orbShown: vis(document.getElementById('orb')),
+DESK_READ = """() => { const vis = (e) => !!e && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+  const bar = document.querySelector('#wrail .wr-vbar i');
+  const m = bar ? getComputedStyle(bar).backgroundColor.match(/\\d+/g) : null;
+  return { pwrFace: vis(document.querySelector('#wrail .wr-pwr')), micShown: vis(document.querySelector('#wrail .wr-centre [data-ctl="mic"]')),
            pwrCtl: (document.querySelector('[data-ctl="pwr"]') || {}).className || '',
-           eyeSec: (document.querySelector('.orbsec') || {}).className || '' }; }"""
+           barWarm: m && vis(document.querySelector('#wrail .wr-vbar')) ? (+m[0]) - (+m[2]) : null }; }"""
 
 PHONE_READ = """() => { const vis = (e) => !!e && !e.classList.contains('zm-hide') && getComputedStyle(e).display !== 'none';
   const bar = document.querySelector('.zm-dock .zm-vbar i');
@@ -87,15 +82,18 @@ def seen():
                 got = pg.evaluate(SET, code)
                 r = pg.evaluate(read)
                 r["screenState"] = got
-                r["warm"] = pg.evaluate(WARM) if side == "desk" else r.get("barWarm")
+                r["warm"] = r.get("barWarm")
                 r["icons"] = pg.evaluate(COLOURS, {"mic": '[data-ctl="mic"]', "chat": '[data-ctl="chat"]',
                                                    "spk": '[data-ctl="spk"]'} if side == "desk"
                                          else {"mic": '.zm-ic[data-ctl="mic"]'})
                 out[side][name] = r
-        # what a tap on the centre SENDS, per state (the desktop bar slot and the phone orb / ⏻)
+        # what a tap SENDS, per state: the centre (⏻ stopped, the mic elsewhere) and the stop of a running agent
         for name in ("secondary", "holder", "off"):
             ts.desk.evaluate(SET, STATES[name])
-            out["tap"][("desk", name)] = ts.desk.evaluate(TAP, "#wrail .wr-orbslot")
+            if name == "secondary":   # a screen that gave the voice away closed its own mic (session-lk `_standDown`)
+                ts.desk.evaluate("async () => (await import('/static/app/core/store.js?v=2')).setMicMuted(true)")
+            out["tap"][("desk", name)] = ts.desk.evaluate(TAP, {"off": "#wrail .wr-pwr", "holder": '.wr-pop [data-ctl="pwr"]',
+                                                               "secondary": '#wrail .wr-centre [data-ctl="mic"]'}[name])
             ts.phone.evaluate(SET, STATES[name])
             if name == "holder":   # the phone's stop: his mute raises the ⏻ over the mic (V2-956 T7)
                 # The desktop's tap just stopped the ONE engine both screens share, and this screen heard it while SET
@@ -121,7 +119,7 @@ def test_the_store_derives_the_screen_state(seen, name):
 
 def test_stopped_wears_the_grey_power_symbol_on_both(seen):
     d, p = seen["desk"]["off"], seen["phone"]["off"]
-    assert d["pwrFace"] and not d["secMark"], d
+    assert d["pwrFace"] and not d["micShown"], d
     assert "off" in d["pwrCtl"].split(), d
     assert p["pwrFace"] and not p["orbBtn"], p
 
@@ -129,20 +127,19 @@ def test_stopped_wears_the_grey_power_symbol_on_both(seen):
 @pytest.mark.parametrize("name", ["secondary", "holder", "speaking"])
 def test_a_running_agent_never_wears_the_power_symbol(seen, name):
     d, p = seen["desk"][name], seen["phone"][name]
-    assert not d["pwrFace"] and d["orbShown"], (name, d)
+    assert not d["pwrFace"] and d["micShown"], (name, d)
     assert "on" in d["pwrCtl"].split(), f"the ⏻ is power: lilac while the agent runs ({name}): {d}"
     assert not p["pwrFace"] and p["orbBtn"], (name, p)
 
 
-def test_the_secondary_screen_wears_the_slashed_mic_and_is_never_orange(seen):
+def test_the_secondary_screen_is_never_orange(seen):
     d, p = seen["desk"]["secondary"], seen["phone"]["secondary"]
-    assert d["secMark"] and "show" in d["eyeSec"].split(), d
     for side in (d, p):
         assert side["warm"] is None or side["warm"] < 30, f"the agent is speaking elsewhere; this orb stays grey: {side}"
 
 
 def test_the_orb_is_orange_only_while_the_agent_talks_on_the_screen_that_holds_the_voice(seen):
-    for side in ("phone", "desk"):   # the phone's «orb» is the voice bar on the dock's edge (V2-956 T7)
+    for side in ("phone", "desk"):   # the «orb» is the voice bar on the bar's edge (V2-956 T7; the desk 2026-12-10)
         hold, talk = seen[side]["holder"]["warm"], seen[side]["speaking"]["warm"]
         assert hold is not None and talk is not None, (side, hold, talk)
         assert talk > 40 and hold < 30, f"{side}: grey while quiet ({hold:.0f}), orange while talking ({talk:.0f})"

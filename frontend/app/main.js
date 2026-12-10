@@ -188,7 +188,7 @@ createEffect(() => { t(""); desktop.relanguage(); });
 openSSE(desktop);
 
 // ---- always-on render loop (orb = zaelar's voice, viz = the person's voice) ----
-session.startVisuals({ orbCanvas: $("#orb"), vizCanvas: $("#viz") });
+session.startVisuals({ orbCanvas: $("#orb"), vizCanvas: $("#viz"), barEl: $("#wrail .wr-vbar") });   // the bar: the agent's voice, docked
 
 // ---- ALWAYS-ON voice: the session auto-connects. Browsers may require a user gesture for the mic/audio, so we
 // also (re)connect on ANY pointer interaction whenever the session isn't up. Idempotent (only starts when stopped)
