@@ -213,7 +213,7 @@ def _gap(cur: dict, frm: dict, to: dict, gap_s: float, out: list, can_route: boo
         G._event(cur, "gap_rebuilt", km=E.jround(km, 2), points=len(virt), gap_sec=E.jround(gap_s))
     else:
         km = E.haversine_km(frm["lat"], frm["lng"], to["lat"], to["lng"])
-        if 0.05 < km < 30:
+        if E.counted(km, gap_s):
             cur["distance_km"] += km
             G._event(cur, "gap_straight", km=E.jround(km, 2), gap_sec=E.jround(gap_s))
     return can_route
@@ -319,7 +319,7 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     # The stretch across a blackout is counted ONCE, by the gap (the source also added this direct step: a double count).
     if not paused and not gap and cur.get("last_lat") is not None:
         km = E.haversine_km(cur["last_lat"], cur["last_lng"], lat, lng)
-        if 0.001 < km < 0.5:
+        if E.STEP_MIN_KM < km < E.STEP_JUMP_KM:          # a step of `engine.counted` (not a hole): the rule `moving` reads
             cur["distance_km"] += km
     cur["last_lat"], cur["last_lng"] = lat, lng
     cur["last_acc"] = [t, lat, lng]

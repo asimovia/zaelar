@@ -263,3 +263,67 @@ def test_a_store_stamped_2_whose_rides_carry_moving_sec_gets_the_new_average(cyc
     tracks.rewrite(1, tps)
     s = cyc._load()["sessions"][0]
     assert s["distance_km"] == 2.1 and 12 < s["avg_speed_kmh"] < 16, s
+
+
+def _jumpy_track():
+    """14 km of riding at 6 m/s, one fix per 5 s, with three jumps of the fix: a fix 2 km off and back, 5 s each way."""
+    from widgets.cycling.engine import iso
+    tps, lat = [], 41.40
+    for i in range(470):
+        if i:
+            lat += 30 / 111_195
+        far = i in (100, 250, 400)
+        tps.append({"ts": iso(T0 + i * 5000), "lat": lat + (2.0 / 111.195 if far else 0), "lng": 2.10, "speed_kmh": 21.6,
+                    "source": "gps"})
+    return tps
+
+
+def test_a_step_the_distance_leaves_out_is_never_moving():
+    """One rule (`engine.counted`) for the steps the distance counts, read by `moving`: a jump of the fix (2 km in 5 s)
+    is in neither, so the moving km are never above the distance a recorder keeps, and the average stays the riding."""
+    tps = _jumpy_track()
+    pts = [(E.ts_ms(p["ts"]), p) for p in tps]
+    dist = sum(E.haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]) for (ta, a), (tb, b) in zip(pts, pts[1:])
+               if E.counted(E.haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]), (tb - ta) / 1000))
+    sec, km = E.moving(tps)
+    assert km <= dist + 1e-6 and 13.5 < dist < 14.5, (km, dist)
+    assert 21 < E.avg_kmh(km, sec) < 22.5, E.avg_kmh(km, sec)
+    assert E.counted(1.44, 240) and not E.counted(2.0, 5)               # a tunnel counts its line; a jump never
+
+
+def test_a_store_stamped_4_gets_the_average_without_the_jumps(cyc):
+    """Migration 5: a ride saved with jumps of the fix in its track had its moving km above its distance (an average
+    over km it never rode). Worked out again from its track, each ride in its own guard; its distance is not moved."""
+    from widgets import store
+    tps = _jumpy_track()
+    db = cyc._load()
+    db["_v"] = 4
+    db["sessions"] = [{"id": 1, "status": "done", "started_at": tps[0]["ts"], "ended_at": tps[-1]["ts"],
+                       "duration_sec": 2345, "distance_km": 14.07, "moving_sec": 2345, "avg_speed_kmh": 30.4,
+                       "max_speed_kmh": 23.0, "bike_id": None}]
+    store.save("cycling", db)
+    tracks.rewrite(1, tps)
+    s = cyc._load()["sessions"][0]
+    assert s["distance_km"] == 14.07 and 21 < s["avg_speed_kmh"] < 22.5, s
+    assert s["avg_speed_kmh"] * s["moving_sec"] / 3600 <= s["distance_km"] + 0.05, s     # moving km within the distance
+
+
+def test_the_shape_of_the_ride_measured_two_teleports_and_every_fix_twice(cyc):
+    """The ride measured on a real store: two jumps of the fix (≈5.9 km in 11 s) inside, and its track holding every
+    fix twice. Read once per fix, with the jumps in neither figure: the moving km are never above the distance, the
+    average is the riding, and migration 5 brings it there on read."""
+    from widgets import store
+    tps = _jumpy_track()
+    del tps[250]                                         # two teleports, not three
+    doubled = [q for p in tps for q in (p, dict(p))]
+    db = cyc._load()
+    db["_v"] = 4
+    db["sessions"] = [{"id": 1, "status": "done", "started_at": tps[0]["ts"], "ended_at": tps[-1]["ts"],
+                       "duration_sec": 2345, "distance_km": 14.07, "avg_speed_kmh": 10.6, "max_speed_kmh": 23.0,
+                       "bike_id": None}]
+    store.save("cycling", db)
+    tracks.rewrite(1, doubled)
+    assert len(tracks.load(1)) == len(tps)               # each fix read once
+    s = cyc._load()["sessions"][0]
+    assert 21 < s["avg_speed_kmh"] < 22.5 and s["avg_speed_kmh"] <= s["max_speed_kmh"], s
+    assert s["avg_speed_kmh"] * s["moving_sec"] / 3600 <= s["distance_km"] + 0.05, s

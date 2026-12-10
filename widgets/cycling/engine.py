@@ -116,12 +116,23 @@ def _geo(tps: list) -> list:
 MOVING_KMH = 3.0
 
 
+STEP_MIN_KM, STEP_JUMP_KM, HOLE_MIN_KM, HOLE_MAX_KM = 0.001, 0.5, 0.05, 30.0
+
+
+def counted(d_km: float, d_sec: float) -> bool:
+    """THE rule for the steps the ride's distance counts (the recorder adds these, `moving` counts only these): a step
+    (closer than a hole, `GAP_THRESHOLD_SEC`) over a metre and under a jump of the fix; a hole its line within sanity."""
+    if d_sec <= 0:
+        return False
+    return STEP_MIN_KM < d_km < STEP_JUMP_KM if d_sec <= GAP_THRESHOLD_SEC else HOLE_MIN_KM < d_km < HOLE_MAX_KM
+
+
 def moving_s(d_km: float, d_sec: float, speed_kmh=None) -> float:
-    """The seconds of a step between two fixes that count as moving: all of them when BOTH say he moved — the speed
-    its positions give over the step and, when the fix carries one, its own speed (the lower of the two against
-    MOVING_KMH). A still phone sends no fix: a stop is one long step whose positions say still, whatever the fix
-    that ends it carries; GPS drift while standing moves the positions and the fix's own speed says still."""
-    if not 0 < d_sec <= 600:
+    """The seconds of a step between two fixes that count as moving: a step the distance counts (`counted`: never a
+    jump of the fix) when BOTH say he moved — the speed its positions give over the step and, when the fix carries one, its own speed
+    (the lower of the two against MOVING_KMH). A still phone sends no fix: a stop is one long step, a hole; GPS drift
+    while standing moves the positions and the fix's own speed says still."""
+    if not 0 < d_sec <= 600 or not counted(d_km, d_sec):
         return 0.0
     v = (d_km / d_sec) * 3600
     return d_sec if min(v, speed_kmh if _num(speed_kmh) else v) >= MOVING_KMH else 0.0

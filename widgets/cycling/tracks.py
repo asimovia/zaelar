@@ -38,7 +38,9 @@ def append(ride_id, points: list) -> int:
 
 
 def load(ride_id) -> list:
-    """Every trackpoint of a ride in time order; a torn last line (a write cut short) is skipped, never fatal."""
+    """Every trackpoint of a ride in time order, each fix once: a torn last line (a write cut short) is skipped, never
+    fatal, and an exact duplicate (the same fix written twice: same time, place and source) is read once — every reader
+    (figures, chart, map, segment matching) goes through here."""
     try:
         with open(path(ride_id), encoding="utf-8") as f:
             out = []
@@ -56,7 +58,13 @@ def load(ride_id) -> list:
         return []
     from .engine import ts_ms
     out.sort(key=lambda p: ts_ms(p.get("ts")))
-    return out
+    seen, once = set(), []
+    for p in out:
+        k = (p.get("ts"), p.get("lat"), p.get("lng"), p.get("source"))
+        if k not in seen:
+            seen.add(k)
+            once.append(p)
+    return once
 
 
 def merge(ride_id, points: list) -> int:
