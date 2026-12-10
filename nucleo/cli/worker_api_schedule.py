@@ -54,6 +54,10 @@ async def run(action: str, payload: dict, rec) -> dict:
                                            "ref": ref}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"no pude programarlo: {e}"}
+    if action == "schedule_form":        # INI-090 S1 F3: a scheduled run records its row's form (recipe | worker)
+        from nucleo.circuit import later_goal, ledger
+        me = ledger.store().task_get(str(getattr(rec, "uid", "") or "")) or {}
+        return await later_goal.choose_form(str(me.get("parent_id") or ""), payload or {})
     # V2-883: `schedules` / `unschedule` — the jobs' one reader and one door by reference
     from nucleo.pulse import scheduler_refs
     return await asyncio.to_thread(scheduler_refs.worker_act, action, payload)
