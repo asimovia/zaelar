@@ -66,6 +66,8 @@ def direct_instead(args: dict) -> ToolResult | None:
 
 
 def _start(args: dict) -> ToolResult:
+    """CRIT-C16 🔒 · A task is opened only by the model's call, never by his words — and never started in two places.
+    — nodes 13.161, 13.185"""
     from nucleo.acts import errand
     from nucleo.conversation_host import acts_amend, acts_life
     if not (request := str(args.get("request") or "").strip()):

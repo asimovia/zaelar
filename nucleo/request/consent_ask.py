@@ -136,7 +136,10 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
     """THE one entry that builds a consent question (V2-950 P1), for a card's act, a card's delete or restore (`kind`,
     one of ACTS), a cluster act (`op`), an errand's start (`row` + `retained`) and a worker's held act (`rec`). The same
     act asked again — its declared fields, synonyms folded (`contract.fold_aliases`), the same `op` — is the question
-    that already waits (V2-950 C2), whichever row asks again (an errand's start names no card). `(row, ask_id)` or `("", "")`."""
+    that already waits (V2-950 C2), whichever row asks again (an errand's start names no card). `(row, ask_id)` or `("", "")`.
+
+    CRIT-C13 🔒 · An irreversible act of a card waits for his yes ON ITS ROW.
+    — nodes 2.1613, 2.1616, 2.1624, 2.1692, 2.1826"""
     try:
         if rec is not None:
             from nucleo.cli import worker_api

@@ -113,7 +113,10 @@ def search_route(request: str, *, proposal: str = "", verdicts: dict | None = No
     `(choice, confidence)` or `{choice, confidence}`.
     `judge` — optional `fn(request, question) -> (choice, confidence)`; asked ONCE, only when the brief did not
     carry the routing verdict and the proposal does not settle it.
-    `named_site` — the request names a website or an account (read by the caller from its own evidence)."""
+    `named_site` — the request names a website or an account (read by the caller from its own evidence).
+
+    CRIT-S4 🔒 · ONE place says which search module a request goes to, and no verb table decides it.
+    — nodes 12.4, 12.8"""
     crit = _criteria.for_request(request)
     breadth = {k: crit[k] for k in ("n_final", "said")}
     fields = list(crit["fields"])
