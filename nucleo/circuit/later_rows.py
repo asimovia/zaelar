@@ -7,9 +7,9 @@ A scheduled task is a task row with a derived clock (`later.py`). The row is the
     parked by `later.park`) or `goal` (needs a datum or a judgement at fire time; its fire is a worker's, not built
     here: until then it never reaches the notice door);
   · `mode` — `scheduled` (one instant) or `recurring` (an `every N…` or a 5-field cron, the scheduler's own forms);
-  · `lives_until` — mandatory for a recurring row: no repetition is infinite. With none given, its cadence chooses:
-    a cadence under an hour lives `SHORT_LIFE_S`, any other `LONG_LIFE_S` — read off the spec's next two instants,
-    never off its words;
+  · `lives_until` — optional on a recurring row: set only when he names an end (`until`); absent, it lives on until
+    he stops it (a yearly reminder rings every year). Every reader treats an absent end as «lives on»; the queue's
+    generic expiry never reaches a timed row (it has no lane);
   · its `#n`, given at birth: OPEN lists it, `stop_task #n` and `task_change #n` act on it, each answering with a
     receipt read back from the row and its clock — never from the door's intention.
 """
@@ -22,11 +22,8 @@ from nucleo.circuit import later as _l
 
 SAY, ACT, GOAL = "say", "act", "goal"     # what a timed row does: its sentence, a held act, fresh work (F2)
 DOES = (SAY, ACT, GOAL)
-#: How long a repetition lives when he names no end: a cadence of minutes for a while, a daily or weekly one a year.
-SHORT_LIFE_S = 2 * 3600
-LONG_LIFE_S = 365 * 86400
-#: A cadence shorter than this is «of minutes» (it lives `SHORT_LIFE_S`).
-SHORT_CADENCE_S = 3600
+#: A repetition he named no end for: the row's `lives_until` is left empty and it lives until he stops it.
+NO_END = 0.0
 
 
 def _ts():
@@ -51,7 +48,7 @@ def cadence_s(sch: dict, now: float) -> float:
 
 def lifetime(sch: dict, now: float, until: str = "") -> tuple[float, str]:
     """`(lives_until, error)`: one instant lives until it is late (`later.LATE_S`); a repetition until the end he
-    named (`until`: an ISO local date-time or «2h», read by the scheduler's parser), else by its cadence."""
+    named (`until`: an ISO local date-time or «2h», read by the scheduler's parser), else `NO_END` — it lives on."""
     if sch.get("type") == "once":
         return float(sch["next_run"]) + _l.LATE_S, ""
     if str(until or "").strip():
@@ -59,7 +56,7 @@ def lifetime(sch: dict, now: float, until: str = "") -> tuple[float, str]:
         if not end or end.get("type") != "once":
             return 0.0, "bad_until"
         return float(end["next_run"]), ""
-    return now + (SHORT_LIFE_S if 0 < cadence_s(sch, now) < SHORT_CADENCE_S else LONG_LIFE_S), ""
+    return NO_END, ""
 
 
 def _spec_of(raw: str, sch: dict) -> str:
@@ -102,12 +99,12 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     from nucleo.circuit import waits
     waits.parked(uid, {**(_ts().task_get(uid) or {}).get("schedule", {}), "job": int(job["id"])})
     _l._event("⏰ a task is scheduled", f"{name} — {sch.get('display') or spec}", uid, job=job["id"], does=does,
-              mode=mode, spec=spec, num=num, next_run=int(sch["next_run"]), lives_until=int(lives), parent=parent)
+              mode=mode, spec=spec, num=num, next_run=int(sch["next_run"]), lives_until=int(lives) or None, parent=parent)
     if does == "goal" and mode == "recurring":    # its first run is now (F2): the clock rings the later ones
         from nucleo.circuit import later_goal
         later_goal.run_goal(uid, _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}, now, first=True)
     return {"ok": True, "task": uid, "num": num, "mode": mode, "when": sch.get("display") or spec,
-            "next": int(sch["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives))}
+            "next": int(sch["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives)) if lives else ""}
 
 
 def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: str = "", parent: str = "",
@@ -119,7 +116,7 @@ def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: s
     waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
                        "spec": spec}, now, title=name, goal=what if does == "goal" else name, due_at=int(sch["next_run"]),
                  kind="scheduled", origin=_l.ORIGIN, surface=surface, parent_id=parent, mode=mode)
-    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives), mode=mode,
+    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives) or None, mode=mode,
                  due_at=int(sch["next_run"]))
     _ts().artifact_put(uid, _l.SLOT, {"does": does, does: what, "when": spec, "display": sch.get("display") or spec,
                                       "at": int(sch["next_run"]), "from": parent, "parked_at": now,
@@ -190,7 +187,7 @@ def line(row: dict) -> str:
     f = facts(row)
     bits = [f"#{f['num']}", "scheduled", " ".join(str(row.get("title") or "").split())[:120], f["cadence"],
             f"does {f['does']}", f"next {_hm(f['next_run'])}" if row.get("state") == "waiting" else "firing now",
-            f"until {_hm(f['lives_until'])}" if row.get("mode") == "recurring" else ""]
+            f"until {_hm(f['lives_until'])}" if row.get("mode") == "recurring" and f["lives_until"] else ""]
     if f["fire_count"]:
         last = f["last_result"][:120]
         bits.append(f"fired {f['fire_count']}× · last {_hm(f['last_fired'])}" + (f": «{last}»" if last else ""))
@@ -208,7 +205,7 @@ def receipt(uid: str) -> dict:
     return {"task": f"#{row.get('num')}" if row.get("num") else uid, "title": row.get("title"),
             "state": row.get("state"), "clock": "ringing" if pending else "none",
             **({"next": _hm(next_run(row)), "cadence": facts(row)["cadence"],
-                "until": _hm(row.get("lives_until"))} if pending else {})}
+                **({"until": _hm(row["lives_until"])} if row.get("lives_until") else {})} if pending else {})}
 
 
 def stop(uid: str) -> dict:
@@ -249,11 +246,11 @@ def change(uid: str, *, when: str = "", until: str = "", now: float | None = Non
         spec = _spec_of(str(when).strip(), sch)
     else:
         sch = _sch().parse_schedule(spec, now=now) or {"type": sch.get("type"), "next_run": sch.get("next_run")}
-    lives, bad = lifetime(sch, now, until) if (until or sch.get("type") == "once") else (float(row.get("lives_until") or 0), "")
+    # an end he names, or a one-off's own; else the end the row already had — absent stays absent (it lives on)
+    keep = NO_END if row.get("mode") == "scheduled" else float(row.get("lives_until") or NO_END)
+    lives, bad = lifetime(sch, now, until) if (until or sch.get("type") == "once") else (keep, "")
     if bad:
         return {"ok": False, "error": bad, **receipt(uid)}
-    if not lives:
-        lives, _ = lifetime(sch, now)
     mode = "scheduled" if sch.get("type") == "once" else "recurring"
     from nucleo.circuit import waits
     if str(when or "").strip():
@@ -266,10 +263,10 @@ def change(uid: str, *, when: str = "", until: str = "", now: float | None = Non
             _sch().cancel(old_job)
     runs = {**(art.get("runs") or {}), "rev": int((art.get("runs") or {}).get("rev") or 1) + 1}
     _ts().artifact_put(uid, _l.SLOT, {**art, "when": spec, "display": sch.get("display") or spec, "runs": runs})
-    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives), mode=mode,
+    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives) or None, mode=mode,
                  due_at=int(sch.get("next_run") or 0))
     got = receipt(uid)
     ok = got["clock"] == "ringing" and got["state"] in ("waiting", "running")
     _l._event("✏️ a scheduled task changed", f"{got.get('task')} · {got.get('cadence') or ''}", uid, ok=ok,
-              rev=runs["rev"], spec=spec, mode=mode, lives_until=int(lives), receipt=got)
+              rev=runs["rev"], spec=spec, mode=mode, lives_until=int(lives) or None, receipt=got)
     return {"ok": ok, "rev": runs["rev"], **got}

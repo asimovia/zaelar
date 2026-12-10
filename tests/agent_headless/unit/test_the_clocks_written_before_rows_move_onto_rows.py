@@ -172,15 +172,15 @@ def test_a_cut_in_the_same_process_rings_once_until_the_next_boot(monkeypatch):
     assert len(later.live()) == 1 and len(_pending_clocks()) == 1, _pending_clocks()
 
 
-def test_a_migrated_row_lives_the_long_life_whatever_its_cadence():
-    """It predates the lifetime rule and says a fixed sentence: it never ends silently after 2 h (INI-090 decision)."""
-    from nucleo.circuit import later, later_migrate, later_rows
+@pytest.mark.parametrize("spec", ["every 2m", "every 1d", "0 9 19 8 *"])
+def test_a_migrated_row_gets_no_end_whatever_its_cadence(spec):
+    """He named no end for a clock written before the rows: it lives on until he stops it, at any cadence."""
+    from nucleo.circuit import later, later_migrate
     from nucleo.pulse import scheduler as S
-    S.create("bebe agua", "every 2m", name="agua")
-    now = time.time()
-    later_migrate.migrate(now=now)
+    S.create("bebe agua", spec, name="agua")
+    later_migrate.migrate(now=time.time())
     (row,) = later.live()
-    assert abs(int(row["lives_until"]) - (now + later_rows.LONG_LIFE_S)) < 5, row["lives_until"]
+    assert not row["lives_until"], row["lives_until"]
 
 
 # ── the deleted doors stay deleted ──────────────────────────────────────────────────────────────────────────────

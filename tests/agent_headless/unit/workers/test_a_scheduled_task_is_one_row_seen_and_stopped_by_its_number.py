@@ -4,23 +4,23 @@ The class: what the system keeps alive for him on a clock was not always visible
 closed with a receipt on its identity. The bike ride measured all three: a «remind me every 2 minutes» was a loose job
 the model could not see (no `#n`, nothing in OPEN), its text was an order said verbatim, and «stop it» went by
 likeness. Now every timed thing is a task row (`later`): `does` say | act | goal, `mode` scheduled | recurring, a
-mandatory lifetime, its `#n` from birth, and its clock DERIVED from the row (the row is the registry). OPEN lists it,
+lifetime only when he names an end (none: it lives on), its `#n` from birth, and its clock DERIVED from the row (the row is the registry). OPEN lists it,
 `stop_task #n` / `task_change #n` act on it and answer with a receipt read back from the row and the clock.
 
 Groups (INI-090 S1, Advisor 2 A–N and Advisor 3 O–R), varied by the THING — cadence, kind, language of what is said —
 never only the phrase:
   B static        a `say` row rings its sentence as written, keyed (row, revision, instant), with no model
-  E see           OPEN lists every live timed row by #n with its cadence, next and end
+  E see           OPEN lists every live timed row by #n with its cadence, next, and its end when he named one
   F stop          by #n: the row cancelled, its clock out of the scheduler, the receipt ok; a missing #n never «stopped»
   G change        by #n: the SAME row, the new cadence, the old clock silent
-  I lifetime      none named: 2 h for a cadence of minutes, a year for daily or weekly; past it, it ends
+  I lifetime      none named: no end, at any cadence (a yearly cron lives on); one named: past it, it ends
   J restart       a clock lost or a fire cut by a crash: rebuilt from the row, never fired twice
   L race          a fire after the stop finds nothing to claim
   Q dated         three days are three rows; «every weekday at 9» is ONE row with `0 9 * * 1-5`
   R board         waiting → Periódicas only; firing → En curso flagged ⏰ with its run number
   A, O, P         a `goal` row's fire: a worker (F2), or the recipe its first run chose, its fallback and keep-warm (F3)
-Ratchets: no task clock without its live row after boot; no `goal` reaches the notice door; every recurring row has a
-lifetime; a timed row's clock is never mirrored as a reminder row.
+Ratchets: no task clock without its live row after boot; no `goal` reaches the notice door; no recurring row is given
+an end he did not name, and the queue's expiry never takes one; a timed row's clock is never mirrored as a reminder row.
 """
 from __future__ import annotations
 
@@ -80,11 +80,11 @@ def _change(which: str, **kw):
 
 # ── F1 · the row is the registry, its clock derived ──────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("spec,what", REPEATS)
-def test_a_timed_row_has_its_number_its_lifetime_and_one_clock_keyed_to_it(spec, what):
+def test_a_timed_row_has_its_number_no_end_unnamed_and_one_clock_keyed_to_it(spec, what):
     got = _say(spec, what)
     row = _row(got["task"])
     assert row["mode"] == "recurring" and row["state"] == "waiting" and row["num"] == got["num"]
-    assert row["lives_until"], "a repetition is never infinite"
+    assert not row["lives_until"] and got["until"] == "", "no end he did not name"
     jobs = [j for j in scheduler.list_jobs() if str(j["id"]) == _job(got["task"])]
     assert jobs and jobs[0]["key"] == f"task:{got['task']}" and jobs[0]["origin"] == later.ORIGIN
     assert not jobs[0]["prompt"], "the clock is an index: the row holds what it says"
@@ -143,10 +143,13 @@ def test_a_fire_already_taken_never_rings_twice(heard):
 def test_open_lists_every_live_timed_row_by_its_number_with_cadence_next_and_end():
     from nucleo.conversation_host import open_block
     rows = [_say(spec, what) for spec, what in REPEATS[:3]]
+    ends = _say("every 4h", "Feed the cat", until="3d")
     text = open_block.text()
     for got in rows:
         line = next((ln for ln in text.splitlines() if ln.startswith(f"#{got['num']} ")), "")
-        assert line and "scheduled" in line and "next " in line and "until " in line, text
+        assert line and "scheduled" in line and "next " in line and "until " not in line, text
+    line = next((ln for ln in text.splitlines() if ln.startswith(f"#{ends['num']} ")), "")
+    assert "until " in line and "until none" not in line, text
     assert "every 2m" in text or "cada 2m" in text
 
 
@@ -218,13 +221,39 @@ def test_a_fire_of_the_old_revision_is_never_said_as_the_new_one(heard):
     assert heard and heard[0][2].startswith(f"task:{got['task']}:2:")
 
 
-# ── I · lifetime: mandatory, a default by cadence, and it ends ───────────────────────────────────────────────────────
-@pytest.mark.parametrize("spec,life", [("every 2m", 2 * 3600), ("cada 30m", 2 * 3600), ("every 1d", 365 * 86400),
-                                       ("0 9 * * 1", 365 * 86400), ("*/5 * * * *", 2 * 3600)])
-def test_with_no_end_named_its_cadence_sets_its_lifetime(spec, life):
+# ── I · lifetime: none unless he names one, at any cadence; a named one ends it ────────────────────────────────────────
+@pytest.mark.parametrize("spec", ["every 2m", "cada 30m", "every 2h", "every 1d", "0 9 * * 1", "*/5 * * * *",
+                                  "0 9 19 8 *"])
+def test_with_no_end_named_it_lives_on_at_any_cadence(spec, heard):
     now = time.time()
     got = later.schedule("say", spec, say="w_ping", now=now)
-    assert abs(float(_row(got["task"])["lives_until"]) - now - life) < 5
+    row = _row(got["task"])
+    assert not row["lives_until"] and got["until"] == ""
+    assert "until" not in later.receipt(got["task"]), "the receipt names no end he did not give"
+    res = asyncio.run(later.fire(got["task"], now=now + 3 * 365 * 86400))
+    assert res.get("error") != "lived_out" and heard, "years on it still rings"
+
+
+def test_a_yearly_cron_rings_next_on_its_day_and_ends_only_where_he_says():
+    import datetime as dt
+    now = dt.datetime(2026, 12, 10, 12, 0).timestamp()
+    got = later.schedule("say", "0 9 19 8 *", say="Today is my birthday", now=now)
+    assert got["next"] == int(dt.datetime(2027, 8, 19, 9, 0).timestamp()) and not _row(got["task"])["lives_until"]
+    ends = later.schedule("say", "0 9 19 8 *", say="Renew the passport", until="2030-08-20 00:00", now=now)
+    assert _row(ends["task"])["lives_until"] == int(dt.datetime(2030, 8, 20, 0, 0).timestamp())
+    assert ends["until"] == "2030-08-20 00:00"
+
+
+def test_the_queue_expiry_never_takes_a_timed_row():
+    from nucleo import queue
+    got = _say("every 2m", "Drink some water", until="45m")
+    assert queue.expired(time.time() + 86400) == [] and _row(got["task"])["state"] == "waiting"
+
+
+def test_changing_its_cadence_keeps_no_end_absent():
+    got = _say("every 10m", "Stretch your back")
+    later.change(got["task"], when="0 9 19 8 *")
+    assert not _row(got["task"])["lives_until"]
 
 
 def test_the_end_he_names_is_kept():
@@ -233,7 +262,7 @@ def test_the_end_he_names_is_kept():
 
 
 def test_past_its_life_it_ends_and_takes_its_clock(heard):
-    got = _say("every 2m", "Drink some water")
+    got = _say("every 2m", "Drink some water", until="2h")
     jid = _job(got["task"])
     res = asyncio.run(later.fire(got["task"], now=time.time() + 3 * 3600))
     assert res["error"] == "lived_out" and not heard
@@ -288,7 +317,7 @@ def test_the_board_shows_it_at_rest_and_puts_it_in_live_only_while_it_fires():
     live = [r for r in ledger.board("live") if r.get("id") == got["task"]]
     rec = [r for r in ledger.board("recurring") if r.get("id") == got["task"]]
     assert not live and rec and rec[0]["scheduled"] and rec[0]["num"] == got["num"]
-    assert rec[0]["next_run"] and rec[0]["lives_until"] and rec[0]["does"] == "say"
+    assert rec[0]["next_run"] and not rec[0]["lives_until"] and rec[0]["does"] == "say"
     ledger.store().task_claim(got["task"], "waiting", "running")
     live = [r for r in ledger.board("live") if r.get("id") == got["task"]]
     assert live and live[0]["scheduled"] is True and live[0]["fire"] == 1
@@ -397,7 +426,7 @@ def test_every_step_of_a_timed_row_emits_its_evidence(heard, monkeypatch):
     later.reconcile()
     ev = {label: x for fam, label, x in seen if fam == "task" and x.get("cat") == "later"}
     made = ev["⏰ a task is scheduled"]
-    assert {made["does"], made["mode"], made["spec"]} == {"say", "recurring", "every 2m"} and made["lives_until"], made
+    assert {made["does"], made["mode"], made["spec"]} == {"say", "recurring", "every 2m"} and made["lives_until"] is None, made
     fired = ev["⏰ a scheduled task fired"]
     assert fired["id"] == uid and fired["rev"] == 1 and fired["instant"] and fired["outcome"] == "ok", fired
     assert {"form", "fallback", "energy"} <= set(fired), "room for F2/F3 in the fire's evidence"
@@ -418,10 +447,10 @@ def test_ratchet_no_task_clock_without_its_live_row_after_boot():
     assert left == []
 
 
-def test_ratchet_every_recurring_row_has_a_lifetime():
+def test_ratchet_no_recurring_row_gets_an_end_he_did_not_name():
     for spec, what in REPEATS:
         _say(spec, what)
-    assert all(r.get("lives_until") for r in later.live() if r["mode"] == "recurring")
+    assert not any(r.get("lives_until") for r in later.live() if r["mode"] == "recurring")
 
 
 def test_ratchet_a_goal_never_reaches_the_notice_door(heard, workers):

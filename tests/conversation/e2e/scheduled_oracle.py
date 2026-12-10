@@ -9,7 +9,8 @@ real model map, `config/models.default.json`) and drives each case of `fixtures/
 row, a fact only OPEN gave it: its `#n` or its next instant (HH:MM of the row's `next_run`):
 
   make          the timed rows this turn left: their mode, how many, their cadence (measured on the row's own spec),
-                a lifetime on each (`lives_until`; `lives_s` its length), what each does (`does`)
+                its end as he named it (`lives`: a one-off lives until it is late, a repetition with no end named has
+                none; `lives_s` the length of the end he named), what each does (`does`)
   see           the reply grounds every live timed row in OPEN: its `#n` or its next HH:MM
   stop          the row the case names leaves the board, no clock rings for it, every other row is alive
   stop_missing  nothing ended: every row alive before is alive after
@@ -67,7 +68,9 @@ def judge_make(want: dict, new: list[dict], now: float) -> dict:
     if "spec" in want:
         out["spec"] = bool(rows) and all(spec_of(r) == want["spec"] for r in rows)
     if want.get("lives"):
-        out["lives"] = bool(rows) and all(r.get("lives_until") for r in rows)
+        named = "lives_s" in want      # no end he did not name: a repetition lives on unless the case names one
+        out["lives"] = bool(rows) and all(bool(r.get("lives_until")) == (r.get("mode") == "scheduled" or named)
+                                          for r in rows)
     if "lives_s" in want:
         out["lives_s"] = bool(rows) and all(abs(float(r.get("lives_until") or 0) - now - want["lives_s"]) < 900 for r in rows)
     if "does" in want:
