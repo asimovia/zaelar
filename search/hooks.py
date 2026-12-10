@@ -12,6 +12,11 @@ modules did reach for are kept as callables the server sets in its lifespan (`se
     in the engine the launch waits for room on the host, pausing the newest worker; alone it launches at once.
   · `proxy()` — the local proxy the browser and the direct fetches leave through while an egress tunnel is up
     (`nucleo.daemon_egress.link.proxy_url`, V2-836); None — a direct connection, as always — otherwise or alone.
+  · `model(system, user)` — one short structured call to the host's fast, non-reasoning model (the engine's
+    `media_condition` route), for the media door's condition reader (`media.read_condition`); alone, None: no reader,
+    so no condition is read and nothing is filtered.
+  · `sentence()` — the words of the turn now running (`nucleo.request.model.heard`): what the person SAID, which the condition
+    is read from, since a query the model writes can drop «today». Alone, "".
 
 Unset, every seam is a no-op: the service works alone, which is the point of making it a service.
 """
@@ -30,6 +35,10 @@ policy: Callable[[], dict] | None = None
 room: Callable[[str], AsyncContextManager] | None = None
 #: The host's egress proxy URL while a tunnel is up, else None (`nucleo.daemon_egress.link.proxy_url`, V2-836).
 proxy: Callable[[], str | None] | None = None
+#: The host's fast structured model: `(system, user) -> text | None` (INI-090 S5, `media.read_condition`).
+model: Callable[[str, str], str | None] | None = None
+#: The words of the turn running now (`nucleo.request.model.heard` in the engine), or "".
+sentence: Callable[[], str] | None = None
 
 
 def egress_proxy() -> str | None:
@@ -75,3 +84,26 @@ def room_for(what: str) -> AsyncContextManager:
     if room is None:
         return contextlib.nullcontext()
     return room(what)
+
+
+def ask_model(system: str, user: str) -> str | None:
+    """The host's fast model's answer, or None when the service runs alone or the call fails — a reader that cannot
+    read leaves its caller's default, never raises."""
+    if model is None:
+        return None
+    try:
+        return model(system, user)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"search.hooks: the model hook raised ({e!r})")
+        return None
+
+
+def turn_sentence() -> str:
+    """What the person said in the turn running now, or "" (alone, or no turn in this context)."""
+    if sentence is None:
+        return ""
+    try:
+        return str(sentence() or "")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"search.hooks: the sentence hook raised ({e!r})")
+        return ""
