@@ -19,7 +19,7 @@
 import { h } from "../core/dom.js?v=2";
 import * as store from "../core/store.js?v=2";
 import { t } from "../core/i18n.js?v=1";
-import { accountLink } from "../core/account-link.js?v=1";
+import { accountLink } from "../core/account-link.js?v=3";
 
 /** Bars for a screen width. On a wide screen each bar is 2% of the cycle (50 bars, the operator's ask: «50 for 50%»),
  * 4% on a medium one and 5% on a narrow one — enough detail to read the battery, never enough to crowd the window. */

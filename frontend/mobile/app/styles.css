@@ -198,10 +198,18 @@ body {
 .zm-dock .zm-hide { display: none; }
 /* FREE MODE (INI-089, DockBar.js): out of credit the controls that think aloud leave and the free face arrives. */
 .zm-dock.zm-free .zm-thinks, .zm-dock:not(.zm-free) .zm-free-only { display: none; }
-.zm-topup { flex: 2 1 0; min-width: 0; height: 40px; margin: 0 4px; padding: 0 10px; border-radius: 14px;
-  display: flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; background: var(--hb-accent-fill); color: var(--canvas);
-  font: 600 14px/1 var(--sans); }
+/* The free dock's halves mirror each other (operator, 2026-12-10): ☰ and ▦ keep their place at the edges (a fixed
+   share at the edge), and what is left of each half is the way back to credit (left) and the padlock
+   (right), each centred in it — ⏻ stays on the screen's centre by the grid above. The way back is an OUTLINE that
+   lights in the accent on touch or hover: a filled pill read as a second centre and pushed the bar out of balance. */
+.zm-dock.zm-free .zm-menu, .zm-dock.zm-free [data-ctl="apps"] { flex: 0 0 42px; }
+.zm-topup { flex: 0 1 auto; min-width: 0; height: 34px; margin: 0 auto; padding: 0 clamp(6px, 2.4vw, 14px); border-radius: 17px;
+  display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: transparent;
+  border: 1px solid var(--hb-accent); color: var(--hb-ink); font: 600 13px/1 var(--sans);
+  -webkit-tap-highlight-color: transparent; transition: background .18s, color .18s, box-shadow .18s; }
+.zm-topup:hover, .zm-topup:active, .zm-topup:focus-visible { background: var(--hb-accent-fill); color: var(--canvas);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--hb-accent) 55%, transparent); outline: none; }
 /* The long-press label (DockBar.js): above the bar, centred on the control, gone a moment after the finger lifts. */
 .zm-tip { position: fixed; bottom: calc(var(--dock-h) + var(--zm-safe-b) + 10px); transform: translateX(-50%);
   padding: 6px 10px; border-radius: 10px; background: var(--hb-bg-soft); border: 1px solid var(--hb-line);

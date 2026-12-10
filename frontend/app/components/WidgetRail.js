@@ -50,7 +50,7 @@ import { chatOpen, setChatOpen, setChatTab, openChatFrom, orbDock, setOrbDock, a
 import * as power from "../services/power.js?v=1";
 import { APPS_ICON, FACE_ICON, FACE_OFF_ICON } from "../lib/icons.js?v=1"; import { presenceOn, togglePresence } from "../presence/state.js?v=1";   // V2-928: the bar's swap is the face toggle
 import { ProcessCount } from "./ProcessCount.js?v=1";
-import { accountLink, noCredit, noticeKind } from "../core/account-link.js?v=2";
+import { accountLink, creditAction, noCredit, noticeKind } from "../core/account-link.js?v=3";
 import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
 import * as api from "../services/api.js?v=2";
 
@@ -202,16 +202,19 @@ function injectStyles(){
   #wrail .wr-orbslot:hover .wr-orbpwr{color:var(--hb-ink,#F2F4F7)}
   /* FREE MODE (INI-089): out of credit the controls that think aloud leave the bar — the chat chevron and its count,
      and the lid's mic, speaker, captions, wake word, «only my voice» and chat — the centre is the plain ⏻ (lit: the
-     agent runs), and a Top up pill joins the tools. The credit coming back undoes it, the body class being derived. */
+     agent runs), the way back to credit arrives (below). The credit coming back undoes it, the body class being derived. */
   body.hb-free #wrail .wr-fold,body.hb-free #wrail .wr-proc,body.hb-free [data-ctl="mic"],body.hb-free [data-ctl="spk"],
   body.hb-free [data-ctl="cap"],body.hb-free [data-ctl="bot"],body.hb-free [data-ctl="lock"],
   body.hb-free [data-ctl="chat"]{display:none!important}
   #wrail .wr-orbslot.free #orb{visibility:hidden}
   #wrail .wr-orbslot.free .wr-orbpwr{visibility:visible;color:var(--hb-accent,#AE90FF)}
-  #wrail .wr-topup{display:none;align-items:center;height:32px;padding:0 14px;border-radius:16px;white-space:nowrap;
-    text-decoration:none;font:600 13px/1 var(--sans,system-ui);color:var(--canvas,#0B0D10);
-    background:var(--hb-accent-fill,#AE90FF)}
-  body.hb-free #wrail .wr-topup:not(.unknown){display:flex}   /* V2-801: no top-up without a known empty account */
+  /* The way back to credit: LEFT half, centred between the edge and ⏻ (operator, 2026-12-10) — free, the half is a 3-column
+     grid, chips in the first, so no track sizes from content (the chip RO cannot feed itself). An outline lit on hover. */
+  #wrail .wr-lhalf{flex:1 1 0;min-width:0;display:flex;align-items:center} body.hb-free #wrail .wr-lhalf{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  #wrail .wr-topup{display:none;align-items:center;height:32px;padding:0 16px;border-radius:16px;white-space:nowrap;text-decoration:none;
+    font:600 13px/1 var(--sans,system-ui);color:var(--hb-ink,#F2F4F7);background:transparent;border:1px solid var(--hb-accent,#AE90FF);transition:background .18s,color .18s,box-shadow .18s}
+  #wrail .wr-topup:hover,#wrail .wr-topup:active,#wrail .wr-topup:focus-visible{background:var(--hb-accent-fill,#AE90FF);color:var(--canvas,#0B0D10);box-shadow:0 0 14px color-mix(in srgb,var(--hb-accent,#AE90FF) 55%,transparent);outline:none}
+  body.hb-free #wrail .wr-topup:not(.unknown){display:flex;grid-column:2}   /* V2-801: no top-up without a known empty account */
   `; document.head.appendChild(s);
 }
 
@@ -446,22 +449,18 @@ export function WidgetRail(){
   createEffect(()=>{ document.body.classList.toggle("hb-free", noCredit(store.energy()));
                      const href=accountLink(store.accountUrl(), inNativeApp() ? "" : "buy");
                      if (href) topup.href=href; else topup.removeAttribute("href");
-                     topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free.top_up");
+                     topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()));
                      topup.title=t("energy.free.label"); topup.classList.toggle("unknown", noticeKind(store.energy())!=="out"); });
   createEffect(()=>{ apps.classList.toggle("on", !!store.appsWindowOpen()); });
-  left.append(fold,proc);
-  tools.append(topup,hide,show,comp,fitA,apps);
-  el.append(left,chips,orbzone,tools);
+  left.append(fold,proc); const lhalf=document.createElement("div"); lhalf.className="wr-lhalf"; lhalf.append(chips,topup);
+  tools.append(hide,show,comp,fitA,apps); el.append(left,lhalf,orbzone,tools);
   el.classList.add("on");   // V2-619: visible from birth — the bar never hides, widgets or none
   document.addEventListener("hb:canvas-changed",()=>refresh(el));
   // V2-666 — the chip level has to track the space actually LEFT for chips, not just the widget count: a
   // narrower window (or a docked chat column eating into the bar) can shrink that space with the canvas
-  // itself unchanged. `chips` is flex:1 1 0/min-width:0, so its own width never grows from its content —
-  // safe to watch without the watch re-triggering itself.
-  try{
-    const ro=new ResizeObserver(()=>refresh(el));
-    ro.observe(chips);
-  }catch(_){ addEventListener("resize",()=>refresh(el)); }
+  // itself unchanged. `chips` is a 0-based flex item (a 1fr grid track when free): its width never grows from its
+  // content — safe to watch without the watch re-triggering itself.
+  try{ new ResizeObserver(()=>refresh(el)).observe(chips); }catch(_){ addEventListener("resize",()=>refresh(el)); }
   paintFold();
   // Tooltips read the i18n bundle, which loads async — repaint once shortly after mount so they land translated.
   const titles=()=>{ comp.title=t("rail.compact"); fitA.title=t("rail.fitAll");

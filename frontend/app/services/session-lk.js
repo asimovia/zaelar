@@ -42,7 +42,7 @@ import * as health from "./device-health.js?v=1";
 import { MIC_MODES as _MIC_MODES, defaultMicMode, captureConstraints } from "./mic-profile.js?v=1";
 import * as micDenial from "./mic-denial.js?v=1";
 import * as arrival from "./voice-arrival.js?v=2";   // V2-873: «ready» only with the agent in the room
-import { noCredit } from "../core/account-link.js?v=2";   // INI-089: out of credit, no voice session is asked for
+import { noCredit } from "../core/account-link.js?v=3";   // INI-089: out of credit, no voice session is asked for
 import { createMicDevice, inputAttributes, declaredAec } from "./mic-device.js?v=1";   // 2026-11-11: a closed mic hands the device back
 import { createMicRecover } from "./mic-recover.js?v=1";   // V2-910: the red mic's tap
 

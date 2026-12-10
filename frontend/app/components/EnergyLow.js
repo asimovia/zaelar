@@ -12,7 +12,7 @@ import { createSignal, createEffect } from "../core/reactive.js?v=2";
 import * as store from "../core/store.js?v=2";
 import { t } from "../core/i18n.js?v=1";
 import * as api from "../services/api.js?v=2";
-import { accountLink } from "../core/account-link.js?v=2";
+import { accountLink } from "../core/account-link.js?v=3";
 import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
 
 //: The share of the cycle under which the warning shows.

@@ -223,8 +223,8 @@ def run(url):
 
         # ── V2-666: the LEFT cluster — chevron at the bar's edge, process count hidden with no tasks ────────
         left_order = pg.evaluate("""() => [...document.querySelectorAll('#wrail > *')].map(e => e.className)""")
-        check("the chat chevron sits in the FIRST child of the bar, chips come after it",
-              left_order[0] == "wr-left" and left_order[1] == "wr-chips", json.dumps(left_order))
+        check("the chat chevron sits in the FIRST child of the bar, the chips' half comes after it",
+              left_order[0] == "wr-left" and left_order[1] == "wr-lhalf", json.dumps(left_order))
         proc_idle = pg.evaluate("""() => { const p = document.querySelector('#wrail .wr-proc');
           return { onClass: p.classList.contains('on'), visible: getComputedStyle(p).display !== 'none' }; }""")
         check("the process count is HIDDEN when nothing is running (not a permanent zero)",

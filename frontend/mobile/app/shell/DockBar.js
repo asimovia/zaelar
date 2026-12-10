@@ -15,9 +15,8 @@
 // Mic and speaker stay here because the voice belongs to ONE device and the hand that opens them takes it there, and
 // muting your mic is a privacy gesture that must take one tap. The mic is the ONE mic indicator (P-19). A long press on
 // any control says its name (P-13). Glyphs are the desktop Orb.js's, byte for byte (the host-contract test).
-// FREE MODE (INI-089): out of credit, every control that THINKS aloud (`zm-thinks`: chat, wake word, the voice bar,
-// mic, speaker) leaves the dock, ⏻ takes the centre and the Top up (`zm-free-only`) arrives — ☰
-// ▦ and the padlock stay. One class on the dock swaps them (styles.css); the credit coming back brings the normal dock by itself.
+// FREE MODE (INI-089): out of credit what THINKS aloud (`zm-thinks`) leaves, ⏻ is the centre and the way back to credit
+// (`zm-free-only`) takes the left half, mirroring the padlock; one class swaps them (styles.css), and back by itself.
 
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
@@ -40,7 +39,7 @@ import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import * as wake from "./wake.js?v=1";
 import { connectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { accountOpen } from "./AccountSheet.js?v=1";
-import { accountLink, noCredit, noticeKind } from "../../../app/core/account-link.js?v=2";
+import { accountLink, creditAction, noCredit, noticeKind } from "../../../app/core/account-link.js?v=3";
 import { inNativeApp } from "../../../app/core/native.js?v=1";   // V2-870: no purchase path inside the app
 
 const SW = `viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
@@ -105,7 +104,7 @@ export function DockBar() {
     onPointercancel: let_go, onContextmenu: (e) => e.preventDefault(),
     ref: (el) => el.addEventListener("click", (e) => { if (said) { said = false; e.stopPropagation(); e.preventDefault(); } }, true) },
 
-    // ── LEFT of the mic: the menu, the conversation, and the wake word ──
+    // ── LEFT of the mic: the menu, the conversation, and the wake word (free: the menu and the way back to credit) ──
     h("div", { class: "zm-side" },
       // The ☰ is the person and the setup (account, settings, voice, connectors — MenuSheet.js), never the agent's work.
       h("button", {
@@ -137,6 +136,13 @@ export function DockBar() {
                                        : t("mobile.wake_off", { name: store.assistantName() })),
         onClick: () => wake.toggle(),
       }, raw(BOT)),
+      // FREE: the way back to credit, only with the account KNOWN empty (V2-801), centred between ☰ and ⏻ (2026-12-10);
+      // it says Upgrade or Add credit (`creditAction`), and in the native app (no purchase path, V2-870) the account.
+      h("a", {
+        class: () => "zm-topup zm-free-only" + (noticeKind(store.energy()) === "out" ? "" : " zm-hide"),
+        href: () => accountLink(store.accountUrl(), inNativeApp() ? "" : "buy") || null,
+        target: "_blank", rel: "noopener", onClick: () => api.uiEvent("energy:top_up", { where: "dock" }),
+      }, () => t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()))),
     ),
 
     // ── THE BAR: the agent's voice on the dock's top edge (visualizer.js writes --lv). Hidden with the agent off. ──
@@ -228,14 +234,6 @@ export function DockBar() {
         "aria-label": () => t(uiLocked() ? "mobile.uilock_on" : "mobile.uilock_off"),
         ref: (el) => (keyEl = el), ...key.handlers,
       }, () => raw(uiLocked() ? LOCK_ICON : UNLOCK_ICON)),
-
-      // FREE MODE: the way back to credit — only when the account is KNOWN empty, never on a lease nobody could renew.
-      h("a", {
-        class: () => "zm-topup zm-free-only" + (noticeKind(store.energy()) === "out" ? "" : " zm-hide"),   // V2-801
-        href: () => accountLink(store.accountUrl(), inNativeApp() ? "" : "buy") || null,
-        target: "_blank", rel: "noopener",
-        onClick: () => api.uiEvent("energy:top_up", { where: "dock" }),
-      }, () => t(inNativeApp() ? "energy.free.account" : "energy.free.top_up")),
 
       h("button", {
         class: () => cls(appsOpen()), "data-ctl": "apps",

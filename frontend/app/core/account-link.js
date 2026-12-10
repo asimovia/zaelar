@@ -54,3 +54,6 @@ export function noticeKind(energy) {
   const showsEnergy = !!e.known && Number(e.balance) > 0;
   return ACCOUNT_EMPTY.has(reason) && !showsEnergy ? "out" : "paused";
 }
+
+/** The free bar's way back, as an `energy.free.` key: "upgrade" with no `plan.tier` above 0, else "add_credit". */
+export const creditAction = (energy) => (Number(((energy || {}).plan || {}).tier) > 0 ? "add_credit" : "upgrade");

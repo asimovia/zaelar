@@ -7,7 +7,7 @@
 // localStorage so the UI reflects the user's last choice before a stream exists.
 // ============================================================================
 import { createSignal } from "./reactive.js?v=2";
-import { noCredit } from "./account-link.js?v=2";   // INI-089: the `free` state reads the account's credit
+import { noCredit } from "./account-link.js?v=3";   // INI-089: the `free` state reads the account's credit
 
 // ---- active UI language (V2-089 multilingual) — the single signal every t() reads. Seeds instantly from the
 // localStorage mirror (no flash for returning operators), then initI18n() reconciles against the backend's

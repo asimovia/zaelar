@@ -13,7 +13,7 @@ import { h } from "../core/dom.js?v=2";
 import * as store from "../core/store.js?v=2";
 import { t } from "../core/i18n.js?v=1";
 import * as api from "../services/api.js?v=2";
-import { accountLink, noticeReason, noticeKind } from "../core/account-link.js?v=2";
+import { accountLink, noticeReason, noticeKind } from "../core/account-link.js?v=3";
 import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
 
 // TWO notices, chosen by WHAT HAPPENED (V2-801): "out" — the account has no Energy (the engine was told so) — with
