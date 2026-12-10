@@ -20,6 +20,7 @@
 import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
 import { surfaceOf } from "./event-scope.js?v=1";
+import "./screen-awake.js?v=1";   // and whether it stays ON: while the agent is on (INI-090 S6.3; installs itself)
 
 const MAX_CHIPS = 3;
 const CHIP_TTL_MS = 15 * 60 * 1000;

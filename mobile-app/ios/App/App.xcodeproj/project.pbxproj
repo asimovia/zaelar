@@ -20,6 +20,7 @@
 		D3B1C0012ED2000000000001 /* DevicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3B1C0022ED2000000000001 /* DevicePlugin.swift */; };
 		E4C2D0012ED3000000000001 /* AudioPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C2D0022ED3000000000001 /* AudioPlugin.swift */; };
 		F5D3E0012ED4000000000001 /* AttestPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D3E0022ED4000000000001 /* AttestPlugin.swift */; };
+		F5D3E0032ED4000000000001 /* ScreenPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D3E0042ED4000000000001 /* ScreenPlugin.swift */; };
 		E4C1D0012ED3000000000001 /* NavigationFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C1D0022ED3000000000001 /* NavigationFilter.swift */; };
 		A1F0C0072ED1000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1F0C0082ED1000000000001 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
@@ -41,6 +42,7 @@
 		D3B1C0022ED2000000000001 /* DevicePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePlugin.swift; sourceTree = "<group>"; };
 		E4C2D0022ED3000000000001 /* AudioPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlugin.swift; sourceTree = "<group>"; };
 		F5D3E0022ED4000000000001 /* AttestPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttestPlugin.swift; sourceTree = "<group>"; };
+		F5D3E0042ED4000000000001 /* ScreenPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenPlugin.swift; sourceTree = "<group>"; };
 		E4C1D0022ED3000000000001 /* NavigationFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationFilter.swift; sourceTree = "<group>"; };
 		A1F0C0082ED1000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -83,6 +85,7 @@
 				D3B1C0022ED2000000000001 /* DevicePlugin.swift */,
 				E4C2D0022ED3000000000001 /* AudioPlugin.swift */,
 				F5D3E0022ED4000000000001 /* AttestPlugin.swift */,
+				F5D3E0042ED4000000000001 /* ScreenPlugin.swift */,
 				E4C1D0022ED3000000000001 /* NavigationFilter.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -185,6 +188,7 @@
 				D3B1C0012ED2000000000001 /* DevicePlugin.swift in Sources */,
 				E4C2D0012ED3000000000001 /* AudioPlugin.swift in Sources */,
 				F5D3E0012ED4000000000001 /* AttestPlugin.swift in Sources */,
+				F5D3E0032ED4000000000001 /* ScreenPlugin.swift in Sources */,
 				E4C1D0012ED3000000000001 /* NavigationFilter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
