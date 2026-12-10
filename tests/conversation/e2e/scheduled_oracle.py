@@ -151,7 +151,8 @@ def run_case(eng, case: dict, today: dt.date) -> dict:
             made += new
             v["form"] = [str(r.get("form") or "") for r in new]
             v["checks"] = judge_make(want, new, now)
-            v["checks"]["count"] = len([r for r in after if r.get("mode") == want["mode"]]) == want["count"]
+            # the rows THIS turn made: a row an earlier case left (a one-off still waiting) is not this one's
+            v["checks"]["count"] = len([r for r in new if r.get("mode") == want["mode"]]) == want["count"]
         elif t.get("see"):
             v["checks"] = judge_see(reply, before)
         elif "stop" in t:

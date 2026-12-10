@@ -256,6 +256,9 @@ def _rebuilt(row: dict, now: float) -> int:
     if scheduler.is_pending(_job_of(row)) is True:
         return 0
     art = _ts().artifact_get(str(row["id"]), _l.SLOT) or {}
+    src = (art.get("runs") or {}).get("migrated_from")
+    if src and scheduler.is_pending(int(src)) is True:
+        return 0       # a migration cut before re-keying: its source clock still rings it; the next migration adopts it
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(max(float(art.get("at") or row.get("due_at") or now), now + 60)))
     spec = str(art.get("when") or "") if row.get("mode") == "recurring" else stamp
     job = scheduler.once("", spec or stamp, name=str(row.get("title") or ""), key=f"{_l.ORIGIN}:{row['id']}", origin=_l.ORIGIN)
