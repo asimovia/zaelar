@@ -145,7 +145,8 @@ widgets feel polished and consistent with the rest. These are HARD rules — fol
       media vocabulary (`widgets/ICONS.md` §«Media vocabulary», constants in `frontend/app/lib/icons.js`) with
       `aria-label` and tooltip; the current one in the selection shape. Labels show beside the icon only from ~600px.
       A player is a PAGE opened from an item or the now-playing bar, never a section. Never a ⋯ dropdown laid over
-      the content (it lands on the keyboard's own Paste/Select callout).
+      the content (it lands on the keyboard's own Paste/Select callout). Any part that scrolls sideways (a chart, a
+      map, a strip) declares `data-hpan`: the phone deck pages on a sideways swipe and only leaves alone what declares it.
     - **One search door.** The bar's 🔍 turns the bar itself into the field (← · field · ✕); an empty field lists his
       recent searches; the results page keeps the query in that field. Never a second search box in the body.
     - **Loading is skeleton rows** in the shape of what is coming. Never «0 results · searching…» over an empty page.
@@ -160,8 +161,7 @@ widgets feel polished and consistent with the rest. These are HARD rules — fol
     - **A now-playing bar is slim**: one row ≤ 64px at the card's foot (thumb · title/source · play/pause · next),
       a thin progress line on its top edge, hidden while a field has focus (the keyboard would float it mid-screen).
     - **A media page is the platform's watch page**: the media full width, a seek bar under it, then title and
-      source, ONE row of action ICONS that fits (captions, repeat, watched, save to…, add to queue, block — tinted
-      when on), then what comes next with its autoplay switch. The player block (media, seek, controls) is its own
+      source, ONE row that fits: its actions as icons from the media vocabulary, tinted when on, then what comes next with its autoplay switch. The player block (media, seek, controls) is its own
       surface, flush to the top. Never text chips that scroll sideways.
     - **The header names the WIDGET.** The shells use `data.title` as the card's header only when the manifest
       declares `"live_title": true` — for a card whose content IS its identity (a document, a page). A player's
