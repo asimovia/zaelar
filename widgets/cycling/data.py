@@ -63,15 +63,23 @@ def _default() -> dict:
 def _migrate(db: dict, from_v) -> dict:
     """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which.
     2 → 3: every saved ride gets its moving time from its track by the one counting (`engine.moving_time`, inside
-    its timeline when it has one) and its average over it; `_load` writes the store once right after."""
+    its timeline when it has one) and its average over it; `_load` writes the store once right after. It never raises:
+    the host's store answers a raising migration with the seed, and the next write would save that over his rides —
+    so each ride is worked out inside its own guard, and one that cannot be keeps its row untouched, said."""
     base = _default()
     for k, v in base.items():
         db.setdefault(k, v)
     for sess in db.get("sessions") or []:
+        if not isinstance(sess, dict):
+            continue
         sess.setdefault("bike_id", None)
         if (from_v or 0) < 3 and sess.get("status") == "done" and "moving_sec" not in sess:
-            RE.moving(sess)
             db["_migrated"] = True
+            try:
+                RE.moving(sess)
+            except Exception as e:  # noqa: BLE001 — one odd ride keeps its row; the others go on
+                sess.pop("moving_sec", None)
+                log.warning(f"cycling: ride {sess.get('id')} kept without its moving time: {e}")
     return db
 
 

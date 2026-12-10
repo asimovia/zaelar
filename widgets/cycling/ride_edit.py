@@ -162,10 +162,11 @@ def trim(db: dict, sess: dict, from_s: float | None, to_s: float | None, derive,
 
 def moving(sess: dict) -> None:
     """A saved ride's moving time from its track (`engine.moving_time`, inside its timeline when it has one, never over
-    its clock) and its average over it; a ride with no track keeps its average and has none."""
+    its clock) and its average over it; a ride with no track, or none of it moving, keeps its average and has None
+    (the totals count its clock)."""
     tps = T.load(sess["id"])
     mv = E.jround(min(E.moving_time(tps, sess.get("timeline")), sess.get("duration_sec") or 1e12)) if len(tps) > 1 else None
-    sess["moving_sec"] = mv
+    sess["moving_sec"] = mv or None
     if mv:
         sess["avg_speed_kmh"] = E.avg_kmh(sess.get("distance_km"), mv)
 

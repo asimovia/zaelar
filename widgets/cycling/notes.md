@@ -610,6 +610,16 @@
 - A ride saved before this gets its moving time from its track on read, by this counting (store migration 3; an old
   thumbnail cache is never read for it), and the store is written once right then. A restore of a ride that had no
   timeline puts its row back and works its moving time out again.
+- The migration never raises: the host's store answers a raising migration with the seed, and the next write would
+  save that over his rides. Each ride is worked out inside its own guard; one that cannot be keeps its row untouched
+  (said in the log) and the others go on. A ride none of whose track moved has `moving_sec` None, never 0: the totals
+  count its clock.
+- A ride in flight across an update (its live row made before the count, no `moving_s`) counts it once from its track
+  at its next batch; from then on, its new steps.
+- With auto-pause on and off the average differs by about 1 %: the pauses' seconds and the metres rolled inside them
+  leave both figures. One counting, different input.
+- A rollback to the previous build is safe (it reads `avg_speed_kmh` and ignores `moving_sec`), but the averages it
+  shows stay over moving time.
 - On the track shaped like a measured ride (20 min riding, then a standing tail), the average is 21.7 km/h before
   the still-ends cut and 21.7 after it (1195 s moving both times; its clock said 12.6). The replayed ride: 23.1 km/h
   with auto-pause off, 23.3 on (an auto-pause cuts the moving step that ends it).

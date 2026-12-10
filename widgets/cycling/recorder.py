@@ -62,7 +62,7 @@ def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_p
         "countdown_until_ms": start, "warmup_until_ms": start + WARMUP_AFTER_S * 1000,
         "owner": owner, "last_of": {}, "hr_zone_min": zone_min, "hr_zone_max": zone_max,
         "pauses": [], "was_paused": False, "buf": [], "buf_reset": False,
-        "last_disp_speed": 0.0, "speed": 0.0, "max_speed": 0.0, "distance_km": 0.0,
+        "last_disp_speed": 0.0, "speed": 0.0, "max_speed": 0.0, "distance_km": 0.0, "moving_s": 0.0,
         "last_lat": None, "last_lng": None, "last_acc": None, "altitude": None, "baro": None, "hr": None,
         "last_saved_ms": 0, "route": [], "n_tps": 0, "start_lat": None, "start_lng": None,
         "reconstructed": 0, "events": [], "ev_n": 0, "ghost": G.new_state(),
@@ -358,7 +358,7 @@ def figures(tl: dict, tps: list, moving_sec=None) -> dict:
     (`engine.moving_time` over the track, never over the clock), the average over it, top speed, and each lap."""
     end = tl["ended_ms"]
     sec, dist = elapsed_s(tl, end), tl["distance_km"]
-    moving_sec = None if moving_sec is None else min(moving_sec, sec)          # inside the clock, by construction
+    moving_sec = min(moving_sec, sec) if moving_sec else None   # inside the clock; none moving says None, never 0
     return {"duration_sec": sec, "distance_km": dist, "moving_sec": moving_sec,
             "avg_speed_kmh": E.avg_kmh(dist, moving_sec), "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
 

@@ -155,3 +155,52 @@ def test_a_ride_saved_before_gets_its_moving_time_on_read_written_once(cyc):
     with open(os.path.join(store.DATA_DIR, "cycling", "state.json"), encoding="utf-8") as f:
         on_disk = json.load(f)
     assert on_disk["_v"] == cyc.DB_VERSION and on_disk["sessions"][0]["moving_sec"] == 59 * 5 and "_migrated" not in on_disk
+
+
+def test_one_ride_that_cannot_be_worked_out_loses_no_row_and_the_others_go_on(cyc, monkeypatch):
+    """Store v2 with three rides: one track is broken (a fix whose latitude is not a number), one never moved. The
+    migration never raises — the host's store would answer it with the seed, and the next write would save that over
+    his rides — so the broken one keeps its row untouched, the still one gets None (the totals count its clock), the
+    good one gets its moving time, and the store is written once."""
+    from widgets import store
+    good = straight_track(60)
+    still = [{**good[0], "ts": E.iso(T0 + k * 5000), "speed_kmh": 0.0} for k in range(24)]
+    broken = straight_track(10)
+    broken[5] = {**broken[5], "lat": "x"}
+    db = cyc._load()
+    db["_v"] = 2
+    row = {"status": "done", "name": "Coast", "started_at": good[0]["ts"], "ended_at": good[-1]["ts"],
+           "duration_sec": 400, "distance_km": 1.77, "avg_speed_kmh": 15.4, "bike_id": None}
+    db["sessions"] = [{**row, "id": i} for i in (1, 2, 3)]
+    store.save("cycling", db)
+    for i, tps in ((1, good), (2, broken), (3, still)):
+        tracks.rewrite(i, tps)
+    writes = []
+    real = cyc._save
+    monkeypatch.setattr(cyc, "_save", lambda d: (writes.append(1), real(d)))
+    got = {s["id"]: s for s in cyc._load()["sessions"]}
+    assert sorted(got) == [1, 2, 3] and len(writes) == 1, (got, writes)
+    assert got[1]["moving_sec"] == 59 * 5
+    assert "moving_sec" not in got[2] and got[2]["avg_speed_kmh"] == 15.4          # untouched, said in the log
+    assert got[3]["moving_sec"] is None and got[3]["avg_speed_kmh"] == 15.4
+    from widgets.cycling import totals as TT
+    assert TT._moving(got[3]) == 400
+    assert sorted(s["id"] for s in cyc._load()["sessions"]) == [1, 2, 3] and len(writes) == 1
+
+
+def test_a_ride_in_flight_across_an_update_counts_its_moving_time_once_from_its_track(cyc, monkeypatch):
+    """A live row made by a build before the count has no `moving_s`: the next batch counts it once from its track,
+    so the live average is the save's."""
+    def pieces(t0):
+        a, lat, seq = ride_samples(t0, 300)
+        b, _, _ = ride_samples(t0 + 300_000, 300, lat0=lat, seq0=seq)
+        return [a, b]
+
+    def between(i, now, t0):
+        if i == 1:
+            db = cyc._load()
+            db["current"].pop("moving_s", None)
+            db["current"].pop("last_tp", None)
+            cyc._save(db)
+    live, s = _ride(cyc, monkeypatch, pieces, 600_000, between)
+    assert abs(live["avg_speed_kmh"] - s["avg_speed_kmh"]) < 0.3 and s["moving_sec"] >= 580, (live, s)
