@@ -162,6 +162,171 @@ def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, v
     return out
 
 
+# ── THE CONDITION a media request states (INI-090 S5) ─────────────────────────────────────────────────────────────
+# «today's market close», «yesterday's match», «last week», «the last 10 days», «last year», «under five minutes»: the
+# time and the length a request asks of what is played. One short structured call READS it (the host's fast model,
+# `hooks.model`) — never a table of our words — in a RELATIVE shape, and code turns that shape into instants: a model
+# asked for dates did date arithmetic wrong (measured 7/10), asked for the shape it read 12/12, ES and EN. Code then
+# applies it to rows that carry their fields (`published_on`, `duration_s`); a row without the field a condition
+# needs does not fit it — never a guess. The process clock is his zone (`config.settings`), so «today» is his day.
+
+#: The units a `when` counts in → a rolling unit's length in seconds (None: a month or a year rolls by the calendar).
+UNITS = {"hour": 3600, "day": 86400, "week": 7 * 86400, "month": None, "year": None}
+#: «about half an hour»: a length he stated once (min == max) is a band this wide either side.
+ABOUT_BAND = 0.2
+#: The furthest back a `when` may count (a reading beyond it is not a condition anyone states).
+_MAX_BACK = 1000
+
+CONDITION_SYSTEM = (
+    "Read a request to find or play media (a video, music, a podcast, a film). Return JSON only, no prose, no dates "
+    'computed: {"topic": the thing to search, without the words of time or length; '
+    '"when": null, or {"unit": "hour|day|week|month|year", "back": N, "span": "calendar|rolling"} where calendar '
+    "back=0 is the current one (today, this week, this year), calendar back=1 the previous one (yesterday, last week, "
+    "last year), and rolling back=N the last N units up to now (the last 10 days, the past 3 hours); "
+    '"min_s": int or null, "max_s": int or null — a length in seconds, only when one is stated (about half an hour: '
+    'both 1800)}. Fill when, min_s and max_s ONLY when the request states them; a request that states neither has all '
+    "three null.")
+
+
+def _int(v):
+    """A whole number ≥ 0 as the reading wrote it (an int, or digits), else None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, str) and v.strip().isdigit():
+        v = int(v.strip())
+    return v if isinstance(v, int) and v >= 0 else None
+
+
+def condition_of(raw) -> dict:
+    """A reading (a dict, or the model's JSON text) as a condition `{when, min_s, max_s}` — anything malformed in it
+    is dropped, never repaired: `{}` is «no condition». `topic` is kept when the reading gave one."""
+    if isinstance(raw, str):
+        txt = raw.strip()
+        i, j = txt.find("{"), txt.rfind("}")
+        try:
+            raw = __import__("json").loads(txt[i:j + 1]) if i >= 0 < j else {}
+        except ValueError as e:
+            logger.debug(f"search.media: an unreadable condition reading is no condition ({e})")
+            raw = {}
+    raw = raw if isinstance(raw, dict) else {}
+    out: dict = {}
+    w = raw.get("when")
+    if isinstance(w, dict):
+        unit, back, span = str(w.get("unit") or "").lower(), _int(w.get("back")), str(w.get("span") or "").lower()
+        if unit in UNITS and back is not None and back <= _MAX_BACK and span in ("calendar", "rolling") \
+                and not (span == "rolling" and back == 0):
+            out["when"] = {"unit": unit, "back": back, "span": span}
+    lo, hi = _int(raw.get("min_s")), _int(raw.get("max_s"))
+    if lo is not None and hi is not None and lo > hi:
+        lo, hi = hi, lo
+    if lo:
+        out["min_s"] = lo
+    if hi:
+        out["max_s"] = hi
+    topic = " ".join(str(raw.get("topic") or "").split())
+    if out and topic:
+        out["topic"] = topic[:200]
+    return out
+
+
+def read_condition(query: str = "", sentence: str | None = None) -> dict:
+    """The condition HIS request states, read once: his words this turn (`hooks.turn_sentence`, when `sentence` is not
+    given) and the query the act carries — a query the model wrote can drop «today» (measured on a ride). `{}` when
+    nothing is stated, the reader is absent (the service alone) or it fails: no condition is ever guessed."""
+    said = " ".join(str(sentence if sentence is not None else _hooks.turn_sentence()).split())
+    q = " ".join(str(query or "").split())
+    if not (said or q):
+        return {}
+    user = said if not q or q.lower() in said.lower() else (f"{said}\n(search: {q})" if said else q)
+    t0 = time.monotonic()
+    got = condition_of(_hooks.ask_model(CONDITION_SYSTEM, user[:800]) or "")
+    _hooks.note("search", "🎵 media condition", role="system", text=user[:160],
+                extra={"route": "media", "condition": {k: v for k, v in got.items() if k != "topic"},
+                       "ms": int((time.monotonic() - t0) * 1000)})
+    return got
+
+
+def _month_start(y: int, m: int, back: int) -> tuple[int, int]:
+    k = y * 12 + (m - 1) - back
+    return k // 12, k % 12 + 1
+
+
+def window(cond: dict, now: float | None = None) -> "tuple[float, float] | None":
+    """The `when` of a condition as `[from, to)` instants on the process clock (his zone): calendar units are whole
+    hours, days, ISO weeks (Monday first), months and years; rolling ones run back from now. None without a `when`."""
+    import datetime as _dt
+    w = (cond or {}).get("when")
+    if not isinstance(w, dict) or w.get("unit") not in UNITS:
+        return None
+    now = time.time() if now is None else now
+    at = _dt.datetime.fromtimestamp(now)
+    unit, back = w["unit"], int(w.get("back") or 0)
+    if w.get("span") == "rolling":
+        if UNITS[unit]:
+            return now - back * UNITS[unit], now
+        y, m = _month_start(at.year, at.month, back * (12 if unit == "year" else 1))
+        day = min(at.day, 28)
+        return at.replace(year=y, month=m, day=day).timestamp(), now
+    if unit == "hour":
+        start = at.replace(minute=0, second=0, microsecond=0) - _dt.timedelta(hours=back)
+        return start.timestamp(), (start + _dt.timedelta(hours=1)).timestamp()
+    day0 = at.replace(hour=0, minute=0, second=0, microsecond=0)
+    if unit == "day":
+        start = day0 - _dt.timedelta(days=back)
+        return start.timestamp(), (start + _dt.timedelta(days=1)).timestamp()
+    if unit == "week":
+        start = day0 - _dt.timedelta(days=at.weekday() + 7 * back)
+        return start.timestamp(), (start + _dt.timedelta(days=7)).timestamp()
+    if unit == "month":
+        y, m = _month_start(at.year, at.month, back)
+        ny, nm = _month_start(y, m, -1)
+        return day0.replace(year=y, month=m, day=1).timestamp(), day0.replace(year=ny, month=nm, day=1).timestamp()
+    y = at.year - back
+    return day0.replace(year=y, month=1, day=1).timestamp(), day0.replace(year=y + 1, month=1, day=1).timestamp()
+
+
+def _published(row: dict) -> "tuple[float, bool] | None":
+    """When a row was published, and whether that is an instant (`published_at`) or only its day (`published_on`)."""
+    import datetime as _dt
+    at = row.get("published_at")
+    if isinstance(at, (int, float)) and at > 0:
+        return float(at), True
+    day = str(row.get("published_on") or "")[:10]
+    try:
+        return _dt.datetime.fromisoformat(day).timestamp(), False
+    except ValueError:
+        logger.debug(f"search.media: a row's day {day!r} is unreadable; it meets no date condition")
+        return None
+
+
+def fits(row: dict, cond: dict, now: float | None = None) -> bool:
+    """Does a row meet the condition? Its publication inside the window (a row known only by its DAY fits when that
+    day touches the window) and its length inside the band. A row without the field a condition asks of it does not
+    fit — the field unknown is never read as met. No condition: every row fits."""
+    cond = cond or {}
+    win = window(cond, now)
+    if win is not None:
+        got = _published(row or {})
+        if got is None:
+            return False
+        at, exact = got
+        lo, hi = win
+        if exact and not lo <= at < hi:
+            return False
+        if not exact and not (lo - 86400 < at < hi):       # its day [at, at+1d) overlaps [lo, hi)
+            return False
+    lo_s, hi_s = cond.get("min_s"), cond.get("max_s")
+    if lo_s or hi_s:
+        d = (row or {}).get("duration_s")
+        if not isinstance(d, (int, float)) or d <= 0:
+            return False
+        if lo_s and hi_s and lo_s == hi_s:
+            lo_s, hi_s = lo_s * (1 - ABOUT_BAND), hi_s * (1 + ABOUT_BAND)
+        if (lo_s and d < lo_s) or (hi_s and d > hi_s):
+            return False
+    return True
+
+
 def public(candidate: dict) -> dict:
     """A candidate without its private reference to the raw catalogue row — what a card or a worker is handed."""
     return {k: v for k, v in (candidate or {}).items() if k not in _PRIVATE}

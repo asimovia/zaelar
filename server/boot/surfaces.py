@@ -114,6 +114,13 @@ def prewarm_and_seams(app, active_brain) -> None:
             _search_hooks.room = lambda what: _room.room_for(what, patient=True)   # V2-867 F2: waits like a worker
             from nucleo.daemon_egress import link as _egress_link
             _search_hooks.proxy = _egress_link.proxy_url    # V2-836: his tunnel's local proxy while it is up
+            # INI-090 S5: the media door's condition reader — one short call to the fast non-reasoning route, and his
+            # words this turn (the ops a turn spawns inherit them), which a query the model wrote can drop.
+            from nucleo.memory_agent.processor import llm as _mllm
+            from nucleo.request import model as _request
+            _search_hooks.model = lambda system, user: _mllm.chat_sync("media_condition", system, user, max_tokens=160,
+                                                                        temperature=0.0, timeout=4)
+            _search_hooks.sentence = _request.heard
             # V2-846: scrape's seams — the fast model that maps a site's listing keys once, and the one per-source
             # record (CRIT-E17) where a wall a read hit is noted next to the browser's and the workers'.
             from scrape import hooks as _scrape_hooks

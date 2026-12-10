@@ -34,6 +34,7 @@ _DEFAULTS = {
 _DEFAULTS["switchboard"] = _DEFAULTS["errand_scope"]   # V2-931: «for process N, or for none?» — the same seat
 _DEFAULTS["wording"] = _DEFAULTS["errand_scope"]       # V2-933: a fact worded for his ear (`nucleo/wording.py`)
 _DEFAULTS["asked"] = _DEFAULTS["errand_scope"]         # V2-950: did HE ask for this work? (`nucleo/request/asked.py`)
+_DEFAULTS["media_condition"] = _DEFAULTS["errand_scope"]   # INI-090 S5: the time and length a media request states (`search/media.py`)
 
 # DeepSeek on its OWN endpoint: the titular of most tasks; `failover_rungs` skips a rung that is already the
 # titular, so listing it costs nothing and keeps the order true when the titular is, say, a local Ollama.
@@ -56,6 +57,8 @@ _FAILOVER: dict[str, tuple[tuple[str, str], ...]] = {
     "paraphrase": ((_OAI, "gpt-4.1-mini"),),
     # i18n — one rung stops a lost batch from meaning 50 English strings in the UI.
     "i18n": ((_OAI, "gpt-4.1-mini"),),
+    # media_condition (INI-090 S5) — strict JSON, measured 12/12 on deepseek non-thinking and 11/12 on this stand-in.
+    "media_condition": ((_OAI, "gpt-4.1-mini"),),
 }
 
 
