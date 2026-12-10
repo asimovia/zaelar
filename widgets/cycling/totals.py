@@ -4,7 +4,7 @@ list's month headers and the stats screen (every period, `stats.py`). A period i
 not a total yet). Local time is HIS zone: its owner is the engine's settings (`config/settings.py` `user_zone`, the
 zone his screen says, applied to the process), so `astimezone()` here reads it; nothing in the widget decides it.
 
-It answers the span's distance, riding time (`duration_sec`, the one clock), climb and number of rides, one bar of km
+It answers the span's distance, riding time (the rides' MOVING time, `moving_sec`), climb and number of rides, one bar of km
 per sub-period (a week's days, a month's days, a year's months, every year), and the same four figures for the span
 before it (none for `all`), so a screen says the change without a second read.
 """
@@ -57,9 +57,14 @@ def local(iso) -> datetime | None:
     return datetime.fromtimestamp(ms / 1000).astimezone() if ms else None
 
 
+def _moving(r: dict) -> float:
+    """A ride's riding time: its moving time (`engine.moving_s`); a ride with no track to read it from, its clock."""
+    return r["moving_sec"] if r.get("moving_sec") is not None else r.get("duration_sec") or 0
+
+
 def add_up(rides: list[dict]) -> dict:
     return {"km": E.jround(sum(r.get("distance_km") or 0 for r in rides), 2),
-            "time_sec": int(sum(r.get("duration_sec") or 0 for r in rides)),
+            "time_sec": int(sum(_moving(r) for r in rides)),
             "climb_m": int(round(sum(r.get("elevation_gain_m") or 0 for r in rides))),
             "rides": len(rides)}
 

@@ -111,13 +111,52 @@ def _geo(tps: list) -> list:
     return [p for p in tps if p.get("lat") is not None and p.get("lng") is not None]
 
 
+#: MOVING is a speed at or over this: the number at which the recorder's auto-pause ends and `recorder.still` stops
+#: calling a fix standing. Moving time — the ride's, its average's, the totals' — counts the steps at this speed or more.
+MOVING_KMH = 3.0
+
+
+def moving_s(d_km: float, d_sec: float, speed_kmh=None) -> float:
+    """The seconds of a step between two fixes that count as moving: all of them when BOTH say he moved — the speed
+    its positions give over the step and, when the fix carries one, its own speed (the lower of the two against
+    MOVING_KMH). A still phone sends no fix: a stop is one long step whose positions say still, whatever the fix
+    that ends it carries; GPS drift while standing moves the positions and the fix's own speed says still."""
+    if not 0 < d_sec <= 600:
+        return 0.0
+    v = (d_km / d_sec) * 3600
+    return d_sec if min(v, speed_kmh if _num(speed_kmh) else v) >= MOVING_KMH else 0.0
+
+
+def moving_time(tps: list, tl: dict | None = None) -> float:
+    """Moving seconds over a track, step by step (`moving_s`), inside the ride's clock only: with its timeline `tl`,
+    no step before its start or after its end, and no second of a pause (an open pause runs to the step's end). The
+    ONE counting: the live ride adds its new steps with it, the save and a trim count the whole track with it."""
+    pts = sorted(((ts_ms(p["ts"]), p) for p in _geo(tps) if p.get("ts")), key=lambda x: x[0])
+    t0, t1 = (tl or {}).get("started_ms"), (tl or {}).get("ended_ms")
+    out = 0.0
+    for (ta, a), (tb, b) in zip(pts, pts[1:]):
+        lo, hi = max(ta, t0) if t0 else ta, min(tb, t1) if t1 else tb
+        if hi <= lo or not moving_s(haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]), (tb - ta) / 1000,
+                                    b.get("speed_kmh")):
+            continue
+        paused = sum(max(0, min(hi, p[1] if p[1] is not None else hi) - max(lo, p[0])) for p in (tl or {}).get("pauses") or [])
+        out += max(0.0, hi - lo - paused) / 1000
+    return out
+
+
+def avg_kmh(dist_km, moving_sec, nd: int = 1):
+    """The average speed: distance over MOVING time (never the clock: a stop is not slow riding). None with no moving."""
+    return jround(dist_km / (moving_sec / 3600), nd) if dist_km and moving_sec else None
+
+
 def compute_session_stats(trackpoints: list) -> dict | None:
-    """Stats from the trackpoints: moving time (over 2 km/h), elevation ± on a smoothed altitude, gaps over 10 min
+    """Stats from the trackpoints: moving time (`moving_s`), elevation ± on a smoothed altitude, gaps over 10 min
     left out, the speed cap at 100 km/h."""
     tps = _geo(trackpoints or [])
     if len(tps) < 2:
         return None
-    dist_m = elev_gain = elev_loss = moving = max_speed = 0.0
+    dist_m = elev_gain = elev_loss = max_speed = 0.0
+    moving = moving_time(tps)
     hr_sum = hr_count = hr_max = 0
     alt = smooth_median([p.get("altitude_m") for p in tps], 5)
     for i in range(1, len(tps)):
@@ -130,8 +169,6 @@ def compute_session_stats(trackpoints: list) -> dict | None:
         v = (d_km / d_sec) * 3600
         if max_speed < v < 100:
             max_speed = v
-        if v > 2:
-            moving += d_sec
         if alt[i] is not None and alt[i - 1] is not None:
             da = alt[i] - alt[i - 1]
             if da > 0:
@@ -145,7 +182,7 @@ def compute_session_stats(trackpoints: list) -> dict | None:
             hr_max = max(hr_max, hr)
     total = jround((ts_ms(tps[-1]["ts"]) - ts_ms(tps[0]["ts"])) / 1000)
     dist_km = dist_m / 1000
-    avg = dist_km / (moving / 3600) if moving > 0 else 0
+    avg = avg_kmh(dist_km, moving, 2) or 0
     return {
         "duration_sec": total,
         "moving_time_sec": jround(moving),

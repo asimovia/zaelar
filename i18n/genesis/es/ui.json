@@ -2945,7 +2945,7 @@
  "widgets.cycling.part_splits": "Parciales",
  "widgets.cycling.part_segments": "Segmentos",
  "widgets.cycling.trim_after": "Sus cifras y tiempos de segmento se vuelven a calcular, así que un récord puede aparecer o irse.",
- "widgets.cycling.trim_after_made": "Su tiempo en marcha pasa de {had} a {will}: sus pausas nunca se guardaron, así que su reloj pasa a ser su tiempo en marcha. Sus cifras y tiempos de segmento se vuelven a calcular.",
+ "widgets.cycling.trim_after_made": "Su reloj pasa de {had} a {will}: sus pausas nunca se guardaron, así que va de su inicio a su final. Sus cifras y tiempos de segmento se vuelven a calcular.",
  "widgets.cycling.trim": "Recortar la ruta",
  "widgets.cycling.trim_from_to": "Inicio {a} · Fin {b}",
  "widgets.cycling.trim_start": "Empieza aquí",

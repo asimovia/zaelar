@@ -74,7 +74,7 @@ def a_start(action: str, p: dict) -> dict:
     db["current"], db["status"] = cur, "running"
     db.setdefault("sessions", []).append({
         "id": rid, "started_at": cur["started_at"], "ended_at": None, "status": "active", "duration_sec": None,
-        "distance_km": None, "avg_speed_kmh": None, "max_speed_kmh": None, "avg_hr": None, "max_hr": None,
+        "distance_km": None, "moving_sec": None, "avg_speed_kmh": None, "max_speed_kmh": None, "avg_hr": None, "max_hr": None,
         "elevation_gain_m": None, "hr_zone_min": zmin, "hr_zone_max": zmax, "notes": None,
         "name": (str(p.get("name") or "").strip()[:_NAME_MAX] or None), "weather_temp_c": None, "locality": None,
         "start_lat": None, "start_lng": None, "bike_id": cur["bike_id"]})
@@ -157,7 +157,8 @@ def _derive(db: dict, sess: dict) -> dict:
     """A saved ride's figures, laps and segment times, from its timeline and trackpoints: the save and a trim run
     this, and nothing else works them out."""
     tps = T.load(sess["id"])
-    fig, st = R.figures(sess["timeline"], tps), E.compute_session_stats(tps) or {}
+    st = E.compute_session_stats(tps) or {}
+    fig = R.figures(sess["timeline"], tps, E.jround(E.moving_time(tps, sess["timeline"])))
     laps, fig["distance_km"] = fig.pop("laps"), E.jround(fig["distance_km"], 3)
     sess.update(started_at=E.iso(sess["timeline"]["started_ms"]), ended_at=E.iso(sess["timeline"]["ended_ms"]), **fig,
                 avg_hr=st.get("avg_hr"), max_hr=st.get("max_hr"),
@@ -223,6 +224,11 @@ def a_samples(action: str, p: dict) -> dict:
     paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)
     T.append(cur["id"], tps)
+    if tps and "moving_s" not in cur:                   # a ride started by a build before the count: once, from its track
+        cur["moving_s"] = E.moving_time(T.load(cur["id"]), cur)
+    elif tps:                                           # the live moving time: its new steps, as the save counts them
+        cur["moving_s"] += E.moving_time(([cur["last_tp"]] if cur.get("last_tp") else []) + tps, cur)
+        cur["last_tp"] = {k: tps[-1].get(k) for k in ("ts", "lat", "lng", "speed_kmh")}
     sess = SG.get_session(db, cur["id"])
     if sess and sess.get("start_lat") is None and cur.get("start_lat") is not None:
         sess["start_lat"], sess["start_lng"] = cur["start_lat"], cur["start_lng"]

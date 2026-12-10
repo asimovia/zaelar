@@ -31,7 +31,7 @@
   "prs": 0,
   "ride": {
    "avg_hr": 133,
-   "avg_speed_kmh": 22.2,
+   "avg_speed_kmh": 23.1,
    "distance_km": 5.174,
    "duration_sec": 839,
    "elevation_gain_m": 34,
@@ -110,7 +110,7 @@
   "prs": 0,
   "ride": {
    "avg_hr": 133,
-   "avg_speed_kmh": 22.7,
+   "avg_speed_kmh": 23.3,
    "distance_km": 5.174,
    "duration_sec": 819,
    "elevation_gain_m": 34,

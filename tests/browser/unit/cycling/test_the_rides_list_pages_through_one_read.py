@@ -105,7 +105,7 @@ def test_a_thumbnail_is_derived_from_the_track_cached_and_gone_with_the_ride(cyc
     T.append(1, pts)
     db = cyc._load()
     th = RD.thumb(db["sessions"][0])
-    assert th["path"].startswith("M") and th["moving_sec"] and os.path.isfile(T.thumb_path(1))
+    assert th["path"].startswith("M") and set(th) == {"path"} and os.path.isfile(T.thumb_path(1))   # the path only
     real = T.load
     T.load = lambda rid: (_ for _ in ()).throw(AssertionError("read the track again"))
     try:
@@ -114,7 +114,7 @@ def test_a_thumbnail_is_derived_from_the_track_cached_and_gone_with_the_ride(cyc
         T.load = real
     T.append(1, [{"ts": iso(1_800_000_000_000 + 61 * 5000), "lat": 41.5, "lng": 2.2}])
     assert RD.thumb(db["sessions"][0])["path"] != th["path"]   # the track changed: derived again
-    assert RD.thumb(db["sessions"][1]) == {"path": "", "moving_sec": None}   # no track: no thumbnail, no error
+    assert RD.thumb(db["sessions"][1]) == {"path": ""}   # no track: no thumbnail, no error
     assert cyc.apply_action("delete_ride", {"ride": "1"})["ok"]
     assert not os.path.exists(T.thumb_path(1))
 
@@ -158,7 +158,7 @@ def test_one_revision_moves_with_a_saved_ride_and_never_with_a_batch(cyc, clock)
     batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 60)
     cyc.apply_action("samples", {"owner": "phone", "samples": batch})
     assert cyc.view_data()["current"]["distance_km"] > 0 and rev() == r2   # a batch moves the ride, not the revision
-    assert RD.thumb(next(s for s in cyc._load()["sessions"] if s["id"] == cur["id"])) == {"path": "", "moving_sec": None}
+    assert RD.thumb(next(s for s in cyc._load()["sessions"] if s["id"] == cur["id"])) == {"path": ""}
     clock[0] += 120_000
     assert cyc.apply_action("stop", {})["ok"] and rev() != r2                    # saved: it moves once
     r3 = rev()

@@ -32,8 +32,8 @@ def _bikes_line(db: dict) -> str:
 def read_query(question: str) -> str:
     """The Stats screen's totals first, then the saved rides and the segments as records (`widgets/read.py`'s seam): the
     totals answer «how much», the rows only name a thing (`stats.said`), so no total is a sum of rows; a ride's id, its
-    riding time (`duration_sec`: what a trim counts on, the length every figure of it is said in) and whether it can be
-    cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
+    time (its MOVING time, what «how long did I ride» answers), its clock (`duration_sec`: what a trim counts on) and
+    whether it can be cut or put back; a segment's id, name, length, PR and count as he is compared now, in the list's order. The same
     rows whatever is asked: the row is chosen by the model, never by matching words here."""
     try:
         db = D._load()
@@ -49,7 +49,7 @@ def read_query(question: str) -> str:
     def head(what, shown, total, by):      # a cut list says it is cut, and how the rest is reached
         return f"{what} — {shown} of {total} shown" + (f"; any other is named by its {by}" if shown < total else "")
     return "\n".join([ST.said(db), _options(db) + ".", f"{head('Saved rides, newest first', len(done), len(saved), 'name, town or date')} "
-                      f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{D._ride_label(s)}»: duration_sec {s.get('duration_sec')}"
+                      f"(to name a ride; totals are above, never the sum of these rows) (trim_ride: {SAY}):"] + [f"ride {s['id']} «{D._ride_label(s)}»: time {hms(s.get('moving_sec') if s.get('moving_sec') is not None else s.get('duration_sec'))}, clock (duration_sec) {s.get('duration_sec')}"
                      + ("" if s.get("timeline") else ", its pauses were not kept (a trim takes its clock)")
                      + (", trimmed (restore_ride puts it back)" if restorable(s) else "") for s in done]
                      + [head("Segments, most ridden first", len(segs), len(every), "name") + ":"]
@@ -76,12 +76,12 @@ def confirm_values(action: str, payload: dict) -> dict:
 
 
 def _after(got: dict) -> str:
-    """The question's last sentence: what follows the cut — and, for a ride whose pauses were never kept, the riding
-    time it had and the one it will have (its riding time becomes its clock, and can grow)."""
+    """The question's last sentence: what follows the cut — and, for a ride whose pauses were never kept, the clock
+    it had and the one it will have (with no pauses known, its clock runs from its start to its end, and can grow)."""
     from i18n import runtime as rt
     if got.get("had"):
-        return rt.text("widgets.cycling.trim_after_made", "Its riding time goes from {had} to {will}: its pauses were "
-                       "never kept, so its clock becomes its riding time. Its figures and segment times are worked out "
+        return rt.text("widgets.cycling.trim_after_made", "Its clock goes from {had} to {will}: its pauses were never "
+                       "kept, so it runs from its start to its end. Its figures and segment times are worked out "
                        "again.").format(had=got["had"], will=got["will"])
     return rt.text("widgets.cycling.trim_after", "Its figures and segment times are worked out again, so a record can "
                    "appear or go.")
@@ -191,9 +191,9 @@ def prompt_digest() -> str:
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
         if done:
             s = done[0]
-            from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
+            from .ride_edit import hms         # its time: its moving time, as the page and the list show it
             line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
-                     f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
+                     f"{hms(s.get('moving_sec') if s.get('moving_sec') is not None else s.get('duration_sec'))} moving" + (f" from {s['locality']}" if s.get("locality") else ""))
         return line + _bikes_line(db) + ". " + _pages_line(db, False)
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")

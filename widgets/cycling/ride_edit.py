@@ -1,11 +1,11 @@
 """Cycling — what changes a saved ride's track (V2-961 P4b): trim its start or end, and its track as a GPX file.
 
 A trim speaks in TIME, never in row indexes (the series is thinned): the stretch to KEEP, `from_s` to `to_s`, in
-seconds of RIDING (pauses out: the ride's `duration_sec`, the length every figure of it is said in, the page's series'
-`t`); a negative value counts back from the end. Every way a cut is said is a copy, never a sum («the first two
+seconds on the ride's CLOCK (pauses out: its `duration_sec`, the page's series' `t`; the ride's time said and shown
+is its moving time, a different figure); a negative value counts back from the end. Every way a cut is said is a copy, never a sum («the first two
 minutes» from_s 120, «the last ten» from_s −600, «minutes 3 to 13» 180 and 780). `at` turns those seconds into an
 instant, the inverse of `recorder.elapsed_s`. Measured by text: a cut counted on the wall clock, a length nothing
-else shows, was cut wrong from the riding time the model had in mind. It cuts the ride's timeline (start, end, pauses, lap marks, distance) and its trackpoints, keeps
+else shows, was cut wrong from the clock the model had in mind. It cuts the ride's timeline (start, end, pauses, lap marks, distance) and its trackpoints, keeps
 the original track once beside it (`<id>.orig.jsonl`, never overwritten by a second trim) and the original timeline
 once in the ride (`restore` puts both back and removes them), then runs the SAVE's own arithmetic again (`actions._derive`: figures, laps, stats, segment times).
 A ride saved before the timeline was kept gets one when it is first cut (`made`): start and end from its row, its
@@ -25,7 +25,7 @@ from . import engine as E, recorder as R, ride_page as RP, segments as SG, track
 MIN_RIDE_S = 60                     # a trim leaves at least this much riding
 # How the stretch is given, said with every refusal about it and in the widget's read; the examples live once, in the
 # act's description.
-SAY = ("from_s and to_s: the stretch to keep, in seconds of riding (the ride's duration_sec, pauses out); a negative "
+SAY = ("from_s and to_s: the stretch to keep, in seconds on the ride's clock (its duration_sec, pauses out); a negative "
        "value counts back from its end; either may be left out")
 
 
@@ -95,13 +95,13 @@ def dry(sess: dict, still: bool) -> dict | None:
 
 def said(sess: dict, from_s: float | None, to_s: float | None, still: bool = False) -> dict:
     """The blanks of a trim's question, from the SAME instants the cut takes and in the figure the page shows: the
-    stretch kept and the ride's length, both riding time («32:00–42:00», «42:07»)."""
+    stretch kept and the ride's length, both on its clock («32:00–42:00», «42:07»)."""
     tl = sess.get("timeline") or made(sess)
     if not tl or (not still and outside(tl, from_s, to_s)):
         return {}
     a, b = span(sess, tl, None, from_s, to_s, still)
     out = {"kept": f"{hms(R.elapsed_s(tl, a))}–{hms(R.elapsed_s(tl, b))}", "length": hms(R.elapsed_s(tl, tl["ended_ms"]))}
-    if tl.get("made"):                                   # its pauses are not known: its riding time becomes its clock,
+    if tl.get("made"):                                   # its pauses are not known: its clock runs start to end,
         out.update(had=hms(sess.get("duration_sec") or 0), will=hms((b - a) / 1000))   # so both figures are said
     return out
 
@@ -150,14 +150,25 @@ def trim(db: dict, sess: dict, from_s: float | None, to_s: float | None, derive,
     sess.setdefault("timeline_orig", tl)
     T.rewrite(sess["id"], kept)
     out = _rederive(db, sess, new_tl, kept, derive, trimmed=sess["id"])   # the length said is the one it has NOW
-    was = hms(sess["row_orig"].get("duration_sec") or 0) if tl.get("made") else stretch_said["length"]   # the riding time it HAD
+    was = hms(sess["row_orig"].get("duration_sec") or 0) if tl.get("made") else stretch_said["length"]   # the clock it HAD
     out = {**out, **stretch_said, "was": was, "length": hms(sess.get("duration_sec") or 0), "undo": "restore_ride"}
     if still:                                                 # said in figures, on the ride's clock
         out["still_cut"] = {"start": hms((new_tl["started_ms"] - tl["started_ms"]) / 1000),
                             "end": hms((tl["ended_ms"] - new_tl["ended_ms"]) / 1000)}
     if tl.get("made"):
-        out["pauses_unknown"] = "this ride was saved before its pauses were kept: its riding time is its clock"
+        out["pauses_unknown"] = "this ride was saved before its pauses were kept: its clock runs from its start to its end"
     return out
+
+
+def moving(sess: dict) -> None:
+    """A saved ride's moving time from its track (`engine.moving_time`, inside its timeline when it has one, never over
+    its clock) and its average over it; a ride with no track, or none of it moving, keeps its average and has None
+    (the totals count its clock)."""
+    tps = T.load(sess["id"])
+    mv = E.jround(min(E.moving_time(tps, sess.get("timeline")), sess.get("duration_sec") or 1e12)) if len(tps) > 1 else None
+    sess["moving_sec"] = mv or None
+    if mv:
+        sess["avg_speed_kmh"] = E.avg_kmh(sess.get("distance_km"), mv)
 
 
 def restore(db: dict, sess: dict, derive) -> dict:
@@ -170,6 +181,7 @@ def restore(db: dict, sess: dict, derive) -> dict:
     if row is not None:                                  # a ride that had no timeline: its row exactly as it was
         sess.clear()
         sess.update(row)
+        moving(sess)                                     # its moving time by today's counting, never the kept one
         SG.drop_session_attempts(db, sess["id"])
         SG.process_session_segments(db, sess["id"], T.load)
         return {"ok": True, "restored": sess["id"], "duration_sec": sess.get("duration_sec"), "distance_km": sess.get("distance_km")}

@@ -5,8 +5,8 @@ filters, the search and the sort run HERE, over every ride, never over the rows 
 match, the years he rode in, and each month's totals for the months on the page (`totals(db, "month", now=…)`, the
 same function the home's week reads: no second sum).
 
-A row carries a route thumbnail and the moving time, DERIVED from the ride's track and cached beside it
-(`rides/<id>.thumb.json`, re-derived when the track changes): never in `state.json`, never a field an importer writes.
+A row carries a route thumbnail, DERIVED from the ride's track and cached beside it (`rides/<id>.thumb.json`,
+re-derived when the track changes), and the ride's own moving time (`moving_sec`, the save's: one figure).
 """
 from __future__ import annotations
 
@@ -70,27 +70,25 @@ def _month_end(d: datetime) -> datetime:
 
 
 def thumb(s: dict) -> dict:
-    """The ride's route as an SVG path in a 100×100 box (its shape kept) and its moving time, from the track, cached
-    beside it while the track stays the same file."""
+    """The ride's route as an SVG path in a 100×100 box (its shape kept), from the track, cached beside it while the
+    track stays the same file. The path only: the ride's moving time is its own row's (`moving_sec`)."""
     rid = s.get("id")
     if s.get("status") != "done":
-        return {"path": "", "moving_sec": None}         # the ride being recorded has no thumbnail until it is saved
+        return {"path": ""}                             # the ride being recorded has no thumbnail until it is saved
     try:
         st = os.stat(T.path(rid))
         stamp = [st.st_mtime_ns, st.st_size]
     except (OSError, TypeError, ValueError):
-        return {"path": "", "moving_sec": None}
+        return {"path": ""}
     cache = T.thumb_path(rid)
     try:
         with open(cache, encoding="utf-8") as f:
             got = json.load(f)
         if got.get("stamp") == stamp:
-            return {"path": got.get("path") or "", "moving_sec": got.get("moving_sec")}
+            return {"path": got.get("path") or ""}
     except (OSError, ValueError) as e:
         _log.debug("cycling.rides: thumbnail of %s derived again: %s", rid, e)   # not derived yet, or a torn file
-    tps = E._geo(T.load(rid))
-    stats = E.compute_session_stats(tps) or {}
-    out = {"path": _svg_path(tps), "moving_sec": stats.get("moving_time_sec")}
+    out = {"path": _svg_path(E._geo(T.load(rid)))}
     try:
         tmp = cache + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -160,7 +158,7 @@ def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "
         th = thumb(s)
         out_rows.append({"id": s.get("id"), "name": s.get("name"), "started_at": s.get("started_at"), "month": mk,
                          "locality": s.get("locality"), "distance_km": s.get("distance_km"), "status": s.get("status"),
-                         "duration_sec": s.get("duration_sec"), "moving_sec": th["moving_sec"], "path": th["path"],
+                         "duration_sec": s.get("duration_sec"), "moving_sec": s.get("moving_sec"), "path": th["path"],
                          "kind": BK.kind_of(db, s.get("bike_id")), "bike_id": s.get("bike_id"), "pr": s.get("id") in prs})
     nxt = json.dumps(_key(rows[-1], sort)) if len(todo) > SIZE else None
     return {"rows": out_rows, "next": nxt, "matching": len(rides), "years": years, "months": months}

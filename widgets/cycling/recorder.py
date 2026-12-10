@@ -43,7 +43,7 @@ ROUTE_STEP_M = 8            # the live map's trace keeps a point every few metre
 ROUTE_MAX = 1500
 AUTO_STILL_MS = 10_000      # auto-pause: standing still this long opens a pause...
 AUTO_STILL_KMH = 1.0        # ...still is under this raw speed...
-AUTO_MOVE_KMH = 3.0         # ...and moving at this speed closes it
+AUTO_MOVE_KMH = E.MOVING_KMH  # ...and moving (`engine.MOVING_KMH`, the one number of «moving») closes it
 FIX_STALE_S = 15            # an older fix is not «now»: the speed is not shown
 UNFINISHED_S = 600          # nothing received for this long: a save from another screen ends it at its last sample
 BATCH_MAX = 500             # the most samples one call takes; more is refused whole (the screen sends pieces)
@@ -62,7 +62,7 @@ def new_ride(ride_id: int, now_ms: float, zone_min, zone_max, owner=None, auto_p
         "countdown_until_ms": start, "warmup_until_ms": start + WARMUP_AFTER_S * 1000,
         "owner": owner, "last_of": {}, "hr_zone_min": zone_min, "hr_zone_max": zone_max,
         "pauses": [], "was_paused": False, "buf": [], "buf_reset": False,
-        "last_disp_speed": 0.0, "speed": 0.0, "max_speed": 0.0, "distance_km": 0.0,
+        "last_disp_speed": 0.0, "speed": 0.0, "max_speed": 0.0, "distance_km": 0.0, "moving_s": 0.0,
         "last_lat": None, "last_lng": None, "last_acc": None, "altitude": None, "baro": None, "hr": None,
         "last_saved_ms": 0, "route": [], "n_tps": 0, "start_lat": None, "start_lng": None,
         "reconstructed": 0, "events": [], "ev_n": 0, "ghost": G.new_state(),
@@ -353,15 +353,14 @@ def timeline(cur: dict, end: float) -> dict:
             "distance_km": E.jround(cur["distance_km"], 3), "max_speed": cur["max_speed"]}
 
 
-def figures(tl: dict, tps: list) -> dict:
-    """The ride's figures from its timeline and trackpoints — the ONE arithmetic of a save and of a trim: riding time
-    (without the pauses), distance, mean over riding time, top speed, and what each lap covered."""
+def figures(tl: dict, tps: list, moving_sec=None) -> dict:
+    """The ride's figures — the ONE arithmetic of a save and of a trim: time without the pauses, distance, moving time
+    (`engine.moving_time` over the track, never over the clock), the average over it, top speed, and each lap."""
     end = tl["ended_ms"]
-    sec = elapsed_s(tl, end)
-    dist = tl["distance_km"]
-    return {"duration_sec": sec, "distance_km": dist,
-            "avg_speed_kmh": E.jround(dist / (sec / 3600), 1) if dist and sec else None,
-            "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
+    sec, dist = elapsed_s(tl, end), tl["distance_km"]
+    moving_sec = min(moving_sec, sec) if moving_sec else None   # inside the clock; none moving says None, never 0
+    return {"duration_sec": sec, "distance_km": dist, "moving_sec": moving_sec,
+            "avg_speed_kmh": E.avg_kmh(dist, moving_sec), "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
 
 
 def still_ends(tps: list, start_ms: float | None = None, end_ms: float | None = None) -> tuple[float | None, float | None] | None:
