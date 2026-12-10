@@ -164,7 +164,7 @@
       },
       "safe": true
     },
-    "readchat": {"hint": "MARKS a chat read in his app; read: peek; new: show_view", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
+    "readchat": {"hint": "MARKS a chat read on his own account (WhatsApp, Telegram, mail); read: peek; new: show_view", "done_when_unreadable": "no echo yet: the connector does not write back that the change landed in his WhatsApp, Telegram or mail",
       "direct": true,
       "desc": "ESCRIBE en su app real: marca TODO el chat N como leído, sin abrirlo — solo cuando él pide marcarlo («márcame como leído el chat 3»). NO sirve para leer lo que dice un chat (peek) ni para ver si hay algo nuevo (show_view sin plataforma: todos sus chats con lo reciente primero), que no marcan nada",
       "payload": {
