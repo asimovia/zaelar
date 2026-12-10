@@ -13,6 +13,11 @@ from conversation.testing.scripted_model import ScriptedModel
 ACCT = "acct-test"
 
 
+#: how `utter` closes a turn unless the test says otherwise: with the provider's sentence mark (a finished sentence).
+#: A test about a piece he may go on from passes `terminal=False` (no mark) or `terminal=None` (an end nobody knows).
+SENTENCE_END = True
+
+
 class Harness:
     def __init__(self, store, *, script: dict | None = None, config: Config | None = None, prefix: str = "RULES",
                  tasks=None, grace: bool = True, prefs=None, shadow: bool = False) -> None:
@@ -71,7 +76,7 @@ class Harness:
         return [S.Watermark(ep, t) for t in range(t0, t1 + 1, 240)]
 
     def utter(self, parts: list[tuple[list[str], int]], *, ep: str = "d1", mid: str = "eager_resumed",
-              end_pause: int = 300, terminal: bool | None = True, at: int | None = None) -> int:
+              end_pause: int = 300, terminal: bool | None = SENTENCE_END, at: int | None = None) -> int:
         """Say `parts` (tokens, pause after) as ONE provider turn; returns the time of the end of turn. Between parts
         the provider sends an eager hint and, when the person goes on, a resumed one (or `mid='end'`: an end of turn, then a
         new provider turn — the cut Flux made at a 900 ms pause in the adapter probe)."""

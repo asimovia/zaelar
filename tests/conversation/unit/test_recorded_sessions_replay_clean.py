@@ -104,7 +104,7 @@ def test_a_closed_intervention_reaches_the_prompt_within_a_second(name):
     up: its successor, v3.1 §1.6 bis E2). Then within the hold's bound when that voice brought no word, and — when it
     did: he was still saying his thought — within the monologue's ceiling, with the piece that follows. A close that
     joins a piece cut with an end nobody knows (`incomplete`, within `nonterminal_start_ms` before it) waits with that
-    piece: within the hold's bound. These recordings carry the old pipeline's VAD, whose falls come late or never."""
+    piece: within that wait and the hold's bound after it, a limit of its own. These recordings carry the old pipeline's VAD, whose falls come late or never."""
     rep, _sig = _replay(name)
     ev = rep.tel.events
     closed = [(p["t_ms"], p["refs"].get("endpoint")) for k, lab, p in ev if k == "conv_ear" and lab == "closed"]
@@ -126,6 +126,8 @@ def test_a_closed_intervention_reaches_the_prompt_within_a_second(name):
                  and not any(t <= s <= t + bound for s in stopped)]                    # waited cancels it
     assert closed and not late, f"{len(late)} of {len(closed)} closes waited more than 1 s for the model"
     assert not unbounded, f"{len(unbounded)} closes waited past the hold's bound"
+    joined = rep.config.nonterminal_start_ms + rep.config.resume_hold_max_ms   # the cut piece's wait, then the hold
+    assert not [t for t, ep in joins if not reached(t, joined)], "a close joined to a cut piece waited past its bound"
 
 
 @pytest.mark.parametrize("name", SESSIONS)

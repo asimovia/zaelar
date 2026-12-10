@@ -138,6 +138,45 @@ def test_a_piece_cut_at_the_cap_and_his_question_after_the_wait_supersede_the_fi
     assert "«w1 w2»" in said and "«w3 w4»" in said
 
 
+def test_an_end_the_body_brought_with_no_mark_waits(store):
+    """The door, not the kit: an end fact with no `terminal` (or with no text) crosses `ear_in` as unknown and the
+    piece waits like half a sentence."""
+    from nucleo.conversation_host import ear_in
+    h = Harness(store, grace=True)
+    t = 10
+    ws = h.words(["w1"], t)
+    h.hear(S.VadEdge("d1", "rise", t), S.WordSpan("d1", 1, 1, True, ws, (t, ws[-1][2])), *h.beats(t, ws[-1][2] + 300),
+           S.VadEdge("d1", "fall", ws[-1][2] + 10))
+    h.hear(*ear_in.signals({"t": "eot", "stream": "d1", "kind": "end", "prob": .9, "t_ms": ws[-1][2] + 300}))
+    closed = ws[-1][2] + 300
+    _run_clock(h, closed + h.conv.cfg.nonterminal_start_ms - 200)
+    assert not _started(h)
+    _run_clock(h, closed + 4000)
+    assert len(_started(h)) == 1 and len(h.mouth.orders) == 1
+
+
+def test_a_stop_said_over_our_line_and_cut_with_no_end_cuts_the_line_at_his_words_and_is_read_after_the_wait(store):
+    """No word of his is read to stop (plan v3.2 §3): what stops our voice is his own words at the device's tap
+    (`ear_tap` barge, before the ear), whatever the inbox waits; the model reads «w_stop» once, after the wait."""
+    from conversation.mouth import SayEnded
+    from voice.engine.pipeline import ear_tap
+    from tests.conversation.unit.test_a_wordless_barge_in_gives_the_line_back import _speaking
+    tap, cuts = ear_tap.Tap("d1", lambda f: None), []
+    tap.on_barge, tap.min_barge_ms, tap.line = (lambda: cuts.append(1)), 500, "w1 w2 w3 w4"
+    tap.playback(True, now_ms=0)
+    tap.heard = ("w_stop",)
+    for t in range(1000, 1000 + ear_tap.WORDLESS_BARGE_MS + 300, 30):
+        tap.edges.frame(True, t)
+    assert cuts, "his own words did not cut our line at the tap"
+    h = Harness(store)
+    sid = _speaking(h)
+    h.conv.ack(SayEnded(sid, "cut", 3, 700, "d1", "agent_estimate"))     # the tap's cut, acked
+    closed = _cut_at_the_cap(h, ["w_stop"], 700)
+    assert len(_started(h)) == 1                                          # only our line's run so far
+    _run_clock(h, closed + h.conv.cfg.nonterminal_start_ms + 2000)
+    assert len(_started(h)) == 2 and "«w_stop»" in h.model.calls[-1].prompt.input
+
+
 def test_a_short_order_with_its_mark_is_run_at_once(store):
     """«para.»: a piece closed with its mark never waits — the order is read at once."""
     h = Harness(store, grace=True)
