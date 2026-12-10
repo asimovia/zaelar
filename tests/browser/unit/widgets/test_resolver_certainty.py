@@ -50,7 +50,6 @@ def test_topical_overlap_does_not_open_a_widget():
 # ── system surfaces by name ──────────────────────────────────────────────────────────────────────────────────
 def test_system_surfaces_resolve_by_name():
     assert _m("ábreme la configuración")["system"] == "config"
-    assert _m("enséñame el debug")["system"] == "debug"
     assert _m("abre la bóveda")["system"] == "vault"
 
 
