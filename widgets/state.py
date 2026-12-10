@@ -244,6 +244,12 @@ def snapshots(app, instance=None) -> list[tuple[str, str, dict]]:
                 if k[0] == app and (instance is None or k[1] == instance)]
 
 
+def reported_apps() -> list[str]:
+    """The apps some screen has reported (sorted) — the only ones a reader of live reports needs to look at."""
+    with _LOCK:
+        return sorted({k[0] for k in _SNAP})
+
+
 def forget(app, dev=None, instance=None) -> None:
     """An explicit move or close: the screen's snapshot of `app` (or of one instance) no longer speaks for it."""
     app = decl.base(app)

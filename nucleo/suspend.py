@@ -244,6 +244,16 @@ def _say_goodnight() -> None:
         logger.warning(f"idle stop: engine.sleep not published: {e!r}")
 
 
+def say_held(using: str) -> None:
+    """`engine.held`: the idle stop was due and something in use holds it (`idle_stop.in_use`), said once per change.
+    A system event like the goodnight, so it never counts as real activity."""
+    try:
+        from voice.observer import emit
+        emit("session", "engine.held", extra={"in_use": using[:200]})
+    except Exception as e:  # noqa: BLE001 — a lost note never moves the decision
+        logger.warning(f"idle stop: engine.held not published: {e!r}")
+
+
 def _exit() -> bool:
     try:
         _exit_hook["fn"]()

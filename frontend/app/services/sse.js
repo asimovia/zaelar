@@ -15,7 +15,7 @@ import { placement } from "./event-scope.js?v=1";
 import * as screens from "./screens.js?v=1";
 import * as asks from "../core/asks.js?v=1";
 import { wirePresence, presenceEvent, onStreamOpen, onStreamError, syncRunState } from "./presence.js?v=1";
-import { snapshotAll } from "../widgets/state-reporter.js?v=1";
+import { snapshotAll, inUseNow } from "../widgets/state-reporter.js?v=1";
 import { orderAck, reportAll, surfaceAck } from "../widgets/screen-order.js?v=1";
 import { a2aEvent } from "../components/A2AView.js?v=1";
 import { routeWall } from "./wall-bridge.js?v=1";
@@ -49,7 +49,7 @@ export function openSSE(desktop, { wake = false } = {}) {
   // deployment starts a stopped engine for a person, never for a stream the browser retries on its own.
   es = new EventSource("/events?dev=" + encodeURIComponent(DEVICE) + (wake ? "&wake=1" : "") + "&tz=" + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "")
     + (CLIENT_TAG ? "&client=" + encodeURIComponent(CLIENT_TAG) : "") + (AUTOMATED ? "&auto=1" : ""));   // not his screen: his zone stays
-  wirePresence({ open: (o) => openSSE(desktop, o), close: closeSSE, t, beat: screensPresent, dormant: store.setDormant, left: screensLeft, comeBack: () => syncRunState(store) });   // V2-872: no auto-reconnect; presence beat; the veil
+  wirePresence({ open: (o) => openSSE(desktop, o), close: closeSSE, t, beat: screensPresent, dormant: store.setDormant, left: screensLeft, comeBack: () => syncRunState(store), inUse: () => inUseNow().length > 0 });   // V2-872: no auto-reconnect; presence beat; the veil
   // V2-038: on (re)connect, RECONCILE activity chips against the server's truth (GET /api/tasks reads the RAM
   // registry) → no more orphaned chips after a restart/crash. STATE leads; the UI is its mirror.
   es.onerror = () => { closeSSE(); onStreamError(); };   // reopening is presence.js's decision, never the browser's

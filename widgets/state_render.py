@@ -164,8 +164,8 @@ def stops_now(app) -> list[tuple[str, str, str]]:
     """What his STOP ends on this app NOW: `(instance, act, "field=value")` for every surface of its state line
     (`_surfaces`) whose field that declares a stop (`state.report.<field>.stop = {act, when}`) is at its `when` — as a
     screen reports it, else as it was ORDERED (a countdown in a hidden tab, or with no screen, is still running). The
-    one reader of that declaration: FRONT names it, the host's stop runs it, a close does not hide it, and it is the
-    live work that keeps an app's line in SCREEN."""
+    reader of that declaration for his stop: FRONT names it, the host's stop runs it, a close does not hide it, and it
+    is the live work that keeps an app's line in SCREEN. `in_use` reads the same declaration, reported values only."""
     app = decl.base(app)
     stops = {f: got for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
     out = []
@@ -174,6 +174,25 @@ def stops_now(app) -> list[tuple[str, str, str]]:
             v = s["fields"][f] if f in s["fields"] else s["ordered"].get(f)
             if v is not None and v == when:
                 out.append((s["instance"], act, f"{f}={v}"))
+    return out
+
+
+def in_use() -> list[tuple[str, str, str]]:
+    """What a live screen says RUNS now, on any app: `(app, instance, "field=value")` for every REPORTED field at the
+    `when` of its declared stop (`state.report.<field>.stop`) — a video playing, a ride recording, a slideshow turning.
+    The idle stop's hold (`nucleo/idle_stop.py`): an engine never sleeps under something in use. Only what an open
+    screen confirms counts, never what was ORDERED — a stale order (a phone that died mid-video) must not keep an engine
+    up, and a countdown with no screen has its own due notice. An app whose screens do not speak for it
+    (`surface_acts` False: music on a provider's own device) holds nothing here. A field with no stop (an agenda on
+    screen) is never in use."""
+    out = []
+    for app in state.reported_apps():
+        stops = {f: got[1] for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
+        if not stops or not _surface_acts(app):
+            continue
+        for s in read(app)["surfaces"]:
+            out += [(app, s["instance"], f"{f}={s['fields'][f]}") for f, when in stops.items()
+                    if f in s["fields"] and s["fields"][f] == when]
     return out
 
 

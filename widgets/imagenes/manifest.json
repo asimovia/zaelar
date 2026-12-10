@@ -7,7 +7,7 @@
     "report": {
       "shown": {"type": "int:0-999", "follows": ["set", "i"], "rest": 0},
       "title": {"type": "text:40", "follows": ["set", "i"], "rest": ""},
-      "slideshow": {"type": "bool", "follows": "auto", "rest": false}
+      "slideshow": {"type": "bool", "follows": "auto", "rest": false, "stop": {"act": "slideshow_stop", "when": true}}
     }
   },
   "fill": {
