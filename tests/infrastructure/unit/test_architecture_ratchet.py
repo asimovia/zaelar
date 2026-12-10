@@ -2761,3 +2761,5 @@ _raise("nucleo/dispatch", 45 + 6)   # +6: the refinements' bounds named once (`R
 _raise("nucleo/conversation_host", 4 + 19)   # +19: the `amends` door in its own module (`acts_amend.py`), off `acts_tasks`
 _raise("nucleo/conversation_host", 11)   # after #708: `amends` on a live timed row answers by its #n and names `task_change`
 _raise("nucleo/cli", 1)
+_raise("widgets", 13)   # INI-090 S6.3b (2.1929): what is IN USE, read from the declared stop on reported values (`state_render.in_use`, `state.reported_apps`)
+_raise("nucleo (top)", 49)   # INI-090 S6.3b (2.1929): the idle stop holds while a widget is in use (`idle_stop.in_use`, `suspend.say_held` → `engine.held`)

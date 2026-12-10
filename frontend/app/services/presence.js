@@ -14,6 +14,11 @@
 //     retry until it answers;
 //   · a hidden tab never reconnects, and becoming visible again is not a gesture.
 // While asleep the tab sends nothing: pollers and voice retries ask `asleep()` before they reach the server.
+//
+// A WIDGET IN USE IS NOT IDLE (INI-090 S6.3b): while something on this screen runs — a video, a ride recording, a
+// slideshow; what its manifest declares as its stop, read by `widgets/state-reporter.js` `inUseNow` and handed in as
+// `h.inUse` — the tab does not sleep on its own, a lost stream is reopened even hidden, and the phone app put away
+// does not say he LEFT. The engine holds its idle stop on the same declaration (`widgets/state_render.in_use`).
 // Every open this module decides carries `wake=1`: it is a person, and a deployment whose edge lets only a person
 // start a stopped engine (a navigation or this mark) tells it apart from a stream the browser would retry on its own.
 //
@@ -45,15 +50,15 @@ const JUST_OPENED_MS = 10000;
 
 /** Whether a closed stream may be reopened now, and after how long. Pure: everything comes in as arguments.
  *  `sleepMin` 0 turns the sleep off (input never goes stale); a hidden or sleeping tab never reconnects. */
-export function reconnectDecision({ visible, lastInputMs, nowMs, asleep, attempt = 0, sleepMin = TAB_SLEEP_MIN }) {
+export function reconnectDecision({ visible, lastInputMs, nowMs, asleep, attempt = 0, sleepMin = TAB_SLEEP_MIN, inUse = false }) {
   const recent = sleepMin <= 0 || (lastInputMs > 0 && nowMs - lastInputMs < sleepMin * 60000);
-  if (asleep || !visible || !recent) return { reconnect: false, delayMs: 0 };
+  if (asleep || !(inUse || (visible && recent))) return { reconnect: false, delayMs: 0 };
   return { reconnect: true, delayMs: Math.min(BACKOFF_CAP_MS, BACKOFF_FIRST_MS * 2 ** Math.max(0, attempt | 0)) };
 }
 
-/** Whether a tab with no input since `lastInputMs` should go to sleep now. */
-export function sleepDue({ lastInputMs, nowMs, sleepMin = TAB_SLEEP_MIN }) {
-  return sleepMin > 0 && nowMs - lastInputMs >= sleepMin * 60000;
+/** Whether a tab with no input since `lastInputMs` should go to sleep now — never while a widget on it is in use. */
+export function sleepDue({ lastInputMs, nowMs, sleepMin = TAB_SLEEP_MIN, inUse = false }) {
+  return !inUse && sleepMin > 0 && nowMs - lastInputMs >= sleepMin * 60000;
 }
 
 /** Whether a presence beat is owed now: a visible tab, awake, with its stream open, touched by a person within
@@ -80,12 +85,6 @@ export function installedApp({ inApp = false, standalone = false, displayStandal
   return !!(inApp || standalone || (displayStandalone && coarse));
 }
 
-/** Whether something this page plays is sounding right now: a person who put the phone away with music on is still
- *  being served, so that is not leaving. Pure: the shell hands in the page's media elements. */
-export function soundingNow(media = []) {
-  return Array.from(media || []).some((m) => m && !m.paused && !m.ended && !m.muted);
-}
-
 /** Inside the native companion (`in-app` on the root), leave a cookie that says so: `zaelar_app=1`, for a year. A
  *  deployment whose edge decides what may start a sleeping host reads it to tell the app's page load from a browser
  *  tab's — the app's User-Agent suffix does not survive a page load the service worker re-issues (measured on
@@ -99,8 +98,9 @@ export function markNativeApp(doc = globalThis.document, loc = globalThis.locati
   } catch (_) { return ""; }
 }
 
-function _soundingNow() {
-  try { return soundingNow(document.querySelectorAll("audio, video")); } catch (_) { return false; }
+// Whether a widget on this screen is in use now (`h.inUse`, the declared stops). Unreadable counts as not in use.
+function _inUse() {
+  try { return !!(_p.h && _p.h.inUse && _p.h.inUse()); } catch (_) { return false; }
 }
 
 function _appNow() {
@@ -176,7 +176,7 @@ export function wirePresence(h) {
   if (_appNow()) _p.lastGesture = _p.lastInput = Date.now();   // the app was opened: however the page was loaded, he did it
   markNativeApp();
   for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, input, { capture: true, passive: true });
-  const iv = setInterval(() => { if (!_p.asleep && sleepDue({ lastInputMs: _p.lastInput, nowMs: Date.now(), sleepMin: _p.sleepMin })) sleep(); }, 30000);
+  const iv = setInterval(() => { if (!_p.asleep && sleepDue({ lastInputMs: _p.lastInput, nowMs: Date.now(), sleepMin: _p.sleepMin, inUse: _inUse() })) sleep(); }, 30000);
   if (iv && iv.unref) iv.unref();   // a node harness that mounts sse.js must still exit; a browser returns a number
   const bv = setInterval(_beat, PRESENCE_BEAT_MS);
   if (bv && bv.unref) bv.unref();
@@ -186,7 +186,7 @@ export function wirePresence(h) {
     document.addEventListener("visibilitychange", () => {
       if (_appNow()) {                       // the phone app: coming to the foreground is the gesture, leaving is said
         if (_visible()) input();
-        else if (!_p.asleep && !_soundingNow()) {       // asleep, a tab sends nothing; with music on he has not left
+        else if (!_p.asleep && !_inUse()) {             // asleep, a tab sends nothing; with a widget in use he has not left
           try { _p.h && _p.h.left && _p.h.left(); } catch (_) {}
         }
       }
@@ -220,7 +220,8 @@ export function onStreamOpen() {
 export function onStreamError() {
   _p.open = false;
   if (_p.timer || _p.asleep) return;
-  const now = () => ({ visible: !document.hidden, lastInputMs: _p.lastInput, nowMs: Date.now(), asleep: _p.asleep, sleepMin: _p.sleepMin });
+  const now = () => ({ visible: !document.hidden, lastInputMs: _p.lastInput, nowMs: Date.now(), asleep: _p.asleep, sleepMin: _p.sleepMin,
+                       inUse: _inUse() });
   const d = reconnectDecision({ ...now(), attempt: _p.attempt });
   if (!d.reconnect) return sleep();
   _p.attempt++;

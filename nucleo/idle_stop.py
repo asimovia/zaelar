@@ -13,7 +13,10 @@ So, when enabled, the pulse asks `maybe_stop()` once per tick, and the engine st
   * the next scheduled notice the engine can still fire is not due within that same window (a deployment that wakes
     engines for notices starts it again before it — `nucleo/pulse/wake.py`). A job already past due when the pulse
     reaches this check is one this tick could not fire (⏻ off and no device to push to, or work that waits for ⏻):
-    it waits for a person, not for the clock, so it vetoes nothing (`nucleo/pulse/due.py::next_owed`).
+    it waits for a person, not for the clock, so it vetoes nothing (`nucleo/pulse/due.py::next_owed`);
+  * nothing is IN USE: no open screen reports a widget field at the `when` of its declared stop — a video playing, a
+    ride recording, a slideshow turning (`widgets/state_render.in_use`). The widget's manifest says what «running»
+    is; nothing here knows a widget. An open widget with nothing running (an agenda on screen) holds nothing.
 
 PRESENCE IS A CONNECTED PERSON. A screen's input (a touch, a typed line, a spoken turn) is presence, and so is a
 VISIBLE tab whose stream is open: it says so with a beat every minute (`frontend/app/services/presence.js`), which
@@ -22,7 +25,7 @@ person — and a tab with no input for `tab_sleep_min` stops beating and closes 
 after boot (or after a resume) the window is the short `wake_grace_min`: an engine woken by a request that brought
 nobody stops again in about a minute instead of a full window. The same short window runs from the moment the person
 LEFT — the app on his phone said it was put away and no other screen of his is on (`screens.left`) — unless a voice
-session is open. Workers and due notices keep their veto in all three.
+session is open. Workers, due notices and a widget in use keep their veto in all three.
 
 HOW IT STOPS, AND THE RESUME. Once this decides, `nucleo/suspend.py` carries the stop out: the wake report first,
 the goodnight on every open stream, then the deployment's sleep endpoint (suspend this host) or the server's own clean
@@ -42,6 +45,8 @@ from nucleo import suspend
 _STARTED_MS = round(time.time() * 1000)
 #: Fallbacks when the resources policy cannot be read (its keys `wake_grace_min` and `tab_sleep_min`).
 _POLICY_FALLBACK = {"wake_grace_min": 1, "tab_sleep_min": 10}
+#: What held the last stop that was due (logged once per change, never per beat).
+_held = {"what": ""}
 
 
 def window_min() -> int:
@@ -160,6 +165,18 @@ def _left() -> int | None:
         return None
 
 
+def in_use() -> str:
+    """What a live screen says is running now, as `app:field=value` joined by `, ` — "" when nothing is. Unreadable
+    counts as nothing in use: the screens' reports are process memory, and an engine kept up on a guess forever is the
+    failure this module exists to end; a worker or a due notice still holds on its own."""
+    try:
+        from widgets import state_render
+        return ", ".join(sorted({f"{app}:{fv}" for app, _inst, fv in state_render.in_use()}))
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"idle stop: what is in use is unreadable, nothing counted as in use: {e!r}")
+        return ""
+
+
 def maybe_stop(now: float | None = None) -> bool:
     """One pulse's check, called after `note_tick`. True when it started a stop, or carried one out."""
     window = window_min() * 60_000
@@ -173,4 +190,12 @@ def maybe_stop(now: float | None = None) -> bool:
     last, workers, nxt = _readings(now)
     why = decide(now_ms, last, _since_ms(), workers, nxt, window, last_presence_ms=_last_presence(),
                  grace_ms=round(wake_grace_min() * 60_000), left_ms=_left())
+    if why:                                             # read only when a stop is due: the beat stays cheap
+        using = in_use()
+        if using != _held["what"]:
+            _held["what"] = using
+            if using:
+                logger.info(f"idle stop: {why} — but in use ({using}): staying up")
+                suspend.say_held(using)
+        why = None if using else why
     return suspend.begin(why) if why else False

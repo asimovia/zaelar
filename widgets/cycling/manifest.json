@@ -11,7 +11,8 @@
       "phase": {
         "type": "enum:idle|countdown|running|paused",
         "follows": "status",
-        "rest": "idle"
+        "rest": "idle",
+        "stop": {"act": "pause", "when": "running"}
       },
       "recorder": {
         "type": "enum:none|here|elsewhere",

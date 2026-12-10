@@ -42,6 +42,18 @@ const _soundCbs = new Set();
 const _soundChanged = () => { for (const cb of _soundCbs) { try { cb(); } catch (_) {} } };
 export function onSounding(cb) { _soundCbs.add(cb); return () => _soundCbs.delete(cb); }
 export function soundingNow() { return [..._live].filter((r) => r.sounding); }
+// What is IN USE on this screen (INI-090 S6.3b): a reported field at the `when` of its declared stop, on ANY output —
+// a video, a ride recording, a slideshow turning. The engine's idle stop holds on the same reading
+// (`widgets/state_render.in_use`); here it keeps the tab's stream open and the phone app from saying he LEFT
+// (`services/presence.js`). A widget with no stop declared (an agenda on screen) is never in use.
+export function inUseNow() { return [..._live].filter((r) => r.inUse); }
+// {field: when} of EVERY declared stop of a manifest, whatever its output. PURE.
+export function liveStopsOf(man) {
+  const rep = man && man.state && man.state.report, out = {};
+  if (!rep || typeof rep !== "object") return out;
+  for (const [f, sp] of Object.entries(rep)) if (sp && sp.stop && typeof sp.stop === "object" && sp.stop.act) out[f] = sp.stop.when;
+  return out;
+}
 // {field: when} of a manifest's declared stops, on the audio output; {} when nothing of it sounds. PURE (pinned).
 export function stopsOf(man) {
   const rt = man && man.runtime, rep = man && man.state && man.state.report, out = {};
@@ -50,20 +62,22 @@ export function stopsOf(man) {
   return out;
 }
 export const soundsBy = (stops, report) => Object.entries(stops || {}).some(([f, when]) => report[f] !== undefined && report[f] === when);
-const _stops = new Map();                                 // app → {field: when} | "…" while it is read
+const _stops = new Map();                                 // app → {audio, all: {field: when}} | "…" while it is read
 function _stopsOf(base, wait = 1000) {
   if (_stops.has(base) && wait === 1000) return _stops.get(base);
   _stops.set(base, "…");
   Promise.resolve().then(() => fetch(`/widgets/${base}/manifest`))
     .then((r) => { if (!r || !r.ok) throw new Error(`HTTP ${r && r.status}`); return r.json(); })
-    .then((man) => { const out = stopsOf(man); _stops.set(base, out); if (Object.keys(out).length) _soundChanged(); })
+    .then((man) => { const out = { audio: stopsOf(man), all: liveStopsOf(man) }; _stops.set(base, out);
+      if (Object.keys(out.all).length) _soundChanged(); })
     .catch((e) => {
       console.warn(`[state-reporter] ${base}: manifest not read (${e && e.message}) — again in ${wait} ms`);
       const t = setTimeout(() => _stopsOf(base, Math.min(wait * 2, 30000)), wait); if (t && t.unref) t.unref();   // never keeps a process alive
     });
   return "…";
 }
-const _sounds = (base, last) => { const st = _stopsOf(base); return typeof st === "object" && soundsBy(st, last); };
+const _sounds = (base, last) => { const st = _stopsOf(base); return typeof st === "object" && soundsBy(st.audio, last); };
+const _inUse = (base, last) => { const st = _stopsOf(base); return typeof st === "object" && soundsBy(st.all, last); };
 
 function _onVisibility() {
   const hidden = document.visibilityState === "hidden";
@@ -145,7 +159,7 @@ export function stateReporter(baseId, instance, opts = {}) {
       // screen no longer shows, and must not land acked at the new revision (V2-884 step-5 audit P1-1)
       if (o.of && drawn && o.of !== drawn) return Promise.resolve(lastFacts);
       let changed = false;
-      const wasSounding = _sounds(baseId, last);
+      const wasSounding = _sounds(baseId, last), wasInUse = _inUse(baseId, last);
       for (const k of o.forget || []) {
         if (!o.host && hostKeys.has(k)) continue;         // nor can the card make the host's fact forgotten
         if (k in last) { delete last[k]; delete pending[k]; forgot.add(k); changed = true; }
@@ -155,7 +169,7 @@ export function stateReporter(baseId, instance, opts = {}) {
         if (v === undefined || v === null || last[k] === v) continue;
         last[k] = v; pending[k] = v; changed = true;
       }
-      if (_sounds(baseId, last) !== wasSounding) _soundChanged();
+      if (_sounds(baseId, last) !== wasSounding || _inUse(baseId, last) !== wasInUse) _soundChanged();
       // an applied revision is acked ONCE: a repaint over the revision already acked sends only what changed
       if (o.applied && seen && !(ack && ack.epoch === seen.epoch && ack.rev === seen.rev)) { ack = seen; full = true; changed = true; }
       if (o.hand && changed) hand = true;
@@ -168,6 +182,7 @@ export function stateReporter(baseId, instance, opts = {}) {
     // fields the HOST shows from that data (`_host`, C7: a third-party page's address and title, every declared key
     // present): said by the host itself, never acking a revision for the card.
     get sounding() { return !dead && _sounds(baseId, last); },
+    get inUse() { return !dead && _inUse(baseId, last); },
     get app() { return baseId; },
     // How many revisions this mount has been pushed: a card his turn changed is one that moved past a count kept.
     get revs() { return revs; },
@@ -191,7 +206,7 @@ export function stateReporter(baseId, instance, opts = {}) {
       full = true;
       if (beacon) send(true); else schedule();
     },
-    dispose() { const was = !dead && _sounds(baseId, last); dead = true; clearTimeout(timer); _live.delete(rep); settle(null); if (was) _soundChanged(); },
+    dispose() { const was = !dead && _inUse(baseId, last); dead = true; clearTimeout(timer); _live.delete(rep); settle(null); if (was) _soundChanged(); },
   };
   _live.add(rep);
   return rep;
