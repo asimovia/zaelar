@@ -7,6 +7,12 @@ to credit, the account page's top-up. Nothing is
 hidden per control by a list in the bar's code: the controls that think aloud carry one mark (`zm-thinks` on the
 phone, their `data-ctl` on the desktop) and ONE state (`account-link.noCredit`) swaps the faces.
 
+THE FREE DOCK'S LAYOUT (operator, 2026-12-10): ☰ and ▦ at the edges, ⏻ on the screen's centre, and the way back to
+credit in the LEFT half, centred between ☰ and ⏻, mirroring the padlock on the right; an OUTLINE (1 px, no fill) that
+lights on touch. Its words say what it does, by the plan the gauge already reads: «Mejorar»/«Upgrade» with no plan tier above 0,
+«Añadir saldo»/«Add credit» with one (`creditAction`). Rendered at 393 and at 375, where «Añadir saldo» must fit whole.
+Disarm: the link put back in the right half → the balance check is red.
+
 RENDERED: the real DockBar at 393×852 with touch (the desktop's WidgetRail: `orbe/test_out_of_credit_the_desk_bar_is_free.py`). Also pinned: the voice token's
 `no_credit` is its own verdict (never the ⏻-off path) and the agent's state reads `free`, not `stalled`'s alarm.
 Disarm: with the free state never set, the dock keeps its microphone → red.
@@ -15,17 +21,21 @@ from __future__ import annotations
 
 import pytest
 
-from tests.browser.unit.mobile.phone_page import open_phone, shot
+from tests.browser.unit.mobile.phone_page import PACK, open_phone, shot
 
 SETUP = """
   window.__power = await import('/frontend/app/services/power.js?v=1');
   window.__arrival = await import('/frontend/app/services/voice-arrival.js?v=2');
-  const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=4');
+  const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=5');
   document.body.append(DockBar());
   window.__store.setAccountUrl('https://account.example.test/account');
 """
 
 OUT = "{cloud: true, known: true, balance: 0, capacity: 500, exhausted: {reason: 'energy_denied'}}"
+OUT_FREE_PLAN = ("{cloud: true, known: true, balance: 0, capacity: 500, plan: {key: 'free', name: 'Free', tier: 0}, "
+                 "exhausted: {reason: 'energy_denied'}}")
+OUT_TIERED = ("{cloud: true, known: true, balance: 0, capacity: 1300, plan: {key: 'p', name: 'Tiered', tier: 1}, "
+                 "exhausted: {reason: 'energy_denied'}}")
 BACK = "{cloud: true, known: true, balance: 400, capacity: 500, exhausted: null}"
 
 _SHOWN = """() => {
@@ -110,4 +120,69 @@ def test_no_top_up_while_the_account_is_not_known_empty(phone):
     """V2-801: a lease nobody could renew (network) keeps the free bar but never pushes a top-up."""
     got = _dock(phone, "{cloud: true, known: true, balance: 300, capacity: 500, exhausted: {reason: 'lease_unrenewed'}}")
     assert got["pwr"] and not got["mic"] and not got["topup"], got
+    _dock(phone, BACK)
+
+
+# ── the layout and the words (operator, 2026-12-10) ──────────────────────────────────────────────────────────────
+_GEOMETRY = """() => {
+  const q = (sel) => document.querySelector('.zm-dock ' + sel), box = (e) => e.getBoundingClientRect();
+  const menu = box(q('.zm-menu')), pwr = box(q('.zm-pwr')), centre = box(q('.zm-centre')), top = q('.zm-topup');
+  const t = box(top), lock = box(q('[data-ctl=uilock]')), apps = box(q('[data-ctl=apps]')), cs = getComputedStyle(top);
+  const mid = (a, b) => (a + b) / 2, W = document.documentElement.clientWidth;
+  return { W, in_left_half: top.parentElement === document.querySelector('.zm-dock .zm-side'),
+           pwr_off_centre: Math.abs(mid(pwr.left, pwr.right) - W / 2),
+           topup_off_centre: Math.abs(mid(t.left, t.right) - mid(menu.right, centre.left)),
+           lock_off_centre: Math.abs(mid(lock.left, lock.right) - mid(centre.right, apps.left)),
+           menu_at_edge: menu.left <= 4, apps_at_edge: apps.right >= W - 4,
+           clear_of_pwr: t.right <= pwr.left, fits: top.scrollWidth <= top.clientWidth,
+           fill: cs.backgroundColor, border: cs.borderTopWidth, text: top.textContent, width: document.documentElement.scrollWidth };
+}"""
+
+
+def _balanced(g: dict) -> bool:
+    return (g["in_left_half"] and g["pwr_off_centre"] <= 1 and g["topup_off_centre"] <= 2 and g["lock_off_centre"] <= 2
+            and g["menu_at_edge"] and g["apps_at_edge"] and g["clear_of_pwr"] and g["fits"] and g["width"] <= g["W"])
+
+
+def test_the_way_back_to_credit_says_what_it_does(phone):
+    """No plan, or `plan.tier` 0 → «Mejorar»; a tier above 0 → «Añadir saldo». Same destination."""
+    es = PACK["es"]
+    for energy, key in ((OUT, "energy.free.upgrade"), (OUT_FREE_PLAN, "energy.free.upgrade"),
+                        (OUT_TIERED, "energy.free.add_credit")):
+        got = _dock(phone, energy)
+        assert got["topup"] and got["href"].endswith("/account#buy"), got
+        assert phone.evaluate(_GEOMETRY)["text"] == es[key], (energy, key)
+    assert phone.evaluate(
+        "async () => { const m = await import('/frontend/app/core/account-link.js?v=3'); "
+        "return [m.creditAction(null), m.creditAction({plan: {tier: 0}}), m.creditAction({plan: {tier: 3}})]; }"
+    ) == ["upgrade", "upgrade", "add_credit"]
+    _dock(phone, BACK)
+
+
+@pytest.mark.parametrize("width", [393, 375])
+def test_the_free_dock_is_balanced_around_the_power_button(phone, width):
+    phone.set_viewport_size({"width": width, "height": 852})
+    try:
+        for energy in (OUT_FREE_PLAN, OUT_TIERED):   # the short label and the long one
+            g = _dock(phone, energy) and phone.evaluate(_GEOMETRY)
+            shot(phone, f"free-bar-{width}-{'tiered' if 'tier: 1' in energy else 'free'}")
+            assert _balanced(g), g
+            assert g["fill"] in ("rgba(0, 0, 0, 0)", "transparent"), f"the way back is an outline, not a fill: {g}"
+            assert g["border"] == "1px", g
+        assert not phone._errors, phone._errors
+    finally:
+        phone.set_viewport_size({"width": 393, "height": 852})
+        _dock(phone, BACK)
+
+
+def test_disarm_the_way_back_in_the_right_half_is_not_balanced(phone):
+    """Put the link back where it was (the right half, before ▦): the balance check must see it."""
+    _dock(phone, OUT_TIERED)
+    assert _balanced(phone.evaluate(_GEOMETRY))
+    phone.evaluate("""() => { const a = document.querySelector('.zm-dock .zm-topup'), home = a.parentElement;
+        const apps = document.querySelector('.zm-dock [data-ctl=apps]'); apps.parentElement.insertBefore(a, apps);
+        window.__home = home; }""")
+    assert not _balanced(phone.evaluate(_GEOMETRY))
+    phone.evaluate("""() => { const a = document.querySelector('.zm-dock .zm-topup');
+        window.__home.append(a); }""")
     _dock(phone, BACK)

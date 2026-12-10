@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[4]
 
 SETUP = """
   localStorage.setItem('hb_power_off', '0');
-  const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=4');
+  const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=5');
   document.body.append(DockBar());
   const { MenuSheet } = await import('/frontend/mobile/app/shell/MenuSheet.js?v=2');
   document.body.append(MenuSheet());
@@ -90,7 +90,7 @@ def test_the_padlock_locks_on_a_one_second_hold_and_swallows_every_touch():
         assert pg.evaluate("() => window.__store.micMuted()") == mic0, "locked, the dock's mic still answered"
 
         # a re-render of the dock reads the lock as it is
-        assert pg.evaluate("""async () => { const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=4');
+        assert pg.evaluate("""async () => { const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=5');
             const d = DockBar(); document.body.append(d);
             const on = d.querySelector('[data-ctl=uilock]').getAttribute('aria-pressed'); d.remove(); return on; }""") == "true"
 

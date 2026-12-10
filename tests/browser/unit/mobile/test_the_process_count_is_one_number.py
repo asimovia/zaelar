@@ -96,7 +96,7 @@ def test_the_desktop_bar_counts_and_opens_the_processes(server):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         pg = _page(pw, server, 1280)
-        pg.evaluate("""async () => { const m = await import('/frontend/app/components/WidgetRail.js?v=2');
+        pg.evaluate("""async () => { const m = await import('/frontend/app/components/WidgetRail.js?v=3');
             const el = m.WidgetRail ? m.WidgetRail() : null; if (el && !el.isConnected) document.body.append(el); }""")
         _one_number(pg, "#wrail .pcount")
         if _SHOTS:
@@ -111,7 +111,7 @@ def test_the_phone_dock_counts_the_same_and_opens_the_processes(server):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         pg = _page(pw, server, 375)
-        pg.evaluate("""async () => { const m = await import('/frontend/mobile/app/shell/DockBar.js?v=4');
+        pg.evaluate("""async () => { const m = await import('/frontend/mobile/app/shell/DockBar.js?v=5');
             document.body.append(m.DockBar()); }""")
         # Since the unified menu (2026-11-16) the processes are the chat's second tab, so the count rides 💬.
         _one_number(pg, ".zm-dock .zm-chat .pcount")

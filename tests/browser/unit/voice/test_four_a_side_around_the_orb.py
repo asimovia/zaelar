@@ -27,7 +27,7 @@ ES = PACK["es"]
 PHONE = """
   localStorage.removeItem('hb_voice_lock'); localStorage.removeItem('zaelar_spk_profile');
   localStorage.removeItem('hb_presence_look');
-  const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=4');
+  const { DockBar } = await import('/frontend/mobile/app/shell/DockBar.js?v=5');
   document.body.append(DockBar());
   const { MenuSheet } = await import('/frontend/mobile/app/shell/MenuSheet.js?v=2');
   document.body.append(MenuSheet());
@@ -38,7 +38,7 @@ PHONE = """
 DESK = """
   localStorage.setItem('hb_orb_dock', 'bar'); localStorage.removeItem('hb_voice_lock');
   localStorage.removeItem('zaelar_spk_profile'); localStorage.removeItem('hb_presence_look');
-  const rail = await import('/frontend/app/components/WidgetRail.js?v=2');
+  const rail = await import('/frontend/app/components/WidgetRail.js?v=3');
   const el = rail.WidgetRail ? rail.WidgetRail() : null; if (el && !el.isConnected) document.body.append(el);
   const { Orb } = await import('/frontend/app/components/Orb.js?v=3');
   document.body.append(Orb());
