@@ -2788,6 +2788,7 @@
  "widgets.cycling.ghost_next": "Not in a segment. Next: {name} in {d}",
  "widgets.cycling.ghost_none_near": "Not in a segment, and none nearby.",
  "widgets.cycling.seg_more": "+{n} more",
+ "widgets.cycling.seg_main": "main",
  "widgets.cycling.redo_path": "Redo the path",
  "widgets.cycling.create_seg": "Create segment",
  "widgets.cycling.pick_help": "Choose an earlier ride to mark the segment's start and end on it. Rides under 1 minute or 500 m are left out (they are usually tests).",

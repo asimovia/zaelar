@@ -220,8 +220,9 @@ def view_of(db: dict, p: dict) -> str:
     ride's page its `part` names, else Home. Its door and its end state (`told.spec_call`) read this one answer."""
     from .told import PARTS                                   # read at call time: told.py reads data, which reads us
     live = db.get("status") == "running"
-    return str(p.get("view") or "").lower() or ("ride" if p.get("ride") else "segment" if p.get("segment")
-                                                else "recording" if live and str(p.get("part") or "").lower() in PARTS["recording"] else "menu")
+    rec = live and str(p.get("part") or "").lower() in PARTS["recording"]    # a live page; ghost + segment: ON it
+    return str(p.get("view") or "").lower() or ("ride" if p.get("ride") else "recording" if rec
+                                                else "segment" if p.get("segment") else "menu")
 
 
 def a_show(action: str, p: dict) -> dict:
@@ -231,6 +232,15 @@ def a_show(action: str, p: dict) -> dict:
     if view not in _d.views():
         return {"ok": False, "error": f"unknown view '{view}'", "views": _d.views()}
     ride = seg = None
+    raced = None
+    if view == "recording" and str(p.get("segment") or "").strip():    # the Ghost page ON a segment: honour or refuse
+        if str(p.get("part") or "").strip().lower() != "ghost":
+            return {"ok": False, "error": "segment_on_a_live_page", "message": "a segment is an address of the Ghost "
+                    "page (part ghost: the ghost races it) or of its own page (view segment), not of this one"}
+        from . import segment_actions as SA
+        raced = SA.race(db, None, p.get("segment"))
+        if not raced.get("ok"):
+            return raced
     if view in ("ride", "segment"):                 # the page of ONE row: the row it names (a ride: the last one)
         s = _d.resolve_ride(db, p.get("ride") or "last") if view == "ride" else _d.resolve_segment(db, p.get("segment"))
         if not s:
@@ -245,7 +255,11 @@ def a_show(action: str, p: dict) -> dict:
         return {"ok": False, "error": "unknown_part", "view": view, "parts": list(PARTS.get(view, ()))}
     _ui(db, view, ride=ride, segment=seg, part=part)
     _d._save(db)
-    return {"ok": True, "view": view, "ride": ride, "segment": seg, "part": part}
+    out = {"ok": True, "view": view, "ride": ride, "segment": seg, "part": part}
+    if view == "recording" and part == "ghost":           # the Ghost page answers with the one the ghost races
+        from . import segment_actions as SA
+        out["ghost"] = SA.racing(db) or "not inside a segment now"
+    return out
 
 
 @NM.on_row("ride")

@@ -104,8 +104,8 @@ def test_a_show_with_a_part_alone_owes_the_screen_its_door_opens(cyc, monkeypatc
     from nucleo.circuit import spec
     _ride(cyc, monkeypatch)
     got = spec.render("cycling", "show", {"part": "map"})
-    assert got and got.get("is") == "recording", got
-    assert spec.render("cycling", "show", {"view": "stats"}).get("is") == "stats"
+    assert got and got["all"][0].get("is") == "recording", got
+    assert spec.render("cycling", "show", {"view": "stats"})["all"][0].get("is") == "stats"
 
 
 def test_the_names_live_only_in_the_bundle_and_the_digest_says_them(cyc, monkeypatch):

@@ -215,7 +215,7 @@
     },
     "show": {
       "direct": true,
-      "desc": "Open one of the widget's addresses (the digest says each one's name in his language): menu (this week and the last ride), history (the saved rides), ride (one ride's page), segments (his segments), segment (one segment's page), stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options); during a ride, recording with part data (its figures), map or ghost. With a ride on, every address may be opened, and part alone is the live ride's page. «Open the cycling widget» is show menu, never start.",
+      "desc": "Open one of the widget's addresses (the digest says each one's name in his language): menu (this week and the last ride), history (the saved rides), ride (one ride's page), segments (his segments), segment (one segment's page), stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options); during a ride, recording with part data (its figures), map or ghost — part ghost with a segment is that page ON the segment: the ghost races it (one he is inside). With a ride on, every address may be opened, and part alone is the live ride's page. «Open the cycling widget» is show menu, never start.",
       "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time); for setup bikes, heart, zones or options.",
       "payload": {
         "view": "stats",
@@ -228,11 +228,9 @@
         "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "data", "map", "ghost", "bikes", "heart", "zones", "options"]
       },
       "ref": "ride",
-      "done_when": {
-        "widget": "cycling",
-        "field": "report.screen",
-        "is": "{view}"
-      },
+      "done_when": {"all": [{"widget": "cycling", "field": "report.screen", "is": "{view}"},
+                            {"widget": "cycling", "field": "ghost_races", "is": "{ghost?}"}]},
+      "screen_only": ["ghost"],
       "effects": [
         "present.mount"
       ]

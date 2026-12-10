@@ -49,7 +49,9 @@ export function patchBar(h, g, now, on) {
       for (const s of pills) {
         const p = btn("cy-segpill" + (s.id === g.selected ? " is-on" : ""), inside.length > 1 ? s.n + " · " + (s.name || "") : (s.name || ""),
           () => h.a.ctx.action("ghost_select", { segment: String(s.id) }));   // the identity: a number is a position
-        p.title = s.name || ""; h.sbPills.appendChild(p);
+        p.title = s.name || "";
+        if (s.n === 1) p.setAttribute("aria-label", tt("seg_main", null, "main") + " · " + (s.name || ""));   // the bar's name for it, the digest's too
+        h.sbPills.appendChild(p);
       }
       if (more) h.sbPills.appendChild(txt("span", "cy-segmore", tt("seg_more", { n: more }, "+{n} more")));
     };

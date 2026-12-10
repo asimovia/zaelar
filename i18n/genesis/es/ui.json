@@ -2788,6 +2788,7 @@
  "widgets.cycling.ghost_next": "Fuera de segmento. Siguiente: {name} a {d}",
  "widgets.cycling.ghost_none_near": "Fuera de segmento, y ninguno cerca.",
  "widgets.cycling.seg_more": "+{n} más",
+ "widgets.cycling.seg_main": "principal",
  "widgets.cycling.redo_path": "Rehacer trazado",
  "widgets.cycling.create_seg": "Crear segmento",
  "widgets.cycling.pick_help": "Elige una ruta anterior para marcar sobre ella el inicio y el final del segmento. Ignoramos rutas de menos de 1 minuto o 500 m (suelen ser pruebas).",
