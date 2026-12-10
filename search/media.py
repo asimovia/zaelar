@@ -1,7 +1,7 @@
 """search/media.py — the MEDIA door of the search service: what can be PLAYED that his words name (V2-860 T2.1).
 
     from search import find_media
-    got = find_media("pon Sueñacuentos", catalogue=connectors.music.catalog.search)
+    got = find_media("pon Sueñacuentos", catalogue=connectors.music.catalog.search, condition={})
     got["candidates"]   # [{kind: show|playlist|album|track|video, name, owner, source, uri, video_id, fit}, …]
 
 A separate door, NOT a seventh route of `find()`: the question every turn asks (`route.question`) does not change.
@@ -81,7 +81,7 @@ def _fit(query: str, name: str, owner: str) -> float:
 
 
 def _candidate(kind: str, item: dict, query: str, owner_key: str) -> dict:
-    name = str((item.get("title") if kind in ("track", "video") else item.get("name")) or "")
+    name = str((item.get("title") if kind in ("track", "video", "episode") else item.get("name")) or "")
     owner = str(item.get(owner_key) or "")
     ms = item.get("duration_ms")
     # the fields a condition is written over (INI-090 S5: «the 2020 album», «under ten minutes»), as the catalogue gave
@@ -89,8 +89,10 @@ def _candidate(kind: str, item: dict, query: str, owner_key: str) -> dict:
     return {"kind": kind, "name": name, "owner": owner, "source": str(item.get("source") or ""),
             "uri": str(item.get("uri") or ""), "video_id": str(item.get("videoId") or item.get("video_id") or ""),
             "album": str(item.get("album") or ""), "year": str(item.get("year") or item.get("published_on") or "")[:4],
+            "published_on": str(item.get("published_on") or item.get("year") or "")[:10],
+            "published_at": item.get("published_at") if isinstance(item.get("published_at"), (int, float)) else None,
             "duration_s": int(ms) // 1000 if isinstance(ms, (int, float)) and ms else item.get("duration_s"),
-            "fit": _fit(query, name, owner), "item": item}
+            "url": str(item.get("url") or ""), "fit": _fit(query, name, owner), "item": item}
 
 
 def rank(query: str, answer: dict) -> list[dict]:
@@ -127,39 +129,104 @@ def named_whole(query: str, candidates: list[dict], kind: str = "") -> "dict | N
     return best
 
 
-def _videos(query: str, k: int) -> list[dict]:
+def _videos(query: str, k: int, after: float | None = None, before: float | None = None) -> list[dict]:
     from .video import find_videos
-    hits = find_videos(query, k) or []
+    hits = find_videos(query, k, after=after, before=before) or []
     return sorted((_candidate("video", {**h, "source": "youtube"}, query, "channel") for h in hits if isinstance(h, dict)), key=lambda c: -c["fit"])
 
 
-def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, video: bool = True) -> dict:
-    """{query, kind, source, candidates} — what can be played that his words name. `catalogue(query) -> answer` is
-    the music catalogue the caller owns (the connector's `catalog.search`); without one, music falls to video
-    (`video=False`: a caller that only asks which whole his words name pays no video lookup). Empty candidates is
-    the honest «not found». Never raises."""
+#: How many rows the door reads before a condition filters them (it hands back `k` of what fits).
+_READ_K = 12
+#: How many rows outside the condition it names when none fits — what the reply can offer instead, newest first.
+_OUTSIDE = 3
+
+
+def _gather(q: str, kind: str, k: int, catalogue, video: bool, episodes) -> tuple[list[dict], str]:
+    """The candidates the sources answer for `q`, unfiltered, and the source that answered."""
+    if kind == "podcast" and episodes is not None:
+        eps = [_candidate("episode", it, q, "owner") for it in (episodes(q) or []) if isinstance(it, dict)]
+        if eps:
+            return sorted(eps, key=lambda c: -c["fit"]), "itunes"
+    if kind != "video" and catalogue is not None:
+        answer = catalogue(q) or {}
+        cands = rank(q, answer)
+        if cands:
+            return cands[:max(k, 1) * 4], str(answer.get("source") or "")
+    if video or kind == "video":
+        vids = _videos(q, max(k, _READ_K))
+        if vids:
+            return vids, "youtube"
+    return [], ""
+
+
+def _reading(fut) -> dict:
+    """The parallel reading, or no condition when it did not come back in time — a slow reader never costs the rows."""
+    try:
+        return fut.result(timeout=8) or {}
+    except Exception as e:  # noqa: BLE001
+        logger.info(f"search.media: the condition reading did not come back ({type(e).__name__}); no condition")
+        return {}
+
+
+def _newest_first(cands: list[dict]) -> list[dict]:
+    return sorted(cands, key=lambda c: -((_published(c) or (0.0, 0.0))[0]))
+
+
+def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, video: bool = True,
+               condition: dict | None = None, episodes=None) -> dict:
+    """{query, kind, source, candidates, condition} — what can be played that his words name, and only what meets
+    the condition his request states (INI-090 S5). `catalogue(query) -> answer` is the music catalogue the caller owns
+    (the connector's `catalog.search`); `episodes(query) -> [episode]` its podcast-episode index (`kind="podcast"`);
+    without one, music falls to video (`video=False`: a caller that only asks which whole his words name pays no video
+    lookup). Empty candidates is the honest «not found». Never raises.
+
+    The condition: `condition=None` reads it (`read_condition`, his words this turn and the query) WHILE the sources
+    are asked, so a request that states none waits no longer; a dict is the caller's own reading (`{}`: none). Rows
+    outside it are dropped by code (`fits`). When none of what came back fits and a source can ask by upload time,
+    it is asked once more inside the window. None fits at all → `nothing_matched`, and `outside` names up to three
+    rows that came back, newest first, so the reply says what there is instead of playing it."""
     q = " ".join(str(query or "").split())
-    out = {"query": q, "kind": kind, "source": "", "candidates": []}
+    out = {"query": q, "kind": kind, "source": "", "candidates": [], "condition": {}}
     if not q:
         return out
     t0 = time.monotonic()
+    reading = None
+    if condition is None:                                # read in parallel; his words are read HERE, in his context
+        from concurrent.futures import ThreadPoolExecutor
+        said = _hooks.turn_sentence()
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="media-condition")
+        reading = pool.submit(read_condition, q, said)
+        pool.shutdown(wait=False)
+    cands, kept, n_in = [], [], 0
     try:
-        if kind != "video" and catalogue is not None:
-            answer = catalogue(q) or {}
-            cands = rank(q, answer)
-            if cands:
-                out.update(source=str(answer.get("source") or ""), candidates=cands[:max(k, 1) * 4])
-        if not out["candidates"] and (video or kind == "video"):
-            vids = _videos(q, k)
-            if vids:
-                out.update(source="youtube", candidates=vids[:k])
+        cands, out["source"] = _gather(q, kind, k, catalogue, video, episodes)
+        n_in = len(cands)
+        cond = _reading(reading) if reading is not None else condition_of(condition or {})
+        out["condition"] = cond
+        kept = [c for c in cands if fits(c, cond)] if cond else cands
+        win = window(cond) if cond else None
+        if cond and not kept and win and (kind == "video" or out["source"] in ("youtube", "")) and (video or kind == "video"):
+            again = _videos(cond.get("topic") or q, max(k, _READ_K), after=win[0], before=win[1])
+            n_in += len(again)
+            kept = [c for c in again if fits(c, cond)]
+            if again:
+                cands, out["source"] = cands + again, "youtube"
     except Exception as e:  # noqa: BLE001 — a door that fails answers «not found», it never takes the caller down
         logger.debug(f"search.media: {q!r} failed: {e!r}")
         out["failure"] = f"{type(e).__name__}: {str(e)[:160]}"
+    cond = out["condition"]
+    out["candidates"] = kept[:max(k, 1) * 4] if kind != "video" or not cond else kept[:k]
+    if not cond and out["source"] == "youtube":
+        out["candidates"] = out["candidates"][:k]
+    if cond and not out["candidates"]:
+        out["nothing_matched"] = True
+        out["outside"] = [public(c) for c in _newest_first(cands)[:_OUTSIDE]]
     whole = named_whole(q, out["candidates"])
     _hooks.note("search", "🎵 media search", role="system", text=q[:160],
                 extra={"route": "media", "kind": kind, "source": out["source"], "n": len(out["candidates"]),
+                       "n_in": n_in, "condition": {k_: v for k_, v in cond.items() if k_ != "topic"},
                        "named": (whole or {}).get("kind", ""), "ms": int((time.monotonic() - t0) * 1000),
+                       **({"nothing_matched": True} if out.get("nothing_matched") else {}),
                        **({"failure": out["failure"]} if out.get("failure") else {})})
     return out
 
@@ -291,35 +358,37 @@ def window(cond: dict, now: float | None = None) -> "tuple[float, float] | None"
     return day0.replace(year=y, month=1, day=1).timestamp(), day0.replace(year=y + 1, month=1, day=1).timestamp()
 
 
-def _published(row: dict) -> "tuple[float, bool] | None":
-    """When a row was published, and whether that is an instant (`published_at`) or only its day (`published_on`)."""
+def _published(row: dict) -> "tuple[float, float] | None":
+    """When a row was published, as the span its data can say: an instant (`published_at`: start == end), a day
+    (`published_on` «2026-12-09»: that whole day) or a year (a catalogue that knows only «2020»: that whole year)."""
     import datetime as _dt
     at = row.get("published_at")
     if isinstance(at, (int, float)) and at > 0:
-        return float(at), True
+        return float(at), float(at)
     day = str(row.get("published_on") or "")[:10]
     try:
-        return _dt.datetime.fromisoformat(day).timestamp(), False
+        if len(day) == 4 and day.isdigit():
+            y = int(day)
+            return _dt.datetime(y, 1, 1).timestamp(), _dt.datetime(y + 1, 1, 1).timestamp()
+        start = _dt.datetime.fromisoformat(day)
+        return start.timestamp(), (start + _dt.timedelta(days=1)).timestamp()
     except ValueError:
-        logger.debug(f"search.media: a row's day {day!r} is unreadable; it meets no date condition")
+        logger.debug(f"search.media: a row's date {day!r} is unreadable; it meets no date condition")
         return None
 
 
 def fits(row: dict, cond: dict, now: float | None = None) -> bool:
-    """Does a row meet the condition? Its publication inside the window (a row known only by its DAY fits when that
-    day touches the window) and its length inside the band. A row without the field a condition asks of it does not
-    fit — the field unknown is never read as met. No condition: every row fits."""
+    """Does a row meet the condition? Its publication inside the window — an instant inside it, a day or a year known
+    only as such when it overlaps it — and its length inside the band. A row without the field a condition asks of it
+    does not fit: the field unknown is never read as met. No condition: every row fits."""
     cond = cond or {}
     win = window(cond, now)
     if win is not None:
         got = _published(row or {})
         if got is None:
             return False
-        at, exact = got
-        lo, hi = win
-        if exact and not lo <= at < hi:
-            return False
-        if not exact and not (lo - 86400 < at < hi):       # its day [at, at+1d) overlaps [lo, hi)
+        (start, end), (lo, hi) = got, win
+        if not (lo <= start < hi if start == end else start < hi and end > lo):
             return False
     lo_s, hi_s = cond.get("min_s"), cond.get("max_s")
     if lo_s or hi_s:
