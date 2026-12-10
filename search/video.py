@@ -115,6 +115,7 @@ def _browser(query: str, n: int, latest: bool, sp: str = "") -> list[dict]:
 
 
 # ── the Data API (INI-090 S5) ─────────────────────────────────────────────────────────────────────────────────────
+#: The Data API base — egress's `youtube` family carries exactly this upstream.
 _API = "https://www.googleapis.com/youtube/v3/"
 _ISO_DUR_UNITS = {"H": 3600, "M": 60, "S": 1}
 
@@ -141,13 +142,24 @@ def _iso(ts: float) -> str:
 
 
 def _api_get(path: str, params: dict) -> dict:
+    """One Data API call, through egress like every keyed provider (`nucleo.energy.egress.route_url`): self-hosted it
+    goes to Google with the key in the `X-Goog-Api-Key` header; mediated, to egress's `youtube` family with this
+    process's own credential. A 503 (egress has no key for the family) reads as «not keyed»: the next provider."""
     import json as _json
+    import urllib.error
+    from nucleo.energy import egress as _egress
     from .providers import keys as _keys
-    key = _keys.key("youtube_api")
-    url = _API + path + "?" + urllib.parse.urlencode({**params, "key": key})
-    raw = _outcome.call("youtube_api", path, lambda: urllib.request.urlopen(urllib.request.Request(
-        url, headers={"User-Agent": _UA}), timeout=6).read(),
-        empty=lambda b: b'"items": []' in b or b'"items":[]' in b, measure=lambda b: {"bytes": len(b)})
+    url, key = _egress.route_url(_API + path, _keys.key("youtube_api"))
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params),
+                                 headers={"User-Agent": _UA, "X-Goog-Api-Key": key})
+    try:
+        raw = _outcome.call("youtube_api", path, lambda: urllib.request.urlopen(req, timeout=6).read(),
+                            empty=lambda b: b'"items": []' in b or b'"items":[]' in b,
+                            measure=lambda b: {"bytes": len(b)})
+    except urllib.error.HTTPError as e:
+        if e.code == 503:
+            raise LookupError("youtube_api: egress holds no key for the family") from e
+        raise
     return _json.loads(raw.decode("utf-8", "ignore") or "{}")
 
 

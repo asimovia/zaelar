@@ -1,4 +1,8 @@
-"""Every PAID search index is a family mediated egress carries, and its key is one egress stands in for.
+"""Every KEYED search index is a family mediated egress carries, and its key is one egress stands in for.
+
+Paid or not: a key in the process is a key a mediated deployment must not hold. 2026-12-10: the video door's Data API
+(`youtube_api`, free within its quota) called Google with `?key=` directly, and a test that asked only of PAID indexes
+let it through.
 
 2026-11-03: Perplexity, Brave, Tavily, Foursquare and Bright Data had no egress family. In a mediated deployment a
 call to them could only succeed with the provider's own key in the process environment — which is exactly what a
@@ -22,12 +26,13 @@ _URLS = {
     "foursquare": "https://places-api.foursquare.com/places/search",
     "brightdata_serp": "https://api.brightdata.com/request",
     "brightdata_unlocker": "https://api.brightdata.com/request",
+    "youtube_api": "https://www.googleapis.com/youtube/v3/search",
 }
 
 
-def test_every_paid_index_has_its_url_here():
-    paid = {n for n, p in PROVIDERS.items() if p.paid}
-    assert paid == set(_URLS), f"a paid index without its egress url in this test: {paid ^ set(_URLS)}"
+def test_every_keyed_index_has_its_url_here():
+    keyed = {n for n, p in PROVIDERS.items() if p.keys}
+    assert keyed == set(_URLS), f"a keyed index without its egress url in this test: {keyed ^ set(_URLS)}"
 
 
 @pytest.mark.parametrize("name", sorted(_URLS))

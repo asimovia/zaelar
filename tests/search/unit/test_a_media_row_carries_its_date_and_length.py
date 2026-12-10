@@ -114,15 +114,36 @@ def test_itunes_rows_carry_the_release_day_and_episodes_their_instant_and_length
     assert itunes._episode({"trackName": "x", "releaseDate": "not a date"})["published_on"] == ""
 
 
-def test_the_api_key_travels_only_in_its_request(monkeypatch):
+def test_the_api_key_travels_in_its_header_and_a_mediated_call_goes_to_egress(monkeypatch):
     monkeypatch.setenv("YOUTUBE_API_KEY", "secret-k")
     sent = []
 
     class _R:
         def read(self):
             return b'{"items": []}'
-    monkeypatch.setattr(V.urllib.request, "urlopen", lambda req, timeout=0: sent.append(req.full_url) or _R())
+    monkeypatch.setattr(V.urllib.request, "urlopen", lambda req, timeout=0: sent.append(req) or _R())
     V._api_get("search", {"q": "x"})
-    assert urllib.parse.parse_qs(urllib.parse.urlparse(sent[0]).query)["key"] == ["secret-k"]
-    from search.providers import keys
-    assert keys.key_name("youtube_api") == "YOUTUBE_API_KEY"
+    assert sent[0].full_url.startswith("https://www.googleapis.com/youtube/v3/search?")
+    assert "key" not in urllib.parse.parse_qs(urllib.parse.urlparse(sent[0].full_url).query), "never in the url"
+    assert sent[0].get_header("X-goog-api-key") == "secret-k"
+    from nucleo.energy import egress
+    monkeypatch.setattr(egress, "mediated", lambda: True)
+    monkeypatch.setenv("ZAELAR_GATEWAY_URL", "https://gateway.example/v1")
+    monkeypatch.setenv("CONTROL_PLANE_SERVICE_TOKEN", "account-token")
+    V._api_get("videos", {"id": "a"})
+    assert sent[1].full_url.startswith("https://gateway.example/p/youtube/videos?")
+    assert sent[1].get_header("X-goog-api-key") == "account-token"
+
+
+def test_egress_without_a_key_for_the_family_reads_as_not_keyed(monkeypatch):
+    import io
+    import urllib.error
+    monkeypatch.setenv("YOUTUBE_API_KEY", "k")
+
+    def refuse(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 503, "provider_unavailable", {}, io.BytesIO(b"{}"))
+    monkeypatch.setattr(V.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(V, "_page", lambda q, n, latest, al, **kw: [
+        {"videoId": "a" * 11, "title": "x", "channel": "c", "published": "", "duration": ""}])
+    seen: dict = {}
+    assert V.find_videos("x", 1, outcome=seen) and seen["reason"] == "found", "the page answers next"
