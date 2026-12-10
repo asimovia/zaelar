@@ -161,7 +161,7 @@ touch, not all of it.
 | act or ask, confirmations | 2 | `docs/architecture/zaelar-rules` |
 | widgets, which card an order reaches | 3 | `docs/ops/zaelar-widgets-workflow` |
 | a new widget or connector | 3 | `docs/ops/zaelar-new-widget-or-connector-workflow` |
-| errands, workers, tasks | 4, 4b | `docs/architecture/zaelar-brain-worker-doctrine` |
+| errands, workers, tasks; a task for later | 4, 4b, 4c | `docs/architecture/zaelar-brain-worker-doctrine` |
 | memory, rules | 5 | `docs/architecture/zaelar-memory`, `docs/ops/zaelar-memory-workflow` |
 | providers, fallbacks, resources | 6 | `config/models.default.json`, `docs/ops/zaelar-model-change` |
 | search | 8 | `docs/modules/zaelar-search` |

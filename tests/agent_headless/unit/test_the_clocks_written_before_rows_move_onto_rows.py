@@ -152,6 +152,26 @@ def test_a_cut_between_the_two_writes_leaves_one_row_and_one_clock(monkeypatch, 
     assert later_migrate.migrate()["before"] == 0
 
 
+def test_a_cut_in_the_same_process_rings_once_until_the_next_boot(monkeypatch):
+    """The cut happens inside a running engine (the migration raised between the row and the re-key), and `reconcile`
+    runs right after: the row's source clock is still pending, so no second clock is built for the row — until the
+    next boot, its notice rings once, from its source clock."""
+    from nucleo.circuit import later, later_migrate
+    from nucleo.pulse import scheduler as S
+    S.create("regar las plantas", _AT, name="regar")
+    real = S._journal.update
+
+    def cut(jid, **k):
+        if "task:" in str((k.get("detail") or {}).get("key") or ""):
+            raise RuntimeError("cut")
+        return real(jid, **k)
+    monkeypatch.setattr(S._journal, "update", cut)
+    later_migrate.migrate()
+    monkeypatch.setattr(S._journal, "update", real)
+    later.reconcile()
+    assert len(later.live()) == 1 and len(_pending_clocks()) == 1, _pending_clocks()
+
+
 def test_a_migrated_row_lives_the_long_life_whatever_its_cadence():
     """It predates the lifetime rule and says a fixed sentence: it never ends silently after 2 h (INI-090 decision)."""
     from nucleo.circuit import later, later_migrate, later_rows
