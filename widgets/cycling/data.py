@@ -250,6 +250,7 @@ def view_data(q: str = "") -> dict:
             "paused": False,
             "held": False,
             "ghost_selected": None,                     # the segment the ghost races, while riding inside one
+            "ghost_races": "none",                      # its id, always there: the Ghost page ON a segment reads it
             "lap": 0,
             **BK.summary(db),
         }
@@ -260,6 +261,7 @@ def view_data(q: str = "") -> dict:
             gh = out["current"]["ghost"]           # which one the ghost races, as the bar numbers it (1 is the main one)
             out["ghost_selected"] = next(({"id": s["id"], "n": s["n"], "name": s["name"]} for s in gh["inside"]
                                           if s["id"] == gh["selected"]), None)
+            out["ghost_races"] = (out["ghost_selected"] or {}).get("id") or "none"
             out["lap"] = len(cur.get("laps") or [])
         return out
     except Exception as e:  # noqa: BLE001 — a broken store is an empty card that says so, never a dead turn

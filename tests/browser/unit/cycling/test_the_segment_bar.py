@@ -150,3 +150,63 @@ def test_ghost_select_takes_a_number_or_a_name_and_reads_as_done(cyc):
     assert r["ok"] and r["selected"] == 2 and r["n"] == 1
     r = cyc.apply_action("ghost_select", {"n": 9})
     assert not r["ok"] and r["inside"] == ["1 · Long climb", "2 · Middle drag", "3 · Short kick"]
+
+
+def _riding_inside(cyc):
+    from widgets.cycling import ghost as G
+    assert cyc.apply_action("start", {})["ok"]
+    db = cyc._load()
+    G.tick(db["current"], _segs(), 41.0, 2.0, 1000)
+    db["segments"] = _segs()
+    cyc._save(db)
+
+
+def test_the_ghost_page_on_a_segment_races_it_or_is_refused_never_dropped(cyc):
+    """The Ghost page's address carries its segment: `show` part ghost + a segment he is inside makes the ghost race
+    it (the pill's function) and opens the page, answering with the one it races; one he is not inside is refused with
+    the numbered list, the selection and the screen untouched; a segment on another live page is refused; the
+    segment's own page stays its own address. Its end state reads the race, not only the screen."""
+    from nucleo.circuit import spec
+    from widgets.cycling import told
+    _riding_inside(cyc)
+    r = cyc.apply_action("show", {"part": "ghost", "segment": "Short kick"})
+    assert r["ok"] and r["view"] == "recording" and r["part"] == "ghost" and r["ghost"] == {"n": 3, "name": "Short kick"}
+    v = cyc.view_data()
+    assert v["ghost_races"] == 1 and v["ui"].get("part") == "ghost"
+    _, call = told.spec_call("show", {"part": "ghost", "segment": "Short kick"})
+    clauses = spec._fill(cyc.manifest["actions"]["show"]["done_when"] if hasattr(cyc, "manifest") else
+                         __import__("json").loads((__import__("pathlib").Path(cyc.__file__).parent / "manifest.json")
+                                                  .read_text())["actions"]["show"]["done_when"], call)["all"]
+    assert {"widget": "cycling", "field": "ghost_races", "is": 1} in clauses       # met only once it races it
+    r = cyc.apply_action("show", {"part": "ghost", "segment": "middle drag"})
+    assert r["ok"] and r["ghost"]["n"] == 2 and cyc.view_data()["ghost_races"] == 3
+    before = cyc.view_data()
+    r = cyc.apply_action("show", {"part": "data"})
+    assert r["ok"] and r.get("ghost") is None
+    cyc._save({**cyc._load(), "segments": cyc._load()["segments"] + [{"id": 9, "name": "Far hill", "distance_m": 900}]})
+    r = cyc.apply_action("show", {"part": "ghost", "segment": "Far hill"})
+    assert not r["ok"] and r["inside"] == ["1 · Long climb", "2 · Middle drag", "3 · Short kick"], r
+    after = cyc.view_data()
+    assert after["ghost_races"] == before["ghost_races"] and after["ui"].get("part") == "data"
+    r = cyc.apply_action("show", {"part": "map", "segment": "Short kick"})
+    assert not r["ok"] and r["error"] == "segment_on_a_live_page"
+    r = cyc.apply_action("show", {"view": "segment", "segment": "Short kick"})        # its own page: a viewing request
+    assert r["ok"] and r["view"] == "segment", r
+    assert cyc.view_data()["ghost_races"] == 3
+    r = cyc.apply_action("show", {"part": "ghost"})
+    assert r["ok"] and r["ghost"] == {"n": 2, "name": "Middle drag"}
+
+
+@pytest.mark.parametrize("lang, main", (("en", "main"), ("es", "principal")))
+def test_the_digest_tells_the_bar_as_its_controls(cyc, monkeypatch, lang, main):
+    """Each pill as it reads on his screen with its act, the first one by the bar's own name for it (`seg_main`, the
+    key its accessible label reads), and the one the ghost races now — no verb of his in it."""
+    from i18n import runtime as rt
+    from widgets.cycling import told
+    _riding_inside(cyc)
+    monkeypatch.setattr(rt, "active_code", lambda: lang)
+    d = told.prompt_digest()
+    assert f"«1 · Long climb», the «{main}» (ghost_select n 1)" in d, d
+    assert "«3 · Short kick» (ghost_select n 3)" in d and "the ghost races «" in d, d
+    js = (__import__("pathlib").Path(cyc.__file__).parent / "js" / "segbar.js").read_text()
+    assert 'tt("seg_main"' in js                                                    # the screen reads the same key

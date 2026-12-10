@@ -94,6 +94,11 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     if action == "show" and not str(p.get("view") or "").strip():
         from . import actions as A
         p["view"] = A.view_of(D._load(), p)
+    if action == "show" and p.get("view") == "recording" and str(p.get("part") or "").lower() == "ghost" \
+            and str(p.get("segment") or "").strip():          # the Ghost page ON a segment: met only once it races it
+        from . import segment_actions as SA
+        seg, _ = SA.inside_pick(D._load(), None, p["segment"])
+        p["ghost"] = seg["id"] if seg else "not inside"
     return action, p
 
 
@@ -161,6 +166,21 @@ def _label(key: str) -> str:
     return " ".join("".join(c for c in rt.text(f"widgets.cycling.{key}", key) if c.isalpha() or c.isspace()).split())
 
 
+def _bar_line(v: dict) -> str:
+    """The segment bar as its controls, each pill as it reads on his screen with its act — the first one carries the
+    bar's own name for it (`seg_main`, its accessible label) — and the one the ghost races now."""
+    gh = v.get("ghost") or {}
+    if not gh.get("inside"):
+        return ""
+    many = len(gh["inside"]) > 1
+    pills = ", ".join(f"«{(str(s['n']) + ' · ') if many else ''}{s['name']}»"
+                      + (f", the «{_label('seg_main')}»" if s["n"] == 1 else "") + f" (ghost_select n {s['n']})"
+                      for s in gh["inside"])
+    sel = next((s for s in gh["inside"] if s["id"] == gh.get("selected")), None)
+    return (f" The segment bar: {pills}; the ghost races «{sel['name']}» now" if sel else f" The segment bar: {pills}") \
+        + " (the Ghost page on one: show part ghost with its segment)."
+
+
 def _controls_line(v: dict) -> str:
     """The live controls by the labels on his screen (the same bundle keys the buttons read) with their acts, as the
     pages are named; with the ride held, the choice that is open and its three answers (§12.4)."""
@@ -201,13 +221,12 @@ def prompt_digest() -> str:
             if gh["inside"]:                             # THE order, numbered as the bar shows it: 1 is the main one
                 now_ms = time.time() * 1000
                 segs = "; ".join(f"{s['n']} «{s['name']}» ({int((now_ms - s['entered_ms']) / 1000)} s in"
-                                 + (f", PR {s['pr_time_sec']} s" if s.get("pr_time_sec") else "")
-                                 + (", the one the ghost races" if s["id"] == gh["selected"] else "") + ")"
+                                 + (f", PR {s['pr_time_sec']} s" if s.get("pr_time_sec") else "") + ")"
                                  for s in gh["inside"])
-                bits.append(f"inside {len(gh['inside'])} segment(s), numbered as on his bar (1 is the main one): {segs}")
+                bits.append(f"inside {len(gh['inside'])} segment(s): {segs}")
             elif gh["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + _controls_line(v) + " "
+            return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + _controls_line(v) + _bar_line(v) + " "
                     + _pages_line(db, True))
         done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"]

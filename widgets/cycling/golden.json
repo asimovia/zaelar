@@ -3,6 +3,7 @@
     "bike": "NoneType",
     "bikes": "list",
     "ghost_selected": "NoneType",
+    "ghost_races": "str",
     "held": "bool",
     "lap": "int",
     "options": "dict",
