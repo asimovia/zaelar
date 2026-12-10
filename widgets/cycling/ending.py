@@ -1,6 +1,6 @@
 """Cycling — how a ride ENDS (V2-961 §12.4): stop holds it and opens one choice, save · discard · continue (continue
 is `actions.a_resume`). Save closes it with its figures, runs it against the segments, cuts its still ends and lands on
-its page; a ride with no distance (nothing recorded) is not kept, and says so. Discard throws it away.
+its page; a ride that holds nothing is not kept, and says so. Discard throws it away.
 
 Every module-level name of `data` is read through the alias (`_d.<name>`), so a patch on `data` governs every call.
 """
@@ -35,20 +35,21 @@ def a_stop(action: str, p: dict) -> dict:
 
 def a_save(action: str, p: dict) -> dict:
     """SAVE the ride, held or not («save the ride» while riding is stop + save in one): close it with its summary, run
-    it against every segment, cut its still ends, and land on its page. Save never loses a track: a ride with distance is
-    saved even with no moving second (a bike pushed, a walk: `moving_sec` None); only a ride with no distance is not
-    kept, and its result says `saved: false` — a word of its own, never a save's."""
+    it against every segment, cut its still ends, and land on its page. Save never loses what was recorded: a ride with a
+    track is saved, moving or not, with distance or not (a walk, a trainer with the phone on the bars: 0 km,
+    `moving_sec` None — he can delete it). Only a ride that holds NOTHING — no distance and no trackpoint on disk (a
+    fix or a heart rate is kept as a trackpoint) — is not kept, and its result says `saved: false`, a word of its own."""
     db = _d._load()
     cur = db.get("current")
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
-    if not cur.get("distance_km"):                      # nothing to keep: a ride with distance is saved, moving or not
+    if not cur.get("distance_km") and not T.load(cur["id"]):   # holds NOTHING: no distance and no trackpoint on disk
         _drop_ride(db, cur["id"])
         db["current"], db["status"] = None, "idle"
         _ui(db, "menu")
         _d._save(db)
         return {"ok": True, "status": "idle", "saved": False, "not_kept": cur["id"],
-                "why": "NOT saved: the ride had no distance (nothing was recorded), so there was nothing to keep"}
+                "why": "NOT saved: nothing was recorded (no distance, no trackpoint, no heart rate), so there was nothing to keep"}
     now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
     if R.is_paused(cur):
         cur["pauses"][-1][1] = now

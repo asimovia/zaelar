@@ -2752,7 +2752,7 @@
  "widgets.cycling.save": "SAVE",
  "widgets.cycling.discard": "DISCARD",
  "widgets.cycling.continue": "CONTINUE",
- "widgets.cycling.not_kept": "Not saved: the ride had no distance, nothing was recorded.",
+ "widgets.cycling.not_kept": "Not saved: nothing was recorded.",
  "widgets.cycling.saved_cut": "Standing cut: {start} at the start, {end} at the end",
  "widgets.cycling.discard_q": "Are you sure you want to discard it?",
  "widgets.cycling.discard_sub": "The recording will be deleted and cannot be recovered.",

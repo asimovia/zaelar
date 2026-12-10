@@ -2752,7 +2752,7 @@
  "widgets.cycling.save": "GUARDAR",
  "widgets.cycling.discard": "DESCARTAR",
  "widgets.cycling.continue": "CONTINUAR",
- "widgets.cycling.not_kept": "No se ha guardado: la salida no tenía distancia, no se grabó nada.",
+ "widgets.cycling.not_kept": "No se ha guardado: no se grabó nada.",
  "widgets.cycling.saved_cut": "Parado recortado: {start} al inicio, {end} al final",
  "widgets.cycling.discard_q": "¿Seguro que quieres descartar?",
  "widgets.cycling.discard_sub": "Se borrará el registro y no podrás recuperarlo.",

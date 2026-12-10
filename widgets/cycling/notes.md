@@ -649,9 +649,10 @@
   question and lands on the ride's page (`ui` = ride); from a running ride it is stop + save in one. `discard` keeps
   its one question (the host's `confirm`); nothing is saved or discarded until he answers.
 - A misheard «stop» now costs one word, never a saved ride. A lap never ends, holds or saves.
-- Save never loses a track: a ride with distance is saved even with no moving second (a bike pushed, a walk:
-  `moving_sec` None). Only a ride with no distance is not kept: `save` drops it and says `saved: false` with why —
-  a word of its own, so the reply cannot read as a save; no 0 km row.
+- Save never loses what was recorded: a ride with a track is saved, moving or not, with distance or not (a walk; a
+  trainer with the phone on the bars: 0 km, `moving_sec` None, he can delete it). Only a ride that holds NOTHING —
+  no distance and no trackpoint on disk (every fix or heart rate kept is a trackpoint) — is not kept: `save` drops it
+  and says `saved: false` with why, a word of its own, so the reply cannot read as a save.
 - The saved notice says the still-ends cut in figures («Standing cut: 1:20 at the start, 14:00 at the end»), on the
   ride's page where the save lands.
 - While held there is no saved row: `delete_ride` refuses the ride being recorded («discard it instead»), so P7b's EN

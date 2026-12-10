@@ -134,3 +134,16 @@ def test_save_never_loses_a_track_a_ride_with_distance_and_no_moving_second_is_s
     assert r["ok"] and r["saved"] is True and r["ride"] == rid and "not_kept" not in r, r
     s = next(x for x in _saved(cyc) if x["id"] == rid)
     assert s["distance_km"] > 0 and s["moving_sec"] is None and len(tracks.load(rid)) > 1, s
+
+
+def test_a_ride_with_heart_rate_and_no_distance_is_saved_with_its_track(cyc, monkeypatch):
+    """A trainer, the phone on the bars: fixes that never leave the spot and a heart rate, 0 km. His «save» keeps it
+    (0 km, `moving_sec` None, its track on disk); only a ride that holds nothing is not kept."""
+    from widgets.cycling import tracks
+    now, rid = _riding(cyc, monkeypatch, seconds=300, speed_mps=0.0)
+    assert not cyc._load()["current"]["distance_km"]
+    r = cyc.apply_action("save", {})
+    assert r["ok"] and r["saved"] is True and r["ride"] == rid, r
+    s = next(x for x in _saved(cyc) if x["id"] == rid)
+    tps = tracks.load(rid)
+    assert s["moving_sec"] is None and len(tps) > 1 and any(p.get("heart_rate") for p in tps), s
