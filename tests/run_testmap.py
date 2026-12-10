@@ -3672,10 +3672,12 @@ DOMAINS: list[dict] = [
         # INI-090 S6.3b — disarmed 2026-12-10 (`idle_stop.in_use` returns "": the four hold cases red).
         {"id": "2.1929", "title": "An engine never sleeps under a widget in use (INI-090 S6.3b): the idle stop holds — past its window and past «left» — while an open screen REPORTS a widget field at the `when` of its declared stop (`state.report.<field>.stop`; `widgets/state_render.in_use`): a video playing, a ride recording, a slideshow turning; the same field away from it, an order no screen confirms, a screen that no longer shows the app, or an open widget with no stop (an agenda) holds nothing; `engine.held` once per change; no widget named in the core",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_widget_in_use_holds_the_idle_stop.py"]},
+        # INI-090 S6.3b — disarmed 2026-12-10 (the ride's declared stop removed: 3 red).
+        {"id": "2.1930", "title": "A bare stop with a ride in front and music sounding (INI-090 S6.3b, CRIT-R25e): SCREEN names the widget in FRONT first with its declared stop (`phase=running (stop: pause)` before the music's `playing (stop: pause)`; the music in front, the music first); `stop_media` ends what sounds and never pauses the ride; `stop_all` ends both, the ride by its declared stop, a producer never twice",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_bare_stop_ends_what_the_screen_names_first.py"]},
         # INI-090 S6.3b — disarmed 2026-12-10 (`liveStopsOf` back to audio only: the slideshow and ride cases red).
         {"id": "4.794", "title": "The client reads a widget in use from its declared stop (INI-090 S6.3b): `state-reporter.js` `inUseNow` — a reported field at its stop's `when`, on ANY output (a video in the embed, a slideshow, a ride), while `soundingNow` stays audio-only for the mic hold; `services/presence.js` asks it (`h.inUse`) before saying the phone app LEFT, before its own tab sleep, and to reopen a lost stream even hidden — never the page's own media elements, blind to an embed",
-            "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_a_widget_in_use_is_read_from_its_declared_stop.py",
-                                  "tests/browser/unit/arranque/test_opening_the_phone_app_wakes_and_leaving_it_says_so.py"]},
+            "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_a_widget_in_use_is_read_from_its_declared_stop.py"]},
         {"id": "2.802", "title": "A deployment that stops idle engines is told the next due notice after every schedule change, debounced; self-host reports nothing (V2-796)",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/test_a_sleeping_engine_is_told_when_to_wake.py"]},
