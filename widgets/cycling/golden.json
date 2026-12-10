@@ -16,6 +16,7 @@
     "status": "str",
     "ui": "dict",
     "unassigned_rides": "int",
+    "work": "dict",
     "zone": "dict"
   }
 }

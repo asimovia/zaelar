@@ -439,11 +439,11 @@
     "recalc_segment": {
       "direct": true,
       "desc": "Recompute a segment's passes and PR over every saved ride.",
+      "done_when": {"all": [{"widget": "cycling", "field": "work.act", "is": "recalc_segment"}, {"widget": "cycling", "field": "work.n", "expect": "changed"}]},
       "payload": {
         "segment": "The climb"
       },
       "ref": "segment",
-      "done_when_unreadable": "a recount over rides that did not change leaves every time and the PR as they were, so no field differs to read",
       "on": [
         "segment"
       ]
@@ -479,11 +479,11 @@
     "reconstruct_gaps": {
       "direct": true,
       "desc": "Rebuild the stretches of a saved ride where the GPS lost signal over 30 s, along real roads.",
+      "done_when": {"all": [{"widget": "cycling", "field": "work.act", "is": "reconstruct_gaps"}, {"widget": "cycling", "field": "work.n", "expect": "changed"}]},
       "payload": {
         "ride": "last"
       },
       "ref": "ride",
-      "done_when_unreadable": "the rebuilt points live in the ride's track file, which no field of the card reads",
       "on": [
         "ride"
       ]

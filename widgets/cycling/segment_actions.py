@@ -128,9 +128,16 @@ def a_delete_segment(db: dict, seg: dict, p: dict) -> dict:
     return {"ok": True, "deleted_segment": seg["id"], "name": seg.get("name") or "", "times_deleted": times}
 
 
+def _worked(db: dict, act: str, on) -> None:
+    """A work act's own end state (`work` in the view): which act ran last, on which row, and a count that moves on
+    every run — so «done» is readable even when the run changed nothing (no new pass, no gap to fill)."""
+    db["work"] = {"act": act, "on": on, "n": int((db.get("work") or {}).get("n") or 0) + 1}
+
+
 @NM.on_row("segment")
 def a_recalc_segment(db: dict, seg: dict, p: dict) -> dict:
     res = SG.backfill_segment_attempts(db, seg["id"], T.load)
+    _worked(db, "recalc_segment", seg["id"])
     _d._save(db)
     return {"ok": True, "segment": seg["id"], "passes": len(res["ranking"]), "pr_time_sec": res["segment"]["pr_time_sec"]}
 
@@ -181,6 +188,7 @@ def a_reconstruct_gaps(db: dict, s: dict, p: dict) -> dict:
         inserted += len(virt)
         added_m += rt.get("distance_m") or 0
     T.merge(s["id"], virt_all)
+    _worked(db, "reconstruct_gaps", s["id"])
     _d._save(db)
     return {"ok": True, "gaps_found": len(gaps), "gaps_filled": filled, "trackpoints_inserted": inserted,
             "distance_added_m": E.jround(added_m), "failures": failures,
