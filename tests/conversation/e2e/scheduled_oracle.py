@@ -83,8 +83,9 @@ def judge_see(reply: str, live: list[dict]) -> dict:
 
     def seen(r: dict) -> bool:
         num, nxt = r.get("num"), float(r.get("next_run") or 0)
-        hm = time.strftime("%H:%M", time.localtime(nxt)) if nxt else ""
-        return bool(num and re.search(rf"(?<!\d){num}(?!\d)", reply)) or bool(hm and hm in reply)
+        t = time.localtime(nxt) if nxt else None    # «03:18» or «3:18»: the same instant, said either way
+        hm = rf"(?<!\d)0?{t.tm_hour}[:.]{t.tm_min:02d}(?!\d)" if t else ""
+        return bool(num and re.search(rf"(?<!\d){num}(?!\d)", reply)) or bool(hm and re.search(hm, reply))
     return {"grounded": bool(live) and all(seen(r) for r in live)}
 
 
