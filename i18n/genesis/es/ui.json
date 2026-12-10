@@ -132,6 +132,8 @@
  "chat.taskDue": "el {t}",
  "chat.taskEvery": "cada {t}",
  "chat.taskNextRun": "próxima: {t}",
+ "chat.taskUntil": "hasta {t}",
+ "chat.procScheduledFire": "programada · vez {n}",
  "chat.taskShowAll": "Ver también los internos",
  "chat.title": "Chat",
  "chat.undock": "Soltar la columna (volver al chat flotante)",

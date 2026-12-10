@@ -135,7 +135,8 @@ export const reconcileTasks = (sessions) => {
       const relayed = !!t.relayed && !(s && s.session && String(s.session) !== String(t.id)) || undefined;
       return s ? { ...t, id, row: s.id ?? t.row, relayed, title: s.title || t.title || s.goal, note: s.phase || s.note || t.note,
                    startedAt: _startedAt(s, t.startedAt), internal: s.visible === false,
-                   waiting: (s.waiting_on === "user" || (s.state === "waiting" && s.waiting_for !== "reply")), reply: s.waiting_for === "reply", paused: !!s.paused } : t;
+                   waiting: (s.waiting_on === "user" || (s.state === "waiting" && s.waiting_for !== "reply")), reply: s.waiting_for === "reply", paused: !!s.paused,
+                   scheduled: !!s.scheduled } : t;   // INI-090 S1 — a timed task's fire, not something he just asked for
     });
     const known = new Set(kept.map(t => String(t.id)));
     const added = [];
@@ -148,7 +149,8 @@ export const reconcileTasks = (sessions) => {
       added.push({ id, row: s.id, title: s.title || s.goal || "", note: s.phase || s.note || "", done: false,
                    startedAt: _startedAt(s, Date.now()), internal: s.visible === false,
                    side: (i++ % 2 === 0) ? "l" : "r", delay: 0, hue: 0,
-                   waiting: (s.waiting_on === "user" || (s.state === "waiting" && s.waiting_for !== "reply")), reply: s.waiting_for === "reply", paused: !!s.paused });
+                   waiting: (s.waiting_on === "user" || (s.state === "waiting" && s.waiting_for !== "reply")), reply: s.waiting_for === "reply", paused: !!s.paused,
+                   scheduled: !!s.scheduled });
     }
     return [...kept, ...added];
   });

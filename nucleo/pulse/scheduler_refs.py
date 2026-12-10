@@ -85,6 +85,16 @@ def unschedule(ref) -> dict:
             "candidates": [] if gone else [job["label"]], "message": "" if gone else _missed_line([])}
 
 
+def _owner_of(entry: dict):
+    """The `CLOCK_OWNERS` hook whose owner's `ORIGIN` is this job's origin — or None (the scheduler's own job)."""
+    for ref in _m.CLOCK_OWNERS:
+        mod, fn = ref.split(":")
+        m = __import__(mod, fromlist=["x"])
+        if m.ORIGIN == (entry.get("detail") or {}).get("origin"):
+            return getattr(m, fn)
+    return None
+
+
 def _missed_line(candidates: list) -> str:
     """«I didn't find that job, so nothing was cancelled» + what IS scheduled, in his language."""
     if candidates:

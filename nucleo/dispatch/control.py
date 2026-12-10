@@ -175,6 +175,9 @@ def cancel_row(uid: str, *, why: str = "stopped", by: str = "him", outcome: str 
     row = ledger.store().task_get(str(uid or ""))
     if row is None or str(row.get("state") or "") in ledger.ENDINGS:
         return str((row or {}).get("state") or "")
+    from nucleo.circuit import later
+    if later.mine(row):                 # a timed row: the row and its clock, its state read back (INI-090 S1)
+        return str(later.stop(str(uid)).get("state") or "")
     for k, r in [(k, r) for k, r in _d._SESSIONS.items() if str(getattr(r, "uid", "") or "") == str(uid)]:
         r.status = "cancelled"          # its finish path closes the row as the cancel it is, never a failure
         _d.cancel_session(k, reason="operator")

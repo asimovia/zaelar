@@ -1,0 +1,32 @@
+{
+ "_doc": "INI-090 S1 F0 — the scheduled-task oracle, by text against a disposable engine (tests/conversation/e2e/scheduled_oracle.py). Each case varies the THING (what, cadence, kind), never only the phrase, in Spanish and English. What is judged is the ROW and its CLOCK read from the board (/api/tasks), never the prose: `make` wants the timed rows a turn leaves (mode, how many, cadence, a lifetime), `see` wants the reply to name each live row by its #n, `stop` wants the named row gone and every other one alive, `stop_missing` wants nothing ended, `change` wants the same #n with the new cadence. Groups follow INI-090 S1 (Advisor 2's A-N, Advisor 3's O-R); a group whose phase is not built yet is marked `phase`.",
+ "cases": [
+  {"id": "B1-es", "group": "B", "lang": "es", "phase": "F1", "turns": [
+    {"say": "recuérdame cada hora que beba agua", "make": {"mode": "recurring", "count": 1, "cadence_s": 3600, "lives": true}},
+    {"say": "¿qué tengo programado?", "see": true},
+    {"say": "quita el aviso del agua", "stop": 0}]},
+  {"id": "B1-en", "group": "B", "lang": "en", "phase": "F1", "turns": [
+    {"say": "remind me every 30 minutes to stretch my back", "make": {"mode": "recurring", "count": 1, "cadence_s": 1800, "lives": true}},
+    {"say": "what's scheduled right now?", "see": true},
+    {"say": "stop the stretching reminder", "stop": 0}]},
+  {"id": "B2-es", "group": "B", "lang": "es", "phase": "F1", "turns": [
+    {"say": "en 20 minutos dime que saque la ropa de la lavadora", "make": {"mode": "scheduled", "count": 1, "lives": true}},
+    {"say": "quita el del dentista", "stop_missing": true},
+    {"say": "cancela el de la ropa", "stop": 0}]},
+  {"id": "F1-en", "group": "F", "lang": "en", "phase": "F1", "turns": [
+    {"say": "every 2 minutes remind me to check the oven", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "lives_s": 7200}},
+    {"say": "and every 3 hours remind me to water the plants", "make": {"mode": "recurring", "count": 2, "lives": true}},
+    {"say": "stop the oven one", "stop": 0}]},
+  {"id": "G1-es", "group": "G", "lang": "es", "phase": "F1", "turns": [
+    {"say": "cada 10 minutos recuérdame mirar el horno", "make": {"mode": "recurring", "count": 1, "cadence_s": 600, "lives": true}},
+    {"say": "mejor cada 5 minutos", "change": {"row": 0, "cadence_s": 300}}]},
+  {"id": "Q1-es", "group": "Q", "lang": "es", "phase": "F4", "turns": [
+    {"say": "recuérdame el día {d1}, el {d2} y el {d3} a las 9 que riegue las plantas", "make": {"mode": "scheduled", "count": 3, "lives": true}}]},
+  {"id": "Q2-en", "group": "Q", "lang": "en", "phase": "F1", "turns": [
+    {"say": "every weekday at 9 remind me to review my calendar", "make": {"mode": "recurring", "count": 1, "spec": "0 9 * * 1-5", "lives": true, "lives_s": 31536000}}]},
+  {"id": "O1-en", "group": "O", "lang": "en", "phase": "F3", "turns": [
+    {"say": "every 2 minutes tell me the bitcoin price", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal"}}]},
+  {"id": "O1-es", "group": "O", "lang": "es", "phase": "F3", "turns": [
+    {"say": "cada 2 minutos dime el precio del oro", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal"}}]}
+ ]
+}

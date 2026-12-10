@@ -10,7 +10,8 @@ to one («not these, others») reopen the same task. Last, our own last question
 before any task.
 
 The model refers to a task by its `#n` (`task_say`, `task_priority`, `task_move`, `task_pause`, `stop_task`); a number that is not
-here fails and gives this block back. Its words: the labels below are protocol for the model, not his language.
+here fails and gives this block back. A timed row (a reminder, a repetition, an act for later — INI-090 S1) is listed by
+its `#n` too, with its cadence, next ring, end and last fire; `stop_task` and `task_change` act on it. Its words: the labels below are protocol for the model, not his language.
 """
 from __future__ import annotations
 
@@ -136,6 +137,18 @@ def _other_questions(numbered: set) -> list[str]:
     return out
 
 
+def _timed() -> list[tuple[dict, str]]:
+    """Every timed row still alive (`later.live`: a reminder, a repetition, an act for later), each by its `#n` with
+    its cadence, next ring, end and last fire (`later.line`) — the model knows what is scheduled even when no screen
+    shows it."""
+    try:
+        from nucleo.circuit import later
+        return [(r, later.line(r)) for r in later.live()]
+    except Exception as e:  # noqa: BLE001 — the queue's own tasks still list
+        __import__("loguru").logger.debug(f"open_block: the timed rows unread ({e!r})")
+        return []
+
+
 def _asked_last(now: float) -> str:
     from nucleo.conversation_host import route
     text, at = route.asked_once()
@@ -159,7 +172,10 @@ def text(now: float | None = None) -> str:
                 lines.append(line(r, now, place=i))
             else:
                 pending_left += 1
+    timed = _timed()
+    lines += [t for _r, t in timed][:max(0, MAX_LINES - len(lines))]
     numbered = {str(r.get("id") or "") for lane in queue.OWNERS for st in view[lane].values() for r in st}
+    numbered |= {str(r.get("id") or "") for r, _t in timed}
     extra = _other_questions(numbered)
     lines = lines[:MAX_LINES] + extra[:max(0, MAX_LINES - len(lines))]
     if pending_left:

@@ -132,6 +132,8 @@
  "chat.taskDue": "on {t}",
  "chat.taskEvery": "every {t}",
  "chat.taskNextRun": "next: {t}",
+ "chat.taskUntil": "until {t}",
+ "chat.procScheduledFire": "scheduled · run {n}",
  "chat.taskShowAll": "Show internal ones too",
  "chat.title": "Chat",
  "chat.undock": "Undock (back to the floating chat)",

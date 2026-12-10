@@ -59,6 +59,17 @@ assert.equal(sched.glyph, "⏱");
 assert.ok(sched.meta.startsWith("w2 · chat.taskNextRun("), sched.meta);
 assert.equal(M.schedView({ id: "c2", goal: "w3" }, t, "en").meta, "", "no schedule: no facts invented");
 
+// ── a timed task (INI-090 S1 §4): at rest its #n, next (from its clock), until and last; firing, ⏰ in «En curso» ──
+const timed = M.schedView({ id: "c3", title: "w4", num: 12, scheduled: true, mode: "recurring", cadence: "w5",
+  next_run: 1_700_600_000, lives_until: 1_700_700_000, last_result: "w6", schedule: { display: "w7" } }, t, "en");
+assert.equal(timed.glyph, "⏰");
+assert.equal(timed.title, "#12 w4");
+assert.ok(timed.meta.startsWith("w5 · chat.taskNextRun(") && timed.meta.includes("chat.taskUntil(") && timed.meta.endsWith("«w6»"), timed.meta);
+const firing = M.liveView(M.taskToChip({ id: "c3", title: "w4", num: 12, state: "running", scheduled: true, fire: 14 }), NOW, t, "en");
+assert.equal(firing.glyph, "⏰");
+assert.equal(firing.meta[0], "chat.procScheduledFire(14)", "not something he just asked for: a scheduled run, numbered");
+assert.ok(!M.liveView(M.taskToChip({ id: "a6", title: "w1" }), NOW, t, "en").meta.some((m) => m.includes("procScheduledFire")));
+
 // ── the clocks ──
 assert.equal(M.dur(42_000), "42 s");
 assert.equal(M.dur(125 * 60_000), "2 h 5 min");

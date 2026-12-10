@@ -292,8 +292,8 @@ def closed(uid: str) -> None:
 
 
 def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> None:
-    """The one writer of a task for later's row (V2-953 #6): born WAITING for its time (`now`), else its clock moved."""
+    """The one writer of a later row (V2-953 #6): born WAITING (`now`), else its clock, end, mode, due moved."""
     if not now:
-        return _store().task_patch(uid, schedule=schedule)
+        return _store().task_patch(uid, schedule=schedule, lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"]) if f else _store().task_patch(uid, schedule=schedule)
     _store().task_put({"id": uid, "mode": "scheduled", "state": "waiting", "visible": True, "schedule": schedule, **f})
     _store().task_patch(uid, waiting_for="time", waiting_since=int(now))

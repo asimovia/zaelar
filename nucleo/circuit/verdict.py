@@ -69,6 +69,7 @@ REASONS = {
     "clock_not_written": "its clock could not be written",
     "no_act_held": "it held no act to run",
     "withdrawn": "withdrawn before it ran",
+    "lived_out": "its lifetime ended",
     "delivered_in_turn": "delivered in the turn, no worker",
     "send_refused": "he said no to the send",
     "said_no": "he said no to the act that ends it",

@@ -561,6 +561,9 @@ def board(scope: str = "live", *, show_all: bool = False) -> list[dict]:
     else:                  # his column: the queue's tasks in OPEN's order with their #n (S3), his errands among them
         rows = (_ts.tasks_where(states=_ts.LIVE_STATES, modes=("now",), visible_only=False, limit=100) if show_all
                 else _queue().ordered())
+        rows = list(rows) + _timed(running=True)    # a timed row only WHILE it fires, flagged (INI-090 S1 §4)
+    if scope in ("recurring", "scheduled"):        # a timed row with what it does, when next, until when, last
+        rows = [_timed_facts(r) for r in rows]
     if scope == "scheduled":       # a message for later is his scheduled work too: the queue's own rows (V2-953)
         try:
             from widgets.messages import held as _held, shape as _md
@@ -620,6 +623,25 @@ def board(scope: str = "live", *, show_all: bool = False) -> list[dict]:
             r = {**r, "phase": phases[r["id"]]}
         out.append(r)
     return out
+
+
+def _timed(*, running: bool) -> list[dict]:
+    """The timed rows (`later`) firing now, each flagged `scheduled` with its fire number — never one at rest."""
+    try:
+        from nucleo.circuit import later
+        return [_timed_facts(r) for r in later.live() if (r.get("state") == "running") == running]
+    except Exception as e:  # noqa: BLE001 — the board still lists the queue's own tasks
+        __import__("logging").getLogger("zaelar.ledger").warning(f"board: timed rows unreadable: {e!r}")
+        return []
+
+
+def _timed_facts(r: dict) -> dict:
+    """A row of the board, with a timed row's own facts on it (`later.facts`: next from its clock, until, last, form)."""
+    from nucleo.circuit import later
+    if not later.mine(r):
+        return r
+    f = later.facts(r)
+    return {**r, **f, "scheduled": True, "fire": f["fire_count"] + (1 if r.get("state") == "running" else 0)}
 
 
 def interrupted(entry: dict) -> None:
@@ -698,9 +720,6 @@ def scheduled_mirrored(entry: dict) -> None:
     if not isinstance(entry, dict) or not entry.get("id"):
         return
     d = entry.get("detail") or {}
-    if d.get("origin") == "task":       # a scheduled task's clock: its row is the task's own (`later`), not a mirror
-        __import__("nucleo.circuit.later", fromlist=["x"]).job_moved(entry)
-        return
     sch = d.get("schedule") or {}
     mode = _SCHED_MODE.get(str(sch.get("type") or ""), "scheduled")
     nxt = sch.get("next_run")

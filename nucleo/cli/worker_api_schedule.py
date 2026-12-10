@@ -12,16 +12,18 @@ async def run(action: str, payload: dict, rec) -> dict:
     jobs by reference and `unschedule` cancels ONE (V2-883). Split out of `_exec_allow` so it only shrinks."""
     from nucleo.cli import worker_api as _m
     if action == "schedule":
-        # V2-249 — a scheduled reminder must really exist, or it must not be claimed.
+        # INI-090 S1 F1: a reminder is a timed ROW (`later.schedule`, does=say): its #n, its lifetime, its clock derived
+        # from it. `say` is the sentence HE hears when it rings, spoken as written, with no model at that time.
         when = str(payload.get("when") or payload.get("schedule") or "").strip()
-        what = str(payload.get("prompt") or payload.get("text") or payload.get("what") or "").strip()
+        what = str(payload.get("say") or payload.get("prompt") or payload.get("text") or payload.get("what") or "").strip()
         tid = str(getattr(rec, "task_id", "") or "")
+        uid = str(getattr(rec, "uid", "") or "") or tid       # its timed rows name the errand's ROW: a relaunch finds them
         if not what:
-            return {"ok": False, "error": "falta `prompt`: qué tiene que decir o hacer zaelar cuando llegue el "
-                                          "momento, escrito como se lo dirías a él."}
+            return {"ok": False, "error": "falta `say`: la frase que él oirá cuando llegue el momento, escrita para él."}
         if not when:
             return {"ok": False, "error": "falta `when`: cuándo. " + _m._CUANDO_VALE}
         try:
+            from nucleo.circuit import later
             from nucleo.pulse import scheduler
             # Machine forms first (`parse_schedule`: every/cron/ISO), then spoken ones (`parse_when`).
             spec = when if scheduler.parse_schedule(when) else (scheduler.parse_when(when) or "")
@@ -29,31 +31,25 @@ async def run(action: str, payload: dict, rec) -> dict:
                 # Ambiguous input parses to "": a reminder on a guessed date is worse than none.
                 return {"ok": False, "error": f"«{when}» no me dice un momento exacto y no lo adivino: un aviso "
                                               f"sobre una fecha inventada es peor que ninguno. " + _m._CUANDO_VALE}
-            # THE CAP, counted over live jobs by attribution: a looping worker cannot fill the agenda.
-            mias = [j for j in scheduler.list_jobs() if f"[worker:{tid}]" in str(j.get("name") or "")]
+            # THE CAP, counted over this task's live timed rows: a looping worker cannot fill the agenda.
+            mias = [r for r in later.live() if str(r.get("parent_id") or "") == uid and uid]
             if len(mias) >= _m._SCHEDULE_CAP:
                 return {"ok": False, "error": f"ya has programado {len(mias)} avisos en esta tarea, que es el "
                                               f"tope. Si necesitas otro, cancela uno o dilo en tu entrega."}
-            name = f"{(payload.get('name') or what)[:80]} [worker:{tid}]"
-            # V2-480: a cron's reader is the AGENT at another time, so the job tells it to NOTIFY (the agenda's rule)
-            from widgets.agenda import notice as _notice
-            what = _notice.prompt_for({"commitment": what}) or what
-            out = await asyncio.to_thread(scheduler.create_unless_ringing, what, spec, name)   # one alarm per instant
+            out = await asyncio.to_thread(later.schedule, "say", spec, say=what, until=str(payload.get("until") or ""),
+                                          title=str(payload.get("name") or what)[:80], parent=uid)
             if not out.get("ok"):
-                return {"ok": False, "error": f"{out.get('error') or 'no se pudo programar'}. " + _m._CUANDO_VALE}
-            # V2-249 — and make it VISIBLE: a row with the real cron id, the proof of the effect.
-            try:
+                return {"ok": False, "error": f"no se pudo programar ({out.get('error')}). " + _m._CUANDO_VALE}
+            ref = f"#{out['num']}" if out.get("num") else out["task"]
+            try:                     # V2-249 — VISIBLE, with the proof of the effect: the row and its #n
                 from voice.observer import emit
-                emit("task", "⏰ aviso programado",
-                     text=f"{out.get('display') or when} — {what[:120]}",
-                     extra={"id": tid, "src": f"worker:{tid}", "cron_id": out.get("id"),
-                            "when": out.get("display") or when})
+                emit("task", "⏰ aviso programado", text=f"{out['when']} — {what[:120]}",
+                     extra={"id": tid, "src": f"worker:{tid}", "row": out["task"], "ref": ref, "when": out["when"]})
             except Exception as e:  # noqa: BLE001 — the reminder exists; only its visible row failed
                 from loguru import logger
                 logger.debug(f"worker_api_schedule: the scheduled-notice event was not emitted ({e!r})")
-            return {"ok": True, "result": {"id": out.get("id"), "cuando": out.get("display") or when,
-                                           "que": what,
-                                           "ref": f"cron:{out.get('id')}"}}
+            return {"ok": True, "result": {"task": ref, "cuando": out["when"], "que": what, "hasta": out["until"],
+                                           "ref": ref}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"no pude programarlo: {e}"}
     # V2-883: `schedules` / `unschedule` — the jobs' one reader and one door by reference

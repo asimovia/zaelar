@@ -618,7 +618,8 @@ def _close(rec, relay_cap: int) -> str:
         # INI-071 B3 — …and so is what the errand DELIVERED: a search that found nothing satisfies a card's end state
         # («the query is on the page») and still handed over nothing. Read AFTER the target's gap, which carries the
         # judge's next step and the brief to resume; empty is a shortfall, never `met`.
-        if not parked and (empty := _breadth.delivered_nothing(rec)):
+        timed = parked or __import__("nucleo.circuit.later", fromlist=["x"]).reminded(rec)   # INI-090 S1: a delivery
+        if not timed and (empty := _breadth.delivered_nothing(rec)):
             verdict, missing = "unmet", empty
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back

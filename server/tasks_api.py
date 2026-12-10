@@ -172,4 +172,11 @@ async def task_cancel(task_id: str):
                              task_id=task_id, kind="info")
     except Exception as e:  # noqa: BLE001 — the row ended; a line that could not be said does not undo it
         logger.warning(f"task_cancel({task_id}): line not said — {e}")
-    return JSONResponse({"ok": True, "task_id": task_id, "state": state}, headers={"Cache-Control": "no-cache"})
+    try:                                                       # a timed row answers with its receipt (INI-090 S1)
+        from nucleo.circuit import later
+        receipt = later.receipt(task_id) if later.mine(before) else None
+    except Exception as e:  # noqa: BLE001 — the row ended; only its receipt could not be read
+        logger.debug(f"task_cancel({task_id}): receipt unread — {e}")
+        receipt = None
+    return JSONResponse({"ok": True, "task_id": task_id, "state": state, **({"receipt": receipt} if receipt else {})},
+                        headers={"Cache-Control": "no-cache"})

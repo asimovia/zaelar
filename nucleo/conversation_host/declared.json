@@ -379,6 +379,29 @@
     }
    }
   },
+  "task_change": {
+   "act": "schedule.change", "done_when": {"door": "task", "reads": "the timed row and its clock the door re-reads"},
+   "door": "task",
+   "op": "change",
+   "about": "he changes a scheduled task he names by its #number in OPEN — how often it rings (when: «every 5m», «every 2h», a 5-field cron «0 9 * * 1-5», or one ISO local «YYYY-MM-DD HH:MM») or until when it lives (until: ISO local, or «2h» from now); the same #number stays",
+   "schema": {
+    "type": "object",
+    "required": [
+     "task"
+    ],
+    "properties": {
+     "task": {
+      "type": "string"
+     },
+     "when": {
+      "type": "string"
+     },
+     "until": {
+      "type": "string"
+     }
+    }
+   }
+  },
   "cancel_scheduled": {
    "act": "schedule.cancel", "done_when": {"door": "task", "reads": "the schedule row the door re-reads"},
    "door": "task",
@@ -948,7 +971,7 @@
   "_comment": "INI-078 segregation S1: what the one decider's acts say about his batch — B a new task, C words to a task already open, D a change to the queue; an act in none of them (or no act) is A, the conversation (`route.class_of`)",
   "B": ["start_task"],
   "C": ["task_say", "reopen_task"],
-  "D": ["stop_task", "task_priority", "task_move", "task_pause"]
+  "D": ["stop_task", "task_change", "task_priority", "task_move", "task_pause"]
  },
  "task_acts": [
   "start_task"
