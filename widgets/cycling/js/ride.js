@@ -33,7 +33,7 @@ function keepQueue() {
 // The sensor session of THIS screen (module state: it outlives the re-renders every data push causes).
 const kept = loadQueue();
 export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, flushing: null, max: 0,
-  tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, seenEv: null, toast: null, notice: null };
+  tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, answered: null, seenEv: null, toast: null, notice: null };
 
 // The queue goes in pieces the engine takes WHOLE (its `batch_max`, said by the engine when a piece is too big), front
 // first; a piece leaves the queue only when the engine says it took it. A ride that is over, or recorded by another

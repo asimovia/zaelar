@@ -158,7 +158,7 @@
     },
     "save": {
       "direct": true,
-      "desc": "SAVE the ride being recorded, only when he asks to save it — held by stop or still running (asked to save it while riding, this is stop and save in one): it ends, is matched against his segments (times, PRs), and its page opens. A ride with nothing recorded is not kept, and the answer says why.",
+      "desc": "SAVE the ride being recorded, only when he asks to save it — held by stop or still running (asked to save it while riding, this is stop and save in one): it ends, is matched against his segments (times, PRs), and its page opens. A ride with no distance is not kept (`saved: false`), and the answer says so and why.",
       "payload": {},
       "screen_only": ["owner"],
       "done_when": {

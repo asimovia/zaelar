@@ -167,8 +167,7 @@ def _controls_line(v: dict) -> str:
     if v.get("held"):
         ans = ", ".join(f"«{_label(k)}» ({a})" for k, a in (("save", "save"), ("discard", "discard"), ("continue", "resume")))
         return (f" The ride is HELD by stop, its clock stopped, and ONE choice is open on his screen: {ans}; nothing is "
-                f"saved or discarded until he answers. A «no» to the discard question answers that question only: nothing "
-                f"is called and the choice stays open.")
+                f"saved or discarded until he answers.")
     pause = ("resume", "resume") if v.get("paused") else ("pause", "pause")
     keys = (pause, ("lap", "lap"), ("hold_finish", "stop"))
     return (" The live controls: " + ", ".join(f"«{_label(k)}» ({a})" for k, a in keys)

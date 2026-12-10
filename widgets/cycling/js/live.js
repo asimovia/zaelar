@@ -24,6 +24,7 @@ export const PAGES = [
 // brings him back to the page he left). It is a BUTTON that leaves, never a tab of the live screen, and it wears the
 // widget's own icon (the bike), not a house: the host's bar has the house, for the system. Its icon alone, its name
 // the button's accessible label (four labels do not fit 375 px in Spanish).
+// The widget's own icon (icon.svg): its wheels and frame, at 24 px.
 const BIKE = [["c", 7, 15, 3.8], ["c", 17, 15, 3.8], ["p", "M7 15l3-5.5h5L17 15M10 9.5l2.5 5.5H7M15 9.5L12.5 15M8.5 7.5H11"]];
 export const pageOf = (part) => (PAGES.some(([k]) => k === part) ? part : "data");
 const ZOOMS = [["far", 13, "zoom_far", "Far"], ["mid", 15, "zoom_mid", "Mid"], ["near", 18, "zoom_near", "Near"]];
@@ -118,9 +119,10 @@ function patch(h) {
     if (fin) h.result = { e: fin, until: now + RESULT_MS };
   }
   // The held ride's choice is the STORE's (`held`), so every screen — the recorder, a viewer, the voice — shows the
-  // same one; this screen's own answer in flight (`endPrompt`) holds it up until the push says so.
-  if (cur.held) { S.heldSeen = cur.id; if (!S.endPrompt) S.endPrompt = "main"; }
-  else if (S.heldSeen === cur.id) { S.heldSeen = null; S.endPrompt = null; }
+  // same one; once this screen has answered (`answered`, the ride's id) it stays down until the push says the hold
+  // is gone or the ride ended — a tick before that push never raises the three buttons again.
+  if (cur.held) { S.heldSeen = cur.id; if (!S.endPrompt && S.answered !== cur.id) S.endPrompt = "main"; }
+  else if (S.heldSeen === cur.id) { S.heldSeen = null; S.endPrompt = null; S.answered = null; }
   for (const [k, p] of Object.entries(h.pages)) show(p, k === page);
   h.pause.textContent = cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE");
   h.lapBtn.textContent = tt("lap", null, "LAP");
@@ -319,7 +321,7 @@ function overlay(h, cur, now) {
   if (key === h.ovKey) return;
   h.ovKey = key; h.ov.textContent = ""; h.cdNum = null;
   const ctx = h.a.ctx, again = () => tick(h), box = txt("div", "cy-end-inner");
-  const end = async (act, notice) => { S.endPrompt = null; await stopSensors();
+  const end = async (act, notice) => { S.endPrompt = null; S.answered = cur.id; await stopSensors();
     const r = await ctx.action(act, act === "save" ? { owner: S.owner } : {}); forgetRide(); S.notice = notice(r); };   // who saves it
   if (key === "countdown") {
     h.ov.appendChild(txt("div", "cy-cd-lbl", tt("calibrating", null, "Calibrating GPS")));
@@ -330,7 +332,7 @@ function overlay(h, cur, now) {
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
     box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("save", savedNotice)));
     box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
-    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.endPrompt = null; again(); ctx.action("resume", {}); }));
+    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.endPrompt = null; S.answered = cur.id; again(); ctx.action("resume", {}); }));
   } else if (key === "confirm") {
     box.appendChild(txt("div", "cy-end-q", tt("discard_q", null, "Are you sure you want to discard it?")));
     box.appendChild(txt("div", "cy-end-sub", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));

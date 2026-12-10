@@ -384,7 +384,8 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
 
 def test_a_viewer_shows_the_same_choice_when_the_store_holds_the_ride(cyc, phone_page):
     """Held by voice or by another screen: this screen shows the one choice from the store's `held`, its Continue
-    calls resume, and the choice goes when the store says the ride is no longer held."""
+    calls resume, a tick before the push never raises the choice again, and the choice goes when the store says the
+    ride is no longer held."""
     page = phone_page
     page.evaluate(_HARNESS, filled_view(cyc))
     held = page.evaluate("""() => { const now = Date.now(); return { ...window.__base, status: 'running', held: true, paused: true,
@@ -398,6 +399,9 @@ def test_a_viewer_shows_the_same_choice_when_the_store_holds_the_ride(cyc, phone
     _tap(page, ".cy-end-continue")
     page.wait_for_timeout(60)
     assert "resume" in page.evaluate("() => window.__calls") and "stop" not in page.evaluate("() => window.__calls")
+    page.evaluate("(d) => window.__data(d)", held)       # a tick before the push: his answer is in flight, no choice
+    page.wait_for_timeout(60)
+    assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
     page.evaluate("(d) => window.__data(d)", {**held, "held": False, "paused": False,
                                                "current": {**held["current"], "held": False, "paused": False}})
     assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")

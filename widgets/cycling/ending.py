@@ -1,6 +1,6 @@
 """Cycling — how a ride ENDS (V2-961 §12.4): stop holds it and opens one choice, save · discard · continue (continue
 is `actions.a_resume`). Save closes it with its figures, runs it against the segments, cuts its still ends and lands on
-its page; a ride with nothing recorded is not kept. Discard throws it away.
+its page; a ride with no distance (nothing recorded) is not kept, and says so. Discard throws it away.
 
 Every module-level name of `data` is read through the alias (`_d.<name>`), so a patch on `data` governs every call.
 """
@@ -36,19 +36,20 @@ def a_stop(action: str, p: dict) -> dict:
 
 def a_save(action: str, p: dict) -> dict:
     """SAVE the ride, held or not («save the ride» while riding is stop + save in one): close it with its summary, run
-    it against every segment, cut its still ends, and land on its page. A ride with nothing recorded is not kept."""
+    it against every segment, cut its still ends, and land on its page. Save never loses a track: a ride with distance is
+    saved even with no moving second (a bike pushed, a walk: `moving_sec` None); only a ride with no distance is not
+    kept, and its result says `saved: false` — a word of its own, never a save's."""
     db = _d._load()
     cur = db.get("current")
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
-    moved = cur.get("moving_s") if "moving_s" in cur else E.moving_time(T.load(cur["id"]), cur)
-    if not cur.get("distance_km") or not moved:
+    if not cur.get("distance_km"):                      # nothing to keep: a ride with distance is saved, moving or not
         _drop_ride(db, cur["id"])
         db["current"], db["status"] = None, "idle"
         _ui(db, "menu")
         _d._save(db)
-        return {"ok": True, "status": "idle", "not_kept": cur["id"],
-                "why": "nothing was recorded: no distance and no moving time, so no ride was kept"}
+        return {"ok": True, "status": "idle", "saved": False, "not_kept": cur["id"],
+                "why": "NOT saved: the ride had no distance (nothing was recorded), so there was nothing to keep"}
     now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
     if R.is_paused(cur):
         cur["pauses"][-1][1] = now
@@ -62,7 +63,7 @@ def a_save(action: str, p: dict) -> dict:
     still, cut = _cut_still(cur["id"])
     res, sess = cut or res, SG.get_session(_d._load(), cur["id"]) or sess
     prs = sum(1 for x in res["passes"] if x.get("isPr"))
-    return {"ok": True, "status": "idle", "ride": cur["id"], "summary": _d.ride_summary(sess),
+    return {"ok": True, "status": "idle", "saved": True, "ride": cur["id"], "summary": _d.ride_summary(sess),
             "segments_passed": len(res["passes"]), "prs": prs,
             "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]],
             **({"still_cut": still} if still else {})}

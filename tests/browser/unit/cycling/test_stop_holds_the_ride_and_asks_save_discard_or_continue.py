@@ -13,7 +13,7 @@ import time
 from tests.browser.unit.cycling.conftest import T0, ride_samples
 
 
-def _riding(cyc, monkeypatch, seconds=300):
+def _riding(cyc, monkeypatch, seconds=300, speed_mps=6.0, every_s=1):
     import time as _time
     now = [float(T0)]
     monkeypatch.setattr(_time, "time", lambda: now[0] / 1000.0)
@@ -21,7 +21,7 @@ def _riding(cyc, monkeypatch, seconds=300):
     cur = cyc._load()["current"]
     t0 = cur["warmup_until_ms"] + 1000
     if seconds:
-        batch, _, _ = ride_samples(t0, seconds)
+        batch, _, _ = ride_samples(t0, seconds, speed_mps=speed_mps, every_s=every_s)
         for i in range(0, len(batch), 500):
             assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + 500]})["ok"]
     now[0] = t0 + seconds * 1000
@@ -93,7 +93,7 @@ def test_a_ride_with_nothing_recorded_is_not_kept_and_says_why(cyc, monkeypatch)
     now, rid = _riding(cyc, monkeypatch, seconds=0)
     now[0] += 60_000
     r = cyc.apply_action("save", {})
-    assert r["ok"] and r["not_kept"] == rid and "nothing was recorded" in r["why"], r
+    assert r["ok"] and r["saved"] is False and r["not_kept"] == rid and "NOT saved" in r["why"], r
     assert not _saved(cyc) and not any(s["id"] == rid for s in cyc._load()["sessions"])   # no 0 km row
 
 
@@ -121,3 +121,16 @@ def test_the_digest_names_the_live_controls_and_the_open_choice_in_his_language(
     d = cyc.prompt_digest()
     assert "HELD" in d and all(f"«{told._label(k)}» ({a})" in d for k, a in (("save", "save"), ("discard", "discard"), ("continue", "resume"))), d
     assert told._label("save") == " ".join(rt.text("widgets.cycling.save", "").split())   # the button's own label
+
+
+def test_save_never_loses_a_track_a_ride_with_distance_and_no_moving_second_is_saved(cyc, monkeypatch):
+    """A bike pushed uphill, a walk: distance and not one step at riding speed. His «save» saves it (`moving_sec`
+    None, its track on disk); only a ride with no distance is not kept."""
+    from widgets.cycling import tracks
+    now, rid = _riding(cyc, monkeypatch, seconds=300, speed_mps=0.7, every_s=2)   # 2.5 km/h
+    cur = cyc._load()["current"]
+    assert cur["distance_km"] > 0 and not cur.get("moving_s"), cur
+    r = cyc.apply_action("save", {})
+    assert r["ok"] and r["saved"] is True and r["ride"] == rid and "not_kept" not in r, r
+    s = next(x for x in _saved(cyc) if x["id"] == rid)
+    assert s["distance_km"] > 0 and s["moving_sec"] is None and len(tracks.load(rid)) > 1, s

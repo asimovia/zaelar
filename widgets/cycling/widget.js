@@ -83,7 +83,7 @@ export const SCREENS = {
 
 // The strip: one tab per section and the gear, built once, its selection patched on every paint. Hidden on the live
 // ride, a mode that takes the whole card; while a ride runs, every other screen carries the pill back to it.
-function pill(fr, on) {
+function pill(fr, on, held) {
   if (!fr.pill) {
     fr.pill = txt("div", "cy-pillbar");
     const b = btn("cy-recpill", null, () => N.nav.go("recording", { part: N.livePart }));   // the page he left
@@ -91,7 +91,8 @@ function pill(fr, on) {
     fr.pill.appendChild(b);
     fr.main.insertBefore(fr.pill, fr.body);
   }
-  fr.pill.firstChild.lastChild.textContent = tt("rec_pill", null, "Recording · Return to ride");
+  fr.pill.firstChild.lastChild.textContent = held ? tt("held_pill", null, "Held · Save, discard or continue")
+    : tt("rec_pill", null, "Recording · Return to ride");     // held: the clock stopped, the choice open (§12.4)
   fr.pill.hidden = !on;
 }
 
@@ -138,7 +139,7 @@ export function render(el, data, ctx) {
   if (N.shownKey !== keyOf(at)) closeSheet();          // a sheet belongs to the screen it was opened on
   N.shownKey = keyOf(at);
   strip(fr, live);
-  pill(fr, running && !live);
+  pill(fr, running && !live, running && !!d.current.held);
   // The live ride is one screen whatever page is on: its pages are its `part`, switched in place (never remounted).
   if (live) N.livePart = at.part;
   pageStrip(fr, live, at.part, (part) => (part === "menu" ? nav.go("menu") : nav.go("recording", { part, replace: true })), d.current);
