@@ -588,7 +588,19 @@ def _ordered(heard) -> list:
 
 
 # ── O, P · F3: the form its first run chose — a recipe over declared reads, its fallback, keep-warm ───────────────
-PRICE = [{"widget": "markets", "action": "show", "payload": {"symbol": "BTC-USD"}}]
+def _carrying(effect: str = "", only_reads: bool = False) -> tuple[str, str]:
+    """A real declared action: one whose effects carry `effect`, or (only_reads) one that only reads."""
+    from widgets import effects, runtime
+    for w in runtime.catalog():
+        for act in ((runtime.get(w["id"]) or {}).get("actions") or {}):
+            fx = effects.of(w["id"], act)
+            if (fx and fx <= {effects.DATA_READ, effects.OUTPUT_ANSWER}) if only_reads else effect in fx:
+                return w["id"], act
+    pytest.skip(f"no widget declares an action carrying {effect or 'only reads'}")
+
+
+_RW, _RA = _carrying(only_reads=True)
+PRICE = [{"widget": _RW, "action": _RA, "payload": {"symbol": "BTC-USD"}}]   # a declared read; the source is stubbed
 
 
 @pytest.fixture
@@ -695,16 +707,11 @@ def test_two_recipe_failures_in_a_row_turn_the_row_to_worker(heard, workers, rea
 
 
 def _leaving() -> tuple[str, str]:
-    from widgets import runtime
-    from nucleo.workers import exit_gate
-    for w in runtime.catalog():
-        for act in ((runtime.get(w["id"]) or {}).get("actions") or {}):
-            if exit_gate.leaves(w["id"], act):
-                return w["id"], act
-    pytest.skip("no widget declares an action that leaves")
+    from widgets import effects
+    return _carrying(effects.EXTERNAL_SEND)
 
 
-@pytest.mark.parametrize("bad", ["undeclared", "leaves", "code", "nested", "slot"])
+@pytest.mark.parametrize("bad", ["undeclared", "leaves", "writes", "mounts", "starts", "code", "nested", "slot"])
 def test_a_recipe_is_data_over_declared_reads_and_fills_its_sentence_or_is_refused(workers, reads, bad):
     got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
     steps, template = [dict(PRICE[0])], "BTC: {price}"
@@ -712,6 +719,10 @@ def test_a_recipe_is_data_over_declared_reads_and_fills_its_sentence_or_is_refus
         steps[0]["action"] = "w_buy"
     elif bad == "leaves":
         steps[0]["widget"], steps[0]["action"] = _leaving()
+    elif bad in ("writes", "mounts", "starts"):     # a recipe READS: a write, a screen, a sound would repeat each fire
+        from widgets import effects
+        steps[0]["widget"], steps[0]["action"] = _carrying({"writes": effects.DATA_WRITE, "mounts": effects.PRESENT_MOUNT,
+                                                            "starts": effects.OUTPUT_START}[bad])
     elif bad == "code":
         steps[0]["python"] = "import os"
     elif bad == "nested":
@@ -776,3 +787,44 @@ def test_disarm_the_recipe_door_unchecked_lets_code_in_and_the_ratchet_sees_it(m
     assert _recipe(got["task"], steps=[{**PRICE[0], "code": "w_x"}])["ok"]
     form = ledger.store().artifact_get(got["task"], later.SLOT)["form"]
     assert real(form["steps"]) != "", "the ratchet reads what the unchecked door let in"
+
+
+# ── F3 review: a recipe step crosses the worker act's whole door, and one slot has one source ─────────────────────
+@pytest.mark.parametrize("pol", ["confirm", "deny"])
+def test_a_recipe_step_the_policy_would_not_allow_is_refused_and_asks_nothing(monkeypatch, heard, workers, reads, pol):
+    from nucleo.cli import worker_api
+    monkeypatch.setattr(worker_api, "classify_act", lambda a, p, r: getattr(worker_api, pol.upper()))
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    out = _recipe(got["task"])
+    assert not out["ok"] and "never asks" in out["error"] and reads == [] and heard == [], out
+
+
+def test_a_recipe_fire_crosses_the_whole_act_door_each_time(monkeypatch, heard, workers, reads):
+    from nucleo.cli import worker_api
+    crossed, real = [], worker_api._one_act
+
+    async def _door(rec, action, payload):
+        crossed.append((action, payload["action"]))
+        return await real(rec, action, payload)
+    monkeypatch.setattr(worker_api, "_one_act", _door)
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    assert _recipe(got["task"])["ok"]
+    asyncio.run(later.fire(got["task"]))
+    assert crossed == [("widget_data", _RA)] * 2 and len(reads) == 2 and len(heard) == 1
+
+
+def test_a_policy_that_changes_after_the_recipe_falls_back_on_the_next_fire(monkeypatch, heard, workers, reads):
+    from nucleo.cli import worker_api
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    _worker_row(9001, "done")
+    assert _recipe(got["task"])["ok"]
+    monkeypatch.setattr(worker_api, "classify_act", lambda a, p, r: worker_api.DENY)
+    asyncio.run(later.fire(got["task"]))
+    assert len(reads) == 1 and len(workers) == 2 and "never asks" in workers[1][0] and heard == []
+
+
+def test_a_slot_two_steps_fill_is_refused(workers, reads):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    out = _recipe(got["task"], "BTC: {price}", [PRICE[0], {**PRICE[0], "payload": {"symbol": "w_ETH-USD"}}])
+    assert not out["ok"] and "two steps" in out["error"], out
+

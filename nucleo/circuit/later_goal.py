@@ -109,10 +109,11 @@ def _warm(row: dict, art: dict, run: str) -> dict:
 
 # ── the recipe: its one door (`choose_form`) and its fire (`run_recipe`) ──────────────────────────────────────────
 def _steps_refused(steps) -> str:
-    """'' when every step names a DECLARED action of a widget that only READS (never one that leaves), with data only
-    (`STEP_KEYS`, a flat payload of plain values) — else what is wrong. No row holds code."""
-    from widgets import runtime
-    from nucleo.workers import exit_gate
+    """'' when every step names a DECLARED action whose declared effects are only reads (`data.read`, `output.answer`, from
+    `widgets.effects.of`: no write, no start, no mount, nothing that leaves; unreadable or none → refused), with data
+    only (`STEP_KEYS`, a flat payload of plain values) — else what is wrong. No row holds code."""
+    from widgets import effects, runtime
+    read_only = frozenset({effects.DATA_READ, effects.OUTPUT_ANSWER})
     if not isinstance(steps, list) or not 0 < len(steps) <= MAX_STEPS:
         return f"a recipe is 1 to {MAX_STEPS} steps"
     for st in steps:
@@ -123,24 +124,36 @@ def _steps_refused(steps) -> str:
         wid, act = str(st.get("widget") or ""), str(st.get("action") or "")
         if act not in ((runtime.get(wid) or {}).get("actions") or {}):
             return f"«{wid}.{act}» is not an action that widget declares"
-        if exit_gate.leaves(wid, act):
-            return f"«{wid}.{act}» leaves the machine: a recipe only reads"
+        try:
+            fx = effects.of(wid, act)
+        except Exception:  # noqa: BLE001 — unreadable: in doubt, refused
+            fx = frozenset()
+        if not fx or not fx <= read_only:
+            return f"«{wid}.{act}» does more than read ({', '.join(sorted(fx - read_only)) or 'no effect declared'})"
     return ""
 
 
 async def _cook(uid: str, steps: list, template: str) -> tuple[str, str]:
-    """Run the steps through the worker's act door under the row's record and fill the template from what they
-    returned: `(sentence, "")`, or `("", why)` — an act refused or failed, or a slot with no value."""
-    from nucleo.cli import worker_api
-    rec, got = _f.record(uid), {}
-    for st in steps:
-        res = await worker_api._exec_allow("widget_data", {"widget_id": st["widget"], "action": st["action"],
-                                                           "payload": dict(st.get("payload") or {})}, rec)
-        if not (isinstance(res, dict) and res.get("ok")):
-            return "", str((res or {}).get("error") or f"{st['widget']}.{st['action']} did not answer")[:200]
-        got.update({k: v for k, v in (res.get("result") if isinstance(res.get("result"), dict) else res).items()})
+    """Run each step through the worker act's WHOLE door under the row's record — its policy first (anything but an
+    immediate ALLOW is refused here: a recipe never asks), then `_one_act` (exit gate, consent, taint, parking) — and
+    fill the template from what they returned: `(sentence, "")`, or `("", why)` — an act refused or failed, a slot
+    with no value, or a slot two steps both fill (one slot, one source)."""
     import string
+
+    from nucleo.cli import worker_api
+    rec, got, src = _f.record(uid), {}, {}
     slots = [f for _t, f, _s, _c in string.Formatter().parse(template) if f]
+    for st in steps:
+        call = {"widget_id": st["widget"], "action": st["action"], "payload": dict(st.get("payload") or {})}
+        if worker_api.classify_act("widget_data", call, rec) != worker_api.ALLOW:
+            return "", f"{st['widget']}.{st['action']} is not run without asking: a recipe never asks"
+        res = await worker_api._one_act(rec, "widget_data", call)
+        if not (isinstance(res, dict) and res.get("ok")) or res.get("status") or res.get("skipped"):
+            return "", str((res or {}).get("error") or f"{st['widget']}.{st['action']} did not answer")[:200]
+        for k, v in (res.get("result") if isinstance(res.get("result"), dict) else res).items():
+            if k in slots and k in src:
+                return "", f"«{k}» comes from two steps ({src[k]}, {st['widget']}.{st['action']}): one slot, one source"
+            got[k], src[k] = v, f"{st['widget']}.{st['action']}"
     empty = [f for f in slots if got.get(f) in (None, "")]
     if not slots or empty:
         return "", f"no value for {', '.join(empty) or 'any slot'} (it returned {', '.join(sorted(got))[:160]})"
