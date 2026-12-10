@@ -47,13 +47,42 @@ def _track(r: dict) -> dict:
     return {"title": title, "artist": artist, "album": str(r.get("collectionName") or ""),
             "art": art(r.get("artworkUrl100")), "uri": "", "id": str(r.get("trackId") or ""),
             "duration_ms": int(r.get("trackTimeMillis") or 0), "year": str(r.get("releaseDate") or "")[:4],
+            "published_on": str(r.get("releaseDate") or "")[:10],
             "query": " ".join(x for x in (title, artist) if x), "provider": "", "source": "itunes"}
 
 
 def _album(r: dict) -> dict:
     return {"id": str(r.get("collectionId") or ""), "name": str(r.get("collectionName") or ""),
             "artist": str(r.get("artistName") or ""), "art": art(r.get("artworkUrl100")),
-            "year": str(r.get("releaseDate") or "")[:4], "uri": "", "source": "itunes"}
+            "year": str(r.get("releaseDate") or "")[:4], "published_on": str(r.get("releaseDate") or "")[:10],
+            "uri": "", "source": "itunes"}
+
+
+def _episode(r: dict) -> dict:
+    """A podcast EPISODE (INI-090 S5): its show, the instant it was released and its length — what «yesterday's
+    episode» or «one under half an hour» is judged by. `url` is its audio, `feed` its show's RSS."""
+    import datetime as _dt
+    stamp, at = str(r.get("releaseDate") or ""), None
+    if stamp:
+        try:
+            at = _dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            logger.info(f"itunes episode: release date {stamp[:32]!r} unreadable; it meets no date condition")
+    ms = int(r.get("trackTimeMillis") or 0)
+    return {"id": str(r.get("trackId") or ""), "title": str(r.get("trackName") or ""),
+            "owner": str(r.get("collectionName") or ""), "art": art(r.get("artworkUrl600") or r.get("artworkUrl160")),
+            "published_at": at, "published_on": _dt.datetime.fromtimestamp(at).date().isoformat() if at else "",
+            "duration_ms": ms, "duration_s": ms // 1000 or None, "url": str(r.get("episodeUrl") or ""),
+            "feed": str(r.get("feedUrl") or ""), "uri": "", "source": "itunes"}
+
+
+def episodes(query: str, limit: int = 10) -> list:
+    """The podcast EPISODES these words name, newest as the index ranks them, each with its date and length."""
+    q = (query or "").strip()
+    if not q:
+        return []
+    return [_episode(r) for r in _get("search", {"term": q, "entity": "podcastEpisode", "limit": limit})
+            if r.get("trackName")]
 
 
 def _artist(r: dict, pics: dict) -> dict:

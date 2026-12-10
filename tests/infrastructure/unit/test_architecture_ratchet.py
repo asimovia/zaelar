@@ -2768,3 +2768,8 @@ _raise("nucleo (top)", 49)   # INI-090 S6.3b (2.1929): the idle stop holds while
 _raise("search", 205)
 _raise("server", 7)   # the engine wires the two seams at boot (`server/boot/surfaces.py`)
 _raise("nucleo/memory_agent", 3)   # its route: `media_condition` on the errand_scope seat, gpt-4.1-mini as stand-in
+# INI-090 S5 step 2 (3.257), measured: the media rows carry their date and length — the Data API provider in the one video
+# door (`search/video._api`, `api_rows`, the page's upload bucket `bucket_for`), its health probe; the music resolver's
+# private Data API call folded into that door (connectors -36) and iTunes rows dated, podcast episodes (`itunes.episodes`).
+_raise("search", 128)
+_raise("connectors", 4)
