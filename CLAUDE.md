@@ -137,8 +137,9 @@ not in this repository; the running engine never reads it (`context/data`). On a
 - `main`: a branch lives for one PR and is deleted when it lands. Only the orchestrator merges, once the PR
   names its class and variant and has been read for patches. You open the PR; you do not merge it.
 - Tests: per commit, the tests of the files you touched, their disarm (a test counts once seen red) and the
-  ratchets listed in `tests/README.md` §«What runs for a commit». A wide pass runs once per release candidate,
-  launched by the orchestrator, under `tests/watchdog.py`, never bare `pytest`.
+  ratchets listed in `tests/README.md` §«What runs for a commit» — the minimum, nothing more: development time
+  rules. No wide pass by default, not even before a release; only when the operator asks (under
+  `tests/watchdog.py`, never bare `pytest`). The test that counts is the manual one on the release.
 - A test never touches the operator's real state (agenda, memory, `config/`, logs).
 - Doctrine ratchets (product regexes and word tables, swallowed failures, dependency directions) only go down.
 - Never commit `.env`, `.venv/`, `logs/`, `memory/_data/`, `config/settings.json`, `config/connectors.json`,
