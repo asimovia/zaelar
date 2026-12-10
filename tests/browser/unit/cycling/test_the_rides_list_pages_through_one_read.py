@@ -160,7 +160,7 @@ def test_one_revision_moves_with_a_saved_ride_and_never_with_a_batch(cyc, clock)
     assert cyc.view_data()["current"]["distance_km"] > 0 and rev() == r2   # a batch moves the ride, not the revision
     assert RD.thumb(next(s for s in cyc._load()["sessions"] if s["id"] == cur["id"])) == {"path": ""}
     clock[0] += 120_000
-    assert cyc.apply_action("stop", {})["ok"] and rev() != r2                    # saved: it moves once
+    assert cyc.apply_action("save", {})["ok"] and rev() != r2                    # saved: it moves once
     r3 = rev()
     assert cyc.apply_action("delete_ride", {"ride": "30"})["ok"] and rev() != r3
 

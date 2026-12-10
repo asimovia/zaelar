@@ -1,0 +1,103 @@
+"""Cycling — how a ride ENDS (V2-961 §12.4): stop holds it and opens one choice, save · discard · continue (continue
+is `actions.a_resume`). Save closes it with its figures, runs it against the segments, cuts its still ends and lands on
+its page; a ride with nothing recorded is not kept. Discard throws it away.
+
+Every module-level name of `data` is read through the alias (`_d.<name>`), so a patch on `data` governs every call.
+"""
+from __future__ import annotations
+
+import logging
+
+from . import engine as E
+from . import segments as SG
+from . import recorder as R
+from . import ride_edit as RE
+from . import tracks as T
+from .actions import _derive, _drop_ride, _now, _ui
+
+_log = logging.getLogger(__name__)
+
+
+def a_stop(action: str, p: dict) -> dict:
+    """Stop ENDS NOTHING (§12.4): it holds the clock — the pause, his, so moving never ends it — and opens ONE choice,
+    Save · Discard · Continue. A misheard «stop» costs one word, never a saved ride."""
+    db = _d._load()
+    cur = db.get("current")
+    if not cur:
+        return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
+    if R.is_paused(cur):
+        R.claim_pause(cur)                              # an auto-pause becomes his: moving no longer ends it
+    else:
+        cur.setdefault("pauses", []).append([_now(), None])
+    already, cur["held"] = bool(cur.get("held")), True
+    _d._save(db)
+    return {"ok": True, "held": True, "paused": True, "choice": ["save", "discard", "continue"], "already": already}
+
+
+def a_save(action: str, p: dict) -> dict:
+    """SAVE the ride, held or not («save the ride» while riding is stop + save in one): close it with its summary, run
+    it against every segment, cut its still ends, and land on its page. A ride with nothing recorded is not kept."""
+    db = _d._load()
+    cur = db.get("current")
+    if not cur:
+        return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
+    moved = cur.get("moving_s") if "moving_s" in cur else E.moving_time(T.load(cur["id"]), cur)
+    if not cur.get("distance_km") or not moved:
+        _drop_ride(db, cur["id"])
+        db["current"], db["status"] = None, "idle"
+        _ui(db, "menu")
+        _d._save(db)
+        return {"ok": True, "status": "idle", "not_kept": cur["id"],
+                "why": "nothing was recorded: no distance and no moving time, so no ride was kept"}
+    now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
+    if R.is_paused(cur):
+        cur["pauses"][-1][1] = now
+    sess = SG.get_session(db, cur["id"])
+    sess.update(status="done", start_lat=cur.get("start_lat"), start_lng=cur.get("start_lng"),
+                timeline=R.timeline(cur, now))       # written once, at the save: never a per-batch figure
+    res = _derive(db, sess)
+    db["current"], db["status"] = None, "idle"
+    _ui(db, "ride", ride=cur["id"])
+    _d._save(db)                                     # the ride is saved FIRST: nothing after this can undo the save
+    still, cut = _cut_still(cur["id"])
+    res, sess = cut or res, SG.get_session(_d._load(), cur["id"]) or sess
+    prs = sum(1 for x in res["passes"] if x.get("isPr"))
+    return {"ok": True, "status": "idle", "ride": cur["id"], "summary": _d.ride_summary(sess),
+            "segments_passed": len(res["passes"]), "prs": prs,
+            "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]],
+            **({"still_cut": still} if still else {})}
+
+
+def _cut_still(rid) -> tuple[dict | None, dict | None]:
+    """A saved ride's still ends, cut by itself with no question (§12.10): the cut IS a trim, so restore_ride gives
+    them back. It runs after the save and never undoes it: a cut that fails leaves the ride saved, uncut, and says so."""
+    db, got = _d._load(), {}
+    sess = SG.get_session(db, rid)
+    try:
+        r = RE.trim(db, sess, None, None, lambda d, s: got.update(_derive(d, s)) or got, still=True)
+    except Exception as e:  # noqa: BLE001 — said in the result and the log; the saved ride stays as it was saved
+        _log.warning(f"cycling: the still ends of ride {rid} were not cut: {e!r}")
+        if T.has_original(rid) and not (sess or {}).get("timeline_orig"):
+            T.restore_original(rid)                  # a track rewritten before the failure goes back
+        return {"error": "not_cut", "note": "the ride is saved as recorded; its standing ends were not cut"}, None
+    if not r.get("ok"):
+        return None, None
+    _d._save(db)
+    return {**r["still_cut"], "undo": "restore_ride"}, got
+
+
+def a_discard(action: str, p: dict) -> dict:
+    """Throw the ride away: its record, its trackpoints, nothing kept."""
+    db = _d._load()
+    cur = db.get("current")
+    if not cur:
+        return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
+    _drop_ride(db, cur["id"])
+    db["current"], db["status"] = None, "idle"
+    _ui(db, "menu")
+    _d._save(db)
+    return {"ok": True, "status": "idle", "discarded": cur["id"]}
+
+
+# Imported LAST, as `actions.py` does: `data` imports these handlers back for its table.
+from . import data as _d  # noqa: E402

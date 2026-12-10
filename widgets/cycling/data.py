@@ -200,7 +200,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
                            "polyline": E.thin(G.polyline_for(s) or [], 100)})
     return {
         "id": cur["id"], "owner": cur.get("owner"), "started_ms": cur["started_ms"],
-        "countdown_until_ms": cur["countdown_until_ms"], "paused": R.is_paused(cur), "elapsed_s": el,
+        "countdown_until_ms": cur["countdown_until_ms"], "paused": R.is_paused(cur), "held": bool(cur.get("held")), "elapsed_s": el,
         "distance_km": E.jround(cur["distance_km"], 3), "speed_kmh": cur.get("speed") or 0,
         "avg_speed_kmh": E.avg_kmh(cur.get("moving_km"), cur.get("moving_s"), 2),
         "max_speed_kmh": cur.get("max_speed") or 0, "altitude_m": cur.get("altitude"),
@@ -246,13 +246,14 @@ def view_data(q: str = "") -> dict:
             "ui": db.get("ui") or {"view": "menu", "n": 0},
             "readiness": db.get("readiness"),
             "paused": False,
+            "held": False,
             "lap": 0,
             **BK.summary(db),
         }
         cur = db.get("current")
         if db.get("status") == "running" and cur:
             out["current"] = _live(db, cur, now)
-            out["paused"] = out["current"]["paused"]
+            out["paused"], out["held"] = out["current"]["paused"], out["current"]["held"]
             out["lap"] = len(cur.get("laps") or [])
         return out
     except Exception as e:  # noqa: BLE001 — a broken store is an empty card that says so, never a dead turn
@@ -268,8 +269,8 @@ def ride_detail(db: dict, s: dict) -> dict:
 from .told import confirm_values, prompt_digest, read_query, spec_call, would_refuse  # noqa: E402,F401 — the host reads them here
 # Every act, read off its handler's own name (`a_<act>`) in the modules that hold them: one name, no second table.
 # Imported LAST: the handlers read this module back through an alias.
-from . import actions as _AC, segment_actions as _SA  # noqa: E402
-ACTIONS = {n[2:]: getattr(m, n) for m in (_AC, _SA, BK, RD, SP, ST) for n in vars(m) if n.startswith("a_")}
+from . import actions as _AC, ending as _EN, segment_actions as _SA  # noqa: E402
+ACTIONS = {n[2:]: getattr(m, n) for m in (_AC, _EN, _SA, BK, RD, SP, ST) for n in vars(m) if n.startswith("a_")}
 
 
 def apply_action(action: str, payload: dict) -> dict:

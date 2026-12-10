@@ -157,7 +157,9 @@ def test_every_live_page_fits_with_its_controls_outside_the_scroller(cyc, browse
             assert not m["overlaps"], (w, h, lang, part, m)                      # no control over a card
             assert not m["unfit"], (w, h, lang, part, m)                         # every label fits its button
             tabs = page.evaluate("() => [...document.querySelectorAll('#host .cy-pages [role=tab]')].map((b) => b.getAttribute('aria-label'))")
-            assert tabs == [words[f"widgets.cycling.name_{k}"] for k in ("menu", "data", "map", "ghost")], tabs   # Home + 3
+            assert tabs == [words[f"widgets.cycling.name_{k}"] for k in ("data", "map", "ghost")], tabs          # 3 pages
+            home = page.evaluate("() => { const b = document.querySelector('#host .cy-pages .cy-page-home'); return [b.getAttribute('role'), b.getAttribute('aria-label')]; }")
+            assert home == [None, words["widgets.cycling.name_menu"]], home      # Home: a button that leaves, not a tab
             assert not m["cut"], (w, h, lang, part, m)                           # no card cut by the page's edge
             assert page.evaluate("() => !document.querySelector('#host .cy-actions').closest('[data-hb-scroller]')"), part
         assert not errors, errors

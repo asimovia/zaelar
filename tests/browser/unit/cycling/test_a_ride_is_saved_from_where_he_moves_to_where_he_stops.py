@@ -209,7 +209,7 @@ def test_every_save_cuts_its_still_ends_by_itself(cyc, monkeypatch):
         for i in range(0, len(piece), R.BATCH_MAX):
             assert cyc.apply_action("samples", {"owner": "phone", "samples": piece[i:i + R.BATCH_MAX]})["ok"]
     now[0] = cur["warmup_until_ms"] + 702_000
-    r = cyc.apply_action("stop", {"owner": "phone"})
+    r = cyc.apply_action("save", {"owner": "phone"})
     assert r["ok"] and r["still_cut"]["undo"] == "restore_ride", r
     s = _row(cyc, r["ride"])
     assert R.still_ends(tracks.load(r["ride"])) is None                     # what is left has no still end
@@ -229,7 +229,7 @@ def test_every_save_writes_its_timeline_from_the_owner_and_from_another_screen(c
         batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 120)
         assert cyc.apply_action("samples", {"owner": "phone", "samples": batch})["ok"]
         now[0] = cur["warmup_until_ms"] + 3600_000                          # an hour of silence, then the save
-        r = cyc.apply_action("stop", {"owner": who})
+        r = cyc.apply_action("save", {"owner": who})
         assert r["ok"] and _row(cyc, r["ride"]).get("timeline"), who
         now[0] += 60_000
 
@@ -264,7 +264,7 @@ def test_the_save_never_depends_on_the_cut(cyc, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("a cut that fails")
     monkeypatch.setattr(R, "still_ends", boom)
-    r = cyc.apply_action("stop", {"owner": "phone"})
+    r = cyc.apply_action("save", {"owner": "phone"})
     assert r["ok"] and r["still_cut"]["error"] == "not_cut", r
     s = _row(cyc, r["ride"])
     assert s["status"] == "done" and s["timeline"] and "timeline_orig" not in s and cyc._load()["current"] is None

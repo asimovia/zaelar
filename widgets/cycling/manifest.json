@@ -118,7 +118,7 @@
     },
     "pause": {
       "direct": true,
-      "desc": "Pause the ride being recorded: its clock holds while he stands for a while; time and distance stop counting until he resumes, and the ride goes on. Ending the ride is stop.",
+      "desc": "Pause the ride being recorded: its clock holds while he stands for a while; time and distance stop counting until he resumes, and the ride goes on. Ending the ride is save.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -138,7 +138,7 @@
     },
     "lap": {
       "direct": true,
-      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts, in the same ride (ending the ride is stop). A mark in time; each lap's time and distance are worked out when the ride is saved.",
+      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts, in the same ride (stopping it is stop, saving it is save). A mark in time; each lap's time and distance are worked out when the ride is saved.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -148,13 +148,33 @@
     },
     "stop": {
       "direct": true,
-      "desc": "END the ride being recorded for good and SAVE it; it is matched against his segments (times, PRs). Holding its clock for a while is pause; closing a lap and starting the next is lap.",
+      "desc": "Stop the ride being recorded: it ends nothing — its clock holds and ONE choice opens on its screen, save · discard · continue, his next word picks it. Holding the clock to go on later is pause; closing a lap and starting the next is lap.",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "held",
+        "is": "true"
+      }
+    },
+    "save": {
+      "direct": true,
+      "desc": "SAVE the ride being recorded, held by stop or still running (asked to save it while riding, this is stop and save in one): it ends, is matched against his segments (times, PRs), and its page opens. A ride with nothing recorded is not kept, and the answer says why.",
       "payload": {},
       "screen_only": ["owner"],
       "done_when": {
         "widget": "cycling",
         "field": "status",
         "is": "idle"
+      }
+    },
+    "continue": {
+      "direct": true,
+      "desc": "Go on riding: the held ride's clock back on and its choice closed (its «continue»; also what cancelling the stop means). On a paused ride it is resume.",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "held",
+        "is": "false"
       }
     },
     "discard": {
@@ -715,6 +735,14 @@
       "stop": {
         "class": "control",
         "to": "stop"
+      },
+      "save": {
+        "class": "control",
+        "to": "save"
+      },
+      "continue": {
+        "class": "control",
+        "to": "continue"
       },
       "discard": {
         "class": "control",

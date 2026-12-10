@@ -21,9 +21,10 @@ export const PAGES = [
   ["ghost", "name_ghost", "Ghost", [["p", "M12 2a8 8 0 0 0-8 8v11l3-2 3 2 2-2 3 2 2-2 3 2V10a8 8 0 0 0-8-8z"], ["c", 9.5, 11, 1, true], ["c", 14.5, 11, 1, true]]],
 ];
 // Home leads the strip: a ride always has a touch exit (the ride goes on recording; the pill on every other screen
-// brings him back to the page he left). It is a way out, never the live screen's selected tab. At 375 px in Spanish
-// four labelled tabs do not fit («Fantasma» is cut): Home shows its icon alone, its name the tab's accessible label.
-const HOME = ["menu", "name_menu", "Home", [["p", "M3 11l9-8 9 8"], ["p", "M5 10v10h5v-6h4v6h5V10"]]];
+// brings him back to the page he left). It is a BUTTON that leaves, never a tab of the live screen, and it wears the
+// widget's own icon (the bike), not a house: the host's bar has the house, for the system. Its icon alone, its name
+// the button's accessible label (four labels do not fit 375 px in Spanish).
+const BIKE = [["c", 7, 15, 3.8], ["c", 17, 15, 3.8], ["p", "M7 15l3-5.5h5L17 15M10 9.5l2.5 5.5H7M15 9.5L12.5 15M8.5 7.5H11"]];
 export const pageOf = (part) => (PAGES.some(([k]) => k === part) ? part : "data");
 const ZOOMS = [["far", 13, "zoom_far", "Far"], ["mid", 15, "zoom_mid", "Mid"], ["near", 18, "zoom_near", "Near"]];
 const HOLD_MS = 1000, RESULT_MS = 15000;
@@ -33,12 +34,16 @@ const HOLD_MS = 1000, RESULT_MS = 15000;
 export function pageStrip(fr, on, part, go, cur) {
   if (!fr.pages) {
     fr.pages = txt("div", "cy-pages"); fr.pages.setAttribute("data-strip", "1");
+    fr.home = btn("cy-page cy-page-home", null, () => fr.pages._go("menu")); fr.home.appendChild(txt("span", "cy-page-ico"));
+    fr.home.firstChild.appendChild(icon(BIKE)); fr.pages.appendChild(fr.home);
+    fr.tabs = txt("div", "cy-page-tabs"); fr.pages.appendChild(fr.tabs);
     fr.main.insertBefore(fr.pages, fr.body);
   }
-  fr.pages.hidden = !on;
+  fr.pages.hidden = !on; fr.pages._go = go;
+  const home = tt("name_menu", null, "Home"); fr.home.title = home; fr.home.setAttribute("aria-label", home);
   const g = (cur && cur.ghost) || {}, page = pageOf(part);
-  tabs(fr.pages, [HOME, ...PAGES].map(([k, key, fb, shape]) => ({ id: k, base: "cy-page", ico: () => icon(shape), label: tt(key, null, fb),
-    flag: k === "menu" ? "cy-page-home" : k !== "ghost" || page === "ghost" ? "" : (g.inside || []).length ? "is-blink"
+  tabs(fr.tabs, PAGES.map(([k, key, fb, shape]) => ({ id: k, base: "cy-page", ico: () => icon(shape), label: tt(key, null, fb),
+    flag: k !== "ghost" || page === "ghost" ? "" : (g.inside || []).length ? "is-blink"
       : g.approach ? "is-approach" : "" })), page, go);
 }
 
@@ -112,6 +117,10 @@ function patch(h) {
     const fin = fresh.filter((e) => e.kind === "finish").pop();
     if (fin) h.result = { e: fin, until: now + RESULT_MS };
   }
+  // The held ride's choice is the STORE's (`held`), so every screen — the recorder, a viewer, the voice — shows the
+  // same one; this screen's own answer in flight (`endPrompt`) holds it up until the push says so.
+  if (cur.held) { S.heldSeen = cur.id; if (!S.endPrompt) S.endPrompt = "main"; }
+  else if (S.heldSeen === cur.id) { S.heldSeen = null; S.endPrompt = null; }
   for (const [k, p] of Object.entries(h.pages)) show(p, k === page);
   h.pause.textContent = cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE");
   h.lapBtn.textContent = tt("lap", null, "LAP");
@@ -284,7 +293,8 @@ function patchGhost(h, cur, now) {
   patchStrip(h.gStrip, h, cur, left);
 }
 
-// ── Controls: Pause/Resume, Stop held for a second (a tap from the keyboard asks straight away) ─────────────────────
+// ── Controls: Pause/Resume, Lap, Stop held for a second (a tap from the keyboard stops straight away) ───────────────
+// Stop ends nothing: it holds the ride and its choice opens (§12.4).
 function controls(h) {
   const acts = txt("div", "cy-actions"); acts.setAttribute("data-strip", "1");
   h.pause = btn("cy-xl cy-pause", "", () => { const c = h.a.d.current || {}; h.a.ctx.action(c.paused ? "resume" : "pause", {}); });
@@ -296,7 +306,7 @@ function controls(h) {
   return acts;
 }
 
-const askEnd = (h) => { S.endPrompt = "main"; tick(h); };
+const askEnd = (h) => { S.endPrompt = "main"; tick(h); h.a.ctx.action("stop", {}); };
 
 // The countdown and the end question: the only thing in sight while they are up (they cover the whole screen).
 // A silent ride has no face of its own (§12.5): the screen that owns it re-attaches by itself, any other one is a viewer
@@ -310,7 +320,7 @@ function overlay(h, cur, now) {
   h.ovKey = key; h.ov.textContent = ""; h.cdNum = null;
   const ctx = h.a.ctx, again = () => tick(h), box = txt("div", "cy-end-inner");
   const end = async (act, notice) => { S.endPrompt = null; await stopSensors();
-    const r = await ctx.action(act, act === "stop" ? { owner: S.owner } : {}); forgetRide(); S.notice = notice(r); };   // who saves it
+    const r = await ctx.action(act, act === "save" ? { owner: S.owner } : {}); forgetRide(); S.notice = notice(r); };   // who saves it
   if (key === "countdown") {
     h.ov.appendChild(txt("div", "cy-cd-lbl", tt("calibrating", null, "Calibrating GPS")));
     h.cdNum = txt("div", "cy-cd-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000))); h.ov.appendChild(h.cdNum);
@@ -318,15 +328,15 @@ function overlay(h, cur, now) {
     box.appendChild(btn("cy-end-cancel", tt("cancel_ride", null, "Cancel"), () => end("discard", () => null)));
   } else if (key === "main") {
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
-    box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("stop", savedNotice)));
+    box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("save", savedNotice)));
     box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
-    box.appendChild(btn("cy-end-cancel", tt("keep_riding", null, "Keep riding"), () => { S.endPrompt = null; again(); }));
+    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.endPrompt = null; again(); ctx.action("continue", {}); }));
   } else if (key === "confirm") {
     box.appendChild(txt("div", "cy-end-q", tt("discard_q", null, "Are you sure you want to discard it?")));
     box.appendChild(txt("div", "cy-end-sub", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));
     box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard_yes", null, "YES, DISCARD"),
       () => end("discard", () => ({ text: tt("discarded", null, "Ride discarded"), until: Date.now() + 5000 }))));
-    box.appendChild(btn("cy-end-btn cy-end-save", tt("discard_no", null, "NO, GO BACK"), () => { S.endPrompt = "main"; again(); }));
+    box.appendChild(btn("cy-end-btn cy-end-save", tt("discard_no", null, "NO, GO BACK"), () => { S.endPrompt = "main"; again(); }));   // back to the choice, still held
   }
   if (key) h.ov.appendChild(box);
 }

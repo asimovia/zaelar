@@ -56,9 +56,9 @@ def test_the_pages_switch_in_place_and_a_push_patches_the_same_nodes(cyc, phone_
     page.evaluate(_HARNESS, filled_view(cyc))
     _push(page, 900)
     strip = page.evaluate("""() => { const p = document.querySelector('#host .cy-pages');
-      return { role: p.getAttribute('role'), inBody: !!p.closest('[data-hb-scroller]'), shown: !p.hidden,
+      return { role: p.querySelector('.cy-page-tabs').getAttribute('role'), inBody: !!p.closest('[data-hb-scroller]'), shown: !p.hidden,
         tabs: [...p.querySelectorAll('[role=tab]')].length, on: p.querySelector('.is-on').textContent }; }""")
-    assert strip == {"role": "tablist", "inBody": False, "shown": True, "tabs": 4, "on": "Riding"}, strip
+    assert strip == {"role": "tablist", "inBody": False, "shown": True, "tabs": 3, "on": "Riding"}, strip   # Home is a button before them
 
     first = page.evaluate("() => { const n = (" + _NODES + ")(); window.__speed = n.speed; return n.speedText; }")
     assert first == "20"
@@ -98,7 +98,7 @@ def test_the_pages_switch_in_place_and_a_push_patches_the_same_nodes(cyc, phone_
         !!window.__g[2], window.__g[1].style.left !== window.__gl]; }""")
     assert ghost == [True, True, True, True, True], ghost
     on = page.evaluate("() => [...document.querySelectorAll('#host .cy-pages [role=tab]')].map((b) => b.getAttribute('aria-selected'))")
-    assert on == ["false", "false", "false", "true"], on     # Home leads the strip and is never its selected tab
+    assert on == ["false", "false", "true"], on              # Home leads the strip as a button, never a tab
     _tap(page, ".cy-page-home")                              # a way out that leaves the ride recording
     assert _seen(page)["screen"] == "menu" and "stop" not in page.evaluate("() => window.__calls || []")
     _tap(page, ".cy-recpill")                                # the pill lands on the page he left
@@ -149,7 +149,7 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
 
     def py(name, payload):
         r = cyc.apply_action(name, payload)
-        if name == "stop":
+        if name == "save":
             stops.append(r)
         return json.loads(json.dumps(r, default=str))
 
@@ -188,7 +188,13 @@ def test_the_replayed_ride_through_the_card_saves_the_golden_figures(cyc, pycloc
             assert (cyc.view_data().get("current") or {}).get("paused") == (a == "pause"), a
         elif a == "stop":
             page.dispatch_event("#host .cy-end", "pointerdown")
-            to(st["at"] + 1100)
+            to(st["at"] + 1100)                              # held for a second: stop holds the ride
+            for _ in range(50):
+                if cyc.view_data()["held"]:
+                    break
+                page.wait_for_timeout(20)
+            assert cyc.view_data()["held"] is True
+            page.evaluate("(d) => window.__data(d)", cyc.view_data())
             page.locator("#host .cy-end-save").click()
             page.wait_for_function("() => true")
             for _ in range(50):

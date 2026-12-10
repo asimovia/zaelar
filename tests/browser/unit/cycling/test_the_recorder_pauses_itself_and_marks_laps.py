@@ -110,7 +110,7 @@ def test_laps_are_marks_in_time_worked_out_at_the_save(cyc, clock):
     assert v["lap"] == 1 and v["current"]["lap"]["n"] == 2
     _feed(cyc, ride_samples(t, 300)[0])
     clock[0] = t + 300_000
-    r = cyc.apply_action("stop", {})
+    r = cyc.apply_action("save", {})
     s = next(x for x in cyc._load()["sessions"] if x["id"] == r["ride"])
     laps = s["laps"]
     assert [x["n"] for x in laps] == [1, 2] and laps[0]["duration_sec"] == 103, laps   # from the countdown end
@@ -143,7 +143,7 @@ def test_an_unfinished_ride_is_saved_up_to_its_last_sample(cyc, clock):
     _feed(cyc, ride_samples(t, 120)[0])
     clock[0] = t + 3 * 3600_000                                                      # the phone died: hours later
     assert cyc.view_data()["current"]["idle_s"] > 600
-    r = cyc.apply_action("stop", {"owner": "desktop"})                              # «save what there is», elsewhere
+    r = cyc.apply_action("save", {"owner": "desktop"})                              # «save what there is», elsewhere
     assert 120 <= r["summary"]["duration_sec"] <= 124, r["summary"]
 
 
@@ -154,7 +154,7 @@ def test_a_silent_ride_saved_by_its_owner_or_by_voice_keeps_the_clock(cyc, clock
     _feed(cyc, ride_samples(t, 120)[0])
     clock[0] = t + 120_000 + 11 * 60_000                                             # 11 min with nothing received
     assert cyc.view_data()["current"]["idle_s"] > 600
-    r = cyc.apply_action("stop", {"owner": who} if who else {})
+    r = cyc.apply_action("save", {"owner": who} if who else {})
     s = next(x for x in cyc._load()["sessions"] if x["id"] == r["ride"])
     tl = s.get("timeline_orig") or s["timeline"]
     assert (tl["ended_ms"] - tl["started_ms"]) / 1000 >= 775, tl                     # the save keeps the clock...

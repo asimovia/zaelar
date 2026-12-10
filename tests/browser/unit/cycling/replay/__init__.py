@@ -78,6 +78,9 @@ def play(cyc, clock: list, ride: dict | None = None, options: str = "off") -> di
             r = cyc.apply_action("samples", {"owner": owner, "samples": samples_at(st["samples"])})
         else:
             r = cyc.apply_action(a, {"owner": owner} if a == "claim" else {})
+            if a == "stop":                              # stop holds the ride; its Save saves it (§12.4)
+                assert r.get("held"), r
+                r = cyc.apply_action("save", {})
         assert r.get("ok"), (st["at"], a, r)
         if a == "samples":
             events = observe(cyc, seen) or events

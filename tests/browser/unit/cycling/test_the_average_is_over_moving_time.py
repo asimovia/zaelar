@@ -39,7 +39,7 @@ def _ride(cyc, monkeypatch, pieces, end_after_ms, between=None):
     now[0] = t0 + end_after_ms
     db = cyc._load()
     live = cyc._live(db, db["current"], now[0])
-    r = cyc.apply_action("stop", {"owner": "phone"})
+    r = cyc.apply_action("save", {"owner": "phone"})
     return live, next(x for x in cyc._load()["sessions"] if x["id"] == r["ride"])
 
 

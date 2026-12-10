@@ -639,3 +639,23 @@
   distance (a dry run on a real store: a ride of 0.57 km, most of it standing drift). The still-ends cut removes it
   at both ends of a new ride; the middle is not solved here. The shown distance stays the ride's distance — the km the
   segments, laps, splits and totals are cut by.
+## L2 — stop ends nothing: the ride is held and ONE choice is asked (V2-961 §12.4)
+
+- `stop` (held for a second, or voice) holds the clock — the pause, his (an auto-pause becomes his, so moving never
+  ends it) — and sets `held`. That one state is what every screen and the digest read: the recorder, a viewer and
+  the voice see the same choice, Save · Discard · Continue. It is the pause with three buttons, not a new face.
+- `continue` (also «cancel» the stop) is `resume`: the clock back on, `held` gone. `save` saves with no further
+  question and lands on the ride's page (`ui` = ride); from a running ride it is stop + save in one. `discard` keeps
+  its one question (the host's `confirm`); its «no» calls nothing, so the ride stays held with the choice open.
+- A misheard «stop» now costs one word, never a saved ride. A lap never ends, holds or saves.
+- A ride with nothing recorded (no distance or no moving time) is not kept: `save` drops it and says why; no 0 km row.
+- The saved notice says the still-ends cut in figures («Standing cut: 1:20 at the start, 14:00 at the end»), on the
+  ride's page where the save lands.
+- While held there is no saved row: `delete_ride` refuses the ride being recorded («discard it instead»), so P7b's EN
+  road «discard → stop + delete_ride» is closed by construction (tested by id and by «last»).
+- Home in the live strip is a BUTTON that leaves, before the three page tabs, wearing the widget's own icon (the
+  bike): the house is the host's, for the system.
+- The digest names the live controls by the labels on his screen (the same bundle keys the buttons read, symbols
+  left out) with their acts; held, it says the choice is open and names its three answers.
+- The viewer (a screen that does not record) gets the same flow from `held`; its Save ends the ride at its last
+  sample, as before.
