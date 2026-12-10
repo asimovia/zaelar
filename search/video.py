@@ -256,8 +256,8 @@ def find_videos(query: str, n: int = 5, *, latest: bool = False, accept_language
     sp = bucket_for(after)
     answered = False
     for name, source in (("youtube_api", lambda: _api(q, n, latest, lang, after, before, category)),
-                         ("youtube", lambda: _page(q, n, latest, accept_language, sp)),
-                         ("youtube_browser", lambda: _browser(q, n, latest, sp))):
+                         ("youtube", lambda: _page(q, n, latest, accept_language, **({"sp": sp} if sp else {}))),
+                         ("youtube_browser", lambda: _browser(q, n, latest, **({"sp": sp} if sp else {})))):
         try:
             hits = source()
         except LookupError as e:                         # not keyed: not asked, and not «unreachable» either

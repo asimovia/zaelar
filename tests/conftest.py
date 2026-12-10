@@ -124,6 +124,22 @@ def _reranker_deja_de_depender_de_la_maquina():
 
 
 @pytest.fixture(autouse=True)
+def _the_video_api_is_never_asked_with_a_real_key():
+    """The video door asks the YouTube Data API first when `YOUTUBE_API_KEY` is set (INI-090 S5). Inside the suite
+    the key is hidden, so a test that drives the video card reads the page double it installed, never the API with
+    the key of whoever runs it. A test that means the API sets the key itself (`monkeypatch.setenv`) and fakes the
+    transport. No `monkeypatch` here, for the same reason as the fixtures below."""
+    import os
+    held = os.environ.pop("YOUTUBE_API_KEY", None)
+    try:
+        yield
+    finally:
+        os.environ.pop("YOUTUBE_API_KEY", None)
+        if held is not None:
+            os.environ["YOUTUBE_API_KEY"] = held
+
+
+@pytest.fixture(autouse=True)
 def _cloud_embeddings_never_reach_the_network():
     """The embeddings titular became a PAID provider (V2-501) — and that turned half the suite into its
     customer without anyone deciding so.
