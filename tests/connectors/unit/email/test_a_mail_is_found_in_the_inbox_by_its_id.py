@@ -5,20 +5,33 @@ listed before the inbox moved, has no live UID — the order reached nothing, or
 INBOX by its stored UID while it is there, else by its RFC Message-ID (`UID SEARCH HEADER Message-ID`); a mail already
 out of INBOX is done. A reply by id with no Message-ID on the order asks the mailbox for it, so it threads.
 
-Varied: the UID still there; the UID gone and the Message-ID found; neither; a `mid:`-keyed archive row.
-Disarm: drop the Message-ID search → `test_a_mail_whose_uid_moved_is_found_by_its_message_id` goes red.
+Only a search that WORKED and found nothing means «already out of INBOX»: a search that failed, or a key with neither id,
+fails that part of the order (its row says k of N), never «done».
+
+Varied: the UID still there; the UID gone and the Message-ID found; neither; a `mid:`-keyed archive row; the server
+answering NO, raising, a key with no id; an order of two where one is unread.
+Disarm: drop the Message-ID search → `test_a_mail_whose_uid_moved_is_found_by_its_message_id` goes red; read an
+`Unlocated` as «already out» in the drain → `test_an_order_with_one_unread_mail_fails_saying_how_many_left` goes red.
 """
 from __future__ import annotations
 
+import asyncio
+
 from connectors.email.mailbox import Mailbox
+from connectors.email.mailbox.dispose import Unlocated
 
 
 class _Imap:
-    def __init__(self, uids=(), by_msgid=None, headers=None):
+    def __init__(self, uids=(), by_msgid=None, headers=None, broken=None):
         self.uids, self.by_msgid, self.headers, self.asked = set(uids), dict(by_msgid or {}), dict(headers or {}), []
+        self.broken = broken            # "no": the server answers NO; "raise": the link drops
 
     def uid(self, cmd, *args):
         self.asked.append((cmd, args))
+        if self.broken == "raise":
+            raise OSError("w_link dropped")
+        if self.broken == "no":
+            return "NO", [b""]
         if cmd == "SEARCH" and args[1].startswith("UID "):
             u = args[1][4:]
             return "OK", [u.encode() if u in self.uids else b""]
@@ -55,3 +68,74 @@ def test_a_reply_by_id_reads_the_message_id_it_threads_on(monkeypatch):
     im = _Imap(headers={"41": b"Message-ID: <orig@x>\r\n\r\n"})
     monkeypatch.setattr(Mailbox, "_imap", lambda self: im)
     assert mb.message_id_of("41") == "<orig@x>"
+
+
+def test_a_search_that_failed_is_never_read_as_already_out():
+    for broken in ("no", "raise"):
+        got = Mailbox._uid_in_inbox(_Imap(broken=broken), {"messageId": "41", "msgid": "<a@x>"})
+        assert isinstance(got, Unlocated) and got, (broken, got)
+        got = Mailbox._uid_in_inbox(_Imap(broken=broken), {"messageId": "41"})
+        assert isinstance(got, Unlocated), (broken, got)
+    assert isinstance(Mailbox._uid_in_inbox(_Imap(), {"messageId": "w_no_uid"}), Unlocated), "nothing names it"
+
+
+def test_an_order_with_one_unread_mail_fails_saying_how_many_left(monkeypatch):
+    from connectors.email import service as svc
+    from connectors.email.service import orders
+    from connectors.messaging import group_leave, ingest
+
+    class _Inbox:
+        def drain(self):
+            return [{"messageId": "41", "chatId": "a@x.invalid", "ref": "r1"},
+                    {"messageId": "w_no_uid", "chatId": "b@x.invalid", "ref": "r1"}]
+
+    class _Mb:
+        def locate(self, keys):
+            return [Mailbox._uid_in_inbox(_Imap(uids={"41"}), k) for k in keys]
+
+        def archive(self, uids):
+            moved.extend(uids)
+            return True, "Archive"
+    moved, gone, failed = [], [], []
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(svc, "_archive_inbox", _Inbox())
+    monkeypatch.setattr(svc, "_trash_inbox", None)
+    monkeypatch.setattr(orders, "_tell_the_voice", lambda *a, **k: None)
+    monkeypatch.setattr(group_leave, "publish_chats_gone", lambda plat, chats, ref, disposed="": gone.append((chats, ref)))
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda d, why: failed.append((d["ref"], why)))
+    asyncio.run(orders._drain_disposals(_Mb()))
+    assert moved == ["41"] and gone == [(["a@x.invalid"], "r1")], (moved, gone)
+    assert [r for r, _w in failed] == ["r1"], "the unread mail fails its part; it is never counted as out"
+
+
+def test_a_reply_whose_message_id_is_unread_leaves_and_its_receipt_says_unthreaded(monkeypatch):
+    """The reply still leaves (it is his order), but never silently outside its thread: a warning, and the echo that
+    settles its outbox row carries a note that stays on the row (`sent.outbox_settle` keeps it on a success)."""
+    from connectors.email import service as svc
+    from connectors.email.service import orders
+    from connectors.messaging import ingest
+    from widgets.messages import sent
+
+    class _Inbox:
+        def drain(self):
+            return [{"messageId": "41", "chatId": "a@x.invalid", "to": "a@x.invalid", "text": "w_yes", "ref": "r1"}]
+
+    class _Mb:
+        def message_id_of(self, uid):
+            return ""                                      # the Message-ID could not be read
+
+        def send_reply(self, to, subject, text, in_reply_to, cc, **k):
+            sent_with.append(in_reply_to)
+            return True, "ok"
+
+        def mark_seen(self, uids):
+            pass
+    sent_with, echoes = [], []
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(svc, "_reply_inbox", _Inbox())
+    monkeypatch.setattr(orders.config, "signature_lines", lambda: [])
+    monkeypatch.setattr(ingest, "publish_msg_out", lambda plat, m: echoes.append(m))
+    asyncio.run(orders._drain_replies(_Mb()))
+    assert sent_with == [""] and "thread" in echoes[0].get("note", ""), echoes
+    db = {"outbox": [{"ref": "r1", "state": "queued", "reason": ""}]}
+    assert sent.outbox_settle(db, "r1", True, echoes[0]["note"]) and db["outbox"][0]["reason"] == echoes[0]["note"]

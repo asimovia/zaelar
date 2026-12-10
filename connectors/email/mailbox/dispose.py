@@ -10,6 +10,10 @@ import re
 from loguru import logger
 
 
+class Unlocated(str):
+    """A mail whose place in INBOX could not be read (the search failed, or nothing names it): the reason."""
+
+
 class _DisposeMixin:
     _FALLBACK_ARCHIVE = ("Archive", "Archivo")
     _FALLBACK_TRASH = ("Trash", "[Gmail]/Trash", "Deleted Messages", "Deleted Items", "Papelera")
@@ -105,29 +109,39 @@ class _DisposeMixin:
     def _uid_in_inbox(im, key: dict) -> str | None:
         """The INBOX UID of the mail `key` names (V2-965): its stored UID while that mail is still there, else the one its
         RFC Message-ID has now (`UID SEARCH HEADER Message-ID`) — a mail found in the archive, or listed before the
-        inbox moved. None when it is no longer in INBOX. INBOX must already be selected."""
+        inbox moved. None ONLY when a search that worked found it nowhere (it is already out of INBOX); a search that
+        failed, or a key with neither id, is `Unlocated` — that part of the order fails, it is never taken as done.
+        INBOX must already be selected."""
         mid = str(key.get("messageId") or "")
         msgid = str(key.get("msgid") or (mid[4:] if mid.startswith("mid:") else "")).strip()
         uid = mid if mid.isdigit() else (mid.rpartition(":")[2] if mid.upper().startswith("INBOX:") else "")
+        if not uid and not msgid:
+            return Unlocated("no UID and no Message-ID")
+        why = ""
         if uid:
             try:
                 st, data = im.uid("SEARCH", None, f"UID {uid}")
                 if st == "OK" and data and uid in (data[0] or b"").decode("ascii", "ignore").split():
                     return uid
+                why = "" if st == "OK" else f"UID search answered {st}"
             except Exception as e:  # noqa: BLE001 — the UID unread: its Message-ID is asked next
                 logger.debug(f"Email: UID {uid} not searched ({e!r})")
+                why = f"UID search failed: {e}"
         if msgid:
             try:
                 st, data = im.uid("SEARCH", None, "HEADER", "Message-ID", f'"{msgid}"')
-                got = (data[0] or b"").decode("ascii", "ignore").split() if st == "OK" and data else []
-                return got[-1] if got else None
-            except Exception as e:  # noqa: BLE001 — not found in INBOX: the order counts it as already out
-                logger.debug(f"Email: Message-ID not searched ({e!r})")
-                return None
-        return None
+            except Exception as e:  # noqa: BLE001 — unread: this part fails, never «already out»
+                logger.warning(f"Email: Message-ID not searched ({e!r})")
+                return Unlocated(f"Message-ID search failed: {e}")
+            if st != "OK":
+                return Unlocated(f"Message-ID search answered {st}")
+            got = (data[0] or b"").decode("ascii", "ignore").split() if data else []
+            return got[-1] if got else None
+        return Unlocated(why) if why else None       # its UID searched and not there: out of INBOX
 
     def locate(self, keys: list[dict]) -> list[str | None]:
-        """For each key, the INBOX UID its mail has now, or None (already out of the inbox). One login. Raises on login."""
+        """For each key, the INBOX UID its mail has now, None (already out of the inbox) or `Unlocated` (unread: that part
+        fails). One login. Raises on login."""
         im = self._imap()
         try:
             im.select("INBOX")

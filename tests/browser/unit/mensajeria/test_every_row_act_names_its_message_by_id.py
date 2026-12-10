@@ -245,6 +245,59 @@ def test_an_errand_is_met_only_with_its_last_act(monkeypatch):
     asyncio.run(run())
 
 
+class _Rec:
+    def __init__(self, uid):
+        self.uid, self.task_id, self.title, self.goal, self.kind = uid, uid, "w_errand", "w_errand", "generic"
+        self.surface, self.trace_id, self.mandate = "", "", {}
+
+
+def test_an_archive_the_worker_runs_unasked_is_an_act_the_errand_waits_for(box, monkeypatch):
+    """Through the worker's door: `archive` is `safe` and runs with no question, yet its answer names its own outbox
+    row — so it is followed to its receipt like a send, and «reply + archive» is not `met` before the mail is out."""
+    from nucleo import circuit
+    from nucleo.cli import worker_api, worker_policy
+    from nucleo.request import errand_end
+    from nucleo.request import send_receipt as sr
+    from nucleo.workers import exit_gate
+    from widgets.messages import sent
+    db = box.load_db()
+    db["items"].append({"platform": "email", "chatId": "bank@x.invalid", "senderId": "bank@x.invalid",
+                        "messageId": "4471", "uid": "4471", "from": "Bank", "subject": "Statement", "ts": 9.0})
+    wstore.save("mensajeria", db)
+    settled, said = [], []
+    monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw["verdict"]))
+    monkeypatch.setattr(worker_api, "classify_act", lambda *a, **k: worker_policy.ALLOW)
+    monkeypatch.setattr(exit_gate, "leave", lambda *a, **k: None)
+
+    async def _say(uid, stage, key, **fmt):
+        said.append(stage)
+    monkeypatch.setattr(sr, "_say", _say)
+    monkeypatch.setattr(sr, "_mark_landed", lambda *a, **k: None)
+    monkeypatch.setattr(sr, "POLL_S", 0.01)
+    monkeypatch.setattr(sr, "REREAD_S", 0.0)
+    uid = "errand-door"
+    errand_end.began(uid), errand_end.landed(uid), errand_end.let_go(uid)    # its reply already landed
+    sr._taken[uid] = 1.0
+
+    async def run():
+        call = {"widget_id": "mensajeria", "action": "archive", "payload": {"messageId": "email|bank@x.invalid|4471"}}
+        res = await worker_api._one_act(_Rec(uid), "widget_data", call)
+        assert res.get("ok"), res
+        errand_end.session_closed(uid)                       # the worker is done: its session closes
+        await asyncio.sleep(0.05)
+        assert settled == [] and said == [], "the errand was met before its archive left the inbox"
+        d = box.load_db()
+        ref = next(r["ref"] for r in d["outbox"] if r.get("kind") == "archive")
+        sent.outbox_settle(d, ref, True, part="email|bank@x.invalid")     # the connector: the mail is out
+        wstore.save("mensajeria", d)
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if settled:
+                break
+        assert settled == ["met"] and said == ["sent"], (settled, said)
+    asyncio.run(run())
+
+
 def test_a_failed_act_is_the_errands_verdict_whatever_lands_after(monkeypatch):
     from nucleo import circuit
     from nucleo.request import send_receipt as sr

@@ -22,9 +22,10 @@ def _receipts():
     return send_receipt
 
 
-def began(uid: str) -> None:
-    """One more act of the errand is followed to its receipt."""
-    _live[uid] = _live.get(uid, 0) + 1
+def began(uid: str, *, already: bool = False) -> None:
+    """One more act of the errand is followed to its receipt (`already`: it was counted when it was taken out)."""
+    if not already:
+        _live[uid] = _live.get(uid, 0) + 1
 
 
 def landed(uid: str) -> bool:
@@ -64,11 +65,16 @@ async def end(uid: str, fam: str) -> None:
         await _receipts()._say(uid, "sent", wording.line(fam, "done"))
 
 
+def bound(stamps: dict, keep: int = 64) -> None:
+    """Keep only the `keep` newest of a {uid: time} ledger."""
+    for old in sorted(stamps, key=stamps.get)[:max(0, len(stamps) - keep)]:
+        stamps.pop(old, None)
+
+
 def close(uid: str) -> None:
     """The session is over (a restart counts): from now on the last receipt ends the row. Bounded."""
     _closed[uid] = time.time()
-    for old in sorted(_closed, key=_closed.get)[:max(0, len(_closed) - 64)]:
-        _closed.pop(old, None)
+    bound(_closed)
 
 
 def session_closed(uid: str) -> bool:

@@ -122,7 +122,7 @@ def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = 
             return outbox_part_done(db, ref, [part])       # ONE part of an order of N left: crossed off, not the row
         if isinstance(r, dict) and str(ref or "") in (r.get("ref"), r.get("same_as")) and r.get("state") in movable:
             r["state"] = (OTHER if reached else "sent") if ok else "failed"
-            r["reason"] = "" if ok else str(reason or "")[:300]
+            r["reason"] = str(reason or "")[:300]      # on a success, how it left (a reply outside its thread)
             if r.get("parts") and not ok:      # the receipt says how many of the N had left before it failed
                 r["done"] = int(r["parts"]) - len(r.get("waiting") or [])
                 r["reason"] = f"{r['done']}/{int(r['parts'])} · {r['reason'] or 'failed'}"

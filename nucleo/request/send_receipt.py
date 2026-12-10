@@ -20,9 +20,8 @@ def _note(e: Exception) -> None:
     logger.debug(f"send_receipt: {type(e).__name__}: {e}")
 
 
-#: How long the final line waits for the connector's own receipt before it says, once, that it is not confirmed yet;
-#: how long a late receipt is still followed (and told when it lands); how often the card is looked at; and how often
-#: its receipt is re-read with the card's store unchanged.
+#: How long the final line waits for the receipt before it says, once, it is not confirmed yet; how long a late one is
+#: still followed (and told when it lands); how often the card is looked at; how often an unchanged store is re-read.
 RECEIPT_S, LATE_S, POLL_S, REREAD_S = 30.0, 600.0, 1.0, 30.0
 _UNMET = {"failed": "send_failed", "other": "send_other"}   # the verdict code of each receipt not done
 #: The rows whose send the engine took to its receipt (now or earlier): the receipt is their verdict. Bounded.
@@ -170,7 +169,7 @@ async def _say(uid: str, stage: str, key: str, **fmt) -> None:
 
 
 async def follow(uid: str, wid: str, action: str, payload: dict | None, result, done_when, *, terms: str = "",
-                 receipt_s: float | None = None, late_s: float | None = None, poll_s: float | None = None) -> str:
+                 receipt_s: float | None = None, late_s: float | None = None, poll_s: float | None = None, counted: bool = False) -> str:
     """The send was queued on his yes: wait for the connector's own receipt and say the ONE final line from it —
     «Message sent.» when it lands, «could not be sent: why» when it fails; past `receipt_s` with neither, say once that
     it is not confirmed yet and tell him when it is. The task's row ends with the same verdict the line says. Returns
@@ -183,9 +182,7 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
     from nucleo import wording
     fam = family(wid, action, payload)
     _following.add(uid)
-    _taken[uid] = time.time(); errand_end.began(uid)       # noqa: E702
-    for old in sorted(_taken, key=_taken.get)[:max(0, len(_taken) - 64)]:
-        _taken.pop(old, None)
+    _taken[uid] = time.time(); errand_end.bound(_taken); errand_end.began(uid, already=counted)   # noqa: E702
     seen, read_at = None, None
     try:
         while True:
@@ -238,23 +235,26 @@ def follow_again(uid: str) -> bool:
 
 def follow_soon(uid: str, wid: str, action: str, payload: dict | None, result, done_when, terms: str = "") -> None:
     """Schedule `follow` on the running loop (the answer door never waits for a connector)."""
+    errand_end.began(uid)      # counted NOW: a session that closes before the task starts still waits for this act
     try:
-        task = asyncio.get_running_loop().create_task(follow(uid, wid, action, payload, result, done_when, terms=terms))
+        task = asyncio.get_running_loop().create_task(follow(uid, wid, action, payload, result, done_when, terms=terms, counted=True))
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
     except RuntimeError as e:
+        errand_end.let_go(uid)
         _note(e)
 
 
-async def run_followed(rec, action: str, payload: dict, run) -> dict:
-    """A send that runs with NO question — his order over a draft he had seen was the yes: the same end as a confirmed
-    one. Its end state is on the row and the engine follows it to the connector's receipt and says the final line."""
+async def run_followed(rec, action: str, payload: dict, run, *, released: bool = True) -> dict:
+    """A worker's act run with NO question — a send his order released, or ANY act whose answer names its own outbox row
+    (an archive: `safe`, yet an act the errand took out, V2-965) — is followed to its receipt like a confirmed one."""
     from nucleo import on_his_behalf as _ob
     wid, act, inner = _ob._resolve(payload or {}) if action == "widget_data" else ("", "", {})
     dw = end_state(wid, act, inner) if wid and act else None          # its baseline: BEFORE the act
     terms = _terms(wid, act, inner) if wid and act else ""
     result = await run()
-    if wid and act and isinstance(result, dict) and result.get("ok"):
+    ok = isinstance(result, dict) and result.get("ok")
+    if wid and act and ok and (released or _own_row(wid, _ref_of(result)) is not None):
         uid = str(getattr(rec, "uid", "") or "")
         record_end_state(uid, wid, act, inner, done_when=dw, result=result)
         __import__("nucleo.circuit.waits", fromlist=["x"]).follows(uid)    # its row follows the receipt, as a yes's
