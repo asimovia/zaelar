@@ -172,6 +172,13 @@ def _gather(q: str, kind: str, k: int, catalogue, video: bool, episodes, latest:
     return [], ""
 
 
+def _windowed(source: str) -> bool:
+    """Can the source that answered be asked again inside a window? Declared by the provider (`windows`); nothing
+    answered at all → the video door is asked, as a request with no rows would be."""
+    from .providers import PROVIDERS
+    return not source or bool(getattr(PROVIDERS.get(source), "windows", False))
+
+
 def _reading(fut) -> dict:
     """The parallel reading, or no condition when it did not come back in time — a slow reader never costs the rows."""
     try:
@@ -227,7 +234,7 @@ def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, v
         out["condition"] = cond
         kept = [c for c in cands if fits(c, cond)] if cond else cands
         win = window(cond) if cond else None
-        if cond and not kept and win and (kind == "video" or out["source"] in ("youtube", "")) and (video or kind == "video"):
+        if cond and not kept and win and (video or kind == "video") and _windowed(out["source"]):
             again = _videos(cond.get("topic") or q, max(k, _READ_K), after=win[0], before=win[1],
                             accept_language=accept_language, source=videos)
             n_in += len(again)

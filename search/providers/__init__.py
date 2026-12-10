@@ -32,6 +32,7 @@ class Provider:
     note: str = ""
     verified_live: str = ""           # the day a real call from this repo was seen answering
     env_switch: tuple[str, str] = field(default=("", ""))   # (env var, value that disables it)
+    windows: bool = False             # asks by upload time at the source (`after`/`before`, INI-090 S5)
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -65,11 +66,12 @@ PROVIDERS: dict[str, Provider] = {
     # within its daily quota (100 units a search, 1 a lengths call); without a key the page below is the provider.
     "youtube_api": Provider("youtube_api", "video", ("YOUTUBE_API_KEY",), False, "www.googleapis.com",
                             "YouTube Data API v3: search.list + videos.list; exact dates and lengths, a daily quota",
-                            verified_live="2026-12-10"),
-    "youtube": Provider("youtube", "video", (), False, "www.youtube.com", "the results page over HTTP; free, fast"),
+                            verified_live="2026-12-10", windows=True),
+    "youtube": Provider("youtube", "video", (), False, "www.youtube.com", "the results page over HTTP; free, fast",
+                        windows=True),
     "youtube_browser": Provider("youtube_browser", "video", (), False, "www.youtube.com",
                                 "the results page in our warm Chromium (a real browser's fingerprint)",
-                                env_switch=("BROWSER_SEARCH", "0")),
+                                env_switch=("BROWSER_SEARCH", "0"), windows=True),
 }
 
 

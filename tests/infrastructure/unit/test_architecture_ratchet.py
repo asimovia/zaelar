@@ -2785,3 +2785,6 @@ _raise("search", 75)
 _raise("search", 57)
 _raise("widgets", 39)
 _raise("connectors", 9)
+# INI-090 S5 review of step 3: a provider declares that it asks by upload time (`Provider.windows`), read by the door
+# (`search.media._windowed`) instead of naming a source.
+_raise("search", 3)
