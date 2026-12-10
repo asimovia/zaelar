@@ -2783,5 +2783,5 @@ _raise("search", 75)
 # INI-090 S5 step 4 (3.259), measured: video and music orders go through the media door — the condition on the receipt
 # (`media.as_where`, `receipt`), the card's fetcher as the door's video source, rows named once; the cards' wiring.
 _raise("search", 57)
-_raise("widgets", 31)
+_raise("widgets", 39)
 _raise("connectors", 9)
