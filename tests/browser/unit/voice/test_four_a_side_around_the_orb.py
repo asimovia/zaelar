@@ -1,8 +1,9 @@
 """The controls around the centre, phone and desktop, RENDERED (operator, 2026-11-18; the phone since V2-956 T7).
 
 Desktop: four a side around the orb — the device's tools (🎤 mic · 🔊 speaker · 📷 camera) and the voice's activation
-(🤖 wake word · «Stick to my voice»). Phone (V2-956 T7, 2026-12-03): ☰ · chat · 🤖 | 🎤 | 🔊 · «only my voice» · ▦, three
-a side sharing the full width, and the camera is a quick switch at the ☰ page's foot. Mounted in Chromium from the real
+(🤖 wake word · «Stick to my voice»). Phone (V2-956 T7, 2026-12-03; INI-090 S6.5, 2026-12-10): ☰ · chat · 🤖 | 🎤 | 🔊 ·
+🔒 screen lock · ▦, three a side sharing the full width, and the camera and «only my voice» are quick switches at the
+☰ page's foot. Mounted in Chromium from the real
 DockBar and MenuSheet (375 px, the narrowest phone we fit) and the real Orb docked into the real WidgetRail (1280 px),
 with the real store, i18n bundle, presence switch and voice-lock module:
   · each phone side carries three buttons, none overflows 375 px, none overlaps its neighbour, all ≥ 48 px wide/tall;
@@ -52,6 +53,8 @@ _SIDES = """() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
 _BTN = """(sel) => { const b = document.querySelector(sel);
   return b && {label: b.getAttribute('aria-label') || b.getAttribute('title'), cls: b.className,
                svg: b.querySelector('svg') ? b.querySelector('svg').outerHTML.length : 0}; }"""
+_ROW = """(sel) => { const b = document.querySelector(sel);
+  return b && {label: b.querySelector('small').textContent, checked: b.getAttribute('aria-checked')}; }"""
 _FLANKS = """() => ({l: [...document.querySelectorAll('#wrail .wr-orbl > button')].map(b => b.dataset.ctl || b.className),
                   r: [...document.querySelectorAll('#wrail .wr-orbr > button')].map(b => b.dataset.ctl
                      || (b.classList.contains('wr-swap') ? 'wr-swap' : b.className))})"""
@@ -86,7 +89,7 @@ def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
         g = _phone_checks(tab)
         left, right = g["sides"]
         assert [b["ctl"] for b in left] == ["", "", "bot"], f"☰ · chat (no id) · the wake word beside the mic: {left}"
-        assert [b["ctl"] for b in right] == ["", "lock", "apps"], f"🔊 (no id) · «only my voice» · widgets: {right}"
+        assert [b["ctl"] for b in right] == ["", "uilock", "apps"], f"🔊 (no id) · the padlock · widgets: {right}"
         assert g["width"] <= 375, f"the dock overflows a 375 px phone: {g['width']}"
         for side in g["sides"]:
             assert all(b["l"] >= 0 and b["r"] <= 375 and b["h"] >= 48 and b["w"] >= 48 for b in side), side
@@ -98,21 +101,23 @@ def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
         tab.evaluate("() => window.__look.setLookCamera(true, 'badge')")   # another door (Settings, the badge) moves it
         tab.wait_for_timeout(50)
         assert tab.evaluate("() => document.querySelector('.zm-quick [data-ctl=\"cam\"]').getAttribute('aria-checked')") == "true"
-        # «Stick to my voice»: ON by default (2026-11-21), saying «learn your voice» until one is enrolled; the tap
-        # teaches it (voz a tope R3) — with no session here the training cannot start, and the switch stays on
-        lock = lambda: tab.evaluate(_BTN, ".zm-dock [data-ctl='lock']")   # noqa: E731
-        assert lock()["label"] == ES["orb.voice_lock_learn"] and "wait" in lock()["cls"], lock()
-        tab.click(".zm-dock [data-ctl='lock']")
+        # «Stick to my voice» (a ☰ quick switch since INI-090 S6.5): ON by default (2026-11-21), saying «learn your
+        # voice» until one is enrolled; the tap teaches it (voz a tope R3) — with no session here the training cannot
+        # start, and the switch stays on
+        sel = ".zm-quick [data-ctl='lock']"
+        lock = lambda: tab.evaluate(_ROW, sel)   # noqa: E731
+        assert lock() == {"label": ES["orb.voice_lock_learn"], "checked": "true"}, lock()
+        tab.evaluate("(s) => document.querySelector(s).click()", sel)
         tab.wait_for_timeout(50)
         assert tab.evaluate("() => window.__lock.voiceLock()") is True
-        assert lock()["label"] == ES["orb.voice_lock_learn"] and "wait" in lock()["cls"], lock()
+        assert lock() == {"label": ES["orb.voice_lock_learn"], "checked": "true"}, lock()
         tab.evaluate("() => window.__lock.saveProfile({kind: 'campplus-voxceleb-int8', vec: [0.1, 0.2]})")
         tab.wait_for_timeout(50)
-        assert lock()["label"] == ES["orb.voice_lock_on"] and " on" in lock()["cls"], lock()
-        tab.click(".zm-dock [data-ctl='lock']")
+        assert lock() == {"label": ES["orb.voice_lock_on"], "checked": "true"}, lock()
+        tab.evaluate("(s) => document.querySelector(s).click()", sel)
         tab.wait_for_timeout(50)
         assert tab.evaluate("() => [window.__lock.voiceLock(), localStorage.getItem('hb_voice_lock')]") == [False, "0"]
-        assert lock()["label"] == ES["orb.voice_lock_off"] and " off" in lock()["cls"], lock()
+        assert lock() == {"label": ES["orb.voice_lock_off"], "checked": "false"}, lock()
         assert not tab._errors, tab._errors
 
 

@@ -1,8 +1,9 @@
 """Out of credit, the bottom bar is the FREE bar, and it goes back by itself (INI-089).
 
 The agent keeps running with no credit (the engine's half: `test_out_of_credit_is_not_power_off.py`), so the bar must
-not offer what cannot work: chat, voice, mic, speaker, «only my voice» and the wake word leave it. What stays is what
-works by hand — the widgets, the ☰ menu, ⏻ — and one way back to credit, the account page's top-up. Nothing is
+not offer what cannot work: chat, voice, mic, speaker and the wake word leave it («only my voice», a ☰ quick switch,
+leaves that page). What stays is what works by hand — the widgets, the ☰ menu, ⏻, the screen lock — and one way back
+to credit, the account page's top-up. Nothing is
 hidden per control by a list in the bar's code: the controls that think aloud carry one mark (`zm-thinks` on the
 phone, their `data-ctl` on the desktop) and ONE state (`account-link.noCredit`) swaps the faces.
 
@@ -30,7 +31,7 @@ BACK = "{cloud: true, known: true, balance: 400, capacity: 500, exhausted: null}
 _SHOWN = """() => {
   const vis = (sel) => { const e = document.querySelector(sel); return !!e && e.getClientRects().length > 0; };
   return { menu: vis('.zm-dock .zm-menu'), chat: vis('.zm-dock .zm-chat'), bot: vis('.zm-dock [data-ctl=bot]'),
-           mic: vis('.zm-dock [data-ctl=mic]'), lock: vis('.zm-dock [data-ctl=lock]'),
+           mic: vis('.zm-dock [data-ctl=mic]'), uilock: vis('.zm-dock [data-ctl=uilock]'),
            spk: vis('.zm-dock .zm-side:last-child .zm-ic:not([data-ctl])'), apps: vis('.zm-dock [data-ctl=apps]'),
            pwr: vis('.zm-dock .zm-pwr'), topup: vis('.zm-dock .zm-topup'),
            href: (document.querySelector('.zm-dock .zm-topup') || {}).href || '',
@@ -53,8 +54,8 @@ def _dock(pg, energy: str) -> dict:
 def test_out_of_credit_the_dock_is_the_free_bar(phone):
     got = _dock(phone, OUT)
     shot(phone, "free-bar")
-    assert not any(got[k] for k in ("chat", "bot", "mic", "lock", "spk")), f"a control that thinks stayed: {got}"
-    assert all(got[k] for k in ("menu", "apps", "pwr", "topup")), f"the free bar lost what works by hand: {got}"
+    assert not any(got[k] for k in ("chat", "bot", "mic", "spk")), f"a control that thinks stayed: {got}"
+    assert all(got[k] for k in ("menu", "apps", "pwr", "topup", "uilock")), f"the free bar lost what works by hand: {got}"
     assert got["href"] == "https://account.example.test/account#buy"
     assert got["state"] == "free", "out of credit must not read as a fallen agent (stalled)"
     assert got["width"] <= 393, "the free bar keeps the dock's width"

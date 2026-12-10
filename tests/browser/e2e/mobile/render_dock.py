@@ -159,7 +159,7 @@ def run(url):
         # already paid for the difference once (the unpainted orb).
         left = [x["label"] for x in box["btns"] if x["x"] + x["w"] / 2 < box["centre"]["cx"] - 5]
         right = [x["label"] for x in box["btns"] if x["x"] + x["w"] / 2 > box["centre"]["cx"] + 5]
-        check("three controls each side of the mic (V2-956 T7: ☰ chat wake | mic | speaker «only my voice» apps)",
+        check("three controls each side of the mic (V2-956 T7, INI-090 S6.5: ☰ chat wake | mic | speaker 🔒 apps)",
               len(left) == 3 and len(right) == 3,
               f"left={left} right={right}")
         # They share the full width: each side button is a third of its side (~51pt at 375, 54 at 390), never 33.

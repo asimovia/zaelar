@@ -2,20 +2,22 @@
 // The thumb reaches the bottom third, so this bar is the ONLY fixed chrome and --dock-h the one geometry the shell
 // knows: every card and page ends at its top edge; on iOS it pads itself with the safe area (styles.css).
 // COMPOSITION (V2-956 T7, operator 2026-12-02/03, artifact v4): ☰ menu · 💬 chat · 🤖 wake word | 🎤 MIC | 🔊 speaker ·
-// «only my voice» · ▦ widgets — three a side sharing the full width. The mic is in the centre because it is what he
+// 🔒 screen lock · ▦ widgets — three a side sharing the full width. The mic is in the centre because it is what he
 // controls; there is NO orb and NO fixed ⏻ in the dock:
 //   · the agent's voice is the BAR on the dock's top edge (a short stub at rest, its two lines open from the centre
 //     with the level the visualiser already computes — services/visualizer.js `barEl`), never his own level;
 //   · stopping: when HE mutes the mic a ⏻ rises over it for 5 s (two taps to stop, his cost); with the agent stopped
 //     the centre is the big ⏻. Both faces are built ONCE and swapped by visibility (V2-124's lesson, node 4.19);
-//   · the camera is a quick switch at the foot of the ☰ page (MenuSheet.js).
+//   · the camera and «only my voice» are quick switches at the foot of the ☰ page (MenuSheet.js);
+//   · the PADLOCK (INI-090 S6.5, operator 2026-12-10) locks the screen as it is: lit, deaf to touch, media playing
+//     (ui-lock.js). A 1 s hold locks and unlocks — a ring fills around it while held; a short tap only says so.
 // Before: ≡ · 💬 · «Stick to my voice» · 🤖 | ORB | 🎤 · 🔊 · 📷 · ▦ (2026-11-18), the orb being the switch (2026-08-18).
 // Mic and speaker stay here because the voice belongs to ONE device and the hand that opens them takes it there, and
 // muting your mic is a privacy gesture that must take one tap. The mic is the ONE mic indicator (P-19). A long press on
 // any control says its name (P-13). Glyphs are the desktop Orb.js's, byte for byte (the host-contract test).
 // FREE MODE (INI-089): out of credit, every control that THINKS aloud (`zm-thinks`: chat, wake word, the voice bar,
-// mic, speaker, «only my voice») leaves the dock, ⏻ takes the centre and the Top up (`zm-free-only`) arrives — ☰
-// and ▦ stay. One class on the dock swaps them (styles.css); the credit coming back brings the normal dock by itself.
+// mic, speaker) leaves the dock, ⏻ takes the centre and the Top up (`zm-free-only`) arrives — ☰
+// ▦ and the padlock stay. One class on the dock swaps them (styles.css); the credit coming back brings the normal dock by itself.
 
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
@@ -28,10 +30,11 @@ import * as mediaHold from "../../../app/services/media-hold.js?v=1";
 import { ProcessCount } from "../../../app/components/ProcessCount.js?v=1";
 import * as consent from "./ai-consent.js?v=1";   // V2-870: in the app the voice asks first
 import { appsOpen, setAppsOpen } from "./AppsPane.js?v=2";
-import { APPS_ICON, VOICE_LOCK_ICON } from "../../../app/lib/icons.js?v=2";
+import { APPS_ICON, LOCK_ICON, UNLOCK_ICON } from "../../../app/lib/icons.js?v=2";
 import { onSounding, soundingNow } from "../../../app/widgets/state-reporter.js?v=1";
 import { externalOut } from "../../../app/services/native-audio.js?v=1";
-import { voiceLock, lockWaits, pressVoiceLock, lockTitleKey, voiceEnrolled, voiceTraining } from "../../../app/services/voice-lock.js?v=1";
+import { lockNote } from "./voice-train.js?v=1";
+import { uiLocked, setUiLocked, holdPress } from "./ui-lock.js?v=1";
 import { createSignal } from "../../../app/core/reactive.js?v=2";
 import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import * as wake from "./wake.js?v=1";
@@ -69,24 +72,6 @@ const [_sounding, _setSounding] = createSignal(false);
 onSounding(() => _setSounding(soundingNow().length > 0));
 const inCall = () => !store.mediaHeld() && _sounding() && externalOut() && store.started() && mediaHold.listening();
 
-// What the voice training says over the dock (voz a tope R3): «one moment» until the listener is ready, then the
-// sentence to read with its step; after it, the outcome for a few seconds.
-const [_lockDone, _setLockDone] = createSignal("");
-let _lockDoneT = 0;
-function lockNote() {
-  const tr = voiceTraining();
-  if (!tr) return _lockDone();
-  if (!tr.need) return t("config.voiceid.wait");
-  const i = Math.min((tr.count || 0) + 1, tr.need);
-  return `${t("config.voiceid.say_now")} (${i}/${tr.need}): «${t("config.voiceid.phrase_" + (((i - 1) % 4) + 1))}»`;
-}
-function sayLockResult(r) {
-  const key = r === "learned" ? "config.voiceid.done" : r === "train_no_session" || r === "train_timeout"
-    ? "config.voiceid.train_fail_" + r.slice(6) : String(r).startsWith("train_") && r !== "train_stopped" ? "config.voiceid.train_fail_other" : "";
-  _setLockDone(key ? t(key) : "");
-  clearTimeout(_lockDoneT); _lockDoneT = setTimeout(() => _setLockDone(""), 5000);
-}
-
 export function DockBar() {
   const micOn = () => mic.iconOpen(!!(session.tapParked && session.tapParked()));   // the 🎤 mirrors the wire (2026-11-18)
   // The wake-word state and the name are read once here, as the desktop orb does; SSE keeps them live afterwards.
@@ -98,13 +83,25 @@ export function DockBar() {
   // A LONG PRESS says the control's name (P-13: a phone has no hover); the tap it ends in is swallowed.
   let lp = 0, said = false;
   const tip = h("div", { class: "zm-tip", role: "status" });
+  const say = (b, text) => { const r = b.getBoundingClientRect(); tip.textContent = text || "";
+    tip.style.left = r.left + r.width / 2 + "px"; document.body.append(tip); tip.classList.add("show"); };
+  // The padlock's hold is its own (a 1 s ring): the name tip would cut across it, and swallow nothing it needs to.
   const hold = (e) => { const b = e.target.closest && e.target.closest("button"); said = false; clearTimeout(lp);
-    if (b) lp = setTimeout(() => { const r = b.getBoundingClientRect(); tip.textContent = b.getAttribute("aria-label") || "";
-      tip.style.left = r.left + r.width / 2 + "px"; document.body.append(tip); tip.classList.add("show"); said = true; }, 450); };
+    if (b && b.dataset.ctl !== "uilock") lp = setTimeout(() => { say(b, b.getAttribute("aria-label")); said = true; }, 450); };
   const let_go = () => { clearTimeout(lp); setTimeout(() => tip.classList.remove("show"), 900); };
+  // THE PADLOCK (INI-090 S6.5): a 1 s hold locks and unlocks; a short tap says how. ⏻ off unlocks (ui-lock.js).
+  let keyEl = null;
+  const key = holdPress({
+    onDone: () => { const was = uiLocked(); const now = setUiLocked(!was, "dock");
+      if (!was && !now && keyEl) say(keyEl, t("mobile.uilock_needs_agent"));
+      setTimeout(() => tip.classList.remove("show"), 1500); },
+    onShort: () => { if (keyEl) { say(keyEl, t(uiLocked() ? "mobile.uilock_hold_unlock" : "mobile.uilock_hold_lock"));
+      setTimeout(() => tip.classList.remove("show"), 1500); } },
+  });
   // the stop by his mute, and the mic that opens again hides it
   const mute = () => { mic.setMuted(true, "dock"); offerStop(true); api.uiEvent("mobile:mic", { state: "muted" }); };
-  return h("nav", { class: () => "zm-dock st-" + store.screenState() + (noCredit(store.energy()) ? " zm-free" : ""), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
+  return h("nav", { class: () => "zm-dock st-" + store.screenState() + (noCredit(store.energy()) ? " zm-free" : "")
+      + (uiLocked() ? " zm-locked" : ""), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
     onPointercancel: let_go, onContextmenu: (e) => e.preventDefault(),
     ref: (el) => el.addEventListener("click", (e) => { if (said) { said = false; e.stopPropagation(); e.preventDefault(); } }, true) },
 
@@ -206,7 +203,7 @@ export function DockBar() {
         h("small", null, () => (store.mediaHeld() ? t("mobile.mic_held_sub") : inCall() ? t("mobile.mic_call_sub") : ""))),
     ),
 
-    // ── RIGHT of the mic: the speaker, «only my voice», and the widgets ──
+    // ── RIGHT of the mic: the speaker, the padlock, and the widgets ──
     h("div", { class: "zm-side" },
       // THE SPEAKER, back in the dock (operator, 2026-10-24). Opening it by hand brings the voice here, like the mic.
       h("button", {
@@ -221,17 +218,16 @@ export function DockBar() {
         },
       }, () => raw(store.botMuted() ? SPK_OFF : SPK_ON)),
 
-      // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
-      // enrolled filters nothing, so it is grey (`wait`) and says «learn your voice»; the tap TEACHES it (voz a tope
-      // R3): the mic opens if closed, and the line over the dock gives each sentence to read (`lockNote`).
+      // THE PADLOCK (INI-090 S6.5): the screen lock. Open and grey = touches act; closed and lit = the screen is locked
+      // (lit, deaf to touch, media playing). Held 1 s it switches — the ring around it fills while held. It is the one
+      // control above the lock's veil, and it does not think aloud: it stays in the free dock.
       h("button", {
-        class: () => (lockWaits() ? "zm-ic wait" : cls(voiceLock())) + " zm-thinks", "data-ctl": "lock",
-        "aria-label": () => t(lockTitleKey({ teaches: true })),
-        onClick: () => consent.gate(() => {
-          if (!voiceEnrolled() && !voiceTraining() && store.micMuted() && session.openMicHere) session.openMicHere("voice-train");
-          return pressVoiceLock("dock").then(sayLockResult);
-        }),
-      }, raw(VOICE_LOCK_ICON)),
+        class: () => cls(uiLocked()) + " zm-uilock" + (key.holding() ? " holding" : ""), "data-ctl": "uilock",
+        style: { "--zm-hold": key.ms + "ms" },
+        "aria-pressed": () => String(uiLocked()),
+        "aria-label": () => t(uiLocked() ? "mobile.uilock_on" : "mobile.uilock_off"),
+        ref: (el) => (keyEl = el), ...key.handlers,
+      }, () => raw(uiLocked() ? LOCK_ICON : UNLOCK_ICON)),
 
       // FREE MODE: the way back to credit — only when the account is KNOWN empty, never on a lease nobody could renew.
       h("a", {

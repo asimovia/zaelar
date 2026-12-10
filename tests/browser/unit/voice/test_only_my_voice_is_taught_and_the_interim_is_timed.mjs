@@ -2,7 +2,7 @@
 // test_only_my_voice_is_taught_and_the_interim_is_timed.mjs — voz a tope R3 (soft) and R6 (node 4.622).
 //
 // R3 · measured on the phone: «Stick to my voice» on, no voice learned, a whole session of `no_enrollment` and no
-//      verdicts — it filtered nothing while the button read «on». The dock's tap now TEACHES the voice (the existing
+//      verdicts — it filtered nothing while the button read «on». The tap (a ☰ quick switch since S6.5) now TEACHES the voice (the existing
 //      training, kept at once) and, until there is one, the button says «learn your voice», never «on».
 // R6 · how late his words reach the screen was measured nowhere: the engine stamps his live line with `at`, and the
 //      wall bridge times one update now and then to the next frame and logs it.
@@ -49,10 +49,13 @@ if (!only || only === "teach") {
   assert.equal(await V.pressVoiceLock("dock"), "cancel");
   finish({ ok: false, why: "stopped" });
   assert.equal(await q, "train_stopped"); assert.equal(V.voiceEnrolled(), false);
-  // the dock wires it and draws its line
+  // the ☰ quick switch wires it (INI-090 S6.5: it left the dock for the padlock) and the dock still draws its line
+  const TRAIN = read("frontend/mobile/app/shell/voice-train.js");
+  const MENU = read("frontend/mobile/app/shell/MenuSheet.js");
   const DOCK = read("frontend/mobile/app/shell/DockBar.js");
-  assert.ok(DOCK.includes('return pressVoiceLock("dock").then(sayLockResult);'), "the dock's lock button teaches");
-  assert.ok(DOCK.includes('"aria-label": () => t(lockTitleKey({ teaches: true })),'));
+  assert.ok(TRAIN.includes("return pressVoiceLock(by).then(sayLockResult);"), "the «only my voice» press teaches");
+  assert.ok(MENU.includes('onClick: () => pressLock("menu")'), "the ☰ quick switch presses it");
+  assert.ok(MENU.includes("t(lockTitleKey({ teaches: true }))"), "and says what the press does now");
   assert.ok(DOCK.includes("store.micBlocked().show ? store.micBlocked().msg : lockNote()"), "the sentence to read shows over the dock");
   for (const lang of ["es", "en"]) {
     const b = JSON.parse(read(`i18n/genesis/${lang}/ui.json`));
