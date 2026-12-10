@@ -1,7 +1,7 @@
 """V2-961 §12.4 — stop ends NOTHING: it holds the clock and opens ONE choice, Save · Discard · Continue.
 
 Stop is the pause, his (moving never ends it), with `held` set: every screen and the digest read that one state.
-Continue puts the clock back on. Save saves with no further question and lands on the ride's page; «save the ride»
+Continue (the act `resume`) puts the clock back on. Save saves with no further question and lands on the ride's page; «save the ride»
 while riding is stop + save in one. Discard keeps its one question (the host's). A ride with nothing recorded is not
 kept. While held there is no saved row: `delete_ride` cannot reach it (the P7b EN road «discard → stop + delete_ride»
 is closed by construction). A lap never ends, holds or saves a ride.
@@ -35,7 +35,7 @@ def _saved(cyc):
 def test_stop_holds_the_clock_saves_nothing_and_continue_puts_it_back(cyc, monkeypatch):
     now, rid = _riding(cyc, monkeypatch)
     r = cyc.apply_action("stop", {})
-    assert r["ok"] and r["held"] and r["choice"] == ["save", "discard", "continue"], r
+    assert r["ok"] and r["held"] and r["choice"] == {"save": "save", "discard": "discard", "continue": "resume"}, r
     v = cyc.view_data()
     assert v["status"] == "running" and v["held"] is True and v["paused"] is True and not _saved(cyc), v["status"]
     el = v["current"]["elapsed_s"]
@@ -43,7 +43,7 @@ def test_stop_holds_the_clock_saves_nothing_and_continue_puts_it_back(cyc, monke
     assert cyc.view_data()["current"]["elapsed_s"] == el
     assert cyc.apply_action("lap", {})["ok"] and cyc.view_data()["held"] is True and not _saved(cyc)   # a lap never ends it
     assert cyc.apply_action("stop", {})["already"] is True   # a second stop changes nothing
-    r = cyc.apply_action("continue", {})
+    r = cyc.apply_action("resume", {})                       # «Continue» is resume
     assert r["ok"] and r["held"] is False and r["paused"] is False, r
     v = cyc.view_data()
     assert (v["status"], v["held"], v["paused"]) == ("running", False, False) and not _saved(cyc)
@@ -71,7 +71,7 @@ def test_discard_from_the_choice_and_its_cancel_keeps_the_ride_held(cyc, monkeyp
     from widgets.cycling import data
     man = json.loads((Path(data.__file__).parent / "manifest.json").read_text())["actions"]
     assert man["discard"].get("confirm") and not man["stop"].get("confirm") and not man["save"].get("confirm") \
-        and not man["continue"].get("confirm")                # one question, on discard only
+        and not man["resume"].get("confirm") and "continue" not in man   # one question, on discard only; continue is resume
     now, rid = _riding(cyc, monkeypatch)
     assert cyc.apply_action("stop", {})["held"]
     assert cyc.view_data()["held"] is True                   # «no» to the question: nothing called, still held
@@ -119,5 +119,5 @@ def test_the_digest_names_the_live_controls_and_the_open_choice_in_his_language(
     assert told._label("pause") and not any(c in told._label("pause") for c in "⏸▶■")
     assert cyc.apply_action("stop", {})["held"]
     d = cyc.prompt_digest()
-    assert "HELD" in d and all(f"«{told._label(k)}» ({k})" in d for k in ("save", "discard", "continue")), d
+    assert "HELD" in d and all(f"«{told._label(k)}» ({a})" in d for k, a in (("save", "save"), ("discard", "discard"), ("continue", "resume"))), d
     assert told._label("save") == " ".join(rt.text("widgets.cycling.save", "").split())   # the button's own label

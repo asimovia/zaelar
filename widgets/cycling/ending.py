@@ -31,7 +31,7 @@ def a_stop(action: str, p: dict) -> dict:
         cur.setdefault("pauses", []).append([_now(), None])
     already, cur["held"] = bool(cur.get("held")), True
     _d._save(db)
-    return {"ok": True, "held": True, "paused": True, "choice": ["save", "discard", "continue"], "already": already}
+    return {"ok": True, "held": True, "paused": True, "choice": {"save": "save", "discard": "discard", "continue": "resume"}, "already": already}
 
 
 def a_save(action: str, p: dict) -> dict:

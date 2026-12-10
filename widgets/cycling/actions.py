@@ -113,9 +113,6 @@ def a_resume(action: str, p: dict) -> dict:
     return {"ok": True, "paused": False, "held": False}
 
 
-a_continue = a_resume                                   # the choice's third answer is the same act, by its own word
-
-
 def _derive(db: dict, sess: dict) -> dict:
     """A saved ride's figures, laps and segment times, from its timeline and trackpoints: the save and a trim run
     this, and nothing else works them out."""

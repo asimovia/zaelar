@@ -330,7 +330,7 @@ function overlay(h, cur, now) {
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
     box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("save", savedNotice)));
     box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
-    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.endPrompt = null; again(); ctx.action("continue", {}); }));
+    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.endPrompt = null; again(); ctx.action("resume", {}); }));
   } else if (key === "confirm") {
     box.appendChild(txt("div", "cy-end-q", tt("discard_q", null, "Are you sure you want to discard it?")));
     box.appendChild(txt("div", "cy-end-sub", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));

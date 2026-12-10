@@ -644,7 +644,7 @@
 - `stop` (held for a second, or voice) holds the clock — the pause, his (an auto-pause becomes his, so moving never
   ends it) — and sets `held`. That one state is what every screen and the digest read: the recorder, a viewer and
   the voice see the same choice, Save · Discard · Continue. It is the pause with three buttons, not a new face.
-- `continue` (also «cancel» the stop) is `resume`: the clock back on, `held` gone. `save` saves with no further
+- Continue (also «cancel» the stop) is the act `resume`, not a new one: the clock back on, `held` gone. `save` saves with no further
   question and lands on the ride's page (`ui` = ride); from a running ride it is stop + save in one. `discard` keeps
   its one question (the host's `confirm`); its «no» calls nothing, so the ride stays held with the choice open.
 - A misheard «stop» now costs one word, never a saved ride. A lap never ends, holds or saves.
