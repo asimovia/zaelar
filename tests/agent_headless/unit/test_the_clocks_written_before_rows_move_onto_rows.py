@@ -119,6 +119,50 @@ def test_add_reminder_writes_a_say_row_not_a_loose_clock():
     assert not later_migrate.loose(), "nothing left for a migration to move"
 
 
+def _pending_clocks() -> list[dict]:
+    from nucleo.pulse import scheduler as S
+    return [e for e in S._journal.list_entries(status="pending", limit=100000) if (e.get("detail") or {}).get("kind") == S._KIND]
+
+
+@pytest.mark.parametrize("then_reconcile", [False, True], ids=["boot-migrates-first", "boot-reconciled-first"])
+def test_a_cut_between_the_two_writes_leaves_one_row_and_one_clock(monkeypatch, then_reconcile):
+    """The row is written, the boot dies before the clock is re-keyed to it. The next boot — whether its migration
+    runs before the rows' reconcile or the reconcile ran alone because the migration failed — ends with ONE row
+    holding ONE clock, never the notice twice under two #n."""
+    from nucleo.circuit import later, later_migrate
+    from nucleo.pulse import scheduler as S
+    S.create("regar las plantas", _AT, name="regar")
+    real = S._journal.update
+
+    def cut(jid, **k):
+        if "task:" in str((k.get("detail") or {}).get("key") or ""):
+            raise RuntimeError("cut")
+        return real(jid, **k)
+    monkeypatch.setattr(S._journal, "update", cut)
+    out = later_migrate.migrate()
+    assert out["rows"] == 0 and len(later.live()) == 1, out          # the row was written, its clock was not re-keyed
+    monkeypatch.setattr(S._journal, "update", real)
+    if then_reconcile:
+        later.reconcile()                                            # the row gets a clock of its own
+    later_migrate.migrate()
+    later.reconcile()
+    rows, clocks = later.live(), _pending_clocks()
+    assert len(rows) == 1 and len(clocks) == 1, (rows, clocks)
+    assert clocks[0]["detail"]["key"] == f"{later.ORIGIN}:{rows[0]['id']}"
+    assert later_migrate.migrate()["before"] == 0
+
+
+def test_a_migrated_row_lives_the_long_life_whatever_its_cadence():
+    """It predates the lifetime rule and says a fixed sentence: it never ends silently after 2 h (INI-090 decision)."""
+    from nucleo.circuit import later, later_migrate, later_rows
+    from nucleo.pulse import scheduler as S
+    S.create("bebe agua", "every 2m", name="agua")
+    now = time.time()
+    later_migrate.migrate(now=now)
+    (row,) = later.live()
+    assert abs(int(row["lives_until"]) - (now + later_rows.LONG_LIFE_S)) < 5, row["lives_until"]
+
+
 # ── the deleted doors stay deleted ──────────────────────────────────────────────────────────────────────────────
 #: The writers of a clock with no row, and the copy of a clock on the board (INI-090 S1 F4). A clock is born through
 #: `scheduler.once` with its owner's key and origin; nothing else in the product calls `scheduler.create`.
@@ -145,6 +189,16 @@ def _hits(files) -> list[str]:
 
 def test_the_deleted_doors_are_absent():
     assert _hits(_product()) == []
+
+
+def test_the_turn_has_no_unschedule_door():
+    """`stop_task #n` stops a timed row; the turn's job door by what it is (`cancel_scheduled` → `unschedule`) is gone."""
+    import json
+
+    from nucleo.conversation_host import acts_tasks
+    declared = json.loads((ROOT / "nucleo/conversation_host/declared.json").read_text(encoding="utf-8"))
+    ops = {str(v.get("op")) for v in (declared.get("acts") or declared).values() if isinstance(v, dict)}
+    assert "unschedule" not in ops and "unschedule" not in acts_tasks.DOORS
 
 
 def test_disarmed_a_deleted_door_is_seen():

@@ -95,31 +95,59 @@ def _spec(sch: dict) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(sch.get("next_run") or 0)))
 
 
+def _moved(jid: int) -> str:
+    """The live row a migration already opened for clock `jid` (`runs.migrated_from`), or "" — so a cut between the
+    row's write and the clock's re-key never opens a second row for the same clock."""
+    for r in _l.live():
+        if int(((_l._ts().artifact_get(str(r["id"]), _l.SLOT) or {}).get("runs") or {}).get("migrated_from") or 0) == jid:
+            return str(r["id"])
+    return ""
+
+
 def adopt(entry: dict, now: float) -> str:
     """One loose clock → its `say` row, holding the same clock. The row's uid, or "" when it cannot be moved (it then
-    stays a clock that still rings, never lost)."""
-    journal = _sch()._journal            # the clocks' store, reached through their one owner (the scheduler)
+    stays a clock that still rings, never lost).
+
+    Two writes (the row, then the clock re-keyed to it), so a cut between them is resumed, never repeated: a row this
+    clock already opened is reused; if a boot's `reconcile` meanwhile gave that row a clock of its own, the loose one
+    is the duplicate and is cancelled — one row, one clock, either way. A migrated row lives the LONG life whatever its
+    cadence (`later_rows.LONG_LIFE_S`): it predates the lifetime rule, it says a fixed sentence with no model, and it
+    must not end silently — it is seen and stopped by its `#n` like any other."""
     from nucleo.circuit import later_rows, waits
+    journal = _sch()._journal            # the clocks' store, reached through their one owner (the scheduler)
     d, jid = dict(entry.get("detail") or {}), int(entry["id"])
     sch = dict(d.get("schedule") or {})
     what = unwrapped(d.get("prompt") or d.get("name") or entry.get("title") or "")
     if not what or not sch.get("next_run") or sch.get("type") not in ("once", "interval", "cron"):
         return ""
     at = float(sch["next_run"])
-    if sch["type"] == "once":                 # an instant already due still rings: its life starts from now
-        lives = max(at, now) + _l.LATE_S
-    else:
-        lives, _bad = later_rows.lifetime(sch, now)
     title = str(d.get("name") or "").strip() or what
-    uid, _name, num = later_rows.opened("say", what, sch, _spec(sch), lives, title=title, now=now,
-                                        runs={"fire_count": int(d.get("fire_count") or 0), "rev": 1,
-                                              "migrated_from": jid})
+    uid = _moved(jid)
+    if uid and any(int(e["id"]) != jid for e in _sch().pending_carrying("key")
+                   if (e.get("detail") or {}).get("key") == f"{_l.ORIGIN}:{uid}"):
+        journal.update(jid, status="done", detail=d)   # the row has its own clock: this one would ring it twice
+                                                       # (by id: `scheduler.cancel` also matches a same-named clock)
+        return uid
+    num = (_l._ts().task_get(uid) or {}).get("num") if uid else None
+    if not uid:
+        uid, _name, num = later_rows.opened("say", what, sch, _spec(sch), now + later_rows.LONG_LIFE_S, title=title,
+                                            now=now, runs={"fire_count": int(d.get("fire_count") or 0), "rev": 1,
+                                                           "migrated_from": jid})
     journal.update(jid, status="pending", detail={**d, "key": f"{_l.ORIGIN}:{uid}", "origin": _l.ORIGIN,
                                                   "prompt": "", "name": title[:120]})
     waits.parked(uid, {**(_l._ts().task_get(uid) or {}).get("schedule", {}), "job": jid})
     _l._event("⏰ a scheduled task moved onto its row", f"{title[:80]} — {sch.get('display') or ''}", uid, job=jid,
               num=num, next_run=int(at), mode=later_rows._mode(sch))
     return uid
+
+
+def _one(entry: dict, now: float) -> str:
+    """`adopt`, its failure confined to its own clock (logged; that clock still rings and the next boot resumes it)."""
+    try:
+        return adopt(entry, now)
+    except Exception as e:  # noqa: BLE001 — one clock that cannot move never stops the others moving
+        logger.warning(f"later: clock {entry.get('id')} not moved onto a row: {e!r}")
+        return ""
 
 
 def copies() -> list[str]:
@@ -140,7 +168,7 @@ def migrate(now: float | None = None) -> dict:
     for e in found:
         if int(e["id"]) in holds:
             claim(e, holds[int(e["id"])])
-    moved = [u for u in (adopt(e, now) for e in found if int(e["id"]) not in holds) if u]
+    moved = [u for u in (_one(e, now) for e in found if int(e["id"]) not in holds) if u]
     gone = copies()
     for uid in gone:
         _l._ts().task_forget(uid)
