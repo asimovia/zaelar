@@ -244,6 +244,7 @@ def find_media(query: str, kind: str = "music", k: int = 6, *, catalogue=None, v
     if cond and not out["candidates"]:
         out["nothing_matched"] = True
         out["outside"] = [public(c) for c in _newest_first(cands)[:_OUTSIDE]]
+    _hand(out["candidates"] + list(out.get("outside") or []))
     whole = named_whole(q, out["candidates"])
     _hooks.note("search", "🎵 media search", role="system", text=q[:160],
                 extra={"route": "media", "kind": kind, "source": out["source"], "n": len(out["candidates"]),
@@ -423,6 +424,34 @@ def fits(row: dict, cond: dict, now: float | None = None) -> bool:
         if (lo_s and d < lo_s) or (hi_s and d > hi_s):
             return False
     return True
+
+
+#: The video ids a media door handed back lately (its candidates and what it named outside), newest last: an act of a
+#: turn may play one of these, an id he handed over, or a row its card holds — never an id from another road.
+_HANDED: dict[str, None] = {}
+_HANDED_MAX = 600
+
+
+def _hand(rows: list[dict]) -> None:
+    for r in rows or []:
+        vid = str((r or {}).get("video_id") or "")
+        if vid:
+            _HANDED.pop(vid, None)
+            _HANDED[vid] = None
+    while len(_HANDED) > _HANDED_MAX:
+        _HANDED.pop(next(iter(_HANDED)))
+
+
+def from_the_door(video_id: str, held: str = "") -> bool:
+    """May an act play this video id? Inside a turn, only when HE handed it over (the id is in his words this turn), a
+    media door handed it back, or the card already holds it (`held`: the card's own rows, as text). An id the agent
+    found by another road (a web search, a page it read) is not a second way to play: it asks the door by name.
+    Outside a turn — his hand on the card — every id is his. Identity, never words: the id itself is compared."""
+    vid = str(video_id or "").strip()
+    said = _hooks.turn_sentence()
+    if not vid or not said:
+        return True
+    return vid in said or vid in _HANDED or (bool(held) and vid in held)
 
 
 def as_where(cond: dict, now: float | None = None) -> dict:

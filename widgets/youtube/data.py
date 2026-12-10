@@ -92,6 +92,22 @@ def _search_door(q: str, n: int = 5, latest: bool = False) -> tuple[list, dict]:
     return hits, rec
 
 
+def not_from_the_door(vids, p, db) -> dict | None:
+    """An id this act names that came by no door (INI-090 S5, class 1): refused, and the act is told to ask by name —
+    the media door then applies his condition. The engine's own swaps (`pick: ours`) went through the door already."""
+    if str(p.get("pick") or "") == "ours":
+        return None
+    from search import media as _media
+    import json
+    held = json.dumps(db, ensure_ascii=False, default=str)
+    foreign = [v for v in vids if v and not _media.from_the_door(v, held)]
+    if not foreign:
+        return None
+    return {"ok": False, "error": "not_from_the_door", "videoIds": foreign,
+            "detail": "That video id did not come from a search of this card or from him: ask for it by name "
+                      "(`query`), so the video search finds it with his condition."}
+
+
 def _search_id(q: str, blocked: list = None, blocked_ids: set = None, latest: bool = False, where: dict = None) -> dict:
     """Best-effort: resolve a phrase ("Messi goal") to the first YouTube video. Stdlib, 6s, fail-open.
     With `latest` (the call's `order: latest`), sort by upload date.
