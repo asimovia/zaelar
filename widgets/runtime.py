@@ -93,6 +93,7 @@ def catalog() -> list[dict]:
             pass
         else:
             _undeclared(out[-1], folder, _mtime)
+            _row_contract(_name, folder)
     by_id: dict = {}
     for w in out:
         by_id.setdefault(w.get("id"), w)            # the first folder that claims an id is the one `get` answers with
@@ -112,6 +113,16 @@ def _undeclared(man: dict, folder: str, mtime) -> None:
     _WARNED.add((folder, mtime))
     logger.warning(f"widgets: «{man.get('id')}» declares no `state` — the brain reads nothing of its face; the gate "
                    f"requires it the next time it is built or changed ({folder})")
+
+
+def _row_contract(wid: str, folder: str) -> None:
+    """An installed widget built before the row contract (V2-965) is said at load, once per manifest version, and its
+    offending acts are closed to the worker (`widgets/check/ids.judge`) — never refused, never silently kept."""
+    try:
+        from widgets.check import ids
+        ids.judge(wid, folder)
+    except Exception as e:  # noqa: BLE001 — a contract that cannot be read never takes the catalog down
+        logger.debug(f"widgets: row contract of «{wid}» unreadable: {e!r}")
 
 
 def get(widget_id: str) -> dict | None:
