@@ -2741,3 +2741,10 @@ _raise("nucleo/circuit", 368)   # 2026-12-09 INI-090 S1 F1: ONE row type for tim
 _raise("nucleo/conversation_host", 36)   # 2026-12-09 INI-090 S1 F1: OPEN lists the timed rows by #n (`open_block._timed`), `stop_task #n` stops one by its receipt, `task_change #n` (`acts_queue._change`)
 _raise("nucleo/dispatch", 3)   # 2026-12-09 INI-090 S1 F1: his board cancel of a timed row is `later.stop` (the row and its clock)
 _raise("nucleo/pulse", 18)   # 2026-12-09 INI-090 S1 F1: a declared clock-owner map (`scheduler.CLOCK_OWNERS`, read by `_board` via `scheduler_refs._owner_of`): every move of a job a task row owns, by ANY cancel door, is told to its owner, so the row follows its clock — never a row alive with none
+# INI-090 S2 (2.1928), measured: his words that continue an open row go to the row the model names — `start_task`'s
+# `amends` hands them to that row by its own doors, and a parked START takes a change as its new order on its own row,
+# judged again by its class (`confirm.amend_start`, `restate`; the answer door's `holds` lets a start's change through).
+_raise("nucleo/dispatch", 45 + 6)   # +6: the refinements' bounds named once (`REFINEMENTS_KEPT`, `REFINEMENT_CHARS`)
+_raise("nucleo/conversation_host", 4 + 19)   # +19: the `amends` door in its own module (`acts_amend.py`), off `acts_tasks`
+_raise("nucleo/conversation_host", 11)   # after #708: `amends` on a live timed row answers by its #n and names `task_change`
+_raise("nucleo/cli", 1)

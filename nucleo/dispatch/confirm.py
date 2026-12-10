@@ -233,6 +233,11 @@ async def unlicensed_gate(task: "Task", key: str, req: str, *, wait_s: float = 2
     return True
 
 
+#: What a parked errand keeps of what he adds or changes while it waits: his last few sentences, each cut to a length
+#: that holds one order — they travel inside the relaunched request, so they stay a short addendum, never a transcript.
+REFINEMENTS_KEPT, REFINEMENT_CHARS = 5, 300
+
+
 # ── what he adds ────────────────────────────────────────────────────────────────────────────────────────────────
 def absorb_refinement(task_id: str, text: str) -> str:
     """Fold a repeated/refined request into the errand parked as `task_id` instead of opening a second one.
@@ -246,8 +251,8 @@ def absorb_refinement(task_id: str, text: str) -> str:
     refs = list(p.get("refinements") or [])
     t = (text or "").strip()
     if t and t not in refs and t != p.get("request"):
-        refs.append(t[:300])
-    _write(p, refinements=refs[-5:])
+        refs.append(t[:REFINEMENT_CHARS])
+    _write(p, refinements=refs[-REFINEMENTS_KEPT:])
     return str(p.get("question") or "")
 
 
@@ -347,6 +352,15 @@ def ordered(context: dict | None) -> bool:
     return _by(context) in ("yes", "offer", "order")
 
 
+def _order(p: dict) -> str:
+    """The parked errand's order as its worker gets it: the request, with what he added while the question waited
+    (`absorb_refinement`) or the change he made to it (`amend_start`), in the order he said them."""
+    request = str(p["request"])
+    if p.get("refinements"):
+        request = request + "\n\nWhile waiting for the OK the operator added: " + " · ".join(p["refinements"])
+    return request
+
+
 def _relaunch(p: dict) -> dict:
     """His yes to a parked errand: the SAME request through the same door, `confirmed`, on its OWN row (V2-857 P0-1:
     the row was kept and waited on his answer, so «how is it going?» and a restart both find it). The gate it crosses
@@ -361,10 +375,7 @@ def _relaunch(p: dict) -> dict:
             ledger.resumed(str(p["uid"]))
         except Exception as e:  # noqa: BLE001
             logger.debug(f"relaunch: the row's wait not ended ({e!r})")
-    request = str(p["request"])
-    if p.get("refinements"):
-        # What he added while the question waited goes WITH the errand — see `absorb_refinement`.
-        request = request + "\n\nWhile waiting for the OK the operator added: " + " · ".join(p["refinements"])
+    request = _order(p)
     # La HOJA of the errand viaja with the «si». `_sheet_open` already sabe heredarla (compara contra the that le tocaria
     # a ESTE task_id: if the that trae no deriva of el, es of su predecesor and no is estrena). Sin this linea the
     # confirmado opens caja new al lado of the that the operator already has delante.
@@ -388,6 +399,8 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
     from nucleo.request import inline_ask
     from nucleo.cli.worker_api_answer import decision
     said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
+    if said is None and entry.get("changes"):    # the manager's verdict: his words CHANGE the order (INI-090 S2)
+        return amend_start(uid, entry, text)
     if said is None:                             # not a decision: the question stays open, the errand stays parked
         return {"ok": False, "row": uid, "unclear": True}
     if not inline_ask.take(str(entry.get("ask_id") or "")):
@@ -398,6 +411,44 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
         return {"ok": False, "row": uid}
     _relaunch(_of(uid, str(entry.get("ask_id") or ""), entry))
     return {"ok": True, "row": uid}
+
+
+CHANGED = "changed"     # what a change to a parked start leaves on its question (`acts_widget.ran`): his new order
+
+
+def restate(uid: str, context: dict) -> None:
+    """`start_task{amends}` named parked start `uid`: that call's verdicts and words are its context now, before the
+    answer door takes his words (`amend_start` judges the start with them). Nothing for a row that is no parked start."""
+    if (p := _find(uid)):
+        _write(p, context={**(p.get("context") or {}), **(context or {})})
+
+
+def amend_start(uid: str, entry: dict, text: str) -> dict | None:
+    """His words CHANGE an errand parked on its start question (`changes`, INI-090 S2): its new order on the SAME row,
+    never a refusal that says the question again, never a second row. Judged again by its class (`errand.asks_first`):
+    one that asks first asks ONCE here with the new wording; any other starts `offered` (its exit gates still ask). The
+    question before is closed as superseded; what he said travels with it (`refinements`)."""
+    from nucleo.acts import errand
+    from nucleo.circuit import ask_trace, asker
+    from nucleo.request import inline_ask
+    new, p, ask_id, t = "", _of(uid, str(entry.get("ask_id") or ""), entry), str(entry.get("ask_id") or ""), (text or "").strip()
+    p["refinements"] = (list(p.get("refinements") or []) + ([t[:REFINEMENT_CHARS]] if t and t != p.get("request")
+                                                           else []))[-REFINEMENTS_KEPT:]
+    verdict = (p.get("context") or {}).get("errand_class")
+    verdict = verdict if isinstance(verdict, dict) else None
+    if errand.asks_first(cls := errand.class_of(verdict, _order(p)), confirmed=False, verdict=verdict):
+        q = __import__("nucleo.danger", fromlist=["x"]).confirm_question(_order(p), cls=cls)
+        new = _ask(p["task_id"], {**p, "question": q, "offered": False}, uid)   # his yes then starts it `confirmed`
+        if not new or new == ask_id:             # no row to ask on: the question it had stays, unanswered
+            return {"ok": False, "row": uid, "unclear": True}
+    elif not inline_ask.take(ask_id):
+        return None
+    else:
+        entry["decision"] = CHANGED              # on its question BEFORE the start, as a yes is (`_decided`)
+        asker.keep(uid, entry)
+        _relaunch({**p, "offered": True})
+    ask_trace.superseded(uid, {**entry, "state": None}, {"ask_id": new or f"{ask_id}:{CHANGED}"})
+    return {"ok": True, "row": uid, "amended": True}
 
 
 async def _deliver_confirm(rec: "SessionRecord") -> None:
