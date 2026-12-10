@@ -632,4 +632,10 @@
 - Why: the distance over the moving time divided two figures counted by two rules; a ride of hours of drift and tens
   of seconds of riding showed tens of km/h. Now the average is never above the ride's top speed.
 - Migration 4 works every saved ride's average out again from its track, each in its own guard as migration 3.
-  Normal rides move by a few tenths of a km/h (the replay: −0.2).
+  Normal rides move by a few tenths of a km/h (the replay: −0.2). «Never above the top speed» holds on the tested
+  rides, not by construction: the top speed is the filtered display speed, the average comes from positions.
+- Measured and open, its own class: **the distance counts drift while standing.** The recorder's step rule adds the
+  metres of every step, so a long stop in the middle of a ride with auto-pause off adds its drift to the ride's
+  distance (a dry run on a real store: a ride of 0.57 km, most of it standing drift). The still-ends cut removes it
+  at both ends of a new ride; the middle is not solved here. The shown distance stays the ride's distance — the km the
+  segments, laps, splits and totals are cut by.

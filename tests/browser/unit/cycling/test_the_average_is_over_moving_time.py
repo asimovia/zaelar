@@ -247,3 +247,19 @@ def test_a_ride_migrated_by_3_gets_its_average_over_the_moving_steps_on_read(cyc
     assert 12 < s["avg_speed_kmh"] < 16 and s["avg_speed_kmh"] <= s["max_speed_kmh"], s
     with open(os.path.join(store.DATA_DIR, "cycling", "state.json"), encoding="utf-8") as f:
         assert json.load(f)["sessions"][0]["avg_speed_kmh"] == s["avg_speed_kmh"]
+
+
+def test_a_store_stamped_2_whose_rides_carry_moving_sec_gets_the_new_average(cyc):
+    """An older image writing a newer store stamps it 2 and keeps `moving_sec`: coming forward every saved ride is
+    worked out again all the same — the field is not a sign the average is right."""
+    from widgets import store
+    tps = _drift_track()
+    db = cyc._load()
+    db["_v"] = 2
+    db["sessions"] = [{"id": 1, "status": "done", "started_at": tps[0]["ts"], "ended_at": tps[-1]["ts"],
+                       "duration_sec": 9482, "distance_km": 2.1, "moving_sec": 49, "avg_speed_kmh": 154.3,
+                       "max_speed_kmh": 16.0, "bike_id": None}]
+    store.save("cycling", db)
+    tracks.rewrite(1, tps)
+    s = cyc._load()["sessions"][0]
+    assert s["distance_km"] == 2.1 and 12 < s["avg_speed_kmh"] < 16, s

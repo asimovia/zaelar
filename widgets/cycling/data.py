@@ -64,9 +64,10 @@ def _default() -> dict:
 def _migrate(db: dict, from_v) -> dict:
     """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which.
     2 → 3: every saved ride gets its moving time from its track by the one counting (`engine.moving`, inside its
-    timeline when it has one) and its average over it; 3 → 4: the same for every saved ride again, since the
-    average is now the moving steps' km over their seconds (a ride migrated by 3 divided its whole distance, drift
-    included). `_load` writes the store once right after. It never raises:
+    timeline when it has one) and its average over it; 3 → 4: the same, since the average is now the moving steps'
+    km over their seconds (a ride migrated by 3 divided its whole distance, drift included). One step for every saved
+    ride of a store stamped under 4, whatever fields it carries (an older image writing a newer store stamps it lower
+    and keeps them). `_load` writes the store once right after. It never raises:
     the host's store answers a raising migration with the seed, and the next write would save that over his rides —
     so each ride is worked out inside its own guard, and one that cannot be keeps its row untouched, said."""
     base = _default()
@@ -76,12 +77,13 @@ def _migrate(db: dict, from_v) -> dict:
         if not isinstance(sess, dict):
             continue
         sess.setdefault("bike_id", None)
-        if sess.get("status") == "done" and ((from_v or 0) < 3 and "moving_sec" not in sess or (from_v or 0) == 3):
+        if sess.get("status") == "done" and (from_v or 0) < 4:   # 3 and 4 are one step: both figures from the track
             db["_migrated"] = True
+            row = dict(sess)
             try:
                 RE.moving(sess)
-            except Exception as e:  # noqa: BLE001 — one odd ride keeps its row; the others go on
-                sess.pop("moving_sec", None)
+            except Exception as e:  # noqa: BLE001 — one odd ride keeps its row untouched; the others go on
+                sess.clear(); sess.update(row)
                 log.warning(f"cycling: ride {sess.get('id')} kept without its moving time: {e}")
     return db
 

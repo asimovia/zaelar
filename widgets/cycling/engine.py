@@ -166,7 +166,7 @@ def compute_session_stats(trackpoints: list) -> dict | None:
     if len(tps) < 2:
         return None
     dist_m = elev_gain = elev_loss = max_speed = 0.0
-    moving, moving_km = globals()["moving"](tps)
+    moving_sec, moving_km = moving(tps)
     hr_sum = hr_count = hr_max = 0
     alt = smooth_median([p.get("altitude_m") for p in tps], 5)
     for i in range(1, len(tps)):
@@ -192,10 +192,10 @@ def compute_session_stats(trackpoints: list) -> dict | None:
             hr_max = max(hr_max, hr)
     total = jround((ts_ms(tps[-1]["ts"]) - ts_ms(tps[0]["ts"])) / 1000)
     dist_km = dist_m / 1000
-    avg = avg_kmh(moving_km, moving, 2) or 0
+    avg = avg_kmh(moving_km, moving_sec, 2) or 0
     return {
         "duration_sec": total,
-        "moving_time_sec": jround(moving),
+        "moving_time_sec": jround(moving_sec),
         "distance_km": jround(dist_km, 2),
         "avg_speed_kmh": jround(avg, 2),
         "max_speed_kmh": jround(max_speed, 2),
