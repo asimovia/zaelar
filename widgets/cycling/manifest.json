@@ -450,9 +450,10 @@
     },
     "ghost_select": {
       "direct": true,
-      "desc": "During a ride, choose WHICH segment the ghost races among the ones he is inside now (they can overlap): by its number in the bar (`n`; «the main one» is n 1) or by its name (`segment`), one of the two. While riding, «switch to / race / select» a segment he is inside is this act. The bar and the Ghost page show the one chosen. It does not open a page: the Ghost page is show part ghost.",
+      "desc": "During a ride, choose WHICH segment the ghost races among the ones he is inside now (they can overlap): by its number in the bar (`n`; «the main one» is n 1) or by the segment (`segment`: its name or id), one of the two. The bar and the Ghost page show the one chosen. It does not open a page: the Ghost page is show part ghost.",
       "payload": {
-        "n": 2
+        "n": 2,
+        "segment": "The climb"
       },
       "ref": "segment",
       "done_when": {"all": [{"widget": "cycling", "field": "ghost_selected.n", "is": "{n?}"}, {"widget": "cycling", "field": "ghost_selected.name", "has": "{segment?}"}]},

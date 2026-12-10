@@ -144,9 +144,9 @@ def test_ghost_select_takes_a_number_or_a_name_and_reads_as_done(cyc):
     assert r["ok"] and r["selected"] == 3 and done({"segment": "middle drag"})
     r = cyc.apply_action("ghost_select", {"n": 1})                          # «the main one»
     assert r["ok"] and r["selected"] == 2 and r["name"] == "Long climb" and done({"n": 1})
-    r = cyc.apply_action("ghost_select", {"n": 1, "segment": "Short kick"})     # the name wins over a number beside it
+    r = cyc.apply_action("ghost_select", {"n": 1, "segment": "Short kick"})     # both: the segment (identity) wins
     assert r["ok"] and r["selected"] == 1
-    r = cyc.apply_action("ghost_select", {"segment": "2"})                   # «segment 2» is the bar's number
-    assert r["ok"] and r["selected"] == 3
+    r = cyc.apply_action("ghost_select", {"segment": "2"})                   # digits in `segment` are an id, as everywhere
+    assert r["ok"] and r["selected"] == 2 and r["n"] == 1
     r = cyc.apply_action("ghost_select", {"n": 9})
     assert not r["ok"] and r["inside"] == ["1 · Long climb", "2 · Middle drag", "3 · Short kick"]

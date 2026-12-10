@@ -204,9 +204,7 @@ def prompt_digest() -> str:
                                  + (f", PR {s['pr_time_sec']} s" if s.get("pr_time_sec") else "")
                                  + (", the one the ghost races" if s["id"] == gh["selected"] else "") + ")"
                                  for s in gh["inside"])
-                bits.append(f"inside {len(gh['inside'])} segment(s), numbered as on his bar (1 is the main one): {segs}"
-                            " — the ghost races one of them, chosen by ghost_select with its number (n) or name; a segment"
-                            " he is inside named while riding is that choice, not a page")
+                bits.append(f"inside {len(gh['inside'])} segment(s), numbered as on his bar (1 is the main one): {segs}")
             elif gh["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
             return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + _controls_line(v) + " "

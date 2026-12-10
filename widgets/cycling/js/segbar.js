@@ -1,7 +1,7 @@
 // Cycling — the segment bar (V2-961 §12.2): inside a segment, ONE row of the live ride's frame on every page (data,
 // map, ghost), where the state line goes: the segments he is inside as numbered pills in THE order the engine states
 // (`ghost.inside`, longest first: 1 is the main one), his gap to the reference of the one the ghost races (green
-// ahead, red behind) and a thin progress. A pill is the act `ghost_select {n}` — the same act the voice runs; the
+// ahead, red behind) and a thin progress. A pill is the act `ghost_select {segment: id}` — the same act the voice runs; the
 // rest of the bar opens the Ghost page. Outside a segment the bar is not there. At most PILLS_MAX pills, and only the
 // ones whose whole name fits the row (no label is cut, §12.7): the rest say how many more, the selected one always shown.
 // When the state line has a warning (no GPS, no data) it wins the row: the gap would not be «now».
@@ -48,7 +48,7 @@ export function patchBar(h, g, now, on) {
       h.sbPills.textContent = "";
       for (const s of pills) {
         const p = btn("cy-segpill" + (s.id === g.selected ? " is-on" : ""), inside.length > 1 ? s.n + " · " + (s.name || "") : (s.name || ""),
-          () => h.a.ctx.action("ghost_select", { n: s.n }));
+          () => h.a.ctx.action("ghost_select", { segment: String(s.id) }));   // the identity: a number is a position
         p.title = s.name || ""; h.sbPills.appendChild(p);
       }
       if (more) h.sbPills.appendChild(txt("span", "cy-segmore", tt("seg_more", { n: more }, "+{n} more")));
