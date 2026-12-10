@@ -30,7 +30,7 @@ from . import ghost as G
 from . import recorder as R
 from . import rides as RD
 from . import totals as TT
-from . import tracks as T
+from . import ride_edit as RE
 
 WID = "cycling"
 DB_VERSION = 3   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`); 3: moving time (`moving_sec`)
@@ -62,23 +62,25 @@ def _default() -> dict:
 
 def _migrate(db: dict, from_v) -> dict:
     """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which.
-    2 → 3: every saved ride gets its moving time from its track (`rides.thumb`, cached beside the track) and its
-    average over it; the store runs this on read and keeps it at the next write."""
+    2 → 3: every saved ride gets its moving time from its track by the one counting (`engine.moving_time`, inside
+    its timeline when it has one) and its average over it; `_load` writes the store once right after."""
     base = _default()
     for k, v in base.items():
         db.setdefault(k, v)
     for sess in db.get("sessions") or []:
         sess.setdefault("bike_id", None)
         if (from_v or 0) < 3 and sess.get("status") == "done" and "moving_sec" not in sess:
-            mv = RD.thumb(sess)["moving_sec"]
-            sess["moving_sec"] = mv
-            if mv:
-                sess["avg_speed_kmh"] = E.avg_kmh(sess.get("distance_km"), mv)
+            RE.moving(sess)
+            db["_migrated"] = True
     return db
 
 
+
 def _load() -> dict:
-    return store.load(WID, _default(), version=DB_VERSION, migrate=_migrate)
+    db = store.load(WID, _default(), version=DB_VERSION, migrate=_migrate)
+    if db.pop("_migrated", None):                       # migrated on this read: written once, never parsed again
+        _save(db)
+    return db
 
 
 def _save(db: dict) -> None:
@@ -100,7 +102,7 @@ def zones(db: dict) -> dict:
 def ride_summary(s: dict) -> dict:
     keys = ("id", "name", "started_at", "ended_at", "status", "duration_sec", "distance_km", "avg_speed_kmh",
             "max_speed_kmh", "avg_hr", "max_hr", "elevation_gain_m", "weather_temp_c", "locality", "start_lat",
-            "start_lng", "locality_tried", "temp_tried", "bike_id")
+            "start_lng", "locality_tried", "temp_tried", "bike_id", "moving_sec")
     return {k: s.get(k) for k in keys}
 
 

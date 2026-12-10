@@ -1,6 +1,6 @@
 """V2-901 — a ride's stats and 1-km splits, ported 1:1 from the source app, on synthetic tracks.
 
-Moving time counts only what goes at `engine.MOVING_KMH` or more, by the fix's own speed (a stop at a light is not riding); a gap over ten minutes between two
+Moving time counts only what goes over 2 km/h (a stop at a light is not riding); a gap over ten minutes between two
 fixes is left out of everything; the climb is measured on a 5-point median of the altitude, so one GPS spike is
 not a hill; a split closes every km with its time, speed, climb and mean heart rate.
 """
@@ -16,7 +16,7 @@ def _shift(points, seconds):
 
 def test_moving_time_leaves_out_the_stop_and_the_long_gap():
     ride = straight_track(41, 6.0, every_s=5, hr=120)                    # 200 s riding, 1.2 km
-    stop = [dict(ride[-1], ts=E.iso(E.ts_ms(ride[-1]["ts"]) + i * 5000), speed_kmh=0.0) for i in range(1, 13)]   # 60 s stopped
+    stop = [dict(ride[-1], ts=E.iso(E.ts_ms(ride[-1]["ts"]) + i * 5000)) for i in range(1, 13)]   # 60 s stopped
     tail = _shift(straight_track(21, 6.0, lat0=ride[-1]["lat"], every_s=5, hr=120), 260)[1:]
     after_gap = _shift(tail, 900)                                       # 15 minutes without a fix: dropped
     st = E.compute_session_stats(ride + stop + tail + after_gap)

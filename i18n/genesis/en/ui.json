@@ -2945,7 +2945,7 @@
  "widgets.cycling.part_splits": "Splits",
  "widgets.cycling.part_segments": "Segments",
  "widgets.cycling.trim_after": "Its figures and segment times are worked out again, so a record can appear or go.",
- "widgets.cycling.trim_after_made": "Its riding time goes from {had} to {will}: its pauses were never kept, so its clock becomes its riding time. Its figures and segment times are worked out again.",
+ "widgets.cycling.trim_after_made": "Its clock goes from {had} to {will}: its pauses were never kept, so it runs from its start to its end. Its figures and segment times are worked out again.",
  "widgets.cycling.trim": "Trim the ride",
  "widgets.cycling.trim_from_to": "Start {a} · End {b}",
  "widgets.cycling.trim_start": "Start here",

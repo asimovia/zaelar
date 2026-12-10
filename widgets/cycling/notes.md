@@ -591,13 +591,25 @@
 
 - Moving is a speed at or over `engine.MOVING_KMH` (3 km/h): the number at which the recorder's auto-pause ends and
   `recorder.still` stops calling a fix standing (`AUTO_MOVE_KMH` reads it). A step between two fixes counts its
-  seconds as moving when the fix's own speed reaches it, else the speed its positions give (`engine.moving_s`); GPS
-  drift while standing has a speed of zero and is not riding.
-- The live ride (`moving_s` counted per fix), the save and a trim (`compute_session_stats` over the track, kept on
-  the ride as `moving_sec`), the Stats record (the ride's own average) and the totals' riding time read that one
-  figure. The average is distance over moving time (`engine.avg_kmh`): a stop is not slow riding. A ride with no
-  track to read it from counts its clock in the totals.
-- An imported ride whose fixes carry no speed gets its moving time from its positions.
-- A ride saved before this gets its moving time from its track on read (store migration 3, through the thumbnail's
-  cache beside the track) and keeps it at the next write.
-- The replayed ride's average is the same with auto-pause on and off (22.6 km/h): standing still is left out either way.
+  seconds as moving when BOTH say he moved — the speed its positions give over the step and, when the fix carries
+  one, its own speed (the lower of the two, `engine.moving_s`). A still phone sends no fix, so a stop is one long
+  step its positions call still; drift while standing moves the positions and the fix's own speed calls it still.
+- ONE counting, `engine.moving_time`: a track step by step, inside the ride's clock only — no step before its start
+  or after its end, no second of a pause (he pressed it: not riding, even rolling the bike). The live ride adds its
+  new steps with it at each batch (from the last point kept), the save and a trim count the whole track with it, so
+  live and saved agree; a hole (a tunnel) is a step like any other. `moving_sec ≤ duration_sec` by construction.
+- One figure, read: the ride's page (Moving), the list, the digest, the read, the home's last ride, the Stats
+  record (the ride's own average) and the totals' riding time all read the ride's `moving_sec`; the thumbnail cache
+  keeps the path only. The average is distance over moving time (`engine.avg_kmh`).
+- The ride's TIME, said and shown, is its moving time («how long did I ride»). `duration_sec` is its CLOCK (pauses
+  out): what a trim counts positions on, named «clock» where it must appear. The ride's page keeps its two (Moving,
+  Total), no third. A ride with no track to read it from counts its clock in the totals.
+- Still ends (30 m in a minute) answer another question — did he go anywhere — not a second «moving»: a minute walked
+  at 2.5 km/h stays in the ride and is not moving time.
+- An imported ride whose fixes carry no speed: its positions decide.
+- A ride saved before this gets its moving time from its track on read, by this counting (store migration 3; an old
+  thumbnail cache is never read for it), and the store is written once right then. A restore of a ride that had no
+  timeline puts its row back and works its moving time out again.
+- On the track shaped like a measured ride (20 min riding, then a standing tail), the average is 21.7 km/h before
+  the still-ends cut and 21.7 after it (1195 s moving both times; its clock said 12.6). The replayed ride: 23.1 km/h
+  with auto-pause off, 23.3 on (an auto-pause cuts the moving step that ends it).

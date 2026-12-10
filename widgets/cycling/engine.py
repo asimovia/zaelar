@@ -117,12 +117,31 @@ MOVING_KMH = 3.0
 
 
 def moving_s(d_km: float, d_sec: float, speed_kmh=None) -> float:
-    """The seconds of a step between two fixes that count as moving: all of them when its speed — the fix's own
-    (`speed_kmh`, what the device or the recorder measured), else the one its positions give — is MOVING_KMH or more."""
+    """The seconds of a step between two fixes that count as moving: all of them when BOTH say he moved — the speed
+    its positions give over the step and, when the fix carries one, its own speed (the lower of the two against
+    MOVING_KMH). A still phone sends no fix: a stop is one long step whose positions say still, whatever the fix
+    that ends it carries; GPS drift while standing moves the positions and the fix's own speed says still."""
     if not 0 < d_sec <= 600:
         return 0.0
-    v = speed_kmh if _num(speed_kmh) else (d_km / d_sec) * 3600
-    return d_sec if v >= MOVING_KMH else 0.0
+    v = (d_km / d_sec) * 3600
+    return d_sec if min(v, speed_kmh if _num(speed_kmh) else v) >= MOVING_KMH else 0.0
+
+
+def moving_time(tps: list, tl: dict | None = None) -> float:
+    """Moving seconds over a track, step by step (`moving_s`), inside the ride's clock only: with its timeline `tl`,
+    no step before its start or after its end, and no second of a pause (an open pause runs to the step's end). The
+    ONE counting: the live ride adds its new steps with it, the save and a trim count the whole track with it."""
+    pts = sorted(((ts_ms(p["ts"]), p) for p in _geo(tps) if p.get("ts")), key=lambda x: x[0])
+    t0, t1 = (tl or {}).get("started_ms"), (tl or {}).get("ended_ms")
+    out = 0.0
+    for (ta, a), (tb, b) in zip(pts, pts[1:]):
+        lo, hi = max(ta, t0) if t0 else ta, min(tb, t1) if t1 else tb
+        if hi <= lo or not moving_s(haversine_km(a["lat"], a["lng"], b["lat"], b["lng"]), (tb - ta) / 1000,
+                                    b.get("speed_kmh")):
+            continue
+        paused = sum(max(0, min(hi, p[1] if p[1] is not None else hi) - max(lo, p[0])) for p in (tl or {}).get("pauses") or [])
+        out += max(0.0, hi - lo - paused) / 1000
+    return out
 
 
 def avg_kmh(dist_km, moving_sec, nd: int = 1):
@@ -136,7 +155,8 @@ def compute_session_stats(trackpoints: list) -> dict | None:
     tps = _geo(trackpoints or [])
     if len(tps) < 2:
         return None
-    dist_m = elev_gain = elev_loss = moving = max_speed = 0.0
+    dist_m = elev_gain = elev_loss = max_speed = 0.0
+    moving = moving_time(tps)
     hr_sum = hr_count = hr_max = 0
     alt = smooth_median([p.get("altitude_m") for p in tps], 5)
     for i in range(1, len(tps)):
@@ -149,7 +169,6 @@ def compute_session_stats(trackpoints: list) -> dict | None:
         v = (d_km / d_sec) * 3600
         if max_speed < v < 100:
             max_speed = v
-        moving += moving_s(d_km, d_sec, b.get("speed_kmh"))
         if alt[i] is not None and alt[i - 1] is not None:
             da = alt[i] - alt[i - 1]
             if da > 0:

@@ -2,7 +2,7 @@
 voice's (`read_query` says the same figures). Every total and the span before it is `totals.totals` (the home's «this
 week» and the rides list's months read it too); the rest only splits or orders the same rides: by bike kind
 (`bikes.session_kind`), time in each heart-rate zone (`ride_page.zones_of`, the hole rule `E.GAP_THRESHOLD_SEC`), the
-records (longest, most climb, fastest average over riding time), the segments whose PR a ride of the period holds
+records (longest, most climb, fastest average over moving time), the segments whose PR a ride of the period holds
 (`segments.ranking`, the one order) and the weeks ridden in a row. Only what the data holds: nothing estimated.
 
 Cost: one pass over the saved rides per period; the zones need each ride's track, read once per ride as it is saved

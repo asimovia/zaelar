@@ -170,7 +170,10 @@ def test_a_ride_with_no_timeline_gets_one_is_cut_and_is_restored_byte_for_byte(c
     assert (r["was"], r["length"]) == ("30:00", "20:25"), r
     assert _row(cyc)["timeline"]["made"] is True
     assert cyc.apply_action("restore_ride", {"ride": "1"})["ok"]
-    assert json.dumps(_row(cyc), sort_keys=True) == row_before
+    after, before = _row(cyc), json.loads(row_before)
+    mine = ("moving_sec", "avg_speed_kmh")                 # worked out again by today's counting, never the kept ones
+    assert {k: v for k, v in after.items() if k not in mine} == {k: v for k, v in before.items() if k not in mine}
+    assert after["moving_sec"] == E.jround(E.moving_time(tracks.load(1))) and after["avg_speed_kmh"] > 0
     with open(tracks.path(1), "rb") as f:
         assert f.read() == track_before
 

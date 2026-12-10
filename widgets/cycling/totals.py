@@ -4,7 +4,7 @@ list's month headers and the stats screen (every period, `stats.py`). A period i
 not a total yet). Local time is HIS zone: its owner is the engine's settings (`config/settings.py` `user_zone`, the
 zone his screen says, applied to the process), so `astimezone()` here reads it; nothing in the widget decides it.
 
-It answers the span's distance, riding time (`duration_sec`, the one clock), climb and number of rides, one bar of km
+It answers the span's distance, riding time (the rides' MOVING time, `moving_sec`), climb and number of rides, one bar of km
 per sub-period (a week's days, a month's days, a year's months, every year), and the same four figures for the span
 before it (none for `all`), so a screen says the change without a second read.
 """

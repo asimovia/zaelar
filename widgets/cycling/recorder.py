@@ -319,7 +319,6 @@ def _location(cur, s, t, out, segments, pr_paths, routed) -> bool:
     # The stretch across a blackout is counted ONCE, by the gap (the source also added this direct step: a double count).
     if not paused and not gap and cur.get("last_lat") is not None:
         km = E.haversine_km(cur["last_lat"], cur["last_lng"], lat, lng)
-        cur["moving_s"] = (cur.get("moving_s") or 0) + E.moving_s(km, (t - la[0]) / 1000 if la else 0, cur["last_kmh"])
         if 0.001 < km < 0.5:
             cur["distance_km"] += km
     cur["last_lat"], cur["last_lng"] = lat, lng
@@ -356,10 +355,10 @@ def timeline(cur: dict, end: float) -> dict:
 
 def figures(tl: dict, tps: list, moving_sec=None) -> dict:
     """The ride's figures — the ONE arithmetic of a save and of a trim: time without the pauses, distance, moving time
-    (the track's, `engine.moving_s`), the average over it, top speed, and what each lap covered."""
+    (`engine.moving_time` over the track, never over the clock), the average over it, top speed, and each lap."""
     end = tl["ended_ms"]
-    sec = elapsed_s(tl, end)
-    dist = tl["distance_km"]
+    sec, dist = elapsed_s(tl, end), tl["distance_km"]
+    moving_sec = None if moving_sec is None else min(moving_sec, sec)          # inside the clock, by construction
     return {"duration_sec": sec, "distance_km": dist, "moving_sec": moving_sec,
             "avg_speed_kmh": E.avg_kmh(dist, moving_sec), "max_speed_kmh": tl["max_speed"], "laps": laps_of(tl, tps, end)}
 

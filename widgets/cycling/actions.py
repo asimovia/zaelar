@@ -158,7 +158,7 @@ def _derive(db: dict, sess: dict) -> dict:
     this, and nothing else works them out."""
     tps = T.load(sess["id"])
     st = E.compute_session_stats(tps) or {}
-    fig = R.figures(sess["timeline"], tps, st.get("moving_time_sec"))
+    fig = R.figures(sess["timeline"], tps, E.jround(E.moving_time(tps, sess["timeline"])))
     laps, fig["distance_km"] = fig.pop("laps"), E.jround(fig["distance_km"], 3)
     sess.update(started_at=E.iso(sess["timeline"]["started_ms"]), ended_at=E.iso(sess["timeline"]["ended_ms"]), **fig,
                 avg_hr=st.get("avg_hr"), max_hr=st.get("max_hr"),
@@ -224,6 +224,9 @@ def a_samples(action: str, p: dict) -> dict:
     paths = G.aside("pr_paths", lambda: G.pr_paths(db, cur, kind), {}, cur["id"])
     taken, tps = R.take(cur, batch, BK.segments_for(db, kind), paths)
     T.append(cur["id"], tps)
+    if tps:                                             # the live moving time: its new steps, as the save counts them
+        cur["moving_s"] = (cur.get("moving_s") or 0) + E.moving_time(([cur["last_tp"]] if cur.get("last_tp") else []) + tps, cur)
+        cur["last_tp"] = {k: tps[-1].get(k) for k in ("ts", "lat", "lng", "speed_kmh")}
     sess = SG.get_session(db, cur["id"])
     if sess and sess.get("start_lat") is None and cur.get("start_lat") is not None:
         sess["start_lat"], sess["start_lng"] = cur["start_lat"], cur["start_lng"]

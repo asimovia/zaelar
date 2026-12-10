@@ -92,6 +92,12 @@ def restorable(s: dict) -> bool:
     return bool(s.get("timeline_orig")) and T.has_original(s["id"])
 
 
+def _stats(s: dict, tps: list) -> dict | None:
+    """The track's stats with the ride's OWN moving time (`moving_sec`, the save's): one figure, read, not worked out again."""
+    st = E.compute_session_stats(tps)
+    return {**st, "moving_time_sec": s["moving_sec"]} if st and s.get("moving_sec") is not None else st
+
+
 def detail(db: dict, s: dict, age=None) -> dict:
     """Everything the ride's page shows, in one read."""
     tps = T.load(s["id"])
@@ -101,7 +107,7 @@ def detail(db: dict, s: dict, age=None) -> dict:
     gaps = E.find_gaps(tps)
     return {
         "cols": list(COLS), "series": series,
-        "stats": E.compute_session_stats(tps), "splits": E.compute_session_splits(tps, 1),
+        "stats": _stats(s, tps), "splits": E.compute_session_splits(tps, 1),
         "laps": s.get("laps") or [], "zones": zones_of(tps, age), "trimmable": bool(s.get("timeline")),
         "restorable": restorable(s),
         "attempts": _attempts(db, s, series, at),

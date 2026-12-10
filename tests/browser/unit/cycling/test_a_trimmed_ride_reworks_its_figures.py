@@ -110,8 +110,8 @@ def test_a_stretch_across_a_pause_keeps_that_much_riding_and_is_said_before_the_
     total = _sess(cyc, ride)["duration_sec"]
     pause = next(p for p in tl["pauses"] if len(p) == 2)                # the manual pause, inside the stretch
     assert R.elapsed_s(tl, pause[0]) < 600 and R.elapsed_s(tl, pause[1]) > 300
-    assert f"ride {ride} " in cyc.read_query("which ride") and f"duration_sec {total}" in cyc.read_query("")
-    assert f"in {RE.hms(total)} of riding" in cyc.prompt_digest()                  # to the second, never «13 min»
+    assert f"ride {ride} " in cyc.read_query("which ride") and f"clock (duration_sec) {total}" in cyc.read_query("")
+    assert f"in {RE.hms(_sess(cyc, ride)["moving_sec"])} moving" in cyc.prompt_digest()   # its time is its moving time, to the second
     q = gate.own_question("cycling", "trim_ride", {"ride": str(ride), "from_s": 300, "to_s": 600})
     assert q and "5:00–10:00" in q and f"{total // 60}:{total % 60:02d}" in q, q     # disarmed (no values): a hole
     r = cyc.apply_action("trim_ride", {"ride": str(ride), "from_s": 300, "to_s": 600})

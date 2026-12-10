@@ -314,7 +314,7 @@
     },
     "trim_ride": {
       "direct": true,
-      "desc": "Keep only a stretch of a saved ride and cut the rest: from_s and to_s in seconds of riding (its duration_sec, pauses out), a negative value counting back from its end; either may be left out (its start, its end). Cut the first two minutes: from_s 120; the last three: to_s -180; keep only minutes 3 to 13: from_s 180, to_s 780. Its distance, times, laps and segment times are worked out again; the ride as it was saved can be put back (restore_ride). still: true (no from_s/to_s) cuts its still ends — the standing at its start and its end — by the rule every save applies.",
+      "desc": "Keep only a stretch of a saved ride and cut the rest: from_s and to_s in seconds on its clock (its duration_sec, pauses out), a negative value counting back from its end; either may be left out (its start, its end). Cut the first two minutes: from_s 120; the last three: to_s -180; keep only minutes 3 to 13: from_s 180, to_s 780. Its distance, times, laps and segment times are worked out again; the ride as it was saved can be put back (restore_ride). still: true (no from_s/to_s) cuts its still ends — the standing at its start and its end — by the rule every save applies.",
       "payload": {
         "ride": "last",
         "from_s": 120,

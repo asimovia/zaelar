@@ -143,7 +143,7 @@ function update(box, a) {
     h.lastId = last.id;
     h.lastT.textContent = (last.name || date(last.started_at, { weekday: "short", day: "numeric", month: "short" })) +
       (last.name ? " · " + date(last.started_at, { day: "numeric", month: "short" }) : "");
-    h.lastS.textContent = [fmtKm(last.distance_km) + " km", fmtSec(last.duration_sec),
+    h.lastS.textContent = [fmtKm(last.distance_km) + " km", fmtSec(last.moving_sec != null ? last.moving_sec : last.duration_sec),
       (last.avg_speed_kmh ? Number(last.avg_speed_kmh).toFixed(1) : dash) + " km/h"].join(" · ");
   }
   const top = d.segments || [];                       // the three he rides most, as he is compared now (segment_page.top)
