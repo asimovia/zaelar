@@ -133,6 +133,7 @@ def run_case(eng, case: dict, today: dt.date) -> dict:
     board, session = Board(eng), f"sched-oracle-{case['id']}-{int(time.time())}"
     made: list[dict] = []
     verdicts = []
+    at_start = {str(r["id"]) for r in board.read()}   # the case's baseline: rows earlier cases left are not its own
     for t in case["turns"]:
         before = board.read()
         ids_before = {str(r["id"]) for r in before}
@@ -142,7 +143,9 @@ def run_case(eng, case: dict, today: dt.date) -> dict:
         v: dict = {"say": t["say"], "reply": reply[:400]}
         if "make" in t:
             want = t["make"]
-            after = board.settle(lambda rows: len([r for r in rows if str(r["id"]) not in ids_before]) >= want["count"])
+            def since(rows, mode=want["mode"]):    # this mode's rows the CASE made so far (all its turns)
+                return [r for r in rows if str(r["id"]) not in at_start and r.get("mode") == mode]
+            after = board.settle(lambda rows: len(since(rows)) >= want["count"])
             new = [r for r in after if str(r["id"]) not in ids_before]
             if want.get("formed"):   # the first run's worker records the form when it ends: wait for it
                 after = board.settle(lambda rows: all(r.get("form") for r in rows if str(r["id"]) not in ids_before)
@@ -151,8 +154,9 @@ def run_case(eng, case: dict, today: dt.date) -> dict:
             made += new
             v["form"] = [str(r.get("form") or "") for r in new]
             v["checks"] = judge_make(want, new, now)
-            # the rows THIS turn made: a row an earlier case left (a one-off still waiting) is not this one's
-            v["checks"]["count"] = len([r for r in new if r.get("mode") == want["mode"]]) == want["count"]
+            # the rows of that mode the CASE made since it started (a second turn's `count` includes its first's);
+            # a row an earlier case left (a one-off still waiting) is never this case's
+            v["checks"]["count"] = len(since(after)) == want["count"]
         elif t.get("see"):
             v["checks"] = judge_see(reply, before)
         elif "stop" in t:
