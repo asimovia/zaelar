@@ -232,6 +232,11 @@ def parked_by(uid: str, since: float = 0.0, does: tuple = ("act",)) -> bool:
         return False
 
 
+def reminded(rec) -> bool:
+    """Did this run of the errand set a reminder (`say`/`goal`)? One more delivery: never «nothing delivered»."""
+    return parked_by(str(getattr(rec, "uid", "") or ""), float(getattr(rec, "started", 0) or 0), ("say", "goal"))
+
+
 def _event(label: str, text: str, uid: str, **extra) -> None:
     try:
         from voice.observer import emit
