@@ -1,14 +1,13 @@
 """connectors/music/youtube_resolve.py — a song query → (videoId, title), for the free in-browser provider.
 
-**YouTube Data API** if `YOUTUBE_API_KEY` exists, otherwise the search service's video door (`search/video.py`: the
-results page, then the warm Chromium) — the SAME door the video card uses (V2-833 F1). The provider is `youtube_audio.py`.
+Through the search service's ONE video door (`search/video.py`: the Data API when keyed, in the music category, then
+the results page, then the warm Chromium) — the SAME door the video card uses (V2-833 F1; INI-090 S5 folded the
+private Data API call that lived here into the door). The provider is `youtube_audio.py`.
 """
 from __future__ import annotations
 
 import logging
-import os
 import re
-from connectors import outcome as _outcome   # every provider call reports what happened (V2-833)
 
 logger = logging.getLogger("zaelar.music.youtube")
 
@@ -19,29 +18,6 @@ def _lang() -> str:
 
 
 # ── query resolution -> (videoId, title) ─────────────────────────────────────────────────────────────────
-
-
-def _resolve_api(query: str, skip: frozenset = frozenset()) -> tuple:
-    key = (os.getenv("YOUTUBE_API_KEY") or "").strip()
-    if not key:
-        return "", ""
-    try:
-        import httpx
-        r = _outcome.call("youtube.api", "search", lambda: httpx.get("https://www.googleapis.com/youtube/v3/search", params={
-            "part": "snippet", "type": "video", "videoCategoryId": "10",  # 10 = Music
-            "q": query, "maxResults": 1 + len(skip), "key": key}, timeout=8), measure=lambda r: {"status": r.status_code},
-            refused=lambda r: r.status_code >= 400, empty=lambda r: not (r.json() or {}).get("items"))
-        if r.status_code >= 400:
-            logger.warning(f"YouTube Data API {r.status_code}: {r.text[:100]}")
-            return "", ""
-        items = [it for it in (r.json() or {}).get("items") or [] if (it.get("id") or {}).get("videoId") not in skip]
-        if not items:
-            return "", ""
-        sn = items[0].get("snippet") or {}
-        return items[0].get("id", {}).get("videoId", ""), sn.get("title", query)
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"YouTube Data API falló: {e!r}")
-        return "", ""
 
 
 def _accept_language() -> str:
@@ -74,16 +50,13 @@ def _resolve(query: str, skip=()) -> tuple:
     """(videoId, title, why) — `why` is the lookup's outcome: found · empty · unreachable (V2-833 F3: «I could not
     ask» is never told as «there is no such song»). `skip`: videos the page player already REFUSED (V2-873)."""
     skip = frozenset(skip or ())
-    vid, title = _resolve_api(query, skip)
-    why = "found" if vid else "empty"
-    if not vid:
-        # V2-833 F1 — the search service's one video door (page, then the warm Chromium), never a private scrape
-        from search import video as _video
-        seen: dict = {}
-        hits = [h for h in _video.find_videos(f"{query} audio", 1 + len(skip), accept_language=_accept_language(),
-                                              outcome=seen) if h.get("videoId") not in skip]
-        vid, title = (hits[0]["videoId"], hits[0]["title"]) if hits else ("", "")
-        why = seen.get("reason") or why
+    # V2-833 F1 / INI-090 S5 — the search service's one video door, in the music category, never a private lookup
+    from search import video as _video
+    seen: dict = {}
+    hits = [h for h in _video.find_videos(f"{query} audio", 1 + len(skip), accept_language=_accept_language(),
+                                          outcome=seen, category="10") if h.get("videoId") not in skip]
+    vid, title = (hits[0]["videoId"], hits[0]["title"]) if hits else ("", "")
+    why = seen.get("reason") or ("found" if vid else "empty")
     # The QUERY is what he actually said; a bare count is what the provider happened to label the list.
     if vid and is_a_count_not_a_name(title):
         return vid, (query or title), why

@@ -27,7 +27,7 @@ def _rows() -> dict:
 
 
 def _patch_video(mod) -> None:
-    mod._page = lambda query, n, latest, accept_language: list(_rows().get("videos") or [])[:n]
+    mod._page = lambda query, n, latest, accept_language, **kw: list(_rows().get("videos") or [])[:n]
     mod._browser = lambda query, n, latest: []
 
 

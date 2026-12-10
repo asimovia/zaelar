@@ -97,6 +97,10 @@ def _call(name: str) -> tuple[bool, str]:
         zone = _bd.zone_serp() if name == "brightdata_serp" else _bd.zone_unlocker()
         _bd.request({"zone": zone, "url": "https://example.com/", "format": "raw"}, provider=name)
         return True, f"zone {zone}"
+    if name == "youtube_api":
+        from . import video as _video
+        rows = _video._api("wikipedia", 1, False, "en", None, None)
+        return bool(rows), "" if rows else "API answered, 0 videos"
     if name == "youtube":
         from . import video as _video
         rows = _video._page("wikipedia", 1, False, "en-US,en;q=0.9")

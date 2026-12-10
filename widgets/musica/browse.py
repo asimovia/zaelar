@@ -44,13 +44,17 @@ def a_search(action: str, p: dict) -> dict:
     def _catalogue(q: str) -> dict:
         held.update(catalog.search(q))
         return held
-    got = media.find_media(query, catalogue=_catalogue, video=False)   # the one ranking voice, card and worker share
+    # the one ranking voice, card and worker share; only what meets the request's condition (INI-090 S5)
+    got = media.find_media(query, catalogue=_catalogue, video=False)
     res = held or {"query": query, "source": ""}
     # What can be PLAYED, best fit first (V2-860 T2.4), kept on the card too: `play_result` picks from it (C03).
     cands = [media.public(c) for c in got["candidates"][:6]]
     _keep("search", {**res, "candidates": cands}, {"kind": "search", "id": ""})
     counts = {k: len(res.get(k) or []) for k in ("tracks", "artists", "albums", "playlists", "shows")}
-    out = {"ok": True, "query": query, "source": res.get("source", ""), **counts, "candidates": cands}
+    out = {"ok": True, "query": query, "source": res.get("source", ""), **counts, "candidates": cands,
+           **media.receipt(got)}
+    if got.get("nothing_matched"):                   # the catalogue answered; nothing meets his condition
+        out.update({"nothing_matched": True, "outside": got.get("outside") or []})
     # What the turn can NAME without a second look: the first few songs, the first artist and album.
     out["top"] = [f"{t.get('title')} — {t.get('artist')}".strip(" —") for t in (res.get("tracks") or [])[:3]]
     whole = media.named_whole(query, got["candidates"])

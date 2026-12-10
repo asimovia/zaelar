@@ -14,7 +14,8 @@ Kinds, because callers want different things:
     criterion a local-service request asks for.
   · `serp` / `unlocker` — Bright Data's two zones (parsed Google JSON; bot walls become 200s).
   · `browser` / `images` — our own warm Chromium (free, captcha-prone).
-  · `video`   — YouTube videos (`search/video.py`): the results page, then the same page in the Chromium.
+  · `video`   — YouTube videos (`search/video.py`): the Data API when keyed, the results page, then the same page in
+    the Chromium.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ class Provider:
     note: str = ""
     verified_live: str = ""           # the day a real call from this repo was seen answering
     env_switch: tuple[str, str] = field(default=("", ""))   # (env var, value that disables it)
+    windows: bool = False             # asks by upload time at the source (`after`/`before`, INI-090 S5)
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -60,10 +62,16 @@ PROVIDERS: dict[str, Provider] = {
                        env_switch=("BROWSER_SEARCH", "0")),
     # V2-833 F1 — a video (or a track to play) is a search: `search/video.py`, page first, then the same page in our
     # Chromium. The music player, the video card and the channel reader all ask here.
-    "youtube": Provider("youtube", "video", (), False, "www.youtube.com", "the results page over HTTP; free, fast"),
+    # INI-090 S5 — the Data API first when keyed: exact publication instants and a window asked at the source. Free
+    # within its daily quota (100 units a search, 1 a lengths call); without a key the page below is the provider.
+    "youtube_api": Provider("youtube_api", "video", ("YOUTUBE_API_KEY",), False, "www.googleapis.com",
+                            "YouTube Data API v3: search.list + videos.list; exact dates and lengths, a daily quota",
+                            verified_live="2026-12-10", windows=True),
+    "youtube": Provider("youtube", "video", (), False, "www.youtube.com", "the results page over HTTP; free, fast",
+                        windows=True),
     "youtube_browser": Provider("youtube_browser", "video", (), False, "www.youtube.com",
                                 "the results page in our warm Chromium (a real browser's fingerprint)",
-                                env_switch=("BROWSER_SEARCH", "0")),
+                                env_switch=("BROWSER_SEARCH", "0"), windows=True),
 }
 
 

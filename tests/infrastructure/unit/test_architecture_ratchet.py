@@ -2768,3 +2768,23 @@ _raise("nucleo (top)", 49)   # INI-090 S6.3b (2.1929): the idle stop holds while
 _raise("search", 205)
 _raise("server", 7)   # the engine wires the two seams at boot (`server/boot/surfaces.py`)
 _raise("nucleo/memory_agent", 3)   # its route: `media_condition` on the errand_scope seat, gpt-4.1-mini as stand-in
+# INI-090 S5 step 2 (3.257), measured: the media rows carry their date and length — the Data API provider in the one video
+# door (`search/video._api`, `api_rows`, the page's upload bucket `bucket_for`), its health probe; the music resolver's
+# private Data API call folded into that door (connectors -36) and iTunes rows dated, podcast episodes (`itunes.episodes`).
+_raise("search", 128)
+_raise("connectors", 4)
+# INI-090 S5 step 2 review: the Data API goes through egress like every keyed provider — `youtube` family and its
+# stand-in key (`nucleo/energy`), the header and the 503-as-not-keyed reading in `search/video._api_get`.
+_raise("search", 12)
+_raise("nucleo/energy", 3)
+# INI-090 S5 step 3 (3.258), measured: the media door applies the condition — read in parallel with the sources,
+# rows outside it dropped by code, one ask inside the window when none fits, `nothing_matched` with what there is.
+_raise("search", 75)
+# INI-090 S5 step 4 (3.259), measured: video and music orders go through the media door — the condition on the receipt
+# (`media.as_where`, `receipt`), the card's fetcher as the door's video source, rows named once; the cards' wiring.
+_raise("search", 57)
+_raise("widgets", 39)
+_raise("connectors", 9)
+# INI-090 S5 review of step 3: a provider declares that it asks by upload time (`Provider.windows`), read by the door
+# (`search.media._windowed`) instead of naming a source.
+_raise("search", 3)

@@ -380,6 +380,7 @@
  "energy_exhausted": "Te has quedado sin crédito. Tu agente sigue encendido y lo puedes usar a mano; la voz vuelve cuando recargues.",
  "energy_unconfirmed": "No he podido confirmar tu crédito con el servicio, así que dejo la voz en pausa. Lo puedes usar a mano y vuelvo en cuanto responda.",
  "music": {
+  "nothing_matched": "No he encontrado nada que cumpla eso, así que no pongo nada.",
   "no_provider": "No tengo ninguna cuenta de música conectada. Conéctame Spotify (u otra) desde la configuración y podré ponerte lo que quieras.",
   "done": "Hecho.",
   "ask_more": "No he dado con esa canción. ¿Me dices el artista o alguna palabra más de la letra?",
@@ -605,7 +606,7 @@
   "lookup_intent": "comprueba primero lo que te pidió averiguar y díselo: «{q}»"
  },
  "search": {
-  "age_units": [["segundo", "segundos"], ["minuto", "minutos"], ["hora", "horas"], ["día", "días", "dia", "dias"], ["semana", "semanas"], ["mes", "meses"], ["año", "años"]],
+  "age_units": [["segundo", "segundos", "s", "seg"], ["minuto", "minutos", "min"], ["hora", "horas", "h"], ["día", "días", "dia", "dias", "d"], ["semana", "semanas", "sem"], ["mes", "meses"], ["año", "años"]],
   "fact_labels": {
    "origin": "Origen",
    "phone": "Teléfono",
