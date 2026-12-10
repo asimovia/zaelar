@@ -1,7 +1,9 @@
 // BarMenu — the desktop bar's ☰: a short list that opens upward and carries every control the bar does not show on a
 // side (lib/bar-order.js: the declared quick switches first, then whatever the shell has that is not declared). The
 // controls are MOVED in, never rebuilt, so each keeps its handler and its live face; a row shows the control and the
-// name its own tooltip already says. A click outside, Escape or the ☰ again closes it.
+// name its own tooltip already says. A row SHOWS ONLY WHAT ITS CONTROL SHOWS: whatever hides a control (out of credit,
+// INI-089; a control with no use on this install) hides its row — one rule, read off the control, never a list here.
+// A click outside, Escape or the ☰ again closes it.
 import { t } from "../core/i18n.js?v=1";
 import { MENU_ICON } from "../lib/icons.js?v=1";
 
@@ -20,6 +22,7 @@ export const BAR_MENU_CSS = `
   .wr-pop .wr-prow button svg{width:20px;height:20px}
   .wr-pop .wr-prow button.on{color:var(--hb-accent,#AE90FF)}
   .wr-pop .wr-prow button:disabled{opacity:.35;cursor:default}
+  .wr-pop .wr-prow button[hidden],.wr-pop .wr-prow[hidden]{display:none}
 `;
 
 /** `{ button, fill(controls) }` — the ☰ for the bar's left edge, and the door that puts the bar's leftovers in it. */
@@ -27,7 +30,11 @@ export function BarMenu() {
   const button = document.createElement("button"); button.className = "wr-menu"; button.innerHTML = MENU_ICON;
   const pop = document.createElement("div"); pop.className = "wr-pop"; pop.setAttribute("role", "menu");
   const label = (b) => b.getAttribute("aria-label") || b.title || "";
-  const paint = () => pop.querySelectorAll(".wr-prow").forEach((r) => { r.lastChild.textContent = label(r.firstChild); });
+  const shown = (b) => b.isConnected && getComputedStyle(b).display !== "none";
+  const paint = () => pop.querySelectorAll(".wr-prow").forEach((r) => {
+    const name = label(r.firstChild), off = !shown(r.firstChild);
+    if (r.lastChild.textContent !== name) r.lastChild.textContent = name;
+    if (r.hidden !== off) r.hidden = off; });   // written only on a change: the watch below must not wake itself
   const setOpen = (on) => {
     pop.classList.toggle("open", on); button.classList.toggle("on", on);
     if (!on) return;
@@ -40,11 +47,16 @@ export function BarMenu() {
   pop.addEventListener("click", (e) => {
     const row = e.target.closest(".wr-prow"); if (!row) return;
     e.stopPropagation();
+    if (!shown(row.firstChild)) return;   // a hidden control is never pressed through its row
     if (e.target.closest("button") !== row.firstChild) row.firstChild.click();
     setTimeout(paint, 0);
   });
   document.addEventListener("click", (e) => { if (!pop.contains(e.target)) setOpen(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+  // What hides a control is a class on the page (the body's, out of credit) or on the control itself: repaint on both.
+  try { const mo = new MutationObserver(paint);
+        mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        mo.observe(pop, { attributes: true, subtree: true, attributeFilter: ["hidden"] }); } catch (_) {}
   const fill = (controls) => {
     pop.replaceChildren(...controls.map((b) => {
       const row = document.createElement("div"); row.className = "wr-prow"; row.setAttribute("role", "menuitem");
@@ -53,7 +65,7 @@ export function BarMenu() {
     }));
     button.hidden = !controls.length;
     if (!pop.isConnected) document.body.append(pop);   // in the page from the first fill: its controls stay findable
-    if (pop.classList.contains("open")) paint();
+    paint();
   };
   const titles = () => { button.title = t("rail.menu"); button.setAttribute("aria-label", t("rail.menu")); };
   titles(); setTimeout(titles, 800);   // the i18n bundle loads async

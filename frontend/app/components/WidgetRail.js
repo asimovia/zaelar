@@ -35,7 +35,7 @@ import { createEffect } from "../core/reactive.js?v=2";
 import * as store from "../core/store.js?v=2";
 import { chatOpen, setChatOpen, setChatTab, openChatFrom, agentState, screenState } from "../core/store.js?v=2";
 import * as power from "../services/power.js?v=1";
-import { APPS_ICON, CHAT_ICON, FACE_ICON, FACE_OFF_ICON } from "../lib/icons.js?v=1"; import { presenceOn, togglePresence } from "../presence/state.js?v=1";   // V2-928: the bar's swap is the face toggle
+import { APPS_ICON, CHAT_ICON, FACE_ICON, FACE_OFF_ICON, GEAR_ICON, USER_ICON } from "../lib/icons.js?v=1"; import { presenceOn, togglePresence } from "../presence/state.js?v=1";   // V2-928: the bar's swap is the face toggle
 import { ProcessCount } from "./ProcessCount.js?v=1";
 import { BarMenu, BAR_MENU_CSS } from "./BarMenu.js?v=1";
 import { barSides } from "../lib/bar-order.js?v=1";
@@ -339,6 +339,13 @@ export function WidgetRail(){
   const apps=mk("wr-apps",APPS_ICON);    // V2-823 — the apps window (a toggle: a second click closes it)
   const swap=mk("wr-swap","");           // V2-928 — the agent's face, shown or hidden
   const menu=BarMenu();
+  // The person and the setup, reachable from the bar as from the phone's ☰: the account on a hosted engine, Settings on
+  // a self-hosted one (the top bar's own split). The one that does not apply is hidden, and so is its row.
+  const acct=mk("wr-acct",USER_ICON), conf=mk("wr-conf",GEAR_ICON);
+  acct.onclick=(e)=>{ e.stopPropagation(); store.setAccountOpen(!store.accountOpen()); };
+  conf.onclick=(e)=>{ e.stopPropagation(); store.setConfigOpen(!store.configOpen()); };
+  createEffect(()=>{ const cloud=!!store.cloudProfile(); acct.hidden=!cloud; conf.hidden=cloud;
+                     acct.title=t("topbar.account.title"); conf.title=t("topbar.settings.title"); });
   el._hide=hide; el._show=show;
   // THE 💬 with the live count of running processes (V2-822: one component, one number on both shells). From the bar
   // the wall opens NESTED to the left (operator, 2026-10-04); a tap on the number goes to the processes (decision 4).
@@ -387,7 +394,7 @@ export function WidgetRail(){
   const lhalf=div("wr-half wr-lhalf"), rhalf=div("wr-half wr-rhalf"); lhalf.append(edgeL,mid,flankL); rhalf.append(flankR,div("wr-rgap"),edgeR);
   const vbar=document.createElement("span"); vbar.className="wr-vbar"; vbar.setAttribute("aria-hidden","true");
   vbar.append(document.createElement("i"),document.createElement("i")); vbar.firstChild.className="a"; vbar.lastChild.className="b";
-  const own={ menu: menu.button, chat, apps, face: swap, hide, show, compact: comp, fit: fitA };
+  const own={ menu: menu.button, chat, apps, account: acct, settings: conf, face: swap, hide, show, compact: comp, fit: fitA };
   let lent={};
   const seat=()=>{
     const all={ ...lent, ...own }, at=barSides(Object.keys(all)), pick=(id)=>{ all[id].dataset.bar=id; return all[id]; };
