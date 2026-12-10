@@ -44,6 +44,10 @@ BANK = [
      ("2026-11-30T15:00", "2026-12-10T15:00"), (None, 1200)),
     ("el mejor disco de jazz del año pasado", _cal("year", 1), ("2025-01-01", "2026-01-01"), (None, None)),
     ("history podcast episodes from last year", _cal("year", 1), ("2025-01-01", "2026-01-01"), (None, None)),
+    ("charlas del último mes", {"unit": "month", "back": 1, "span": "rolling"},
+     ("2026-11-10T15:00", "2026-12-10T15:00"), (None, None)),
+    ("talks from the past two weeks", {"unit": "week", "back": 2, "span": "rolling"},
+     ("2026-11-26T15:00", "2026-12-10T15:00"), (None, None)),
 ]
 
 
@@ -90,7 +94,9 @@ def test_his_words_this_turn_are_read_with_the_query_the_model_wrote(reader, mon
     _, seen = reader
     monkeypatch.setattr(hooks, "sentence", lambda: "ponme el cierre de mercados de hoy")
     M.read_condition("cierre de mercados")
-    assert seen[-1].startswith("ponme el cierre de mercados de hoy")
+    assert seen[-1] == "ponme el cierre de mercados de hoy\n(search: cierre de mercados)"
+    M.read_condition("ponme el cierre de mercados de hoy")
+    assert seen[-1].endswith("(search: ponme el cierre de mercados de hoy)"), "both, whatever their words share"
     M.read_condition("cierre de mercados", sentence="")
     assert seen[-1] == "cierre de mercados", "no turn: the query alone is read"
 
@@ -163,3 +169,28 @@ def test_the_engine_wires_the_reader_and_his_words():
     assert "_search_hooks.model" in boot and "media_condition" in boot and "_search_hooks.sentence" in boot
     from nucleo.memory_agent.processor import llm_routes
     assert llm_routes._DEFAULTS["media_condition"][2] is True, "the reader runs with reasoning off"
+
+
+def test_a_rolling_month_keeps_the_day_clamped_to_the_target_month():
+    jul31 = time.mktime((2026, 7, 31, 12, 0, 0, 0, 0, -1))
+    lo, _ = M.window({"when": {"unit": "month", "back": 1, "span": "rolling"}}, jul31)
+    assert dt.datetime.fromtimestamp(lo) == dt.datetime(2026, 6, 30, 12, 0)
+    mar31 = time.mktime((2026, 3, 31, 12, 0, 0, 0, 0, -1))
+    lo, _ = M.window({"when": {"unit": "month", "back": 1, "span": "rolling"}}, mar31)
+    assert dt.datetime.fromtimestamp(lo) == dt.datetime(2026, 2, 28, 12, 0)
+
+
+def test_a_rolling_day_is_counted_on_the_local_calendar(monkeypatch):
+    """Across a daylight-saving change, «the last 3 days» starts at the same wall-clock hour, not 72 h back."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("no tzset on this platform")
+    monkeypatch.setenv("TZ", "Europe/Madrid")
+    time.tzset()
+    try:
+        after = time.mktime((2026, 3, 30, 12, 0, 0, 0, 0, -1))      # the clocks went forward on 29 March
+        lo, _ = M.window({"when": {"unit": "day", "back": 3, "span": "rolling"}}, after)
+        assert dt.datetime.fromtimestamp(lo) == dt.datetime(2026, 3, 27, 12, 0)
+        assert after - lo == 3 * 86400 - 3600
+    finally:
+        monkeypatch.undo()
+        time.tzset()

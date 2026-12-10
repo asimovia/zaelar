@@ -17,6 +17,8 @@ Never raises. One observability row per call through the service's hook.
 """
 from __future__ import annotations
 
+import calendar
+import json
 import time
 import unicodedata
 
@@ -204,7 +206,7 @@ def condition_of(raw) -> dict:
         txt = raw.strip()
         i, j = txt.find("{"), txt.rfind("}")
         try:
-            raw = __import__("json").loads(txt[i:j + 1]) if i >= 0 < j else {}
+            raw = json.loads(txt[i:j + 1]) if i >= 0 < j else {}
         except ValueError as e:
             logger.debug(f"search.media: an unreadable condition reading is no condition ({e})")
             raw = {}
@@ -237,7 +239,7 @@ def read_condition(query: str = "", sentence: str | None = None) -> dict:
     q = " ".join(str(query or "").split())
     if not (said or q):
         return {}
-    user = said if not q or q.lower() in said.lower() else (f"{said}\n(search: {q})" if said else q)
+    user = f"{said}\n(search: {q})" if said and q else (said or q)      # both, whenever both exist
     t0 = time.monotonic()
     got = condition_of(_hooks.ask_model(CONDITION_SYSTEM, user[:800]) or "")
     _hooks.note("search", "🎵 media condition", role="system", text=user[:160],
@@ -262,10 +264,14 @@ def window(cond: dict, now: float | None = None) -> "tuple[float, float] | None"
     at = _dt.datetime.fromtimestamp(now)
     unit, back = w["unit"], int(w.get("back") or 0)
     if w.get("span") == "rolling":
-        if UNITS[unit]:
-            return now - back * UNITS[unit], now
+        # back from now on HIS calendar: a day is a calendar day (a daylight-saving change makes it 23 or 25 hours),
+        # a month keeps the day of the month, clamped to the target month's length (31 Jul − 1 month = 30 Jun)
+        if unit == "hour":
+            return now - back * UNITS["hour"], now
+        if unit in ("day", "week"):
+            return (at - _dt.timedelta(days=back * (7 if unit == "week" else 1))).timestamp(), now
         y, m = _month_start(at.year, at.month, back * (12 if unit == "year" else 1))
-        day = min(at.day, 28)
+        day = min(at.day, calendar.monthrange(y, m)[1])
         return at.replace(year=y, month=m, day=day).timestamp(), now
     if unit == "hour":
         start = at.replace(minute=0, second=0, microsecond=0) - _dt.timedelta(hours=back)

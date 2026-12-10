@@ -2765,6 +2765,6 @@ _raise("widgets", 13)   # INI-090 S6.3b (2.1929): what is IN USE, read from the 
 _raise("nucleo (top)", 49)   # INI-090 S6.3b (2.1929): the idle stop holds while a widget is in use (`idle_stop.in_use`, `suspend.say_held` → `engine.held`)
 # INI-090 S5 step 1 (3.256), measured: a media request's time and length read once by one structured call and applied by
 # code (`search.media.read_condition` · `window` · `fits`; the `model`/`sentence` seams in `search/hooks.py`).
-_raise("search", 199)
+_raise("search", 205)
 _raise("server", 7)   # the engine wires the two seams at boot (`server/boot/surfaces.py`)
 _raise("nucleo/memory_agent", 3)   # its route: `media_condition` on the errand_scope seat, gpt-4.1-mini as stand-in
