@@ -205,6 +205,25 @@ def test_u7_amends_an_unknown_id_gives_open_back(launched, monkeypatch, which):
     assert got.data["asked_for"] == which and "open" in got.data
 
 
+@pytest.mark.parametrize("spec, what, words", [
+    ("every 2m", "Say the bitcoin price", "every five minutes instead"),
+    ("cada 2m", "Di el precio del bitcoin", "mejor cada cinco minutos"),
+    ("every 3h", "Water the plants", "until tonight only")])
+def test_u6b_amends_a_scheduled_row_answers_by_its_number_and_names_task_change(launched, monkeypatch, spec, what,
+                                                                                words):
+    """A timed row rings on its clock and no worker reads words: his change goes to `task_change` by its #n.
+    Disarm: the timed-row branch dropped → `not_open` («not open» for a row OPEN lists) → red."""
+    from nucleo.circuit import later
+    got = later.schedule("say", spec, say=what)
+    assert got["ok"], got
+    n = ts.task_get(got["task"])["num"]
+    _said(monkeypatch, words)
+    r = acts_tasks._start({"request": words, "amends": f"#{n}"})
+    assert launched == [] and r.status == "failed" and r.data["delivered"] is False, r.data
+    assert r.data["change"] == {"act": "task_change", "task": f"#{n}"} and r.data["task"] == f"#{n}", r.data
+    later.stop(got["task"])
+
+
 # ── U8: without `amends` nothing is folded by words ────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("first, second", [("busca vuelos a Roma", "y un hotel en Roma"),
                                            ("look for flights to Rome", "and a hotel in Rome")])

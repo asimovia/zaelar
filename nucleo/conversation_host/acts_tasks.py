@@ -68,13 +68,11 @@ def direct_instead(args: dict) -> ToolResult | None:
 
 def _start(args: dict) -> ToolResult:
     from nucleo.acts import errand
-    from nucleo.conversation_host import acts_life
+    from nucleo.conversation_host import acts_amend, acts_life
     if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
-    if (amends := str(args.get("amends") or "").strip()):   # his words are THAT open row's order: nothing new opens
-        return __import__("nucleo.conversation_host.acts_amend", fromlist=["x"]).amend(amends, args, request)
-    if (direct := direct_instead(args) or acts_life.name_it(args)) is not None:     # …or widget work on a tie of his
-        return direct
+    if (direct := acts_amend.amended(args, request) or direct_instead(args) or acts_life.name_it(args)) is not None:
+        return direct      # the open row his words are the order of (nothing opens), a direct act, a tie of his
     from nucleo.dispatch import confirm
     ctx = errand_context(args)
     if (row := confirm.building(str(ctx.get("widget") or ""))):     # one row per widget: his words go to that row

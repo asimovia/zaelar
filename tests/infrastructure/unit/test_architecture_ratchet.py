@@ -2746,4 +2746,5 @@ _raise("nucleo/pulse", 18)   # 2026-12-09 INI-090 S1 F1: a declared clock-owner 
 # judged again by its class (`confirm.amend_start`, `restate`; the answer door's `holds` lets a start's change through).
 _raise("nucleo/dispatch", 45 + 6)   # +6: the refinements' bounds named once (`REFINEMENTS_KEPT`, `REFINEMENT_CHARS`)
 _raise("nucleo/conversation_host", 4 + 19)   # +19: the `amends` door in its own module (`acts_amend.py`), off `acts_tasks`
+_raise("nucleo/conversation_host", 11)   # after #708: `amends` on a live timed row answers by its #n and names `task_change`
 _raise("nucleo/cli", 1)
