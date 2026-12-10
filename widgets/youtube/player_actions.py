@@ -33,14 +33,25 @@ def _a_previous(action, p, db) -> dict:
     return {"ok": False, "error": "no_video", "message": say("youtube", "say_nothing_playing", "Nothing is playing.")}
 
 
-def _a_ended(action, p, db) -> dict:
-    # Fired by the widget when the video reaches the end (onStateChange=0): one after another, by itself.
+def _advance(db, cmd: str, *, watch: bool = True) -> "dict | None":
+    """Play the queue's next video — the ONE step `next` and `ended` share. None when nothing is queued after it."""
     lst = db.get("list") or []
     nxt = int(db.get("pos", -1)) + 1
-    if 0 <= nxt < len(lst):
-        # V2-755: automatic, so it does NOT move his view — see `_goto`.
-        return _d._play_pos(db, nxt, "next", watch=False)
-    db["paused"] = True                             # end of the list: stop honestly, do not loop
+    return _d._play_pos(db, nxt, cmd, watch=watch) if 0 <= nxt < len(lst) else None
+
+
+def _a_ended(action, p, db) -> dict:
+    # Fired by the card when its video reaches the end. It names WHICH video ended: a late report for a video that is
+    # no longer the current one is ignored, so it can never skip the one playing now (V2-952 T2). The card does not
+    # fire it with the agent switched off (operator, D3): an agent off does nothing, the queue included.
+    said = str(p.get("videoId") or "").strip()
+    if said and said not in (str(db.get("videoId") or ""), str(db.get("src") or "")):
+        return {"ok": True, "cmd": "ended", "stale": True, "videoId": db.get("videoId")}
+    # V2-755: automatic, so it does NOT move his view — see `_goto`. With autoplay off the end is only marked.
+    nxt = _advance(db, "next", watch=False) if _d.library.autoplay(db) else None
+    if nxt is not None:
+        return nxt
+    db["paused"] = True                             # end of the list (or autoplay off): stop honestly, do not loop
     return _d._bump(db, "ended")
 
 

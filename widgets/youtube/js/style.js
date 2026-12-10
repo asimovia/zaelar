@@ -13,20 +13,22 @@ const CSS_PLAYER = `
      perder espacio». The root fills the card (height:100%) and ONE inner region (.hb-yt-body) owns the
      scroll, so the bar never scrolls away. Width stays the card's (anchored, 2026-09-05). */
   .hb-scroll:has(> .hb-yt){overflow:hidden;padding:0}
+  /* ONE INSET (V2-952 final design): the phone deck pads every card 12/12/40 (Deck.js, «.zm-scroll > *») and the body
+     padded again inside it. The body owns the 16px side inset alone; only room above the deck's page pips stays. */
+  .zm-scroll > .hb-yt{padding:0 0 32px}
   .hb-yt{font-family:var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);
          color:var(--hb-ink,#F2F4F7);width:100%;height:100%;min-height:0;box-sizing:border-box;
          display:flex;flex-direction:column}
   .hb-yt button,.hb-yt input{font-family:inherit}
   .hb-yt-body{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--sp-3,12px);
-              padding:var(--sp-3,12px) var(--sp-4,16px) var(--sp-4,16px);box-sizing:border-box}
-  /* V2-636 - ONE header line: title left (ellipsis), channel/date right. Saves a vertical row. Since 2026-11-17 it
-     sits UNDER the video, and on a narrow card it stacks the YouTube app's way (style_phone.js). */
-  .hb-yt-tline{display:flex;align-items:center;gap:12px;min-width:0}
-  .hb-yt-by{display:flex;align-items:center;gap:var(--sp-2,8px);flex:0 1 auto;min-width:0}
-  .hb-yt-title{font-size:14px;font-weight:700;color:var(--hb-ink,#0d1622);line-height:1.3;
-               white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
-  .hb-yt-meta{font-size:12px;color:var(--hb-muted,#5b6b82);line-height:1.3;flex:0 1 auto;
-              white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+              padding:0 var(--sp-4,16px) var(--sp-4,16px);box-sizing:border-box}
+  .hb-yt:not(.hb-yt-t-player) .hb-yt-body,.hb-yt.hb-yt-connmode .hb-yt-body{padding-top:var(--sp-3,12px)}
+  /* THE WATCH INFO (V2-952): the title on two lines, then ONE row — the channel's face, its name over «age · views»,
+     and Seguir as a 32px pill (the watch page's own shapes are in style_phone.js). */
+  .hb-yt-tline{display:flex;flex-direction:column;gap:var(--sp-2,8px);min-width:0}
+  .hb-yt-title{font-size:var(--fs-title,17px);font-weight:700;color:var(--hb-ink,#0d1622);line-height:1.25;min-width:0;
+               overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .hb-yt-meta{display:flex;flex-direction:column;flex:1 1 0;min-width:0;line-height:1.3}
   .hb-yt-blockmsg{font-size:13px;line-height:1.4;color:var(--hb-ink,#0d1622);background:rgba(240,170,20,.10);
     border:1px solid rgba(240,170,20,.30);border-left:3px solid #F0AA14;border-radius:8px;padding:7px 10px;margin:2px 0 4px}
   .hb-yt-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;
@@ -35,28 +37,33 @@ const CSS_PLAYER = `
      the player looks identical whatever the source. object-fit:contain letterboxes rather than crops: a
      film in the wrong aspect must not lose its edges. */
   .hb-yt-video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
-  /* V2-636 - the control bar stays visible at ANY card size - the operator grew the card and the buttons were
-     CLIPPED under its bottom edge. Since 2026-11-17 the page is YouTube's watch page: the STAGE (video, notice,
-     seek bar, controls) is at most the body's height and the video is what gives way when the card is short
-     (YouTube letterboxes inside the iframe). On a narrow card the video is 16:9 of its width (the phone); on a
-     wide one the stage IS the body's height and the video fills the rest, as before. The title, the chips and
-     «A continuación» follow and scroll. The video runs EDGE TO EDGE: no inset and no radius around it.
-     connmode is excluded: the connector shelf is a list and must keep its scroll. */
-  .hb-yt-stage{display:contents}
-  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-body{overflow:auto;padding:0;gap:0}
-  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage{display:flex;flex-direction:column;flex:0 0 auto;
-    max-height:100%;min-height:0}
+  /* THE STAGE is its own surface (V2-952 final design): flush under the bar, bleeding over the body's inset to the
+     card's edges, black, closed by a hairline — the video 16:9, the seek bar, the controls. It is at most the body's
+     height and the VIDEO gives way when the card is short (YouTube letterboxes inside the iframe), so the controls
+     stay in sight (V2-636: the operator grew the card and the buttons were clipped). Title, actions and «A
+     continuación» follow and scroll. connmode is excluded: the connector shelf is a list and keeps its scroll. */
+  .hb-yt-stage{display:none}
+  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-body{gap:0}
+  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage{display:flex;flex-direction:column;flex:0 0 auto;max-height:100%;
+    min-height:0;margin:0 calc(-1 * var(--sp-4,16px));background:#000;border-bottom:1px solid var(--hb-line-subtle,rgba(255,255,255,.09))}
   .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage > *{flex:0 0 auto}
   .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage > .hb-yt-frame{flex:0 1 auto;height:56.25cqw;
     min-height:120px;aspect-ratio:auto;border-radius:0}
-  @container hbyt (width >= 520px){
-    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage{height:100%}
-    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage > .hb-yt-frame{flex:1 1 auto;min-height:140px}
+  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-blockmsg{margin:var(--sp-2,8px) var(--sp-4,16px)}
+  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-hint{padding:var(--sp-3,12px) 0}
+  /* A DESK card of 900px and more: two columns — the stage and the info left, «A continuación» a 360px rail right. */
+  @container hbyt (width >= 900px){
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-body{display:grid;grid-template-columns:minmax(0,1fr) 360px;
+      grid-template-rows:auto auto auto auto 1fr;column-gap:var(--sp-5,20px);align-content:start;padding:var(--sp-4,16px)}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-body > *{grid-column:1}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage{grid-row:1;margin:0;max-height:none;border:0;
+      border-radius:var(--hb-r-l,12px);overflow:hidden}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-stage > .hb-yt-frame{height:auto;aspect-ratio:16/9}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-tline{grid-row:2}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-wchips{grid-row:3}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-hint{grid-row:4}
+    .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-upnext{grid-column:2;grid-row:1 / -1;align-self:start;border-top:0;padding-top:0}
   }
-  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-tline{flex:0 0 auto;padding:var(--sp-2,8px) var(--sp-4,16px)}
-  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-blockmsg{margin:var(--sp-2,8px) var(--sp-4,16px) 0}
-  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-ctrls{margin:0;padding:var(--sp-2,8px) var(--sp-3,12px);border-top:0}
-  .hb-yt.hb-yt-t-player:not(.hb-yt-connmode) .hb-yt-hint{padding:0 var(--sp-4,16px) var(--sp-3,12px)}
   .hb-yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .hb-yt-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
                color:var(--hb-muted-2,#9aa7b8);font-size:13px;text-align:center;padding:0 20px}
@@ -66,22 +73,26 @@ const CSS_PLAYER = `
   .hb-yt-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--hb-line,#eef1f6);
               border-top-color:var(--hb-accent,#3D6FE0);animation:hbytspin .8s linear infinite}
   @keyframes hbytspin{to{transform:rotate(360deg)}}
-  .hb-yt-ctrls{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:0 0 auto;
-               border-top:1px solid var(--hb-line,#eef1f6);padding-top:9px;margin-top:2px}
-  .hb-yt-cbtn{border:0;background:none;color:var(--hb-ink,#0d1622);cursor:pointer;padding:8px;
-              border-radius:9px;line-height:1;display:flex;flex:0 0 auto}
-  .hb-yt-cbtn svg{width:17px;height:17px;display:block}
-  .hb-yt-cbtn:hover{color:#f03;background:var(--hb-bg-soft,#fbfdff)}
-  .hb-yt-cbtn.main{width:38px;height:38px;border-radius:50%;background:#f03;color:#fff;
-                   align-items:center;justify-content:center;padding:0}
-  .hb-yt-cbtn.main svg{width:16px;height:16px}
+  /* The controls, on the stage's black (V2-952): prev · play (the one red circle) · next centred, the sound and full
+     screen at the right. Light glyphs on the dark surface in both themes: it is the video's own ground. */
+  .hb-yt-ctrls{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:0 0 auto;padding:var(--sp-2,8px) var(--sp-3,12px);
+               background:#0b0d11;color:#e6e9ee}
+  .hb-yt-ctrls::before{content:"";flex:1 1 0}
+  .hb-yt-cbtn{border:0;background:none;color:#e6e9ee;cursor:pointer;width:40px;height:40px;padding:0;
+              border-radius:var(--hb-r-m,10px);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .hb-yt-cbtn svg{width:22px;height:22px;display:block}
+  .hb-yt-cbtn:hover{background:rgba(255,255,255,.10);color:#fff}
+  .hb-yt-cbtn:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px #AE90FF)}
+  .hb-yt-cbtn.main{width:48px;height:48px;border-radius:50%;background:#f03;color:#fff}
+  .hb-yt-cbtn.main svg{width:20px;height:20px}
   .hb-yt-cbtn.main:hover{color:#fff;background:#f03;opacity:.88}
   .hb-yt-cbtn.main.wait{animation:hbytpulse .7s ease-in-out infinite alternate}   /* the player is loading it */
   .hb-yt-btn{border:1px solid var(--hb-line,#eef1f6);background:var(--hb-bg-soft,#fbfdff);
              color:var(--hb-ink,#0d1622);border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;
              cursor:pointer;line-height:1}
   .hb-yt-btn:hover{border-color:var(--hb-accent,#3D6FE0);color:var(--hb-accent,#3D6FE0)}
-  .hb-yt-vol{margin-left:auto;font-size:12px;color:var(--hb-muted,#5b6b82);font-variant-numeric:tabular-nums}
+  .hb-yt-vol{flex:1 1 0;text-align:right;font-size:12px;color:#c5cad3;font-variant-numeric:tabular-nums}
+  @container hbyt (max-width:599px){ .hb-yt-ctrls .hb-yt-vol{visibility:hidden} }   /* narrow: the device keys say it */
   .hb-yt-hint{font-size:11.5px;color:var(--hb-muted-2,#9aa7b8);line-height:1.35}
   .hb-yt-unmute{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;
                 align-items:center;gap:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12.5px;
@@ -90,23 +101,9 @@ const CSS_PLAYER = `
   @keyframes hbytin{from{opacity:0}to{opacity:1}}
   .hb-yt-unmute:hover{background:rgba(0,0,0,.75)}
   /* No rule above the list: the bar's hairline already closes the band, and a second one drew a double line. */
-  .hb-yt-list{display:flex;flex-direction:column;gap:var(--sp-3,12px)}
-  .hb-yt-listh{display:flex;align-items:center;gap:8px;font-size:var(--fs-ui,14px);font-weight:600;
-               color:var(--hb-ink,#0d1622);padding-bottom:4px}
+  .hb-yt-list{display:flex;flex-direction:column;gap:var(--sp-1,4px)}
   .hb-yt-chip{font-size:11px;color:var(--hb-accent,#3D6FE0);border:1px solid var(--hb-line,#eef1f6);
               border-radius:999px;padding:1px 8px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
-  .hb-yt-row{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer;min-width:0}
-  .hb-yt-row:hover{background:var(--hb-bg-soft,#fbfdff)}
-  .hb-yt-row.playing .hb-yt-rowt{color:#f03;font-weight:700}
-  .hb-yt-rown{font-size:11.5px;color:var(--hb-muted-2,#9aa7b8);font-family:ui-monospace,Menlo,monospace;
-              min-width:16px;text-align:right;flex:0 0 auto}
-  .hb-yt-rowt{font-size:13px;color:var(--hb-ink,#0d1622);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-              flex:1;min-width:0}
-  .hb-yt-rowc{font-size:11.5px;color:var(--hb-muted,#5b6b82);white-space:nowrap;overflow:hidden;
-              text-overflow:ellipsis;max-width:32%;flex:0 1 auto}
-  .hb-yt-rowx{border:0;background:none;color:var(--hb-muted-2,#9aa7b8);font-size:14px;cursor:pointer;
-              padding:1px 6px;border-radius:6px;line-height:1;flex:0 0 auto}
-  .hb-yt-rowx:hover{color:var(--hb-risk,#e5484d)}
   .hb-yt-addrow{display:flex;gap:6px;margin-top:4px}
   .hb-yt-addinp{flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--hb-line,#eef1f6);border-radius:8px;
                 padding:6px 9px;font-size:12.5px;background:var(--hb-bg,#fff);color:var(--hb-ink,#0d1622)}
@@ -126,21 +123,28 @@ const CSS_PLAYER = `
      said a second time). Flush under the window header, one hairline under it, never a box. */
   .hb-yt-nav{flex:0 0 auto;min-width:0;box-sizing:border-box;   /* the house bar's grid (V2-882) lays it out */
              padding:var(--sp-2,8px) var(--sp-3,12px);border-bottom:1px solid var(--hb-line-subtle,rgba(255,255,255,.09))}
-  .hb-yt-tabs{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
-  .hb-yt-tabs::-webkit-scrollbar{display:none}
-  .hb-yt-tab{border:0;background:none;color:var(--hb-muted,#A9B1BD);border-radius:999px;
-             padding:6px 12px;font-size:var(--fs-caption,13.8px);font-weight:600;cursor:pointer;
-             line-height:var(--hb-lh-tight,1.35);white-space:nowrap;flex:0 0 auto;
+  /* THE DESTINATIONS (V2-952 final design): four ICONS that fit at every width — never a row that scrolls sideways.
+     The one on screen wears the selection shape: ink on the soft ground, an accent line under the icon. The name sits
+     beside the icon only on a card of 600px and more; the house bar's step 1 drops it again where it would cut. */
+  .hb-yt-tabs{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
+  .hb-yt-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2,8px);flex:0 0 auto;
+             min-width:40px;height:40px;padding:0 8px;box-sizing:border-box;border:0;background:none;color:var(--hb-muted,#A9B1BD);
+             border-radius:var(--hb-r-l,12px);font-size:var(--fs-caption,13.8px);font-weight:600;cursor:pointer;white-space:nowrap;
              transition:background var(--hb-t-fast,120ms),color var(--hb-t-fast,120ms)}
+  .hb-yt-tab svg{width:22px;height:22px;display:block;flex:0 0 auto}
   .hb-yt-tab:hover{background:var(--hb-hover,rgba(255,255,255,.06));color:var(--hb-ink,#F2F4F7)}
   .hb-yt-tab:focus-visible,.hb-yt-plug:focus-visible,.hb-yt-picon:focus-visible{outline:none;
              box-shadow:var(--hb-focus-ring,0 0 0 2px #AE90FF)}
-  /* SELECTION is an accent-tinted chip with a ring and the label in ink at 700 (V2-690/691) — the one
-     «this is the face on screen» shape of the whole product. The inverted white pill it replaces was a
-     second filled language and the loudest thing on the card. */
-  .hb-yt-tab.on{background:color-mix(in srgb,var(--hb-accent,#AE90FF) 18%,transparent);
-                box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hb-accent,#AE90FF) 55%,transparent);
-                color:var(--hb-ink,#F2F4F7);font-weight:700}
+  .hb-yt-tab.on{color:var(--hb-ink,#F2F4F7);background:var(--hb-bg-soft,#272D35)}
+  .hb-yt-tab.on::after{content:"";position:absolute;bottom:3px;left:14px;right:14px;height:2px;border-radius:2px;
+             background:var(--hb-accent,#AE90FF)}
+  .hb-yt-tlab{display:none}
+  @container hbyt (width >= 600px){ .hb-yt-tlab{display:inline} .hb-yt-tab{padding:0 12px} }
+  .hb-yt-badge{position:absolute;top:4px;right:2px;min-width:15px;box-sizing:border-box;padding:0 4px;border-radius:8px;
+             font-size:10px;font-weight:700;line-height:15px;text-align:center;background:var(--hb-accent,#AE90FF);
+             color:var(--canvas,#16191E)}
+  .hb-yt-badge[hidden]{display:none}
+  @container hbyt (width >= 600px){ .hb-yt-badge{position:static;margin-left:-2px} }
   /* The plug — the SAME control every connector widget wears (contactos' .ctplug): an icon, no word. */
   .hb-yt-plug{width:var(--hb-ctl-h-sm,32px);height:var(--hb-ctl-h-sm,32px);flex:0 0 auto;padding:0;
               border:1px solid var(--hb-line,rgba(255,255,255,.14));background:transparent;color:var(--hb-muted,#A9B1BD);
@@ -152,9 +156,6 @@ const CSS_PLAYER = `
   .hb-yt-homecount{font-weight:400;color:var(--hb-muted,#A9B1BD);font-variant-numeric:tabular-nums}
   /* Placeholder (V2-632): with no video, the player tab still SHOWS where the video will live. */
   .hb-yt-empt-ico{font-size:34px;opacity:.5;line-height:1}
-  /* Queue rows carry a thumbnail now (V2-632): «que se intuya mejor de qué vídeo estamos hablando». */
-  .hb-yt-rimg{width:62px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;flex:0 0 auto;
-              background:var(--hb-bg-soft,#0d1622)}
   /* Subscriptions and saved lists get their own tabs (V2-632). */
   .hb-yt-mylists{display:flex;flex-direction:column;gap:var(--sp-3,12px)}
 `;

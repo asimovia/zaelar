@@ -125,12 +125,12 @@ def test_the_bar_has_no_brand_of_its_own_and_the_active_tab_is_the_house_chip(_p
     strip is gone; the lit tab is the product-wide accent chip (V2-690), not an inverted pill."""
     _mount(_page, _VID)
     assert _page.locator(".hb-yt-brand").count() == 0, "the brand is the window's, never said twice"
-    on = _page.locator(".hb-yt-tab.on")
-    assert on.count() == 1
-    ring = _page.evaluate("getComputedStyle(document.querySelector('.hb-yt-tab.on')).boxShadow")
-    assert "inset" in ring, "selection wears an accent RING"
-    fw = _page.evaluate("getComputedStyle(document.querySelector('.hb-yt-tab.on')).fontWeight")
-    assert fw == "700"
+    assert _page.locator(".hb-yt-tab.on").count() == 0, "the player is a page, not a destination: nothing lit"
+    _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('cola')")
+    assert _page.locator(".hb-yt-tab.on").count() == 1
+    # V2-952 final design: the lit destination is ink on the soft ground with an ACCENT line under its icon
+    line = _page.evaluate("getComputedStyle(document.querySelector('.hb-yt-tab.on'), '::after').height")
+    assert line == "2px", "selection wears the accent line"
     off = _page.evaluate(
         "getComputedStyle(document.querySelector('.hb-yt-tab:not(.on)')).backgroundColor")
     assert off in ("rgba(0, 0, 0, 0)", "transparent"), "inactive tabs stay quiet — one chip is lit"
@@ -178,25 +178,31 @@ def test_the_widget_draws_no_frame_inside_the_window(_page):
     assert abs(geo["f"]["width"] - geo["s"]["width"]) < 1, "the video runs edge to edge"
 
 
-def test_the_tabs_lost_their_ascii_glyphs(_page):
+def test_the_destinations_are_icons_named_beside_only_where_there_is_room(_page):
+    """V2-952: an icon each (no ASCII glyphs), its name in aria-label always and beside it only from 600px of card."""
     _mount(_page, _VID)
-    labels = _page.locator(".hb-yt-tab").all_inner_texts()
-    assert "Reproductor" in labels
-    assert not any(g in "".join(labels) for g in "⌂▶≡★≣"), labels
+    labels = _page.eval_on_selector_all(".hb-yt-tab", "els => els.map(e => e.getAttribute('aria-label'))")
+    assert labels[:3] == ["Inicio", "Canales", "Listas"] and labels[3].startswith("Cola"), labels
+    assert _page.locator(".hb-yt-tab svg").count() == 4
+    assert _page.locator(".hb-yt-tab").all_inner_texts() == ["Inicio", "Canales", "Listas", "Cola"], "660px: the names show"
+    _mount(_page, _VID, card_w=560)
+    assert [t.strip() for t in _page.locator(".hb-yt-tab").all_inner_texts()] == ["", "", "", ""], "560px: icons only"
 
 
 # ── one header line ──────────────────────────────────────────────────────────────────────────────────────
 
-def test_title_and_date_share_one_line_title_left_meta_right(_page):
+def test_the_title_sits_over_one_channel_row_with_a_32px_follow_pill(_page):
+    """V2-952 final design: the title (two lines at most), then ONE row — the channel's face, its name, Seguir."""
     _mount(_page, _VID)
-    tline = _page.locator(".hb-yt-tline")
-    assert tline.is_visible()
-    boxes = _page.evaluate(
-        """() => { const t = document.querySelector('.hb-yt-title').getBoundingClientRect();
-                   const m = document.querySelector('.hb-yt-meta').getBoundingClientRect();
-                   return {t, m}; }""")
-    assert boxes["m"]["left"] >= boxes["t"]["right"] - 1, "meta sits to the RIGHT of the title"
-    assert abs(boxes["m"]["top"] - boxes["t"]["top"]) < 12, "…on the SAME row, not a second one"
+    assert _page.locator(".hb-yt-tline").is_visible()
+    g = _page.evaluate(
+        """() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                   const lh = parseFloat(getComputedStyle(document.querySelector('.hb-yt-title')).lineHeight);
+                   return {t: r('.hb-yt-title'), m: r('.hb-yt-meta'), f: r('.hb-yt-follow'), a: r('.hb-yt-wface'), lh,
+                           pill: getComputedStyle(document.querySelector('.hb-yt-follow'), '::before').height}; }""")
+    assert g["m"]["top"] >= g["t"]["bottom"] - 1 and g["t"]["height"] <= 2 * g["lh"] + 1, g
+    assert abs(g["a"]["top"] + g["a"]["height"] / 2 - (g["f"]["top"] + g["f"]["height"] / 2)) < 3, "one row"
+    assert g["pill"] == "32px", g
     assert "Canal Real" in _page.locator(".hb-yt-meta").inner_text()
 
 
@@ -205,8 +211,8 @@ def test_title_and_date_share_one_line_title_left_meta_right(_page):
 def test_the_controls_are_icon_buttons_and_the_main_toggle_follows_the_player(_page):
     _mount(_page, _VID)
     btns = _page.locator(".hb-yt-ctrls .hb-yt-cbtn")
-    assert btns.count() == 7                      # prev · play/pause · next · vol- · vol+ · mute · full screen
-    assert _page.locator(".hb-yt-ctrls .hb-yt-cbtn svg").count() == 7
+    assert btns.count() == 5                      # prev · play/pause · next · sound · full screen (V2-952)
+    assert _page.locator(".hb-yt-ctrls .hb-yt-cbtn svg").count() == 5
     assert _page.locator(".hb-yt-ctrls").inner_text().strip() == "—", \
         "no button carries prose — the only text in the bar is the volume readout (— while muted)"
     _remount(_page, _data(**{**_VID, "muted": False}))
@@ -215,14 +221,14 @@ def test_the_controls_are_icon_buttons_and_the_main_toggle_follows_the_player(_p
     _page.wait_for_timeout(150)
     assert _page.locator(".hb-yt-ctrls").inner_text().strip() == "70%"
     main = _page.locator(".hb-yt-cbtn.main")
-    assert main.get_attribute("title") == "Play"   # paused → the face says what a click will DO
+    assert main.get_attribute("aria-label") == "Play"   # paused → the face says what a click will DO
     main.click()
     assert _page.evaluate("window.__calls.pop()") == ["play", {}]
     _remount(_page, _data(**{**_VID, "paused": False}))
-    assert main.get_attribute("title") == "Play", "ordered to play, the player has not said it plays"
+    assert main.get_attribute("aria-label") == "Play", "ordered to play, the player has not said it plays"
     _page.evaluate("() => window.postMessage(JSON.stringify({event: 'onStateChange', id: 'hb-youtube', info: 1}), '*')")
     _page.wait_for_timeout(150)
-    assert main.get_attribute("title") == "Pausa"
+    assert main.get_attribute("aria-label") == "Pausa"
     main.click()
     assert _page.evaluate("window.__calls.pop()") == ["pause", {}]
 
@@ -231,7 +237,7 @@ def test_the_voice_hint_only_teaches_over_an_empty_player(_page):
     _mount(_page, _VID)
     assert not _page.locator(".hb-yt-hint").is_visible(), "beside a filled bar the hint is noise"
     _mount(_page, _data())
-    _page.click(".hb-yt-tab[data-tab=player]")     # empty store opens on Inicio; the hint lives on the player
+    _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('player')")     # empty store opens on Inicio; the hint lives on the player
     assert _page.locator(".hb-yt-hint").is_visible()
 
 
@@ -248,7 +254,8 @@ def test_grown_card_keeps_the_control_bar_visible_and_the_video_fills_the_rest(_
     assert geo["bar"]["bottom"] <= geo["card"]["bottom"] + 1, \
         "the operator grew the app and the buttons were clipped under its edge — never again"
     assert geo["bar"]["height"] > 0
-    assert geo["frame"]["height"] > 300, "the video surface takes the spare space, not a fixed ratio"
+    assert geo["frame"]["height"] <= geo["frame"]["width"] * 9 / 16 + 1 and geo["frame"]["height"] > 300, \
+        "the video is 16:9 at most, capped to the card so the controls stay in it (V2-952)"
     assert geo["overflow"] == "hidden", "the player tab fills; it does not scroll its bar out of view"
 
 
@@ -266,6 +273,7 @@ def test_other_tabs_keep_their_scroll(_page):
     rows = [{"videoId": "AAAAAAAAAA%d" % i, "title": "V%d" % i, "channel": "C", "url": "",
              "thumb": ""} for i in range(1, 30)]
     _mount(_page, _data(**{**_VID, "list": rows}), card_w=520, card_h=380)
+    _page.click(".hb-yt-down")                         # a narrow watch page's bar is ⌄ and the search (V2-952)
     _page.click(".hb-yt-tab[data-tab=cola]")
     st = _page.evaluate(
         """() => { const b = document.querySelector('.hb-yt-body');
@@ -273,13 +281,13 @@ def test_other_tabs_keep_their_scroll(_page):
     assert st == ["auto", True], "the fill rule is the PLAYER tab's; a long queue must still scroll"
 
 
-# ── playing markers wear the brand red ───────────────────────────────────────────────────────────────────
+# ── the playing row is pinned and tinted (V2-952 T7: the tint is the accent, red is the progress only) ─────────
 
-def test_the_playing_row_marker_is_youtube_red(_page):
+def test_the_playing_row_is_pinned_and_tinted(_page):
     rows = [{"videoId": "dQw4w9WgXcQ", "title": "Sonando", "channel": "C", "url": "", "thumb": ""},
             {"videoId": "AAAAAAAAAA2", "title": "Siguiente", "channel": "C", "url": "", "thumb": ""}]
     _mount(_page, _data(**{**_VID, "list": rows, "pos": 0}))
     _page.click(".hb-yt-tab[data-tab=cola]")
-    color = _page.evaluate(
-        "getComputedStyle(document.querySelector('.hb-yt-row.playing .hb-yt-rowt')).color")
-    assert color == "rgb(255, 0, 51)"
+    now = _page.evaluate("""() => { const r = document.querySelector('.hb-yt-list .hb-yt-mrow');
+        return [r.classList.contains('now'), getComputedStyle(r).backgroundColor, r.innerText]; }""")
+    assert now[0] and now[1] not in ("rgba(0, 0, 0, 0)", "transparent") and "Sonando" in now[2], now

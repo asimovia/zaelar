@@ -9,7 +9,7 @@
       "playing_id": {"type": "id", "follows": "video"},
       "muted": {"type": "bool", "follows": "muted", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
       "volume": {"type": "int:0-100", "follows": "volume", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
-      "screen": {"type": "enum:inicio|parati|historial|player|cola|subs|listas|channel", "rest": "inicio"},
+      "screen": {"type": "enum:inicio|parati|historial|player|cola|subs|listas|channel|list", "rest": "inicio"},
       "title": {"type": "text:60", "follows": "title"}
     },
     "facts": {"audio_blocked": {"tell": "youtube.audio_blocked"}, "sound_on": {}}
@@ -79,7 +79,7 @@
   ],
   "entry": "widget.js",
   "worker_guide": "Un worker ENTREGA un play (load, queue_search, play_result) y nunca usa el reproductor como su propio buscador: para encontrar vídeos usa el servicio de búsqueda, no search ni channel_videos. La cola, la pantalla, los canales y los controles del reproductor llevan \"worker\": false porque son de él.",
-  "usage": "Para poner un vídeo NUEVO usa 'load' con url/videoId o 'query' con el nombre (lo busca); 'play' SOLO reanuda lo ya cargado y con nada cargado no hace nada. Una canción o un artista sin pedir vídeo va al widget Música, que lo pone en su reproductor conectado (Spotify) o, sin él, por YouTube-audio. Para PONER varios vídeos de un tema («ponme unos vídeos de X», «pon tres de X», «put on a few videos of X») usa 'queue_search': busca, ARRANCA el primero y deja los demás detrás. Para BUSCAR candidatos sin poner nada («búscame vídeos de X», «qué vídeos hay de X») usa 'search' con query: llena la lista para elegir y no toca el player. Cuando pide el MÁS RECIENTE (el último, el de hoy, el de esta mañana, today's, the latest) pasa order='latest' a load/add/search/queue_search y deja esas palabras FUERA de query: ordena por fecha de subida. El vídeo empieza EN SILENCIO (autoplay): para que se oiga LLAMA a 'unmute'/'volume_up'; de si SUENA di solo lo que devuelve el widget, que es lo que dice el reproductor (`playing`, `muted`, `audio_blocked`; `unconfirmed` = el reproductor aún no lo ha confirmado: di que lo has puesto o pedido, nunca «ya suena»; `playing: false` = no arranca). Controla la reproducción con play/pause/mute/unmute/volume_up/volume_down/set_volume/restart — son data-ops instantáneas, ninguna es irreversible. Para cerrar/quitar el vídeo del reproductor (deja de reproducirse de verdad y el widget muestra 'sin vídeo') usa 'close'. LISTA de reproducción (estilo YouTube, en limpio): 'add' mete un vídeo en la lista (link pegado de youtube.com/youtu.be, id o nombre) y NUNCA arranca la reproducción — como el «Añadir a la cola» de YouTube; con el reproductor vacío, 'play' arranca la lista. Los vídeos se reproducen uno detrás de otro solos (el widget avisa 'ended' y el servidor pasa al siguiente). 'next'/'previous' saltan por la lista, 'play_item' reproduce uno concreto (número o título). 'close' cierra el VÍDEO pero conserva la lista. Varios enlaces pegados = UNA sola llamada con todos dentro de 'url' (se añaden todos, en orden y sin duplicar). CANALES BLOQUEADOS: 'block_channel' filtra un canal de TODAS las búsquedas por nombre y barre sus vídeos de la lista ('unblock_channel' lo deshace); si el operador da un CRITERIO («no quiero canales de IA») en vez de un nombre, bloquea los canales concretos según los identifiques — un enlace pegado explícito nunca se filtra. PANTALLA DE INICIO: sin vídeo cargado el widget enseña la lista como catálogo con miniaturas (se elige tocando); con vídeo, el botón «⌂ Inicio» del widget alterna catálogo/reproductor sin cortar la reproducción. CUENTA DE YOUTUBE: conectarla NO es de este widget — show_panel(panel='conectores', connector='youtube'). Con la cuenta conectada, 'suggest' llena el inicio con los vídeos recientes de SUS suscripciones (canales bloqueados ya filtrados) — úsala cuando pida sugerencias; sin cuenta conectada dilo y ofrece conectarla. SU BIBLIOTECA (V2-604 — es NUESTRA, no depende de ninguna cuenta conectada): 'show_history' llena la lista con lo que ha visto de verdad (opcional 'query' para buscar dentro: «el de cocina que vi el martes») y 'clear_history' lo borra — el historial se graba solo al reproducir, así que existe siempre. CANALES QUE SIGUE: 'follow_channel'/'unfollow_channel' (es la lista de suscripciones NUESTRA, no la de YouTube) y 'channel_videos' llena la lista con lo más reciente de uno. LISTAS GUARDADAS: 'save_list' guarda la lista actual con un nombre, 'open_list' la recupera (no arranca la reproducción) y 'delete_list' la borra. PREFERENCIAS: 'set_preference' con key+value — 'min_definition' (144-2160), 'captions' (sí/no) y 'volume' (0-100) se APLICAN solas; cualquier otra cosa se guarda como nota y la respuesta lo dice, así que no prometas que se cumple sola. La calidad mínima AVISA, nunca salta un vídeo que él ha pedido, y solo se sabe cuando el reproductor ya tiene el vídeo.",
+  "usage": "Para poner un vídeo NUEVO usa 'load' con url/videoId o 'query' con el nombre (lo busca); 'play' SOLO reanuda lo ya cargado y con nada cargado no hace nada. Una canción o un artista sin pedir vídeo va al widget Música, que lo pone en su reproductor conectado (Spotify) o, sin él, por YouTube-audio. Para PONER varios vídeos de un tema («ponme unos vídeos de X», «pon tres de X», «put on a few videos of X») usa 'queue_search': busca, ARRANCA el primero y deja los demás detrás. Para BUSCAR candidatos sin poner nada («búscame vídeos de X», «qué vídeos hay de X») usa 'search' con query: llena la lista para elegir y no toca el player. Cuando pide el MÁS RECIENTE (el último, el de hoy, el de esta mañana, today's, the latest) pasa order='latest' a load/add/search/queue_search y deja esas palabras FUERA de query: ordena por fecha de subida. El vídeo empieza EN SILENCIO (autoplay): para que se oiga LLAMA a 'unmute'/'volume_up'; de si SUENA di solo lo que devuelve el widget, que es lo que dice el reproductor (`playing`, `muted`, `audio_blocked`; `unconfirmed` = el reproductor aún no lo ha confirmado: di que lo has puesto o pedido, nunca «ya suena»; `playing: false` = no arranca). Controla la reproducción con play/pause/mute/unmute/volume_up/volume_down/set_volume/restart — son data-ops instantáneas, ninguna es irreversible. Para cerrar/quitar el vídeo del reproductor (deja de reproducirse de verdad y el widget muestra 'sin vídeo') usa 'close'. LISTA de reproducción (estilo YouTube, en limpio): 'add' mete un vídeo en la lista (link pegado de youtube.com/youtu.be, id o nombre) y NUNCA arranca la reproducción — como el «Añadir a la cola» de YouTube; con el reproductor vacío, 'play' arranca la lista. Videos play one after another by themselves while the 'autoplay' preference is on (the default). 'next'/'previous' saltan por la lista, 'play_item' reproduce uno concreto (número o título). 'close' cierra el VÍDEO pero conserva la lista. Varios enlaces pegados = UNA sola llamada con todos dentro de 'url' (se añaden todos, en orden y sin duplicar). CANALES BLOQUEADOS: 'block_channel' filtra un canal de TODAS las búsquedas por nombre y barre sus vídeos de la lista ('unblock_channel' lo deshace); si el operador da un CRITERIO («no quiero canales de IA») en vez de un nombre, bloquea los canales concretos según los identifiques — un enlace pegado explícito nunca se filtra. PANTALLA DE INICIO: sin vídeo cargado el widget enseña la lista como catálogo con miniaturas (se elige tocando); con vídeo, el botón «⌂ Inicio» del widget alterna catálogo/reproductor sin cortar la reproducción. CUENTA DE YOUTUBE: conectarla NO es de este widget — show_panel(panel='conectores', connector='youtube'). Con la cuenta conectada, 'suggest' llena el inicio con los vídeos recientes de SUS suscripciones (canales bloqueados ya filtrados) — úsala cuando pida sugerencias; sin cuenta conectada dilo y ofrece conectarla. SU BIBLIOTECA (V2-604 — es NUESTRA, no depende de ninguna cuenta conectada): 'show_history' SHOWS what he really watched on the history face and answers it (optional 'query' looks inside it), never touching the queue, and 'clear_history' deletes it — el historial se graba solo al reproducir, así que existe siempre. CANALES QUE SIGUE: 'follow_channel'/'unfollow_channel' (es la lista de suscripciones NUESTRA, no la de YouTube) and 'channel_videos' answers a channel's newest videos and opens its page, never touching the queue. SAVED LISTS are collections, each with its own page, named by id or name: 'create_list' makes an empty one, 'save_list' copies the queue into one (the queue stays), 'open_list' shows its page (never the queue), 'play_list' puts it in the queue and plays it, 'add_to_list' adds a video the card already shows by its videoId, 'remove_from_list'/'move_in_list'/'rename_list'/'delete_list' edit it, 'close_list' leaves its page. PREFERENCIAS: 'set_preference' con key+value — 'min_definition' (144-2160), 'captions' (sí/no) y 'volume' (0-100) se APLICAN solas; cualquier otra cosa se guarda como nota y la respuesta lo dice, así que no prometas que se cumple sola. La calidad mínima AVISA, nunca salta un vídeo que él ha pedido, y solo se sabe cuando el reproductor ya tiene el vídeo.",
   "actions": {
     "load": {
       "ref": {"key": "videoId", "optional": true},
@@ -190,8 +190,10 @@
       "internal": true,
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "direct": true,
-      "desc": "(interno, la dispara el propio widget) el vídeo terminó — avanza la lista solo",
-      "payload": {}
+      "desc": "Internal, fired by the card when its video reaches the end: with autoplay on, the next video of the queue starts; a report for a video that is no longer the current one is ignored.",
+      "payload": {
+        "videoId": "id of the video that ended"
+      }
     },
     "remove": {
       "worker": false,
@@ -377,12 +379,12 @@
     },
     "show_history": {
       "worker": false,
-      "done_when_unreadable": "the history fills the queue, and the card does not report which list fills it",
+      "done_when": {"widget": "youtube", "field": "report.screen", "is": "historial"},
       "direct": true,
-      "desc": "llena la lista con el HISTORIAL de vídeos que ha reproducido de verdad (lo más reciente primero); con 'query' busca dentro del historial en vez de en la red",
+      "desc": "SHOWS his HISTORY, the videos he really played (newest first), on the card's history face and answers their titles and dates; with 'query' it looks inside his history, not on the net. Never touches the queue.",
       "payload": {
-        "query": "texto a buscar en el historial (opcional)",
-        "n": "cuántos, 1-25 (opcional, por defecto 10)"
+        "query": "what to look for in his history (optional)",
+        "n": "how many titles to answer, 1-25 (optional, default 10)"
       },
       "view": true
     },
@@ -414,12 +416,12 @@
     },
     "channel_videos": {
       "worker": false,
-      "done_when": {"widget": "youtube", "field": "list", "expect": "changed"},
+      "done_when": {"widget": "youtube", "field": "report.screen", "is": "channel"},
       "direct": true,
-      "desc": "llena la lista con los vídeos más recientes de un canal (si sigue solo uno, no hace falta nombrarlo)",
+      "desc": "ANSWERS a channel's newest videos (titles and dates) and opens that channel's page to show them; the queue is not touched (if he follows only one channel, it need not be named)",
       "payload": {
-        "channel": "nombre del canal (opcional si sigue uno solo)",
-        "n": "cuántos, 1-10 (opcional)"
+        "channel": "channel name (optional if he follows only one)",
+        "n": "how many, 1-10 (optional)"
       }
     },
     "open_channel": {
@@ -517,39 +519,105 @@
     "save_list": {
       "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
       "direct": true,
-      "desc": "guarda la lista actual con un nombre (vacía si no hay cola) para poder recuperarla después",
-      "hint": "creates a saved list by name, empty if nothing is queued",
+      "desc": "SAVES the current queue as a saved list under a name (a name already used gets these videos); the queue stays as it is",
+      "hint": "queue → saved list by name; no queue: empty list",
       "payload": {
-        "name": "cómo llamarla, p. ej. «la de la tarde»"
+        "name": "the list's name"
+      }
+    },
+    "create_list": {
+      "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
+      "direct": true,
+      "desc": "CREATES a new saved list with a name and no videos yet (a name that already exists is answered as already there)",
+      "payload": {
+        "name": "the list's name"
       }
     },
     "open_list": {
       "worker": false,
-      "done_when": {"widget": "youtube", "field": "list_name", "has": "{name}"},
+      "done_when": {"widget": "youtube", "field": "list_page", "expect": "present"},
       "direct": true,
-      "desc": "recupera una lista guardada (sustituye la lista actual; no arranca la reproducción)",
+      "desc": "OPENS a saved list's own page on the card (its videos, in order) and answers their titles; never touches the queue nor plays. To play it: play_list",
       "payload": {
-        "name": "nombre de la lista guardada"
+        "list": "the saved list: its id or its name"
+      }
+    },
+    "close_list": {
+      "worker": false,
+      "done_when": {"widget": "youtube", "field": "list_page", "expect": "absent"},
+      "direct": true,
+      "desc": "closes the open list page, back to the saved lists",
+      "payload": {}
+    },
+    "play_list": {
+      "worker": false,
+      "direct": true,
+      "desc": "PLAYS a saved list: its videos REPLACE the queue and the first one starts (shuffle=true mixes the order)",
+      "payload": {
+        "list": "the saved list: its id or its name",
+        "shuffle": "true to play it in random order (optional)"
+      },
+      "types": {"shuffle": "bool"},
+      "sensitivity": "routine",
+      "activation": true,
+      "done_when": {"all": [{"widget": "youtube", "field": "report.playing_id", "expect": "changed"}, {"widget": "youtube", "field": "player_error", "expect": "absent"}, {"widget": "youtube", "field": "report.playing", "is": "true"}]}
+    },
+    "add_to_list": {
+      "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
+      "direct": true,
+      "desc": "ADDS a video the card already shows (the playing one, a queue, result, feed, channel or history row) to a saved list, by its videoId; a video nobody showed is refused — find it first",
+      "payload": {
+        "list": "the saved list: its id or its name",
+        "videoId": "the video's id, as the card's row carries it"
+      }
+    },
+    "remove_from_list": {
+      "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
+      "direct": true,
+      "desc": "REMOVES one video from a saved list, by its videoId or by its position in that list",
+      "payload": {
+        "list": "the saved list: its id or its name",
+        "videoId": "the video's id (or index instead)",
+        "index": "its position in the list, 1-based (or videoId instead)"
+      }
+    },
+    "move_in_list": {
+      "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
+      "direct": true,
+      "desc": "MOVES one video inside a saved list, from one position to another (both 1-based)",
+      "payload": {
+        "list": "the saved list: its id or its name",
+        "from": "the video's position now, 1-based",
+        "to": "the position it goes to, 1-based"
+      }
+    },
+    "rename_list": {
+      "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
+      "direct": true,
+      "desc": "RENAMES a saved list",
+      "payload": {
+        "list": "the saved list: its id or its current name",
+        "name": "its new name"
       }
     },
     "delete_list": {
       "fans_out": true,
       "done_when": {"any": [{"widget": "youtube", "field": "lists", "expect": "changed"}, {"widget": "youtube", "field": "lists", "expect": "absent"}]},
       "direct": true,
-      "desc": "borra una lista guardada",
-      "ref": "name",
+      "desc": "DELETES a saved list with its videos (the queue is not touched)",
+      "ref": "list",
       "confirm_q": "¿Borro la lista guardada «{item}»? Se van {n} cosas, la lista incluida. Es permanente.",
       "payload": {
-        "name": "nombre de la lista guardada"
+        "list": "the saved list: its id or its name"
       },
       "confirm": true
     },
     "set_preference": {
       "done_when": {"any": [{"widget": "youtube", "field": "prefs", "expect": "changed"}, {"widget": "youtube", "field": "prefs_notes", "expect": "changed"}]},
       "direct": true,
-      "desc": "guarda una PREFERENCIA de vídeo. Se aplican solas: 'min_definition' (calidad mínima en píxeles: 144-2160), 'captions' (subtítulos sí/no), 'volume' (0-100), 'hide_watched' (ocultar los vídeos ya vistos sí/no: «oculta los vistos», «enséñame solo los pendientes»). Cualquier otra se guarda como nota y la respuesta lo dice",
+      "desc": "guarda una PREFERENCIA de vídeo. Se aplican solas: 'min_definition' (calidad mínima en píxeles: 144-2160), 'captions' (subtítulos sí/no), 'volume' (0-100), 'hide_watched' (ocultar los vídeos ya vistos sí/no: «oculta los vistos», «enséñame solo los pendientes»), 'autoplay' (true/false, on by default: when a video ends the next one in the queue starts, only while the agent is on). Cualquier otra se guarda como nota y la respuesta lo dice",
       "payload": {
-        "key": "min_definition | captions | volume | hide_watched (o como lo diga él)",
+        "key": "min_definition | captions | volume | hide_watched | autoplay (o como lo diga él)",
         "value": "el valor, p. ej. 720, «sí», 40"
       }
     },
@@ -750,7 +818,7 @@
       ]
     },
     "lists": {
-      "id": "name",
+      "id": "id",
       "label": "name",
       "from": "view",
       "ops": [
@@ -850,7 +918,11 @@
       "history": {
         "kind": "step",
         "via": "show_history",
-        "done_when_unreadable": "the history fills the queue, and the card does not report which list fills it"
+        "done_when": {
+          "widget": "youtube",
+          "field": "report.screen",
+          "is": "historial"
+        }
       },
       "list": {
         "kind": "item",
@@ -858,12 +930,22 @@
         "resolver": "refs",
         "via": "open_list",
         "args": {
-          "name": "name"
+          "name": "list"
         },
+        "lands_on": ["list"],
         "done_when": {
           "widget": "youtube",
-          "field": "list_name",
-          "has": "{name}"
+          "field": "list_page",
+          "expect": "present"
+        }
+      },
+      "list_closed": {
+        "kind": "step",
+        "via": "close_list",
+        "done_when": {
+          "widget": "youtube",
+          "field": "list_page",
+          "expect": "absent"
         }
       },
       "filter": {
@@ -923,7 +1005,8 @@
           "result": "play_result",
           "file": "play_local",
           "torrent": "play_torrent",
-          "many": "queue_search"
+          "many": "queue_search",
+          "list": "play_list"
         }
       },
       "pause": {
@@ -993,7 +1076,22 @@
       "add_list": {
         "class": "add",
         "collection": "lists",
-        "to": "save_list"
+        "by": "from",
+        "to": {
+          "queue": "save_list",
+          "empty": "create_list"
+        }
+      },
+      "edit_list": {
+        "class": "edit",
+        "collection": "lists",
+        "by": "change",
+        "to": {
+          "add": "add_to_list",
+          "remove": "remove_from_list",
+          "move": "move_in_list",
+          "rename": "rename_list"
+        }
       },
       "remove_list": {
         "class": "remove",

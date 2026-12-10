@@ -270,6 +270,7 @@ _DESTRUCTIVE_AND_FAST = {
     ("musica", "remove_from_playlist"),    # one track off a list he owns, re-addable by name
     ("musica", "queue_remove"),            # one track off the play queue — nothing of his is lost, re-queued by name
     ("youtube", "remove"),                 # one row out of a queue
+    ("youtube", "remove_from_list"),       # one video off a saved list he owns, re-addable from where he saw it
     ("youtube", "unfollow_channel"),       # re-followable in one gesture; asking would be noise
     # V2-800 — stopping a send HE scheduled, before it leaves: it takes nothing back from anybody, and with two
     # scheduled and no name it refuses (`held.cancel`) instead of guessing which.

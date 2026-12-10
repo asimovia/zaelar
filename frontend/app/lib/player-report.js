@@ -52,11 +52,12 @@ export function playerReport({ fields = [], forget = [], graceMs = 1500, hand = 
   }
 
   // A new player, or none (`waits` false): it does not play yet and nothing the old one said stands. With no player
-  // there is nothing to wait for: what was rendered is acked after the grace.
-  function replaced(ctx, waits = true) {
+  // there is nothing to wait for: what was rendered is acked after the grace. A new item in the SAME player forgets
+  // only what belongs to the item (`forgetNow`): the player's sound stays what it said.
+  function replaced(ctx, waits = true, forgetNow = forget) {
     if (ctx) S.ctx = ctx;
     clearTimeout(S.ackTimer); S.ackWaits = false;
-    report({ playing: false }, { forget });
+    report({ playing: false }, { forget: forgetNow });
     if (waits) awaitWord();                // AFTER its own report: only the NEW player's first word starts the ack
     else if (S.revSeen) ackLater();
   }

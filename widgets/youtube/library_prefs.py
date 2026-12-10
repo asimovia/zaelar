@@ -15,6 +15,7 @@ _KEY_ALIASES = {
     "volume": "volume", "volumen": "volume",
     "hide_watched": "hide_watched", "ocultar vistos": "hide_watched", "ocultar los vistos": "hide_watched",
     "hide watched": "hide_watched", "vistos": "hide_watched", "watched": "hide_watched",
+    "autoplay": "autoplay",
 }
 
 
@@ -45,11 +46,15 @@ def _pref_value(key: str, raw) -> "tuple[object, str]":
             return None, ("Las calidades que el reproductor sabe medir son 144, 240, 360, 480, 720, 1080, "
                           "1440 y 2160.")
         return n, ""
-    if key in ("captions", "hide_watched"):
+    if key in ("captions", "hide_watched", "autoplay"):
+        if isinstance(raw, bool):                       # the card's switch sends the value itself
+            return raw, ""
         if s in _TRUE:
             return True, ""
         if s in _FALSE:
             return False, ""
+        if key == "autoplay":
+            return None, say("youtube", "say_autoplay_on_off", "Tell me whether the next video should start by itself.")
         return None, ("Dime si quiero los subtítulos activados o desactivados." if key == "captions"
                       else "Dime si oculto los vídeos vistos o los enseño.")
     if key == "volume":

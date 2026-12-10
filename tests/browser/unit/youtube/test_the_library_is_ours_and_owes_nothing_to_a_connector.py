@@ -116,7 +116,9 @@ def test_history_answers_from_his_own_past_not_from_the_network(sandbox, monkeyp
 
     r = yt.apply_action("show_history", {"query": "cocido"})
     assert r["ok"] and r["count"] == 1 and r["total"] == 2
-    assert [it["title"] for it in yt.view_data()["list"]] == ["Receta de cocido"]
+    d = yt.view_data()
+    assert [it["title"] for it in d["history_view"]] == ["Receta de cocido"]   # a READ view of the history face
+    assert d["history_query"] == "cocido" and d["list"] == []
     assert yt.apply_action("show_history", {"query": "submarinismo"})["error"] == "no_match"
 
 
@@ -153,11 +155,12 @@ def test_following_twice_is_not_two_rows_and_unfollowing_something_absent_says_s
     assert r["ok"] is False and r["error"] == "not_followed"
 
 
-def test_a_followed_channels_videos_land_in_the_list_and_other_channels_do_not(sandbox):
+def test_a_followed_channels_videos_are_answered_and_other_channels_are_not(sandbox):
     yt.apply_action("follow_channel", {"channel": "Kurzgesagt"})
     r = yt.apply_action("channel_videos", {})            # one followed channel: he need not name it
     assert r["ok"] and r["channel"] == "Kurzgesagt"
-    assert [it["videoId"] for it in yt.view_data()["list"]] == ["KKKKKKKKKK1", "KKKKKKKKKK3"]
+    assert r["titles"] == ["Por qué el cielo es azul", "El origen de la Luna"]
+    assert yt.view_data()["list"] == [], "a channel's videos are its page's, never the queue's (V2-952 T4)"
 
 
 def test_channel_videos_still_honours_a_blocked_channel(sandbox):
@@ -185,7 +188,7 @@ def test_a_preference_we_cannot_enforce_is_stored_as_a_note_and_says_so(sandbox)
     r = yt.apply_action("set_preference", {"key": "nada de vídeos de más de una hora"})
     assert r["ok"] and r["stored_as"] == "note"
     assert "no puedo forzarlo" in r["message"]
-    assert r["enforceable"] == ["captions", "hide_watched", "min_definition", "volume"]
+    assert r["enforceable"] == ["autoplay", "captions", "hide_watched", "min_definition", "volume"]
     assert yt.view_data()["prefs"] == {}                 # NOT stored as a rule
     assert yt.view_data()["prefs_notes"][0]["text"] == "nada de vídeos de más de una hora"
 
@@ -271,9 +274,11 @@ def test_a_list_is_saved_recovered_and_deleted_by_the_name_he_gave_it(sandbox):
     yt.apply_action("add", {"url": "https://youtu.be/ZZZZZZZZZZ2", "title": "Dos"})
     assert yt.apply_action("save_list", {"name": "la de la tarde"})["count"] == 2
     yt.apply_action("clear_list")
-    r = yt.apply_action("open_list", {"name": "tarde"})   # he says a fragment, as people do
+    assert not yt.apply_action("open_list", {"name": "tarde"})["ok"]   # a fragment never catches a list
+    r = yt.apply_action("open_list", {"name": "La de la tarde"})       # its whole name, any case
     assert r["ok"] and r["count"] == 2 and r["name"] == "la de la tarde"
-    assert [it["title"] for it in yt.view_data()["list"]] == ["Uno", "Dos"]
+    d = yt.view_data()
+    assert [it["title"] for it in d["list_open"]["items"]] == ["Uno", "Dos"] and d["list"] == []
     assert yt.apply_action("delete_list", {"name": "la de la tarde"})["lists"] == []
 
 
@@ -298,7 +303,7 @@ def test_saving_over_a_name_replaces_it_instead_of_growing_two_with_the_same_nam
 
 def test_opening_a_list_never_saved_says_what_is_missing(sandbox):
     r = yt.apply_action("open_list", {"name": "tarde"})
-    assert r["error"] == "no_list" and "Todavía no has guardado" in r["message"]
+    assert r["error"] == "no_list" and r["lists"] == [] and r["message"]
 
 
 @pytest.mark.parametrize("name", ["la de la tarde", "afternoon picks"])
@@ -307,7 +312,8 @@ def test_creating_a_list_with_nothing_queued_creates_it_empty(sandbox, name):
     `name_list` that saved nothing (V2-950 T2b): an empty list is a list — it is saved by its name, and opens empty."""
     r = yt.apply_action("save_list", {"name": name})
     assert r["ok"] is True and r["count"] == 0 and r["lists"] == [name]
-    assert yt.apply_action("open_list", {"name": name}) == {"ok": True, "name": name, "count": 0, "titles": []}
+    r = yt.apply_action("open_list", {"name": name})
+    assert r["ok"] and r["name"] == name and r["count"] == 0 and r["titles"] == []
 
 
 # ── the brain can SEE all of it ───────────────────────────────────────────────────────────────────────────

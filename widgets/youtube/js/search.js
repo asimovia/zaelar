@@ -1,7 +1,7 @@
 // youtube widget — THE ONE SEARCH DOOR (2026-11-17, the YouTube app's own): the bar's 🔍 turns the bar itself into the
 // field — ← · field · ✕ — and an empty field lists his recent searches (`recent_queries`, written by the `search`
-// action). The results page keeps the query in that field; ← leaves the typing, and over the results it drops them
-// (`clear_search`) and goes back to the catalogue. Enter is the same `search` the voice sends. A repaint paints only its
+// action). The results page keeps the query in that field; ← leaves the typing, and over the results it puts them
+// away: the icon bar and the feed come back, the results stay where they are and the 🔍 brings them back. Enter is the same `search` the voice sends. A repaint paints only its
 // value, its words and the mode, never what he is typing; a REBUILD of the card (another video, the queue moving on)
 // makes a new bar, and widget.js carries his words and the focus over to it (`carrySearch`).
 import { Y } from "./state.js";
@@ -20,7 +20,8 @@ export function buildSearch(root, ctx, selectTab){
     const band = (d.search_results || []).length || d.adding;
     if(Y.searching && band) inp.value = String(d.adding || d.search_query || "");   // back to the results he typed over
     else {
-      if(band && ctx && ctx.action) ctx.action("clear_search", {});                 // off the results: the catalogue
+      // off the results: the icon bar and the feed come back, the results stay in the store — 🔍 shows them again
+      if(band){ Y.fieldOff = String(d.search_query || ""); if(Y.repaintHome) Y.repaintHome(); }
       inp.value = "";
     }
     Y.searching = false;
@@ -39,7 +40,7 @@ export function buildSearch(root, ctx, selectTab){
     if(!q || !ctx || !ctx.action) return;
     inp.value = q;
     if(Y.tab !== "inicio" || Y.screen) selectTab("inicio");
-    Y.searching = false;
+    Y.searching = false; Y.fieldOff = "";
     inp.blur();
     paintSearchMode(root);
     ctx.action("search", {query: q});                   // the same data-op the voice uses; nothing plays
@@ -55,6 +56,9 @@ export function buildSearch(root, ctx, selectTab){
   return {form, inp, clr, recent};
 }
 
+// The results he put away with ← (`Y.fieldOff` holds their query): a new search, his or the voice's, is not put away.
+export function putAway(d){ return !!Y.fieldOff && !d.adding && Y.fieldOff === String(d.search_query || ""); }
+
 // Per render and on every change of mode: which face the bar wears, the field's value, the recent rows.
 export function paintSearchMode(root){
   const S = root._hbYtSearch;
@@ -65,7 +69,7 @@ export function paintSearchMode(root){
   S.inp.setAttribute("aria-label", tt("search_label", null, "Buscar vídeos"));
   [[S.back, tt("search_back", null, "Volver")], [S.clr, tt("clear_text", null, "Borrar el texto")], [S.go, tt("search_go", null, "Buscar")]]
     .forEach(([b, label]) => { b.title = label; b.setAttribute("aria-label", label); });
-  const band = !Y.screen && Y.tab === "inicio" && ((d.search_results || []).length > 0 || !!d.adding);
+  const band = !Y.screen && Y.tab === "inicio" && !putAway(d) && ((d.search_results || []).length > 0 || !!d.adding);
   const typing = !!Y.searching && !Y.screen;
   if(document.activeElement !== S.inp && !typing) S.inp.value = String(d.adding || d.search_query || "");
   const q = norm(S.inp.value);

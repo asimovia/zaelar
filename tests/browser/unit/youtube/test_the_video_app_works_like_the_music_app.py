@@ -115,11 +115,11 @@ def test_without_a_search_home_is_his_channels_feed_and_the_rest_have_their_own_
     toolbar, days); what he watched is Historial and his lists keep their own tab."""
     _mount(page, _data(history=_Q, channels=[{"name": "MUNDO DE LA VELA", "id": "UCmundodelavela0000000000"}],
                        feed_channels=[{"id": "UCmundodelavela0000000000", "name": "MUNDO DE LA VELA", "avatar": ""}],
-                       lists=[{"name": "tarde", "items": _Q[:2]}]))
+                       lists_index=[{"id": "l1", "name": "tarde", "origin": "mine", "count": 2, "updated": 1, "thumb": ""}]))
     assert page.locator(".hb-yt-shelf").count() == 0
     assert page.locator(".hb-yt-home .hb-yt-chpick").count() == 1 and page.locator(".hb-yt-home .hb-yt-switch").count() == 1
     _tab(page, "historial")
-    assert _Q[0]["title"] in page.inner_text(".hb-yt-home")
+    assert _Q[0]["title"] in page.inner_text(".hb-yt-list")              # the queue's «Reproducidos» (V2-952 T7)
     _tab(page, "listas")
     assert "tarde" in page.inner_text(".hb-yt-mylists")
 
@@ -165,56 +165,32 @@ def test_the_mini_player_is_absent_with_nothing_current(page):
         assert not _shown(page, ".hb-yt-mini"), t
 
 
-# ── The queue: one card per video, a larger face, the controls named ──────────────────────────────────────────────
+# ── The queue: the one row (row.js), the same at every width ─────────────────────────────────────────────────────
 
-def test_the_queue_rows_are_cards_with_a_face_the_words_and_four_named_controls(page):
-    _mount(page, _data(list=_Q, pos=1, **_PLAY))
-    _tab(page, "cola")
-    geo = page.evaluate("""() => { const rows = [...document.querySelectorAll('.hb-yt-list .hb-yt-qrow')];
-        return rows.map((r, i) => ({img: r.querySelector('.hb-yt-rimg').getBoundingClientRect().width,
-            gap: i ? r.getBoundingClientRect().top - rows[i-1].getBoundingClientRect().bottom : null,
-            sub: r.querySelector('.hb-yt-rowc').textContent,
-            labels: [...r.querySelectorAll('.hb-yt-qacts button')].map(b => b.getAttribute('aria-label')),
-            disabled: [...r.querySelectorAll('.hb-yt-qacts button')].map(b => b.disabled)})); }""")
-    assert len(geo) == 3
-    assert all(g["img"] >= 110 for g in geo), geo
-    assert all(g["gap"] >= 10 for g in geo[1:]), "well separated: --sp-3 between rows"
-    assert geo[0]["sub"] == "Solo Fonseca · hace 1 d"
-    assert geo[0]["labels"] == ["Reproducir desde aquí", "Subir", "Bajar", "Quitar de la lista"]
-    assert geo[0]["disabled"] == [False, True, False, False] and geo[2]["disabled"] == [False, False, True, False]
-    row = page.locator(".hb-yt-list .hb-yt-qrow").nth(1)
-    row.locator("button[aria-label=Subir]").click()
-    row.locator("button[aria-label=Bajar]").click()
-    row.locator("button[aria-label='Quitar de la lista']").click()
-    assert _calls(page) == [["move", {"item": "2", "to": "1"}], ["move", {"item": "2", "to": "3"}],
-                            ["remove", {"item": "2"}]], "the voice's own move/remove, nothing new"
+def test_a_queue_row_is_the_picture_the_words_and_one_action_at_every_width(page):
+    """V2-952 T7: [grip] · a 112px picture · title over «channel · age» · ONE action; a wide card shows the same row
+    wider, with no layout of its own."""
+    for width in (366, 900):
+        _mount(page, _data(list=_Q, pos=-1), width=width)
+        _tab(page, "cola")
+        geo = page.evaluate("""() => [...document.querySelectorAll('.hb-yt-qnext .hb-yt-mrow')].map(r => {
+            const img = r.querySelector('.hb-yt-mrpic').getBoundingClientRect(), t = r.querySelector('.hb-yt-mrtext').getBoundingClientRect();
+            return {img: Math.round(img.width), beside: t.left >= img.right - 1, acts: r.querySelectorAll('.hb-yt-mract').length,
+                    grip: !!r.querySelector('.hb-yt-grip'), sub: r.querySelector('.hb-yt-mrmeta').textContent,
+                    row: r.getBoundingClientRect().width}; })""")
+        assert len(geo) == 3 and all(g["img"] == 112 and g["beside"] and g["acts"] == 1 and g["grip"] for g in geo), geo
+        assert geo[0]["sub"] == "Solo Fonseca · hace 1 d"
+        assert geo[0]["row"] > width - 120, "the row takes the card's width"
+    page.locator(".hb-yt-qnext .hb-yt-mract").nth(1).click()
+    assert _calls(page) == [["remove", {"item": "2"}]], "the voice's own remove"
     assert "hb-yt-t-cola" in page.get_attribute(".hb-yt", "class"), "a control never plays the row underneath it"
-    row.locator("button[aria-label='Reproducir desde aquí']").click()
-    assert ["play_item", {"item": "2"}] in _calls(page)
-
-
-def test_on_the_phone_a_queue_row_is_the_youtube_playlist_row_with_its_controls_behind_one_more(page):
-    """2026-11-17: the picture ~40 % (≤ 168 px) left, title over channel right, ONE ⋮ — the four controls in its sheet."""
-    _mount(page, _data(list=_Q), width=366)
-    _tab(page, "cola")
-    geo = page.evaluate("""() => { const r = document.querySelector('.hb-yt-qrow');
-        const img = r.querySelector('.hb-yt-rimg').getBoundingClientRect(), info = r.querySelector('.hb-yt-qinfo').getBoundingClientRect();
-        const more = r.querySelector('.hb-yt-qmore').getBoundingClientRect();
-        return {img: img.width, row: r.getBoundingClientRect().width, beside: info.left >= img.right - 1 && Math.abs(info.top - img.top) < 30,
-                more: more.width > 0 && more.top < img.bottom, acts: r.querySelector('.hb-yt-qacts').getClientRects().length}; }""")
-    assert geo["img"] <= min(168, geo["row"] * 0.42) and geo["beside"] and geo["more"] and geo["acts"] == 0, geo
-    page.locator(".hb-yt-qrow").nth(1).locator(".hb-yt-qmore").click()
-    assert page.eval_on_selector_all(".hb-yt-sheet [data-opt]", "els => els.map(e => e.dataset.opt)") == \
-        ["play", "up", "down", "remove"]
-    page.click(".hb-yt-sheet [data-opt=down]")
-    assert _calls(page) == [["move", {"item": "2", "to": "3"}]], "the voice's own move, one tap away"
 
 
 # ── Empty sections offer their options ───────────────────────────────────────────────────────────────────────────
 
 def test_every_empty_tab_offers_its_options(page):
     _mount(page, _data())
-    want = {"cola": ["search", "paste"], "listas": ["new", "search"], "subs": ["connect", "search"]}
+    want = {"cola": ["search", "paste"], "listas": ["search"], "subs": ["connect", "search"]}   # Listas: «＋ Nueva lista» is its first row
     for t, opts in want.items():
         _tab(page, t)
         got = page.evaluate("""(t) => { const box = {cola: '.hb-yt-list', listas: '.hb-yt-mylists', subs: '.hb-yt-subs'}[t];
@@ -226,33 +202,7 @@ def test_every_empty_tab_offers_its_options(page):
     assert page.evaluate("document.activeElement === document.querySelector('.hb-yt-search input')")
 
 
-def test_a_new_list_comes_prefilled_with_todays_date_and_enter_saves_the_queue(page):
-    _mount(page, _data(list=_Q))
-    _tab(page, "listas")
-    page.evaluate("window.__ctx.lang = 'es'")       # the host's language, not the page's <html lang> (here: none)
-    page.click(".hb-yt-mylists [data-opt=new]")
-    inp = page.locator(".hb-yt-newlist input")
-    assert inp.is_visible()
-    want = page.evaluate("new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short', year: 'numeric'})"
-                         ".format(new Date())")
-    assert inp.input_value() == "Lista del " + want, "the date is named in ctx.lang"
-    assert "3 vídeos" in page.inner_text(".hb-yt-newlist")
-    # a repaint never eats the name he is typing
-    inp.fill("tarde de vela")
-    page.evaluate("(d) => window.__mod.render(document.getElementById('w'), d, window.__ctx)", _data(list=_Q))
-    assert inp.input_value() == "tarde de vela"
-    inp.press("Enter")
-    assert ["save_list", {"name": "tarde de vela"}] in _calls(page)
-
-
-def test_a_new_list_over_an_empty_queue_says_why_it_cannot_save(page):
-    _mount(page, _data())
-    _tab(page, "listas")
-    page.click(".hb-yt-mylists [data-opt=new]")
-    assert page.locator(".hb-yt-newlist button[type=submit]").is_disabled()
-    assert "vacía" in page.inner_text(".hb-yt-newlist")
-    page.locator(".hb-yt-newlist input").press("Enter")
-    assert _calls(page) == []
+# The Listas face's «＋ Nueva lista» names a (possibly empty) list in place: test_the_lists_face_is_an_index_and_a_page.py.
 
 
 # ── The bar at three widths ───────────────────────────────────────────────────────────────────────────────────────
@@ -261,36 +211,36 @@ _BAR = """() => { const r = (s) => { const e = document.querySelector(s); if(!e 
     const b = e.getBoundingClientRect(); return {l: b.left, r: b.right, t: b.top, b: b.bottom}; };
     const tabs = [...document.querySelectorAll('.hb-yt-tab')].filter(t => t.getClientRects().length).map(t => t.dataset.tab);
     return {nav: r('.hb-yt-nav'), tabs, tabsBox: r('.hb-yt-tabs'), plug: r('.hb-yt-plug'), find: r('.hb-yt-find'),
-            more: r('.hb-bar-more'), wraps: [...document.querySelectorAll('.hb-yt-tab')].some(t => t.getClientRects().length > 1)}; }"""
+            more: r('.hb-bar-more'), sideways: (e => e.scrollWidth > e.clientWidth + 1)(document.querySelector('.hb-yt-nav')), wraps: [...document.querySelectorAll('.hb-yt-tab')].some(t => t.getClientRects().length > 1)}; }"""
 
 
 def test_wide_the_bar_is_one_line_with_the_search_closing_it(page):
     _mount(page, _data(), width=900)
     g = page.evaluate(_BAR)
-    assert g["tabs"] == ["inicio", "parati", "historial", "player", "cola", "subs", "listas"] and g["more"] is None
+    assert g["tabs"] == ["inicio", "subs", "listas", "cola"] and g["more"] is None and not g["sideways"]
     assert abs(g["plug"]["t"] - g["find"]["t"]) < 2 and abs(g["tabsBox"]["t"] - g["nav"]["t"]) < 12, "one line"
     assert g["nav"]["r"] - g["find"]["r"] <= 16, "the search closes the bar at its right edge"
     assert 28 <= g["find"]["l"] - g["plug"]["r"] <= 36, "~30 px between the icons and the search"
 
 
 def test_narrower_every_section_stays_one_tap_away_and_the_search_closes_the_row(page):
-    """V2-952: seven sections no longer fit a 520 px card in one line with the tools: the house bar folds the secondary
-    ones behind its ⋯ (V2-882) — never a wrapped tab — and the search and the ⋯ close the bar at its right edge."""
+    """V2-952 final design: four icons fit a 520 px card in one line with the tools — no ⋯, never a wrapped or a
+    sideways-scrolling tab — and the search closes the bar at its right edge."""
     _mount(page, _data(), width=520)
     g = page.evaluate(_BAR)
-    assert g["tabs"][0] == "inicio" and not g["wraps"] and (len(g["tabs"]) >= 6 or g["more"]), g
+    assert g["tabs"] == ["inicio", "subs", "listas", "cola"] and not g["wraps"] and not g["sideways"] and g["more"] is None, g
     edge = max(g["find"]["r"], (g["more"] or {"r": 0})["r"])
     assert g["nav"]["r"] - edge <= 16 and g["find"]["t"] < g["tabsBox"]["b"], "the search and the ⋯ close the ONE row at its right"
 
 
-def test_a_narrow_card_wears_a_chip_row_and_a_desk_one_keeps_its_plug(page):
-    """2026-11-17, the YouTube app's: every section one tap away in a row that scrolls sideways, the 🔍 at its right,
-    nothing behind a ⋯. A DESK card dragged this narrow keeps its connectors plug in that row (on the phone it is not a
-    control: test_the_phone_player_fits_the_hand.py)."""
+def test_a_narrow_card_wears_the_icon_row_and_a_desk_one_keeps_its_plug(page):
+    """V2-952 final design: every destination one tap away in an icon row that fits (nothing sideways), the 🔍 at its
+    right, nothing behind a ⋯. A DESK card dragged this narrow keeps its connectors plug in that row (on the phone it is
+    not a control: test_the_phone_player_fits_the_hand.py)."""
     _mount(page, _data(), width=366)
     _tab(page, "inicio")
     g = page.evaluate(_BAR)
-    assert g["tabs"] == ["inicio", "parati", "historial", "cola", "subs", "listas"] and g["find"] and g["more"] is None
+    assert g["tabs"] == ["inicio", "subs", "listas", "cola"] and g["find"] and g["more"] is None and not g["sideways"], g
     assert g["plug"] and abs(g["plug"]["t"] - g["tabsBox"]["t"]) < 12 and g["plug"]["r"] <= g["find"]["l"], g
     assert abs(g["find"]["t"] - g["tabsBox"]["t"]) < 8, "one row"
     page.click(".hb-yt-plug")

@@ -3,7 +3,7 @@
 #
 # Operator's standing rule (2026-09-06): "our core, our engine, our memory, our widget are the ones who have
 # control". None of this depends on a connector: the account connector only EXTENDS what lives here, and
-# nothing here degrades when it is absent. Preference ops live in `library_prefs.py`.
+# nothing here degrades when it is absent. Preference ops live in `library_prefs.py`, saved lists in `lists.py`.
 #
 import time
 
@@ -24,6 +24,7 @@ _ENFORCEABLE = {
     "captions": "los subtítulos se activan solos al cargar cada vídeo",
     "volume": "el volumen de arranque de cada vídeo",
     "hide_watched": "las listas del widget ocultan los vídeos ya vistos; los empezados se siguen viendo",
+    "autoplay": "al acabar un vídeo empieza el siguiente de la cola (activado si no dice lo contrario)",
 }
 
 # YouTube's own quality level names → vertical resolution. `getAvailableQualityLevels` is the ONLY honest
@@ -53,8 +54,10 @@ def seed_fields() -> dict:
         # rows of the rules table at `widget:youtube` (V2-806), laid over the store on load by `prefs.overlay`.
         "prefs": {},
         "prefs_notes": [],        # [{text, added_at, id}]
-        # Saved queues, so `list` stops being the only one that ever existed.
-        "lists": [],              # [{name, items, saved_at}]
+        # Saved lists as COLLECTIONS (V2-952 T4, `lists.py`); `list_page` is the id of the one whose page is open.
+        "lists": [],              # [{id, name, origin: mine|imported|channel, items, updated}]
+        "list_page": "",
+        "history_query": "",      # what the history face (a VIEW) is narrowed to by `show_history{query}`; "" = all
         # Definition the player REPORTED for the current video (0 = it has not said). Its own
         # field rather than a derived one: it is a fact from outside, like `player_error`.
         "quality": 0,
@@ -125,59 +128,20 @@ def _find_channel(db: dict, name: str) -> "dict | None":
     return next((c for c in chans if n in _norm(c.get("name"))), None)
 
 
-def _find_list(db: dict, name: str) -> "dict | None":
-    n = _norm(name)
-    if not n:
-        return None
-    lists = db.get("lists") or []
-    for L in lists:
-        if _norm(L.get("name")) == n:
-            return L
-    return next((L for L in lists if n in _norm(L.get("name"))), None)
-
-
-def radius(action: str, p: dict, db: dict) -> "int | None":
-    """What this call removes, for the consent rule (V2-720, the agenda's `sweep.radius`): `delete_list` takes the
-    named list AND every video in it, so an empty list is one thing and runs, and a list with videos is a sweep and
-    asks how much goes. None for any other act, or a list that is not there (the handler refuses it)."""
-    if action != "delete_list":
-        return None
-    hit = _find_list(db, str(p.get("name") or p.get("title") or p.get("item") or "").strip())
-    return 1 + len(hit.get("items") or []) if hit is not None else None
-
-
-def _row(h: dict) -> dict:
-    """A history/library row shaped exactly like a `list` row, so everything the player already knows how to
-    do with a queue item — play_item, remove, move, next — works on these without a second code path."""
-    return {"videoId": h.get("videoId"), "title": h.get("title") or ("youtu.be/" + str(h.get("videoId"))),
-            "channel": h.get("channel") or "", "published": h.get("published") or "",
-            "url": h.get("url") or ("https://www.youtube.com/watch?v=" + str(h.get("videoId"))),
-            "added_at": int(time.time()), "added_seq": 0}
-
-
 def _dated(rows: list) -> list:
     """V2-791 — each row's title WITH when it was published: «is the one playing today's?» is read off this."""
     return [{"title": r.get("title") or "", "published": r.get("published") or ""} for r in rows]
 
 
-def _fill_list(db: dict, rows: list) -> int:
-    """Replace the queue with `rows`. Used by the actions that ANSWER with videos (history, a channel, a
-    saved list): the list is this widget's one place where a set of videos is chosen from, and sending
-    results anywhere else would be the results-sheet mistake V2-402 already corrected.
+def autoplay(db: dict) -> bool:
+    """Does the end of a video start the next one? ON unless he switched it off (V2-952 T2)."""
+    return bool((db.get("prefs") or {}).get("autoplay", True))
 
-    V2-791 — and the answer is SHOWN: the queue face is brought forward on the card's `goto_tab` rail. Filling a
-    list behind the player tab is an op that ran and that nobody saw — «muéstrame los últimos vídeos del canal»
-    ran `channel_videos` four times with the card still on the video, and he said nothing was happening."""
-    from .helpers import _goto
-    _goto(db, "cola")
-    lst = []
-    for i, r in enumerate(rows):
-        row = _row(r)
-        row["added_seq"] = i + 1
-        lst.append(row)
-    db["list"] = lst
-    db["pos"] = -1
-    return len(lst)
+
+def history_view(db: dict) -> list:
+    """The history rows the history face shows: all of it, or what matches `history_query` in title or channel."""
+    hist, q = db.get("history") or [], _norm(db.get("history_query") or "")
+    return [h for h in hist if q in _norm(" ".join([h.get("title") or "", h.get("channel") or ""]))] if q else hist
 
 
 def apply(action: str, p: dict, db: dict) -> "dict | None":
@@ -245,35 +209,39 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
             store.save(WID, db)
             return {"ok": False, "error": "no_video", "channel": ch,
                     "message": say("youtube", "say_no_recent", "I couldn't find recent videos from that channel.")}
-        count = _fill_list(db, mine[:n])
+        # V2-952 T4 — the answer is the channel's PAGE, never the queue: the queue holds only what he sends in.
+        # The videos found ride the result (with their dates, V2-791); the page opens for him to see them.
+        from . import channels
+        shown = channels.apply("open_channel", {"channel": ch, "tab": "videos"}, db) or {}
         store.save(WID, db)
-        out = {"ok": True, "channel": ch, "count": count, "titles": [r["title"] for r in db["list"]], "videos": _dated(db["list"])}
+        rows = mine[:n]
+        out = {"ok": True, "channel": ch, "count": len(rows), "titles": [r.get("title") or "" for r in rows],
+               "videos": _dated(rows), "shown": bool(shown.get("ok"))}
         if n_blocked:
             out["blocked_out"] = n_blocked
         return out
 
     if action == "show_history":
+        # A READ view (V2-952 T4): the history face shows what he played, narrowed by `query`; the queue is untouched.
         hist = db.get("history") or []
         if not hist:
             return {"ok": False, "error": "no_history",
                     "message": say("youtube", "say_no_history", "I haven't played any video yet, so there's no history.")}
         q = str(p.get("query") or p.get("q") or "").strip()
-        rows = hist
-        if q:                                            # «el que vi de cocina» — search HIS history, not the net
-            nq = _norm(q)
-            rows = [h for h in hist if nq in _norm(" ".join([h.get("title") or "", h.get("channel") or ""]))]
-            if not rows:
-                return {"ok": False, "error": "no_match", "query": q,
-                        "message": say("youtube", "say_not_in_history", "I can't find anything like that in the history.")}
+        rows = history_view({**db, "history_query": q})  # «el que vi de cocina» — HIS history, not the net
+        if not rows:
+            return {"ok": False, "error": "no_match", "query": q,
+                    "message": say("youtube", "say_not_in_history", "I can't find anything like that in the history.")}
         try:
             n = max(1, min(int(p.get("n") or 10), 25))
         except (TypeError, ValueError):
             n = 10
-        count = _fill_list(db, rows[:n])
-        db["list_name"] = ("Historial: " + q) if q else "Historial"
+        from .helpers import _goto
+        db["history_query"] = q
+        _goto(db, "historial")
         store.save(WID, db)
-        return {"ok": True, "count": count, "total": len(hist), "query": q,
-                "titles": [r["title"] for r in db["list"]]}
+        return {"ok": True, "count": min(n, len(rows)), "total": len(hist), "query": q,
+                "titles": [r.get("title") or "" for r in rows[:n]], "videos": _dated(rows[:n])}
 
     if action == "clear_history":
         n = len(db.get("history") or [])
@@ -284,47 +252,6 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
     if action in ("set_preference", "clear_preference"):
         from .library_prefs import _apply_pref    # lazy: library_prefs reads this module's names
         return _apply_pref(action, p, db)
-
-    if action == "save_list":
-        lst = db.get("list") or []         # empty is a list too: «create a list X» with nothing queued creates it
-        name = str(p.get("name") or p.get("title") or p.get("item") or db.get("list_name") or "").strip()[:80]
-        if not name:
-            return {"ok": False, "error": "no_name", "message": say("youtube", "say_which_name", "Tell me what name to save it under.")}
-        lists = db.setdefault("lists", [])
-        prev = _find_list(db, name)
-        if prev is not None:
-            lists.remove(prev)
-        lists.append({"name": name, "items": [dict(it) for it in lst], "saved_at": int(time.time())})
-        db["list_name"] = name
-        store.save(WID, db)
-        return {"ok": True, "name": name, "count": len(lst), "replaced": prev is not None,
-                "lists": [L.get("name") for L in lists]}
-
-    if action == "open_list":
-        name = str(p.get("name") or p.get("title") or p.get("item") or "").strip()
-        names = [L.get("name") for L in db.get("lists") or []]
-        hit = _find_list(db, name)
-        if hit is None:
-            return {"ok": False, "error": "no_list", "name": name, "lists": names,
-                    "message": (say("youtube", "say_no_list_named", "I have no saved list with that name.") if names
-                                else "Todavía no has guardado ninguna lista.")}
-        # Opening REPLACES the queue and does not start playback (V2-366: only an explicit play starts a video).
-        count = _fill_list(db, hit.get("items") or [])
-        db["list_name"] = hit.get("name") or name
-        store.save(WID, db)
-        return {"ok": True, "name": db["list_name"], "count": count,
-                "titles": [r["title"] for r in db["list"]]}
-
-    if action == "delete_list":
-        name = str(p.get("name") or p.get("title") or p.get("item") or "").strip()
-        hit = _find_list(db, name)
-        if hit is None:
-            return {"ok": False, "error": "no_list", "name": name,
-                    "lists": [L.get("name") for L in db.get("lists") or []],
-                    "message": say("youtube", "say_no_list_named", "I have no saved list with that name.")}
-        db["lists"].remove(hit)
-        store.save(WID, db)
-        return {"ok": True, "name": hit.get("name"), "lists": [L.get("name") for L in db["lists"]]}
 
     if action == "player_quality":
         # Internal, from the IFrame API's report — the ONLY moment a video's definition is knowable, so a

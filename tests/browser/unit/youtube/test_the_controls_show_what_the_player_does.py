@@ -12,9 +12,9 @@ from __future__ import annotations
 from tests.browser.unit.youtube.test_the_player_reports_what_it_plays import (  # noqa: F401 — the module's fixture
     _DATA, _V1, _mount, _post, browser_page)
 
-_FACES = """() => { const b = [...document.querySelectorAll('.hb-yt-ctrls .hb-yt-cbtn')];
+_FACES = """() => { const p = document.querySelector('.hb-yt-ctrls .hb-yt-cbtn.main'), m = document.querySelector('.hb-yt-ctrls .hb-yt-cbtn.snd');
     const h = document.querySelector('.hb-yt-unmute');
-    return {play: b[1].title, wait: b[1].classList.contains('wait'), muted: b[5].classList.contains('off'),
+    return {play: p.getAttribute('aria-label'), wait: p.classList.contains('wait'), muted: m.classList.contains('off'),
             vol: document.querySelector('.hb-yt-vol').textContent, hint: h ? h.style.display : 'none'}; }"""
 
 
@@ -59,7 +59,7 @@ def test_a_tap_moves_the_player_in_the_gesture(browser_page):
     assert pg.evaluate(_FACES)["muted"] is True, "the <video>'s own silence is not on the speaker"
     pg.click(".hb-yt-ctrls .hb-yt-cbtn.main")
     assert pg.evaluate("() => window.__played") == 1, "the tap only told the store"
-    pg.locator(".hb-yt-ctrls .hb-yt-cbtn").nth(5).click()
+    pg.click(".hb-yt-ctrls .hb-yt-cbtn.snd")
     pg.wait_for_timeout(200)
     assert pg.evaluate("() => document.querySelector('video.hb-yt-video').muted") is False
     assert pg.evaluate(_FACES)["muted"] is False

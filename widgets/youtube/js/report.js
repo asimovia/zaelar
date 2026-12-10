@@ -42,6 +42,10 @@ export function reportState(patch, opts){ P.report(patch, opts); }
 // A new player (another video, a stream), or none (`hasVid` false: closed — what was rendered is acked, nothing waits).
 export function playerReplaced(ctx, hasVid = true){ P.replaced(ctx, hasVid); }
 
+// A new VIDEO in the same embed (frame.js `swapVideo`): the ack waits for ITS first word, as for a new player, but the
+// embed's sound and volume stand — it does not repeat a value that did not change.
+export function videoReplaced(ctx){ P.replaced(ctx, true, ["playing_id"]); }
+
 // Every render, LAST (after any face change): the face and the title shown, and — when the data brought a new
 // revision — its ack, once the current player has spoken.
 export function afterRender(data, ctx, tab, hasVid){

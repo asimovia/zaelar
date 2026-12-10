@@ -394,4 +394,5 @@ def _a_next(action, p, db) -> dict:
             _d._swap_to(db, res[at + 1])
             return {**_d._bump(db, "load"), "position": at + 2}
         return {"ok": False, "error": "end_of_list", "message": say("youtube", "say_list_ended", "There are no more videos in the list.")}
-    return _d._play_pos(db, nxt, "next")
+    from .player_actions import _advance           # V2-952 T2: the one step `ended` shares
+    return _advance(db, "next")
