@@ -91,6 +91,8 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     """The call as the card will store it (`circuit.card_call`): a `show` with no view names the screen its door
     opens, so its end state («the card shows it») is read over that screen, never left unrenderable."""
     p = dict(payload or {})
+    if action == "show":
+        p.pop("ghost", None)                         # the end state's own key: filled here, never taken from a call
     if action == "show" and not str(p.get("view") or "").strip():
         from . import actions as A
         p["view"] = A.view_of(D._load(), p)

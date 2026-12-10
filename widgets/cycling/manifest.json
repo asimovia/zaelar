@@ -230,6 +230,7 @@
       "ref": "ride",
       "done_when": {"all": [{"widget": "cycling", "field": "report.screen", "is": "{view}"},
                             {"widget": "cycling", "field": "ghost_races", "is": "{ghost?}"}]},
+      "screen_only": ["ghost"],
       "effects": [
         "present.mount"
       ]
