@@ -11,7 +11,7 @@
 """
 from __future__ import annotations
 
-from . import bikes as BK, engine as E, recorder as R, segments as SG, tracks as T
+from . import bikes as BK, engine as E, recorder as R, segments as SG, tracks as T, trackstats as TS
 
 SERIES_POINTS = 400
 COLS = ("km", "lat", "lng", "alt", "speed", "hr", "t")
@@ -94,7 +94,7 @@ def restorable(s: dict) -> bool:
 
 def _stats(s: dict, tps: list) -> dict | None:
     """The track's stats with the ride's OWN moving time (`moving_sec`, the save's): one figure, read, not worked out again."""
-    st = E.compute_session_stats(tps)
+    st = TS.compute_session_stats(tps)
     return {**st, "moving_time_sec": s["moving_sec"]} if st and s.get("moving_sec") is not None else st
 
 
@@ -107,7 +107,7 @@ def detail(db: dict, s: dict, age=None) -> dict:
     gaps = E.find_gaps(tps)
     return {
         "cols": list(COLS), "series": series,
-        "stats": _stats(s, tps), "splits": E.compute_session_splits(tps, 1),
+        "stats": _stats(s, tps), "splits": TS.compute_session_splits(tps, 1),
         "laps": s.get("laps") or [], "zones": zones_of(tps, age), "trimmable": bool(s.get("timeline")),
         "restorable": restorable(s),
         "attempts": _attempts(db, s, series, at),

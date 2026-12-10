@@ -9,6 +9,7 @@ import time
 
 from . import bikes as BK
 from . import engine as E
+from . import trackstats as TS
 from . import segments as SG
 from . import ghost as G
 from . import names as NM
@@ -117,7 +118,7 @@ def _derive(db: dict, sess: dict) -> dict:
     """A saved ride's figures, laps and segment times, from its timeline and trackpoints: the save and a trim run
     this, and nothing else works them out."""
     tps = T.load(sess["id"])
-    st = E.compute_session_stats(tps) or {}
+    st = TS.compute_session_stats(tps) or {}
     sec, km = E.moving(tps, sess["timeline"])
     fig = R.figures(sess["timeline"], tps, E.jround(sec), km)
     laps, fig["distance_km"] = fig.pop("laps"), E.jround(fig["distance_km"], 3)

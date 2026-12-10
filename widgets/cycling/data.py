@@ -33,8 +33,9 @@ from . import totals as TT
 from . import ride_edit as RE
 
 WID = "cycling"
-DB_VERSION = 4   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`); 3: moving time (`moving_sec`);
-#                 4: the average over the moving steps' own km (`engine.moving`), not the ride's whole distance
+DB_VERSION = 5   # 2: bikes (`bikes`, `bike_pref`) and the bike of each ride (`bike_id`); 3: moving time (`moving_sec`);
+#                 4: the average over the moving steps' own km (`engine.moving`), not the ride's whole distance;
+#                 5: a step the distance does not count is not moving (`engine.counted`)
 log = logging.getLogger("widgets.cycling")
 
 RIDES_IN_VIEW = 20      # the newest rides pushed with every state (each 5-s batch of a recording); the list pages the
@@ -65,8 +66,8 @@ def _migrate(db: dict, from_v) -> dict:
     """1 → 2: no bikes yet, and every ride he already has is «unassigned» (`bike_id` None) until he says which.
     2 → 3: every saved ride gets its moving time from its track by the one counting (`engine.moving`, inside its
     timeline when it has one) and its average over it; 3 → 4: the same, since the average is now the moving steps'
-    km over their seconds (a ride migrated by 3 divided its whole distance, drift included). One step for every saved
-    ride of a store stamped under 4, whatever fields it carries (an older image writing a newer store stamps it lower
+    km over their seconds (a ride migrated by 3 divided its whole distance, drift included); 4 → 5: the same, since a
+    step the distance does not count (`engine.counted`: a jump of the fix) is not moving either. One step for every saved ride of a store stamped under 5, whatever fields it carries (an older image writing a newer store stamps it lower
     and keeps them). `_load` writes the store once right after. It never raises:
     the host's store answers a raising migration with the seed, and the next write would save that over his rides —
     so each ride is worked out inside its own guard, and one that cannot be keeps its row untouched, said."""
@@ -77,7 +78,7 @@ def _migrate(db: dict, from_v) -> dict:
         if not isinstance(sess, dict):
             continue
         sess.setdefault("bike_id", None)
-        if sess.get("status") == "done" and (from_v or 0) < 4:   # 3 and 4 are one step: both figures from the track
+        if sess.get("status") == "done" and (from_v or 0) < 5:   # 3, 4 and 5 are one step: both figures from the track
             db["_migrated"] = True
             row = dict(sess)
             try:
