@@ -58,6 +58,8 @@ def deny_reason(action: str, payload: dict) -> str:
                 f"declares \"worker\": false): it changes his view or the widget's settings, and a worker never "
                 f"reconfigures or navigates his widgets. Read the widget with read_widget if you need its data; if the "
                 f"errand needs that change, say so in your report — he makes it himself.")
+    if a == "widget_data" and (why := contract_closed(payload)):
+        return why
     if a == "widget_data":
         # The route out has to be one the worker can actually take (the V2-710 T0.2 lesson, and the same one
         # `deny_reason` itself was written for): naming only the declared actions left a worker with an
@@ -87,6 +89,20 @@ def operator_only(payload: dict) -> bool:
         from loguru import logger
         logger.debug(f"worker_policy: operator-only flag unreadable: {e!r}")
         return False
+
+
+def contract_closed(payload: dict) -> str | None:
+    """Why an INSTALLED widget's act is closed to the worker by the row contract (V2-965 P3), or None: a widget built
+    before it (a fork, his own) that names a row by a place keeps the act for his screen and loses it for the worker,
+    which has none. The reading is `widgets.check.ids`'s; this door only asks."""
+    try:
+        from widgets.check import ids
+        p = payload or {}
+        return ids.closed_to_worker(str(p.get("widget_id") or p.get("id") or ""), str(p.get("action") or "").strip())
+    except Exception as e:  # noqa: BLE001 — an unreadable manifest keeps today's path
+        from loguru import logger
+        logger.debug(f"worker_policy: row contract unreadable: {e!r}")
+        return None
 
 
 def classify_act(action: str, payload: dict, rec=None) -> str:
@@ -138,7 +154,7 @@ def classify_act(action: str, payload: dict, rec=None) -> str:
         # would ask it on `rows.list`, which is a read.
         if str((payload or {}).get("action") or "").strip().startswith("rows."):
             return ALLOW
-        if operator_only(payload):
+        if operator_only(payload) or contract_closed(payload):
             return DENY
         # V2-061: DATA-OP on a widget (reflect in the local MIRROR what happened in reality — e.g. remove from the
         # agenda an appointment already canceled on the web). The gate is the CANONICAL CATALOG (widgets/actions.py

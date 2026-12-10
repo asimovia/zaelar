@@ -2811,3 +2811,8 @@ _raise("conversation", 3)   # INI-090 E-F1, measured: one predicate `envelopes.m
 _raise("connectors", 140)   # measured growth of the package: +125; +19 audit round 1: a mail unread fails its part (`Unlocated`), an unthreaded reply says so
 _raise("nucleo/request", 107)   # +8 audit round 1: an unasked act with its own outbox row counted when taken out
 _raise("widgets", 358)
+# 2026-12-11 V2-965 P3 (4.825): a declared new mechanism — the row contract read off a widget's files
+# (`widgets/check/ids.py`) by the install door, the catalog load and the shape test; an installed widget built before it
+# loses its offending acts on the worker's side only (`worker_policy.contract_closed`).
+_raise("widgets", 180)   # measured: the contract module, the door's level 0 and the load (+178 in the package, +2 the total)
+_raise("nucleo/cli", 14)   # measured: the worker door asks the contract, and says why
