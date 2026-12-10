@@ -100,9 +100,9 @@ services (agents on the MeshKore network, MCP servers, third-party APIs).
 it is up. Fresh clone: `README.md`.
 
 **Project notes.** The ids below (`context/…`, `docs/…`) name notes in the maintainer's MeshKore project: a
-local database under `.meshkore/` (read with `python3 .meshkore/tool/meshkore.py show <id>`), which is not part
-of this repository. On a clone without it, the code, its docstrings, `tests/README.md` and `tests/run_testmap.py`
-are the reference, and the tests that read the notes skip.
+private local database under `.meshkore/` (`python3 .meshkore/tool/meshkore.py show <id>`), development only and
+not in this repository; the running engine never reads it (`context/data`). On a clone, the code, its docstrings,
+`tests/README.md` and `tests/run_testmap.py` are the reference, and the tests that read the notes skip.
 
 ## Rules
 
@@ -120,10 +120,11 @@ are the reference, and the tests that read the notes skip.
 - **English everywhere in this repo**; Spanish only as product data (`i18n/`, spoken lines, detector vocabulary).
 - **Public repo, fair-code (SUL 1.0).** Describe the mechanism for someone who self-hosts. Nothing about how a
   hosted deployment is operated, billed or priced. Never «open source» or «MIT».
-- **What is public here.** This repo is public by design: it holds the engine's mechanism. The project notes
-  (`.meshkore/`) are a separate private database, development only: the running engine never reads or writes them
-  (`context/data`). Business and hosted-deployment state lives in a separate private repo. The pre-publish privacy check of this project is the public-repo gate (`pre-commit`, `commit-msg` and
-  `pre-push` hooks); every commit and push passes it.
+- **What is public here.** The engine's mechanism; hosted-deployment state lives in a separate private repo. Every
+  commit and push passes the public-repo gate (`pre-commit`, `commit-msg`, `pre-push`), the pre-publish privacy check.
+- **A decided design is not broken.** Read the criteria section of an area before touching its seam. A line marked
+  🔒 is the operator's: an order that clashes with it goes to the contradictions table and to him with a redesign,
+  never a patch (`docs/criteria/README`). Notes keep only the version in force; the history goes to the diary.
 - **The order of a change**, step by step, each step pointing at its rule: `context/method`.
 
 ## Limits: stop and ask
@@ -146,8 +147,7 @@ are the reference, and the tests that read the notes skip.
 - The voice path uses a non-reasoning model, chosen per invocation.
 - The core needs no Docker. This repo starts no MeshKore daemon.
 - Visual changes are agreed first.
-- Commits end with a `Co-Authored-By:` trailer naming the agent that wrote the change. No other trailer is
-  required here.
+- Commits end with the preamble's trailers (`Agent`, `Model`, `MeshKore`); never `Co-Authored-By:`.
 
 ## If your task touches… read
 

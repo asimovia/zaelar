@@ -2799,3 +2799,7 @@ _raise("search", 25)
 _raise("widgets", 11)
 _raise("server", 1)
 _raise("widgets", 179)   # V2-952 T2/T4 (4.810, 4.811), measured: saved video lists are collections with a page (`youtube/lists.py`: migration of old snapshots, create/add-by-identity/move/remove/rename/play, `open_list` never takes the queue), `ended` names its video and `autoplay` is a stored preference (`player_actions._advance`)
+# INI-090 protocol: each seam of an operator's 🔒 decision carries its versioned copy, `CRIT-<id> 🔒 · <sentence> — nodes`.
+_raise("nucleo/queue", 1)
+_raise("nucleo/request", 3)
+_raise("search", 3)

@@ -177,3 +177,64 @@ def test_the_criteria_are_read_by_section_and_never_pinned():
         assert _project.record(ref).get("load") != "pinned", f"{ref} is pinned: the criteria are read by section"
     assert not _project.exists("docs/criteria"), "the single criteria note is back beside its sections"
     assert _project.record(CRITERIA).get("load") != "pinned", "the criteria are pinned again: they are read by the section a task touches"
+
+
+#: An operator's architecture decision (INI-090 protocol): its criterion line carries `🔒 operator <date>`, and its
+#: seam's docstring carries the versioned copy git can see — `CRIT-<id> 🔒 · <the line's sentence> — nodes <ids>`.
+#: The public gate refuses a commit touching that paragraph or its nodes' tests without `Operator-decision:`.
+_LOCKED_LINE = re.compile(r"🔒 operator \d{4}-\d{2}-\d{2}")
+_LOCKED_SEAM = re.compile(r"CRIT-([A-Z]+\d+[a-z]?) 🔒 · (.+?)\s+—\s+nodes\s+([\d.,\s]+?)\s*$", re.S)
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _locked_lines() -> dict[str, dict]:
+    """`{id: {sentence, nodes, text}}` for every criterion line marked 🔒."""
+    out = {}
+    for b in _criteria_bullets():
+        if not _LOCKED_LINE.search(b):
+            continue
+        cid, rest = b.split(" · ", 1)
+        m = re.search(r"nodes\s+([\d.,\s]+?)(?:·|$)", b, re.S)
+        out[cid.strip()] = {"sentence": _norm(rest.split("**", 1)[0]), "text": b,
+                            "nodes": {x.strip(" .\n") for x in (m.group(1).split(",") if m else []) if x.strip(" .\n")}}
+    return out
+
+
+def _locked_seams() -> list[tuple[str, str, str, set[str]]]:
+    """`(path, id, sentence, nodes)` for every docstring paragraph `CRIT-<id> 🔒 · …` in a tracked Python file."""
+    import ast
+    import subprocess
+    files = subprocess.run(["git", "grep", "-l", "🔒", "--", "*.py"], cwd=ENGINE, capture_output=True,
+                           text=True).stdout.split()
+    out = []
+    for path in files:
+        tree = ast.parse((ENGINE / path).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for para in re.split(r"\n\s*\n", ast.get_docstring(node) or ""):
+                if "🔒" in para and (m := _LOCKED_SEAM.search(_norm(para))):
+                    out.append((path, m.group(1), _norm(m.group(2)), {x.strip(" .") for x in m.group(3).split(",")}))
+    return out
+
+
+@_project.skip_if_absent
+def test_an_operator_decision_lives_in_its_seam_word_for_word():
+    """A 🔒 line has a real node, ONE seam docstring in a file the line names, and that docstring says the line's
+    sentence and nodes word for word; a 🔒 docstring without its 🔒 line is an orphan."""
+    lines, seams = _locked_lines(), _locked_seams()
+    assert len(lines) >= 5, "the operator's 🔒 lines are gone from the criteria"
+    for cid, line in lines.items():
+        assert line["nodes"] and "⚠ sin test" not in line["text"], f"CRIT-{cid} 🔒 has no node: a lock measures its invariant"
+        mine = [s for s in seams if s[1] == cid]
+        assert len(mine) == 1, f"CRIT-{cid} 🔒 needs exactly one seam docstring `CRIT-{cid} 🔒 · …`, found {len(mine)}"
+        path, _cid, sentence, nodes = mine[0]
+        stem = Path(path).stem
+        assert path in line["text"] or f"{stem}." in line["text"], f"CRIT-{cid} 🔒: its seam {path} is not named in the line"
+        assert sentence == line["sentence"], f"CRIT-{cid} 🔒: {path} says «{sentence}», the line says «{line['sentence']}»"
+        assert nodes == line["nodes"], f"CRIT-{cid} 🔒: {path} cites nodes {sorted(nodes)}, the line {sorted(line['nodes'])}"
+    orphans = [(p, c) for p, c, _s, _n in seams if c not in lines]
+    assert not orphans, f"a 🔒 docstring without its 🔒 criterion line: {orphans}"

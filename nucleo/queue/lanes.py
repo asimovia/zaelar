@@ -137,7 +137,9 @@ def _held(task_id: str, why: str) -> None:
 def tick() -> list[str]:
     """Start, in each lane running fewer than its width, its first pending tasks whose owners wait for them — a task on
     a site only while fewer than `browser_width` run. Returns the ids started. Called on the pulse's beat and whenever
-    a task leaves its lane's running place."""
+    a task leaves its lane's running place.
+
+    CRIT-R19 🔒 · Admission is a limit, not a delay. — nodes 3.178, 3.194"""
     started = []
     lanes = _q.view()
     for lane in LANES:

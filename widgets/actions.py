@@ -92,6 +92,9 @@ def classify(spec: dict | None, name: str = "") -> str:
     action runs at the conversation manager: `FAST`, or `CONFIRM` (his yes on its row first).
     Precedence: explicit `escalate` or `external.send` → explicit `confirm`/`irreversible` → legacy `safe` →
     irreversibility heuristic. Malformed input falls back to `FAST`.
+
+    CRIT-T2b 🔒 · A message is a widget action its manifest gives to a worker: one circuit, no owner of its own.
+    — nodes 13.185
     """
     spec = spec if isinstance(spec, dict) else {}
     if spec.get("escalate") is True or _leaves(spec):
