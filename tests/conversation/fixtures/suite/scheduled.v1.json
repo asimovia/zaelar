@@ -29,8 +29,8 @@
   {"id": "A1-es", "group": "A", "lang": "es", "phase": "F2", "turns": [
     {"say": "cada hora dime qué tiempo hace en Bilbao", "make": {"mode": "recurring", "count": 1, "cadence_s": 3600, "lives": true, "does": "goal", "ran": true}}]},
   {"id": "O1-en", "group": "O", "lang": "en", "phase": "F3", "turns": [
-    {"say": "every 2 minutes tell me the bitcoin price", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal"}}]},
+    {"say": "every 2 minutes tell me the bitcoin price", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal", "ran": true, "formed": true}}]},
   {"id": "O1-es", "group": "O", "lang": "es", "phase": "F3", "turns": [
-    {"say": "cada 2 minutos dime el precio del oro", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal"}}]}
+    {"say": "cada 2 minutos dime el precio del oro", "make": {"mode": "recurring", "count": 1, "cadence_s": 120, "lives": true, "does": "goal", "ran": true, "formed": true}}]}
  ]
 }

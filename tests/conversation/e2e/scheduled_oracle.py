@@ -30,6 +30,7 @@ from pathlib import Path
 SUITE = Path(__file__).resolve().parents[1] / "fixtures" / "suite" / "scheduled.v1.json"
 OUT = Path(__file__).resolve().parents[2] / "runs" / "conversation" / "scheduled_oracle"
 PHASES = ("F1", "F2", "F3", "F4")
+FORM_S = 300             # the first run of a `goal` row is a worker: it records the form when it ends
 #: how long a turn's rows may take to appear (a worker may write them) and how often the board is read
 SETTLE_S, POLL_S = 240.0, 3.0
 
@@ -73,6 +74,8 @@ def judge_make(want: dict, new: list[dict], now: float) -> dict:
         out["does"] = bool(rows) and all(r.get("does") == want["does"] for r in rows)
     if want.get("ran"):          # a `goal` row's first run is at its creation: a worker started from the row
         out["ran"] = bool(rows) and all(int(r.get("fire_count") or 0) >= 1 for r in rows)
+    if want.get("formed"):       # F3: that first run chose the row's form (recipe | worker) through its one door
+        out["formed"] = bool(rows) and all(r.get("form") in ("recipe", "worker") for r in rows)
     return out
 
 
@@ -141,7 +144,12 @@ def run_case(eng, case: dict, today: dt.date) -> dict:
             want = t["make"]
             after = board.settle(lambda rows: len([r for r in rows if str(r["id"]) not in ids_before]) >= want["count"])
             new = [r for r in after if str(r["id"]) not in ids_before]
+            if want.get("formed"):   # the first run's worker records the form when it ends: wait for it
+                after = board.settle(lambda rows: all(r.get("form") for r in rows if str(r["id"]) not in ids_before)
+                                     and any(str(r["id"]) not in ids_before for r in rows), limit=FORM_S)
+                new = [r for r in after if str(r["id"]) not in ids_before]
             made += new
+            v["form"] = [str(r.get("form") or "") for r in new]
             v["checks"] = judge_make(want, new, now)
             v["checks"]["count"] = len([r for r in after if r.get("mode") == want["mode"]]) == want["count"]
         elif t.get("see"):

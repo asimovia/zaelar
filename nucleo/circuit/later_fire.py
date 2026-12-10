@@ -103,11 +103,14 @@ async def _fire_say(uid: str, row: dict, art: dict, now: float) -> dict:
 async def _fire_goal(uid: str, row: dict, art: dict, now: float) -> dict:
     """A `goal` row's fire is fresh work (`run_goal`): its goal is an order to the agent, never spoken as a notice."""
     from nucleo.circuit import later_goal
+    if (art.get("form") or {}).get("kind") == later_goal.RECIPE:      # F3: its first run chose a recipe
+        return await later_goal.run_recipe(uid, row, art, now)
     return later_goal.run_goal(uid, row, art, now)
 
 
 def rest(uid: str, row: dict, art: dict, now: float, *, ok: bool, result: str, why: str = "", first: bool = False,
-         runs: dict | None = None, pending: bool = False) -> dict:
+         runs: dict | None = None, pending: bool = False, form: str = "", fallback: str | None = None,
+         energy: float | None = None) -> dict:
     """After a fire: what it did written on the row (`runs`); one instant ends, a repetition waits for its next time.
     `first` (a `goal` row's run at creation): written and told, its state untouched — the clock has not rung.
     `pending` (a run whose worker started, or one skipped): no result yet — the last one stays, and its worker's end
@@ -121,11 +124,13 @@ def rest(uid: str, row: dict, art: dict, now: float, *, ok: bool, result: str, w
         _ts().task_claim(uid, "running", "waiting")
     elif not first and not (pending and ok):
         circuit.settle(row=uid, state="done" if ok else "failed", outcome=result[:240])
-    form = "worker" if art.get("does") == "goal" else art.get("form")
+    form = form or ("worker" if art.get("does") == "goal" else "")
     _l._event("⏰ a scheduled task fired", f"{row.get('title') or ''} · {result[:120] or why}", uid, ok=ok,
               does=art.get("does"), rev=int(runs.get("rev") or 1), instant=int(now), fire=runs["fire_count"],
-              outcome=("started" if pending else "ok") if ok else (why or "failed"), form=form, fallback=None, energy=None, first=first,
-              worker=runs.get("worker") if form == "worker" else None, skipped=runs.get("skipped", 0))
+              outcome=("started" if pending else "ok") if ok else (why or "failed"), form=form, fallback=fallback,
+              energy=energy, first=first,
+              worker=runs.get("worker") if art.get("does") == "goal" and form != "recipe" or fallback else None,
+              skipped=runs.get("skipped", 0))
     return {"ok": ok, "task": uid, "fire": runs["fire_count"], **({"error": why} if why else {})}
 
 

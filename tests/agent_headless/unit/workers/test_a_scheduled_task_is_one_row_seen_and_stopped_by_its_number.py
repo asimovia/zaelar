@@ -18,7 +18,7 @@ never only the phrase:
   L race          a fire after the stop finds nothing to claim
   Q dated         three days are three rows; «every weekday at 9» is ONE row with `0 9 * * 1-5`
   R board         waiting → Periódicas only; firing → En curso flagged ⏰ with its run number
-  A, O, P         a `goal` row's fire (a worker, a recipe, its fallback) — F2/F3, marked expected to fail here
+  A, O, P         a `goal` row's fire: a worker (F2), or the recipe its first run chose, its fallback and keep-warm (F3)
 Ratchets: no task clock without its live row after boot; no `goal` reaches the notice door; every recurring row has a
 lifetime; a timed row's clock is never mirrored as a reminder row.
 """
@@ -439,7 +439,7 @@ def test_disarm_without_the_claim_a_fire_rings_twice(heard, monkeypatch):
     assert len(heard) == 2, "the test cannot see the claim it relies on"
 
 
-# ── A, O, P · a goal's fire is a worker's or a recipe's: F2 and F3, not built here ──────────────────────────────────
+# ── A · a goal's fire is a worker's (F2) ────────────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def workers(monkeypatch):
     """The worker door (`errand.escalate_to_slowbrain`) as a recorder: (request, context) per start, its task ids
@@ -587,25 +587,51 @@ def _ordered(heard) -> list:
     return [h for h in heard if any(h[1].casefold().startswith(x) for x in heads)]
 
 
-@pytest.mark.xfail(strict=True, reason="INI-090 S1 F3: one worker run chooses a recipe; later fires speak a number")
-def test_five_fires_of_a_price_cost_one_worker_and_speak_a_number(heard, monkeypatch):
-    started = []
-    from nucleo.cli import worker_api_resume
-    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda uid, *a, **k: started.append(uid), raising=False)
-    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+# ── O, P · F3: the form its first run chose — a recipe over declared reads, its fallback, keep-warm ───────────────
+PRICE = [{"widget": "markets", "action": "show", "payload": {"symbol": "BTC-USD"}}]
+
+
+@pytest.fixture
+def reads(monkeypatch):
+    """The worker's act door as a stub source: each `widget_data` call answers `reads.answer` (a price by default)."""
+    from nucleo.cli import worker_api
+
+    class _R(list):
+        answer = {"ok": True, "result": {"price": 97012.5, "currency": "USD", "change_pct": -1.2}}
+
+    got = _R()
+
+    async def _exec(action, payload, rec):
+        got.append((action, payload))
+        return got.answer
+    monkeypatch.setattr(worker_api, "_exec_allow", _exec)
+    return got
+
+
+def _recipe(uid: str, template: str = "BTC: {price} {currency}", steps=None) -> dict:
+    return asyncio.run(_lg().choose_form(uid, {"form": "recipe", "why": "w_a declared read answers it",
+                                               "steps": steps or PRICE, "template": template}))
+
+
+@pytest.mark.parametrize("goal,template", [("w_tell him the bitcoin price", "BTC: {price} {currency}"),
+                                           ("w_dile el precio del oro", "Oro: {price} {currency} ({change_pct}%)")])
+def test_five_fires_of_a_price_cost_one_worker_and_speak_a_number(heard, workers, reads, goal, template):
+    got = later.schedule("goal", "every 2m", goal=goal)
+    assert _recipe(got["task"], template)["ok"]
     for k in range(5):
-        ledger.store().task_patch(got["task"], state="waiting")
         asyncio.run(later.fire(got["task"], now=time.time() + 120 * k))
-    assert len(started) == 1 and len(heard) == 4 and all(any(c.isdigit() for c in h[1]) for h in heard)
+    assert len(workers) == 1, "its first run chose the recipe: no worker after it"
+    assert len(heard) == 5 and all(any(c.isdigit() for c in h[1]) for h in heard), heard
 
 
-@pytest.mark.xfail(strict=True, reason="INI-090 S1 F3: a broken source falls back to a worker and he hears why")
-def test_a_broken_source_is_said_never_silence(heard):
+def test_a_broken_source_falls_back_to_a_worker_in_the_same_fire_with_the_failure_in_its_brief(heard, workers, reads):
     got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
-    ledger.store().artifact_put(got["task"], later.SLOT, {**ledger.store().artifact_get(got["task"], later.SLOT),
-                                                          "form": {"kind": "recipe", "recipe": [{"widget": "w_none"}]}})
+    _worker_row(9001, "done")
+    assert _recipe(got["task"])["ok"]
+    reads.answer = {"ok": False, "error": "w_the price source did not answer"}
     asyncio.run(later.fire(got["task"]))
-    assert heard, "a fire never says nothing"
+    assert len(workers) == 2 and "w_the price source did not answer" in workers[1][0], workers
+    assert heard == [], "no invented value: the worker answers him"
 
 
 # ── F2 review: the run's outcome is its worker's, written when it ends ─────────────────────────────────────────────
@@ -644,3 +670,109 @@ def test_an_ending_that_is_not_the_rows_current_run_writes_nothing(heard, worker
     _ends(9050, got["task"], "done", "w_an old run")
     assert "last_result" not in ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
 
+
+def test_a_broken_source_with_no_worker_is_said_with_its_reason_never_silence(heard, workers, reads):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    _worker_row(9001, "done")
+    assert _recipe(got["task"])["ok"]
+    reads.answer, workers.refuse = {"ok": False, "error": "w_the price source did not answer"}, True
+    asyncio.run(later.fire(got["task"]))
+    assert len(heard) == 1 and "w_the price source did not answer" in heard[0][1], heard
+
+
+def test_two_recipe_failures_in_a_row_turn_the_row_to_worker(heard, workers, reads):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    assert _recipe(got["task"])["ok"]
+    reads.answer = {"ok": True, "result": {"currency": "USD"}}            # a slot with no value: never a guess
+    for k in range(2):
+        _worker_row(9000 + len(workers), "done")
+        asyncio.run(later.fire(got["task"], now=time.time() + 120 * k))
+    form = ledger.store().artifact_get(got["task"], later.SLOT)["form"]
+    assert form["kind"] == "worker" and form["fails"] == 2 and heard == []
+    _worker_row(9000 + len(workers), "done")
+    asyncio.run(later.fire(got["task"], now=time.time() + 240))
+    assert len(reads) == 3, "a worker row runs no recipe"
+
+
+def _leaving() -> tuple[str, str]:
+    from widgets import runtime
+    from nucleo.workers import exit_gate
+    for w in runtime.catalog():
+        for act in ((runtime.get(w["id"]) or {}).get("actions") or {}):
+            if exit_gate.leaves(w["id"], act):
+                return w["id"], act
+    pytest.skip("no widget declares an action that leaves")
+
+
+@pytest.mark.parametrize("bad", ["undeclared", "leaves", "code", "nested", "slot"])
+def test_a_recipe_is_data_over_declared_reads_and_fills_its_sentence_or_is_refused(workers, reads, bad):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    steps, template = [dict(PRICE[0])], "BTC: {price}"
+    if bad == "undeclared":
+        steps[0]["action"] = "w_buy"
+    elif bad == "leaves":
+        steps[0]["widget"], steps[0]["action"] = _leaving()
+    elif bad == "code":
+        steps[0]["python"] = "import os"
+    elif bad == "nested":
+        steps[0]["payload"] = {"symbol": {"eval": "x"}}
+    else:
+        template = "BTC: {w_volume}"
+    out = _recipe(got["task"], template, steps)
+    assert not out["ok"] and "form" not in ledger.store().artifact_get(got["task"], later.SLOT), out
+
+
+def test_the_worker_records_its_rows_form_through_its_act(workers, reads):
+    from types import SimpleNamespace
+
+    from nucleo.cli import worker_api_schedule
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    _worker_row(9001, "running", parent_id=got["task"])
+    rec = SimpleNamespace(uid=ledger.task_uid(9001), task_id="w_s")
+    out = asyncio.run(worker_api_schedule.run("schedule_form", {"form": "worker", "why": "w_needs judgement"}, rec))
+    assert out["ok"] and ledger.store().artifact_get(got["task"], later.SLOT)["form"]["kind"] == "worker"
+    assert "no form yet" in workers[0][0], "its first run is asked to choose"
+
+
+@pytest.mark.parametrize("spec,warm", [("every 2m", True), ("every 1h", False)])
+def test_a_short_cadence_reuses_the_last_runs_session_and_a_long_one_starts_fresh(heard, workers, spec, warm):
+    got = later.schedule("goal", spec, goal="w_check the oven sensor")
+    _worker_row(9001, "done", session_id="w_sid_1", cwd="/w/cwd")
+    asyncio.run(later.fire(got["task"]))
+    resume = workers[1][1].get("resume") or {}
+    assert (resume.get("native_sid") == "w_sid_1") is warm and ("resume" not in workers[0][1])
+
+
+def test_keep_warm_with_no_session_left_is_a_fresh_worker(heard, workers):
+    got = later.schedule("goal", "every 2m", goal="w_check the oven sensor")
+    _worker_row(9001, "done")
+    asyncio.run(later.fire(got["task"]))
+    assert "resume" not in workers[1][1]
+
+
+def test_ratchet_every_recipe_step_names_a_declared_read_and_no_row_holds_code(workers, reads):
+    from nucleo.circuit import later_goal
+    for spec, goal in (("every 2m", "w_tell him the bitcoin price"), ("every 5m", "w_dile el precio del oro")):
+        got = later.schedule("goal", spec, goal=goal)
+        _recipe(got["task"])
+        _recipe(got["task"], steps=[{**PRICE[0], "code": "w_x"}])
+    for r in later.live():
+        form = (ledger.store().artifact_get(r["id"], later.SLOT) or {}).get("form") or {}
+        if form.get("kind") == later_goal.RECIPE:
+            assert later_goal._steps_refused(form.get("steps")) == "", form
+
+
+
+def _lg():
+    from nucleo.circuit import later_goal
+    return later_goal
+
+
+def test_disarm_the_recipe_door_unchecked_lets_code_in_and_the_ratchet_sees_it(monkeypatch, workers, reads):
+    lg = _lg()
+    real = lg._steps_refused
+    monkeypatch.setattr(lg, "_steps_refused", lambda steps: "")
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    assert _recipe(got["task"], steps=[{**PRICE[0], "code": "w_x"}])["ok"]
+    form = ledger.store().artifact_get(got["task"], later.SLOT)["form"]
+    assert real(form["steps"]) != "", "the ratchet reads what the unchecked door let in"
