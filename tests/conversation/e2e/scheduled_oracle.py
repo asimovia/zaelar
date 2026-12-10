@@ -71,6 +71,8 @@ def judge_make(want: dict, new: list[dict], now: float) -> dict:
         out["lives_s"] = bool(rows) and all(abs(float(r.get("lives_until") or 0) - now - want["lives_s"]) < 900 for r in rows)
     if "does" in want:
         out["does"] = bool(rows) and all(r.get("does") == want["does"] for r in rows)
+    if want.get("ran"):          # a `goal` row's first run is at its creation: a worker started from the row
+        out["ran"] = bool(rows) and all(int(r.get("fire_count") or 0) >= 1 for r in rows)
     return out
 
 
@@ -81,8 +83,9 @@ def judge_see(reply: str, live: list[dict]) -> dict:
 
     def seen(r: dict) -> bool:
         num, nxt = r.get("num"), float(r.get("next_run") or 0)
-        hm = time.strftime("%H:%M", time.localtime(nxt)) if nxt else ""
-        return bool(num and re.search(rf"(?<!\d){num}(?!\d)", reply)) or bool(hm and hm in reply)
+        t = time.localtime(nxt) if nxt else None    # «03:18» or «3:18»: the same instant, said either way
+        hm = rf"(?<!\d)0?{t.tm_hour}[:.]{t.tm_min:02d}(?!\d)" if t else ""
+        return bool(num and re.search(rf"(?<!\d){num}(?!\d)", reply)) or bool(hm and re.search(hm, reply))
     return {"grounded": bool(live) and all(seen(r) for r in live)}
 
 

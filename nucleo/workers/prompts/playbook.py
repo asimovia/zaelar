@@ -21,6 +21,8 @@ from nucleo.workers.prompts.catalog import words as _words   # the `worker_brief
 ERRAND, DOCUMENT, MESSAGE = "errand", "document", "message"
 MEETING, BOOKING = "meeting", "booking"
 WIDGET = "widget"                        # building or changing a widget: a draft, one check, one door (`widgets/install`)
+SCHEDULED_RUN = "scheduled_run"          # one fire of a `goal` timed row (INI-090 S1 F2): do it once, tell him, stop
+ENGINE_NAMED = (WIDGET, SCHEDULED_RUN)   # named and ended by the engine: no playbook to pick
 WITH_A_PARTY = (MEETING, BOOKING)        # they go on as an errand with the other person (`nucleo/errands`)
 #: The checkpoint loop's bound (§6): a third failure at the same checkpoint → `ask` or end with the reason.
 ATTEMPTS = 2
@@ -57,7 +59,7 @@ def which(*, surface: str = "", mandate: dict | None = None, request: str = "", 
           kind: str = "", context: dict | None = None) -> str:
     """The playbook a task follows, from what the engine already decided about it. One the escalation already DECLARED
     (an answered send names `message`, V2-851 F2e) wins over every inference below."""
-    if declared in NAMES:
+    if declared in NAMES or declared == SCHEDULED_RUN:
         return declared
     if builds_widget(kind, context):
         return WIDGET
@@ -180,7 +182,7 @@ def block(name: str, end_state: str, *, with_a_party: bool = True, results: bool
     if not tpl:
         return ""
     out = tpl.format(name=name, attempts=ATTEMPTS, done_when=end_state)
-    if name == WIDGET:       # named and ended by the engine: what its checkpoints mean, no playbook to pick, no goal
+    if name in ENGINE_NAMED:  # named and ended by the engine: what its checkpoints mean, no playbook to pick, no goal
         return out + "\n" + str(_words(f"playbook_{name}") or "")
     cat = catalogue(name, with_a_party=with_a_party)
     if cat:

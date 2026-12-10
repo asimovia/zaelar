@@ -424,7 +424,7 @@ def test_ratchet_every_recurring_row_has_a_lifetime():
     assert all(r.get("lives_until") for r in later.live() if r["mode"] == "recurring")
 
 
-def test_ratchet_a_goal_never_reaches_the_notice_door(heard):
+def test_ratchet_a_goal_never_reaches_the_notice_door(heard, workers):
     got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
     for _ in range(3):
         asyncio.run(later.fire(got["task"]))
@@ -440,14 +440,151 @@ def test_disarm_without_the_claim_a_fire_rings_twice(heard, monkeypatch):
 
 
 # ── A, O, P · a goal's fire is a worker's or a recipe's: F2 and F3, not built here ──────────────────────────────────
-@pytest.mark.xfail(strict=True, reason="INI-090 S1 F2: a goal row's fire re-briefs a worker from the row")
-def test_a_goal_row_fire_starts_a_worker_from_the_row(monkeypatch):
-    started = []
-    from nucleo.cli import worker_api_resume
-    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda uid, *a, **k: started.append(uid), raising=False)
-    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+@pytest.fixture
+def workers(monkeypatch):
+    """The worker door (`errand.escalate_to_slowbrain`) as a recorder: (request, context) per start, its task ids
+    1, 2, … — `workers.refuse = True` makes it start nothing (a stopped agent, a refused spawn)."""
+    from nucleo.acts import errand
+
+    class _W(list):
+        refuse = False
+    got = _W()
+
+    def _start(request, *, context=None, task_id=0):
+        if got.refuse:
+            return 0
+        got.append((request, dict(context or {})))
+        return 9000 + len(got)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", _start)
+    return got
+
+
+def _worker_row(tid: int, state: str, parent_id: str = "", **more) -> None:
+    ledger.store().task_put({"id": ledger.task_uid(tid), "title": "w_run", "goal": "w_run", "kind": "generic",
+                             "mode": "now", "state": state, "visible": False, "origin": "cron", "parent_id": parent_id})
+    if more:
+        ledger.store().task_patch(ledger.task_uid(tid), **more)
+
+
+def _ends(tid: int, row: str, state: str, outcome: str, verdict: str = "") -> None:
+    """The run's worker ends: its row as the circuit leaves it, then `task.ended` (the bus seam) for it."""
+    _worker_row(tid, state, parent_id=row, outcome=outcome, **({"verdict": verdict} if verdict else {}))
+    later.on_ended({"task_id": ledger.task_uid(tid), "state": state})
+
+
+@pytest.mark.parametrize("goal", ["w_tell him the gold price", "w_dile el precio del bitcoin"])
+def test_a_goal_row_runs_now_and_each_fire_starts_a_worker_from_the_row(heard, workers, goal):
+    """A `goal` row's first run is at its creation and every fire after is a worker re-briefed from the row: its goal,
+    the run, the last result; the `scheduled_run` playbook; the row as its parent. Its goal is never said to him."""
+    from nucleo.workers.prompts import playbook
+    got = later.schedule("goal", "every 2m", goal=goal)
+    assert len(workers) == 1, "its first run is now"
+    _worker_row(9001, "done")
     asyncio.run(later.fire(got["task"]))
-    assert started == [got["task"]]
+    assert len(workers) == 2 and heard == []
+    for req, ctx in workers:
+        assert req.startswith(goal) and ctx["playbook"] == playbook.SCHEDULED_RUN
+        assert ctx["parent_task_uid"] == got["task"]
+    assert "SCHEDULED RUN 2" in workers[1][0], "the brief names which run this is"
+    assert _row(got["task"])["state"] == "waiting", "a repetition waits for its next time"
+
+
+def test_a_fire_while_its_last_worker_runs_is_skipped_and_counted(heard, workers):
+    got = later.schedule("goal", "every 2m", goal="w_check the oven sensor")
+    _worker_row(9001, "running")
+    asyncio.run(later.fire(got["task"]))
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert len(workers) == 1 and runs["skipped"] == 1 and runs["last_why"] == "skipped_running"
+    _worker_row(9001, "done")
+    asyncio.run(later.fire(got["task"], now=time.time() + 120))
+    assert len(workers) == 2, "its worker ended: the next fire runs"
+
+
+def test_disarm_with_no_single_flight_a_fire_while_its_worker_runs_starts_a_second(heard, workers, monkeypatch):
+    got = later.schedule("goal", "every 2m", goal="w_check the oven sensor")
+    _worker_row(9001, "running")
+    monkeypatch.setattr(ledger.store(), "DONE_STATES", ("running", *ledger.store().DONE_STATES))
+    asyncio.run(later.fire(got["task"]))
+    assert len(workers) == 2, "the test cannot see the single flight it relies on"
+
+
+def test_a_goal_run_whose_worker_cannot_start_is_said_with_the_reason_never_silence(heard, workers):
+    """Closed from F1: a `goal` fire with no worker failed silently. Now he hears what and why, once per run."""
+    from i18n import langs
+    workers.refuse = True
+    got = later.schedule("goal", "every 2m", goal="w_tell him the bitcoin price")
+    asyncio.run(later.fire(got["task"]))
+    why = langs.current_language().later_why_not_started
+    assert len(heard) == 2 and all(why in h[1] for h in heard), heard
+    assert _row(got["task"])["state"] == "waiting"
+
+
+def test_a_one_off_goal_runs_at_its_time_not_at_its_creation(heard, workers):
+    at = time.strftime("%Y-%m-%d 09:00", time.localtime(time.time() + 2 * 86400))
+    got = later.schedule("goal", at, goal="w_mira si ha bajado el vuelo")
+    assert workers == []
+    asyncio.run(later.fire(got["task"]))
+    assert len(workers) == 1 and _row(got["task"])["state"] == "running", "it closes when its work ends, not at spawn"
+    _ends(9001, got["task"], "done", "w_the flight is 40 cheaper")
+    assert _row(got["task"])["state"] == "done" and _row(got["task"])["outcome"] == "w_the flight is 40 cheaper"
+
+
+def test_the_worker_schedules_a_goal_row_when_each_time_needs_fresh_work(workers):
+    from types import SimpleNamespace
+
+    from nucleo.cli import worker_api_schedule
+    rec = SimpleNamespace(uid="row-errand-g", task_id="w_s")
+    out = asyncio.run(worker_api_schedule.run("schedule", {"when": "every 5m", "goal": "w_the gold price"}, rec))
+    assert out["ok"], out
+    row = next(r for r in later.live() if r.get("parent_id") == "row-errand-g")
+    assert ledger.store().artifact_get(row["id"], later.SLOT)["does"] == "goal" and len(workers) == 1
+
+
+def test_a_goal_fire_names_its_form_and_its_worker_in_its_evidence(heard, workers, monkeypatch):
+    seen = []
+    import voice.observer as obs
+    monkeypatch.setattr(obs, "emit", lambda fam, label, **kw: seen.append((label, kw.get("extra") or {})))
+    got = later.schedule("goal", "every 2m", goal="w_the gold price")
+    fired = [x for label, x in seen if label == "⏰ a scheduled task fired"]
+    assert fired and fired[0]["form"] == "worker" and fired[0]["worker"] == ledger.task_uid(9001)
+    assert fired[0]["first"] is True and "energy" in fired[0] and fired[0]["id"] == got["task"]
+
+
+def test_the_scheduled_run_playbook_is_named_by_the_engine_and_its_method_is_in_both_languages():
+    from i18n import langs
+    from nucleo.workers.prompts import playbook
+    assert playbook.which(declared=playbook.SCHEDULED_RUN) == playbook.SCHEDULED_RUN
+    assert playbook.SCHEDULED_RUN not in playbook.NAMES, "a worker never picks it"
+    for code in ("es", "en"):
+        wb = langs.words("worker_brief", code) or {}
+        assert wb.get("playbook_scheduled_run") and (wb.get("done_when") or {}).get("scheduled_run"), code
+
+
+# ── ratchet: a clock's text is never an order said to him ──────────────────────────────────────────────────────────
+def test_ratchet_no_clock_text_reaching_the_notice_door_starts_with_a_prompt_head(heard, workers):
+    """What reaches `notices.notify` from a timed row is a sentence for him, never the agenda's «notify the operator…»
+    instruction head (`agenda.notice_prompt`) in any language. Stays at 0."""
+    rows = [_say("every 2m", "Drink some water"), later.schedule("goal", "every 2m", goal="w_the gold price")]
+    workers.refuse = True
+    for r in rows:
+        asyncio.run(later.fire(r["task"]))
+    assert heard and _ordered(heard) == []
+
+
+def test_disarm_a_clock_text_wrapped_as_an_order_is_seen_by_the_ratchet(heard):
+    from widgets.agenda import notice
+    got = _say("every 2m", notice.prompt_for({"commitment": "w_drink some water"}))
+    asyncio.run(later.fire(got["task"]))
+    assert _ordered(heard), "the ratchet cannot see the head it guards against"
+
+
+def _ordered(heard) -> list:
+    """The notices whose text starts with the agenda's instruction head (`agenda.notice_prompt`), any language."""
+    from i18n import langs
+    heads = {str(langs.words("agenda.notice_prompt", c) or "").split("{what}")[0].split(",")[0].strip().casefold()
+             for c in langs.LANGUAGES} - {""}
+    assert heads
+    return [h for h in heard if any(h[1].casefold().startswith(x) for x in heads)]
 
 
 @pytest.mark.xfail(strict=True, reason="INI-090 S1 F3: one worker run chooses a recipe; later fires speak a number")
@@ -469,3 +606,41 @@ def test_a_broken_source_is_said_never_silence(heard):
                                                           "form": {"kind": "recipe", "recipe": [{"widget": "w_none"}]}})
     asyncio.run(later.fire(got["task"]))
     assert heard, "a fire never says nothing"
+
+
+# ── F2 review: the run's outcome is its worker's, written when it ends ─────────────────────────────────────────────
+@pytest.mark.parametrize("state,verdict,ok", [("done", "met", True), ("failed", "", False), ("done", "unmet", False)])
+def test_a_runs_outcome_is_its_workers_ending_and_the_next_brief_carries_it(heard, workers, state, verdict, ok):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert "last_ok" not in runs and "last_result" not in runs, "a started run has no result yet"
+    _ends(9001, got["task"], state, "w_gold is 2650 an ounce", verdict)
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert runs["last_ok"] is ok and runs["last_result"] == "w_gold is 2650 an ounce"
+    asyncio.run(later.fire(got["task"]))
+    assert "last: w_gold is 2650 an ounce" in workers[1][0], workers[1][0]
+
+
+def test_a_one_off_goal_whose_worker_fails_closes_failed(heard, workers):
+    at = time.strftime("%Y-%m-%d 09:00", time.localtime(time.time() + 2 * 86400))
+    got = later.schedule("goal", at, goal="w_check the flight")
+    asyncio.run(later.fire(got["task"]))
+    _ends(9001, got["task"], "failed", "w_the airline site did not answer")
+    assert _row(got["task"])["state"] == "failed"
+
+
+def test_a_skip_keeps_the_last_result(heard, workers):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+    _ends(9001, got["task"], "done", "w_gold is 2650 an ounce", "met")
+    asyncio.run(later.fire(got["task"]))
+    _worker_row(9002, "running", parent_id=got["task"])
+    asyncio.run(later.fire(got["task"], now=time.time() + 120))
+    runs = ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+    assert runs["skipped"] == 1 and runs["last_result"] == "w_gold is 2650 an ounce" and runs["last_ok"] is True
+
+
+def test_an_ending_that_is_not_the_rows_current_run_writes_nothing(heard, workers):
+    got = later.schedule("goal", "every 2m", goal="w_tell him the gold price")
+    _ends(9050, got["task"], "done", "w_an old run")
+    assert "last_result" not in ledger.store().artifact_get(got["task"], later.SLOT)["runs"]
+
