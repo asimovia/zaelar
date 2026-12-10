@@ -118,7 +118,7 @@
     },
     "pause": {
       "direct": true,
-      "desc": "Pause the ride being recorded: time and distance stop counting until he resumes.",
+      "desc": "Pause the ride being recorded: its clock holds while he stands for a while; time and distance stop counting until he resumes, and the ride goes on. Ending the ride is stop.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -138,7 +138,7 @@
     },
     "lap": {
       "direct": true,
-      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts. A mark in time; each lap's time and distance are worked out when the ride is saved.",
+      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts, in the same ride (ending the ride is stop). A mark in time; each lap's time and distance are worked out when the ride is saved.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -148,7 +148,7 @@
     },
     "stop": {
       "direct": true,
-      "desc": "End and SAVE the ride being recorded; it is matched against his segments (times, PRs).",
+      "desc": "END the ride being recorded for good and SAVE it; it is matched against his segments (times, PRs). Holding its clock for a while is pause; closing a lap and starting the next is lap.",
       "payload": {},
       "screen_only": ["owner"],
       "done_when": {
@@ -205,7 +205,7 @@
     },
     "show": {
       "direct": true,
-      "desc": "Open the widget (menu) or one of its screens: history, ride, segments, segment, stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options). «Open the cycling widget» is show menu, never start.",
+      "desc": "Open one of the widget's addresses (the digest says each one's name in his language): menu (this week and the last ride), history (the saved rides), ride (one ride's page), segments (his segments), segment (one segment's page), stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options); during a ride, recording with part data (its figures), map or ghost. With a ride on, every address may be opened, and part alone is the live ride's page. «Open the cycling widget» is show menu, never start.",
       "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time); for setup bikes, heart, zones or options.",
       "payload": {
         "view": "stats",
@@ -214,6 +214,7 @@
         "part": "year"
       },
       "types": {
+        "view": ["menu", "history", "ride", "segments", "segment", "stats", "setup", "recording"],
         "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "data", "map", "ghost", "bikes", "heart", "zones", "options"]
       },
       "ref": "ride",
@@ -439,7 +440,7 @@
     },
     "ghost_select": {
       "direct": true,
-      "desc": "During a ride, race the ghost on another of the segments he is inside now (they can overlap).",
+      "desc": "During a ride, choose WHICH segment the ghost races: another of the segments he is inside now (they can overlap). It does not open a page: the Ghost page is show part ghost.",
       "payload": {
         "segment": "The climb"
       },

@@ -156,6 +156,8 @@ def test_every_live_page_fits_with_its_controls_outside_the_scroller(cyc, browse
             assert m["scroll"] <= 1, (w, h, lang, part, m)                       # the live ride does not scroll
             assert not m["overlaps"], (w, h, lang, part, m)                      # no control over a card
             assert not m["unfit"], (w, h, lang, part, m)                         # every label fits its button
+            tabs = page.evaluate("() => [...document.querySelectorAll('#host .cy-pages [role=tab]')].map((b) => b.getAttribute('aria-label'))")
+            assert tabs == [words[f"widgets.cycling.name_{k}"] for k in ("menu", "data", "map", "ghost")], tabs   # Home + 3
             assert not m["cut"], (w, h, lang, part, m)                           # no card cut by the page's edge
             assert page.evaluate("() => !document.querySelector('#host .cy-actions').closest('[data-hb-scroller]')"), part
         assert not errors, errors

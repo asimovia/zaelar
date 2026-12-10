@@ -4,13 +4,15 @@
 //
 // The strip's tabs are declared here once: each screen says which tab it lives under (`tab`) and where back goes
 // when he arrived from nowhere (`parent`). A screen enters by declaring its row, never with an `if`.
+// An address's NAME is the bundle's `name_<address>` (§12.1): the strip, the live pages and the digest read the same
+// key, so there is no table of names and no word for two things (a test holds it in every bundle).
 
 export const TABS = [
-  { view: "menu", key: "tab_ride", fb: "Ride" },
-  { view: "history", key: "rides", fb: "Rides" },
-  { view: "segments", key: "segments", fb: "Segments" },
-  { view: "stats", key: "stats", fb: "Stats" },
-  { view: "setup", key: "setup", fb: "Setup", gear: true },
+  { view: "menu", key: "name_menu", fb: "Home" },
+  { view: "history", key: "name_history", fb: "Rides" },
+  { view: "segments", key: "name_segments", fb: "Segments" },
+  { view: "stats", key: "name_stats", fb: "Stats" },
+  { view: "setup", key: "name_setup", fb: "Setup", gear: true },
 ];
 
 export const ADDRESSES = {

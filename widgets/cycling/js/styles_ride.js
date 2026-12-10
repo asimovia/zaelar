@@ -8,9 +8,10 @@ export const RIDE_CSS = `
   .hb-cycling .cy-state{flex:none;font-size:.9375rem;font-weight:600;color:var(--cy-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-cycling .cy-state.is-warn{color:var(--cy-warn);font-weight:800}
   .hb-cycling .is-dim{opacity:.4}
-  .hb-cycling .cy-pages{display:flex;gap:var(--cy-2);flex:none;background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1)}
+  .hb-cycling .cy-pages{display:flex;gap:var(--cy-1);flex:none;background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1)}
   .hb-cycling .cy-page{flex:1;margin:0;padding:var(--cy-2);height:56px;background:transparent;color:var(--cy-muted);border:0;border-radius:var(--cy-rm);
     display:flex;align-items:center;justify-content:center;gap:var(--cy-2);cursor:pointer;font-weight:700}
+  .hb-cycling .cy-page.cy-page-home{flex:none;width:44px;padding:0} .hb-cycling .cy-page-home .cy-page-lbl{display:none}
   .hb-cycling .cy-page-ico{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;transition:background var(--cy-t)}
   .hb-cycling .cy-page-ico svg{width:22px;height:22px}
   .hb-cycling .cy-page:hover .cy-page-ico{background:var(--cy-hover)}

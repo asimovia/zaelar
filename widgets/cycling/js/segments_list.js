@@ -118,7 +118,7 @@ function header(h, a, redo) {
   if (h.redo === redo) return;
   h.redo = redo; h.head.textContent = "";
   h.head.appendChild(topbar(tt("back", null, "Back"), () => a.nav.back(redo ? "segment" : "menu"),
-    redo ? tt("redo_path", null, "Redo the path") : tt("segments", null, "Segments")));
+    redo ? tt("redo_path", null, "Redo the path") : tt("name_segments", null, "Segments")));
 }
 
 export const SEGMENTS = {

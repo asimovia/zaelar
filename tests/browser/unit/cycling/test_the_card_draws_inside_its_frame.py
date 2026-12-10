@@ -249,18 +249,18 @@ def _hold(page, selector, ms=1100):
 # An overlay of the live ride (countdown, end question) covers the screen from under its Back row to the bottom of the
 # body, and nothing else of the screen is drawn.
 _COVERS = """() => { const b = document.querySelector('#host .cy-body').getBoundingClientRect();
-  const box = document.querySelector('#host .cy-screen'), o = box.querySelector('.cy-overlay'), t = box.querySelector(':scope > .cy-topbar');
-  if (!o || o.hidden || !t) return 'no overlay or no back row';
-  const r = o.getBoundingClientRect(), tr = t.getBoundingClientRect();
-  const others = [...box.children].filter((c) => c !== o && c !== t && (c.getBoundingClientRect().height > 0)).map((c) => c.className);
-  return tr.top >= b.top - 1 && r.top >= tr.bottom - 1 && r.top - tr.bottom <= 16 && r.bottom >= b.bottom - 16 && !others.length || others; }"""
+  const box = document.querySelector('#host .cy-screen'), o = box.querySelector('.cy-overlay');
+  if (!o || o.hidden) return 'no overlay';                 // the live screen has no bar of its own (§12.1): the whole body
+  const r = o.getBoundingClientRect();
+  const others = [...box.children].filter((c) => c !== o && (c.getBoundingClientRect().height > 0)).map((c) => c.className);
+  return r.top <= b.top + 16 && r.bottom >= b.bottom - 16 && !others.length || others; }"""
 
 
 def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     view = filled_view(cyc)
     page = phone_page
     page.evaluate(_HARNESS, view)
-    tabs = {"menu": "Ride", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Segments",
+    tabs = {"menu": "Home", "history": "Rides", "ride": "Rides", "editor": "Rides", "segments": "Segments",
             "segment": "Segments", "setup": "Setup"}
     for v, tab in tabs.items():                          # by `show`: the triple the store keeps in `ui`
         page.evaluate("(ui) => window.__show(ui)", {"view": v, "ride": 3, "segment": 2})
@@ -280,7 +280,7 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
     assert _seen(page)["screen"] == "ride"
     _tap(page, ".cy-topbar .cy-link")
     assert _seen(page)["screen"] == "history"
-    _tap(page, ".cy-tab", "Ride")
+    _tap(page, ".cy-tab", "Home")
     assert _seen(page)["screen"] == "menu"
     _tap(page, ".cy-hseg")
     assert _seen(page)["screen"] == "segment"
@@ -298,7 +298,7 @@ def test_every_screen_is_reached_by_show_and_by_taps(cyc, phone_page):
         _tap(page, ".cy-ptab", {"heart": "Heart rate", "zones": "Zones", "options": "Options", "bikes": "Bikes"}[part])
         assert page.evaluate("(p) => !document.querySelector('#host .cy-su-' + p).hidden", part)
     # leaving a thing that no longer exists REPLACES its address: delete the ride on its page, Back is the home
-    _tap(page, ".cy-tab", "Ride")
+    _tap(page, ".cy-tab", "Home")
     _tap(page, ".cy-last .cy-hrow")
     assert _seen(page)["screen"] == "ride"
     _tap(page, ".cy-topbar .cy-danger")
@@ -314,13 +314,13 @@ def test_the_strip_speaks_the_language_it_is_switched_to(cyc, phone_page):
     page.evaluate(_HARNESS, filled_view(cyc))
     page.evaluate("""() => window.__data({ ...window.__base, ui: { view: 'menu', n: 1 } })""")
     page.evaluate("""async () => { const mod = await import('/widgets/cycling/widget.js');
-      const words = { 'widgets.cycling.tab_ride': 'Rodar', 'widgets.cycling.rides': 'Rutas', 'widgets.cycling.segments': 'Segmentos',
-        'widgets.cycling.stats': 'Estadísticas', 'widgets.cycling.setup': 'Ajustes' };
+      const words = { 'widgets.cycling.name_menu': 'Inicio', 'widgets.cycling.name_history': 'Rutas', 'widgets.cycling.name_segments': 'Segmentos',
+        'widgets.cycling.name_stats': 'Estadísticas', 'widgets.cycling.name_setup': 'Ajustes' };
       await mod.render(document.getElementById('host'), { ...window.__base, ui: { view: 'menu', n: 1 } },
         { device: async () => ({ details: async () => ({ sensors: {} }) }), lang: 'es', top() { const b = document.querySelector('#host .cy-body'); if (b) b.scrollTop = 0; }, state: async () => ({}),
           action: async () => ({ ok: true }), t: (k) => words[k] || k }); }""")
     labels = page.evaluate("() => [...document.querySelectorAll('#host .cy-tab-lbl')].map((e) => e.textContent)")
-    assert labels == ["Rodar", "Rutas", "Segmentos", "Estadísticas", "Ajustes"], labels
+    assert labels == ["Inicio", "Rutas", "Segmentos", "Estadísticas", "Ajustes"], labels
 
 
 def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
@@ -336,8 +336,10 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
     page.evaluate("(d) => window.__data(d)", running)
     s = _seen(page)
     assert (s["screen"], s["strip"], s["rootControls"]) == ("recording", False, 0), s
-    # he may leave the live ride without stopping it: the strip comes back with the pill that returns to it
-    _tap(page, ".cy-topbar .cy-link")
+    # he may leave the live ride without stopping it, by Home at the head of its strip (§12.1): the strip comes back
+    # with the pill that returns to it
+    assert page.evaluate("() => document.querySelector('#host .cy-pages').firstChild.getAttribute('aria-label')") == "Home"
+    _tap(page, ".cy-page-home")
     pill = page.evaluate("""() => { const p = document.querySelector('#host .cy-pillbar');
       return { shown: !p.hidden && p.getBoundingClientRect().height >= 48, text: p.textContent }; }""")
     s = _seen(page)

@@ -87,6 +87,16 @@ def _after(got: dict) -> str:
                    "appear or go.")
 
 
+def spec_call(action: str, payload: dict) -> tuple[str, dict]:
+    """The call as the card will store it (`circuit.card_call`): a `show` with no view names the screen its door
+    opens, so its end state («the card shows it») is read over that screen, never left unrenderable."""
+    p = dict(payload or {})
+    if action == "show" and not str(p.get("view") or "").strip():
+        from . import actions as A
+        p["view"] = A.view_of(D._load(), p)
+    return action, p
+
+
 def would_refuse(action: str, payload: dict) -> dict | None:
     """The refusal a trim WOULD get, read before anyone is asked (`contract.would_refuse`): both ways of giving the
     stretch at once, or a still cut with nothing to cut, is said dry — never after a question."""
@@ -102,6 +112,47 @@ def would_refuse(action: str, payload: dict) -> dict | None:
     except NM.Ambiguous as e:                            # not one ride: the act's own door asks which
         log.info(f"cycling: would_refuse: {e}")
         return None
+
+
+def name(address: str) -> str:
+    """An address's name in his language: the bundle's `name_<address>`, the key the strip and the live pages read
+    (§12.1) — one name per address, no table of them."""
+    from i18n import runtime as rt
+    return rt.text(f"widgets.cycling.name_{address}", address)
+
+
+def _on_screen(db: dict) -> tuple[str, str]:
+    """(view, part) the card shows: what its screen REPORTS, else the last address it was sent to."""
+    try:
+        from widgets import state_render
+        f = ((state_render.read("cycling").get("surfaces") or [{}])[0]).get("fields") or {}
+        if f.get("screen"):
+            return f["screen"], f.get("part") or ""
+    except Exception as e:  # noqa: BLE001 — no screen reports it: the address it was sent to
+        log.info(f"cycling: on screen unread: {e!r}")
+    ui = db.get("ui") or {}
+    return ui.get("view") or "menu", ui.get("part") or ""
+
+
+def sections() -> list[str]:
+    """The addresses `show` opens by view with a name of their own: a screen the card reports (`data.views`) that the
+    bundle names (`name_<address>`) — a row's page and the live ride are reached another way."""
+    from i18n import runtime as rt
+    return [v for v in D.views() if rt.text(f"widgets.cycling.name_{v}", "")]
+
+
+def _pages_line(db: dict, live: bool) -> str:
+    """Every turn, every address by its name (the bundle's, never a copy): the sections (`show` view) and, during a
+    ride, the page on screen and the three live pages (`show` part)."""
+    out = "Its sections: " + ", ".join(f"«{name(k)}» (show {k})" for k in sections()) + "."
+    if not live:
+        return out
+    view, part = _on_screen(db)
+    here = name(part if part in PARTS["recording"] else "data") if view == "recording" else \
+        name(view) if view in sections() else f"a {view}'s page"
+    pages = ", ".join(f"«{name(k)}» (part {k})" for k in PARTS["recording"])
+    return (f"{out} Page on screen: «{here}». The live ride's pages: {pages}. With the ride on, show with part alone "
+            f"opens that live page.")
 
 
 def prompt_digest() -> str:
@@ -134,7 +185,7 @@ def prompt_digest() -> str:
                 bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
             elif v["ghost"]["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "."
+            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + ". " + _pages_line(db, True)
         done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"]
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"
@@ -143,7 +194,7 @@ def prompt_digest() -> str:
             from .ride_edit import hms         # its riding time to the second, as the page and a trim count it
             line += (f"; last ride {str(s.get('started_at'))[:10]} {(s.get('distance_km') or 0):.1f} km in "
                      f"{hms(s.get('duration_sec'))} of riding" + (f" from {s['locality']}" if s.get("locality") else ""))
-        return line + _bikes_line(db) + "."
+        return line + _bikes_line(db) + ". " + _pages_line(db, False)
     except Exception as e:  # noqa: BLE001 — a broken digest leaves the turn without the figures, never broken
         log.warning(f"cycling: prompt_digest failed: {e}")
         return ""

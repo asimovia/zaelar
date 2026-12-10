@@ -24,7 +24,7 @@ import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/
 // transition, `go`, whoever asks for it: a tap here, the strip, or a view the brain pushed through `show` (ui.n moved).
 // Where the card is lives in ./js/nav.js; the frame and the screens' mount/update in ./js/kit.js.
 const NAV = makeAddresses();
-const N = { local: {}, cache: {}, seenN: null, running: false, shownKey: null, enriching: false, enrichCount: 0, last: null, nav: null };
+const N = { local: {}, cache: {}, seenN: null, running: false, shownKey: null, enriching: false, enrichCount: 0, last: null, nav: null, livePart: null };
 
 function makeNav(el, ctx) {
   const moved = (keep) => { N.local = keep; nav.local = N.local; try { if (ctx.top) ctx.top(); } catch (_) {} nav.repaint(); };
@@ -86,7 +86,7 @@ export const SCREENS = {
 function pill(fr, on) {
   if (!fr.pill) {
     fr.pill = txt("div", "cy-pillbar");
-    const b = btn("cy-recpill", null, () => N.nav.go("recording"));
+    const b = btn("cy-recpill", null, () => N.nav.go("recording", { part: N.livePart }));   // the page he left
     b.appendChild(txt("i", "cy-recdot")); b.appendChild(txt("span"));
     fr.pill.appendChild(b);
     fr.main.insertBefore(fr.pill, fr.body);
@@ -140,7 +140,8 @@ export function render(el, data, ctx) {
   strip(fr, live);
   pill(fr, running && !live);
   // The live ride is one screen whatever page is on: its pages are its `part`, switched in place (never remounted).
-  pageStrip(fr, live, at.part, (part) => nav.go("recording", { part, replace: true }), d.current);
+  if (live) N.livePart = at.part;
+  pageStrip(fr, live, at.part, (part) => (part === "menu" ? nav.go("menu") : nav.go("recording", { part, replace: true })), d.current);
   const args = { d, ctx, nav, at, shown: "", part: at.part, load: () => load(ctx, nav.repaint, d) };
   const scr = SCREENS[at.view] || SCREENS.menu;
   // A screen whose parts switch in place (the live ride, a ride's page) keeps its key whatever part is on.
