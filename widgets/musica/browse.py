@@ -44,7 +44,8 @@ def a_search(action: str, p: dict) -> dict:
     def _catalogue(q: str) -> dict:
         held.update(catalog.search(q))
         return held
-    got = media.find_media(query, catalogue=_catalogue, video=False)   # the one ranking voice, card and worker share
+    # the one ranking voice, card and worker share; its condition is wired in INI-090 S5 step 4
+    got = media.find_media(query, catalogue=_catalogue, video=False, condition={})
     res = held or {"query": query, "source": ""}
     # What can be PLAYED, best fit first (V2-860 T2.4), kept on the card too: `play_result` picks from it (C03).
     cands = [media.public(c) for c in got["candidates"][:6]]

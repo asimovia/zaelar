@@ -512,7 +512,7 @@ def _found(query: str) -> dict:
         def _catalogue(q: str) -> dict:
             held.update(catalog.search(q))
             return held
-        got = _media.find_media(query, catalogue=_catalogue, video=False)
+        got = _media.find_media(query, catalogue=_catalogue, video=False, condition={})   # S5 step 4 reads it
         return {"answer": held, "candidates": got["candidates"]}
     except Exception as e:  # noqa: BLE001 — an unreadable catalogue leaves the song road as it was
         logger.debug(f"music: catalogue unreadable for {query!r}: {e!r}")

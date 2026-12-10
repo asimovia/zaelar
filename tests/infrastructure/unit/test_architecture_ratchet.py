@@ -2777,3 +2777,6 @@ _raise("connectors", 4)
 # stand-in key (`nucleo/energy`), the header and the 503-as-not-keyed reading in `search/video._api_get`.
 _raise("search", 12)
 _raise("nucleo/energy", 3)
+# INI-090 S5 step 3 (3.258), measured: the media door applies the condition — read in parallel with the sources,
+# rows outside it dropped by code, one ask inside the window when none fits, `nothing_matched` with what there is.
+_raise("search", 75)
