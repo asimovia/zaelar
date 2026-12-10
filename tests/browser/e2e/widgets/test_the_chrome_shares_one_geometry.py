@@ -111,7 +111,7 @@ _CHROME = """() => {
     chipBg: on ? cs(on).backgroundColor : null,
     railH: h(document.querySelector('#wrail')),
     railTokenH: root.getPropertyValue('--wrail-h').trim(),
-    railToolH: (() => { const b = document.querySelector('#wrail .wr-tools button'); return b ? h(b) : null; })(),
+    railToolH: (() => { const b = document.querySelector('#wrail .wr-edge-r button'); return b ? h(b) : null; })(),
     chipH: on ? h(on) : null,
     chipWeightOn: on ? cs(on).fontWeight : null,
     chipWeightRest: (() => { const c = chips.find(x => !x.classList.contains('on'));

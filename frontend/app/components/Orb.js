@@ -299,22 +299,15 @@ export function Orb() {
 
   makeDraggable(wrapEl, orbEl, "hb_pos_orb", "bl");   // drag the orb to move it (no click action any more)
 
-  // V2-623 — WHERE THE ORB LIVES. ONE canvas, ever (the 4.19 lesson: an orb canvas re-created inside a
-  // conditional renders BLANK with no error) — "bar" REPARENTS this same #orb element into the bottom bar's
-  // centre slot and hides the eye chrome via a body class (the #activity rail and the flash label stay
-  // visible: a transient notice must not die with the eye); "eye" puts the canvas back in .orbcore before the
-  // micblock ring. The bar may mount after us on a persisted "bar" boot, so the move retries on a frame until
-  // its slot exists.
-  // The lid's own controls FLANK the bar orb, FOUR a side since 2026-11-18 (+📷 · +«Stick to my voice»; three before, operator 2026-09-08: «el orbe tiene que estar
-  // en el centro y a los lados los tres iconos a un lado y los tres al otro»): mic·spk·captions left,
-  // robot·chat·(the bar's own swap) right — order fixed 2026-09-11 at the operator's request: immediately
-  // right of the orb comes the wake-word/activation-mode toggle, then chat, then the swap that returns to
-  // the eye. ⏻ does NOT travel: in bar mode the ORB IS THE SWITCH — the
-  // slot button forwards its click to the real ⏻ (data-ctl="pwr"), the exact V2-124 mobile-dock pattern.
-  // The buttons are MOVED, never rebuilt, so every handler/signal binding travels with its element.
-  // The buttons may live in the document (after mount) or still inside the detached wrapEl (the very first
-  // effect run happens before mounting) — check both, and NEVER hand append() a null: append(null) does not
-  // throw, it prints the literal text "null" (seven of them beside the orb, operator screenshot 2026-09-09).
+  // V2-623 — WHERE THE ORB LIVES: on the desk as the eye, or docked in the bottom bar (a body class hides the eye's
+  // chrome; the #activity rail and the flash label stay: a transient notice must not die with the eye). The bar may
+  // mount after us on a persisted "bar" boot, so the hand-over retries on a frame until the bar's centre exists.
+  // DOCKED IN THE BAR (2026-12-10, operator: the bar mirrors the phone dock): the eye hides and LENDS its controls to
+  // the bar, which seats them by the ONE declared order (lib/bar-order.js) — the mic at the centre, the rest a side or
+  // in its ☰ — through `hb:bar-seat`. The canvas stays in the hidden eye: the bar shows the agent's voice as the phone
+  // does, a thin bar on its top edge. The buttons are MOVED, never rebuilt, so every handler/signal binding travels.
+  // They may live in the document (after mount) or still inside the detached wrapEl (the very first effect run
+  // happens before mounting) — check both, and NEVER hand on a null: append(null) prints the literal text "null".
   const byCtl = (c) => document.querySelector(`[data-ctl="${c}"]`) || wrapEl.querySelector(`[data-ctl="${c}"]`);
   const ctls = (...ids) => ids.map(byCtl).filter(Boolean);
   let _dockRaf = 0;
@@ -323,18 +316,14 @@ export function Orb() {
     document.body.classList.toggle("hb-orb-bar", mode === "bar");
     cancelAnimationFrame(_dockRaf);
     if (mode === "bar") {
-      const slot = document.querySelector("#wrail .wr-orbslot");
-      const l = document.querySelector("#wrail .wr-orbl");
-      const r = document.querySelector("#wrail .wr-orbr");
-      if (!slot || !l || !r) { _dockRaf = requestAnimationFrame(applyOrbDock); return; }
-      if (orbEl.parentNode !== slot) slot.appendChild(orbEl);
-      l.append(...ctls("mic", "spk", "cam", "cap"));      // the device side (2026-11-18: four a side)
-      r.prepend(...ctls("bot", "lock", "chat"));         // the voice side; the bar's .wr-swap stays last
+      if (!document.querySelector("#wrail .wr-centre")) { _dockRaf = requestAnimationFrame(applyOrbDock); return; }
+      const lent = Object.fromEntries(["mic", "spk", "cam", "cap", "bot", "lock", "pwr"].map((c) => [c, byCtl(c)]).filter(([, e]) => e));
+      document.dispatchEvent(new CustomEvent("hb:bar-seat", { detail: lent }));
     } else {
       const ctl = wrapEl.querySelector(".orbctl");
       // append() re-inserts in canonical lid order — NINE slots since 2026-11-18 (four a side) and ⏻ keeps the apex.
       if (ctl) ctl.append(...ctls("tobar", "mic", "spk", "cam", "pwr", "cap", "chat", "bot", "lock"));
-      if (micblockEl && orbEl.nextSibling !== micblockEl) micblockEl.parentNode.insertBefore(orbEl, micblockEl);
+      document.dispatchEvent(new CustomEvent("hb:bar-seat", { detail: {} }));   // the bar keeps only its own
     }
   };
   createEffect(applyOrbDock);

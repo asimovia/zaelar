@@ -2369,6 +2369,7 @@
  "memory.related_shared": "{n} shared",
  "memory.related_none": "Not related to anything else yet.",
  "rail.apps": "Apps — every app, with its page",
+ "rail.menu": "More controls",
  "appsWin.title": "Apps",
  "appsWin.close": "Close",
  "appsWin.list": "Apps",

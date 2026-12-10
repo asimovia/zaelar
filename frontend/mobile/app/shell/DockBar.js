@@ -41,6 +41,7 @@ import { connectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { accountOpen } from "./AccountSheet.js?v=1";
 import { accountLink, creditAction, noCredit, noticeKind } from "../../../app/core/account-link.js?v=3";
 import { inNativeApp } from "../../../app/core/native.js?v=1";   // V2-870: no purchase path inside the app
+import { barSides } from "../../../app/lib/bar-order.js?v=1";   // the ONE order of the bar, read by the desktop too
 
 const SW = `viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
 const MIC_ON  = `<svg ${SW}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
@@ -99,6 +100,66 @@ export function DockBar() {
   });
   // the stop by his mute, and the mic that opens again hides it
   const mute = () => { mic.setMuted(true, "dock"); offerStop(true); api.uiEvent("mobile:mic", { state: "muted" }); };
+  // THE CONTROLS around the mic, by id; where each sits is the bar's one declaration (lib/bar-order.js).
+  const ctl = {
+    // The ☰ is the person and the setup (account, settings, voice, connectors — MenuSheet.js), never the agent's work.
+    menu: h("button", {
+      class: () => cls(store.mobileMenuOpen() || store.mobileSettingsOpen() || store.mobileFeedbackOpen()
+                       || connectorsOpen() || accountOpen()) + " zm-menu",
+      "aria-label": () => t("mobile.menu"),
+      onClick: () => { const v = !store.mobileMenuOpen(); store.setMobileMenuOpen(v); api.uiEvent("mobile:menu", { state: v ? "open" : "close" }); },
+    }, raw(MENU)),
+    // V2-822 — the chat carries the live count of RUNNING PROCESSES (ProcessCount.js, the same component and number
+    // as the desktop's bar): since the unified menu (2026-11-16) the processes are the chat's second tab, as on the
+    // desktop's wall, so the count rides the button that opens them. With processes running it opens on that tab.
+    chat: h("button", {
+      class: () => cls(store.chatOpen()) + " zm-chat zm-thinks",
+      "aria-label": () => (store.liveProcessCount() > 0
+        ? t("mobile.chat_processes", { n: store.liveProcessCount() }) : t("camera.chat_title")),
+      onClick: () => {
+        const v = !store.chatOpen();
+        if (v) store.setChatTab(store.liveProcessCount() > 0 && store.chatTab() === "procesos" ? "procesos" : "chat");
+        store.setChatOpen(v); api.uiEvent("mobile:chat", { state: v ? "open" : "close" });
+      },
+    }, raw(CHAT), ProcessCount({ as: "span" })),
+    // THE WAKE WORD (2026-11-16). ON (blue) = he says the name once and keeps talking; OFF (grey) = always listening.
+    // The long press says the word itself, with today's name — the one question this button raises.
+    bot: h("button", {
+      class: () => cls(wake.on()) + " zm-thinks", "data-ctl": "bot",
+      "aria-label": () => (wake.on() ? t("mobile.wake_on", { name: store.assistantName() })
+                                     : t("mobile.wake_off", { name: store.assistantName() })),
+      onClick: () => wake.toggle(),
+    }, raw(BOT)),
+    // THE SPEAKER, back in the dock (operator, 2026-10-24). Opening it by hand brings the voice here, like the mic.
+    spk: h("button", {
+      // Lilac only while the agent's voice really comes out of THIS screen (V2-792 §9): with the agent stopped or
+      // the voice on another screen nothing is said here, whatever the toggle underneath says.
+      class: () => cls(store.agentLive() && !store.botMuted()) + " zm-thinks",
+      "aria-label": () => (store.botMuted() ? t("orb.speaker_muted") : t("orb.speaker_unmuted")),
+      onClick: () => {
+        if (store.botMuted() && session.openSpeakerHere) consent.gate(() => session.openSpeakerHere("dock"));
+        else session.toggleBotMute();
+        api.uiEvent("mobile:speaker", { state: store.botMuted() ? "muted" : "unmuted" });
+      },
+    }, () => raw(store.botMuted() ? SPK_OFF : SPK_ON)),
+    // THE PADLOCK (INI-090 S6.5): the screen lock. Open and grey = touches act; closed and lit = the screen is locked
+    // (lit, deaf to touch, media playing). Held 1 s it switches — the ring around it fills while held. It is the one
+    // control above the lock's veil, and it does not think aloud: it stays in the free dock.
+    uilock: h("button", {
+      class: () => cls(uiLocked()) + " zm-uilock" + (key.holding() ? " holding" : ""), "data-ctl": "uilock",
+      style: { "--zm-hold": key.ms + "ms" },
+      "aria-pressed": () => String(uiLocked()),
+      "aria-label": () => t(uiLocked() ? "mobile.uilock_on" : "mobile.uilock_off"),
+      ref: (el) => (keyEl = el), ...key.handlers,
+    }, () => raw(uiLocked() ? LOCK_ICON : UNLOCK_ICON)),
+    apps: h("button", {
+      class: () => cls(appsOpen()), "data-ctl": "apps",
+      "aria-label": () => t("mobile.apps"),
+      onClick: () => { const v = !appsOpen(); setAppsOpen(v); api.uiEvent("mobile:apps", { state: v ? "open" : "close" }); },
+    }, raw(APPS_ICON)),
+  };
+  const at = barSides([...Object.keys(ctl), "mic"]);
+  const seat = (id) => { ctl[id].dataset.bar = id; return ctl[id]; };   // `data-bar` names where the order put it
   return h("nav", { class: () => "zm-dock st-" + store.screenState() + (noCredit(store.energy()) ? " zm-free" : "")
       + (uiLocked() ? " zm-locked" : ""), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerup: let_go,
     onPointercancel: let_go, onContextmenu: (e) => e.preventDefault(),
@@ -106,36 +167,7 @@ export function DockBar() {
 
     // ── LEFT of the mic: the menu, the conversation, and the wake word (free: the menu and the way back to credit) ──
     h("div", { class: "zm-side" },
-      // The ☰ is the person and the setup (account, settings, voice, connectors — MenuSheet.js), never the agent's work.
-      h("button", {
-        class: () => cls(store.mobileMenuOpen() || store.mobileSettingsOpen() || store.mobileFeedbackOpen()
-                         || connectorsOpen() || accountOpen()) + " zm-menu",
-        "aria-label": () => t("mobile.menu"),
-        onClick: () => { const v = !store.mobileMenuOpen(); store.setMobileMenuOpen(v); api.uiEvent("mobile:menu", { state: v ? "open" : "close" }); },
-      }, raw(MENU)),
-
-      // V2-822 — the chat carries the live count of RUNNING PROCESSES (ProcessCount.js, the same component and number
-      // as the desktop's bar): since the unified menu (2026-11-16) the processes are the chat's second tab, as on the
-      // desktop's wall, so the count rides the button that opens them. With processes running it opens on that tab.
-      h("button", {
-        class: () => cls(store.chatOpen()) + " zm-chat zm-thinks",
-        "aria-label": () => (store.liveProcessCount() > 0
-          ? t("mobile.chat_processes", { n: store.liveProcessCount() }) : t("camera.chat_title")),
-        onClick: () => {
-          const v = !store.chatOpen();
-          if (v) store.setChatTab(store.liveProcessCount() > 0 && store.chatTab() === "procesos" ? "procesos" : "chat");
-          store.setChatOpen(v); api.uiEvent("mobile:chat", { state: v ? "open" : "close" });
-        },
-      }, raw(CHAT), ProcessCount({ as: "span" })),
-
-      // THE WAKE WORD (2026-11-16). ON (blue) = he says the name once and keeps talking; OFF (grey) = always listening.
-      // The long press says the word itself, with today's name — the one question this button raises.
-      h("button", {
-        class: () => cls(wake.on()) + " zm-thinks", "data-ctl": "bot",
-        "aria-label": () => (wake.on() ? t("mobile.wake_on", { name: store.assistantName() })
-                                       : t("mobile.wake_off", { name: store.assistantName() })),
-        onClick: () => wake.toggle(),
-      }, raw(BOT)),
+      ...at.left.map(seat),
       // FREE: the way back to credit, only with the account KNOWN empty (V2-801), centred between ☰ and ⏻ (2026-12-10);
       // it says Upgrade or Add credit (`creditAction`), and in the native app (no purchase path, V2-870) the account.
       h("a", {
@@ -179,7 +211,7 @@ export function DockBar() {
           + (inCall() ? " callq" : "") + (store.audioBlocked() ? " zm-blocked" : "")
           + (store.screenState() === "off" ? " zm-hide" : "") + " zm-thinks",
         // `data-ctl="mic"` is what the CAPTURE GLOW is scoped to, the same marker the desktop orb bar uses.
-        "data-ctl": "mic",
+        "data-ctl": "mic", "data-bar": "mic",
         // The icon IS the level meter (2026-08-10): it scales with the REAL mic RMS through a CSS custom property, so
         // it costs no re-render; with the mic muted or the agent stopped there is no level, so nothing moves.
         style: { "--vu": () => (store.agentLive() && mic.shownOpen() ? String(Math.min(1, store.micLevel() * 6)) : "0") },
@@ -211,35 +243,7 @@ export function DockBar() {
 
     // ── RIGHT of the mic: the speaker, the padlock, and the widgets ──
     h("div", { class: "zm-side" },
-      // THE SPEAKER, back in the dock (operator, 2026-10-24). Opening it by hand brings the voice here, like the mic.
-      h("button", {
-        // Lilac only while the agent's voice really comes out of THIS screen (V2-792 §9): with the agent stopped or
-        // the voice on another screen nothing is said here, whatever the toggle underneath says.
-        class: () => cls(store.agentLive() && !store.botMuted()) + " zm-thinks",
-        "aria-label": () => (store.botMuted() ? t("orb.speaker_muted") : t("orb.speaker_unmuted")),
-        onClick: () => {
-          if (store.botMuted() && session.openSpeakerHere) consent.gate(() => session.openSpeakerHere("dock"));
-          else session.toggleBotMute();
-          api.uiEvent("mobile:speaker", { state: store.botMuted() ? "muted" : "unmuted" });
-        },
-      }, () => raw(store.botMuted() ? SPK_OFF : SPK_ON)),
-
-      // THE PADLOCK (INI-090 S6.5): the screen lock. Open and grey = touches act; closed and lit = the screen is locked
-      // (lit, deaf to touch, media playing). Held 1 s it switches — the ring around it fills while held. It is the one
-      // control above the lock's veil, and it does not think aloud: it stays in the free dock.
-      h("button", {
-        class: () => cls(uiLocked()) + " zm-uilock" + (key.holding() ? " holding" : ""), "data-ctl": "uilock",
-        style: { "--zm-hold": key.ms + "ms" },
-        "aria-pressed": () => String(uiLocked()),
-        "aria-label": () => t(uiLocked() ? "mobile.uilock_on" : "mobile.uilock_off"),
-        ref: (el) => (keyEl = el), ...key.handlers,
-      }, () => raw(uiLocked() ? LOCK_ICON : UNLOCK_ICON)),
-
-      h("button", {
-        class: () => cls(appsOpen()), "data-ctl": "apps",
-        "aria-label": () => t("mobile.apps"),
-        onClick: () => { const v = !appsOpen(); setAppsOpen(v); api.uiEvent("mobile:apps", { state: v ? "open" : "close" }); },
-      }, raw(APPS_ICON)),
+      ...at.right.map(seat),
     ),
   );
 }

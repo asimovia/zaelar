@@ -98,6 +98,9 @@ export const HEART_FILL_ICON = `<svg viewBox="0 0 24 24" fill="currentColor" str
 // Music card navigation (the responsive pass): home, a library shelf, more (⋯), up/down, and a sidebar toggle.
 export const HOME_ICON = `<svg ${S}><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>`;
 export const LIBRARY_ICON = `<svg ${S}><path d="M4 4v16"/><path d="M9 4v16"/><path d="m14 4.5 5 15"/></svg>`;
+// The bottom bar's ☰ (its menu) and 💬 (the conversation), the phone dock's drawings (lib/bar-order.js).
+export const MENU_ICON = `<svg ${S}><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>`;
+export const CHAT_ICON = `<svg ${S}><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.4 9.06 9.06 0 0 1-4-.9L3 21l1.9-4.5a8.38 8.38 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 4 8.38 8.38 0 0 1 21 11.5z"/></svg>`;
 export const MORE_ICON = `<svg ${S}><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>`;
 export const CHEVRON_UP_ICON = `<svg ${S}><path d="m18 15-6-6-6 6"/></svg>`;
 export const CHEVRON_DOWN_ICON = `<svg ${S}><path d="m6 9 6 6 6-6"/></svg>`;

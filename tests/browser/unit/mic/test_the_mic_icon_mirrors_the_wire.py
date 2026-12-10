@@ -30,7 +30,8 @@ def _code(p: Path) -> str:
 def _mic_button(src: str) -> str:
     i = src.index('"data-ctl": "mic"')
     start = src.rfind('h("button"', 0, i)
-    return src[start:src.index('h("button"', i)]
+    end = src.find('h("button"', i)   # the next button, or the end: the dock seats its sides from a map
+    return src[start:end if end > 0 else len(src)]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

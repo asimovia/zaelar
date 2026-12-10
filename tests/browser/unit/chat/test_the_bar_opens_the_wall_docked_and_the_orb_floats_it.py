@@ -95,7 +95,7 @@ def test_from_the_bar_a_fresh_wall_opens_nested_to_the_left(browser_and_port):
     b, port = browser_and_port
     pg = _fresh_page(b, port)
     assert not _shape(pg)["open"]
-    pg.click("#wrail .wr-fold")                      # the bar's arrow — the real button, the real handler
+    pg.click("#wrail .wr-chat")                      # the bar's 💬 — the real button, the real handler
     pg.wait_for_selector("#chatwall.open", timeout=5000)
     s = _shape(pg)
     assert s["docked"] and s["left"], f"from the bar the wall must be a LEFT column, not a floating box: {s}"
@@ -118,7 +118,7 @@ def test_from_the_orb_a_fresh_wall_floats(browser_and_port):
 def test_the_orb_respects_a_wall_already_docked_to_the_left(browser_and_port):
     b, port = browser_and_port
     pg = _fresh_page(b, port)
-    pg.click("#wrail .wr-fold")                                 # docked left by the bar…
+    pg.click("#wrail .wr-chat")                                 # docked left by the bar…
     pg.wait_for_selector("#chatwall.open.docked", timeout=5000)
     pg.evaluate("() => window.__store.setChatOpen(false)")     # …closed (the × does exactly this)…
     pg.wait_for_selector("#chatwall:not(.open)", state="attached", timeout=5000)

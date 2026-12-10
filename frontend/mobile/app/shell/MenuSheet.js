@@ -33,6 +33,7 @@ import { CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../../../app/lib/
 import { lookCamera, setLookCamera, cameraProblem, CAMERA_PROBLEM } from "../../../app/presence/look-state.js?v=1";
 import { voiceLock, lockTitleKey } from "../../../app/services/voice-lock.js?v=1";
 import { pressLock } from "./voice-train.js?v=1";
+import { BAR } from "../../../app/lib/bar-order.js?v=1";   // which quick switches, in the bar's one order
 
 // The daemon poll runs here too: the desktop starts it from the setup surface, which this shell does not
 // mount. Without this the row would always read "not connected", which is a wrong answer rather than a
@@ -55,6 +56,28 @@ export function MenuSheet() {
   // A row that opens another page: that page replaces this one, and its ‹ comes back (Page.js).
   const go = (set) => () => { close(); set(true); };
 
+  // The quick switches by id; which ones, and in what order, is the bar's one declaration (lib/bar-order.js).
+  const quick = {
+    cam: h("button", { class: () => "zm-row zm-toggle" + (lookCamera() ? " on" : "") + (lookCamera() && cameraProblem() ? " problem" : ""),
+      role: "switch", "aria-checked": () => String(lookCamera()), "data-ctl": "cam",
+      onClick: () => setLookCamera(!lookCamera(), "menu") },
+      h("span", { class: "zm-row-i", "aria-hidden": "true" }, () => raw(lookCamera() ? CAMERA_ICON : CAMERA_OFF_ICON)),
+      h("span", { class: "zm-row-t" }, h("b", null, () => t("mobile.camera_switch")),
+        h("small", null, () => (cameraProblem() && CAMERA_PROBLEM[cameraProblem()] ? t(CAMERA_PROBLEM[cameraProblem()])
+          : t("mobile.camera_switch_sub")))),
+      h("span", { class: "zm-sw", "aria-hidden": "true" })),
+    // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
+    // enrolled filters nothing (`wait`) and its line says «learn your voice»: the tap TEACHES it, and the line over
+    // the dock gives each sentence to read. Not out of credit: it thinks aloud (INI-089).
+    lock: () => noCredit(store.energy()) ? null : h("button", {
+      class: () => "zm-row zm-toggle" + (voiceLock() ? " on" : ""),
+      role: "switch", "aria-checked": () => String(voiceLock()), "data-ctl": "lock",
+      onClick: () => pressLock("menu") },
+      h("span", { class: "zm-row-i", "aria-hidden": "true" }, raw(VOICE_LOCK_ICON)),
+      h("span", { class: "zm-row-t" }, h("b", null, () => t("mobile.voice_lock_switch")),
+        h("small", null, () => t(lockTitleKey({ teaches: true })))),
+      h("span", { class: "zm-sw", "aria-hidden": "true" })),
+  };
   return Page({ id: "menu", open: store.mobileMenuOpen, title: "zaelar", close },
     h("div", { class: "zm-rows" },
       // ── ENERGY, first: the balance shows inline instead of hiding it one tap deep, and the row IS the top-up (the
@@ -114,25 +137,7 @@ export function MenuSheet() {
     // ── QUICK ACCESS: the camera, the switch the face reads and the floating «● Camera» badge turns off — one signal.
     h("div", { class: "zm-quick" },
       h("p", { class: "zm-quick-h" }, () => t("mobile.quick_access")),
-      h("button", { class: () => "zm-row zm-toggle" + (lookCamera() ? " on" : "") + (lookCamera() && cameraProblem() ? " problem" : ""),
-        role: "switch", "aria-checked": () => String(lookCamera()), "data-ctl": "cam",
-        onClick: () => setLookCamera(!lookCamera(), "menu") },
-        h("span", { class: "zm-row-i", "aria-hidden": "true" }, () => raw(lookCamera() ? CAMERA_ICON : CAMERA_OFF_ICON)),
-        h("span", { class: "zm-row-t" }, h("b", null, () => t("mobile.camera_switch")),
-          h("small", null, () => (cameraProblem() && CAMERA_PROBLEM[cameraProblem()] ? t(CAMERA_PROBLEM[cameraProblem()])
-            : t("mobile.camera_switch_sub")))),
-        h("span", { class: "zm-sw", "aria-hidden": "true" })),
-      // «STICK TO MY VOICE» (V2-651 F1): only the voice enrolled on this device reaches the brain. On with nothing
-      // enrolled filters nothing (`wait`) and its line says «learn your voice»: the tap TEACHES it, and the line over
-      // the dock gives each sentence to read. Not out of credit: it thinks aloud (INI-089).
-      () => noCredit(store.energy()) ? null : h("button", {
-        class: () => "zm-row zm-toggle" + (voiceLock() ? " on" : ""),
-        role: "switch", "aria-checked": () => String(voiceLock()), "data-ctl": "lock",
-        onClick: () => pressLock("menu") },
-        h("span", { class: "zm-row-i", "aria-hidden": "true" }, raw(VOICE_LOCK_ICON)),
-        h("span", { class: "zm-row-t" }, h("b", null, () => t("mobile.voice_lock_switch")),
-          h("small", null, () => t(lockTitleKey({ teaches: true })))),
-        h("span", { class: "zm-sw", "aria-hidden": "true" }))),
+      ...BAR.menu.map((id) => quick[id])),
     // The build number, the very last line — the same live element as the desktop's badge, at a size he can read.
     VersionLabel({ cls: "zm-ver" }),
   );

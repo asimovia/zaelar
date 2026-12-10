@@ -1,18 +1,15 @@
-"""The controls around the centre, phone and desktop, RENDERED (operator, 2026-11-18; the phone since V2-956 T7).
+"""The controls around the centre of the phone dock, RENDERED (operator, 2026-11-18; the phone since V2-956 T7).
 
-Desktop: four a side around the orb — the device's tools (🎤 mic · 🔊 speaker · 📷 camera) and the voice's activation
-(🤖 wake word · «Stick to my voice»). Phone (V2-956 T7, 2026-12-03; INI-090 S6.5, 2026-12-10): ☰ · chat · 🤖 | 🎤 | 🔊 ·
-🔒 screen lock · ▦, three a side sharing the full width, and the camera and «only my voice» are quick switches at the
-☰ page's foot. Mounted in Chromium from the real
-DockBar and MenuSheet (375 px, the narrowest phone we fit) and the real Orb docked into the real WidgetRail (1280 px),
-with the real store, i18n bundle, presence switch and voice-lock module:
+Phone (V2-956 T7, 2026-12-03; INI-090 S6.5, 2026-12-10): ☰ · chat · 🤖 | 🎤 | 🔊 · 🔒 screen lock · ▦, three a side
+sharing the full width, and the camera and «only my voice» are quick switches at the ☰ page's foot. Mounted in Chromium
+from the real DockBar and MenuSheet (375 px, the narrowest phone we fit), with the real store, i18n bundle, presence
+switch and voice-lock module:
   · each phone side carries three buttons, none overflows 375 px, none overlaps its neighbour, all ≥ 48 px wide/tall;
   · the camera switch IS the presence camera switch (`hb_presence_look`), both ways, and says its state;
   · «Stick to my voice» is ON by default, toggles, persists (`hb_voice_lock`), and says «nothing is filtered» until a
-    voice is enrolled;
-  · the desktop's eye keeps ⏻ at the apex of nine slots.
-Disarms: a camera button wired to nothing, and the bar dock moving three a side — each served in place of the real
-module, each turns its check red.
+    voice is enrolled.
+The desktop bar seats the same order (lib/bar-order.js): `test_the_bar_is_one_declared_order.py`, which reuses `DESK`.
+Disarm: a camera button wired to nothing, served in place of the real module, turns its check red.
 """
 from __future__ import annotations
 
@@ -50,16 +47,8 @@ DESK = """
 _SIDES = """() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
   [...s.querySelectorAll(':scope > button')].map(b => { const r = b.getBoundingClientRect();
     return {ctl: b.dataset.ctl || '', l: r.left, r: r.right, w: r.width, h: r.height}; }))"""
-_BTN = """(sel) => { const b = document.querySelector(sel);
-  return b && {label: b.getAttribute('aria-label') || b.getAttribute('title'), cls: b.className,
-               svg: b.querySelector('svg') ? b.querySelector('svg').outerHTML.length : 0}; }"""
 _ROW = """(sel) => { const b = document.querySelector(sel);
   return b && {label: b.querySelector('small').textContent, checked: b.getAttribute('aria-checked')}; }"""
-_FLANKS = """() => ({l: [...document.querySelectorAll('#wrail .wr-orbl > button')].map(b => b.dataset.ctl || b.className),
-                  r: [...document.querySelectorAll('#wrail .wr-orbr > button')].map(b => b.dataset.ctl
-                     || (b.classList.contains('wr-swap') ? 'wr-swap' : b.className))})"""
-
-
 def _served(rel: str, mutate) -> tuple:
     """A route that serves `rel` with `mutate(src)` instead of the file — the disarm, in the real page."""
     src = (ROOT / rel).read_text(encoding="utf-8")
@@ -128,39 +117,6 @@ def test_the_disarm_a_camera_button_wired_to_nothing_is_red():
         tab.wait_for_timeout(300)
         g = _phone_checks(tab)
         assert g["cam1"]["on"] is True, "with the button disarmed the switch does not move — the check above sees it"
-
-
-def _desk(routes=()):
-    return open_phone(DESK, width=1280, height=800, routes=routes)
-
-
-def test_the_desktop_bar_is_four_a_side_and_both_toggles_move():
-    with _desk() as tab:
-        tab.wait_for_function("() => document.querySelectorAll('#wrail .wr-orbl > button').length > 0", timeout=5000)
-        f = tab.evaluate(_FLANKS)
-        assert f["l"] == ["mic", "spk", "cam", "cap"], f"the device side: {f}"
-        assert f["r"] == ["bot", "lock", "chat", "wr-swap"], f"the voice side: {f}"
-        tab.click("#wrail [data-ctl='lock']")
-        tab.click("#wrail [data-ctl='cam']")
-        tab.wait_for_timeout(100)
-        st = tab.evaluate("() => [window.__lock.voiceLock(), window.__look.lookCamera()]")
-        assert st == [False, False], st
-        assert tab.evaluate(_BTN, "#wrail [data-ctl='lock']")["label"] == ES["orb.voice_lock_off"]
-        assert tab.evaluate(_BTN, "#wrail [data-ctl='cam']")["label"] == ES["orb.camera_off"]
-        # back to the eye: nine slots, ⏻ at the apex
-        tab.evaluate("() => window.__store.setOrbDock('eye')")
-        tab.wait_for_timeout(100)
-        lid = tab.evaluate("() => [...document.querySelectorAll('#orbwrap .orbctl > button')].map(b => b.dataset.ctl)")
-        assert lid == ["tobar", "mic", "spk", "cam", "pwr", "cap", "chat", "bot", "lock"], lid
-        assert not tab._errors, tab._errors
-
-
-def test_the_disarm_three_a_side_on_the_desktop_bar_is_red():
-    route = _served("frontend/app/components/Orb.js",
-                    lambda s: s.replace('ctls("mic", "spk", "cam", "cap")', 'ctls("mic", "spk", "cap")'))
-    with _desk([route]) as tab:
-        tab.wait_for_function("() => document.querySelectorAll('#wrail .wr-orbl > button').length > 0", timeout=5000)
-        assert tab.evaluate(_FLANKS)["l"] == ["mic", "spk", "cap"], "the disarmed dock is three a side — the check sees it"
 
 
 def test_every_new_label_is_in_both_bundles():
