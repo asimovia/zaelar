@@ -7,9 +7,10 @@
 // public CDN, never a fetch from our JS.
 import { Y } from "./state.js";
 import { el, tt } from "./shared.js";
-import { feedItem, itemSheet, skeleton } from "./feed.js";
-import { paintForYou, paintHistory, paintSubsFeed } from "./faces.js";
+import { feedItem, skeleton } from "./feed.js";
+import { paintForYou, paintSubsFeed } from "./faces.js";
 import { watchOf } from "./watched.js";
+import { putAway } from "./search.js";
 
 // The search box left Inicio (2026-11-17): the bar's 🔍 is the one door (search.js). Inicio is the results or the
 // catalogue, rebuilt per render, then the blocked-channels line and the connect screens (V2-597).
@@ -28,10 +29,8 @@ function paintResults(home, root, data, ctx, res){
   const act = (n, p) => { if(ctx && ctx.action) ctx.action(n, p || {}); };
   const feed = el("div", "hb-yt-feed");
   res.forEach((it, i) => {
-    const n = String(i + 1);
-    const play = () => { act("play_result", {item: n}); goPlayer(); };
-    feed.appendChild(feedItem(root, it, i + 1, {play, w: watchOf(data, it.videoId),
-      sheet: itemSheet(root, data, ctx, it, play, () => act("add_results", {items: n}))}));
+    const play = () => { act("play_result", {item: String(i + 1)}); goPlayer(); };
+    feed.appendChild(feedItem(root, it, i + 1, {play, w: watchOf(data, it.videoId)}));
   });
   home.appendChild(feed);
 }
@@ -42,11 +41,11 @@ export function paintHome(root, E, data, ctx){
   const res = Array.isArray(data.search_results) ? data.search_results : [];
   // A live search IS Inicio: its results come first and alone; the catalogue returns when the bar's ← clears it
   // (a search that found nothing leaves the previous band in the store, so «no results» is never a state here).
-  // V2-952 — the three feed faces share this container: Inicio is the subscriptions feed (or a live search), Para ti
-  // the related channels, Historial what he played. The repainter is kept so a page or a filter repaints only this.
+  // V2-952 — the two feed faces share this container: Inicio is the subscriptions feed (or a live search), Para ti
+  // the related channels (what he played is the queue's «Reproducidos», queue.js). The repainter is kept so a page or
+  // a filter repaints only this. A search put away by the bar's ← (`Y.fieldOff`) leaves the feed; 🔍 brings it back.
   Y.repaintHome = () => paintHome(root, root._hbYtEls || E, root._hbYtData || data, ctx);
   if(Y.tab === "parati") return paintForYou(E.home, root, data, ctx);
-  if(Y.tab === "historial") return paintHistory(E.home, root, data, ctx);
-  if(res.length || data.adding) paintResults(E.home, root, data, ctx, res);
+  if(!putAway(data) && (res.length || data.adding)) paintResults(E.home, root, data, ctx, res);
   else paintSubsFeed(E.home, root, data, ctx);
 }

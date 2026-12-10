@@ -1,18 +1,21 @@
 // youtube widget — the control bar and the now-playing lines (title, block notice, metadata).
 // Part of the client split out of widget.js (refactor2710-12 T-03); widget.js stays the entry with render().
-import { ICON_PREV, ICON_NEXT, ICON_PLAY, ICON_PAUSE, ICON_VOL_DOWN, ICON_VOL_UP, ICON_MUTED, ICON_FULL, svgEl, el,
-  halted, tt } from "./shared.js";
+import { ICON_PREV, ICON_NEXT, ICON_PLAY, ICON_PAUSE, ICON_VOL_UP, ICON_MUTED, ICON_FULL, svgEl, el, halted, tt }
+  from "./shared.js";
 import { post, playingNow, mutedNow, ownControls } from "./player.js";
 import { Y } from "./state.js";
 
 export function buildControls(ctx){
-  // Click controls (mirror of what can also be requested by voice) - ICON buttons since V2-636
-  // («no sé si es necesario el texto Play en un botón de play»), the music widget's bar language.
+  // Click controls (mirror of what can also be requested by voice) - ICON buttons since V2-636, the music widget's
+  // bar language. V2-952 final design: prev · play (the red circle) · next, then the sound and full screen at the
+  // right — the same five at every width (the volume steps are the voice's and the device's keys).
   const ctrls = el("div", "hb-yt-ctrls");
+  ctrls.dataset.strip = "";                             // one row on the phone: the shell never wraps it
   const icbtn = (cls, markup, titleTxt, action) => {
     const b = el("button", "hb-yt-cbtn" + (cls ? " " + cls : ""));
+    b.type = "button";
     b.appendChild(svgEl(markup));
-    b.title = titleTxt;
+    name(b, titleTxt);
     if(action) b.addEventListener("click", () => { if(ctx && ctx.action) ctx.action(action); });
     return b;
   };
@@ -20,13 +23,10 @@ export function buildControls(ctx){
   const playBtn = icbtn("main", ICON_PLAY, tt("play", null, "Play"));  // face + action follow the PLAYER on each paint
   ctrls.appendChild(playBtn);
   ctrls.appendChild(icbtn("", ICON_NEXT, tt("next", null, "Siguiente"), "next"));
-  // vol−, vol+ and the % are the WIDE card's (2026-11-17): the phone's hands have the device's own volume keys.
-  ctrls.appendChild(icbtn("wide", ICON_VOL_DOWN, tt("vol_down", null, "Bajar volumen"), "volume_down"));
-  ctrls.appendChild(icbtn("wide", ICON_VOL_UP, tt("vol_up", null, "Subir volumen"), "volume_up"));
-  const muteBtn = icbtn("", ICON_MUTED, tt("mute", null, "Silencio"));  // face/action are set on each render (toggle)
-  ctrls.appendChild(muteBtn);
-  const vol = el("div", "hb-yt-vol", "");
+  const vol = el("div", "hb-yt-vol", "");                // the level, said only where there is room (style.js)
   ctrls.appendChild(vol);
+  const muteBtn = icbtn("snd", ICON_MUTED, tt("mute", null, "Silencio"));  // face/action are set on each render (toggle)
+  ctrls.appendChild(muteBtn);
   // Full screen, as YouTube's corner button: the STAGE — the video with the card's seek bar and buttons under it.
   const fsBtn = icbtn("", ICON_FULL, tt("fullscreen", null, "Pantalla completa"));
   ctrls.appendChild(fsBtn);
@@ -34,6 +34,8 @@ export function buildControls(ctx){
     "Por voz: «pon el vídeo de…», «búscame vídeos de…» (salen en Inicio), «reproduce el tercero», «siguiente», «pausa», «sigue a este canal»."));
   return {ctrls, hint, playBtn, muteBtn, vol, fsBtn};
 }
+// An icon button's name: the accessible name and the house tooltip (`data-hb-tip`), one string.
+function name(b, label){ b.setAttribute("aria-label", label); b.dataset.hbTip = label; }
 
 export function paintPlayer(E, data, ctx, id, PL){
   if(E.title) E.title.textContent = data.title || (id ? "YouTube" : tt("no_video", null, "Sin vídeo"));
@@ -57,11 +59,13 @@ export function paintPlayer(E, data, ctx, id, PL){
     E.blockMsg.style.display = msg ? "" : "none";
   }
   if(E.meta){
-    const bits = [];
-    if(data.channel) bits.push(data.channel);
-    if(data.published) bits.push(data.latest ? tt("latest_date", {date: data.published}, "más reciente · {date}") : data.published);
-    E.meta.textContent = bits.join("  ·  ");
-    E.meta.style.display = bits.length ? "" : "none";
+    // the channel row's words (watch.js builds it): the name, then «age · views» under it
+    const ch = E.meta.querySelector(".hb-yt-mchan"), sub = E.meta.querySelector(".hb-yt-msub");
+    const age = data.published ? (data.latest ? tt("latest_date", {date: data.published}, "más reciente · {date}") : data.published) : "";
+    const views = data.views ? tt("n_views", {n: data.views}, "{n} visualizaciones") : "";
+    if(ch) ch.textContent = data.channel || "";
+    if(sub) sub.textContent = [age, views].filter(Boolean).join(" · ");
+    E.meta.style.display = (data.channel || age) ? "" : "none";
   }
   const vol0 = Number(data.volume != null ? data.volume : 70);
   // INI-042 #53 — every face says what the PLAYER does (its own events, `Y.pstate`/`Y.pmuted`/`Y.pvol`), never what
@@ -75,8 +79,7 @@ export function paintPlayer(E, data, ctx, id, PL){
     // ONE toggle, like the music bar: face shows what a click will DO (not playing -> play triangle).
     E.playBtn.textContent = "";
     E.playBtn.appendChild(svgEl(on ? ICON_PAUSE : ICON_PLAY));
-    E.playBtn.title = on ? tt("pause", null, "Pausa") : tt("play", null, "Play");
-    E.playBtn.setAttribute("aria-label", E.playBtn.title);
+    name(E.playBtn, on ? tt("pause", null, "Pausa") : tt("play", null, "Play"));
     E.playBtn.classList.toggle("wait", Y.pstate === "buffering");
     E.playBtn.onclick = () => {
       if(on){ post(PL, "pauseVideo", []); act("pause"); return; }
@@ -88,8 +91,7 @@ export function paintPlayer(E, data, ctx, id, PL){
     // The speaker says the SOUND as YouTube's does: crossed while the player is silent, plain while it sounds.
     E.muteBtn.textContent = "";
     E.muteBtn.appendChild(svgEl(muted ? ICON_MUTED : ICON_VOL_UP));
-    E.muteBtn.title = muted ? tt("sound", null, "Sonido") : tt("mute", null, "Silencio");
-    E.muteBtn.setAttribute("aria-label", E.muteBtn.title);
+    name(E.muteBtn, muted ? tt("sound", null, "Sonido") : tt("mute", null, "Silencio"));
     E.muteBtn.classList.toggle("off", muted);
     E.muteBtn.onclick = () => {
       if(muted){ sound(); act("unmute"); } else { post(PL, "mute", []); act("mute"); }

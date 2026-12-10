@@ -236,7 +236,9 @@ def test_another_video_forgets_the_old_player_and_waits_for_the_new_one(_page):
     _remount(_page, _data(videoId=_V2, title="Otro", cmd_seq=2, _rev={"epoch": "e1", "rev": 8}))
     _page.wait_for_timeout(1900)                         # the new player is slow: nothing acks rev 8 meanwhile
     after = _posts(_page)[n0:]
-    assert any(b["patch"].get("playing") is False and "muted" in (b.get("forget") or []) for b in after), after
+    # the video goes into the SAME embed (frame.js swapVideo): it does not play yet, and the embed's sound stands
+    assert any(b["patch"].get("playing") is False for b in after), after
+    assert not any("muted" in (b.get("forget") or []) for b in after), after
     assert not any(b["ack"] and b["ack"]["rev"] == 8 for b in after), "rev 8 acked with the OLD player's state"
     _player_says(_page, True, vid=_V2, until="() => window.__posts.some(b => b.ack && b.ack.rev === 8)")
     acked = next(b for b in _posts(_page) if b["ack"] and b["ack"]["rev"] == 8)

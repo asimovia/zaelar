@@ -127,7 +127,7 @@ INDEX_MISSION = 70
 #: 17 widgets, 288 offered actions, 1,218 with the names folded by their first word (1,312 written out). A widget or an
 #: action that pushes it past is a defect of size: fold more, never cut a name — raise it only with the cause beside it.
 #: +10 2026-12-01 (INI-042 H3, 4.720): the document's `read`, the one act that says a sheet aloud to its end
-INDEX_MAX_TOKENS = 1_310
+INDEX_MAX_TOKENS = 1_340   # +30 2026-12-10 (V2-952 T4): video lists as collections, 7 new acts
 
 
 def index(mission_chars: int = INDEX_MISSION) -> list[str]:

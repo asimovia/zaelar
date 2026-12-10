@@ -32,7 +32,10 @@ _NO_PASS = {"clock", "search"}
 #: protocol's levels replace verbs by targets and variants, never add one beside them.
 _OFFERED = {"activity": 2, "cycling": 26, "agenda": 34, "archivos": 22, "clock": 0, "contactos": 24, "documento": 6, "fotos": 6,
             "imagenes": 11, "map": 4, "markets": 3, "mensajeria": 40, "musica": 33, "navegador": 12, "results": 14,
-            "search": 0, "timer": 4, "youtube": 47}
+            "search": 0, "timer": 4, "youtube": 54}
+# youtube 47 → 54 on 2026-12-10 (V2-952 T4): saved lists became collections with their own page; creating one,
+# playing one, adding a shown video to one, removing, moving, renaming and leaving its page had no act on any layer.
+# One act each, the variants of the protocol's `add_list`/`edit_list`/`play`, plus `list_closed`.
 # cycling 25 → 26 on 2026-12-10 (V2-961 L2, §12.4): `save` — stop no longer saves (it holds the ride and asks), so saving
 # had no act of its own; continue is resume, not a new act.
 # cycling 24 → 25 on 2026-12-09 (V2-961 P4b, R1): `restore_ride` — the way back from a trim had no act; confirmed, no
@@ -95,7 +98,7 @@ _GENERIC_RESOLVER = {("contactos", "contact"), ("contactos", "members"), ("archi
 _UNCONFIRMED = {("mensajeria", "folder"), ("mensajeria", "group_tab"), ("mensajeria", "more"), ("mensajeria", "tab"),
                 ("agenda", "back"), ("agenda", "day"), ("agenda", "list"), ("agenda", "meeting"),
                 ("contactos", "list"), ("archivos", "file_folder"), ("archivos", "search_cleared"),
-                ("documento", "section"), ("youtube", "channel_tab"), ("youtube", "filter"), ("youtube", "history"),
+                ("documento", "section"), ("youtube", "channel_tab"), ("youtube", "filter"),
                 ("youtube", "more"), ("results", "layout"), ("results", "scroll")}
 _TARGETS = [(w, n, t) for w, m in _DECLARED for n, t in (vp.block(m).get("targets") or {}).items()]
 _ITEMS = [(w, n, t) for w, n, t in _TARGETS if t.get("kind") == "item"]

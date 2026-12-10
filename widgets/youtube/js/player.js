@@ -1,11 +1,11 @@
-// youtube widget — the player funnel: the IFrame API listener, post(), state/command application, the frame.
+// youtube widget — the player funnel: the IFrame API listener, post(), state/command application (the frame: frame.js).
 // Part of the client split out of widget.js (refactor2710-12 T-03); widget.js stays the entry with render().
 import { Y } from "./state.js";
-import { el, halted, tt } from "./shared.js";
+import { halted } from "./shared.js";
 import { reportState } from "./report.js";
-import { resumeAt, watchOf } from "./watched.js";
 
 export const _SOUND_GRACE_MS = 1500;
+const SWAP_MS = 4000;
 // ONE set of controls (2026-12-02): the card's own seek bar and buttons are the player's only ones wherever the page
 // can put the STAGE in full screen — the embed is built with `controls=0`, our <video> without its native bar. Where
 // it cannot (an iPhone: only the player's own button goes full screen there) the player keeps ITS controls and the
@@ -43,6 +43,13 @@ if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
     // a message still queued by a player that was replaced is not the current player's (V2-884 1b)
     const cur = Y.plNow && Y.plNow.contentWindow;
     if(cur && ev.source && ev.source !== window && ev.source !== cur) return;
+    // ONE embed across videos (frame.js `swapVideo`): until it delivers the video loaded into it, what it says is the
+    // old video's (its `ended` too) and is dropped; its refusal is the new one's. Bounded: a word after SWAP_MS passes.
+    if(Y.swapTo){
+      const got = d.event === "infoDelivery" && d.info && d.info.videoData && d.info.videoData.video_id;
+      if(got === Y.swapTo || Date.now() - Y.swapAt > SWAP_MS) Y.swapTo = "";
+      else if(d.event !== "onError") return;
+    }
     if(d.event === "onStateChange" && Number(d.info) === 0 && Y.ytEnded) Y.ytEnded();   // 0 = ENDED
     // V2-873 — what the PLAYER plays, reported from its own state (1 playing · 2 paused · 0 ended), with the id it
     // last delivered: the end states read this, never the order sent («Hecho» over a video that never changed).
@@ -132,15 +139,20 @@ export function holdSilent(iframe, data){
 
 // Reassert desired state in the player (idempotent) — used when loading a new video.
 export function applyState(iframe, data, ctx){
-  if(data.muted){ post(iframe, "mute", []); }
-  else if(holdSilent(iframe, data)){ post(iframe, "mute", []); }      // V2-791: no gesture yet (see holdSilent)
-  else post(iframe, "unMute", []);   // never a level: the phone's buttons are the only volume (operator 2026-11-28)
+  applySound(iframe, data);
   // Captions re-asserted HERE, not only in applyCmd, or the choice silently drops on the next `load` (V2-590).
   applyCaptions(iframe, data);
   // With the agent stopped, ALWAYS pause, whatever saved state says: this is the last line of defense in case the
   // store kept `paused:false` from before stop (or from an older engine version).
   if(data.paused || halted(ctx)) post(iframe, "pauseVideo", []);
   else post(iframe, "playVideo", []);
+}
+
+// The ordered sound: muted, held silent while the page has had no gesture (V2-791, see holdSilent), else sound —
+// never a level: the phone's buttons are the only volume (operator 2026-11-28).
+export function applySound(iframe, data){
+  if(data.muted || holdSilent(iframe, data)) post(iframe, "mute", []);
+  else post(iframe, "unMute", []);
 }
 
 // Captions on/off (V2-590): both module names are sent — "captions" is the HTML5 player's, "cc" the
@@ -173,108 +185,20 @@ export function applyCmd(iframe, data, ctx){
   }
   else if(c === "captions_on" || c === "captions_off"){ applyCaptions(iframe, data); }
   else if(c === "restart"){ post(iframe, "seekTo", [0, true]); post(iframe, "playVideo", []); }
-  // A queue jump normally lands as a NEW videoId (card rebuild); when the target is the SAME video (a list
+  // A queue jump normally lands as a NEW videoId (loaded into the embed); when the target is the SAME video (a list
   // with the current one repeated after a manual load) nothing rebuilds — treat it as a restart.
   else if(c === "next" || c === "previous" || c === "play_item"){
     post(iframe, "seekTo", [0, true]); post(iframe, "playVideo", []);
   }
 }
 
-// The player element for the video being built: a <video> for our own streams, the YouTube embed otherwise,
-// or the «searching» / placeholder face (moved out of render(), refactor2710-12 T-03).
-export function buildFrame(data, ctx, loading, isStream, src, id){
-  const frame = el("div", "hb-yt-frame");
-  Y.pstate = ""; Y.pmuted = null; Y.pvol = null;       // a new player has said nothing yet (INI-042 #53)
-  let iframe = null;
-  let video = null;
-  let unmuteHint = null;
-  if(loading){
-    const box = el("div", "hb-yt-loading");
-    box.appendChild(el("div", "hb-yt-spin"));
-    box.appendChild(el("div", "", data.loading_query ? tt("searching_q", {q:data.loading_query}, `Buscando «${data.loading_query}»…`) : tt("searching", null, "Buscando…")));
-    frame.appendChild(box);
-  } else if(isStream){
-    // V2-638 — a file we hold (library) or one still arriving (torrent). Same element either way: the
-    // difference is only which route serves the bytes, and both answer Range, so seeking works on both.
-    // The src is set ONCE here and never re-assigned on a re-render (the V2-124/4.19 rule) — the rebuild
-    // key above is what changes it, by rebuilding the card.
-    video = document.createElement("video");
-    video.className = "hb-yt-video";
-    video.controls = !ownControls();
-    video.playsInline = true;
-    video.preload = "metadata";
-    video.title = data.title || "";
-    // Our own routes only — never an arbitrary origin (the mensajeria boundary, V2-620).
-    if(src.startsWith("/api/library/") || src.startsWith("/api/torrent/")) video.src = src;
-    if(!data.paused && !halted(ctx)){ try{ video.play().catch(function(){}); }catch(_){} }
-    const c1 = ctx;
-    video.addEventListener("ended", function(){ try{ c1.action("ended"); }catch(_){} });
-    // V2-884 1b — our own <video> says the embed's fields (it has no video id): all once it can (`loadedmetadata`: a
-    // stream left paused speaks too, so its ack comes), then each change.
-    const sound = () => ({muted: !!video.muted, volume: Math.round((video.volume || 0) * 100)});
-    const said = () => heard({pstate: video.error ? "error" : video.ended ? "ended" : video.paused ? "paused"
-                              : video.readyState < 3 ? "buffering" : "playing", pmuted: !!video.muted,
-                              pvol: Math.round((video.volume || 0) * 100)});
-    video.addEventListener("loadedmetadata", () => reportState({playing: !video.paused && !video.ended, ...sound()}));
-    video.addEventListener("playing", () => reportState({playing: true}));
-    video.addEventListener("pause", () => reportState({playing: false}));
-    video.addEventListener("volumechange", () => reportState(sound()));
-    ["loadedmetadata", "playing", "pause", "waiting", "ended", "error", "volumechange"].forEach((ev) => video.addEventListener(ev, said));
-    const clock = () => { Y.tcur = video.currentTime || 0; Y.tdur = isFinite(video.duration) ? video.duration : 0; if(Y.onTime) Y.onTime(); };
-    ["timeupdate", "durationchange", "seeked"].forEach((ev) => video.addEventListener(ev, clock));
-    frame.appendChild(video);
-  } else if(id){
-    iframe = document.createElement("iframe");
-    iframe.title = data.title || "YouTube";
-    iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
-    iframe.setAttribute("allowfullscreen", "");
-    // `autoplay` ONLY if the agent is running and the video was not paused. It used to be fixed to 1: when reloading
-    // with the agent stopped, the video started BEFORE any pause command arrived (the 700ms below) — the start was
-    // audible. Removing it from the `src` itself is the only way to avoid playing EVEN FOR AN INSTANT.
-    const auto = (!data.paused && !halted(ctx)) ? 1 : 0;
-    // cc_load_policy only when captions are wanted: the param covers the LOAD case robustly (a module
-    // loaded before the player is ready can be ignored); the live toggle goes through applyCaptions.
-    const cc = data.captions ? "&cc_load_policy=1" : "";
-    const at = resumeAt(watchOf(data, id));            // V2-952: a half-watched video goes on where he left it
-    // its own bar, keyboard and end-of-video overlays off when the card's are the controls; annotations off always
-    const theirs = ownControls() ? "&controls=0&disablekb=1&fs=0" : "&controls=1";
-    const params = "enablejsapi=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3" + theirs + "&autoplay=" + auto + "&mute=1" + cc + (at ? "&start=" + at : "")
-                   + "&origin=" + encodeURIComponent(location.origin)
-                   + (ctx && ctx.lang ? "&hl=" + encodeURIComponent(ctx.lang) : "");   // its own labels in his language
-    iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(id) + "?" + params;
-    Y.pmuted = true;                                     // built with `mute=1`: silent until the player says otherwise
-    const d0 = data, c0 = ctx;
-    iframe.addEventListener("load", function(){
-      startListening(iframe);
-      setTimeout(function(){ applyState(iframe, d0, c0); }, 700);
-    });
-    frame.appendChild(iframe);
-    // The browser requires a real TOUCH to give sound to an autoplay that started muted (voice-requested "unmute"
-    // does not count as a user gesture and audio may stay silently blocked). This button is a real click → unlock
-    // audio NOW, in the same gesture.
-    unmuteHint = el("div", "hb-yt-unmute", "");
-    unmuteHint.appendChild(el("span", "", "🔊"));
-    unmuteHint.appendChild(el("span", "", tt("tap_unmute", null, "Toca para activar el sonido")));
-    frame.appendChild(unmuteHint);
-  }
-  else {
-    // V2-632 — the PLACEHOLDER: with no video the player tab still shows WHERE the video will live
-    // (operator: «que se vea que ese es el lugar donde eso se va a representar»).
-    const ph = el("div", "hb-yt-empty");
-    const inner = el("div", "");
-    inner.appendChild(el("div", "hb-yt-empt-ico", "▶"));
-    inner.appendChild(el("div", "", tt("no_video_hint", null, "Sin vídeo — di «pon el vídeo de…» o busca desde Inicio.")));
-    ph.appendChild(inner);
-    frame.appendChild(ph);
-  }
-  return {frame, iframe, video, unmuteHint};
-}
 
 export function bindReporters(data, ctx, id, PL){
   const vol0 = Number(data.volume != null ? data.volume : 70);
   // The queue advances because the player told us the video ended — refreshed every render so the callback
   // always carries the CURRENT ctx. Gated on halted: a stopped agent starts no playback (V2-092).
-  Y.ytEnded = () => { if(ctx && ctx.action && !halted(ctx)) ctx.action("ended"); };
+  // It names the video that ENDED — the one the player delivered, else the card's — so a repeated end is one end.
+  Y.ytEnded = () => { if(ctx && ctx.action && !halted(ctx)) ctx.action("ended", {videoId: Y.ytLoaded || id || ""}); };
   // V2-634: the report names WHICH video failed — the store swaps the current one for the next playable
   // candidate, and a late onError for an already-replaced video must not be attributed to its successor.
   Y.ytError = (code) => { if(ctx && ctx.action) ctx.action("player_error",

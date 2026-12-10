@@ -6,16 +6,19 @@
 import { CSS } from "./js/style.js";
 import { Y } from "./js/state.js";
 import { el, _TABS, applyTabClass, tt } from "./js/shared.js";
-import { applyCmd, buildFrame, bindReporters } from "./js/player.js";
-import { afterRender, playerReplaced } from "./js/report.js";
+import { applyCmd, bindReporters } from "./js/player.js";
+import { buildFrame, canSwap, swapVideo } from "./js/frame.js";
+import { afterRender, playerReplaced, videoReplaced } from "./js/report.js";
 import { paintAccount } from "./js/conn.js";
 import { buildNav, paintNav } from "./js/nav.js";
 import { buildMini, paintMini } from "./js/mini.js";
 import { buildHome, paintHome } from "./js/home.js";
 import { renderSubs } from "./js/channel.js";
-import { buildQueueBoxes, paintQueue, paintSavedLists } from "./js/lists.js";
+import { paintListsFace } from "./js/listpage.js";
+import { buildQueueBoxes } from "./js/lists.js";
+import { paintQueue } from "./js/queue.js";
 import { buildControls, paintPlayer } from "./js/controls.js";
-import { closeSheet } from "./js/sheet.js";
+import { closeSheet, paintSheet } from "./js/sheet.js";
 import { carrySearch, searchSnapshot } from "./js/search.js";
 import { buildSeek, paintClock, buildInfo, buildChips, paintWatch } from "./js/watch.js";
 import { armProgress, reportProgress } from "./js/watched.js";
@@ -29,7 +32,7 @@ function injectStyles(){
 // render(), refactor2710-12 T-03; render() decides WHEN, exactly as before).
 function buildCard(root, data, ctx, v){
   const {id, seq, loading, st, src, isStream, pkey, hasVid} = v;
-  closeSheet(root);                                     // a ⋮ sheet belongs to the card it was opened on
+  closeSheet(root);                                     // the «Save to…» sheet belongs to the card it was opened on
   const typed = searchSnapshot(root);                   // what he is typing survives the new bar (search.js)
   root.className = "hb-yt";
   root.textContent = "";
@@ -77,7 +80,7 @@ function buildCard(root, data, ctx, v){
   const chips = buildChips(root, ctx);
   body.append(tline, chips.row, chips.upnext, hint);
   const {home, blockedLine, conn} = buildHome(body);
-  const {listBox, subsBox, listsBox, addInp, newList, nlNote, nlSave} = buildQueueBoxes(root, ctx, body);
+  const {listBox, subsBox, listsBox, addInp} = buildQueueBoxes(root, ctx, body);
   const mini = buildMini(root, ctx);                    // V2-885: the foot bar while a video is current off the player
 
   root._hbYt = { id: id, key: pkey, seq: seq, loading: loading };   // "load" is already covered by new src → do not re-post as command
@@ -86,7 +89,7 @@ function buildCard(root, data, ctx, v){
                     muteBtn: muteBtn, playBtn: playBtn, unmuteHint: unmuteHint, fsBtn: fsBtn,
                     listBox: listBox, home: home, blockedLine: blockedLine, dots: dots, conn: conn,
                     subsBox: subsBox, listsBox: listsBox, body: body,
-                    sInp: sInp, sClr: sClr, addInp: addInp, newList: newList, nlNote: nlNote, nlSave: nlSave,
+                    sInp: sInp, sClr: sClr, addInp: addInp,
                     mini: mini, seek: seek, follow: follow, cc: chips.cc, upnext: chips.upnext };
   Y.onTime = () => { paintClock(root); reportProgress(); };   // V2-952: the clock is also what he has watched
 }
@@ -109,9 +112,16 @@ export function render(root, data, ctx){
   const pkey = isStream ? ("s:" + src) : ("y:" + id);
   const hasVid = !!id || isStream;
 
-  // (Re)build the card when the video changes, or when entering/leaving "searching" state (real bug 2026-07-23:
+  // Another video on the mounted embed goes INTO it (one live player per card, frame.js): same card, same iframe, the
+  // ack waits for the new video's word. The `load` it answers is covered by the load → not re-posted as a command.
+  if(root._hbYtBuilt && canSwap(st, (root._hbYtEls || {}).iframe, pkey, loading)){
+    swapVideo(root._hbYtEls.iframe, data, ctx, id);
+    Object.assign(st, {id: id, key: pkey, seq: seq});
+    videoReplaced(ctx);
+  }
+  // (Re)build the card when the player's kind changes, or when entering/leaving "searching" state (real bug 2026-07-23:
   // without this the card looked COMPLETELY empty while load searched YouTube, with no signal).
-  if(!st || st.key !== pkey || st.loading !== loading || !root._hbYtBuilt){
+  else if(!st || st.key !== pkey || st.loading !== loading || !root._hbYtBuilt){
     const replaced = !!st;                               // ANY rebuild destroys the player (a spinner, the same video)
     buildCard(root, data, ctx, {id, seq, loading, st, src, isStream, pkey, hasVid});
     if(replaced) playerReplaced(ctx, hasVid);             // V2-884 1a: the old player's state does not carry over
@@ -120,10 +130,7 @@ export function render(root, data, ctx){
   // Dynamic refresh on EVERY render (title, verifiable metadata, mute-toggle button, volume).
   const E = root._hbYtEls || {};
   root._hbYtData = data;
-  // A ⋮ sheet names its row by NUMBER: when the rows under it change (the voice removed one), it would act on another.
-  const rowsSig = [data.list, data.search_results, data.suggested]
-    .map((a) => (Array.isArray(a) ? a : []).map((x) => x && (x.videoId || x.url || "")).join(",")).join("|");
-  if(root._hbYtRowsSig !== rowsSig){ closeSheet(root); root._hbYtRowsSig = rowsSig; }
+  paintSheet(root, data);                               // an open «Save to…» names its video by id: its checks follow the store
   // V2-638 — the control sites below address whichever player is mounted: a <video> for a library or
   // torrent row, the YouTube embed otherwise. `post` speaks both, so nothing else has to branch.
   const PL = E.video || E.iframe;
@@ -142,8 +149,8 @@ export function render(root, data, ctx){
   // SUBSCRIPTIONS tab — the channels as CARDS, and a click opens the channel's own PAGE (2026-09-29).
   if(E.subsBox) renderSubs(E.subsBox, root, data, ctx);
 
-  // SAVED LISTS tab (V2-632).
-  paintSavedLists(root, E, data, ctx);
+  // LISTAS (V2-952): the index of his lists, or the open list's page (listpage.js).
+  paintListsFace(root, E, data, ctx);
 
   if(E.blockedLine){
     const blk = Array.isArray(data.blocked_channels) ? data.blocked_channels : [];
@@ -151,7 +158,7 @@ export function render(root, data, ctx){
     E.blockedLine.style.display = blk.length ? "" : "none";
   }
 
-  // Apply the last command if the counter advanced (same video; video changes are covered by the new src).
+  // Apply the last command if the counter advanced (same video; a video change is covered by its load).
   if(seq !== root._hbYt.seq){
     applyCmd(PL, data, ctx);
     root._hbYt.seq = seq;

@@ -8,6 +8,8 @@ export const Y = {
   ytEnded: null,
   ytError: null,   // V2-401: the player refusing to play (onError) is reported back, never swallowed
   ytQuality: null, // V2-604: the quality levels the video really HAS, reported back once per video
+  ytLoaded: "",    // V2-873: the video the embed last DELIVERED (its own word), "" until it says
+  swapTo: "", swapAt: 0,   // a video loaded into the mounted embed, until it delivers it (frame.js swapVideo)
   qSeen: "",       // last videoId whose levels were reported (infoDelivery repeats several times a second)
   // V2-791 — the SOUND the player really has. `muted` in the store is what was ORDERED; whether the browser let a
   // cross-origin player be unmuted without a gesture is only known from the player's own `infoDelivery.muted`.
@@ -33,7 +35,6 @@ export const Y = {
   chEntered: "",        // id of the channel page refreshed since he last walked in
   chBusy: "",           // "" | "refresh" | "more" | "tab" — drives the loader lines
   chSyncAsked: 0,
-  newList: false,       // V2-885 — the «Nueva lista» field is open (module-lived: a repaint keeps it open)
   // The phone pass (2026-11-17): he is typing into the bar's search (the recents show, the mini-player hides); the
   // section the watch page's ⌄ goes back to; the player's own clock (`infoDelivery` / <video>), painted by onTime.
   searching: false, prev: "", tcur: 0, tdur: 0, onTime: null, seekDrag: -1,
@@ -46,4 +47,6 @@ export const Y = {
   // V2-952 — the calm feed: a refresh in flight and when it was last asked, how many rows each list paints, his
   // language for dates, the position last reported, the home repainter.
   feedBusy: false, feedAsked: 0, feedN: {}, lang: "", prog: null, repaintHome: null,
+  // V2-952 T7 — the queue face's repainter (Cola ↔ Reproducidos), and the search field put away over live results.
+  repaintQueue: null, fieldOff: false,
 };

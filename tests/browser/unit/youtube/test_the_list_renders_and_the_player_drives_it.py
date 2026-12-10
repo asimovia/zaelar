@@ -1,7 +1,7 @@
 #
 # V2-366 — the youtube playlist UI, verified by RENDERING (a source test would bless a disconnected handler:
 # `cond ? a : b` leaves a canvas dead with no error — the V2-124 lesson — and `t()`-style truthy fallbacks lie).
-# Faces: rows are TEXT (no thumbnail mosaic, operator's design), click drives play_item, ✕ removes without
+# Faces (V2-952 T7): the queue's rows are the one row (row.js), a tap plays at the head, the trash removes without
 # also playing, the ENDED message advances the queue ONLY when it comes from OUR player (cross-talk with
 # musica's hidden player shares the same window), a stopped agent never advances (V2-092), and the filter
 # is display-only.
@@ -80,40 +80,35 @@ def _mount(page, data: dict, running: bool = True):
     )
 
 
-def test_the_rows_render_with_thumbnails_and_the_playing_marker(_page):
-    # V2-632: the queue lives on its own Cola tab now, and every row carries a thumbnail («que se intuya
-    # mejor de qué vídeo estamos hablando» — the operator's redesign reversed V2-366's text-only rule).
+def test_the_rows_render_with_thumbnails_and_the_playing_row_pinned(_page):
+    # V2-952 T7: the Cola face is the one row (row.js) — the playing row pinned and tinted on top, then what comes
+    # AFTER it; rows already played leave «Up next» (they are the history). Every row carries its picture.
     _mount(_page, {"videoId": "BBBBBBBBBBB", "title": "Segundo vídeo", "list": _LIST, "pos": 1})
     _page.click(".hb-yt-tab[data-tab=cola]")
-    rows = _page.locator(".hb-yt-list .hb-yt-row")
-    assert rows.count() == 3
-    assert "Primer vídeo" in rows.nth(0).inner_text()
-    assert "Canal Uno" in rows.nth(0).inner_text()
-    assert _page.locator(".hb-yt-list .hb-yt-rimg").count() == 3   # one thumbnail per row (V2-632)
-    assert "▶" in rows.nth(1).inner_text()                       # the playing row is marked
-    assert rows.nth(1).evaluate("e => e.classList.contains('playing')")
+    now = _page.locator(".hb-yt-list .hb-yt-mrow.now")
+    assert now.count() == 1 and "Segundo vídeo" in now.inner_text()
+    rows = _page.locator(".hb-yt-qnext .hb-yt-mrow")
+    assert rows.count() == 1 and "Tercer clip" in rows.nth(0).inner_text() and "Otro" in rows.nth(0).inner_text()
+    assert _page.locator(".hb-yt-list .hb-yt-mrpic img").count() == 2
     # …and the tab itself wears the count.
     assert "3" in _page.locator(".hb-yt-tab[data-tab=cola]").inner_text()
 
 
-def test_click_plays_that_item_and_the_cross_removes_without_playing(_page):
-    # V2-632: the queue's face is the Cola tab. The protected behaviors survive the redesign untouched:
-    # a row click plays that item (and jumps to the player), its ✕ removes without playing or navigating.
+def test_the_picture_plays_at_the_head_and_the_trash_removes_without_playing(_page):
     _mount(_page, {"videoId": "", "list": _LIST, "pos": -1})
     _page.click(".hb-yt-tab[data-tab=cola]")
-    rows = _page.locator(".hb-yt-list .hb-yt-row")
+    rows = _page.locator(".hb-yt-qnext .hb-yt-mrow")
     assert rows.count() == 3
-    rows.nth(2).locator(".hb-yt-rowx").click()
-    calls = _page.evaluate("window.__calls")
-    assert calls == [["remove", {"item": "3"}]]
-    assert _page.evaluate("() => document.querySelector('.hb-yt').className").find("hb-yt-t-cola") >= 0
+    rows.nth(2).locator(".hb-yt-mract").click()
+    assert _page.evaluate("window.__calls") == [["remove", {"item": "3"}]]
+    assert "hb-yt-t-cola" in _page.evaluate("() => document.querySelector('.hb-yt').className")
     _page.evaluate("window.__calls = []")
     rows.nth(1).click()
-    calls = _page.evaluate("window.__calls")
-    assert calls == [["play_item", {"item": "2"}]]
+    _page.wait_for_function("window.__calls.length >= 2")
+    assert _page.evaluate("window.__calls") == [["move", {"item": "2", "to": "1"}], ["play_item", {"item": "1"}]]
     # Choosing a row LEAVES the queue for the player tab — same-video clicks rebuild nothing, so the
     # widget must switch on its own.
-    assert _page.evaluate("() => document.querySelector('.hb-yt').className").find("hb-yt-t-player") >= 0
+    assert "hb-yt-t-player" in _page.evaluate("() => document.querySelector('.hb-yt').className")
 
 
 def test_the_players_ended_message_advances_only_from_our_player(_page):
@@ -121,7 +116,7 @@ def test_the_players_ended_message_advances_only_from_our_player(_page):
     msg = json.dumps({"event": "onStateChange", "info": 0, "id": "hb-youtube"})
     _page.evaluate("m => window.postMessage(m, '*')", msg)
     _page.wait_for_timeout(50)
-    assert ["ended", {}] in _page.evaluate("window.__calls")
+    assert ["ended", {"videoId": "AAAAAAAAAAA"}] in _page.evaluate("window.__calls")   # it names the video that ended
     # musica's hidden player ending must NEVER advance OUR queue (both listen on the same window)
     _page.evaluate("window.__calls = []")
     other = json.dumps({"event": "onStateChange", "info": 0, "id": "hb-musica"})
@@ -151,7 +146,8 @@ def test_the_filter_hides_rows_without_touching_the_list_and_the_chip_clears_it(
     # V2-632: the filter lives with the queue on the Cola tab (the queue no longer renders on the home).
     _mount(_page, {"videoId": "", "list": _LIST, "pos": -1, "list_filter": "canal"})
     _page.click(".hb-yt-tab[data-tab=cola]")
-    assert _page.locator(".hb-yt-list .hb-yt-row").count() == 2  # «Tercer clip» (channel «Otro») filtered out
+    assert _page.locator(".hb-yt-qnext .hb-yt-mrow").count() == 2  # «Tercer clip» (channel «Otro») filtered out
+    assert _page.locator(".hb-yt-qnext .hb-yt-grip").count() == 0, "a filtered view is not reordered"
     chip = _page.locator(".hb-yt-list .hb-yt-chip")
     assert chip.count() == 1
     chip.click()

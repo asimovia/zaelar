@@ -144,7 +144,7 @@ def test_choosing_the_empty_player_by_HAND_still_stands(_page):
     rule the arrival jump obeys, and the reason both are gated on `st.key` rather than on `hasVid`."""
     _mount(_page, _watching_with_a_catalogue_behind(_page))
     _remount(_page, _data(search_results=_RESULTS, search_query="Apolo 11"))
-    _page.click(".hb-yt-tab[data-tab=player]")
+    _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('player')")
     assert "hb-yt-t-player" in _cls(_page)
     # A REBUILD, not just a re-render: `render` only rewrites the card when the key or `loading`
     # moves, so a cosmetic remount cannot reach the line under test — the first version of this
@@ -215,7 +215,7 @@ def test_the_SAME_face_can_be_asked_for_twice_in_a_row(_page):
     """He says «no, al inicio» when the card already thinks it is there. A consumed FLAG cannot fire
     again; a sequence can. Measured need: he repeated himself four times in that session."""
     _mount(_page, _watching_with_a_catalogue_behind(_page, seq=1, tab="inicio"))
-    _page.click(".hb-yt-tab[data-tab=player]")
+    _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('player')")
     assert "hb-yt-t-player" in _cls(_page)
     _remount(_page, _watching_with_a_catalogue_behind(_page, seq=2, tab="inicio"))
     assert "hb-yt-t-inicio" in _cls(_page)

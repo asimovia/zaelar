@@ -8,7 +8,7 @@ import time
 
 from .. import store
 from i18n import langs as _langs   # V2-778 F3-30: hints are read back aloud, in the agent's language
-from . import account, channels, home_feed, library     # channels: the followed channels as cards and pages
+from . import account, channels, home_feed, library, lists   # channels: followed channels as cards and pages
 from .helpers import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names
     _RESULTS_RE, _SEED, _YT_RE, _bump, _drop_blocked, _extract_id, _goto, _index_list, _is_blocked, _norm,
     _oembed_title, _play_pos, _resolve_item, _results_query, _seed, _tab_alias)
@@ -166,13 +166,15 @@ def _load() -> dict:
         if k in db:
             continue
         db[k] = [] if isinstance(v, list) else ({} if isinstance(v, dict) else v)
+    lists.migrate(db)                                  # old snapshots {name, items, saved_at} become collections
     from . import prefs as _prefs
     return _prefs.overlay(db, library._ENFORCEABLE)   # his preferences are rows of the rules table (V2-806)
 
 
 def radius(action: str, payload: dict | None = None) -> int | None:
-    """What THIS call removes, for the consent rule — the seam `nucleo/acts` looks for; the count is `library.radius`."""
-    return library.radius(str(action or ""), dict(payload or {}), _load())
+    """What THIS call removes, for the consent rule — the seam `nucleo/acts` looks for: only `delete_list` sweeps, the
+    list AND its videos (`lists.radius`), so an empty one runs and a full one asks."""
+    return lists.radius(_load(), dict(payload or {})) if action == "delete_list" else None
 
 
 def view_data(q: str = "") -> dict:
@@ -206,6 +208,8 @@ def view_data(q: str = "") -> dict:
     # V2-952 — the card asks for `refresh_feed` on mount when this is true; it gets only the watched rows it shows.
     out["feed_stale"] = int(time.time()) - int(db.get("feed_at") or 0) > 30 * 60
     out["watch"] = home_feed.watch_for(db, out)
+    out["autoplay"], out["lists_index"], out["list_open"] = library.autoplay(db), lists.index(db), lists.page(db)  # V2-952
+    out["history_view"] = library.history_view(db) if db.get("history_query") else []   # [] = the whole `history`
     return out
 
 
@@ -257,7 +261,7 @@ def confirm_values(action: str, payload: dict) -> dict:
     """What a question names for this call, as the card reads it (V2-950 P5b): the saved list a `delete_list` removes."""
     if action != "delete_list":
         return {}
-    hit = library._find_list(_load(), str((payload or {}).get("name") or (payload or {}).get("item") or "").strip())
+    hit = lists.find(_load(), lists._ref(payload or {}))
     return {"item": str(hit.get("name") or "")} if hit else {}
 
 
@@ -380,7 +384,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
     r = home_feed.apply(action, p, db)                   # V2-952 — the feed and the watched state
     if r is not None:
         return r
-    r = channels.apply(action, p, db) or library.apply(action, p, db)   # channel pages · V2-604 library
+    r = (channels.apply(action, p, db) or library.apply(action, p, db)   # channel pages · V2-604 library
+         or lists.apply(action, p, db))                                  # · V2-952 T4 lists as collections
     if r is not None:
         if action in ("follow_channel", "unfollow_channel", "block_channel", "unblock_channel") and r.get("ok"):
             home_feed.rebuild(db)                        # the feed follows who he follows, at once

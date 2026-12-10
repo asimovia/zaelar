@@ -5,9 +5,8 @@ be answered — the title repeats every week and nothing the model read carried 
 items, the op's result). Then «ábreme su pestaña de vídeos para ver las fechas» → `channel_videos` filled the
 queue BEHIND the player face: an op that ran and that nobody saw, four times.
 
-  · the one door where an answer fills the queue (`library._fill_list`: a channel, the history, a saved list)
-    brings the queue face forward on the card's `goto_tab` rail — another domain than the measured one (history,
-    saved lists) rides the same door;
+  · every door that answers with videos brings ITS face forward on the card's `goto_tab` rail, and none of them
+    touches the queue (V2-952 T4): a channel opens its page, the history its face, a saved list its page;
   · the publication date rides the player line of the digest, the search band, the queue items' hints, the op
     results, and the queue rows on the card.
 """
@@ -41,24 +40,33 @@ def _face():
     return (yt.view_data().get("goto_tab") or {}).get("tab")
 
 
-def test_a_channels_latest_videos_are_shown_not_filled_behind_the_player():
+def _follow(name: str, cid: str) -> None:
+    db = yt._load()
+    db["channels"] = [{"name": name, "id": cid, "added_at": 1}]
+    store.save(yt.WID, db)
+
+
+def test_a_channels_latest_videos_are_shown_on_its_page_not_filled_behind_the_player():
+    _follow("José Luis Cárpatos", "UCcarpatos000000000000")
     yt.apply_action("load", {"query": "Cárpatos cuatro claves de la semana"})
     assert _face() == "player"
     r = yt.apply_action("channel_videos", {"channel": "José Luis Cárpatos"})
-    assert r["ok"] and r["count"] == 3
-    assert _face() == "cola", "the list he asked to see stayed behind the player"
+    assert r["ok"] and r["count"] == 3 and r["shown"] is True
+    assert _face() == "subs", "the videos he asked to see stayed behind the player"
+    assert yt.view_data()["list"] == [], "a channel's videos never take the queue"
 
 
 def test_every_door_that_answers_with_videos_shows_them():
-    """The class, not the measured op: the history and a saved list fill the same queue through the same door."""
+    """The class, not the measured op: the history and a saved list each bring their own face, the queue untouched."""
     yt.apply_action("load", {"videoId": "AAAAAAAAAA1"})
     yt.apply_action("show_history", {})
-    assert _face() == "cola"
+    assert _face() == "historial"
     yt.apply_action("save_list", {"name": "la de la tarde"})
     yt.apply_action("load", {"videoId": "AAAAAAAAAA2"})
     assert _face() == "player"
     yt.apply_action("open_list", {"name": "la de la tarde"})
-    assert _face() == "cola"
+    assert _face() == "listas"
+    assert yt.view_data()["list"] == []
 
 
 def test_the_channel_result_says_when_each_video_was_published():
@@ -72,8 +80,13 @@ def test_the_loaded_video_says_when_it_was_published():
     assert "publicado «hace 3 horas»" in yt.prompt_digest(), "and so must what the brain reads of the player"
 
 
+def _queue_the_channel():
+    yt.apply_action("search", {"query": "José Luis Cárpatos"})
+    assert yt.apply_action("add_results", {"items": "all"})["ok"]
+
+
 def test_the_queue_items_carry_their_dates_for_the_brain():
-    yt.apply_action("channel_videos", {"channel": "José Luis Cárpatos"})
+    _queue_the_channel()
     hints = [i["hint"] for i in yt.ref_index()]
     assert all(any(d in h for d in ("hace 3 horas", "hace 1 semana", "hace 2 semanas")) for h in hints), hints
     assert "hace 3 horas" in refs.items_line("youtube")
@@ -93,7 +106,9 @@ def test_the_card_shows_the_date_on_each_queue_row(tmp_path):
     import sys
 
     from playwright.sync_api import sync_playwright
-    yt.apply_action("channel_videos", {"channel": "José Luis Cárpatos"})
+    _queue_the_channel()
+    yt.apply_action("clear_search", {})
+    yt.apply_action("show_tab", {"tab": "cola"})
     data = yt.view_data()
     engine = pathlib.Path(__file__).resolve().parents[4]
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
@@ -113,7 +128,7 @@ def test_the_card_shows_the_date_on_each_queue_row(tmp_path):
                             {action: () => Promise.resolve({ok: true}), top: () => {}, running: true}); }""",
                           [f"http://127.0.0.1:{port}/widgets/youtube/widget.js", json.loads(json.dumps(data))])
             assert "hb-yt-t-cola" in page.evaluate("() => document.querySelector('.hb-yt').className")
-            subs = page.eval_on_selector_all(".hb-yt-row .hb-yt-rowc", "els => els.map(e => e.textContent)")
+            subs = page.eval_on_selector_all(".hb-yt-list .hb-yt-mrow .hb-yt-mrmeta", "els => els.map(e => e.textContent)")
             browser.close()
     finally:
         srv.terminate()

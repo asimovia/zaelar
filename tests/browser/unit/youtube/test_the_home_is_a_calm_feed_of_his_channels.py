@@ -130,12 +130,14 @@ def test_home_is_days_of_his_uploads_with_what_he_watched_on_each_picture(phone)
         items: [...document.querySelectorAll('.hb-yt-home .hb-yt-item')].map(it => ({
             bar: (it.querySelector('.hb-yt-wfill') || {style: {}}).style.width || '', seen: it.classList.contains('hb-yt-watched'),
             badge: !!it.querySelector('.hb-yt-wbadge')})),
-        sw: document.querySelector('.hb-yt-switch').getAttribute('aria-checked'), tabs: [...document.querySelectorAll('.hb-yt-tab')].map(t => t.dataset.tab)})""")
+        sw: document.querySelector('.hb-yt-switch').getAttribute('aria-checked'), tabs: [...document.querySelectorAll('.hb-yt-tab')].map(t => t.dataset.tab),
+        chips: [...document.querySelectorAll('.hb-yt-home .hb-yt-hchip')].map(c => [c.dataset.tab, c.classList.contains('on')])})""")
     assert got["heads"][:2] == ["Hoy", "Ayer"] and len(got["heads"]) == 3, got
     assert got["items"][0] == {"bar": "41.7%", "seen": False, "badge": False}, "half-watched: its bar, no badge"
     assert got["items"][1]["seen"] and got["items"][1]["badge"] and got["items"][1]["bar"] == "100%"
     assert not got["items"][2]["bar"], "never played: no bar"
-    assert got["sw"] == "false" and got["tabs"][:3] == ["inicio", "parati", "historial"]
+    assert got["sw"] == "false" and got["tabs"] == ["inicio", "subs", "listas", "cola"]
+    assert got["chips"] == [["inicio", True], ["parati", False]], "Home's two feeds are chips at its top (V2-952)"
     phone.tap(".hb-yt-switch")
     assert phone.evaluate("window.__calls") == [["set_preference", {"key": "hide_watched", "value": "on"}]]
 
@@ -148,7 +150,7 @@ def test_the_hide_watched_preference_keeps_the_pending_and_the_half_watched(phon
 
 def test_for_you_offers_the_related_channel_and_its_uploads(phone):
     _mount(phone, _feed_data())
-    phone.tap(".hb-yt-tab[data-tab=parati]")
+    phone.tap(".hb-yt-hchip[data-tab=parati]")              # Para ti is a chip inside Home (V2-952)
     txt = phone.inner_text(".hb-yt-home")
     assert "Rel R" in txt and "Rel clip" in txt and "Clip 0" not in txt, txt
     phone.tap(".hb-yt-relfollow")
@@ -157,7 +159,7 @@ def test_for_you_offers_the_related_channel_and_its_uploads(phone):
 
 def test_history_clears_only_on_a_second_tap(phone):
     _mount(phone, _feed_data(history=[{"videoId": "VIDEOAAAAA0", "title": "Clip 0", "channel": "Alba Ciencia", "played_at": _NOW - 60}]))
-    phone.tap(".hb-yt-tab[data-tab=historial]")
+    phone.evaluate("() => document.getElementById('w')._hbYtSelectTab('historial')")   # its face, under the Cola icon
     phone.tap(".hb-yt-hclear")
     assert ["clear_history", {}] not in phone.evaluate("window.__calls"), "one tap only asks"
     assert phone.inner_text(".hb-yt-hclear") == "Toca otra vez para borrarlo"

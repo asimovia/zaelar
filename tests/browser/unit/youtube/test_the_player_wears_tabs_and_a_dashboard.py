@@ -104,11 +104,21 @@ def _cls(page):
     return page.evaluate("() => document.querySelector('.hb-yt').className")
 
 
-def test_the_five_tabs_exist_and_empty_defaults_to_the_dashboard(_page):
+def test_the_four_destinations_are_named_icons_and_empty_defaults_to_the_dashboard(_page):
+    """V2-952 final design: Inicio · Canales · Listas · Cola as icons, each named by aria-label and the house tooltip;
+    the face ids are unchanged, and each destination is lit for the faces it owns."""
     _mount(_page, _data())
-    tabs = _page.eval_on_selector_all(".hb-yt-tab", "els => els.map(e => e.dataset.tab)")
-    assert tabs == ["inicio", "parati", "historial", "player", "cola", "subs", "listas"]
+    tabs = _page.eval_on_selector_all(".hb-yt-tab", """els => els.map(e => [e.dataset.tab, !!e.querySelector('svg'),
+        !!e.getAttribute('aria-label') && e.getAttribute('aria-label') === e.dataset.hbTip])""")
+    assert tabs == [["inicio", True, True], ["subs", True, True], ["listas", True, True], ["cola", True, True]], tabs
     assert "hb-yt-t-inicio" in _cls(_page)
+    lit = {}
+    for face in ("inicio", "parati", "historial", "cola", "subs", "listas", "player"):
+        _page.evaluate("(t) => document.getElementById('w')._hbYtSelectTab(t)", face)
+        lit[face] = _page.eval_on_selector_all(".hb-yt-tab.on", "els => els.map(e => e.dataset.tab)")
+    assert lit == {"inicio": ["inicio"], "parati": ["inicio"], "historial": ["cola"], "cola": ["cola"],
+                   "subs": ["subs"], "listas": ["listas"], "player": []}, lit
+    _page.evaluate("(t) => document.getElementById('w')._hbYtSelectTab(t)", "inicio")
     # V2-885: an empty Inicio is ONE empty state that offers the ways in (search, the account); V2-952: it says what
     # Inicio will hold — the uploads of the channels he follows
     assert "Sigue canales" in _page.locator(".hb-yt-home .hb-empty-state").inner_text()
@@ -118,7 +128,7 @@ def test_the_player_tab_shows_a_placeholder_where_the_video_will_live(_page):
     """The operator's ask verbatim: «un placeholder… que indique que no hay vídeo, pero que se vea que ese
     es el lugar donde eso se va a representar» — title AND frame."""
     _mount(_page, _data())
-    _page.click(".hb-yt-tab[data-tab=player]")
+    _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('player')")   # not a destination: opened, never tabbed
     assert _page.locator(".hb-yt-frame .hb-yt-empty").count() == 1
     assert "Sin vídeo" in _page.locator(".hb-yt-empty").inner_text()
     assert _page.locator(".hb-yt-title").inner_text() == "Sin vídeo"
@@ -146,10 +156,10 @@ def test_search_results_render_numbered_on_the_dashboard_and_steer_by_click(_pag
     assert nums == ["1", "2", "3"], "the numbers ARE the voice index («reproduce el tercero»)"
     # 2026-11-17: the ordinal is a small index beside the title, never a badge on the picture
     assert _page.locator(".hb-yt-ithumb .hb-yt-rnum").count() == 0
-    # the row's ⋮ sheet queues WITHOUT playing and stays on the dashboard
-    _page.locator(".hb-yt-home .hb-yt-item .hb-yt-more3").nth(1).click()
-    _page.click(".hb-yt-sheet [data-opt=queue]")
-    assert ["add_results", {"items": "2"}] in _page.evaluate("window.__calls")
+    # the row's ONE action, «Save to…» (V2-952): its sheet queues WITHOUT playing and stays on the dashboard
+    _page.locator(".hb-yt-home .hb-yt-item .hb-yt-isave").nth(1).click()
+    _page.click(".hb-yt-sheet [data-opt=end]")
+    assert ["add", {"url": "https://www.youtube.com/watch?v=" + _RESULTS[1]["videoId"]}] in _page.evaluate("window.__calls")
     assert "hb-yt-t-inicio" in _cls(_page)
     assert _page.locator(".hb-yt-sheet").count() == 0, "a choice closes the sheet"
     # a row click plays that result and jumps to the player
@@ -162,25 +172,23 @@ def test_search_results_render_numbered_on_the_dashboard_and_steer_by_click(_pag
 def test_the_subscriptions_tab_lists_authors_and_never_touches_an_account(_page):
     _mount(_page, _data(channels=[{"name": "MUNDO DE LA VELA"}]))
     _page.click(".hb-yt-tab[data-tab=subs]")
-    assert "MUNDO DE LA VELA" in _page.locator(".hb-yt-subs").inner_text()
-    _page.locator(".hb-yt-subs .hb-yt-chip").click()          # «vídeos → cola»
-    assert ["channel_videos", {"channel": "MUNDO DE LA VELA"}] in _page.evaluate("window.__calls")
-    assert "hb-yt-t-cola" in _cls(_page)
+    assert "MUNDO DE LA VELA" in _page.locator(".hb-yt-subs .hb-yt-crow").inner_text()
+    assert _page.locator(".hb-yt-subs .hb-yt-chip").count() == 0, "no chip replaces the queue (V2-952 T8)"
+    _page.locator(".hb-yt-subs .hb-yt-follow").click()
+    assert ["unfollow_channel", {"channel": "MUNDO DE LA VELA"}] in _page.evaluate("window.__calls")
+    assert "hb-yt-t-subs" in _cls(_page)
 
 
-def test_the_lists_tab_opens_and_saves(_page):
-    _mount(_page, _data(lists=[{"name": "vela", "items": [{"videoId": "x"}]}]))
+def test_the_lists_tab_opens_a_list_page_and_names_a_new_list(_page):
+    _mount(_page, _data(lists_index=[{"id": "l1", "name": "vela", "origin": "mine", "count": 1, "updated": 1, "thumb": ""}]))
     _page.click(".hb-yt-tab[data-tab=listas]")
-    _page.locator(".hb-yt-mylists .hb-yt-chip").click()       # «abrir → cola»
-    assert ["open_list", {"name": "vela"}] in _page.evaluate("window.__calls")
-    assert "hb-yt-t-cola" in _cls(_page)
-    _page.click(".hb-yt-tab[data-tab=listas]")
-    _page.click(".hb-yt-mylists .hb-yt-newbtn")               # V2-885: «＋ Nueva lista» opens the name field
-    inp = _page.locator(".hb-yt-newlist .hb-yt-addinp")
-    inp.fill("tarde")
-    _remount(_page, _data(list=[{"videoId": "x", "title": "X"}], lists=[{"name": "vela", "items": [{"videoId": "x"}]}]))
-    inp.press("Enter")
-    assert ["save_list", {"name": "tarde"}] in _page.evaluate("window.__calls")
+    _page.locator(".hb-yt-mylists .hb-yt-lrow").click()
+    assert ["open_list", {"list": "l1"}] in _page.evaluate("window.__calls")
+    assert "hb-yt-t-listas" in _cls(_page), "a list opens its own page, never the queue"
+    _page.click(".hb-yt-mylists .hb-yt-lnew")
+    _page.locator(".hb-yt-mylists .hb-yt-lname").fill("tarde")
+    _page.locator(".hb-yt-mylists .hb-yt-lname").press("Enter")
+    assert ["create_list", {"name": "tarde"}] in _page.evaluate("window.__calls")
 
 
 def test_the_shelf_shows_every_source_disabled_with_its_reason(_page):
@@ -240,11 +248,11 @@ def test_a_tab_tapped_on_the_connectors_screen_goes_there_at_once(_page):
 
 
 def test_recently_watched_band_renders_from_our_own_history(_page):
-    # V2-952: what he watched is its own tab, by the day he played it
+    # V2-952 T7: what he watched is the queue's «Reproducidos» (face `historial`), by the day he played it
     _mount(_page, _data(history=[{"videoId": "h1", "title": "Visto Uno", "channel": "Z", "played_at": 1}]))
-    _page.locator(".hb-yt-tab[data-tab=historial]").click()
-    assert "Visto Uno" in _page.locator(".hb-yt-home").inner_text()
-    _page.locator(".hb-yt-home .hb-yt-item").first.click()
+    _page.evaluate("() => document.getElementById('w')._hbYtSelectTab('historial')")   # its own face, under the Cola icon
+    assert "Visto Uno" in _page.locator(".hb-yt-list").inner_text()
+    _page.locator(".hb-yt-list .hb-yt-mrow").first.click()
     calls = _page.evaluate("window.__calls")
     assert ["load", {"videoId": "h1", "title": "Visto Uno"}] in calls
     assert "hb-yt-t-player" in _cls(_page)
@@ -268,7 +276,7 @@ def test_the_block_banner_says_what_happened_and_only_when_something_did(_page):
     assert not _page.locator(".hb-yt-blockmsg").is_visible()
 
 
-def test_the_bar_search_searches_by_hand_and_its_back_arrow_clears(_page):
+def test_the_bar_search_searches_by_hand_and_its_back_arrow_puts_the_results_away(_page):
     """Operator, 2026-09-29: «un campo de texto con un icono para iniciar una búsqueda y dentro el término
     que estamos buscando ahora mismo, de tal manera que el usuario pudiera usar este widget manualmente».
     Since 2026-11-17 it is ONE door, the YouTube app's: the bar's 🔍 turns the bar into the field."""
@@ -288,15 +296,18 @@ def test_the_bar_search_searches_by_hand_and_its_back_arrow_clears(_page):
     inp.fill("regatas")
     _page.locator(".hb-yt-sbtn.go").click()
     assert ["search", {"query": "regatas"}] in _page.evaluate("window.__calls")
-    # with results on screen the field carries the query, its ✕ only clears the text, and ← drops the band
+    # with results on screen the field carries the query, its ✕ only clears the text, and ← puts the band away
     _mount(_page, _data(search_results=_RESULTS, search_query="gatitos"))
     assert _page.locator(".hb-yt-search input").is_visible()
     _page.locator(".hb-yt-search .hb-yt-sclr").click()
     assert _page.evaluate("window.__calls") == [] and inp.input_value() == ""
     _page.locator(".hb-yt-search .hb-yt-sback").click()                     # ← out of the typing: back to the results
     assert _page.evaluate("window.__calls") == [] and inp.input_value() == "gatitos"
-    _page.locator(".hb-yt-search .hb-yt-sback").click()                     # ← over the results: the catalogue
-    assert ["clear_search", {}] in _page.evaluate("window.__calls")
+    _page.locator(".hb-yt-search .hb-yt-sback").click()                     # ← over the results: the icon bar and the feed
+    assert _page.evaluate("window.__calls") == [], "the results are put away, never dropped"
+    assert _page.locator(".hb-yt-tab[data-tab=cola]").is_visible() and _page.locator(".hb-yt-home .hb-yt-rnum").count() == 0
+    _page.click(".hb-yt-find")                                               # 🔍 brings them back, with their query
+    assert _page.locator(".hb-yt-home .hb-yt-rnum").count() == 3 and inp.input_value() == "gatitos"
 
 
 def test_a_repaint_never_eats_what_he_is_typing(_page):

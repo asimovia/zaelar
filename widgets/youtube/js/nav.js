@@ -1,40 +1,51 @@
-// youtube widget — THE BAR: the five tabs, then the platform icons and the plug, then the search (V2-885).
-// Moved out of widget.js; selectTab is still the ONE transition between faces (V2-626).
+// youtube widget — THE BAR: four destinations as icons, the platform icons and the plug, then the search (V2-885).
+// selectTab is still the ONE transition between faces (V2-626).
 //
-// Operator, 2026-11-11: «la búsqueda también en la cabecera permanente… a la derecha del todo el botón de BUSCAR,
-// y unos 30 px a su izquierda los dos iconos de conectores/plataformas». Three widths, never a ragged wrap: one line
-// where it fits, the tools on a second aligned row when narrower, and on the phone a «⋯» menu for the secondary
-// tabs — Inicio and the search always in sight. It is the HOUSE bar (V2-882, lib/toolbar.js), which MEASURES the
-// step it needs instead of guessing from a breakpoint: lead = the tabs · tray = the secondary tabs (seen only in its
-// ⋯ menu) + the platform icons and the plug · the search pinned right in its own column (style_cards.js).
-//
-// 2026-11-17 — a NARROW card (the phone; style_phone.js) wears the YouTube app's bar instead: the sections as a chip
-// row that scrolls sideways (`data-hpan`: the deck does not page on it), the 🔍 at its right, no ⋯; «Reproductor» is
-// not a chip there — a video or the mini-player opens it, and its ⌄ goes back to the section he came from. The 🔍
-// turns the bar into the search field at every width (search.js).
+// V2-952 final design (2026-12-10, the operator approved the mock): Inicio · Canales · Listas · Cola as ICONS, the
+// search at the right, nothing that scrolls sideways — a bar that fits at every width. Each icon carries its name as
+// `aria-label` and as the house tooltip (`data-hb-tip`, lib/toolbar.js tips()); the name shows BESIDE the icon only on
+// a card of 600px and more (style_phone.js), and the house bar's step 1 drops it again where it would cut. The face
+// ids are unchanged (`show_tab`, the voice): a destination is lit for every face it owns (shared.js _DESTS). The
+// player is not a destination: an item or the mini-player opens it, and on a narrow card its bar is ⌄ (back to where
+// he was) and the search. It is the HOUSE bar (V2-882): lead = the destinations · tray = the platform icons and the
+// plug (a desk card's; on the phone they are not controls) · the search pinned right in its own column.
 import { Y } from "./state.js";
 import { reportState } from "./report.js";
-import { ICON_PLUG, ICON_SEARCH, ICON_DOWN, svgEl, el, _TABS, tabLabel, applyTabClass, iconBtn, tt } from "./shared.js";
+import { ICON_PLUG, ICON_SEARCH, ICON_DOWN, ICON_HOME, ICON_CHANNELS, ICON_LISTS, ICON_QUEUE, svgEl, el, _DESTS, destOf,
+  tabLabel, applyTabClass, iconBtn, tt } from "./shared.js";
 import { renderConn } from "./conn.js";
 import { buildSearch, paintSearchMode } from "./search.js";
-import { closeSheet } from "./sheet.js";
-import { bar } from "/frontend/app/lib/toolbar.js";
+import { closeSheet, listenSaveTo } from "./sheet.js";
+import { bar, tips } from "/frontend/app/lib/toolbar.js";
+
+const ICONS = {inicio: ICON_HOME, subs: ICON_CHANNELS, listas: ICON_LISTS, cola: ICON_QUEUE};
+
+// One destination: the icon, its name (seen only where there is room), and the queue's count as a badge.
+function destBtn(tid, go){
+  const b = el("button", "hb-yt-tab");
+  b.type = "button";
+  b.dataset.tab = tid;
+  b.setAttribute("role", "tab");
+  b.append(svgEl(ICONS[tid]), el("span", "hb-yt-tlab hb-bar-label", ""));
+  if(tid === "cola") b.appendChild(el("span", "hb-yt-badge", ""));
+  b.addEventListener("click", () => go(tid));
+  return b;
+}
 
 export function buildNav(root, ctx){
   const nav = el("div", "hb-yt-nav");
   const tabsBox = el("div", "hb-yt-tabs hb-bar-lead");
   tabsBox.setAttribute("role", "tablist");
-  tabsBox.dataset.hpan = "";                               // a sideways swipe here scrolls the chips, never the deck
   nav.appendChild(tabsBox);
   const tabBtns = {};
-  const menu = el("div", "hb-yt-menu hb-bar-views");
   const selectTab = (tid) => {
     if(tid !== Y.tab && Y.tab && Y.tab !== "player") Y.prev = Y.tab;   // where the watch page's ⌄ goes back to
     Y.tab = tid;
     Y.screen = null; Y.connErr = ""; Y.searching = false;  // choosing a tab is ONE transition (V2-626)
     closeSheet(root);
     applyTabClass(root);
-    if(Y.repaintHome && (tid === "inicio" || tid === "parati" || tid === "historial")) Y.repaintHome();   // V2-952: one container, three faces
+    if(Y.repaintHome && (tid === "inicio" || tid === "parati")) Y.repaintHome();   // V2-952: one container, two faces
+    if(Y.repaintQueue && (tid === "cola" || tid === "historial")) Y.repaintQueue();   // and the queue's two
     paintTabs();
     paintSearchMode(root);
     const cb = root.querySelector(".hb-yt-plug"); if(cb) cb.classList.remove("on");
@@ -44,25 +55,16 @@ export function buildNav(root, ctx){
     const bd = root._hbYtEls && root._hbYtEls.body; if(bd) bd.scrollTop = 0;
     reportState({screen: tid});                            // V2-884 1a: the face he sees, the moment it changes
   };
-  // The tabs' lit state has ONE painter: the chosen face wears .on, and while the connectors screen is open
-  // no face is on screen, so none is lit. Every tab stays a way OUT (operator, 2026-10-26).
+  // The lit state has ONE painter: the destination that owns the face on screen wears .on; while the connectors
+  // screen is open no face is on screen, so none is lit. Every destination stays a way OUT (operator, 2026-10-26).
   const paintTabs = () => {
-    Object.keys(tabBtns).forEach((k) => tabBtns[k].classList.toggle("on", !Y.screen && k === Y.tab));
-    menu.querySelectorAll(".hb-yt-mitem").forEach((m) => m.classList.toggle("on", !Y.screen && m.dataset.tab === Y.tab));
+    const lit = Y.screen ? "" : destOf(Y.tab);
+    Object.keys(tabBtns).forEach((k) => {
+      tabBtns[k].classList.toggle("on", k === lit);
+      tabBtns[k].setAttribute("aria-selected", k === lit ? "true" : "false");
+    });
   };
-  _TABS.forEach((tid) => {
-    const b = el("button", "hb-yt-tab" + (tid === Y.tab ? " on" : ""), tabLabel(tid));
-    b.dataset.tab = tid;
-    b.setAttribute("role", "tab");
-    b.addEventListener("click", () => selectTab(tid));
-    tabBtns[tid] = b;
-    tabsBox.appendChild(b);
-    if(tid === "inicio") return;                           // Inicio never hides, so it is never in the menu
-    const m = el("button", "hb-yt-mitem", tabLabel(tid));
-    m.dataset.tab = tid;
-    m.addEventListener("click", () => selectTab(tid));
-    menu.appendChild(m);
-  });
+  _DESTS.forEach(([tid]) => { tabBtns[tid] = destBtn(tid, selectTab); tabsBox.appendChild(tabBtns[tid]); });
   // RIGHT cluster: the platform icons and the plug, a --sp-6 gap, then the search pinned to the right edge.
   const tray = el("div", "hb-bar-tray");
   const right = el("div", "hb-yt-navright hb-bar-aux");
@@ -84,6 +86,7 @@ export function buildNav(root, ctx){
   const S = buildSearch(root, ctx, selectTab);
   const focusSearch = () => {
     if(Y.tab !== "inicio" || Y.screen) selectTab("inicio");
+    if(Y.fieldOff){ Y.fieldOff = ""; if(Y.repaintHome) Y.repaintHome(); }   // the results he put away come back
     Y.searching = true;
     paintSearchMode(root);
     S.inp.focus(); if(S.inp.select) S.inp.select();
@@ -91,26 +94,33 @@ export function buildNav(root, ctx){
   const findBtn = iconBtn("hb-yt-find", ICON_SEARCH, tt("search_open", null, "Buscar vídeos"), focusSearch);
   const down = iconBtn("hb-yt-down", ICON_DOWN, tt("minimize", null, "Minimizar el reproductor"),
                        () => selectTab(Y.prev && Y.prev !== "player" ? Y.prev : "inicio"));
-  tray.append(menu, right);
+  tray.appendChild(right);
   nav.prepend(down);
   nav.append(tray, findBtn, S.form);
   root.appendChild(bar(nav, {more: tt("more_tabs", null, "Más secciones")}));
+  if(!root._hbYtTips){ root._hbYtTips = true; tips(root); }   // ONE tooltip box per card, drawn inside it
+  listenSaveTo(root, ctx);                                // «Save to…», from any button of the card (sheet.js)
   root._hbYtSelectTab = selectTab;
   root._hbYtTabBtns = tabBtns;
   root._hbYtPaintTabs = paintTabs;
   root._hbYtFocusSearch = focusSearch;
-  return {dots, menu, sInp: S.inp, sClr: S.clr, recent: S.recent};
+  return {dots, sInp: S.inp, sClr: S.clr, recent: S.recent};
 }
 
-// Per render: every label re-read from the bundle (V2-694), the Cola tab and its menu row wear the count.
+// Per render: every name re-read from the bundle (V2-694), and the Cola icon wears the queue's count.
 export function paintNav(root, data){
   if(!root._hbYtTabBtns) return;
   const nQ = Array.isArray(data.list) ? data.list.length : 0;
-  const label = (k) => { const lab = tabLabel(k); return (k === "cola" && nQ) ? (lab + " · " + nQ) : lab; };
-  Object.keys(root._hbYtTabBtns).forEach((k) => { root._hbYtTabBtns[k].textContent = label(k); });
-  root.querySelectorAll(".hb-yt-menu .hb-yt-mitem").forEach((m) => { m.textContent = label(m.dataset.tab); });
+  Object.keys(root._hbYtTabBtns).forEach((k) => {
+    const b = root._hbYtTabBtns[k], lab = tabLabel(k);
+    b.setAttribute("aria-label", (k === "cola" && nQ) ? lab + " · " + nQ : lab);
+    b.dataset.hbTip = lab;
+    b.querySelector(".hb-yt-tlab").textContent = lab;
+    const n = b.querySelector(".hb-yt-badge");
+    if(n){ n.textContent = nQ ? String(nQ) : ""; n.hidden = !nQ; }
+  });
   if(root._hbYtPaintTabs) root._hbYtPaintTabs();
   [[".hb-yt-find", tt("search_open", null, "Buscar vídeos")], [".hb-yt-down", tt("minimize", null, "Minimizar el reproductor")]]
     .forEach(([s, label]) => { const b = root.querySelector(s); if(b){ b.title = label; b.setAttribute("aria-label", label); } });
-  paintSearchMode(root);                                  // and fits the bar: a label that grew («Cola · 12»), the field
+  paintSearchMode(root);                                  // and fits the bar: the field, when it is open
 }

@@ -87,35 +87,57 @@ def phone(_browser):
     page.context.close()
 
 
-def test_the_sections_are_one_row_of_44_point_chips_and_the_watch_page_has_its_way_back(phone):
-    """2026-11-17, the YouTube app's bar: the sections as chips in ONE row that scrolls sideways (the deck leaves that
-    swipe alone: `data-hpan`), the 🔍 at its right, no ⋯ menu; «Reproductor» is not a chip — the watch page wears a ⌄
-    that goes back to the section he came from."""
-    _mount(phone, _playing())
-    geo = phone.evaluate("""() => { const s = document.querySelector('.hb-yt-tabs');
-        const vis = (e) => !!e && e.getClientRects().length > 0;
+def test_the_sections_are_four_44_point_icons_that_fit_and_the_watch_page_has_its_way_back(phone):
+    """V2-952 final design (2026-12-10): Inicio · Canales · Listas · Cola as 44pt ICONS in ONE row that fits at 393px —
+    nothing scrolls sideways, no ⋯ — the 🔍 at its right. The player is not a destination: on its page the bar is ⌄
+    (back to the section he came from) and the search."""
+    _mount(phone, _playing(search_results=[], search_query=""))   # a live search turns the bar into its field
+    phone.evaluate("() => document.getElementById('w')._hbYtSelectTab('inicio')")
+    geo = phone.evaluate("""() => { const s = document.querySelector('.hb-yt-tabs'), n = document.querySelector('.hb-yt-nav');
+        const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
         const tabs = [...document.querySelectorAll('.hb-yt-tab')].filter(vis).map(t => { const r = t.getBoundingClientRect();
-            return {id: t.dataset.tab, h: r.height, top: r.top}; });
+            return {id: t.dataset.tab, h: r.height, w: r.width, top: r.top, right: r.right, label: t.getAttribute('aria-label'),
+                    icon: !!t.querySelector('svg'), text: t.innerText.replace(/[0-9]/g, '').trim()}; });
         const f = document.querySelector('.hb-yt-find').getBoundingClientRect();
-        const d = document.querySelector('.hb-yt-down').getBoundingClientRect();
-        return {hpan: s.hasAttribute('data-hpan'), scroll: getComputedStyle(s).overflowX, tabs,
-                find: {h: f.height, top: f.top}, down: {h: d.height, top: d.top}, more: vis(document.querySelector('.hb-bar-more')),
+        return {sideways: s.scrollWidth > s.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1, tabs, navRight: n.getBoundingClientRect().right,
+                find: {h: f.height, top: f.top, right: f.right}, more: vis(document.querySelector('.hb-bar-more')),
                 plug: vis(document.querySelector('.hb-yt-plug'))}; }""")
-    assert geo["hpan"] and geo["scroll"] == "auto", geo
-    assert [t["id"] for t in geo["tabs"]] == ["inicio", "parati", "historial", "cola", "subs", "listas"], geo["tabs"]
-    assert all(t["h"] >= 44 and abs(t["top"] - geo["find"]["top"]) < 8 for t in geo["tabs"]), geo
-    assert geo["find"]["h"] >= 44 and geo["down"]["h"] >= 44 and not geo["more"], geo
+    assert not geo["sideways"], "the bar fits: nothing scrolls sideways"
+    assert [t["id"] for t in geo["tabs"]] == ["inicio", "subs", "listas", "cola"], geo["tabs"]
+    assert all(t["h"] >= 44 and t["w"] >= 44 and t["icon"] and t["label"] and not t["text"]
+               and abs(t["top"] - geo["find"]["top"]) < 8 for t in geo["tabs"]), geo
+    assert geo["find"]["h"] >= 44 and geo["find"]["right"] <= geo["navRight"] + 1 and not geo["more"], geo
     assert not geo["plug"], "the connector is not a phone control (rule 5)"
     phone.tap(".hb-yt-tab[data-tab=cola]")
     phone.tap(".hb-yt-mini .hb-yt-minfo")
     assert "hb-yt-t-player" in phone.get_attribute(".hb-yt", "class")
+    bar = phone.evaluate("""() => [...document.querySelectorAll('.hb-yt-nav button')].filter(b => b.getClientRects().length
+        && getComputedStyle(b).visibility !== 'hidden' && getComputedStyle(b.parentNode).visibility !== 'hidden').map(b => b.className.split(' ')[0])""")
+    assert bar == ["hb-yt-down", "hb-yt-find"], bar
     phone.tap(".hb-yt-down")
     assert "hb-yt-t-cola" in phone.get_attribute(".hb-yt", "class"), "⌄ goes back to where he was"
 
 
+def test_one_inset_the_stage_is_flush_and_the_actions_fit_in_one_row(phone):
+    """V2-952: the deck's padding is not added to the body's — the body owns the 16px side inset, the stage bleeds to
+    the card's edges right under the bar, and the six action icons fit one row at 393px."""
+    _mount(phone, _playing(blocked_notice={}))
+    g = phone.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+        const row = document.querySelector('.hb-yt-wchips'), acts = [...row.querySelectorAll('.hb-yt-wchip')].map(b => b.getBoundingClientRect());
+        return {root: r('.hb-yt'), nav: r('.hb-yt-nav'), stage: r('.hb-yt-stage'), title: r('.hb-yt-title'),
+                bg: getComputedStyle(document.querySelector('.hb-yt-stage')).backgroundColor,
+                n: acts.length, oneRow: acts.every(a => Math.abs(a.top - acts[0].top) < 2), fits: row.scrollWidth <= row.clientWidth + 1,
+                small: acts.filter(a => a.width < 44 || a.height < 44).length,
+                labels: [...row.querySelectorAll('.hb-yt-wchip')].map(b => b.getAttribute('aria-label'))}; }""")
+    assert g["stage"]["left"] == g["root"]["left"] and g["stage"]["width"] == g["root"]["width"], g
+    assert abs(g["stage"]["top"] - g["nav"]["bottom"]) < 1 and g["bg"] == "rgb(0, 0, 0)", g
+    assert abs(g["title"]["left"] - g["root"]["left"] - 16) < 1, "ONE inset: 16px, not the deck's 12 plus the body's 16"
+    assert g["n"] == 6 and g["oneRow"] and g["fits"] and g["small"] == 0 and all(g["labels"]), g
+
+
 def test_home_is_reachable_and_shows_what_plays(phone):
     _mount(phone, _playing(search_results=[], search_query=""))
-    phone.tap(".hb-yt-tab[data-tab=inicio]")
+    phone.tap(".hb-yt-down")
     assert "hb-yt-t-inicio" in phone.get_attribute(".hb-yt", "class")
     assert "No hay ningún vídeo" not in phone.inner_text(".hb-yt-home"), "never «No video loaded» over a video that is loaded"
     # V2-885: what plays is the mini-player at the foot, not a tile in Home
@@ -130,11 +152,11 @@ def test_the_player_is_16_9_with_44_point_controls(phone):
         const shown = [...document.querySelectorAll('.hb-yt-ctrls button')].filter(b => b.getClientRects().length);
         const small = shown.filter(b => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length;
         return {ar: f.width / f.height, small, n: shown.length,
-                home: document.querySelector('[data-tab=inicio]').getBoundingClientRect().top}; }""")
+                home: document.querySelector('.hb-yt-down').getBoundingClientRect().top}; }""")
     assert abs(geo["ar"] - 16 / 9) < 0.02, geo
     assert geo["small"] == 0 and geo["n"] == 5, \
         "prev · play/pause · next · sound · full screen (where the page can): vol−/vol+/% are the wide card's"
-    assert 0 <= geo["home"] < 200, "«back to the catalog» — the Home tab — is on screen above the video"
+    assert 0 <= geo["home"] < 200, "«back to the catalog» — the ⌄ — is on screen above the video"
 
 
 def test_the_notice_is_legible_and_only_for_the_video_it_swapped_to(phone):
@@ -152,11 +174,11 @@ def test_the_embed_speaks_the_cards_language(phone):
     assert "hl=en" in phone.get_attribute(".hb-yt-frame iframe", "src")
 
 
-# Desktop: geometry of the card at 660x600 on the player tab with no notice. Re-measured 2026-11-17 for the watch page:
-# the title line moved UNDER the controls (it scrolls with the chips and «A continuación»), a seek bar sits between the
-# video and the controls, and the video still FILLS the rest of a wide card — taller than the 462 px it had with the
-# title above it (origin/main 1431ca974), the controls on screen. The bar did not move.
-_DESK = {".hb-yt-nav": [8, 8, 660, 49], ".hb-yt-frame": [8, 57, 660, 473], ".hb-yt-ctrls": [8, 554, 660, 54]}
+# Desktop: geometry of the card at 660x600 on the player tab with no notice. Re-measured 2026-12-10 for the V2-952 final
+# design: the bar is the four 40px icons (57 px tall), the stage sits flush under it — the video 16:9 of the card's
+# width (371 px; it used to stretch to fill), the seek bar, the controls with their 48px red play — and the title,
+# the actions and «A continuación» scroll under it.
+_DESK = {".hb-yt-nav": [8, 8, 660, 57], ".hb-yt-frame": [8, 65, 660, 371], ".hb-yt-ctrls": [8, 456, 660, 64]}
 
 
 def test_the_desktop_card_is_unchanged(_browser):
@@ -166,5 +188,5 @@ def test_the_desktop_card_is_unchanged(_browser):
         return [s, [r.left, r.top, r.width, r.height].map(Math.round)]; }))""", list(_DESK))
     page.context.close()
     assert got == _DESK
-    assert got[".hb-yt-frame"][3] >= 462 and got[".hb-yt-ctrls"][1] + got[".hb-yt-ctrls"][3] <= 8 + 600, \
-        "a wide card's video never loses height to the watch page, and its controls stay in the card"
+    assert abs(got[".hb-yt-frame"][2] / got[".hb-yt-frame"][3] - 16 / 9) < 0.01 and \
+        got[".hb-yt-ctrls"][1] + got[".hb-yt-ctrls"][3] <= 8 + 600, "a 16:9 video, its controls in the card"

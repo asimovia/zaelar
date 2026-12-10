@@ -25,9 +25,21 @@ def _calls(page):
     return page.evaluate("window.__calls")
 
 
+def _go(page, tid):
+    """A destination by hand: the watch page's bar is ⌄ and the search (V2-952), so he closes the player first."""
+    if page.is_visible(".hb-yt-down"):
+        page.tap(".hb-yt-down")                            # back to where he was: Inicio, on a first open
+    if f"hb-yt-t-{tid}" in _cls(page):
+        return
+    if page.is_visible(f".hb-yt-tab[data-tab={tid}]"):
+        page.tap(f".hb-yt-tab[data-tab={tid}]")
+    else:                                                  # a live search holds the bar as its field: the face's own rail
+        page.evaluate("(t) => document.getElementById('w')._hbYtSelectTab(t)", tid)
+
+
 def test_the_search_is_the_bar_itself_and_an_empty_field_lists_his_recent_searches(phone):
     _mount(phone, _playing(search_results=[], search_query="", recent_queries=_RECENT))
-    phone.tap(".hb-yt-tab[data-tab=cola]")
+    _go(phone, "cola")
     phone.tap(".hb-yt-find")
     vis = phone.evaluate("""() => { const v = (s) => [...document.querySelectorAll(s)].some(e => e.getClientRects().length);
         return {field: v('.hb-yt-search input'), chips: v('.hb-yt-tab'), find: v('.hb-yt-find'), mini: v('.hb-yt-mini'),
@@ -46,7 +58,7 @@ def test_the_search_is_the_bar_itself_and_an_empty_field_lists_his_recent_search
 
 def test_a_search_in_flight_shows_skeletons_never_a_count_of_nothing(phone):
     _mount(phone, _playing(search_results=[], search_query="", adding="golden gate"))
-    phone.tap(".hb-yt-tab[data-tab=inicio]")
+    _go(phone, "inicio")
     home = phone.evaluate("""() => ({skels: document.querySelectorAll('.hb-yt-home .hb-yt-skel').length,
         text: document.querySelector('.hb-yt-home').innerText.trim(), q: document.querySelector('.hb-yt-search input').value,
         pic: (() => { const r = document.querySelector('.hb-yt-skel .hb-yt-ithumb').getBoundingClientRect(); return r.width / r.height; })()})""")
@@ -54,9 +66,9 @@ def test_a_search_in_flight_shows_skeletons_never_a_count_of_nothing(phone):
     assert home["q"] == "golden gate", "the question being answered is in the bar while it runs"
 
 
-def test_results_are_one_column_of_full_width_pictures_and_the_more_button_opens_a_sheet_inside_the_card(phone):
+def test_results_are_one_column_of_full_width_pictures_and_save_to_opens_the_one_sheet_inside_the_card(phone):
     _mount(phone, _playing(search_results=_RES, search_query="golden gate", channels=[{"name": "C1"}]))
-    phone.tap(".hb-yt-tab[data-tab=inicio]")
+    _go(phone, "inicio")
     geo = phone.evaluate("""() => { const body = document.querySelector('.hb-yt-body').getBoundingClientRect();
         const items = [...document.querySelectorAll('.hb-yt-home .hb-yt-item')].map(it => {
             const p = it.querySelector('.hb-yt-ithumb').getBoundingClientRect(), t = it.querySelector('.hb-yt-ititle').getBoundingClientRect();
@@ -68,23 +80,26 @@ def test_results_are_one_column_of_full_width_pictures_and_the_more_button_opens
     assert its[1]["top"] > its[0]["top"] + 100, "one column: each picture under the last"
     assert [i["dur"] for i in its] == ["52:11", "", "1:02:45"] and [i["num"] for i in its] == ["1", "2", "3"]
     assert geo["badges"] == 0, "nothing laid over the picture but its length"
-    phone.locator(".hb-yt-item").nth(0).locator(".hb-yt-more3").tap()
+    assert phone.locator(".hb-yt-more3").count() == 0, "no ⋮: one action at the row's end (V2-952)"
+    phone.locator(".hb-yt-item").nth(0).locator(".hb-yt-isave").tap()
     sheet = phone.evaluate("""() => { const s = document.querySelector('.hb-yt-sheet'), c = document.querySelector('.hb-yt').getBoundingClientRect();
         const r = s.getBoundingClientRect(), sc = document.querySelector('.hb-yt-scrim').getBoundingClientRect();
         return {pos: getComputedStyle(s).position, z: +getComputedStyle(s).zIndex, inCard: r.bottom <= c.bottom + 1 && r.top >= c.top,
                 foot: Math.abs(r.bottom - c.bottom) <= 1, scrim: sc.top >= c.top - 1 && sc.bottom <= c.bottom + 1,
                 opts: [...s.querySelectorAll('[data-opt]')].map(e => e.dataset.opt)}; }""")
     assert sheet["pos"] != "fixed" and sheet["z"] <= 5 and sheet["inCard"] and sheet["foot"] and sheet["scrim"], sheet
-    assert sheet["opts"] == ["play", "queue", "unfollow", "block"], "C1 is followed: the sheet offers to unfollow"
+    assert sheet["opts"] == ["next", "end"], "«Save to…»: the queue next or at its end, then his lists"
     phone.keyboard.press("Escape")
     assert phone.locator(".hb-yt-sheet").count() == 0
-    phone.locator(".hb-yt-item").nth(2).locator(".hb-yt-more3").tap()
-    phone.tap(".hb-yt-sheet [data-opt=block]")
-    phone.locator(".hb-yt-item").nth(1).locator(".hb-yt-more3").tap()
+    assert phone.evaluate("document.activeElement === document.querySelectorAll('.hb-yt-isave')[0]"), "the focus goes back"
+    phone.locator(".hb-yt-item").nth(1).locator(".hb-yt-isave").tap()
     phone.tap(".hb-yt-scrim", position={"x": 20, "y": 20})
     assert phone.locator(".hb-yt-sheet").count() == 0, "a tap outside closes it"
+    phone.locator(".hb-yt-item").nth(2).locator(".hb-yt-isave").tap()
+    phone.tap(".hb-yt-sheet [data-opt=end]")
+    assert phone.locator(".hb-yt-sheet").count() == 0, "a queue choice closes it"
     phone.locator(".hb-yt-item").nth(1).tap()
-    assert _calls(phone) == [["block_channel", {"channel": "C3"}], ["play_result", {"item": "2"}]]
+    assert _calls(phone) == [["add", {"url": "https://www.youtube.com/watch?v=" + _RES[2]["videoId"]}], ["play_result", {"item": "2"}]]
     assert "hb-yt-t-player" in _cls(phone)
 
 
@@ -94,7 +109,7 @@ def test_the_mini_player_is_one_slim_row_and_offers_sound_only_while_muted(phone
     measured here under the shell's own stylesheet."""
     _mount(phone, _playing(search_results=[], search_query="", muted=True))
     phone.add_style_tag(url="/frontend/mobile/app/styles.css")
-    phone.tap(".hb-yt-tab[data-tab=inicio]")
+    _go(phone, "inicio")
     geo = phone.evaluate("""() => { const m = document.querySelector('.hb-yt-mini');
         const kids = [...m.children].filter(e => e.getClientRects().length && !e.classList.contains('hb-yt-mline'));
         const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
@@ -102,7 +117,7 @@ def test_the_mini_player_is_one_slim_row_and_offers_sound_only_while_muted(phone
                 snd: !!m.querySelector('.snd').getClientRects().length, line: m.querySelector('.hb-yt-mline').getBoundingClientRect().height}; }""")
     assert geo["h"] <= 64 and geo["row"] <= 2 and geo["snd"] and 1 <= geo["line"] <= 3, geo
     _mount(phone, _playing(search_results=[], search_query="", muted=False))
-    phone.tap(".hb-yt-tab[data-tab=inicio]")
+    _go(phone, "inicio")
     assert phone.is_visible(".hb-yt-mini .snd"), "the embed starts silent: its sound is offered until it says otherwise"
     phone.evaluate("() => window.postMessage(JSON.stringify({event: 'infoDelivery', id: 'hb-youtube', info: {muted: false, volume: 70}}), '*')")
     phone.wait_for_timeout(150)
@@ -134,7 +149,7 @@ def test_the_watch_page_has_a_seek_bar_fed_by_the_players_clock_and_a_tap_seeks(
     assert _calls(phone) == [], "his hand on the player: no server action"
     phone.tap(".hb-yt-wchip[data-chip=captions]")
     phone.tap(".hb-yt-follow")
-    phone.locator(".hb-yt-unrow").nth(0).tap()
+    phone.locator(".hb-yt-upnext .hb-yt-mrow").nth(0).tap()   # the queue's own row (row.js)
     assert _calls(phone) == [["captions_on", {}], ["follow_channel", {"channel": "Free Documentary"}],
                              ["play_item", {"item": "2"}]], "Subtítulos · Seguir · the next row of the queue"
 
@@ -196,7 +211,7 @@ def test_a_video_arriving_while_he_types_a_search_is_one_screen_with_its_way_bac
 
 def test_a_rebuild_keeps_what_he_is_typing_and_where_his_cursor_is(phone):
     _mount(phone, _playing(search_results=[], search_query="", recent_queries=_RECENT))
-    phone.tap(".hb-yt-tab[data-tab=inicio]")
+    _go(phone, "inicio")
     phone.tap(".hb-yt-find")
     phone.keyboard.type("regat")
     _render(phone, _playing(videoId="NNNNNNNNNN2", title="The next one", search_results=[], search_query="",
@@ -208,19 +223,20 @@ def test_a_rebuild_keeps_what_he_is_typing_and_where_his_cursor_is(phone):
     assert phone.input_value(".hb-yt-search input") == "regatas"
 
 
-def test_an_open_sheet_closes_when_the_rows_under_it_change(phone):
+def test_an_open_save_to_follows_the_store_and_its_action_is_a_thumbs_target(phone):
     q = [{"videoId": "QQQQQQQQQQ%d" % i, "title": "Clip %d" % i, "channel": "Solo Fonseca"} for i in range(1, 5)]
-    _mount(phone, _playing(list=q, pos=0))
-    phone.tap(".hb-yt-tab[data-tab=cola]")
-    more = phone.evaluate("""() => { const b = document.querySelectorAll('.hb-yt-list .hb-yt-qmore')[2].getBoundingClientRect();
+    lists = [{"id": "L1", "name": "Later", "origin": "mine", "items": []}]
+    idx = [{"id": "L1", "name": "Later", "origin": "mine"}]
+    _mount(phone, _playing(list=q, pos=0, lists=lists, lists_index=idx))
+    _go(phone, "cola")
+    act = phone.evaluate("""() => { const b = document.querySelectorAll('.hb-yt-qnext .hb-yt-mract')[2].getBoundingClientRect();
         return [b.width, b.height]; }""")
-    assert min(more) >= 44, f"the ⋮ is a thumb's target: {more}"
-    phone.locator(".hb-yt-list .hb-yt-qmore").nth(2).tap()
-    _render(phone, _playing(list=q, pos=0, paused=True))           # the same rows: the sheet stays
-    assert phone.locator(".hb-yt-sheet").count() == 1
-    phone.keyboard.press("Escape")
-    assert phone.evaluate("document.activeElement === document.querySelectorAll('.hb-yt-list .hb-yt-qmore')[2]"), \
-        "the focus goes back to the ⋮ that opened it"
-    phone.locator(".hb-yt-list .hb-yt-qmore").nth(2).tap()
-    _render(phone, _playing(list=q[1:], pos=0))                    # the voice removed the first row
-    assert phone.locator(".hb-yt-sheet").count() == 0, "«Quitar» on row 3 would now remove another video"
+    assert min(act) >= 44, f"the row's action is a thumb's target: {act}"
+    phone.evaluate("""() => document.getElementById('w').dispatchEvent(
+        new CustomEvent('hb-yt-saveto', {detail: {videoId: 'QQQQQQQQQQ3'}}))""")
+    assert phone.get_attribute(".hb-yt-sheetlist[data-list=L1]", "aria-checked") == "false"
+    lists2 = [{"id": "L1", "name": "Later", "origin": "mine", "items": [{"videoId": "QQQQQQQQQQ3"}]}]
+    _render(phone, _playing(list=q[1:], pos=0, lists=lists2, lists_index=idx))   # the voice saved it; the rows moved
+    assert phone.locator(".hb-yt-sheet").count() == 1, "it names its video by id: the rows under it do not matter"
+    assert phone.get_attribute(".hb-yt-sheetlist[data-list=L1]", "aria-checked") == "true"
+

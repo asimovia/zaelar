@@ -2759,8 +2759,12 @@ DOMAINS: list[dict] = [
         # followed channel (ours — nothing subscribes on YouTube), and a click opens the channel's sections,
         # paged and cached, refreshed on every visit behind a loader, the last 24 h / 72 h flagged. The data
         # half runs over canned pages (no network); the card half is RENDERED.
-        {"id": "4.228", "title": "The followed channels are apps, and a channel opens as a browsable page "
-                                 "refreshed on every visit",
+        # V2-952 final design (2026-12-10): rows with a Following pill and undo, the Canales icon always shows the
+        # index, a grid with nothing over the picture and one «Save to…», a channel's playlist as a read-only list page.
+        {"id": "4.228", "title": "The followed channels are rows (face, counts, a Following pill that unfollows with "
+                                 "an undo), the Canales icon always shows the index, and a channel opens as a page "
+                                 "refreshed on every visit: a grid with nothing over the picture, one «Save to…» per "
+                                 "video, its playlists read-only",
             "ch": UNIT, "paths": [
                 "tests/browser/unit/youtube/test_a_channel_page_is_read_without_an_account.py",
                 "tests/browser/unit/youtube/test_the_subscriptions_are_cards_and_a_channel_is_a_page.py"]},
@@ -3688,6 +3692,16 @@ DOMAINS: list[dict] = [
         # INI-090 S6.3b — disarmed 2026-12-10 (`liveStopsOf` back to audio only: the slideshow and ride cases red).
         {"id": "4.794", "title": "The client reads a widget in use from its declared stop (INI-090 S6.3b): `state-reporter.js` `inUseNow` — a reported field at its stop's `when`, on ANY output (a video in the embed, a slideshow, a ride), while `soundingNow` stays audio-only for the mic hold; `services/presence.js` asks it (`h.inUse`) before saying the phone app LEFT, before its own tab sleep, and to reopen a lost stream even hidden — never the page's own media elements, blind to an embed",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_a_widget_in_use_is_read_from_its_declared_stop.py"]},
+        {"id": "4.795", "title": "ONE live player per video card: another video on a mounted embed is loaded INTO it (`loadVideoById`, or cued when paused or stopped) — the same <iframe> and src, its sound kept — and only a change of KIND (embed ↔ our <video>, searching) rebuilds the frame; the ack waits for the NEW video's word (`videoReplaced` forgets only `playing_id`), what the embed says before delivering it (the old one's `ended`) is dropped, and `ended` names the video that ended (disarmed: `canSwap` false → a new iframe)",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_a_new_video_goes_into_the_same_player.py"]},
+        {"id": "4.810", "title": "The end of a video advances the video queue ONCE, by the video that ended: a late `ended` for a video no longer current skips nothing, autoplay is a stored preference ON by default and off only marks the end, `next` and `ended` share one advance step (V2-952 T2; disarmed: the stale check gone → it skips one)",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_the_queue_advances_by_identity_and_autoplay_is_his.py"]},
+        {"id": "4.811", "title": "A saved video list is a collection with its own page: an old store's snapshots migrate on read with stable ids, create/add by a videoId the card holds/move/remove/rename work on the list, `open_list` opens its page and never touches the queue, `play_list` hands it to the queue (V2-952 T4; disarmed: open_list filling the queue → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_a_saved_list_is_a_collection_with_its_own_page.py"]},
+        {"id": "4.813", "title": "The video card's queue is ONE row (row.js) and «Save to…» the one sheet: «Up next · N | Played» (faces `cola` / `historial`, the Cola icon owns both), the playing row pinned, a grip drop is ONE `move` (1-based item/to), a picture tap plays it now at the head (`move` then `play_item`), the trash removes, «empty the queue» and «clear history» need a second tap, no ⋮ and no «Lista» header; the sheet (inside the card, z ≤ 5) queues next or at the end and checks his own lists (`add_to_list` / `remove_from_list`, «New list» = `create_list` + `add_to_list`); nothing overflows 390px (V2-952 T7; disarmed: two `move`s per drop → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_the_queue_is_one_row_dragged_and_saved_to.py"]},
+        {"id": "4.812", "title": "The video card's Listas face is an index and a page: «＋ New list» names a list in place (empty allowed), a row per list with its mosaic and count opens its page; his own list renames inline, plays or shuffles, deletes in two taps, its grip drop is ONE `move_in_list` (1-based) and its trash `remove_from_list`; an imported list has no grip and saves rows to his; the Listas icon always shows the index (V2-952 T8)",
+            "ch": UNIT, "paths": ["tests/browser/unit/youtube/test_the_lists_face_is_an_index_and_a_page.py"]},
         {"id": "2.802", "title": "A deployment that stops idle engines is told the next due notice after every schedule change, debounced; self-host reports nothing (V2-796)",
             "ch": UNIT,
             "paths": ["tests/agent_headless/unit/test_a_sleeping_engine_is_told_when_to_wake.py"]},

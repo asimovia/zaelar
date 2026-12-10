@@ -1,41 +1,73 @@
 // youtube widget — stylesheet, second half: subscriptions, channel page, flags, shelf, account, view switching,
 // cinema. Joined after style.js's half into the one sheet injectStyles() adds (refactor2710-12 T-03).
 export const CSS_PANELS = `\
-  /* SUBSCRIPTIONS as CARDS (2026-09-29): picture, name, subscribers, videos — «otro tipo de cartas». The
-     subscription is OURS: the head says so, because «suscribirse» next to a YouTube logo reads as the
-     account's subscription, and it is not. */
-  .hb-yt-subs{display:flex;flex-direction:column;gap:var(--sp-3,12px)}
-  .hb-yt-sechead{display:flex;align-items:center;gap:var(--sp-2,8px);flex-wrap:wrap;min-width:0}
-  .hb-yt-sechead .hb-yt-hometitle{flex:0 0 auto}
-  .hb-yt-secnote{margin-left:auto;font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD)}
-  .hb-yt-chgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--sp-3,12px)}
-  .hb-yt-chcard{position:relative;display:flex;align-items:center;gap:var(--sp-3,12px);padding:var(--sp-3,12px);
-                border-radius:var(--hb-r-m,10px);background:var(--hb-bg-soft,#272D35);
-                border:1px solid var(--hb-line-subtle,rgba(255,255,255,.09));cursor:pointer;min-width:0;
-                text-align:left;color:inherit;font:inherit;transition:background var(--hb-t-fast,120ms)}
-  .hb-yt-chcard:hover{background:var(--hb-bubble,#313740)}
-  .hb-yt-chcard:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px #AE90FF)}
+  /* CANALES (V2-952 final design): his subscriptions as ROWS — face 40, name over «N subscribers · N videos», the
+     «Following» pill at the end; a channel's page — crumb, face 56, the pill, the section chips, a grid of videos. */
+  .hb-yt-subs,.hb-yt-mylists{flex-direction:column;gap:var(--sp-2,8px);min-width:0}
+  .hb-yt-sechead{display:flex;align-items:center;gap:var(--sp-2,8px);min-width:0}
+  .hb-yt-sect{flex:1 1 auto;font-size:var(--fs-ui,14px);font-weight:700;color:var(--hb-ink,#F2F4F7)}
+  .hb-yt-chrefresh,.hb-yt-sbtn,.hb-yt-ldel{width:40px;height:40px;border:0;background:none;border-radius:50%;cursor:pointer;
+    color:var(--hb-muted,#A9B1BD);display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0}
+  .hb-yt-chrefresh svg,.hb-yt-sbtn svg,.hb-yt-ldel svg{width:20px;height:20px}
+  .hb-yt-chrefresh:hover,.hb-yt-sbtn:hover,.hb-yt-ldel:hover{background:var(--hb-hover,rgba(255,255,255,.06));color:var(--hb-ink,#F2F4F7)}
+  .hb-yt-ldel[data-armed]{color:var(--hb-risk,#FF8A92)}
+  .hb-yt-chrows{display:flex;flex-direction:column;min-width:0}
+  .hb-yt-crow{display:flex;align-items:center;gap:var(--sp-3,12px);padding:8px 0;cursor:pointer;min-width:0;border-radius:var(--hb-r-m,10px)}
+  .hb-yt-crow:hover{background:var(--hb-hover,rgba(255,255,255,.06))}
+  .hb-yt-crow:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px #AE90FF)}
   .hb-yt-av{width:56px;height:56px;border-radius:50%;flex:0 0 auto;object-fit:cover;background:var(--hb-bubble,#313740);
             display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:var(--hb-muted,#A9B1BD)}
   .hb-yt-av.lg{width:72px;height:72px;font-size:26px}
+  .hb-yt-crow .hb-yt-av{width:40px;height:40px;font-size:16px}
   .hb-yt-chinfo{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
   .hb-yt-chname{font-size:var(--fs-ui,14px);font-weight:600;color:var(--hb-ink,#F2F4F7);white-space:nowrap;
                 overflow:hidden;text-overflow:ellipsis}
-  .hb-yt-chhandle{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);white-space:nowrap;overflow:hidden;
-                  text-overflow:ellipsis}
-  .hb-yt-chstats{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);font-variant-numeric:tabular-nums}
-  .hb-yt-chacts{display:flex;align-items:center;gap:4px;margin-top:6px}
-  .hb-yt-chx{position:absolute;top:6px;right:6px}
-  /* The CHANNEL PAGE — its sections, its videos, paged; the loader while we look for what is new. */
-  .hb-yt-chpage{display:flex;flex-direction:column;gap:var(--sp-3,12px);min-width:0}
-  .hb-yt-crumb{align-self:flex-start;border:0;background:none;padding:2px 0;cursor:pointer;font:inherit;
-               font-size:var(--fs-caption,13.8px);font-weight:600;color:var(--hb-accent,#AE90FF)}
+  .hb-yt-chhandle,.hb-yt-chstats{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .hb-yt-undo{display:flex;align-items:center;gap:var(--sp-2,8px);font-size:var(--fs-caption,13.8px);color:var(--hb-muted,#A9B1BD);
+    padding:8px 12px;border-radius:var(--hb-r-m,10px);background:var(--hb-bg-soft,#272D35)}
+  .hb-yt-undo span{flex:1 1 auto;min-width:0}
+  .hb-yt-undob{border:0;background:none;cursor:pointer;font:inherit;font-weight:700;color:var(--hb-accent,#AE90FF);padding:4px 6px}
+  .hb-yt-chpage,.hb-yt-lpage{display:flex;flex-direction:column;gap:var(--sp-3,12px);min-width:0}
+  .hb-yt-crumb{align-self:flex-start;display:flex;align-items:center;gap:4px;border:0;background:none;padding:2px 0;cursor:pointer;
+               font:inherit;font-size:var(--fs-ui,14px);font-weight:600;color:var(--hb-accent,#AE90FF)}
+  .hb-yt-crumb svg{width:18px;height:18px}
   .hb-yt-crumb:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px #AE90FF)}
-  .hb-yt-chhead{display:flex;align-items:center;gap:var(--sp-4,16px);flex-wrap:wrap;min-width:0}
+  .hb-yt-chhead{display:flex;align-items:center;gap:var(--sp-3,12px);min-width:0}
   .hb-yt-chhead .hb-yt-chname{font-size:var(--fs-title,17px);font-weight:700}
-  .hb-yt-chstatus{margin-left:auto;display:flex;align-items:center;gap:var(--sp-2,8px);
+  .hb-yt-chstatus{display:flex;align-items:center;gap:var(--sp-2,8px);min-height:24px;
                   font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD)}
   .hb-yt-chstatus .hb-yt-spin{width:14px;height:14px;border-width:2px}
+  .hb-yt-chstatus .hb-yt-sbtn{width:32px;height:32px}
+  .hb-yt-gmeta{display:flex;align-items:flex-start;gap:4px;min-width:0}
+  .hb-yt-gtx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .hb-yt .hb-yt-gsave{width:36px;height:36px;min-width:36px;margin:-6px -8px 0 0;border:0;background:none;border-radius:50%;
+    cursor:pointer;color:var(--hb-muted,#A9B1BD);display:flex;align-items:center;justify-content:center;padding:0;flex:0 0 auto}
+  .hb-yt .hb-yt-gsave svg{width:20px;height:20px}
+  /* LISTAS: «＋ New list» dashed, rows with a 112px mosaic and its count, a list's page with its head and buttons. */
+  .hb-yt-lnew{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;border:1px dashed var(--hb-line,rgba(255,255,255,.14));
+    border-radius:var(--hb-r-m,10px);background:none;color:var(--hb-ink,#F2F4F7);font:inherit;font-weight:600;padding:0 12px;cursor:pointer}
+  .hb-yt-lnew svg{width:20px;height:20px}
+  .hb-yt-lname{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border-radius:var(--hb-r-m,10px);font:inherit;
+    border:1px solid var(--hb-accent,#AE90FF);background:var(--hb-bg-soft,#272D35);color:var(--hb-ink,#F2F4F7)}
+  .hb-yt-lname.title{font-size:var(--fs-title,17px);font-weight:700}
+  .hb-yt-mos{position:relative;width:112px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;flex:0 0 auto;background:var(--hb-bubble,#313740)}
+  .hb-yt-mos img{width:100%;height:100%;object-fit:cover;display:block}
+  .hb-yt-moscount{position:absolute;right:0;top:0;bottom:0;width:38%;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.66);color:#fff;font-size:12px;font-weight:700}
+  .hb-yt-lhead{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .hb-yt-ltitle{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;text-align:left;font:inherit;
+    font-size:20px;font-weight:700;color:var(--hb-ink,#F2F4F7);min-width:0;overflow-wrap:anywhere}
+  button.hb-yt-ltitle{cursor:pointer}
+  .hb-yt-ltitle svg{width:16px;height:16px;flex:0 0 auto;color:var(--hb-muted,#A9B1BD)}
+  .hb-yt-lsub{font-size:var(--fs-caption,13.8px);color:var(--hb-muted,#A9B1BD)}
+  .hb-yt-lbtns{display:flex;align-items:center;gap:var(--sp-2,8px)}
+  .hb-yt-lbtns .hb-yt-ldel{margin-left:auto}
+  .hb-yt-lpill{display:flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:20px;font:inherit;font-weight:600;
+    font-size:var(--fs-caption,13.8px);cursor:pointer;border:0;background:var(--hb-ink,#F2F4F7);color:var(--canvas,#16191E)}
+  .hb-yt-lpill.ghost{background:none;color:var(--hb-ink,#F2F4F7);box-shadow:inset 0 0 0 1px var(--hb-line,rgba(255,255,255,.14))}
+  .hb-yt-lpill svg{width:18px;height:18px}
+  .hb-yt-lrows{display:flex;flex-direction:column;gap:4px;min-width:0}
   .hb-yt-subtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--hb-line-subtle,rgba(255,255,255,.09));
                  padding-bottom:var(--sp-2,8px)}
   .hb-yt-subtab{border:1px solid transparent;background:none;border-radius:999px;padding:4px 12px;cursor:pointer;
@@ -44,8 +76,9 @@ export const CSS_PANELS = `\
   .hb-yt-subtab.on{color:var(--hb-ink,#F2F4F7);border-color:color-mix(in srgb,var(--hb-accent,#AE90FF) 55%,transparent);
                    background:color-mix(in srgb,var(--hb-accent,#AE90FF) 18%,transparent)}
   .hb-yt-subtab:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px #AE90FF)}
-  .hb-yt-vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--sp-3,12px)}
+  .hb-yt-vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px 10px}
   .hb-yt-vgrid.shorts{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .hb-yt-vgrid .hb-yt-tilet{font-size:13px}
   .hb-yt-vgrid.shorts .hb-yt-tile img{aspect-ratio:9/16}
   .hb-yt-dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.72);color:#fff;
              font-size:var(--fs-micro,12.75px);font-weight:600;border-radius:4px;padding:1px 5px;
@@ -172,7 +205,5 @@ export const CSS_PANELS = `\
   /* Cinema: the video is the screen — the frame must show whatever tab was active. */
   .hb-win.hb-cinema .hb-yt-frame,.hb-win:fullscreen .hb-yt-frame{display:block}
   /* THE PHONE (V2-876 P-24), inside the shell's scroller: 16:9, 44 px controls (the bar and the rest: style_phone.js) */
-  .zm-scroll .hb-yt-nav{padding:4px 0}
-  .zm-scroll .hb-yt-cbtn svg{width:22px;height:22px}
-  .zm-scroll .hb-yt-cbtn,.zm-scroll .hb-yt-sbtn{min-width:44px;min-height:44px;align-items:center;justify-content:center}
+  .zm-scroll .hb-yt-cbtn:not(.main),.zm-scroll .hb-yt-sbtn{min-width:44px;min-height:44px;align-items:center;justify-content:center}
   `;
