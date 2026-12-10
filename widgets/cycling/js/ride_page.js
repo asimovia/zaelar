@@ -11,6 +11,7 @@ import { bikePicker } from "./bikes.js";
 import { tabs } from "./kit.js";
 import { chart, scrub, zoneShare } from "./charts.js";
 import { trimBar, gpxButton } from "./ride_edit.js";
+import { S } from "./ride.js";
 
 export const PARTS = ["figures", "charts", "splits", "segments"];
 const PART_LABEL = { figures: () => tt("part_figures", null, "Figures"), charts: () => tt("part_charts", null, "Charts"),
@@ -197,6 +198,7 @@ export const RIDE = {
   inPlace: true,
   mount(box, a) {
     const h = box._h = { metric: "speed", sec: {}, drawn: {}, i: 0 };
+    h.toast = txt("div", "cy-toast"); h.toast.setAttribute("role", "status"); box.appendChild(h.toast);   // a save lands here
     h.wait = txt("div", "cy-card cy-muted", tt("loading", null, "Loading…"));
     h.gone = topbar(tt("back", null, "Back"), () => a.nav.back("history"), dash);
     h.head = txt("div", "cy-rp-head");
@@ -211,6 +213,8 @@ export const RIDE = {
   },
   update(box, a) {
     const h = box._h, det = a.load();
+    const toast = S.notice && S.notice.until > Date.now() ? S.notice.text : "";
+    h.toast.textContent = toast; h.toast.hidden = !toast;
     const ready = !!(det && !det.missing);
     h.wait.hidden = ready; h.gone.hidden = !(det && det.missing);
     if (det && det.missing) h.wait.textContent = tt("not_found", null, "It is no longer there.");

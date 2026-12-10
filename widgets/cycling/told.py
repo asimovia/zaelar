@@ -155,6 +155,25 @@ def _pages_line(db: dict, live: bool) -> str:
             f"opens that live page.")
 
 
+def _label(key: str) -> str:
+    """A button's label as his screen shows it (the bundle's key the button reads), its symbols left out."""
+    from i18n import runtime as rt
+    return " ".join("".join(c for c in rt.text(f"widgets.cycling.{key}", key) if c.isalpha() or c.isspace()).split())
+
+
+def _controls_line(v: dict) -> str:
+    """The live controls by the labels on his screen (the same bundle keys the buttons read) with their acts, as the
+    pages are named; with the ride held, the choice that is open and its three answers (§12.4)."""
+    if v.get("held"):
+        ans = ", ".join(f"«{_label(k)}» ({a})" for k, a in (("save", "save"), ("discard", "discard"), ("continue", "resume")))
+        return (f" The ride is HELD by stop, its clock stopped, and ONE choice is open on his screen: {ans}; nothing is "
+                f"saved or discarded until he answers.")
+    pause = ("resume", "resume") if v.get("paused") else ("pause", "pause")
+    keys = (pause, ("lap", "lap"), ("hold_finish", "stop"))
+    return (" The live controls: " + ", ".join(f"«{_label(k)}» ({a})" for k, a in keys)
+            + "; stop holds the ride and asks save, discard or continue.")
+
+
 def prompt_digest() -> str:
     """With the card open: the ride in progress (or the last one), so «how fast am I going?» needs no round trip."""
     try:
@@ -185,7 +204,8 @@ def prompt_digest() -> str:
                 bits.append(f"inside segment «{a['name']}» for {int(el)} s{pr}")
             elif v["ghost"]["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return "Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + ". " + _pages_line(db, True)
+            return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + _controls_line(v) + " "
+                    + _pages_line(db, True))
         done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"]
         line = f"Cycling on screen: {len(done)} rides, {len(db.get('segments') or [])} segments"

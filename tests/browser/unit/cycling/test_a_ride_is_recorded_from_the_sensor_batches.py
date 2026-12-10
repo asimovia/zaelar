@@ -97,7 +97,7 @@ def test_a_blackout_is_rebuilt_along_the_road_or_counted_straight(cyc, clock, mo
     rebuilt = [p for p in tracks.load(cur["id"]) if p["source"] == "reconstructed"]
     assert len(rebuilt) >= 10 and v["reconstructed"] == len(rebuilt)
     assert 0.64 <= v["distance_km"] <= 0.66, v["distance_km"]   # 2×114 m ridden + 420 m of road, the gap counted ONCE
-    cyc.apply_action("stop", {})
+    cyc.apply_action("save", {})
     cur = _start(cyc)
     t = cur["warmup_until_ms"] + 1000
     monkeypatch.setattr(net, "route", lambda *a, **k: None)                    # no road found
@@ -113,13 +113,13 @@ def test_save_keeps_the_summary_and_discard_deletes_the_track(cyc, clock):
     batch, _, _ = ride_samples(cur["warmup_until_ms"] + 1000, 300, hr=140)
     for i in range(0, len(batch), 500):                       # the screen's pieces
         assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + 500]})["ok"]
-    r = cyc.apply_action("stop", {})
+    r = cyc.apply_action("save", {})
     s = r["summary"]
     assert r["status"] == "idle" and s["status"] == "done" and 1.7 <= s["distance_km"] <= 1.8
     assert s["avg_hr"] == 140 and s["max_hr"] == 140 and 300 <= s["duration_sec"] <= 303   # from the countdown's end
     assert s["avg_speed_kmh"] is not None and s["start_lat"] is not None
     v = cyc.view_data()
-    assert v["status"] == "idle" and v["rides"][0]["id"] == cur["id"] and v["ui"]["view"] == "history"
+    assert v["status"] == "idle" and v["rides"][0]["id"] == cur["id"] and (v["ui"]["view"], v["ui"]["ride"]) == ("ride", cur["id"])   # lands on its page
     cur = _start(cyc)
     cyc.apply_action("samples", {"owner": "phone", "samples": ride_samples(cur["warmup_until_ms"] + 1000, 30)[0]})
     assert os.path.exists(tracks.path(cur["id"]))
@@ -141,7 +141,7 @@ def test_a_batch_is_taken_whole_or_not_at_all(cyc, clock):
     for i in range(0, len(batch), R.BATCH_MAX):
         assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[i:i + R.BATCH_MAX]})["ok"]
     assert cyc._load()["current"]["distance_km"] > 0
-    cyc.apply_action("stop", {})
+    cyc.apply_action("save", {})
     assert cyc.apply_action("samples", {"owner": "phone", "samples": batch[:1]})["ride_over"] is True
 
 

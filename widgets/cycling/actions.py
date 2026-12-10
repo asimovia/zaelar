@@ -99,58 +99,18 @@ def a_pause(action: str, p: dict) -> dict:
 
 
 def a_resume(action: str, p: dict) -> dict:
+    """The clock back on — from a pause, and from the held ride's choice (its «Continue»)."""
     db = _d._load()
     cur = db.get("current")
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
+    held = bool(cur.pop("held", None))
     if not R.is_paused(cur):
-        return {"ok": True, "paused": False, "already": True}
+        _d._save(db)
+        return {"ok": True, "paused": False, "held": False, "already": not held}
     cur["pauses"][-1][1] = _now()
     _d._save(db)
-    return {"ok": True, "paused": False}
-
-
-def a_stop(action: str, p: dict) -> dict:
-    """SAVE the ride: close it with its summary, then run it against every segment (the source's post-production)."""
-    db = _d._load()
-    cur = db.get("current")
-    if not cur:
-        return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
-    now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
-    if R.is_paused(cur):
-        cur["pauses"][-1][1] = now
-    sess = SG.get_session(db, cur["id"])
-    sess.update(status="done", start_lat=cur.get("start_lat"), start_lng=cur.get("start_lng"),
-                timeline=R.timeline(cur, now))       # written once, at the save: never a per-batch figure
-    res = _derive(db, sess)
-    db["current"], db["status"] = None, "idle"
-    _ui(db, "history")
-    _d._save(db)                                     # the ride is saved FIRST: nothing after this can undo the save
-    still, cut = _cut_still(cur["id"])
-    res, sess = cut or res, SG.get_session(_d._load(), cur["id"]) or sess
-    prs = sum(1 for x in res["passes"] if x.get("isPr"))
-    return {"ok": True, "status": "idle", "ride": cur["id"], "summary": _d.ride_summary(sess),
-            "segments_passed": len(res["passes"]), "prs": prs,
-            "passes": [{"segment": x["segment_name"], "time_sec": x["time_sec"], "pr": x["isPr"]} for x in res["passes"]],
-            **({"still_cut": still} if still else {})}
-
-
-def _cut_still(rid) -> tuple[dict | None, dict | None]:
-    """A saved ride's still ends, cut by itself with no question (§12.10): the cut IS a trim, so restore_ride gives
-    them back. It runs after the save and never undoes it: a cut that fails leaves the ride saved, uncut, and says so."""
-    db, got = _d._load(), {}
-    sess = SG.get_session(db, rid)
-    try:
-        r = RE.trim(db, sess, None, None, lambda d, s: got.update(_derive(d, s)) or got, still=True)
-    except Exception as e:  # noqa: BLE001 — said in the result and the log; the saved ride stays as it was saved
-        _log.warning(f"cycling: the still ends of ride {rid} were not cut: {e!r}")
-        if T.has_original(rid) and not (sess or {}).get("timeline_orig"):
-            T.restore_original(rid)                  # a track rewritten before the failure goes back
-        return {"error": "not_cut", "note": "the ride is saved as recorded; its standing ends were not cut"}, None
-    if not r.get("ok"):
-        return None, None
-    _d._save(db)
-    return {**r["still_cut"], "undo": "restore_ride"}, got
+    return {"ok": True, "paused": False, "held": False}
 
 
 def _derive(db: dict, sess: dict) -> dict:
@@ -180,19 +140,6 @@ def a_lap(action: str, p: dict) -> dict:
     n = R.lap(cur, max(_now(), cur["started_ms"]))
     _d._save(db)
     return {"ok": True, "lap": n, "next": n + 1}
-
-
-def a_discard(action: str, p: dict) -> dict:
-    """Throw the ride away: its record, its trackpoints, nothing kept."""
-    db = _d._load()
-    cur = db.get("current")
-    if not cur:
-        return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
-    _drop_ride(db, cur["id"])
-    db["current"], db["status"] = None, "idle"
-    _ui(db, "menu")
-    _d._save(db)
-    return {"ok": True, "status": "idle", "discarded": cur["id"]}
 
 
 def a_claim(action: str, p: dict) -> dict:

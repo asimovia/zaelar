@@ -361,10 +361,18 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
     assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
     _hold(page, ".cy-end")
     assert page.evaluate(_COVERS) is True               # the end question covers the screen under its Back row
+    assert page.evaluate("() => window.__calls").count("stop") == 1   # held: stop holds the ride, saves nothing
+    assert "save" not in page.evaluate("() => window.__calls")
     assert page.evaluate(fits, ".cy-end-save") == {"wide": 0, "inside": True}
+    _tap(page, ".cy-end-discard")                       # discard asks once; its «no» goes back to the choice
+    _tap(page, ".cy-end-save")                          # «NO, GO BACK» wears the save colour
+    assert page.evaluate("() => !!document.querySelector('#host .cy-end-continue')")
+    assert "discard" not in page.evaluate("() => window.__calls")
+    held = {**running, "held": True, "current": {**running["current"], "held": True, "paused": True}}
+    page.evaluate("(d) => window.__data(d)", held)      # the store says held: the same choice, still up
     _tap(page, ".cy-end-save")
     page.wait_for_timeout(60)
-    assert "stop" in page.evaluate("() => window.__calls")
+    assert "save" in page.evaluate("() => window.__calls")
     page.evaluate("() => window.__show({view: 'history'})")   # the store says the ride is over: the card follows
     s = _seen(page)
     assert (s["screen"], s["strip"]) == ("history", True), s
@@ -373,6 +381,34 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
 
 
 # ── The strip is a row of tabs on a phone or a tablet and a rail on a wide card (widths of the CARD) ─────────────────
+
+def test_a_viewer_shows_the_same_choice_when_the_store_holds_the_ride(cyc, phone_page):
+    """Held by voice or by another screen: this screen shows the one choice from the store's `held`, its Continue
+    calls resume, a tick before the push never raises the choice again, and the choice goes when the store says the
+    ride is no longer held."""
+    page = phone_page
+    page.evaluate(_HARNESS, filled_view(cyc))
+    held = page.evaluate("""() => { const now = Date.now(); return { ...window.__base, status: 'running', held: true, paused: true,
+      ui: { view: 'recording', n: 900 }, current: { id: 9, owner: 'another-screen', held: true, countdown_until_ms: now - 10000,
+      started_ms: now - 10000, paused: true, elapsed_s: 10, distance_km: 0.05, speed_kmh: 0, avg_speed_kmh: 18,
+      max_speed_kmh: 22, altitude_m: 12, heart_rate: null, has_heart_rate: false, zone: { min: 120, max: 140 },
+      zone_status: 'idle', has_location: true, route: [], last: [41.4, 2.1], events: [], ghost: { inside: [], nearby: [],
+      selected: null, approach: null, active: null, attempts: [] } } }; }""")
+    page.evaluate("(d) => window.__data(d)", held)
+    assert page.evaluate(_COVERS) is True and page.evaluate("() => !!document.querySelector('#host .cy-end-continue')")
+    _tap(page, ".cy-end-continue")
+    page.wait_for_timeout(60)
+    assert "resume" in page.evaluate("() => window.__calls") and "stop" not in page.evaluate("() => window.__calls")
+    page.evaluate("(d) => window.__data(d)", held)       # a tick before the push: his answer is in flight, no choice
+    page.wait_for_timeout(60)
+    assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
+    page.evaluate("(d) => window.__data(d)", {**held, "held": False, "paused": False,
+                                               "current": {**held["current"], "held": False, "paused": False}})
+    assert page.evaluate("() => document.querySelector('#host .cy-overlay').hidden")
+    page.evaluate("(d) => window.__data(d)", held)       # held again from elsewhere: the choice comes back
+    assert page.evaluate("() => !document.querySelector('#host .cy-overlay').hidden")
+    assert not page._errors, page._errors
+
 
 def test_the_strip_is_tabs_on_a_narrow_card_and_a_rail_on_a_wide_one(cyc):
     view = filled_view(cyc)

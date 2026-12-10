@@ -11,7 +11,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-pages{display:flex;gap:var(--cy-1);flex:none;background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1)}
   .hb-cycling .cy-page{flex:1;margin:0;padding:var(--cy-2);height:56px;background:transparent;color:var(--cy-muted);border:0;border-radius:var(--cy-rm);
     display:flex;align-items:center;justify-content:center;gap:var(--cy-2);cursor:pointer;font-weight:700}
-  .hb-cycling .cy-page.cy-page-home{flex:none;width:44px;padding:0} .hb-cycling .cy-page-home .cy-page-lbl{display:none}
+  .hb-cycling .cy-page.cy-page-home{flex:none;width:44px;padding:0} .hb-cycling .cy-page-tabs{display:contents}
   .hb-cycling .cy-page-ico{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;transition:background var(--cy-t)}
   .hb-cycling .cy-page-ico svg{width:22px;height:22px}
   .hb-cycling .cy-page:hover .cy-page-ico{background:var(--cy-hover)}

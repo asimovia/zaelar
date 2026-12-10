@@ -33,7 +33,7 @@ function keepQueue() {
 // The sensor session of THIS screen (module state: it outlives the re-renders every data push causes).
 const kept = loadQueue();
 export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, flushing: null, max: 0,
-  tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, seenEv: null, toast: null, notice: null };
+  tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, answered: null, seenEv: null, toast: null, notice: null };
 
 // The queue goes in pieces the engine takes WHOLE (its `batch_max`, said by the engine when a piece is too big), front
 // first; a piece leaves the queue only when the engine says it took it. A ride that is over, or recorded by another
@@ -152,10 +152,13 @@ export function eventText(e) {
 }
 
 // What the save did, as the source said it: the PRs and the segments the ride was matched on.
+// What a save says: saved (and its segments), its still ends cut in figures (§12.10, N4), or that nothing was kept.
 export function savedNotice(r) {
   if (!r || !r.ok) return null;
-  const n = r.segments_passed || 0, prs = r.prs || 0;
-  const text = !n ? tt("saved", null, "Ride saved")
-    : prs ? tt("saved_prs", { prs, n }, "🏆 {prs} PR · {n} segment(s) matched") : tt("saved_segments", { n }, "{n} segment(s) matched");
-  return { text, until: Date.now() + 6000 };
+  if (r.not_kept) return { text: tt("not_kept", null, "Not kept: nothing was recorded (no distance, no moving time)."), until: Date.now() + 8000 };
+  const n = r.segments_passed || 0, prs = r.prs || 0, c = r.still_cut;
+  const text = (!n ? tt("saved", null, "Ride saved")
+    : prs ? tt("saved_prs", { prs, n }, "🏆 {prs} PR · {n} segment(s) matched") : tt("saved_segments", { n }, "{n} segment(s) matched"))
+    + (c && c.start ? " · " + tt("saved_cut", { start: c.start, end: c.end }, "Standing cut: {start} at the start, {end} at the end") : "");
+  return { text, until: Date.now() + 8000 };
 }

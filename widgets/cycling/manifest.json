@@ -40,7 +40,7 @@
   "title": "Cycling",
   "name": "Cycling",
   "description": "Bike rides recorded with the phone's GPS and a heart-rate strap: speed, distance, climb and heart-rate zone live, a ghost rider racing his earlier attempts on each segment, the history of every ride with its route, splits and segments, his segments with their PRs, and his stats: totals by week, month, year or all time against the period before, records and weeks ridden in a row.",
-  "whenToUse": "His bike rides, segments, PRs, stats.",
+  "whenToUse": "Bike rides, segments, PRs, stats.",
   "keywords": [
     "cycling",
     "ciclismo",
@@ -118,7 +118,7 @@
     },
     "pause": {
       "direct": true,
-      "desc": "Pause the ride being recorded: its clock holds while he stands for a while; time and distance stop counting until he resumes, and the ride goes on. Ending the ride is stop.",
+      "desc": "Pause the ride being recorded: its clock holds while he stands for a while; time and distance stop counting until he resumes, and the ride goes on. Ending the ride is save.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -128,7 +128,7 @@
     },
     "resume": {
       "direct": true,
-      "desc": "Resume the paused ride.",
+      "desc": "Resume the paused ride; on the held ride's choice it is its «continue»: he says he goes on riding, the clock back on, the choice closed.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -138,7 +138,7 @@
     },
     "lap": {
       "direct": true,
-      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts, in the same ride (ending the ride is stop). A mark in time; each lap's time and distance are worked out when the ride is saved.",
+      "desc": "Mark a LAP (a split) on the ride being recorded NOW, as its Lap button does: the lap running closes and the next one starts, in the same ride (stopping it is stop, saving it is save). A mark in time; each lap's time and distance are worked out when the ride is saved.",
       "payload": {},
       "done_when": {
         "widget": "cycling",
@@ -148,7 +148,17 @@
     },
     "stop": {
       "direct": true,
-      "desc": "END the ride being recorded for good and SAVE it; it is matched against his segments (times, PRs). Holding its clock for a while is pause; closing a lap and starting the next is lap.",
+      "desc": "Stop the ride being recorded: it ends nothing — its clock holds and ONE choice opens on its screen, save · discard · continue (continue is resume), his next word picks it. Holding the clock to go on later is pause; closing a lap and starting the next is lap.",
+      "payload": {},
+      "done_when": {
+        "widget": "cycling",
+        "field": "held",
+        "is": "true"
+      }
+    },
+    "save": {
+      "direct": true,
+      "desc": "SAVE the ride being recorded, only when he asks to save it — held by stop or still running (asked to save it while riding, this is stop and save in one): it ends, is matched against his segments (times, PRs), and its page opens. A ride that recorded nothing at all is not kept (`saved: false`), and the answer says so and why.",
       "payload": {},
       "screen_only": ["owner"],
       "done_when": {
@@ -715,6 +725,10 @@
       "stop": {
         "class": "control",
         "to": "stop"
+      },
+      "save": {
+        "class": "control",
+        "to": "save"
       },
       "discard": {
         "class": "control",
