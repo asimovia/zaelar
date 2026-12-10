@@ -113,8 +113,10 @@
       "direct": true,
       "hint": "puts on one search result, a playlist too",
       "desc": "pone UNO de los resultados que el widget encontró (la lista numerada del resumen): por su número, su nombre o su autor",
+      "picks": {"collection": "found"},
       "payload": {
-        "item": "el resultado: su número de la lista (1 = el primero), su nombre o su autor"
+        "item": "el resultado: su número de la lista (1 = el primero), su nombre o su autor; con where puede faltar: el primero que la cumple",
+        "where": "opcional: la CONDICIÓN de la petición sobre los campos de los resultados (kind, name, owner, album, year, duration_s), en la gramática de filas — {\"year\": 2020}, {\"kind\": \"album\"}, {\"name~\": \"<palabra del título>\"}; ninguno la cumple → no suena nada"
       },
       "sensitivity": "routine",
       "activation": true,
@@ -542,6 +544,15 @@
   },
   "security": "standard",
   "collections": {
+    "found": {
+      "id": "uri",
+      "label": "name",
+      "key": "browse.search.candidates",
+      "fields": ["kind", "name", "owner", "album", "year", "duration_s"],
+      "ops": [
+        "list"
+      ]
+    },
     "playlists": {
       "id": "id",
       "label": "name",

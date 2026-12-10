@@ -607,6 +607,7 @@
   "lookup_intent": "first check what he asked you to find out and tell him: «{q}»"
  },
  "search": {
+  "age_units": [["second", "seconds", "sec", "secs"], ["minute", "minutes", "min", "mins"], ["hour", "hours"], ["day", "days"], ["week", "weeks"], ["month", "months"], ["year", "years"]],
   "fact_labels": {
    "origin": "Origin",
    "phone": "Phone",

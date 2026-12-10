@@ -153,7 +153,10 @@ def _one(value, op: str, want) -> bool:
         # keepers included. A group expression that quietly means its own opposite on a delete is the shape
         # that cost Ivan's ten o'clock; the two readings must not share a code path.
         return all(_one(value, op, w) for w in want) if op == "!=" else any(_one(value, op, w) for w in want)
-    a, b = _fold(value), _fold(want)
+    if op in (">=", "<=", ">", "<") and (n := _numbers(value, want)) is not None:
+        a, b = n                    # 90 < 600 as numbers: as strings «90» sorts after «600» (INI-090 S5)
+    else:
+        a, b = _fold(value), _fold(want)
     if op == "=":
         return a == b
     if op == "!=":
@@ -167,6 +170,20 @@ def _one(value, op: str, want) -> bool:
     if op == ">":
         return a > b
     return a < b
+
+
+def _number(v) -> float | None:
+    """`v` as a number when it IS one (a number, or digits with a sign or a point), else None."""
+    if isinstance(v, bool) or v is None:
+        return None
+    s = str(v).strip()
+    return float(s) if s.lstrip("+-").replace(".", "", 1).isdigit() else None
+
+
+def _numbers(value, want):
+    """Both sides as numbers when both ARE numbers, else None — an ISO day, a time or a name keeps comparing as text."""
+    a, b = _number(value), _number(want)
+    return (a, b) if a is not None and b is not None else None
 
 
 def matches(row: dict, where: dict | None) -> bool:
@@ -207,8 +224,11 @@ def held(widget_id: str, collection: str) -> list[dict] | None:
             rows = view.get(str(cspec.get("key") or coll))
         else:
             from . import store
-            # a collection may read another list of its store by name (`key`): two readings of one list
-            rows = store.load(widget_id, {}).get(str(cspec.get("key") or coll))   # unparsable → {}: no list
+            # a collection may read another list of its store by name (`key`): two readings of one list; a dotted
+            # key reads a list held deeper in the store (`browse.search.candidates`)
+            rows = store.load(widget_id, {})                                     # unparsable → {}: no list
+            for part in str(cspec.get("key") or coll).split("."):
+                rows = rows.get(part) if isinstance(rows, dict) else None
         return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
     except Exception:  # noqa: BLE001
         return None
@@ -420,3 +440,53 @@ async def apply(widget_id: str, op: str, payload: dict | None, *, confirmed: boo
     if failed:
         out["failed"] = failed[:5]
     return out
+
+
+# ── the pick: one row of a list, chosen against the request's condition (INI-090 S5) ─────────────────────────────
+
+#: The manifest key of an action that PICKS one row of a declared collection: {"collection": …, "acted": …}. `acted` is
+#: the field the card reports for the row it acts on (`report.playing_id`), read by the verdict; optional.
+PICKS = "picks"
+
+
+def picks(widget_id: str, action: str) -> dict:
+    """What this action declares it picks from, or {}."""
+    from . import runtime
+    acts = (runtime.get(str(widget_id or "").split("::", 1)[0].strip().lower()) or {}).get("actions")
+    got = (acts.get(str(action or "")) if isinstance(acts, dict) else None) or {}
+    got = got.get(PICKS) if isinstance(got, dict) else None
+    return got if isinstance(got, dict) and got.get("collection") else {}
+
+
+def _said(cspec: dict, row: dict, where: dict) -> str:
+    """A row as a refusal names it: its label and the values of the fields the condition asked about."""
+    fields = [_split(k)[0] for k in where]
+    vals = [f"{f}={row.get(f)}" for x in fields for f in x.split("|") if row.get(f) not in (None, "")]
+    return _label(cspec, row) + (f" ({', '.join(dict.fromkeys(vals))})" if vals else "")
+
+
+def pick(widget_id: str, collection: str, where: dict | None, item=None, rows: list | None = None) -> dict:
+    """The row a pick acts on, decided BEFORE it acts: {ok, index (0-based), row} — or `nothing_matched`, with what the
+    collection holds, when no row meets `where` or the row `item` names does not. No `where`: the item as named, or
+    the first row. `rows` are the ones the caller already holds (an act that has just fetched them); else the store's.
+
+    The condition is the model's half (the request, written in this grammar); the rows' fields are the owner's
+    (declared in its manifest); this only compares the two. Pure: it writes nothing."""
+    cspec = spec(widget_id, collection)
+    rows = rows if rows is not None else _rows(widget_id, collection)
+    where = relabel(where if isinstance(where, dict) else {}, cspec)
+    ok = [i for i, r in enumerate(rows) if matches(r, where)]
+    ref = str(item if item is not None else "").strip()
+    if ref:
+        from . import result_refs
+        lab = str(cspec.get("label") or "title")
+        i = result_refs.resolve([{"title": r.get(lab) or r.get("title") or ""} for r in rows], ref)
+        if i is None:
+            return _refuse("item_not_found", f"«{ref}» does not name a row of «{collection}».", item=ref,
+                           count=len(rows), collection=collection)
+        ok = [i] if i in ok else []
+    if not ok:
+        return _refuse(NOTHING_MATCHED, f"No row of «{collection}» meets the condition: nothing was acted on.",
+                       where=where, collection=collection, nothing_done=True,
+                       options=[_said(cspec, r, where) for r in rows[:8]])
+    return {"ok": True, "index": ok[0], "row": rows[ok[0]]}

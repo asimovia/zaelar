@@ -30,4 +30,5 @@ def test_a_row_number_by_any_obvious_name_picks_that_row(monkeypatch, payload, p
 
 def test_the_manifest_names_one_field_for_the_row():
     man = json.loads((pathlib.Path(browse.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
-    assert list(man["actions"]["play_result"]["payload"]) == ["item"]
+    # `where` is the pick's condition (INI-090 S5), not a second name for the row.
+    assert [k for k in man["actions"]["play_result"]["payload"] if k != "where"] == ["item"]

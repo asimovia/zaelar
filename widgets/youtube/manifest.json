@@ -91,8 +91,10 @@
         "videoId": "id de 11 caracteres (opcional)",
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)",
+        "where": "opcional: la CONDICIÓN de la petición sobre los campos de las filas (published_on, channel, duration_s, title), en la gramática de filas — {\"published_on>=\": \"<día ISO>\"}, {\"channel~\": \"<canal>\"}, {\"duration_s<\": 600}; ninguna la cumple → no suena nada"
       },
+      "picks": {"collection": "search_results", "acted": "report.playing_id", "fetches": true},
       "types": {"order": ["latest", "relevance"]},
       "done_when": {
         "all": [
@@ -113,7 +115,8 @@
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
         "urls": "lista de URLs (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)",
+        "where": "opcional: la CONDICIÓN de la petición sobre los campos de las filas (published_on, channel, duration_s, title), en la gramática de filas — {\"published_on>=\": \"<día ISO>\"}, {\"channel~\": \"<canal>\"}, {\"duration_s<\": 600}; ninguna la cumple → no se añade nada"
       },
       "types": {"order": ["latest", "relevance"]}
     },
@@ -622,8 +625,10 @@
     "play_result": {
       "direct": true,
       "desc": "reproduce UN resultado de la búsqueda del inicio, por número 1-based («el tercero» → item:3)",
+      "picks": {"collection": "search_results", "acted": "report.playing_id"},
       "payload": {
-        "item": "número del resultado (1-based)"
+        "item": "número del resultado (1-based); con where puede faltar: el primero que la cumple",
+        "where": "opcional: la CONDICIÓN de la petición sobre los campos de las filas (published_on, channel, duration_s, title), en la gramática de filas — {\"published_on>=\": \"<día ISO>\"}, {\"channel~\": \"<canal>\"}, {\"duration_s<\": 600}; ninguna la cumple → no suena nada"
       },
       "done_when": {
         "all": [
@@ -652,8 +657,10 @@
       "payload": {
         "query": "qué vídeos, en lenguaje natural",
         "n": "cuántos a la cola (2-10, def 5) (opcional)",
-        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)"
+        "order": "'latest' cuando pide el MÁS RECIENTE (el último, el de hoy, today's); 'relevance' o vacío = por relevancia (opcional)",
+        "where": "opcional: la CONDICIÓN de la petición sobre los campos de las filas (published_on, channel, duration_s, title), en la gramática de filas — {\"published_on>=\": \"<día ISO>\"}, {\"channel~\": \"<canal>\"}, {\"duration_s<\": 600}; ninguna la cumple → no suena nada"
       },
+      "picks": {"collection": "search_results", "acted": "report.playing_id", "fetches": true},
       "types": {"order": ["latest", "relevance"]}
     },
     "clear_search": {
@@ -720,6 +727,7 @@
     "search_results": {
       "id": "videoId",
       "label": "title",
+      "fields": ["title", "channel", "published", "published_on", "duration_s"],
       "from": "view",
       "ops": [
         "list"

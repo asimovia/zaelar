@@ -11,7 +11,12 @@ One door, `find_videos(query, n)`, over the providers declared in `providers/__i
   · `youtube_browser` — the same page in the service's warm Chromium (a real browser's fingerprint), when the first
                         answered nothing or could not be reached.
 Each call reports its outcome (`connectors/outcome`): found · empty · unreachable, with size and hits. A caller gets
-`[{videoId, title, channel, published}]` — or [] once every provider has had its say.
+`[{videoId, title, channel, published, duration, published_on, duration_s}]` — or [] once every provider has had its say.
+
+A row carries its date and its length in a form a condition can compare (INI-090 S5): `published_on` is an ISO day,
+read from the provider's relative stamp («4 days ago», «hace 4 días») in the language the request asked the page in
+(its units are the language pack's `search.age_units`, never ours); `duration_s` is the length in seconds. A stamp
+that cannot be read leaves the field empty — a condition on it then matches nothing, never a guess.
 """
 from __future__ import annotations
 
@@ -86,6 +91,46 @@ def _browser(query: str, n: int, latest: bool) -> list[dict]:
     return parse(html, n)
 
 
+#: Seconds in each unit of the packs' `search.age_units`, in their order: second, minute, hour, day, week, month, year.
+_UNIT_S = (1, 60, 3600, 86400, 7 * 86400, 30 * 86400, 365 * 86400)
+
+
+def published_on(stamp: str, lang: str, now: float | None = None) -> str:
+    """The ISO day a provider's relative stamp names («hace 4 días», «Streamed 2 weeks ago»), or "". The stamp's
+    number and the word after it; the word is looked up in the language pack the page was asked in."""
+    import datetime as _dt
+    import time as _time
+    from i18n import langs as _langs
+    groups = _langs.words("search.age_units", code=lang) or ()
+    words = str(stamp or "").lower().replace(",", " ").split()
+    for i, w in enumerate(words[:-1]):
+        if not w.isdigit():
+            continue
+        unit = next((n for n, g in enumerate(groups[:len(_UNIT_S)]) if words[i + 1] in g), None)
+        if unit is None:
+            return ""
+        at = (now if now is not None else _time.time()) - int(w) * _UNIT_S[unit]
+        return _dt.datetime.fromtimestamp(at).date().isoformat()
+    return ""
+
+
+def duration_s(text: str) -> int | None:
+    """«12:45» → 765, «1:02:03» → 3723; None when the row carries no length (a live stream, a Short)."""
+    parts = str(text or "").split(":")
+    if len(parts) < 2 or not all(p.isdigit() for p in parts):
+        return None
+    total = 0
+    for p in parts:
+        total = total * 60 + int(p)
+    return total
+
+
+def with_fields(hit: dict, lang: str, now: float | None = None) -> dict:
+    """A hit with the fields a condition compares: `published_on` (ISO day) and `duration_s` (seconds)."""
+    return {**hit, "published_on": published_on(hit.get("published", ""), lang, now),
+            "duration_s": duration_s(hit.get("duration", ""))}
+
+
 def find_videos(query: str, n: int = 5, *, latest: bool = False, accept_language: str = "en-US,en;q=0.9",
                 outcome: dict | None = None) -> list[dict]:
     """The videos a phrase names, through every declared provider until one answers. Never raises. `outcome`, when
@@ -104,7 +149,8 @@ def find_videos(query: str, n: int = 5, *, latest: bool = False, accept_language
         if hits:
             if outcome is not None:
                 outcome["reason"] = _outcome.FOUND
-            return hits
+            lang = str(accept_language or "en").split(",", 1)[0].split("-", 1)[0].strip().lower()
+            return [with_fields(h, lang) for h in hits]
     if outcome is not None:
         outcome["reason"] = _outcome.EMPTY if answered else _outcome.UNREACHABLE
     return []

@@ -37,8 +37,16 @@ def _a_queue_search(action, p, db) -> dict:
     if not found.get("ok"):
         return found
     band = db.get("search_results") or []
-    picks = band[:n]
-    queued = _a._a_add_results("add_results", {"items": list(range(1, len(picks) + 1))}, db)
+    nums = list(range(1, len(band) + 1))
+    if isinstance(p.get("where"), dict) and p["where"]:      # INI-090 S5: only rows that meet his condition queue
+        from widgets import rows as _rows
+        got = _rows.pick(_d.WID, "search_results", p["where"], rows=band)
+        if not got.get("ok"):
+            return got
+        where = _rows.relabel(p["where"], _rows.spec(_d.WID, "search_results"))
+        nums = [i for i in nums if _rows.matches(band[i - 1], where)]
+    picks = [band[i - 1] for i in nums[:n]]
+    queued = _a._a_add_results("add_results", {"items": nums[:n]}, db)
     lst = db.get("list") or []
     # The first of the NEW rows plays; when every pick was already queued, the band's first one does (from
     # wherever it sits in his queue), so the order still starts where the search starts.

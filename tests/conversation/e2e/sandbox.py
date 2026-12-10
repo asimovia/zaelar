@@ -28,9 +28,9 @@ def env_for(lang: str) -> dict:
     return {**ENV, "ZAELAR_LANGUAGE": lang}
 
 
-def boot(lang: str, *, workspace: Path, port: int | None = None, spawn=None, client=None):
+def boot(lang: str, *, workspace: Path, port: int | None = None, spawn=None, client=None, extra_env: dict | None = None):
     """Spawn the engine and seed it; returns (engine, what the seed answered). `spawn` and `client` are the platform's
-    by default — a test passes doubles."""
+    by default — a test passes doubles; `extra_env` adds to the switch's environment (a suite's own doubles)."""
     from tests.conversation.tools.corpus_drive import Engine
     from tests.platform import sandbox_engine as sb
     spawn = spawn or sb.spawn_engine
@@ -39,7 +39,8 @@ def boot(lang: str, *, workspace: Path, port: int | None = None, spawn=None, cli
     cfg.write_text(json.dumps(V2))
     from nucleo.conversation_host.sandbox import MARKER
     (Path(workspace) / MARKER).write_text("written by tests/conversation/e2e/sandbox.py\n")   # the reset's 2nd mark
-    eng = spawn(workspace=workspace, port=port or sb.free_port(), extra_env=env_for(lang), boot_timeout=120.0)
+    eng = spawn(workspace=workspace, port=port or sb.free_port(), extra_env={**env_for(lang), **(extra_env or {})},
+                boot_timeout=120.0)
     seeded = (client or Engine)(port_of(eng)).seed(lang)
     return eng, seeded
 

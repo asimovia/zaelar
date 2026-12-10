@@ -46,6 +46,8 @@ def _a_load(action, p, db) -> dict:
         rq = _d._results_query(raw)
         if rq:                                       # a RESULTS link is a search, already written
             return _d.apply_action("search", {**p, "query": rq})
+    if not vid and _wants(p):                       # a condition on what plays: list, then pick (INI-090 S5)
+        return _conditioned(action, p, db)
     if not vid:                                     # not URL/id → search by name
         q = str(p.get("query") or p.get("q") or raw or "").strip()
         db["last_query"] = q
@@ -128,8 +130,12 @@ def _a_add(action, p, db) -> dict:
             return _a_add_results(action, {"items": str(band + 1)}, db)   # a row he can SEE is not a new search
         db["adding"] = q                            # visible state while the network search runs
         _d.store.save(_d.WID, db)
-        r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db), latest=_d._wants_latest(p))
+        r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db), latest=_d._wants_latest(p),
+                          where=p.get("where"))
         db["adding"] = ""
+        if r.get("refused"):                         # no hit meets his condition: nothing is queued
+            _d.store.save(_d.WID, db)
+            return r["refused"]
         vid = r["videoId"]
         if vid and not title:
             title = r["title"]
@@ -157,6 +163,26 @@ def _a_add(action, p, db) -> dict:
     notice = _d._blocking.explicit_link_notice(db, pasted, channel, lst[-1]["title"], queued=True)
     _d.store.save(_d.WID, db)
     return {"ok": True, "position": len(lst), "title": lst[-1]["title"], "count": len(lst), **notice}
+
+
+def _wants(p: dict) -> bool:
+    """Does the act carry the request's condition (`where`, the rows grammar) over the rows it fetches?"""
+    return isinstance(p.get("where"), dict) and bool(p["where"])
+
+
+def _conditioned(action, p, db) -> dict:
+    """«Put today's X, and if there isn't one, nothing» (INI-090 S5): the hits land on the band with their fields, and
+    the row that plays is the first that meets the condition — none meets it, nothing plays and the act says so with
+    what there was (`rows.pick`'s `nothing_matched`). Never a hit that fails the condition, never play-then-undo."""
+    from widgets import rows as _rows
+    found = _a_search("search", {"query": p.get("query") or p.get("q") or p.get("url") or "",
+                                 "order": p.get("order") or "", "n": p.get("n") or 6}, db)
+    if not found.get("ok"):
+        return found
+    got = _rows.pick(_d.WID, "search_results", p["where"], rows=db.get("search_results") or [])
+    if not got.get("ok"):
+        return got
+    return _a_play_result(action, {"item": got["index"] + 1}, db)
 
 
 _RECENT_MAX, _RECENT_CHARS = 8, 120
@@ -202,7 +228,7 @@ def _a_search(action, p, db) -> dict:
         _d._goto(db, "inicio")          # V2-757: nothing is re-run, but he still gets to SEE the answer
         _d.store.save(_d.WID, db)
         return {"ok": True, "unchanged": True, "count": len(prev), "query": q,
-                "results": [r.get("title") for r in prev],
+                "results": _receipt_rows(prev),
                 "message": say("youtube", "say_results_on_screen", "Those results are already on screen, numbered.")}
     try:
         n = int(p.get("n") or 6)
@@ -232,6 +258,7 @@ def _a_search(action, p, db) -> dict:
                              "title": h["title"] or ("youtu.be/" + h["videoId"]),
                              "channel": h["channel"], "published": h["published"],
                              "duration": h.get("duration") or "",
+                             "published_on": h.get("published_on") or "", "duration_s": h.get("duration_s"),
                              "url": "https://www.youtube.com/watch?v=" + h["videoId"],
                              "source": "youtube"} for h in hits]
     db["search_query"] = q
@@ -246,11 +273,20 @@ def _a_search(action, p, db) -> dict:
     # whatever was sounding keeps sounding, which is V2-366's rule and has not changed.
     _d._goto(db, "inicio")
     _d.store.save(_d.WID, db)
-    out = {"ok": True, "results": [r["title"] for r in db["search_results"]],
+    out = {"ok": True, "results": _receipt_rows(db["search_results"]),
            "count": len(db["search_results"]), "query": q}
     if n_blocked:
         out["blocked_out"] = n_blocked               # the ack can say «and N more from blocked channels»
     return out
+
+
+def _receipt_rows(rows: list) -> list[dict]:
+    """The band as the act's receipt carries it (INI-090 S5): each row with the fields a condition is written over —
+    title, channel, when (the provider's words and the ISO day) and length in seconds — trimmed per field, never
+    dropped, so the one who picks reads the date BEFORE the pick, not in the play receipt after it."""
+    return [{"title": str(r.get("title") or "")[:48], "channel": str(r.get("channel") or "")[:24],
+             "published": str(r.get("published") or "")[:16], "published_on": r.get("published_on") or "",
+             "duration_s": r.get("duration_s")} for r in rows]
 
 
 def _a_play_result(action, p, db) -> dict:

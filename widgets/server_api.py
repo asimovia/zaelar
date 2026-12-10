@@ -391,6 +391,10 @@ async def _dispatch(wid: str, action: str, payload: dict):
                                 confirmed=bool((payload or {}).get("confirmed")))
         _note_done(wid, action, payload, res)
         return res
+    if (picked := _picked(wid, action, payload)) is not None:   # INI-090 S5: the row meets the condition, or none acts
+        if picked.get("ok") is False:
+            return _refused(wid, action, picked)
+        payload = picked
     try:
         from . import producers
         denied = producers.gate(wid, action)
@@ -411,6 +415,31 @@ async def _dispatch(wid: str, action: str, payload: dict):
     except Exception:
         pass
     return res
+
+
+def _picked(wid: str, action: str, payload: dict) -> dict | None:
+    """THE PICK DOOR (INI-090 S5). An act that declares it picks one row of a collection (`picks`) and carries the
+    request's condition (`where`, the rows grammar) acts on the first row that meets it — the payload comes back naming
+    that row — and on none when no row does: a refusal (`nothing_matched`) with what the list holds, so nothing plays
+    and the turn can say why. None: not a conditioned pick, the act runs as it was. An act that fetches its own rows
+    (`fetches`) resolves the same condition itself, after its fetch."""
+    from . import rows as _rows
+    decl = _rows.picks(wid, action)
+    where = (payload or {}).get("where")
+    if not decl or decl.get("fetches") or not isinstance(where, dict) or not where:
+        return None
+    key = str(decl.get("item") or "item")
+    got = _rows.pick(wid, str(decl["collection"]), where, (payload or {}).get(key))
+    if not got.get("ok"):
+        return got
+    try:
+        from voice.observer import emit as _emit
+        _emit("widget", "🎯 pick", text=str(where)[:160],
+              extra={"id": wid, "action": str(action), "collection": str(decl["collection"]),
+                     "where": where, "index": got["index"] + 1})
+    except Exception as e:  # noqa: BLE001 — bookkeeping never turns a pick into a refusal
+        __import__("loguru").logger.debug(f"server_api: pick not emitted ({e!r})")
+    return {**{k: v for k, v in payload.items() if k != "where"}, key: got["index"] + 1}
 
 
 def _note_done(wid: str, action: str, payload: dict, res) -> None:

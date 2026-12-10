@@ -130,6 +130,22 @@ def bind_sheet(done_when, sheet: str):
     return dw
 
 
+def _picked(wid: str, action: str, payload: dict | None, filled):
+    """A pick that carried the request's condition (`where`, INI-090 S5) is done only on a row that meets it: the
+    declared end state gains one clause — the row the card reports it acts on (`picks.acted`) is in the collection
+    AND meets the condition. Without a condition, or with nothing reported to read, the end state stays as declared."""
+    from widgets import rows as _rows
+    decl, where = _rows.picks(wid, action), (payload or {}).get("where")
+    if not filled or not decl.get("acted") or not isinstance(where, dict) or not where:
+        return filled
+    from nucleo.circuit import verify as _verify
+    mode, clauses = _verify._clauses(filled)
+    if mode != "all":
+        return filled
+    return {"all": [*clauses, {"widget": str(wid).split("::", 1)[0], "collection": str(decl["collection"]),
+                               "where": dict(where), "acted": str(decl["acted"])}]}
+
+
 def render(wid: str, action: str, payload: dict | None) -> dict | None:
     """The action's postcondition, rendered over this payload as the card stores it (`card_call`), baselines taken.
     None = nothing declared or nothing renderable."""
@@ -138,7 +154,7 @@ def render(wid: str, action: str, payload: dict | None) -> dict | None:
     tpl = template_of(wid, action)
     if tpl is None:
         return None
-    filled = _fill(tpl, dict(payload or {}))
+    filled = _picked(wid, action, payload, _fill(tpl, dict(payload or {})))
     if not filled:
         return None
     # Demo pass 70, S2/S3: «compare them side by side» and «open the best deal» ran on `results::9642d4-ls1` and the

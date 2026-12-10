@@ -81,8 +81,13 @@ def _fit(query: str, name: str, owner: str) -> float:
 def _candidate(kind: str, item: dict, query: str, owner_key: str) -> dict:
     name = str((item.get("title") if kind in ("track", "video") else item.get("name")) or "")
     owner = str(item.get(owner_key) or "")
+    ms = item.get("duration_ms")
+    # the fields a condition is written over (INI-090 S5: «the 2020 album», «under ten minutes»), as the catalogue gave
+    # them: a year, the album a song is on, its length in seconds — empty when the catalogue did not say
     return {"kind": kind, "name": name, "owner": owner, "source": str(item.get("source") or ""),
             "uri": str(item.get("uri") or ""), "video_id": str(item.get("videoId") or item.get("video_id") or ""),
+            "album": str(item.get("album") or ""), "year": str(item.get("year") or item.get("published_on") or "")[:4],
+            "duration_s": int(ms) // 1000 if isinstance(ms, (int, float)) and ms else item.get("duration_s"),
             "fit": _fit(query, name, owner), "item": item}
 
 
