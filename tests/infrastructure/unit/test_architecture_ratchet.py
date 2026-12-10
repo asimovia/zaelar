@@ -2792,3 +2792,9 @@ _raise("search", 3)
 # answers whether an act may play one (`search.media._hand`, `from_the_door`); the card refuses any other.
 _raise("search", 23)
 _raise("widgets", 20)
+# INI-090 S5 class 1 review (3.260): a row the door named outside the condition plays only in a later turn — the record
+# keeps the refusing turn (`search.media._HANDED`, the `turn` seam in `search/hooks.py` wired at boot); the card's rows
+# known by their ids (`widgets/youtube/data._row_ids`).
+_raise("search", 25)
+_raise("widgets", 11)
+_raise("server", 1)

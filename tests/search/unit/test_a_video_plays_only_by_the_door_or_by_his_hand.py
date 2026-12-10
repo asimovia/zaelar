@@ -27,12 +27,14 @@ DOOR = "A1_s5vid000"
 
 @pytest.fixture
 def turn(monkeypatch, tmp_path):
-    state = {"heard": "pon el vídeo del cierre de mercados"}
+    state = {"heard": "pon el vídeo del cierre de mercados", "turn": "T1", "reading": {},
+             "rows": [{"videoId": DOOR, "title": "cierre de mercados", "channel": "Bolsa Hoy", "published": "",
+                       "duration": ""}]}
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(hooks, "sentence", lambda: state["heard"])
-    monkeypatch.setattr(hooks, "model", lambda s, u: json.dumps({}))
-    monkeypatch.setattr(yt, "_search_many", lambda q, n=5, **kw: [
-        {"videoId": DOOR, "title": "cierre de mercados", "channel": "Bolsa Hoy", "published": "", "duration": ""}])
+    monkeypatch.setattr(hooks, "turn", lambda: state["turn"])
+    monkeypatch.setattr(hooks, "model", lambda s, u: json.dumps(state["reading"]))
+    monkeypatch.setattr(yt, "_search_many", lambda q, n=5, **kw: [dict(r) for r in state["rows"]])
     monkeypatch.setattr(yt, "_oembed_title", lambda vid: {"title": "t", "channel": "c"})
     from widgets.youtube import embed_check as _ec
     monkeypatch.setattr(_ec, "keep_playable", lambda db, hits: hits)
@@ -95,3 +97,36 @@ def test_add_refuses_a_foreign_id_among_several(turn):
 def test_the_engines_own_swap_is_not_refused(turn):
     r = _act("load", {"videoId": FOREIGN, "pick": "ours"})
     assert r.get("error") != "not_from_the_door"
+
+
+def _old(vid: str, days: int) -> dict:
+    import datetime as dt
+    return {"videoId": vid, "title": "cierre de mercados", "channel": "Bolsa Hoy", "published": "",
+            "published_on": (dt.date.today() - dt.timedelta(days=days)).isoformat(), "duration": ""}
+
+
+TODAY = {"topic": "cierre de mercados", "when": {"unit": "day", "back": 0, "span": "calendar"}}
+
+
+def test_a_row_named_outside_the_condition_is_not_playable_in_the_turn_that_refused_it(turn):
+    turn["reading"], turn["rows"] = TODAY, [_old("OUT00000001", 4)]
+    r = _act("load", {"query": "cierre de mercados"})
+    assert r["error"] == "nothing_matched" and r["outside"]
+    r = _act("load", {"videoId": "OUT00000001"})
+    assert r["ok"] is False and r["error"] == "not_from_the_door"
+    assert _playing() == ""
+
+
+def test_on_his_answer_in_a_later_turn_the_row_named_outside_plays(turn):
+    turn["reading"], turn["rows"] = TODAY, [_old("OUT00000001", 4)]
+    assert _act("load", {"query": "cierre de mercados"})["error"] == "nothing_matched"
+    turn["turn"], turn["heard"], turn["reading"] = "T2", "vale, pon ese", {}
+    r = _act("load", {"videoId": "OUT00000001"})
+    assert r.get("ok") is not False, r
+    assert _playing() == "OUT00000001"
+
+
+def test_a_row_the_card_holds_is_known_by_its_id_not_by_text():
+    from widgets.youtube import data as d
+    db = {"list": [{"videoId": "AAAAAAAAAAA", "title": "x"}], "title": "BBBBBBBBBBB in a title", "videoId": ""}
+    assert set(d._row_ids(db)) == {"AAAAAAAAAAA"}
