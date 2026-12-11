@@ -40,7 +40,6 @@ DEBTS = {
     "nucleo/daemon_egress/link.py::_loop": "does the desktop daemon answer → a pulse row",
     "nucleo/llm/titular_watch.py::run": "idle housekeeping → a pulse row",
     "observability/identity.py::_heartbeat_loop": "session heartbeat → a pulse row",
-    "widgets/background.py::_run_widget": "the widgets' own scheduler → rows of `pulse/syncs`",
     "widgets/mensajeria/owner/lifecycle.py::_consume": "polls its bus subscriptions per batch → awaited queues",
     "server/a2a_api.py::run": "the A2A network's jobs, a thread poller → pulse rows",
     "nucleo/conversation_host/runtime.py::_prune_tick": "hourly prune that re-arms itself → a pulse row",
@@ -75,7 +74,7 @@ ALLOWED = {
     "widgets/supervisor.py::_run": "restarts the widget host with backoff (a listener)",
 }
 
-_DEBT_CEILING = 12
+_DEBT_CEILING = 11
 #: The debts as they were frozen: a mover drops its id here too; only `_raise_debt` adds one.
 _FROZEN = frozenset({
     "connectors/email/service/__init__.py::_serve_demands",
@@ -86,7 +85,6 @@ _FROZEN = frozenset({
     "nucleo/daemon_egress/link.py::_loop",
     "nucleo/llm/titular_watch.py::run",
     "observability/identity.py::_heartbeat_loop",
-    "widgets/background.py::_run_widget",
     "widgets/mensajeria/owner/lifecycle.py::_consume",
     "server/a2a_api.py::run",
     "nucleo/conversation_host/runtime.py::_prune_tick",

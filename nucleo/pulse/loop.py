@@ -140,6 +140,7 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         await self._supervise_errands(now)
         await self._supervise_stale_flows(now)
         await self._fire_due(now)
+        self._run_syncs()                    # the system syncs whose turn came, each its own task (`pulse/syncs`)
         await self._after_rung()
         await self._report_wake(now)
         await self._maybe_spark(now)
@@ -148,6 +149,14 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         self._supervise_voice_rooms(now)
         self._maybe_idle_stop(now)
         _emit("loop.tick", {"ts": now, "n": self._ticks, "ms": round((time.monotonic() - _t0) * 1000)})
+
+    @staticmethod
+    def _run_syncs() -> None:
+        try:
+            from nucleo.pulse import syncs
+            syncs.beat()
+        except Exception as e:  # noqa: BLE001 — a sync that cannot start waits for the next beat
+            logger.warning(f"loop: the syncs did not start ({e!r})")
 
     async def _after_rung(self, on_load: bool = False) -> None:
         """V2-872 F2 — what an origin does once one of its jobs rang (`scheduler.AFTER_RUNG`: a series' notice hands

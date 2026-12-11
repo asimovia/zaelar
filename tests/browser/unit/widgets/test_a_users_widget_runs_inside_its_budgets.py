@@ -88,14 +88,13 @@ def test_a_tick_has_a_minimum_period_and_a_duration(user_widget, monkeypatch):
     assert budget.tick_period("clock", 5) == 5 and budget.tick_seconds("clock") is None
     monkeypatch.setattr(B, "TICK_SECONDS", 0.1)
     said = []
-    monkeypatch.setattr(background, "_emit", lambda label, wid, text="": said.append(label))
 
     async def go():
-        await background._tick_once_paced(WID, "passive")
-        await background._tick_once_paced(WID, "passive")              # its thread is still alive: no second cycle
+        said.append(await background._tick_once_paced(WID, "passive"))
+        said.append(await background._tick_once_paced(WID, "passive"))   # its thread is still alive: no second cycle
         await asyncio.sleep(0.6)
     asyncio.run(go())
-    assert said == ["over", "skip"] and store.load(WID, {"items": []}) == {"items": []}
+    assert said == ["over", "skipped"] and store.load(WID, {"items": []}) == {"items": []}
     assert not [w for w in background._inflight if w.startswith(WID)]
 
 
