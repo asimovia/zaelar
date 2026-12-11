@@ -24,8 +24,7 @@ def others_named(said: str, hits: list[dict], d) -> list[dict]:
 
 
 def places(c: dict, d) -> set[str]:
-    """Where this contact is reached — its addresses, numbers (the directory's own key, `phone_key`) and channel
-    handles."""
+    """Where this contact is reached — its addresses, numbers (`directory.phone_key`) and channel handles."""
     out = {str(a).strip().lower() for a in d._emails(c)} | {str(ch.get(k) or "").strip().lower()
                                                            for ch in d.channels(c) for k in ("handle", "chatId")}
     return (out | {d.phone_key(t) for t in d._phones(c)}) - {""}

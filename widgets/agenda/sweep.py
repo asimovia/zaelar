@@ -204,12 +204,7 @@ def ids_of(payload: dict) -> list[str]:
     once each, in the order given."""
     raw = (payload or {}).get(IDS)
     many = raw if isinstance(raw, (list, tuple)) else str(raw or "").split(",")
-    out: list[str] = []
-    for x in [(payload or {}).get(ID), *many]:
-        x = str(x or "").strip()
-        if x and x not in out:
-            out.append(x)
-    return out
+    return list(dict.fromkeys(x for x in (str(y or "").strip() for y in [(payload or {}).get(ID), *many]) if x))
 
 
 def named(db: dict, payload: dict) -> tuple[list[dict], list[str]]:
@@ -226,8 +221,7 @@ def _matches(db: dict, payload: dict) -> list[dict]:
     from . import data as _data
     from widgets.agenda import series as _series_m
     rows, _unknown = named(db, payload)
-    raw_date = str(payload.get("date") or "")
-    date = _data._resolve_date(raw_date) if raw_date else ""
+    date = _data._resolve_date(str(payload["date"])) if str(payload.get("date") or "") else ""
     return [m for m in rows if not date or _series_m.on(m, date)]
 
 
@@ -237,11 +231,8 @@ def label(m: dict) -> str:
 
 
 def with_copies(db: dict, rows: list[dict]) -> list[dict]:
-    """`rows` and every identical copy of each (one `dup_key`), told apart BY IDENTITY: an id names the appointment,
-    and eleven copies of one «Dentist» are one appointment — cancelling it takes them all (`ref_index` publishes the
-    group as ONE row; `dedupe_meetings` is the act that keeps one)."""
-    keys = {dup_key(m) for m in rows}
-    seen = {id(m) for m in rows}
+    """`rows` and every identical copy of each (one `dup_key`, BY IDENTITY): an id names the whole appointment."""
+    keys, seen = {dup_key(m) for m in rows}, {id(m) for m in rows}
     return list(rows) + [m for m in db.get("meetings", []) if id(m) not in seen and dup_key(m) in keys]
 
 
