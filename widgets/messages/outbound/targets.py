@@ -40,6 +40,25 @@ def _address_platform(who: str, card=None) -> str:
     return ""
 
 
+def to_self(want: str = "", said: str = "") -> dict:
+    """The operator himself (V2-965): the address of the account each connector is SIGNED INTO, as it reported it
+    with its link state (`platforms[p].own`) — never a contact searched by words. On `want`, that platform's; without
+    it, the one platform that reported one. None reported, or several and no channel: a refusal that says which."""
+    from .. import shape as _md
+    plats = (_md.load_db() or {}).get("platforms") or {}
+    own = {p: str(r.get("own")) for p, r in plats.items() if isinstance(r, dict) and r.get("own")}
+    if want:
+        own = {want: own[want]} if want in own else {}
+    if len(own) != 1:
+        return {"ok": False, "say": "widgets.messages.refusal_who_to",
+                "error": (f"several channels hold his own address ({', '.join(sorted(own))}) — call send_to again "
+                          "with `channel`") if own else
+                         f"no connected channel{' ' + want if want else ''} has reported its own account address"}
+    (p, to), = own.items()
+    return {"ok": True, "platform": p, "to": to, "chatId": to, "name": said or to, "contactId": "", "known": True,
+            "self": True}
+
+
 def _directory():
     from widgets import directory
     return directory
@@ -217,9 +236,9 @@ def resolve_target(payload: dict | None = None, card=None, *, sending: bool = Tr
         return {"ok": False, "error": "no me ha llegado el mensaje — vuelve a llamar a send_to con `text` "
                                       "(lo que hay que decirle), sin volver a preguntárselo al operador si "
                                       "ya te lo dijo"}
-    if not who:
-        # V2-851 F5b — a missing recipient is a missing FACT (consent V2-712: ask for the fact, never guess): `needs` +
-        # `slot` make it ASK_FACT, so the row waits on the question and his answer fills `contact`.
+    if payload.get("to_self") in (True, "true", "1", 1):    # himself: his connected account, never a contact
+        return to_self(want, who)
+    if not who:   # V2-851 F5b — a missing recipient is a missing FACT (V2-712): `needs`+`slot` make it ASK_FACT
         return {"ok": False, "say": "widgets.messages.refusal_who_to", "needs": ["contact"], "slot": "contact",
                 "error": "no me ha llegado a quién — vuelve a llamar a send_to con `contact` "
                          "(el nombre tal y como lo dijo el operador)"}

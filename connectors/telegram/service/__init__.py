@@ -42,14 +42,24 @@ def enabled() -> bool:
     return config.enabled()
 
 
-def _set_status(status: str, qr=None, detail=None) -> None:
+def _set_status(status: str, qr=None, detail=None, own: str = "") -> None:
     try:
         if ingest.v2_enabled():
-            ingest.publish_status("telegram", status, qr, detail)   # stateless: widget reflects state+QR+reason
+            ingest.publish_status("telegram", status, qr, detail, own=own)   # stateless: widget reflects state+QR+reason
         else:
-            store.set_platform_status("telegram", status, qr, detail)
+            store.set_platform_status("telegram", status, qr, detail, own=own)
     except Exception as e:
         logger.debug(f"Telegram set_status: {e}")
+
+
+async def _own_chat() -> str:
+    """The account it is signed into, as its own chat (Saved Messages: the chat id IS the user id) — «send it to me»."""
+    try:
+        me = await _client.get_me()
+        return str(getattr(me, "id", "") or "")
+    except Exception as e:  # noqa: BLE001 — unknown: no own chat declared, «to me» is refused, never guessed
+        logger.debug(f"Telegram get_me: {e}")
+        return ""
 
 
 def _qr_datauri(url: str) -> str | None:
@@ -203,7 +213,7 @@ async def _loop() -> None:
         _group_leave_inbox = group_leave.GroupLeaveInbox("telegram")   # groups he leaves
     if _unread_inbox is None:
         _unread_inbox = ingest.MarkUnreadInbox("telegram")    # back to unread
-    _set_status("connected", None)
+    _set_status("connected", None, own=await _own_chat())
     # Telethon dispatches updates only while the loop runs; this batching task coexists with that delivery.
     while True:
         # An order he is waiting on wakes the tick; only while connected (a queue nothing drains would wake every nap).

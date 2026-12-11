@@ -176,7 +176,8 @@ def _peek_answer(payload: dict) -> dict:
     if hit is None:      # names the chats it can read, so the next call is right (INI-090 S4)
         from ..actions.open import view_rows
         return {"ok": False, "field": "name", "options": [str(c.get("name")) for c in view_rows(db, "", "all")[:8]],
-                "error": "no sé qué conversación leer — vuelve a llamar a peek con `name` (uno de `options`)"}
+                "error": "no sé qué conversación leer — vuelve a llamar a peek con `chatId` (el que dan search_archive "
+                         "o rows.list) o con `name` (uno de `options`); un asunto no es una conversación"}
     from widgets.messages import thread as _th
     platform, chat_id = hit.get("platform"), hit.get("chatId")
     msgs = _th.window(db, platform, chat_id)

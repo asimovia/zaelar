@@ -105,13 +105,16 @@ def publish_msg(platform: str, msg: dict) -> None:
     calls.inbound(platform, msg or {})       # the arrival itself, on the timeline (never raises)
 
 
-def publish_status(platform: str, status: str, qr=None, detail=None) -> None:
+def publish_status(platform: str, status: str, qr=None, detail=None, own: str = "") -> None:
     """Publish a platform's link state + QR + human message (`detail`) (the widget reflects it in its card: loader
-    with detail while connecting, error card with reason if it fails). An account seen linked tells the contacts."""
+    with detail while connecting, error card with reason if it fails). An account seen linked tells the contacts.
+    `own`: the address of the account the connector is signed into on that platform — where «send it to me» goes
+    (V2-965); the connector says it, nothing guesses it."""
     if status == "connected":
         __import__("widgets.contactos.sources", fromlist=["_"]).linked_now(platform)
     try:
-        bus.emit_sync(TOPIC_STATUS, {"platform": platform, "status": status, "qr": qr, "detail": detail})
+        bus.emit_sync(TOPIC_STATUS, {"platform": platform, "status": status, "qr": qr, "detail": detail,
+                                         **({"own": str(own)} if own else {})})
     except Exception:
         pass
 

@@ -44,12 +44,12 @@ def enabled() -> bool:
     return _store.enabled("whatsapp")
 
 
-def _set_status(status: str, qr=None, detail=None) -> None:
+def _set_status(status: str, qr=None, detail=None, own: str = "") -> None:
     try:
         if ingest.v2_enabled():
-            ingest.publish_status(PLATFORM, status, qr, detail)   # stateless: widget reflects state+QR+reason
+            ingest.publish_status(PLATFORM, status, qr, detail, own=own)   # stateless: widget reflects state+QR+reason
         else:
-            store.set_platform_status(PLATFORM, status, qr, detail)
+            store.set_platform_status(PLATFORM, status, qr, detail, own=own)
     except Exception as e:
         logger.debug(f"WhatsApp set_status: {e}")
 
@@ -110,7 +110,7 @@ async def _loop() -> None:
                     import time as _time
                     _connected_at = _time.time()
                 connected = True
-                _set_status("connected", None)
+                _set_status("connected", None, own=str((h or {}).get("me") or ""))   # its own chat: «to me»
                 await _ingest_new()
                 await _drain_reads()
                 await _drain_replies()
