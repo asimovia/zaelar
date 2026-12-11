@@ -70,6 +70,18 @@ def _call(wid: str, action: str) -> tuple[dict, list[str]]:
     return p, want
 
 
+#: the blanks the gate fills itself; any other blank of a `confirm_q` the call does not carry is the card's own reading
+GATE_BLANKS = {"item", "named", "says", "listed", "when", "n", "who", "channel", "text"}
+
+
+def _own_blanks(wid: str, action: str, p: dict) -> dict:
+    """The card's own facts (`confirm_values`: what a trim keeps, a ride's length…) as stand-ins, when its reading is
+    controlled: the question is tested for the facts the CALL carries, the card's are tested beside the card."""
+    from string import Formatter
+    tpl = str(SPECS.get((wid, action), {}).get("confirm_q") or "")
+    return {k: f"w_{k}" for _l, k, _s, _c in Formatter().parse(tpl) if k and k not in p and k not in GATE_BLANKS}
+
+
 @pytest.fixture
 def readers(monkeypatch):
     """The readers the facts come from, controlled: a label per item, a count, the card's reading of a draft."""
@@ -83,7 +95,7 @@ def readers(monkeypatch):
         own = (slots.get("recipient") or {}).get("from") == "card" or ("recipient" not in slots and
                                                                        exit_risk.family(wid, action, p) == "send")
         got = {"who": "w_Ana Lindqvist"} if own else {}             # whom the card reads it goes to
-        return {**got, **({"text": "w_draft body"} if "draft" in slots else {})}
+        return {**_own_blanks(wid, action, p), **got, **({"text": "w_draft body"} if "draft" in slots else {})}
     monkeypatch.setattr(exit_risk, "_card_values", _card)
 
 
