@@ -39,7 +39,8 @@ async def run(action: str, payload: dict, rec) -> dict:
                                               f"tope. Si necesitas otro, cancela uno o dilo en tu entrega."}
             does = "goal" if goal else "say"
             out = await asyncio.to_thread(later.schedule, does, spec, **{does: what}, until=str(payload.get("until") or ""),
-                                          title=str(payload.get("name") or what)[:80], parent=uid)
+                                          title=str(payload.get("name") or what)[:80], parent=uid,
+                                          if_late=str(payload.get("if_late") or ""))
             if not out.get("ok"):
                 return {"ok": False, "error": f"no se pudo programar ({out.get('error')}). " + _m._CUANDO_VALE}
             ref = f"#{out['num']}" if out.get("num") else out["task"]

@@ -2847,3 +2847,6 @@ _raise("connectors", 7)   # measured: `_to_him` and its use
 _raise("nucleo/request", 56)   # measured: `errand_end` hands every receipt back to the worker; `worker_gone` resumes a worker row nobody carries once, then `worker_lost` (CRIT-T2f, +12)
 _raise("nucleo/cli", 3)   # measured: the re-brief's receipt lines (what landed, what failed is the worker's, checkpoint 8)
 _raise("nucleo/circuit", 4)   # measured: the goal carried in `spec.persist`
+# 2026-12-11 T-later-if-late (4.847, operator decision): a one-shot missed while off follows its declared `if_late`
+_raise("nucleo/circuit", 46)  # measured: `later.if_late`/`missed`, lateness read before life, boot applies it (+43 the package, +3 the total: `langspec` lines)
+_raise("nucleo/cli", 1)       # measured: the worker's `schedule` passes `if_late` through

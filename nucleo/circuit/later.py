@@ -28,6 +28,9 @@ from loguru import logger
 #: The envelope key a `widget_data` call carries when he wants it LATER: an ISO local date-time («2026-11-29 10:12»)
 #: or the scheduler's relative form («30m», «2h»). Read here and nowhere else; the card never sees it.
 RUN_AT = "run_at"
+#: Beside `run_at`: what a ONE-SHOT does when the agent was off at its time — `ask` | `run` | `drop`. Its values, default
+#: and meaning are declared once, beside `run_at` in the `widget_action` act (`conversation_host/declared.json`).
+IF_LATE = "if_late"
 #: The artefact slot that holds a scheduled row's act and what approved it.
 SLOT = "later"
 #: The scheduler origin of a scheduled task's clock: never mirrored as a reminder, never a notice of its own.
@@ -101,6 +104,33 @@ def _refused(raw, bad: str) -> dict:
                                   "or «30m» / «2h», within 30 days — call again with one. Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
 
 
+def if_late(value) -> str:
+    """The one reader of `if_late`: a declared value, else the declared default."""
+    from nucleo.conversation_host.declared import declared
+    spec = declared()["acts"]["widget_action"]["schema"]["properties"][IF_LATE]
+    return str(value) if str(value or "") in spec["enum"] else str(spec["default"])
+
+
+def missed(uid: str, row: dict, art: dict, late: float) -> dict | None:
+    """A one-shot the agent reached `late` seconds after its time, by its `if_late` (T-later-if-late): `run` → None,
+    it runs as on time; `drop` → not run, `cancelled` with why `missed`, told once; `ask` → an act or a goal is not run
+    and the row needs him, saying how late; a `say` row's sentence is told saying how late (None: nothing to ask)."""
+    from nucleo.circuit import later_fire
+    how = if_late(art.get(IF_LATE))
+    if how == "run" or (how == "ask" and art.get("does") == "say"):
+        return None
+    if how == "ask":
+        return later_fire.needs_you(uid, row, art, _say().later_why_late.format(minutes=round(late / 60)))
+    from nucleo import circuit
+    from nucleo.pulse import scheduler
+    circuit.settle(row=uid, state="cancelled", why="missed", outcome=str(row.get("title") or ""))
+    if (job := later_fire._job_of(row)) and scheduler.is_pending(job):
+        scheduler.cancel(job)
+    later_fire._push(uid, _say().later_missed.format(what=str(row.get("title") or ""), when=str(art.get("display") or "")))
+    _event("⌛ a scheduled task was missed", str(row.get("title") or ""), uid, late=int(late), if_late=how)
+    return {"ok": False, "error": "missed", "task": uid}
+
+
 def lift(action: str, payload: dict | None) -> tuple[dict | None, dict | None]:
     """`(call, refusal)` — the call's time read ONCE, before any door: a `run_at` written inside the card's payload (the
     widget CLI's `@msg.json`) moves to the envelope, so no card sees a time it does not declare; a relative one («30m»)
@@ -109,7 +139,8 @@ def lift(action: str, payload: dict | None) -> tuple[dict | None, dict | None]:
     p = payload if isinstance(payload, dict) else None
     inner = (p or {}).get("payload")
     if action == "widget_data" and isinstance(inner, dict) and RUN_AT in inner:
-        p = {**p, "payload": {k: v for k, v in inner.items() if k != RUN_AT}, RUN_AT: p.get(RUN_AT) or inner[RUN_AT]}
+        p = {**p, "payload": {k: v for k, v in inner.items() if k not in (RUN_AT, IF_LATE)}, RUN_AT: p.get(RUN_AT) or inner[RUN_AT],
+             **({IF_LATE: p.get(IF_LATE) or inner[IF_LATE]} if IF_LATE in inner else {})}
     if not p or RUN_AT not in p:
         return payload, None
     at, display, bad = when(p)
@@ -157,16 +188,16 @@ def parks(rec, action: str, payload: dict | None, *, verdict: str = "pass") -> t
     p = dict(payload or {})
     if RUN_AT not in p:
         return None, p
-    raw = p.pop(RUN_AT)
+    raw, late = p.pop(RUN_AT), p.pop(IF_LATE, "")
     at, display, bad = when({RUN_AT: raw})
     if bad:
         return _refused(raw, bad), p                   # read again at his yes: a time that passed meanwhile refuses
     if not at:
         return None, p
-    return park(rec, action, p, at, display, verdict=verdict), p
+    return park(rec, action, p, at, display, verdict=verdict, late=late), p
 
 
-def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: str = "pass") -> dict:
+def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: str = "pass", late: str = "") -> dict:
     """The one door that parks: the row, its held act and its clock, in one step."""
     import secrets
     from nucleo import circuit
@@ -183,7 +214,8 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at)}, now, title=title, goal=str(getattr(rec, "goal", "") or prow.get("goal") or title), due_at=int(at),
                  kind=str(getattr(rec, "kind", "") or "generic"), origin=ORIGIN, surface=str(getattr(rec, "surface", "") or ""), parent_id=parent, trace_id=str(getattr(rec, "trace_id", "") or ""))
     ts.artifact_put(uid, SLOT, {"does": "act", "retained": {"action": action, "payload": payload}, "at": at,
-                                "display": display, "from": parent, "approved": verdict, "parked_at": now})
+                                "display": display, "from": parent, "approved": verdict, "parked_at": now,
+                                IF_LATE: if_late(late)})
     ts.numbered_at_birth(uid)                      # its #n: OPEN lists it, `stop_task #n` stops it
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
     job = scheduler.once("", stamp, name=title, key=f"{ORIGIN}:{uid}", origin=ORIGIN)
@@ -193,7 +225,7 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
     _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)
     tell_card(action, payload)
-    return {"ok": True, "scheduled": True, "result": {"task": uid, "when": display, "at": int(at)}, "say": _say().later_parked.format(what=title, when=said({RUN_AT: display}).strip() or display)}
+    return {"ok": True, "scheduled": True, "result": {"task": uid, "when": display, "at": int(at), IF_LATE: if_late(late)}, "say": _say().later_parked.format(what=title, when=said({RUN_AT: display}).strip() or display)}
 
 
 def _without_lane(payload) -> dict:

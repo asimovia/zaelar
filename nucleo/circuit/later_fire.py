@@ -51,7 +51,8 @@ def record(uid: str):
 
 
 async def fire(uid: str, now: float | None = None) -> dict:
-    """The row's time came: taken ONCE (a second `cron.due` or the boot pass finds it taken), past its life it ends,
+    """The row's time came: taken ONCE (a second `cron.due` or the boot pass finds it taken). A one-shot reached more
+    than `LATE_S` after its time (the agent was off) follows its `if_late` (`late`); a repetition past its life ends;
     else what it DOES runs — a `say` row's sentence, a `goal` row's fire, an `act` row's held act."""
     from nucleo import circuit
     ts = _ts()
@@ -59,6 +60,9 @@ async def fire(uid: str, now: float | None = None) -> dict:
         return {"ok": False, "error": "taken"}               # a second cron.due, or the boot pass: never twice
     now = time.time() if now is None else now
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
+    late = now - float(art.get("at") or row.get("due_at") or now)
+    if row.get("mode") != "recurring" and late > _l.LATE_S and (was := _l.missed(uid, row, art, late)) is not None:
+        return was
     if row.get("lives_until") and now > float(row["lives_until"]):
         return _lived_out(uid, row)
     if art.get("does") in ("say", "goal"):
@@ -67,9 +71,6 @@ async def fire(uid: str, now: float | None = None) -> dict:
     if not retained.get("action"):
         circuit.settle(row=uid, state="failed", why="no_act_held")
         return {"ok": False, "error": "no act"}
-    late = now - float(art.get("at") or row.get("due_at") or now)
-    if late > _l.LATE_S:
-        return needs_you(uid, row, art, _l._say().later_why_late.format(minutes=round(late / 60)))
     from nucleo.cli.worker_api_retained import _run_retained
     entry = {"uid": uid, "task_id": uid, "retained": retained, "answer": "",
              _l.SLOT: {"approved": art.get("approved"), "payload": retained.get("payload")}}
@@ -95,8 +96,11 @@ async def _fire_say(uid: str, row: dict, art: dict, now: float) -> dict:
     """A fixed sentence for him, through the one notice door with no model, keyed `(row, revision, instant)`: the same
     fire never reaches him twice, and a fire of an old revision is never said as the new one's."""
     from nucleo.pulse import notices
-    rev = int((art.get("runs") or {}).get("rev") or 1)
-    got = await notices.notify(str(row.get("title") or "zaelar"), str(art.get("say") or ""), kind="reminder",
+    rev, late = int((art.get("runs") or {}).get("rev") or 1), now - float(art.get("at") or now)
+    text = str(art.get("say") or "")
+    if row.get("mode") != "recurring" and late > _l.LATE_S:      # told late, saying how late (`_late`)
+        text = _l._say().later_said_late.format(minutes=round(late / 60), say=text)
+    got = await notices.notify(str(row.get("title") or "zaelar"), text, kind="reminder",
                                key=f"{_l.ORIGIN}:{uid}:{rev}:{int(now // 60)}",
                                detail={"task_id": uid, "origin": _l.ORIGIN, "interrupts": "rule"})
     return rest(uid, row, art, now, ok=bool(got.get("id") or got.get("channel")), result=str(art.get("say") or ""))
@@ -245,6 +249,12 @@ def reconcile(now: float | None = None) -> dict:
     for r in cut:
         needs_you(str(r["id"]), r, _ts().artifact_get(str(r["id"]), _l.SLOT) or {}, _l._say().later_why_interrupted)
         out["needs_you"] += 1
+    for r in _rows():                             # a one-shot missed while the agent was off: its `if_late`, now —
+        art = _ts().artifact_get(str(r["id"]), _l.SLOT) or {}      # through `fire`, so never twice
+        if r.get("mode") != "recurring" and r.get("waiting_for") == _l.TIME and \
+                float(art.get("at") or r.get("due_at") or now) + _l.LATE_S < now:
+            on_claimed(r, {}, now)
+            out["late"] = out.get("late", 0) + 1
     if rebuilt or dropped or cut:                 # what the boot found and did — nothing to say when all agreed
         _l._event("🔧 scheduled clocks reconciled", f"rebuilt {len(rebuilt)} · dropped {len(dropped)} · cut {len(cut)}",
                   "", rebuilt=rebuilt, dropped_jobs=dropped, needs_you=[str(r["id"]) for r in cut])
