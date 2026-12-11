@@ -39,8 +39,8 @@ TYPED_TO_YOU = "a line typed to you is addressed to you: reply to it"
 LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
 OFFER = "an offer of work is its call: start_task with ask (the question he answers), or reply without offering"
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
-QUESTION_OPEN = ("{n} asked him a question, the last thing he heard, and it still waits: if his words answer it, "
-                 "task_say {n} with his words; if they do not, ask him what is missing. Nothing was done: never say it was")
+QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
+                 "if they are about something else, answer that and leave {n} open; never say done without the act")
 
 
 #: the source of an evidence built from his own entries

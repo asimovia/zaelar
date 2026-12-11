@@ -8,6 +8,7 @@ in a run with no act while that question waits is handed back ONCE with its `#n`
 missing. Never his words: the measure is the open row and what he heard last.
 
 Varied: a reply with no act (handed back, the second reply said), a reply twice (the second is said, never a loop),
+words about something else (C13: the reason leaves room for it — answered, the question stays open, untouched),
 an act in the run (no hand-back), a read only (still handed back), no question open (as ever), a route without the
 door (as ever).
 
@@ -45,7 +46,7 @@ def _run(store, rounds, route):
 def test_a_reply_with_no_act_while_his_question_waits_is_handed_back_once(store):
     said, reasons = _run(store, [[reply("w_done"), Done()], [reply("w9"), Done()]], _Route())
     assert said == ["w9"], said                                        # «done» with nothing done was never said
-    assert any(r.startswith("#79 asked him a question") for r in reasons), reasons
+    assert any(r.startswith("#79 is still waiting") for r in reasons), reasons
 
 
 def test_handed_back_once_never_a_loop(store):
@@ -75,3 +76,11 @@ def test_a_route_without_the_door_answers_as_ever(store):
             return None
     said, _ = _run(store, [[reply("w9"), Done()]], _Old())
     assert said == ["w9"]
+
+
+def test_words_about_something_else_are_answered_and_the_question_stays_open(store):
+    """C13: his words on another subject are answered; the question is left open, never forced (the reason says so)."""
+    said, reasons = _run(store, [[reply("w_other"), Done()], [reply("w_other"), Done()]], _Route())
+    (why,) = [r for r in reasons if r.startswith("#79")]
+    assert "something else, answer that and leave #79 open" in why, why
+    assert said == ["w_other"], said                                   # said after the one hand-back, no act forced
