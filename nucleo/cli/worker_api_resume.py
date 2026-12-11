@@ -82,7 +82,7 @@ def rebrief(row: dict, entry: dict) -> str:
         elif res is not None and not entry.get("declined"):
             lines.append(f"The act you asked to confirm ({act}) RAN; its result: {res}"
                          + (f". Its receipt came back: {entry['receipt']}. Do NOT do it again: go on with what the task "
-                            "still owes." if entry.get("receipt") else ""))
+                            "still owes, then verify against his request (checkpoint 8)." if entry.get("receipt") else ""))
         else:
             lines.append(f"The act you asked to confirm did NOT run: he said no to THAT act — {declined_act(entry)}. "
                          "His no is scoped to that act; nothing else the task does is refused by it.")

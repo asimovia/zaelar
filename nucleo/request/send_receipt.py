@@ -235,7 +235,7 @@ def follow_again(uid: str) -> bool:
 
 def follow_soon(uid: str, wid: str, action: str, payload: dict | None, result, done_when, terms: str = "") -> None:
     """Schedule `follow` on the running loop (the answer door never waits for a connector)."""
-    errand_end.began(uid)      # counted NOW: a session that closes before the task starts still waits for this act
+    errand_end.began(uid); _taken[uid] = time.time()   # noqa: E702 — counted and owned NOW: a session closing first waits
     try:
         task = asyncio.get_running_loop().create_task(follow(uid, wid, action, payload, result, done_when, terms=terms, counted=True))
         _tasks.add(task)

@@ -1,29 +1,23 @@
-"""His yes to a batch of sends ends the errand when its last part lands (V2-965 live test, CRIT-E9f).
+"""His yes to a worker's held batch of sends: the worker resumes on the last receipt and ends the errand itself
+(V2-965 live tests, CRIT-E9f; one circuit, criteria §4).
 
 Live (v3.224): three mails to his own address, one `send_to {sends}`; his yes ran the retained call, the card queued
-ONE outbox row of three parts and the three receipts settled it `sent`. The row never ended: «running · following its
-receipt · waits user_answer», and the next errand heard «they are still being sent». His yes to a send is FOLLOWED —
-no worker session is resumed for it (`e.followed`) — and the errand's end (`errand_end`) waits for its session to
-close before the last receipt may end the row. Nothing closed a session that was never resumed. Now the answer door,
-which decides that no session resumes, says so to the errand (`errand_end.no_session`): the last receipt ends the row
-`met`, and a receipt that already landed ends it at once. The same for a task for later that fires its send.
+ONE outbox row of three parts and the three receipts settled it `sent` — and the row never ended. Live (v3.226,
+v3.227): «reply to the three and archive them» — the replies went on one yes and the errand ended with no archive:
+the engine followed the receipts and closed the errand itself (`no_session`), and the goal it then trusted was one
+the worker had written without the archive. The worker's playbook ends by evaluating the errand against HIS REQUEST
+and iterating; the engine must not end it for the worker.
 
-Exact sequence: the batch asked → his yes → the retained `send_to {sends}` runs (to_self, three parts, subject + text)
-→ one outbox row of three → part 1, part 2 (still running) → part 3 → the row is `met`, once, with its one line.
+Now the answer door hands the errand back (`errand_end.resumes_on_receipt`): when the last part lands, the worker
+that asked ALWAYS resumes with the receipt in its re-brief, whatever goal it declared; the engine says no final line
+and writes no verdict, and the row's goal is the errand's again (the act's end state gives way), so the resumed
+session's close is judged as any session's. Only a worker that cannot be resumed lets the receipt end the row.
 
-Live again (v3.226): «reply to the three and archive them» — the three replies asked once, his yes, three receipts,
-and the errand ended `done` with no archive at all: the followed act's last receipt is not the errand's end when its
-own end state (the goal, kept beside the act's end state on the row) is not met. Then the session that asked resumes
-with the act's result and its receipt, does what is left, and its own close ends the row.
+Exact sequences: batch asked → yes → part 1, part 2 (nothing) → part 3 → the worker resumes, nothing settled, no line ·
+reply batch → yes → 3 receipts → resume → it archives → the archive's receipt and its close → met, once · a goal that
+forgot the archive (met by the sends alone) → the worker still resumes, and its close is the circuit's to judge.
 
-Exact sequence (second case): reply batch asked → yes → 3 receipts → the session resumes (not settled) → it archives →
-the archive's receipt and its close → met, once.
-
-The goal also judges the RESUMED session's close: a session that closes without doing what was left ends `unmet`
-with what is missing, never `met` (third case).
-
-Disarm: drop `no_session` from the answer door → the row is never settled; drop the goal read at the end → the
-second case ends `met` before the archive; drop the goal read at the resumed close → the third case ends `met`.
+Disarm: put `no_session` back in the answer door → the first case settles `met` and the worker never resumes.
 """
 from __future__ import annotations
 
@@ -79,8 +73,7 @@ def yes(tmp_path, monkeypatch):
     for d in (errand_end._live, errand_end._landed_n, errand_end._closed):
         d.clear()
     errand_end._failed.clear()
-    errand_end._unresumed.clear()
-    errand_end._resumed_for.clear()
+    errand_end._resumes.clear()
     yield worker_api, worker_api_answer, settled, said, outcomes
     consent._reset_for_tests()
 
@@ -93,8 +86,17 @@ def _part_lands(n: int) -> None:
     wstore.save("mensajeria", d)
 
 
-def test_the_last_part_of_a_confirmed_batch_ends_the_errand(yes):
+def _resumed(monkeypatch, tid: int = 7) -> list:
+    from nucleo.cli import worker_api_resume
+    resumed = []
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, src="answer", **k: resumed.append(
+        (u, src, entry.get("receipt"))) or tid)
+    return resumed
+
+
+def test_the_last_part_of_a_confirmed_batch_resumes_its_worker(yes, monkeypatch):
     worker_api, worker_api_answer, settled, said, outcomes = yes
+    resumed = _resumed(monkeypatch)
     uid, corr = "errand-batch", "1:widget_data:1:wq1"
     worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
                               "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
@@ -105,9 +107,29 @@ def test_the_last_part_of_a_confirmed_batch_ends_the_errand(yes):
         for n in (1, 2):
             _part_lands(n)
             await asyncio.sleep(0.05)
-            assert settled == [], "the errand ended before its last part"
+            assert resumed == [] and settled == [], "the worker resumed before the last part"
         _part_lands(3)
-        await until(lambda: settled, "the errand settled after its last part")
+        await until(lambda: resumed, "the worker resumed after the last part")
+        await asyncio.sleep(0.02)
+        assert resumed == [(uid, "receipt", "sent")] and settled == [] and said == [], (resumed, settled, said)
+    try:
+        asyncio.run(run())
+    finally:
+        worker_api._ACTS.pop(corr, None)
+
+
+def test_a_worker_that_cannot_be_resumed_lets_the_receipt_end_the_row(yes, monkeypatch):
+    worker_api, worker_api_answer, settled, said, outcomes = yes
+    _resumed(monkeypatch, tid=0)
+    uid, corr = "errand-gone", "1:widget_data:1:wq4"
+    worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
+                              "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
+
+    async def run():
+        assert await worker_api_answer._answer(corr, "Sí.") is True
+        for n in (1, 2, 3):
+            _part_lands(n)
+        await until(lambda: settled, "the row ended on its receipt")
         await asyncio.sleep(0.02)
         assert settled == ["met"] and said == ["sent"], (settled, said)
     try:
@@ -125,9 +147,7 @@ def test_an_errand_with_a_step_left_resumes_its_session_and_ends_after_it(yes, m
     uid, corr = "errand-reply-archive", "1:widget_data:1:wq2"
     goal = {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "archive", "state": "sent"}}
     spec.persist(uid, {"done_when": goal, "source": "worker", "task_id": uid})       # the worker's declared goal
-    resumed = []
-    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, src="answer", **k: resumed.append(
-        (u, src, entry.get("receipt"))) or 7)
+    resumed = _resumed(monkeypatch)
     worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
                               "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
     d = data.load_db()                     # the mail the resumed session archives
@@ -161,16 +181,14 @@ def test_an_errand_with_a_step_left_resumes_its_session_and_ends_after_it(yes, m
         worker_api._ACTS.pop(corr, None)
 
 
-def test_a_resumed_session_that_closes_without_the_step_left_ends_unmet(yes, monkeypatch):
+def test_a_goal_that_forgot_the_archive_still_hands_the_errand_back(yes, monkeypatch):
     worker_api, worker_api_answer, settled, said, outcomes = yes
     from nucleo.circuit import spec
-    from nucleo.cli import worker_api_resume
     from nucleo.request import errand_end
-    uid, corr = "errand-reply-no-archive", "1:widget_data:1:wq3"
-    goal = {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "archive", "state": "sent"}}
-    spec.persist(uid, {"done_when": goal, "source": "worker", "task_id": uid})
-    resumed = []
-    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, src="answer", **k: resumed.append(u) or 7)
+    uid, corr = "errand-goal-without-archive", "1:widget_data:1:wq3"
+    goal = {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "send", "state": "sent"}}
+    spec.persist(uid, {"done_when": goal, "source": "worker", "task_id": uid})   # met by the sends alone
+    resumed = _resumed(monkeypatch)
     worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
                               "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
 
@@ -178,12 +196,12 @@ def test_a_resumed_session_that_closes_without_the_step_left_ends_unmet(yes, mon
         assert await worker_api_answer._answer(corr, "Sí.") is True
         for n in (1, 2, 3):
             _part_lands(n)
-        await until(lambda: resumed, "the session resumed after the last receipt")
-        assert settled == []
-        assert errand_end.session_closed(uid) is True          # the resumed session closes, nothing archived
+        await until(lambda: resumed, "the worker resumed though its goal holds")
         await asyncio.sleep(0.02)
-        assert settled == ["unmet"] and said == [], (settled, said)
-        assert outcomes[-1], "what is missing is said with the verdict"
+        assert settled == [] and said == [], (settled, said)
+        assert (spec.of_task(uid) or {}).get("done_when") == goal, "the row's goal is the errand's again"
+        assert errand_end.session_closed(uid) is False, "the resumed session's close is the circuit's to judge"
+        assert settled == []
     try:
         asyncio.run(run())
     finally:
