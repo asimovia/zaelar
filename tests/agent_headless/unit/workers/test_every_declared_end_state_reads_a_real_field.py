@@ -58,7 +58,7 @@ def test_a_key_the_view_omits_until_set_reads_as_its_declared_absence(seeded):
     """S3 (passes 63, 66, 67): «Done.» over a refused `detail`. `results.view` is written only once set, so the
     clause read None — unverifiable — and the failure reached nobody. Absent is «list», and «list» is not detail."""
     from nucleo.circuit import spec
-    dw = spec.render("results", "detail", {"item": 1})
+    dw = spec.render("results", "detail", {"url": "https://shop.invalid/row"})
     assert verify.check(dw) is False
 
 
@@ -72,6 +72,9 @@ def test_an_op_on_an_instance_is_judged_on_that_instance(seeded):
 def test_an_add_that_found_nothing_new_is_not_declared_a_failure(seeded):
     """Demo pass 70, I2: the picture lane added the new photos, the model's own `add` then merged nothing new, and
     «items changed» read unmet — the circuit said «I couldn't pull those up» over photos on screen. Since D3
-    (2026-11-25) every act declares an end state, so `add` has one: with nothing new merged it must not read unmet."""
+    (2026-11-25) every act declares an end state, so `add` has one: with nothing new merged it must not read unmet.
+    V2-965 declared the viewer's `items` rows, so the clause is now READ: the pictures on screen are its end state."""
     from nucleo.circuit import spec
+    from widgets.imagenes import data as imagenes
+    assert imagenes.apply_action("add", {"items": [{"url": "https://pic.invalid/a.jpg", "title": "a"}]})["ok"]
     assert verify.check(spec.render("imagenes", "add", {"items": []})) is not False

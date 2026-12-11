@@ -238,7 +238,7 @@ def a_show(action: str, p: dict) -> dict:
             return {"ok": False, "error": "segment_on_a_live_page", "message": "a segment is an address of the Ghost "
                     "page (part ghost: the ghost races it) or of its own page (view segment), not of this one"}
         from . import segment_actions as SA
-        raced = SA.race(db, None, p.get("segment"))
+        raced = SA.race(db, p.get("segment"))
         if not raced.get("ok"):
             return raced
     if view in ("ride", "segment"):                 # the page of ONE row: the row it names (a ride: the last one)

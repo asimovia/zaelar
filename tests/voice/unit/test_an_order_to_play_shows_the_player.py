@@ -163,7 +163,7 @@ def _goto(db: dict) -> dict:
 def test_playing_a_result_from_the_catalog_shows_the_player(watching_from_the_catalog):
     """His «ponme el vídeo número seis»: the action ran and the screen did not move, because the card
     already HAD a video and the jump only fires on a card that had none."""
-    r = yt.apply_action("play_result", {"item": 6})
+    r = yt.apply_action("play_result", {"videoId": "VVVVVVVVVV6"})
     assert r["ok"] and r["position"] == 6
     assert (store.load(yt.WID) or {}).get("videoId") == "VVVVVVVVVV6", "the sixth is in the player"
     assert _goto(store.load(yt.WID))["tab"] == "player", (
@@ -174,16 +174,16 @@ def test_playing_a_result_from_the_catalog_shows_the_player(watching_from_the_ca
 def test_playing_a_queue_item_shows_the_player(sandbox):
     store.save(yt.WID, {"videoId": "AAAAAAAAAA1", "pos": 0, "list": [
         {"videoId": "AAAAAAAAAA1", "title": "uno"}, {"videoId": "BBBBBBBBBB2", "title": "dos"}]})
-    yt.apply_action("play_item", {"item": 2})
+    yt.apply_action("play_item", {"videoId": "BBBBBBBBBB2"})
     assert _goto(store.load(yt.WID))["tab"] == "player"
 
 
 def test_the_order_is_a_SEQUENCE_so_two_in_a_row_both_arrive(watching_from_the_catalog):
     """The same rail `show_tab` uses: a flag the card has consumed cannot fire again, and «ponme el
     tercero» right after «ponme el sexto» is an order he is entitled to give twice."""
-    yt.apply_action("play_result", {"item": 6})
+    yt.apply_action("play_result", {"videoId": "VVVVVVVVVV6"})
     first = _goto(store.load(yt.WID))["seq"]
-    yt.apply_action("play_result", {"item": 3})
+    yt.apply_action("play_result", {"videoId": "VVVVVVVVVV3"})
     assert _goto(store.load(yt.WID))["seq"] > first
 
 

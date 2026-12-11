@@ -129,7 +129,7 @@
       }
     },
     "auth_done": {
-      "ref": {"key": "task_id", "optional": true},
+      "ref": {"key": "task_id", "open": true, "optional": true},
       "done_when_unreadable": "his confirmation: the waiting errand resumes on its own row, whose end state the circuit checks",
       "direct": true,
       "desc": "Confirma que él YA inició sesión en la ventana real del navegador cuando un encargo lo esperaba («ya he entrado», «ya está, sigue»): el encargo que esperaba se reanuda solo. Sin `task_id`, el que espera",

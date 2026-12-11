@@ -1,7 +1,7 @@
 # musica — the TRACK and LIST model: a track built from a payload or a resolved provider track, the display
 # clean-up of an upload title, and the resolution of a spoken list or track reference (`data.py` re-exports all).
 import re
-
+import uuid
 
 
 # Track / list model.
@@ -122,25 +122,28 @@ def _closest_playlist(db: dict, ref) -> "dict | None":
     return None
 
 
-def _resolve_track_index(tracks: list, item) -> "int | None":
-    """item = 1-based index ('2') or text matching a track title/query in the list."""
-    if item is None:
-        return None
-    s = str(item).strip()
-    if s.isdigit():
-        i = int(s) - 1
-        return i if 0 <= i < len(tracks) else None
-    nitem = _d._norm(s)
-    if not nitem:
-        return None
-    for i, t in enumerate(tracks):                    # exact match
-        if nitem == _d._norm(t.get("title")) or nitem == _d._norm(t.get("query")):
-            return i
-    for i, t in enumerate(tracks):                    # contains
-        hay = _d._norm(" ".join([t.get("title") or "", t.get("artist") or "", t.get("query") or ""]))
-        if nitem in hay:
-            return i
-    return None
+def mint_track_ids(db: dict) -> int:
+    """Every track of every list gets its `trackId` once and keeps it (V2-965): the one name the card's buttons, his
+    voice (a place on screen resolved by `ref_index`) and a worker send — a place moves, a title repeats."""
+    new = [t for pl in db.get("playlists") or [] for t in pl.get("tracks") or [] if isinstance(t, dict) and not t.get("trackId")]
+    for t in new:
+        t["trackId"] = uuid.uuid4().hex[:12]
+    return len(new)
+
+
+def _track_at(db: dict, track_id) -> "tuple[dict | None, int]":
+    """The list holding the track `track_id` names, and its place there; (None, -1) when no track has that id."""
+    for pl in db.get("playlists") or []:
+        for i, t in enumerate(pl.get("tracks") or []):
+            if str(track_id or "") and t.get("trackId") == str(track_id):
+                return pl, i
+    return None, -1
+
+
+def place(to, n: int) -> "int | None":
+    """A DESTINATION («to 1» = the first place) as a 0-based index of a list of `n`; None when it is no place there."""
+    s = str(to if to is not None else "").strip()
+    return int(s) - 1 if s.isdigit() and 1 <= int(s) <= n else None
 
 
 def _track_from_resolved(query: str, track) -> dict:

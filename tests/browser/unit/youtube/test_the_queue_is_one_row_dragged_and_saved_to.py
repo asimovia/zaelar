@@ -58,19 +58,19 @@ def test_a_drop_is_one_move_with_the_queues_own_places(phone):
     phone.mouse.move(x, y + h, steps=4)
     phone.mouse.move(x, y + 2 * h + 6, steps=4)
     phone.mouse.up()
-    assert _calls(phone) == [["move", {"item": "2", "to": "4"}]], "Clip 2 (queue row 2) lands two rows down"
+    assert _calls(phone) == [["move", {"videoId": "QQQQQQQQQQ2", "to": "4"}]], "Clip 2 (queue row 2) lands two rows down"
 
 
 def test_tapping_a_queued_picture_plays_it_now_at_the_head(phone):
     _cola(phone)
     phone.locator(".hb-yt-qnext .hb-yt-mrpic").nth(2).tap()          # Clip 4, queue row 4
     phone.wait_for_function("window.__calls.length >= 2")
-    assert _calls(phone) == [["move", {"item": "4", "to": "2"}], ["play_item", {"item": "2"}]]
+    assert _calls(phone) == [["move", {"videoId": "QQQQQQQQQQ4", "to": "2"}], ["play_item", {"videoId": "QQQQQQQQQQ4"}]]
     assert "hb-yt-t-player" in phone.get_attribute(".hb-yt", "class")
     _cola(phone)
     phone.locator(".hb-yt-qnext .hb-yt-mrpic").nth(0).tap()          # already at the head: no move
     phone.wait_for_function("window.__calls.length >= 1")
-    assert _calls(phone) == [["play_item", {"item": "2"}]]
+    assert _calls(phone) == [["play_item", {"videoId": "QQQQQQQQQQ2"}]]
 
 
 def test_emptying_the_queue_needs_a_second_tap_and_the_trash_removes_one(phone):
@@ -81,7 +81,7 @@ def test_emptying_the_queue_needs_a_second_tap_and_the_trash_removes_one(phone):
     assert _calls(phone) == [["clear_list", {}]]
     phone.evaluate("window.__calls = []")
     phone.locator(".hb-yt-qnext .hb-yt-mract").nth(1).tap()
-    assert _calls(phone) == [["remove", {"item": "3"}]]
+    assert _calls(phone) == [["remove", {"videoId": "QQQQQQQQQQ3"}]]
     phone.tap(".hb-yt-qauto")
     assert _calls(phone)[-1] == ["set_preference", {"key": "autoplay", "value": "off"}]
 
@@ -134,7 +134,7 @@ def test_save_to_the_queue_next_is_its_add_then_its_move_after_the_playing_row(p
     phone.evaluate("window.__calls = []")
     phone.tap(".hb-yt-sheet [data-opt=next]")
     phone.wait_for_function("window.__calls.length >= 2")
-    assert _calls(phone) == [["add", {"url": "https://www.youtube.com/watch?v=QQQQQQQQQQ2"}], ["move", {"item": "6", "to": "2"}]]
+    assert _calls(phone) == [["add", {"url": "https://www.youtube.com/watch?v=QQQQQQQQQQ2"}], ["move", {"videoId": "QQQQQQQQQQ2", "to": "2"}]]
 
 
 def test_nothing_overflows_a_390px_phone(phone):

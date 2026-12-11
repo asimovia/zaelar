@@ -133,9 +133,8 @@ def refresh_spotify_queue() -> None:
 
 
 def _index(p: dict, items: list) -> "int | None":
-    """`item` as a 1-based number or as words of a queued song; None when it names nothing."""
-    return _d._resolve_track_index([{"title": i.get("title"), "artist": i.get("artist"), "query": i.get("query")}
-                                    for i in items], p.get("item"))
+    """The queued song `query` names — the queue holds its songs as their queries, so that is their one name."""
+    return next((n for n, i in enumerate(items) if p.get("query") and i.get("query") == p["query"]), None)
 
 
 def _queue_edit(op: str, p: dict) -> dict:
@@ -148,18 +147,14 @@ def _queue_edit(op: str, p: dict) -> dict:
         idx = _index(p, q["items"])
         if idx is None:
             names = ", ".join(i["title"] for i in q["items"][:5])
-            return {"ok": False, "error": "track_not_found", "item": p.get("item"),
+            return {"ok": False, "error": "track_not_found", "query": p.get("query"),
                     "message": f"That song is not in the queue. Next up: {names}."}
     else:
         idx = -1
     to = -1
     if op == "move":
-        to = _d._resolve_track_index(q["items"], p.get("to"))
-        if to is None:
-            try:
-                to = max(0, int(p.get("to")) - 1)
-            except (TypeError, ValueError):
-                to = 0                                  # «move it up» with no place = play it next
+        t = str(p.get("to") or "").strip()              # past the end = the last; «move it up» with no place = next
+        to = max(0, int(t) - 1) if t.isdigit() else 0
     r = music.queue_edit(op, idx, to)
     out = _result(r)
     if not out["ok"] and out["reason"] == "unsupported":

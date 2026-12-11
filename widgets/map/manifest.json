@@ -49,6 +49,9 @@
     "h": 320
   },
   "usage": "Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with 'item' (number on the map or name) highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
+  "collections": {
+    "places": {"id": "placeId", "label": "name", "from": "view", "ops": ["list"]}
+  },
   "actions": {
     "show": {
       "direct": true,
@@ -101,15 +104,15 @@
     },
     "select": {
       "direct": true,
-      "desc": "HIGHLIGHTS one place of the map («the second one», «the observatory»): by its number or its name",
+      "desc": "HIGHLIGHTS one place of the map («the second one», «the observatory»): by its id (`placeId`, the one the places give); its number on the map or its name is the alias the map publishes and resolves to that id",
       "payload": {
-        "item": "number on the map (1-N) or part of its name"
+        "placeId": "the place's id"
       },
       "view": true,
       "effects": [
         "present.mount"
       ],
-      "ref": "item",
+      "ref": {"key": "placeId"},
       "done_when": {
         "widget": "map",
         "field": "selected",
@@ -142,8 +145,8 @@
         "resolver": "refs",
         "via": "select",
         "args": {
-          "number": "item",
-          "name": "item"
+          "number": "placeId",
+          "name": "placeId"
         },
         "done_when": {
           "widget": "map",

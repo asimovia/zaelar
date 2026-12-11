@@ -195,7 +195,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         if known is not None:
             ch = known.get("name") or ch
         try:
-            n = max(1, min(int(p.get("n") or 6), 10))
+            n = max(1, min(int(p.get("count") or 6), 10))
         except (TypeError, ValueError):
             n = 6
         db["adding"] = ch                                # visible state while the network search runs
@@ -233,7 +233,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
             return {"ok": False, "error": "no_match", "query": q,
                     "message": say("youtube", "say_not_in_history", "I can't find anything like that in the history.")}
         try:
-            n = max(1, min(int(p.get("n") or 10), 25))
+            n = max(1, min(int(p.get("count") or 10), 25))
         except (TypeError, ValueError):
             n = 10
         from .helpers import _goto

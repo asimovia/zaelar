@@ -30,16 +30,16 @@ def test_queue_search_queues_the_results_in_order_and_plays_the_first(sandbox): 
 
 def test_the_second_one_resolves_against_the_built_queue(sandbox):  # noqa: F811
     yt.apply_action("queue_search", {"query": "Maradona videos"})
-    assert yt.apply_action("play_item", {"item": "2"})["ok"]
+    assert yt.apply_action("play_item", {"videoId": yt._load()["list"][1]["videoId"]})["ok"]
     assert yt.view_data()["videoId"] == "BBBBBBBBBB2"
-    r = yt.apply_action("play_result", {"item": 3})      # the band kept its numbers, and they are the queue's
+    r = yt.apply_action("play_result", {"videoId": yt._load()["search_results"][2]["videoId"]})      # the band kept its numbers, and they are the queue's
     assert r["ok"], r
     assert yt.view_data()["videoId"] == "CCCCCCCCCC3" and yt.view_data()["pos"] == 2
 
 
 def test_an_existing_queue_is_appended_to_never_replaced(sandbox):  # noqa: F811
     yt.apply_action("add", {"url": "https://www.youtube.com/watch?v=ZZZZZZZZZZ9", "title": "His own"})
-    r = yt.apply_action("queue_search", {"query": "Maradona videos", "n": 2})
+    r = yt.apply_action("queue_search", {"query": "Maradona videos", "count": 2})
     assert r["ok"], r
     v = yt.view_data()
     assert _ids(v["list"]) == ["ZZZZZZZZZZ9", "AAAAAAAAAA1", "BBBBBBBBBB2"]

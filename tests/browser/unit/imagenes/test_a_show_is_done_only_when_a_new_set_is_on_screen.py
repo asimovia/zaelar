@@ -66,7 +66,7 @@ def test_local_is_done_when_the_local_set_is_on_screen():
     assert verify.check(dw) is True
 
 
-@pytest.mark.parametrize("action,payload", [("select", {"item": "2"})])
+@pytest.mark.parametrize("action,payload", [("select", {"url": "https://e.x/b.jpg"})])
 def test_each_act_is_done_when_its_field_moved(action, payload):
     im.apply_action("show", {"items": _OLD, "query": "nebula"})
     dw = _dw(action)

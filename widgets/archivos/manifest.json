@@ -60,7 +60,7 @@
     "w": 480,
     "h": 360
   },
-  "usage": "El gestor de archivos: por defecto navega TU BIBLIOTECA (video/audio/documents/images/downloads); con `set_provider` cambia a un servicio conectado en la nube. Para NAVEGAR usa open_folder (con folderId — un id de carpeta de la nube, o `video`/`audio`/`documents`/`images`/`downloads` para una carpeta local), go_up y go_home. Para CONTESTAR «¿tengo un contrato de Axa?» o «¿tengo descargada esa peli?» usa search_files: filtra la vista Y devuelve los que casan en `result.matches`. open_file ABRE el archivo: si es un vídeo o un audio local reproducible lo manda al reproductor correspondiente y lo enseña; si es una imagen o un documento local reproducible lo enseña dentro de este mismo widget; si es un fichero de la nube devuelve su `web_url` y decides tú qué hacer con él. Para GUARDAR un texto como fichero («guárdalo en mis archivos») usa save_document {name, text}: escribe el fichero en la biblioteca y abre la carpeta donde quedó — un texto largo que no cabe en un turno lo guarda el worker por esa misma acción, o con `save_to_library` desde la hoja `documento` si ya está en pantalla. rename_file/copy_file/delete_file SOLO funcionan en la biblioteca local (un servicio en la nube los rechaza con el motivo). Conectar Google Drive u OneDrive NO es de este widget: show_panel(panel='conectores', connector='gdrive'|'onedrive'); la biblioteca local funciona siempre, sin conectar nada. SECCIÓN TORRENTS (V2-764): torrent_search {query} busca en la red MeshKore y deja el CATÁLOGO en pantalla (NO descarga nada) — devuelve los primeros en `result.matches`, numerados; torrent_download {item} descarga uno del catálogo por número o título («la segunda», «la de 1080p») o {magnet} un enlace concreto; torrent_open {id} reproduce una descarga (vídeo → reproductor, audio terminado → música); torrent_save {id} la pasa a la biblioteca; torrent_remove {id} la cancela y borra el fichero. show_section cambia de sección (biblioteca | torrents) y de pestaña dentro de torrents (catalogo | descargas | semillas).",
+  "usage": "El gestor de archivos: por defecto navega TU BIBLIOTECA (video/audio/documents/images/downloads); con `set_provider` cambia a un servicio conectado en la nube. Para NAVEGAR usa open_folder (con folderId — un id de carpeta de la nube, o `video`/`audio`/`documents`/`images`/`downloads` para una carpeta local), go_up y go_home. Para CONTESTAR «¿tengo un contrato de Axa?» o «¿tengo descargada esa peli?» usa search_files: filtra la vista Y devuelve los que casan en `result.matches`. open_file ABRE el archivo: si es un vídeo o un audio local reproducible lo manda al reproductor correspondiente y lo enseña; si es una imagen o un documento local reproducible lo enseña dentro de este mismo widget; si es un fichero de la nube devuelve su `web_url` y decides tú qué hacer con él. Para GUARDAR un texto como fichero («guárdalo en mis archivos») usa save_document {name, text}: escribe el fichero en la biblioteca y abre la carpeta donde quedó — un texto largo que no cabe en un turno lo guarda el worker por esa misma acción, o con `save_to_library` desde la hoja `documento` si ya está en pantalla. rename_file/copy_file/delete_file SOLO funcionan en la biblioteca local (un servicio en la nube los rechaza con el motivo). Conectar Google Drive u OneDrive NO es de este widget: show_panel(panel='conectores', connector='gdrive'|'onedrive'); la biblioteca local funciona siempre, sin conectar nada. SECCIÓN TORRENTS (V2-764): torrent_search {query} busca en la red MeshKore y deja el CATÁLOGO en pantalla (NO descarga nada) — devuelve los primeros en `result.matches`, numerados; torrent_download {releaseId} descarga uno del catálogo por el id de su fila («la segunda» o su título se resuelven a ese id) o {magnet} un enlace concreto; torrent_open {id} reproduce una descarga (vídeo → reproductor, audio terminado → música); torrent_save {id} la pasa a la biblioteca; torrent_remove {id} la cancela y borra el fichero. show_section cambia de sección (biblioteca | torrents) y de pestaña dentro de torrents (catalogo | descargas | semillas).",
   "actions": {
     "sync_providers": {"done_when": {"widget": "archivos", "field": "providers_stale", "is": "false"},
       "desc": "refresca qué servicios de archivos en la nube están registrados/conectados, para la fila de iconos",
@@ -79,7 +79,7 @@
       "payload": {
         "folderId": "id de la carpeta (local: video/audio/documents/images/downloads; nube: su id o nombre)"
       },
-      "ref": "folderId",
+      "ref": {"key": "folderId", "open": true},
       "view": true,
       "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}
     },
@@ -121,7 +121,7 @@
       "view": true
     },
     "save_document": {
-      "ref": {"key": "folderId", "optional": true},
+      "ref": {"key": "folderId", "open": true, "optional": true},
       "direct": true,
       "desc": "GUARDA un texto como fichero en la biblioteca (por defecto en documents; .md si no lleva extensión) y enseña la carpeta donde quedó",
       "payload": {
@@ -224,12 +224,12 @@
       "view": true
     },
     "torrent_download": {"done_when_unreadable": "the download's id is the torrent service's, known only once it starts",
-      "desc": "DESCARGA uno del catálogo de torrents por número o título («bájate la segunda», «la de 1080p») o un enlace magnet concreto",
+      "desc": "DESCARGA uno del catálogo de torrents por su id (`releaseId`, el que dan las filas; «bájate la segunda» o su título se resuelven a ese id) o un enlace magnet concreto",
       "payload": {
-        "item": "número o parte del título del catálogo",
+        "releaseId": "el id de la fila del catálogo",
         "magnet": "opcional: un enlace magnet:?… concreto en vez de uno del catálogo"
       },
-      "ref": "item",
+      "ref": {"key": "releaseId", "optional": true},
       "view": true
     },
     "torrent_open": {"done_when_unreadable": "the card does not report which download is open",
@@ -291,15 +291,17 @@
   "origin": "builtin",
   "live_title": true,
   "security": "standard",
-  "worker_guide": "Para buscar torrents desde un worker: `python -m nucleo.cli.widget data archivos torrent_search @q.json` con {\"query\":\"lo que sea\"} (deja el catálogo en pantalla), y para bajar uno `python -m nucleo.cli.widget data archivos torrent_download @d.json` con {\"item\": 2}. La lista completa se lee con `python -m nucleo.cli.widget data archivos` (clave `torrents`).",
+  "worker_guide": "Para buscar torrents desde un worker: `python -m nucleo.cli.widget data archivos torrent_search @q.json` con {\"query\":\"lo que sea\"} (deja el catálogo en pantalla), y para bajar uno `python -m nucleo.cli.widget data archivos torrent_download @d.json` con {\"releaseId\": \"<el releaseId de su fila>\"}. La lista completa se lee con `python -m nucleo.cli.widget data archivos` (clave `torrents`).",
   "collections": {
     "entries": {
-      "id": "id",
+      "id": "fileId",
       "label": "name",
       "ops": [
         "list"
       ]
-    }
+    },
+    "releases": {"key": "torrents.catalog.releases", "id": "releaseId", "label": "title", "ops": ["list"]},
+    "transfers": {"from": "view", "id": "id", "label": "title", "ops": ["list"]}
   },
   "protocol": {
     "collections": {

@@ -99,7 +99,7 @@ def test_results_are_one_column_of_full_width_pictures_and_save_to_opens_the_one
     phone.tap(".hb-yt-sheet [data-opt=end]")
     assert phone.locator(".hb-yt-sheet").count() == 0, "a queue choice closes it"
     phone.locator(".hb-yt-item").nth(1).tap()
-    assert _calls(phone) == [["add", {"url": "https://www.youtube.com/watch?v=" + _RES[2]["videoId"]}], ["play_result", {"item": "2"}]]
+    assert _calls(phone) == [["add", {"url": "https://www.youtube.com/watch?v=" + _RES[2]["videoId"]}], ["play_result", {"videoId": _RES[1]["videoId"]}]]
     assert "hb-yt-t-player" in _cls(phone)
 
 
@@ -151,7 +151,7 @@ def test_the_watch_page_has_a_seek_bar_fed_by_the_players_clock_and_a_tap_seeks(
     phone.tap(".hb-yt-follow")
     phone.locator(".hb-yt-upnext .hb-yt-mrow").nth(0).tap()   # the queue's own row (row.js)
     assert _calls(phone) == [["captions_on", {}], ["follow_channel", {"channel": "Free Documentary"}],
-                             ["play_item", {"item": "2"}]], "Subtítulos · Seguir · the next row of the queue"
+                             ["play_item", {"videoId": "QQQQQQQQQQ2"}]], "Subtítulos · Seguir · the next row of the queue"
 
 
 # ── the audit of 2026-11-17: what a re-render, a rebuild or the player's own clock must not undo ──────────────────

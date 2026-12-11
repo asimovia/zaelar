@@ -7,6 +7,7 @@ next full hour), never in the past and never after the item; a day already gone 
 The clock is frozen and the scheduler is the suite's in-memory double (conftest), so no real notice is written.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import time
 
@@ -48,7 +49,7 @@ def test_the_asked_hour_gone_today_rings_at_the_next_full_hour(monkeypatch, _sch
 def test_set_reminder_on_today_rings_today(monkeypatch, _scheduler_never_touches_the_live_journal):
     _at(monkeypatch, NOON)
     agenda.apply_action("add_meeting", {"title": "Renew car insurance", "date": "2026-10-15"})
-    r = agenda.apply_action("set_reminder", {"title": "Renew car insurance", "date": "2026-10-14"})
+    r = said("set_reminder", {"title": "Renew car insurance", "date": "2026-10-14"})
     assert r.get("ok") is not False, r
     assert _live(_scheduler_never_touches_the_live_journal) == ["2026-10-14 13:00"]
 

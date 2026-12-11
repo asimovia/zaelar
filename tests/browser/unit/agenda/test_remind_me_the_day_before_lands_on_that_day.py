@@ -7,6 +7,7 @@ and an all-day item could not carry a notice at all (`_schedule_reminder` needed
 The contract now has one declared field for «the notice goes on THIS day», and an all-day item can hold one.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import json
 import pathlib
@@ -77,10 +78,10 @@ def test_the_key_the_model_sent_live_is_read_not_dropped(fake_sched):
 def test_set_reminder_reaches_an_all_day_item(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Renovar el seguro", "date": THU})
     assert _live_stamps(fake_sched) == [f"{THU} 09:00"], "an all-day item rings at 09:00 that day (2026-10-10)"
-    r = agenda.apply_action("set_reminder", {"title": "seguro", "at": WED})
+    r = said("set_reminder", {"title": "seguro", "at": WED})
     assert r.get("ok") is not False, r
     assert [s[:10] for s in _live_stamps(fake_sched)] == [WED]
-    r = agenda.apply_action("set_reminder", {"title": "seguro", "at": f"{WED} 20:00"})
+    r = said("set_reminder", {"title": "seguro", "at": f"{WED} 20:00"})
     assert r.get("ok") is not False, r
     assert _live_stamps(fake_sched) == [f"{WED} 20:00"]
 
@@ -89,7 +90,7 @@ def test_a_date_that_is_the_notice_day_moves_the_notice_not_the_search(fake_sche
     """Measured live (ES round, 2026-10-03 20:19): set_reminder {title, date: WED, time: 09:00} for Thursday's item
     answered «no encuentro esa cita» — the date filtered the item out instead of naming when it rings."""
     agenda.apply_action("add_meeting", {"title": "Renovar el seguro del coche", "date": THU, "startTime": "09:00"})
-    r = agenda.apply_action("set_reminder", {"title": "Renovar el seguro del coche", "date": WED, "time": "09:00"})
+    r = said("set_reminder", {"title": "Renovar el seguro del coche", "date": WED, "time": "09:00"})
     assert r.get("ok") is not False, r
     assert _live_stamps(fake_sched) == [f"{WED} 09:00"]
 
@@ -113,7 +114,7 @@ def test_set_reminder_reads_the_same_keys_add_meeting_does(fake_sched):
     """V2-781 T519 (EN live): set_reminder {title, remind: "… 12:00"} was refused four times — «me falta cuándo
     suena el aviso» — while add_meeting reads `remind` since T513. One vocabulary for «when it rings»."""
     agenda.apply_action("add_meeting", {"title": "Kids dentist appointment", "date": THU, "startTime": "15:00"})
-    r = agenda.apply_action("set_reminder", {"title": "Kids dentist appointment", "remind": f"{THU} 12:00"})
+    r = said("set_reminder", {"title": "Kids dentist appointment", "remind": f"{THU} 12:00"})
     assert r.get("ok") is not False, r
     assert _live_stamps(fake_sched) == [f"{THU} 12:00"]
 

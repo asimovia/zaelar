@@ -62,7 +62,7 @@ def test_two_screens_each_its_pick_and_zoom_and_a_pick_waits_for_each_ack(mapa, 
     assert _say(a, 1, places=2, selected="", zoom=12) == 200 and _say(b, 1, places=2, selected="", zoom=16) == 200
     assert state_render.clause("map", dev=a).endswith(": places=2, zoom=12")
     assert state_render.clause("map", dev=b).endswith(": places=2, zoom=16")
-    assert data.apply_action("select", {"item": "2"})["ok"]
+    assert data.apply_action("select", {"placeId": data.place_id(PLACES[1])})["ok"]
     for d in (a, b):
         assert "selected=?ordered" in state_render.clause("map", dev=d) and "places=?ordered" not in \
             state_render.clause("map", dev=d), f"select read wrong on {d}"
@@ -86,7 +86,7 @@ def test_the_rendered_map_says_its_pins_pick_and_zoom_through_the_door(mapa, car
     sent = posts(card_page)
     assert sent and sent[-1]["patch"] == {"zoom": z0 + 1}, f"his zoom was not said: {sent}"
     deliver("map", sent)
-    data.apply_action("select", {"item": "1"})                                        # the voice: pick the first
+    data.apply_action("select", {"placeId": data.place_id(PLACES[0])})                                      # the voice: pick the first
     push(card_page, {**data.view_data(), "_rev": state.stamp("map")})
     deliver("map", posts(card_page))
     assert f'selected="Casa Lumbre", zoom={z0 + 1}' in state_render.clause("map", dev=a), state_render.clause("map", dev=a)

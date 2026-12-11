@@ -192,10 +192,11 @@ def test_a_numbered_brief_tag_reaches_the_row_by_its_id(box, monkeypatch):
     assert got == [("read", {"messageId": "whatsapp|34622|w1"}), ("readchat", {"chatId": "whatsapp|34622"})]
 
 
-def test_a_stored_call_keeps_its_id_and_loses_its_place_and_a_place_alone_is_refused(box):
+def test_a_stored_call_that_names_its_row_by_a_place_is_refused(box):
+    """The P1 migration shim that dropped a place beside an id is gone (P2): no act declares a place, so a stored call
+    carrying one is refused and asked again, never re-read off today's screen."""
     from widgets import contract
-    kept = contract.fold_aliases("mensajeria", "trash", {"messageId": "email|a@x.invalid|5", "n": 3})
-    assert kept == {"messageId": "email|a@x.invalid|5"}
+    assert contract.guard("mensajeria", "trash", {"messageId": "email|a@x.invalid|5", "n": 3}) is not None
     assert contract.guard("mensajeria", "trash", {"n": 3}) is not None, "a place read long after names another mail"
     assert contract.guard("mensajeria", "reply", {"n": 3, "text": "sí"}) is not None
 

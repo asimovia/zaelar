@@ -150,7 +150,7 @@ export function filmCard(r, act) {
   if (r.published) m.appendChild(el("span", null, r.published.slice(0, 4)));
   b.appendChild(m);
   const dl = el("button", "arx-dl", tt("tor_download", null, "Descargar"));
-  dl.onclick = () => act("torrent_download", { item: r.n });
+  dl.onclick = () => act("torrent_download", { releaseId: r.releaseId });   // the row's id, never its number
   b.appendChild(dl);
   card.appendChild(b);
   return card;

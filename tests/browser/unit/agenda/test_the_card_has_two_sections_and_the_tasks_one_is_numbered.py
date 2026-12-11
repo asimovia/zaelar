@@ -214,7 +214,7 @@ def test_ticking_an_item_marks_it_done_through_the_action(_page):
     _page.click('.agt-list[data-list="tl_la_compra"]')
     _page.locator(".agt-items .agt-item").nth(1).locator(".agt-check").click()
     name, payload = _calls(_page)[-1]
-    assert name == "done" and payload["task"] == "t_leche" and payload["list"] == "tl_la_compra"
+    assert name == "done" and payload == {"taskId": "t_leche"}, payload     # the row by its id (V2-965)
 
 
 def test_adding_an_item_goes_to_the_list_being_looked_at(_page):
@@ -274,7 +274,7 @@ def test_editing_an_items_text_sends_the_new_title_only(_page):
     _page.fill(".agt-items input", "Leche entera")
     _page.press(".agt-items input", "Enter")
     name, payload = _calls(_page)[-1]
-    assert name == "update_task" and payload["newTitle"] == "Leche entera" and payload["task"] == "t_leche"
+    assert name == "update_task" and payload == {"taskId": "t_leche", "newTitle": "Leche entera"}, payload
 
 
 # ── the voice can move this screen, and only when it says something new ────────────────────────────────

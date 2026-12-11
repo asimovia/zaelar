@@ -140,7 +140,7 @@ def test_load_with_a_condition_plays_the_hit_that_meets_it(offer):
 def test_an_item_that_fails_the_condition_is_refused(offer):
     offer["rows"] = _TODAY_AT_4
     yt.apply_action("search", {"query": "cierre de mercados"})
-    r = _act("play_result", {"item": 1, "where": {"published_on>=": TODAY.isoformat()}})
+    r = _act("play_result", {"videoId": "AAAAAAAAAA1", "where": {"published_on>=": TODAY.isoformat()}})
     assert r.get("ok") is False and r["error"] == rows.NOTHING_MATCHED
     assert _playing() == ""
 
@@ -178,7 +178,7 @@ def test_under_ten_minutes_is_a_number(offer):
 
 def test_the_plain_pick_is_unchanged(offer):
     yt.apply_action("search", {"query": "cierre"})
-    r = _act("play_result", {"item": 3})
+    r = _act("play_result", {"videoId": "CCCCCCCCCC3"})
     assert r.get("ok") is not False and _playing() == "CCCCCCCCCC3"
     _act("load", {"query": "cierre"})
     assert _playing() == "AAAAAAAAAA1", "load by name still plays the first hit"
@@ -216,7 +216,7 @@ def test_the_picks_end_state_carries_the_condition_on_the_acted_row(offer, monke
     assert verify.check_clause(acted[0]) is True
     reported["v"] = None                                  # unread is never a failure
     assert verify.check_clause(acted[0]) is None
-    assert not [c for c in verify._clauses(spec.render("youtube", "play_result", {"item": 2}))[1] if c.get("acted")]
+    assert not [c for c in verify._clauses(spec.render("youtube", "play_result", {"videoId": "BBBBBBBBBB2"}))[1] if c.get("acted")]
 
 
 # ── music · the live version (nothing) and the 2020 album ─────────────────────────────────────────────────────

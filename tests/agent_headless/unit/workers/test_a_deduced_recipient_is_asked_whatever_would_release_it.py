@@ -29,8 +29,20 @@ DEDUCED = {
     "en": [("my sister", "Marta is his sister.", "Marta Ruiz"),
            ("the woman from the pottery course", "He met Ines Coll at the pottery course.", "Ines Coll")],
 }
+def _invite(who: str) -> dict:
+    """An invitation to the dinner in the (isolated) agenda, named by its id (V2-965)."""
+    from widgets import store
+    from widgets.agenda import data as ag
+    db = ag.load_db()
+    if not any(m.get("meetingId") == "m_cena" for m in db.get("meetings") or []):
+        db.setdefault("meetings", []).append({"meetingId": "m_cena", "title": "w_Cena", "date": "2099-01-05",
+                                              "startTime": "21:00"})
+        store.save(ag.WIDGET_ID, db)
+    return {"who": who, "meetingId": "m_cena"}
+
+
 ACTS = {"mensajeria": ("send_to", lambda who: {"contact": who, "text": "w_llego tarde", "platform": "whatsapp"}),
-        "agenda": ("invite", lambda who: {"who": who, "meeting": "w_Cena"})}
+        "agenda": ("invite", _invite)}
 
 
 @pytest.fixture

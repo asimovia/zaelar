@@ -34,7 +34,7 @@ ENGINE = pathlib.Path(__file__).resolve().parents[4]
 # ── 1 · his own sentence, as the catalog answers it ─────────────────────────────────────────────────────
 
 _RUNS = [
-    ("agenda", "cancel_meeting", {"title": "Dentista"}, "borra la cita del dentista"),
+    ("agenda", "cancel_meeting", {"meetingId": "m_dentista"}, "borra la cita del dentista"),   # V2-965: by its id
     ("contactos", "remove_contact", {"contactId": "c17"}, "borra el contacto Juan"),
     ("archivos", "delete_file", {"fileId": "f9"}, "borra el informe.pdf"),
     ("mensajeria", "trash", {"messageId": "email|ana@example.com|m3"}, "tira ese correo"),   # V2-965: by its id
@@ -95,8 +95,9 @@ def test_the_empty_selector_of_a_FAST_action_is_still_refused_where_it_always_wa
     down, and that is where this belongs. Asserted here so the next reader does not mistake this door's
     silence for permission — the two rails are about different questions and both have to be true."""
     from widgets import contract
-    assert fe.action_mode_now("agenda", "cancel_meeting", {"title": "  "}) == wa.FAST
-    refusal = contract.guard("agenda", "cancel_meeting", {"title": "  "})
+    # V2-965: with no id the agenda's radius names no row (None), so the door asks — and the funnel refuses it too.
+    assert fe.action_mode_now("agenda", "cancel_meeting", {"meetingId": "  "}) == wa.CONFIRM
+    refusal = contract.guard("agenda", "cancel_meeting", {"meetingId": "  "})
     assert refusal is not None and refusal.get("error") == contract.SELECTOR_MISSING
 
 

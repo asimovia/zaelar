@@ -1,10 +1,9 @@
-"""Node 2.460 — the queue's `move` reads a SLOT («first», «el primero», «al final», `position`) and «the one playing»,
-and a refusal names the half that is missing — the video or the slot — in the session's language.
+"""Node 2.460 — the queue's `move` reads a SLOT («first», «el primero», «al final», a digit) under `to`, and a refusal
+names the half that is missing — the video or the slot — in the session's language.
 
 Video-queue use case, ES round of 2026-10-11 (engine 3.36+d6f4a99f): «El que está sonando ahora, ese ponlo el primero»
-→ `move {position: "first", item: "1"}` refused with «Dime a qué posición (1-N) lo muevo» (the slot was the half he
-HAD said); the same-turn repair's `{item: <playing title>, to: "first"}` lost again on `int("first")`. EN round, same
-day: `{position: 2, item: "2"}` — `position` is the key the model reaches for in both languages.
+→ the slot was the half he HAD said and the card asked for it. Since V2-965 the video is its id: «the one playing» is
+the row whose hint says so in the card's `ref_index`, turned into that id by `refs` — never words read here.
 """
 from __future__ import annotations
 
@@ -25,11 +24,14 @@ ES_QUEUE = ["Diego Maradona 👑 Prime Argentina Skills, Goals, Dribbling & Tric
             "Maradona - Anubiis x Hades 66 x  (Video Oficial)"]
 
 
+PLAYING = "VID00000003"                                 # the scene's 4th row, the one playing
+
+
 @pytest.mark.parametrize("payload", [
-    {"item": "the one playing", "position": "first"},        # the model's spelling of the slot, and the row's name
-    {"item": "el que está sonando", "to": "el primero"},
-    {"item": "4", "to": "al principio de la cola"},
-    {"item": "sonando", "to": "top"},
+    {"videoId": PLAYING, "to": "first"},
+    {"videoId": PLAYING, "to": "el primero"},
+    {"videoId": PLAYING, "to": "al principio de la cola"},
+    {"videoId": PLAYING, "to": "top"},
 ])
 def test_the_playing_video_goes_first_however_the_slot_is_spelled(queue, payload):
     queue(ES_QUEUE, pos=3)
@@ -41,18 +43,18 @@ def test_the_playing_video_goes_first_however_the_slot_is_spelled(queue, payload
 
 def test_an_end_an_ordinal_and_a_clamped_digit_are_slots(queue):
     queue(ES_QUEUE, pos=3)
-    assert yt.apply_action("move", {"item": "1", "to": "al final"})["ok"]
+    assert yt.apply_action("move", {"videoId": "VID00000000", "to": "al final"})["ok"]
     assert titles()[-1] == ES_QUEUE[0]
-    assert yt.apply_action("move", {"item": "1", "to": "3rd"})["position"] == 3
-    assert yt.apply_action("move", {"item": "1", "to": 99})["position"] == 4   # beyond the queue is its end
+    assert yt.apply_action("move", {"videoId": "VID00000001", "to": "3rd"})["position"] == 3
+    assert yt.apply_action("move", {"videoId": "VID00000002", "to": 99})["position"] == 4   # beyond the queue is its end
 
 
 @pytest.mark.parametrize("payload, code", [
     ({"to": 1}, "missing_item"),                        # the VIDEO is missing: ask for it, not for the slot
-    ({"item": "2"}, "missing_position"),
-    ({"item": "2", "to": "la luna"}, "bad_position"),
-    ({"item": "1", "to": 1}, "already_there"),          # nothing would change: refused, so the repair reads his words
-    ({"item": "2", "before": "3"}, "already_there"),
+    ({"videoId": "VID00000001"}, "missing_position"),
+    ({"videoId": "VID00000001", "to": "la luna"}, "bad_position"),
+    ({"videoId": "VID00000000", "to": 1}, "already_there"),          # nothing would change: refused, so the repair reads his words
+    ({"videoId": "VID00000001", "before": "VID00000002"}, "already_there"),
 ])
 def test_a_refusal_names_the_missing_half(queue, payload, code):
     queue(ES_QUEUE, pos=3)
@@ -71,9 +73,13 @@ def test_every_refusal_speaks_in_both_product_languages():
         assert es[key] != en[key]
 
 
-def test_before_and_after_still_resolve_the_other_row(queue):
+def test_the_one_playing_is_a_row_the_index_marks_and_refs_names_by_its_id(queue, monkeypatch):
+    from widgets import refs
     queue(ES_QUEUE, pos=3)
-    assert yt.apply_action("move", {"item": "3", "before": "2"})["ok"]
-    assert titles()[1:3] == [ES_QUEUE[2], ES_QUEUE[1]]
-    assert yt.apply_action("move", {"item": "1", "after": "the one playing"})["ok"]
-    assert titles()[-1] == ES_QUEUE[0]
+    monkeypatch.setattr(yt, "_face", lambda db: "cola")
+    rows = yt.ref_index()
+    assert rows[0]["id"] == PLAYING and rows[0]["no"] == 1, "the face paints the playing row first"
+    monkeypatch.setattr(refs, "_ref_index", lambda w: rows)
+    monkeypatch.setattr(refs, "_exposes_ref_index", lambda w: True)
+    got = refs.resolve_ids("youtube", "move", {"videoId": "VID00000000", "after": "1"})
+    assert got.ok and got.payload["after"] == PLAYING

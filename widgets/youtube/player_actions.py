@@ -2,22 +2,18 @@
 from __future__ import annotations
 
 from . import data as _d
-from widgets import result_refs as _rr
 from .actions import _a_play_result
 from widgets.say import say
 
 
 def _a_play_item(action, p, db) -> dict:
-    lst = db.get("list") or []
-    ref = next((p.get(k) for k in ("item", "n", "query") if p.get(k) is not None), None)
-    if not lst and db.get("search_results"):
-        return _a_play_result(action, {"item": ref}, db)   # «play the second one» over Home's band (V2-781)
-    idx = _d._resolve_item(lst, ref)
-    if idx is None and not str(ref or "").strip().isdigit() \
-            and _rr.resolve(db.get("search_results") or [], ref) is not None:
-        return _a_play_result(action, {"item": ref}, db)   # a band row he named, the queue holding others
+    """Plays a queued video by its id (V2-965); a row of Home's search band he named goes to `play_result` (V2-781)."""
+    vid = p.get("videoId")
+    idx = _d._row_of(db.get("list") or [], vid)
+    if idx is None and _d._row_of(db.get("search_results") or [], vid) is not None:
+        return _a_play_result(action, {"videoId": vid}, db)
     if idx is None:
-        return {"ok": False, "error": "item_not_found", "item": p.get("item"),
+        return {"ok": False, "error": "item_not_found", "videoId": vid,
                 "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
     return _d._play_pos(db, idx, "play_item")
 

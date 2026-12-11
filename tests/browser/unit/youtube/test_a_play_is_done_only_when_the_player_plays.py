@@ -97,7 +97,7 @@ def test_every_player_act_reads_the_report_never_the_order():
     assert "player_state" not in _MANIFEST["actions"], "the store-written report is retired (C8 1b)"
 
 
-@pytest.mark.parametrize("action,payload", [("load", {"videoId": V2}), ("next", {}), ("play_item", {"item": "3"})])
+@pytest.mark.parametrize("action,payload", [("load", {"videoId": V2}), ("next", {}), ("play_item", {"videoId": V3})])
 def test_the_order_alone_meets_nothing_the_report_does(action, payload):
     s = Surface()
     _playing(s)
@@ -115,7 +115,7 @@ def test_the_order_alone_meets_nothing_the_report_does(action, payload):
 def test_a_video_the_player_refused_is_not_done(action):
     s = Surface()
     _playing(s)
-    dw = _dw(action, {"videoId": V2} if action == "load" else {"item": "2"} if action != "next" else {})
+    dw = _dw(action, {"videoId": V2} if action in ("load", "play_item", "play_result") else {})
     db = yt._load()
     db.update(videoId=V2, player_error="150")
     store.save("youtube", db)

@@ -32,7 +32,7 @@ def fake(monkeypatch):
 def test_places_by_name_are_located_and_numbered(fake):
     got = mp.apply_action("show", {"places": [{"name": "Griffith Observatory", "address": "Los Angeles"},
                                               {"name": "Crypto.com Arena"}], "near": "Los Angeles"})
-    assert got["ok"] and got["places"] == ["1. Griffith Observatory", "2. Crypto.com Arena"], got
+    assert got["ok"] and [x.split(" (placeId ")[0] for x in got["places"]] == ["1. Griffith Observatory", "2. Crypto.com Arena"], got
     assert any("Los Angeles" in q for q in fake), "a place without an address is searched near the city"
     assert all(isinstance(p["lat"], float) for p in mp.view_data()["places"])
 
@@ -44,13 +44,16 @@ def test_a_place_nobody_finds_is_reported_not_invented(fake):
     assert not mp.apply_action("show", {"places": ["Nowhere Café Zzz"]})["ok"]
 
 
-def test_add_keeps_and_select_takes_a_number_or_a_name(fake):
+def test_add_keeps_and_select_takes_the_places_id(fake):
+    """V2-965: `select` names a place by its id; its number or its name is the alias `ref_index` resolves to it."""
+    from widgets import refs
     mp.apply_action("show", {"places": ["Griffith Observatory"]})
     mp.apply_action("add", {"places": ["Runyon Canyon"]})
-    assert [p["name"] for p in mp.view_data()["places"]] == ["Griffith Observatory", "Runyon Canyon"]
-    assert mp.apply_action("select", {"item": "2"})["name"] == "Runyon Canyon"
-    assert mp.apply_action("select", {"item": "griffith"})["selected"] == 1
-    assert not mp.apply_action("select", {"item": "9"})["ok"]
+    places = mp.view_data()["places"]
+    assert [p["name"] for p in places] == ["Griffith Observatory", "Runyon Canyon"]
+    assert mp.apply_action("select", {"placeId": places[1]["id"]})["name"] == "Runyon Canyon"
+    assert mp.apply_action("select", refs.resolve("map", "select", "Griffith Observatory", {}).payload)["selected"] == 1
+    assert not mp.apply_action("select", {"placeId": "2"})["ok"], "a number is no id: refs resolves it"
 
 
 def test_the_stand_in_geocoder_answers_when_the_first_fails(monkeypatch):
@@ -110,8 +113,8 @@ def test_a_select_declares_which_key_names_the_row():
     """V2-773 (demo, I3): «Open the second one» → `imagenes:select` with no item, refused with the menu, while
     the resolver answered «nothing to resolve» — the action never said which payload key names the row."""
     from widgets import refs
-    assert refs.id_field_for_action("imagenes", "select") == "item"
-    assert refs.id_field_for_action("map", "select") == "item"
+    assert refs.id_field_for_action("imagenes", "select") == "url"
+    assert refs.id_field_for_action("map", "select") == "placeId"
 
 
 def test_the_map_publishes_an_index_so_the_second_one_resolves(fake):
@@ -119,9 +122,9 @@ def test_the_map_publishes_an_index_so_the_second_one_resolves(fake):
     from widgets import refs
     mp.apply_action("show", {"places": ["Griffith Observatory", "Crypto.com Arena", "Runyon Canyon"], "near": "Los Angeles"})
     idx = mp.ref_index()
-    assert [i["id"] for i in idx] == ["1", "2", "3"] and idx[1]["label"].startswith("2. Crypto") and idx[0]["field"] == "item"
+    assert [i["no"] for i in idx] == [1, 2, 3] and idx[1]["label"].startswith("Crypto") and idx[0]["field"] == "placeId"
     got = refs.resolve("map", "select", "2", {}, order="Highlight the second one.")   # «the second one» → its printed 2
-    assert got.ok and got.payload.get("item") == "2", got
+    assert got.ok and got.payload.get("placeId") == idx[1]["id"], got
 
 
 def test_places_sent_as_the_TEXT_of_a_json_list_are_still_three_places():

@@ -95,6 +95,7 @@
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"name~": "{name}"}, "expect": "present"}
     },
     "update_contact": {
+      "ref": "contactId",
       "direct": true,
       "desc": "cambia los datos de un contacto existente — solo los campos que mandes; `group` AÑADE una etiqueta, `groups` sustituye la lista entera",
       "payload": {
@@ -112,9 +113,11 @@
         "phones": "lista que SUSTITUYE los teléfonos (opcional)",
         "emails": "lista que SUSTITUYE los correos (opcional)"
       },
+      "screen_only": ["clear"],
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}"}, "with": {"name": "{name?}", "city": "{city?}", "email": "{email?}"}, "expect": "present"}
     },
     "remove_contact": {
+      "ref": "contactId",
       "direct": true,
       "desc": "borra un contacto del directorio; queda en la papelera y restore_contact lo devuelve tal cual",
       "payload": {
@@ -139,16 +142,17 @@
         "contactId": "string",
         "platform": "whatsapp | telegram | email",
         "handle": "su usuario de Telegram, su teléfono o su dirección de correo (opcional si ya lo tienes guardado)",
-        "preferred": "true/false (true si se omite)"
+        "preferred": "true/false (true si se omite)",
+        "remove": "true quita ese canal (opcional)"
       },
-      "types": {"preferred": "bool"},
+      "types": {"preferred": "bool", "remove": "bool"},
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}"}, "with": {"platform": "{platform}"}, "expect": "present"}
     },
     "a2a_request": {"desc": "internal: the contact card's Ask-to-connect button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string"}, "internal": true},
     "a2a_accept": {"desc": "internal: the contact card's Accept button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string"}, "internal": true},
     "a2a_decline": {"desc": "internal: the contact card's Decline button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string"}, "internal": true},
-    "a2a_grant": {"desc": "internal: the contact card's Share button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "item": "string", "verbs": "list", "ttl_s": "int"}, "internal": true},
-    "a2a_revoke": {"desc": "internal: the contact card's Stop sharing button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "item": "string"}, "internal": true},
+    "a2a_grant": {"desc": "internal: the contact card's Share button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "resource": "string", "verbs": "list", "ttl_s": "int"}, "internal": true},
+    "a2a_revoke": {"desc": "internal: the contact card's Stop sharing button (A2A network)", "instant": "the op answers the relationship state the agent now holds", "payload": {"contactId": "string", "resource": "string"}, "internal": true},
     "set_favorite": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}", "favorite": "{favorite}"}},
       "direct": true,
       "desc": "marca o desmarca un contacto como favorito («mi restaurante favorito»)",
@@ -205,24 +209,24 @@
     },
     "set_alias": {"done_when_unreadable": "one act adds or removes (its `remove` or `on` field), and one end state cannot read both",
       "direct": true,
+      "ref": "contactId",
       "desc": "guarda cómo NOMBRA él a una persona: una palabra suya («Raquel» para su mujer, «mi tontita», «mamá») o quién es para él («es mi madre») — desde entonces es ella, sin preguntar",
       "payload": {"contactId": "string", "alias": "opcional: la palabra tal y como la dice él", "relation": "opcional: uno de relations (mother, father, partner…)", "remove": "true/false (false si se omite)"},
       "types": {"remove": "bool"},
-      "worker": false,
       "effects": ["data.write"]
     },
     "merge_contacts": {"done_when_unreadable": "which of the two rows holds the person after the merge is the card's choice, so no clause names it beforehand",
       "direct": true,
+      "ref": "contactId",
       "desc": "DOS filas del directorio son LA MISMA persona («Odile Varga y Odi son la misma», «es la misma persona»): las une en una, con los teléfonos, correos, canales y nombres de las dos",
       "payload": {"contactId": "string", "with": "string: el id o el nombre de la otra fila"},
-      "worker": false,
       "effects": ["data.write"]
     },
     "split_contact": {"done_when_unreadable": "the row it brings back gets its id from the card, so no clause names it beforehand",
       "direct": true,
+      "ref": "contactId",
       "desc": "DESHACE una unión de dos filas («no, no son la misma persona», «sepáralas»): la fila unida vuelve como estaba y no se vuelven a juntar solas",
       "payload": {"contactId": "string", "name": "opcional: el nombre de la fila a separar"},
-      "worker": false,
       "effects": ["data.write"]
     },
     "hide_contact": {"done_when": {"widget": "contactos", "collection": "contacts", "where": {"id": "{contactId}", "hidden": "{hidden}"}},
@@ -298,7 +302,7 @@
       },
       "done_when": {"widget": "contactos", "collection": "groups", "where": {"name~": "{name}"}, "expect": "present"}
     },
-    "rename_group": {"done_when": {"widget": "contactos", "collection": "groups", "where": {"name~": "{name}"}},
+    "rename_group": {"ref": "groupId", "done_when": {"widget": "contactos", "collection": "groups", "where": {"name~": "{name}"}},
       "direct": true,
       "desc": "cambia el nombre de un grupo suyo (los de serie no se renombran)",
       "payload": {
@@ -306,7 +310,7 @@
         "name": "el nombre nuevo"
       }
     },
-    "delete_group": {"done_when": {"widget": "contactos", "collection": "groups", "where": {"groupId|name": "{groupId}"}, "expect": "absent"},
+    "delete_group": {"ref": "groupId", "done_when": {"widget": "contactos", "collection": "groups", "where": {"groupId|name": "{groupId}"}, "expect": "absent"},
       "fans_out": true,
       "direct": true,
       "desc": "borra un grupo suyo; sus contactos se quedan en el directorio (los de serie no se borran)",
@@ -334,8 +338,10 @@
         "contactId": "string",
         "agent_id": "el id del agente",
         "cluster": "el cluster del agente (opcional)",
-        "label": "opcional: cómo lo llama él"
-      }
+        "label": "opcional: cómo lo llama él",
+        "remove": "true lo desvincula (opcional)"
+      },
+      "types": {"remove": "bool"}
     },
     "message_group": {
       "desc": "interno: lo dispara el propio widget cuando él pulsa «Mandar mensaje» o «WhatsApp: crear» en uno de sus grupos — escribe su orden en la conversación, nunca envía; nunca una orden de voz, no invocar",

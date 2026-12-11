@@ -106,38 +106,40 @@ def test_the_host_really_does_give_every_card_those_controls():
 
 # ── I · Picking one of six pictures, in either language ───────────────────────────────────────────────────
 # «Why don't you just show me the one with the graph?» → `select` answered «dime cuál: un número o parte del
-# título» over six NEWS HEADLINES, none of which could match anything he might say. A bare digit resolved
-# and every ordinal resolved to NOTHING — in both languages — which is the most natural way a person picks
-# from a numbered row and the one way that failed.
-_SHOT = [{"title": "Bitcoin (BTC) on Verge of Worst Month", "site": "cnews24.ru"},
-         {"title": "Bitcoin declines following $1 trillion", "site": "x.com"},
-         {"title": "CZ Sees Faster Bitcoin Price Recovery", "site": "coindesk.com"},
-         {"title": "Bitcoin Price Chart USD", "site": "tradingview.com"}]
+# título» over six NEWS HEADLINES. Since V2-965 the viewer resolves nothing itself: `select` names a picture by its
+# id (its url) and the number or the title he says is the alias the viewer publishes in `ref_index`, turned into
+# that id by `widgets/refs` — the one table of ordinals, never a second one here.
+_SHOT = [{"title": "Bitcoin (BTC) on Verge of Worst Month", "site": "cnews24.ru", "url": "https://img.invalid/1.jpg"},
+         {"title": "Bitcoin declines following $1 trillion", "site": "x.com", "url": "https://img.invalid/2.jpg"},
+         {"title": "CZ Sees Faster Bitcoin Price Recovery", "site": "coindesk.com", "url": "https://img.invalid/3.jpg"},
+         {"title": "Bitcoin Price Chart USD", "site": "tradingview.com", "url": "https://img.invalid/4.jpg"}]
 
 
-@pytest.mark.parametrize("said,want", [
-    ("1", 0), ("3\u00ba", 2),                                   # what already worked
-    ("the first one", 0), ("la primera", 0),
-    ("el tercero", 2), ("the third", 2),
-    ("the last one", 3), ("la \u00faltima", 3), ("el cuarto", 3),
-])
-def test_a_picture_is_picked_by_its_position_in_either_language(said, want):
+@pytest.fixture
+def shot(tmp_path, monkeypatch):
+    from widgets import store
     from widgets.imagenes import data as imgdata
-    assert imgdata._resolve(_SHOT, said) == want, said
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    assert imgdata.apply_action("show", {"items": _SHOT})["ok"]
 
 
-def test_picking_by_what_the_title_says_still_wins():
-    """The counterweight: position is tried FIRST, but a real content word must still resolve."""
-    from widgets.imagenes import data as imgdata
-    assert imgdata._resolve(_SHOT, "chart") == 3
-    assert imgdata._resolve(_SHOT, "Bitcoin declines") == 1
-    assert imgdata._resolve(_SHOT, "something nobody said") is None
+@pytest.mark.parametrize("said,want", [("1", 0), ("#3", 2), ("4", 3)])
+def test_a_picture_is_picked_by_its_number_through_the_one_resolver(shot, said, want):
+    from widgets import refs
+    assert refs.resolve("imagenes", "select", said, {}).payload == {"url": _SHOT[want]["url"]}, said
+
+
+def test_picking_by_what_the_title_says_still_wins(shot):
+    """The counterweight: a title he names is the picture's name, and words that are no title name nothing."""
+    from widgets import refs
+    assert refs.resolve("imagenes", "select", "Bitcoin Price Chart USD", {}).payload == {"url": _SHOT[3]["url"]}
+    assert refs.resolve("imagenes", "select", "something nobody said", {}).ok is False
 
 
 def test_position_is_resolved_from_the_one_table_that_holds_it():
-    """A second ordinal table is how the two would come to disagree — so it is exported, not copied."""
+    """A second ordinal table is how the two would come to disagree — the viewer reads no place at all."""
     src = open("widgets/imagenes/data.py", encoding="utf-8").read()
-    assert "refs.position_index" in src
+    assert "_resolve(" not in src and "position_index" not in src
     assert "primero" not in src, "the ordinals must not be re-listed here"
 
 

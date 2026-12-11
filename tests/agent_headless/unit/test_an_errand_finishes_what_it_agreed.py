@@ -304,7 +304,8 @@ def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agen
     assert got["ok"], got
     assert [m["startTime"] for m in _on("2031-03-04")] == ["17:00"]
     assert env.get(row["id"])["state"] == "agreed" and env.get(row["id"])["done_when"]["at"] == "2031-03-04 17:00"
-    off = _card("cancel_meeting", {"title": "Meeting with Iván", "date": "tue 2031-03-04", "reason": "w_no"})
+    mid = _on("2031-03-04")[0]["meetingId"]             # the worker names the row by its id (V2-965)
+    off = _card("cancel_meeting", {"meetingId": mid, "date": "tue 2031-03-04", "reason": "w_no"})
     assert off["ok"] and not _on("2031-03-04"), off
     bare = env.start("tomar un café con Iván", kind="meeting", mandate={"channels": ["telegram"], "may": ["message"]})
     rec.uid = bare["id"]
@@ -312,7 +313,7 @@ def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agen
     assert not got["ok"] and "NOT written" in got["error"] and not _on("2031-03-05"), got
     from nucleo.errands import proposals
     assert [p["errand_id"] for p in proposals.pending()] == [bare["id"]], "proposed to him for his yes"
-    assert not _card("cancel_meeting", {"title": "w_coffee", "date": "wed 2031-03-05"})["ok"] \
+    assert not _card("cancel_meeting", {"meetingId": "w_coffee", "date": "wed 2031-03-05"})["ok"] \
         and env.get(bare["id"])["state"] != "closed", \
         "a cancel it could not carry out leaves the errand (and its proposal) as they were"
     plain = SimpleNamespace(uid="w_not_an_errand", task_id="t-2", trace_id="")

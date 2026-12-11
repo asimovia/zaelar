@@ -31,11 +31,11 @@ def _a_a2a(action, payload, q, db, contacts, now) -> dict:
         elif action == "a2a_decline":
             status = agent.decline(cid)
         elif action == "a2a_grant":
-            g = agent.grant(cid, str(payload.get("item") or ""), tuple(payload.get("verbs") or ("see",)),
+            g = agent.grant(cid, str(payload.get("resource") or ""), tuple(payload.get("verbs") or ("see",)),
                             ttl_s=int(payload.get("ttl_s") or 0), how="contact_card")
             status = "granted:" + g.item
         else:                                               # a2a_revoke
-            status = f"revoked:{agent.revoke(cid, str(payload.get('item') or ''))}"
+            status = f"revoked:{agent.revoke(cid, str(payload.get('resource') or ''))}"
     except Exception as e:                                  # noqa: BLE001 — the card says why, the store is untouched
         return {"ok": False, "error": type(e).__name__}
     return {"ok": True, "result": {"status": status, "a2a": a2a.contact_block(cid)}}

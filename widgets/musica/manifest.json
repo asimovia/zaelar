@@ -112,10 +112,11 @@
     "play_result": {
       "direct": true,
       "hint": "puts on one search result, a playlist too",
-      "desc": "pone UNO de los resultados que el widget encontró (la lista numerada del resumen): por su número, su nombre o su autor",
-      "picks": {"collection": "found"},
+      "desc": "pone UNO de los resultados que el widget encontró (la lista numerada del resumen), por su uri",
+      "picks": {"collection": "found", "item": "uri"},
+      "ref": {"key": "uri", "optional": true},
       "payload": {
-        "item": "el resultado: su número de la lista (1 = el primero), su nombre o su autor; con where puede faltar: el primero que la cumple",
+        "uri": "el uri del resultado; con where puede faltar: el primero que la cumple",
         "where": "opcional: la CONDICIÓN de la petición sobre los campos de los resultados (kind, name, owner, album, year, duration_s), en la gramática de filas — {\"year\": 2020}, {\"kind\": \"album\"}, {\"name~\": \"<palabra del título>\"}; ninguno la cumple → no suena nada"
       },
       "sensitivity": "routine",
@@ -133,7 +134,10 @@
       "payload": {
         "uri": "el uri que devolvió search (preferido)",
         "album": "nombre del álbum",
-        "artist": "artista, opcional"
+        "artist": "artista, opcional",
+        "id": "opcional: el id del álbum en el catálogo",
+        "source": "opcional: el catálogo de ese id",
+        "name": "opcional: nombre (como album)"
       },
       "sensitivity": "routine",
       "activation": true,
@@ -149,10 +153,12 @@
       "desc": "reproduce una lista entera (la 1ª suena ya, el resto a la cola), desde una canción o en aleatorio",
       "payload": {
         "playlist": "nombre de la lista",
-        "from": "opcional: título o nº de la canción por la que empezar",
+        "trackId": "opcional: la canción de la lista por la que empezar",
         "shuffle": "opcional: true para mezclar el orden"
       },
       "types": {"shuffle": "bool"},
+      "ref": {"key": "trackId", "optional": true},
+      "positional": false,
       "sensitivity": "routine",
       "activation": true,
       "done_when": {
@@ -219,10 +225,12 @@
     "remove_from_playlist": {
       "done_when_unreadable": "a playlist's tracks are kept, but nothing in the end-state grammar says one left it",
       "direct": true,
-      "desc": "quita una canción de una lista (por título o número de fila)",
+      "desc": "quita una canción de una lista",
+      "ref": "trackId",
+      "positional": false,
       "payload": {
         "playlist": "nombre de la lista",
-        "item": "título de la canción o nº"
+        "trackId": "la canción"
       }
     },
     "rename_playlist": {
@@ -240,7 +248,7 @@
       "direct": true,
       "desc": "borra una lista entera (todas sus canciones)",
       "confirm": true,
-      "ref": "playlist",
+      "ref": {"key": "playlist", "open": true},
       "payload": {
         "playlist": "nombre de la lista"
       },
@@ -250,9 +258,11 @@
       "done_when_unreadable": "a playlist's order is kept, but nothing in the end-state grammar reads a track's place in it",
       "direct": true,
       "desc": "cambia de sitio una canción dentro de una lista",
+      "ref": "trackId",
+      "positional": false,
       "payload": {
         "playlist": "nombre de la lista",
-        "item": "título o nº de la canción",
+        "trackId": "la canción",
         "to": "nº de la posición nueva (1 = la primera)"
       }
     },
@@ -264,7 +274,9 @@
       "payload": {
         "kind": "now|library|queue|playlist|collection|artist|album|search|connect|home",
         "id": "id de la lista (playlist), del artista/álbum si se conoce, o la pestaña de collection: playlists | favorites | top | recent",
-        "name": "nombre del artista o del álbum (artist/album)"
+        "name": "nombre del artista o del álbum (artist/album)",
+        "artist": "opcional: el artista del álbum (album)",
+        "source": "opcional: el catálogo del id (artist/album)"
       },
       "view": true
     },
@@ -278,6 +290,7 @@
     },
     "play_local": {
       "worker": false,
+      "player": true,
       "direct": true,
       "desc": "reproduce un audio que ya está en la biblioteca del agente (por su ruta)",
       "payload": {
@@ -292,6 +305,7 @@
     },
     "pause": {
       "worker": false,
+      "player": true,
       "direct": true,
       "desc": "pausa la reproducción en curso",
       "hint": "stops the sound, keeps the track loaded",
@@ -306,6 +320,7 @@
     },
     "resume": {
       "worker": false,
+      "player": true,
       "direct": true,
       "desc": "reanuda la reproducción pausada",
       "payload": {},
@@ -319,6 +334,7 @@
     },
     "take_over": {
       "worker": false,
+      "player": true,
       "direct": true,
       "desc": "toma Spotify de otro dispositivo de la cuenta y suena aquí; si no encuentra ninguno, que abra Spotify en el móvil y le dé a play un segundo",
       "payload": {},
@@ -332,6 +348,7 @@
     },
     "release": {
       "worker": false,
+      "player": true,
       "done_when": {"widget": "musica", "field": "here.title", "expect": "absent"},
       "direct": true,
       "desc": "deja Spotify en el otro dispositivo; el widget queda en blanco",
@@ -340,6 +357,7 @@
     },
     "next": {
       "worker": false,
+      "player": true,
       "done_when": {"widget": "musica", "field": "here.title", "expect": "changed"},
       "direct": true,
       "desc": "salta a la siguiente canción de la cola",
@@ -350,6 +368,7 @@
     },
     "seek": {
       "worker": false,
+      "player": true,
       "done_when_unreadable": "the player reports no position: nothing reads where in the song it is",
       "direct": true,
       "desc": "mueve el punto de reproducción de la canción que suena: a un momento concreto (to, en segundos) o hacia delante/atrás (by, en segundos, negativo para retroceder)",
@@ -362,6 +381,7 @@
     },
     "previous": {
       "worker": false,
+      "player": true,
       "done_when": {"widget": "musica", "field": "here.title", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la canción anterior",
@@ -370,6 +390,7 @@
     },
     "volume_up": {
       "worker": false,
+      "player": true,
       "done_when": {"any": [{"widget": "musica", "field": "report.volume", "expect": "changed"}, {"widget": "musica", "field": "now_playing.volume", "expect": "changed"}]},
       "direct": true,
       "desc": "sube el volumen",
@@ -378,6 +399,7 @@
     },
     "volume_down": {
       "worker": false,
+      "player": true,
       "done_when": {"any": [{"widget": "musica", "field": "report.volume", "expect": "changed"}, {"widget": "musica", "field": "now_playing.volume", "expect": "changed"}]},
       "direct": true,
       "desc": "baja el volumen",
@@ -386,6 +408,7 @@
     },
     "set_volume": {
       "worker": false,
+      "player": true,
       "done_when": {"any": [{"widget": "musica", "field": "report.volume", "is": "{level}"}, {"widget": "musica", "field": "now_playing.volume", "is": "{level}"}]},
       "direct": true,
       "desc": "fija el volumen a un nivel concreto (0-100), o silencia / devuelve el sonido",
@@ -396,7 +419,6 @@
       "types": {"mute": "bool"}
     },
     "queue": {
-      "worker": false,
       "done_when": {"widget": "musica", "field": "queue.items", "expect": "changed"},
       "direct": true,
       "desc": "añade una canción al final de la cola de reproducción",
@@ -405,26 +427,25 @@
       }
     },
     "queue_remove": {
-      "worker": false,
       "done_when": {"any": [{"widget": "musica", "field": "queue.items", "expect": "changed"}, {"widget": "musica", "field": "queue.items", "expect": "absent"}]},
       "direct": true,
       "desc": "quita una canción de la cola de reproducción",
+      "ref": "query",
       "payload": {
-        "item": "título o nº de la canción en la cola"
+        "query": "la canción de la cola"
       }
     },
     "queue_move": {
-      "worker": false,
       "done_when": {"widget": "musica", "field": "queue.items", "expect": "changed"},
       "direct": true,
       "desc": "cambia de sitio una canción de la cola (to=1: que suene la siguiente)",
+      "ref": "query",
       "payload": {
-        "item": "título o nº en la cola",
+        "query": "la canción de la cola",
         "to": "nº de la posición nueva"
       }
     },
     "queue_clear": {
-      "worker": false,
       "done_when": {"widget": "musica", "field": "queue.items", "expect": "absent"},
       "direct": true,
       "desc": "vacía la cola: no suena nada más después de la canción actual",
@@ -433,6 +454,7 @@
     },
     "shuffle": {
       "worker": false,
+      "player": true,
       "_done_when": "In the free player the mode IS Zaelar's own state, read by our own code to pick the next track (local data, not an order to a third party); in Spotify mode it is Spotify's reading. If the free player ever hands it to YouTube's, this end state becomes unreadable.",
       "done_when": {"widget": "musica", "field": "modes.shuffle", "is": "{on}"},
       "direct": true,
@@ -445,6 +467,7 @@
     },
     "repeat": {
       "worker": false,
+      "player": true,
       "_done_when": "In the free player the mode IS Zaelar's own state, read by our own code to pick the next track (local data, not an order to a third party); in Spotify mode it is Spotify's reading. If the free player ever hands it to YouTube's, this end state becomes unreadable.",
       "done_when": {"widget": "musica", "field": "modes.repeat", "is": "{mode}"},
       "direct": true,
@@ -559,7 +582,9 @@
       "ops": [
         "list"
       ]
-    }
+    },
+    "tracks": {"id": "trackId", "label": "title", "ops": ["list"]},
+    "queue": {"id": "query", "label": "title", "key": "queue.items", "ops": ["list"]}
   },
   "protocol": {
     "collections": {
@@ -575,20 +600,23 @@
         "home": "zaelar",
         "named_by": [
           "number",
-          "name"
+          "name",
+          "id"
         ]
       },
       "queue": {
         "home": "musica",
         "named_by": [
           "number",
-          "name"
+          "name",
+          "id"
         ]
       },
       "results": {
         "home": "zaelar",
         "named_by": [
-          "number"
+          "number",
+          "id"
         ]
       }
     },

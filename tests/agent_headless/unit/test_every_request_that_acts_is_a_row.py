@@ -61,9 +61,13 @@ def test_a_failed_op_is_not_undone_by_a_later_good_one():
     assert row["state"] == "failed" and row["verdict"] == "unmet" and row["outcome"] == "no such meeting"
 
 
-def test_the_door_settles_the_row_from_the_spec(monkeypatch):
+def test_the_door_settles_the_row_from_the_spec(monkeypatch, tmp_path):
     import widgets
     from nucleo.acts import data_ops
+    from widgets import store
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "widgets"))      # the row the call names, by its id
+    store.save("agenda", {"meetings": [{"meetingId": "m_call", "title": "call", "date": "2099-01-05",
+                                        "startTime": "15:00"}]})
 
     async def dispatch(tag, body):
         return {"ok": True}
@@ -73,7 +77,8 @@ def test_the_door_settles_the_row_from_the_spec(monkeypatch):
 
     async def run():
         rq.begin("move the call to four")
-        await data_ops.dispatch_and_report("agenda", "move_meeting", {"title": "call"}, text="move the call to four")
+        await data_ops.dispatch_and_report("agenda", "move_meeting", {"meetingId": "m_call", "newTime": "16:00"},
+                                           text="move the call to four")   # its row by id (V2-965)
     asyncio.run(run())
     row = _inline_rows()[0]
     assert row["state"] == "done" and row["verdict"] == "met"
@@ -93,7 +98,7 @@ def test_a_refused_op_ends_its_row_unmet(monkeypatch):
 
     async def run():
         rq.begin("play the second one")
-        await data_ops.dispatch_and_report("youtube", "play_result", {"item": 2}, text="play the second one")
+        await data_ops.dispatch_and_report("youtube", "play_result", {"videoId": "VIDEO000002"}, text="play the second one")
     asyncio.run(run())
     row = _inline_rows()[0]
     assert row["state"] == "failed" and row["verdict"] == "unmet" and "resultados" in row["outcome"]
@@ -150,7 +155,7 @@ def test_an_ok_op_that_left_its_changed_value_as_it_was_is_a_replay_not_a_failur
 
     async def run():
         rq.begin("make it bigger")
-        await data_ops.dispatch_and_report("youtube", "play_result", {"item": 2}, text="make it bigger")
+        await data_ops.dispatch_and_report("youtube", "play_result", {"videoId": "VIDEO000002"}, text="make it bigger")
     asyncio.run(run())
     row = _inline_rows()[0]
     assert row["verdict"] == "unverifiable" and entry["status"] == "unverifiable"

@@ -99,37 +99,25 @@ def resolve_guests(payload: dict) -> dict:
 
 
 def _hits(db: dict, payload: dict) -> list:
-    """The meetings a payload NAMES — the same matcher `data.py` uses for move/update/cancel, so the consent
-    question and the action that follows it can never be about two different meetings. `date` is resolved
-    the way the agenda resolves it («mañana», a weekday, YYYY-MM-DD), not compared raw."""
-    from .details import _strip_accents  # the house matcher, so a title resolves the same way everywhere
-    from . import data as _data
-    ms = db.get("meetings") or []
-    title = _strip_accents(str(payload.get("meeting") or payload.get("title") or "").strip().lower())
-    raw_date = str(payload.get("date") or "").strip()
-    date = _data._resolve_date(raw_date) if raw_date else ""
-    return [m for m in ms
-            if (not title or title in _strip_accents(str(m.get("title") or "").strip().lower()))
-            and (not date or m.get("date") == date)]
+    """The meetings a payload NAMES by id (`meetingId`, V2-965) — the same reader move/update/cancel use, so the
+    consent question and the action that follows it can never be about two different meetings."""
+    from .sweep import _matches
+    return _matches(db, payload)
 
 
 def find_meeting(db: dict, payload: dict) -> "dict | None":
-    """The meeting an invitation is about. Named → that one (the latest when several share the title).
-    Nothing named at all → the NEXT meeting still ahead that has an hour, which is what «mándale la
-    invitación» means right after agreeing one.
+    """The meeting an invitation is about. Named by its id → that one. Nothing named → the NEXT meeting still ahead
+    that has an hour, which is what «mándale la invitación» means right after agreeing one.
 
     ⚠️ Not «the last meeting in the agenda»: measured on the operator's real data, that was a public holiday
     in 2027 — the agenda holds birthdays and holidays as all-day entries years out, and an invitation to one
     of those is exactly the wrong action this door exists to avoid. An all-day entry is never the fallback,
     and neither is a meeting that has already ended."""
     from . import data as _data
-    title = str(payload.get("meeting") or payload.get("title") or "").strip()
-    hits = _hits(db, payload)
-    if title:
-        return sorted(hits, key=lambda m: (m.get("date") or "", m.get("startTime") or ""))[-1] if hits else None
-    if hits and str(payload.get("date") or "").strip():
-        hits = [m for m in hits if not m.get("allDay")] or hits
-        return sorted(hits, key=lambda m: (m.get("date") or "", m.get("startTime") or ""))[0]
+    from .sweep import ids_of
+    if ids_of(payload):
+        hits = _hits(db, payload)
+        return hits[0] if hits else None
     today, now = _data._today(), _data._now()
     ahead = [m for m in (db.get("meetings") or [])
              if m.get("date") and not m.get("allDay") and m.get("startTime")
@@ -158,7 +146,7 @@ def consent_scope(action: str, payload: dict, db: dict) -> dict:
         # blocked was agreed with them, and moving it is a change to that agreement.
         # The SAME lookup `data.py` performs a moment later (title required, first hit), so the class is
         # measured on the meeting that will actually move — never on a fallback the action itself rejects.
-        hits = _hits(db, payload) if str(payload.get("title") or payload.get("meeting") or "").strip() else []
+        hits = _hits(db, payload)
         m = hits[0] if hits else {}
         # «Somebody else is holding this hour» is not only the guest list: a meeting negotiated with
         # somebody is agreed with them whether or not they ended up on the event's roster. Same membership

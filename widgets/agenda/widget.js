@@ -283,7 +283,7 @@ export function render(el, data, ctx){
   // ── overlays ───────────────────────────────────────────────────────────────────────────────────────
   if(S.openWant){                                 // resolved here: event keys exist only once `all` is built
     const w = S.openWant; S.openWant = null;
-    const ev = all.find(e=>e.meeting && e.date===w.date && e.title===w.title);
+    const ev = all.find(e=>e.meeting && e.date===w.date && (w.meetingId ? e.id===w.meetingId : e.title===w.title));
     if(ev) S.sel = ev.key;
   }
   if(S.sel){

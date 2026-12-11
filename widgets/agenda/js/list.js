@@ -195,13 +195,13 @@ export function renderTasks(host, data, ctx, S, redraw){
       chk.title = tt("done", null, "Hecha");
       if(it.status === "done") chk.appendChild(svgEl(ICO_CHECK));
       chk.onclick = () => act(it.status === "done" ? "update_task" : "done",
-                              {list: cur.id, task: it.id, taskId: it.id, status: "pendiente"});
+                              it.status === "done" ? {taskId: it.id, status: "pendiente"} : {taskId: it.id});
       row.appendChild(chk);
       row.appendChild(el2("span","agt-ino", it.no + "."));
       if(S.tlItem === it.id){
         const inp = el2("input","agt-in"); inp.type = "text"; inp.value = String(it.title || "");
         const save = () => { const v = inp.value.trim(); S.tlItem = "";
-                             if(v && v !== it.title) act("update_task", {list: cur.id, task: it.id, newTitle: v});
+                             if(v && v !== it.title) act("update_task", {taskId: it.id, newTitle: v});
                              else redraw(); };
         inp.onkeydown = e => { if(e.key === "Enter") save(); if(e.key === "Escape"){ S.tlItem = ""; redraw(); } };
         inp.onblur = save;
@@ -219,7 +219,7 @@ export function renderTasks(host, data, ctx, S, redraw){
         ed.onclick = () => { S.tlItem = it.id; redraw(); };
         const rm = el2("button","agt-ib danger", "✕"); rm.title = tt("tasks_delete", null, "Borrar");
         rm.dataset.a2 = "deleteitem";
-        rm.onclick = () => act("delete_task", {list: cur.id, task: it.id});
+        rm.onclick = () => act("delete_task", {taskId: it.id});
         ops.appendChild(ed); ops.appendChild(rm);
         row.appendChild(ops);
       }

@@ -71,7 +71,7 @@ def test_results_declares_its_state_and_the_digest_no_longer_paints_the_order(sh
     r.apply_action("tab", {"sheet": SHEET, "tab": "sources"})
     from widgets.results import digest
     r.apply_action("tab", {"sheet": SHEET, "tab": "results"})
-    r.apply_action("detail", {"sheet": SHEET, "title": ROWS[0]["title"]})
+    r.apply_action("detail", {"sheet": SHEET, "url": ROWS[0]["title"]})
     on_tab, on_detail = digest.head(r.view_data(SHEET)), digest.one(r.view_data(SHEET))
     assert ROWS[0]["title"] in on_detail, "the rows themselves stay in the digest"
     for text in (on_tab, on_detail):
@@ -90,7 +90,7 @@ def test_two_screens_each_its_tab_and_record_and_an_order_waits_for_each_ack(she
     from widgets import read as widget_read
     both = widget_read.read(INST)
     assert f'selected="{ROWS[0]["title"]}"' in both and "tab=sources" in both, "a worker read only one screen"
-    assert r.apply_action("detail", {"sheet": SHEET, "title": ROWS[1]["title"]})["ok"]
+    assert r.apply_action("detail", {"sheet": SHEET, "url": ROWS[1]["title"]})["ok"]
     for d in (a, b):
         assert "selected=?ordered" in state_render.clause("results", dev=d), f"detail read as confirmed on {d}"
     assert _say(a, 2, full=True, tab="results", selected=ROWS[1]["title"]) == 200
@@ -116,7 +116,7 @@ def test_the_rendered_sheet_says_its_tab_and_record_through_the_door(sheet, card
     assert len(sent) == 1 and not sent[0]["full"] and sent[0]["patch"] == {"tab": "sources"}, sent
     deliver("results", sent)
 
-    r.apply_action("detail", {"sheet": SHEET, "title": ROWS[1]["title"]})            # the voice: that record
+    r.apply_action("detail", {"sheet": SHEET, "url": ROWS[1]["title"]})            # the voice: that record
     assert "=?ordered" in state_render.clause("results", dev=a)
     push(card_page, _route_data(SHEET))
     sent = posts(card_page)
@@ -137,7 +137,7 @@ def test_a_record_whose_row_is_gone_is_reported_as_the_list_it_paints(sheet, car
     r, on = sheet
     a, b = PAIRS[0]
     on(a, b)
-    r.apply_action("detail", {"sheet": SHEET, "title": ROWS[1]["title"]})
+    r.apply_action("detail", {"sheet": SHEET, "url": ROWS[1]["title"]})
     data = _route_data(SHEET)
     data["items"] = [{"title": "Taberna Nueva", "price": "20 €"}]          # the rows replaced under the open record
     assert data.get("view") == "detail" and data.get("focus") == ROWS[1]["title"]
@@ -165,8 +165,8 @@ def test_a_record_after_a_record_is_pending_on_its_second_key(sheet):
     r, on = sheet
     a, b = PAIRS[0]
     on(a, b)
-    r.apply_action("detail", {"sheet": SHEET, "title": ROWS[0]["title"]})
+    r.apply_action("detail", {"sheet": SHEET, "url": ROWS[0]["title"]})
     assert _say(a, 1, tab="results", selected=ROWS[0]["title"]) == 200
     assert state_render.read("results", dev=a)["surfaces"][0]["pending"] == []
-    r.apply_action("detail", {"sheet": SHEET, "title": ROWS[1]["title"]})              # only the focus moves
+    r.apply_action("detail", {"sheet": SHEET, "url": ROWS[1]["title"]})              # only the focus moves
     assert "selected=?ordered" in state_render.clause("results", dev=a), state_render.clause("results", dev=a)

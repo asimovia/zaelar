@@ -145,7 +145,7 @@ def test_the_network_tab_paints_its_four_blocks_and_revokes(browser_and_port, la
     pg.click("#chatwall .cw-red .a2a-chip .cl-b")
     until_sync(lambda: [p for p in posts if p[0] == "revoke"], "the revoke to reach the contacts widget", timeout_s=10)
     rv = [p for p in posts if p[0] == "revoke"][0][1]
-    assert rv["action"] == "a2a_revoke" and rv["payload"] == {"contactId": "marta", "item": "calendar"}
+    assert rv["action"] == "a2a_revoke" and rv["payload"] == {"contactId": "marta", "resource": "calendar"}
     pg.close()
 
 

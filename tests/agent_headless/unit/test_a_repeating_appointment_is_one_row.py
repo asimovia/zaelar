@@ -16,6 +16,7 @@ Built THROUGH THE PRODUCT (`data.apply_action`), dates relative to today so the 
 isolated by the root conftest, the scheduler and Google replaced by recorders.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import asyncio
 import datetime as dt
@@ -126,7 +127,7 @@ def test_what_the_brain_reads_says_it_repeats_and_until_when():
 def test_cancelling_one_day_keeps_the_rest_of_the_series():
     _piano()
     wk2 = (TUE + dt.timedelta(weeks=1)).isoformat()
-    res = agenda.apply_action("cancel_meeting", {"title": "piano", "date": wk2})
+    res = said("cancel_meeting", {"title": "piano", "date": wk2})
     assert res.get("ok"), res
     days = _days("Piano de Abril")
     assert wk2 not in days and (TUE + dt.timedelta(weeks=2)).isoformat() in days and len(days) == 30
@@ -135,7 +136,7 @@ def test_cancelling_one_day_keeps_the_rest_of_the_series():
 def test_cancelling_a_series_with_no_day_is_a_question_not_a_deletion():
     """The live use case: «quítamelo solo ese día» arrived with no date, and every Tuesday went."""
     _piano()
-    res = agenda.apply_action("cancel_meeting", {"title": "piano"})
+    res = said("cancel_meeting", {"title": "piano"})
     assert res.get("ok") is False and "`date`" in res["error"] and "whole" in res["error"], res
     # …and what HE hears is a question, never the instruction to the model (the third live run read him
     # «vuelve a llamar con `date`» out loud).
@@ -145,7 +146,7 @@ def test_cancelling_a_series_with_no_day_is_a_question_not_a_deletion():
 
 def test_the_whole_series_goes_when_he_says_so():
     _piano()
-    agenda.apply_action("cancel_meeting", {"title": "piano", "whole": True})
+    said("cancel_meeting", {"title": "piano", "whole": True})
     assert _days("Piano de Abril") == []
 
 
@@ -161,20 +162,20 @@ def test_clearing_one_week_leaves_the_other_weeks():
 def test_the_end_date_alone_can_be_changed():
     _piano()
     new_end = TUE + dt.timedelta(weeks=5)
-    agenda.apply_action("update_meeting", {"title": "piano", "until": new_end.isoformat()})
+    said("update_meeting", {"title": "piano", "until": new_end.isoformat()})
     assert len(_days("Piano de Abril")) == 6
 
 
 def test_it_can_stop_repeating():
     _piano()
-    agenda.apply_action("update_meeting", {"title": "piano", "repeat": "none"})
+    said("update_meeting", {"title": "piano", "repeat": "none"})
     assert _days("Piano de Abril") == [TUE.isoformat()]
 
 
 def test_moving_the_series_moves_every_week():
     _piano()
     wed = TUE + dt.timedelta(days=1)
-    agenda.apply_action("move_meeting", {"title": "piano", "newDate": wed.isoformat(), "newTime": "17:00"})
+    said("move_meeting", {"title": "piano", "newDate": wed.isoformat(), "newTime": "17:00"})
     row = agenda.load_db()["meetings"][0]
     assert row["repeat"]["days"] == [2] and row["startTime"] == "17:00"
     assert all(dt.date.fromisoformat(d).weekday() == 2 for d in _days("Piano de Abril"))

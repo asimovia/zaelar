@@ -8,9 +8,12 @@ model's «Ending the piano series…», and the series was never cut.
 
 The index named every appointment by its title (`field: title`, `id: title`), so the two rows were two candidates
 with the SAME id — a reference that fills the same value whichever is picked. Which row the order touches is the
-agenda's own decision (`from` / `whole` / `date` on the series), never the reference's. One title, one reference.
+agenda's own decision (`from` / `whole` / `date` on the series), never the reference's. Since V2-965 each row is named
+by its `meetingId`: the series' bare name is the series, and the day moved off it is published with its day in its
+label, so the bare name is never two candidates with one label.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import pytest
 
@@ -24,7 +27,7 @@ def agenda(tmp_path, monkeypatch):
     monkeypatch.setattr(ad, "_today", lambda: "2026-11-02")
     ad.apply_action("add_meeting", {"title": "Abril's piano lesson", "date": "2026-11-03", "startTime": "17:00",
                                     "endTime": "18:00", "repeat": "weekly", "days": "tuesday", "until": "2027-01-31"})
-    ad.apply_action("move_meeting", {"title": "Abril's piano lesson", "date": "2026-11-10", "newTime": "17:30"})
+    said("move_meeting", {"title": "Abril's piano lesson", "date": "2026-11-10", "newTime": "17:30"})
     return ad
 
 
@@ -39,14 +42,14 @@ def test_the_moved_day_left_two_rows_with_one_title(agenda):
 
 @pytest.mark.parametrize("action,ref,payload", [
     ("cancel_meeting", "the piano", {"whole": True}),
-    ("cancel_meeting", "", {"title": "piano", "from": "2026-12-01"}),
     ("update_meeting", "piano", {"until": "2026-11-30"}),
 ])
-def test_a_series_is_ONE_row_to_the_caller(agenda, action, ref, payload):
-    """Words that only look like the series go back to the caller as ONE row, never two of one series (INI-083 H5)."""
+def test_words_that_only_look_like_it_never_offer_two_rows_with_one_label(agenda, action, ref, payload):
+    """A question back to the caller names each row apart: the series by its name, the moved day by its day."""
     from widgets import refs
     res = refs.resolve("agenda", action, ref, dict(payload), order="from December on there's no more piano")
-    assert not res.ok and [r["item"] for r in res.rows] == ["Abril's piano lesson"], res.rows
+    labels = [r["label"] for r in res.rows]
+    assert len(set(labels)) == len(labels) and len({r["item"] for r in res.rows}) == len(labels), res.rows
 
 
 @pytest.mark.parametrize("action,payload", [("cancel_meeting", {"whole": True}), ("update_meeting", {"until": "2026-11-30"}),
@@ -55,20 +58,22 @@ def test_ending_or_removing_the_series_by_its_name_is_not_a_question(agenda, act
     from widgets import refs
     res = refs.resolve("agenda", action, "Abril's piano lesson", dict(payload))
     assert res.ok, f"«which one?» over one series: {res.candidates}"
+    series = next(m for m in _piano_rows(agenda) if isinstance(m.get("repeat"), dict))
+    assert res.payload["meetingId"] == series["meetingId"]
 
 
 def test_cutting_the_series_cuts_the_series_not_the_moved_day(agenda):
-    agenda.apply_action("update_meeting", {"title": "Abril's piano lesson", "until": "2026-11-30"})
+    said("update_meeting", {"title": "Abril's piano lesson", "until": "2026-11-30"})
     series = [m for m in _piano_rows(agenda) if isinstance(m.get("repeat"), dict)]
     assert [m["repeat"].get("until") for m in series] == ["2026-11-30"], _piano_rows(agenda)
 
 
 def test_removing_the_whole_series_leaves_no_piano(agenda):
-    agenda.apply_action("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
+    said("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
     assert _piano_rows(agenda) == []
 
 
 def test_the_index_names_each_title_once(agenda):
     from widgets.agenda import index
-    titles = [r["id"] for r in index.ref_index() if r.get("field") == "title"]
-    assert titles.count("Abril's piano lesson") == 1, titles
+    labels = [r["label"] for r in index.ref_index() if r.get("field") == "meetingId"]
+    assert labels.count("Abril's piano lesson") == 1 and len(labels) == 2, labels

@@ -193,7 +193,7 @@ def unbook(errand: dict, party: str = "") -> dict:
         the five «Dentista» at 17:00 that broke V2-692d's slot check are the reason that key is the record
         and not the clock.
       · **It goes out through the agenda's own front door**, `cancel_meeting`, with the selector FILLED —
-        title and date. That is the V2-705 contract from the inside: the guard that refuses an empty
+        the row's id and its date (V2-965). That is the V2-705 contract from the inside: the guard that refuses an empty
         selector is the same guard that would refuse this call if the title ever arrived blank, so the
         incident that started V2-705 cannot be re-entered through the door we built afterwards.
 
@@ -210,7 +210,7 @@ def unbook(errand: dict, party: str = "") -> dict:
             return {"ok": False, "why": "este encargo no tiene ninguna cita escrita"}
         date, start = str(mine.get("date") or ""), str(mine.get("startTime") or "")
         from widgets.agenda import data as agenda
-        res = agenda.apply_action("cancel_meeting", {"title": mine.get("title"), "date": date})
+        res = agenda.apply_action("cancel_meeting", {"meetingId": mine.get("meetingId"), "date": date})
         if isinstance(res, dict) and res.get("ok") is False:
             why = str(res.get("error") or res.get("message") or "la agenda no la quitó")
             logger.warning(f"errands.book: {errand.get('id')} no pudo quitar su cita ({why})")

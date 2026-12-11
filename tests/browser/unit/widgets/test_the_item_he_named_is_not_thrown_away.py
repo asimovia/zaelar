@@ -112,11 +112,15 @@ def isolated_agenda(tmp_path, monkeypatch):
     yield
 
 
+def _title_of(mid: str) -> str:
+    return next(m["title"] for m in store.load("agenda")["meetings"] if m.get("meetingId") == mid)
+
+
 # ── 1 · the five turns he actually said ─────────────────────────────────────────────────────────────────
 
 def test_the_appointment_he_named_reaches_the_handler_by_its_name():
-    r = refs.resolve("agenda", "cancel_meeting", "Dentist", {})
-    assert r.ok and r.payload["title"] == "Dentist"
+    r = refs.resolve("agenda", "cancel_meeting", "Dentist", {})     # V2-965: his name → the row's id
+    assert r.ok and _title_of(r.payload["meetingId"]) == "Dentist"
 
 
 @pytest.mark.parametrize("ref", ["the Dentist appointment on Thursday the 17th", "la cita del dentista", "dentista"])
@@ -193,16 +197,16 @@ def test_one_reader_decides_whether_a_selector_is_OPTIONAL():
     # The identity above is not enough — the disarm proved it: the DOOR has to be the one calling it, or a
     # whole-day reminder gets refused for «not naming which meeting».
     assert contract.selector_for("agenda", "set_reminder") == ""
-    assert contract.selector_for("agenda", "cancel_meeting") == "title"
+    assert contract.selector_for("agenda", "cancel_meeting") == "meetingId"
 
 
 def test_an_optional_selector_still_runs_without_a_name():
     r = refs.resolve("agenda", "set_reminder", "", {"date": "2026-09-17", "at": "12:00"},
                      order="avisos para todas las citas del jueves")
-    assert r.ok and "title" not in r.payload, \
+    assert r.ok and "meetingId" not in r.payload, \
         "the whole-day reminder must not collapse onto one meeting — «Jueves Santo» matched on the day word"
     r2 = refs.resolve("agenda", "set_reminder", "Dentist", {"at": "12:00"})
-    assert r2.ok and r2.payload["title"] == "Dentist", "…and naming one still points at it"
+    assert r2.ok and _title_of(r2.payload["meetingId"]) == "Dentist", "…and naming one still points at it"
 
 
 # ── 4 · position and identity are separate declarations now ─────────────────────────────────────────────
@@ -265,7 +269,7 @@ def test_indistinguishable_rows_are_NOT_a_question():
     interchangeable there is no wrong item, so asking IS the defect."""
     r = refs.resolve("agenda", "cancel_meeting", "New", {})
     assert r.ok, "two rows that differ in nothing are one answer"
-    assert r.payload["title"] == "New"
+    assert _title_of(r.payload["meetingId"]) == "New"
 
 
 def test_candidates_stay_clean_when_the_labels_already_differ():
@@ -279,5 +283,5 @@ def test_candidates_stay_clean_when_the_labels_already_differ():
 def test_the_agenda_manifest_declares_it_for_every_action_on_an_EXISTING_meeting():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text())["actions"]
     for name in ("cancel_meeting", "move_meeting", "update_meeting", "rsvp_meeting", "set_reminder"):
-        assert refs.ref_spec("agenda", name)["key"] == "title", name
-        assert refs.id_field_for_action("agenda", name) == "title", name
+        assert refs.ref_spec("agenda", name)["key"] == "meetingId", name
+        assert refs.id_field_for_action("agenda", name) == "meetingId", name

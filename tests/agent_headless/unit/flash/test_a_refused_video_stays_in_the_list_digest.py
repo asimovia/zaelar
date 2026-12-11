@@ -29,14 +29,14 @@ def both_refused(monkeypatch):
                                          ("en", "in the list, can't play here")])
 def test_a_refused_row_that_is_not_playing_is_marked_in_the_digest(both_refused, monkeypatch, code, words):
     monkeypatch.setenv("ZAELAR_LANGUAGE", code)
-    rows = D.ref_index()
-    assert [r["label"] for r in rows] == [RICK["title"], PSY["title"]], "both rows are still in the list"
-    assert words in rows[0]["hint"], rows[0]
-    assert rows[1]["hint"], "the current refused row keeps its own mark"
+    rows = {r["id"]: r for r in D.ref_index()}       # V2-965: keyed by id, the face's rows first
+    assert set(rows) == {RICK["videoId"], PSY["videoId"]}, "both rows are still in the list"
+    assert words in rows[RICK["videoId"]]["hint"], rows
+    assert rows[PSY["videoId"]]["hint"], "the current refused row keeps its own mark"
 
 
 def test_a_playable_row_carries_no_refusal_mark(both_refused):
     both_refused["blocked_videos"] = []
     both_refused["player_error"] = ""
-    rows = D.ref_index()
-    assert rows[0]["hint"] == RICK["channel"]
+    rows = {r["id"]: r for r in D.ref_index()}
+    assert rows[RICK["videoId"]]["hint"] == RICK["channel"]

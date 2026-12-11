@@ -4,8 +4,8 @@
 speak on and the rest is held (cloud session of 2026-12-03: three acts held, none done). `done {all: true}` marks every
 pending task of the list he names in one act, keeping the ones he names in `keep`.
 
-The keepers are read by the list's own reader (`task_read.pick_task`: a number in the list, or a name), and one that
-names nothing REFUSES the act with the list's rows as candidates — «all but that one» never becomes «all» because
+The keepers are task ids (V2-965: the door resolved his «menos la de la policía» to them), and one that names no
+task of the list REFUSES the act with the list's rows as candidates — «all but that one» never becomes «all» because
 that one was not found (the agenda's rule for every «except», V2-720). Nothing pending to mark is said, never an ok.
 """
 from __future__ import annotations
@@ -15,14 +15,15 @@ from . import task_read
 
 def done_all(db: dict, p: dict, which, today: str, rows_named) -> dict:
     """`which(db, why, lst)` is the module's «which one?» answer; `rows_named` its reader of a list of names."""
-    lst, why = task_read.pick_list(db, p.get("list") or p.get("listId"))
+    raw = p.get("list") or p.get("listId")
+    lst, why = task_read.list_by_id(db, raw) if str(raw or "").strip() else task_read.pick_list(db, task_read.GENERAL)
     if not lst:
         return which(db, why)
     kept: dict[str, str] = {}
-    for name in rows_named(p.get("keep")) if p.get("keep") not in (None, "", []) else ():
-        t, why = task_read.pick_task(db, lst, name)
+    for tid in rows_named(p.get("keep")) if p.get("keep") not in (None, "", []) else ():
+        t = task_read._raw_task(db, tid)
         if t is None or str(t.get("listId") or task_read.GENERAL) != lst["id"]:
-            return which(db, why or f"«{name}» is not a task of the list «{lst['name']}»", lst)
+            return which(db, f"«{tid}» is not the id of a task of the list «{lst['name']}»", lst)
         kept[t["id"]] = str(t.get("title") or "")
     marked = []
     for row in task_read.items(db, lst["id"]):

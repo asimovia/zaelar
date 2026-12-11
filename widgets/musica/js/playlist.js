@@ -12,11 +12,11 @@ export function favList(data){
   const f = data.fav || {};
   return (data.playlists || []).find(p => p.id === f.id) || null;
 }
+const favTrack = (t, fl) => (fl.tracks || []).find(x => (_norm(x.title || x.query) + "|" + _norm(x.artist)) ===
+                                                        (_norm(t.title || t.query) + "|" + _norm(t.artist))) || {};
 export function isLiked(t, data){
   const fl = favList(data);
-  if(!fl) return false;
-  const k = _norm(t.title || t.query) + "|" + _norm(t.artist);
-  return (fl.tracks || []).some(x => (_norm(x.title || x.query) + "|" + _norm(x.artist)) === k);
+  return !!(fl && favTrack(t, fl).trackId);
 }
 export function likeBtn(t, data, ctx){
   const liked = isLiked(t, data);
@@ -24,7 +24,7 @@ export function likeBtn(t, data, ctx){
     liked ? tt("unlike", null, "Quitar de Favoritos") : tt("like", null, "Guardar en Favoritos"),
     () => {
       const fl = favList(data);
-      if(liked && fl) fire(ctx, "remove_from_playlist", {playlist: fl.id, item: t.title || t.query});
+      if(liked && fl) fire(ctx, "remove_from_playlist", {playlist: fl.id, trackId: favTrack(t, fl).trackId});
       else fire(ctx, "add_to_playlist", {playlist: fl ? fl.id : ((data.fav || {}).name || "Favoritos"),
                                         title: t.title || t.query, artist: t.artist || "", query: trackQuery(t)});
     }, liked ? "on" : "");
@@ -288,14 +288,14 @@ export function playlistView(el, data, ctx, pl){
   if(n){
     tracks.forEach((t, i) => g.appendChild(trackRow(t, ctx, {
       index: String(i + 1),
-      remove: () => fire(ctx, "remove_from_playlist", {playlist: pl.id, item: String(i + 1)}),
+      remove: () => fire(ctx, "remove_from_playlist", {playlist: pl.id, trackId: t.trackId}),
       title: derived.commonArtist ? derived.strip(t.title) : null,
       hideArtist: !!derived.commonArtist,
       ...rowState(t, np),
       // a song in a list plays IN the list: from this one on, the rest queued behind it
-      play: () => fire(ctx, "play_playlist", {playlist: pl.id, from: String(i + 1)}),
+      play: () => fire(ctx, "play_playlist", {playlist: pl.id, trackId: t.trackId}),
       data, queue: true,
-      drag: (from, to) => fire(ctx, "move_track", {playlist: pl.id, item: String(from + 1), to: String(to + 1)}),
+      drag: (from, to) => fire(ctx, "move_track", {playlist: pl.id, trackId: tracks[from].trackId, to: String(to + 1)}),
       dragIndex: i, moveBy: n,
     })));
   } else {
@@ -329,9 +329,9 @@ export function queueBody(data, ctx, opts){
   const g = h("div", "hb-mus2-grid");
   items.forEach((t, i) => g.appendChild(trackRow(t, ctx, {
     index: String(i + 1), data, queue: false,
-    remove: q.editable ? () => fire(ctx, "queue_remove", {item: String(i + 1)}) : null,
+    remove: q.editable ? () => fire(ctx, "queue_remove", {query: t.query}) : null,
     removeTitle: tt("remove_queue", null, "Quitar de la cola"),
-    drag: q.editable ? (from, to) => fire(ctx, "queue_move", {item: String(from + 1), to: String(to + 1)}) : null,
+    drag: q.editable ? (from, to) => fire(ctx, "queue_move", {query: items[from].query, to: String(to + 1)}) : null,
     dragIndex: i, moveBy: q.editable ? items.length : 0,
   })));
   if(!items.length) g.appendChild(h("div", "hb-mus2-empty", tt("queue_empty", null, "No hay nada en cola. Añade canciones con ＋ desde cualquier lista.")));

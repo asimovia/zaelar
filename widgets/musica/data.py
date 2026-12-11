@@ -62,6 +62,8 @@ def _load_db() -> dict:
     db.setdefault("view", {"kind": "home", "id": ""})
     db.setdefault("art_cache", {})
     db.setdefault("browse", {})
+    if mint_track_ids(db):                       # a store written before its tracks had ids: given once, kept
+        store.save(WID, db)
     return db
 
 
@@ -104,6 +106,7 @@ def _persist(db: dict) -> None:
     """Save the compound state, preserving yt + playlists + counts and reflecting connection; triggers SSE re-render."""
     # `yt` AS STORED, never the card's display copy: written back, one song's split artist outlived it on the next
     try:
+        mint_track_ids(db)
         store.save(WID, {**_compose(db), "yt": db.get("yt") or {}})
     except Exception as _e:
         _log.debug("_persist: degraded, carrying on without it: %s", _e)
@@ -203,7 +206,7 @@ from .now_playing import (  # noqa: E402,F401
     _NP_FRESH_S, _current_track_from_live, _fresh_now_playing, _live_fields, _now_playing, _np_last,
     _read_now_playing, _spotify_status, surface_acts, tick)
 from .tracks import (  # noqa: E402,F401
-    _ARTIST_TITLE_SEP, _YT_TAG_RE, _clean_yt_title, _closest_playlist, _find_playlist, _resolve_track_index,
+    _ARTIST_TITLE_SEP, _YT_TAG_RE, _clean_yt_title, _closest_playlist, _find_playlist, _track_at, mint_track_ids, place,
     _split_artist_title, _track_from_payload, _track_from_resolved, _track_query, _yt_display)
 from .art import (  # noqa: E402,F401
     _ART_CACHE_CAP, _ART_MISS_COOLDOWN_S, _art_cache_key, _backfill_art, _enrich_art, _itunes_lookup)

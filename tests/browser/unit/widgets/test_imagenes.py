@@ -69,19 +69,26 @@ def test_siguiente_y_anterior_dan_la_vuelta(data):
     assert data.apply_action("next")["i"] == 1         # …and from the last to the first
 
 
-def test_se_elige_por_numero_o_por_parte_del_titulo(data):
-    """The operator says «the third one» or «the Ferrari one», never an index — and the model does not guess ids
-    (V2-026), which is why resolution lives here, next to the data against which it resolves."""
+def _u(i: int) -> str:
+    return f"https://cdn.ferrari.com/{i}.jpg"
+
+
+def test_se_elige_por_su_id_y_el_numero_o_el_titulo_son_su_alias(data):
+    """The operator says «the third one» or a title, never an id — and the model does not guess ids (V2-026): the
+    viewer publishes its pictures in `ref_index` and `refs.resolve` turns the number or the title into the picture's
+    id (its url, V2-965), the one name a click, his voice and a worker send."""
+    from widgets import refs
     data.apply_action("show", {"items": _items(3)})
-    assert data.apply_action("select", {"item": "3"})["i"] == 3
-    assert data.apply_action("select", {"item": "vista 1"})["i"] == 2
-    assert data.apply_action("select", {"item": "ferrari.com"})["i"] == 1   # also by SOURCE
-    assert data.apply_action("select", {"item": "un koala"})["ok"] is False
+    assert data.apply_action("select", refs.resolve("imagenes", "select", "3", {}).payload)["i"] == 3
+    said = refs.resolve("imagenes", "select", "Ferrari Amalfi vista 1", {}).payload
+    assert said == {"url": _u(1)} and data.apply_action("select", said)["i"] == 2
+    assert data.apply_action("select", {"url": _u(0)})["i"] == 1
+    assert data.apply_action("select", {"url": "un koala"})["ok"] is False
 
 
 def test_moverse_sin_nada_en_pantalla_lo_dice(data):
     for a in ("next", "previous", "select"):
-        r = data.apply_action(a, {"item": "1"})
+        r = data.apply_action(a, {"url": _u(0)})
         assert r["ok"] is False and r["n"] == 0
 
 
@@ -97,7 +104,7 @@ def test_la_foto_actual_es_un_INDICE_no_una_copia(data):
     """Storing the duplicated item makes the large image and the selected thumbnail diverge as soon as the set
     reloads: it is the one failure a photo viewer cannot have."""
     data.apply_action("show", {"items": _items(3)})
-    data.apply_action("select", {"item": "2"})
+    data.apply_action("select", {"url": _u(1)})
     v = data.view_data()
     assert v["current"] is v["items"][v["i"]]
 
@@ -155,8 +162,8 @@ def test_las_acciones_declaradas_son_EXACTAMENTE_las_que_hace(data):
 def test_los_items_en_pantalla_se_pueden_nombrar_por_voz(data):
     data.apply_action("show", {"items": _items(2)})
     refs = data.ref_index()
-    assert [r["id"] for r in refs] == ["1", "2"]
-    assert all(r["field"] == "item" for r in refs)
+    assert [(r["id"], r["no"]) for r in refs] == [(_u(0), 1), (_u(1), 2)], "in the strip's order, keyed by id"
+    assert all(r["field"] == "url" for r in refs)
     assert "Ferrari" in refs[0]["label"]
 
 
@@ -166,15 +173,15 @@ def test_view_data_nunca_revienta(data):
 
 
 # ── V2-463 — select understands a sentence and its failure shows the menu ───────────────────────────────
-def test_una_FRASE_con_el_titulo_dentro_resuelve(data):
-    """Measured: the model asks for «the one that is clearly from the Amalfi», never a clean fragment. The full sentence
-    is not a substring of any title, but its meaningful token («amalfi») is — and it resolves to the FIRST
-    match, which with a homogeneous set is the best interpretation of «one that is from that car»."""
+def test_una_FRASE_con_el_titulo_dentro_da_las_fotos_a_quien_llama(data):
+    """Measured: the model asks for «the one that is clearly from the Amalfi», never a clean fragment. A sentence is
+    no picture's id and nothing guesses from it (INI-083 H5): the pictures that look like it go back to the caller,
+    which sends the id of the one he means; the number still resolves cleanly."""
+    from widgets import refs
     data.apply_action("show", {"items": _items(3)})
-    r = data.apply_action("select", {"item": "la que sea claramente del Amalfi"})
-    assert r["ok"] and r["i"] == 1
-    # …and the 1-based number still takes precedence when given cleanly (the usual path, unchanged):
-    assert data.apply_action("select", {"item": "3"})["i"] == 3
+    r = refs.resolve("imagenes", "select", "la que sea claramente del Amalfi", {})
+    assert not r.ok and r.needs == refs.NOT_A_ROW and {x["item"] for x in r.rows} == {_u(0), _u(1), _u(2)}
+    assert refs.resolve("imagenes", "select", "3", {}).payload == {"url": _u(2)}
 
 
 def test_un_select_sin_item_pide_y_ENSEÑA_el_menu(data):
@@ -189,7 +196,7 @@ def test_un_select_sin_item_pide_y_ENSEÑA_el_menu(data):
 
 def test_un_select_imposible_dice_que_no_y_enseña_lo_que_hay(data):
     data.apply_action("show", {"items": _items(2)})
-    r = data.apply_action("select", {"item": "un koala"})
+    r = data.apply_action("select", {"url": "un koala"})
     assert r["ok"] is False and "koala" in r["error"] and "1:" in r["error"]
 
 
@@ -239,7 +246,7 @@ def test_elegir_una_foto_PARA_el_pase(data):
     """A viewer that keeps advancing after the operator picked a photo fights the operator (V2-551)."""
     data.apply_action("show", {"items": _items(3)})
     data.apply_action("slideshow", {})
-    data.apply_action("select", {"item": "2"})
+    data.apply_action("select", {"url": _u(1)})
     assert data.view_data()["auto"] is False
 
 
@@ -303,7 +310,7 @@ def wall(monkeypatch, tmp_path, data):
 def test_use_number_3_dresses_the_desktop(data, wall):
     cfg, events = wall
     data.apply_action("show", {"items": _items(3), "query": "cañón del colorado"})
-    r = data.apply_action("wallpaper", {"item": "3"})
+    r = data.apply_action("wallpaper", {"url": _u(2)})
     assert r["ok"] and r["wallpaper"] == "https://cdn.ferrari.com/2.jpg"
     assert cfg.wallpaper()["url"] == "https://cdn.ferrari.com/2.jpg", "the choice must survive a reboot"
     assert data.view_data()["i"] == 2, "the viewer shows what the desktop now wears"
@@ -314,14 +321,14 @@ def test_use_number_3_dresses_the_desktop(data, wall):
 def test_no_item_means_the_picture_being_viewed(data, wall):
     cfg, _ = wall
     data.apply_action("show", {"items": _items(3)})
-    data.apply_action("select", {"item": "2"})
+    data.apply_action("select", {"url": _u(1)})
     r = data.apply_action("wallpaper", {})
     assert r["ok"] and r["wallpaper"].endswith("/1.jpg")
 
 
 def test_a_lost_reference_names_the_choices(data, wall):
     data.apply_action("show", {"items": _items(2)})
-    r = data.apply_action("wallpaper", {"item": "la del cañón"})
+    r = data.apply_action("wallpaper", {"url": "la del cañón"})
     assert not r["ok"] and "En pantalla:" in r["error"], "the refusal must NAME the choices (V2-463)"
 
 
@@ -343,5 +350,5 @@ def test_clearing_removes_the_wallpaper_everywhere(data, wall):
 
 
 def test_an_empty_viewer_answers_honestly(data, wall):
-    r = data.apply_action("wallpaper", {"item": "1"})
+    r = data.apply_action("wallpaper", {"url": _u(0)})
     assert not r["ok"] and "no hay ninguna imagen" in r["error"]

@@ -23,6 +23,7 @@ WHAT THIS PINS, and why each one is here rather than assumed:
 The store is isolated on the first line of the fixture: a test never touches the operator's real agenda.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import json
 import pathlib
@@ -69,7 +70,7 @@ def test_deleting_a_task_never_asks_for_confirmation():
 
 
 def test_the_delete_happens_at_once_and_says_it_can_be_undone(ag, obra):
-    out = ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    out = said("delete_task", {"task": "1", "list": "Obra"})
     assert _titles(ag, obra) == ["pintar el techo", "llamar al fontanero"]
     # The result carries the flag the voice reads to offer the way back — without it the capability exists
     # and nobody is ever told about it, which is the V2-540 failure in its quietest form.
@@ -80,13 +81,13 @@ def test_the_delete_happens_at_once_and_says_it_can_be_undone(ag, obra):
 
 def test_the_row_comes_back_in_the_slot_it_was_read_from(ag, obra):
     assert _nos(ag, obra)[0] == (1, "comprar el pan")
-    ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    said("delete_task", {"task": "1", "list": "Obra"})
     ag.apply_action("restore", {})
     assert _nos(ag, obra) == [(1, "comprar el pan"), (2, "pintar el techo"), (3, "llamar al fontanero")]
 
 
 def test_a_middle_row_comes_back_to_the_middle(ag, obra):
-    ag.apply_action("delete_task", {"task": "2", "list": "Obra"})
+    said("delete_task", {"task": "2", "list": "Obra"})
     assert _titles(ag, obra) == ["comprar el pan", "llamar al fontanero"]
     ag.apply_action("restore", {})
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo", "llamar al fontanero"]
@@ -94,7 +95,7 @@ def test_a_middle_row_comes_back_to_the_middle(ag, obra):
 
 def test_the_restored_row_is_the_same_row_and_not_a_copy_of_its_title(ag, obra):
     before = next(t for t in ag.load_db()["tasks"] if t["title"] == "comprar el pan")
-    ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    said("delete_task", {"task": "1", "list": "Obra"})
     ag.apply_action("restore", {})
     after = next(t for t in ag.load_db()["tasks"] if t["title"] == "comprar el pan")
     assert after == before, "the row came back rebuilt instead of restored"
@@ -103,20 +104,20 @@ def test_the_restored_row_is_the_same_row_and_not_a_copy_of_its_title(ag, obra):
 def test_no_internal_bookkeeping_leaks_into_the_restored_row(ag, obra):
     """The slot travels in the trash entry, never in the task. A `_pos` left on the row would reach the
     render, the digest and Google's sync as a field of the operator's data."""
-    ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    said("delete_task", {"task": "1", "list": "Obra"})
     ag.apply_action("restore", {})
     assert all("_pos" not in t for t in ag.load_db()["tasks"])
 
 
 def test_emptying_a_list_is_undoable_whole(ag, obra):
-    ag.apply_action("clear_list", {"list": "Obra"})
+    said("clear_list", {"list": "Obra"})
     assert _titles(ag, obra) == []
     ag.apply_action("restore", {})
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo", "llamar al fontanero"]
 
 
 def test_deleting_a_list_brings_back_the_list_and_its_rows(ag, obra):
-    ag.apply_action("delete_list", {"list": "Obra"})
+    said("delete_list", {"list": "Obra"})
     assert all(l["id"] != obra for l in ag.view_data()["tasks"]["lists"])
     ag.apply_action("restore", {"what": "obra"})
     assert any(l["id"] == obra for l in ag.view_data()["tasks"]["lists"])
@@ -126,7 +127,7 @@ def test_deleting_a_list_brings_back_the_list_and_its_rows(ag, obra):
 def test_the_list_comes_back_BEFORE_its_rows_or_they_are_homeless(ag, obra):
     """`migrate` moves a task whose list does not exist into General — so a restore that puts the rows back
     first and the list second loses them to the general list on the very next read."""
-    ag.apply_action("delete_list", {"list": "Obra"})
+    said("delete_list", {"list": "Obra"})
     ag.apply_action("restore", {})
     from widgets.agenda import tasklists
     from widgets.agenda import task_read as _task_read_m
@@ -134,14 +135,14 @@ def test_the_list_comes_back_BEFORE_its_rows_or_they_are_homeless(ag, obra):
 
 
 def test_he_can_name_which_removal_he_wants_back(ag, obra):
-    ag.apply_action("delete_task", {"task": "comprar el pan", "list": "Obra"})
-    ag.apply_action("delete_task", {"task": "llamar al fontanero", "list": "Obra"})
+    said("delete_task", {"task": "comprar el pan", "list": "Obra"})
+    said("delete_task", {"task": "llamar al fontanero", "list": "Obra"})
     ag.apply_action("restore", {"what": "comprar el pan"})
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo"]
 
 
 def test_restoring_twice_does_not_duplicate_the_row(ag, obra):
-    ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    said("delete_task", {"task": "1", "list": "Obra"})
     ag.apply_action("restore", {})
     out = ag.apply_action("restore", {})
     assert _titles(ag, obra).count("comprar el pan") == 1
@@ -154,7 +155,7 @@ def test_an_empty_trash_refuses_and_names_what_it_has(ag, obra):
     db = ag.load_db()
     out = tasklists.apply("restore", {"what": "una lista que nunca existió"}, db)
     assert out["ok"] is False
-    ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    said("delete_task", {"task": "1", "list": "Obra"})
     db = ag.load_db()
     out = tasklists.apply("restore", {"what": "una lista que nunca existió"}, db)
     assert out["ok"] is False and "comprar el pan" in out["error"], "it has to say what it DOES hold"
@@ -166,8 +167,8 @@ def test_the_trash_is_bounded(ag, obra):
     from widgets.agenda import task_read as _task_read_m
     db = ag.load_db()
     for i in range(tasklists.TRASH_MAX + 6):
-        tasklists.apply("add_task", {"title": f"t{i}", "list": "Obra"}, db)
-        tasklists.apply("delete_task", {"task": f"t{i}", "list": "Obra"}, db)
+        tid = tasklists.apply("add_task", {"title": f"t{i}", "list": "Obra"}, db)["task"]
+        tasklists.apply("delete_task", {"taskId": tid}, db)
     assert len(db["trash"]) == tasklists.TRASH_MAX
 
 

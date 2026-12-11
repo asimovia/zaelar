@@ -108,7 +108,7 @@ def test_append_fills_progressively_and_dedups():
 
 def test_choose_persists_the_operators_pick():
     _present(title="Informe", items=[{"title": "Uno"}, {"title": "Dos"}], choosable=True)
-    assert results.apply_action("choose", {"title": "Dos"})["ok"]
+    assert results.apply_action("choose", {"url": "Dos"})["ok"]
     assert results.view_data()["chosen"] == "Dos"          # survives the re-render, like the list
 
 
@@ -225,21 +225,25 @@ def test_detail_and_list_are_declared_fast_actions():
 
 def test_detail_by_ordinal_because_that_is_how_voice_refers_to_it():
     """By VOICE the operator says «proposal number one», not the hotel's commercial name: the ordinal survives
-    STT much better than «Insotel Tarida Beach», so the action must accept it."""
+    STT much better than «Insotel Tarida Beach»: the number is the sheet's alias, resolved to the row's id (V2-965)."""
+    from widgets import refs
     _present(title="Propuestas", items=[_plan("Plan A"), _plan("Plan B")])
-    assert results.apply_action("detail", {"index": 2}).get("detail") == "Plan B"
+    said = refs.resolve("results", "detail", "2", {})
+    assert results.apply_action("detail", said.payload).get("detail") == "Plan B"
     d = results.view_data()
     assert d["view"] == "detail" and d["focus"] == "Plan B"
 
 
 def test_detail_by_name_tolerates_a_partial_title():
+    from widgets import refs
     _present(title="Propuestas", items=[_plan("Plan A — Ibiza en familia")])
-    assert results.apply_action("detail", {"title": "ibiza"}).get("ok") is True
+    near = refs.resolve("results", "detail", "ibiza", {})                # words of it: the row goes to the caller
+    assert results.apply_action("detail", {"url": near.rows[0]["item"]}).get("ok") is True
 
 
 def test_list_goes_back_to_the_grid():
     _present(title="Propuestas", items=[_plan()])
-    results.apply_action("detail", {"index": 1})
+    results.apply_action("detail", {"url": "Plan A"})
     results.apply_action("list", {})
     d = results.view_data()
     assert "view" not in d and "focus" not in d
@@ -247,7 +251,7 @@ def test_list_goes_back_to_the_grid():
 
 def test_detail_of_something_not_there_is_refused_not_guessed():
     _present(title="Propuestas", items=[_plan("Plan A")])
-    r = results.apply_action("detail", {"title": "un hotel que nunca buscamos"})
+    r = results.apply_action("detail", {"url": "un hotel que nunca buscamos"})
     assert r["ok"] is False
     assert results.view_data().get("view") is None, "un fallo no puede dejar la hoja en una página que no existe"
 
@@ -256,7 +260,7 @@ def test_emptying_the_sheet_drops_a_stale_detail_page():
     """If the detail survived a `present` that no longer includes that item, the sheet would point to a nonexistent
     result — a blank screen without explanation."""
     _present(title="Propuestas", items=[_plan("Plan A")])
-    results.apply_action("detail", {"index": 1})
+    results.apply_action("detail", {"url": "Plan A"})
     _present(title="Otra búsqueda", items=[])
     assert results.view_data().get("view") is None
 
@@ -338,7 +342,7 @@ def test_leaving_the_results_tab_closes_the_detail_page():
     """If the detail survived a tab change, returning to «Results» would display a case file instead of
     the list the operator expects."""
     _present(title="P", items=[_plan("Plan A")])
-    results.apply_action("detail", {"index": 1})
+    results.apply_action("detail", {"url": "Plan A"})
     results.apply_action("tab", {"tab": "sources"})
     d = results.view_data()
     assert d["tab"] == "sources" and "view" not in d

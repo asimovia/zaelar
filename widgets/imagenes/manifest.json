@@ -47,7 +47,10 @@
     "desktop background"
   ],
   "entry": "widget.js",
-  "usage": "Para enseñar fotos usa 'show' con la lista de imágenes en 'items' (cada una {url, thumb, title, site, page, w, h}) y 'query'/'title' con qué se está viendo — reemplaza lo que hubiera. 'add' añade más sin perder las de antes. Para moverse: 'next', 'previous', o 'select' con el número (1-N) o parte del título/fuente ('la de Ferrari'). Para que pasen SOLAS («modo presentación», «que vayan pasando»): 'slideshow' (every_s opcional, def 6); se para con 'slideshow_stop' o eligiendo una con 'select'. 'local' abre las imágenes guardadas en este equipo (widgets/_data/imagenes/), sin buscar nada en la web. 'clear' vacía el visor. 'wallpaper' pone UNA de las imágenes en pantalla como FONDO DE ESCRITORIO (payload item: número 1-N o parte del título; sin item = la que se está viendo) — para fondos busca imágenes GRANDES (≥1600px de ancho: hay monitores de 2900x1440). 'wallpaper_clear' quita el fondo. Es SOLO un visor: no recorta, no edita, no descarga. Las imágenes las busca quien llama (show_images en el turno rápido, o un worker si hay que curar) — este widget no busca por su cuenta.",
+  "usage": "Para enseñar fotos usa 'show' con la lista de imágenes en 'items' (cada una {url, thumb, title, site, page, w, h}) y 'query'/'title' con qué se está viendo — reemplaza lo que hubiera. 'add' añade más sin perder las de antes. Para moverse: 'next', 'previous', o 'select' con el id de la foto (`url`; «la tercera» o 'la de Ferrari' se resuelven a ese id). Para que pasen SOLAS («modo presentación», «que vayan pasando»): 'slideshow' (every_s opcional, def 6); se para con 'slideshow_stop' o eligiendo una con 'select'. 'local' abre las imágenes guardadas en este equipo (widgets/_data/imagenes/), sin buscar nada en la web. 'clear' vacía el visor. 'wallpaper' pone UNA de las imágenes en pantalla como FONDO DE ESCRITORIO (payload url: el id de la foto; sin url = la que se está viendo) — para fondos busca imágenes GRANDES (≥1600px de ancho: hay monitores de 2900x1440). 'wallpaper_clear' quita el fondo. Es SOLO un visor: no recorta, no edita, no descarga. Las imágenes las busca quien llama (show_images en el turno rápido, o un worker si hay que curar) — este widget no busca por su cuenta.",
+  "collections": {
+    "items": {"id": "url", "label": "title", "from": "view", "ops": ["list"]}
+  },
   "actions": {
     "show": {
       "direct": true,
@@ -75,7 +78,7 @@
       }
     },
     "add": {
-      "done_when": {"widget": "imagenes", "collection": "items", "expect": "added"},
+      "done_when": {"widget": "imagenes", "collection": "items", "expect": "present"},
       "direct": true,
       "desc": "añade más fotos a las que ya están, sin perderlas",
       "payload": {
@@ -85,12 +88,12 @@
     },
     "select": {
       "direct": true,
-      "desc": "ABRE en grande una foto concreta del visor («abre la segunda», «open the second one», «enséñame la tercera», «la de Wikipedia») — por número 1-N o por parte de su título/fuente",
+      "desc": "ABRE en grande una foto concreta del visor («abre la segunda», «open the second one», «enséñame la tercera», «la de Wikipedia») — por su id (`url`, el que dan las fotos); «la segunda» o parte de su título/fuente son el alias que el visor publica y se resuelve a ese id",
       "payload": {
-        "item": "número 1-N o texto del título/fuente"
+        "url": "el id de la foto (su url)"
       },
       "view": true,
-      "ref": "item",
+      "ref": {"key": "url"},
       "done_when": {
         "widget": "imagenes",
         "field": "i",
@@ -161,8 +164,9 @@
     "wallpaper": {
       "direct": true,
       "desc": "pone una de las imágenes en pantalla como fondo de escritorio (persistente)",
+      "ref": {"key": "url", "optional": true},
       "payload": {
-        "item": "número (1-N) o parte del título/fuente; vacío = la imagen que se está viendo"
+        "url": "opcional: el id de la foto (su url; «la tercera» o su título se resuelven a ese id); vacío = la imagen que se está viendo"
       },
       "done_when": {
         "desktop": "wallpaper",
@@ -226,8 +230,8 @@
         "resolver": "refs",
         "via": "select",
         "args": {
-          "number": "item",
-          "name": "item"
+          "number": "url",
+          "name": "url"
         },
         "done_when": {
           "widget": "imagenes",

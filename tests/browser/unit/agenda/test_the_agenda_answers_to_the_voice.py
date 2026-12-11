@@ -10,6 +10,7 @@ details were also invisible to the brain (coach_context only carries TODAY), and
 hardcoded Spanish to an English operator.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import door, said  # noqa: E402
 
 import json
 import pathlib
@@ -79,7 +80,7 @@ def test_show_day_day_key_still_wins_and_resolves_relative_dates():
 def test_move_meeting_moves_date_and_keeps_duration(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Dentista", "date": _tomorrow(),
                                         "startTime": "17:00", "endTime": "17:30"})
-    agenda.apply_action("move_meeting", {"title": "dentista", "newDate": _in_days(3), "newTime": "10:00"})
+    said("move_meeting", {"title": "dentista", "newDate": _in_days(3), "newTime": "10:00"})
     m = agenda.load_db()["meetings"][0]
     assert m["date"] == _in_days(3)
     assert m["startTime"] == "10:00"
@@ -90,7 +91,7 @@ def test_move_meeting_reschedules_the_reminder(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Dentista", "date": _tomorrow(), "startTime": "17:00"})
     assert len(fake_sched["created"]) == 1
     old_id = agenda.load_db()["meetings"][0]["reminder_id"]
-    agenda.apply_action("move_meeting", {"title": "dentista", "newDate": _in_days(4)})
+    said("move_meeting", {"title": "dentista", "newDate": _in_days(4)})
     assert old_id in fake_sched["cancelled"], "an alarm for the old day fires a ghost (V2-473)"
     assert len(fake_sched["created"]) == 2
     m = agenda.load_db()["meetings"][0]
@@ -100,13 +101,15 @@ def test_move_meeting_reschedules_the_reminder(fake_sched):
 
 def test_move_meeting_without_target_names_what_is_missing(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Dentista", "date": _tomorrow(), "startTime": "17:00"})
-    r = agenda.apply_action("move_meeting", {"title": "dentista"})
+    r = said("move_meeting", {"title": "dentista"})
     assert r.get("ok") is False and "newDate" in r["error"]
 
 
 def test_move_meeting_unknown_title_refuses_instead_of_guessing(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Dentista", "date": _tomorrow(), "startTime": "17:00"})
-    r = agenda.apply_action("move_meeting", {"title": "notario", "newDate": _in_days(2)})
+    r = door("move_meeting", {"meetingId": "notario", "newDate": _in_days(2)})     # a word no row has
+    assert r.get("ok") is False
+    r = agenda.apply_action("move_meeting", {"meetingId": "notario", "newDate": _in_days(2)})   # past the door too
     assert r.get("ok") is False
     assert agenda.load_db()["meetings"][0]["date"] == _tomorrow()
 
@@ -119,7 +122,7 @@ def test_set_reminder_with_date_and_no_title_reaches_every_meeting_of_that_day(f
     agenda.apply_action("add_meeting", {"title": "Notario", "date": day, "startTime": "17:00"})
     agenda.apply_action("add_meeting", {"title": "Gimnasio", "date": _in_days(5), "startTime": "09:00"})
     before = len(fake_sched["created"])          # the three default reminders from add_meeting
-    agenda.apply_action("set_reminder", {"date": day})
+    said("set_reminder", {"date": day})
     assert len(fake_sched["created"]) == before + 2, "both meetings of THAT day, not the third"
     for m in agenda.load_db()["meetings"]:
         if m["date"] == day:
@@ -128,7 +131,7 @@ def test_set_reminder_with_date_and_no_title_reaches_every_meeting_of_that_day(f
 
 def test_set_reminder_single_meeting_still_needs_the_hour(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Dentista", "date": _tomorrow(), "startTime": "17:00"})
-    r = agenda.apply_action("set_reminder", {"title": "dentista"})
+    r = said("set_reminder", {"title": "dentista"})
     assert r.get("ok") is False and "at" in r["error"]
 
 
@@ -171,7 +174,7 @@ def test_ref_index_exposes_future_meetings_never_past_ones(fake_sched):
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
     rows = agenda.ref_index()
-    titles = [r["label"] for r in rows if r["field"] == "title"]
+    titles = [r["label"] for r in rows if r["field"] == "meetingId"]
     assert "Dentista" in titles and "Vieja" not in titles
 
 
@@ -202,17 +205,17 @@ def test_add_meeting_keeps_location_category_and_a_count_of_people(fake_sched):
 def test_update_meeting_confirms_what_the_other_side_answered(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Consejo", "date": _tomorrow(), "startTime": "10:00",
                                         "attendees": ["Ana"]})
-    agenda.apply_action("update_meeting", {"title": "consejo", "status": "ya me lo ha confirmado"})
+    said("update_meeting", {"title": "consejo", "status": "ya me lo ha confirmado"})
     assert agenda.load_db()["meetings"][0]["status"] == "confirmed"
-    agenda.apply_action("update_meeting", {"title": "consejo", "status": "sigue pendiente"})
+    said("update_meeting", {"title": "consejo", "status": "sigue pendiente"})
     assert agenda.load_db()["meetings"][0]["status"] == "pending", \
         "«sigue pendiente» must not read as confirmed — «si» lives inside «sigue»"
     # The NEGATED confirmation is the case that decides the order of the two tests: «sin confirmar» contains
     # the confirm stem, so whichever pattern is consulted first wins, and only one of the two is right.
-    agenda.apply_action("update_meeting", {"title": "consejo", "status": "confirmed"})
-    agenda.apply_action("update_meeting", {"title": "consejo", "status": "sin confirmar"})
+    said("update_meeting", {"title": "consejo", "status": "confirmed"})
+    said("update_meeting", {"title": "consejo", "status": "sin confirmar"})
     assert agenda.load_db()["meetings"][0]["status"] == "pending", "«sin confirmar» is NOT a confirmation"
-    agenda.apply_action("update_meeting", {"title": "consejo",
+    said("update_meeting", {"title": "consejo",
                                            "status": "no me lo han confirmado todavía"})
     assert agenda.load_db()["meetings"][0]["status"] == "pending"
 
@@ -220,7 +223,7 @@ def test_update_meeting_confirms_what_the_other_side_answered(fake_sched):
 def test_update_meeting_touches_only_what_it_names(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Consejo", "date": _tomorrow(), "startTime": "10:00",
                                         "location": "Sala 2", "notes": "traer el informe"})
-    agenda.apply_action("update_meeting", {"title": "consejo", "attendees": ["Ana", "Luis", "Marta"]})
+    said("update_meeting", {"title": "consejo", "attendees": ["Ana", "Luis", "Marta"]})
     m = agenda.load_db()["meetings"][0]
     assert len(m["attendees"]) == 3
     assert m["location"] == "Sala 2" and m["notes"] == "traer el informe", \
@@ -229,7 +232,7 @@ def test_update_meeting_touches_only_what_it_names(fake_sched):
 
 def test_update_meeting_refuses_when_it_was_told_nothing_to_change(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Consejo", "date": _tomorrow(), "startTime": "10:00"})
-    r = agenda.apply_action("update_meeting", {"title": "consejo"})
+    r = said("update_meeting", {"title": "consejo"})
     assert r.get("ok") is False and "status" in r["error"]
 
 
@@ -245,7 +248,7 @@ def test_the_digest_says_who_is_coming_and_whether_they_confirmed(fake_sched):
     d = agenda.prompt_digest()
     assert "2 personas" in d and "Ana" in d and "Sala 2" in d
     assert "confirm" not in d.lower(), "a DEFAULT is nobody's answer (V2-831 T-19 pass 9 Z1)"
-    agenda.apply_action("update_meeting", {"title": "consejo", "status": "sigue pendiente"})
+    said("update_meeting", {"title": "consejo", "status": "sigue pendiente"})
     assert "SIN confirmar" in agenda.prompt_digest(), "the model must be able to answer «¿me lo confirmaron?»"
 
 
@@ -292,18 +295,18 @@ def test_the_new_vocabulary_is_declared_and_fast():
     from widgets import refs
     assert manifest.get("positional") is False
     assert refs.positional("agenda") is False
-    _rows = [{"id": "a", "label": "Alpha", "field": "title"},
-             {"id": "b", "label": "Beta", "field": "title"},
-             {"id": "c", "label": "Gamma", "field": "title"}]
+    _rows = [{"id": "a", "label": "Alpha", "field": "meetingId"},
+             {"id": "b", "label": "Beta", "field": "meetingId"},
+             {"id": "c", "label": "Gamma", "field": "meetingId"}]
     for name in ("move_meeting", "set_reminder", "cancel_meeting", "update_meeting"):
-        assert __import__("widgets.refs", fromlist=["x"]).ref_spec("agenda", name)["key"] == "title", f"{name} must say which key names the meeting"
-        assert refs.id_field_for_action("agenda", name) == "title"
+        assert __import__("widgets.refs", fromlist=["x"]).ref_spec("agenda", name)["key"] == "meetingId", f"{name} must say which key names the meeting"
+        assert refs.id_field_for_action("agenda", name) == "meetingId"
         _orig = refs._ref_index                      # …and position stays dead, whatever the index holds
         refs._ref_index = lambda _w, _m=_rows: _m
         try:
             assert not refs.resolve("agenda", name, "la tercera").ok, \
                 f"{name} resolved «la tercera» by POSITION"
-            assert refs.resolve("agenda", name, "Beta").payload["title"] == "b", \
+            assert refs.resolve("agenda", name, "Beta").payload["meetingId"] == "b", \
                 f"{name} must still resolve a meeting he NAMED"
         finally:
             refs._ref_index = _orig

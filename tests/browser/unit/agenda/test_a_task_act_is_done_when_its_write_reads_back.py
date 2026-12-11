@@ -13,6 +13,7 @@ the screen's data, and no task act said what its list holds. Pinned here, throug
 Disarms seen red: the view-first merge restored; the read-back that never compares.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import pytest
 
@@ -37,9 +38,9 @@ def test_the_model_reads_the_task_it_added_and_the_list_it_shows(ag, title, othe
     ag.apply_action("add_task", {"title": other})
     added = receipt("agenda", ag.apply_action("add_task", {"title": title}), True)
     assert title in _titles(added) and other in _titles(added), added          # what the act did reaches the model
-    shown = receipt("agenda", ag.apply_action("show_tasks", {}), True)
+    shown = receipt("agenda", said("show_tasks", {}), True)
     assert {title, other} <= set(_titles(shown)), shown
-    done = receipt("agenda", ag.apply_action("done", {"task": title}), True)
+    done = receipt("agenda", said("done", {"task": title}), True)
     assert {"title": title, "status": "done"}.items() <= next(
         i for i in done["list_items"] if i["title"] == title).items(), done
 
@@ -76,7 +77,7 @@ def test_an_update_is_verified_by_what_it_changed(ag, change):
     ag.apply_action("add_task", {"title": "w_bread"})
     payload = {"task": "w_bread", **change}
     assert _verdict(payload) != "met", "nothing changed yet"
-    assert ag.apply_action("update_task", payload)["ok"] is True
+    assert said("update_task", payload)["ok"] is True
     assert _verdict(payload) == "met", (change, _verdict(payload))
 
 
@@ -104,4 +105,4 @@ def test_a_removed_task_still_in_the_store_is_never_done(ag, monkeypatch):
     ag.apply_action("add_task", {"title": "llamar al taller"})
     from widgets import store
     monkeypatch.setattr(store, "save", lambda wid, data: data)
-    assert ag.apply_action("delete_task", {"task": "llamar al taller"}).get("ok") is False
+    assert said("delete_task", {"task": "llamar al taller"}).get("ok") is False

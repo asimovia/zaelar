@@ -479,8 +479,10 @@ def pick(widget_id: str, collection: str, where: dict | None, item=None, rows: l
     ref = str(item if item is not None else "").strip()
     if ref:
         from . import result_refs
-        lab = str(cspec.get("label") or "title")
-        i = result_refs.resolve([{"title": r.get(lab) or r.get("title") or ""} for r in rows], ref)
+        lab, cid = str(cspec.get("label") or "title"), str(cspec.get("id") or "")
+        i = next((k for k, r in enumerate(rows) if cid and str(r.get(cid) or "") == ref), None)   # its id first
+        if i is None:
+            i = result_refs.resolve([{"title": r.get(lab) or r.get("title") or ""} for r in rows], ref)
         if i is None:
             return _refuse("item_not_found", f"«{ref}» does not name a row of «{collection}».", item=ref,
                            count=len(rows), collection=collection)

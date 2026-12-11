@@ -18,7 +18,7 @@ export async function refresh() {
 /** His Yes / No on a consent card: one POST, the engine runs the accept / decline / connect / never. */
 const answer = (id, yes) => post("/api/a2a/cards/" + encodeURIComponent(id), { yes }).then((r) => r.ok, () => false).finally(refresh);
 // Stop sharing = the contacts widget's `a2a_revoke`.
-const revoke = (contactId, item) => post("/widgets/contactos/action", { action: "a2a_revoke", payload: { contactId, item } }).catch(() => {}).finally(refresh);
+const revoke = (contactId, item) => post("/widgets/contactos/action", { action: "a2a_revoke", payload: { contactId, resource: item } }).catch(() => {}).finally(refresh);
 const bridge = { t, network: net, watch: (fn) => createEffect(fn), refresh, answer, revoke };
 /** A consent card for the chat's own rows (components/A2AView.js): the column's card, answered the same way. */
 export const cardView = (c, cls = "cw-msg") => card(c, cls, bridge);

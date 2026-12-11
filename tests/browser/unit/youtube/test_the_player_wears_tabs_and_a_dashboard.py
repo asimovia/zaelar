@@ -165,7 +165,7 @@ def test_search_results_render_numbered_on_the_dashboard_and_steer_by_click(_pag
     # a row click plays that result and jumps to the player
     _page.evaluate("window.__calls = []")
     _page.locator(".hb-yt-home .hb-yt-item").nth(2).click()
-    assert ["play_result", {"item": "3"}] in _page.evaluate("window.__calls")
+    assert ["play_result", {"videoId": "AAAAAAAAAA3"}] in _page.evaluate("window.__calls")
     assert "hb-yt-t-player" in _cls(_page)
 
 

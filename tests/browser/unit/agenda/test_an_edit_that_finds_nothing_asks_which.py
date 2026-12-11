@@ -7,6 +7,7 @@ edit of a row — move, update, cancel, remind — that matches nothing now carr
 answer (`act._act`, `asked_which`), only reads, until his next words.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import mid, said  # noqa: E402
 
 import pytest
 
@@ -42,7 +43,7 @@ def _seed(lang: str) -> tuple[str, str]:
 def test_an_edit_that_matches_nothing_asks_which_with_that_days_rows(action, lang):
     meeting, dentist = _seed(lang)
     before = agenda.view_data()["meetings"]
-    res = agenda.apply_action(action, {"title": dentist, "date": DAY, **EDITS[action]})
+    res = agenda.apply_action(action, {"meetingId": mid(dentist), "date": DAY, **EDITS[action]})   # not on that day
     assert res.get("ok") is False and res.get("asks") == "which", res
     assert res["candidates"] == [f"«{meeting}» {DAY} 11:00"], res["candidates"]
     assert agenda.view_data()["meetings"] == before, "a question changes nothing"
@@ -54,7 +55,7 @@ def test_a_second_act_of_that_answer_is_held(lang):
     from conversation.store import MemoryStore
     store = MemoryStore()
     _meeting, dentist = _seed(lang)
-    asked = agenda.apply_action("move_meeting", {"title": dentist, "date": DAY, "newTime": "16:00"})
+    asked = said("move_meeting", {"title": dentist, "date": DAY, "newTime": "16:00"})
     h = Harness(store, grace=False)
     h.tools.answers["agenda_add"] = ToolResult("rejected", data=receipt("agenda", asked, False))
     h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"n": "w1"}), ToolCall("c2", "delete_all", {}), Done()]
@@ -92,7 +93,7 @@ def test_a_task_edit_that_matches_nothing_asks_which_with_the_lists_rows(action,
     kept, missing = ("comprar pan", "llamar al fontanero") if lang == "es" else ("buy bread", "call the plumber")
     agenda.apply_action("add_task", {"title": kept})
     before = [t.get("title") for t in agenda.load_db().get("tasks", [])]
-    res = agenda.apply_action(action, {"task": missing, "newTitle": "x"})
+    res = said(action, {"task": missing, "newTitle": "x"})          # his words name no row: the id stays unknown
     assert res.get("ok") is False and res.get("asks") == "which", (action, res)
     assert kept in res["candidates"], res["candidates"]
     assert [t.get("title") for t in agenda.load_db().get("tasks", [])] == before, "a question changes nothing"

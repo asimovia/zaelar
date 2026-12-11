@@ -260,7 +260,7 @@ def test_the_record_opens_WITHOUT_waiting_for_the_server():
     assert out["errors"] == [], out["errors"]
     assert out["after_click"]["detail_open"] is True, "«Ver detalle» no abrió el expediente"
     assert "VIER" in out["after_click"]["title"], out["after_click"]["title"]
-    assert ("detail", {"title": "VIER Olla Alta OI18"}) in out["sent"], (
+    assert ("detail", {"url": "https://www.amazon.es/dp/B075WGKKGB"}) in out["sent"], (
         f"el expediente se pintó pero no se persistió: {out['sent']}")
 
 

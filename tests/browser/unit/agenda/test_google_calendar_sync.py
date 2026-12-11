@@ -10,6 +10,7 @@ an edit/cancel onto a Google-origin meeting, `tick` schedules a local reminder f
 A Google failure must never lose the LOCAL write — the same rule `_schedule_reminder` already follows.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import pytest
 
@@ -139,7 +140,7 @@ def test_cancel_meeting_deletes_the_google_event_too(agenda, monkeypatch):
                                           "source": "google", "googleId": "g1", "googleCalendarId": "primary"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    agenda.apply_action("cancel_meeting", {"title": "Dentista"})
+    said("cancel_meeting", {"title": "Dentista"})
     assert any(c[0] == "delete" for c in svc.calls)
     assert agenda.load_db()["meetings"] == []
 
@@ -152,7 +153,7 @@ def test_move_meeting_patches_the_google_event(agenda, monkeypatch):
                                           "googleCalendarId": "primary"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    r = agenda.apply_action("move_meeting", {"title": "Dentista", "newDate": "2026-09-21"})
+    r = said("move_meeting", {"title": "Dentista", "newDate": "2026-09-21"})
     assert any(c[0] == "patch" for c in svc.calls)
     assert r["meetings"][0]["date"] == "2026-09-21"
 
@@ -164,7 +165,7 @@ def test_update_meeting_patches_the_google_event(agenda, monkeypatch):
                                           "source": "google", "googleId": "g1", "googleCalendarId": "primary"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    agenda.apply_action("update_meeting", {"title": "Dentista", "location": "Clínica Ruiz"})
+    said("update_meeting", {"title": "Dentista", "location": "Clínica Ruiz"})
     assert any(c[0] == "patch" for c in svc.calls)
 
 
@@ -174,7 +175,7 @@ def test_a_local_only_meeting_never_touches_google_on_edit(agenda, monkeypatch):
     db.setdefault("meetings", []).append({"title": "Cumple", "date": "2026-09-20", "startTime": "10:00"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    agenda.apply_action("update_meeting", {"title": "Cumple", "location": "Casa"})
+    said("update_meeting", {"title": "Cumple", "location": "Casa"})
     assert svc.calls == []   # no source=google -> no network call attempted
 
 

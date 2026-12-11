@@ -62,7 +62,7 @@ def test_his_own_mute_survives_the_next_video():
 
 def test_a_queue_item_he_plays_wants_sound_too():
     yt.apply_action("add", {"url": f"https://youtu.be/{_V1} https://youtu.be/{_V2}"})
-    yt.apply_action("play_item", {"item": "2"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][1]["videoId"]})
     assert yt.view_data()["muted"] is False
 
 

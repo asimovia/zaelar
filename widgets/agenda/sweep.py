@@ -126,6 +126,8 @@ def radius(action: str, payload: dict, db: dict) -> int | None:
     «and ask me for confirmation». A window is not an item, and only the widget can count what its own
     window holds. `None` means «I cannot count this one», and the caller keeps whatever it decided before."""
     try:
+        if action == "cancel_meeting":                     # the appointments it names by id: one each (V2-965)
+            return len(ids_of(payload)) or None
         if action in ("clear_range", "clear"):
             return len([m for m in in_window(db, payload) if not kept(m, keep_list(payload))])
         if action == "clear_all":
@@ -133,7 +135,7 @@ def radius(action: str, payload: dict, db: dict) -> int | None:
         if action in ("clear_list", "delete_list"):        # a named LIST is a container: its rows are what goes
             raw = payload.get("list") or payload.get("name") or payload.get("listId")
             from . import task_read
-            lst = task_read.pick_list(db, raw)[0] if str(raw or "").strip() else None   # none named: the handler refuses
+            lst = task_read.list_by_id(db, raw)[0] if str(raw or "").strip() else None   # none named: the handler refuses
             # `delete_list` takes the list too (one thing more, as the video card counts it); General is only emptied
             return None if lst is None else (len([t for t in db.get("tasks", []) if str(t.get("listId") or "") == lst["id"]])
                                              + (action == "delete_list" and lst["id"] != task_read.GENERAL))
@@ -193,46 +195,52 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     return res, stuck
 
 
-# ── cancelling ONE appointment (V2-705) ──────────────────────────────────────────────────────────────────
-def _matches(db: dict, payload: dict) -> list[dict]:
-    """The meetings a call names: by its `meetingId` exactly (INI-084), else the title matched TOLERANTLY through
-    the one shared matcher (`widgets/textmatch`, V2-705: a slice of the title, a dropped letter), plus the date
-    when he gave one."""
-    from . import data as _data
-    from .. import textmatch
+# ── the appointments a call NAMES, by their ids (V2-965) ─────────────────────────────────────────────────
+ID, IDS = "meetingId", "meetingIds"
 
-    if mid := str(payload.get("meetingId") or "").strip():
-        return [m for m in db.get("meetings", []) if str(m.get("meetingId") or "") == mid]
-    ref = str(payload.get("title") or "").strip()
-    if not ref:
-        return []
-    fref = textmatch.fold(ref)
+
+def ids_of(payload: dict) -> list[str]:
+    """Every id the call names — `meetingId` and the list `meetingIds` (a list, or one text of ids between commas) —
+    once each, in the order given."""
+    raw = (payload or {}).get(IDS)
+    many = raw if isinstance(raw, (list, tuple)) else str(raw or "").split(",")
+    out: list[str] = []
+    for x in [(payload or {}).get(ID), *many]:
+        x = str(x or "").strip()
+        if x and x not in out:
+            out.append(x)
+    return out
+
+
+def named(db: dict, payload: dict) -> tuple[list[dict], list[str]]:
+    """`(rows, unknown)`: the rows whose `meetingId` the call names, and the ids no row has. A place, a title or a
+    word is never read here: the door (`widgets/refs.resolve` against `index.ref_index`) turned his words into ids."""
+    by_id = {str(m.get(ID) or ""): m for m in db.get("meetings", []) if m.get(ID)}
+    ids = ids_of(payload)
+    return [by_id[i] for i in ids if i in by_id], [i for i in ids if i not in by_id]
+
+
+def _matches(db: dict, payload: dict) -> list[dict]:
+    """The meetings a call names by id, kept only where they fall on its `date` when it gives one (one day of a
+    series names the series; a row that is not on that day is not the one meant)."""
+    from . import data as _data
+    from widgets.agenda import series as _series_m
+    rows, _unknown = named(db, payload)
     raw_date = str(payload.get("date") or "")
     date = _data._resolve_date(raw_date) if raw_date else ""
-    out = []
-    from . import recur
-    from widgets.agenda import series as _series_m
-    for m in db.get("meetings", []):
-        if date and not _series_m.on(m, date):             # V2-769 — one day of a series names the series
-            continue
-        ftitle = textmatch.fold(m.get("title") or "")
-        if not ftitle:
-            continue
-        # A folded substring (his phrasing is a slice of the title; a 3-word slice of 6 can fall under the score floor
-        # on length alone) OR the tolerant score (a typo). V2-770 — and the other way round: the model's reference
-        # often CARRIES the title plus a gloss («Clase de piano de Abril del martes 2026-10-06»).
-        if (fref in ftitle or (len(ftitle) >= 6 and f" {ftitle} " in f" {fref} ")
-                or textmatch.score(ref, m.get("title") or "") >= 0.72):
-            out.append(m)
-    return __import__("widgets.agenda.when", fromlist=["x"]).by_current_time(out, payload)
+    return [m for m in rows if not date or _series_m.on(m, date)]
 
+
+def label(m: dict) -> str:
+    """«Dentist» thu 2026-12-10 17:00 — how a question or a refusal names one appointment."""
+    return f"«{m.get('title') or '?'}» {m.get('date', '')} {'' if m.get('allDay') else m.get('startTime', '')}".strip()
 
 
 def dup_key(m: dict) -> tuple[str, str, str]:
-    """WHAT MAKES TWO ROWS THE SAME APPOINTMENT: title, day, hour. One function, because two callers decide
-    opposite things from it — `cancel_meeting` calls a group ONE appointment (so it takes every copy and
-    never asks «which of the eleven?») and `dedupe_meetings` keeps one member of the group. If they ever
-    grouped differently, one of them would be deleting a row the other calls distinct."""
+    """WHAT MAKES TWO ROWS THE SAME APPOINTMENT: title, day, hour. One function, because two readers decide from
+    it — `index.ref_index` publishes a group as ONE row (so «which of the eleven?» is never asked; V2-965: an act
+    then takes that one copy by its id) and `dedupe_meetings` keeps one member of the group. If they ever grouped
+    differently, one of them would be folding rows the other calls distinct."""
     return (str(m.get("title") or "").strip().lower(), str(m.get("date") or ""),
             str(m.get("startTime") or ""))
 
@@ -243,12 +251,15 @@ def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     «Simplify to one» once removed BOTH: `cancel_meeting` removes every identical copy on purpose (eleven copies
     of one «Dentist» are a sync artifact), and there was no way to say «leave one». The gap was VOCABULARY.
 
-    `title`/`date` NARROW which groups are touched; with neither, every duplicate group in the calendar is
-    collapsed. A group is identical title + day + hour — the same key `cancel_meeting` calls one
-    appointment, so the two functions cannot disagree about what a duplicate is.
+    `meetingId`/`date` NARROW which groups are touched (the group of the appointment named by its id); with neither,
+    every duplicate group in the calendar is collapsed. A group is identical title + day + hour.
     """
     groups: dict[tuple, list[dict]] = {}
-    pool = _matches(db, payload) if str(payload.get("title") or "").strip() else list(db.get("meetings", []))
+    one, unknown = named(db, payload)
+    if unknown:
+        return {"ok": False, "error": "not_found", "unknown": unknown, "detail": "no appointment has that id"}, []
+    keys = {dup_key(m) for m in one}
+    pool = [m for m in db.get("meetings", []) if not keys or dup_key(m) in keys]
     if not pool:
         return {"ok": False, "error": "not_found", "detail": "no appointment matches that"}, []
     from . import data as _data
@@ -304,7 +315,7 @@ def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[d
             _data._cancel_reminder(m)
     dates = sorted({str(m.get("date") or "") for m in gone})
     res = {"ok": True, "removed": len(gone), "title": str((gone or hits)[0].get("title") or ""),
-           "date": dates[0] if dates else str(hits[0].get("date") or "")}
+           "date": dates[0] if dates else str(hits[0].get("date") or ""), "cancelled": [label(m) for m in gone]}
     if plural:
         res.update({"all": True, "until": dates[-1] if dates else "", "days": len(dates)})
     if stuck:
@@ -313,53 +324,40 @@ def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[d
 
 
 def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
-    """Cancel the ONE appointment the payload names, IN PLACE, and answer `(result, stuck)`.
+    """Cancel the appointments the payload NAMES BY ID (`meetingId`, or several in `meetingIds`), IN PLACE, and
+    answer `(result, stuck)`. Nothing that is not named by its id is ever cancelled (V2-965): a title, a place or a
+    word never reaches this function — the door resolved them to ids, and several ids were asked as ONE question
+    that named each one (`confirm.confirm_values`).
 
-    Three refusals, each a sentence the model can act on, none of them a deletion:
-      · no title → `selector_missing` (the contract upstream already refuses it; belt and braces here,
-        because this function is also a library call);
-      · nothing matches → `not_found`, with the upcoming titles so he can name one;
-      · the title matches several DIFFERENT appointments (distinct date or hour) and he gave no date →
-        `ambiguous`, listing them. Identical duplicates of one appointment (same title, day and hour —
-        the calendar held 11 copies of «Dentist» on 16/09) are ONE appointment and go together: «remove
-        the dentist» means all its copies, never «which of the eleven?».
+    Refusals, each a sentence the model can act on, none of them a deletion:
+      · no id → `selector_missing` (the contract upstream already refuses it; belt and braces here);
+      · ONE id no row has → `not_found` naming it — the whole batch is refused, nothing goes;
+      · a SERIES with no day, no `whole` and no `from` → `series_needs_scope`.
     A row Google refuses to delete STAYS (the `clear_range` lesson: 42 reported gone, four still there).
     """
-    from . import data as _data, series_days
-
-    if not str(payload.get("title") or "").strip():
+    from . import data as _data, edit, meeting_trash, recur, series_days
+    if not ids_of(payload):
         return {"ok": False, "error": "selector_missing",
-                "detail": "cancel_meeting needs `title` — an empty selector never means «every meeting»"}, []
+                "detail": "cancel_meeting needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
+    rows, unknown = named(db, payload)
     hits = _matches(db, payload)
-    if not hits:
-        soon = [f"«{m.get('title')}» {m.get('date', '')} {m.get('startTime', '')}".strip()
-                for m in sorted(db.get("meetings", []), key=lambda m: (str(m.get("date") or ""), str(m.get("startTime") or "")))
-                if str(m.get("date") or "") >= _data._today()][:8]
-        return {"ok": False, "error": "not_found",
-                "detail": "no appointment matches that title" + (f" (upcoming: {'; '.join(soon)})" if soon else "")}, []
-    if every(payload, hits):                               # the plural: the whole set, no question
+    if unknown or len(hits) < len(rows):
+        off = [label(m) for m in rows if m not in hits]
+        return {"ok": False, "error": "not_found", "unknown": unknown,     # `actions` asks him which (V2-950 T3)
+                "detail": ("nothing was cancelled: " + (f"no appointment has the id {', '.join(unknown)}" if unknown
+                           else f"{'; '.join(off)} is not on that day"))}, []
+    if every(payload, hits):                               # the plural: the whole set it names, no question
         return cancel_every(db, hits, plural=True)
-    # V2-770 — «the whole series» is the series AND the days that were moved out of it (`edit.detach`): they are
-    # the same appointment to him, and counting them as a second one made `whole` answer «ambiguous».
     _sers = [m for m in hits if isinstance(m.get("repeat"), dict)]
-    if _sers and (payload.get("whole") or any(str(payload.get(k) or "").strip() for k in ("from", "fromDate", "since", "desde"))):
-        hits = [m for m in hits if m in _sers or series_days.series_of(m, _sers) is not None]
-    distinct = {dup_key(m) for m in hits if not m.get("fromSeries")}   # the SAME grouping `dedupe_meetings` keeps one of
-    if len(distinct) > 1 and not str(payload.get("date") or "").strip():
-        rows = sorted(distinct, key=lambda k: (k[1], k[2]))
-        return {"ok": False, "error": "ambiguous",
-                "options": [f"«{t}» {d} {h}".strip() for t, d, h in rows][:8],
-                "detail": ("that title matches several different appointments — call again with `date` (one of "
-                           "them) or `whole: true` (every one of them)")}, []
+    if _sers and (payload.get("whole") or any(str(payload.get(k) or "").strip() for k in ("from", "fromDate", "since"))):
+        # V2-770 — «the whole series» is the series AND the days moved out of it (`edit.detach` stamps them
+        # `fromSeries`): its own days by record, not rows a word looked like.
+        hits += [m for m in db.get("meetings", []) if m not in hits and series_days.series_of(m, _sers) is not None]
     # V2-769 — WITH a date, one day of a series is cancelled and the rest of the series stays («este jueves no
     # hay flauta»). Without one — or with `whole` — the series goes entirely, like any appointment.
-    from . import recur
-    from widgets.agenda import series as _series_m
     _day = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
     # V2-770 — «a partir de enero ya no hay piano»: the series ENDS the day before; nothing earlier is touched.
-    from . import edit
-    _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]
-    from . import meeting_trash                        # every cancellation below can be put back (restore_meeting)
+    _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (restore_meeting)
     _prev = {id(m): str((m.get("repeat") or {}).get("until") or "") for m in _ser}
     if _ser and not payload.get("whole") and all(edit.cut_from(m, payload) for m in _ser):
         for m in _ser:

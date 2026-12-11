@@ -99,7 +99,7 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     if action == "show" and p.get("view") == "recording" and str(p.get("part") or "").lower() == "ghost" \
             and str(p.get("segment") or "").strip():          # the Ghost page ON a segment: met only once it races it
         from . import segment_actions as SA
-        seg, _ = SA.inside_pick(D._load(), None, p["segment"])
+        seg, _ = SA.inside_pick(D._load(), p["segment"])
         p["ghost"] = seg["id"] if seg else "not inside"
     return action, p
 
@@ -176,7 +176,7 @@ def _bar_line(v: dict) -> str:
         return ""
     many = len(gh["inside"]) > 1
     pills = ", ".join(f"«{(str(s['n']) + ' · ') if many else ''}{s['name']}»"
-                      + (f", the «{_label('seg_main')}»" if s["n"] == 1 else "") + f" (ghost_select n {s['n']})"
+                      + (f", the «{_label('seg_main')}»" if s["n"] == 1 else "") + f" (ghost_select segment {s['id']})"
                       for s in gh["inside"])
     sel = next((s for s in gh["inside"] if s["id"] == gh.get("selected")), None)
     return (f" The segment bar: {pills}; the ghost races «{sel['name']}» now" if sel else f" The segment bar: {pills}") \

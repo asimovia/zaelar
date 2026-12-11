@@ -26,8 +26,8 @@ from .edit import where_it_was
 
 
 def ref_index() -> list[dict]:
-    """Items the brain can reference by voice (V2-026): live tasks (by title) and active projects (by name).
-    `field` is the payload key that identifies them in actions (`taskId` for a task, `projectId` for a project),
+    """Items the brain can reference by voice (V2-026): live tasks, active projects and upcoming meetings, each by its
+    stable id. `field` is the payload key that identifies them in actions (`taskId`, `projectId`, `meetingId`),
     so `widgets/refs.py` resolves a spoken task reference to its id without the model guessing it.
     Only current items are exposed; completed/dropped tasks are no longer referenceable."""
     from . import tasklists
@@ -45,27 +45,31 @@ def ref_index() -> list[dict]:
             continue
         out.append({"id": p["id"], "label": p.get("name") or p["id"], "field": "projectId",
                     "hint": _langs.words("hints.project", default="")})
-    # V2-639 — meetings are referenceable too («la cita del dentista» -> payload.title), so set_reminder /
-    # cancel_meeting / move_meeting resolve a spoken reference without the model re-typing the title. Only
-    # today-or-future ones: a past appointment is history, not a target.
+    # V2-639 / V2-965 — meetings are referenceable too, BY THEIR ID: «la cita del dentista» or «the second one» is the
+    # door's to turn into a `meetingId` (`refs.resolve`); the act never reads a title or a place. Only today-or-future
+    # ones: a past appointment is history, not a target.
     today = _today()
-    # V2-707 F0 — SOONEST FIRST: this index is the menu a refused destructive action offers (`contract.guard`, first
-    # eight), and it once read back birthdays eleven months away instead of the two meetings he meant today.
-    # V2-769 — a SERIES is named once, by its next day: «el piano» is one thing, not forty Tuesdays.
-    from . import recur
-    _future = [(recur.next_occurrence(m, today), m) for m in db.get("meetings", [])]
-    _named: set[str] = set()       # one title, one reference: a day moved off a series shares its title (99, 2.904)
+    # V2-707 F0 — SOONEST FIRST, the order the digest and the calendar read them in: this index is also the menu a
+    # refused destructive action offers (`contract.guard`). V2-769 — a SERIES is one row, named once by its next day.
+    # V2-709 — identical copies (one `sweep.dup_key`) are ONE row here: «delete one of those, I don't care which»
+    # has one answer, the first copy's id; folding the rest is `dedupe_meetings`'.
+    from . import recur, sweep
+    _future = [(recur.next_occurrence(m, today), m) for m in db.get("meetings", []) if m.get("meetingId")]
+    _seen: set = set()
     for nxt, m in sorted(((n, m) for n, m in _future if n), key=lambda t: (t[0], str(t[1].get("startTime") or ""))):
-        label = m.get("title") or "Cita"
-        if label in _named:
+        if (k := sweep.dup_key(m)) in _seen:
             continue
-        _named.add(label)
+        _seen.add(k)
+        label = m.get("title") or "Cita"
+        if m.get("fromSeries") and any(isinstance(x.get("repeat"), dict) and x.get("title") == m.get("title")
+                                       for x in db.get("meetings", [])):
+            label = f"{label} {m.get('date')}"         # a day moved off a series: the bare name is the series'
         # V2-778 F3-30 — the hints are SPOKEN (`widget_data_turn.named_ack` reads them back after an edit), so they
         # are in the agent's language: an English agent said «(cita … · todos los miércoles hasta el …)» live.
         _rule = (f" · {recur.describe(m['repeat'], _langs.current_code())}"
                  if isinstance(m.get("repeat"), dict) else "")
         _kind = _langs.words("hints.appointment", default="")
-        out.append({"id": label, "label": label, "field": "title",
+        out.append({"id": str(m["meetingId"]), "label": label, "field": "meetingId",
                     "hint": f"{_kind} {nxt} {m.get('startTime', '')}".strip() + _rule})
     return out
 

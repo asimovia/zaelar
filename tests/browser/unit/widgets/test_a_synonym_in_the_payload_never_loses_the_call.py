@@ -38,10 +38,13 @@ def test_every_spelling_of_the_message_lands_on_text(alt):
 
 
 def test_the_fold_runs_BEFORE_the_destructive_guard():
-    """A cancellation that names its target as `name` instead of `title` is a NAMED cancellation, not an
-    empty selector — the guard must judge the call the operator actually made."""
+    """The guard judges the call AFTER the fold. Since V2-965 a cancellation names its row by `meetingId`, and a
+    name under any spelling is never folded into an id: «name: Dentista» stays a word the door must resolve, and the
+    guard refuses it rather than let a word stand in for the row."""
     payload = contract.fold_aliases("agenda", "cancel_meeting", {"name": "Dentista"})
-    assert payload["title"] == "Dentista"
+    assert "meetingId" not in payload
+    assert contract.guard("agenda", "cancel_meeting", payload) is not None
+    payload = contract.fold_aliases("agenda", "cancel_meeting", {"meetingId": "m_dentista"})
     assert contract.guard("agenda", "cancel_meeting", payload) is None
 
 

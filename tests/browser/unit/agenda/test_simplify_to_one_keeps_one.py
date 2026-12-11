@@ -16,9 +16,9 @@
 
 ## Nothing misread him
 
-`sweep.cancel_meeting` removes every identical copy ON PURPOSE, and its docstring says why: the calendar
-once held eleven copies of one «Dentist», those eleven are a sync artifact rather than eleven appointments,
-and «which of the eleven?» would be the absurd question. That decision is right and it stays.
+`sweep.cancel_meeting` then removed every identical copy on purpose (eleven copies of one «Dentist» read as a sync
+artifact). Since V2-965 every act names its rows by `meetingId`: cancelling one id takes that row only, and folding
+copies is `dedupe_meetings`' alone — named by one copy's id, or by nothing for a whole sweep.
 
 The model had no other action to reach for. The gap was in the VOCABULARY: the agenda could cancel an
 appointment and it could clear a range, and it had no way to say **leave one**. So this adds the one action
@@ -68,6 +68,15 @@ def isolated(tmp_path, monkeypatch):
     yield
 
 
+def _stored() -> dict:
+    """The fixture as the store keeps it: every row minted its `meetingId`."""
+    return store.load("agenda")
+
+
+def _id(db, word: str) -> str:
+    return next(m["meetingId"] for m in db["meetings"] if word in m["title"])
+
+
 def _rows(db):
     return sorted((m["title"][:12], m["date"], m.get("startTime", "")) for m in db["meetings"])
 
@@ -75,8 +84,8 @@ def _rows(db):
 # ── 1 · his order ───────────────────────────────────────────────────────────────────────────────────────
 
 def test_simplify_to_one_keeps_one():
-    db = copy.deepcopy(FIXTURE)
-    res, stuck = sweep.dedupe_meetings(db, {"title": "Agencia Tributaria"})
+    db = _stored()
+    res, stuck = sweep.dedupe_meetings(db, {"meetingId": _id(db, "Agencia")})
     assert res["ok"] and res["removed"] == 1 and not stuck
     assert sum(1 for m in db["meetings"] if "Agencia" in m["title"]) == 1, "one survives, and exactly one"
     assert len(db["meetings"]) == 5, "and nothing else was touched"
@@ -102,50 +111,43 @@ def test_a_day_can_be_narrowed():
 
 
 def test_nothing_to_collapse_touches_nothing_and_SAYS_so():
-    db = copy.deepcopy(FIXTURE)
-    res, _ = sweep.dedupe_meetings(db, {"title": "Dentist"})
+    db = _stored()
+    res, _ = sweep.dedupe_meetings(db, {"meetingId": _id(db, "Dentist")})
     assert res["ok"] and res["removed"] == 0 and "no duplicates" in res["detail"]
     assert len(db["meetings"]) == 6
 
 
-def test_a_title_that_matches_nothing_asks_instead_of_sweeping():
-    db = copy.deepcopy(FIXTURE)
-    res, _ = sweep.dedupe_meetings(db, {"title": "zzz nothing like this"})
+def test_an_id_no_row_has_asks_instead_of_sweeping():
+    db = _stored()
+    res, _ = sweep.dedupe_meetings(db, {"meetingId": "zzz nothing like this"})
     assert not res["ok"] and res["error"] == "not_found"
     assert len(db["meetings"]) == 6, "an unmatched selector NEVER means «all of them» (V2-705)"
 
 
 # ── 2 · the decision that stays ─────────────────────────────────────────────────────────────────────────
 
-def test_cancel_meeting_still_takes_every_copy():
-    """Its own docstring is the reason: eleven identical copies of one «Dentist» are one appointment, and
-    «which of the eleven?» is the absurd question. Two actions, two meanings, one definition of duplicate."""
-    db = copy.deepcopy(FIXTURE)
-    res, _ = sweep.cancel_meeting(db, {"title": "Agencia Tributaria"})
-    assert res["ok"] and res["removed"] == 2
-    assert not any("Agencia" in m["title"] for m in db["meetings"])
+def test_cancel_meeting_takes_only_the_copy_it_names():
+    """V2-965: nothing that is not named by its id is cancelled — not even an identical twin."""
+    db = _stored()
+    res, _ = sweep.cancel_meeting(db, {"meetingId": _id(db, "Agencia")})
+    assert res["ok"] and res["removed"] == 1
+    assert sum(1 for m in db["meetings"] if "Agencia" in m["title"]) == 1
 
 
-def test_both_functions_group_duplicates_THROUGH_THE_SAME_FUNCTION():
-    """`cancel_meeting` calls a group ONE appointment (so it takes every copy instead of asking «which of
-    the eleven?») and `dedupe_meetings` keeps one member of it. Two callers, opposite conclusions, and they
-    must never disagree about what a group IS — so there is one `dup_key`, not two copies of the tuple.
-    Two earlier versions of this test counted the SOURCE TEXT and both failed — the first because the two
-    spellings had already drifted apart on a line break, the second because that tuple has legitimate other
-    uses in this module. Counting characters was never the property; agreeing on a grouping is. So this
-    asserts it through BEHAVIOUR: the same group, read by the function both callers use, plus the two
-    callers reaching opposite conclusions from it on the same rows."""
+def test_a_group_is_one_dup_key_and_only_dedupe_folds_it():
+    """One `dup_key` says what a group of copies IS. `dedupe_meetings` named by one copy keeps one member of its
+    group; `cancel_meeting` named by the same copy takes that copy alone (V2-965)."""
     a = {"title": "Dentist", "date": "2026-09-17", "startTime": "17:00"}
     b = {"title": " dentist ", "date": "2026-09-17", "startTime": "17:00", "notes": "different notes"}
     assert sweep.dup_key(a) == sweep.dup_key(b), "same title/day/hour is one appointment"
     assert sweep.dup_key(a) != sweep.dup_key(dict(a, startTime="18:00"))
     # …and the two callers, on rows they must group identically: one keeps a member, the other takes all.
-    pair = [dict(a), dict(a)]
+    pair = [dict(a, meetingId="d1"), dict(a, meetingId="d2")]
     d1, d2 = {"meetings": [dict(m) for m in pair]}, {"meetings": [dict(m) for m in pair]}
-    kept, _ = sweep.dedupe_meetings(d1, {"title": "Dentist"})
-    took, _ = sweep.cancel_meeting(d2, {"title": "Dentist"})
+    kept, _ = sweep.dedupe_meetings(d1, {"meetingId": "d1"})
+    took, _ = sweep.cancel_meeting(d2, {"meetingId": "d1"})
     assert kept["removed"] == 1 and len(d1["meetings"]) == 1
-    assert took["removed"] == 2 and d2["meetings"] == []
+    assert took["removed"] == 1 and [m["meetingId"] for m in d2["meetings"]] == ["d2"]
 
 
 # ── 3 · declared, reachable and gated ───────────────────────────────────────────────────────────────────
@@ -154,7 +156,7 @@ def test_the_action_is_DECLARED_with_its_gate():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text())["actions"]
     spec = acts["dedupe_meetings"]
     assert spec.get("confirm") is True and spec.get("confirm_q"), "it removes rows — it asks first"
-    assert __import__("widgets.refs", fromlist=["x"]).ref_spec("agenda", "dedupe_meetings")["key"] == "title"
+    assert __import__("widgets.refs", fromlist=["x"]).ref_spec("agenda", "dedupe_meetings")["key"] == "meetingId"
     cancel = acts["cancel_meeting"]                 # what is read: desc and the payload's fields (`widget_card`)
     assert "dedupe_meetings" in f"{cancel['desc']} {cancel['payload']}", \
         "cancel_meeting has to point at it, or the model keeps reaching for the only verb it knows"
@@ -163,7 +165,7 @@ def test_the_action_is_DECLARED_with_its_gate():
 def test_the_selector_is_optional_and_both_readers_agree():
     """«quita los duplicados» names no appointment on purpose. `contract` must not refuse it for a missing
     selector, and `refs` must not either — the V2-708 disagreement, one action later."""
-    assert refs.id_field_for_action("agenda", "dedupe_meetings") == "title"
+    assert refs.id_field_for_action("agenda", "dedupe_meetings") == "meetingId"
     assert refs.selector_is_optional("agenda", "dedupe_meetings") is True
     assert contract.selector_for("agenda", "dedupe_meetings") == ""
     assert contract.guard("agenda", "dedupe_meetings", {}) is None, "an empty payload is a legal whole-sweep"
@@ -171,7 +173,7 @@ def test_the_selector_is_optional_and_both_readers_agree():
 
 def test_it_reaches_its_handler_through_the_funnel():
     from widgets.agenda import data as agenda_data
-    out = agenda_data.apply_action("dedupe_meetings", {"title": "Agencia Tributaria"})
+    out = agenda_data.apply_action("dedupe_meetings", {"meetingId": _id(_stored(), "Agencia")})
     assert out.get("ok") is True and out["result"]["removed"] == 1
     assert sum(1 for m in store.load("agenda")["meetings"] if "Agencia" in m["title"]) == 1, \
         "…and it PERSISTED — the handler that forgets to save reports success over unchanged data"

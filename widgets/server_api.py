@@ -439,7 +439,9 @@ def _picked(wid: str, action: str, payload: dict) -> dict | None:
                      "where": where, "index": got["index"] + 1})
     except Exception as e:  # noqa: BLE001 — bookkeeping never turns a pick into a refusal
         __import__("loguru").logger.debug(f"server_api: pick not emitted ({e!r})")
-    return {**{k: v for k, v in payload.items() if k != "where"}, key: got["index"] + 1}
+    cid = str(_rows.spec(wid, str(decl["collection"])).get("id") or "")     # a pick keyed by the row's id names it so
+    return {**{k: v for k, v in payload.items() if k != "where"},
+            key: got["row"].get(cid) if cid and key == cid else got["index"] + 1}
 
 
 def _note_done(wid: str, action: str, payload: dict, res) -> None:

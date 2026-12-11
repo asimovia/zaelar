@@ -99,45 +99,18 @@ def view_data(q: str = "") -> dict:
     }
 
 
-def _resolve(items: list, item) -> "int | None":
-    """A spoken reference to one picture → its index. A number is 1-based; text matches the title or the site.
+def _by_url(items: list, url) -> "int | None":
+    """The picture an act names by its stable id (`collections.items.id == "url"`, CRIT-K74) → its index, or None.
 
-    The operator says "the third one" or "the one from Ferrari", never an array offset — and the model must never guess an
-    index either (V2-026), which is why this resolution lives in the widget beside the data it resolves against.
-    """
-    if item is None:
-        return None
-    s = str(item).strip()
-    if not s:
-        return None
-    # V2-677 — POSITION first, in every language, from the one table that already holds it
-    # (`widgets/refs.position_index`): «la primera», «the first one», «el tercero», «the last one», «3º».
-    # A bare digit worked and an ordinal resolved to nothing, so the most natural way to pick one of six
-    # numbered pictures was the one way that failed — measured live over a set of news headlines where no
-    # title could match anything the operator might say.
-    try:
-        from widgets import refs as _refs
-        k = _refs.position_index(s, len(items))
-        if k is not None:
-            return k
-    except Exception:  # noqa: BLE001
-        pass
-    if s.isdigit():
-        k = int(s) - 1
-        return k if 0 <= k < len(items) else None
-    low = s.lower()
-    for k, it in enumerate(items):
-        if low in str(it.get("title") or "").lower() or low in str(it.get("site") or "").lower():
-            return k
-    # The model rarely hands over a clean fragment: it says «whichever one is clearly from Amalfi» (measured
-    # 2026-08-28, three failed selects in one round). A whole-phrase substring cannot match that, but its one
-    # meaningful TOKEN can. Longest tokens first so «ferrari amalfi» prefers the more specific word; short
-    # tokens (articles, «the», «from») never match anything by construction (>3 chars).
-    for tok in sorted((t for t in low.split() if len(t) > 3), key=len, reverse=True):
-        for k, it in enumerate(items):
-            if tok in str(it.get("title") or "").lower() or tok in str(it.get("site") or "").lower():
-                return k
-    return None
+    «The third one» or «the one from Wikipedia» is the alias `ref_index` publishes, turned into this id by
+    `widgets/refs.resolve` — the handler never reads a place or matches words, so clicking, speaking and a worker
+    with no screen name one picture the same way."""
+    want = str(url or "").strip()
+    return next((k for k, it in enumerate(items) if want and it.get("url") == want), None)
+
+
+def _menu(items: list) -> str:
+    return " · ".join(f"{i}: {str(it.get('title') or it.get('site') or '?')[:40]}" for i, it in enumerate(items[:6], 1))
 
 
 def prompt_digest() -> str:
@@ -159,12 +132,13 @@ def prompt_digest() -> str:
 
 
 def ref_index() -> list[dict]:
-    """The pictures currently on screen, so voice can name one instead of counting (`widgets/refs.py`)."""
+    """The pictures currently on screen, in the strip's order, keyed by their url: «the third one» or a title is
+    resolved to that id by `widgets/refs.py` (the number the strip shows is `no`)."""
     db = _load()
     out = []
     for k, it in enumerate(db.get("items") or [], 1):
         label = str(it.get("title") or "").strip() or str(it.get("site") or "").strip() or f"foto {k}"
-        out.append({"id": str(k), "label": f"{k}. {label}", "field": "item", "hint": str(it.get("site") or "").strip()})
+        out.append({"id": it["url"], "label": label, "field": "url", "no": k, "hint": str(it.get("site") or "").strip()})
     return out
 
 
@@ -241,17 +215,13 @@ def apply_action(action: str, payload: dict = None) -> dict:
             # a photo is fighting the operator (V2-551's rule). next/previous keep it — same gesture as the pase.
             if db.get("auto"):
                 db["auto"] = False
-            k = _resolve(items, p.get("item"))
+            k = _by_url(items, p.get("url"))
             if k is None:
-                # The refusal NAMES what is on screen (V2-463). «no encuentro esa imagen (None)» was measured
-                # verbatim in a round: the model had called select with NO item, got told nothing usable, and
-                # answered the operator «I’ll leave it displayed» over a failure — three times. With the choices in
-                # the error, the next model turn can actually pick one.
-                menu = " · ".join(f"{i}: {str(it.get('title') or it.get('site') or '?')[:40]}"
-                                  for i, it in enumerate(items[:6], 1))
-                pide = ("dime cuál: un número o parte del título" if not str(p.get("item") or "").strip()
-                        else f"no encuentro «{str(p.get('item'))[:60]}»")
-                return {"ok": False, "error": f"{pide}. En pantalla: {menu}", "n": len(items)}
+                # The refusal NAMES what is on screen (V2-463): with the choices in the error, the next model turn
+                # can actually pick one (through its id, which `ref_index` gives).
+                pide = ("dime cuál (su url)" if not str(p.get("url") or "").strip()
+                        else f"no encuentro «{str(p.get('url'))[:60]}»")
+                return {"ok": False, "error": f"{pide}. En pantalla: {_menu(items)}", "n": len(items)}
         elif a == "next":
             k = (int(db.get("i") or 0) + 1) % len(items)
         else:
@@ -264,18 +234,16 @@ def apply_action(action: str, payload: dict = None) -> dict:
 
     if a in ("wallpaper", "set_wallpaper"):
         # V2-641 — «usa la número 3 de fondo»: the DESKTOP wallpaper is set from the picture the operator is
-        # looking at, resolved exactly like `select` (a number, part of the title, or — with no item — the one
+        # looking at, named by its id exactly like `select` (its url — a number or title resolved to it — or, with none, the one
         # currently shown). The widget only RESOLVES; the persisted value goes through config.settings'
         # sanitizer (the CSS-injection seam), and the live push rides the same widget event channel as show/close.
         if not items:
             return _refused("empty", "no hay ninguna imagen en pantalla que poner de fondo")
-        wants = str(p.get("item") or "").strip()
-        k = _resolve(items, p.get("item"))
+        wants = str(p.get("url") or "").strip()
+        k = _by_url(items, wants)
         if k is None:
             if wants:
-                menu = " · ".join(f"{i}: {str(it.get('title') or it.get('site') or '?')[:40]}"
-                                  for i, it in enumerate(items[:6], 1))
-                return {"ok": False, "error": f"no encuentro «{wants[:60]}». En pantalla: {menu}", "n": len(items)}
+                return {"ok": False, "error": f"no encuentro «{wants[:60]}». En pantalla: {_menu(items)}", "n": len(items)}
             k = int(db.get("i") or 0)          # «ponla de fondo» → the one being viewed
         it = items[k]
         url = str(it.get("url") or it.get("thumb") or "").strip()

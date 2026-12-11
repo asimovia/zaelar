@@ -953,6 +953,7 @@
  "widgets.agenda.calendars_hint": "Qué calendarios están conectados",
  "widgets.agenda.cancel": "Cancelar",
  "widgets.agenda.close": "Cerrar",
+ "widgets.agenda.confirm.cancel_meeting": "¿Cancelo {item}?",
  "widgets.agenda.confirm.clear_all": "¿Vacío la agenda entera? Se van {n} cosas y es permanente.",
  "widgets.agenda.confirm.clear_list": "¿Vacío la lista «{item}»? Se van sus {n} ítems{listed}. Si te arrepientes, los recupero.",
  "widgets.agenda.confirm.clear_range": "¿Borro las citas de ese tramo? Es permanente.",

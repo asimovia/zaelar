@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from loguru import logger
 
+import hashlib
 import json
 import re
 import time
@@ -77,6 +78,12 @@ def _geocode(query: str, deadline: float | None = None) -> dict | None:
     except Exception:  # noqa: BLE001
         pass
     return None
+
+
+def place_id(p: dict) -> str:
+    """A place's stable id (`collections.places.id`, CRIT-K74): a digest of its name and address, never its number."""
+    key = f"{p.get('name') or ''}|{p.get('address') or ''}".strip().lower()
+    return "pl-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
 
 
 def _clean(raw) -> dict | None:
@@ -175,7 +182,7 @@ def view_data(q: str = "") -> dict:
     try:
         db = _load()
         empty = not (db.get("places") or [])
-        return {**{k: db.get(k) for k in _seed()}, "empty": empty,   # V2-776 L2
+        return {**{k: db.get(k) for k in _seed()}, "places": [{**x, "id": place_id(x)} for x in db.get("places") or []], "empty": empty,   # V2-776 L2
                 **({"area": _his_area()} if empty else {})}
     except Exception as e:  # noqa: BLE001 — never raise from the hot path
         return {**_seed(), "error": str(e)[:160]}
@@ -196,16 +203,17 @@ def prompt_digest() -> str:
 
 def ref_index() -> list:
     """Voice-referenceable rows — «the second one», «the observatory» — in the shape `widgets/refs` reads
-    (V2-773 demo, W2: «Highlight the second one» asked «which one?» because this card published no index)."""
+    (V2-773 demo, W2): the pins in their numbered order, keyed by the place's id, the number on the map as `no`."""
     try:
-        return [{"id": str(i + 1), "label": f"{i + 1}. {p.get('name', '')}", "field": "item"}
+        return [{"id": place_id(p), "label": str(p.get("name", "")), "field": "placeId", "no": i + 1,
+                 "hint": str(p.get("address") or "")}
                 for i, p in enumerate(_load().get("places") or [])]
     except Exception:  # noqa: BLE001
         return []
 
 
-def _numbered(db: dict) -> list:
-    return [f"{i + 1}. {p['name']}" for i, p in enumerate(db.get("places") or [])]
+def _numbered(db: dict) -> list:      # each pin's number, name and id: a caller with no screen selects by the id
+    return [f"{i + 1}. {p['name']} (placeId {place_id(p)})" for i, p in enumerate(db.get("places") or [])]
 
 
 def _stamp(prev) -> float:
@@ -293,16 +301,10 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return out
     if action == "select":
         ps = db.get("places") or []
-        item = str(p.get("item") or p.get("n") or p.get("name") or "").strip()
-        idx = None
-        if item.isdigit() and 1 <= int(item) <= len(ps):
-            idx = int(item)
-        else:
-            low = item.lower()
-            hits = [i + 1 for i, x in enumerate(ps) if low and low in x["name"].lower()]
-            idx = hits[0] if len(hits) == 1 else None
+        want = str(p.get("placeId") or "").strip()      # its id; a number or name is `ref_index`'s alias for it
+        idx = next((i + 1 for i, x in enumerate(ps) if want and place_id(x) == want), None)
         if idx is None:
-            return {"ok": False, "error": "which one? say its number on the map (1-%d) or its name" % len(ps),
+            return {"ok": False, "error": "which one? pass its placeId (the map's places give it)",
                     "places": _numbered(db)}
         db["selected"] = idx
         store.save(WID, db)

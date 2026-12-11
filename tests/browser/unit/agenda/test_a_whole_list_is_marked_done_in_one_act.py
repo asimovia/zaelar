@@ -7,6 +7,7 @@ every «except» in this card holds (V2-720): a keeper that names nothing refuse
 becomes «all of them».
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import json
 import pathlib
@@ -34,31 +35,31 @@ def _status(res: dict) -> dict:
 
 
 def test_all_but_the_one_he_keeps_are_marked_in_one_act_and_the_receipt_reads_them_back(ag):
-    res = receipt("agenda", ag.apply_action("done", {"all": True, "keep": ["police"]}), True)
+    res = receipt("agenda", said("done", {"all": True, "keep": ["police"]}), True)
     assert res["marked"] == ["w_bread", "w_milk"] and res["kept"] == ["w_go to the police"]
     assert _status(res) == {"w_bread": "done", "w_milk": "done", "w_go to the police": "todo"}, res
 
 
 def test_with_no_keeper_the_whole_list_is_marked_and_a_number_keeps_too(ag):
-    assert _status(ag.apply_action("done", {"all": True, "keep": "2"})) == {"w_bread": "done", "w_milk": "todo", "w_go to the police": "done"}
-    assert set(_status(ag.apply_action("done", {"all": True})).values()) == {"done"}
+    assert _status(said("done", {"all": True, "keep": "2"})) == {"w_bread": "done", "w_milk": "todo", "w_go to the police": "done"}
+    assert set(_status(said("done", {"all": True})).values()) == {"done"}
 
 
 def test_a_keeper_that_names_nothing_refuses_the_act_and_marks_nothing(ag):
     """Disarm: skip a keeper that is not found → «all but the dentist» marks all three."""
-    res = ag.apply_action("done", {"all": True, "keep": ["w_the dentist"]})
+    res = said("done", {"all": True, "keep": ["w_the dentist"]})
     assert res["ok"] is False and res.get("asks") == "which" and "w_bread" in res["candidates"], res
-    assert set(_status(ag.apply_action("show_tasks", {})).values()) == {"todo"}, "nothing was marked"
+    assert set(_status(said("show_tasks", {})).values()) == {"todo"}, "nothing was marked"
 
 
 def test_nothing_left_to_mark_is_said_never_an_ok(ag):
-    ag.apply_action("done", {"all": True})
-    again = ag.apply_action("done", {"all": True})
+    said("done", {"all": True})
+    again = said("done", {"all": True})
     assert again["ok"] is False and "no pending task" in again["error"]
 
 
 def test_one_task_is_still_marked_as_before(ag):
-    res = ag.apply_action("done", {"task": "w_milk"})
+    res = said("done", {"task": "w_milk"})
     assert _status(res) == {"w_bread": "todo", "w_milk": "done", "w_go to the police": "todo"}
 
 
@@ -71,7 +72,7 @@ def test_it_is_a_variant_of_the_same_verb_and_its_end_state_is_read_in_that_list
     dw = spec.render("agenda", "done", call)
     assert dw and dw["where"] == {"listId": "general", "status": "done"}, dw
     assert circuit.receipt_done({"done_when": dw}, True, wait_s=0.0).get("done") != "met", "nothing is marked yet"
-    ag.apply_action("done", call)
+    said("done", call)
     assert circuit.receipt_done({"done_when": dw}, True, wait_s=0.0).get("done") == "met"
     one = spec.render("agenda", "done", {"taskId": "t_w_milk"})
     assert one["where"] == {"id": "t_w_milk", "status": "done"}, "one task is still verified by its id"

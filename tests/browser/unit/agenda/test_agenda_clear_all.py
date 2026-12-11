@@ -17,6 +17,7 @@ When a frequent intent does not fit in the declared vocabulary, the model has no
 tests establish that it now fits, and that it still requires confirmation (it is irreversible).
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import json
 import pathlib
@@ -132,12 +133,12 @@ def test_a_datetime_glued_in_date_keeps_its_hour(agenda):
     A.apply_action("add_meeting", {"title": "Dentista niños", "date": "2026-09-08 15:00"})
     m = [x for x in A.load_db().get("meetings", []) if x.get("title") == "Dentista niños"][-1]
     assert m["date"] == "2026-09-08" and m["startTime"] == "15:00", m
-    A.apply_action("cancel_meeting", {"title": "Dentista niños"})
+    said("cancel_meeting", {"title": "Dentista niños"})
     # the T separator is the same natural shape
     A.apply_action("add_meeting", {"title": "Revisión", "date": "2026-09-10T09:30"})
     m = [x for x in A.load_db().get("meetings", []) if x.get("title") == "Revisión"][-1]
     assert m["date"] == "2026-09-10" and m["startTime"] == "09:30", m
-    A.apply_action("cancel_meeting", {"title": "Revisión"})
+    said("cancel_meeting", {"title": "Revisión"})
 
 
 def test_an_explicit_startTime_outranks_the_glued_hour(agenda):
@@ -145,7 +146,7 @@ def test_an_explicit_startTime_outranks_the_glued_hour(agenda):
     A.apply_action("add_meeting", {"title": "Vacuna", "date": "2026-09-08 15:00", "startTime": "16:00"})
     m = [x for x in A.load_db().get("meetings", []) if x.get("title") == "Vacuna"][-1]
     assert m["startTime"] == "16:00", m
-    A.apply_action("cancel_meeting", {"title": "Vacuna"})
+    said("cancel_meeting", {"title": "Vacuna"})
 
 
 def test_an_empty_payload_writes_nothing_and_says_why(agenda):
@@ -200,7 +201,7 @@ def test_a_duplicate_meeting_does_not_double_the_reminder(agenda, sched_log):
 def test_set_reminder_moves_it_and_cancels_the_old_one(agenda, sched_log):
     agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08",
                                         "startTime": "15:00"})
-    res = agenda.apply_action("set_reminder", {"title": "dentista", "at": "12:00"})
+    res = said("set_reminder", {"title": "dentista", "at": "12:00"})
     assert not (res or {}).get("error"), res
     assert sched_log["cancelled"], "the old reminder is cancelled, not left to fire twice"
     assert sched_log["created"][-1]["schedule"] == "2099-09-08 12:00", sched_log["created"][-1]
@@ -209,14 +210,14 @@ def test_set_reminder_moves_it_and_cancels_the_old_one(agenda, sched_log):
 
 
 def test_set_reminder_without_a_findable_meeting_says_so(agenda, sched_log):
-    res = agenda.apply_action("set_reminder", {"title": "peluquería", "at": "12:00"})
+    res = said("set_reminder", {"title": "peluquería", "at": "12:00"})
     assert "error" in (res or {}), res
 
 
 def test_cancelling_the_meeting_cancels_its_reminder(agenda, sched_log):
     agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08",
                                         "startTime": "15:00"})
-    agenda.apply_action("cancel_meeting", {"title": "Dentista niños"})
+    said("cancel_meeting", {"title": "Dentista niños"})
     assert sched_log["cancelled"], "an orphan alarm fires a ghost appointment"
 
 

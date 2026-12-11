@@ -6,7 +6,7 @@ and a thin progress. Outside a segment there is no bar, and the Ghost page says 
 A warning on the state line wins the shared row. Fit (§12.7): three overlapping segments with long names, at 375×667
 and 393×852, ES and EN: nothing scrolls, no label is cut, the bar covers nothing, and what does not fit says how many
 more. The engine side: the order is one function; a new inner segment never steals the selection; the exit of the
-selected one falls to the next still inside; `ghost_select` takes a number or a name and reads as done.
+selected one falls to the next still inside; `ghost_select` takes the segment's id (its name the alias) and reads as done.
 """
 from __future__ import annotations
 
@@ -116,7 +116,9 @@ def test_the_order_is_longest_first_and_entry_never_steals_a_selection():
     assert any(e["kind"] == "finish" and e["segment"] == 1 for e in cur["events"])   # its result is shown
 
 
-def test_ghost_select_takes_a_number_or_a_name_and_reads_as_done(cyc):
+def test_ghost_select_takes_the_segments_id_and_reads_as_done(cyc):
+    """V2-965: the pill and a worker name the segment by its id; its name is the alias (the card resolves it among the
+    ones he is inside); its number in the bar is a place that moves, and no act takes it."""
     from nucleo.circuit import spec
     from widgets.cycling import ghost as G
     assert cyc.apply_action("start", {})["ok"]
@@ -124,31 +126,20 @@ def test_ghost_select_takes_a_number_or_a_name_and_reads_as_done(cyc):
     G.tick(db["current"], _segs(), 41.0, 2.0, 1000)
     cyc._save(db)
     man = __import__("json").loads((__import__("pathlib").Path(cyc.__file__).parent / "manifest.json").read_text())
+    assert "n" not in man["actions"]["ghost_select"]["payload"]
     dw = man["actions"]["ghost_select"]["done_when"]
 
     def done(payload):
-        v = cyc.view_data()
-        cl = spec._fill(dw, payload)["all"]
-        out = []
-        for c in cl:
-            val = v
-            for k in c["field"].split("."):
-                val = (val or {}).get(k)
-            out.append(str(val).lower() == str(c["is"]).lower() if "is" in c else
-                       str(c["has"]).lower() in str(val).lower() if "has" in c else val not in (None, ""))
-        return all(out)
+        c = spec._fill(dw, payload)
+        return str(cyc.view_data().get(c["field"])).lower() == str(c["is"]).lower()
 
-    r = cyc.apply_action("ghost_select", {"n": 3})
-    assert r["ok"] and r["selected"] == 1 and r["n"] == 3 and done({"n": 3}) and not done({"n": 1})
+    r = cyc.apply_action("ghost_select", {"segment": "1"})
+    assert r["ok"] and r["selected"] == 1 and r["n"] == 3 and done({"segment": "1"}) and not done({"segment": "2"})
     r = cyc.apply_action("ghost_select", {"segment": "middle drag"})
-    assert r["ok"] and r["selected"] == 3 and done({"segment": "middle drag"})
-    r = cyc.apply_action("ghost_select", {"n": 1})                          # «the main one»
-    assert r["ok"] and r["selected"] == 2 and r["name"] == "Long climb" and done({"n": 1})
-    r = cyc.apply_action("ghost_select", {"n": 1, "segment": "Short kick"})     # both: the segment (identity) wins
-    assert r["ok"] and r["selected"] == 1
+    assert r["ok"] and r["selected"] == 3 and done({"segment": "3"})
     r = cyc.apply_action("ghost_select", {"segment": "2"})                   # digits in `segment` are an id, as everywhere
-    assert r["ok"] and r["selected"] == 2 and r["n"] == 1
-    r = cyc.apply_action("ghost_select", {"n": 9})
+    assert r["ok"] and r["selected"] == 2 and r["n"] == 1 and r["name"] == "Long climb"
+    r = cyc.apply_action("ghost_select", {"segment": "9"})
     assert not r["ok"] and r["inside"] == ["1 · Long climb", "2 · Middle drag", "3 · Short kick"]
 
 
@@ -206,7 +197,7 @@ def test_the_digest_tells_the_bar_as_its_controls(cyc, monkeypatch, lang, main):
     _riding_inside(cyc)
     monkeypatch.setattr(rt, "active_code", lambda: lang)
     d = told.prompt_digest()
-    assert f"«1 · Long climb», the «{main}» (ghost_select n 1)" in d, d
-    assert "«3 · Short kick» (ghost_select n 3)" in d and "the ghost races «" in d, d
+    assert f"«1 · Long climb», the «{main}» (ghost_select segment 2)" in d, d
+    assert "«3 · Short kick» (ghost_select segment 1)" in d and "the ghost races «" in d, d
     js = (__import__("pathlib").Path(cyc.__file__).parent / "js" / "segbar.js").read_text()
     assert 'tt("seg_main"' in js                                                    # the screen reads the same key

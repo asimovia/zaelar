@@ -57,7 +57,7 @@ def find(db: dict, ref) -> "dict | None":
 
 
 def _ref(p: dict):
-    return p.get("list") or p.get("id") or p.get("name") or p.get("title") or p.get("item")
+    return p.get("list") or p.get("id") or p.get("name") or p.get("title")
 
 
 def index(db: dict) -> list:
@@ -119,7 +119,7 @@ def _new(db: dict, name: str, items: list, origin: str = "mine") -> dict:
 
 
 def _pos(raw, n: int) -> "int | None":
-    """A 1-based position he says («the third», "3") → 0-based index, or None out of range."""
+    """A 1-based destination ("3") → 0-based index, or None out of range."""
     s = str(raw).strip()
     if not s.isdigit():
         return None
@@ -195,18 +195,17 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
             return {**_done(db, L), "already": True, "title": row["title"]}
         items.append(row)
         return _done(db, L, title=row["title"])
-    if action == "remove_from_list":
+    if action in ("remove_from_list", "move_in_list"):   # a row of the list by its id (V2-965), never its place
         vid = str(p.get("videoId") or "").strip()
-        i = (next((k for k, it in enumerate(items) if it.get("videoId") == vid), None) if vid
-             else _pos(p.get("index"), len(items)))
+        i = next((k for k, it in enumerate(items) if vid and it.get("videoId") == vid), None)
         if i is None:
-            return {"ok": False, "error": "item_not_found",
+            return {"ok": False, "error": "item_not_found", "videoId": vid,
                     "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
-        gone = items.pop(i)
-        return _done(db, L, removed=gone.get("title"))
-    if action == "move_in_list":
-        i, j = _pos(p.get("from"), len(items)), _pos(p.get("to"), len(items))
-        if i is None or j is None:
+        if action == "remove_from_list":
+            gone = items.pop(i)
+            return _done(db, L, removed=gone.get("title"))
+        j = _pos(p.get("to"), len(items))                # the DESTINATION, 1-based
+        if j is None:
             return {"ok": False, "error": "bad_position", "count": len(items)}
         items.insert(j, items.pop(i))
         return _done(db, L, order=[it.get("title") for it in items])

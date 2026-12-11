@@ -90,13 +90,20 @@ def _spoken(block: str) -> str:
     return " ".join(_MARKS.sub(" ", _d._TAG_RE.sub(" ", block)).split())
 
 
+def _section_at(body: str, sid) -> "int | None":
+    """The block index of the heading a `sectionId` names (CRIT-K74), or None when no section has it."""
+    heads = [i for i, b in enumerate(_blocks(body)) if b.startswith("#")]
+    return next((heads[k] for k, r in enumerate(_d._sections(body)) if r["sectionId"] == sid), None)
+
+
 def _a_goto(action: str, p: dict) -> dict:
     db = _d._load()
     # The best-matching heading or passage becomes the FOCUS; the card scrolls to it and marks it.
     body = str(db.get("body") or "")
     if _d._kind(db.get("kind")) == "pdf" or not body.strip():
         return {"ok": False, "error": "no hay texto en la hoja al que ir"}
-    hit = _best_block(body, str(p.get("text") or p.get("section") or p.get("query") or p.get("item") or ""))
+    at = _section_at(body, sid) if (sid := str(p.get("sectionId") or "").strip()) else None   # an anchor, or words
+    hit = _blocks(body)[at].lstrip("# ") if at is not None else "" if sid else _best_block(body, str(p.get("text") or ""))
     if not hit:
         heads = [b.lstrip("# ").strip() for b in _blocks(body) if b.startswith("#")][:12]
         return {"ok": False, "say": "widgets.documento.goto_not_found",
@@ -128,13 +135,15 @@ def _a_read(action: str, p: dict) -> dict:
         return {"ok": False, "error": "no voice session: nothing can be read aloud now"}
     paras = _paragraphs(body)
     reading = db.get("reading") if isinstance(db.get("reading"), dict) else {}
-    want = str(p.get("from") or p.get("text") or p.get("section") or "").strip()
-    start = 0
+    want, sid = str(p.get("from") or "").strip(), str(p.get("sectionId") or "").strip()
+    start = _section_at(body, sid) if sid else 0      # a section by its anchor (CRIT-K74)
+    if start is None:
+        return {"ok": False, "say": "widgets.documento.goto_not_found", "error": f"no section has the id «{sid[:60]}»"}
     if p.get("start") is True:                         # the beginning is a FLAG: `from` is only ever the document's text
         want, db = "", {**db, "focus": {}}
-    if p.get("resume") and not want and reading.get("rev") == int(db.get("rev") or 0):
+    if p.get("resume") and not (want or sid) and reading.get("rev") == int(db.get("rev") or 0):
         start = int(reading.get("at") or 0)
-    elif want or (db.get("focus") or {}).get("text"):
+    elif not sid and (want or (db.get("focus") or {}).get("text")):
         hit = _best_block(body, want or str(db["focus"]["text"]))
         if not hit and want:
             return {"ok": False, "say": "widgets.documento.goto_not_found",

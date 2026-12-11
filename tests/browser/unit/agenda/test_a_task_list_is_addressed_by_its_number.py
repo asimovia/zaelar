@@ -13,6 +13,7 @@ reaches him: a capability the manifest does not declare is one the model will na
 The store is isolated on the first line of every fixture: a test never touches the operator's real agenda.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said as say  # noqa: E402
 
 import json
 import pathlib
@@ -77,13 +78,13 @@ def test_opening_the_section_is_an_action_and_changes_no_data(ag):
 
     ag.apply_action("add_list", {"name": "La compra"})
     before = json.dumps(ag.load_db().get("tasks", []), sort_keys=True)
-    res = ag.apply_action("show_tasks", {"list": "la compra"})
+    res = say("show_tasks", {"list": "la compra"})
     assert res["tasks"]["view"]["list"] == "tl_la_compra"
     assert json.dumps(ag.load_db().get("tasks", []), sort_keys=True) == before
 
     # Asking TWICE for the same list still lands: the token is a counter, not the list (the V2-540 rule).
     n1 = ag.view_data()["tasks"]["view"]["n"]
-    ag.apply_action("show_tasks", {"list": "la compra"})
+    say("show_tasks", {"list": "la compra"})
     assert ag.view_data()["tasks"]["view"]["n"] == n1 + 1
 
 
@@ -131,7 +132,7 @@ def shopping(ag):
 def test_an_item_is_reachable_by_the_number_the_screen_shows(shopping):
     assert [(i["no"], i["title"]) for i in _items(shopping, "tl_la_compra")] == \
         [(1, "Pan"), (2, "Leche"), (3, "Huevos")]
-    shopping.apply_action("done", {"list": "2", "task": "2"})
+    say("done", {"list": "2", "task": "2"})
     assert [(i["no"], i["status"]) for i in _items(shopping, "tl_la_compra")] == \
         [(1, "todo"), (2, "done"), (3, "todo")]
 
@@ -145,7 +146,7 @@ def test_however_he_names_the_list_it_is_the_same_list(shopping, said):
 
 @pytest.mark.parametrize("said", ["2", "el 2", "el ítem 2", "item numero 2", "segundo", "Leche", "leche"])
 def test_however_he_names_the_item_it_is_the_same_item(shopping, said):
-    r = shopping.apply_action("delete_task", {"list": "la compra", "task": said})
+    r = say("delete_task", {"list": "la compra", "task": said})
     assert r["deleted"] == "Leche", (said, r)
 
 
@@ -159,22 +160,22 @@ def test_a_title_that_CONTAINS_a_number_is_not_a_position(ag):
     ag.apply_action("add_list", {"name": "Casa"})
     ag.apply_action("add_task", {"title": "Pintar", "list": "casa"})
     ag.apply_action("add_task", {"title": "Comprar 2 barras de pan", "list": "casa"})
-    r = ag.apply_action("delete_task", {"list": "casa", "task": "comprar 2 barras de pan"})
+    r = say("delete_task", {"list": "casa", "task": "comprar 2 barras de pan"})
     assert r["deleted"] == "Comprar 2 barras de pan"
 
 
 def test_deleting_renumbers_what_is_left_because_the_number_IS_the_position(shopping):
-    shopping.apply_action("delete_task", {"list": "la compra", "task": "1"})
+    say("delete_task", {"list": "la compra", "task": "1"})
     assert [(i["no"], i["title"]) for i in _items(shopping, "tl_la_compra")] == [(1, "Leche"), (2, "Huevos")]
     # …and the NEXT «el 1» means what the screen now says it means.
-    shopping.apply_action("done", {"list": "la compra", "task": "1"})
+    say("done", {"list": "la compra", "task": "1"})
     assert _items(shopping, "tl_la_compra")[0]["status"] == "done"
 
 
 def test_a_number_that_is_not_there_is_a_refusal_that_names_what_IS(shopping):
-    r = shopping.apply_action("done", {"list": "la compra", "task": "9"})
+    r = say("done", {"list": "la compra", "task": "9"})
     assert r["ok"] is False
-    assert "9" in r["error"] and "Pan" in r["error"], r["error"]
+    assert "9" in r["error"] and r.get("candidates"), r     # a question that names what he CAN name
     # nothing moved
     assert all(i["status"] == "todo" for i in _items(shopping, "tl_la_compra"))
 
@@ -189,16 +190,16 @@ def test_two_lists_that_could_both_be_meant_are_a_QUESTION_not_a_guess(ag):
 # ── filling, emptying and editing ──────────────────────────────────────────────────────────────────────
 
 def test_an_item_can_be_renamed_moved_and_reopened(shopping):
-    shopping.apply_action("update_task", {"list": "la compra", "task": "1", "newTitle": "Pan integral"})
+    say("update_task", {"list": "la compra", "task": "1", "newTitle": "Pan integral"})
     assert _items(shopping, "tl_la_compra")[0]["title"] == "Pan integral"
 
     shopping.apply_action("add_list", {"name": "Casa"})
-    shopping.apply_action("update_task", {"list": "la compra", "task": "Pan integral", "newList": "casa"})
+    say("update_task", {"list": "la compra", "task": "Pan integral", "newList": "casa"})
     assert [i["title"] for i in _items(shopping, "tl_la_compra")] == ["Leche", "Huevos"]
     assert [i["title"] for i in _items(shopping, "tl_casa")] == ["Pan integral"]
 
-    shopping.apply_action("done", {"list": "casa", "task": "1"})
-    shopping.apply_action("update_task", {"list": "casa", "task": "1", "status": "pendiente"})
+    say("done", {"list": "casa", "task": "1"})
+    say("update_task", {"list": "casa", "task": "1", "status": "pendiente"})
     assert _items(shopping, "tl_casa")[0]["status"] == "todo"
 
 
@@ -210,12 +211,12 @@ def test_a_task_can_carry_a_day_and_an_hour_he_SPOKE(ag):
 
 
 def test_emptying_a_list_keeps_the_list_and_deleting_it_does_not(shopping):
-    shopping.apply_action("clear_list", {"list": "la compra"})
+    say("clear_list", {"list": "la compra"})
     assert _items(shopping, "tl_la_compra") == []
     assert len(_lists(shopping)) == 2, "clear_list empties, it does not remove the list"
 
     shopping.apply_action("add_task", {"title": "Pan", "list": "la compra"})
-    shopping.apply_action("delete_list", {"list": "la compra"})
+    say("delete_list", {"list": "la compra"})
     assert [l["name"] for l in _lists(shopping)] == ["General"]
     assert shopping.load_db().get("tasks") == [], "its items went with it"
 
@@ -224,7 +225,7 @@ def test_the_general_list_is_emptied_and_never_removed(ag):
     """It is where a task with no home lands, so deleting it would leave the next `add_task` writing into
     a list that does not exist."""
     ag.apply_action("add_task", {"title": "Algo"})
-    r = ag.apply_action("delete_list", {"list": "general"})
+    r = say("delete_list", {"list": "general"})
     assert r.get("kept_list") is True
     assert [l["id"] for l in _lists(ag)] == ["general"]
     assert _items(ag, "general") == []
@@ -241,13 +242,13 @@ def test_emptying_without_saying_WHICH_is_refused(shopping):
 
 
 def test_renaming_a_list_keeps_its_items_and_its_number(shopping):
-    shopping.apply_action("rename_list", {"list": "2", "newName": "Súper"})
+    say("rename_list", {"list": "2", "newName": "Súper"})
     l = _by_no(shopping, 2)
     assert l["name"] == "Súper" and l["total"] == 3
 
 
 def test_progress_is_what_the_row_shows(shopping):
-    shopping.apply_action("done", {"list": "la compra", "task": "1"})
+    say("done", {"list": "la compra", "task": "1"})
     l = _by_no(shopping, 2)
     assert (l["done"], l["total"]) == (1, 3)
 

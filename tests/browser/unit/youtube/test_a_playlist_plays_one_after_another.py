@@ -84,7 +84,7 @@ def test_play_on_an_empty_player_starts_the_list():
 
 def test_ended_advances_and_at_the_end_stops_honestly():
     _add_two()
-    yt.apply_action("play_item", {"item": "1"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})
     out = yt.apply_action("ended", {})
     assert out["ok"] is True
     db = yt._load()
@@ -104,7 +104,7 @@ def test_a_video_loaded_outside_the_list_chains_into_it():
 
 def test_next_and_previous_walk_the_list_and_the_edges_are_honest():
     _add_two()
-    yt.apply_action("play_item", {"item": "1"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})
     assert yt.apply_action("next", {})["ok"] is True
     assert yt._load()["videoId"] == _VID2
     out = yt.apply_action("next", {})                     # past the end
@@ -115,13 +115,13 @@ def test_next_and_previous_walk_the_list_and_the_edges_are_honest():
     assert out["ok"] is True and yt._load()["last_cmd"] == "restart"
 
 
-def test_play_item_resolves_by_number_and_by_title_and_never_invents():
+def test_play_item_plays_by_its_id_and_never_invents():
     _add_two()
-    out = yt.apply_action("play_item", {"item": "2"})
+    out = yt.apply_action("play_item", {"videoId": _VID2})
     assert out["ok"] is True and yt._load()["videoId"] == _VID2
-    out = yt.apply_action("play_item", {"item": "oembed title"})
+    out = yt.apply_action("play_item", {"videoId": _VID1})
     assert out["ok"] is True and yt._load()["videoId"] == _VID1
-    out = yt.apply_action("play_item", {"item": "no existe"})
+    out = yt.apply_action("play_item", {"videoId": "no existe"})
     assert out["ok"] is False and out["error"] == "item_not_found"
 
 
@@ -133,7 +133,7 @@ def test_load_of_a_video_already_in_the_list_syncs_pos():
 
 def test_close_closes_the_video_and_the_list_survives():
     _add_two()
-    yt.apply_action("play_item", {"item": "1"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})
     yt.apply_action("close", {})
     db = yt._load()
     assert db["videoId"] == "" and db["pos"] == -1
@@ -149,8 +149,8 @@ def _add_three():
 
 def test_removing_the_playing_item_keeps_the_thread_of_the_queue():
     _add_three()
-    yt.apply_action("play_item", {"item": "2"})           # playing B
-    out = yt.apply_action("remove", {"item": "2"})        # remove B while it plays
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][1]["videoId"]})           # playing B
+    out = yt.apply_action("remove", {"videoId": yt._load()["list"][1]["videoId"]})        # remove B while it plays
     assert out["ok"] is True
     db = yt._load()
     assert db["videoId"] == _VID2                         # playback untouched (like YouTube)
@@ -160,8 +160,8 @@ def test_removing_the_playing_item_keeps_the_thread_of_the_queue():
 
 def test_removing_an_earlier_item_shifts_pos_with_the_list():
     _add_three()
-    yt.apply_action("play_item", {"item": "2"})
-    yt.apply_action("remove", {"item": "1"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][1]["videoId"]})
+    yt.apply_action("remove", {"videoId": yt._load()["list"][0]["videoId"]})
     db = yt._load()
     assert db["pos"] == 0 and db["list"][0]["videoId"] == _VID2
     out = yt.apply_action("next", {})
@@ -170,8 +170,8 @@ def test_removing_an_earlier_item_shifts_pos_with_the_list():
 
 def test_move_reorders_and_pos_follows_the_playing_item():
     _add_three()
-    yt.apply_action("play_item", {"item": "1"})           # playing A
-    out = yt.apply_action("move", {"item": "3", "to": 1})  # C to the front
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})           # playing A
+    out = yt.apply_action("move", {"videoId": yt._load()["list"][2]["videoId"], "to": 1})  # C to the front
     assert out["ok"] is True and out["position"] == 1
     db = yt._load()
     assert [it["videoId"] for it in db["list"]] == [_VID3, _VID1, _VID2]
@@ -204,7 +204,7 @@ def test_filter_is_display_only_and_clears_with_empty_q():
 
 def test_clear_list_empties_the_list_but_never_cuts_the_video():
     _add_two()
-    yt.apply_action("play_item", {"item": "1"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})
     out = yt.apply_action("clear_list", {})
     assert out["ok"] is True
     db = yt._load()

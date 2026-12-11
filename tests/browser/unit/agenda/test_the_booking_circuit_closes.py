@@ -7,6 +7,7 @@ appointment says so; «the afternoon» is a window, not 08:00; and a cancellatio
 series, or the end of a series — goes to a trash that `restore_meeting` brings back as it was.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import pytest
 
@@ -78,7 +79,7 @@ def test_a_booking_over_another_appointment_says_so(ag):
 
 
 def test_a_cancelled_appointment_comes_back(ag):
-    ag.apply_action("cancel_meeting", {"title": "Architecture", "date": "2026-10-06"})
+    said("cancel_meeting", {"title": "Architecture", "date": "2026-10-06"})
     assert not _rows(ag, "Architecture")
     r = ag.apply_action("restore_meeting", {})
     assert r.get("ok") is not False, r
@@ -89,7 +90,7 @@ def test_a_cancelled_appointment_comes_back(ag):
 
 def test_a_skipped_day_of_a_series_comes_back(ag):
     ag.apply_action("add_meeting", {"title": "Flute", "date": "2026-10-08", "startTime": "18:00", "repeat": "weekly"})
-    ag.apply_action("cancel_meeting", {"title": "Flute", "date": "2026-10-15"})
+    said("cancel_meeting", {"title": "Flute", "date": "2026-10-15"})
     assert "2026-10-15" in _rows(ag, "Flute")[0]["repeat"].get("skip", [])
     ag.apply_action("restore_meeting", {"title": "flute"})
     assert "2026-10-15" not in (_rows(ag, "Flute")[0]["repeat"].get("skip") or [])
@@ -98,7 +99,7 @@ def test_a_skipped_day_of_a_series_comes_back(ag):
 def test_a_series_cut_short_comes_back(ag):
     ag.apply_action("add_meeting", {"title": "Piano", "date": "2026-10-07", "startTime": "17:00", "repeat": "weekly",
                                     "until": "2027-06-30"})
-    ag.apply_action("cancel_meeting", {"title": "Piano", "from": "2027-01-01"})
+    said("cancel_meeting", {"title": "Piano", "from": "2027-01-01"})
     assert _rows(ag, "Piano")[0]["repeat"]["until"] == "2026-12-31"
     ag.apply_action("restore_meeting", {})
     assert _rows(ag, "Piano")[0]["repeat"]["until"] == "2027-06-30"

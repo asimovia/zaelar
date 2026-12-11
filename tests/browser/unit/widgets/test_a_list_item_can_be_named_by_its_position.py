@@ -39,7 +39,7 @@ from widgets import refs
 
 @pytest.mark.parametrize("action", ["play_item", "remove", "move"])
 def test_las_tres_acciones_de_youtube_ya_tienen_campo(action):
-    assert refs.id_field_for_action("youtube", action) == "item"
+    assert refs.id_field_for_action("youtube", action) == "videoId"     # V2-965: the row's id, never its place
 
 
 def test_una_accion_que_CREA_sigue_sin_tener_nada_que_resolver():
@@ -106,7 +106,13 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
 
     V2-965 P1 took FOUR out: every messaging row act names its row by the collection's id, so `mensajeria:open`
     (`chatId`), `forward`, `unread` and `trash` (`messageId`) follow the convention again — a place on the screen is
-    only an alias the card's `ref_index` turns into that id."""
+    only an alias the card's `ref_index` turns into that id.
+
+    V2-965 P2 took THREE out: the video card's `play_item`, `remove` and `move` name their video by `videoId`.
+
+    V2-965 P2 took TEN agenda acts out — every act on an appointment names it by `meetingId`, every task act by
+    `taskId` — and put TWO in: `show_tasks` names its list by the list's id under `list` (the collection's id key), and
+    `invite` names WHO gets it (`ref: who`, open) while its meeting, optional, is a `meetingId`."""
     from widgets import runtime
 
     def sufijo_solo(wid: str, action: str):
@@ -116,27 +122,25 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
             return None
         return next((k for k in pl if str(k).lower().endswith("id")), None)
 
+    # V2-965 P2 added THREE, one batch: music names a search result by its `uri` and a queued song by its `query`
+    # (what the free player's queue holds) — keys that do not end in `id`, so each declares `ref`.
     cambian = []
     for w in sorted(x.get("id") for x in runtime.catalog() if isinstance(x, dict) and x.get("id")):
         for a in ((runtime.get(w) or {}).get("actions") or {}):
             if sufijo_solo(w, a) != refs.id_field_for_action(w, a):
                 cambian.append((w, a))
     assert sorted(cambian) == [
-        ("agenda", "cancel_meeting"), ("agenda", "clear_list"), ("agenda", "dedupe_meetings"),
-        ("agenda", "delete_list"), ("agenda", "delete_task"), ("agenda", "move_meeting"),
-        ("agenda", "open_meeting"), ("agenda", "rename_list"), ("agenda", "rsvp_meeting"),
-        ("agenda", "set_reminder"), ("agenda", "update_meeting"), ("agenda", "update_task"),
-        ("archivos", "torrent_download"),
+        ("agenda", "clear_list"), ("agenda", "delete_list"), ("agenda", "invite"), ("agenda", "rename_list"),
+        ("agenda", "show_tasks"),
         ("cycling", "create_segment"), ("cycling", "delete_bike"), ("cycling", "delete_ride"), ("cycling", "delete_segment"),
         ("cycling", "edit_bike"), ("cycling", "enrich"), ("cycling", "ghost_select"), ("cycling", "recalc_segment"),
         ("cycling", "reconstruct_gaps"), ("cycling", "redo_segment"), ("cycling", "rename_ride"),
         ("cycling", "rename_segment"), ("cycling", "restore_ride"), ("cycling", "ride_detail"), ("cycling", "ride_gpx"), ("cycling", "segment_detail"),
         ("cycling", "set_bike"), ("cycling", "show"), ("cycling", "trim_ride"),
-        ("documento", "goto"),
-        ("imagenes", "select"),
-        ("map", "select"),
-        ("musica", "delete_playlist"),
-        ("youtube", "delete_list"), ("youtube", "move"), ("youtube", "play_item"), ("youtube", "remove"),
+        ("imagenes", "select"), ("imagenes", "wallpaper"),
+        ("musica", "delete_playlist"), ("musica", "play_result"), ("musica", "queue_move"), ("musica", "queue_remove"),
+        ("results", "choose"), ("results", "detail"),
+        ("youtube", "delete_list"),
     ], cambian
 
 
@@ -191,11 +195,18 @@ def test_el_widget_ACEPTA_lo_que_el_resolvedor_produce(tmp_path, monkeypatch):
 
 # ── demo pass 2026-09-28, I3 — his SENTENCE is the reference, verb included ────────────────────────────────
 
-def test_a_widget_that_resolves_its_own_references_gets_his_words(monkeypatch):
+def test_a_widget_that_resolves_its_own_references_gets_his_words(monkeypatch, tmp_path):
     """F2 (demo pass 2026-09-28): «go to the part about the complaints against the king» → `goto {}` → «no
-    encuentro ese pasaje». The document publishes no row index — it matches passages itself — so his words fill
-    the empty reference key and its matcher finds «The Grievances Against the King»."""
-    r = refs.resolve("documento", "goto", "", {}, order="go to the part about the complaints against the king")
-    assert r.ok and r.payload == {"text": "go to the part about the complaints against the king"}
+    encuentro ese pasaje». V2-965: the document publishes its headings as rows (`sectionId`), so a heading he names
+    resolves to its id; a passage he describes is `text`, which the model fills and the document's own matcher
+    reads. A key the model filled is never overwritten."""
+    from widgets import store
+    from widgets.documento import data as doc
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    doc.apply_action("show", {"title": "Declaration", "body": "# Preamble\n\nWhen in the course\n\n"
+                                                              "# The Grievances Against the King\n\nHe has refused"})
+    r = refs.resolve("documento", "goto", "The Grievances Against the King", {})
+    assert r.ok and r.payload == {"sectionId": "the-grievances-against-the-king"}, r.payload
     r2 = refs.resolve("documento", "goto", "", {"text": "Grievances"}, order="whatever he said")
-    assert r2.payload == {"text": "Grievances"}, "a key the model filled is never overwritten"
+    assert r2.ok and r2.payload == {"text": "Grievances"}, "a key the model filled is never overwritten"
+    assert doc.apply_action("goto", r2.payload).get("ok"), "the document's matcher finds the passage he described"

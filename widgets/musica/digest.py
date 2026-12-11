@@ -7,20 +7,28 @@ from i18n import langs as _langs   # V2-778 F3-30: hints are read back aloud, in
 _log = logging.getLogger("zaelar.widgets.musica")
 
 
-# ref_index (V2-026): playlists are voice-referenceable by name.
+# ref_index (V2-026, V2-965): every row an act names, by its id — the lists by name; a list's songs (`trackId`), the
+# search results (`uri`) and the queue (`query`) numbered as the card paints them, so «the third one» is that row's id.
 def ref_index() -> list:
     try:
+        from . import player
         db = _d._load_db()
+        queue = (player.queue_view(_d._live_fields(db), db) or {}).get("items") or []
     except Exception as _e:
         _log.debug("ref_index: degraded, carrying on without it: %s", _e)
         return []
-    out = []
+    out, shown = [], (db.get("view") or {}).get("id") if (db.get("view") or {}).get("kind") == "playlist" else None
     for pl in db.get("playlists") or []:
         n = len(pl.get("tracks") or [])
-        out.append({"id": pl.get("id"), "label": pl.get("name") or pl.get("id"),
-                    "field": "playlist",
+        out.append({"id": pl.get("id"), "label": pl.get("name") or pl.get("id"), "field": "playlist",
                     "hint": _langs.words("hints.song_one" if n == 1 else "hints.song_many", default="{n}").format(n=n)})
-    return out
+        out += [{"id": t.get("trackId"), "field": "trackId", "label": t.get("title") or t.get("query"),
+                 "hint": " · ".join(x for x in (t.get("artist"), pl.get("name")) if x),
+                 **({"no": i} if pl.get("id") == shown else {})} for i, t in enumerate(pl.get("tracks") or [], 1)]
+    out += [{"id": r.get("uri"), "field": "uri", "label": r.get("name"), "hint": r.get("owner") or "", "no": i}
+            for i, r in enumerate(((db.get("browse") or {}).get("search") or {}).get("candidates") or [], 1)]
+    return out + [{"id": q.get("query"), "field": "query", "label": q.get("title") or q.get("query"),
+                   "hint": q.get("artist") or "", "no": i} for i, q in enumerate(queue, 1)]
 
 
 def prompt_digest() -> str:

@@ -110,7 +110,7 @@ def _queue(): return [r["title"] for r in (store.load(yt.WID) or {}).get("list")
 # ── 2 · «BÓRRAME LOS TRES ÚLTIMOS» ────────────────────────────────────────────────────────────────
 
 def test_remove_takes_several_and_deletes_every_one_of_them(card):
-    r = yt.apply_action("remove", {"items": "4,5,6"})
+    r = yt.apply_action("remove", {"videoIds": ["V4", "V5", "V6"]})
     assert r["ok"] and r["count"] == 3
     assert _queue() == ["vid 1", "vid 2", "vid 3"], "he asked for three and three went"
     assert r["removed"] == ["vid 4", "vid 5", "vid 6"], "…and the ack names each one, in his order"
@@ -119,21 +119,21 @@ def test_remove_takes_several_and_deletes_every_one_of_them(card):
 def test_removing_several_does_not_eat_the_wrong_rows(card):
     """Popping ascending shifts every later index by one — the classic. Highest first, or «4,5,6»
     silently deletes 4, 6 and whatever slid into place."""
-    yt.apply_action("remove", {"items": "1,3,5"})
+    yt.apply_action("remove", {"videoIds": ["V1", "V3", "V5"]})
     assert _queue() == ["vid 2", "vid 4", "vid 6"]
 
 
 def test_removing_several_keeps_what_is_playing_pointing_at_itself(card):
     store.save(yt.WID, {**(store.load(yt.WID) or {}), "videoId": "V5", "pos": 4})
-    assert yt.apply_action("remove", {"items": "1,2"})["count"] == 4, "the two rows went"
+    assert yt.apply_action("remove", {"videoIds": ["V1", "V2"]})["count"] == 4, "the two rows went"
     assert _queue()[(store.load(yt.WID) or {})["pos"]] == "vid 5", "«last played» still means vid 5"
 
 
 def test_removing_ONE_is_untouched(card):
-    """Today's path, bit for bit: `item` by number or by title still works."""
-    assert yt.apply_action("remove", {"item": "2"})["ok"]
+    """One row by its id (V2-965: the number or title he says is turned into the id by `refs`)."""
+    assert yt.apply_action("remove", {"videoId": "V2"})["ok"]
     assert _queue() == ["vid 1", "vid 3", "vid 4", "vid 5", "vid 6"]
-    assert yt.apply_action("remove", {"item": "vid 4"})["ok"]
+    assert yt.apply_action("remove", {"videoId": "V4"})["ok"]
     assert _queue() == ["vid 1", "vid 3", "vid 5", "vid 6"]
 
 

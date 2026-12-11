@@ -113,7 +113,7 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
     btn.addEventListener("click", async (e)=>{ e.preventDefault(); e.stopPropagation();
       if(nav) nav("detail", it.title || "");
       btn.disabled=true;
-      const r = await ctx.action("detail", { title: it.title || "" });
+      const r = await ctx.action("detail", { url: it.url || it.title || "" });   // the row's stable id
       btn.disabled=false;
       // A refused action SHOWS, but never un-navigates: the record is right, only storing the view failed.
       if(!r || r.ok===false){
@@ -141,7 +141,7 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
       if(card.classList.contains("chosen")) return;
       choose.root.querySelectorAll(".hr-card.chosen").forEach(c => { c.classList.remove("chosen"); const t=c.querySelector(".hr-chosen-tag"); if(t)t.remove(); });
       card.classList.add("chosen"); card.appendChild(tagOf());
-      await choose.ctx.action("choose", { title: it.title || "" });
+      await choose.ctx.action("choose", { url: it.url || it.title || "" });
     });
   }
   return card;

@@ -146,7 +146,7 @@ function openPage(box, root, ctx, L){
     onPlay: items.length ? (shuffle) => { call(ctx, "play_list", shuffle ? {list: id, shuffle: true} : {list: id}); toPlayer(root); } : null,
     onDelete: () => call(ctx, "delete_list", {list: id}),
     onRename: mine ? (name) => call(ctx, "rename_list", {list: id, name}) : null,
-    onMove: mine ? (from, to) => call(ctx, "move_in_list", {list: id, from, to}) : null,
+    onMove: mine ? (from, to) => call(ctx, "move_in_list", {list: id, videoId: (items[from - 1] || {}).videoId, to}) : null,
     onRemove: mine ? (r) => call(ctx, "remove_from_list", {list: id, videoId: r.videoId}) : null});
 }
 

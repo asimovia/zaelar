@@ -139,7 +139,7 @@ function drawMap(view, places, selected, ctx, cam){
     pin.setAttribute("aria-label", `${i + 1}. ${p.name}`);
     pin.appendChild(txt("b", null, String(i + 1)));
     pin.appendChild(document.createElement("i"));
-    pin.onclick = () => { try{ ctx && ctx.action && ctx.action("select", { item: String(i + 1) }); }catch(_){} };
+    pin.onclick = () => { try{ ctx && ctx.action && ctx.action("select", { placeId: String(p.id || "") }); }catch(_){} };
     view.appendChild(pin);
   });
   view.appendChild(txt("div", "mapattr", "© OpenStreetMap"));
@@ -208,7 +208,7 @@ export function render(el, data, ctx){
       const sub = [p.address, p.note].filter(Boolean).join(" · ");
       if(sub) body.appendChild(txt("small", null, sub));
       row.appendChild(body);
-      row.onclick = () => { try{ ctx && ctx.action && ctx.action("select", { item: String(i + 1) }); }catch(_){} };
+      row.onclick = () => { try{ ctx && ctx.action && ctx.action("select", { placeId: String(p.id || "") }); }catch(_){} };
       list.appendChild(row);
     });
     el.appendChild(list);

@@ -1,35 +1,49 @@
 """«Open the best value option» opens the card whose badge says BEST VALUE.
 
-Measured 2026-09-27 (verification after the demo pass; open since the morning's v5 as «S3 falla el detail»): the
-sheet's four monitors carry the badges «Best value», «Best reviewed», «Cheapest», «Best for gaming». The model
-passed the sentence as `index`; `_find` read only titles and ordinals, found nothing, and the detail failed.
+Measured 2026-09-27: the sheet's monitors carry the badges «Best value», «Best reviewed», «Cheapest»; the model passed
+the sentence and the detail failed. Since V2-965 the act names its row by its stable id; the badge is a name the row
+DECLARES in `ref_index` (`also`), so the badge said resolves to that id by identity, and a sentence around it puts that
+card first among the rows the caller picks from. A number is the sheet's printed one (`no`).
 """
+import pytest
+
+from widgets import refs, store
 from widgets.results import data
 
-ITEMS = [{"title": "Samsung ViewFinity S7 (S70H)", "badge": "Best value"},
-         {"title": "LG 27US500-W Ultrafine", "badge": "Best reviewed"},
-         {"title": "Philips 27E1N1800A", "badge": "Cheapest"}]
+ITEMS = [{"title": "Samsung ViewFinity S7 (S70H)", "badge": "Best value", "url": "https://shop.invalid/s7"},
+         {"title": "LG 27US500-W Ultrafine", "badge": "Best reviewed", "url": "https://shop.invalid/lg"},
+         {"title": "Philips 27E1N1800A", "badge": "Cheapest", "url": "https://shop.invalid/ph"}]
+
+
+@pytest.fixture(autouse=True)
+def _sheet(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    assert data.apply_action("present", {"items": ITEMS})["ok"]
 
 
 def test_the_badge_he_names_finds_its_card():
-    assert data._find(ITEMS, "", "Open the best value option.")["title"].startswith("Samsung")
-    assert data._find(ITEMS, "the cheapest one")["title"].startswith("Philips")
+    assert refs.resolve("results", "detail", "best value", {}).payload["url"] == "https://shop.invalid/s7"
+    near = refs.resolve("results", "detail", "Open the cheapest option.", {})
+    assert near.rows[0]["item"] == "https://shop.invalid/ph"
 
 
-def test_titles_and_ordinals_still_win_and_a_string_number_counts():
-    assert data._find(ITEMS, "LG 27US500-W Ultrafine")["badge"] == "Best reviewed"
-    assert data._find(ITEMS, "", 3)["title"].startswith("Philips")
-    assert data._find(ITEMS, "", "2")["title"].startswith("LG")
+def test_titles_and_numbers_resolve_to_the_rows_id():
+    assert refs.resolve("results", "detail", "LG 27US500-W Ultrafine", {}).payload["url"] == "https://shop.invalid/lg"
+    assert refs.resolve("results", "detail", "3", {}).payload["url"] == "https://shop.invalid/ph"
+    assert refs.resolve("results", "detail", "", {"url": "2"}).payload["url"] == "https://shop.invalid/lg"
 
 
 def test_nothing_named_is_still_nothing():
-    assert data._find(ITEMS, "", "the one with the red stand") is None
+    assert refs.resolve("results", "detail", "the one with the red stand", {}).ok is False
 
 
-def test_detail_reads_the_row_under_the_key_other_cards_use(monkeypatch, tmp_path):
-    """Demo pass 2026-09-28 (S3): «open the one that's the best deal» arrived as `detail {"item": "Dell S2725QS"}`
-    — the row key the map and youtube cards declare — and the sheet answered «no encuentro ese resultado»."""
-    monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
-    assert data.apply_action("present", {"items": ITEMS}).get("ok")
-    got = data.apply_action("detail", {"item": "LG 27US500-W Ultrafine"})
+def test_detail_reads_the_row_by_its_id():
+    got = data.apply_action("detail", {"url": "https://shop.invalid/lg"})
     assert got.get("ok") and got["detail"].startswith("LG"), got
+
+
+def test_the_maps_reader_of_sheet_rows_still_reads_the_badge():
+    """`_find` is the map's reader of a sheet's rows: the badge he names, a title, a number."""
+    assert data._find(ITEMS, "", "Open the best value option.")["title"].startswith("Samsung")
+    assert data._find(ITEMS, "", "2")["title"].startswith("LG")
+    assert data._find(ITEMS, "", "the one with the red stand") is None

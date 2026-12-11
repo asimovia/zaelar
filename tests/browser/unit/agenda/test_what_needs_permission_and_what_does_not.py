@@ -20,6 +20,7 @@ import pytest
 from nucleo import consent
 from nucleo.acts import frontend
 from widgets.agenda import data as ad
+from tests.browser.unit.agenda.door import mid
 
 
 @pytest.fixture(autouse=True)
@@ -83,8 +84,8 @@ def test_moving_an_hour_only_he_is_holding_just_happens(monkeypatch):
     `_policy_key` falls back to the declared class whenever the hook says nothing. A class declared in the
     manifest is a floor the hook cannot lower — so an action that is free by default declares none."""
     _world(monkeypatch, meeting={"title": "Dentist", "date": _AHEAD, "startTime": "17:00"})
-    assert ad.consent_scope("move_meeting", {"title": "Dentist"}) == {}
-    assert _verdict({"title": "Dentist", "newTime": "10:00"}, action="move_meeting")["verdict"] == consent.RUN
+    assert ad.consent_scope("move_meeting", {"meetingId": mid("Dentist")}) == {}
+    assert _verdict({"meetingId": mid("Dentist"), "newTime": "10:00"}, action="move_meeting")["verdict"] == consent.RUN
 
 
 def test_with_no_meeting_named_the_invitation_goes_to_the_next_one_ahead_never_to_a_holiday(monkeypatch):
@@ -107,9 +108,9 @@ def test_with_no_meeting_named_the_invitation_goes_to_the_next_one_ahead_never_t
     store.save(ad.WIDGET_ID, db)
     picked = invite.find_meeting(ad.load_db(), {})
     assert picked and picked["title"] == "Meeting with Ivan Dorokhov", picked
-    # Naming it still wins, and a spoken date resolves the way the agenda resolves it.
-    assert invite.find_meeting(ad.load_db(), {"meeting": "Comité"})["title"] == "Comité"
-    assert invite.find_meeting(ad.load_db(), {"meeting": "nope"}) is None
+    # Naming it by its id still wins; an id no row has is nobody.
+    assert invite.find_meeting(ad.load_db(), {"meetingId": mid("Comité")})["title"] == "Comité"
+    assert invite.find_meeting(ad.load_db(), {"meetingId": "nope"}) is None
 
 
 # ── what DOES need permission ─────────────────────────────────────────────────────────────────────────────
@@ -123,10 +124,10 @@ def test_putting_a_THIRD_person_in_the_room_asks(monkeypatch):
 
 def test_moving_an_hour_somebody_else_agreed_asks(monkeypatch):
     _world(monkeypatch)
-    assert ad.consent_scope("move_meeting", {"meeting": "Meeting with Ivan"})["class"] == \
+    assert ad.consent_scope("move_meeting", {"meetingId": mid("Meeting with Ivan Dorokhov")})["class"] == \
         "calendar.reschedule_committed"
     # Nothing named → the hook says NOTHING. The move half reads the same lookup the action performs (a
-    # title is required), never the invitation's «next meeting ahead» fallback: otherwise «muévela» with no
+    # its id is required), never the invitation's «next meeting ahead» fallback: otherwise «muévela» with no
     # title would be answered with «hay alguien más contando con esa hora» about a meeting he never named.
     assert ad.consent_scope("move_meeting", {"newTime": "10:00"}) == {}
 

@@ -96,7 +96,7 @@ def test_a_refusal_is_the_turns_to_say_never_the_circuits_again(monkeypatch):
             return _r
         monkeypatch.setattr(widgets, "dispatch_tag", dispatch)
         box: dict = {}
-        asyncio.run(data_ops.dispatch_and_report("results", "detail", {"index": 3}, text="open the best deal",
+        asyncio.run(data_ops.dispatch_and_report("results", "detail", {"url": "https://shop.invalid/deal"}, text="open the best deal",
                                                  spec_box=box))
         assert (box["entry"] in spec.open_specs()) is owed, res
     spec.reset()

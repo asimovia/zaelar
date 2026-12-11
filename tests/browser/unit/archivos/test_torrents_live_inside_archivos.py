@@ -97,21 +97,25 @@ def test_the_card_never_receives_a_magnet_or_an_agent_key(fake):
     assert "magnet:" not in blob and "apikey" not in blob and "torrent_url" not in blob
 
 
-@pytest.mark.parametrize("item,expected", [(2, "BBB"), ("2", "BBB"), ("la segunda", "BBB"), ("la primera", "AAA"),
-                                           ("la de 720p", "BBB"), ("OST", "CCC"), ("número 3", "CCC")])
-def test_a_catalogue_row_is_picked_the_way_he_says_it(fake, item, expected):
+@pytest.mark.parametrize("said,expected", [("2", "BBB"), ("3", "CCC"), ("Night of the Living Dead OST", "CCC")])
+def test_a_catalogue_row_is_picked_by_its_id_and_his_words_are_its_alias(fake, said, expected):
+    """V2-965: the act names the row by its id (its info-hash); «the second» or its title is the alias `ref_index`
+    publishes and `refs.resolve` turns into that id — the card never reads a number."""
+    from widgets import refs
     arx.apply_action("torrent_search", {"query": "x"})
-    res = arx.apply_action("torrent_download", {"item": item})
+    got = refs.resolve("archivos", "torrent_download", said, {})
+    assert got.ok and got.payload == {"releaseId": expected.lower()}, (got.needs, got.payload)
+    res = arx.apply_action("torrent_download", got.payload)
     assert res["ok"], res
     assert fake.calls[-1][0] == "add" and expected in fake.calls[-1][1]
     v = arx.view_data()
     assert v["torrents"]["tab"] == "descargas", "a download must land where it can be watched"
 
 
-@pytest.mark.parametrize("item", ["la décima", "Night of the Living Dead", ""])
+@pytest.mark.parametrize("item", ["la décima", "Night of the Living Dead", "2", ""])
 def test_an_unclear_pick_asks_instead_of_guessing(fake, item):
     arx.apply_action("torrent_search", {"query": "x"})
-    res = arx.apply_action("torrent_download", {"item": item})
+    res = arx.apply_action("torrent_download", {"releaseId": item})
     assert not res["ok"] and "cuál" in res["error"]
     assert not any(c[0] == "add" for c in fake.calls)
 
@@ -119,8 +123,8 @@ def test_an_unclear_pick_asks_instead_of_guessing(fake, item):
 # ── kept from the retired widget: a torrent client downloads ANY format ───────────────────────────────────
 def test_a_download_keeps_any_format_by_default_and_null_means_default(fake):
     arx.apply_action("torrent_search", {"query": "x"})
-    arx.apply_action("torrent_download", {"item": 1})
-    arx.apply_action("torrent_download", {"item": 1, "keep": None})
+    arx.apply_action("torrent_download", {"releaseId": "aaa"})
+    arx.apply_action("torrent_download", {"releaseId": "aaa", "keep": None})
     assert [c[2] for c in fake.calls if c[0] == "add"] == [True, True]
 
 
@@ -160,7 +164,7 @@ def test_a_catalogue_row_and_a_live_download_have_different_fields(fake):
     fake.rows = [{"ok": True, "id": "rid9", "name": "Algo bajando", "progress": 0.3, "state": "downloading"}]
     arx.apply_action("torrent_search", {"query": "x"})
     refs = {(r["field"], r["id"]) for r in arx.ref_index()}
-    assert ("item", "2") in refs and ("id", "rid9") in refs
+    assert ("releaseId", "bbb") in refs and ("id", "rid9") in refs
 
 
 def test_the_digest_says_what_the_catalogue_holds(fake):

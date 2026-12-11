@@ -26,8 +26,9 @@ import pytest
 
 from nucleo.cli.worker_policy import ALLOW, CONFIRM, DENY, classify_act
 
+#: V2-965: the meeting is named by its `meetingId` (the fixture stamps `m_ivan`); a title is no key of the act.
 INVITE = {"widget_id": "agenda", "action": "invite",
-          "payload": {"who": "ivan@example.com", "meeting": "Ivan", "date": "2026-09-17"}}
+          "payload": {"who": "ivan@example.com", "meetingId": "m_ivan"}}
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def agenda(tmp_path, monkeypatch):
     db["meetings"] = [
         # the address Ivan gave us himself is on the roster → `calendar.invite_agreed` (V2-718's hook), and
         # that class is `allow` in genesis. The SAME call to a stranger's address is `invite_new_party` → ask.
-        {"id": "m1", "title": "Meeting with Ivan Dorokhov", "date": "2026-09-17", "startTime": "22:00",
+        {"id": "m1", "meetingId": "m_ivan", "title": "Meeting with Ivan Dorokhov", "date": "2026-09-17", "startTime": "22:00",
          "attendees": ["Ivan Dorokhov", "ivan@example.com"]},
         {"id": "m2", "title": "Dentist", "date": "2026-09-18", "startTime": "17:00"},
     ]

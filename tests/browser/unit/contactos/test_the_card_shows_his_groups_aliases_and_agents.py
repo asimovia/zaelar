@@ -280,7 +280,7 @@ def test_the_native_groups_are_toggles_and_the_relation_owns_its_own(_page):
     fam = sec.locator(".ctnat", has_text="Familia")
     assert "on" in (fam.get_attribute("class") or "").split() and fam.is_disabled(), "held by her relation"
     sec.locator(".ctnat", has_text="Amigos").click()
-    assert ["add_to_group", {"groupId": "friends", "contactId": "c1"}] in _calls(_page)
+    assert ["add_to_group", {"groupId": "friends", "contactIds": ["c1"]}] in _calls(_page)
 
 
 def test_his_groups_on_her_card_can_be_left_and_joined(_page):
@@ -288,7 +288,7 @@ def test_his_groups_on_her_card_can_be_left_and_joined(_page):
     _open(_page, "Mia Font")
     sec = _section(_page, "Grupos")
     sec.locator(".cttag", has_text="Climbing").locator("button").click()
-    assert ["add_to_group", {"groupId": "g2", "contactId": "c3", "remove": True}] in _calls(_page)
+    assert ["add_to_group", {"groupId": "g2", "contactIds": ["c3"], "remove": True}] in _calls(_page)
 
 
 def test_her_agents_are_listed_and_one_can_be_linked(_page):

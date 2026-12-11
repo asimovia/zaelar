@@ -170,6 +170,13 @@ def pick_list(db: dict, raw) -> tuple[dict | None, str]:
     return None, f"no encuentro esa lista — tienes {_names(ls)}"
 
 
+def list_by_id(db: dict, raw) -> tuple[dict | None, str]:
+    """The list an act names by its id (`list`, V2-965) — never by its number or its name: the door resolved those."""
+    ls = lists(db)
+    hit = next((l for l in ls if l["id"] == str(raw or "").strip()), None)
+    return (hit, "") if hit else (None, f"ninguna lista tiene el id «{raw}» — tienes {_names(ls)}")
+
+
 def pick_task(db: dict, lst: dict, raw) -> tuple[dict | None, str]:
     """Which task he means, INSIDE the list he named — and, failing that, anywhere.
 
@@ -260,17 +267,9 @@ def digest(db: dict, cap: int = 12) -> str:
     return "\n".join(out)
 
 
-#: The payload keys through which the manifest names an EXISTING task / an existing list. A row is published
-#: once per key, because `refs.id_field_for_action` answers with the key the ACTION declares and there is more
-#: than one: `done`/`drop`/`snooze`/`not_now` take `taskId` (the V2-026 suffix convention), while
-#: `update_task`/`delete_task` declare `ref: "task"` — the key the operator's own sentence fills («la 2»).
-#:
-#: V2-747, measured in session 16a39050: he said «modifica la tarea número tres con crear la nueva cuenta…»,
-#: the model picked `agenda:update_task` with the reference «la tarea 3 de la lista Obra» — both right — and
-#: the resolution returned `no_match` with an EMPTY candidate list, so he got «No tengo claro a cuál te
-#: refieres» over three tasks that were sitting in the card. The index published `taskId` only, so for the two
-#: actions that CHANGE a task there was not one row to match against: not a bad match, no rows at all.
-_TASK_FIELDS = ("taskId", "task")
+#: The payload key through which every act names an EXISTING task: its collection's id (V2-965). «la tarea número
+#: tres de la lista Obra» is the door's to resolve against these rows (`no`, `group`), never the act's.
+_TASK_FIELDS = ("taskId",)
 
 
 _LIST_FIELDS = ("list",)

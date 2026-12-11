@@ -10,6 +10,7 @@ Store isolated by the root conftest; the scheduler and Google replaced by record
 `test_the_everyday_agenda_edits.py`).
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import datetime as dt
 
@@ -24,7 +25,7 @@ def _piano_with_a_moved_day_and_a_moved_series():
                                         "startTime": "17:00", "endTime": "18:00", "repeat": "weekly",
                                         "until": (TUE + dt.timedelta(weeks=12)).isoformat()})
     wed = (TUE + dt.timedelta(days=1)).isoformat()
-    agenda.apply_action("move_meeting", {"title": "Abril's piano lesson", "date": TUE.isoformat(), "newDate": wed})
+    said("move_meeting", {"title": "Abril's piano lesson", "date": TUE.isoformat(), "newDate": wed})
     # The undated re-send used to move the SERIES and break the link; since a reference by title takes the row the
     # conversation is on (e7079a73) it lands on the detached day instead, so the broken link is set up directly.
     from widgets import store
@@ -44,7 +45,7 @@ def _piano_rows():
 
 def test_the_whole_series_takes_a_day_whose_first_day_link_went_stale():
     _piano_with_a_moved_day_and_a_moved_series()
-    res = agenda.apply_action("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
+    res = said("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
     assert res.get("ok") is not False, res
     assert not _piano_rows()
 
@@ -53,7 +54,7 @@ def test_a_day_left_behind_is_a_failure_he_hears(monkeypatch):
     """The claim is checked against the calendar: a link the matcher misses still cannot pass as «done»."""
     _piano_with_a_moved_day_and_a_moved_series()
     monkeypatch.setattr(series_days, "series_of", lambda row, series: None)
-    res = agenda.apply_action("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
+    res = said("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
     assert res.get("ok") is False and res.get("error") == "series_left_behind", res
     assert "piano" in res["message"].lower() and res["message"] != "series_left_behind"
 
@@ -61,5 +62,5 @@ def test_a_day_left_behind_is_a_failure_he_hears(monkeypatch):
 def test_another_appointment_with_a_different_title_is_never_a_day_of_the_series():
     _piano_with_a_moved_day_and_a_moved_series()
     agenda.apply_action("add_meeting", {"title": "Dentist", "date": TUE.isoformat(), "startTime": "10:00"})
-    agenda.apply_action("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
+    said("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
     assert [m["title"] for m in agenda.load_db()["meetings"]] == ["Dentist"]

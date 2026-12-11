@@ -108,6 +108,7 @@ def _calls(page, name=None):
 
 ROCK = [_t("Sweet Child O' Mine", "Guns N' Roses", _IMG + "#1"), _t("Back in Black", "AC/DC", _IMG + "#2"),
         _t("Livin' on a Prayer", "Bon Jovi", _IMG + "#3"), _t("September", "EWF", _IMG + "#4")]
+ROCK = [{**t, "trackId": f"r{i}"} for i, t in enumerate(ROCK, 1)]      # the ids the store gives a list's songs (V2-965)
 LISTS = [{"id": "rock", "name": "Rock", "art": "", "tracks": ROCK},
          {"id": "fav", "name": "Favoritos", "art": "", "tracks": [ROCK[1]]}]
 
@@ -152,7 +153,7 @@ def test_a_rows_heart_saves_into_the_servers_favourites_and_a_lit_one_removes(_p
     assert lit is not None, "a song already in Favoritos wears a lit heart"
     rows[1].hover(); lit.click()
     assert _calls(_page, "add_to_playlist")[0]["playlist"] == "fav"
-    assert _calls(_page, "remove_from_playlist") == [{"playlist": "fav", "item": "Back in Black"}]
+    assert _calls(_page, "remove_from_playlist") == [{"playlist": "fav", "trackId": "r2"}]
 
 
 def test_a_row_queues_and_adds_to_a_list(_page):
@@ -202,7 +203,7 @@ def test_shuffle_plays_the_list_mixed(_page):
 def test_dragging_a_song_onto_another_moves_it_once(_page):
     _mount(_page, _data(playlists=LISTS, view={"kind": "playlist", "id": "rock"}))
     _page.drag_and_drop(".hb-mus2-tr:nth-child(3)", ".hb-mus2-tr:nth-child(1)")
-    assert _calls(_page, "move_track") == [{"playlist": "rock", "item": "3", "to": "1"}]
+    assert _calls(_page, "move_track") == [{"playlist": "rock", "trackId": "r3", "to": "1"}]
 
 
 # ── the queue ────────────────────────────────────────────────────────────────────────────────────────────
@@ -215,7 +216,7 @@ def test_the_queue_screen_edits_the_free_players_queue(_page):
     assert "on" in _page.query_selector(".hb-mus2-segb:last-child").get_attribute("class"), "the Cola tab is lit"
     _page.query_selector_all(".hb-mus2-sec:last-child .hb-mus2-x")[1].click()
     _page.click(".hb-mus2-sec:last-child .hb-mus2-pill")
-    assert _calls(_page, "queue_remove") == [{"item": "2"}] and _calls(_page, "queue_clear") == [{}]
+    assert _calls(_page, "queue_remove") == [{"query": ROCK[1]["query"]}] and _calls(_page, "queue_clear") == [{}]
 
 
 def test_a_queue_the_player_cannot_edit_is_shown_read_only(_page):
@@ -298,7 +299,7 @@ def test_an_artist_page_shows_popular_songs_and_albums(_page):
     heads = _page.eval_on_selector_all(".hb-mus2-sech", "els => els.map(e => e.textContent)")
     assert heads == ["Populares", "Álbumes"]
     _page.click(".hb-mus2-acts .hb-mus2-pill")
-    assert _calls(_page, "play_album")[-1]["kind"] == "artist"
+    assert _calls(_page, "play_album")[-1] == {"id": "1", "source": "itunes", "name": "Queen"}
 
 
 # ── the transport ────────────────────────────────────────────────────────────────────────────────────────
@@ -581,7 +582,7 @@ def test_the_phones_queue_is_a_page_with_up_and_down_for_every_row(_phone):
     items = page.eval_on_selector_all(".hb-mus2-menu button", "els => els.map(e => e.textContent)")
     assert "Subir" in items and "Bajar" in items, "reordering needs no dragging"
     page.click(".hb-mus2-menu button:has-text('Subir')")
-    assert _calls(page, "queue_move") == [{"item": "2", "to": "1"}]
+    assert _calls(page, "queue_move") == [{"query": q["items"][1]["query"], "to": "1"}]
 
 
 def test_nothing_on_the_phone_is_smaller_than_a_finger(_phone):

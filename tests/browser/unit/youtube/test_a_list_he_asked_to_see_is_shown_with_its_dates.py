@@ -82,7 +82,7 @@ def test_the_loaded_video_says_when_it_was_published():
 
 def _queue_the_channel():
     yt.apply_action("search", {"query": "José Luis Cárpatos"})
-    assert yt.apply_action("add_results", {"items": "all"})["ok"]
+    assert yt.apply_action("add_results", {"count": "all"})["ok"]
 
 
 def test_the_queue_items_carry_their_dates_for_the_brain():

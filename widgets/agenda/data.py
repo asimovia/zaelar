@@ -228,16 +228,23 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
     The whole action holds the agenda's own write lock (reentrant), whoever calls it: an errand calls it directly,
     not through `server_api`, and the tick's orphan sweep must never see a notice scheduled whose row is not saved."""
     tok = writes.ASKED.set(str((payload or {}).get("title") or "")) if writes.ASKED.get() is None else None
+    tid = writes.ASKED_ID.set(str((payload or {}).get("meetingId") or "")) if writes.ASKED_ID.get() is None else None
     try:
         with store.mutating(WIDGET_ID), reminders.rows_in_hand(None):
             return _apply_action(action, payload)
     finally:
         if tok is not None:
             writes.ASKED.reset(tok)
+        if tid is not None:
+            writes.ASKED_ID.reset(tid)
 
 
 def would_refuse(action: str, payload: dict | None = None) -> dict | None:
-    """What the act itself would refuse, read dry before anyone is asked (`contract.would_refuse`)."""
+    """What the act itself would refuse, read dry before anyone is asked (`contract.would_refuse`): an id no
+    appointment has refuses the whole call — a batch with one unknown id is never asked, nothing of it runs."""
+    if (unknown := sweep.named(load_db(), payload or {})[1]):
+        return {"ok": False, "error": "not_found", "unknown": unknown,
+                "detail": f"no appointment has the id {', '.join(unknown)} — nothing was done"}
     return past.refusal(action, series.normalize(payload or {}, instant=_declares(action, "when")))
 
 
@@ -271,7 +278,7 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
         # WHEN inside an edit is a reschedule: the door that owns the notice takes it, the rest lands below (V2-770).
         _moved = apply_action("move_meeting", payload)
         payload = {k: v for k, v in payload.items() if k not in edit.TIME_KEYS}
-        if _moved.get("ok") is False or not (set(payload) - {"title", "date", "whole"}):
+        if _moved.get("ok") is False or not (set(payload) - {"meetingId", "date", "whole"}):
             return _moved
     db = reminders._ROWS["db"] = load_db()      # the action's rows are in hand for every cancel inside it: a twin is told by identity
     _extra: dict = {}

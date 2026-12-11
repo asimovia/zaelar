@@ -484,26 +484,27 @@ def _rows_already_named(widget_id, action, ref, given, idx, payload, field) -> "
     or several row numbers for an action that takes them at once («4,5,6» → the declared `items`)."""
     if given and any(i["id"] == given for i in idx):
         return RefResult(True, payload)
-    several = _several_rows(widget_id, action, ref or given, idx)
+    several = _several_rows(widget_id, action, ref or given, idx, field)
     if several:
         payload.pop(field, None)
-        payload["items"] = several
+        payload[field + "s"] = several
         return RefResult(True, payload)
     return None
 
 
-def _several_rows(widget_id: str, action: str, ref: str, idx: list[dict]) -> str:
-    """«4,5,6» — several row numbers — for an action whose manifest declares the plural `items` key (`youtube`
-    `remove`: «bórrame los tres últimos»). Every number must be a row that exists; otherwise "" and the single-row
-    resolution answers as before. The plural key is the widget's own declaration, not a word this module reads."""
+def _several_rows(widget_id: str, action: str, ref: str, idx: list[dict], field: str) -> list:
+    """«4,5,6» — several rows the screen numbers — for an action that declares the plural of its id key (`<field>s`,
+    youtube `remove {videoIds}`, messaging `messageIds`): each place turned into its row's id. Every place must name
+    exactly one row; otherwise [] and the single-row resolution answers as before. The plural key is the widget's own
+    declaration, not a word this module reads (V2-965: a place is only the screen's alias)."""
     parts = [p.strip() for p in str(ref or "").split(",")]
     if len(parts) < 2 or not all(p.isdigit() for p in parts):
-        return ""
+        return []
     spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}   # read just above, by `id_field_for_action`
-    if "items" not in (spec.get("payload") or {}):
-        return ""
-    ids = {str(i.get("id")) for i in idx}
-    return ",".join(parts) if all(p in ids for p in parts) else ""
+    if field + "s" not in (spec.get("payload") or {}):
+        return []
+    rows = [identify(p, idx, positional(widget_id, action)) for p in parts]
+    return [r[0]["id"] for r in rows] if all(len(r) == 1 for r in rows) else []
 
 
 def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,

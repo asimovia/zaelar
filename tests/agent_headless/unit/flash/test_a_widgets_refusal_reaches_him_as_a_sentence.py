@@ -78,7 +78,7 @@ def test_a_refusal_with_only_an_internal_reason_is_a_plain_generic_line(english)
 
 def test_the_results_refusal_reads_right_in_both_languages(monkeypatch):
     from widgets.results import data as R              # the widget's own door (its actions import back)
-    res = R.apply_action("detail", {"title": "nothing like this"})
+    res = R.apply_action("detail", {"url": "nothing like this"})
     _lang(monkeypatch, "en")
     assert RL.speakable("results", res) == "that result isn't on the sheet."
     _lang(monkeypatch, "es")
