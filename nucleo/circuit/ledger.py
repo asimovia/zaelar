@@ -376,12 +376,15 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
 
 
 def settle_unclaimed(uid: str, outcome: str, now: float) -> int:
-    """A live row nobody carries any more — an inline row of a previous boot (V2-778 F3-26), or a worker row whose
-    worker is gone — is judged ONCE from the spec copy on the row before it is failed: met if the end state holds
+    """A live row nobody carries any more — an inline row of a previous boot (V2-778 F3-26), or a queue row with no
+    worker session — is judged ONCE from the spec copy on the row before it is failed: met if the end state holds
     now, otherwise closed with `outcome`. A worker that died after doing the job is not a failed job (2026-11-18:
     a sent message closed as `failed` because its worker's process was gone, its spec met half an hour earlier).
     No voice here: whatever this was about, the operator is in a different moment now — the queue's sweep, which
-    finds an orphan of its own lanes the same way (`queue/sweep.orphans`), has the pulse say its line."""
+    finds an orphan of its own lanes the same way (`queue/sweep.orphans`), has the pulse say its line. A row with a
+    worker session is not judged here: its worker is resumed once, then it is `worker_lost` (CRIT-T2f)."""
+    if __import__("nucleo.request.errand_end", fromlist=["x"]).worker_gone(uid, outcome):
+        return 1
     try:
         from nucleo.circuit import spec as _spec
         e = _spec.of_task(uid)

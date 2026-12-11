@@ -22,6 +22,7 @@ _live: dict[str, int] = {}
 _closed: dict[str, float] = {}
 _outcomes: dict[str, list[str]] = {}
 _no_worker: set[str] = set()      # a row no worker drives: its last receipt ends it
+_gone: set[str] = set()           # worker rows resumed once after their worker was gone (CRIT-T1)
 
 
 def _receipts():
@@ -110,6 +111,27 @@ def _hand_back(uid: str) -> None:
         _receipts()._note(e)
     from nucleo import circuit
     circuit.settle(row=uid, state="failed", why="worker_lost", outcome=said)
+
+
+def worker_gone(uid: str, outcome: str) -> bool:
+    """A worker row nobody carries any more: its worker is resumed by id once (CRIT-T1) to finish and judge it; gone
+    again, the row ends `worker_lost` — never `met` from the engine, whatever its end state reads. False for a row
+    that never had a worker session (an inline row): not this function's."""
+    try:
+        from nucleo.circuit import ledger
+        if not str((ledger.store().task_get(uid) or {}).get("session_id") or ""):
+            return False
+        if uid not in _gone:
+            _gone.add(uid)
+            from nucleo.cli import worker_api_resume
+            if worker_api_resume.resume_soon(uid, {}, src="worker"):
+                return True
+    except Exception as e:  # noqa: BLE001 — not resumed: the row says so below
+        _receipts()._note(e)
+    _gone.discard(uid)
+    from nucleo import circuit
+    circuit.settle(row=uid, state="failed", why="worker_lost", outcome=outcome)
+    return True
 
 
 def no_session(uid: str) -> None:

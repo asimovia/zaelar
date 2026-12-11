@@ -38,7 +38,7 @@ ALLOWED = {
     "nucleo/dispatch/confirm.py::rerun_start": CANCEL + ": he did not confirm the rerun",
     "nucleo/circuit/later_rows.py::stop": CANCEL + ": he stopped a task for later",
     "nucleo/request/errand_end.py::_hand_back": CRASH + ": resumed by id once more and not resumable → worker_lost",
-    "nucleo/circuit/ledger.py::settle_unclaimed": CRASH + ": a live row whose worker is gone, judged once by its goal",
+    "nucleo/request/errand_end.py::worker_gone": CRASH + ": a worker row nobody carries, resumed by id once → worker_lost",
     "nucleo/request/answered_task.py::start": CRASH + ": the answered task could not be started",
     "nucleo/circuit/ledger.py::ended_early": CRASH + ": it ended before its worker started (no provider, pool cancel)",
     "nucleo/circuit/ledger.py::interrupted": CRASH + ": a restart cut its worker in half",
@@ -46,6 +46,8 @@ ALLOWED = {
     "nucleo/queue/sweep.py::_ends": DEADLINE + ": its life (`lives_until`) ran out, or an orphan of its lane",
     "nucleo/circuit/waits.py::expired_waits": DEADLINE + ": it waited for his answer past its wait",
     "nucleo/request/errand_end.py::_ends_alone": NO_WORKER + ": a timed act the engine fired ends on its receipt",
+    "nucleo/circuit/ledger.py::settle_unclaimed": NO_WORKER + ": an inline row of a previous boot or a queue orphan with "
+                                                  "no worker session (a worker row goes to `errand_end.worker_gone`)",
     "nucleo/circuit/later.py::park": NO_WORKER + ": a task for later whose clock could not be written",
     "nucleo/circuit/later_fire.py::fire": NO_WORKER + ": a timed act fired (or none held)",
     "nucleo/circuit/later_fire.py::rest": NO_WORKER + ": a timed act fired",
@@ -120,7 +122,8 @@ def test_no_receipt_writes_a_verdict_on_a_worker_row():
     writes only for a row no worker drives (`_ends_alone`) or a worker lost after its one resume (`_hand_back`)."""
     assert not [k for k in _writers() if k.startswith("nucleo/request/send_receipt.py::")]
     assert {k for k in _writers() if k.startswith("nucleo/request/errand_end.py::")} == {
-        "nucleo/request/errand_end.py::_ends_alone", "nucleo/request/errand_end.py::_hand_back"}
+        "nucleo/request/errand_end.py::_ends_alone", "nucleo/request/errand_end.py::_hand_back",
+        "nucleo/request/errand_end.py::worker_gone"}
 
 
 def test_the_engine_keeps_no_goal_of_its_own_beside_the_workers():
@@ -139,3 +142,27 @@ def test_the_engine_keeps_no_goal_of_its_own_beside_the_workers():
                     "artifact_put" in p.read_text(encoding="utf-8"):
                 direct.append(rel)
     assert not direct, f"the spec slot is written only through `circuit/spec.py`: {direct}"
+
+
+def _verdicts_of(key: str) -> list[tuple[str, str]]:
+    """`(verdict|state, source text)` of each ending call of a writer."""
+    rel, fn = key.split("::")
+    tree = ast.parse((ENGINE / rel).read_text(encoding="utf-8"))
+    func = next(n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == fn)
+    wrappers = {f for (f_path, f) in WRAPPERS if f_path == rel}
+    return [(k.arg, ast.unparse(k.value)) for c in ast.walk(func) if isinstance(c, ast.Call) and
+            _is_settle(c.func, rel, wrappers) for k in c.keywords if k.arg in ("verdict", "state")]
+
+
+def test_no_writer_but_the_workers_own_close_writes_met_on_a_worker_row():
+    """CRIT-T2f: `met` on a worker's row is its own close's (its evaluation). A writer allowed for his cancel, a crash
+    or a deadline never writes `met` nor `done` — nor a verdict it computes, which could be `met`. (A `state` it is
+    handed is its caller's: `failed` or `cancelled` today, `ended_early` and `queue/sweep._ends`.)"""
+    bad = {}
+    for key, why in ALLOWED.items():
+        if why.startswith((CANCEL, CRASH, DEADLINE)):
+            said = [v for arg, v in _verdicts_of(key) if "met" in v or "done" in v
+                    or (arg == "verdict" and not v.startswith(("'", '"')))]
+            if said:
+                bad[key] = said
+    assert not bad, f"CRIT-T2f 🔒: only the worker's own close writes `met` on its row — needs Operator-decision: {bad}"

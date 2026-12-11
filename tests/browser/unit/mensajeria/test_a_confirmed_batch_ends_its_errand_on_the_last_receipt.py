@@ -227,3 +227,29 @@ def test_a_row_no_worker_drives_ends_on_its_receipt(yes, monkeypatch):
         await until(lambda: settled, "the row ended on its receipt")
         assert settled == ["met"] and said == ["sent"] and resumed == [], (settled, said, resumed)
     asyncio.run(run())
+
+
+def test_a_worker_row_nobody_carries_is_resumed_once_then_lost_never_met(monkeypatch):
+    """CRIT-T2f + T1: a worker gone with its row live is not judged by the engine, even when its end state holds — its
+    worker is resumed by id once to finish and judge it; gone again, the row is `worker_lost`. A row with no worker
+    session (an inline row of a previous boot) is still judged once from its end state."""
+    from types import SimpleNamespace
+    from nucleo import circuit
+    from nucleo.circuit import ledger, spec
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end
+    rows = {"w-row": {"id": "w-row", "session_id": "s-1"}, "abc123-i1": {"id": "abc123-i1"}}
+    monkeypatch.setattr(ledger, "store", lambda: SimpleNamespace(task_get=rows.get))
+    monkeypatch.setattr(spec, "of_task", lambda uid: {"done_when": {"w": 1}})
+    monkeypatch.setattr(spec, "attest", lambda e, now=None: True)          # its end state reads met
+    settled, resumed = [], []
+    monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw.get("verdict") or kw.get("why")))
+    monkeypatch.setattr(ledger, "_settle", lambda **kw: settled.append(kw.get("state")))
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, **k: resumed.append(u) or 7)
+    monkeypatch.setattr(errand_end, "_gone", set())
+    assert ledger.settle_unclaimed("w-row", "w_gone", 1.0) == 1
+    assert resumed == ["w-row"] and settled == [], "resumed by id once, not judged"
+    assert ledger.settle_unclaimed("w-row", "w_gone", 2.0) == 1
+    assert resumed == ["w-row"] and settled == ["worker_lost"], (resumed, settled)
+    assert ledger.settle_unclaimed("abc123-i1", "w_restart", 3.0) == 1
+    assert settled[-1] == "met" and resumed == ["w-row"], "an inline row is judged once from its end state"
