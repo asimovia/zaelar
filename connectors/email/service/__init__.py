@@ -239,8 +239,14 @@ async def _refresh(mb) -> None:
     """What the mailbox holds now: new mail in, then what he did in his own client to what the card shows — one IMAP
     login for both (V2-950 L4). Run on every change IDLE reports and on every (re)connect, so mail that arrived while
     nothing listened comes in too."""
+    from connectors.email import idle
     token, holder = mb.begin_poll()
     try:
+        try:                                     # BEFORE the read: what arrives after it is past it (`idle.wait_change`)
+            _where["uidnext"] = await asyncio.to_thread(idle.uidnext_now, mb)
+        except Exception as e:  # noqa: BLE001 — unknown: the IDLE's own early report still covers the gap
+            _where["uidnext"] = None
+            logger.debug(f"Email: UIDNEXT unread: {e!r}")
         for what, fn in (("ingest", _ingest_new), ("flags", _poll_external_flags)):
             try:
                 await fn(mb)
@@ -265,7 +271,7 @@ async def _listen(mb) -> None:
         await _refresh(mb)
         try:
             got = await asyncio.to_thread(idle.wait_change, config.mailbox() or mb, idle.RENEW_S, _idle_hold,
-                                          _seen_high())
+                                          _where.get("uidnext"))
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 — the line broke: reopen it, a little later each time
@@ -277,13 +283,6 @@ async def _listen(mb) -> None:
         if got == idle.UNSUPPORTED:
             _poll_without_idle(mb)
             return
-
-
-def _seen_high() -> int | None:
-    """The highest INBOX UID already dealt with: IDLE starts at once when mail is past it (nothing waits a window)."""
-    from connectors.email import cursor
-    nums = cursor.numeric(_seen)
-    return nums[-1] if nums else None
 
 
 def _poll_without_idle(mb) -> None:

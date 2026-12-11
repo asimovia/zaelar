@@ -27,19 +27,20 @@ def supports_idle(im) -> bool:
     return typ == "OK" and b"IDLE" in caps
 
 
-def wait_change(mb, renew_s: float = RENEW_S, hold: dict | None = None, seen_high: int | None = None) -> str:
+def wait_change(mb, renew_s: float = RENEW_S, hold: dict | None = None, since: int | None = None) -> str:
     """Block until INBOX changes (`changed`), the window ends (`renew`), or say the server cannot (`unsupported`).
     `hold["sock"]` exposes the socket so a stop can close it from another thread. Raises when the line breaks.
 
     No gap between the caller's last read and the IDLE: mail that arrived in between is `changed` at once — the
-    folder's `UIDNEXT` on SELECT is past `seen_high` (the highest UID the caller already holds), or the server reports
-    it before it confirms the IDLE."""
+    folder's `UIDNEXT` on SELECT is past `since` (its `UIDNEXT` when the caller last read, `uidnext_now`), or the
+    server reports it before it confirms the IDLE. `UIDNEXT` against `UIDNEXT`, never against the highest UID held:
+    UIDs have gaps (expunged, skipped), and a gap would read as new mail on every turn."""
     im = mb._login()
     try:
         if not supports_idle(im):
             return UNSUPPORTED
         im.select("INBOX", readonly=True)
-        if seen_high is not None and _uidnext(im) > seen_high + 1:
+        if since and _uidnext(im) > since:
             return CHANGED
         tag = im._new_tag()
         im.send(tag + b" IDLE\r\n")
@@ -76,6 +77,18 @@ def wait_change(mb, renew_s: float = RENEW_S, hold: dict | None = None, seen_hig
         if hold is not None:
             hold.pop("sock", None)
         _drop(im)
+
+
+def uidnext_now(mb) -> int | None:
+    """INBOX's `UIDNEXT` now (STATUS, on the caller's IMAP session): recorded BEFORE a refresh reads, so whatever
+    arrives after it is past it. None when the server does not say."""
+    im = mb._imap()
+    try:
+        typ, data = im.status("INBOX", "(UIDNEXT)")
+    finally:
+        im.logout()
+    m = re.search(rb"UIDNEXT (\d+)", b" ".join(d for d in (data or []) if isinstance(d, bytes)))
+    return int(m.group(1)) if typ == "OK" and m else None
 
 
 def _uidnext(im) -> int:

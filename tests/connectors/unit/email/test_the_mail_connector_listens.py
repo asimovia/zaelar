@@ -94,12 +94,32 @@ def test_mail_that_arrived_before_the_idle_ends_the_wait_at_once():
     or reported before the IDLE is confirmed, is a change at once — never a 25-minute wait."""
     im = _Im([])
     im.untagged_responses = {"UIDNEXT": [b"42"]}
-    assert idle.wait_change(_Mb(im), seen_high=40) == idle.CHANGED and im.sent == []
-    im = _Im([b"+ idling\r\n", socket.timeout()])
-    im.untagged_responses = {"UIDNEXT": [b"41"]}
-    assert idle.wait_change(_Mb(im), renew_s=5, seen_high=40) == idle.RENEW, "nothing new: it idles"
+    assert idle.wait_change(_Mb(im), since=41) == idle.CHANGED and im.sent == []
     im = _Im([b"* 5 EXISTS\r\n", b"+ idling\r\n", b"A1 OK\r\n"])
-    assert idle.wait_change(_Mb(im), seen_high=None) == idle.CHANGED and b"DONE\r\n" in im.sent
+    assert idle.wait_change(_Mb(im), since=None) == idle.CHANGED and b"DONE\r\n" in im.sent
+
+
+def test_a_skipped_uid_does_not_loop_and_new_mail_still_ends_the_wait():
+    """UIDs have gaps (auditor, #763): the highest UID held is 40 but UIDNEXT is 45 (41..44 expunged or skipped).
+    Compared with the UIDNEXT recorded at the refresh (45), nothing is new: it idles. A mail after it (46): at once."""
+    class _Status(_Im):
+        def status(self, *_a):
+            return "OK", [b"INBOX (UIDNEXT 45)"]
+
+        def logout(self):
+            return "OK", [b""]
+
+    class _Mb2(_Mb):
+        def _imap(self):
+            return self.im
+    since = idle.uidnext_now(_Mb2(_Status([])))
+    assert since == 45
+    im = _Im([b"+ idling\r\n", socket.timeout()])
+    im.untagged_responses = {"UIDNEXT": [b"45"]}
+    assert idle.wait_change(_Mb(im), renew_s=5, since=since) == idle.RENEW, "a gap is not mail: no refresh loop"
+    im = _Im([])
+    im.untagged_responses = {"UIDNEXT": [b"46"]}
+    assert idle.wait_change(_Mb(im), since=since) == idle.CHANGED and im.sent == [], "new mail: at once"
 
 
 def test_a_server_without_idle_says_so_and_a_closed_line_raises():
