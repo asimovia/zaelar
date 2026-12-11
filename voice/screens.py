@@ -178,6 +178,30 @@ def _entry(dev: str, now: float) -> dict:
     return e
 
 
+_back_listeners: list = []
+
+
+def on_back(fn) -> None:
+    """`fn(dev, since)` runs when a surface comes back after EVERY surface was gone (`GONE_AFTER_S`) since `since`."""
+    if fn not in _back_listeners:
+        _back_listeners.append(fn)
+
+
+def _away_since(now: float) -> float:
+    """Under `_mx`, before a surface is marked: since when every surface is gone, or 0 (one is open, or none known)."""
+    if any(_is_open(e, now) for e in _screens.values()):
+        return 0.0
+    return max((e["seen_at"] for e in _screens.values()), default=0.0)
+
+
+def _came_back(d: str, since: float) -> None:
+    for fn in list(_back_listeners) if since else ():
+        try:
+            fn(d, since)
+        except Exception as e:  # noqa: BLE001 — a listener never stops the surface from opening
+            logger.debug(f"screens: back listener failed: {e!r}")
+
+
 def attach(dev) -> None:
     """A surface opened its event stream."""
     d = clean(dev)
@@ -185,9 +209,11 @@ def attach(dev) -> None:
         return
     now = time.time()
     with _mx:
+        since = _away_since(now)
         e = _entry(d, now)
         e["streams"] += 1
         e["seen_at"] = now
+    _came_back(d, since)
 
 
 def detach(dev) -> None:
@@ -232,10 +258,12 @@ def touched(dev) -> None:
     now = time.time()
     _input["at"] = now
     with _mx:
+        since = _away_since(now)
         e = _entry(d, now)
         e["input_at"] = now
         e["seen_at"] = now
         e["visible"] = True
+    _came_back(d, since)
 
 
 def present(dev) -> None:

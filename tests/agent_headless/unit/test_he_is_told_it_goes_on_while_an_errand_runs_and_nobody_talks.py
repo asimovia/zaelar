@@ -94,7 +94,21 @@ def test_each_line_doubles_the_silence_before_the_next(world):
             said.append(t)
             world["last"] = now                 # the line itself is the last thing said
     assert said == [0, 60, 180], "30 s already quiet, then 60, then 120: three lines in five minutes, not fifteen"
-    assert still_on_it._wait(9, still_on_it.FIRST_S, still_on_it.MAX_S) == still_on_it.MAX_S, "never past the cap"
+    assert still_on_it._wait(9, still_on_it.FIRST_S, still_on_it.cap_s()) == 300.0, "never past his 5 minutes"
+
+
+def test_how_often_is_his_value_and_zero_is_never(world, monkeypatch):
+    """T-pulse-tells-him G2: «not so often» had nowhere to land — the knob was on/off. Now the longest silence is his
+    `progress_every_min` (a `voice` row of the rules table; genesis 5); 0 turns the lines off."""
+    monkeypatch.setattr(style_policy, "progress_every_min", lambda: 1.0)
+    said = []
+    for t in range(0, 300):
+        if _beat([{**RUNS, "done": len(said)}], NOW + t):
+            said.append(t)
+            world["last"] = NOW + t
+    assert said == [0, 60, 120, 180, 240], "doubling stops at his one minute"
+    monkeypatch.setattr(style_policy, "progress_every_min", lambda: 0.0)
+    assert _beat([{**RUNS, "uid": "b0-9"}], NOW + 400) is False, "0: never"
 
 
 def test_a_step_that_has_not_changed_is_not_said_twice(world):
@@ -136,9 +150,27 @@ def test_it_never_talks_over_anybody(world, flag):
     assert _beat([RUNS]) is False and world["said"] == []
 
 
-def test_with_no_voice_session_nothing_is_said_or_painted(world):
+def test_with_no_voice_session_it_is_painted_on_an_open_interface_else_nothing(world, monkeypatch):
+    """T-pulse-tells-him G2: a courtesy of the voice only — no voice, nothing. Now the channel he has: an open
+    interface (`voice/screens`) shows it; with none, nothing (never pushed, never owed)."""
+    from voice import screens
     world["voice"] = False
+    monkeypatch.setattr(screens, "open_screens", lambda: [])
     assert _beat([RUNS]) is False and world["said"] == []
+    monkeypatch.setattr(screens, "open_screens", lambda: [{"dev": "tab-1"}])
+    assert _beat([RUNS]) is True and len(world["said"]) == 1
+
+
+def test_a_claimed_courtesy_that_did_not_sound_is_dropped_never_owed(world):
+    """G6: the manager's voice claims every line, ephemeral too; one it did not say went back to `owed`, so a stale
+    «still on it» surfaced later. Now a claimed ephemeral line that did not sound is `dropped`."""
+    from nucleo.pulse import notice_claim
+    row = notices._claim("still:b0-2:7", "info", "zaelar", "Still on it.", "", {"ephemeral": True})[0]
+    notice_claim.claim_for_voice(row)
+    assert notice_claim.release("still:b0-2:7") is False and notices.by_key("still:b0-2:7")["state"] == "dropped"
+    row = notices._claim("k-plain", "info", "zaelar", "The report is ready.", "", {})[0]
+    notice_claim.claim_for_voice(row)
+    assert notice_claim.release("k-plain") is True and notices.by_key("k-plain")["state"] == "owed"
 
 
 def test_a_line_that_could_not_be_said_is_dropped_never_pushed_nor_owed(world, monkeypatch):

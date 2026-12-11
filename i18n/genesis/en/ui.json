@@ -2330,6 +2330,8 @@
  "config.rules.k.fillers": "Filler words while thinking",
  "config.rules.k.max_sentences": "Most sentences per spoken reply",
  "config.rules.k.still_working_lines": "Say “still on it” while it works and nobody is talking",
+ "config.rules.k.progress_every_min": "Longest silence, in minutes, between two “still on it” lines (0: never)",
+ "config.rules.k.remind_after_s": "Remind me of a question I haven't answered after this many seconds, while I'm on screen (0: never)",
  "config.rules.k.one_action_per_turn": "One action per turn",
  "config.rules.k.listen_during_media": "Listen to you while music or a video plays (on the phone, with headphones or the car)",
  "config.rules.except": "except {what}",

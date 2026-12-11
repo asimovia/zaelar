@@ -61,14 +61,20 @@ def spoken(key: str) -> bool:
     return True
 
 
+def _back_to(row: dict) -> str:
+    """Where a claimed line that did not sound goes: `owed`, for its other ways — unless it was a courtesy worth
+    nothing later (`notify(ephemeral=True)`, «still on it»): `dropped`, never surfacing stale (G6)."""
+    return "dropped" if (row.get("detail") or {}).get("ephemeral") else "owed"
+
+
 def release(key: str) -> bool:
     """A claimed line that did not sound goes back to `owed`, for its other ways (retry, push, the next screen)."""
     N = _n()
     row = N.by_key(key)
-    if row is None or not N._store.move(row["id"], "claimed", "owed", next_try_at=N._now()):
+    if row is None or not N._store.move(row["id"], "claimed", (to := _back_to(row)), next_try_at=N._now()):
         return False
-    N._observe(row, "owed", "released")
-    return True
+    N._observe(row, to, "released")
+    return to == "owed"
 
 
 def release_expired(now: float | None = None) -> int:
@@ -83,7 +89,7 @@ def release_expired(now: float | None = None) -> int:
         N.logger.warning(f"notices: expired claims unreadable: {e!r}")
         return 0
     for r in rows:
-        if N._store.move(r["id"], "claimed", "owed", next_try_at=N._now()):
-            N._observe(N._row(r), "owed", "claim_expired")
-            n += 1
+        if N._store.move(r["id"], "claimed", (to := _back_to(N._row(r))), next_try_at=N._now()):
+            N._observe(N._row(r), to, "claim_expired")
+            n += to == "owed"
     return n

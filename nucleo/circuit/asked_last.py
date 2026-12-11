@@ -29,6 +29,14 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "") -> None:
         del _TOLD[:-_KEEP]
 
 
+def told_at(ask_id: str) -> float:
+    """When `ask_id` was last delivered to him in this process (wall seconds), 0.0 when never: what a reminder counts
+    from (`pulse/ask_remind`), so a question told on his return is not reminded seconds later."""
+    ask_id = str(ask_id or "")
+    with _LOCK:
+        return max((t[2] for t in _TOLD if ask_id and t[1] == ask_id), default=0.0)
+
+
 def began(at: float) -> None:
     """His latest entry began at `at` (wall seconds): what `last` compares a question's end with."""
     with _LOCK:

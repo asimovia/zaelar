@@ -31,6 +31,22 @@ from .canvas_api import (  # noqa: E402,F401 — V2-778 F1: moved, imported back
 from .run_api import mic_switch  # noqa: F401 — moved, imported back under its name
 
 router = APIRouter()
+
+
+def _told_on_return(dev: str, since: float) -> None:
+    """A surface back after every one was gone: the return digest (`pulse/notice_return`), off the caller's thread."""
+    import threading
+
+    from nucleo.pulse import notice_return
+    threading.Thread(target=notice_return.back, args=(dev, since), daemon=True, name="return-digest").start()
+
+
+def _install_return() -> None:
+    from voice import screens as _scr
+    _scr.on_back(_told_on_return)
+
+
+_install_return()
 router.include_router(_run_api.router)      # /api/run*, /api/mic, /api/energy, /api/desktop/epoch
 router.include_router(_reset_api.router)    # /reset, /reset/hard, /api/reset/full
 

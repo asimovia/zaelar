@@ -5,8 +5,9 @@ one moment, or that you are on it; it looks as if you were not listening or not 
 says «still on it» now and then, and says where it is.
 
 The pulse asks `beat` once per tick. It speaks when ALL hold: an errand RUNS (not waiting on him, not queued, not
-paused); a voice session is live; nobody has said anything for `FIRST_S`, then for silences that double up to `MAX_S`
-(2026-11-22: a random 5–40 s wait said it eight times in three minutes); and his own rule allows it. After its first
+paused); his channel is free — a live voice, else an open interface where it is painted (T-pulse-tells-him G2);
+nobody has said anything for `FIRST_S`, then for silences that double up to his `progress_every_min` (2026-11-22: a
+random 5–40 s wait said it eight times in three minutes); and his own rule allows it. After its first
 line an errand is spoken of again only when it has ADVANCED: the step of the plan its worker declared and marks done
 (`report plan` / `progress --done N`, the session's `done`) — never the words of a phase, which a counter («0/5») or a
 repeated report changes without anything moving. What has not advanced is not said twice, whatever happened to its
@@ -27,8 +28,9 @@ import time
 
 from loguru import logger
 
-#: The first silence before he is told it goes on, and the longest it grows to: each line doubles the next wait.
-FIRST_S, MAX_S = 30.0, 300.0
+#: The first silence before he is told it goes on; each line doubles the next wait, up to HIS value
+#: (`style_policy.progress_every_min`, 0 = never; genesis 5 minutes).
+FIRST_S = 30.0
 #: The kinds of event that are «somebody said something» in the conversation: his turns, ours, a filler, a notice —
 #: never bare voice activity (a television in the room is not him talking to us).
 SAID = frozenset({"transcript", "bot_speech", "filler", "notify"})
@@ -65,21 +67,25 @@ def running(sessions: list[dict]) -> list[dict]:
             and not s.get("paused") and not s.get("held")]
 
 
-def _allowed() -> bool:
+def cap_s() -> float:
+    """The longest wait between two lines, from his rule (seconds); 0 when he turned them off."""
     try:
         from nucleo import style_policy
-        return style_policy.still_working_lines()
+        return style_policy.progress_every_min() * 60.0 if style_policy.still_working_lines() else 0.0
     except Exception as e:  # noqa: BLE001 — a rule that cannot be read is not a licence to speak
         logger.debug(f"still_on_it: his rule unread — {e!r}")
-        return False
+        return 0.0
 
 
 def _floor_free() -> bool:
-    """A voice session is live and neither of them is speaking right now."""
+    """The channel he has is free: with a voice, neither of them speaking; with none, an interface open, where the
+    line is painted (`voice/screens`, the one owner of presence). Neither: nothing — it is never pushed or owed."""
     try:
         from voice import proactive
-        return proactive.has_voice() and not (proactive.user_speaking() or proactive.bot_speaking()
-                                              or proactive.hushed())
+        if not proactive.has_voice():
+            from voice import screens
+            return bool(screens.open_screens())
+        return not (proactive.user_speaking() or proactive.bot_speaking() or proactive.hushed())
     except Exception as e:  # noqa: BLE001
         logger.debug(f"still_on_it: the floor unread — {e!r}")
         return False
@@ -92,10 +98,10 @@ def due(sessions: list[dict], now: float) -> dict | None:
         _said.pop(k)
     run = [s for s in running(sessions) if _key(s) not in _said or _said[_key(s)][1] != _step(s)]
     s = max(run, key=lambda r: int(r.get("age_s") or 0)) if run else None
-    if s is None or now - max(last_said_at(), now - float(s.get("age_s") or 0)) < _wait(
-            _said.get(_key(s), [0])[0], FIRST_S, MAX_S):
+    if s is None or not (cap := cap_s()) or now - max(last_said_at(), now - float(s.get("age_s") or 0)) < _wait(
+            _said.get(_key(s), [0])[0], min(FIRST_S, cap), cap):
         return None
-    return s if _allowed() and _floor_free() else None
+    return s if _floor_free() else None
 
 
 def _key(s: dict) -> str:

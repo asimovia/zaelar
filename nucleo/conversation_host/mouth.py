@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import re
 import time
 from typing import Callable
 
@@ -118,7 +119,8 @@ def ask_of(notice_key) -> str:
     """The question of the one asker a line voices or shows: its notice's identity `ask:<ask_id>` (`pulse/notices`)."""
     k = str(notice_key or "")
     k = k[len("owed:"):] if k.startswith("owed:") else k          # an owed line keeps its notice's identity after it
-    return k[len("ask:"):] if k.startswith("ask:") else ""        # never a task's `task:<id>:…`
+    k = k[len("ask:"):] if k.startswith("ask:") else ""          # never a task's `task:<id>:…`
+    return re.sub(r":(r\d+(:\d+)?|back\d+)$", "", k)    # a reminder's round, a return digest: the same question told
 
 
 def _ours(start: float, whole: bool, key: str = "", order=None) -> None:

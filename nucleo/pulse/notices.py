@@ -157,8 +157,8 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     task_id = str(task_id or "")
     ask_id = ask_id or ("" if covered_by or by_key(key) else _ask.opened(title, text, kind, detail, asks_))
     detail = {**(detail or {}), "ask_id": str(ask_id)} if ask_id else detail   # shown until answered (`notice_ask`)
-    if task_id:
-        detail = {**(detail or {}), "task_id": task_id}
+    detail = {**(detail or {}), **({"task_id": task_id} if task_id else {}), **({"ephemeral": True} if ephemeral else {})}
+    if task_id:                                # `ephemeral`: a claim of it that did not sound is dropped, never owed
         voice_kw["task_id"] = task_id
     try:
         row, fresh = _claim(key, kind, title or "zaelar", text, url, detail or {})

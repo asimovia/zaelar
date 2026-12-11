@@ -2853,3 +2853,13 @@ _raise("nucleo/cli", 1)       # measured: the worker's `schedule` passes `if_lat
 # 2026-12-11 T-later-if-late, auditor fix: his yes to a missed goal starts its worker; his no ends a timed row
 _raise("nucleo/circuit", 16)  # measured (+13 the package, +3 the total: the test store fake): `later.GOAL_RUN`, `later_goal.goal_on_his_yes`, `stop(why)`
 _raise("nucleo/cli", 5)       # measured: the act's route and the answer door's no on a timed row
+# 2026-12-11 T-pulse-tells-him (4.848, 4.849, operator decision): the pulse reminds the last-asked open question while he
+# is there, tells one digest when he comes back, and says «still on it» on the channel he has up to his own cadence
+_raise("nucleo/pulse", 131)   # measured: `ask_remind`, `notice_return`, `still_on_it` cadence, a claimed courtesy dropped
+_raise("voice", 28)           # measured: `screens.on_back` — a surface back after every one was gone
+_raise("nucleo (top)", 18)    # measured: `style_policy.remind_after_s` / `progress_every_min`, his two values
+_raise("server", 16)          # measured: the return digest wired to `screens.on_back`
+_raise("nucleo/conversation_host", 2)   # measured: a typed line marks its surface present; a reminder's round read off
+# 2026-12-11 T-pulse-tells-him, auditor fix: the digest is the last question it names told; reminders count from the tell
+_raise("nucleo/circuit", 7)   # measured: `asked_last.told_at`, the one owner of «told»
+_raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
