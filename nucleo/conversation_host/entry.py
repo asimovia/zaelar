@@ -178,11 +178,11 @@ def _guards(text: str, dev: str) -> dict | None:
 def typed(text: str, dev: str = "", *, wait: bool = False, checked: bool = False, cid: str = "") -> dict:
     """Hand a typed line over and return at once. The guards read the engine's state, which can wait on the shared
     database lock: unless the caller already `checked` them off its loop, they run on the conversation's side. If the
-    conversation never opens, nothing else answers it: said as an alert (a waiting caller gets `NOT_OPENED`). `cid`: the
-    line's id on the screen that typed it, taken when it has the shape of one (a repeated one is the same line — the
-    inbox's dedupe — and it never names an owner), else one is made."""
+    conversation never opens, nothing else answers it: said as an alert (a waiting caller gets `NOT_OPENED`). `cid`: its
+    id on the screen that typed it when it has that shape (a repeat is the same line, the inbox's dedupe), else a new one."""
     if not str(text or "").strip():
         return {"ok": False, "reason": "empty"}
+    __import__("voice.screens", fromlist=["x"]).touched(dev)   # his presence there, whatever carried it (`screens`)
     from nucleo.conversation_host import wall
     cid = cid if wall.client_id_ok(cid) else f"c_{uuid.uuid4().hex[:12]}"
     if wait:

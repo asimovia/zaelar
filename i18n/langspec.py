@@ -328,6 +328,12 @@ class LangSpec:
     # SPOKEN phrases initiated by zaelar itself (the operator did not request them in this turn): worker questions,
     # budget timeouts, spontaneous sparks, and messaging notices. Placeholders use `.format(...)`.
     worker_ask_named: str = ""
+    return_head: str = ""      # the digest when he comes back: its head, then its parts (`pulse/notice_return`)
+    return_done: str = ""      # …what ended since he left ({what})
+    return_running: str = ""   # …what still runs ({what})
+    return_waiting: str = ""   # …the questions that wait on him ({what})
+    return_more: str = ""      # «and N more» after the names a part lists ({n})
+    worker_ask_reminder: str = ""   # the pulse re-tells the newest open question while he is there ({question})
     worker_ask_generic: str = ""
     # A worker's action that needs his yes (`nucleo/cli/worker_policy.py`) — they were Spanish literals and reached
     # an English session as «El worker quiere hacer «delete_file»… ¿Lo autorizas?» (demo pass 2026-09-28).

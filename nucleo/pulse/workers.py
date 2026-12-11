@@ -213,7 +213,8 @@ class WorkersPulse:
             if any(p.get("corr_id") == a["corr_id"] for p in worker_api.pending_asks()):   # still open once worded
                 await self._deliver_keyed("zaelar", line, f"ask:{a['corr_id']}", str(a.get("task_id") or ""),
                                           ask_id=str(a.get("ask_id") or a["corr_id"]))
-        from nucleo.pulse import still_on_it       # (2b) nobody talking while an errand runs: he is told it goes on
+        from nucleo.pulse import ask_remind, still_on_it   # (2b) a question unanswered is re-told while he is there;
+        await ask_remind.beat(now, self._say)                 # nobody talking while an errand runs: told it goes on
         await still_on_it.beat(sessions, now, self._say)
         # (3) beat + report demand + stuck (silence, said). No age-based question and no budget kill (V2-852 R2).
         for s in sessions:

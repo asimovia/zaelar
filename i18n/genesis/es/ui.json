@@ -2330,6 +2330,8 @@
  "config.rules.k.fillers": "Muletillas mientras piensa",
  "config.rules.k.max_sentences": "Frases como máximo por respuesta hablada",
  "config.rules.k.still_working_lines": "Decir «sigo con ello» mientras trabaja y nadie habla",
+ "config.rules.k.progress_every_min": "Silencio máximo, en minutos, entre dos «sigo con ello» (0: nunca)",
+ "config.rules.k.remind_after_s": "Recordarme una pregunta sin contestar tras estos segundos, mientras estoy en pantalla (0: nunca)",
  "config.rules.k.one_action_per_turn": "Una acción por turno",
  "config.rules.k.listen_during_media": "Escucharte aunque suene música o un vídeo (en el teléfono, con auriculares o el coche)",
  "config.rules.except": "salvo {what}",
