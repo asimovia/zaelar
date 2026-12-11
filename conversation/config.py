@@ -112,7 +112,7 @@ class Config:
     read_wall_ms: int = 12_000
     #: §1.10 bis: a DERIVED figure (counted or averaged from what a read of this run returned) may be said, citing
     #: that evidence — the door closes with this at False; and a reply with derived figures spends its one repair
-    #: round to say what they rest on only with the second at True (off: the judge of the text suite measures it).
+    #: round to say what they rest on only with the second at True (off: no round is spent on it).
     derived_claims_open: bool = True
     derived_claims_repair: bool = False
     #: U44: a text that follows a voice of his that was lost (discarded, or ended incomplete) within this window

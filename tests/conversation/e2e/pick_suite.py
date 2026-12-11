@@ -26,7 +26,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from tests.conversation.tools.corpus_drive import Engine
+from tests.conversation.tools.engine import Engine
 
 SUITE = Path(__file__).resolve().parents[1] / "fixtures" / "suite" / "s5_conditional_pick.json"
 DOUBLE = Path(__file__).resolve().parent / "media_double"
