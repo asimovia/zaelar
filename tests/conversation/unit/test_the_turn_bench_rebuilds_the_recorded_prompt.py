@@ -55,3 +55,11 @@ def test_the_first_decision_is_scored_by_identity(monkeypatch):
     bad = tb.score(case, [("update_task", {"title": "nine"}), ("no_reply", {})], set(), specs)
     assert bad["handle_used"] is False and bad["silent"] and bad["owed_left"]
     assert bad["field_errors"] == ["required_missing"]
+
+
+def test_the_handle_counts_by_value_never_as_digits_inside_another_value():
+    for args in ({"id": 7}, {"id": "7"}, {"task": "#7"}, {"payload": {"ref": 7}}, {"note": "move #7 to nine"}):
+        assert tb.names(args, "#7"), args
+    for args in ({"at": "17:00"}, {"date": "2026-12-07"}, {"amount": 70}, {"note": "#70"}, {"done": True}):
+        assert not tb.names(args, "#7"), args
+    assert tb.names({"row": "t_ab12"}, "t_ab12") and not tb.names({"row": "t_ab123"}, "t_ab12")

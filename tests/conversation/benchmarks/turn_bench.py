@@ -25,6 +25,16 @@ model for its first decision only — no tool runs, no cascade — `n` times, an
   first          the first call (an act, a read or an order) — reported beside what landed in the record
 
 The same cases on both sides of a change: only the design changes.
+
+The gate, for a change judged on this bench:
+  1. The gate set holds the user's own words (a local copy, outside the repository). A set anonymised at capture is
+     never used to decide: the masks hide the values a field needs and change what the model does.
+  2. Three runs of n=4 on each side. A change improves a measure only when its three runs fall OUTSIDE the
+     baseline's three-run range; inside it, there is no measurable change. Only `handle`, `fields` and `reads`
+     carry signal at this size; `first` beside what landed is informative only.
+  3. A change to what the model reads as dialogue (how TIMELINE or the receipts are drawn) makes this bench draw
+     TIMELINE with the tree's composer from the case's facts (turns, `effects`) IN THE SAME change. Before
+     comparing, it shows that the old drawing reproduces the recorded one.
 """
 from __future__ import annotations
 
@@ -224,6 +234,33 @@ def fields_ok(name: str, args: dict, specs: dict) -> str | None:
     return None
 
 
+def _values(x):
+    if isinstance(x, dict):
+        for v in x.values():
+            yield from _values(v)
+    elif isinstance(x, (list, tuple)):
+        for v in x:
+            yield from _values(v)
+    else:
+        yield x
+
+
+def names(args: dict, handle: str) -> bool:
+    """The call names the made object: a field whose VALUE is its handle — `#n`, `n` or the integer n for a
+    numbered one, else its id — or a text that carries `#n` (or the id) as a whole token. A time, a date or a
+    figure that merely contains the digits is no hit."""
+    num = handle[1:] if handle.startswith("#") and handle[1:].isdigit() else None
+    token = re.compile(rf"(?<![\w#]){re.escape(handle)}(?!\w)")
+    for v in _values(args):
+        if isinstance(v, bool):
+            continue
+        if num is not None and (v == int(num) or str(v).strip() in (handle, num)):
+            return True
+        if isinstance(v, str) and (v.strip() == handle or token.search(v)):
+            return True
+    return False
+
+
 def score(case: dict, calls: list[tuple[str, dict]], reads: set, specs: dict) -> dict:
     exp = case["expect"]
     order = next((n for n, _a in calls if n in ("reply", "no_reply")), None)
@@ -233,8 +270,7 @@ def score(case: dict, calls: list[tuple[str, dict]], reads: set, specs: dict) ->
     first = fb._act_name(*calls[0]) if calls else None
     return {"first": first, "silent": bool(exp["answer"] and order == "no_reply" and not not_his),
             "owed_left": (order == "no_reply" and not not_his) if exp["owed"] else None,
-            "handle_used": (any(exp["handle"].lstrip("#") in json.dumps(a, ensure_ascii=False) for _n, a in acts)
-                            if exp["handle"] else None),
+            "handle_used": any(names(a, exp["handle"]) for _n, a in acts) if exp["handle"] else None,
             "field_errors": bad, "reads": sum(1 for n, _a in calls if n in reads),
             "landed_first": (first in exp["landed"]) if exp["landed"] else None}
 
