@@ -103,6 +103,13 @@ def _send_or_forward(action: str, payload: dict) -> dict | None:
                    "contact": payload.get("contact") or payload.get("to"), **({"channel": named} if named else {})}
         if (no_files := _d._forward_files.forward_without_files(_d.load_db(), payload)):
             return no_files
+    if action == "send_to":       # read as the act reads it: each of `sends` over the call (V2-965), else the call
+        from .actions.replies import send_parts
+        parts, refused = send_parts(payload)
+        if refused is not None:
+            return refused
+        return {"ok": True, "result": {"to": ", ".join(dict.fromkeys(str(t.get("name") or "") for t, _p in parts)),
+                                       "channel": parts[0][0].get("platform")}}
     t = _d._outbound.resolve_target(payload)
     if not t.get("ok"):
         return t
