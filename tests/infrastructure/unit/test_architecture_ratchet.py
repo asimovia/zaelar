@@ -2841,3 +2841,9 @@ _raise("widgets", 6)   # measured: the op check
 # 2026-12-11 V2-965 live test (4.846): a mail he sent to himself is kept — his own mail is an echo only when not
 # addressed to him (`email.mailbox.parse._to_him`).
 _raise("connectors", 7)   # measured: `_to_him` and its use
+# 2026-12-11 V2-965 live test (4.845): a followed act's last receipt is not the errand's end while the errand's own
+# goal is unmet — the session that asked resumes with the receipt (`errand_end._resumed`), the goal kept beside the
+# act's end state on the row (`spec.persist`), and the re-brief says the act ran and its receipt came back.
+_raise("nucleo/request", 44)   # measured: `errand_end._resumed`, the unresumed set, and the goal judging the resumed session's close (`_missing`, +21)
+_raise("nucleo/cli", 2)   # measured: the re-brief's receipt line
+_raise("nucleo/circuit", 4)   # measured: the goal carried in `spec.persist`
