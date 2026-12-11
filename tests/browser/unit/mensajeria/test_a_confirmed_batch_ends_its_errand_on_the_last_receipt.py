@@ -19,8 +19,11 @@ with the act's result and its receipt, does what is left, and its own close ends
 Exact sequence (second case): reply batch asked → yes → 3 receipts → the session resumes (not settled) → it archives →
 the archive's receipt and its close → met, once.
 
+The goal also judges the RESUMED session's close: a session that closes without doing what was left ends `unmet`
+with what is missing, never `met` (third case).
+
 Disarm: drop `no_session` from the answer door → the row is never settled; drop the goal read at the end → the
-second case ends `met` before the archive.
+second case ends `met` before the archive; drop the goal read at the resumed close → the third case ends `met`.
 """
 from __future__ import annotations
 
@@ -58,8 +61,8 @@ def yes(tmp_path, monkeypatch):
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path / "ws"))
     consent._reset_for_tests()
     msgstore.set_platform_status("email", "connected", None, None, own=MAIL)
-    settled, said = [], []
-    monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw.get("verdict")))
+    settled, said, outcomes = [], [], []
+    monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw.get("verdict")) or outcomes.append(kw.get("outcome")))
     monkeypatch.setattr(worker_api, "classify_act", lambda *a, **k: worker_policy.ALLOW)
     monkeypatch.setattr(exit_gate, "leave", lambda *a, **k: None)
     monkeypatch.setattr(worker_api_answer, "decision", lambda *a, **k: "yes")
@@ -77,7 +80,8 @@ def yes(tmp_path, monkeypatch):
         d.clear()
     errand_end._failed.clear()
     errand_end._unresumed.clear()
-    yield worker_api, worker_api_answer, settled, said
+    errand_end._resumed_for.clear()
+    yield worker_api, worker_api_answer, settled, said, outcomes
     consent._reset_for_tests()
 
 
@@ -90,7 +94,7 @@ def _part_lands(n: int) -> None:
 
 
 def test_the_last_part_of_a_confirmed_batch_ends_the_errand(yes):
-    worker_api, worker_api_answer, settled, said = yes
+    worker_api, worker_api_answer, settled, said, outcomes = yes
     uid, corr = "errand-batch", "1:widget_data:1:wq1"
     worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
                               "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
@@ -113,7 +117,7 @@ def test_the_last_part_of_a_confirmed_batch_ends_the_errand(yes):
 
 
 def test_an_errand_with_a_step_left_resumes_its_session_and_ends_after_it(yes, monkeypatch):
-    worker_api, worker_api_answer, settled, said = yes
+    worker_api, worker_api_answer, settled, said, outcomes = yes
     from nucleo.circuit import spec
     from nucleo.cli import worker_api_resume
     from nucleo.request import errand_end
@@ -151,6 +155,35 @@ def test_an_errand_with_a_step_left_resumes_its_session_and_ends_after_it(yes, m
         wstore.save("mensajeria", d2)
         await until(lambda: settled, "the errand settled after the archive")
         assert settled == ["met"], settled
+    try:
+        asyncio.run(run())
+    finally:
+        worker_api._ACTS.pop(corr, None)
+
+
+def test_a_resumed_session_that_closes_without_the_step_left_ends_unmet(yes, monkeypatch):
+    worker_api, worker_api_answer, settled, said, outcomes = yes
+    from nucleo.circuit import spec
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end
+    uid, corr = "errand-reply-no-archive", "1:widget_data:1:wq3"
+    goal = {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "archive", "state": "sent"}}
+    spec.persist(uid, {"done_when": goal, "source": "worker", "task_id": uid})
+    resumed = []
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, src="answer", **k: resumed.append(u) or 7)
+    worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
+                              "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
+
+    async def run():
+        assert await worker_api_answer._answer(corr, "Sí.") is True
+        for n in (1, 2, 3):
+            _part_lands(n)
+        await until(lambda: resumed, "the session resumed after the last receipt")
+        assert settled == []
+        assert errand_end.session_closed(uid) is True          # the resumed session closes, nothing archived
+        await asyncio.sleep(0.02)
+        assert settled == ["unmet"] and said == [], (settled, said)
+        assert outcomes[-1], "what is missing is said with the verdict"
     try:
         asyncio.run(run())
     finally:

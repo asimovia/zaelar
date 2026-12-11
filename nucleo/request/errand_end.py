@@ -16,6 +16,7 @@ _landed_n: dict[str, int] = {}
 _closed: dict[str, float] = {}
 _failed: set[str] = set()
 _unresumed: set[str] = set()      # closed by a followed yes, not by its session: its end reads the errand's goal
+_resumed_for: set[str] = set()    # resumed for what was left: its goal judges the resumed session's close too
 
 
 def _receipts():
@@ -52,13 +53,30 @@ def _settle_end(uid: str) -> bool:
     """Every act landed and the session closed: the row's `met` verdict, once. False when it is not this errand's end
     (an act failed — that verdict stands — or nothing landed)."""
     from nucleo import circuit
-    if uid in _failed or not _landed_n.pop(uid, 0):
+    if uid in _failed or not (_landed_n.pop(uid, 0) or uid in _resumed_for):
         return False
     _closed.pop(uid, None)
     if uid in _unresumed and (_unresumed.discard(uid) or _resumed(uid)):
         return False                 # the errand has steps left: its session goes on, the receipts in its re-brief
+    if uid in _resumed_for and (_resumed_for.discard(uid) or (missing := _missing(uid))):
+        circuit.settle(row=uid, verdict="unmet", outcome=missing)   # it closed with what he asked for still owed
+        return False
     circuit.settle(row=uid, verdict="met", why="send_confirmed")
     return True
+
+
+def _missing(uid: str) -> str:
+    """What the errand's goal still lacks («» when met, unread or absent): the resumed session's close is judged by
+    it, as the session's own close judges a goal (CRIT-E9f: never `met` over what he asked for still owed)."""
+    from nucleo.circuit import spec, verify
+    goal = (spec.of_task(uid) or {}).get("goal")
+    try:
+        if not goal or verify.check(goal) is not False:
+            return ""
+        return "; ".join(verify.missing(goal)) or "the declared end state does not hold"
+    except Exception as e:  # noqa: BLE001 — unread: not claimed missing
+        _receipts()._note(e)
+        return ""
 
 
 async def end(uid: str, fam: str) -> None:
@@ -101,7 +119,10 @@ def _resumed(uid: str) -> bool:
         from nucleo.circuit import asker
         from nucleo.cli import worker_api_resume
         entry = {**asker.artefact(uid), "receipt": "sent"}
-        return bool(worker_api_resume.resume_soon(uid, entry, src="receipt"))
+        if not worker_api_resume.resume_soon(uid, entry, src="receipt"):
+            return False
+        _resumed_for.add(uid)
+        return True
     except Exception as e:  # noqa: BLE001 — unread: the receipt ends the row, as before
         _receipts()._note(e)
         return False
@@ -115,7 +136,7 @@ def session_closed(uid: str) -> bool:
     if not sr.owns_the_verdict(uid):
         return False
     close(uid)
-    if _live.get(uid, 0) > 0 or not _landed_n.get(uid):
+    if _live.get(uid, 0) > 0 or not (_landed_n.get(uid) or uid in _resumed_for):
         return True
     try:
         from nucleo import wording
