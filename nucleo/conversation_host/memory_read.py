@@ -232,38 +232,16 @@ def _blocks(budget_tokens: int) -> list[Block]:
 
 
 def _ended(account: str, since_ms: int) -> list[dict]:
-    """What ended since `since_ms`, for TIMELINE: [{at, text, key}]. A task of his, as history — its #n (the number
-    names its row for good: his words about it are routed by it), how it ended and what it did (`open_block.did`). And an act of ours that
-    changed his data (an effect the manager carried out whose action carries `data.write`, `widgets.effects`) — never
-    one that changed what plays (an `output.*` effect: a pause writes the player's state, it is no data of his), nor
-    one on the screen (not a `widget_action`). And any accepted act whose door names the row it wrote (`receipt.row`):
-    the line carries that row, so a later act can name it by its identity."""
-    from conversation.composer.compose import ITEMS
-    from memory.api import conv
+    """What ended since `since_ms`, for TIMELINE: [{at, text, key}] — a task of his, as history: its #n (the number
+    names its row for good: his words about it are routed by it), how it ended and what it did (`open_block.did`). Our
+    acts are not drawn here: the composer draws each from its receipt in the book (`conversation/composer/acts.py`)."""
     from nucleo import queue
     from nucleo.conversation_host import open_block
-    from widgets import effects
-    out = [{"at": int(float(r["finished_at"]) * 1000), "text": f"task #{r.get('num')} {r.get('state')} · {open_block.did(r)}",
-            "key": f"task:{r.get('id')}"} for r in queue.recent(since=since_ms / 1000)]
-    for _k, row in conv.Reader(account).recent(ITEMS, ACT_ROWS):
-        d, at = row.get("data") or {}, int(row.get("updated_ms") or 0)
-        args, rec = d.get("args") or {}, d.get("receipt") if isinstance(d.get("receipt"), dict) else {}
-        fx = effects.of(str(args.get("widget") or ""), str(args.get("action") or "")) if d.get("tool") == "widget_action" \
-            else frozenset()
-        if row.get("kind") != "effect" or row.get("state") != "provider_accepted" or at < since_ms:
-            continue
-        if rec.get("row"):                      # a row its door wrote: named by its identity
-            out.append({"at": at, "text": " · ".join(["done", str(d.get("tool")), f"row {rec['row']}"]
-                                                     + ([f"«{rec['title']}»"] if rec.get("title") else [])), "key": f"act:{row['id']}"})
-        elif effects.DATA_WRITE in fx and not fx & PLAYS:
-            out.append({"at": at, "text": f"done · {d.get('summary') or 'widget_action'}", "key": f"act:{row['id']}"})
-    return sorted(out, key=lambda e: e["at"])
+    return sorted(({"at": int(float(r["finished_at"]) * 1000), "key": f"task:{r.get('id')}",
+                    "text": f"task #{r.get('num')} {r.get('state')} · {open_block.did(r)}"}
+                   for r in queue.recent(since=since_ms / 1000)), key=lambda e: e["at"])
 
 
-#: the manager's newest rows of items an `ended` read looks through for its acts: a bounded read
-ACT_ROWS = 200
-#: the effects of an action on what plays: never a line of his day
-PLAYS = frozenset({"output.start", "output.stop"})
 
 
 class MemoryRead:

@@ -46,6 +46,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from conversation.composer.timeline import FOLDED_TITLE
 from tests.conversation.benchmarks import flashbrain_bench as fb
 
 VERSION = 1
@@ -100,10 +101,9 @@ def _offset(inp: dict) -> int | None:
 
 
 def _handle(result: dict) -> str:
-    """The handle a create's receipt gave its object: its #n, else its id."""
-    if result.get("num") not in (None, ""):
-        return f"#{result['num']}"
-    return str(result.get("id") or result.get("task") or "")
+    """The handle a create's receipt gave its object, by the host's own precedence (`acts.act_handle`): one function."""
+    from nucleo.conversation_host.acts import act_handle
+    return act_handle(result if isinstance(result, dict) else {})
 
 
 def build(ev: list[dict], source: str) -> list[dict]:
@@ -180,8 +180,89 @@ def build(ev: list[dict], source: str) -> list[dict]:
 # ── the prompt, by this tree ──────────────────────────────────────────────────────────────────────────────────────
 
 
-def forced(case: dict, prefix: str):
-    """The case's prompt as THIS tree's composer draws it from the recorded facts."""
+_CLOCK = re.compile(r"^(\d{2}):(\d{2}) · ")
+_HIS = re.compile(r"^\[(\d{2}):(\d{2})\] ")
+#: a line of what ended that the host drew for an act of ours (`memory_read._ended`): the receipts draw it instead
+ACT_LINE = "done · "
+
+
+def timeline_facts(case: dict) -> dict:
+    """The recorded TIMELINE as the facts it was drawn from: the fold's lines, the turns (his with their clock time),
+    and the lines of what ended, each at an instant on the case's day in recorded order — what `timeline.layer`
+    draws from. {fold, turns, ended, until_ms}."""
+    off = case["now"]["offset_min"] * 60_000
+    midnight = case["t_ms"] - (case["t_ms"] + off) % 86_400_000         # his midnight, as an instant
+    fold, turns, ended, prev = [], [], [], None
+
+    def at(m) -> int:
+        nonlocal prev
+        t = midnight + (int(m.group(1)) * 60 + int(m.group(2))) * 60_000 if m else None
+        if t is not None and t > case["t_ms"]:
+            t -= 86_400_000                         # a clock past the case's instant is the day before
+        prev = t if t is not None and (prev is None or t > prev) else (prev or midnight) + 1
+        return prev
+    for k, x in enumerate(case["timeline"]):
+        role, text = x["role"], x["text"]
+        if role == "system" and k == 0 and text.startswith(FOLDED_TITLE):
+            for line in text.split("\n")[1:]:
+                m = _CLOCK.match(line)
+                fold.append({"at": 0, "text": line[m.end():] if m else line, "key": "x" if m else "",
+                             "clock": line[:5] if m else ""})
+        elif role == "system":
+            m = _CLOCK.match(text)
+            ended.append({"at": at(m), "text": text[m.end():] if m else text, "key": "x"})
+        elif role == "user":
+            m = _HIS.match(text)
+            turns.append({"role": "user", "text": text[m.end():] if m else text, "at": at(m), "heard_chars": None})
+        else:
+            turns.append({"role": role, "text": text, "at": at(None), "heard_chars": len(text), "final": True})
+    first = min([t["at"] for t in turns] + [e["at"] for e in ended], default=case["t_ms"])
+    return {"fold": fold, "turns": turns, "ended": ended, "until_ms": first - 1}
+
+
+def book_rows(case: dict) -> list[dict]:
+    """The case's receipts as the gateway's book holds them since this change: state, verdict and the receipt's
+    declared fields (`kept`) — the class by the tree's own host stamp, the handle and refusal as recorded."""
+    from conversation.ports import ACT_CLASS, ACT_HANDLE, FIELD, REFUSED
+    from nucleo.conversation_host.acts import act_class
+    out = []
+    for k, a in enumerate(case.get("effects") or ()):
+        state = "rejected" if a.get("error") else "submission_unknown" if a.get("done") is None else "provider_accepted"
+        kept = {ACT_CLASS: act_class(a["tool"], a.get("args") or {}), ACT_HANDLE: a.get("handle") or "",
+                REFUSED: a.get("error") or "", FIELD: a.get("field") or ""}
+        out.append({"id": f"e{k}", "kind": "effect", "state": state, "updated_ms": a["t_ms"],
+                    "data": {"tool": a["tool"], "args": a.get("args") or {}, "done": a.get("done"),
+                             "kept": {x: str(v) for x, v in kept.items() if v}}})
+    return out
+
+
+def drawn_acts(case: dict) -> list[dict]:
+    """Our acts as THIS tree's composer draws them from the case's receipts, since the fold point."""
+    from conversation.composer import acts
+    from conversation.config import Config
+    return acts.lines(book_rows(case), timeline_facts(case)["until_ms"], Config().effects_max)
+
+
+def redraw(case: dict, acts: list[dict] | None = None):
+    """TIMELINE drawn by THIS tree's `timeline.layer` from the case's facts. `acts` None: the host's act lines as
+    recorded (the old drawing, which must reproduce the recording); else they leave and `acts` — lines drawn from the
+    receipts ({at, text, key}) — take their place."""
+    from conversation.composer import timeline
+    from conversation.config import Config
+    f = timeline_facts(case)
+    fold = [{"at": e["at"], "key": e["key"], "text": e["text"] if not e["key"] else f"{e['clock']} · {e['text']}"}
+            for e in f["fold"] if acts is None or not e["text"].startswith(ACT_LINE)]
+    fold = [{**e, "key": ""} for e in fold]            # drawn verbatim: the fold's own clocks are in its text
+    ended = f["ended"] if acts is None else [e for e in f["ended"] if not e["text"].startswith(ACT_LINE)] + list(acts)
+    cfg = Config()
+    return timeline.layer(fold, f["until_ms"], f["turns"], ended, case["t_ms"], cfg, case["now"]["offset_min"])
+
+
+
+def forced(case: dict, prefix: str, drawing: str = "receipts"):
+    """The case's prompt as THIS tree's composer draws it from the recorded facts. TIMELINE: `recorded` — the old
+    drawing, the host's act lines as they were (it reproduces the recording); `receipts` — our acts drawn from their
+    receipts (§9.2)."""
     from conversation import envelopes as E
     from conversation.composer import View, compose
     from conversation.config import Config
@@ -203,10 +284,27 @@ def forced(case: dict, prefix: str):
                 tz_name=now["zone"], lang=now["lang"], voice_endpoint=now.get("endpoint"),
                 memory=tuple(Block(b["title"], b["text"]) for b in case["blocks"]), him=case["him"])
     parts = compose(view, tuple(batch), Config())
-    turns = tuple(Turn(t["role"], "", t["text"]) for t in case["timeline"])
+    turns = tuple(Turn(t.role, "", t.text) for t in redraw(case, None if drawing == "recorded" else drawn_acts(case)))
     channel = "voice" if any(x["channel"] == "voice" for x in case["entries"]) else "text"
     import dataclasses
     return dataclasses.replace(parts, conversation=turns, channel=channel)
+
+
+def drawing_report(cases: list[dict]) -> dict:
+    """Numbers only: how many cases the old drawing reproduces, and TIMELINE's tokens drawn both ways."""
+    def tokens(turns):
+        return sum(len(t.text) for t in turns) // 4
+    same = sum([(t.role, t.text) for t in redraw(c)] == [(t["role"], t["text"]) for t in c["timeline"]] for c in cases)
+    old = [tokens(redraw(c)) for c in cases]
+    new = [tokens(redraw(c, drawn_acts(c))) for c in cases]
+    lines = [len(drawn_acts(c)) for c in cases]
+    host = [sum(1 for e in timeline_facts(c)["ended"] if e["text"].startswith(ACT_LINE)) for c in cases]
+    folded = [sum(1 for e in timeline_facts(c)["fold"] if e["text"].startswith(ACT_LINE)) for c in cases]
+    mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0        # noqa: E731
+    return {"cases": len(cases), "old_drawing_reproduces": same, "timeline_tokens_old_median": mid(old),
+            "timeline_tokens_new_median": mid(new), "timeline_tokens_old_max": max(old, default=0),
+            "timeline_tokens_new_max": max(new, default=0), "act_lines_host_literal": sum(host), "act_lines_host_folded": sum(folded),
+            "act_lines_drawn": sum(lines)}
 
 
 # ── scoring ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -288,7 +386,7 @@ async def _first(model, parts, catalog, run_id: str) -> list[tuple[str, dict]] |
     return calls
 
 
-def run(cases: list[dict], spec, n: int, width: int = 6) -> dict:
+def run(cases: list[dict], spec, n: int, width: int = 6, drawing: str = "receipts") -> dict:
     from conversation.types import EffectClass
     from nucleo.conversation_host.model import FastModel
     _tools, catalog, prefix = fb._catalog_and_prefix()
@@ -298,7 +396,7 @@ def run(cases: list[dict], spec, n: int, width: int = 6) -> dict:
 
     async def one(case, k):
         async with gate:
-            got = await _first(model, forced(case, prefix), catalog, f"{case['id']}:{k}")
+            got = await _first(model, forced(case, prefix, drawing), catalog, f"{case['id']}:{k}")
         return case["id"], (score(case, got, reads, specs) if isinstance(got, list) else {"failed": got})
 
     async def every():
@@ -346,6 +444,9 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--env", action="append", default=[])
     r.add_argument("--only", default="")
     r.add_argument("--per-case", action="store_true")
+    r.add_argument("--drawing", choices=("receipts", "recorded"), default="receipts")
+    d = sub.add_parser("drawing", help="the old drawing against the recording, case by case; TIMELINE's tokens")
+    d.add_argument("cases")
     args = ap.parse_args(argv)
     if args.cmd == "build":
         out = Path(args.out)
@@ -357,10 +458,13 @@ def main(argv: list[str] | None = None) -> int:
             (out / f"{source}.json").write_text(json.dumps({"version": VERSION, "cases": cases}, ensure_ascii=False))
             print(json.dumps({"source": source[:8], "cases": len(cases)}))
         return 0
-    fb.load_env(args.env)
     cases = [c for f in sorted(Path(args.cases).glob("*.json"))
-             for c in json.loads(f.read_text(encoding="utf-8"))["cases"] if c["id"].startswith(args.only)]
-    got = run(cases, fb.seat_spec(args.seat), args.n)
+             for c in json.loads(f.read_text(encoding="utf-8"))["cases"] if c["id"].startswith(getattr(args, "only", ""))]
+    if args.cmd == "drawing":
+        print(json.dumps(drawing_report(cases)))
+        return 0
+    fb.load_env(args.env)
+    got = run(cases, fb.seat_spec(args.seat), args.n, drawing=args.drawing)
     if not args.per_case:
         got.pop("per_case")
     print(json.dumps(got, ensure_ascii=False, indent=1, default=str))

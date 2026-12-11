@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import ACT_CLASS, ADD, COVER, EDIT, REMOVE, SOUND, ToolResult, ToolSpec
+from conversation.ports import (ACT_CLASS, ACT_HANDLE, ADD, COVER, EDIT, REFUSED, REMOVE, SOUND, TRANSIENT, ToolResult,
+                                ToolSpec)
 from nucleo.conversation_host import tools_read
 from nucleo.conversation_host.declared import declared
 
@@ -328,8 +329,8 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
 
 def act_class(name: str, args: dict) -> str:
     """What the act does to an object, read from its owner: a widget action's protocol class
-    (`validator_protocol.class_of`), else the declared act's `op` (`change` → edit). '' when the owner declares none, or
-    more than one."""
+    (`validator_protocol.class_of`), else the declared act's own `class` (`declared.json`). '' when the owner declares
+    none, or more than one."""
     if ACTS.get(name, {}).get("door") == "widget":
         from widgets import read as widget_read
         from widgets import runtime, validator_protocol
@@ -339,23 +340,38 @@ def act_class(name: str, args: dict) -> str:
             got = validator_protocol.class_of(runtime.get(base) or {}).get(action, set())
         except Exception:  # noqa: BLE001 — a manifest unread declares no class: the receipt carries none
             got = set()
-    else:
-        got = {EDIT} if ACTS.get(name, {}).get("op") == "change" else set()
-    got = got & {ADD, EDIT, REMOVE}
+    else:                                   # any other declared act: the class its declaration names
+        got = {str(ACTS.get(name, {}).get("class") or "")} - {""}
+    got = got & ({ADD, EDIT, REMOVE} | TRANSIENT)
     return next(iter(got)) if len(got) == 1 else ""
 
 
+def act_handle(data: dict) -> str:
+    """The handle of the object an act touched, from its door's receipt (or the `receipt` inside it) — ONE precedence
+    for every door: its #n (`num`, or the task door's `task`), else its row, else its id."""
+    for where in (data, data.get("receipt") if isinstance(data.get("receipt"), dict) else {}):
+        for key in ("num", "task"):             # a numbered object's #n: the task door names it `task`
+            if isinstance(where.get(key), (str, int)) and str(where[key]).lstrip("#").isdigit():
+                return f"#{str(where[key]).lstrip('#')}"
+        for key in ("row", "id"):
+            if isinstance(where.get(key), (str, int)) and not isinstance(where.get(key), bool) and str(where[key]).strip():
+                return str(where[key]).strip()
+    return ""
+
+
 def _classed(name: str, args: dict, got: ToolResult) -> ToolResult:
-    """Every act's receipt carries its `act_class` when its owner declares one: how the package tells a create from a
-    correction without naming an act."""
+    """Every act's receipt carries what the package reads it by, never an act's name: its `act_class` when its owner
+    declares one, its handle (`act_handle`) when the door returned one, and on a refusal the door's code (`refused`)."""
     from dataclasses import replace
 
     from nucleo import circuit
     data = getattr(got, "data", None)
     if name not in ACTS or not isinstance(data, dict) or ACT_CLASS in data or not circuit.receipt_waits():
         return got
-    cls = act_class(name, args if isinstance(args, dict) else {})
-    return replace(got, data={**data, ACT_CLASS: cls}) if cls else got
+    stamp = {ACT_CLASS: act_class(name, args if isinstance(args, dict) else {}), ACT_HANDLE: act_handle(data),
+             REFUSED: str(data.get("error") or data.get("reason") or "") if got.status != "ok" else ""}
+    stamp = {k: v for k, v in stamp.items() if v and k not in data}
+    return replace(got, data={**data, **stamp}) if stamp else got
 
 
 def _unsaid(got: ToolResult) -> ToolResult:

@@ -63,3 +63,29 @@ def test_the_handle_counts_by_value_never_as_digits_inside_another_value():
     for args in ({"at": "17:00"}, {"date": "2026-12-07"}, {"amount": 70}, {"note": "#70"}, {"done": True}):
         assert not tb.names(args, "#7"), args
     assert tb.names({"row": "t_ab12"}, "t_ab12") and not tb.names({"row": "t_ab123"}, "t_ab12")
+
+
+def _drawn_case(off=60):
+    """A recorded TIMELINE as the tree draws it: a fold, his turns with their clock, ours, a task's line and an act's
+    line drawn by the host — 10:00 local is 09:00 UTC at +01:00."""
+    t0 = 1_765_443_600_000                                   # 2025-12-11 09:00:00 UTC
+    timeline = [{"role": "system", "text": "TIMELINE · earlier today\nThu 08:00 · 1 turns · he: «w0»\n08:30 · task #3 done · w1"},
+                {"role": "user", "text": "[09:58] w2"}, {"role": "agent", "text": "w3"},
+                {"role": "system", "text": "09:58 · done · widget_action · agenda · add_task"},
+                {"role": "system", "text": "09:59 · task #4 failed · w4"},
+                {"role": "user", "text": "[10:00] w5"}]
+    return {"t_ms": t0 + 60_000, "now": {"offset_min": off}, "timeline": timeline}
+
+
+def test_the_old_drawing_reproduces_the_recorded_timeline():
+    case = _drawn_case()
+    assert [(t.role, t.text) for t in tb.redraw(case)] == [(t["role"], t["text"]) for t in case["timeline"]]
+
+
+def test_the_receipts_take_the_place_of_the_hosts_act_lines():
+    case = _drawn_case()
+    f = tb.timeline_facts(case)
+    act = {"at": f["ended"][0]["at"], "text": "ours · w9", "key": "act:e1"}
+    got = [t.text for t in tb.redraw(case, acts=[act])]
+    assert "09:58 · ours · w9" in got and not any("done · widget_action" in t for t in got)
+    assert got.index("09:58 · ours · w9") == 3 and "09:59 · task #4 failed · w4" in got

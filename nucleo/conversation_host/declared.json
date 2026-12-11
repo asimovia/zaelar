@@ -163,6 +163,7 @@
  },
  "acts": {
   "show_widget": {
+   "class": "go",
    "act": "canvas.show", "done_when": {"canvas": "{widget}", "expect": "visible"},
    "door": "canvas",
    "op": "show",
@@ -180,6 +181,7 @@
    }
   },
   "close_widget": {
+   "class": "go",
    "act": "canvas.close", "done_when": {"canvas": "{widget?}", "expect": "closed"},
    "door": "canvas",
    "op": "close",
@@ -202,6 +204,7 @@
    }
   },
   "fullscreen_widget": {
+   "class": "go",
    "act": "canvas.fullscreen", "done_when": {"canvas": "{widget?}", "expect": "maximized"},
    "door": "canvas",
    "op": "fullscreen",
@@ -226,6 +229,7 @@
    }
   },
   "arrange_canvas": {
+   "class": "go",
    "act": "canvas.arrange", "done_when": {"screen": "the screens answer the arrange order (screen_orders)"},
    "door": "canvas",
    "op": "arrange",
@@ -237,6 +241,7 @@
    }
   },
   "show_panel": {
+   "class": "go",
    "act": "panel.open", "done_when": {"screen": "the asking screen answers the panel's order with what its panel shows after it"},
    "door": "panel",
    "op": "open",
@@ -387,6 +392,7 @@
    }
   },
   "task_change": {
+   "class": "edit",
    "act": "schedule.change", "done_when": {"door": "task", "reads": "the timed row and its clock the door re-reads"},
    "door": "task",
    "op": "change",

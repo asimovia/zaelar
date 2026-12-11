@@ -124,10 +124,12 @@ async def _reread(conv: "Conversation", r: "Running", text: str, *, waited: bool
     attest = getattr(conv.tools, "attest", None)
     if attest is None:
         return text, ""
-    facts, moved, relieved = [], [], False
+    facts, moved, relieved, read = [], [], False, {}
     for f in r.facts:
         was = (f.get("data") or {}).get("done")
         now = await asyncio.to_thread(attest, f["effect"]) if f.get("effect") else None
+        if now is not None and now != was:
+            read[f["effect"]] = now             # the book keeps it: TIMELINE draws the act as it reads now
         if now == RELIEVED:                     # a later order of his moved it: whether it was done or started
             relieved = True
             continue
@@ -135,6 +137,10 @@ async def _reread(conv: "Conversation", r: "Running", text: str, *, waited: bool
             moved.append({"act": f.get("act"), "was": was, "now": now})
             f = {**f, "data": {**(f.get("data") or {}), "done": now}}
         facts.append(f)
+    if read:
+        with conv.book.tx() as b:
+            for effect, now in read.items():
+                b.reread(effect, now)
     if waited or relieved:                      # a line said at once that nothing moved: no re-read to tell
         _emit(conv, "command", r, command="reread", facts=len(r.facts), moved=moved, relieved=relieved)
     if not moved:

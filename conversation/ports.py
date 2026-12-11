@@ -299,6 +299,15 @@ RELIEVED = "relieved"
 #: changes nothing.
 ACT_CLASS = "act_class"
 ADD, EDIT, REMOVE = "add", "edit", "remove"
+#: the classes of an act that leave nothing of his that lasts — a screen shown, a read, a setting of the moment, what
+#: plays: TIMELINE draws such an act only when it was refused or is unknown. Any other class, or none, is drawn.
+GO, READ, SET, CONTROL = "go", "read", "set", "control"
+TRANSIENT = frozenset({GO, READ, SET, CONTROL})
+#: the receipt's handle for the object the act made or touched — its #n, else its row, else its id — stamped by the
+#: host from what the door's receipt returns; and, for a refusal, the door's code and the field it named
+ACT_HANDLE, REFUSED, FIELD = "act_handle", "refused", "field"
+#: the receipt fields the book keeps structured beside the verdict (`settle`): what TIMELINE draws an act from
+RECEIPT_FIELDS = (ACT_CLASS, ACT_HANDLE, REFUSED, FIELD)
 
 
 class Owed(Protocol):

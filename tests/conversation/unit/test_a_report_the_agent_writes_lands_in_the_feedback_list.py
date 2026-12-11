@@ -116,28 +116,18 @@ def test_no_word_share_decides_which_row_a_report_is():
     assert not {"SAME_SHARE", "SAME_INSIDE", "_SENT", "_same", "_words"} & set(vars(support_note))
 
 
-def test_today_names_the_row_an_accepted_act_wrote(monkeypatch):
-    """TIMELINE's line of an accepted act whose receipt names its row carries that row, so the model can name it later.
-    Disarm: the line without the row → red."""
-    from memory.api import conv
-    from nucleo import queue
-    from nucleo.conversation_host import memory_read
-    rows = [("k1", {"id": "e1", "kind": "effect", "state": "provider_accepted", "updated_ms": 5_000,
-                    "data": {"tool": "note_for_support", "args": {"note": "w_long"},
-                             "receipt": {"row": "w_row7", "title": "w_title"}}}),
-            ("k2", {"id": "e2", "kind": "effect", "state": "provider_accepted", "updated_ms": 6_000,
-                    "data": {"tool": "show_widget", "args": {"widget": "w_x"}, "receipt": None}})]
-
-    class _Reader:
-        def __init__(self, account):
-            pass
-
-        def recent(self, items, n):
-            return rows
-    monkeypatch.setattr(conv, "Reader", _Reader)
-    monkeypatch.setattr(queue, "recent", lambda since: [])
-    lines = memory_read._ended("acct", 0)
-    assert [(e["text"], e["key"]) for e in lines] == [("done · note_for_support · row w_row7 · «w_title»", "act:e1")]
+def test_today_names_the_row_an_accepted_act_wrote():
+    """TIMELINE's line of an accepted act whose receipt names its row carries that row as its handle, so the model can
+    name it later. Disarm: the line without the handle → red."""
+    from conversation.composer import acts
+    from nucleo.conversation_host.acts import _classed
+    got = _classed("note_for_support", {"note": "w_long"},
+                   ToolResult("ok", {"receipt": {"row": "w_row7", "title": "w_title"}, "done": "met"}))
+    rows = [{"id": "e1", "kind": "effect", "state": "provider_accepted", "updated_ms": 5_000,
+             "data": {"tool": "note_for_support", "args": {"note": "w_long"}, "done": "met",
+                      "kept": {k: v for k, v in got.data.items() if k in ("act_class", "act_handle")}}}]
+    assert [(e["text"], e["key"]) for e in acts.lines(rows, 0, 12)] == [
+        ("met · note_for_support · note: w_long · w_row7", "act:e1")]
 
 
 def test_the_door_carries_the_row_it_amends(monkeypatch):

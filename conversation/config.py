@@ -151,6 +151,10 @@ class Config:
     episode_max_turns: int = 10
     #: the most rows of each table (his entries, our lines) a run reads to build today: a bounded read
     timeline_rows: int = 400
+    #: our acts drawn in TIMELINE from their receipts (`composer/acts.py`): the newest this many since the fold point,
+    #: read from at most `act_rows` of the book's newest items
+    effects_max: int = 12
+    act_rows: int = 200
     # ── recall (F4): the host's, declared here so the genome bounds them ──
     #: how long the literal dialogue lives, in days (one row per turn, whole, found by meaning in its own lane)
     dialogue_days: int = 90

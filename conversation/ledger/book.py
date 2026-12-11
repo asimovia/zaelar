@@ -77,6 +77,14 @@ class BookTx:
         self._say("moved", {**row, **new}, cause, **{"from": row["state"], "to": to, "reason": reason})
         return {**row, **new}
 
+    def reread(self, item_id: str, done: str) -> bool:
+        """A settled act read again where its end state lives (`Tools.attest`): its verdict as it reads now, kept on its
+        row — its state and its time unchanged, so TIMELINE redraws its line in place. False when it moved meanwhile."""
+        row = self.tx.get(T, item_id)
+        if row is None or row["kind"] != str(ItemKind.EFFECT) or row["data"].get("done") == done:
+            return False
+        return bool(self.tx.cas(T, item_id, "state", row["state"], {"data": {**row["data"], "done": done}}))
+
     def attach(self, item_id: str, ref: str, *, decided_by: str, cause: dict | None = None) -> dict:
         """Something joined an item: by its id (`decided_by='id'`) or by the model's command (`'model'`)."""
         row = self.tx.get(T, item_id)
