@@ -3,7 +3,7 @@
 #
 # The policy is shared (connectors/messaging/history.py: mode «walk», text only; the numbers in
 # `config/messaging.default.json`). Telegram is the easy case: the account pages its own history exactly
-# (`get_messages` with `offset_id`), so a page is asked and answered in one call. Two walks, one page per tick:
+# (`get_messages` with `offset_id`), so a page is asked and answered in one call. Two walks, one page per turn of the pulse:
 #   · the FIRST IMPORT, once — the newest conversations first, each back to the day bound or its message bound,
 #     and the whole import stops at its own bound. It never copied «every conversation to its beginning»: measured
 #     on one account, that was 168 000 messages back to 2020 for a person who asked about last week.
@@ -148,17 +148,18 @@ class Walker:
             if key:
                 archive.served(PLATFORM, key)
 
-    async def tick(self, client) -> None:
+    async def tick(self, client) -> bool:
+        """Start one page when one is due; True when it did (the pulse records only those)."""
         if client is None or not history.walk_enabled(PLATFORM):
-            return
+            return False
         if self.task is not None and not self.task.done():
-            return
+            return False
         now = time.time()
         if now - self.last < GAP_S:
-            return
+            return False
         asks = bool(archive.wanted(PLATFORM))
         if not asks and (self.full or not self.queue) and now - self.listed_at < RELIST_S:
-            return
+            return False
         if not self.dialogs or now - self.listed_at > RELIST_S or (asks and not self.listed_at):
             await self._list(client)
         ask = self._asked() if asks else None
@@ -166,10 +167,11 @@ class Walker:
             await self._list(client)             # an ask for a conversation not listed: look once more
             ask = self._asked()
         if ask is None and (self.full or not self.queue):
-            return
+            return False
         self.last = now
         self.task = asyncio.create_task(self._run(client, ask[1], ask[0]) if ask
                                         else self._run(client, self.queue[0]))
+        return True
 
 
 walker = Walker()

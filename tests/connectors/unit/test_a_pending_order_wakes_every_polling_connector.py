@@ -9,7 +9,6 @@ Disarm (seen red, in memory): the nap made blind to its inboxes (`pending` never
 """
 from __future__ import annotations
 
-import ast
 import asyncio
 import inspect
 import time
@@ -62,31 +61,13 @@ def test_with_nothing_pending_it_sleeps_the_whole_interval():
     assert time.monotonic() - t >= 0.95
 
 
-def _nap_call(module, fn_name):
-    tree = ast.parse(inspect.getsource(module))
-    fn = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == fn_name)
-    calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-             and n.func.attr == "nap" and getattr(n.func.value, "id", "") == "ingest"]
-    sleeps = [ast.unparse(n) for n in ast.walk(fn) if isinstance(n, ast.Call) and ast.unparse(n.func) == "asyncio.sleep"]
-    return calls, sleeps
-
-
-@pytest.mark.parametrize("name,interval,inboxes,gate", [
-    ("telegram", "config.batch_interval()", {"_send_inbox", "_reply_inbox", "_history_inbox", "_fetch_inbox"},
-     "_client.is_connected()"),
-])
-def test_the_loop_naps_on_its_send_inboxes_only_while_connected(name, interval, inboxes, gate):
+@pytest.mark.parametrize("name,fn", [("whatsapp", "_serve_demands"), ("telegram", "_woken")])
+def test_the_messaging_connectors_no_longer_nap_they_listen(name, fn):
+    """WhatsApp and Telegram moved off the nap (T-pulse-one-waker): their orders are awaited (`ingest.wait_any`)."""
     import importlib
     module = importlib.import_module(f"connectors.{name}.service")
-    calls, sleeps = _nap_call(module, "_loop")
-    assert len(calls) == 1, f"{name}: the loop's tick waits on the shared nap once"
-    total, handed = calls[0].args
-    assert ast.unparse(total) == interval
-    assert isinstance(handed, ast.IfExp), f"{name}: the inboxes are handed only while connected"
-    assert ast.unparse(handed.test) == gate
-    assert {ast.unparse(e) for e in handed.body.elts} == inboxes
-    assert isinstance(handed.orelse, ast.Tuple) and not handed.orelse.elts, "not connected: nothing wakes the nap"
-    assert not any(interval in s for s in sleeps), f"{name}: the interval is still slept blind"
+    assert "ingest.nap(" not in inspect.getsource(module)
+    assert "ingest.wait_any(_orders())" in inspect.getsource(getattr(module, fn))
 
 
 def test_the_mail_connector_no_longer_polls_it_listens():

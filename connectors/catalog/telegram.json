@@ -7,6 +7,7 @@
   "auth": "app-password",
   "state": "built",
   "consent_class": "messaging.send_new",
+  "background": {"every": "5s", "only": "the history walk, one page a turn; arrivals are pushed by Telethon"},
   "capabilities": [
     "telegram",
     "mensajes de telegram",

@@ -117,10 +117,12 @@ async def _drain_group_leaves() -> None:
         # the order's receipt (`group_leave.leave_each` → `msg.send_failed`, naming each group) is the ONE line he hears
 
 
-async def _walk_tick() -> None:
-    """The history walk (backfill.py): one page per tick, on its own task."""
+async def _walk_tick() -> bool:
+    """The history walk (backfill.py): one page per turn, on its own task; True when a page was started."""
     from connectors.telegram import backfill as _backfill
-    await _backfill.walker.tick(_svc._client)
+    if not _svc._up.is_set():
+        return False
+    return await _backfill.walker.tick(_svc._client)
 
 
 def can_write(entity) -> bool | None:

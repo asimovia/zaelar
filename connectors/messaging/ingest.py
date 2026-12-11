@@ -225,13 +225,28 @@ class _PlatformInbox:
 
 NAP_STEP_S = 0.5
 
+#: A failed order is re-queued after this: a listener awaits its queue, so a re-queue at once would retry in a loop.
+RETRY_AFTER_S = 30.0
+
+
+def retry_later(publish, orders) -> None:
+    """Re-queue failed `orders` (each through `publish`) once, `RETRY_AFTER_S` from now — the one seam for «retry
+    later» in a connector that listens: a single delay per failure, never a loop of its own."""
+    import asyncio
+    later = list(orders or [])
+    if later:
+        asyncio.get_running_loop().call_later(RETRY_AFTER_S, lambda: [publish(o) for o in later])
+
 
 async def wait_any(inboxes) -> None:
     """Until one of `inboxes` holds an order — a listener's await on the operator's queues, with no interval at all
-    (the email connector, T-pulse-one-waker). The waits that did not win are cancelled; nothing they took is lost."""
+    (T-pulse-one-waker). The waits that did not win are cancelled; nothing they took is lost. With no queue at all it
+    waits until cancelled: a listener that returned at once would spin."""
     import asyncio
     live = [i for i in inboxes if i is not None]
-    if not live or any(i.pending() for i in live):
+    if not live:
+        await asyncio.Future()                 # no queue: no order can come; waits until cancelled, never spins
+    if any(i.pending() for i in live):
         return
     tasks = [asyncio.ensure_future(i.wait()) for i in live]
     try:

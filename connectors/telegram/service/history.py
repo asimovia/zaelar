@@ -151,7 +151,6 @@ async def _drain_reads() -> None:
             failed.append(k)
     if failed:
         if v2:
-            for k in failed:                     # re-publish to bus -> retry on next tick
-                ingest.publish_mark_read(k)
+            ingest.retry_later(ingest.publish_mark_read, failed)
         else:
             store.requeue_pending_read(failed)

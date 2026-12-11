@@ -24,8 +24,7 @@ async def _drain_reads(mb) -> None:
     if not ok:
         logger.warning("Email mark-read falló (reintento luego)")
         if v2:
-            for k in keys:
-                ingest.publish_mark_read(k)
+            ingest.retry_later(ingest.publish_mark_read, keys)
         else:
             store.requeue_pending_read(keys)
 
@@ -41,8 +40,7 @@ async def _drain_unreads(mb) -> None:
     ok = await asyncio.to_thread(mb.mark_unseen, uids)
     if not ok:
         logger.warning("Email mark-unread falló (reintento luego)")
-        for k in keys:
-            ingest.publish_mark_unread(k)
+        ingest.retry_later(ingest.publish_mark_unread, keys)
 
 
 async def _drain_replies(mb) -> None:

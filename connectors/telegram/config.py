@@ -56,8 +56,3 @@ def session_path() -> str:
 def operator_name() -> str:
     # Helps the classifier decide whether it is addressed to me. Optional.
     return (os.getenv("TG_MY_NAME") or "").strip()
-
-
-def batch_interval() -> float:
-    # Seconds between triage passes over the inbound-message buffer (batching -> fewer classifier calls).
-    return float(os.getenv("TG_BATCH_INTERVAL", "5"))
