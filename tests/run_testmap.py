@@ -7788,6 +7788,11 @@ DOMAINS: list[dict] = [
                                 "are N records; a run that did nothing is not recorded, a failure is; the reminder and the "
                                 "return digest go through it",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_pulse_records_what_it_runs_and_nothing_when_idle.py"]},
+        {"id": "7.164", "title": "The pulse is the one waker (rule 2026-12-11, T-pulse-one-waker): no loop outside the pulse "
+                                 "keeps a cadence (a sleep loop, a timed-wait loop, a function that re-arms itself) unless "
+                                 "ALLOWED with why or a DEBT, named per function; DEBTS frozen (ceiling + frozen ids, raised "
+                                 "only by `_raise_debt`); an unscanned debt names its symbol; a bounded wait is no hit",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/test_one_waker.py"]},
         {"id": "7.93", "title": "A voice metric names its provider as a field (capture gaps 2026-11-06): the `metric` rows of "
                                 "STT and TTS carry `provider` and `audio_ms`, the per-phrase `stt`/`tts` rows carry "
                                 "`provider` beside their latency, and a Jev row carries the host it ran on",
