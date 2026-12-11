@@ -2838,3 +2838,6 @@ _raise("nucleo/cli", 3)   # measured: the answer door's call
 _raise("nucleo/circuit", 2)   # measured: the task for later's call
 # a collection written where the op goes is refused naming the call it meant (`rows.plan`)
 _raise("widgets", 6)   # measured: the op check
+# 2026-12-11 V2-965 live test (4.846): a mail he sent to himself is kept — his own mail is an echo only when not
+# addressed to him (`email.mailbox.parse._to_him`).
+_raise("connectors", 7)   # measured: `_to_him` and its use
