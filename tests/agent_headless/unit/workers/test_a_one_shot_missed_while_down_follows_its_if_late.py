@@ -11,7 +11,7 @@ its `if_late`, declared once (the `run_at` envelope of `widget_data`, `nucleo/co
   · `drop`: not run, the row ends `cancelled` with why `missed`, and he is told once.
 Under `LATE_S` late it runs. Names are invented.
 
-Disarm: read the row's life before its lateness again → the goal row ends `done` silently (red).
+Disarm: read the row's life before its lateness again → the goal row ends `done` silently (red); a goal's question that retains no run → his yes starts nothing (red); no stop on his no → the row runs forever (red).
 """
 from __future__ import annotations
 
@@ -100,3 +100,40 @@ def test_under_an_hour_late_it_runs(told):
 def test_a_one_shot_has_no_life_that_decides_its_lateness():
     uid, _at = _one_shot("goal")
     assert not ledger.store().task_get(uid).get("lives_until"), "its lateness is read at its fire, never a life"
+
+
+@pytest.fixture
+def asked_for_real(monkeypatch):
+    """The real question and the real answer door; only the worker's start is watched."""
+    from nucleo.circuit import later_fire, later_goal
+    started = []
+    monkeypatch.setattr(later, "_say", lambda: _Lines())
+    monkeypatch.setattr(later_fire, "_push", lambda uid, text: None)
+    monkeypatch.setattr(later_goal, "_brief_worker", lambda uid, row, art, failed: started.append(uid) or "w-1")
+    return started
+
+
+def _missed_goal_asked() -> tuple[str, str]:
+    uid, at = _one_shot("goal")
+    res = asyncio.run(later.fire(uid, now=at + 2 * 3600))
+    assert res.get("needs_you") and res.get("ask_id"), res
+    return uid, res["ask_id"]
+
+
+def test_his_yes_to_a_missed_goal_starts_its_worker_once(asked_for_real):
+    from nucleo.cli import worker_api
+    uid, ask = _missed_goal_asked()
+    assert asked_for_real == [], "asked, not run"
+    asyncio.run(worker_api.answer(ask, "sí", choice=0))
+    assert asked_for_real == [uid], "his yes starts its worker, as on time"
+    from nucleo.circuit import later_goal
+    assert asyncio.run(later_goal.goal_on_his_yes(uid)).get("error") in ("taken", "not a goal waiting for him")
+    assert asked_for_real == [uid], "once"
+
+
+def test_his_no_to_a_missed_goal_runs_nothing_and_ends_it(asked_for_real):
+    from nucleo.cli import worker_api
+    uid, ask = _missed_goal_asked()
+    asyncio.run(worker_api.answer(ask, "no", choice=1))
+    assert asked_for_real == []
+    assert ledger.store().task_get(uid)["state"] == "cancelled", "his no ends a timed row: it has no worker to end it"

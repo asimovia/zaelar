@@ -55,6 +55,9 @@ async def run(action: str, payload: dict, rec) -> dict:
                                            "ref": ref}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"no pude programarlo: {e}"}
+    if action == "later_goal":           # his yes to a missed goal row (`later.GOAL_RUN`): its on-time fire
+        from nucleo.circuit import later_goal
+        return await later_goal.goal_on_his_yes(str(getattr(rec, "uid", "") or ""))
     if action == "schedule_form":        # INI-090 S1 F3: a scheduled run records its row's form (recipe | worker)
         from nucleo.circuit import later_goal, ledger
         me = ledger.store().task_get(str(getattr(rec, "uid", "") or "")) or {}

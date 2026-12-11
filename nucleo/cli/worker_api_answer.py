@@ -149,6 +149,8 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     if retained.get("action") and said == "no":
         e["declined"] = True
         _declined(uid, retained)               # his no ends the act's goal: never a shortfall the circuit retries
+        from nucleo.circuit import later_rows  # a timed row has no worker to end it: his no is its end (any other: no-op)
+        later_rows.stop(uid, why="said_no")
         from nucleo.request import send_receipt
         if send_receipt.is_send(retained):      # a send he refused is over: the row ends, no session is resumed for it
             e["followed"] = e["refused_send"] = True

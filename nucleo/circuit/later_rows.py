@@ -211,14 +211,14 @@ def receipt(uid: str) -> dict:
                 **({"until": _hm(row["lives_until"])} if row.get("lives_until") else {})} if pending else {})}
 
 
-def stop(uid: str) -> dict:
-    """Stop a timed row: the row cancelled and its clock out of the scheduler. `ok` is the reading afterwards — the row
+def stop(uid: str, why: str = "stopped") -> dict:
+    """Stop a timed row (`why`: his stop, or `said_no` to its question): the row cancelled and its clock out of the scheduler. `ok` is the reading afterwards — the row
     `cancelled` and no clock ringing for it — never the door's intention; an ended row is no stop (`not_live`)."""
     row = _ts().task_get(uid) or {}
     if not mine(row) or row.get("state") in _ts().DONE_STATES:
         return {"ok": False, "error": "not_live", **receipt(uid)}
     from nucleo import circuit
-    circuit.settle(row=uid, state="cancelled", why="stopped")
+    circuit.settle(row=uid, state="cancelled", why=why)
     if (job := _l._job_of(row)) and _sch().is_pending(job):
         _sch().cancel(job)
     got = receipt(uid)

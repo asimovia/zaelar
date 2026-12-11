@@ -31,6 +31,9 @@ RUN_AT = "run_at"
 #: Beside `run_at`: what a ONE-SHOT does when the agent was off at its time — `ask` | `run` | `drop`. Its values, default
 #: and meaning are declared once, beside `run_at` in the `widget_action` act (`conversation_host/declared.json`).
 IF_LATE = "if_late"
+#: What his yes to a missed `goal` row runs: its fire, through the on-time door (`later_goal.goal_on_his_yes`). Only a
+#: question retains it — no worker can call it (`worker_policy._KNOWN_ACTS` does not name it).
+GOAL_RUN = "later_goal"
 #: The artefact slot that holds a scheduled row's act and what approved it.
 SLOT = "later"
 #: The scheduler origin of a scheduled task's clock: never mirrored as a reminder, never a notice of its own.

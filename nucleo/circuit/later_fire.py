@@ -61,12 +61,13 @@ async def fire(uid: str, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
     late = now - float(art.get("at") or row.get("due_at") or now)
-    if row.get("mode") != "recurring" and late > _l.LATE_S and (was := _l.missed(uid, row, art, late)) is not None:
+    late = late if row.get("mode") != "recurring" and late > _l.LATE_S else 0.0    # a one-shot missed while off
+    if late and (was := _l.missed(uid, row, art, late)) is not None:
         return was
     if row.get("lives_until") and now > float(row["lives_until"]):
         return _lived_out(uid, row)
     if art.get("does") in ("say", "goal"):
-        return await (_fire_say if art["does"] == "say" else _fire_goal)(uid, row, art, now)
+        return await (_fire_say(uid, row, art, now, late) if art["does"] == "say" else _fire_goal(uid, row, art, now))
     retained = art.get("retained") or {}
     if not retained.get("action"):
         circuit.settle(row=uid, state="failed", why="no_act_held")
@@ -92,13 +93,12 @@ async def fire(uid: str, now: float | None = None) -> dict:
     return needs_you(uid, row, art, why)
 
 
-async def _fire_say(uid: str, row: dict, art: dict, now: float) -> dict:
+async def _fire_say(uid: str, row: dict, art: dict, now: float, late: float = 0.0) -> dict:
     """A fixed sentence for him, through the one notice door with no model, keyed `(row, revision, instant)`: the same
     fire never reaches him twice, and a fire of an old revision is never said as the new one's."""
     from nucleo.pulse import notices
-    rev, late = int((art.get("runs") or {}).get("rev") or 1), now - float(art.get("at") or now)
-    text = str(art.get("say") or "")
-    if row.get("mode") != "recurring" and late > _l.LATE_S:      # told late, saying how late (`_late`)
+    rev, text = int((art.get("runs") or {}).get("rev") or 1), str(art.get("say") or "")
+    if late:                                                    # missed while off: told late, saying how late
         text = _l._say().later_said_late.format(minutes=round(late / 60), say=text)
     got = await notices.notify(str(row.get("title") or "zaelar"), text, kind="reminder",
                                key=f"{_l.ORIGIN}:{uid}:{rev}:{int(now // 60)}",
@@ -155,7 +155,7 @@ def needs_you(uid: str, row: dict, art: dict, why: str) -> dict:
     """The act is not run and asks nothing that expires: the row waits for his answer, with the reason, and one notice
     says what was not done and why. His later yes runs the held act through the normal answer door."""
     from nucleo.request import consent_ask
-    retained = art.get("retained") or {}
+    retained = art.get("retained") or ({"action": _l.GOAL_RUN, "payload": {}} if art.get("does") == "goal" else {})
     title = str(row.get("title") or "")
     q = _l._say().later_needs_you.format(what=title, when=str(art.get("display") or ""), why=why[:200])
     _row, corr = consent_ask.ask_consent("", str(retained.get("action") or ""), retained.get("payload") or {}, q,

@@ -2850,3 +2850,6 @@ _raise("nucleo/circuit", 4)   # measured: the goal carried in `spec.persist`
 # 2026-12-11 T-later-if-late (4.847, operator decision): a one-shot missed while off follows its declared `if_late`
 _raise("nucleo/circuit", 46)  # measured: `later.if_late`/`missed`, lateness read before life, boot applies it (+43 the package, +3 the total: `langspec` lines)
 _raise("nucleo/cli", 1)       # measured: the worker's `schedule` passes `if_late` through
+# 2026-12-11 T-later-if-late, auditor fix: his yes to a missed goal starts its worker; his no ends a timed row
+_raise("nucleo/circuit", 16)  # measured (+13 the package, +3 the total: the test store fake): `later.GOAL_RUN`, `later_goal.goal_on_his_yes`, `stop(why)`
+_raise("nucleo/cli", 5)       # measured: the act's route and the answer door's no on a timed row

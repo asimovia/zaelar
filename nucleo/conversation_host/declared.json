@@ -299,7 +299,7 @@
      },
      "if_late": {
       "type": "string", "enum": ["ask", "run", "drop"], "default": "ask",
-      "description": "with run_at: what to do if the agent was off at that time — ask him, do it late, or give up because it only made sense then"
+      "description": "with run_at: what to do if the agent was off at that time — ask him (a reminder is told late, saying how late), do it late, or give up because it only made sense then"
      }
     }
    }
