@@ -261,7 +261,7 @@ def resolve_target(payload: dict | None = None, card=None, *, sending: bool = Tr
             return front
         hits = front.get("ask") or _resolve_recipient(who, want)
     if len(hits) > 1 and not front.get("ask"):
-        hits = _one_mailbox(hits, want, d) or hits
+        hits = _one_mailbox(hits, want or _address_platform(who, card), d) or hits   # an address names its channel
     if len(hits) > 1:
         d.asked(who, hits, rel)
         # V2-849 — the closest ones (the directory orders them), each with what tells them apart, and how many more.
@@ -295,7 +295,7 @@ def resolve_target(payload: dict | None = None, card=None, *, sending: bool = Tr
                                       f"contactos/add_contact (o set_channel) y vuelve a intentarlo; si no, "
                                       f"pregúntaselo."}
 
-    if not (cid or rel) and (several := _several.refusal(who, hits, d)):   # his words name someone else too (V2-950 S0)
+    if not (cid or rel or _address_platform(who, card)) and (several := _several.refusal(who, hits, d)):   # an address is one
         return several
     c = hits[0]
     up = connected_platforms()
