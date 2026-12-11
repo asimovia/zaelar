@@ -7777,12 +7777,17 @@ DOMAINS: list[dict] = [
                       "tests/infrastructure/unit/core/test_library_router_hands_a_file_to_its_player.py"]},
         {"id": "7.39", "title": "CLAUDE.md cabe en contexto: techo de tamaño + archivo sin perder citas (V2-601 T-18)",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/test_claude_md_ratchet.py"]},
-        {"id": "7.92", "title": "The pulse leaves its beat on the timeline (capture gaps 2026-11-06): every `loop.*` bus signal "
-                                "is mirrored as kind `pulse` — a cron that fires (`scheduled_fired`, id and name, his prompt "
-                                "as bounded text), spark/consolidated/rem/chat_digest with their scalars — and the tick itself "
-                                "only when slow (≥ TICK_MIN_MS, with its ms) plus one `beat` per BEAT_TICKS cycles summing "
-                                "count, mean and max; the loop measures each cycle; a record that fails never stops the beat",
+        {"id": "7.92", "title": "The pulse leaves its beat on the timeline (capture gaps 2026-11-06): the `loop.*` bus signals "
+                                "are mirrored as kind `pulse`, except what a beat runs (recorded once by `pulse/ran`); the tick "
+                                "only when slow (≥ TICK_MIN_MS, with its ms) and a quiet one leaves nothing, no summary either "
+                                "(rule 2026-12-11); the loop measures each cycle; a record that fails never stops the beat",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_pulse_leaves_its_beat_on_the_timeline.py"]},
+        {"id": "7.163", "title": "The pulse records what it runs and nothing when idle (rule 2026-12-11, T-pulse-one-waker): one "
+                                "dispatch point (`pulse/ran`) leaves ONE `pulse · ran` row per thing a beat runs — what, for "
+                                "whom, why (due, late, presence, cadence), outcome, ms; an idle beat leaves none; N rows fired "
+                                "are N records; a run that did nothing is not recorded, a failure is; the reminder and the "
+                                "return digest go through it",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_pulse_records_what_it_runs_and_nothing_when_idle.py"]},
         {"id": "7.93", "title": "A voice metric names its provider as a field (capture gaps 2026-11-06): the `metric` rows of "
                                 "STT and TTS carry `provider` and `audio_ms`, the per-phrase `stt`/`tts` rows carry "
                                 "`provider` beside their latency, and a Jev row carries the host it ran on",

@@ -60,8 +60,10 @@ async def tell(dev: str, since: float) -> dict | None:
     if not (text := line(p, langs.current_language())):
         return None
     k, detail = key(p, since)
-    return await notices.notify("zaelar", text, key=k, kind="info", push_=False, asks_=False,
-                                detail={**detail, "origin_dev": dev})
+    from nucleo.pulse import ran
+    return await ran.run("return_digest", dev, "presence", lambda: notices.notify(
+        "zaelar", text, key=k, kind="info", push_=False, asks_=False, detail={**detail, "origin_dev": dev}),
+        done=len(p["done"]), running=len(p["running"]), waiting=len(p["waiting"]))
 
 
 def back(dev: str, since: float) -> None:

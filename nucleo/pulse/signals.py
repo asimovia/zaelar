@@ -33,7 +33,7 @@ def _observe(label: str, text: str = "", **extra) -> None:
         pass
 
 
-def _emit(topic: str, payload: dict | None = None) -> None:
+def _emit(topic: str, payload: dict | None = None, mirror: bool = True) -> None:
     """Publish a loop signal through the Nervous System (best-effort, loop-agnostic) — and mirror it on the observer
     timeline (kind `pulse`), where both surfaces read it. Neither half can take the loop down."""
     try:
@@ -41,6 +41,8 @@ def _emit(topic: str, payload: dict | None = None) -> None:
         bus.emit_sync(topic, payload or {})
     except Exception:
         pass
+    if not mirror:
+        return                    # what a beat RUNS is recorded once, by its one dispatch point (`pulse/ran`)
     try:
         _mirror(topic, payload or {})
     except Exception as e:  # noqa: BLE001 — a record of the beat never stops the beat
@@ -50,17 +52,15 @@ def _emit(topic: str, payload: dict | None = None) -> None:
 # ── the beat on the observer timeline (capture gaps, 2026-11-06) ───────────────────────────────────────────────
 #: A cycle that took at least this long did real work (awaited a supervisor, fired a job) and is recorded on its own.
 TICK_MIN_MS = int(os.getenv("ZAELAR_PULSE_TICK_MIN_MS", "250") or 250)
-#: Every this many cycles a `beat` sums the period: how many ticks, their mean and max — the quiet seconds, counted.
-BEAT_TICKS = int(os.getenv("ZAELAR_PULSE_BEAT_TICKS", "60") or 60)
 #: What of a signal's payload travels as the row's text, bounded: his words (a reminder's prompt, a spark).
 _TEXT_KEYS = ("prompt", "text")
 _TEXT_MAX = 200
-_period = {"ticks": 0, "ms": 0, "max": 0, "slow": 0}
 
 
 def _mirror(topic: str, payload: dict) -> None:
     """One `loop.<signal>` → one observer row `pulse · <signal>` with the payload's scalars as fields and its words as a
-    bounded text. The tick is the exception: recorded alone only when slow, otherwise summed into the next `beat`."""
+    bounded text. The tick is the exception: recorded only when slow; a quiet tick leaves nothing (operator rule
+    2026-12-11: no event, no write for an empty tick)."""
     if not topic.startswith("loop."):
         return
     name = topic[5:]
@@ -83,19 +83,9 @@ def _tick(payload: dict) -> None:
         ms = int(payload.get("ms") or 0)
     except (TypeError, ValueError):
         ms = 0
-    p = _period
-    p["ticks"] += 1
-    p["ms"] += ms
-    p["max"] = max(p["max"], ms)
-    from voice.observer import emit
     if ms >= TICK_MIN_MS:
-        p["slow"] += 1
+        from voice.observer import emit
         emit("pulse", "tick", role="system", extra={"n": payload.get("n"), "ms": ms})
-    if p["ticks"] >= BEAT_TICKS:
-        emit("pulse", "beat", role="system",
-             extra={"n": payload.get("n"), "ticks": p["ticks"], "avg_ms": round(p["ms"] / p["ticks"]),
-                    "max_ms": p["max"], "slow": p["slow"]})
-        p.update(ticks=0, ms=0, max=0, slow=0)
 
 
 async def _default_deliver(title: str, text: str, key: str = "", task_id: str = "", ask_id: str = "") -> None:
