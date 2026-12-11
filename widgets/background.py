@@ -12,15 +12,16 @@ A widget declares its cycle in `manifest.json`:
 
     "background": { "every": "1m" }          # object, or shortcut string "background": "1m", or seconds: 60
 
-  - **passive + `background`**: the lightweight path (new in V2-034). There is no owned process; this scheduler
-    calls `data.py:tick()` every `every`, outside the voice hot path (`asyncio.to_thread`, because `data.py` is
+  - **passive + `background`**: the lightweight path (new in V2-034). There is no owned process; the pulse (the one
+    waker, rule 2026-12-11: each widget is a row of `nucleo/pulse/syncs`, this module keeps no clock) calls
+    `data.py:tick()` every `every`, outside the voice hot path (`asyncio.to_thread`, because `data.py` is
     synchronous stdlib code). `tick()` refreshes data (`store.save()` only when it changes -> SSE refresh for the
     open card, no flood because save is idempotent) and writes relevant information to memory
     (`memory.ingest_message`/`memory.write` with `slot` for supersede). Best for pollers/refreshers/dumps that do
     NOT need a live connection.
   - **backed**: the heavier path (already existing, `widgets/supervisor.py`). An `owner.py` has its own process
     and live connection (browser Chromium, messaging connectors). A backed widget is background by nature: its
-    owner self-schedules. If it also declares `background`, this scheduler enqueues a `"tick"` command in its
+    owner self-schedules. If it also declares `background`, its row enqueues a `"tick"` command in its
     mailbox every `every`; the owner handles it if it wants to. If it does not declare it, it is not bothered.
 
 ## Invariants
@@ -51,15 +52,14 @@ from __future__ import annotations
 import asyncio
 import importlib
 import re
-import time
 
 from loguru import logger
 
 from . import runtime
 
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-_tasks: dict[str, asyncio.Task] = {}       # wid -> supervised periodic task
-_inflight: set[str] = set()                # wids whose tick is still running (prevents overlap)
+_inflight: set[str] = set()
+_OWNER = "widget:"                         # the owner a widget's row carries in the pulse's sync table                # wids whose tick is still running (prevents overlap)
 
 
 def parse_period(v) -> int | None:
@@ -215,9 +215,13 @@ def _call_tick(wid: str):
         return None if got is hooks.NONE else got
 
 
-async def _tick_once(wid: str, kind: str) -> None:
+async def _tick_once(wid: str, kind: str) -> str:
     with _paced():
-        await _tick_once_paced(wid, kind)
+        return await _tick_once_paced(wid, kind)
+
+
+#: What a cycle that ran nothing returns: the pulse records no run for it (`pulse/ran`, rule 2026-12-11).
+QUIET = ("stopped", "held")
 
 
 #: V2-891 — the shed ladder's `pause_background` rung: while held, no cycle runs (the loops stay up, counting).
@@ -232,76 +236,68 @@ def held() -> bool:
     return _held["on"]
 
 
-async def _tick_once_paced(wid: str, kind: str) -> None:
+async def _tick_once_paced(wid: str, kind: str) -> str:
+    """One cycle of one widget; its outcome for the pulse's record (`ok`, `owner`, `skipped`, `over`, `error: …`, or
+    one of `QUIET`). Never raises but a cancel."""
     # V2-092: when the agent is stopped, cycles do not run. A "stopped agent" that keeps polling connectors and
-    # writing to memory is not really stopped. The loop is NOT cancelled; it stays awake counting, so starting
-    # again resumes ticks without rebuilding the scheduler.
+    # writing to memory is not really stopped. The row is NOT dropped: starting again resumes its cycles.
     try:
         from nucleo import runstate
         if runstate.stopped():
-            return
-    except Exception:
-        pass
+            return "stopped"
+    except Exception as e:  # noqa: BLE001 — unreadable: the cycle runs, as it did before
+        logger.debug(f"background[{wid}] runstate unreadable: {e!r}")
     if _held["on"]:                          # the host is short of memory: background work gives it back first
-        return
+        return "held"
     if wid in _inflight or f"{wid}:over" in _inflight:   # previous cycle is still running -> skip this one; do not queue slow work
-        _emit("skip", wid, "previous tick in progress")
-        return
+        return "skipped"
     _inflight.add(wid)
     try:
         if kind == "backed":
             from . import supervisor
             supervisor.enqueue(wid, "tick", {})     # owner decides whether to handle it
-            _emit("tick", wid, "-> owner")
-        else:
-            from . import budget
-            t0 = time.time()
-            cycle = asyncio.ensure_future(asyncio.to_thread(_call_tick, wid))
-            try:
-                await asyncio.wait_for(asyncio.shield(cycle), budget.tick_seconds(wid))
-            except asyncio.TimeoutError:     # it ended (`budget.late`); no new cycle starts while its thread is alive
-                _inflight.add(f"{wid}:over")
-                cycle.add_done_callback(lambda f: (_inflight.discard(f"{wid}:over"), f.cancelled() or f.exception()))
-                _emit("over", wid, "tick ran past its time")
-                return
-            _emit("tick", wid, f"{round((time.time() - t0) * 1000)}ms")
+            return "owner"
+        from . import budget
+        cycle = asyncio.ensure_future(asyncio.to_thread(_call_tick, wid))
+        try:
+            await asyncio.wait_for(asyncio.shield(cycle), budget.tick_seconds(wid))
+        except asyncio.TimeoutError:     # it ended (`budget.late`); no new cycle starts while its thread is alive
+            _inflight.add(f"{wid}:over")
+            cycle.add_done_callback(lambda f: (_inflight.discard(f"{wid}:over"), f.cancelled() or f.exception()))
+            return "over"
+        return "ok"
     except asyncio.CancelledError:
         raise
     except Exception as e:  # noqa: BLE001
-        _emit("error", wid, str(e))
         logger.warning(f"background[{wid}] tick failed (isolated): {e}")
+        return f"error: {type(e).__name__}"
     finally:
         _inflight.discard(wid)
 
 
-async def _run_widget(wid: str, period: int, kind: str, always: bool = False) -> None:
-    """Periodic loop for one widget. Waits a little at startup to stagger ticks, then wakes every `period`s. A
-    BACKED widget's owner gets its command on every wake; a PASSIVE one ticks only when `due` (presence, V2-872) —
-    a wake that is not due costs a dict read, never a tick."""
-    await asyncio.sleep(min(period, 2.0))
+def _row_due(period: int, kind: str, always: bool):
+    """A BACKED widget's owner gets its command every period; a PASSIVE one ticks only when `due` (presence,
+    V2-872) — a beat that is not due costs a dict read, never a tick."""
     idle_every = _idle_every_s()
-    started, last = time.monotonic(), None
-    while True:
-        try:
-            now = time.monotonic()
-            if kind == "backed" or due(now, last, started, period, _screens_open(), always, idle_every):
-                last = now
-                await _tick_once(wid, kind)
-        except asyncio.CancelledError:
-            break
-        await asyncio.sleep(period)
+
+    def row_due(now: float, last: float | None, started: float) -> bool:
+        if kind == "backed":
+            return last is None or now - last >= period
+        return due(now, last, started, period, _screens_open(), always, idle_every)
+    return row_due
 
 
 def start() -> None:
-    """Start, during server lifespan, the background scheduler for every widget declaring `background`.
-    Idempotent. A passive widget with `background` MUST have `tick()` in data.py; otherwise it is skipped with a
+    """Register, during server lifespan, a row of the pulse's sync table (`nucleo/pulse/syncs`) for every widget
+    declaring `background`: the pulse is the one waker (rule 2026-12-11), this module keeps no clock. Idempotent. A passive widget with `background` MUST have `tick()` in data.py; otherwise it is skipped with a
     warning and never breaks startup."""
+    from nucleo.pulse import syncs
     for w in runtime.catalog():
         period = background_period(w)
         if not period:
             continue
         wid = w.get("id") or ""
-        if not wid or wid in _tasks:
+        if not wid or _OWNER + wid in syncs.owners():
             continue
         kind = "backed" if (w.get("kind") or "passive") == "backed" else "passive"
         if kind == "passive":
@@ -310,19 +306,22 @@ def start() -> None:
                 _emit("no_tick", wid)
                 continue
         period = __import__("widgets.budget", fromlist=["x"]).tick_period(wid, period)   # a user's widget: a minimum
-        _tasks[wid] = asyncio.create_task(_run_widget(wid, period, kind, background_always(w)))
+        syncs.register(_OWNER + wid, period, lambda wid=wid, kind=kind: _tick_once(wid, kind),
+                       due=_row_due(period, kind, background_always(w)), empty=lambda r: r in QUIET)
         logger.info(f"background[{wid}] every {period}s ({kind})")
         _emit("start", wid, f"every {period}s ({kind})")
 
 
 async def stop() -> None:
-    """Cancel all periodic loops (lifespan finally)."""
-    for wid, task in list(_tasks.items()):
-        task.cancel()
-    _tasks.clear()
+    """Drop every widget's row from the pulse's table (lifespan finally)."""
+    from nucleo.pulse import syncs
+    for owner in syncs.owners():
+        if owner.startswith(_OWNER):
+            syncs.unregister(owner)
     _inflight.clear()
 
 
 def scheduled() -> list[str]:
-    """Ids of widgets with a live background loop, for observability/tests."""
-    return [wid for wid, t in _tasks.items() if not t.done()]
+    """Ids of widgets with a row in the pulse's sync table, for observability/tests."""
+    from nucleo.pulse import syncs
+    return [o[len(_OWNER):] for o in syncs.owners() if o.startswith(_OWNER)]

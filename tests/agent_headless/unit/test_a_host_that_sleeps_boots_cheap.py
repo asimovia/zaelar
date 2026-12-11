@@ -18,7 +18,6 @@ import pytest
 from nucleo.llm import prewarm
 from widgets import background as bg
 
-_REAL_SLEEP = asyncio.sleep
 
 
 # ── 1 · the search Chromium is warmed only where the host does not sleep ─────────────────────────────────────
@@ -159,30 +158,18 @@ def test_always_is_read_from_the_manifest_and_validated():
     assert va._validate_background({"background": {"every": "10s", "always": "yes"}}, src)
 
 
-def _run_loop(monkeypatch, *, screens: bool, always: bool = False, wakes: int = 40) -> list[float]:
-    """Drive `_run_widget` (declared 10 s) on a fake clock for `wakes` wakes; return the instants it ticked."""
-    clock = {"t": 0.0}
-    ticks: list[float] = []
-    monkeypatch.setattr(bg.time, "monotonic", lambda: clock["t"])
+def _run_loop(monkeypatch, *, screens: bool, always: bool = False, seconds: int = 400) -> list[float]:
+    """Drive a widget's row of the pulse's sync table (declared 10 s) with one beat a second on a fake clock for
+    `seconds`; return the instants it ticked. The pulse is the one waker: the widget module keeps no loop."""
     monkeypatch.setattr(bg, "_screens_open", lambda: screens)
     monkeypatch.setattr(bg, "_idle_every_s", lambda: 300)
-
-    async def _tick(wid, kind):
-        ticks.append(clock["t"])
-    monkeypatch.setattr(bg, "_tick_once", _tick)
-    n = {"wakes": 0}
-
-    async def _sleep(s):
-        n["wakes"] += 1
-        if n["wakes"] > wakes:
-            raise asyncio.CancelledError
-        clock["t"] += s
-        await _REAL_SLEEP(0)
-    monkeypatch.setattr(bg.asyncio, "sleep", _sleep)
-    try:
-        asyncio.run(bg._run_widget("w", 10, "passive", always))
-    except asyncio.CancelledError:      # the fake clock's end, raised from the loop's sleep
-        pass
+    row_due = bg._row_due(10, "passive", always)
+    ticks: list[float] = []
+    last = None
+    for t in range(seconds + 1):
+        if row_due(float(t), last, 0.0):
+            last = float(t)
+            ticks.append(last)
     return ticks
 
 

@@ -64,10 +64,13 @@ def test_scheduler_ticks_a_passive_widget(monkeypatch):
                         lambda n, *a, **k: fake if n == "widgets.faketick.data" else real_import(n, *a, **k))
     monkeypatch.setattr(bg, "_screens_open", lambda: True)   # V2-872: the declared cadence is for a person looking
 
+    from nucleo.pulse import syncs
+
     async def _drive():
         bg.start()
         assert "faketick" in bg.scheduled()
-        await asyncio.sleep(1.4)                  # starts after min(period,2)=1s, then ≥1 tick
+        assert syncs.beat() == 1                  # the pulse's beat starts its cycle: this module keeps no clock
+        await asyncio.sleep(0.3)
         n = calls["n"]
         await bg.stop()
         return n
