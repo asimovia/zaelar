@@ -36,8 +36,9 @@ def followed(stores, monkeypatch):
     """A send being followed over a real store, with a count of the receipt reads and of what it ended as."""
     from nucleo import circuit
     from nucleo.request import errand_end
-    for ledger in ("_live", "_landed_n", "_closed", "_failed"):     # an earlier test's «u1» is not this errand's
+    for ledger in ("_live", "_closed", "_outcomes", "_no_worker"):  # an earlier test's «u1» is not this errand's
         monkeypatch.setattr(errand_end, ledger, type(getattr(errand_end, ledger))())
+    errand_end._no_worker.add("u1")    # a row no worker drives: its receipt ends it, with its line (CRIT-T2f)
     stores.save("mensajeria", {"outbox": [{"ref": "r1", "state": "queued"}]})
     seen = {"reads": 0, "said": [], "settled": []}
 
@@ -68,7 +69,7 @@ def test_an_unchanged_card_is_read_once_however_long_the_receipt_takes(followed)
 
 def test_a_receipt_that_lands_is_read_at_the_next_poll(followed, stores):
     from nucleo.request import errand_end
-    errand_end.close("u1")        # its session already ended (V2-965): this act is the errand's last, its line is said
+    errand_end.close("u1")        # this act is the row's last: its line is said
     async def run():
         task = asyncio.ensure_future(send_receipt.follow("u1", "mensajeria", "send_to", {}, {"ref": "r1"}, None,
                                                          receipt_s=9, late_s=5, poll_s=0.005))

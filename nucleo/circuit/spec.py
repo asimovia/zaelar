@@ -409,16 +409,12 @@ def persist(task_id: str, e: dict) -> None:
     try:
         from nucleo.circuit import ledger as _tasks
         _ts = _tasks.store()   # nucleo/tasks is memory.tasks_store's one importer
-        if e.get("source") == "send" and not e.get("goal"):   # an act's end state over the errand's own: the errand's
-            b = _ts.artifact_get(task_id, ARTIFACT_SLOT) or {}  # kept beside it (`goal`), which its end reads (V2-965)
-            e["goal"] = b.get("goal") or (b.get("done_when") if b.get("source") not in ("send", None) else None)
         _ts.artifact_put(task_id, ARTIFACT_SLOT, {
             "done_when": e.get("done_when"), "target": e.get("target"), "source": e.get("source"),
             "text": e.get("text"), "born": e.get("born"), "status": e.get("status"), "last": e.get("last"),
             "checks": e.get("checks"), "tries": e.get("tries"), "unverifiable": bool(e.get("unverifiable")),
             "met_at_birth": bool(e.get("met_at_birth")), "widget": e.get("widget"), "action": e.get("action"),
-            "act": e.get("act"), "call": e.get("call"), "ref": e.get("ref"), "replaceable": e.get("replaceable", True),
-            **({"goal": e["goal"]} if e.get("goal") else {})})
+            "act": e.get("act"), "call": e.get("call"), "ref": e.get("ref"), "replaceable": e.get("replaceable", True)})
     except Exception:  # noqa: BLE001
         pass
 
