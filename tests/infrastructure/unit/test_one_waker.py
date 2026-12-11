@@ -34,7 +34,6 @@ _DELAYS = {"call_later", "call_at", "Timer"}
 DEBTS = {
     "connectors/meshkore/bridge/__init__.py::_heartbeat": "presence keepalive to the network → a pulse row",
     "connectors/messaging/supervisor.py::_loop": "polls its control queue → await the queue",
-    "connectors/telegram/service/__init__.py::_loop": "batch tick: inboxes awaited, history/contacts → rows",
     "nucleo/daemon_egress/link.py::_loop": "does the desktop daemon answer → a pulse row",
     "nucleo/llm/titular_watch.py::run": "idle housekeeping → a pulse row",
     "observability/identity.py::_heartbeat_loop": "session heartbeat → a pulse row",
@@ -55,6 +54,8 @@ ALLOWED = {
     "connectors/email/service/__init__.py::_serve_demands": "awaits his orders (a listener); it sleeps only as a failed wait's backoff",
     "connectors/whatsapp/service/__init__.py::_listen": "the bridge's push stream: a listener's reconnect backoff",
     "connectors/whatsapp/service/__init__.py::_serve_demands": "awaits his orders (a listener); it sleeps only as a failed wait's backoff",
+    "connectors/telegram/service/__init__.py::_keep_connected": "awaits the connection's end; a listener's reconnect backoff",
+    "connectors/telegram/service/__init__.py::_serve": "awaits Telethon's arrivals and his orders (a listener); it sleeps only as a failed wait's backoff",
     "connectors/telegram/service/__init__.py::_login_qr": "waits for one QR scan, renewed when it expires",
     "nucleo/circuit/__init__.py::confirm": "waits for one screen order",
     "nucleo/daemon_egress/mux.py::_ping": "a live socket's own ping",
@@ -76,12 +77,11 @@ ALLOWED = {
     "widgets/supervisor.py::_run": "restarts the widget host with backoff (a listener)",
 }
 
-_DEBT_CEILING = 9
+_DEBT_CEILING = 8
 #: The debts as they were frozen: a mover drops its id here too; only `_raise_debt` adds one.
 _FROZEN = frozenset({
     "connectors/meshkore/bridge/__init__.py::_heartbeat",
     "connectors/messaging/supervisor.py::_loop",
-    "connectors/telegram/service/__init__.py::_loop",
     "nucleo/daemon_egress/link.py::_loop",
     "nucleo/llm/titular_watch.py::run",
     "observability/identity.py::_heartbeat_loop",

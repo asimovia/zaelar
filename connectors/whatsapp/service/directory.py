@@ -343,7 +343,6 @@ async def _drain_reads() -> None:
     except Exception as e:
         logger.warning(f"WhatsApp mark-read falló (reintento luego): {e}")
         if v2:
-            for k in keys:                       # re-publish to bus -> retry on next tick
-                ingest.publish_mark_read(k)
+            ingest.retry_later(ingest.publish_mark_read, keys)
         else:
             store.requeue_pending_read(keys)

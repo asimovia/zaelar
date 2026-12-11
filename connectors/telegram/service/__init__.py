@@ -167,6 +167,7 @@ async def _loop() -> None:
     async def _on_msg(event):                                       # noqa: ANN001
         try:
             _inbox.append(await _normalize(event))
+            _arrival()
         except Exception as e:
             logger.debug(f"Telegram normalize: {e}")
 
@@ -178,6 +179,7 @@ async def _loop() -> None:
             m = await _normalize(event)
             m["from"] = ""                                          # the thread module names the operator
             _outbox.append(m)
+            _arrival()
         except Exception as e:  # noqa: BLE001
             logger.debug(f"Telegram normalize (saliente): {e}")
 
@@ -187,6 +189,7 @@ async def _loop() -> None:
         # deliberately not subscribed: it says nothing about what still wants the operator's attention.
         try:
             _reads.append({"chatId": event.chat_id, "maxId": int(getattr(event, "max_id", 0) or 0)})
+            _arrival()
         except Exception as e:  # noqa: BLE001
             logger.debug(f"Telegram read receipt: {e}")
 
@@ -214,40 +217,101 @@ async def _loop() -> None:
     if _unread_inbox is None:
         _unread_inbox = ingest.MarkUnreadInbox("telegram")    # back to unread
     _set_status("connected", None, own=await _own_chat())
-    # Telethon dispatches updates only while the loop runs; this batching task coexists with that delivery.
+    _up.set()
+    _walk_row()
+    global _demand_task
+    if _demand_task is None or _demand_task.done():
+        _demand_task = asyncio.create_task(_serve())
+    await _keep_connected()
+
+
+#: A lost connection is retried after this, doubling up to `_BACKOFF_MAX_S` while it keeps failing.
+_BACKOFF_S, _BACKOFF_MAX_S = 2.0, 120.0
+_up = asyncio.Event()            # connected: what arrived and his orders are served only then
+_arrived = asyncio.Event()       # Telethon handed something over (a message in or out, a read receipt)
+_demand_task: "asyncio.Task | None" = None
+
+
+def _arrival() -> None:
+    """Called by each Telethon handler after it buffered what came: the listener wakes on it, no interval."""
+    _arrived.set()
+
+
+async def _keep_connected() -> None:
+    """Telethon pushes (its handlers fill the buffers); this only awaits the connection's end and reconnects it, a
+    little later each time it fails (a listener's reconnect, T-pulse-one-waker)."""
+    backoff = _BACKOFF_S
     while True:
-        # An order he is waiting on wakes the tick; only while connected (a queue nothing drains would wake every nap).
-        await ingest.nap(config.batch_interval(), (_send_inbox, _reply_inbox, _history_inbox, _fetch_inbox)
-                         if _client.is_connected() else ())
-        if not _client.is_connected():
-            try:
-                await _client.connect()
-            except Exception:
-                _set_status("connecting", None)
-                continue
+        await _client.disconnected
+        _up.clear()
+        _set_status("connecting", None)
+        await asyncio.sleep(backoff)
         try:
-            await _drain_inbox()
-        except Exception as e:
-            logger.debug(f"Telegram inbox tick: {e}")
+            await _client.connect()
+        except Exception as e:  # noqa: BLE001 — not yet: try again, later
+            logger.info(f"Telegram: reconnect failed ({type(e).__name__}); again in {int(backoff * 2)} s")
+            backoff = min(_BACKOFF_MAX_S, backoff * 2)
+            continue
+        backoff = _BACKOFF_S
+        _set_status("connected", None, own=await _own_chat())
+        _up.set()
+
+
+def _orders() -> tuple:
+    return (_mark_inbox, _reply_inbox, _send_inbox, _history_inbox, _fetch_inbox, _contacts_inbox, _chats_inbox,
+            _group_inbox, _group_leave_inbox, _unread_inbox)
+
+
+async def _woken() -> None:
+    """Until something arrived or one of his orders is queued."""
+    if _arrived.is_set():
+        return
+    waits = [asyncio.ensure_future(_arrived.wait()), asyncio.ensure_future(ingest.wait_any(_orders()))]
+    try:
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in waits:
+            t.cancel()
+
+
+async def _serve() -> None:
+    """What arrived and what he ordered, served the moment it comes while connected (a LISTENER: it awaits the
+    handlers and his queues, no interval). What he waits on (a reply, a send) goes before the rest."""
+    while True:
+        await _up.wait()
         try:
-            await _drain_reads()
-        except Exception as e:
-            logger.debug(f"Telegram reads tick: {e}")
-        try:
-            await _drain_replies()
-        except Exception as e:
-            logger.debug(f"Telegram replies tick: {e}")
-        for what, fn in (("sends", _drain_sends), ("outbox", _drain_outbox),
-                         ("read marks", _drain_read_marks),
-                         ("history", _drain_history), ("fetch", _drain_fetch),
-                         ("contacts", _drain_contacts), ("chats", _drain_chats), ("groups", _drain_groups),
-                         ("group leaves", _drain_group_leaves),
-                         ("unread", _drain_unread),
-                         ("history walk", _walk_tick)):
+            await _woken()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — one failed wait never ends the listener
+            logger.warning(f"Telegram: waiting failed: {e!r}")
+            await asyncio.sleep(_BACKOFF_S)    # a failure that repeats does not spin the event loop
+        if not _up.is_set():
+            continue
+        _arrived.clear()
+        for what, fn in (("inbox", _drain_inbox), ("reads", _drain_reads), ("replies", _drain_replies),
+                         ("sends", _drain_sends), ("outbox", _drain_outbox), ("read marks", _drain_read_marks),
+                         ("history", _drain_history), ("fetch", _drain_fetch), ("contacts", _drain_contacts),
+                         ("chats", _drain_chats), ("groups", _drain_groups), ("group leaves", _drain_group_leaves),
+                         ("unread", _drain_unread)):
             try:
                 await fn()
             except Exception as e:  # noqa: BLE001
-                logger.debug(f"Telegram {what} tick: {e}")
+                logger.debug(f"Telegram {what}: {e}")
+
+
+def _walk_row() -> None:
+    """The history walk (backfill.py), one page per turn of the pulse (the one waker) on the cadence the connector
+    declares under `background` (`connectors/catalog/telegram.json`); a turn that starts no page records nothing."""
+    from connectors import catalog
+    from nucleo.pulse import syncs
+    from connectors.telegram import backfill
+    spec = next((m.get("background") for m in catalog.load_manifests() if m.get("id") == "telegram"), None)
+    pace = syncs.every_s(spec) or 5
+
+    def due(now, last, _started) -> bool:     # the pace while a walk or an ask is pending, else the relist cadence
+        return last is None or now - last >= (pace if backfill.walker.busy() else backfill.RELIST_S)
+    syncs.register("connector:telegram", pace, _walk_tick, due=due, empty=lambda started: not started)
 
 
 def start() -> None:
@@ -269,10 +333,14 @@ def start() -> None:
 
 
 async def stop() -> None:
-    global _task, _client
-    if _task:
-        _task.cancel()
-        _task = None
+    global _task, _client, _demand_task
+    for t in (_task, _demand_task):
+        if t:
+            t.cancel()
+    _task = _demand_task = None
+    _up.clear()
+    from nucleo.pulse import syncs
+    syncs.unregister("connector:telegram")
     if _client is not None:
         try:
             await _client.disconnect()

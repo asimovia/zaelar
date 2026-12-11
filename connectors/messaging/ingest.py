@@ -225,13 +225,38 @@ class _PlatformInbox:
 
 NAP_STEP_S = 0.5
 
+#: A failed order is re-queued after this: a listener awaits its queue, so a re-queue at once would retry in a loop.
+RETRY_AFTER_S = 30.0
+#: How many times one order is tried in all; past it, it is dropped and said in the log.
+RETRY_MAX = 3
+
+
+def retry_later(publish, orders) -> None:
+    """Re-queue failed `orders` (each through `publish`) `RETRY_AFTER_S` from now, each carrying its attempt count
+    (`_attempt`): after `RETRY_MAX` tries in all it is dropped with a log line. The one seam for «retry later» in a
+    connector that listens: bounded, never a loop of its own."""
+    import asyncio
+    later = []
+    for o in orders or []:
+        n = int((o or {}).get("_attempt") or 1)
+        if n >= RETRY_MAX:
+            _log.warning(f"{(o or {}).get('platform') or 'connector'}: an order dropped after {n} tries: "
+                         f"{ {k: v for k, v in (o or {}).items() if k in ('chatId', 'messageId')} }")
+            continue
+        later.append({**o, "_attempt": n + 1})
+    if later:
+        asyncio.get_running_loop().call_later(RETRY_AFTER_S, lambda: [publish(o) for o in later])
+
 
 async def wait_any(inboxes) -> None:
     """Until one of `inboxes` holds an order — a listener's await on the operator's queues, with no interval at all
-    (the email connector, T-pulse-one-waker). The waits that did not win are cancelled; nothing they took is lost."""
+    (T-pulse-one-waker). The waits that did not win are cancelled; nothing they took is lost. With no queue at all it
+    waits until cancelled: a listener that returned at once would spin."""
     import asyncio
     live = [i for i in inboxes if i is not None]
-    if not live or any(i.pending() for i in live):
+    if not live:
+        await asyncio.Future()                 # no queue: no order can come; waits until cancelled, never spins
+    if any(i.pending() for i in live):
         return
     tasks = [asyncio.ensure_future(i.wait()) for i in live]
     try:
