@@ -58,8 +58,8 @@ from loguru import logger
 from . import runtime
 
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-_inflight: set[str] = set()
-_OWNER = "widget:"                         # the owner a widget's row carries in the pulse's sync table                # wids whose tick is still running (prevents overlap)
+_inflight: set[str] = set()                # wids whose tick is still running (prevents overlap)
+_OWNER = "widget:"                         # the owner a widget's row carries in the pulse's sync table
 
 
 def parse_period(v) -> int | None:
