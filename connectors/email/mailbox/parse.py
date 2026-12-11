@@ -101,6 +101,13 @@ def _is_own_address(addr: str) -> bool:
     return bool(own) and (addr or "").strip().lower() == own
 
 
+def _to_him(msg) -> bool:
+    """Did he address this mail to HIMSELF — his own address among its To/Cc? Then a mail from him is not the echo of
+    one he sent to somebody else (a list, an alias): it is mail for him, as «send me three mails» means (V2-965)."""
+    from email.utils import getaddresses
+    return any(_is_own_address(a) for _n, a in getaddresses([msg.get("To", ""), msg.get("Cc", "")]))
+
+
 def _sent_at(msg) -> float | None:
     """The Date: header as an epoch, or None when it is missing or unreadable."""
     from email.utils import parsedate_to_datetime
@@ -132,8 +139,8 @@ def parse_message(uid: str, raw_bytes: bytes, media_dir: str | None = None) -> d
     msg = email_lib.message_from_bytes(raw_bytes)
     from_raw = msg.get("From", "")
     sender = extract_email_address(from_raw)
-    if is_automated_sender(sender, dict(msg.items())) or _is_own_address(sender):
-        return None
+    if is_automated_sender(sender, dict(msg.items())) or (_is_own_address(sender) and not _to_him(msg)):
+        return None                     # his own mail is an echo unless he addressed it to himself (V2-965)
     subject = decode_header_value(msg.get("Subject", "(sin asunto)"))
     text = (extract_text_body(msg) or "").strip()[:MAX_BODY_LENGTH]
     if subject and not subject.startswith("Re:"):
