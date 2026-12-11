@@ -15,11 +15,13 @@ the benches print numbers only.
   model with the prefix and catalogue built here: whether it answered or kept silent on his turn, the turn still owed
   answered, the call it chose against the recorded one, the time of the call. The prefix is rebuilt from this tree
   (the recording keeps only its hash): whether the hash matches is printed.
-- `design` — `conversation.replay` re-plays his side of the session (ear facts and typed entries, with his words)
-  through the whole manager of this tree on the real model port; the recorded receipts answer the calls that match,
-  a call that differs is `diverged` (`conversation.testing.recorded`). It cannot show a worker's real outcome, what a
-  device drew, nor the state the recording had before the session began (the replay's store starts empty; HIM is
-  the recorded one).
+- `design` — a SMOKE TEST, never a comparison of designs: `conversation.replay` re-plays his side of the session
+  (ear facts and typed entries, with his words) through the whole manager of this tree on the real model port; the
+  recorded receipts answer the calls that match, a call that differs is `diverged` (`conversation.testing.recorded`).
+  Every divergent call fails (`diverged` / `unrecorded`: most of them, measured), so a change that makes the model call
+  differently comes out worse by construction; and the replay's store starts empty, so OPEN — the cases a change is
+  about — is not there. It shows that the whole manager runs on the real port; it cannot show a worker's real outcome,
+  what a device drew, nor the state the recording had before the session began (HIM is the recorded one).
 
 The measures (`measures()`), each by events, never by the words said:
   unanswered      his requests closed other than `answered`, but a stop and a silence the model judged `not_his`
