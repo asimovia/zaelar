@@ -3,7 +3,9 @@
 With every interface closed the pulse says nothing and waits (`pulse/ask_remind`). When a surface comes back after
 being gone longer than `screens.GONE_AFTER_S` — its stream attaches, or he types or speaks from it — ONE digest is
 told through the one ledger (`notices.notify`, keyed per absence): what ended since he left, what still runs, and
-the questions that wait on him (each one his answer can name, the newest last so it is the one told last — C13).
+the questions that wait on him, the last asked named last. When it names questions it IS the last of them told: its
+identity is `ask:<ask_id>:back<since>` (`mouth.ask_of` reads the question), so his bare yes right after it answers it
+(C13c) — on a typed return as on a stream.
 Read from the rows, never from what was said; nothing to tell, nothing said. It ends, resumes or judges nothing.
 """
 from __future__ import annotations
@@ -30,9 +32,10 @@ def parts(since: float) -> dict:
     done = ts.tasks_where(states=ts.DONE_STATES, since=since, modes=("now",), limit=50)
     running = ts.tasks_where(states=("pending", "running"), modes=("now",), limit=50)
     waiting = ts.tasks_where(states=("waiting",), waiting_for="user_answer", limit=50)
-    waiting = sorted(waiting, key=lambda r: int(r.get("waiting_since") or 0))      # the newest last
-    return {"done": _titles(done), "running": _titles(running), "waiting": [str(r.get("ask") or r.get("title") or "")
-                                                                              for r in waiting if r.get("ask") or r.get("title")]}
+    waiting = [r for r in sorted(waiting, key=lambda r: int(r.get("waiting_since") or 0)) if r.get("ask") or r.get("title")]
+    return {"done": _titles(done), "running": _titles(running),
+            "waiting": [str(r.get("ask") or r.get("title") or "") for r in waiting],   # the last asked last
+            "asks": [str(r.get("ask_id") or "") for r in waiting]}
 
 
 def line(p: dict, L) -> str:
@@ -43,19 +46,31 @@ def line(p: dict, L) -> str:
     return (L.return_head + " " + " ".join(said)).strip() if said else ""
 
 
+def key(p: dict, since: float) -> tuple[str, dict]:
+    """The digest's identity: the last asked question it names, told (`ask:<id>:back<since>`), else its own."""
+    ask = next((a for a in reversed(p.get("asks") or []) if a), "")
+    return (f"ask:{ask}:back{int(since)}", {"ask_id": ask}) if ask else (f"return:{int(since)}", {})
+
+
+async def tell(dev: str, since: float) -> dict | None:
+    """The digest for an absence that began at `since`, through the one ledger; None when there is nothing to tell."""
+    from i18n import langs
+    from nucleo.pulse import notices
+    p = parts(since)
+    if not (text := line(p, langs.current_language())):
+        return None
+    k, detail = key(p, since)
+    return await notices.notify("zaelar", text, key=k, kind="info", push_=False, asks_=False,
+                                detail={**detail, "origin_dev": dev})
+
+
 def back(dev: str, since: float) -> None:
     """A surface came back after an absence that began at `since`: the digest, once, on the engine's loop."""
     try:
-        from i18n import langs
-        text = line(parts(since), langs.current_language())
-        if not text:
-            return
         import asyncio
 
         from nucleo import dispatch
-        from nucleo.pulse import notices
-        said = notices.notify("zaelar", text, key=f"return:{int(since)}", kind="info", push_=False,
-                              detail={"origin_dev": dev})
+        said = tell(dev, since)
         loop = getattr(dispatch, "_LOOP", None)
         if loop is not None and loop.is_running():
             asyncio.run_coroutine_threadsafe(said, loop)

@@ -120,7 +120,7 @@ def ask_of(notice_key) -> str:
     k = str(notice_key or "")
     k = k[len("owed:"):] if k.startswith("owed:") else k          # an owed line keeps its notice's identity after it
     k = k[len("ask:"):] if k.startswith("ask:") else ""          # never a task's `task:<id>:…`
-    return re.sub(r":r\d+$", "", k)                               # a reminder's round re-tells the same question
+    return re.sub(r":(r\d+(:\d+)?|back\d+)$", "", k)    # a reminder's round, a return digest: the same question told
 
 
 def _ours(start: float, whole: bool, key: str = "", order=None) -> None:

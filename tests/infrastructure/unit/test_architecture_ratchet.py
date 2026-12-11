@@ -2860,3 +2860,6 @@ _raise("voice", 28)           # measured: `screens.on_back` — a surface back a
 _raise("nucleo (top)", 18)    # measured: `style_policy.remind_after_s` / `progress_every_min`, his two values
 _raise("server", 16)          # measured: the return digest wired to `screens.on_back`
 _raise("nucleo/conversation_host", 2)   # measured: a typed line marks its surface present; a reminder's round read off
+# 2026-12-11 T-pulse-tells-him, auditor fix: the digest is the last question it names told; reminders count from the tell
+_raise("nucleo/circuit", 7)   # measured: `asked_last.told_at`, the one owner of «told»
+_raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
