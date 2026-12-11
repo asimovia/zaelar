@@ -39,7 +39,8 @@ async def run(action: str, payload: dict, rec) -> dict:
                                               f"tope. Si necesitas otro, cancela uno o dilo en tu entrega."}
             does = "goal" if goal else "say"
             out = await asyncio.to_thread(later.schedule, does, spec, **{does: what}, until=str(payload.get("until") or ""),
-                                          title=str(payload.get("name") or what)[:80], parent=uid)
+                                          title=str(payload.get("name") or what)[:80], parent=uid,
+                                          if_late=str(payload.get("if_late") or ""))
             if not out.get("ok"):
                 return {"ok": False, "error": f"no se pudo programar ({out.get('error')}). " + _m._CUANDO_VALE}
             ref = f"#{out['num']}" if out.get("num") else out["task"]
@@ -54,6 +55,9 @@ async def run(action: str, payload: dict, rec) -> dict:
                                            "ref": ref}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": f"no pude programarlo: {e}"}
+    if action == "later_goal":           # his yes to a missed goal row (`later.GOAL_RUN`): its on-time fire
+        from nucleo.circuit import later_goal
+        return await later_goal.goal_on_his_yes(str(getattr(rec, "uid", "") or ""))
     if action == "schedule_form":        # INI-090 S1 F3: a scheduled run records its row's form (recipe | worker)
         from nucleo.circuit import later_goal, ledger
         me = ledger.store().task_get(str(getattr(rec, "uid", "") or "")) or {}

@@ -51,7 +51,8 @@ def record(uid: str):
 
 
 async def fire(uid: str, now: float | None = None) -> dict:
-    """The row's time came: taken ONCE (a second `cron.due` or the boot pass finds it taken), past its life it ends,
+    """The row's time came: taken ONCE (a second `cron.due` or the boot pass finds it taken). A one-shot reached more
+    than `LATE_S` after its time (the agent was off) follows its `if_late` (`late`); a repetition past its life ends;
     else what it DOES runs — a `say` row's sentence, a `goal` row's fire, an `act` row's held act."""
     from nucleo import circuit
     ts = _ts()
@@ -59,17 +60,18 @@ async def fire(uid: str, now: float | None = None) -> dict:
         return {"ok": False, "error": "taken"}               # a second cron.due, or the boot pass: never twice
     now = time.time() if now is None else now
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
+    late = now - float(art.get("at") or row.get("due_at") or now)
+    late = late if row.get("mode") != "recurring" and late > _l.LATE_S else 0.0    # a one-shot missed while off
+    if late and (was := _l.missed(uid, row, art, late)) is not None:
+        return was
     if row.get("lives_until") and now > float(row["lives_until"]):
         return _lived_out(uid, row)
     if art.get("does") in ("say", "goal"):
-        return await (_fire_say if art["does"] == "say" else _fire_goal)(uid, row, art, now)
+        return await (_fire_say(uid, row, art, now, late) if art["does"] == "say" else _fire_goal(uid, row, art, now))
     retained = art.get("retained") or {}
     if not retained.get("action"):
         circuit.settle(row=uid, state="failed", why="no_act_held")
         return {"ok": False, "error": "no act"}
-    late = now - float(art.get("at") or row.get("due_at") or now)
-    if late > _l.LATE_S:
-        return needs_you(uid, row, art, _l._say().later_why_late.format(minutes=round(late / 60)))
     from nucleo.cli.worker_api_retained import _run_retained
     entry = {"uid": uid, "task_id": uid, "retained": retained, "answer": "",
              _l.SLOT: {"approved": art.get("approved"), "payload": retained.get("payload")}}
@@ -91,12 +93,14 @@ async def fire(uid: str, now: float | None = None) -> dict:
     return needs_you(uid, row, art, why)
 
 
-async def _fire_say(uid: str, row: dict, art: dict, now: float) -> dict:
+async def _fire_say(uid: str, row: dict, art: dict, now: float, late: float = 0.0) -> dict:
     """A fixed sentence for him, through the one notice door with no model, keyed `(row, revision, instant)`: the same
     fire never reaches him twice, and a fire of an old revision is never said as the new one's."""
     from nucleo.pulse import notices
-    rev = int((art.get("runs") or {}).get("rev") or 1)
-    got = await notices.notify(str(row.get("title") or "zaelar"), str(art.get("say") or ""), kind="reminder",
+    rev, text = int((art.get("runs") or {}).get("rev") or 1), str(art.get("say") or "")
+    if late:                                                    # missed while off: told late, saying how late
+        text = _l._say().later_said_late.format(minutes=round(late / 60), say=text)
+    got = await notices.notify(str(row.get("title") or "zaelar"), text, kind="reminder",
                                key=f"{_l.ORIGIN}:{uid}:{rev}:{int(now // 60)}",
                                detail={"task_id": uid, "origin": _l.ORIGIN, "interrupts": "rule"})
     return rest(uid, row, art, now, ok=bool(got.get("id") or got.get("channel")), result=str(art.get("say") or ""))
@@ -151,7 +155,7 @@ def needs_you(uid: str, row: dict, art: dict, why: str) -> dict:
     """The act is not run and asks nothing that expires: the row waits for his answer, with the reason, and one notice
     says what was not done and why. His later yes runs the held act through the normal answer door."""
     from nucleo.request import consent_ask
-    retained = art.get("retained") or {}
+    retained = art.get("retained") or ({"action": _l.GOAL_RUN, "payload": {}} if art.get("does") == "goal" else {})
     title = str(row.get("title") or "")
     q = _l._say().later_needs_you.format(what=title, when=str(art.get("display") or ""), why=why[:200])
     _row, corr = consent_ask.ask_consent("", str(retained.get("action") or ""), retained.get("payload") or {}, q,
@@ -245,6 +249,12 @@ def reconcile(now: float | None = None) -> dict:
     for r in cut:
         needs_you(str(r["id"]), r, _ts().artifact_get(str(r["id"]), _l.SLOT) or {}, _l._say().later_why_interrupted)
         out["needs_you"] += 1
+    for r in _rows():                             # a one-shot missed while the agent was off: its `if_late`, now —
+        art = _ts().artifact_get(str(r["id"]), _l.SLOT) or {}      # through `fire`, so never twice
+        if r.get("mode") != "recurring" and r.get("waiting_for") == _l.TIME and \
+                float(art.get("at") or r.get("due_at") or now) + _l.LATE_S < now:
+            on_claimed(r, {}, now)
+            out["late"] = out.get("late", 0) + 1
     if rebuilt or dropped or cut:                 # what the boot found and did — nothing to say when all agreed
         _l._event("🔧 scheduled clocks reconciled", f"rebuilt {len(rebuilt)} · dropped {len(dropped)} · cut {len(cut)}",
                   "", rebuilt=rebuilt, dropped_jobs=dropped, needs_you=[str(r["id"]) for r in cut])

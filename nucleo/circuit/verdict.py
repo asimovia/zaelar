@@ -70,6 +70,7 @@ REASONS = {
     "no_act_held": "it held no act to run",
     "withdrawn": "withdrawn before it ran",
     "lived_out": "its lifetime ended",
+    "missed": "its time passed while the agent was off, and it was to be dropped then",
     "delivered_in_turn": "delivered in the turn, no worker",
     "send_refused": "he said no to the send",
     "said_no": "he said no to the act that ends it",

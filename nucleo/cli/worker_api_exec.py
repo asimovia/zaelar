@@ -89,7 +89,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
     if action == "use_tool" and payload.get("tool") in ("web_search", "scrape"):
         from nucleo.workers import web_search_bridge
         return await (web_search_bridge.run if payload["tool"] == "web_search" else web_search_bridge.read)(payload, rec)
-    if action in ("schedule", "schedules", "unschedule", "schedule_form"):    # the scheduler's acts: one helper
+    if action in ("schedule", "schedules", "unschedule", "schedule_form", "later_goal"):   # the scheduler's acts
         from nucleo.cli import worker_api_schedule
         return await worker_api_schedule.run(action, payload, rec)
     if action == "read_widget":

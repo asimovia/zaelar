@@ -18,7 +18,8 @@ def row(monkeypatch):
     from nucleo.circuit import ledger
     store = {}
     fake = SimpleNamespace(artifact_put=lambda uid, slot, v: store.__setitem__((uid, slot), v),
-                           artifact_get=lambda uid, slot: store.get((uid, slot)))
+                           artifact_get=lambda uid, slot: store.get((uid, slot)),
+                           task_get=lambda uid: None, DONE_STATES=("done", "failed", "cancelled"))   # no timed row
     monkeypatch.setattr(ledger, "store", lambda: fake)
     return store
 

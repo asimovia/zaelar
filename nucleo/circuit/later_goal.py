@@ -25,6 +25,19 @@ MAX_STEPS, STEP_KEYS, FAILS_TO_WORKER = 3, ("widget", "action", "payload"), 2
 KEEP_WARM_S = 600
 
 
+async def goal_on_his_yes(uid: str) -> dict:
+    """His yes to a missed `goal` row (`needs_you` retained `later.GOAL_RUN`): its worker starts as it would have on
+    time — the same fire, once, on the row his question waited on."""
+    import time
+    ts = _f._ts()
+    row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}
+    if art.get("does") != "goal" or str(row.get("state") or "") in ts.DONE_STATES:
+        return {"ok": False, "error": "not a goal waiting for him"}
+    if not ts.task_claim(uid, "waiting", "running"):
+        return {"ok": False, "error": "taken"}               # his yes said twice: the worker starts once
+    return await _f._fire_goal(uid, row, art, time.time())
+
+
 def run_goal(uid: str, row: dict, art: dict, now: float, *, first: bool = False, failed: str = "",
              form: str = WORKER) -> dict:
     """One run of a `goal` row (INI-090 S1 F2): single-flight — while the worker of its last run is still alive this

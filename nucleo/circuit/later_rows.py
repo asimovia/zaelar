@@ -47,10 +47,11 @@ def cadence_s(sch: dict, now: float) -> float:
 
 
 def lifetime(sch: dict, now: float, until: str = "") -> tuple[float, str]:
-    """`(lives_until, error)`: one instant lives until it is late (`later.LATE_S`); a repetition until the end he
-    named (`until`: an ISO local date-time or «2h», read by the scheduler's parser), else `NO_END` — it lives on."""
+    """`(lives_until, error)`: one instant has no life of its own — how late its fire is, and its `if_late`, decide it
+    (`later_fire.fire`); a repetition lives until the end he named (`until`: an ISO local date-time or «2h», read by
+    the scheduler's parser), else `NO_END` — it lives on."""
     if sch.get("type") == "once":
-        return float(sch["next_run"]) + _l.LATE_S, ""
+        return 0.0, ""
     if str(until or "").strip():
         end = _sch().parse_schedule(str(until).strip(), now=now)
         if not end or end.get("type") != "once":
@@ -72,7 +73,7 @@ def clock(uid: str, spec: str, title: str):
 
 
 def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str = "", title: str = "",
-             parent: str = "", surface: str = "", now: float | None = None) -> dict:
+             parent: str = "", surface: str = "", now: float | None = None, if_late: str = "") -> dict:
     """THE door of a `say` or `goal` row: the row, its `#n`, its lifetime and its clock in one step. A clock that
     cannot be written fails the row (never one left waiting for nothing). `{ok, task, num, mode, when, until}` or
     `{ok: False, error}` — nothing is written on a refusal."""
@@ -90,7 +91,8 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     spec = _spec_of(str(when).strip(), sch)
     if (rings := ringing_at(int(sch["next_run"]) if mode == "scheduled" else spec, does, what, parent)) is not None:
         return {"ok": True, "existed": True, **rings}            # the same notice asked again is one (V2-781 pair 3)
-    uid, name, num = opened(does, what, sch, spec, lives, title=title, parent=parent, surface=surface, now=now)
+    uid, name, num = opened(does, what, sch, spec, lives, title=title, parent=parent, surface=surface, now=now,
+                            if_late=if_late)
     job = clock(uid, spec, name)
     if job is None:
         from nucleo import circuit
@@ -108,7 +110,7 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
 
 
 def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: str = "", parent: str = "",
-           surface: str = "", now: float, runs: dict | None = None) -> tuple[str, str, int]:
+           surface: str = "", now: float, runs: dict | None = None, if_late: str = "") -> tuple[str, str, int]:
     """Write a timed row with no clock yet — its `#n`, lifetime and what it does: `(uid, title, num)`. The caller gives
     it its clock (`schedule` a new one, `later_migrate` an existing one it adopts)."""
     uid, name, mode = f"{_l.PREFIX}{secrets.token_hex(5)}", str(title or what)[:120], _mode(sch)
@@ -120,7 +122,8 @@ def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: s
                  due_at=int(sch["next_run"]))
     _ts().artifact_put(uid, _l.SLOT, {"does": does, does: what, "when": spec, "display": sch.get("display") or spec,
                                       "at": int(sch["next_run"]), "from": parent, "parked_at": now,
-                                      "runs": runs or {"fire_count": 0, "rev": 1}})
+                                      "runs": runs or {"fire_count": 0, "rev": 1},
+                                      **({_l.IF_LATE: _l.if_late(if_late)} if mode == "scheduled" else {})})
     return uid, name, _ts().numbered_at_birth(uid)
 
 
@@ -208,14 +211,14 @@ def receipt(uid: str) -> dict:
                 **({"until": _hm(row["lives_until"])} if row.get("lives_until") else {})} if pending else {})}
 
 
-def stop(uid: str) -> dict:
-    """Stop a timed row: the row cancelled and its clock out of the scheduler. `ok` is the reading afterwards — the row
+def stop(uid: str, why: str = "stopped") -> dict:
+    """Stop a timed row (`why`: his stop, or `said_no` to its question): the row cancelled and its clock out of the scheduler. `ok` is the reading afterwards — the row
     `cancelled` and no clock ringing for it — never the door's intention; an ended row is no stop (`not_live`)."""
     row = _ts().task_get(uid) or {}
     if not mine(row) or row.get("state") in _ts().DONE_STATES:
         return {"ok": False, "error": "not_live", **receipt(uid)}
     from nucleo import circuit
-    circuit.settle(row=uid, state="cancelled", why="stopped")
+    circuit.settle(row=uid, state="cancelled", why=why)
     if (job := _l._job_of(row)) and _sch().is_pending(job):
         _sch().cancel(job)
     got = receipt(uid)

@@ -48,6 +48,7 @@ ALLOWED = {
     "nucleo/request/errand_end.py::_ends_alone": NO_WORKER + ": a timed act the engine fired ends on its receipt",
     "nucleo/circuit/ledger.py::settle_unclaimed": NO_WORKER + ": an inline row of a previous boot or a queue orphan with "
                                                   "no worker session (a worker row goes to `errand_end.worker_gone`)",
+    "nucleo/circuit/later.py::missed": NO_WORKER + ": a one-shot timed row missed while off, `if_late: drop`",
     "nucleo/circuit/later.py::park": NO_WORKER + ": a task for later whose clock could not be written",
     "nucleo/circuit/later_fire.py::fire": NO_WORKER + ": a timed act fired (or none held)",
     "nucleo/circuit/later_fire.py::rest": NO_WORKER + ": a timed act fired",
