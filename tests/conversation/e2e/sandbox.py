@@ -6,8 +6,8 @@ Boots an isolated engine (`tests/platform/sandbox_engine.py`: its own port, data
 operator's) with the manager's switch on, EVERY outside write held and the language chosen — the three conditions the
 switch fails closed on — plus the sandbox's own marks (its events keep their text; a reset between two isolated
 conversations is allowed) — and seeds what the suites assume: the contacts Rowan and Inworld and three appointments
-(`corpus_drive.Engine.seed`). Prints the port and waits; Ctrl-C stops it and removes the workspace. The suites then
-run against it: `tests.conversation.e2e.text_suite`, `tests.conversation.tools.corpus_drive`, `…tools.user_sim`.
+(`tools.engine.Engine.seed`). Prints the port and waits; Ctrl-C stops it and removes the workspace. The suites then
+run against it: `tests.conversation.e2e.scheduled_oracle`, `tests.conversation.e2e.pick_suite`.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def env_for(lang: str) -> dict:
 def boot(lang: str, *, workspace: Path, port: int | None = None, spawn=None, client=None, extra_env: dict | None = None):
     """Spawn the engine and seed it; returns (engine, what the seed answered). `spawn` and `client` are the platform's
     by default — a test passes doubles; `extra_env` adds to the switch's environment (a suite's own doubles)."""
-    from tests.conversation.tools.corpus_drive import Engine
+    from tests.conversation.tools.engine import Engine
     from tests.platform import sandbox_engine as sb
     spawn = spawn or sb.spawn_engine
     cfg = Path(workspace) / "config" / "v2.json"

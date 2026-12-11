@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--phase", default="F1", choices=PHASES, help="the phase built: later cases are reported, not gated")
     ap.add_argument("--port", type=int, default=None, help="an engine already up (a sandbox), instead of booting one")
     a = ap.parse_args(argv)
-    from tests.conversation.tools.corpus_drive import Engine
+    from tests.conversation.tools.engine import Engine
     from tests.platform import sandbox_engine as sb
     suite = json.loads(SUITE.read_text(encoding="utf-8"))["cases"]
     out = OUT / time.strftime("%Y%m%d-%H%M%S")

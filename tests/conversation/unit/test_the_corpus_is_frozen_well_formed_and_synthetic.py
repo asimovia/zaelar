@@ -1,5 +1,5 @@
 """The frozen corpus is what its manifest says, every conversation is of its class, and nothing in it — nor in the
-simulator's personas, nor in the audio fixtures — is personal (test plan §5.1).
+audio fixtures — is personal (test plan §5.1). The `complete` bench reads it.
 
 A changed byte breaks the manifest's hash: regenerating makes a NEW version, never an edit of a frozen one. The
 privacy check is structural (no e-mail but the fixtures' example.com, no phone number, no URL; the audio fixtures carry
@@ -50,13 +50,11 @@ def test_every_conversation_is_of_its_class(name):
 
 
 def _texts() -> list[tuple[str, str]]:
-    out = [(f, (VERSION / f).read_text(encoding="utf-8")) for f in FILES]
-    out.append(("personas", (HERE / "sim" / "personas.v1.json").read_text(encoding="utf-8")))
-    return out
+    return [(f, (VERSION / f).read_text(encoding="utf-8")) for f in FILES]
 
 
 @pytest.mark.parametrize("name,text", _texts(), ids=[n for n, _ in _texts()])
-def test_nothing_personal_in_the_corpus_or_the_personas(name, text):
+def test_nothing_personal_in_the_corpus(name, text):
     assert not EMAIL.findall(text), name
     assert not URL.findall(text), name
     assert not [m for m in PHONE.findall(text) if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", m.strip())], name

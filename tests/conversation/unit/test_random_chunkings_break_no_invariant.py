@@ -10,8 +10,7 @@ every event in a flow, every request a run closed carries it, an entry in at mos
 and no run started while his voice is open on the device of the batch's last entry (within the hold's bound), no
 intervention gathering words past its maximum, and — once the signals stop — every request ended within its liveness.
 Fixed seeds, so a red names its seed and replays exactly:
-`python -c "from conversation.testing.generate import run_case; print(run_case(<seed>))"`. The full 100,000-case run
-is the bench (`tests/conversation/benchmarks/bombardment.py`), by request.
+`python -c "from conversation.testing.generate import run_case; print(run_case(<seed>))"`.
 """
 from __future__ import annotations
 

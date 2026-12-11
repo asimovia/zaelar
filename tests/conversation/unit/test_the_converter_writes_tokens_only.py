@@ -1,16 +1,15 @@
-"""F0 tools (node 13.25): the baseline counts a synthetic archive right, and the converter writes tokens only.
+"""F0 tools (node 13.25): the converter writes tokens only.
 
 The archive below is invented, in the exported-row shape of today's observer: one voice sentence cut by an eager
 hint that resumed, a second final in the same run (a sentence split in two), a cancelled turn, a reply, a final the
-model never saw, a stop, host stalls, a nudge, a typed line, a forced source and a dropped fragment. Every number the
-baseline prints is asserted, and the converter's whole output is searched for every word of the invented speech.
+model never saw, a stop, host stalls, a nudge, a typed line, a forced source and a dropped fragment. The converter's
+whole output is searched for every word of the invented speech.
 """
 from __future__ import annotations
 
 import csv
 import json
 
-from tests.conversation.benchmarks import baseline
 from tests.conversation.tools import archive, export_envelopes
 
 T0 = 1_800_000_000_000
@@ -69,28 +68,6 @@ def _write(tmp_path) -> object:
     path = tmp_path / "session-under-test.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in _archive()) + "\n", encoding="utf-8")
     return path
-
-
-def test_the_baseline_counts_every_metric_of_the_synthetic_archive(tmp_path):
-    _write(tmp_path)
-    report, mapping = baseline.run(tmp_path)
-    t = report["totals"]
-    assert report["sessions"] == 1 and mapping == {"s1": "session-under-test"}
-    assert (t["eager"], t["resumed"], t["finals"], t["split_sentences"]) == (2, 1, 3, 1)
-    assert (t["turns_cancelled"], t["prompts"], t["deciders"], t["deciders_per_turn"]) == (1, 2, 3, 1.5)
-    assert t["final_to_prompt_ms"]["n"] == 2 and t["final_to_prompt_ms"]["max"] == 300
-    assert t["final_to_prompt_ms"]["p50"] == 200 and t["not_reached_10s"] == 1
-    assert t["first_audio_ms"]["p50"] == 1000.0 and t["stop_to_silence_ms"]["p50"] == 250
-    assert (t["loop_stalls_100"], t["loop_stalls_500"], t["loop_stall_total_ms"]) == (2, 1, 1550)
-    assert (t["loop_nudges"], t["typed"], t["forced_source"], t["dropped"]) == (1, 1, 1, 1)
-
-
-def test_the_baseline_report_carries_no_text_and_no_session_id(tmp_path):
-    _write(tmp_path)
-    report, _ = baseline.run(tmp_path)
-    blob = json.dumps(report)
-    assert "session-under-test" not in blob
-    assert not [w for w in SPEECH if w.lower() in blob.lower()]
 
 
 def test_the_converter_writes_tokens_times_and_proposed_labels_only(tmp_path):
