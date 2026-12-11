@@ -285,9 +285,9 @@ def test_a_dead_reply_leaves_no_orphan_request_and_no_line_owed(store):
 
 def test_a_no_reply_on_a_batch_that_carries_a_dead_reply_is_asked_once(store):
     """R2: a requeued entry that was owed a reply is never lost to a `no_reply` on the first read: asked once; a second
-    `no_reply` is the model's final judgement."""
+    `no_reply` is the model's final judgement. Even one that judges the words not his: the entry was owed."""
     h = _ready_then_he_speaks(store)
-    rounds = iter([[Command("no_reply", {"reason": "w0"}), Done()], [reply("w8"), Done()]])
+    rounds = iter([[Command("no_reply", {"reason": "w0", "not_his": True}), Done()], [reply("w8"), Done()]])
     h.model.default = lambda ids: next(rounds)
     _talks(h, 1000)
     h.at(_close(h, ["w3", "w4"], h.t0)).pump()
@@ -317,11 +317,12 @@ def test_an_acted_runs_dead_reply_is_said_once_and_waits_while_his_words_are_que
 
 def test_disarmed_a_dead_reply_that_only_requeues_loses_what_he_asked_to_a_no_reply(store, monkeypatch):
     """Without the hand-back the batch carries no mark of the entry that was owed a reply: a `no_reply` on the first
-    read stands and the reply is lost."""
+    read that judges the words not his stands and the reply is lost (a plain `no_reply` on his turn is asked once by
+    the general rule, CRIT-CT6)."""
     from conversation.manager import hold
     monkeypatch.setattr(hold, "give_back", lambda conv, w: conv.inbox.requeue(list(w.batch_ids)))
     h = _ready_then_he_speaks(store)
-    rounds = iter([[Command("no_reply", {"reason": "w0"}), Done()], [reply("w8"), Done()]])
+    rounds = iter([[Command("no_reply", {"reason": "w0", "not_his": True}), Done()], [reply("w8"), Done()]])
     h.model.default = lambda ids: next(rounds)
     _talks(h, 1000)
     h.at(_close(h, ["w3", "w4"], h.t0)).pump()

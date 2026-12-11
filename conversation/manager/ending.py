@@ -82,6 +82,8 @@ def _requests(batch: Batch) -> tuple[str, ...]:
 #: honest line for a figure it could not confirm (and its second wording), the language's failure line — and a
 #: notice, which answers nothing
 REPLY, RESTATED, UNVERIFIED, FAILURE, DOOR = "reply", "restated", "unverified_fact", "failure", "door"
+#: the host's line of what the run's receipts say, said in place of the model's words (`order._by_receipt`)
+RECEIPT = "receipt"
 
 
 UNVERIFIED_ALT = "unverified_fact_alt"

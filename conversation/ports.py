@@ -294,6 +294,11 @@ COVER = "cover"
 SOUND = "sound"
 #: an act's re-read (`Tools.attest`) when a later order of his changed what it did: a line about it has nothing to say
 RELIEVED = "relieved"
+#: a receipt's `act_class`, stamped by the host from the act's owner: what the act does to an object — makes one,
+#: changes one, takes one away. The package reads only these values, never an act's name; a receipt without one
+#: changes nothing.
+ACT_CLASS = "act_class"
+ADD, EDIT, REMOVE = "add", "edit", "remove"
 
 
 class Owed(Protocol):

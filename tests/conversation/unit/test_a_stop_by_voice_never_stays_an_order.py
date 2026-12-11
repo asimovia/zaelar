@@ -6,8 +6,8 @@ obeying the stop it read in CONVERSATION. No text is read to fix it:
 
   · a batch whose voice began while a line of ours sounded and that line ended CUT by his voice is a barge-in; when its
     run ends silent, the window holds that FACT («[he stopped our reply]»), never his words;
-  · a no_reply to his voice is the model's judgement: it stands, never asked again —
-    another voice, the television or a word to someone else is silence; the `command` event says `not_his`.
+  · words the model judges not his — another voice, the television, a word to someone else — are silence at once;
+    the `command` event says `not_his` (a plain no_reply on his turn is asked once: §9.1).
 """
 from __future__ import annotations
 

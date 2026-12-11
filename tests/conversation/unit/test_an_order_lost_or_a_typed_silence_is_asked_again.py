@@ -10,8 +10,8 @@ liveness closed it 30 s later, with no run, so the door read an empty reply. Now
     whatever other repair it had; if the next has none either, he hears «I lost that» (never a no_reply);
   · a run that ends with a request of his still open, and its batch not handed back, fails with its line (`unended`);
   · the host's model port says which orders it dropped (`Done.usage["dropped"]`: names and reasons, never their words);
-  · a `no_reply` on a batch he only TYPED is asked once for the reply, as one after reads is (a typed line is
-    addressed to the agent); a second stands, silent and counted;
+  · a `no_reply` on a turn of his is asked once for the reply, as one after reads is — typed or by voice, one path
+    (§9.1, `test_a_disposition_is_read_off_the_receipts`); a second stands, silent and counted;
   · a disposable engine can hold the titular and shorten the first-event deadline, so the stand-in is driven live.
 """
 from __future__ import annotations
@@ -118,8 +118,8 @@ def test_a_no_reply_to_a_typed_line_is_asked_once_for_the_reply(store, door):
     h = _h(store, [[Command("no_reply", {"reason": "w0"}), Done()], [reply("w7"), Done()]])
     h.typed("w1", 0, cid="c1")
     h.settle(2000)
-    assert "no_reply_typed" in _commands(h)
-    assert h.model.calls[1].prompt.steps[-1][1].data["reason"] == order.TYPED_TO_YOU
+    assert "no_reply_on_his_turn" in _commands(h)
+    assert h.model.calls[1].prompt.steps[-1][1].data["reason"] == order.HIS_TURN
     assert at_close == ["w7"]
 
 
