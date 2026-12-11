@@ -270,29 +270,29 @@ async def retry_owed(now: float | None = None) -> int:
     return done
 
 
-def drain_to_screen(dev: str = "") -> int:
-    """Paint every owed notice on a screen that just connected, and close them as `shown`. Returns how many."""
+def drain_to_screen(dev: str = "", *, key: str = "") -> int:
+    """Paint every owed notice (`key`: that one) on a screen, `shown`; a question painted is TOLD (V2-965). How many."""
     try:
-        rows = [_row(r) for r in _store.owed_all()]
+        rows = [x for x in map(_row, _store.owed_all()) if not key or x.get("dedupe_key") == key]
     except Exception as e:  # noqa: BLE001
         logger.warning(f"notices: owed list unreadable, nothing drained: {e!r}")
         return 0
-    rows = [r for r in rows if not _ask.moot(r)]
-    if not rows:
+    if not (rows := [r for r in rows if not _ask.moot(r)]):
         return 0
     try:
-        from voice.observer import emit
+        from voice import observer, proactive    # a question painted is told (`proactive._told`)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"notices: no observer to paint owed notices on: {e!r}")
         return 0
     for r in rows:
         try:
             _tid = str((r.get("detail") or {}).get("task_id") or "")
-            emit("notify", ("🔔 " + (r.get("title") or "zaelar"))[:60], text=r.get("body") or "", role="assistant",
-                 extra={"title": r.get("title") or "", "notice_id": r["id"], "late": True,
-                        "key": r.get("dedupe_key") or "", **({"task_id": _tid} if _tid else {}),
-                        **({"origin_dev": dev} if dev else {})})
+            observer.emit("notify", ("🔔 " + (r.get("title") or "zaelar"))[:60], text=r.get("body") or "",
+                          role="assistant", extra={"title": r.get("title") or "", "notice_id": r["id"], "late": True,
+                                                   "key": r.get("dedupe_key") or "", **({"task_id": _tid} if _tid else {}),
+                                                   **({"origin_dev": dev} if dev else {})})
             __import__("nucleo.conversation_host.wall_notes", fromlist=["x"]).notice(r.get("body") or "", r.get("dedupe_key") or "")
+            proactive._told(r.get("dedupe_key") or "")
             _set(r["id"], state="shown", channel="screen", delivered_at=_now())
         except Exception as e:  # noqa: BLE001 — that one stays owed and is tried on the next screen
             logger.warning(f"notices: could not show notice {r.get('id')}: {e!r}")

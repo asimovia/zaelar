@@ -161,6 +161,15 @@ def _hold(r: dict, playing: list[str]) -> None:
     notices._observe(notices._row(r), "held", ",".join(playing))
 
 
+def _screen_open() -> bool:
+    """A screen of his open now (`voice.screens`); unreadable → no: the line waits for its next screen (V2-965)."""
+    try:
+        return bool(__import__("voice.screens", fromlist=["x"]).open_screens())
+    except Exception as e:  # noqa: BLE001
+        __import__("loguru").logger.debug(f"owed: screens unreadable ({e!r})")
+        return False
+
+
 class NoticesOwed:
     def next(self, account: str) -> OwedLine | None:
         """The next line owed for the voice — none while something sounds (INI-042 H5: while music, a video or a
@@ -214,8 +223,9 @@ class NoticesOwed:
         _back(key, _more())
 
     def release(self, key: str) -> None:
-        from nucleo.pulse import notice_claim
-        notice_claim.release(key)
+        from nucleo.pulse import notice_claim, notices
+        if notice_claim.release(key) and _screen_open():   # its other way at once: the screen open shows it, told
+            notices.drain_to_screen(key=key)
         with _lock:
             _handed.discard(key)
         __import__("nucleo.conversation_host.look_now", fromlist=["x"]).close(key, "never_sounded")
