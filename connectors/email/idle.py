@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 import socket
 
+from loguru import logger
+
 #: RFC 2177: a client re-issues IDLE at least every 29 minutes; this leaves margin.
 RENEW_S = 25 * 60
 #: How long ending an IDLE (`DONE` → its tagged answer) may take.
@@ -99,8 +101,8 @@ def _uidnext(im) -> int:
 
 
 def _drop(im) -> None:
-    """Log out when the stream is sound; otherwise just close the socket. Never raises."""
+    """Close the connection (never reused: a timed-out read leaves the stream in doubt). Never raises."""
     try:
         im.shutdown()
-    except (OSError, AttributeError):
-        pass
+    except (OSError, AttributeError) as e:
+        logger.debug(f"Email: IDLE connection close: {e!r}")

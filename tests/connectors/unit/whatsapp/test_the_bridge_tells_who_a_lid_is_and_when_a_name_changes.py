@@ -42,7 +42,7 @@ def test_a_number_only_says_so():
     assert p["name"] == "+34600000311" and p["nameKind"] == "number" and p["knownAs"] == []
 
 
-# --- _drain_contact_changes: pushes what changed, every 60 s, walking the cursor -----------------------------
+# --- _drain_contact_changes: pushes what changed (at connect, then the pulse's row), walking the cursor -----------------------------
 
 @pytest.fixture
 def bridge(monkeypatch):
@@ -53,7 +53,6 @@ def bridge(monkeypatch):
         return answers.pop(0) if answers else {"contacts": [], "now": 0}
 
     monkeypatch.setattr(client, "get_contacts", fake_get_contacts)
-    monkeypatch.setattr(directory, "_changes_at", 0.0)
     monkeypatch.setattr(directory, "_changes_since", None)
     PUSHED.clear()
     from widgets.contactos import sources
@@ -65,7 +64,7 @@ def bridge(monkeypatch):
 PUSHED: list = []
 
 
-def test_changes_are_pushed_spaced_and_the_cursor_advances(bridge, monkeypatch):
+def test_changes_are_pushed_and_the_cursor_advances(bridge, monkeypatch):
     calls, answers = bridge
     answers += [{"contacts": [{"id": "100000000000747@lid", "notify": "Ines Halloran"}], "now": 1_000.0},
                 {"contacts": [], "now": 2_000.0}]
@@ -73,10 +72,6 @@ def test_changes_are_pushed_spaced_and_the_cursor_advances(bridge, monkeypatch):
     assert calls == [0], "the first pass takes the whole book"
     assert [(o, [r["name"] for r in rows]) for o, rows in PUSHED] == [(("whatsapp",), ["Ines Halloran"])]
 
-    asyncio.run(directory._drain_contact_changes())
-    assert calls == [0], "asked again before CHANGES_EVERY_S"
-
-    monkeypatch.setattr(directory, "_changes_at", 0.0)
     asyncio.run(directory._drain_contact_changes())
     assert calls == [0, 1_000.0], "the next pass starts at the previous answer's `now`"
     assert len(PUSHED) == 1, "nothing changed, nothing pushed"

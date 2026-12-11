@@ -72,7 +72,6 @@ def _nap_call(module, fn_name):
 
 
 @pytest.mark.parametrize("name,interval,inboxes,gate", [
-    ("whatsapp", "config.poll_interval()", {"_send_inbox", "_reply_inbox", "_history_inbox"}, "connected"),
     ("telegram", "config.batch_interval()", {"_send_inbox", "_reply_inbox", "_history_inbox", "_fetch_inbox"},
      "_client.is_connected()"),
 ])

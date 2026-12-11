@@ -93,9 +93,8 @@ async def _drain_contacts() -> None:
         logger.info(f"WhatsApp contactos → {len(people)} personas, {len(groups)} grupos (parcial={partial})")
 
 
-#: How often the bridge is asked what changed in the address book (a rename, a number learned behind a `@lid`).
-CHANGES_EVERY_S = 60.0
-_changes_at = 0.0
+#: When the bridge is asked what changed in the address book (a rename, a number learned behind a `@lid`): at every
+#: connect, then on the pulse's row (the `background` cadence of `connectors/catalog/whatsapp.json`).
 _changes_since: float | None = None      # None = never asked: the first pass takes the whole book (a catch-up)
 
 
@@ -103,10 +102,7 @@ async def _drain_contact_changes() -> None:
     """Push the contacts that CHANGED on the platform since the last pass, without waiting for an import.
 
     Without this a rename on the phone only reached the directory when he pressed «import» again. Never raises."""
-    global _changes_at, _changes_since
-    if time.time() - _changes_at < CHANGES_EVERY_S:
-        return
-    _changes_at = time.time()
+    global _changes_since
     try:
         got = await client.get_contacts(since=_changes_since or 0)
         people = [r for c in (got or {}).get("contacts") or [] if (r := _wa_person(c))]

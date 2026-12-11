@@ -57,6 +57,10 @@ y reaplicarlos tras un re-vendor. Parches actuales (INI-014):
    joining by link or code, reading another group's link, anything in bulk, community endpoints.
 9. **A group's invite link, read** (V2-955 M5c) — `GET /group/invite/:id` (`sock.groupInviteCode`), asked only when
    he asks to see the link of ONE group of his. No lookup by code, no join.
+10. **`GET /events`, the bridge pushes** (T-pulse-one-waker) — a server-sent stream: `open` on connect, then one line
+   per burst naming what grew (`messages`, `reads`, `sync`) or changed (`status`: connection or QR), via `announce`;
+   a comment every 20 s keeps it alive. The engine awaits it and drains the queues it names; the queues stay the
+   source of truth, so a dropped stream loses a notice, never a message.
 
 ## Re-vendoring (adoptar mejoras de upstream)
 
