@@ -29,7 +29,7 @@ def outcome(result) -> str:
         if result.get("state"):
             return str(result["state"])[:40]
         if "ok" in result:
-            return "ok" if result.get("ok") else str(result.get("error") or "failed")[:40]
+            return "ok" if result.get("ok") else "failed"     # a code, never the error's words
         return "ok"
     if isinstance(result, bool):
         return "ok" if result else "nothing"
