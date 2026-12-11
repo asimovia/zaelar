@@ -89,6 +89,19 @@ def test_the_window_ends_with_a_renew_and_a_dropped_line():
     assert 5 in im.sock.timeouts and im.closed and b"DONE\r\n" not in im.sent
 
 
+def test_mail_that_arrived_before_the_idle_ends_the_wait_at_once():
+    """No window between the last read and the IDLE (auditor, #763): mail past what the caller holds, seen on SELECT
+    or reported before the IDLE is confirmed, is a change at once — never a 25-minute wait."""
+    im = _Im([])
+    im.untagged_responses = {"UIDNEXT": [b"42"]}
+    assert idle.wait_change(_Mb(im), seen_high=40) == idle.CHANGED and im.sent == []
+    im = _Im([b"+ idling\r\n", socket.timeout()])
+    im.untagged_responses = {"UIDNEXT": [b"41"]}
+    assert idle.wait_change(_Mb(im), renew_s=5, seen_high=40) == idle.RENEW, "nothing new: it idles"
+    im = _Im([b"* 5 EXISTS\r\n", b"+ idling\r\n", b"A1 OK\r\n"])
+    assert idle.wait_change(_Mb(im), seen_high=None) == idle.CHANGED and b"DONE\r\n" in im.sent
+
+
 def test_a_server_without_idle_says_so_and_a_closed_line_raises():
     im = _Im([], caps=b"IMAP4rev1")
     assert idle.wait_change(_Mb(im)) == idle.UNSUPPORTED and im.closed
@@ -178,3 +191,28 @@ def test_an_order_is_served_the_moment_it_arrives_and_none_serves_nothing(monkey
         send.close(), hist.close()
     asyncio.run(run())
     assert served == [1, 2], "served at once, in order, nothing lost"
+
+
+def test_a_failed_wait_does_not_end_the_listener(monkeypatch):
+    from connectors.email import service as S
+    from connectors.messaging import ingest
+    calls = []
+
+    async def wait_any(_inboxes):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        raise asyncio.CancelledError          # the stop: the one thing that ends it
+
+    async def nap(_s):
+        return None
+    monkeypatch.setattr(ingest, "wait_any", wait_any)
+    monkeypatch.setattr(S.asyncio, "sleep", nap)
+    for n in ("_drain_sends", "_drain_history", "_drain_fetch", "_drain_mailbox", "_drain_reads", "_drain_replies",
+              "_drain_disposals", "_drain_unreads"):
+        async def nothing(_mb):
+            return None
+        monkeypatch.setattr(S, n, nothing)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(S._serve_demands(object()))
+    assert len(calls) == 2, "the failure was logged and the listener waited again"

@@ -264,7 +264,8 @@ async def _listen(mb) -> None:
     while True:
         await _refresh(mb)
         try:
-            got = await asyncio.to_thread(idle.wait_change, config.mailbox() or mb, idle.RENEW_S, _idle_hold)
+            got = await asyncio.to_thread(idle.wait_change, config.mailbox() or mb, idle.RENEW_S, _idle_hold,
+                                          _seen_high())
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 — the line broke: reopen it, a little later each time
@@ -276,6 +277,13 @@ async def _listen(mb) -> None:
         if got == idle.UNSUPPORTED:
             _poll_without_idle(mb)
             return
+
+
+def _seen_high() -> int | None:
+    """The highest INBOX UID already dealt with: IDLE starts at once when mail is past it (nothing waits a window)."""
+    from connectors.email import cursor
+    nums = cursor.numeric(_seen)
+    return nums[-1] if nums else None
 
 
 def _poll_without_idle(mb) -> None:
@@ -304,7 +312,13 @@ async def _serve_demands(mb) -> None:
     opens its own IMAP/SMTP connection, so it runs beside the IDLE line; a queue is taken once, so nothing is done
     twice. What he waits on (a send, a history, a pull, a folder page) goes first."""
     while True:
-        await ingest.wait_any(_on_demand())
+        try:
+            await ingest.wait_any(_on_demand())
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — one failed wait never ends the listener; the drains below run anyway
+            logger.warning(f"Email: waiting for an order failed: {e!r}")
+            await asyncio.sleep(_BACKOFF_S)        # a failure that repeats does not spin the event loop
         for what, fn in (("sends", _drain_sends), ("history", _drain_history), ("fetch", _drain_fetch),
                          ("mailbox", _drain_mailbox), ("reads", _drain_reads), ("replies", _drain_replies),
                          ("disposals", _drain_disposals), ("unreads", _drain_unreads)):

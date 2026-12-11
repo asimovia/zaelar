@@ -27,26 +27,37 @@ def supports_idle(im) -> bool:
     return typ == "OK" and b"IDLE" in caps
 
 
-def wait_change(mb, renew_s: float = RENEW_S, hold: dict | None = None) -> str:
+def wait_change(mb, renew_s: float = RENEW_S, hold: dict | None = None, seen_high: int | None = None) -> str:
     """Block until INBOX changes (`changed`), the window ends (`renew`), or say the server cannot (`unsupported`).
-    `hold["sock"]` exposes the socket so a stop can close it from another thread. Raises when the line breaks."""
+    `hold["sock"]` exposes the socket so a stop can close it from another thread. Raises when the line breaks.
+
+    No gap between the caller's last read and the IDLE: mail that arrived in between is `changed` at once — the
+    folder's `UIDNEXT` on SELECT is past `seen_high` (the highest UID the caller already holds), or the server reports
+    it before it confirms the IDLE."""
     im = mb._login()
     try:
         if not supports_idle(im):
             return UNSUPPORTED
         im.select("INBOX", readonly=True)
+        if seen_high is not None and _uidnext(im) > seen_high + 1:
+            return CHANGED
         tag = im._new_tag()
         im.send(tag + b" IDLE\r\n")
         sock = im.socket()
         if hold is not None:
             hold["sock"] = sock
         sock.settimeout(DONE_S)
-        first = im.readline()
-        if not first.startswith(b"+"):
-            raise OSError(f"IDLE refused: {first[:60]!r}")
+        early = False
+        while True:                                # what the server reports before it confirms the IDLE counts too
+            first = im.readline()
+            if first.startswith(b"+"):
+                break
+            if not first.startswith(b"*"):
+                raise OSError(f"IDLE refused: {first[:60]!r}")
+            early = early or bool(_CHANGE.match(first))
         sock.settimeout(max(1.0, float(renew_s)))
         try:
-            while True:
+            while not early:
                 line = im.readline()
                 if not line:
                     raise OSError("IMAP connection closed during IDLE")
@@ -65,6 +76,13 @@ def wait_change(mb, renew_s: float = RENEW_S, hold: dict | None = None) -> str:
         if hold is not None:
             hold.pop("sock", None)
         _drop(im)
+
+
+def _uidnext(im) -> int:
+    """INBOX's `UIDNEXT` from the SELECT just made (0 when the server did not say)."""
+    got = (getattr(im, "untagged_responses", None) or {}).get("UIDNEXT") or [b"0"]
+    raw = got[-1].decode() if isinstance(got[-1], bytes) else str(got[-1])
+    return int(raw) if raw.strip().isdigit() else 0
 
 
 def _drop(im) -> None:

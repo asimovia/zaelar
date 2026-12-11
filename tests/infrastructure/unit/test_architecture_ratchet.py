@@ -2867,5 +2867,5 @@ _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the dig
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs
 _raise("nucleo/pulse", 75)    # measured: `pulse/syncs`, the one table of system syncs; the widgets' own loops went
 # 2026-12-11 T-pulse-one-waker, email mover (2.144): the connector listens (IMAP IDLE) instead of polling
-_raise("connectors", 111)  # measured: `email/idle.wait_change` (RFC 2177 IDLE, renew, unsupported) and `_listen` with reconnect backoff; `ingest.wait_any` awaits his orders (the nap loop and the poll tick went)
+_raise("connectors", 143)  # measured (+32 the auditor fix: no gap before the IDLE, `_seen_high`, a failed wait kept alive): `email/idle.wait_change` (RFC 2177 IDLE, renew, unsupported) and `_listen` with reconnect backoff; `ingest.wait_any` awaits his orders (the nap loop and the poll tick went)
 _raise("nucleo/pulse", 19)  # measured: `syncs.every_s`, the one reader of the `background` key (a widget's manifest, a connector's catalog entry); `widgets/background.parse_period` now defers to it

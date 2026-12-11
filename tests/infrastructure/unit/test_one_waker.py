@@ -53,6 +53,7 @@ ALLOWED = {
     "bus/log.py::_write_batch": "retries one write with a growing delay, bounded",
     "connectors/meshkore/client.py::_run": "a socket listener's reconnect backoff",
     "connectors/email/service/__init__.py::_listen": "the IMAP IDLE listener's reconnect backoff",
+    "connectors/email/service/__init__.py::_serve_demands": "awaits his orders (a listener); it sleeps only as a failed wait's backoff",
     "connectors/telegram/service/__init__.py::_login_qr": "waits for one QR scan, renewed when it expires",
     "nucleo/circuit/__init__.py::confirm": "waits for one screen order",
     "nucleo/daemon_egress/mux.py::_ping": "a live socket's own ping",
