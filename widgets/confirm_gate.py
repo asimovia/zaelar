@@ -334,6 +334,8 @@ def decide(wid: str, action: str, payload: dict, order: str = "") -> dict:
         refused = _contract.would_refuse(wid, action, payload or {})
     except Exception:  # noqa: BLE001
         refused = None
+    if refused and refused.get("unknown"):    # ids its selector does not hold: a selector that names nothing (P5b)
+        return {"kind": "which", "wid": wid, "action": action, **asks_which(wid, action, payload or {})}
     if refused:
         from nucleo.request import refusal_line as _rl
         return {"kind": "refused", "refusal": refused, "wid": wid, "action": action,

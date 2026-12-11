@@ -54,6 +54,11 @@ def card(monkeypatch):
     from widgets import refs                                 # the item each call names reads as its label (P5b)
     monkeypatch.setattr(refs, "label_for", lambda wid, field, item: f"w_{item}" if str(item or "").strip() else "")
     monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
+    from nucleo.workers import exit_risk                     # the card's own blanks stand in (a trim's stretch…)
+    from tests.agent_headless.unit.turn.test_the_question_names_its_facts import _own_blanks
+    real = exit_risk._card_values
+    monkeypatch.setattr(exit_risk, "_card_values", lambda wid, action, p: {**_own_blanks(wid, action, p),
+                                                                         **real(wid, action, p)})
 
     async def _door(wid, action, payload, **kw):
         state["ran"].append((wid, action))
@@ -157,9 +162,9 @@ def test_the_question_says_the_widgets_own_count(monkeypatch, tmp_path, lang_cod
     db.setdefault("taskLists", []).append({"id": "l-probe", "name": "Probe"})
     db.setdefault("tasks", []).extend({"id": f"t{i}", "title": f"w{i}", "listId": "l-probe"} for i in range(4))
     store.save("agenda", db)
-    n = confirm_gate.count("agenda", "clear_list", {"list": "Probe"})
+    n = confirm_gate.count("agenda", "clear_list", {"list": "l-probe"})     # named by its id (V2-965 P2)
     assert n == 4, n
-    q = confirm_gate.own_question("agenda", "clear_list", {"list": "Probe"})
+    q = confirm_gate.own_question("agenda", "clear_list", {"list": "l-probe"})
     assert "4" in q, q
 
 

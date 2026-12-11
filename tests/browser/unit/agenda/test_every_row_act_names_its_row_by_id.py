@@ -150,7 +150,7 @@ def test_one_unknown_id_refuses_the_whole_batch(agenda):
     from widgets import confirm_gate
     ids = _ids(agenda)
     batch = {"meetingIds": [ids["Dentist"], "nope", ids["Haircut"]]}
-    assert confirm_gate.decide("agenda", "cancel_meeting", batch)["kind"] == "refused"   # never asked
+    assert confirm_gate.decide("agenda", "cancel_meeting", batch)["kind"] == "which"   # never asked: «which?», no row
     res = agenda.apply_action("cancel_meeting", batch)
     assert res.get("ok") is False and res.get("unknown") == ["nope"]
     assert _titles(agenda) == sorted(t for t, _d, _h in ROWS)
