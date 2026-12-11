@@ -35,6 +35,7 @@ def test_every_queue_that_grows_is_announced():
             window = "\n".join(lines[i:i + 14])
             assert "announce(" in window, f"bridge.js:{i + 1} grows a queue nobody is told about"
     assert src.count("announce('status')") == 3, "connect, disconnect and a new QR each say so"
+    assert "next.updatedAt = Date.now(); announce('contacts');" in src, "a contact's identity changing says so"
 
 
 def test_the_stream_yields_each_burst_as_kinds(monkeypatch):
@@ -103,6 +104,9 @@ def test_a_burst_drains_only_what_it_names(wired):
     done.clear()
     asyncio.run(S._on_event({"reads"}))
     assert done == ["_drain_external_reads"]
+    done.clear()
+    asyncio.run(S._on_event({"contacts"}))
+    assert done == ["_drain_contact_changes"], "a rename on the phone arrives as a push, not on a cadence"
 
 
 def test_a_disconnect_drains_nothing_and_holds_his_orders(wired):
@@ -175,3 +179,22 @@ def test_his_order_waits_for_the_connection_and_is_served_at_once(monkeypatch):
         S._up.clear()
     asyncio.run(run())
     assert served == [1], "connected: served at once"
+
+
+def test_a_held_send_is_retried_or_said_expired_by_the_pulse_without_traffic(monkeypatch):
+    """Auditor, #764: a send held on a link failure must not wait for bridge traffic to be retried or said expired."""
+    import time
+    from nucleo.pulse import syncs
+    from connectors.whatsapp.service import outbound
+    syncs.clear()
+    said = []
+    monkeypatch.setattr(S, "_note", said.append)
+    monkeypatch.setattr(S, "_held", [{"order": {"to": "Ines"}, "kind": "send", "chatId": "34600000311@s.whatsapp.net",
+                                      "at": time.time() - outbound.RETRY_WITHIN_S - 1}])
+    S.hold_row()
+    row = syncs._rows["connector:whatsapp:held"]
+    assert row["every"] == outbound.SETTLE_S
+    changed = asyncio.run(row["run"]())
+    assert changed and S._held == [] and len(said) == 1, "expired: said once, with no bridge event at all"
+    assert "connector:whatsapp:held" not in syncs.owners(), "nothing held: the row goes"
+    syncs.clear()

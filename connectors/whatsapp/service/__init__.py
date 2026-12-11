@@ -153,21 +153,21 @@ async def _on_event(kinds: set) -> None:
         _set_status("connected", None, own=str((h or {}).get("me") or ""))   # its own chat: «to me»
     if not _up.is_set():
         return
-    for kind, fn in (("messages", _ingest_new), ("reads", _drain_external_reads), ("sync", _drain_sync)):
+    for kind, fn in (("messages", _ingest_new), ("reads", _drain_external_reads), ("sync", _drain_sync),
+                     ("contacts", _drain_contact_changes)):
         if full or kind in kinds:
             try:
                 await fn()
             except Exception as e:  # noqa: BLE001
                 logger.debug(f"WhatsApp {kind}: {e}")
-    if full:
-        await _drain_contact_changes()         # the catch-up of the address book at connect; then the pulse's row
     if _held:
         await retry_held(_connected_at)        # after the inbound pass: the record has the phone's echoes
 
 
 def _background_row() -> None:
-    """The address book's changes and the pairing history, refreshed by the pulse (the one waker) on the cadence the
-    connector declares under `background` (`connectors/catalog/whatsapp.json`); nothing pushes those."""
+    """A catch-up of the address book's changes and the pairing history by the pulse (the one waker), on the cadence
+    the connector declares under `background` (`connectors/catalog/whatsapp.json`): both are pushed (`contacts`,
+    `sync`), and this row only covers a notice lost with a dropped stream."""
     from connectors import catalog
     from nucleo.pulse import syncs
     spec = next((m.get("background") for m in catalog.load_manifests() if m.get("id") == PLATFORM), None)
@@ -179,6 +179,23 @@ async def _background() -> None:
         return
     await _drain_contact_changes()
     await _drain_sync()
+
+
+def hold_row() -> None:
+    """A send held on a link failure is retried, or said expired, by the pulse (the one waker) every `SETTLE_S`, with
+    or without traffic on the bridge; the row goes once nothing is held (V2-854 F4, T-pulse-one-waker)."""
+    from nucleo.pulse import syncs
+    from connectors.whatsapp.service import outbound
+    syncs.register(f"connector:{PLATFORM}:held", outbound.SETTLE_S, _held_turn, empty=lambda changed: not changed)
+
+
+async def _held_turn() -> bool:
+    from nucleo.pulse import syncs
+    before = len(_held)
+    await retry_held(_connected_at if _up.is_set() else 0.0)
+    if not _held:
+        syncs.unregister(f"connector:{PLATFORM}:held")
+    return len(_held) != before
 
 
 def _orders() -> tuple:

@@ -201,6 +201,20 @@ function rebuildLidMap() { lidToPhone = { ...buildLidMap(), ...learnedLidPhone }
 
 const logger = pino({ level: 'warn' });
 
+// ZAELAR-PATCH (T-pulse-one-waker): the bridge PUSHES. Every queue that grows and every change of state is announced
+// on `GET /events` (server-sent events); the engine awaits that stream and drains the queues it names, instead of
+// polling them. The queues stay the source of truth: a stream that drops loses a notice, never a message.
+const eventClients = new Set();
+let announced = new Set();
+function announce(kind) {
+  if (!announced.size) setImmediate(() => {
+    const line = `data: ${[...announced].join(',')}\n\n`;
+    announced = new Set();
+    for (const res of eventClients) res.write(line);
+  });
+  announced.add(kind);
+}
+
 // Message queue for polling
 const messageQueue = [];
 // ZAELAR-PATCH: «load previous» pages of 50 land here too, so the queue must hold several polls' worth; at 100
@@ -277,7 +291,7 @@ function rememberContact(c) {
     if (c[k] !== undefined && c[k] !== null && c[k] !== '') next[k] = c[k];
   }
   const changed = IDENTITY_FIELDS.some((k) => String(next[k] ?? '') !== String(prev[k] ?? ''));
-  if (changed) next.updatedAt = Date.now();
+  if (changed) { next.updatedAt = Date.now(); announce('contacts'); }
   const touched = changed || ['imgUrl', 'status'].some((k) => next[k] !== prev[k]);
   contactBook.set(c.id, next);
   if (touched) saveContactBookSoon();
@@ -464,19 +478,6 @@ async function groupSubject(chatId) {
 }
 let connectionState = 'disconnected';
 
-// ZAELAR-PATCH (T-pulse-one-waker): the bridge PUSHES. Every queue that grows and every change of state is announced
-// on `GET /events` (server-sent events); the engine awaits that stream and drains the queues it names, instead of
-// polling them. The queues stay the source of truth: a stream that drops loses a notice, never a message.
-const eventClients = new Set();
-let announced = new Set();
-function announce(kind) {
-  if (!announced.size) setImmediate(() => {
-    const line = `data: ${[...announced].join(',')}\n\n`;
-    announced = new Set();
-    for (const res of eventClients) res.write(line);
-  });
-  announced.add(kind);
-}
 let currentQR = null;  // ZAELAR-PATCH: latest pairing QR as a data-URI PNG (null once connected)
 
 async function startSocket() {

@@ -2870,4 +2870,4 @@ _raise("nucleo/pulse", 75)    # measured: `pulse/syncs`, the one table of system
 _raise("connectors", 143)  # measured (+32 the auditor fix: no gap before the IDLE, `_seen_high`, a failed wait kept alive): `email/idle.wait_change` (RFC 2177 IDLE, renew, unsupported) and `_listen` with reconnect backoff; `ingest.wait_any` awaits his orders (the nap loop and the poll tick went)
 _raise("nucleo/pulse", 19)  # measured: `syncs.every_s`, the one reader of the `background` key (a widget's manifest, a connector's catalog entry); `widgets/background.parse_period` now defers to it
 # 2026-12-11 T-pulse-one-waker, WhatsApp mover (2.1933): the bridge pushes (`GET /events`) and the connector listens
-_raise("connectors", 89)   # measured: `client.events`, `_listen`/`_on_event`/`_serve_demands`, the pulse's row; the poll tick and `CHANGES_EVERY_S` went (+2: the IDLE close logs what failed)
+_raise("connectors", 107)  # measured: `client.events`, `_listen`/`_on_event`/`_serve_demands`, the pulse's catch-up row, the held sends' row and the `contacts` push (+18, the auditor fix); the poll tick and `CHANGES_EVERY_S` went (+2: the IDLE close logs what failed)

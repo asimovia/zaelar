@@ -67,6 +67,7 @@ async def _failed(r: dict, chat_id: str, e: BaseException, kind: str) -> None:
         _svc._held.append({"order": {k: v for k, v in r.items() if k != "_retry"}, "kind": kind, "chatId": chat_id,
                            "at": time.time()})
         del _svc._held[:-HELD_MAX]
+        _svc.hold_row()
         _svc._note(_line("send_link_down", name=name, cause=why))
     else:
         _svc._note(_line("send_refused", name=name, cause=why))
