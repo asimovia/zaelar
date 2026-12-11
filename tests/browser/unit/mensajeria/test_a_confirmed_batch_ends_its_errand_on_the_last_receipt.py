@@ -11,7 +11,16 @@ which decides that no session resumes, says so to the errand (`errand_end.no_ses
 Exact sequence: the batch asked → his yes → the retained `send_to {sends}` runs (to_self, three parts, subject + text)
 → one outbox row of three → part 1, part 2 (still running) → part 3 → the row is `met`, once, with its one line.
 
-Disarm: drop `no_session` from the answer door → the row is never settled.
+Live again (v3.226): «reply to the three and archive them» — the three replies asked once, his yes, three receipts,
+and the errand ended `done` with no archive at all: the followed act's last receipt is not the errand's end when its
+own end state (the goal, kept beside the act's end state on the row) is not met. Then the session that asked resumes
+with the act's result and its receipt, does what is left, and its own close ends the row.
+
+Exact sequence (second case): reply batch asked → yes → 3 receipts → the session resumes (not settled) → it archives →
+the archive's receipt and its close → met, once.
+
+Disarm: drop `no_session` from the answer door → the row is never settled; drop the goal read at the end → the
+second case ends `met` before the archive.
 """
 from __future__ import annotations
 
@@ -19,6 +28,7 @@ import asyncio
 
 import pytest
 
+from tests.waiting import until
 from widgets import store as wstore
 from widgets.mensajeria import data
 
@@ -66,6 +76,7 @@ def yes(tmp_path, monkeypatch):
     for d in (errand_end._live, errand_end._landed_n, errand_end._closed):
         d.clear()
     errand_end._failed.clear()
+    errand_end._unresumed.clear()
     yield worker_api, worker_api_answer, settled, said
     consent._reset_for_tests()
 
@@ -92,12 +103,54 @@ def test_the_last_part_of_a_confirmed_batch_ends_the_errand(yes):
             await asyncio.sleep(0.05)
             assert settled == [], "the errand ended before its last part"
         _part_lands(3)
-        for _ in range(100):
-            await asyncio.sleep(0.01)
-            if settled:
-                break
+        await until(lambda: settled, "the errand settled after its last part")
         await asyncio.sleep(0.02)
         assert settled == ["met"] and said == ["sent"], (settled, said)
+    try:
+        asyncio.run(run())
+    finally:
+        worker_api._ACTS.pop(corr, None)
+
+
+def test_an_errand_with_a_step_left_resumes_its_session_and_ends_after_it(yes, monkeypatch):
+    worker_api, worker_api_answer, settled, said = yes
+    from nucleo.circuit import spec
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end
+    from widgets.messages import sent
+    uid, corr = "errand-reply-archive", "1:widget_data:1:wq2"
+    goal = {"widget": "mensajeria", "collection": "outbox", "where": {"kind": "archive", "state": "sent"}}
+    spec.persist(uid, {"done_when": goal, "source": "worker", "task_id": uid})       # the worker's declared goal
+    resumed = []
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, src="answer", **k: resumed.append(
+        (u, src, entry.get("receipt"))) or 7)
+    worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
+                              "question": "w_shall I send them?", "retained": {"action": "widget_data", "payload": CALL}}
+    d = data.load_db()                     # the mail the resumed session archives
+    d["items"].append({"platform": "email", "chatId": MAIL, "senderId": MAIL, "messageId": "4471", "uid": "4471",
+                       "from": "Op", "subject": "Prueba uno", "ts": 9.0})
+    wstore.save("mensajeria", d)
+
+    async def run():
+        assert await worker_api_answer._answer(corr, "Sí.") is True
+        for n in (1, 2, 3):
+            _part_lands(n)
+        await until(lambda: resumed, "the session resumed after the last receipt")
+        await asyncio.sleep(0.02)
+        assert resumed == [(uid, "receipt", "sent")] and settled == [], (resumed, settled)
+        # the resumed session archives (its own act, followed like a send), then its session closes
+        call = {"widget_id": "mensajeria", "action": "archive", "payload": {"messageId": f"email|{MAIL}|4471"}}
+        res = await worker_api._one_act(_Rec(uid), "widget_data", call)
+        assert res.get("ok"), res
+        errand_end.session_closed(uid)
+        await asyncio.sleep(0.05)
+        assert settled == [], "met before the archive left"
+        d2 = data.load_db()
+        ref = next(r["ref"] for r in d2["outbox"] if r.get("kind") == "archive")
+        sent.outbox_settle(d2, ref, True, part=f"email|{MAIL}")
+        wstore.save("mensajeria", d2)
+        await until(lambda: settled, "the errand settled after the archive")
+        assert settled == ["met"], settled
     try:
         asyncio.run(run())
     finally:
