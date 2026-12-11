@@ -614,6 +614,7 @@
       "direct": true,
       "desc": "LEE una conversación entera (hasta 40 mensajes guardados) y te la DEVUELVE para que TÚ la resumas, la analices o extraigas lo relevante («resume el grupo del viaje», «la esencia de esos correos») — sin abrir nada en pantalla y sin tocar la memoria. Si necesita más pasado: open + load_more primero",
       "payload": {
+        "chatId": "opcional: el id del chat (`plataforma|chatId`, como lo dan la lista, rows.list y search_archive) — el modo de un worker",
         "name": "string opcional (el chat/grupo tal como aparece; sin él usa la conversación abierta). Lo reciente de todos sus chats no es peek: es show_view sin plataforma",
         "limit": "int opcional (máx 40)"
       },

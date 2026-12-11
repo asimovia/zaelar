@@ -53,6 +53,15 @@ def test_peek_falls_back_to_the_open_conversation():
     assert r["result"]["returned"] == 3
 
 
+@pytest.mark.parametrize("ref", [{"chatId": "whatsapp|999"}, {"chatId": "999", "platform": "whatsapp"}, {"chatId": "999"}])
+def test_peek_reads_a_chat_by_its_stable_id(ref):
+    """A worker has no screen and names a chat by the id `rows.list`/`search_archive` gave it (V2-965): `peek` reads
+    it through the one chat-id reader (`rowid.chat_of`), never asks for a name."""
+    _seed()
+    r = data.answer_action("peek", ref)
+    assert r["result"]["returned"] == 3 and r["result"]["chatId"] == "999", r
+
+
 def test_peek_unknown_teaches_the_shape():
     _seed()
     r = data.answer_action("peek", {"name": "nadie con este nombre"})

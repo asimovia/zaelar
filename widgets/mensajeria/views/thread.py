@@ -161,8 +161,10 @@ def _peek_answer(payload: dict) -> dict:
     db = _d.load_db()
     hit = None
     name = str(payload.get("name") or payload.get("chat") or "").strip()
-    if payload.get("platform") and payload.get("chatId") is not None:
-        hit = {"platform": payload.get("platform"), "chatId": payload.get("chatId"), "name": ""}
+    if str(payload.get("chatId") or "").strip():          # by its stable id (`platform|chatId`), the one reader
+        from widgets.messages import rowid
+        got = rowid.chat_of(payload, db)
+        hit = {"platform": got[0], "chatId": got[1], "name": ""} if got else None
     elif name:
         named = _one_named(_chats_named(db, name))
         if len(named) > 1:      # several chats answer to that name: he is asked which, none is read for him
