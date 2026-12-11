@@ -54,12 +54,12 @@ def _pause(args: dict) -> ToolResult:
 
 
 def _change(args: dict) -> ToolResult:
-    """A timed row's cadence (`when`) or end (`until`) changed by its `#n` — the same row, its receipt read back."""
+    """A timed row's cadence, end or waiting reminder's words changed by its `#n`: the same row, its receipt read back."""
     which = str(args.get("task") or "").strip()
     from nucleo.circuit import later
     row = numbered(which) if which else None
     if row is None or not later.mine(row):
         return _not_open(which)
-    got = later.change(str(row["id"]), when=str(args.get("when") or ""), until=str(args.get("until") or ""))
+    got = later.change(str(row["id"]), **{k: str(args.get(k) or "") for k in ("when", "until", "title")})
     return ToolResult("ok", {"changed": got["task"], "receipt": got}) if got["ok"] else \
         ToolResult("failed", {"reason": got.get("error") or "not_changed", "receipt": got})

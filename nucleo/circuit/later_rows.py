@@ -227,17 +227,17 @@ def stop(uid: str, why: str = "stopped") -> dict:
     return {"ok": ok, **got}
 
 
-def change(uid: str, *, when: str = "", until: str = "", now: float | None = None) -> dict:
-    """Change a timed row's cadence (`when`) or its end (`until`) — the SAME row and `#n`. The new clock is written and
-    named on the row before the old one goes (never a moment with none, and the old one's cancel never takes the row);
-    its revision moves, so a delivery of the old one is never said as the new one's."""
-    now = time.time() if now is None else now
+def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: float | None = None) -> dict:
+    """A timed row's cadence (`when`), end (`until`) or waiting reminder's words (`title`), on the SAME row and #n."""
+    now, what = (time.time() if now is None else now), str(title or "").strip()
     row = _ts().task_get(uid) or {}
     if not mine(row) or row.get("state") in _ts().DONE_STATES:
         return {"ok": False, "error": "not_live", **receipt(uid)}
-    if not str(when or "").strip() and not str(until or "").strip():
+    if not str(when or "").strip() and not str(until or "").strip() and not what:
         return {"ok": False, "error": "nothing_to_change", **receipt(uid)}
     art = _ts().artifact_get(uid, _l.SLOT) or {}
+    if what and (art.get("does") != SAY or row.get("state") != "waiting"):   # an act or goal keeps its work
+        return {"ok": False, "error": "not_a_reminder" if art.get("does") != SAY else "in_course", **receipt(uid)}
     if art.get("retained") and str(when or "").strip():
         return {"ok": False, "error": "an act held for later keeps its instant: stop it and ask again", **receipt(uid)}
     old_job, sch = _l._job_of(row), (row.get("schedule") or {})
@@ -254,7 +254,7 @@ def change(uid: str, *, when: str = "", until: str = "", now: float | None = Non
     lives, bad = lifetime(sch, now, until) if (until or sch.get("type") == "once") else (keep, "")
     if bad:
         return {"ok": False, "error": bad, **receipt(uid)}
-    mode = "scheduled" if sch.get("type") == "once" else "recurring"
+    mode = _mode(sch)
     from nucleo.circuit import waits
     if str(when or "").strip():
         job = clock(uid, spec, str(row.get("title") or ""))
@@ -262,12 +262,14 @@ def change(uid: str, *, when: str = "", until: str = "", now: float | None = Non
             return {"ok": False, "error": "clock_not_written", **receipt(uid)}
         waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
                            "spec": spec, "job": int(job["id"])})
-        if old_job and old_job != str(job["id"]) and _sch().is_pending(old_job):
+        if old_job and old_job != str(job["id"]) and _sch().is_pending(old_job):   # the new one is named on the row first
             _sch().cancel(old_job)
     runs = {**(art.get("runs") or {}), "rev": int((art.get("runs") or {}).get("rev") or 1) + 1}
-    _ts().artifact_put(uid, _l.SLOT, {**art, "when": spec, "display": sch.get("display") or spec, "runs": runs})
+    _ts().artifact_put(uid, _l.SLOT, {**art, "when": spec, "display": sch.get("display") or spec, "runs": runs,
+                                      **({SAY: what} if what else {})})
     waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives) or None, mode=mode,
                  due_at=int(sch.get("next_run") or 0))
+    _ts().task_patch(uid, title=what[:120], goal=what) if what else None     # its name is its words (`opened`)
     got = receipt(uid)
     ok = got["clock"] == "ringing" and got["state"] in ("waiting", "running")
     _l._event("✏️ a scheduled task changed", f"{got.get('task')} · {got.get('cadence') or ''}", uid, ok=ok,
