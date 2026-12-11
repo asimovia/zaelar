@@ -2878,3 +2878,8 @@ _raise("connectors", 75)   # measured: `_serve`/`_woken`/`_keep_connected`, the 
 _raise("connectors", 17)    # measured (auditor, #765): `retry_later` bounded by `RETRY_MAX` attempts; the walk row paced only while a walk or an ask is pending (`walker.busy`)
 # 2026-12-11 T-conv-design-review §15, the design bench: the replay takes a real model port, its tools and its memory
 _raise("conversation", 130)   # measured (the product grows 130; the package had 5 lines of slack): `replay.Timed` (the port's wall time is the replay's) and `testing/recorded.py` (recorded receipts answer the calls that match; the rest `diverged`)
+# 2026-12-11 T-shortcut-learns (V2-941, 13.275): the Shortcut's LEARNED feed — the one table reads each account's
+# active learned rows under the shipped ones (`shortcut.index`, the KV door), and `shortcut_learn.py` writes them from
+# the manager's telemetry: one declared act met, grounded by declared names, promoted on its repeat, disqualified on a
+# second call, retired on a miss or a correction. No executor, no second table (`nucleo/actionmap` stays deleted).
+_raise("nucleo/conversation_host", 186)   # measured (the package had 2 lines of slack, the total none)
