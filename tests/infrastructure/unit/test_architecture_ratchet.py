@@ -2863,3 +2863,5 @@ _raise("nucleo/conversation_host", 2)   # measured: a typed line marks its surfa
 # 2026-12-11 T-pulse-tells-him, auditor fix: the digest is the last question it names told; reminders count from the tell
 _raise("nucleo/circuit", 7)   # measured: `asked_last.told_at`, the one owner of «told»
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
+# 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
+_raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs

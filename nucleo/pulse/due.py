@@ -5,7 +5,7 @@ import asyncio
 
 from loguru import logger
 
-from nucleo.pulse import scheduler as _scheduler, sparks as _sparks
+from nucleo.pulse import ran as _ran, scheduler as _scheduler, sparks as _sparks
 from nucleo.pulse.signals import _default_deliver, _emit
 
 
@@ -63,17 +63,24 @@ class DuePulse:
             except Exception:
                 _trace = None
             try:
-                _emit("loop.scheduled_fired", {"id": job.get("id"), "name": name, "prompt": prompt})
-                if await self._routed(job, name, prompt) or task:
-                    continue                        # a task waits for this job, or a rule subscribes to it (V2-851 F4);
-                    # a task's clock nobody claims (its row ended, or taken) says nothing: it is never a reminder
-                if prompt:
-                    await self._deliver_notice(job, name, prompt, fired_for)
+                _emit("loop.scheduled_fired", {"id": job.get("id"), "name": name, "prompt": prompt}, mirror=False)
+                late = _ran.late(fired_for, now)      # it rang after its minute
+                await _ran.run("cron", f"{d.get('origin') or 'cron'}:{job.get('id')}", "late" if late else "due",
+                               lambda: self._dispatch(job, name, prompt, fired_for, task), job=str(job.get("id") or ""))
             finally:
                 if _trace is not None:
                     _trace.adopt("")
         if not mute:
             await self._retry_owed(now)
+
+    async def _dispatch(self, job: dict, name: str, prompt: str, fired_for, task: bool) -> str:
+        """One due job: routed to what waits for it (a task, a rule), else its notice; its outcome for the record."""
+        if await self._routed(job, name, prompt):
+            return "routed"                       # a task waits for this job, or a rule subscribes to it (V2-851 F4)
+        if task or not prompt:
+            return "nothing"                      # a task's clock nobody claims says nothing: it is never a reminder
+        await self._deliver_notice(job, name, prompt, fired_for)
+        return "notice"
 
     async def _routed(self, job: dict, name: str, prompt: str) -> bool:
         """The job's moment is an event (`cron.due`) routed by the one door: True when a waiting task or a subscribed
@@ -135,7 +142,7 @@ class DuePulse:
             return
         try:
             from nucleo.pulse import notices
-            await notices.retry_owed(now)
+            await _ran.run("retry_owed", "notices", "cadence", lambda: notices.retry_owed(now), empty=lambda n: not n)
         except Exception as e:  # noqa: BLE001
             logger.debug(f"loop: retry_owed failed: {e!r}")
 
@@ -152,9 +159,10 @@ class DuePulse:
         except Exception:
             _trace = None
         try:
-            _emit("loop.spark", {"text": text})
+            _emit("loop.spark", {"text": text}, mirror=False)
             import hashlib                          # a spark belongs to no task: a keyed notice (V2-851 F2)
-            await self._deliver_keyed("zaelar", text, f"spark:{hashlib.sha256(text.encode()).hexdigest()[:12]}")
+            key = f"spark:{hashlib.sha256(text.encode()).hexdigest()[:12]}"
+            await _ran.run("spark", key, "cadence", lambda: self._deliver_keyed("zaelar", text, key))
         finally:
             if _trace is not None:
                 _trace.adopt("")
@@ -170,9 +178,11 @@ class DuePulse:
             # stopped being autonomous. Same pattern and same caller as the `rem.run(...)` hooks below.
             # V2-728: the target is the `tasks` table, not the retired `sys_kv` worker ledger.
             from nucleo.circuit import ledger as _tasks
-            rep = await asyncio.to_thread(                       # synchronous sqlite → outside the hot path
-                lambda: memory.consolidate(prune_workers_fn=_tasks.pruned))
-            _emit("loop.consolidated", {k: rep.get(k) for k in ("deduped", "evicted", "promoted")})
+            rep = await _ran.run("consolidate", "memory", "cadence", lambda: asyncio.to_thread(   # sqlite: off the loop
+                lambda: memory.consolidate(prune_workers_fn=_tasks.pruned)),
+                fields_of=lambda r: {k: r.get(k) for k in ("deduped", "evicted", "promoted")})
+            _emit("loop.consolidated", {k: rep.get(k) for k in ("deduped", "evicted", "promoted")},
+                  mirror=False)
             logger.info(f"consolidación (sueño): {rep}")
         except Exception as e:  # noqa: BLE001
             logger.warning(f"consolidate failed: {e}")
@@ -184,11 +194,12 @@ class DuePulse:
             from memory import rem as _rem
             if await asyncio.to_thread(_rem.due):
                 from nucleo.memory_agent.processor import llm_tasks as _tasks
-                rep = await asyncio.to_thread(_rem.run, _tasks.synthesize_concept_groups,
-                                              _tasks.verify_insight_grounded,
-                                              _tasks.generate_paraphrases)
+                rep = await _ran.run("rem", "memory", "due", lambda: asyncio.to_thread(
+                    _rem.run, _tasks.synthesize_concept_groups, _tasks.verify_insight_grounded,
+                    _tasks.generate_paraphrases),
+                    fields_of=lambda r: {k: r.get(k) for k in ("repaired", "paraphrased", "sem_deduped", "insights")})
                 _emit("loop.rem", {k: rep.get(k) for k in
-                                   ("repaired", "paraphrased", "sem_deduped", "insights", "ms")})
+                                   ("repaired", "paraphrased", "sem_deduped", "insights", "ms")}, mirror=False)
                 hyg = rep.get("hygiene") or {}
                 if hyg.get("alert"):
                     try:
@@ -210,10 +221,11 @@ class DuePulse:
             from connectors.messaging import digest as _digest
             if _digest.enabled():
                 from nucleo.memory_agent.processor import llm as _llm
-                rep = await asyncio.to_thread(
-                    _digest.refresh_due,
-                    lambda system, user: _llm.chat_sync("rem", system, user, max_tokens=700))
+                rep = await _ran.run("chat_digest", "messaging", "cadence", lambda: asyncio.to_thread(
+                    _digest.refresh_due, lambda system, user: _llm.chat_sync("rem", system, user, max_tokens=700)),
+                    empty=lambda r: not (r.get("digested") or r.get("failed")),
+                    fields_of=lambda r: {k: r.get(k) for k in ("digested", "failed")})
                 if rep.get("digested") or rep.get("failed"):
-                    _emit("loop.chat_digest", rep)
+                    _emit("loop.chat_digest", rep, mirror=False)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"chat digest failed: {e}")

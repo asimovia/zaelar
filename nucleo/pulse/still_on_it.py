@@ -139,8 +139,10 @@ async def beat(sessions: list[dict], now: float, say) -> bool:
         text = await asyncio.to_thread(line, s, say)
         if not text:
             return False
-        await notices.notify("zaelar", text, key=f"still:{uid}:{int(now)}", task_id=uid, kind="info",
-                             ephemeral=True, opens_window=False)
+        from nucleo.pulse import ran
+        await ran.run("still_on_it", uid, "cadence", lambda: notices.notify(
+            "zaelar", text, key=f"still:{uid}:{int(now)}", task_id=uid, kind="info", ephemeral=True,
+            opens_window=False))
         return True
     except Exception as e:  # noqa: BLE001 — a courtesy never breaks the pulse
         logger.debug(f"still_on_it: no line this tick — {e!r}")

@@ -57,8 +57,9 @@ async def beat(now: float, say) -> dict | None:
         return None
     a, k, base = got
     line = say("worker_ask_reminder", question=str(a.get("question") or ""))
-    out = await notices.notify("zaelar", line, key=f"ask:{a['ask_id']}:r{k}:{int(base)}",
-                               task_id=str(a.get("task_id") or ""), detail={"ask_id": a["ask_id"]}, asks_=False,
-                               push_=False, ephemeral=True)
+    from nucleo.pulse import ran
+    out = await ran.run("ask_reminder", a["ask_id"], "presence", lambda: notices.notify(
+        "zaelar", line, key=f"ask:{a['ask_id']}:r{k}:{int(base)}", task_id=str(a.get("task_id") or ""),
+        detail={"ask_id": a["ask_id"]}, asks_=False, push_=False, ephemeral=True), round=k)
     _rounds[a["ask_id"]].update(k=k, at=time.time())        # its own tell is no new start
     return out
