@@ -129,6 +129,15 @@ def test_an_unknown_collection_says_which_ones_exist(agenda):
     assert "meetings" in res["detail"] and set(res["collections"]) >= {"meetings", "tasks", "projects"}
 
 
+def test_a_collection_written_where_the_op_goes_is_refused_naming_the_call_it_meant(agenda):
+    """Live (V2-965): a worker called `rows.held` with nothing — refused as an unknown collection «∅». The op slot
+    held a collection: the refusal says it is no operation and names `rows.list` with that collection."""
+    res = _run("rows.meetings", {})
+    assert res["ok"] is False and res["error"] == rows.OP_NOT_ALLOWED, res
+    assert "rows.list" in res["detail"] and "meetings" in res["detail"], res
+    assert _run("rows.frobnicate", {"collection": "meetings"})["error"] == rows.OP_NOT_ALLOWED
+
+
 def test_a_collection_may_declare_itself_read_only():
     """`mensajeria.items`: a message is SENT (`send_to`), never inserted, and `trash` keys on the visible
     position, which a filter has no business computing. Declaring the ops is the widget's own rail."""
