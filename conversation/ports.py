@@ -188,6 +188,10 @@ class Route(Protocol):
     #: now — the same `ToolCall` the model would make, run by the manager through the same gateway; None: the model's
     async def shortcut(self, account: str, text: str) -> "ToolCall | None": ...
 
+    #: the task (`#n`) whose consent question he heard LAST and that still waits, his words begun after it ("" none):
+    #: a run that answers him with neither an act nor a question is handed back once (V2-965, `order.QUESTION_OPEN`)
+    def heard_open(self, account: str) -> str: ...
+
 
 class Stops(Protocol):
     """The host's hands for a stop the MODEL ordered (plan v3.2 §3): what each scope stops beyond our voice — what is

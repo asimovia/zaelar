@@ -2816,3 +2816,8 @@ _raise("widgets", 358)
 # loses its offending acts on the worker's side only (`worker_policy.contract_closed`).
 _raise("widgets", 180)   # measured: the contract module, the door's level 0 and the load (+178 in the package, +2 the total)
 _raise("nucleo/cli", 14)   # measured: the worker door asks the contract, and says why
+# 2026-12-11 V2-965 live test (4.841): a declared new mechanism — his answer to the consent question he heard last
+# reaches it: a reply with no act while that question waits is handed back once with its #n (`order._question_open`),
+# read through the host's one reading of that question (`Route.heard_open` → `routing._heard_last`).
+_raise("conversation", 41)   # measured: the guard, its reason and its port method (+37 the package, +4 the total)
+_raise("nucleo/conversation_host", 9)   # measured: the reading shared by `answered` and `heard_open`

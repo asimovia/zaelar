@@ -38,6 +38,9 @@ TYPED_TO_YOU = "a line typed to you is addressed to you: reply to it"
 
 LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
 OFFER = "an offer of work is its call: start_task with ask (the question he answers), or reply without offering"
+#: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
+QUESTION_OPEN = ("{n} asked him a question, the last thing he heard, and it still waits: if his words answer it, "
+                 "task_say {n} with his words; if they do not, ask him what is missing. Nothing was done: never say it was")
 
 
 #: the source of an evidence built from his own entries
@@ -85,6 +88,34 @@ def _owes_an_answer(conv, r, cmd, steps) -> bool:
     return True
 
 
+async def _question_open(conv, r, steps) -> bool:
+    """The task whose consent question he heard last still waits on it, and this run made no act (a read is none) and
+    was not handed back for it already: the host's reading (`Route.heard_open`), never his words. Handed back with its
+    `#n` (True)."""
+    if not (n := await _heard_open(conv, steps)):
+        return False
+    _emit(conv, "command", r, command="question_open", task=n)
+    steps.append((ToolCall("orders", "orders_check", {}),
+                  ToolResult("refused", data={"reason": QUESTION_OPEN.format(n=n), "question_open": n})))
+    return True
+
+
+async def _heard_open(conv, steps) -> str:
+    from conversation.manager.act import PSEUDO, _is_read
+    if any(c.call_id not in PSEUDO and res.status != "refused" and not _is_read(conv, c) for c, res in steps) or any(
+            isinstance(res.data, dict) and res.data.get("question_open") for _c, res in steps):
+        return ""
+    heard = getattr(getattr(conv, "route", None), "heard_open", None)
+    if heard is None:
+        return ""
+    import asyncio
+    try:
+        return str(await asyncio.to_thread(heard, conv.account) or "")
+    except Exception as e:  # noqa: BLE001 — unreadable: the reply goes as written, the question stays on its row
+        _emit(conv, "command", None, command="question_open_unread", detail=repr(e)[:200])
+        return ""
+
+
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
@@ -109,6 +140,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             return False
         await _fail(conv, r, "promise_unstarted")   # a promise twice is never closed as his answer
         return True
+    if isinstance(cmd, commands.Reply) and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
     if isinstance(cmd, commands.Reply):
         this_run = frozenset(e.id for _call, res in steps for e in getattr(res, "evidence", ()))
         his = CL.his_words(conv, r)                 # his figures are evidence too: never ours

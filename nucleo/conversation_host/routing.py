@@ -24,6 +24,13 @@ class HostRoute:
         import asyncio
         return await asyncio.to_thread(answered, text)
 
+    def heard_open(self, account: str) -> str:
+        """`#n` of the task whose consent question he heard last and still waits ("" none): the same reading as
+        `answered`, without deciding anything."""
+        from nucleo.circuit import ledger
+        p = _heard_last()
+        return f"#{ledger.number_of(p['key']) or p['key']}" if p else ""
+
     async def shortcut(self, account: str, text: str):
         """Its first stage that can act (`shortcut.call`): his whole utterance as the declared act it is verbatim, when
         the manifest and the screen allow it now — the manager runs it through its gateway; None, the model's."""
@@ -41,13 +48,11 @@ def answered(text: str) -> str | None:
     before the act's receipt, never a cover picked by likeness to his words), its receipt saying how it ends. None — no such question, other
     words, or the door did not take them — and the model answers, as always (V2-950 P6: a bare «yes» the model
     re-routed into the act asked the same question four times)."""
-    from nucleo.circuit import asked_last, asker
+    from nucleo.circuit import asker
     from nucleo.request import consent_ask
-    from nucleo.switchboard import act, board
-    for p in board.open_processes():
-        entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
-        if p.get("state") != board.WAITING or asker.kind_of(entry) != asker.KIND_CONSENT or not asked_last.last(p["ask_id"]):
-            continue                         # a consent question, ours or a worker's held act — never its own question
+    from nucleo.switchboard import act
+    if (p := _heard_last()) is not None:     # a consent question, ours or a worker's held act — never its own question
+        entry = asker.artefact(str(p.get("key") or ""))
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
         inline = bool(entry.get("inline"))
         if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S if inline else 0):
@@ -64,4 +69,16 @@ def answered(text: str) -> str | None:
         wid, action, _payload = consent_ask.act_of(entry.get("retained") or {})   # his yes to ANY held act: under way,
         return acts_widget.ran_line({"done": "started"}, {"retained": {"widget": wid, "action": action}}, text, rest="")
         # never «done» before the act's receipt (INI-083 N3), never a cover chosen by its likeness to his «yes» (H2)
+    return None
+
+
+def _heard_last() -> dict | None:
+    """The open process whose CONSENT question (ours, or a worker's held act) he was told last, his words begun after
+    it (`asked_last.last`); None when there is none."""
+    from nucleo.circuit import asked_last, asker
+    from nucleo.switchboard import board
+    for p in board.open_processes():
+        entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
+        if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and asked_last.last(p["ask_id"]):
+            return p
     return None
