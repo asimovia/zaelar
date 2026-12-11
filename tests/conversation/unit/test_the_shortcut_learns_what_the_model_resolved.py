@@ -8,7 +8,11 @@ ONE table (`shortcut.py`, written by `shortcut_learn.py`) for that account and l
     widget the phrase does not name is never learned either;
   · the same phrase resolved to a different call is disqualified for good; a negated phrase or a bare stop never
     learns; a shipped row always wins over a learned one;
-  · a learned hit that misses, or whose next turn acts differently on the same target, retires its row;
+  · words that may ANSWER us never learn: a run after a reply that offered (`offers`) or that was shown our line as a
+    question (`route.asked_once`) is no candidate — the facts the engine holds, never his words;
+  · while a phrase is counting, ANY other resolution of it (another call, an ungrounded one, a read first, no act, an
+    unmet act) disqualifies it; an active row is left alone (a row not ready goes to the model legitimately);
+  · a learned hit that misses, or whose next turn OF THE SAME ACCOUNT acts differently on its target, retires its row;
   · each language learns its own rows; every learn, hit, retire and disqualify leaves one `shortcut` event.
 """
 from __future__ import annotations
@@ -35,18 +39,23 @@ def world(monkeypatch):
     monkeypatch.setattr("i18n.langs.current_code", lambda: lang["code"])
     said: list = []
     monkeypatch.setattr("voice.observer.emit", lambda kind, label, **kw: said.append((kind, (kw.get("extra") or {}))))
+    from nucleo.conversation_host import route
+    route.reset()
     shortcut.forget()
     yield {"kv": kv, "lang": lang, "said": said}
     shortcut.forget()
+    route.reset()
 
 
 _n = {"run": 0}
 
 
-def _run(text, tool, args, *, done="met", outcome="answered", read=False, refused=False, command=None, acct=ACCT):
-    """One run as the manager's telemetry tells it (the shapes the gateway emits: `claimed` args as text)."""
+def _run(text, tool, args, *, done="met", outcome="answered", read=False, refused=False, command=None, acct=ACCT,
+         offers=False, asked=False, more=()):
+    """One run as the manager's telemetry tells it (the shapes the gateway emits: `claimed` args as text, `_shown`)."""
+    from nucleo.conversation_host import route
     _n["run"] += 1
-    run, eff = f"run{_n['run']}", f"eff{_n['run']}"
+    run = f"run{_n['run']}"
     ev = [("conv_run", "input", {"refs": {"run": run}, "account": acct, "text": [text]})]
     if read:
         ev.append(("conv_effect", "read", {"refs": {"run": run}, "tool": "w_read"}))
@@ -54,11 +63,16 @@ def _run(text, tool, args, *, done="met", outcome="answered", read=False, refuse
         ev.append(("conv_effect", "refused", {"refs": {"run": run}, "tool": tool, "reason": "w_reason"}))
     if command:
         ev.append(("conv_run", "command", {"refs": {"run": run}, "command": command, "tool": tool}))
-    if tool:
-        ev.append(("conv_effect", "claimed", {"refs": {"run": run, "effect": eff}, "tool": tool,
-                                              "args": {k: str(v) for k, v in args.items()}}))
+    for i, (t, a) in enumerate(([(tool, args)] if tool else []) + list(more)):
+        eff = f"eff{_n['run']}_{i}"
+        ev.append(("conv_effect", "claimed", {"refs": {"run": run, "effect": eff}, "tool": t,
+                                              "args": {k: str(v)[:200] for k, v in a.items()}}))
         ev.append(("conv_effect", "receipt", {"refs": {"run": run, "effect": eff}, "state": "provider_accepted",
                                               "status": "ok", **({"done": done} if done else {})}))
+    if outcome == "answered":
+        ev.append(("conv_run", "command", {"refs": {"run": run}, "command": "reply", "offers": offers}))
+    if asked:
+        route._last_said["carrier"] = run              # OPEN showed this run our last line as a question
     ev.append(("conv_run", "ended", {"refs": {"run": run}, "account": acct, "outcome": outcome}))
     for k, lab, p in ev:
         shortcut_learn.listen(k, lab, p)
@@ -112,6 +126,8 @@ def test_a_repeated_phrase_is_learned_and_then_runs_with_no_model_call(world, st
     ("show_widget", {"widget": "agenda"}),                     # a widget the phrase does not name
     ("rename_yourself", {"name": "w1"}),                       # a free text
     ("widget_action", {"widget": "timer", "action": "start", "run_at": "w2"}),            # a time
+    ("fullscreen_widget", {"mode": True}),                     # a non-string value is shown as text: never grounded
+    ("show_widget", {"widget": {"id": "timer"}}),
 ])
 def test_a_call_with_a_free_value_is_never_learned(world, tool, args):
     phrase = "pon el temporizador w3"
@@ -202,3 +218,52 @@ def test_a_second_language_learns_its_own_rows_another_widget(world):
     assert shortcut.call("i want to see my calendar right now", ACCT) is None
     world["lang"]["code"] = "en"
     assert shortcut.call("i want to see my calendar right now", "a2") is None   # and each account its own
+
+
+def test_a_phrase_that_answers_us_never_learns(world):
+    """«vale, hazlo» after our offer or our question, resolved twice to the same argument-free act, is not learned —
+    by the facts the engine holds (the previous reply's `offers`, OPEN showing our question), never his words; the
+    same act ordered by a phrase that stands alone is."""
+    for _ in range(3):
+        _run("w1", None, {}, offers=True)                                      # our reply offered something
+        _run("vale hazlo", "arrange_canvas", {})
+    for _ in range(3):
+        _run("venga", "arrange_canvas", {}, asked=True)                        # our last line asked him
+    assert shortcut.call("vale hazlo", ACCT) is None and shortcut.call("venga", ACCT) is None
+    assert not _learned(world["said"], "learn")
+    _run("w2", None, {})                                                        # a reply that offered nothing
+    _learn("pon orden en la pantalla", "arrange_canvas", {})
+
+
+@pytest.mark.parametrize("other", [
+    dict(tool="show_widget", args={"widget": "agenda"}),                       # another call, not even grounded
+    dict(tool="close_widget", args={"widget": "timer"}),                       # another grounded call
+    dict(tool="show_widget", args={"widget": "timer"}, read=True),             # the same call after a read
+    dict(tool=None, args={}),                                                   # no act at all
+    dict(tool="show_widget", args={"widget": "timer"}, done="unmet"),          # the same act, not met
+    dict(tool="show_widget", args={"widget": "timer"}, more=[("arrange_canvas", {})]),   # several acts
+])
+def test_any_other_resolution_of_a_counting_phrase_disqualifies_it(world, other):
+    phrase = "quiero ver el temporizador ahora"
+    _run(phrase, *SHOW_TIMER)
+    _run(phrase, other.pop("tool"), other.pop("args"), **other)
+    for _ in range(3):
+        _run(phrase, *SHOW_TIMER)
+    assert shortcut.call(phrase, ACCT) is None and _learned(world["said"], "disqualify")
+
+
+def test_an_active_row_is_left_alone_by_the_models_other_resolutions(world):
+    phrase = "quiero ver el temporizador ahora"
+    _learn(phrase, *SHOW_TIMER)
+    _run(phrase, "close_widget", {"widget": "timer"})                          # not ready, say: the model's, legitimately
+    assert shortcut.call(phrase, ACCT) is not None and not _learned(world["said"], "disqualify")
+
+
+def test_only_the_same_accounts_next_run_corrects_a_learned_hit(world):
+    phrase = "quiero ver el temporizador ahora"
+    _learn(phrase, *SHOW_TIMER)
+    _run(phrase, *SHOW_TIMER, command="shortcut", outcome="no_reply")
+    _run("w6", "close_widget", {"widget": "timer"}, acct="a2")                  # another account: not his correction
+    assert shortcut.call(phrase, ACCT) is not None
+    _run("w7", "close_widget", {"widget": "timer"})
+    assert shortcut.call(phrase, ACCT) is None and _learned(world["said"], "retire")

@@ -2883,3 +2883,4 @@ _raise("conversation", 130)   # measured (the product grows 130; the package had
 # the manager's telemetry: one declared act met, grounded by declared names, promoted on its repeat, disqualified on a
 # second call, retired on a miss or a correction. No executor, no second table (`nucleo/actionmap` stays deleted).
 _raise("nucleo/conversation_host", 186)   # measured (the package had 2 lines of slack, the total none)
+_raise("nucleo/conversation_host", 22)   # measured, T-shortcut-learns design gate: words that may answer us never learn (`route.was_asked`, the last reply's `offers`), any other resolution disqualifies a counting phrase, a hit is corrected only by its own account

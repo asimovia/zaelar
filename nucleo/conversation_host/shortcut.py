@@ -124,7 +124,7 @@ def learned(account: str, code: str) -> dict[str, dict]:
 def forget() -> None:
     """Drop what this process holds (the store keeps the rows)."""
     from nucleo.conversation_host import shortcut_learn
-    for d in (_cache, _learned, shortcut_learn._runs, shortcut_learn._hit):
+    for d in (_cache, _learned, shortcut_learn._runs, shortcut_learn._hit, shortcut_learn._offered):
         d.clear()
 
 

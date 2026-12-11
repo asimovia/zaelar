@@ -89,6 +89,12 @@ def asked_once() -> tuple[str, float]:
         return _last_said["text"], _last_said["at"]
 
 
+def was_asked(run: str) -> bool:
+    """Was this run shown our last line as a question (`asked_once`)? His words may answer it: never a learned row."""
+    with _lock:
+        return bool(run) and _last_said["carrier"] == run
+
+
 def class_of(acts: list[dict]) -> str:
     """A · B · C · D from the acts, by the declared table; no act of a task (or none at all) is A."""
     from nucleo.conversation_host.declared import declared
