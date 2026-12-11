@@ -201,6 +201,20 @@ function rebuildLidMap() { lidToPhone = { ...buildLidMap(), ...learnedLidPhone }
 
 const logger = pino({ level: 'warn' });
 
+// ZAELAR-PATCH (T-pulse-one-waker): the bridge PUSHES. Every queue that grows and every change of state is announced
+// on `GET /events` (server-sent events); the engine awaits that stream and drains the queues it names, instead of
+// polling them. The queues stay the source of truth: a stream that drops loses a notice, never a message.
+const eventClients = new Set();
+let announced = new Set();
+function announce(kind) {
+  if (!announced.size) setImmediate(() => {
+    const line = `data: ${[...announced].join(',')}\n\n`;
+    announced = new Set();
+    for (const res of eventClients) res.write(line);
+  });
+  announced.add(kind);
+}
+
 // Message queue for polling
 const messageQueue = [];
 // ZAELAR-PATCH: «load previous» pages of 50 land here too, so the queue must hold several polls' worth; at 100
@@ -277,7 +291,7 @@ function rememberContact(c) {
     if (c[k] !== undefined && c[k] !== null && c[k] !== '') next[k] = c[k];
   }
   const changed = IDENTITY_FIELDS.some((k) => String(next[k] ?? '') !== String(prev[k] ?? ''));
-  if (changed) next.updatedAt = Date.now();
+  if (changed) { next.updatedAt = Date.now(); announce('contacts'); }
   const touched = changed || ['imgUrl', 'status'].some((k) => next[k] !== prev[k]);
   contactBook.set(c.id, next);
   if (touched) saveContactBookSoon();
@@ -463,6 +477,7 @@ async function groupSubject(chatId) {
   } catch { return ''; }
 }
 let connectionState = 'disconnected';
+
 let currentQR = null;  // ZAELAR-PATCH: latest pairing QR as a data-URI PNG (null once connected)
 
 async function startSocket() {
@@ -499,13 +514,14 @@ async function startSocket() {
       // ZAELAR-PATCH: also expose the QR as a data-URI PNG so the zaelar
       // widget can render it in the canvas (the operator scans it there, not in a terminal).
       QRCode.toDataURL(qr, { margin: 1, width: 320 })
-        .then((uri) => { currentQR = uri; })
+        .then((uri) => { currentQR = uri; announce('status'); })
         .catch(() => {});
     }
 
     if (connection === 'close') {
       const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
       connectionState = 'disconnected';
+      announce('status');
 
       if (reason === DisconnectReason.loggedOut) {
         console.log('❌ Logged out. Delete session and restart to re-authenticate.');
@@ -522,6 +538,7 @@ async function startSocket() {
     } else if (connection === 'open') {
       connectionState = 'connected';
       currentQR = null;  // ZAELAR-PATCH: clear the QR once paired
+      announce('status');
       console.log('✅ WhatsApp connected!');
       seedGroups();      // ZAELAR-PATCH (chat list)
       if (PAIR_ONLY) {
@@ -783,6 +800,7 @@ async function startSocket() {
       if (messageQueue.length > MAX_QUEUE_SIZE) {
         messageQueue.shift();
       }
+      announce('messages');
     }
   });
 
@@ -846,6 +864,7 @@ async function startSocket() {
         });
       }
       if (syncQueue.length > SYNC_QUEUE_MAX) syncQueue.splice(0, syncQueue.length - SYNC_QUEUE_MAX);
+      announce('sync');
       return;
     }
     for (const m of messages || []) {
@@ -864,6 +883,7 @@ async function startSocket() {
         direction: m.key.fromMe ? 'out' : 'in', history: true,
       });
       if (messageQueue.length > MAX_QUEUE_SIZE) messageQueue.shift();
+      announce('messages');
     }
   });
 
@@ -888,6 +908,7 @@ async function startSocket() {
       if (unread === 0 || unread === null) {
         readQueue.push({ chatId, at: Math.floor(Date.now() / 1000) });
         if (readQueue.length > MAX_QUEUE_SIZE) readQueue.shift();
+        announce('reads');
       }
     }
   });
@@ -926,6 +947,16 @@ app.use((req, res, next) => {
     });
   }
   next();
+});
+
+// ZAELAR-PATCH (T-pulse-one-waker): the push stream. `open` on connect (the engine drains everything once: what queued
+// while nobody listened), then one line per burst of announcements; a comment keeps idle proxies and timeouts away.
+app.get('/events', (req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+  res.write('data: open\n\n');
+  eventClients.add(res);
+  const alive = setInterval(() => res.write(': alive\n\n'), 20_000);
+  req.on('close', () => { clearInterval(alive); eventClients.delete(res); });
 });
 
 // Poll for new messages (long-poll style)
@@ -1201,6 +1232,7 @@ app.post('/history', async (req, res) => {
         mediaType: book.last.mediaType, mediaUrls: [], mentionedIds: [], botIds: [],
         timestamp: book.last.ts, direction: book.last.fromMe ? 'out' : 'in', history: true,
       });
+      announce('messages');
     }
     // The phone answers ASYNCHRONOUSLY, as ordinary upserts of type 'append' — they land in messageQueue
     // through the handler above and reach the widget on the next poll. There is nothing to return here but

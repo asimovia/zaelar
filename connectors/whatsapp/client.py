@@ -38,6 +38,24 @@ async def _request(method: str, path: str, *, body: dict | None = None, timeout:
             return await r.json() if txt else None
 
 
+#: The bridge says something every 20 s (a comment), so a read that waits longer than this means the line is dead.
+EVENTS_SILENCE_S = 75.0
+
+
+async def events():
+    """The bridge's push stream (`GET /events`, server-sent events): yields each burst as a set of kinds (`open` on
+    connect, then `messages`, `reads`, `sync`, `status`). Ends or raises when the line drops; the caller reconnects."""
+    to = aiohttp.ClientTimeout(total=None, sock_read=EVENTS_SILENCE_S)
+    async with aiohttp.ClientSession(timeout=to) as s:
+        async with s.get(config.bridge_url() + "/events") as r:
+            if r.status >= 400:
+                raise BridgeError(f"GET /events → {r.status}", status=r.status)
+            async for raw in r.content:
+                line = raw.decode("utf-8", "replace").strip()
+                if line.startswith("data:"):
+                    yield {k for k in line[5:].strip().split(",") if k}
+
+
 async def health() -> dict:
     return await _request("GET", "/health")
 

@@ -7,6 +7,7 @@
   "auth": "qr",
   "state": "built",
   "consent_class": "messaging.send_new",
+  "background": {"every": "8h", "only": "a catch-up of the address book and the pairing history; both are pushed, like arrivals"},
   "capabilities": [
     "whatsapp",
     "wasap",

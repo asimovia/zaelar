@@ -64,6 +64,4 @@ def operator_name() -> str:
     return os.getenv("WA_MY_NAME", "").strip()
 
 
-def poll_interval() -> float:
-    return float(os.getenv("WA_POLL_INTERVAL", "5"))
 

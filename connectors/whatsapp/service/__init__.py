@@ -1,6 +1,6 @@
 #
 # service/ — WhatsApp connector ENGINE integrated into zaelar (unified store in connectors/messaging). Runs in the
-# server lifespan (gated by WA_ENABLED, always-on). Starts the bridge (observe), then loops: reads state+QR, triages
+# server lifespan (gated by WA_ENABLED, always-on). Starts the bridge (observe), then LISTENS to its push stream: reads state+QR, triages
 # new messages with the SHARED LOCAL model, and WRITES the UNIFIED messaging store
 # (widgets/_data/mensajeria.json, platform="whatsapp") — the same one Telegram also writes. Also drains operator
 # orders (pending_read for its platform) by calling the bridge (actual mark-read).
@@ -92,51 +92,139 @@ async def _loop() -> None:
         logger.error(f"WhatsApp: no se pudo arrancar el bridge: {e}")
         _set_status("error", None, str(e))
         return
-    connected = False
+    global _demand_task
+    if _demand_task is None or _demand_task.done():
+        _demand_task = asyncio.create_task(_serve_demands())
+    await _listen()
+
+
+#: A dropped push stream is reopened after this, doubling up to `_BACKOFF_MAX_S` while it keeps dropping.
+_BACKOFF_S, _BACKOFF_MAX_S = 2.0, 120.0
+_up = asyncio.Event()            # the bridge is connected to WhatsApp: his orders are served only then
+_demand_task: "asyncio.Task | None" = None
+
+
+async def _listen() -> None:
+    """The connector LISTENS (T-pulse-one-waker): the bridge pushes (`client.events`) and each burst drains what it
+    names. A stream that drops is reopened with a growing backoff, through `bridge.start` (which relaunches a bridge
+    that died and reuses one that answers)."""
+    backoff = _BACKOFF_S
     while True:
         try:
-            if bridge.proc is not None and bridge.proc.returncode is not None:
-                # The bridge died under us. Nothing else restarts it, and the card would wait on a QR that no
-                # process is going to produce — relaunch it; the paired session on disk makes that silent.
-                logger.warning(f"WhatsApp: el bridge murió (exit {bridge.proc.returncode}) — lo relanzo")
-                connected = False
-                _set_status("connecting", None)
-                await bridge.start()
-            h = await client.health()
-            st = (h or {}).get("status", "connecting")
-            if st == "connected":
-                if not connected:
-                    logger.info("WhatsApp conectado — escuchando tu buzón")
-                    import time as _time
-                    _connected_at = _time.time()
-                connected = True
-                _set_status("connected", None, own=str((h or {}).get("me") or ""))   # its own chat: «to me»
-                await _ingest_new()
-                await _drain_reads()
-                await _drain_replies()
-                if _held:
-                    await retry_held(_connected_at)   # after the inbound pass: the record has the phone's echoes
-                for what, fn in (("sends", _drain_sends),
-                                 ("read marks", _drain_external_reads), ("history", _drain_history),
-                                 ("contacts", _drain_contacts), ("contact changes", _drain_contact_changes),
-                                 ("chats", _drain_chats),
-                                 ("groups", _drain_groups), ("group leaves", _drain_group_leaves),
-                                 ("unsends", _drain_unsends),
-                                 ("unread", _drain_unread), ("sync", _drain_sync)):
-                    try:
-                        await fn()
-                    except Exception as e:  # noqa: BLE001
-                        logger.debug(f"WhatsApp {what} tick: {e}")
-            else:
-                connected = False
-                _set_status("connecting", (h or {}).get("qr"))
-                if _held:
-                    await retry_held(0.0)              # nothing is sent while down; an expired hold is still said
-        except Exception as e:
-            logger.debug(f"WhatsApp tick: {e}")
-        # An order he is waiting on (a send, a reply, older messages) wakes the tick; the interval is for the inbox.
-        # Only while connected: a queue nothing drains would wake every nap.
-        await ingest.nap(config.poll_interval(), (_send_inbox, _reply_inbox, _history_inbox) if connected else ())
+            async for kinds in client.events():
+                backoff = _BACKOFF_S
+                try:
+                    await _on_event(kinds)
+                except Exception as e:  # noqa: BLE001 — one bad pass never closes the stream
+                    logger.debug(f"WhatsApp event {sorted(kinds)}: {e}")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — the line dropped: reopen it, a little later each time
+            logger.info(f"WhatsApp: push stream dropped ({type(e).__name__}); reopening in {int(backoff)} s")
+        _up.clear()
+        _set_status("connecting", None)
+        await asyncio.sleep(backoff)
+        backoff = min(_BACKOFF_MAX_S, backoff * 2)
+        try:
+            await bridge.start()
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"WhatsApp: bridge not restarted: {e}")
+
+
+async def _on_event(kinds: set) -> None:
+    """One burst from the bridge. `open` (a fresh stream) and a connect drain everything once: what queued while
+    nobody listened."""
+    global _connected_at
+    full = "open" in kinds
+    if full or "status" in kinds:
+        h = await client.health()
+        if (h or {}).get("status") != "connected":
+            _up.clear()
+            _set_status("connecting", (h or {}).get("qr"))
+            if _held:
+                await retry_held(0.0)              # nothing is sent while down; an expired hold is still said
+            return
+        if not _up.is_set():
+            import time as _time
+            logger.info("WhatsApp conectado — escuchando tu buzón")
+            _connected_at, full = _time.time(), True
+            _up.set()
+            _background_row()
+        _set_status("connected", None, own=str((h or {}).get("me") or ""))   # its own chat: «to me»
+    if not _up.is_set():
+        return
+    for kind, fn in (("messages", _ingest_new), ("reads", _drain_external_reads), ("sync", _drain_sync),
+                     ("contacts", _drain_contact_changes)):
+        if full or kind in kinds:
+            try:
+                await fn()
+            except Exception as e:  # noqa: BLE001
+                logger.debug(f"WhatsApp {kind}: {e}")
+    if _held:
+        await retry_held(_connected_at)        # after the inbound pass: the record has the phone's echoes
+
+
+def _background_row() -> None:
+    """A catch-up of the address book's changes and the pairing history by the pulse (the one waker), on the cadence
+    the connector declares under `background` (`connectors/catalog/whatsapp.json`): both are pushed (`contacts`,
+    `sync`), and this row only covers a notice lost with a dropped stream."""
+    from connectors import catalog
+    from nucleo.pulse import syncs
+    spec = next((m.get("background") for m in catalog.load_manifests() if m.get("id") == PLATFORM), None)
+    syncs.register(f"connector:{PLATFORM}", syncs.every_s(spec) or 8 * 3600, _background)
+
+
+async def _background() -> None:
+    if not _up.is_set():
+        return
+    await _drain_contact_changes()
+    await _drain_sync()
+
+
+def hold_row() -> None:
+    """A send held on a link failure is retried, or said expired, by the pulse (the one waker) every `SETTLE_S`, with
+    or without traffic on the bridge; the row goes once nothing is held (V2-854 F4, T-pulse-one-waker)."""
+    from nucleo.pulse import syncs
+    from connectors.whatsapp.service import outbound
+    syncs.register(f"connector:{PLATFORM}:held", outbound.SETTLE_S, _held_turn, empty=lambda changed: not changed)
+
+
+async def _held_turn() -> bool:
+    from nucleo.pulse import syncs
+    before = len(_held)
+    await retry_held(_connected_at if _up.is_set() else 0.0)
+    if not _held:
+        syncs.unregister(f"connector:{PLATFORM}:held")
+    return len(_held) != before
+
+
+def _orders() -> tuple:
+    return (_mark_inbox, _reply_inbox, _send_inbox, _history_inbox, _contacts_inbox, _chats_inbox, _group_inbox,
+            _group_leave_inbox, _trash_inbox, _unread_inbox)
+
+
+async def _serve_demands() -> None:
+    """His orders, served the moment they arrive while the bridge is connected (a LISTENER: it awaits his queues and
+    the connection, no interval). What he waits on (a reply, a send, older messages) goes first."""
+    while True:
+        await _up.wait()
+        try:
+            await ingest.wait_any(_orders())
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — one failed wait never ends the listener
+            logger.warning(f"WhatsApp: waiting for an order failed: {e!r}")
+            await asyncio.sleep(_BACKOFF_S)    # a failure that repeats does not spin the event loop
+        if not _up.is_set():
+            continue
+        for what, fn in (("reads", _drain_reads), ("replies", _drain_replies), ("sends", _drain_sends),
+                         ("history", _drain_history), ("contacts", _drain_contacts), ("chats", _drain_chats),
+                         ("groups", _drain_groups), ("group leaves", _drain_group_leaves), ("unsends", _drain_unsends),
+                         ("unread", _drain_unread)):
+            try:
+                await fn()
+            except Exception as e:  # noqa: BLE001
+                logger.debug(f"WhatsApp {what}: {e}")
 
 
 def start() -> None:
@@ -153,10 +241,15 @@ def start() -> None:
 
 
 async def stop() -> None:
-    global _task
-    if _task:
-        _task.cancel()
-        _task = None
+    global _task, _demand_task
+    for t in (_task, _demand_task):
+        if t:
+            t.cancel()
+    _task = _demand_task = None
+    _up.clear()
+    from nucleo.pulse import syncs
+    syncs.unregister(f"connector:{PLATFORM}")
+    syncs.unregister(f"connector:{PLATFORM}:held")
     await bridge.stop()
 
 
