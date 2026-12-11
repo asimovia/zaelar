@@ -17,6 +17,7 @@ from typing import Callable
 from conversation.ports import ToolResult, ToolSpec
 
 DIVERGED, UNRECORDED = "diverged", "unrecorded"
+CUT = "_cut_at"             # where a recorded object stopped being whole JSON (the recorder's length cap)
 _IDENT = re.compile(r"^[a-z0-9_#.:-]{1,64}$")
 
 
@@ -33,7 +34,7 @@ def head(raw: str) -> dict:
                 i += 1
             out[key], i = dec.raw_decode(raw, i)
     except (ValueError, IndexError):
-        pass
+        out[CUT] = i                            # said, never silent: the fields after it were cut
     return out
 
 
@@ -44,9 +45,10 @@ def _args(raw) -> dict:
     for parse in (json.loads, ast.literal_eval):
         try:
             got = parse(raw)
+        except (ValueError, SyntaxError, TypeError) as why:
+            got = why                           # not this notation: the next one is tried
+        if not isinstance(got, Exception):
             return _args(got) if isinstance(got, dict) else raw
-        except (ValueError, SyntaxError, TypeError):
-            continue
     return head(raw) or raw if isinstance(raw, str) and raw.lstrip().startswith("{") else raw
 
 

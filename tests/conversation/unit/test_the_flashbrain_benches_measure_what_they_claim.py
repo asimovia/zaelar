@@ -7,7 +7,7 @@ import asyncio
 
 from conversation.ports import Command, Done, ToolSpec
 from conversation.replay import Replay
-from conversation.testing.recorded import DIVERGED, UNRECORDED, RecordedTools, head
+from conversation.testing.recorded import CUT, DIVERGED, UNRECORDED, RecordedTools, head
 from conversation.types import EffectClass
 from tests.conversation.benchmarks.flashbrain_bench import from_telemetry, measures
 
@@ -60,8 +60,8 @@ def test_the_measures_read_closes_receipts_and_lines():
 
 
 def test_a_cut_receipt_keeps_its_leading_fields():
-    assert head('{"error": "field_unknown", "field": "query", "detail": "`open` takes {u') == {
-        "error": "field_unknown", "field": "query"}
+    got = head('{"error": "field_unknown", "field": "query", "detail": "`open` takes {u')
+    assert {k: v for k, v in got.items() if k != CUT} == {"error": "field_unknown", "field": "query"} and CUT in got
 
 
 def _tools(now=0):
