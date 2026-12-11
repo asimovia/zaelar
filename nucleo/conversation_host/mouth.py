@@ -93,8 +93,9 @@ class WallMouth:
             elif isinstance(sig, SayEnded) and (started or not notice):
                 from conversation.mouth.say import heard_words
                 heard = order.text if sig.heard_chars is None else heard_words(order.text, sig.heard_chars)
-                if not started:                         # never started: on the wall whole, never said to have sounded
-                    wall.ours(order, "shown")
+                if not started:                         # never started: on the wall whole, never said to have sounded —
+                    wall.ours(order, "shown")           # but shown, so read: noted as the text path notes it, with the
+                    _ours(time.monotonic(), True, "", order)   # question it relays (a door's `asks`, V2-965)
                 else:                                   # ONE heard number: the words that sounded, as the record has it
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
                     if getattr(order, "origin", "") != COVER:   # a cover answers nothing: never the line he heard
