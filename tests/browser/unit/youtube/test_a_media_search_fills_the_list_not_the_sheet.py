@@ -79,22 +79,22 @@ def test_a_new_search_replaces_the_previous_results(sandbox):
 
 def test_play_result_loads_that_video_and_add_results_feeds_the_queue_deduped(sandbox):
     yt.apply_action("search", {"query": "videos de paella"})
-    r = yt.apply_action("play_result", {"item": "2"})
+    r = yt.apply_action("play_result", {"videoId": "BBBBBBBBBB2"})
     assert r["ok"] and yt.view_data()["videoId"] == "BBBBBBBBBB2"
     # «añade los tres primeros a la cola» — and adding what the queue already holds is not a new row.
     yt.apply_action("add", {"url": "https://youtu.be/AAAAAAAAAA1", "title": "Ya estaba"})
-    r = yt.apply_action("add_results", {"items": "1,3"})
+    r = yt.apply_action("add_results", {"videoIds": ["AAAAAAAAAA1", "CCCCCCCCCC3"]})
     assert r["ok"] and len(r["added"]) == 1, "an already-queued video is not a new addition"
     vids = [it["videoId"] for it in yt.view_data()["list"]]
     assert vids == ["AAAAAAAAAA1", "CCCCCCCCCC3"]
-    # «todos» works, out-of-range numbers refuse honestly, and clear_search empties the band.
-    r = yt.apply_action("add_results", {"items": "all"})
+    # «todos» works, an id that names no result refuses honestly, and clear_search empties the band.
+    r = yt.apply_action("add_results", {"count": "all"})
     assert r["ok"]
-    assert yt.apply_action("play_result", {"item": "9"})["error"] == "bad_index"
+    assert yt.apply_action("play_result", {"videoId": "ZZZZZZZZZZ9"})["error"] == "item_not_found"
     yt.apply_action("clear_search", {})
     d = yt.view_data()
     assert d["search_results"] == [] and d["search_query"] == ""
-    assert yt.apply_action("play_result", {"item": "1"})["error"] == "no_results"
+    assert yt.apply_action("play_result", {"videoId": "AAAAAAAAAA1"})["error"] == "no_results"
 
 
 def test_a_search_without_query_asks_for_one(sandbox):

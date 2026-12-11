@@ -148,11 +148,11 @@
     "set_reminder": {
       "hint": "moves an appointment's notice",
       "direct": true,
-      "desc": "mueve el AVISO de una cita («avísame a mediodía»); SIN title y CON date pone avisos a TODAS las citas de ese día («avisos para todas las citas del jueves»)",
-      "ref": {"key": "title", "optional": true},
+      "desc": "mueve el AVISO de una cita («avísame a mediodía»); SIN meetingId y CON date pone avisos a TODAS las citas de ese día («avisos para todas las citas del jueves»)",
+      "ref": {"key": "meetingId", "optional": true},
       "payload": {
-        "title": "string (título de la cita, aunque sea parcial — OPCIONAL: sin él y con date, TODAS las citas de ese día)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (con title filtra; SIN title = todas las citas de ese día)",
+        "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda) — OPCIONAL: sin él y con date, TODAS las citas de ese día",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (con meetingId, el día de una que se repite; SIN él = todas las citas de ese día)",
         "at": "a lead before the item (1d, 1h, 30), an hour HH:MM on the item's own day, or a dated instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour)"
       },
       "types": {"date": "day", "at": "notice"},
@@ -162,7 +162,7 @@
             "widget": "agenda",
             "collection": "meetings",
             "where": {
-              "title~": "{title?}",
+              "meetingId": "{meetingId?}",
               "remindAt!": ""
             }
           },
@@ -171,7 +171,7 @@
             "collection": "writes",
             "where": {
               "action": "set_reminder",
-              "title|asked~": "{title?}"
+              "askedId": "{meetingId?}"
             },
             "expect": "added"
           }
@@ -198,10 +198,10 @@
     "dedupe_meetings": {"done_when_unreadable": "which copy of each appointment stays is the card's choice, so no clause names it beforehand",
       "hint": "KEEPS one copy of each repeated one; never removes them all",
       "fans_out": true,
-      "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias («borra todas las de gimnasio», «quítalas todas», «son falsas» → cancel_meeting, nunca esta). Con title/date solo toca esas; sin nada, colapsa todos los duplicados del calendario",
-      "ref": {"key": "title", "optional": true},
+      "desc": "DEJA UNA de cada cita repetida y borra las copias («simplifica a una», «tengo dos iguales, quita la de sobra», «quita los duplicados»). NO es cancel_meeting: esa se lleva la cita entera con todas sus copias («borra todas las de gimnasio», «quítalas todas», «son falsas» → cancel_meeting, nunca esta). Con meetingId/date solo toca las copias de esa; sin nada, colapsa todos los duplicados del calendario",
+      "ref": {"key": "meetingId", "optional": true},
       "payload": {
-        "title": "string (título de la cita repetida, aunque sea parcial — OPCIONAL: sin él, todos los duplicados)",
+        "meetingId": "el id de una de las citas repetidas (`meetingId`) — OPCIONAL: sin él, todos los duplicados",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional, limita a ese día)"
       },
       "types": {"date": "day"},
@@ -209,41 +209,30 @@
       "confirm_q": "¿Dejo una de cada cita repetida{named} y borro las copias?"
     },
     "cancel_meeting": {
-      "hint": "removes it with ALL its copies; or one day of a series",
+      "hint": "removes the appointments named by id; or one day of a series",
       "direct": true,
-      "desc": "cancela/elimina una cita, con TODAS sus copias si está duplicada (mismo título, día y hora: «borra todas las de gimnasio del viernes» es esta, sin dejar ninguna). Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»);",
-      "ref": "title",
+      "desc": "cancela/elimina las citas que nombra por su id — una (`meetingId`) o varias en UNA sola llamada (`meetingIds`: «borra todas las de gimnasio del viernes» = sus ids); UNA va directa (se deshace con restore_meeting); varias se le preguntan juntas, nombrando cada una. Un id se lleva la cita con TODAS sus copias idénticas (mismo título, día y hora). Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»); `whole` = la serie entera",
+      "ref": {"key": "meetingId"},
       "payload": {
-        "title": "string",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional, filtra por fecha)",
-        "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)",
-        "whole": "true = todo lo que el título nombra: la serie entera, o todas las citas sueltas con ese título (opcional); para dejar UNA de varias duplicadas: dedupe_meetings",
+        "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
+        "meetingIds": "opcional: varias citas por sus ids en una sola llamada (una lista); un id que no existe rechaza la llamada entera",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional: en una que se repite, SOLO ese día)",
+        "whole": "true = la serie entera (opcional); para dejar UNA de varias duplicadas: dedupe_meetings",
         "from": "YYYY-MM-DD o «enero» — desde cuándo deja de repetirse (opcional)",
         "reason": "por qué se anula (opcional): si la cita es de una gestión con otra persona, se le dice a ella"
       },
-      "types": {"date": "day", "whole": "bool"},
+      "types": {"date": "day", "whole": "bool", "meetingIds": "list"},
+      "confirm": true,
+      "confirm_q": "¿Cancelo {item}?",
       "done_when": {
-        "all": [
-          {
-            "widget": "agenda",
-            "collection": "occurrences",
-            "where": {
-              "title~": "{title}",
-              "date": "{date?}",
-              "date>=": "{from?}"
-            },
-            "expect": "absent"
-          },
-          {
-            "widget": "agenda",
-            "collection": "writes",
-            "where": {
-              "action": "cancel_meeting",
-              "title|asked~": "{title}"
-            },
-            "expect": "added"
-          }
-        ]
+        "widget": "agenda",
+        "collection": "writes",
+        "where": {
+          "action": "cancel_meeting",
+          "askedId": "{meetingId?}",
+          "askedIds": "{meetingIds?}"
+        },
+        "expect": "added"
       }
     },
     "restore_meeting": {"done_when": {"widget": "agenda", "collection": "meetings", "where": {"title~": "{title}"}},
@@ -259,12 +248,11 @@
       "hint": "opens one appointment's card; changes nothing",
       "direct": true,
       "desc": "ABRE LA FICHA de una cita en pantalla, en su día («ábreme la cita del dentista», «enséñame el piano del martes», «qué pone en la reunión de mañana»). Solo muestra: no cambia nada",
-      "ref": "title",
+      "ref": {"key": "meetingId"},
       "view": true,
       "payload": {
-        "title": "string (título de la cita, aunque sea parcial)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional; en una que se repite, ese día)",
-        "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)"
+        "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional; en una que se repite, ese día)"
       },
       "types": {"date": "day"}
     },
@@ -279,22 +267,24 @@
       "hint": "marks a task done, or a whole list but some",
       "direct": true,
       "positional": true,
-      "desc": "marca una tarea como HECHA. Identifícala por su número en la lista («la 2 de la compra»), por su nombre, o por taskId si lo tienes. UNA LISTA ENTERA en UNA sola llamada — «márcalas todas», y sobre todo cualquier orden con «menos» o «excepto»: `all: true` y en `keep` las que se quedan pendientes; nunca una llamada por tarea para eso. Una de `keep` que no está en la lista rechaza el acto y pregunta cuál",
+      "desc": "marca una tarea como HECHA. Nómbrala por su id (`taskId`). UNA LISTA ENTERA en UNA sola llamada — «márcalas todas», y sobre todo cualquier orden con «menos» o «excepto»: `all: true` y en `keep` los ids de las que se quedan pendientes; nunca una llamada por tarea para eso. Un id de `keep` que no está en la lista rechaza el acto y pregunta cuál",
+      "ref": {"key": "taskId", "optional": true},
       "payload": {
-        "taskId": "string — lo que `refs` resuelve de un nombre hablado; si lo tienes, úsalo",
-        "task": "su número en la lista («2») o su nombre, cuando no tengas el id",
-        "list": "en qué lista está (opcional). Con `all`, la lista que se marca; sin él, General",
+        "taskId": "el id de la tarea (`taskId`, como lo dan rows.list y la propia agenda); sin él, con `all`",
+        "list": "con `all`: el id de la lista que se marca (`list`); sin él, General",
         "all": "true — todas las tareas pendientes de la lista, en esta misma llamada",
-        "keep": "list — con `all`: las que se quedan como están, cada una por su número en la lista o su nombre"
-      }
+        "keep": "list — con `all`: los ids (`taskId`) de las que se quedan como están"
+      },
+      "types": {"keep": "list"}
     },
     "drop": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "status": "dropped"}},
       "hint": "takes a task out of the plan; keeps it",
       "direct": true,
       "positional": true,
       "desc": "descarta una tarea del plan sin borrarla ni marcarla hecha (queda fuera de la vista). Para QUITARLA de la lista de verdad es delete_task",
+      "ref": {"key": "taskId"},
       "payload": {
-        "taskId": "string"
+        "taskId": "el id de la tarea (`taskId`)"
       }
     },
     "snooze": {"done_when": {"widget": "agenda", "collection": "tasks", "where": {"id": "{taskId}", "snoozedUntil!": ""}},
@@ -302,8 +292,9 @@
       "direct": true,
       "positional": true,
       "desc": "aplaza una tarea a otro momento",
+      "ref": {"key": "taskId"},
       "payload": {
-        "taskId": "string"
+        "taskId": "el id de la tarea (`taskId`)"
       }
     },
     "not_now": {"done_when_unreadable": "it only adds to a count the card keeps for coaching, which no clause compares with what it was",
@@ -311,16 +302,18 @@
       "direct": true,
       "positional": true,
       "desc": "el operador la evita ahora (señal de coaching, no la quita)",
+      "ref": {"key": "taskId"},
       "payload": {
-        "taskId": "string"
+        "taskId": "el id de la tarea (`taskId`)"
       }
     },
     "drop_project": {"done_when": {"widget": "agenda", "collection": "projects", "where": {"id": "{projectId}", "status": "frozen"}},
       "hint": "freezes a project and drops its tasks",
       "direct": true,
       "desc": "congela un proyecto entero y descarta sus tareas pendientes",
+      "ref": {"key": "projectId"},
       "payload": {
-        "projectId": "string"
+        "projectId": "el id del proyecto (`projectId`)"
       },
       "confirm": true,
       "confirm_q": "¿Congelo el proyecto «{item}» entero y descarto sus tareas pendientes?",
@@ -406,49 +399,36 @@
       "hint": "moves an appointment's day, hour or length",
       "direct": true,
       "desc": "CAMBIA EL DÍA, LA HORA O LA DURACIÓN de una cita («pásame el dentista al jueves», «la reunión a las 10», «que dure hasta las cinco») — el aviso se mueve con ella.",
-      "ref": "title",
+      "ref": {"key": "meetingId"},
       "payload": {
-        "title": "string (título de la cita, aunque sea parcial)",
+        "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional: el día que se mueve; en una cita que se repite, SOLO ese día)",
-        "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)",
         "newDate": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional — conserva el día si no viene)",
         "newTime": "HH:MM de inicio (opcional — conserva la hora si no viene)",
         "endTime": "HH:MM de fin, o `duration` en minutos (opcional — conserva la duración si no viene)"
       },
       "types": {"date": "day", "newDate": "day"},
-      "confirm_q": "¿Muevo «{title}»? Hay alguien más contando con esa hora y habrá que avisarle.",
+      "confirm_q": "¿Muevo «{item}»? Hay alguien más contando con esa hora y habrá que avisarle.",
       "done_when": {
-        "all": [
-          {
-            "widget": "agenda",
-            "collection": "meetings",
-            "where": {
-              "title~": "{title}",
-              "startTime": "{newTime?}",
-              "date": "{newDate?}"
-            }
-          },
-          {
-            "widget": "agenda",
-            "collection": "writes",
-            "where": {
-              "action": "move_meeting",
-              "title|asked~": "{title}"
-            },
-            "expect": "added"
-          }
-        ]
+        "widget": "agenda",
+        "collection": "writes",
+        "where": {
+          "action": "move_meeting",
+          "askedId": "{meetingId}",
+          "startTime": "{newTime?}",
+          "date": "{newDate?}"
+        },
+        "expect": "added"
       }
     },
     "update_meeting": {
       "hint": "changes an appointment's details, not its time",
       "direct": true,
       "desc": "cambia los DETALLES de una cita que ya existe: si la otra parte la ha confirmado («el dentista ya me lo ha confirmado» → status=confirmed), quién viene, dónde, categoría, notas o su título. NO mueve la fecha ni la hora — para eso está move_meeting. También cambia su REPETICIÓN: `repeat`/`days`/`until` para ponerla o cambiarla, solo `until` para alargarla o acortarla, `repeat: none` para que deje de repetirse",
-      "ref": "title",
+      "ref": {"key": "meetingId"},
       "payload": {
-        "title": "su título ACTUAL (vale parcial)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional, si hay varias con ese título)",
-        "currentTime": "HH:MM (opcional: la hora a la que EMPIEZA AHORA la cita que nombra, cuando hay varias con ese título ese día — «la de las cinco» = 17:00; nunca la hora nueva)",
+        "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
+        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional: en una que se repite, ese día)",
         "status": "confirmed | pending (o dilo como él: «ya me lo confirmaron», «sigue sin confirmar»)",
         "attendees": "lista de nombres, «Ana y Luis», o un número",
         "location": "dónde",
@@ -463,24 +443,14 @@
       },
       "types": {"date": "day", "meet": "bool", "allDay": "bool", "all_day": "bool"},
       "done_when": {
-        "all": [
-          {
-            "widget": "agenda",
-            "collection": "meetings",
-            "where": {
-              "title~": "{newTitle?}"
-            }
-          },
-          {
-            "widget": "agenda",
-            "collection": "writes",
-            "where": {
-              "action": "update_meeting",
-              "title|asked~": "{title}"
-            },
-            "expect": "added"
-          }
-        ]
+        "widget": "agenda",
+        "collection": "writes",
+        "where": {
+          "action": "update_meeting",
+          "askedId": "{meetingId}",
+          "title~": "{newTitle?}"
+        },
+        "expect": "added"
       }
     },
     "invite": {
@@ -489,12 +459,11 @@
       "desc": "MANDA LA INVITACIÓN de una reunión a alguien por correo — «¿me puedes mandar el enlace por mail?», «mándale la invitación a Ivan», «invita a marta@empresa.com». Si la cita está en el calendario, la invitación la manda el propio calendario y le llega como una invitación que puede ACEPTAR desde el suyo (Gmail, Apple o el que use); si no, se le manda por correo con el fichero .ics adjunto. `who` admite una dirección tal cual, el nombre de un contacto, o varios",
       "payload": {
         "who": "a quién: una dirección de correo, el nombre de un contacto, o varios separados por comas",
-        "meeting": "título de la reunión (si no lo dices, la última que hay en la agenda)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them); fecha de la reunión, si hay varias con el mismo título",
+        "meetingId": "el id de la reunión (`meetingId`) — si no la nombra, la próxima que hay en la agenda",
         "message": "una línea propia para el cuerpo del correo (opcional)",
         "via": "opcional: «email» para mandarla por correo con el .ics aunque la cita esté en el calendario — solo esta vez"
       },
-      "types": {"date": "day"},
+      "ref": {"key": "who", "open": true},
       "consent_class": "calendar.invite_new_party",
       "on_his_behalf": "who",
       "confirm_q": "¿Invito a {who} a «{meeting}»? Verá la hora y el enlace de la reunión.",
@@ -504,7 +473,7 @@
       "done_when_unreadable": "the calendar provider sends the invitation; no echo of it reaches this widget"
     },
     "accept_proposal": {
-      "ref": {"key": "errand_id", "optional": true},
+      "ref": {"key": "errand_id", "open": true, "optional": true},
       "hint": "accepts an appointment someone proposed",
       "consent_class": "calendar.invite_agreed",
       "effects": ["external.send"],
@@ -514,7 +483,7 @@
         "errand_id": "string (opcional; sin él, la única propuesta pendiente)"
       }
     },
-    "decline_proposal": {"ref": {"key": "errand_id", "optional": true}, "done_when_unreadable": "the answer travels back to whoever proposed it; no echo of it reaches this widget",
+    "decline_proposal": {"ref": {"key": "errand_id", "open": true, "optional": true}, "done_when_unreadable": "the answer travels back to whoever proposed it; no echo of it reaches this widget",
       "hint": "declines an appointment someone proposed",
       "direct": true,
       "desc": "RECHAZA una cita propuesta que estaba esperando el visto bueno del operador. No se crea nada en el calendario y se cierra la gestión",
@@ -526,12 +495,11 @@
       "hint": "answers an invitation he received",
       "lane": "invite",
       "desc": "RESPONDE a una invitación que te ha enviado otra persona («acepta la reunión con Laura», «di que no voy»). Viaja a Google Calendar y el organizador lo ve. NO es lo mismo que update_meeting con status, que es una nota tuya sobre si la OTRA parte confirmó. Solo vale para citas venidas de Google en las que figuras como invitado",
-      "ref": "title",
+      "ref": {"key": "meetingId"},
       "consent_class": "calendar.rsvp",
       "payload": {
-        "title": "string (título de la cita, aunque sea parcial)",
-        "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional, si hay varias con ese título)",
-        "answer": "accepted | declined | tentative (o dilo como él: «sí voy», «no puedo», «quizá»)"
+        "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
+        "date": "the day of that occurrence when the invitation is a series (optional, YYYY-MM-DD)", "answer": "accepted | declined | tentative (o dilo como él: «sí voy», «no puedo», «quizá»)"
       },
       "types": {"date": "day"},
       "effects": [
@@ -551,15 +519,14 @@
       "hint": "changes an existing task",
       "direct": true,
       "positional": true,
-      "desc": "CAMBIA una tarea que ya existe: renombrarla (newTitle), ponerle o quitarle día/hora, moverla a otra lista (newList) o volver a dejarla pendiente. Identifícala por su NÚMERO en la lista o por su nombre",
-      "ref": "task",
+      "desc": "CAMBIA una tarea que ya existe: renombrarla (newTitle), ponerle o quitarle día/hora, moverla a otra lista (newList) o volver a dejarla pendiente. Nómbrala por su id (`taskId`)",
+      "ref": {"key": "taskId"},
       "payload": {
-        "task": "su número en la lista («2») o su nombre («el pan»)",
-        "list": "en qué lista está (número o nombre); sin él, la que está abierta",
+        "taskId": "el id de la tarea (`taskId`, como lo dan rows.list y la propia agenda)",
         "newTitle": "para renombrarla",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them)",
         "time": "HH:MM",
-        "newList": "para MOVERLA a otra lista (número o nombre)",
+        "newList": "para MOVERLA a otra lista (el id de la lista destino)",
         "status": "hecha | pendiente"
       },
       "types": {"date": "day"}
@@ -569,10 +536,9 @@
       "direct": true,
       "positional": true,
       "desc": "BORRA una tarea de su lista («quita el pan de la compra», «borra el ítem 2»). Se hace SIN preguntar y al momento; queda en la papelera, así que un error se arregla con restore. No es marcarla hecha: para eso está done",
-      "ref": "task",
+      "ref": {"key": "taskId"},
       "payload": {
-        "task": "su número en la lista («2») o su nombre",
-        "list": "en qué lista está (número o nombre); sin él, la que está abierta"
+        "taskId": "el id de la tarea (`taskId`, como lo dan rows.list y la propia agenda)"
       },
       "confirm": false
     },
@@ -602,7 +568,7 @@
       "desc": "cambia el NOMBRE de una lista de tareas",
       "ref": "list",
       "payload": {
-        "list": "cuál: su número o su nombre actual",
+        "list": "el id de la lista (`list`, como lo dan rows.list y la propia agenda)",
         "newName": "el nombre nuevo"
       }
     },
@@ -614,7 +580,7 @@
       "desc": "VACÍA una lista de tareas: se lleva todos sus ítems y la lista se queda. «Vacía la compra», «bórralo todo de la lista 2». Nunca sin decir CUÁL",
       "ref": "list",
       "payload": {
-        "list": "cuál: su número o su nombre"
+        "list": "el id de la lista (`list`, como lo dan rows.list y la propia agenda)"
       },
       "confirm": true,
       "confirm_q": "¿Vacío la lista «{item}»? Se van sus {n} ítems{listed}. Si te arrepientes, los recupero."
@@ -627,7 +593,7 @@
       "desc": "BORRA una lista de tareas ENTERA, con sus ítems. La lista «General» no se borra: se vacía",
       "ref": "list",
       "payload": {
-        "list": "cuál: su número o su nombre"
+        "list": "el id de la lista (`list`, como lo dan rows.list y la propia agenda)"
       },
       "confirm": true,
       "confirm_q": "¿Borro la lista «{item}» entera? Se van {n} cosas, la lista incluida{listed}. Si te arrepientes, la recupero."
@@ -638,8 +604,9 @@
       "direct": true,
       "positional": true,
       "desc": "ABRE la sección de TAREAS del widget, y en la lista que él nombre («ábreme las tareas», «enséñame la lista de la compra», «la lista 3»). No cambia ningún dato: solo mueve lo que se ve. Es obligatoria para eso — mostrar el widget lo abre siempre por la AGENDA",
+      "ref": {"key": "list", "optional": true},
       "payload": {
-        "list": "número o nombre de la lista; sin él, la sección de tareas con la que estuviera"
+        "list": "el id de la lista (`list`, como lo dan rows.list y la propia agenda); sin él, la sección de tareas con la que estuviera"
       },
       "view": true
     }
@@ -754,7 +721,7 @@
                "lands_on": ["tasks"],
                "done_when_unreadable": "the card reports the tasks view, not which list it shows"},
       "meeting": {"kind": "item", "collection": "meetings", "named_by": ["name", "date"], "resolver": "edit:open_detail", "via": "open_meeting",
-                  "args": {"name": "title", "date": "date"},
+                  "args": {"name": "meetingId", "date": "date"},
                   "done_when_unreadable": "the card does not report which appointment is open"},
       "back": {"kind": "step", "via": "close_meeting",
                "done_when_unreadable": "the card does not report which appointment is open"}

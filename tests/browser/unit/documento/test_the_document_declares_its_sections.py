@@ -21,8 +21,9 @@ def doc(tmp_path, monkeypatch):
 
 def test_the_headings_are_rows_with_their_level(doc):
     sec = doc.view_data()["sections"]
-    assert [(r["n"], r["title"], r["level"]) for r in sec] == [
-        (1, "Bitcoin, in one page", 1), (2, "The trust problem", 2), (3, "Proof-of-Work", 2)]
+    assert [(r["sectionId"], r["title"], r["level"]) for r in sec] == [
+        ("bitcoin-in-one-page", "Bitcoin, in one page", 1), ("the-trust-problem", "The trust problem", 2),
+        ("proof-of-work", "Proof-of-Work", 2)], "each section named by its anchor, never its place"
 
 
 def test_the_collection_reads_from_the_view_and_is_read_only(doc):

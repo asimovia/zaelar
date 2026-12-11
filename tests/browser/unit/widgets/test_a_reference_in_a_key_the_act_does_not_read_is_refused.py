@@ -66,7 +66,7 @@ def test_a_filled_reference_lets_an_extra_key_through(wid, action, key, fields):
 @pytest.mark.parametrize("payload", [{"query": "dentista", "newTime": "10:00"}, {"item": "dentist", "newTime": "10:00"}])
 def test_the_testers_agenda_move_is_refused_not_run_on_the_focus(payload):
     got = contract.guard("agenda", "move_meeting", contract.fold_aliases("agenda", "move_meeting", payload))
-    assert got and got["error"] == contract.FIELD_UNKNOWN and "title" in got["detail"], got
+    assert got and got["error"] == contract.FIELD_UNKNOWN and "meetingId" in got["detail"], got   # its id (V2-965)
 
 
 def test_disarm_a_scope_without_the_empty_reference_sees_nothing(monkeypatch):

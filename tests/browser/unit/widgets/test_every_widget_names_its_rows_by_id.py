@@ -24,36 +24,8 @@ from nucleo.cli import worker_policy
 from widgets import paths, runtime
 from widgets.check import ids, static
 
-#: widget → the breaches it carries today (`<rule>:<act>`), measured 2026-12-11 on main a691f3f16. Only shrinks: a
-#: breach fixed leaves the list in the same change (V2-965 P2), a new one never enters.
-DEBTS = {
-    "agenda": "ref:accept_proposal ref:cancel_meeting ref:decline_proposal ref:dedupe_meetings ref:delete_task "
-              "ref:move_meeting ref:open_meeting ref:rsvp_meeting ref:set_reminder ref:update_meeting ref:update_task "
-              "via:cancel_meeting via:delete_task via:drop_project via:update_meeting via:update_task",
-    "archivos": "ref:copy_file ref:delete_file ref:open_file ref:open_folder ref:rename_file ref:reveal_local_file "
-                "ref:save_document ref:torrent_download",
-    "contactos": "via:delete_group via:remove_contact via:rename_group via:update_contact worker:merge_contacts "
-                 "worker:set_alias worker:split_contact",
-    "cycling": "position:ghost_select ref:create_segment ref:delete_bike ref:delete_ride ref:delete_segment "
-               "ref:edit_bike ref:enrich ref:ghost_select ref:recalc_segment ref:reconstruct_gaps ref:redo_segment "
-               "ref:rename_ride ref:rename_segment ref:restore_ride ref:ride_detail ref:ride_gpx ref:segment_detail "
-               "ref:set_bike ref:show ref:trim_ride",
-    "documento": "col_id:@sections index: ref:goto",
-    "imagenes": "ref:select",
-    "map": "ref:select",
-    "musica": "ref:delete_playlist worker:next worker:pause worker:previous worker:queue worker:queue_clear "
-              "worker:queue_move worker:queue_remove worker:release worker:repeat worker:resume worker:seek "
-              "worker:set_volume worker:shuffle worker:take_over worker:volume_down worker:volume_up",
-    "navegador": "index: ref:auth_done",
-    "results": "position:choose position:detail",
-    "youtube": "position:channel_videos position:queue_search position:remove_from_list position:search "
-               "position:show_history ref:delete_list ref:follow_channel ref:move ref:play_item ref:remove worker:add "
-               "worker:add_results worker:captions_off worker:captions_on worker:channel_videos worker:clear_list "
-               "worker:clear_search worker:close worker:close_list worker:filter_list worker:move worker:mute "
-               "worker:name_list worker:next worker:open_channel worker:open_list worker:pause worker:play "
-               "worker:play_item worker:play_list worker:previous worker:remove worker:restart worker:set_volume "
-               "worker:sort_list worker:unmute worker:volume_down worker:volume_up",
-}
+#: widget → the breaches it carries (`<rule>:<act>`). Only shrinks, and V2-965 P2 emptied it: a new one never enters.
+DEBTS: dict[str, str] = {}      # emptied by V2-965 P2: every shipped widget keeps the row contract
 
 
 def _shipped() -> dict[str, set[str]]:
@@ -104,7 +76,7 @@ def test_a_new_widget_that_names_a_row_by_its_place_is_refused_at_the_door(tmp_p
 def test_a_fork_keeps_its_shipped_twins_debt_and_is_refused_a_new_one(tmp_path):
     fork = str(tmp_path / "results")
     shutil.copytree(os.path.join(paths.BUILTIN_ROOT, "results"), fork)
-    assert static._rows(fork, "results") is None                 # `detail {index}` is the shipped widget's debt
+    assert static._rows(fork, "results") is None                 # a fork as shipped keeps the contract
     man = json.load(open(os.path.join(fork, "manifest.json"), encoding="utf-8"))
     man["actions"]["present"]["payload"]["n"] = 1
     json.dump(man, open(os.path.join(fork, "manifest.json"), "w", encoding="utf-8"))

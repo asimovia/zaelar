@@ -1,5 +1,7 @@
 """A reply names its message by its stable id (V2-965, CRIT-K74/C23): one reading of every reply a call names
 (`reply_parts`) for the act, its dry check, its one question (`replies_shown`) and the people it reaches (`who_of`).
+New sends take the same shape (`send_parts`): N messages of one errand are ONE `send_to` (`sends: [{contact, text}]`),
+one question naming each person with her text, one outbox row of N parts.
 
 Every module-level name of `data` is read through it (`_d.<name>`), so a patch on `data` still governs every call.
 """
@@ -75,19 +77,48 @@ def who_of(db: dict, t: dict) -> str:
     return name or cid
 
 
+def send_parts(payload: dict) -> tuple[list, dict | None]:
+    """`([(target, part), …], None)` — every new send a `send_to` call names (each of `sends`, over the call's other
+    keys; else the call itself) resolved to WHO and HOW — or `([], refusal)`. One person that does not resolve refuses
+    the whole batch, naming that part; its «which?» is not a slot of the call (the batch has no one `contact`)."""
+    p = dict(payload or {})
+    rows = [r for r in (p.get("sends") or []) if isinstance(r, dict)]
+    base = {k: v for k, v in p.items() if k != "sends"}
+    out = []
+    for i, part in enumerate([{**base, **r} for r in rows] or [base]):
+        t = _d._outbound.resolve_target(part)
+        if not t.get("ok"):
+            return [], ({k: v for k, v in t.items() if k not in ("slot", "needs")} | {"part": i} if rows else t)
+        out.append((t, part))
+    return out, None
+
+
+def shown(parts: list) -> dict:
+    """The blanks of a batch's ONE question (CRIT-T2b, V2-965): `[(name, channel label, text), …]` — each person with
+    the text that will reach them, one line each; the one text when it is one."""
+    from widgets.confirm_gate import SPOKEN_TEXT
+    one = [_say("reply_listed_one", "{who}: «{text}»", who=n, text=x[:SPOKEN_TEXT] + ("…" if len(x) > SPOKEN_TEXT else ""))
+           for n, _l, x in parts]
+    names = ", ".join(dict.fromkeys(n for n, _l, _x in parts))
+    return {"who": names, "item": names, "channel": ", ".join(dict.fromkeys(lb for _n, lb, _x in parts)),
+            "listed": "; ".join(one), "parts": str(len(parts)), **({"text": parts[0][2]} if len(parts) == 1 else {})}
+
+
+def sends_shown(payload: dict) -> dict:
+    """`shown` for a `send_to` batch: each person it resolves to, by which channel, with which text. {} when one does
+    not resolve (the act refuses before any question)."""
+    parts, refused = send_parts(payload)
+    return {} if refused is not None else shown(
+        [(str(t.get("name") or ""), _d._outbound.label(str(t.get("platform") or "")), str(p.get("text") or "").strip())
+         for t, p in parts])
+
+
 def replies_shown(payload: dict) -> dict:
     """The blanks of a reply's ONE question (CRIT-T2b, V2-965): each person with the text that will reach them, and the
     channel — one line per reply, so a batch of three names three people and three texts. {} when a reply is not found
     (the door asks «which?» instead)."""
-    from widgets.confirm_gate import SPOKEN_TEXT
     db = _d.load_db()
     parts, refused = reply_parts(db, payload)
     if refused is not None or not parts:
         return {}
-    names = [who_of(db, t) for t, _x in parts]
-    labels = list(dict.fromkeys(_d._outbound.label(str(t.get("platform") or "")) for t, _x in parts))
-    one = [_say("reply_listed_one", "{who}: «{text}»", who=n, text=x[:SPOKEN_TEXT] + ("…" if len(x) > SPOKEN_TEXT else ""))
-           for n, (_t, x) in zip(names, parts)]
-    return {"who": ", ".join(dict.fromkeys(names)), "item": ", ".join(dict.fromkeys(names)),   # off screen too
-            "channel": ", ".join(labels), "listed": "; ".join(one),
-            "parts": str(len(parts)), **({"text": parts[0][1]} if len(parts) == 1 else {})}
+    return shown([(who_of(db, t), _d._outbound.label(str(t.get("platform") or "")), x) for t, x in parts])

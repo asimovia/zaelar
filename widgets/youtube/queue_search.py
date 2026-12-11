@@ -7,7 +7,7 @@ door, so one video loaded, the queue stayed empty, and «play the second one» f
 find that video in the list») until the operator dictated the queue himself on turn 6.
 
 This is that door, built from the two actions that already exist so nothing about them changes: the search paints
-the numbered band on Home exactly as `search` does, the first `n` results go to the queue exactly as `add_results`
+the numbered band on Home exactly as `search` does, the first `count` results go to the queue exactly as `add_results`
 writes them, and the first of those plays. The queue and the band hold the SAME order, so «the second one» means
 the same video whichever of the two the model resolves it against. An existing queue is appended to, never
 replaced — his list is his, and a search must not wipe it.
@@ -31,8 +31,8 @@ def _count(raw) -> int:
 
 def _a_queue_search(action, p, db) -> dict:
     from . import actions as _a
-    n = _count(p.get("n"))
-    found = _a._a_search("search", {"query": p.get("query") or p.get("q") or "", "n": n,
+    n = _count(p.get("count"))
+    found = _a._a_search("search", {"query": p.get("query") or p.get("q") or "", "count": n,
                                          "order": p.get("order") or ""}, db)
     if not found.get("ok"):
         return found
@@ -46,7 +46,7 @@ def _a_queue_search(action, p, db) -> dict:
         where = _rows.relabel(p["where"], _rows.spec(_d.WID, "search_results"))
         nums = [i for i in nums if _rows.matches(band[i - 1], where)]
     picks = [band[i - 1] for i in nums[:n]]
-    queued = _a._a_add_results("add_results", {"items": nums[:n]}, db)
+    queued = _a._a_add_results("add_results", {"videoIds": [t.get("videoId") for t in picks]}, db)
     lst = db.get("list") or []
     # The first of the NEW rows plays; when every pick was already queued, the band's first one does (from
     # wherever it sits in his queue), so the order still starts where the search starts.

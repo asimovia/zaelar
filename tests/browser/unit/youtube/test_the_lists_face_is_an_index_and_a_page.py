@@ -124,7 +124,7 @@ def test_his_list_drags_into_ONE_move_and_removes_and_plays(_page):
         _page.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2 + k * (2 * h + 8) / 10)
     _page.mouse.up()
     moves = [c for c in _calls(_page) if c[0] == "move_in_list"]
-    assert moves == [["move_in_list", {"list": "l1", "from": 1, "to": 3}]], moves
+    assert moves == [["move_in_list", {"list": "l1", "videoId": "AAAAAAAAAA1", "to": 3}]], moves
     assert not any(c[0] == "load" for c in _calls(_page)), "a drop never plays"
     _page.locator(".hb-yt-lrows .hb-yt-lrm").nth(1).click()
     assert ["remove_from_list", {"list": "l1", "videoId": "AAAAAAAAAA2"}] in _calls(_page)

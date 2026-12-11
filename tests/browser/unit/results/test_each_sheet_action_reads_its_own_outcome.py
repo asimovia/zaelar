@@ -30,17 +30,17 @@ def _run(action, payload):
 
 
 def test_a_detail_reads_met_and_a_refused_one_over_an_open_record_reads_unmet(sheet):
-    got, met = _run("detail", {"index": 1})
+    got, met = _run("detail", {"url": "Dell 27 Plus S2725QC"})
     assert got.get("ok") and met is True
-    got, met = _run("detail", {"title": "Philips nowhere"})
+    got, met = _run("detail", {"url": "Philips nowhere"})
     assert not got.get("ok")
     assert met is False, "the record left open is not the one he asked for"
 
 
 def test_choose_and_list_read_their_outcome(sheet):
-    got, met = _run("choose", {"index": 2})
+    got, met = _run("choose", {"url": "KTC M27P6S"})
     assert got.get("ok") and met is True
-    _run("detail", {"index": 1})
+    _run("detail", {"url": "Dell 27 Plus S2725QC"})
     got, met = _run("list", {})
     assert got.get("ok") and met is True
 

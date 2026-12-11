@@ -25,7 +25,7 @@ def _queue_and_play():
     db = yt._load()
     db["list"] = [{"videoId": v, "title": v, "url": "https://youtu.be/" + v} for v in (_A, _B, _C)]
     store.save(yt.WID, db)
-    yt.apply_action("play_item", {"item": "1"})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})
     assert yt._load()["videoId"] == _A
 
 

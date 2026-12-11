@@ -134,8 +134,8 @@ def _a_add(action, p, db) -> dict:
         q = str(p.get("query") or p.get("q") or raw or "").strip()
         if not q:
             return {"ok": False, "error": "no_video", "message": say("youtube", "say_which_video_to_add", "Tell me which video to add (a link or a name).")}
-        if (band := _rr.resolve(db.get("search_results") or [], q)) is not None:
-            return _a_add_results(action, {"items": str(band + 1)}, db)   # a row he can SEE is not a new search
+        if (band := _rr.resolve(db.get("search_results") or [], q)) is not None:   # a row he can SEE: no new search
+            return _a_add_results(action, {"videoIds": [db["search_results"][band].get("videoId")]}, db)
         db["adding"] = q                            # visible state while the network search runs
         _d.store.save(_d.WID, db)
         r = _d._search_id(q, db.get("blocked_channels"), _d._blocked_ids(db), latest=_d._wants_latest(p),
@@ -184,13 +184,13 @@ def _conditioned(action, p, db) -> dict:
     what there was (`rows.pick`'s `nothing_matched`). Never a hit that fails the condition, never play-then-undo."""
     from widgets import rows as _rows
     found = _a_search("search", {"query": p.get("query") or p.get("q") or p.get("url") or "",
-                                 "order": p.get("order") or "", "n": p.get("n") or 6}, db)
+                                 "order": p.get("order") or "", "count": p.get("count") or 6}, db)
     if not found.get("ok"):
         return found
     got = _rows.pick(_d.WID, "search_results", p["where"], rows=db.get("search_results") or [])
     if not got.get("ok"):
         return got
-    return _a_play_result(action, {"item": got["index"] + 1}, db)
+    return _a_play_result(action, {"videoId": db["search_results"][got["index"]].get("videoId")}, db)
 
 
 _RECENT_MAX, _RECENT_CHARS = 8, 120
@@ -239,7 +239,7 @@ def _a_search(action, p, db) -> dict:
                 "results": _receipt_rows(prev),
                 "message": say("youtube", "say_results_on_screen", "Those results are already on screen, numbered.")}
     try:
-        n = int(p.get("n") or 6)
+        n = int(p.get("count") or 6)
     except Exception:
         n = 6
     n = max(1, min(n, 10))
@@ -301,17 +301,14 @@ def _receipt_rows(rows: list) -> list[dict]:
 
 
 def _a_play_result(action, p, db) -> dict:
-    # V2-632 — «reproduce el tercero» over the dashboard's search band. 1-based, like every spoken number.
+    # V2-632 — plays ONE row of the dashboard's search band, by its id (V2-965): «the third one» is turned into that id
+    # by `refs.resolve` over the card's `ref_index`, never read here; a `where` is picked to an id by the pick door.
     res = db.get("search_results") or []
     if not res:
         return {"ok": False, "error": "no_results", "message": say("youtube", "say_no_results_now", "There are no search results right now.")}
-    ref = p.get("item") if p.get("item") is not None else p.get("n")
-    i = _rr.resolve(res, ref)          # a number, or the title/channel he named (2026-10-14, `result_refs`)
+    i = _d._row_of(res, p.get("videoId"))
     if i is None:
-        if str(ref or "").strip().isdigit():
-            return {"ok": False, "error": "bad_index", "count": len(res),
-                    "message": _d._langs.words("youtube.results.only_n", default="").format(n=len(res))}
-        return {"ok": False, "error": "item_not_found", "item": ref, "count": len(res),
+        return {"ok": False, "error": "item_not_found", "videoId": p.get("videoId"), "count": len(res),
                 "message": _d._langs.words("youtube.results.which", default="")}
     it = res[i]
     _d._swap_to(db, it)   # V2-634: the shared field-set (pick_explicit=False and queue position inside)
@@ -322,21 +319,23 @@ def _a_play_result(action, p, db) -> dict:
 
 
 def _a_add_results(action, p, db) -> dict:
-    # V2-632 — «add the first three» / «add them all». Payload: items="1,2,3" | [1,2,3] | "all" (or a single n).
-    # The queue gets rows in the same shape `add` writes, so play_item/next/remove keep working on them.
+    # V2-632 — «add these three» / «add them all» / «add five of them». Rows by their ids (`videoIds`, V2-965), or a
+    # COUNT of the band from its top (`count`, a number or "all"). The queue gets rows in the shape `add` writes.
     res = db.get("search_results") or []
     if not res:
         return {"ok": False, "error": "no_results", "message": say("youtube", "say_no_results_now", "There are no search results right now.")}
-    raw = p.get("items", p.get("item", p.get("n", "")))
-    # numbers, «all», the rows he named (`result_refs`), or a count: «add five of them» = the first five listed
-    idxs = _rr.indices(res, raw) or list(range(1, min(len(res), int(c)) + 1) if (c := str(p.get("count") or "")).isdigit() else [])
+    c = str(p.get("count") or "").strip().lower()
+    if p.get("videoIds"):
+        idxs = _d._rows_of(res, p.get("videoIds")) or []
+    else:
+        idxs = list(range(len(res))) if c == "all" else list(range(min(len(res), int(c)))) if c.isdigit() else []
     if not idxs:
         return {"ok": False, "error": "no_items", "count": len(res),
                 "message": say("youtube", "say_which_to_add", "Tell me which ones to add (numbers, or «all»).")}
     lst = db.setdefault("list", [])
     added, positions = [], []
     for i in idxs:
-        h = res[i - 1]
+        h = res[i]
         if any(it.get("videoId") == h.get("videoId") for it in lst):
             continue
         seq = max((int(it.get("added_seq") or 0) for it in lst), default=0) + 1

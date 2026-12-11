@@ -6,57 +6,53 @@ from widgets import result_refs as _rr
 from widgets.say import say
 
 
+def _not_in_queue(vid) -> dict:
+    return {"ok": False, "error": "item_not_found", "videoId": vid,
+            "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
+
+
 def _a_remove(action, p, db) -> dict:
+    """Takes videos out of the QUEUE by their ids (V2-965): one `videoId`, or several in ONE call with `videoIds`
+    («remove the last three» — the place he said is turned into ids by `refs`, never read here)."""
     lst = db.get("list") or []
-    # V2-756 — «remove the last three» removed ONE: there was no declared way to say several, and the
-    # nearest action, `clear_list`, empties the WHOLE queue. `add_results` has taken «1,3» since V2-632.
-    many = _d._index_list(p.get("items"), len(lst))
-    if many:
-        gone, pos = [], int(db.get("pos", -1))
-        for i in sorted(many, reverse=True):          # highest first: an earlier pop shifts the rest
-            gone.append((lst.pop(i) or {}).get("title"))
-            if i <= pos:
-                pos -= 1
-        db["pos"] = pos
-        _d.store.save(_d.WID, db)
-        return {"ok": True, "removed": [t for t in gone if t][::-1], "count": len(lst)}
-    idx = _d._resolve_item(lst, p.get("item"))
-    if idx is None:
-        return {"ok": False, "error": "item_not_found", "item": p.get("item"),
-                "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
-    removed = lst.pop(idx)
-    pos = int(db.get("pos", -1))
-    # Keep `pos` meaning "last played": removing an earlier item shifts everything one left, and removing
-    # the CURRENT one leaves pos pointing at the slot BEFORE the next item — so `ended`/`next` (pos+1)
-    # play exactly the item that followed the removed one. Playback itself is untouched (like YouTube).
-    if idx <= pos:
-        db["pos"] = pos - 1
+    vids = p.get("videoIds") or ([p["videoId"]] if str(p.get("videoId") or "").strip() else [])
+    many = _d._rows_of(lst, vids)
+    if not many:
+        return _not_in_queue(p.get("videoId") or vids)
+    gone, pos = [], int(db.get("pos", -1))
+    # Keep `pos` meaning "last played": removing an earlier item shifts everything one left, and removing the CURRENT
+    # one leaves pos pointing at the slot BEFORE the next item — so `ended`/`next` (pos+1) play exactly the item that
+    # followed the removed one. Playback itself is untouched (like YouTube). Highest first: a pop shifts the rest.
+    for i in sorted(many, reverse=True):
+        gone.append((lst.pop(i) or {}).get("title"))
+        if i <= pos:
+            pos -= 1
+    db["pos"] = pos
     _d.store.save(_d.WID, db)
-    return {"ok": True, "removed": removed.get("title"), "count": len(lst)}
+    titles = [t for t in gone if t][::-1]
+    return {"ok": True, "removed": titles if len(many) > 1 else (titles[0] if titles else ""), "count": len(lst)}
 
 
 def _a_move(action, p, db) -> dict:
-    from . import move_refs as _mv          # which video, which slot, and which half a refusal names (2026-10-11)
+    from . import move_refs as _mv          # which slot, and which half a refusal names (2026-10-11)
     lst = db.get("list") or []
-    if not str(p.get("item") if p.get("item") is not None else "").strip():
+    if not str(p.get("videoId") or "").strip():
         return _mv.refusal("missing_item")
-    idx = _mv.resolve_item(lst, p.get("item"), db)
+    idx = _d._row_of(lst, p.get("videoId"))
     if idx is None:
-        return {"ok": False, "error": "item_not_found", "item": p.get("item"),
-                "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
-    # «put X before Y» names the OTHER video, not a slot (video-queue use case, 2026-10-11): the anchor is resolved
-    # like `item`, and the slot is computed after X leaves the list — the model had to do that arithmetic before.
+        return _not_in_queue(p.get("videoId"))
+    # «put X before Y» names the OTHER video by its id, not a slot (video-queue use case, 2026-10-11): the slot is
+    # computed after X leaves the list — the model had to do that arithmetic before.
     side = "before" if str(p.get("before") or "").strip() else ("after" if str(p.get("after") or "").strip() else "")
     if side:
-        anchor = _mv.resolve_item(lst, p.get(side), db)
+        anchor = _d._row_of(lst, p.get(side))
         if anchor is None:
-            return {"ok": False, "error": "item_not_found", "item": p.get(side),
-                    "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
+            return _not_in_queue(p.get(side))
         if anchor == idx:
             return {"ok": False, "error": "same_item", "message": say("youtube", "say_same_video", "It's the same video: tell me which goes before which.")}
         to = (anchor - 1 if anchor > idx else anchor) + (1 if side == "after" else 0)
     else:
-        to, given = _mv.destination(p, len(lst))        # `to` or `position`; a number, an ordinal or an end
+        to, given = _mv.destination(p, len(lst))        # `to`: a number, an ordinal or an end
         if to is None:
             return _mv.refusal("bad_position" if given else "missing_position")
     if to == idx:            # nothing would change: refused, so the repair reads his sentence instead of «Done.»
@@ -97,7 +93,7 @@ def _a_name_list(action, p, db) -> dict:
     # Naming is not renaming ANOTHER list: this player has exactly ONE queue, so the name is a field of
     # the card, not an entity. Empty clears it back to the generic title — the same «empty = remove» that
     # `filter_list` already uses, so two list actions do not disagree about what an empty payload means.
-    nombre = str(p.get("name") or p.get("title") or p.get("item") or "").strip()[:80]
+    nombre = str(p.get("name") or p.get("title") or "").strip()[:80]
     db["list_name"] = nombre
     _d.store.save(_d.WID, db)
     return {"ok": True, "name": nombre, "count": len(db.get("list") or [])}

@@ -1,0 +1,56 @@
+"""V2-965 P2 — the picture viewer's row acts (`select`, `wallpaper`) name their picture by the collection's stable id.
+
+Class: a row act addressed by its place on a screen (`item: "3"`) or by words the handler matched itself. A worker has
+no screen, and a place read later names whatever sits there now. The id is the picture's `url` (unique per set: the
+viewer drops a repeated url); «the third one» or a title is the alias `ref_index` publishes, in the strip's order, and
+`refs.resolve` turns into that id.
+
+Varied: by id through the brain's door; a spoken number; an exact title; `wallpaper` with no id (the one in view); an
+id no picture has. Disarm: `_by_url` reading a 1-based number again → `test_an_id_no_picture_has_is_refused` goes red.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from widgets import refs, store
+
+MANIFEST = Path(__file__).resolve().parents[4] / "widgets" / "imagenes" / "manifest.json"
+PICS = [{"url": f"https://img.invalid/{c}.jpg", "title": t, "site": "img.invalid"}
+        for c, t in (("a", "Lighthouse at dawn"), ("b", "Harbour by night"), ("c", "Empty beach"))]
+
+
+@pytest.fixture
+def viewer(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    from widgets.imagenes import data
+    assert data.apply_action("show", {"items": PICS})["ok"]
+    return data
+
+
+def test_the_row_acts_declare_the_collections_id_as_their_ref():
+    m = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assert m["collections"]["items"]["id"] == "url"
+    assert m["actions"]["select"]["ref"] == {"key": "url"} and set(m["actions"]["select"]["payload"]) == {"url"}
+    assert m["actions"]["wallpaper"]["ref"] == {"key": "url", "optional": True}
+
+
+def test_an_act_by_id_works_through_the_brains_door(viewer):
+    from widgets.server_api import brain_action
+    asyncio.run(brain_action("imagenes", "select", {"url": PICS[1]["url"]}))
+    assert viewer.view_data()["i"] == 1
+
+
+def test_a_spoken_place_or_title_resolves_to_the_pictures_id(viewer):
+    assert refs.resolve("imagenes", "select", "3", {}).payload == {"url": PICS[2]["url"]}
+    assert refs.resolve("imagenes", "select", "", {"url": "2"}).payload == {"url": PICS[1]["url"]}
+    assert refs.resolve("imagenes", "wallpaper", "Lighthouse at dawn", {}).payload == {"url": PICS[0]["url"]}
+
+
+def test_an_id_no_picture_has_is_refused(viewer):
+    for rid in ("https://img.invalid/z.jpg", "2", "Empty beach"):
+        got = viewer.apply_action("select", {"url": rid})
+        assert got["ok"] is False and "En pantalla:" in got["error"], rid

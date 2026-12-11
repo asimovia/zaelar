@@ -29,7 +29,7 @@ function paintResults(home, root, data, ctx, res){
   const act = (n, p) => { if(ctx && ctx.action) ctx.action(n, p || {}); };
   const feed = el("div", "hb-yt-feed");
   res.forEach((it, i) => {
-    const play = () => { act("play_result", {item: String(i + 1)}); goPlayer(); };
+    const play = () => { act("play_result", {videoId: it.videoId}); goPlayer(); };
     feed.appendChild(feedItem(root, it, i + 1, {play, w: watchOf(data, it.videoId)}));
   });
   home.appendChild(feed);

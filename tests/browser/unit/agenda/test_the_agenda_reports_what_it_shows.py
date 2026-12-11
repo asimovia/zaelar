@@ -92,7 +92,7 @@ def test_an_order_that_moves_the_face_is_pending_on_every_screen_until_each_acks
     on(a, b)
     _say(a, 1, view="week", date_shown="2026-11-09")
     _say(b, 1, view="week", date_shown="2026-11-09")
-    payload = {"day": "mañana"} if order == "show_day" else {"list": "1"}
+    payload = {"day": "mañana"} if order == "show_day" else {"list": "general"}   # the list's id (V2-965)
     assert ag.apply_action(order, payload).get("ok") is not False
     for d in (a, b):
         assert state_render.read("agenda", dev=d)["surfaces"][0]["pending"] == ["view", "date_shown"], (

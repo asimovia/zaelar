@@ -40,7 +40,7 @@ def _brief(**verdicts):
 
 def test_the_wallpaper_action_declares_a_changed_desktop_and_takes_its_baseline(monkeypatch):
     monkeypatch.setattr(truth, "desktop_wallpaper", lambda: {"url": "https://x/old.jpg", "title": "Old"})
-    dw = spec.render("imagenes", "wallpaper", {"item": "1"})
+    dw = spec.render("imagenes", "wallpaper", {})
     assert dw == {"desktop": "wallpaper", "expect": "changed", "baseline": {"url": "https://x/old.jpg", "title": "Old"}}
     assert spec.target_of(dw) == "desktop:wallpaper"
 
@@ -103,7 +103,7 @@ def test_the_data_op_door_opens_the_spec_before_the_op_and_attests_it_after(monk
     async def _fake(_tag, _payload):
         return {"ok": True, "wallpaper": "https://x/orion.jpg"}
     monkeypatch.setattr(widgets, "dispatch_tag", _fake)
-    asyncio.run(data_ops.dispatch_and_report("imagenes", "wallpaper", {"item": "1"}, text="set the first one as my background"))
+    asyncio.run(data_ops.dispatch_and_report("imagenes", "wallpaper", {}, text="set the first one as my background"))
     met = [e for e in spec.settled() if e.get("status") == "met"]
     assert met and met[0]["target"] == "desktop:wallpaper" and met[0]["done_when"]["baseline"] == {}, spec._OPEN
     assert spec.open_specs() == [], "a met spec is no longer owed"

@@ -16,6 +16,7 @@ lying:
 Store isolated by the root conftest; the scheduler and Google replaced by recorders.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import datetime as dt
 
@@ -73,18 +74,19 @@ def _rows(title: str) -> list[dict]:
 # ── the card, by voice ─────────────────────────────────────────────────────────────────────────────────────
 def test_opening_an_appointment_pushes_its_card_on_its_day():
     _dentist()
-    res = agenda.apply_action("open_meeting", {"title": "seguro del coche"})
+    res = said("open_meeting", {"title": "seguro del coche"})
     assert res.get("ok") is not False, res
     v = res["view"]
-    assert v["open"] == {"title": "Renovar el seguro del coche", "date": (TUE + dt.timedelta(days=1)).isoformat()}
+    assert v["open"] == {"meetingId": _rows("seguro")[0]["meetingId"], "title": "Renovar el seguro del coche",
+                         "date": (TUE + dt.timedelta(days=1)).isoformat()}
     assert v["sel"] == v["open"]["date"]
 
 
 def test_opening_a_series_lands_on_its_next_day_or_the_one_he_said():
     _piano()
-    assert agenda.apply_action("open_meeting", {"title": "piano"})["view"]["open"]["date"] == TUE.isoformat()
+    assert said("open_meeting", {"title": "piano"})["view"]["open"]["date"] == TUE.isoformat()
     wk3 = (TUE + dt.timedelta(weeks=2)).isoformat()
-    assert agenda.apply_action("open_meeting", {"title": "piano", "date": wk3})["view"]["open"]["date"] == wk3
+    assert said("open_meeting", {"title": "piano", "date": wk3})["view"]["open"]["date"] == wk3
 
 
 def test_an_opened_appointment_answers_with_its_notice_and_notes():
@@ -95,7 +97,7 @@ def test_an_opened_appointment_answers_with_its_notice_and_notes():
     db = agenda.load_db()
     db["meetings"][0].update(remindAt="2026-11-04 09:00", notes="trae los papeles")
     agenda.store.save(agenda.WIDGET_ID, db)
-    got = agenda.apply_action("open_meeting", {"title": "seguro"})["result"]["meeting"]
+    got = said("open_meeting", {"title": "seguro"})["result"]["meeting"]
     assert got["remindAt"] == "2026-11-04 09:00" and got["notes"] == "trae los papeles"
 
 
@@ -108,7 +110,7 @@ def test_an_opened_appointment_answers_with_a_field_nobody_listed():
     db["meetings"][0].update(meetLink="https://meet.example/abc", venueNote="planta 2", googleId="g-123",
                              reminder_id="job-9")
     agenda.store.save(agenda.WIDGET_ID, db)
-    got = agenda.apply_action("open_meeting", {"title": "seguro"})["result"]["meeting"]
+    got = said("open_meeting", {"title": "seguro"})["result"]["meeting"]
     assert got["meetLink"] == "https://meet.example/abc" and got["venueNote"] == "planta 2", got
     assert "googleId" not in got and "reminder_id" not in got, got
     day = str(db["meetings"][0].get("date") or "")
@@ -119,18 +121,18 @@ def test_an_opened_appointment_answers_with_a_field_nobody_listed():
 def test_opening_writes_nothing_but_the_view():
     _dentist()
     before = agenda.load_db()["meetings"]
-    agenda.apply_action("open_meeting", {"title": "seguro"})
+    said("open_meeting", {"title": "seguro"})
     assert agenda.load_db()["meetings"] == before
 
 
 def test_opening_an_unknown_appointment_says_so():
-    res = agenda.apply_action("open_meeting", {"title": "cena con Marta"})
-    assert res.get("ok") is False and "no encuentro" in res["error"]
+    res = said("open_meeting", {"title": "cena con Marta"})          # a name no row has: no id reaches the act
+    assert res.get("ok") is False and "meetingId" in res["error"]
 
 
 def test_closing_the_card_is_a_new_push_that_names_no_day():
     _dentist()
-    n = agenda.apply_action("open_meeting", {"title": "seguro"})["view"]["n"]
+    n = said("open_meeting", {"title": "seguro"})["view"]["n"]
     v = agenda.apply_action("close_meeting", {})["view"]
     assert v["close"] is True and v["n"] == n + 1 and "sel" not in v
 
@@ -145,7 +147,7 @@ def test_both_are_declared_view_actions():
 # ── the hour, the end, the day ─────────────────────────────────────────────────────────────────────────────
 def test_an_end_time_said_in_an_edit_is_kept_not_dropped():
     _dentist()
-    res = agenda.apply_action("update_meeting", {"title": "seguro del coche", "endTime": "11:15"})
+    res = said("update_meeting", {"title": "seguro del coche", "endTime": "11:15"})
     assert res.get("ok") is not False, res
     m = _rows("seguro")[0]
     assert (m["startTime"], m["endTime"]) == ("10:00", "11:15")
@@ -153,41 +155,41 @@ def test_an_end_time_said_in_an_edit_is_kept_not_dropped():
 
 def test_a_duration_moves_the_end():
     _dentist()
-    agenda.apply_action("move_meeting", {"title": "seguro", "duration": 90})
+    said("move_meeting", {"title": "seguro", "duration": 90})
     assert _rows("seguro")[0]["endTime"] == "11:30"
 
 
 def test_a_new_start_keeps_the_length():
     _dentist()
-    agenda.apply_action("update_meeting", {"title": "seguro", "startTime": "12:00"})
+    said("update_meeting", {"title": "seguro", "startTime": "12:00"})
     m = _rows("seguro")[0]
     assert (m["startTime"], m["endTime"]) == ("12:00", "12:30")
 
 
 def test_an_edit_with_a_time_and_a_detail_does_both():
     _dentist()
-    agenda.apply_action("update_meeting", {"title": "seguro", "newTime": "09:00", "location": "Mapfre"})
+    said("update_meeting", {"title": "seguro", "newTime": "09:00", "location": "Mapfre"})
     m = _rows("seguro")[0]
     assert (m["startTime"], m.get("location")) == ("09:00", "Mapfre")
 
 
 def test_a_day_said_by_its_name_is_that_day_not_today():
     _dentist()
-    agenda.apply_action("move_meeting", {"title": "seguro", "newDate": "el 14 de octubre"})
+    said("move_meeting", {"title": "seguro", "newDate": "el 14 de octubre"})
     d = _rows("seguro")[0]["date"]
     assert d[5:] == "10-14" and d >= TODAY.isoformat()
 
 
 def test_move_finds_the_row_as_tolerantly_as_cancel_does():
     _dentist()
-    res = agenda.apply_action("move_meeting", {"title": "renovar seguro coche", "newTime": "18:00"})
+    res = said("move_meeting", {"title": "renovar seguro coche", "newTime": "18:00"})
     assert res.get("ok") is not False, res
     assert _rows("seguro")[0]["startTime"] == "18:00"
 
 
 def test_a_rename_and_a_description():
     _dentist()
-    agenda.apply_action("update_meeting", {"title": "seguro", "newTitle": "Seguro coche (Mapfre)",
+    said("update_meeting", {"title": "seguro", "newTitle": "Seguro coche (Mapfre)",
                                            "notes": "llevar la ficha técnica"})
     m = _rows("Mapfre")[0]
     assert m["title"] == "Seguro coche (Mapfre)" and m["notes"] == "llevar la ficha técnica"
@@ -197,7 +199,7 @@ def test_a_rename_and_a_description():
 def test_a_dated_move_of_a_series_moves_that_day_only(_isolated):
     _piano()
     wk2 = (TUE + dt.timedelta(weeks=1)).isoformat()
-    res = agenda.apply_action("move_meeting", {"title": "piano", "date": wk2, "newTime": "17:00"})
+    res = said("move_meeting", {"title": "piano", "date": wk2, "newTime": "17:00"})
     assert res.get("ok") is not False, res
     series = next(m for m in _rows("piano") if m.get("repeat"))
     single = [m for m in _rows("piano") if not m.get("repeat")]
@@ -211,7 +213,7 @@ def test_a_dated_move_of_a_series_moves_that_day_only(_isolated):
 def test_a_dated_move_to_another_day_leaves_the_rest_of_the_series():
     _piano()
     wk2 = TUE + dt.timedelta(weeks=1)
-    agenda.apply_action("move_meeting", {"title": "piano", "date": wk2.isoformat(),
+    said("move_meeting", {"title": "piano", "date": wk2.isoformat(),
                                          "newDate": (wk2 + dt.timedelta(days=1)).isoformat()})
     days = sorted(m["date"] for m in agenda.view_data()["meetings"] if m["title"] == "Piano de Abril")
     assert wk2.isoformat() not in days and (wk2 + dt.timedelta(days=1)).isoformat() in days
@@ -220,13 +222,13 @@ def test_a_dated_move_to_another_day_leaves_the_rest_of_the_series():
 
 def test_an_undated_move_still_moves_the_whole_series():
     _piano()
-    agenda.apply_action("move_meeting", {"title": "piano", "newTime": "16:00"})
+    said("move_meeting", {"title": "piano", "newTime": "16:00"})
     assert {m["startTime"] for m in agenda.view_data()["meetings"] if m["title"] == "Piano de Abril"} == {"16:00"}
 
 
 def test_a_dated_move_on_a_day_the_series_does_not_have_is_refused():
     _piano()
-    res = agenda.apply_action("move_meeting", {"title": "piano", "date": (TUE + dt.timedelta(days=2)).isoformat(),
+    res = said("move_meeting", {"title": "piano", "date": (TUE + dt.timedelta(days=2)).isoformat(),
                                                "newTime": "17:00"})
     assert res.get("ok") is False and "no cae" in res["error"]
     assert not next(m for m in _rows("piano") if m.get("repeat"))["repeat"].get("skip")
@@ -236,7 +238,7 @@ def test_a_dated_move_on_a_day_the_series_does_not_have_is_refused():
 def test_from_a_day_on_ends_the_series_the_day_before(_isolated):
     _piano()
     cut = TUE + dt.timedelta(weeks=5)
-    res = agenda.apply_action("cancel_meeting", {"title": "piano", "from": cut.isoformat()})
+    res = said("cancel_meeting", {"title": "piano", "from": cut.isoformat()})
     assert res.get("ok") is not False, res
     days = sorted(m["date"] for m in agenda.view_data()["meetings"] if m["title"] == "Piano de Abril")
     assert days and days[0] == TUE.isoformat() and days[-1] < cut.isoformat()
@@ -245,15 +247,15 @@ def test_from_a_day_on_ends_the_series_the_day_before(_isolated):
 
 def test_a_cut_never_extends_a_series():
     _piano()
-    agenda.apply_action("cancel_meeting", {"title": "piano", "from": (TUE + dt.timedelta(weeks=3)).isoformat()})
+    said("cancel_meeting", {"title": "piano", "from": (TUE + dt.timedelta(weeks=3)).isoformat()})
     before = next(m for m in _rows("piano") if m.get("repeat"))["repeat"]["until"]
-    agenda.apply_action("cancel_meeting", {"title": "piano", "from": (UNTIL + dt.timedelta(weeks=8)).isoformat()})
+    said("cancel_meeting", {"title": "piano", "from": (UNTIL + dt.timedelta(weeks=8)).isoformat()})
     assert next(m for m in _rows("piano") if m.get("repeat"))["repeat"]["until"] == before
 
 
 def test_a_series_named_with_nothing_still_asks_and_names_the_new_way():
     _piano()
-    res = agenda.apply_action("cancel_meeting", {"title": "piano"})
+    res = said("cancel_meeting", {"title": "piano"})
     assert res.get("ok") is False and "`from`" in res["error"]
     assert _rows("piano")
 
@@ -284,7 +286,7 @@ def test_every_edit_of_our_series_reaches_its_google_master(_isolated, edit):
     _piano()
     _on_google()
     action, payload = edit
-    res = agenda.apply_action(action, payload())
+    res = said(action, payload())                     # «piano» → the series' id, as the door hands it over
     assert res.get("ok") is not False, res
     assert _isolated["patched"] and _isolated["patched"][-1]["googleSeriesId"] == "gid-1"
 
@@ -293,10 +295,10 @@ def test_every_edit_of_our_series_reaches_its_google_master(_isolated, edit):
 def test_an_edit_with_no_title_lands_on_the_appointment_just_touched():
     _dentist()
     _piano()
-    agenda.apply_action("update_meeting", {"title": "seguro", "newTitle": "Revisión con el doctor Ruiz"})
-    res = agenda.apply_action("update_meeting", {"notes": "llevar las radiografías"})
+    said("update_meeting", {"title": "seguro", "newTitle": "Revisión con el doctor Ruiz"})
+    res = said("update_meeting", {"notes": "llevar las radiografías"})
     assert res.get("ok") is not False, res
-    agenda.apply_action("move_meeting", {"endTime": "11:15"})
+    said("move_meeting", {"endTime": "11:15"})
     m = _rows("Ruiz")[0]
     assert m["notes"] == "llevar las radiografías" and m["endTime"] == "11:15"
     assert not next(p for p in _rows("piano") if p.get("repeat")).get("notes")
@@ -306,21 +308,21 @@ def test_no_title_and_nothing_in_focus_still_says_it_cannot_find_it(monkeypatch)
     from widgets.agenda import edit
     _dentist()
     monkeypatch.setattr(edit, "FOCUS_TTL_S", -1)
-    res = agenda.apply_action("update_meeting", {"notes": "x"})
+    res = said("update_meeting", {"notes": "x"})
     assert res.get("ok") is False
 
 
 def test_no_title_never_reaches_a_deletion():
     _dentist()
-    agenda.apply_action("open_meeting", {"title": "seguro"})
-    res = agenda.apply_action("cancel_meeting", {})
+    said("open_meeting", {"title": "seguro"})
+    res = said("cancel_meeting", {})
     assert res.get("ok") is False and _rows("seguro")
 
 
 def test_a_reference_that_carries_the_title_plus_a_gloss_finds_it():
     _piano()
     wk2 = (TUE + dt.timedelta(weeks=1)).isoformat()
-    res = agenda.apply_action("cancel_meeting", {"title": f"Piano de Abril del martes {wk2}", "date": wk2})
+    res = said("cancel_meeting", {"title": f"Piano de Abril del martes {wk2}", "date": wk2})
     assert res.get("ok") is not False, res
     assert wk2 in next(m for m in _rows("piano") if m.get("repeat"))["repeat"]["skip"]
 
@@ -328,8 +330,8 @@ def test_a_reference_that_carries_the_title_plus_a_gloss_finds_it():
 def test_the_whole_series_takes_its_moved_days_with_it():
     _piano()
     wk2 = (TUE + dt.timedelta(weeks=1)).isoformat()
-    agenda.apply_action("move_meeting", {"title": "piano", "date": wk2, "newTime": "17:00"})
-    res = agenda.apply_action("cancel_meeting", {"title": "piano", "whole": True})
+    said("move_meeting", {"title": "piano", "date": wk2, "newTime": "17:00"})
+    res = said("cancel_meeting", {"title": "piano", "whole": True})
     assert res.get("ok") is not False, res
     assert not _rows("piano")
 
@@ -338,7 +340,7 @@ def test_a_refusal_is_a_sentence_he_can_hear_never_a_code():
     agenda.apply_action("add_meeting", {"title": "Piano", "date": TUE.isoformat(), "startTime": "10:00"})
     agenda.apply_action("add_meeting", {"title": "Piano", "date": (TUE + dt.timedelta(days=1)).isoformat(),
                                         "startTime": "11:00"})
-    amb = agenda.apply_action("cancel_meeting", {"title": "piano"})
-    miss = agenda.apply_action("cancel_meeting", {"title": "cena con Marta"})
-    for r in (amb, miss):
+    from widgets.agenda import data as _d
+    miss = _d.apply_action("cancel_meeting", {"meetingId": "cena con Marta"})   # V2-965: an id no row has
+    for r in (miss,):
         assert r.get("ok") is False and r.get("message") and r["message"] not in ("ambiguous", "not_found")

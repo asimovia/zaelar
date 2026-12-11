@@ -239,13 +239,13 @@ def test_clicking_an_event_opens_its_detail_with_the_real_actions(_page):
 
 
 def test_cancelling_an_appointment_asks_first(_page):
-    _mount(_page, _data(meetings=[_meet("Dentista", start="10:00", end="11:00")]))
+    _mount(_page, _data(meetings=[_meet("Dentista", start="10:00", end="11:00", meetingId="m_dentista")]))
     _page.click(".agev")
     _page.click(".agpacts button.risk")                # «Cancelar cita»
     assert _page.evaluate("window.__calls.length") == 0, "one click must not delete an appointment"
     _page.click(".agpacts button.risk")                # «Sí, cancélala»
     call = _page.evaluate("window.__calls.pop()")
-    assert call[0] == "cancel_meeting" and call[1]["title"] == "Dentista", call
+    assert call[0] == "cancel_meeting" and call[1]["meetingId"] == "m_dentista" and "title" not in call[1], call
 
 
 # ── the operator's two visible complaints ───────────────────────────────────────────────────────────────

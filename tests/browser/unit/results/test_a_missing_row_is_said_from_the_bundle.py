@@ -26,8 +26,8 @@ def _pack(code: str) -> dict:
 @pytest.mark.parametrize("code", ["en", "es"])
 def test_the_refusal_speaks_the_sessions_pack_and_hints_the_model_in_english(monkeypatch, code):
     monkeypatch.setenv("ZAELAR_LANGUAGE", code)
-    res = R.apply_action("detail", {"title": "a row nobody pushed", "index": 99})
+    res = R.apply_action("detail", {"url": "https://nobody.invalid/row"})
     assert res["ok"] is False
-    assert res["error"] == "no such row on the sheet (pass its title, or a 1-based index)"
+    assert res["error"] == "no such row on the sheet (pass its url, the id the rows give)"
     line = _pack(code)[res["say"]]
     assert line and res["message"] == line, f"{code}: said {res.get('message')!r}, the pack says {line!r}"

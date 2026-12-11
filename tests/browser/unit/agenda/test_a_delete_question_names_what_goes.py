@@ -40,7 +40,9 @@ def agenda(tmp_path, monkeypatch, request):
 
 
 def test_emptying_a_list_names_its_items_and_that_they_come_back(agenda):
-    q = gate.own_question("agenda", "clear_list", {"list": "Ferretería"})
+    from widgets.agenda import data as ag, task_read
+    lid = task_read.pick_list(ag.load_db(), "Ferretería")[0]["id"]     # the door hands the gate the list's id
+    q = gate.own_question("agenda", "clear_list", {"list": lid})
     assert q and "3" in q and all(f"«{t}»" in q for t in TITLES) and WORDS[agenda][0] in q, q
 
 

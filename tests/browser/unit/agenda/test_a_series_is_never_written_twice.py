@@ -6,6 +6,7 @@ there with its notice. The write is refused with what to do instead, so the same
 the one day (`cancel_meeting {title, date}`), which is what he asked.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import pytest
 
@@ -42,7 +43,7 @@ def test_another_weekday_or_another_hour_is_a_new_series():
 
 def test_skipping_the_day_is_what_works():
     agenda.apply_action("add_meeting", dict(SERIES))
-    r = agenda.apply_action("cancel_meeting", {"title": "Abril's piano", "date": "2026-10-06"})
+    r = said("cancel_meeting", {"title": "Abril's piano", "date": "2026-10-06"})
     assert r.get("ok") is not False, r
     (s,) = _series()
     assert s["repeat"].get("skip") == ["2026-10-06"], s

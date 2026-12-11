@@ -65,7 +65,9 @@ def test_a_widget_that_does_not_exist_is_still_refused_downstream_not_here():
 # ── 2 · what the change must NOT move ─────────────────────────────────────────────────────────────────────
 
 def test_a_declared_FAST_action_is_still_allowed():
-    assert _act("widget_data", widget_id="agenda", action="cancel_meeting") == ALLOW
+    """V2-965: one appointment named by its id runs (radius 1); with no id the call names nothing and asks."""
+    assert _act("widget_data", widget_id="agenda", action="cancel_meeting", payload={"meetingId": "m1"}) == ALLOW
+    assert _act("widget_data", widget_id="agenda", action="cancel_meeting") == CONFIRM
 
 
 def test_an_UNDECLARED_named_action_is_still_denied():
@@ -84,20 +86,23 @@ def test_an_operator_only_tool_is_still_denied():
 
 
 def test_an_action_the_widget_declares_his_own_control_is_denied_to_a_worker():
-    """CRIT-K26: a manifest's `"worker": false` (his view, the widget's settings) is DENIED to a Brain Worker; the
-    same widget's other declared acts still pass."""
-    assert _act("widget_data", widget_id="contactos", action="set_alias") == DENY
-    assert _act("widget_data", widget_id="contactos", action="add_contact") == ALLOW
+    """CRIT-K26: a manifest's `"worker": false` (his view, his player) is DENIED to a Brain Worker; the same widget's
+    other declared acts still pass, and a data op is never his alone (V2-965: an alias is a contact's data)."""
+    assert _act("widget_data", widget_id="youtube", action="show_tab") == DENY
+    assert _act("widget_data", widget_id="youtube", action="add") == ALLOW
+    assert _act("widget_data", widget_id="contactos", action="set_alias") == ALLOW
 
 
 #: Every producer (a card whose state reports `playing`) splits its acts in two (V2-950 L1/L2, point 4): the plays a
 #: worker DELIVERS to him stay open (V2-860 T3.2), and what drives his player — its queue, its screen, its controls,
 #: a search that fills the card — is his own control, so a worker never uses the player as its own search engine.
-PRODUCER_PLAYS = {"youtube": {"load", "queue_search", "play_result"},
-                  "musica": {"play", "play_result", "play_album", "play_playlist"}}
-PRODUCER_HIS = {"youtube": {"search", "channel_videos", "show_history", "suggest", "add", "add_results", "play",
-                            "pause", "next", "remove", "clear_list", "show_tab", "volume_up", "open_channel"},
-                "musica": {"search", "queue", "queue_clear", "pause", "next", "seek", "set_volume", "open_view", "back",
+#: Since V2-965 a producer's DATA ops (its queue edits) are the worker's too (CRIT-K26): only his screen and his speaker
+#: stay his.
+PRODUCER_PLAYS = {"youtube": {"load", "queue_search", "play_result", "add", "add_results", "remove", "clear_list"},
+                  "musica": {"play", "play_result", "play_album", "play_playlist", "queue", "queue_clear"}}
+PRODUCER_HIS = {"youtube": {"search", "channel_videos", "show_history", "suggest", "play",
+                            "pause", "next", "show_tab", "volume_up", "open_channel"},
+                "musica": {"search", "pause", "next", "seek", "set_volume", "open_view", "back",
                            "shuffle", "take_over"}}
 
 

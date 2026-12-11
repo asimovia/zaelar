@@ -135,7 +135,8 @@ def view_data(q: str = ""):
         "updated": int(db.get("updated") or 0),
         # V2-764 — the two sections of the file manager: his library, and the torrents on their way to it.
         "section": db.get("section") if db.get("section") in _tor.SECTIONS else "biblioteca",
-        "torrents": _tor.view(db),
+        "torrents": (tv := _tor.view(db)),
+        "transfers": tv["downloads"] + tv["seeds"],        # the live downloads as rows (`collections.transfers`)
     }
 
 
@@ -145,7 +146,7 @@ def ref_index() -> list[dict]:
     field shared by `open_file`/`rename_file`/`copy_file`/`delete_file`, all of which target the same rows."""
     db = _load()
     out = _tor.refs(db)          # V2-764: catalogue rows (`item`) and live downloads (`id`) — their own fields
-    for e in (db.get("entries") or [])[:400]:
+    for no, e in enumerate((db.get("entries") or [])[:400], 1):          # in the order the card shows them
         eid = str(e.get("id") or "")
         if not eid:
             continue
@@ -153,7 +154,7 @@ def ref_index() -> list[dict]:
         hint = _langs.words("hints.folder", default="") if is_folder else (str(e.get("file_kind") or "").strip()
                                             or str(e.get("mime") or "").split("/")[-1] or _langs.words("hints.file", default=""))
         out.append({"id": eid, "label": str(e.get("name") or ""),
-                    "field": "folderId" if is_folder else "fileId", "hint": hint})
+                    "field": "folderId" if is_folder else "fileId", "no": no, "hint": hint})
     return out
 
 

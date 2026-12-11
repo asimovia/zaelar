@@ -133,25 +133,25 @@ def _norm(s: str) -> str:
     return s.lower().strip()
 
 
-def _resolve_item(lst: list, item) -> "int | None":
-    """item = 1-based index ("2") or text matched against title/channel of a list entry. Never invents."""
-    if item is None:
-        return None
-    s = str(item).strip()
-    if not s:
-        return None
-    if s.isdigit():
-        i = int(s) - 1
-        return i if 0 <= i < len(lst) else None
-    n = _norm(s)
-    for i, it in enumerate(lst):                       # exact title
-        if n == _norm(it.get("title")):
-            return i
-    for i, it in enumerate(lst):                       # contained in title+channel
-        hay = _norm(" ".join([it.get("title") or "", it.get("channel") or ""]))
-        if n in hay:
-            return i
-    return None
+def _row_of(rows: list, vid) -> "int | None":
+    """0-based row of `rows` whose `videoId` is `vid` — the one name every surface sends (V2-965): the card's buttons,
+    a worker, and his voice once `refs.resolve` turned the place he said into that id. Never a position, never a title."""
+    v = str(vid or "").strip()
+    return next((i for i, it in enumerate(rows or []) if v and str((it or {}).get("videoId") or "") == v), None)
+
+
+def _rows_of(rows: list, vids) -> "list | None":
+    """0-based rows for a list of videoIds (deduped, in the given order); None when any names no row — a partial act
+    would be a «done» over less than was named."""
+    vids = [vids] if isinstance(vids, str) else list(vids or [])
+    out = []
+    for v in vids:
+        i = _row_of(rows, v)
+        if i is None:
+            return None
+        if i not in out:
+            out.append(i)
+    return out
 
 
 def _is_blocked(channel: str, blocked: list) -> bool:
@@ -227,24 +227,6 @@ def _goto(db: dict, tab: str) -> None:
     """
     prev = db.get("goto_tab") if isinstance(db.get("goto_tab"), dict) else {}
     db["goto_tab"] = {"tab": tab, "seq": int(prev.get("seq") or 0) + 1}
-
-
-def _index_list(raw, n: int) -> list:
-    """`"4,5,6"` / `[4, 5, 6]` / `"all"` → ZERO-based indices inside a list of `n`, deduped; [] when the
-    payload names no number. The shape `add_results` has accepted since V2-632, read once so `remove`
-    cannot drift from it (V2-756)."""
-    if raw is None or n <= 0:
-        return []
-    if isinstance(raw, list):
-        nums = [int(x) for x in raw if str(x).strip().lstrip("-").isdigit()]
-    else:
-        t = str(raw).strip().lower()
-        if not t:
-            return []
-        if t in ("all", "todos", "todas", "*"):
-            return list(range(n))
-        nums = [int(x) for x in re.findall(r"\d+", t)]
-    return sorted({i - 1 for i in nums if 1 <= i <= n})
 
 
 def _bump(db: dict, cmd: str) -> dict:

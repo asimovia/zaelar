@@ -100,7 +100,7 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
         return {"ok": False, "error": _why}
     date = str(_new.get("date") or date)
     _extra = {"ignored": _d.series.ignored_keys(payload), "stored": dict(_new),
-              "revert": {"action": "cancel_meeting", "payload": {"title": title, "date": date, "whole": True}}}
+              "revert": {"action": "cancel_meeting", "payload": {}}}   # its id, once the row has one (notice_actions)
     _d.default_status(_new)
     # The calendar he NAMED for this write, if any (optional `calendar`): unknown → the default one, and said.
     _cal = _mirror.calendar_named(db, payload.get("calendar"))
@@ -201,8 +201,9 @@ def _a_cancel_meeting(action, payload, db, _extra) -> dict:
             res = {**res, "asks": _q["asks"], "candidates": _q["candidates"], "message": (_d._spoken("widget_selector_missing").replace("{options}", ", ".join(_soon))
                                       if _soon else _d._spoken("widget_selector_missing_bare"))}
         return _d.answer(res)
-    _d.writes.note(db, "cancel_meeting", title=str(res.get("title") or ""),   # this cancel's end state
-                   asked=str(payload.get("title") or ""))
+    for _mid in _d.sweep.ids_of(payload):              # this cancel's end state, one entry per id it named
+        _d.writes.note(db, "cancel_meeting", title=str(res.get("title") or ""), mid=_mid,
+                       batch=_d.writes.batch_of(payload))
     db["currentPlan"] = _d.compute_plan(db)
     _d.store.save(_d.WIDGET_ID, db)
     d = _d.view_data()
@@ -275,12 +276,10 @@ def _a_clear_all(action, payload, db, _extra) -> dict:
 def _a_move_meeting(action, payload, db, _extra) -> dict:
     # V2-639 — moving an appointment had NO name: the only path was cancel + re-add, two turns the model
     # never chains. The reminder MOVES with it (an alarm for the old day fires a ghost, the V2-473 rule).
-    # V2-770 — found tolerantly like cancel; an END can be said; a DATED move of a series moves that day only.
+    # Found by its id like cancel (V2-965); an END can be said; a DATED move of a series moves that day only.
     _hits = _d.edit.find(db, payload)
     if not _hits:
         return _d.edit.not_found(db, payload)
-    if (_ask := _d.edit.which(db, _hits, payload)):
-        return _ask
     _rawnew = str(payload.get("newDate") or payload.get("new_date") or payload.get("day")
                   or payload.get("to") or "").strip()
     # `newStartTime` because its END twin `newEndTime` was already read (`edit._END_KEYS`) and the start
@@ -328,7 +327,7 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
     _extra = {"stored": dict(m)}
     _extra.update(_mirror.mirror_offer(_mst) or _mirror.mirror_offer(_cst))   # not in Google yet: said
     _d.edit.touch(db, m)
-    _d.writes.note(db, "move_meeting", m, asked=str(payload.get("title") or ""))   # this move's end state
+    _d.writes.note(db, "move_meeting", m)              # this move's end state
     return _d._Continue(_extra)
 
 
@@ -355,12 +354,8 @@ def _a_update_meeting(action, payload, db, _extra) -> dict:
     # here — moving an appointment reschedules its notice, and that belongs to move_meeting, which
     # owns the reminder. One door per consequence.
     _hits = _d.edit.find(db, payload)
-    if not _hits and set(payload) == {"title"} and (_hits := _d.edit.find(db, {})):
-        payload = {"newTitle": payload["title"]}    # V2-781 pair 5: a bare title naming no row is the new name
     if not _hits:
         return _d.edit.not_found(db, payload)
-    if (_ask := _d.edit.which(db, _hits, payload)):
-        return _ask
     _fields = ("notes", "details", "location", "place", "category", "attendees", "people", "with",
                "status", "confirmed", "allDay", "all_day", "newTitle") + _d.recur.ALL_KEYS
     if not any(k in payload for k in _fields):
@@ -383,7 +378,7 @@ def _a_update_meeting(action, payload, db, _extra) -> dict:
     _mst: dict = {}
     _d.gcal.patch_google(m, _mst)   # V2-679: an edited Google-origin meeting is patched on Google too
     _extra.update(_mirror.mirror_offer(_mst))      # not in Google yet, offered again by the sync: said, never silent
-    _d.writes.note(db, "update_meeting", m, asked=str(payload.get("title") or ""))   # this edit's end state
+    _d.writes.note(db, "update_meeting", m)            # this edit's end state
     return _d._Continue(_extra)
 
 

@@ -22,6 +22,7 @@ of `uncoded_day`; the fallback to the item's start restored; the hour form out o
 `_in_form`; the item's day read without `_date` (an impossible day raises).
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import mid, said  # noqa: E402
 
 import asyncio
 import datetime as dt
@@ -62,7 +63,7 @@ def test_a_lead_rings_that_long_before_the_item(lang, lead, before):
 @pytest.mark.parametrize("lang", list(TITLES))
 def test_set_reminder_takes_a_lead_too(lang):
     _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00"})
-    got = _call("set_reminder", {"title": TITLES[lang], "at": "1h"})
+    got = _call("set_reminder", {"meetingId": mid(TITLES[lang]), "at": "1h"})
     assert not got.get("error"), got
     assert _rings() == [f"{_DAY} 09:00"]
 
@@ -73,7 +74,7 @@ def test_an_hour_rings_on_the_items_own_day(lang):
     got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": "09:00"})
     assert not got.get("error") and not got.get("notice_error"), got
     assert _rings() == [f"{_DAY} 09:00"]
-    got = _call("set_reminder", {"title": TITLES[lang], "at": "8:30"})
+    got = _call("set_reminder", {"meetingId": mid(TITLES[lang]), "at": "8:30"})
     assert not got.get("error"), got
     assert _rings() == [f"{_DAY} 08:30"]
 
@@ -105,10 +106,10 @@ def test_a_dated_notice_with_the_wrong_weekday_is_a_mismatch(lang):
 def test_the_screens_bare_day_still_rings_where_the_models_is_refused():
     """His hand is untouched: the card's own funnel takes the forms the model's door refuses (a bare date and hour)."""
     agenda.apply_action("add_meeting", {"title": TITLES["es"], "date": str(_DAY), "startTime": "10:00"})
-    got = agenda.apply_action("set_reminder", {"title": TITLES["es"], "at": f"{_DAY} 08:15"})
+    got = said("set_reminder", {"title": TITLES["es"], "at": f"{_DAY} 08:15"})
     assert got.get("ok") is not False, got
     assert _rings() == [f"{_DAY} 08:15"]
-    agenda.apply_action("set_reminder", {"title": TITLES["es"], "at": "07:45"})
+    said("set_reminder", {"title": TITLES["es"], "at": "07:45"})
     assert _rings() == [f"{_DAY} 07:45"]
 
 
@@ -132,7 +133,7 @@ def test_an_instant_in_the_day_form_still_rings_there():
 @pytest.mark.parametrize("act,payload", [
     ("add_meeting", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "sesenta"}),
     ("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "sixty"}),
-    ("set_reminder", {"title": TITLES["en"], "at": "soonish"}),
+    ("set_reminder", {"meetingId": "m_any", "at": "soonish"}),
     ("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "25:00"}),
     ("add_meeting", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "2026-13-45T09:00"}),
 ])

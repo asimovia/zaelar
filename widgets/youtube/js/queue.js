@@ -53,15 +53,12 @@ function autoplaySwitch(data, ctx){
 }
 
 // Play row `qi` (0-based in the queue) NOW: it goes to the head of what comes next, then plays. No single action does
-// both, so it is the queue's own `move` (only when it is not already there) and then `play_item` on the head.
+// both, so it is the queue's own `move` (only when it is not already there) and then `play_item` — both by its id.
 export async function playNow(root, ctx, data, qi){
   const pos = Number(data.pos != null ? data.pos : -1), head = pos + 1;
-  let at = qi;
-  if(qi !== head){
-    const r = await call(ctx, "move", {item: String(qi + 1), to: String(head + 1)});
-    if(!(r && r.ok === false)) at = head;
-  }
-  call(ctx, "play_item", {item: String(at + 1)});
+  const videoId = ((data.list || [])[qi] || {}).videoId;
+  if(qi !== head) await call(ctx, "move", {videoId, to: String(head + 1)});
+  call(ctx, "play_item", {videoId});
   if(root._hbYtSelectTab) root._hbYtSelectTab("player");
 }
 
@@ -95,10 +92,10 @@ function paintUpNext(root, box, data, ctx){
     if(qi <= pos || (filt && ((it.title || "") + " " + (it.channel || "")).toLowerCase().indexOf(filt) < 0)) return;
     next.appendChild(mediaRow(it, {grip: !filt, w: watchOf(data, it.videoId), play: () => playNow(root, ctx, data, qi),
       act: {icon: TRASH_ICON, label: tt("remove_from_queue", null, "Quitar de la cola"), cls: "risk",
-            run: () => call(ctx, "remove", {item: String(qi + 1)})}}));
+            run: () => call(ctx, "remove", {videoId: it.videoId})}}));
   });
-  // ONE `move` per drop, in the queue's own words: `item` and `to`, both 1-based.
-  dragRows(next, (a, b) => call(ctx, "move", {item: String(pos + 2 + a), to: String(pos + 2 + b)}));
+  // ONE `move` per drop: the dragged row's id and its destination `to`, 1-based in the queue.
+  dragRows(next, (a, b) => call(ctx, "move", {videoId: (lst[pos + 1 + a] || {}).videoId, to: String(pos + 2 + b)}));
   box.appendChild(next);
   if(filt && !next.childNodes.length) box.appendChild(el("div", "hb-yt-note", tt("list_no_match", null, "Nada en la lista casa con el filtro.")));
   else if(!next.childNodes.length && !data.adding){

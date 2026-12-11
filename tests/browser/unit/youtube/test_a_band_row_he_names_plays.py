@@ -1,39 +1,46 @@
 """Node 2.593 — a row of the search band he names by title or channel PLAYS (`find-videos-on-a-topic-no-ai-slop`, EN).
 
-«play the Palm Centre one first», twice: the model called `play_item {item: "How to Prune an Olive Tree — The Palm
-Centre"}` over an empty queue, `play_item` handed it to `play_result`, which read only a number — and he heard «Solo
-hay 6 resultados.» Nothing ever played. Now the band row resolves by number, exact title or the words of its title
-and channel (`widgets/result_refs.py`); two rows carrying his words are refused, never guessed.
+«play the Palm Centre one first», twice: the model called `play_item` with the row's title over an empty queue, and
+the card read only a number — he heard «Solo hay 6 resultados.» Nothing ever played. Since V2-965 a row act names its
+video by its `videoId`: the title he says is turned into that id by `refs.resolve` over the card's `ref_index` (the
+band is the numbered face), and `play_item` plays a band row by its id even with other videos queued. Words that only
+LOOK like rows come back to the caller as rows to choose from — never a guess.
 
-Disarm: `result_refs.resolve` reading digits only → every named-row test goes red.
+Disarm: `play_item` without the band lookup → `test_a_named_band_row_plays_even_with_other_videos_queued` goes red.
 """
 from __future__ import annotations
+
+import pytest
+
+from widgets import refs
 
 from ._band import EN, card, seed, vid  # noqa: F401 — `card` is the fixture
 
 
-def test_the_title_and_channel_the_model_wrote_plays_that_row(card):  # noqa: F811
-    seed(EN)
-    r = card.apply_action("play_item", {"item": "How to Prune an Olive Tree — The Palm Centre"})
-    assert r.get("ok") is not False, r
-    assert card.view_data()["videoId"] == vid(5)
+@pytest.fixture
+def index(card, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(card, "_face", lambda db: "inicio")
+    monkeypatch.setattr(refs, "_ref_index", lambda w: card.ref_index() if w == "youtube" else [])
+    monkeypatch.setattr(refs, "_exposes_ref_index", lambda w: w == "youtube")
 
 
-def test_his_own_words_for_it_play_it_too(card):  # noqa: F811
+def test_the_title_the_model_wrote_is_that_rows_id_and_it_plays(card, index):  # noqa: F811
     seed(EN)
-    assert card.apply_action("play_result", {"item": "the Palm Centre one"}).get("ok") is not False
+    got = refs.resolve("youtube", "play_item", "How to Prune an Olive Tree", {})
+    assert got.ok and got.payload["videoId"] == vid(5), got
+    assert card.apply_action("play_item", got.payload).get("ok") is not False
     assert card.view_data()["videoId"] == vid(5)
 
 
 def test_a_named_band_row_plays_even_with_other_videos_queued(card):  # noqa: F811
     seed(EN, queue=(1, 2))
-    assert card.apply_action("play_item", {"item": "ColtivoBio"}).get("ok") is not False
+    assert card.apply_action("play_item", {"videoId": vid(4)}).get("ok") is not False
     assert card.view_data()["videoId"] == vid(4), "not in the queue, but on the band he is looking at"
 
 
-def test_a_number_still_means_the_row_and_words_on_two_rows_are_refused(card):  # noqa: F811
+def test_words_on_several_rows_are_rows_to_choose_never_a_play(card, index):  # noqa: F811
     seed(EN)
-    assert card.apply_action("play_result", {"item": "9"})["error"] == "bad_index"
-    r = card.apply_action("play_result", {"item": "olive tree"})       # rows 1, 5 and 6 all carry it
-    assert r["ok"] is False and r["error"] == "item_not_found"
+    got = refs.resolve("youtube", "play_result", "olive tree", {})
+    assert not got.ok and got.rows, "an ambiguity goes back as rows"
+    assert card.apply_action("play_result", {"videoId": "olive tree"})["error"] == "item_not_found"
     assert not card.view_data().get("videoId"), "an ambiguity never plays a guess"

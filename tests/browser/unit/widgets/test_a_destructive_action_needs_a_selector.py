@@ -44,12 +44,12 @@ def agenda(tmp_path, monkeypatch):
 # ── the classification: what counts as destructive, and which key is the selector ──────────────────────
 
 @pytest.mark.parametrize("wid,action,field", [
-    ("agenda", "cancel_meeting", "title"),
+    ("agenda", "cancel_meeting", "meetingId"),   # V2-965: its row by id
     ("agenda", "drop", "taskId"),
     ("agenda", "drop_project", "projectId"),
     ("contactos", "remove_contact", "contactId"),
     ("mensajeria", "trash", "messageId"),   # V2-965: its row by id
-    ("youtube", "remove", "item"),
+    ("youtube", "remove", "videoId"),      # V2-965: its row by id
     ("archivos", "delete_file", "fileId"),
 ])
 def test_a_destructive_action_declares_which_key_names_its_target(wid, action, field):
@@ -85,16 +85,17 @@ def test_an_optional_selector_is_not_demanded():
 
 def test_the_measured_call_is_refused(agenda):
     r = contract.guard("agenda", "cancel_meeting", {})
-    assert r and r["ok"] is False and r["error"] == contract.SELECTOR_MISSING and r["field"] == "title"
+    assert r and r["ok"] is False and r["error"] == contract.SELECTOR_MISSING and r["field"] == "meetingId"
 
 
 def test_an_empty_string_is_as_empty_as_a_missing_key(agenda):
-    assert contract.guard("agenda", "cancel_meeting", {"title": "   "})["error"] == contract.SELECTOR_MISSING
+    assert contract.guard("agenda", "cancel_meeting", {"meetingId": "   "})["error"] == contract.SELECTOR_MISSING
     assert contract.guard("agenda", "drop", {"taskId": ""})["error"] == contract.SELECTOR_MISSING
 
 
 def test_a_named_target_goes_through(agenda):
-    assert contract.guard("agenda", "cancel_meeting", {"title": "Dentist"}) is None
+    m1 = agenda.load_db()["meetings"][0]["meetingId"]
+    assert contract.guard("agenda", "cancel_meeting", {"meetingId": m1}) is None
 
 
 def test_the_refusal_lists_what_the_widget_itself_can_name(agenda):
@@ -243,7 +244,7 @@ def test_the_index_and_the_digest_agree_on_what_comes_next(tmp_path, monkeypatch
     ]
     store.save(ag.WIDGET_ID, db)
 
-    from_index = [r["label"] for r in ag.ref_index() if r["field"] == "title"]
+    from_index = [r["label"] for r in ag.ref_index() if r["field"] == "meetingId"]
     from_digest = [ln.split("«")[1].split("»")[0] for ln in ag.prompt_digest().splitlines() if "«" in ln]
     assert from_index == from_digest == ["Alfa", "Beta", "Zeta"], (from_index, from_digest)
 
@@ -257,10 +258,8 @@ _DESTRUCTIVE_AND_FAST = {
     # V2-901 — one of his bikes, named: its rides are KEPT (left unassigned or moved to another bike), and a bike with
     # rides answers how many and waits for which before deleting anything.
     ("cycling", "delete_bike"),
-    # DELIBERATE, and re-confirmed in V2-711: one row with a selector and a snapshot runs; N>1 asks by
-    # RADIUS (V2-707 F1). Making it CONFIRM reopens the five-minute case that motivated F0 — «borra la
-    # cita» parked a whole worker before it ran a single step.
-    ("agenda", "cancel_meeting"),
+    # `agenda:cancel_meeting` left this set in V2-965: it declares `confirm: true`, and its radius (the ids it
+    # names) lets ONE id run while a batch of several asks once, naming each (test_every_row_act_names_its_row_by_id).
     ("agenda", "drop"),                    # a task the operator drops; the store snapshots what it wrote
     # V2-744 — ONE item out of one of his own lists («borra el ítem 2 de la compra»), and the whole point
     # of a checklist is that crossing things off it is cheap. It declares `ref: "task"`, so `contract.guard`

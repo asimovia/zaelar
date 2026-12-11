@@ -282,7 +282,7 @@ export function foundPanel(res, ctx, data){
     // its cover is the catalogue's own row of that name (a candidate carries none)
     const art = c.art || ((res.tracks || []).concat(res.albums || []).find(t => (t.title || t.name) === c.name) || {}).art;
     const row = trackRow({title: c.name, artist: [kind, c.owner].filter(Boolean).join(" · "), art, uri: c.uri},
-                         ctx, {index: String(i + 1), play: () => fire(ctx, "play_result", {item: i + 1}),
+                         ctx, {index: String(i + 1), play: () => fire(ctx, "play_result", {uri: c.uri}),
                                current: !!(res.chosen && c.uri && c.uri === res.chosen),
                                ...(c.kind === "track" ? {data, addToList: true} : {})});
     row.dataset.item = String(i + 1);
@@ -327,7 +327,7 @@ export function artistView(el, data, ctx){
   hm.appendChild(h("div", "hb-mus2-headn", a.name || "—"));
   const acts = h("div", "hb-mus2-acts");
   if((page.top || []).length) acts.appendChild(pill(ICON_PLAY, tt("play", null, "Reproducir"),
-    () => fire(ctx, "play_album", {kind: "artist", id: a.id, source: a.source, name: a.name})));
+    () => fire(ctx, "play_album", {id: a.id, source: a.source, name: a.name})));
   hm.appendChild(acts);
   head.appendChild(hm);
   s.scroll.appendChild(head);

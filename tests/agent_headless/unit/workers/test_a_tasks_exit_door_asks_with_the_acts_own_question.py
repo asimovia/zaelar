@@ -122,11 +122,19 @@ def test_an_unknown_act_has_no_question_at_all(monkeypatch):
     assert confirm_gate._human_confirm_question("nowhere", "frobnicate", {}) == ""
 
 
-def test_a_manifest_question_fills_its_placeholders_from_the_payload_and_a_hole_is_no_question():
-    q = confirm_gate.own_question("agenda", "invite", {"who": "Odile Varga", "meeting": "Budget review"})
+def test_a_manifest_question_fills_its_placeholders_from_the_payload_and_a_hole_is_no_question(tmp_path, monkeypatch):
+    """V2-965: the meeting is named by its `meetingId`; the card fills `{item}` with that row's title."""
+    from widgets import store
+    from widgets.agenda import data as ag
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    db = ag.load_db()
+    db["meetings"] = [{"meetingId": "m_budget", "title": "Budget review", "date": "2099-01-05", "startTime": "10:00"}]
+    store.save(ag.WIDGET_ID, db)
+    q = confirm_gate.own_question("agenda", "invite", {"who": "Odile Varga", "meetingId": "m_budget"})
     assert "Odile Varga" in q and "Budget review" in q and "{" not in q, q
-    assert confirm_gate.own_question("agenda", "invite", {"who": "Odile Varga"}) is None   # a fact it cannot name
-    assert "{" not in confirm_gate._human_confirm_question("agenda", "invite", {"who": "Odile Varga"})
+    hole = {"who": "Odile Varga", "meetingId": "nope"}                     # an id no row has: a fact it cannot name
+    assert confirm_gate.own_question("agenda", "invite", hole) is None
+    assert "{" not in confirm_gate._human_confirm_question("agenda", "invite", hole)
 
 
 def test_the_lower_layer_reads_the_question_through_the_seam_the_gate_registers():

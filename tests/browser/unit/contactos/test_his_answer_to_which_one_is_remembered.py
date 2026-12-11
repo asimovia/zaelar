@@ -17,6 +17,7 @@ The mechanism (one door each):
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import pytest
 
@@ -139,9 +140,15 @@ def test_a_lookup_learns_nothing_only_a_send_does(world):
     assert _row(ct, "c0")["aliases"] == [], "the consent rule's read-only lookup is not his answer"
 
 
-def test_a_worker_cannot_write_who_a_person_is_to_him():
+def test_who_a_person_is_to_him_is_a_data_op_a_worker_reaches_by_her_id():
+    """V2-965: an alias, a merge and a split name the contact by `contactId` — a worker has the id, so they are data ops
+    like any other (W✗ stays only on what the card shows and on the player)."""
+    import json
     from nucleo.cli import worker_policy as wp
-    assert wp.classify_act("widget_data", {"widget_id": "contactos", "action": "set_alias"}) == wp.DENY
+    acts = json.loads((Path(__file__).resolve().parents[4] / "widgets/contactos/manifest.json").read_text())["actions"]
+    for act in ("set_alias", "merge_contacts", "split_contact"):
+        assert wp.classify_act("widget_data", {"widget_id": "contactos", "action": act}) != wp.DENY, act
+        assert acts[act]["ref"] == "contactId", act
 
 
 def test_an_older_store_gains_the_two_fields(tmp_path, monkeypatch):

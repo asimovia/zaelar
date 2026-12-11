@@ -104,14 +104,10 @@ def _a_add_tracks(action: str, p: dict) -> dict:
 
 def _a_remove_from_playlist(action: str, p: dict) -> dict:
     db = _d._load_db()
-    pl = _d._find_playlist(db, p.get("playlist") or p.get("id"))
+    pl, idx = _d._track_at(db, p.get("trackId"))
     if pl is None:
-        return {"ok": False, "error": "playlist_not_found", "playlist": p.get("playlist")}
-    tracks = pl.get("tracks") or []
-    idx = _d._resolve_track_index(tracks, p.get("item"))
-    if idx is None:
-        return {"ok": False, "error": "track_not_found", "item": p.get("item")}
-    removed = tracks.pop(idx)
+        return {"ok": False, "error": "track_not_found", "trackId": p.get("trackId")}
+    removed = pl["tracks"].pop(idx)
     db["view"] = {"kind": "playlist", "id": pl["id"]}
     _d._persist(db)
     return {"ok": True, "playlist": pl["id"], "removed": removed.get("title")}
@@ -184,14 +180,14 @@ def _a_play_playlist(action: str, p: dict) -> dict:
         return {"ok": False, "error": "empty_playlist", "playlist": pl["id"]}
     # V2-795 — «play it from the third song», «play this list shuffled»: the order is chosen HERE, once, and the
     # rest of the road is the same one an in-order list takes.
-    if p.get("from") not in (None, ""):
-        i = _d._resolve_track_index(tracks, p.get("from"))
-        if i is None:
-            return {"ok": False, "error": "track_not_found", "item": p.get("from"),
-                    "message": f"«{p.get('from')}» is not in the list «{pl.get('name')}»."}
+    if p.get("trackId"):                                 # «from this song on»: the song by its id, in this list
+        at, i = _d._track_at(db, p["trackId"])
+        if at is not pl:
+            return {"ok": False, "error": "track_not_found", "trackId": p["trackId"],
+                    "message": f"That song is not in the list «{pl.get('name')}»."}
         tracks = tracks[i:]
     if str(p.get("shuffle") or "").strip().lower() in ("true", "1", "yes", "on"):
-        head, rest = (tracks[:1], tracks[1:]) if p.get("from") not in (None, "") else ([], tracks)
+        head, rest = (tracks[:1], tracks[1:]) if p.get("trackId") else ([], tracks)
         random.shuffle(rest)
         tracks = head + rest
     pl_id = pl["id"]
@@ -236,16 +232,11 @@ def _a_delete_playlist(action: str, p: dict) -> dict:
 
 def _a_move_track(action: str, p: dict) -> dict:
     db = _d._load_db()
-    pl = _d._find_playlist(db, p.get("playlist") or p.get("id"))
+    pl, i = _d._track_at(db, p.get("trackId"))
     if pl is None:
-        return {"ok": False, "error": "playlist_not_found", "playlist": p.get("playlist"),
-                "message": "Which list? " + _names_hint(db)}
-    tracks = pl.setdefault("tracks", [])
-    i = _d._resolve_track_index(tracks, p.get("item"))
-    if i is None:
-        return {"ok": False, "error": "track_not_found", "item": p.get("item"),
-                "message": f"That song is not in «{pl.get('name')}»."}
-    to = _d._resolve_track_index(tracks, p.get("to"))
+        return {"ok": False, "error": "track_not_found", "trackId": p.get("trackId"), "message": "That song is in none of your lists."}
+    tracks = pl["tracks"]
+    to = _d.place(p.get("to"), len(tracks))
     if to is None:
         return {"ok": False, "error": "bad_position", "to": p.get("to"),
                 "message": f"Where to? A number from 1 to {len(tracks)}."}

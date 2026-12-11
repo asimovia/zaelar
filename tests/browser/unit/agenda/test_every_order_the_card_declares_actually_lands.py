@@ -25,6 +25,7 @@ lesson has a shape and this is its fourth payment: *the isolation lives in the s
 the suite has none of it.*
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import json
 import pathlib
@@ -117,11 +118,12 @@ def test_every_declared_action_is_in_the_script():
 
 
 def test_the_whole_card_runs_end_to_end_without_one_crash(ag):
+    from tests.browser.unit.agenda.door import said
     """One pass, in order, each action finding what the previous one left. A traceback here is the failure
     the operator cannot work around: the model chose right and the product fell over."""
     for action, payload, expect_refusal in _SCRIPT:
         try:
-            res = ag.apply_action(action, _fill(payload))
+            res = said(action, _fill(payload))     # his words → the row's id first, as the door does (V2-965)
         except Exception as e:  # noqa: BLE001 — naming it is the whole point
             raise AssertionError(f"«{action}» crashed: {type(e).__name__}: {e}") from e
         assert isinstance(res, dict), f"«{action}» answered {type(res).__name__}, not a view"
@@ -148,9 +150,9 @@ def test_a_write_verb_really_changes_the_store(ag):
     ag.apply_action("add_task", {"title": "comprar el pan", "list": "Obra"})
     titles = lambda: [r["title"] for r in ag.view_data()["tasks"]["items"]["tl_obra"]]
     assert titles() == ["comprar el pan"]
-    ag.apply_action("update_task", {"task": "1", "list": "Obra", "newTitle": "comprar pan y leche"})
+    said("update_task", {"task": "1", "list": "Obra", "newTitle": "comprar pan y leche"})
     assert titles() == ["comprar pan y leche"]
-    ag.apply_action("delete_task", {"task": "1", "list": "Obra"})
+    said("delete_task", {"task": "1", "list": "Obra"})
     assert titles() == []
     ag.apply_action("restore", {})
     assert titles() == ["comprar pan y leche"]

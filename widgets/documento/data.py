@@ -208,6 +208,12 @@ def restore(kept: dict) -> bool:
     return True
 
 
+def ref_index() -> list[dict]:
+    """The sections in page order: «the third section» or its title is the alias of the `sectionId` (CRIT-K74)."""
+    return [{"id": r["sectionId"], "field": "sectionId", "label": r["title"], "no": i}
+            for i, r in enumerate(_sections(str(_load().get("body") or "")), 1)]
+
+
 def prompt_digest() -> str:
     """What is ON the sheet, so the brain can ANSWER about it instead of re-fetching it (`widgets/refs.py`).
     Only asked for while the card is OPEN. A PDF is never read here, so the digest gives its title and says the

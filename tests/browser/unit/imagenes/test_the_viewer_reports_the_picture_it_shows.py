@@ -80,7 +80,7 @@ def test_the_rendered_viewer_says_its_picture_through_the_door(viewer, card_page
     sent = posts(card_page)
     assert sent and sent[0]["full"] and sent[0]["patch"] == {"shown": 1, "title": PICS[0]["title"], "slideshow": False}
     deliver("imagenes", sent)
-    data.apply_action("select", {"item": "3"})
+    data.apply_action("select", {"url": PICS[2]["url"]})
     push(card_page, {**data.view_data(), "_rev": state.stamp("imagenes")})
     deliver("imagenes", posts(card_page))
     assert state_render.clause("imagenes", dev=a).endswith(f': shown=3, title="{PICS[2]["title"]}"'), \

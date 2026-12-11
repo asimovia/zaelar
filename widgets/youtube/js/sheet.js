@@ -19,7 +19,7 @@ const holds = (data, id, vid) => {
 async function addNext(ctx, data, vid){
   const r = await call(ctx, "add", {url: "https://www.youtube.com/watch?v=" + encodeURIComponent(vid)});
   const head = Number(data.pos != null ? data.pos : -1) + 2;              // 1-based slot after the current row
-  if(r && r.position && Number(r.position) !== head) call(ctx, "move", {item: String(r.position), to: String(head)});
+  if(r && r.position && Number(r.position) !== head) call(ctx, "move", {videoId: vid, to: String(head)});
 }
 
 function opt(cls, icon, label, run){

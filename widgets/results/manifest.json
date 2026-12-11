@@ -172,9 +172,10 @@
     },
     "detail": {
       "direct": true,
-      "desc": "OPENS ONE result in full («open the best value option», «open the second one», «show me that one») — Abre el EXPEDIENTE completo de UN item: galería, valoración con su porqué, todos sus `facts`, la ficha a medida y cada pieza con su enlace y horarios. Acepta `title` o `index` 1-based — el ordinal sobrevive al STT mucho mejor que un nombre comercial largo.",
+      "desc": "OPENS ONE result in full («open the best value option», «open the second one», «show me that one») — Abre el EXPEDIENTE completo de UN item: galería, valoración con su porqué, todos sus `facts`, la ficha a medida y cada pieza con su enlace y horarios. Nombra la fila por su id (`url`, el que dan las filas); «el segundo» o su título son el alias que la hoja publica y se resuelve a ese id.",
+      "ref": {"key": "url"},
       "payload": {
-        "index": 1
+        "url": "el id de la fila (su `url`; la fila sin página propia, su título)"
       },
       "view": true,
       "done_when": {
@@ -334,10 +335,10 @@
     },
     "choose": {
       "direct": true,
-      "desc": "Marca un item como elegido por el operador (requiere `choosable:true`): por su título o su número.",
+      "desc": "Marca un item como elegido por el operador (requiere `choosable:true`): la fila que nombra su id (`url`, el que dan las filas; «el segundo» o su título se resuelven a ese id).",
+      "ref": {"key": "url"},
       "payload": {
-        "title": "Plan A — Ibiza en familia",
-        "index": "1-based, si lo dice por número"
+        "url": "el id de la fila (su `url`; la fila sin página propia, su título)"
       },
       "done_when": {
         "widget": "results",
@@ -424,7 +425,7 @@
         "resolver": "refs",
         "via": "detail",
         "args": {
-          "number": "index"
+          "number": "url"
         },
         "done_when": {
           "widget": "results",

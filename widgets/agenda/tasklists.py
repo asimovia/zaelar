@@ -168,7 +168,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         if act != "rename_list" and not str(raw or "").strip():
             return {"ok": False, "error": f"dime QUÉ lista: su número o su nombre — {act} no vacía «la de "
                                           f"ahora», tienes {_task_read._names(_task_read.lists(db))}"}
-        lst, why = _task_read.pick_list(db, raw)
+        lst, why = _task_read.list_by_id(db, raw)
         if not lst:
             return {"ok": False, "error": why}
         if act == "rename_list":
@@ -194,7 +194,8 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         return {"ok": True, "list": lst["id"], "deleted_list": True, "cleared": len(rows), "undo": True}
 
     if act == "show_tasks":
-        lst, why = _task_read.pick_list(db, p.get("list") or p.get("name") or p.get("listId"))
+        raw = p.get("list") or p.get("name") or p.get("listId")
+        lst, why = _task_read.list_by_id(db, raw) if str(raw or "").strip() else _task_read.pick_list(db, "")
         if not lst:
             return {"ok": False, "error": why}
         db["tasksView"] = {"list": lst["id"], "n": int((db.get("tasksView") or {}).get("n", 0)) + 1,
@@ -202,7 +203,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         return {"ok": True, "list": lst["id"], "listNo": lst["no"]}
 
     if act == "add_task":
-        title = str(p.get("title") or p.get("task") or p.get("item") or "").strip()
+        title = str(p.get("title") or p.get("item") or "").strip()
         if not title:
             return {"ok": False,
                     "error": "no me ha llegado la tarea — vuelve a llamar a add_task con `title` (y `list` "
@@ -226,15 +227,11 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         from . import task_bulk
         return task_bulk.done_all(db, p, _which, _today(), _rows_named)
     if act in ("update_task", "delete_task", "done", "drop", "snooze", "not_now"):
-        lst, why = _task_read.pick_list(db, p.get("list") or p.get("listId"))
-        if not lst:                                   # a question to him, as every edit's not-found (V2-950 B1)
-            return _which(db, why)
-        tid = str(p.get("taskId") or "").strip()
+        tid = str(p.get("taskId") or "").strip()      # its id (V2-965): the door turned his words into it
         t = _task_read._raw_task(db, tid) if tid else None
-        if t is None:
-            t, why = _task_read.pick_task(db, lst, p.get("task") or p.get("item") or p.get("title") or tid)
-            if t is None:
-                return _which(db, why, lst)
+        if t is None:                                 # a question to him, as every edit's not-found (V2-950 B1)
+            return {**_which(db, f"ninguna tarea tiene el id «{tid}»" if tid else "dime cuál: el `taskId` de la tarea"),
+                    "candidates": [str(x.get("title") or "") for x in db.get("tasks", [])][:8]}   # the rows to name
         if act == "delete_task":
             # The removal is DIRECT and it is remembered — the two halves of the operator's rule of
             # 2026-09-21 («cuando digo borrar esto, lo borras sin preguntar (...) otra cosa es que guardes un
@@ -274,7 +271,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         if not bin_:
             return {"ok": False, "error": "no tengo nada en la papelera de tareas — no he borrado nada que "
                                           "pueda devolver"}
-        want = _task_read._norm(p.get("what") or p.get("task") or p.get("list") or p.get("title") or "")
+        want = _task_read._norm(p.get("what") or p.get("list") or p.get("title") or "")
         idx = len(bin_) - 1
         if want:
             hits = [i for i, e in enumerate(bin_) if want in _task_read._norm(e.get("label"))]

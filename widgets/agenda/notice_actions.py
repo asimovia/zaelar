@@ -11,21 +11,19 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
     # V2-473 — moving the notice is VOCABULARY (the clear_all lesson: a frequent intention with no
     # action cannot be gotten right). Finds the meeting like cancel_meeting does, cancels its current
     # reminder and schedules the new instant; errors NAME what is missing so the model can retry.
-    title = _d._strip_accents((payload.get("title") or "").strip().lower())
+    named = bool(_d.sweep.ids_of(payload))                 # the appointment it names by id (V2-965)
     raw_date = payload.get("date", "")
     date = _d._resolve_date(raw_date) if raw_date else ""
-    _hits = [m for m in db.get("meetings", [])
-             if (not title or title in _d._strip_accents(m.get("title", "").strip().lower()))
-             and (not date or _d.series.on(m, date))]
-    if title and date and not _hits and not payload.get("at"):
+    _hits = _d.sweep._matches(db, payload) if named else [m for m in db.get("meetings", []) if _d.series.on(m, date)]
+    if named and date and not _hits and not payload.get("at"):
         # V2-781 T513 — the `date` was the NOTICE's day («avísame el miércoles» of Thursday's item, measured
-        # live): the title alone names the item, so the day goes to `at` instead of filtering the item out.
-        _hits = [m for m in db.get("meetings", []) if title in _d._strip_accents(m.get("title", "").strip().lower())]
+        # live): the id alone names the item, so the day goes to `at` instead of filtering the item out.
+        _hits = _d.sweep.named(db, payload)[0]
         payload = {**payload, "at": f"{date} {payload.get('time') or ''}".strip()}
         date = ""
     # V2-639 — «ponme avisos a TODAS las citas del jueves» is one intention, not N turns: a date with
-    # no title means every meeting of that day. `at` is optional in bulk (default ~2h before each).
-    if not title and date and _hits:
+    # no id means every meeting of that day. `at` is optional in bulk (default ~2h before each).
+    if not named and date and _hits:
         _done, _fail = 0, []
         for m in _hits:
             _d._cancel_reminder(m)
@@ -46,7 +44,7 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
         if not _done:
             return {"ok": False, "error": "no pude programar ningún aviso — " + "; ".join(_fail)}
         return _d.view_data()
-    if not title or not _hits:
+    if not named or not _hits:
         return _d.edit.not_found(db, payload)
     # V2-781 T519 (EN live): `set_reminder {remind: "…12:00"}` — the key add_meeting reads — was refused four times
     _asked = next((payload[k] for k in _d.reminders.ASK_KEYS if payload.get(k) not in (None, "", False, True)), "")
@@ -60,7 +58,7 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
     # a bare day or hour is read against the occurrence; an all-day item rings too (V2-781 T513)
     if (_why := _ring_on(m, _occ, _at)):
         return {"ok": False, "error": f"no pude programar el aviso: {_why}"}
-    _d.writes.note(db, "set_reminder", m, asked=str(payload.get("title") or ""))   # this notice's end state
+    _d.writes.note(db, "set_reminder", m)               # this notice's end state
     return _d._Continue(_extra)
 
 
@@ -89,7 +87,10 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
     if isinstance(res, _d._Continue):
         res.value["clashes"] = _free.clashes(db.get("meetings"), res.value.get("stored"))
         if m is not None:                          # this write's end state: an entry that did not exist before
+            __import__("widgets.mint", fromlist=["x"]).fill(_d.WIDGET_ID, db)   # its id now: the undo names it
             _d.writes.note(db, "add_meeting", m, asked=str(payload.get("title") or ""))
+            if res.value.get("revert"):            # the call that takes THIS row back out, by its id (V2-965)
+                res.value["revert"] = {"action": "cancel_meeting", "payload": {"meetingId": m.get("meetingId"), "whole": True}}
     if raw is None or not isinstance(res, _d._Continue):
         return res
     if m is not None and m not in db.get("meetings", []):

@@ -100,12 +100,12 @@ def test_the_picture_plays_at_the_head_and_the_trash_removes_without_playing(_pa
     rows = _page.locator(".hb-yt-qnext .hb-yt-mrow")
     assert rows.count() == 3
     rows.nth(2).locator(".hb-yt-mract").click()
-    assert _page.evaluate("window.__calls") == [["remove", {"item": "3"}]]
+    assert _page.evaluate("window.__calls") == [["remove", {"videoId": "CCCCCCCCCCC"}]]
     assert "hb-yt-t-cola" in _page.evaluate("() => document.querySelector('.hb-yt').className")
     _page.evaluate("window.__calls = []")
     rows.nth(1).click()
     _page.wait_for_function("window.__calls.length >= 2")
-    assert _page.evaluate("window.__calls") == [["move", {"item": "2", "to": "1"}], ["play_item", {"item": "1"}]]
+    assert _page.evaluate("window.__calls") == [["move", {"videoId": "BBBBBBBBBBB", "to": "1"}], ["play_item", {"videoId": "BBBBBBBBBBB"}]]
     # Choosing a row LEAVES the queue for the player tab — same-video clicks rebuild nothing, so the
     # widget must switch on its own.
     assert "hb-yt-t-player" in _page.evaluate("() => document.querySelector('.hb-yt').className")

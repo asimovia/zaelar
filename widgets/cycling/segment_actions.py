@@ -145,28 +145,26 @@ def a_recalc_segment(db: dict, seg: dict, p: dict) -> dict:
     return {"ok": True, "segment": seg["id"], "passes": len(res["ranking"]), "pr_time_sec": res["segment"]["pr_time_sec"]}
 
 
-def inside_pick(db: dict, n=None, ref=None) -> tuple[dict | None, list]:
+def inside_pick(db: dict, ref=None) -> tuple[dict | None, list]:
     """The segment he is inside that a call names, and the ones he is inside in THE order (`ghost.order`, 1 is the
-    main one): by its number (`n`) or by the segment (`ref`: a name, said among the ones he is inside first, or an
-    id, as in every act). Both sent: the segment wins — an identity; the number is a position that moves."""
+    main one): by the segment (`ref`: its id, as in every act — or a name, said among the ones he is inside first).
+    Never by its number in the bar: a position that moves as he rides in and out of segments (CRIT-K74)."""
     cur = db.get("current") or {}
     inside = G.order((cur.get("ghost") or {}).get("inside"))
+    seg = None
     if ref not in (None, ""):
         seg = (next((s for s in inside if str(s["id"]) == str(ref).strip()), None) if str(ref).strip().isdigit()
                else NM.pick(inside, ref, lambda s: [s.get("name")], "segment")) or _d.resolve_segment(db, ref)
-    else:
-        k = int(n) if str(n or "").strip().isdigit() else 0
-        seg = inside[k - 1] if 0 < k <= len(inside) else None
     return (seg if seg and any(s["id"] == seg["id"] for s in inside) else None), inside
 
 
-def race(db: dict, n=None, ref=None) -> dict:
+def race(db: dict, ref=None) -> dict:
     """The ghost races the segment a call names — the one function behind the pill (`ghost_select`) and the Ghost
     page's address (`show` part ghost + segment). Not inside it: refused with the numbered list, never dropped."""
     cur = db.get("current")
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
-    seg, inside = inside_pick(db, n, ref)
+    seg, inside = inside_pick(db, ref)
     if not seg or not G.select(cur, seg["id"]):
         return {"ok": False, "error": "not inside that segment now",
                 "inside": [f"{i} · {s['name']}" for i, s in enumerate(inside, 1)]}
@@ -186,7 +184,7 @@ def a_ghost_select(action: str, p: dict) -> dict:
     """Which of the segments he is inside the ghost races (`race`), with no change of page. One act, the bar's tap
     and the voice."""
     db = _d._load()
-    res = race(db, p.get("n"), p.get("segment"))
+    res = race(db, p.get("segment"))
     if res.get("ok"):
         _d._save(db)
     return res

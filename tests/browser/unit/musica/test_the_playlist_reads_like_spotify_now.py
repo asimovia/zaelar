@@ -260,9 +260,10 @@ def test_a_single_click_selects_without_calling_the_server(mounted):
 
 def test_a_double_click_plays_that_exact_track(mounted):
     page, mount = mounted
-    pl = {"id": "p", "name": "P", "art": "", "tracks": [_track("A", artist="X"), _track("B", artist="Y")]}
+    pl = {"id": "p", "name": "P", "art": "", "tracks": [_track("A", artist="X", trackId="ta"),
+                                                   _track("B", artist="Y", trackId="tb")]}
     mount(_data(playlists=[pl], view={"kind": "playlist", "id": "p"}))
     page.dblclick(".hb-mus2-tr:nth-child(2)")
     calls = page.evaluate("window.__calls")
     # V2-795 — a song in a list plays IN the list, from that exact track, so «next» has somewhere to go
-    assert ["play_playlist", {"playlist": "p", "from": "2"}] in calls
+    assert ["play_playlist", {"playlist": "p", "trackId": "tb"}] in calls

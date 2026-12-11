@@ -5,6 +5,7 @@ Sandbox 20261014-121305-en, turn 12: the model re-sent «move the 20th to the 21
 Tuesday became a Wednesday. The day travels into `date` when the action declares one and nothing else gave a day.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import datetime as dt
 
@@ -32,7 +33,10 @@ def test_the_resolved_reference_carries_its_day():
     r = refs.resolve("agenda", "move_meeting", f"Abril's piano lesson on {TUE.isoformat()}", {"newDate": WED.isoformat()})
     assert not r.ok and r.payload.get("date") == TUE.isoformat(), "the day travels back with the rows"
     r = _again(r)
-    assert r.ok and r.payload.get("date") == TUE.isoformat() and r.payload.get("title") == "Abril's piano lesson"
+    from widgets.agenda import data as _ag                    # V2-965: the row comes back by its id, never its title
+    series = next(m for m in _ag.load_db()["meetings"] if m["title"] == "Abril's piano lesson")
+    assert r.ok and r.payload.get("date") == TUE.isoformat() and r.payload.get("meetingId") == series["meetingId"]
+    assert "title" not in r.payload
 
 
 def test_a_day_he_or_the_model_already_gave_is_never_overwritten():
@@ -47,7 +51,7 @@ def test_the_re_sent_one_day_move_does_not_move_the_series():
     ref = f"Abril's piano lesson on {TUE.isoformat()}"
     for _ in range(2):                                   # the move, then the same move re-sent a turn later
         r = _again(refs.resolve("agenda", "move_meeting", ref, {"newDate": WED.isoformat()}))
-        agenda.apply_action("move_meeting", r.payload)
+        said("move_meeting", r.payload)
     ser = next(m for m in agenda.load_db()["meetings"] if isinstance(m.get("repeat"), dict))
     assert ser["date"] == TUE.isoformat() and ser["repeat"]["days"] == [1], ser
 

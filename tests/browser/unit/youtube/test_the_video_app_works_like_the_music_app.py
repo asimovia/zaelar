@@ -182,7 +182,7 @@ def test_a_queue_row_is_the_picture_the_words_and_one_action_at_every_width(page
         assert geo[0]["sub"] == "Solo Fonseca · hace 1 d"
         assert geo[0]["row"] > width - 120, "the row takes the card's width"
     page.locator(".hb-yt-qnext .hb-yt-mract").nth(1).click()
-    assert _calls(page) == [["remove", {"item": "2"}]], "the voice's own remove"
+    assert _calls(page) == [["remove", {"videoId": "QQQQQQQQQQ2"}]], "the voice's own remove"
     assert "hb-yt-t-cola" in page.get_attribute(".hb-yt", "class"), "a control never plays the row underneath it"
 
 

@@ -157,8 +157,8 @@ from widgets.results.lifecycle import (  # noqa: E402,F401 — re-export
     begin_task, end_task, rename_task)
 
 
-# `_find`, `ref_index`, `prompt_digest` live in `find.py`; `widgets/refs.py` looks the two hooks up HERE by name.
-from .find import _find, _named, _sheets_for_brain, prompt_digest, ref_index  # noqa: E402,F401 — re-export
+# `by_id`, `ref_index`, `prompt_digest` live in `find.py`; `widgets/refs.py` looks the two hooks up HERE by name.
+from .find import _find, _sheets_for_brain, by_id, prompt_digest, ref_index, row_id  # noqa: E402,F401 — re-export
 
 # The prompt digest is pure functions over a sheet dict (`digest.py`, V2-287); re-exported for the surface tests.
 from . import digest as _digest                                                              # noqa: E402,F401

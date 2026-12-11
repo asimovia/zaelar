@@ -1,5 +1,6 @@
 """widgets/results/find.py — which item the operator means, and what the brain is told is on the sheet:
-`_named`/`_find` resolve a reference (title, ordinal, badge), `ref_index`/`prompt_digest` publish the sheets.
+`by_id` reads the row an act names by its stable id; `ref_index`/`prompt_digest` publish the sheets (a title, an
+ordinal or a badge is the alias `ref_index` publishes and `refs.resolve` turns into that id).
 
 Names tests patch on `data` (`view_data`, `sheets`) are read through it (`_d.<name>`), so the patch governs every
 call; `data` re-exports these names because `widgets/refs.py` looks the hooks up there.
@@ -9,25 +10,28 @@ import re as _re
 from i18n import langs as _langs
 
 
-def _named(payload: dict) -> str:
-    """The item a payload names, under whichever key the caller used (`item` is what other cards use for a row)."""
-    for k in ("title", "item", "name"):
-        v = payload.get(k)
-        if isinstance(v, str) and v.strip():
-            return v
-    return ""
+def row_id(it: dict) -> str:
+    """A row's stable id (`collections.items.id`): its url, or the title of a plan with no page — as the sheet dedupes."""
+    return str(it.get("url") or "").strip() or str(it.get("title") or "").strip()
+
+
+def by_id(items: list[dict], rid) -> dict | None:
+    """The row an act names by its stable id (CRIT-K74); a place or a title is `ref_index`'s alias for it."""
+    want = str(rid or "").strip()
+    return next((it for it in items if want and row_id(it) == want), None) if want else None
 
 
 def no_row() -> dict:
     """The refusal when no row is the one named (`choose`, `detail`): `error` is the model's hint (English); what HE
     hears is the pack's line, in his language (V2-831 R9)."""
-    return {"ok": False, "error": "no such row on the sheet (pass its title, or a 1-based index)",
+    return {"ok": False, "error": "no such row on the sheet (pass its url, the id the rows give)",
             "message": _d.note_text("refusal_no_row", ""), "say": "widgets.results.refusal_no_row"}
 
 
 def _find(items: list[dict], title: str = "", index=None) -> dict | None:
-    """Resolve WHICH item the operator means: by ordinal, exact title, contains-match, decorated title, or badge.
-    The ordinal matters because this arrives from VOICE: «number one» survives STT better than a full name."""
+    """Which row of a sheet a reference names — by ordinal, exact title, contains-match, decorated title, or badge.
+    The MAP's reader (`widgets/map/sheet.py`: «put rows 1 and 3 on a map», a free place that is a row); the sheet's
+    own row acts name their row by id (`by_id`), never through this."""
     if isinstance(index, (int, float)) and not isinstance(index, bool):
         i = int(index)
         if 1 <= i <= len(items):                 # 1-based: the operator counts from one, not from zero
@@ -101,8 +105,8 @@ def ref_index(sheet=None) -> list[dict]:
                 bits.append(" + ".join(p.get("kind") or p.get("title") or "" for p in it["parts"]))
             elif it.get("subtitle"):
                 bits.append(it["subtitle"])
-            out.append({"id": it["title"], "label": it["title"], "field": "title",
-                        "sheet": sid, "hint": " · ".join(b for b in bits if b)})
+            out.append({"id": row_id(it), "label": it["title"], "field": "url", "sheet": sid, "no": n,   # «best value»
+                        "also": [str(it.get("badge") or "").strip()], "hint": " · ".join(b for b in bits if b)})
     return out
 
 

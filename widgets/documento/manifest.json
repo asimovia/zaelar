@@ -79,12 +79,13 @@
     },
     "goto": {
       "direct": true,
-      "desc": "LLEVA la hoja a una SECCIÓN o pasaje y lo resalta («show me the section about…», «ve a la parte de…», «where it says…»): un título o una frase suya. El documento sigue ENTERO en la hoja: nunca lo acompañes de `show`",
+      "desc": "LLEVA la hoja a una SECCIÓN o pasaje y lo resalta («show me the section about…», «ve a la parte de…», «where it says…»): una sección por su id (`sectionId`; «la tercera sección» o su título se resuelven a ese id) o un pasaje por una frase suya (`text`). El documento sigue ENTERO en la hoja: nunca lo acompañes de `show`",
       "payload": {
-        "text": "título de la sección o una frase del pasaje"
+        "sectionId": "opcional: el id de la sección (el que dan sus secciones)",
+        "text": "opcional: una frase del pasaje, cuando no es una sección"
       },
       "view": true,
-      "ref": "text",
+      "ref": {"key": "sectionId", "optional": true},
       "done_when": {
         "widget": "documento",
         "field": "focus",
@@ -94,7 +95,9 @@
     "read": {
       "direct": true,
       "desc": "LEE EN VOZ ALTA el documento, desde una sección o pasaje (o el principio) HASTA EL FINAL, párrafo a párrafo («léeme el capítulo», «lee desde donde dice…»): la hoja suena como suena la música — no repitas su texto en la respuesta: va ESCRITA mientras suena y dice solo lo que hay, según `paragraphs` del recibo («el primer párrafo», no «el capítulo» si no está entero). «Sigue» / «continúa» después de pararla = `resume: true`",
+      "ref": {"key": "sectionId", "optional": true},
       "payload": {
+        "sectionId": "opcional: el id de la sección desde la que leer («léeme la segunda sección» o su título se resuelven a ese id)",
         "from": "SOLO TEXTO DEL DOCUMENTO: el título de una sección o una frase del pasaje desde donde empezar — nunca una palabra de posición (el principio es `start`). Sin él lee desde donde está la hoja (opcional)",
         "start": "true = desde el PRINCIPIO del documento («léelo desde el principio», «from the beginning»), sin `from`",
         "resume": "true para seguir desde el último párrafo que oyó"
@@ -161,7 +164,7 @@
   "security": "standard",
   "collections": {
     "sections": {
-      "id": "n",
+      "id": "sectionId",
       "label": "title",
       "from": "view",
       "ops": [
@@ -175,7 +178,7 @@
       "library": {"home": "zaelar", "named_by": ["name"]}
     },
     "targets": {
-      "section": {"kind": "item", "collection": "sections", "resolver": "actions:_best_block", "via": "goto", "args": {"name": "text", "passage": "text"},
+      "section": {"kind": "item", "collection": "sections", "resolver": "actions:_best_block", "via": "goto", "args": {"name": "sectionId", "passage": "text"},
                   "done_when_unreadable": "the card reports the place it shows, and a passage he quotes is not that place's title"}
     },
     "acts": {

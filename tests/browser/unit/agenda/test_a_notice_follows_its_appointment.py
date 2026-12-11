@@ -9,6 +9,7 @@ or cancelled appointment. A notice no row carries is swept by the tick.
 Isolated: the store lives in tmp_path, the scheduler is the conftest's in-memory ledger, Google is a fake.
 """
 from __future__ import annotations
+from tests.browser.unit.agenda.door import said  # noqa: E402
 
 import datetime as _dt
 
@@ -47,10 +48,10 @@ def test_moving_then_cancelling_carries_the_notice_along(agenda, _scheduler_neve
     jobs, t = _scheduler_never_touches_the_live_journal, CASES[lang]["title"]
     agenda.apply_action("add_meeting", {"title": t, "date": DAY, "startTime": "10:00"})
     assert _notices(jobs) == [f"{DAY} 08:00"]
-    agenda.apply_action("update_meeting", {"title": t, "date": DAY, "startTime": "17:00"})
+    said("update_meeting", {"title": t, "date": DAY, "startTime": "17:00"})
     assert _notices(jobs) == [f"{DAY} 15:00"], "the notice moves WITH the appointment, never stays at the old hour"
     assert _row(t)["reminder_id"] in jobs
-    agenda.apply_action("cancel_meeting", {"title": t, "date": DAY})
+    said("cancel_meeting", {"title": t, "date": DAY})
     assert _notices(jobs) == [], "a cancelled appointment leaves no notice behind"
 
 
@@ -117,7 +118,7 @@ def test_a_google_pass_never_saves_over_a_write_made_during_its_round_trip(
     rows = [m for m in agenda.load_db()["meetings"] if m["title"] == t]
     assert len(rows) == 1 and rows[0].get("created"), "the dictated row survives the pass (its stamp included)"
     assert _notices(jobs) == [f"{DAY} 08:00"], "one appointment, ONE notice — never a second for its Google twin"
-    agenda.apply_action("cancel_meeting", {"title": t, "date": DAY})
+    said("cancel_meeting", {"title": t, "date": DAY})
     assert _notices(jobs) == [], "cancelled: nothing is left to ring"
 
 

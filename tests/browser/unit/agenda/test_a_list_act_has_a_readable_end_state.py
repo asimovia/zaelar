@@ -5,7 +5,8 @@ card maps to its rows»), so their receipt was never `met` and the act stayed «
 (diagnosis §3, «apaga las luces»: the model went back to the list instead of answering). The card's own seam
 (`agenda.spec_call`) now resolves the list by the same `pick_list` the act uses, and the manifest declares the end state
 over its id: no task left in it, and for `delete_list` the list gone too. General is only emptied, so its delete owes
-the clear. A list it cannot pick stays unverifiable — never a guess. ES and EN names, by name and by number.
+the clear. A list it cannot pick stays unverifiable — never a guess. ES and EN names, by name and by number, each
+turned into the list's id by the door first (V2-965: the act and its end state read only the id).
 """
 from __future__ import annotations
 
@@ -34,11 +35,13 @@ def _list(ag, name: str, rows: list[str]) -> dict:
 def test_the_act_is_met_when_it_landed(ag, name, rows, by, action):
     lst = _list(ag, name, rows)
     _list(ag, "otra" if name == "compras" else "other", ["x"])           # a neighbour that must stay
-    said = name if by == "name" else str(lst["no"])
-    want = spec.render("agenda", action, {"list": said})
+    from widgets import refs
+    got = refs.resolve_ids("agenda", action, {"list": name if by == "name" else str(lst["no"])})
+    assert got.ok and got.payload["list"] == lst["id"], (got.needs, got.payload)
+    want = spec.render("agenda", action, got.payload)
     assert want is not None, "the end state renders over the list's id"
     assert verify.check(want) is False, "before the act its rows are there"
-    assert ag.apply_action(action, {"list": said})["ok"]
+    assert ag.apply_action(action, got.payload)["ok"]
     assert verify.check(want) is True, (action, ag.load_db().get("taskLists"))
 
 
@@ -46,8 +49,8 @@ def test_deleting_general_owes_only_its_emptying(ag):
     from widgets.agenda import task_read
     assert ag.apply_action("add_task", {"title": "llamar al fontanero"})["ok"]
     general = next(l for l in task_read.lists(ag.load_db()) if l["id"] == task_read.GENERAL)
-    want = spec.render("agenda", "delete_list", {"list": general["name"]})
-    assert ag.apply_action("delete_list", {"list": general["name"]})["ok"]
+    want = spec.render("agenda", "delete_list", {"list": general["id"]})
+    assert ag.apply_action("delete_list", {"list": general["id"]})["ok"]
     assert verify.check(want) is True, "General stays, emptied: that is what its delete does"
 
 

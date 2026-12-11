@@ -186,33 +186,33 @@ export function renderDetail(root, ev, ctx, state, redraw){
     if(invited){
       if(ev.myRsvp !== "accepted"){
         const b = el2("button","ok","✓ " + tt("rsvp_accept", null, "Sí, voy"));
-        b.onclick = ()=>call("rsvp_meeting", {title: ev.title, date: ev.date, answer: "accepted"});
+        b.onclick = ()=>call("rsvp_meeting", {meetingId: ev.id, date: ev.date, answer: "accepted"});
         acts.appendChild(b);
       }
       if(ev.myRsvp !== "declined"){
         const b = el2("button",null,"✗ " + tt("rsvp_decline", null, "No puedo ir"));
-        b.onclick = ()=>call("rsvp_meeting", {title: ev.title, date: ev.date, answer: "declined"});
+        b.onclick = ()=>call("rsvp_meeting", {meetingId: ev.id, date: ev.date, answer: "declined"});
         acts.appendChild(b);
       }
     } else if(ev.status === "pending"){
       const b = el2("button",null,"✓ " + tt("mark_confirmed", null, "Ya está confirmada"));
-      b.onclick = ()=>call("update_meeting", {title: ev.title, date: ev.date, status: "confirmed"});
+      b.onclick = ()=>call("update_meeting", {meetingId: ev.id, date: ev.date, status: "confirmed"});
       acts.appendChild(b);
     }
     if(!ev.remindAt && !ev.allDay){
       const b = el2("button",null,"🔔 " + tt("remind_2h", null, "Avisarme 2 h antes"));
       b.onclick = ()=>call("set_reminder",
-        {title: ev.title, date: ev.date, at: hhmm(Math.max(0, ev.start-120))});
+        {meetingId: ev.id, date: ev.date, at: hhmm(Math.max(0, ev.start-120))});
       acts.appendChild(b);
     }
     if(state.confirmDel){
       // V2-769 — one day of a series, or the whole series: two different deletions, two buttons.
       const yes = el2("button","risk", ev.repeat ? tt("delete_once", null, "Solo este día")
                                                  : tt("delete_yes", null, "Sí, cancélala"));
-      yes.onclick = ()=>call("cancel_meeting", {title: ev.title, date: ev.date});
+      yes.onclick = ()=>call("cancel_meeting", {meetingId: ev.id, date: ev.date});
       if(ev.repeat){
         const all = el2("button","risk", tt("delete_series", null, "Toda la serie"));
-        all.onclick = ()=>call("cancel_meeting", {title: ev.title, date: ev.date, whole: true});
+        all.onclick = ()=>call("cancel_meeting", {meetingId: ev.id, whole: true});
         acts.appendChild(all);
       }
       const no = el2("button",null, tt("delete_no", null, "No"));

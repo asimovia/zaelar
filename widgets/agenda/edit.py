@@ -34,21 +34,20 @@ FOCUS_TTL_S = 600
 
 
 def find(db: dict, payload: dict) -> list[dict]:
-    """The rows a spoken reference names — the SAME tolerant matcher `cancel_meeting` uses.
+    """The rows a call NAMES by id (`meetingId`, V2-965) — the SAME reader `cancel_meeting` uses.
 
-    With NO title at all, the appointment this conversation is on: the one last written, opened, moved or
+    With NO id at all, the appointment this conversation is on: the one last written, opened, moved or
     edited, for `FOCUS_TTL_S`. Measured live (V2-770): «y apúntale en la descripción que lleve las
     radiografías», «y que dure hasta la una» — a person says «it» about the appointment he just touched, and
-    the model sent exactly that: an edit with no title. Only the NON-destructive edits call this; a deletion
+    the model sent exactly that: an edit with no reference. Only the NON-destructive edits call this; a deletion
     still needs a named selector (`widgets/contract.py`)."""
-    from .sweep import _matches
-    if str(payload.get("title") or "").strip():
+    from .sweep import _matches, ids_of
+    if ids_of(payload):
         return _likeliest_first(db, _matches(db, payload))
     f = db.get("focus") or {}
-    if not f.get("title") or _t.time() - float(f.get("at") or 0) > FOCUS_TTL_S:
+    if not f.get("meetingId") or _t.time() - float(f.get("at") or 0) > FOCUS_TTL_S:
         return []
-    return _matches(db, {"title": f["title"], **({"date": payload["date"]} if payload.get("date") else {}),
-                         **({"currentTime": f["startTime"]} if f.get("startTime") else {})})
+    return _matches(db, {"meetingId": f["meetingId"], **({"date": payload["date"]} if payload.get("date") else {})})
 
 
 def _likeliest_first(db: dict, hits: list[dict]) -> list[dict]:
@@ -78,30 +77,9 @@ def touch(db: dict, m: dict | None) -> None:
     """Remember which appointment the conversation is on (see `find`) — its day too, so two rows of one title are
     told apart."""
     if isinstance(m, dict) and m.get("title"):
-        db["focus"] = {"title": str(m["title"]), "date": str(m.get("date") or ""),
+        __import__("widgets.mint", fromlist=["x"]).fill("agenda", db)     # a row just written has its id now
+        db["focus"] = {"meetingId": str(m.get("meetingId") or ""), "title": str(m["title"]), "date": str(m.get("date") or ""),
                        "startTime": str(m.get("startTime") or ""), "at": _t.time()}
-
-
-def which(db: dict, hits: list[dict], payload: dict) -> dict | None:
-    """The refusal that ASKS, when the rows a reference finds are two appointments of one title on the SAME day at
-    different hours and nothing tells them apart: no `currentTime`, and the appointment this conversation is on is
-    not one of them. None when the first row is the one meant. Multi-turn bench 2026-11-12: «mueve la reunión con
-    Marta de mañana a las diez» over a 10:00 and a 17:00 took whichever the list held first, and «no, la otra» moved
-    the row it had just moved."""
-    if len(hits) < 2 or str(payload.get("currentTime") or "").strip():
-        return None
-    day = str(hits[0].get("date") or "")
-    same = [m for m in hits if str(m.get("date") or "") == day and not isinstance(m.get("repeat"), dict)]
-    if len({str(m.get("startTime") or "") for m in same}) < 2:
-        return None
-    f = db.get("focus") or {}
-    if (f.get("startTime") and _t.time() - float(f.get("at") or 0) <= FOCUS_TTL_S
-            and str(hits[0].get("startTime") or "") == f["startTime"] and str(hits[0].get("title") or "") == f.get("title")):
-        return None
-    opts = sorted(f"«{m.get('title')}» {day} {m.get('startTime') or ''}".strip() for m in same)
-    return {"ok": False, "error": "ambiguous", "options": opts[:8],
-            "detail": "several appointments with that title on that day — call again with `currentTime` (the hour "
-                      "the one he means starts at now)"}
 
 
 #: How long «where it was before the move» stays on the row's line in the digest: the conversation about it.
@@ -121,78 +99,72 @@ def where_it_was(m: dict) -> dict:
     return w if w and _t.time() - float(w.get("at") or 0) <= FOCUS_TTL_S else {}
 
 
+def _row_of(last: dict) -> dict | None:
+    """The row a recorded call named by its id (`meetingId`), as the calendar holds it now."""
+    from .data import load_db
+    mid = str((last or {}).get("meetingId") or "").strip()
+    return next((m for m in load_db().get("meetings") or [] if mid and str(m.get("meetingId") or "") == mid), None)
+
+
 def undo_of(action: str, last: dict, nxt: dict) -> tuple[str, dict] | None:
     """The card's answer to «undo your last act, he is correcting it onto ANOTHER row» (`nucleo/acts/correction_undo`):
     for a move, the move back of the row that move wrote, to where it was (`where_it_was`). None when the act is not a
     move, nothing was moved in this conversation, or the correcting act is about that very row (he is moving it again,
-    not another one)."""
+    not another one). Rows are named by their ids (V2-965), never by an hour."""
     if action != "move_meeting":
         return None
-    from .data import load_db
-    rows = [m for m in load_db().get("meetings") or [] if where_it_was(m)]
-    title = str((last or {}).get("title") or "").strip().lower()
-    rows = [m for m in rows if not title or title in str(m.get("title") or "").lower()]
-    if not rows or _put_back(last):
+    m = _row_of(last)
+    if m is None or not where_it_was(m) or _put_back(last):
         return None                          # nothing moved, or that move's row is already back (the model's own undo)
-    m = max(rows, key=lambda r: float(where_it_was(r).get("at") or 0))
-    at = str((nxt or {}).get("currentTime") or "").strip()
-    if not at:
+    other = str((nxt or {}).get("meetingId") or "").strip()
+    if not other or other == str(m.get("meetingId") or ""):
         return None                          # nothing says the correcting act is about ANOTHER row
-    if _resolve_time(at) == str(m.get("startTime") or ""):
-        return None
     was = where_it_was(m)
-    return "move_meeting", {"title": str(m.get("title") or ""), "date": str(m.get("date") or ""),
-                            "currentTime": str(m.get("startTime") or ""), "newDate": was.get("date") or "",
+    return "move_meeting", {"meetingId": str(m.get("meetingId") or ""), "newDate": was.get("date") or "",
                             "newTime": was.get("startTime") or "", "endTime": was.get("endTime") or ""}
 
 
 def _put_back(last: dict) -> bool:
-    """A row of the last move's title sits again where that move took it from: the move is already undone. A move
-    back rewrites `movedFrom`, so the newest moved row is no longer «the row that move wrote» — the record is."""
+    """The last move's row sits again where that move took it from: the move is already undone."""
     got = correction_owed("move_meeting", last)
-    return bool(got) and not any(c[1].get("newTime") == _resolve_time(str((last or {}).get("currentTime") or ""))
-                                 for c in got["calls"])
+    return bool(got) and not any(c[1].get("meetingId") == str((last or {}).get("meetingId") or "") for c in got["calls"])
 
 
 def correction_owed(action: str, last: dict) -> dict | None:
     """The card's END STATE read against «that move went to the wrong row» (`nucleo/acts/correction_undo.complete`):
-    what is still owed for the correction to be whole — the row the last move wrote back where it was, and the OTHER
-    row of that title, from that day, where the last move put its row (left where it was, or sent somewhere else by a
-    wrong call: it is moved from where it sits now). `{"calls": [(action, payload), …], "open": [hours]}`: `open` lists
-    the candidates when more than one row could be «the other» — nothing is guessed. None when the act is not a move or
-    its record no longer reads against the calendar."""
+    what is still owed for the correction to be whole — the row the last move wrote back where it was (`movedFrom`,
+    the place the move took it from), and the OTHER row of that title, from that day, where the last move put its
+    row. `{"calls": [(action, payload), …], "open": [hours]}`: `open` lists the candidates when more than one row could
+    be «the other» — nothing is guessed. None when the act is not a move or its record no longer reads against the
+    calendar. Every call names its row by id (V2-965)."""
     if action != "move_meeting":
         return None
     from .data import load_db
     last = dict(last or {})
-    title = str(last.get("title") or "").strip().lower()
-    day = _resolve_date(str(last["date"])) if str(last.get("date") or "").strip() else ""
-    was = _resolve_time(str(last.get("currentTime") or "")) or ""
-    to_day = _resolve_date(str(last["newDate"])) if str(last.get("newDate") or "").strip() else day   # "" is today
+    mine = _row_of(last)
+    w = (mine or {}).get(MOVED_FROM) if isinstance((mine or {}).get(MOVED_FROM), dict) else {}
+    day, was = str(w.get("date") or ""), str(w.get("startTime") or "")
+    to_day = _resolve_date(str(last["newDate"])) if str(last.get("newDate") or "").strip() else day
     to = _resolve_time(str(last.get("newTime") or "")) or ""
-    if not (title and day and was and to) or (day, was) == (to_day, to):
-        return None
-    rows = [m for m in load_db().get("meetings") or [] if title in str(m.get("title") or "").lower()
-            and not isinstance(m.get("repeat"), dict)]
     place = lambda m: (str(m.get("date") or ""), str(m.get("startTime") or ""))  # noqa: E731
-    came = lambda m: ((w.get("date"), w.get("startTime")) if (w := where_it_was(m)) else place(m))  # noqa: E731
-    back = [m for m in rows if place(m) == (day, was)]
-    moved = [m for m in rows if place(m) == (to_day, to) and came(m) == (day, was)]
-    mine = (back or moved or [None])[0]
-    if mine is None:
-        return None                            # nothing reads as that move's row any more
+    if mine is not None and (day, was) == (to_day, to):     # a move back since: where it came from is where it is
+        day, was = place(mine)
+    if mine is None or not (day and was and to) or (day, was) == (to_day, to):
+        return None
+    title = str(mine.get("title") or "").strip().lower()
+    rows = [m for m in load_db().get("meetings") or [] if str(m.get("title") or "").strip().lower() == title
+            and not isinstance(m.get("repeat"), dict)]
+    came = lambda m: ((x.get("date"), x.get("startTime")) if (x := where_it_was(m)) else place(m))  # noqa: E731
     calls: list = []
-    if not back:
-        w = where_it_was(mine)
-        calls.append(("move_meeting", {"title": str(mine.get("title") or ""), "date": to_day, "currentTime": to,
-                                       "newDate": day, "newTime": was, "endTime": w.get("endTime") or ""}))
+    if place(mine) != (day, was):
+        calls.append(("move_meeting", {"meetingId": str(mine.get("meetingId") or ""), "newDate": day, "newTime": was,
+                                       "endTime": w.get("endTime") or ""}))
     others = [m for m in rows if m is not mine and came(m)[0] == day and came(m)[1] not in (was, to)]
     if len(others) != 1:
         return {"calls": calls, "open": sorted(came(m)[1] for m in others)}
     o = others[0]
     if place(o) != (to_day, to):
-        calls.append(("move_meeting", {"title": str(o.get("title") or ""), "date": place(o)[0],
-                                       "currentTime": place(o)[1], "newDate": to_day, "newTime": to}))
+        calls.append(("move_meeting", {"meetingId": str(o.get("meetingId") or ""), "newDate": to_day, "newTime": to}))
     return {"calls": calls, "open": []}
 
 
@@ -203,7 +175,7 @@ def unchanged(m: dict, date: str, start: str, end: str) -> dict | None:
         return None
     return {"ok": False, "error": "no_change",
             "detail": f"«{m.get('title')}» is already on {date} at {start}-{end}: nothing moved — if he meant another "
-                      "appointment, call again with its `currentTime`"}
+                      "appointment, call again with its `meetingId`"}
 
 
 def missing(db: dict, payload: dict) -> str:
@@ -216,7 +188,7 @@ def missing(db: dict, payload: dict) -> str:
             when = (recur.describe(m["repeat"]) if isinstance(m.get("repeat"), dict) else str(m.get("date") or ""))
             return (f"«{m.get('title')}» no cae el {_resolve_date(str(payload['date']))} — es {when}. "
                     f"Dime qué día es, o sin `date` si es la cita entera.")
-    return "no encuentro esa cita en la agenda — dime el título tal como está apuntada (y la fecha si hay varias)"
+    return "ninguna cita de la agenda tiene ese id — llama otra vez con el `meetingId` de una de estas"
 
 
 def not_found(db: dict, payload: dict) -> dict:
@@ -256,7 +228,7 @@ def open_detail(db: dict, payload: dict) -> dict:
     day = _day_of(m, payload)
     if day and not _series_m.on(m, day):
         day = _day_of(m, {})
-    _push(db, sel=day, open={"title": str(m.get("title") or ""), "date": day})
+    _push(db, sel=day, open={"meetingId": str(m.get("meetingId") or ""), "title": str(m.get("title") or ""), "date": day})
     touch(db, m)
     # …and it ANSWERS with that appointment (demo pass 46, R2: «when does anna's vacation start? show me in the
     # calendar» opened it and was answered «there's no entry for it» — with no `result`, the answer was composed
@@ -298,12 +270,12 @@ def end_of(m: dict, payload: dict, new_start: str) -> str:
 
 def detach(db: dict, series: dict, day: str) -> dict | None:
     """Take ONE day out of a series as an appointment of its own, and return it (None if that day is not one
-    of the series'). The series skips the day; the copy keeps every detail and loses the rule and the
-    Google ids that belong to the series — it is a new event there, if it goes anywhere."""
+    of the series'). The series skips the day; the copy keeps every detail and loses the rule, the Google ids and the
+    `meetingId` that belong to the series — it is a new appointment with an id of its own (the store mints it)."""
     if not recur.skip(series, day):
         return None
     one = {k: v for k, v in series.items()
-           if k not in ("repeat", "googleSeriesId", "googleId", "reminder_id", "remindAt", "remindFor")}
+           if k not in ("repeat", "googleSeriesId", "googleId", "reminder_id", "remindAt", "remindFor", "meetingId")}
     one["date"], one["fromSeries"] = day, str(series.get("date") or "")
     return one
 

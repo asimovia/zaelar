@@ -165,7 +165,7 @@ export function eventsOf(data){
     const start = allDay ? 0 : mins(m.startTime);
     let end = allDay ? 24*60 : mins(m.endTime||"");
     if(!allDay && end <= start) end = start + 60;
-    out.push({key:"m"+i, kind:"meeting", date:String(m.date).slice(0,10), allDay,
+    out.push({key:"m"+i, id:String(m.meetingId||""), kind:"meeting", date:String(m.date).slice(0,10), allDay,
       start, end, title:m.title!=null?String(m.title):"", notes:m.notes||"", location:m.location||"",
       attendees:Array.isArray(m.attendees)?m.attendees:[], status:m.status||"confirmed",
       // Z1: their answer has a SOURCE — the server's `details.stated`, read here, never re-derived (audit A12)

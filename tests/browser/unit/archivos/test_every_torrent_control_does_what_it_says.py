@@ -20,9 +20,9 @@ from tests.waiting import until_sync
 
 ENGINE = Path(__file__).resolve().parents[4]
 
-_CAT = [{"n": 1, "title": "Night of the Living Dead (1968) 1080p", "size": "1.9 GB", "seeders": 120, "leechers": 4,
+_CAT = [{"n": 1, "releaseId": "aaa", "title": "Night of the Living Dead (1968) 1080p", "size": "1.9 GB", "seeders": 120, "leechers": 4,
          "resolution": "1080p", "kind": "movie", "published": "2020-01-01"},
-        {"n": 2, "title": "Night of the Living Dead 720p", "size": "858 MB", "seeders": 40, "leechers": 2,
+        {"n": 2, "releaseId": "bbb", "title": "Night of the Living Dead 720p", "size": "858 MB", "seeders": 40, "leechers": 2,
          "resolution": "720p", "kind": "movie", "published": ""}]
 _DL = [{"id": "d1", "title": "Bajando algo", "kind": "video", "playable": True, "group": "download",
         "state": "downloading", "progress": 42, "complete": False, "download_rate": 1048576, "num_peers": 7,
@@ -102,7 +102,7 @@ def test_the_catalogue_is_a_cinema_of_cards_each_with_download(card):
     assert [c["n"] for c in cards] == ["1", "2"] and all(c["btn"] for c in cards)
     assert all(c["w"] > 150 for c in cards), f"the apps did not lay out as a grid: {cards}"
     card.click(".arx-film[data-n='2'] .arx-dl")
-    assert _all_calls(card)[-1] == ["torrent_download", {"item": 2}]
+    assert _all_calls(card)[-1] == ["torrent_download", {"releaseId": "bbb"}], "the row's id, never its number"
 
 
 @pytest.mark.parametrize("tab", ["catalogo", "descargas", "semillas"])

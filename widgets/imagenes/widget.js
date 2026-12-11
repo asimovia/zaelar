@@ -185,10 +185,10 @@ export function render(el, data, ctx){
       t.draggable=false;   // the browser's own image drag cancelled the strip's drag after a few pixels
       t.onerror=()=>{ b.style.display="none"; };
       b.appendChild(t);
-      // Selecting by NUMBER, not by URL: `select` resolves 1-N in the widget, which is the same path voice
-      // takes ("the third"), so clicking and speaking cannot diverge.
+      // Selecting by the picture's id (its url), the one name voice ("the third", resolved by `ref_index`) and a
+      // worker send too, so clicking and speaking cannot diverge.
       b.onclick=(e)=>{ if(strip._dragged){ e.preventDefault(); return; }
-                       try{ctx.action("select",{item:String(k+1)});}catch(_){} };
+                       try{ctx.action("select",{url:String(it.url||"")});}catch(_){} };
       strip.appendChild(b);
     });
     // The WHEEL moves the strip sideways: a mouse has no horizontal wheel, and without this the only way to

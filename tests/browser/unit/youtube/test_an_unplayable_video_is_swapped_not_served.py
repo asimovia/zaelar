@@ -41,7 +41,7 @@ def sandbox(monkeypatch, tmp_path):
 
 def test_a_search_pick_that_cannot_play_is_swapped_for_the_next_result(sandbox):
     yt.apply_action("search", {"query": "ronaldinho jugadas"})
-    yt.apply_action("play_result", {"item": 1})
+    yt.apply_action("play_result", {"videoId": yt._load()["search_results"][0]["videoId"]})
     r = yt.apply_action("player_error", {"code": 150})
     db = yt.view_data()
     assert db["videoId"] == _B, "the next playable search result must take the dead one's place"
@@ -64,7 +64,7 @@ def test_an_explicitly_pasted_link_is_never_swapped_only_told(sandbox):
 
 def test_a_blocklisted_video_never_comes_back_from_a_search(sandbox):
     yt.apply_action("search", {"query": "ronaldinho jugadas"})
-    yt.apply_action("play_result", {"item": 1})
+    yt.apply_action("play_result", {"videoId": yt._load()["search_results"][0]["videoId"]})
     yt.apply_action("player_error", {"code": 150})            # _A blocklisted
     out = yt.apply_action("search", {"query": "ronaldinho jugadas"})
     ids = [r["videoId"] for r in yt.view_data()["search_results"]]
@@ -86,7 +86,7 @@ def test_a_query_load_that_cannot_play_reresolves_the_same_intent(sandbox):
 def test_queue_driven_playback_advances_to_the_next_playable_item(sandbox):
     yt.apply_action("add", {"videoId": _A, "title": "Cola A"})
     yt.apply_action("add", {"videoId": _B, "title": "Cola B"})
-    yt.apply_action("play_item", {"item": 1})
+    yt.apply_action("play_item", {"videoId": yt._load()["list"][0]["videoId"]})
     yt.apply_action("player_error", {"code": 100})
     db = yt.view_data()
     assert db["videoId"] == _B and db["blocked_notice"]["kind"] == "swapped"
@@ -101,7 +101,7 @@ def test_a_garbage_or_nonfatal_code_only_records_it(sandbox):
 
 def test_the_next_successful_load_clears_the_notice(sandbox):
     yt.apply_action("search", {"query": "ronaldinho jugadas"})
-    yt.apply_action("play_result", {"item": 1})
+    yt.apply_action("play_result", {"videoId": yt._load()["search_results"][0]["videoId"]})
     yt.apply_action("player_error", {"code": 150})
     assert yt.view_data()["blocked_notice"]["kind"] == "swapped"
     yt.apply_action("load", {"videoId": _C, "title": "Otro"})
@@ -111,7 +111,7 @@ def test_the_next_successful_load_clears_the_notice(sandbox):
 def test_a_swapped_in_video_that_also_fails_swaps_again(sandbox):
     """The blocklist grows until something plays: B dies after replacing A → C takes over."""
     yt.apply_action("search", {"query": "ronaldinho jugadas"})
-    yt.apply_action("play_result", {"item": 1})
+    yt.apply_action("play_result", {"videoId": yt._load()["search_results"][0]["videoId"]})
     yt.apply_action("player_error", {"code": 150})            # A → B
     yt.apply_action("player_error", {"code": 150})            # B → C
     db = yt.view_data()
@@ -121,7 +121,7 @@ def test_a_swapped_in_video_that_also_fails_swaps_again(sandbox):
 
 def test_the_brain_is_told_what_happened(sandbox):
     yt.apply_action("search", {"query": "ronaldinho jugadas"})
-    yt.apply_action("play_result", {"item": 1})
+    yt.apply_action("play_result", {"videoId": yt._load()["search_results"][0]["videoId"]})
     yt.apply_action("player_error", {"code": 150})
     d = yt.prompt_digest()
     assert "AVISO DEL REPRODUCTOR" in d and "Jugadas A" in d and "Jugadas B" in d
@@ -135,7 +135,7 @@ def test_a_late_report_for_a_replaced_video_never_blames_its_successor(sandbox):
     """The report names its video: after A→B, a straggling onError for A blocklists A (again, no-op) and
     leaves B untouched — attributing it to the CURRENT video would blocklist the innocent replacement."""
     yt.apply_action("search", {"query": "ronaldinho jugadas"})
-    yt.apply_action("play_result", {"item": 1})
+    yt.apply_action("play_result", {"videoId": yt._load()["search_results"][0]["videoId"]})
     yt.apply_action("player_error", {"code": 150, "videoId": _A})     # A → B
     r = yt.apply_action("player_error", {"code": 150, "videoId": _A})  # straggler for A
     db = yt.view_data()

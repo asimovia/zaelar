@@ -98,10 +98,11 @@ def nothing_queued() -> dict:
 
 def queue_line(db: dict) -> str:
     """The QUEUE beside the band, numbered by its own order (2026-10-14, EN): with the band on screen the digest
-    replaced the queue's items line, so the model numbered `remove {items}` by the BAND — «just the Palm Centre one,
+    replaced the queue's items line, so the model numbered `remove` by the BAND — «just the Palm Centre one,
     drop the rest» removed 2,3,4,6 of a six-row queue and kept the emoji video he had complained about."""
     lst = [it for it in (db.get("list") or []) if isinstance(it, dict)]
     if not lst:
         return "COLA: vacía (add_results manda ahí los resultados)."
-    rows = " · ".join(f"{i}. {str(it.get('title') or '')[:50]}" for i, it in enumerate(lst[:10], 1))
-    return f"COLA ({len(lst)}, su número NO es el de la búsqueda; remove/move/play_item la usan): {rows}"
+    rows = " · ".join(f"{i}. {str(it.get('title') or '')[:50]} [{it.get('videoId') or ''}]"
+                      for i, it in enumerate(lst[:10], 1))
+    return f"COLA ({len(lst)}, cada fila con su [videoId]; remove/move/play_item la nombran por él): {rows}"

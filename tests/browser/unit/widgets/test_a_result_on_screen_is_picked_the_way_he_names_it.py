@@ -4,9 +4,10 @@ The music card was the measured case (a list named among five: «not this one» 
 every card the same day found the same gap in three more: the results sheet's `choose` took only the EXACT title, the
 file explorer listed what a search found with no numbers and `open_file` needed an id, and the photo gallery's search
 told the brain only the year counts. Each now numbers what it shows and resolves a spoken reference through the same
-rule (`widgets/result_refs.py` for the explorer; the sheet's own finder, which `detail` already used, for `choose`).
-Disarm: `_a_choose` storing the title as given → `choose` by number goes red; `_named_entry` returning the payload
-untouched → the explorer tests go red.
+rule (`widgets/result_refs.py` for the explorer; for the sheet, its `ref_index` alias resolved to the row's id by
+`refs.resolve`, V2-965).
+Disarm: `_a_choose` storing the id as given → `choose` by number goes red; the explorer's `ref_index` without `no`
+→ the explorer test goes red.
 """
 from __future__ import annotations
 
@@ -25,11 +26,15 @@ def test_the_sheet_chooses_a_row_by_its_number_or_words_and_keeps_its_real_title
     from widgets.results import data as results
     assert results.apply_action("present", {"title": "Hotels", "choosable": True, "items": [
         {"title": "Hotel Arts Barcelona"}, {"title": "Casa Fuster"}, {"title": "Hotel Neri"}]})["ok"]
-    by_number = results.apply_action("choose", {"index": 2})
+    from widgets import refs
+    said = refs.resolve("results", "choose", "2", {})                  # his number: the sheet's alias for the row id
+    by_number = results.apply_action("choose", said.payload)
     assert by_number["ok"] and results.view_data()["chosen"] == "Casa Fuster", "the app marks the row it is"
-    by_words = results.apply_action("choose", {"title": "neri"})
+    near = refs.resolve("results", "choose", "neri", {})               # words of it: the caller picks the row's id
+    assert not near.ok and near.rows[0]["item"] == "Hotel Neri"
+    by_words = results.apply_action("choose", {"url": near.rows[0]["item"]})
     assert by_words["ok"] and by_words["chosen"] == "Hotel Neri"
-    assert not results.apply_action("choose", {"title": "Ritz"})["ok"], "a row that is not there is refused"
+    assert not results.apply_action("choose", {"url": "Ritz"})["ok"], "a row that is not there is refused"
 
 
 ENTRIES = [{"id": "f1", "name": "Contratos", "kind": "folder"},
@@ -37,15 +42,17 @@ ENTRIES = [{"id": "f1", "name": "Contratos", "kind": "folder"},
            {"id": "d2", "name": "Factura luz octubre.pdf", "kind": "file"}]
 
 
-def test_the_explorer_opens_the_row_he_names_by_number_or_name():
-    from widgets.archivos import data as _files  # noqa: F401 — the card loads its actions through data
-    from widgets.archivos.actions import _named_entry
-    db = {"entries": ENTRIES}
-    assert _named_entry(db, "open_file", {"fileId": "3"})["fileId"] == "d2"
-    assert _named_entry(db, "open_file", {"fileId": "factura luz"})["fileId"] == "d2"
-    assert _named_entry(db, "open_folder", {"folderId": 1})["folderId"] == "f1"
-    assert _named_entry(db, "open_file", {"fileId": "d1"}) == {"fileId": "d1"}, "an id on the list stays as it is"
-    assert _named_entry(db, "open_file", {"fileId": "1"}) == {"fileId": "1"}, "a folder is not opened as a file"
+def test_the_explorer_opens_the_row_he_names_by_number_or_name(monkeypatch):
+    """V2-965: the explorer's acts name a row by its id; the number the digest prints or the row's name is the alias
+    its `ref_index` publishes, in screen order, and `refs.resolve` turns into that id — the card reads no place."""
+    from widgets import refs
+    from widgets.archivos import data as files
+    monkeypatch.setattr(files, "_load", lambda: {"provider": "local", "entries": ENTRIES})
+    assert refs.resolve("archivos", "open_file", "3", {}).payload == {"fileId": "d2"}
+    assert refs.resolve("archivos", "open_file", "Factura luz octubre.pdf", {}).payload == {"fileId": "d2"}
+    assert refs.resolve("archivos", "open_folder", "1", {}).payload == {"folderId": "f1"}
+    assert refs.resolve("archivos", "open_file", "", {"fileId": "d1"}).payload == {"fileId": "d1"}, "an id stays"
+    assert not refs.resolve("archivos", "open_file", "1", {}).ok, "a folder is not opened as a file"
 
 
 def test_the_explorer_digest_numbers_what_it_shows(monkeypatch):

@@ -8,7 +8,7 @@ from widgets.results import data as results
 
 
 def test_a_missing_row_says_a_plain_sentence():
-    r = results.apply_action("detail", {"title": "a plumber nobody wrote"})
+    r = results.apply_action("detail", {"url": "a plumber nobody wrote"})
     assert r.get("ok") is False
-    assert "1-based" in r["error"], "the model keeps its hint"
-    assert r.get("message") and "1-based" not in r["message"] and "title" not in r["message"]
+    assert "url" in r["error"], "the model keeps its hint"
+    assert r.get("message") and "url" not in r["message"] and "id the rows give" not in r["message"]

@@ -31,8 +31,9 @@ from loguru import logger
 
 #: The payload keys that are a place on a screen, never a row's name.
 PLACES = frozenset({"n", "index"})
-#: What makes an act HIS surface — the only acts `"worker": false` may close (CRIT-K26).
-HIS_SURFACE = ("view", "on", "internal")
+#: What makes an act HIS surface — the only acts `"worker": false` may close (CRIT-K26): a view, the card's own
+#: bookkeeping, or a control of his player (`player`: what sounds on his speaker now — V2-965 P2).
+HIS_SURFACE = ("view", "on", "internal", "player")
 
 
 def _manifest(folder: str) -> dict:
@@ -40,7 +41,8 @@ def _manifest(folder: str) -> dict:
         with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as fh:
             man = json.load(fh)
         return man if isinstance(man, dict) else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        logger.debug(f"widgets.check.ids: manifest unreadable in {folder}: {e!r}")
         return {}
 
 
@@ -49,7 +51,8 @@ def publishes_index(folder: str) -> bool:
     try:
         with open(os.path.join(folder, "data.py"), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
-    except (OSError, SyntaxError, ValueError):
+    except (OSError, SyntaxError, ValueError) as e:
+        logger.debug(f"widgets.check.ids: data.py unreadable in {folder}: {e!r}")
         return False
     for n in tree.body:                                   # defined there, or bound there by an import (a re-export)
         if isinstance(n, ast.FunctionDef) and n.name == "ref_index":

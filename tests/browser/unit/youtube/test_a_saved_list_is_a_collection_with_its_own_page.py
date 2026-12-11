@@ -37,7 +37,7 @@ def test_create_add_move_remove_and_rename_work_on_the_list():
     assert yt.apply_action("add_to_list", {"list": lid, "videoId": _A})["count"] == 1
     assert yt.apply_action("add_to_list", {"list": "cocina", "videoId": _B})["count"] == 2
     assert yt.apply_action("add_to_list", {"list": lid, "videoId": "ZZZZZZZZZZZ"})["error"] == "unknown_video"
-    assert yt.apply_action("move_in_list", {"list": lid, "from": 2, "to": 1})["order"] == ["TB", "TA"]
+    assert yt.apply_action("move_in_list", {"list": lid, "videoId": _B, "to": 1})["order"] == ["TB", "TA"]
     assert yt.apply_action("remove_from_list", {"list": lid, "videoId": _A})["count"] == 1
     r = yt.apply_action("rename_list", {"list": lid, "name": "Recetas"})
     assert r["ok"] and r["name"] == "Recetas"

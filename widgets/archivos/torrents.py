@@ -106,9 +106,9 @@ def live_rows(db: dict) -> list[dict]:
 
 
 def _public_release(i: int, r: dict) -> dict:
-    """A catalogue row as the CARD sees it: numbered from 1 (what he says: «la tercera»), no magnet — the card
-    downloads by number, so the link never has to travel to the browser."""
-    return {"n": i + 1, "title": r.get("title") or "", "size": r.get("size") or "",
+    """A catalogue row as the CARD sees it: numbered from 1 (what he sees), no magnet — the card downloads by the
+    row's id, so the link never has to travel to the browser."""
+    return {"n": i + 1, "releaseId": release_id(r), "title": r.get("title") or "", "size": r.get("size") or "",
             "seeders": int(r.get("seeders") or 0), "leechers": int(r.get("leechers") or 0),
             "resolution": r.get("resolution") or "", "kind": r.get("kind") or "",
             "published": r.get("published") or ""}
@@ -132,11 +132,11 @@ def view(db: dict) -> dict:
 
 
 def refs(db: dict) -> list[dict]:
-    """Two classes of row, two fields (the V2-026 rule): a catalogue entry is picked by `item`, a live
-    download by `id` — «la segunda» of the catalogue must never cancel the second download."""
+    """Two classes of row, two fields (the V2-026 rule): a catalogue entry is named by its `releaseId` (its number
+    on the card is `no`, the alias), a live download by `id` — «la segunda» of the catalogue never cancels a download."""
     out = []
     for i, r in enumerate((state(db).get("catalog") or {}).get("releases") or []):
-        out.append({"id": str(i + 1), "label": str(r.get("title") or ""), "field": "item",
+        out.append({"id": release_id(r), "label": str(r.get("title") or ""), "field": "releaseId", "no": i + 1,
                     "hint": _langs.words("hints.catalogue", default="")})
     for r in live_rows(db):
         out.append({"id": r["id"], "label": r["title"], "field": "id",
@@ -188,40 +188,20 @@ def resolve_tab(given: str) -> str:
     return _enums.resolve(_spec("show_section", "tab"), str(given or ""))
 
 
-_ORDINALS = {"primer": 1, "primera": 1, "primero": 1, "segund": 2, "tercer": 3, "cuart": 4, "quint": 5,
-             "sext": 6, "septim": 7, "séptim": 7, "octav": 8, "noven": 9, "decim": 10, "décim": 10,
-             "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5}
-_WORD_NUM = {"uno": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
-             "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "one": 1, "two": 2, "three": 3,
-             "four": 4, "five": 5}
+def release_id(r: dict) -> str:
+    """A catalogue row's stable id (`collections.releases.id`, CRIT-K74): its torrent's info-hash, read off its magnet;
+    a row with none is named by a digest of its link and title. Never its number: the catalogue renumbers per search."""
+    m = re.search(r"btih:([0-9a-zA-Z]+)", str(r.get("magnet") or ""))
+    if r.get("info_hash") or m:
+        return str(r.get("info_hash") or m.group(1)).strip().lower()
+    import hashlib
+    return "rel-" + hashlib.sha1(f"{r.get('magnet') or ''}|{r.get('title') or ''}".encode("utf-8")).hexdigest()[:12]
 
 
-def pick(releases: list, item) -> int:
-    """The catalogue index he meant — by number, by ordinal («la tercera»), or by words of the title — or -1.
-    Never the nearest guess: an ambiguous title match is -1, and the reply asks."""
-    if not releases:
-        return -1
-    s = str(item if item is not None else "").strip().lower()
-    if not s:
-        return -1
-    m = re.fullmatch(r"\D{0,12}?(\d{1,2})\D{0,12}", s)      # «3», «la 3», «número 3» — not «1080p»
-    if m:
-        n = int(m.group(1))
-        if 1 <= n <= len(releases):
-            return n - 1
-    for tok in re.findall(r"\w+", s):
-        for k, n in _ORDINALS.items():
-            if tok.startswith(k):
-                return n - 1 if n <= len(releases) else -1
-        if tok in _WORD_NUM:
-            n = _WORD_NUM[tok]
-            return n - 1 if n <= len(releases) else -1
-    words = [w for w in re.findall(r"\w+", s) if len(w) > 2]
-    if not words:
-        return -1
-    hits = [i for i, r in enumerate(releases)
-            if all(w in str(r.get("title") or "").lower() for w in words)]
-    return hits[0] if len(hits) == 1 else -1
+def by_id(releases: list, rid) -> int:
+    """The catalogue index of the release an act names by its id, or -1 (a number or a title is `refs`' alias)."""
+    want = str(rid or "").strip().lower()
+    return next((i for i, r in enumerate(releases) if want and release_id(r) == want), -1)
 
 
 def _remember_title(t: dict, rid: str, title: str, active_ids: set) -> None:
@@ -270,7 +250,7 @@ def handle(db: dict, act: str, payload: dict) -> dict | None:
             t["catalog"] = {"query": query, "releases": [], "at": int(time.time()),
                             "error": res.get("error") or "no encontré nada para eso"}
             return {"ok": False, "error": t["catalog"]["error"], "section": "torrents", "tab": "catalogo"}
-        rels = res.get("releases") or []
+        rels = [{**r, "releaseId": release_id(r)} for r in res.get("releases") or [] if isinstance(r, dict)]
         t["catalog"] = {"query": query, "releases": rels, "at": int(time.time()), "error": ""}
         # What the turn can SAY — the rows, not «hecho» (V2-541: an action returns what it found).
         return {"ok": True, "section": "torrents", "tab": "catalogo", "count": len(rels),
@@ -281,12 +261,11 @@ def handle(db: dict, act: str, payload: dict) -> dict | None:
         title = ""
         if not magnet:
             rels = (t.get("catalog") or {}).get("releases") or []
-            idx = pick(rels, payload.get("item"))
+            idx = by_id(rels, payload.get("releaseId"))
             if idx < 0:
                 if not rels:
                     return {"ok": False, "error": "no hay catálogo: busca primero qué descargar (torrent_search)"}
-                return {"ok": False, "error": "¿cuál? dime el número del catálogo (del 1 al "
-                                              f"{len(rels)}) o parte del título"}
+                return {"ok": False, "error": "¿cuál? pásame su releaseId (lo dan las filas del catálogo)"}
             magnet, title = rels[idx].get("magnet") or "", rels[idx].get("title") or ""
         res = _svc().add_magnet(magnet, keep=_keep(payload))
         if not res.get("ok"):

@@ -27,7 +27,7 @@ def test_a_present_with_no_items_key_re_shows_the_rows(sheet):
     A._a_present("present", {"tab": "results"}, sheet)
     v = D.view_data(sheet)
     assert [i["title"] for i in v["items"]] == ["Dell S2725QC", "LG 27UP650K-W"] and v["title"] == "27-inch 4K monitors"
-    assert A._a_detail("detail", {"index": 1}, sheet)["ok"] is True
+    assert A._a_detail("detail", {"url": "https://example.com/dell"}, sheet)["ok"] is True
 
 
 def test_an_explicit_empty_list_still_empties_it(sheet):

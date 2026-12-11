@@ -7,7 +7,8 @@ left everything as it is», because it only looked at `item`. Two turns of «whi
 had named its row.
 
 The selector of a destructive action is satisfied by its declared plural sibling (`item` → `items`), the
-same way the widget itself reads it. An empty plural still names nothing and is still refused.
+same way the widget itself reads it. An empty plural still names nothing and is still refused. (Since V2-965 the
+video card's keys are `videoId` / `videoIds`.)
 """
 from __future__ import annotations
 
@@ -15,16 +16,16 @@ from widgets import contract
 
 
 def test_the_plural_sibling_names_the_target():
-    assert contract.guard("youtube", "remove", {"items": "2"}) is None
-    assert contract.guard("youtube", "remove", {"items": "4,5,6"}) is None
+    assert contract.guard("youtube", "remove", {"videoIds": ["VIDEO000002"]}) is None
+    assert contract.guard("youtube", "remove", {"videoIds": ["VIDEO000004", "VIDEO000005"]}) is None
 
 
 def test_the_singular_still_works():
-    assert contract.guard("youtube", "remove", {"item": "2"}) is None
+    assert contract.guard("youtube", "remove", {"videoId": "VIDEO000002"}) is None
 
 
 def test_nothing_named_is_still_refused():
-    for pl in ({}, {"items": ""}, {"items": "  "}):
+    for pl in ({}, {"videoIds": ""}, {"videoIds": "  "}):
         r = contract.guard("youtube", "remove", pl)
         assert r and r.get("error") == contract.SELECTOR_MISSING
 

@@ -73,7 +73,7 @@ def test_it_leaves_through_the_agendas_OWN_door_with_the_selector_filled():
     from nucleo.errands import book
     src = inspect.getsource(book.unbook)
     assert 'apply_action("cancel_meeting"' in src
-    assert '"title": mine.get("title")' in src, "the selector travels; an empty one is what deleted 100 events"
+    assert '"meetingId": mine.get("meetingId")' in src, "the selector travels (its id, V2-965); an empty one is what deleted 100 events"
 
 
 # ── 2 · the party may SAY it, and the engine is what does it ────────────────────────────────────────────

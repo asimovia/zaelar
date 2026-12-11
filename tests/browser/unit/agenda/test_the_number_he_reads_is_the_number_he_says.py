@@ -44,7 +44,7 @@ def two_lists(monkeypatch):
     for gi, (group, titles) in enumerate((("La compra", ["Pan", "Leche"]),
                                           ("Casa", ["Llamar al fontanero", "Pintar el techo"]))):
         for i, title in enumerate(titles):
-            for f in ("taskId", "task"):
+            for f in ("taskId",):                       # one key names a task: its id (V2-965)
                 rows.append({"id": f"t{gi}{i}", "label": title, "field": f, "no": i + 1,
                              "group": group, "hint": f"{group} #{i + 1}"})
     for i, name in enumerate(("La compra", "Casa")):
@@ -72,8 +72,8 @@ def test_the_tasks_half_may_be_counted_even_though_the_calendar_may_not():
 
 # ── 2 · every action can see the rows it acts on ──────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("action,field", [("done", "taskId"), ("drop", "taskId"), ("update_task", "task"),
-                                          ("delete_task", "task"), ("clear_list", "list"),
+@pytest.mark.parametrize("action,field", [("done", "taskId"), ("drop", "taskId"), ("update_task", "taskId"),
+                                          ("delete_task", "taskId"), ("clear_list", "list"),
                                           ("rename_list", "list"), ("delete_list", "list")])
 def test_every_task_action_resolves_against_rows_that_exist(two_lists, action, field):
     assert refs.id_field_for_action("agenda", action) == field
@@ -103,7 +103,7 @@ def test_the_action_that_CHANGES_a_task_can_find_it_by_name(two_lists):
     """THE MEASURED FAILURE. `done` resolved «Transfer R4» and `update_task` did not — same task, same
     index, different declared key — so «modifícala» could not reach anything at all."""
     res = _r("update_task", "Pintar el techo")
-    assert res.ok and res.payload == {"task": "t11"}, res.needs
+    assert res.ok and res.payload == {"taskId": "t11"}, res.needs
 
 
 # ── 3 · the number is the PRINTED one, and a collision is a question ──────────────────────────────────
@@ -115,7 +115,7 @@ def test_the_number_he_says_goes_back_as_the_rows_printed_with_it(two_lists):
     res = _r("update_task", "2")
     assert not res.ok and {r["item"] for r in res.rows} == {"t01", "t11"}, res.rows
     assert {r["hint"] for r in res.rows} == {"La compra #2", "Casa #2"}
-    assert _r("update_task", "t11").payload == {"task": "t11"}
+    assert _r("update_task", "t11").payload == {"taskId": "t11"}
     assert not _r("update_task", "3").ok, "no row is printed with a 3: never a guess"
 
 

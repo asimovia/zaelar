@@ -10,15 +10,16 @@ from widgets.agenda import when
 
 
 def _clause(done_when, collection):
-    return next(c for c in done_when["all"] if c["collection"] == collection)
+    return next(c for c in done_when.get("all", [done_when]) if c["collection"] == collection)
 
 
 @pytest.mark.parametrize("day,hour,hhmm", [("jueves", "a las 8 de la tarde", "20:00"), ("thursday", "8 pm", "20:00"),
                                            ("el jueves", "20:00", "20:00")])
 def test_a_move_in_his_words_is_judged_by_the_stored_values(day, hour, hhmm, monkeypatch):
     monkeypatch.setattr(spec._baseline, "snapshot", lambda dw: None)
-    dw = spec.render("agenda", "move_meeting", {"title": "Padel", "newDate": day, "newTime": hour})
-    row = _clause(dw, "meetings")["where"]
+    dw = spec.render("agenda", "move_meeting", {"meetingId": "m_padel", "newDate": day, "newTime": hour})
+    row = _clause(dw, "writes")["where"]                # the write THIS move left, on the row it named (V2-965)
+    assert row["askedId"] == "m_padel", row
     assert row["date"] == when._resolve_date(day, at=hhmm) and row["date"][:2] == "20", row
     assert row["startTime"] == hhmm
 
@@ -31,7 +32,7 @@ def test_an_add_on_a_named_day_is_judged_on_the_day_the_act_writes(monkeypatch):
 
 def test_an_edit_that_carries_a_when_owes_the_moves_end_state(monkeypatch):
     monkeypatch.setattr(spec._baseline, "snapshot", lambda dw: None)
-    dw = spec.render("agenda", "update_meeting", {"title": "Padel", "startTime": "19:00"})
+    dw = spec.render("agenda", "update_meeting", {"meetingId": "m_padel", "startTime": "19:00"})
     assert _clause(dw, "writes")["where"]["action"] == "move_meeting"
-    plain = spec.render("agenda", "update_meeting", {"title": "Padel", "newTitle": "Pádel con Ana"})
+    plain = spec.render("agenda", "update_meeting", {"meetingId": "m_padel", "newTitle": "Pádel con Ana"})
     assert _clause(plain, "writes")["where"]["action"] == "update_meeting"

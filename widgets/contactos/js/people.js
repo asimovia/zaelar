@@ -236,13 +236,13 @@ function detailGroups(box, data, c, redraw, act){
     const b=el2("button","cttag ctnat"+(on?" on":""), groupLabel(g)); if(NATIVE_ICON[g.groupId]) b.prepend(svgEl(NATIVE_ICON[g.groupId]));
     if(rel){ b.disabled=true; b.title=tt("group_by_relation", {rel:tt("rel_"+c.relation, null, c.relation)},
                                         "Por su relación ("+c.relation+"): cámbiala para sacarla"); }
-    else b.onclick=()=>act("add_to_group",{groupId:g.groupId, contactId:c.id, ...(on?{remove:true}:{})});
+    else b.onclick=()=>act("add_to_group",{groupId:g.groupId, contactIds:[c.id], ...(on?{remove:true}:{})});
     tw.appendChild(b);
   });
   rows.filter(g=>!g.native && memberOf(g,c,nats)).forEach(g=>{
     const t=el2("span","cttag"); t.appendChild(el2("span",null,groupLabel(g)));
     const x=el2("button",null,"✕"); x.title=tt("group_leave", null, "Sacar de este grupo");
-    x.onclick=()=>act("add_to_group",{groupId:g.groupId, contactId:c.id, remove:true});
+    x.onclick=()=>act("add_to_group",{groupId:g.groupId, contactIds:[c.id], remove:true});
     t.appendChild(x); tw.appendChild(t);
   });
   const free=rows.filter(g=>!g.native && !memberOf(g,c,nats));
@@ -257,7 +257,7 @@ function detailGroups(box, data, c, redraw, act){
     pick.onchange=()=>{
       if(pick.value==="__new") return inlineInput(pick, tt("new_group_ph", null, "nombre del grupo…"),
         (t)=>act("create_group",{name:t, contactIds:[c.id]}), ()=>redraw(null), "160px");
-      if(pick.value) act("add_to_group",{groupId:pick.value, contactId:c.id}); };
+      if(pick.value) act("add_to_group",{groupId:pick.value, contactIds:[c.id]}); };
     add.replaceWith(pick); pick.focus();
   };
   tw.appendChild(add);

@@ -21,7 +21,7 @@ def _index(monkeypatch, code):
     import datetime as _dt
     soon = _dt.date.today() + _dt.timedelta(days=5)        # relative: a fixture date never goes stale
     db = {"projects": [{"id": "p1", "name": "Website", "status": "active"}],
-          "meetings": [{"title": "Piano lesson", "date": soon.isoformat(), "startTime": "17:00",
+          "meetings": [{"meetingId": "m1", "title": "Piano lesson", "date": soon.isoformat(), "startTime": "17:00",
                         "repeat": {"freq": "weekly", "days": [soon.weekday()], "interval": 1,
                                    "until": (soon + _dt.timedelta(days=60)).isoformat()}}],
           "tasks": [], "lists": []}

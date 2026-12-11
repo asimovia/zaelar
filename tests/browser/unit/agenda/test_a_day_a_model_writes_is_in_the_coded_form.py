@@ -33,10 +33,11 @@ def ag(tmp_path, monkeypatch):
 @pytest.mark.parametrize("action, field", [("add_meeting", "date"), ("move_meeting", "newDate"),
                                            ("add_reminder", "date"), ("add_task", "date")])
 def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, field, value):
-    got = field_types.model_form("agenda", action, {"title": "w_Dentista", field: value, "startTime": "10:00"})
+    named = {"meetingId": "w_Dentista"} if action == "move_meeting" else {"title": "w_Dentista"}   # a row by its id
+    got = field_types.model_form("agenda", action, {**named, field: value, "startTime": "10:00"})
     assert got and got["error"] == contract.DAY_FORM and got["field"] == field, got
     assert "<code> YYYY-MM-DD" in got["detail"] and "message" not in got, "silent: the model calls again"
-    assert (contract.would_refuse("agenda", action, {"title": "w_Dentista", field: value}) or {}).get("error") \
+    assert (contract.would_refuse("agenda", action, {**named, field: value}) or {}).get("error") \
         == contract.DAY_FORM, "refused before anyone is asked"
 
 

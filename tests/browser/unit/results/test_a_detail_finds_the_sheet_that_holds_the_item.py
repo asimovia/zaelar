@@ -22,7 +22,7 @@ def _two_sheets(monkeypatch, tmp_path):
 
 def test_a_title_only_another_sheet_holds_opens_there(monkeypatch, tmp_path):
     _two_sheets(monkeypatch, tmp_path)
-    got = data.apply_action("detail", {"title": "Dell 27 Plus S2725QC"})
+    got = data.apply_action("detail", {"url": "Dell 27 Plus S2725QC"})
     assert got.get("ok") and got["detail"].startswith("Dell"), got
     assert data.view_data("05929c-ls1").get("view") == "detail"
     assert data.view_data("").get("view") != "detail", "the base sheet was not what he pointed at"
@@ -30,10 +30,10 @@ def test_a_title_only_another_sheet_holds_opens_there(monkeypatch, tmp_path):
 
 def test_a_title_on_the_base_sheet_stays_there(monkeypatch, tmp_path):
     _two_sheets(monkeypatch, tmp_path)
-    assert data.apply_action("detail", {"title": "LG 27US500-W Ultrafine"}).get("ok")
+    assert data.apply_action("detail", {"url": "LG 27US500-W Ultrafine"}).get("ok")
     assert data.view_data("").get("view") == "detail"
 
 
 def test_a_named_sheet_is_never_second_guessed(monkeypatch, tmp_path):
     _two_sheets(monkeypatch, tmp_path)
-    assert not data.apply_action("detail", {"title": "Philips 27E1N1800AE 4K", "q": "05929c-ls1"}).get("ok")
+    assert not data.apply_action("detail", {"url": "Philips 27E1N1800AE 4K", "q": "05929c-ls1"}).get("ok")

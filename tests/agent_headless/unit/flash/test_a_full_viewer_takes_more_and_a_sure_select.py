@@ -34,7 +34,7 @@ def viewer(monkeypatch):
 
 def test_the_models_ambiguous_reference_was_the_doubt(viewer):
     from widgets import refs
-    assert refs.resolve("imagenes", "select", "", {"item": "Red Ferrari F40"}).needs == refs.NOT_A_ROW   # none IS it
+    assert refs.resolve("imagenes", "select", "", {"url": "Red Ferrari F40"}).needs == refs.NOT_A_ROW   # none IS it
 
 
 # ── «more of those» over a full viewer ───────────────────────────────────────────────────────────────────────

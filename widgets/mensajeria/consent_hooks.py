@@ -41,9 +41,9 @@ def consent_scope(action: str, payload: dict | None = None) -> dict:
             k = str(p["key"]) if str(p.get("key") or "") in (db.get("drafts") or {}) else k
             d = ((db.get("drafts") or {}).get(k) if k else None) or db.get("draft") or {}
             plat = str((d.get("target") or {}).get("platform") or "")
-        elif action == "reply":         # V2-965: the channel of the messages it answers, by their ids
-            from .actions.send import reply_parts
-            parts, refused = reply_parts(load_db(), p)
+        elif action == "reply" or p.get("sends"):    # V2-965: the channel of the messages it answers or sends
+            from .actions.send import reply_parts, send_parts
+            parts, refused = reply_parts(load_db(), p) if action == "reply" else send_parts(p)
             plats = {str(t.get("platform") or "") for t, _x in parts} if refused is None else set()
             plat = plats.pop() if len(plats) == 1 else ""
         elif p.get("contact") or p.get("to"):
@@ -66,6 +66,10 @@ def recipients_of(action: str, payload: dict | None = None) -> list[str]:
     name is returned so the rule asks. Never raises."""
     try:
         p = dict(payload or {})
+        if action == "send_to" and p.get("sends"):     # a batch of new sends: each person it resolves to (V2-965)
+            from .actions.send import send_parts
+            parts, refused = send_parts(p)
+            return [] if refused is not None else list(dict.fromkeys(str(t.get("name") or "") for t, _p in parts))
         if action != "reply" or any(str(p.get(k) or "").strip() for k in ("contact", "to", "recipient", "chat")):
             return []
         from .actions.send import reply_parts, who_of

@@ -24,9 +24,9 @@ def relations() -> tuple[str, ...]:
 def _a_set_alias(action, payload, q, db, contacts, now) -> dict:
     """V2-849 — how HE names this person: a word of his («Raquel», «mi tontita», «mamá») and/or who they are to him
     (`relation`, a value of the manifest's `relations`). Either makes the person his circle and an exact match from
-    then on. `remove: true` takes the word back («no, esa no»); an empty `relation` clears it. Declared `worker:
-    false`: it is written by his own turn's model and by his pick of a «which one?» (`directory.answered`, source
-    `learned`) — never by what a model deduced elsewhere (the memory's distiller only stamps a pill with the id)."""
+    then on. `remove: true` takes the word back («no, esa no»); an empty `relation` clears it. It names the person by
+    her `contactId` (V2-965), so a worker of his errand reaches it like any data op; his pick of a «which one?» writes it
+    too (`directory.answered`, source `learned`), and the memory's distiller only stamps a pill with the id."""
     c = _d._find(db, payload.get("contactId"))
     alias = str(payload.get("alias") or "").strip()
     has_rel = "relation" in payload

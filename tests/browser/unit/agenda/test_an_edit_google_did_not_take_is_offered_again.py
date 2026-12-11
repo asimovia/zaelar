@@ -311,13 +311,14 @@ def test_an_edit_google_did_not_take_is_said_in_the_answer(gcal, monkeypatch, ac
     cal = _Cal(refuse=True)
     monkeypatch.setattr(gcal, "svc", lambda: cal)
     _store_rows([_row()])
-    res = ag.apply_action(action, payload)
+    from tests.browser.unit.agenda.door import said
+    res = said(action, payload)                       # his words → the row's id, as the door hands it over
     assert cal.patches, "the edit went to Google"
     assert res.get("mirror", {}).get("mirrored") is False and res["mirror"]["offer"] == "reconnect_calendar", res
     assert str(res.get("message") or "").strip(), "said, never silent"
     cal.refuse = False
     _store_rows([_row()])
-    assert "mirror" not in ag.apply_action(action, payload), "taken: nothing to say"
+    assert "mirror" not in said(action, payload), "taken: nothing to say"
 
 
 def test_a_row_whose_answer_carries_no_status_was_never_answered(gcal, monkeypatch):

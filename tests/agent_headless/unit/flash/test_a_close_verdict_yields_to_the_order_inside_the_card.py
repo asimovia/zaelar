@@ -44,5 +44,8 @@ def _agenda():
 
 def test_the_rename_field_is_the_new_title():
     spec = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text(encoding="utf-8"))
-    pay = spec["actions"]["update_meeting"]["payload"]
-    assert "NUEVO" in pay["newTitle"] and "ACTUAL" in pay["title"]
+    act = spec["actions"]["update_meeting"]
+    pay = act["payload"]
+    # V2-965: the row is named by its id, never by its current title; `newTitle` is the only name the act reads
+    assert "NUEVO" in pay["newTitle"] and "title" not in pay
+    assert act["ref"]["key"] == "meetingId" and "meetingId" in pay

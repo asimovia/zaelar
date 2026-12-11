@@ -114,6 +114,11 @@ def _list(name, *titles):
             "tracks": [{"title": t, "artist": "X", "query": f"{t} X", "uri": "", "art": ""} for t in titles]}
 
 
+def _tid(title):
+    """The id the store gave that song (V2-965: every track of a list gets one, once)."""
+    return next(t["trackId"] for pl in md._load_db()["playlists"] for t in pl["tracks"] if t["title"] == title)
+
+
 # ── list management ───────────────────────────────────────────────────────────────────────────────────────
 
 def test_a_list_is_renamed_by_its_spoken_name():
@@ -133,22 +138,23 @@ def test_deleting_a_list_takes_it_away_and_leaves_its_screen():
 
 def test_a_missing_list_is_refused_naming_the_ones_that_exist():
     _seed(playlists=[_list("Jazz", "C")])
-    for op in ("rename_playlist", "delete_playlist", "move_track"):
-        r = md.apply_action(op, {"playlist": "Salsa", "name": "x", "item": "1", "to": "1"})
+    for op in ("rename_playlist", "delete_playlist"):
+        r = md.apply_action(op, {"playlist": "Salsa", "name": "x"})
         assert not r["ok"] and "Jazz" in r["message"], op
+    assert md.apply_action("move_track", {"trackId": "nope", "to": "1"})["error"] == "track_not_found"
 
 
-def test_a_song_moves_inside_its_list_by_number_or_by_name():
+def test_a_song_moves_inside_its_list_by_its_id_to_a_place():
     _seed(playlists=[_list("Rock", "A", "B", "C")])
-    assert md.apply_action("move_track", {"playlist": "Rock", "item": "3", "to": "1"})["position"] == 1
+    assert md.apply_action("move_track", {"playlist": "Rock", "trackId": _tid("C"), "to": "1"})["position"] == 1
     assert [t["title"] for t in md._load_db()["playlists"][0]["tracks"]] == ["C", "A", "B"]
-    md.apply_action("move_track", {"playlist": "Rock", "item": "C", "to": "3"})
+    md.apply_action("move_track", {"playlist": "Rock", "trackId": _tid("C"), "to": "3"})
     assert [t["title"] for t in md._load_db()["playlists"][0]["tracks"]] == ["A", "B", "C"]
 
 
 def test_a_list_plays_from_the_song_he_points_at(prov):
     _seed(playlists=[_list("Rock", "A", "B", "C")])
-    assert md.apply_action("play_playlist", {"playlist": "Rock", "from": "2"})["ok"]
+    assert md.apply_action("play_playlist", {"playlist": "Rock", "trackId": _tid("B")})["ok"]
     assert [c[1] for c in prov.calls] == ["B X", "C X"], "B now, the rest queued — A is behind the start"
 
 
@@ -171,21 +177,21 @@ def test_the_card_shows_the_free_players_queue_with_what_it_knows_of_each_song(p
 
 def test_the_queue_is_edited_through_the_provider(prov):
     _seed(yt={"videoId": "v1", "queue": ["Song A", "Song B", "Song C"]})
-    assert md.apply_action("queue_remove", {"item": "2"})["ok"] and prov.queue == ["Song A", "Song C"]
-    assert md.apply_action("queue_move", {"item": "Song C", "to": "1"})["ok"] and prov.queue == ["Song C", "Song A"]
+    assert md.apply_action("queue_remove", {"query": "Song B"})["ok"] and prov.queue == ["Song A", "Song C"]
+    assert md.apply_action("queue_move", {"query": "Song C", "to": "1"})["ok"] and prov.queue == ["Song C", "Song A"]
     assert md.apply_action("queue_clear", {})["ok"] and prov.queue == []
 
 
 def test_a_queue_the_provider_cannot_edit_says_so(prov):
     prov.editable = False
     _seed(yt={"videoId": "v1", "queue": ["Song A"]})
-    r = md.apply_action("queue_remove", {"item": "1"})
+    r = md.apply_action("queue_remove", {"query": "Song A"})
     assert not r["ok"] and r["reason"] == "unsupported" and "edited" in r["message"]
 
 
 def test_a_song_not_in_the_queue_is_refused_naming_whats_next(prov):
     _seed(yt={"videoId": "v1", "queue": ["Song A"]})
-    r = md.apply_action("queue_remove", {"item": "Nope"})
+    r = md.apply_action("queue_remove", {"query": "Nope"})
     assert not r["ok"] and "Song A" in r["message"]
 
 

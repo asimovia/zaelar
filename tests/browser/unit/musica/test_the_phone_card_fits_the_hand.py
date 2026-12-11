@@ -407,14 +407,14 @@ def test_opening_search_on_the_phone_raises_no_keyboard_and_a_desktop_card_is_re
 
 # ── what was found is ONE numbered list: the screen's and the agent's ────────────────────────────────────────
 
-_CANDS = [{"kind": "track", "name": "Song One", "owner": "First Artist", "uri": ""},
-          {"kind": "track", "name": "Artist Name", "owner": "Somebody Else", "uri": ""},
+_CANDS = [{"kind": "track", "name": "Song One", "owner": "First Artist", "uri": "x:track:1"},
+          {"kind": "track", "name": "Artist Name", "owner": "Somebody Else", "uri": "x:track:2"},
           {"kind": "album", "name": "An Album", "owner": "First Artist", "uri": "x:album:1"}]
 
 
 def test_the_search_shows_the_numbered_rows_the_agent_reads_and_a_tap_is_the_spoken_pick(phone):
     """«The second one» is said about the screen. The card's first panel is the candidates, numbered as the agent's
-    digest numbers them, each with what it is and whose; a tap on row N is `play_result {item: N}` — and they stay
+    digest numbers them, each with what it is and whose; a tap on row N is `play_result {uri}` of that row (V2-965) — and they stay
     on the Search tab while one of them sounds (the screen was blank while the agent said «it is on your screen»)."""
     data = _found()
     data["browse"]["search"]["candidates"] = _CANDS
@@ -429,4 +429,4 @@ def test_the_search_shows_the_numbered_rows_the_agent_reads_and_a_tap_is_the_spo
     first = phone.evaluate("() => document.querySelector('.hb-mus2-scroll > .hb-mus2-sec').classList.contains('hb-mus2-found')")
     assert first, "the numbered list is the first panel of the screen"
     phone.evaluate("() => document.querySelectorAll('.hb-mus2-found .hb-mus2-trplay')[1].click()")
-    assert phone.evaluate("() => window.__calls.slice(-1)[0]") == ["play_result", {"item": 2}]
+    assert phone.evaluate("() => window.__calls.slice(-1)[0]") == ["play_result", {"uri": "x:track:2"}]

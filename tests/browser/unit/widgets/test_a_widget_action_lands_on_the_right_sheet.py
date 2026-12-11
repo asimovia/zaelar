@@ -39,7 +39,7 @@ def _as_the_canvas_sends_it(payload):
 def test_ver_detalle_opens_the_record_when_the_canvas_asks_the_way_it_actually_asks(sheet):
     """THE defect. Before the fix this came back
     `{'ok': False, 'error': 'no encuentro ese resultado en la hoja...'}` — a real refusal that no one read."""
-    res = sheet.apply_action("detail", _as_the_canvas_sends_it({"title": "Lagoon 380"}))
+    res = sheet.apply_action("detail", _as_the_canvas_sends_it({"url": "Lagoon 380"}))
     assert res.get("ok") is True, res
     data = sheet.view_data("errand1")
     assert data.get("view") == "detail" and data.get("focus") == "Lagoon 380", data
@@ -48,7 +48,7 @@ def test_ver_detalle_opens_the_record_when_the_canvas_asks_the_way_it_actually_a
 def test_it_is_not_only_the_detail_button_every_click_shared_the_wrong_address(sheet):
     """The mismatch was in the ONE line that resolves the sheet, so it hit every interactive action alike —
     which is why fixing it there and not in the button is the honest fix."""
-    assert sheet.apply_action("choose", _as_the_canvas_sends_it({"title": "Lagoon 400 S2"})).get("ok") is True
+    assert sheet.apply_action("choose", _as_the_canvas_sends_it({"url": "Lagoon 400 S2"})).get("ok") is True
     assert sheet.view_data("errand1").get("chosen") == "Lagoon 400 S2"
     assert sheet.apply_action("list", _as_the_canvas_sends_it({})).get("ok") is True
     assert sheet.view_data("errand1").get("view") is None
@@ -60,8 +60,8 @@ def test_the_DEFAULT_sheet_is_never_touched_by_an_instance_click(sheet):
     # `choose` is the one that PROVES it, and `detail` is not: detail looks the item up first, so on the wrong
     # sheet it fails and writes nothing. `choose` writes what it is told without a lookup — so with the wrong
     # address it stamped a stranger's pick onto the default sheet, silently, and the click still looked dead.
-    sheet.apply_action("choose", _as_the_canvas_sends_it({"title": "Lagoon 400 S2"}))
-    sheet.apply_action("detail", _as_the_canvas_sends_it({"title": "Lagoon 380"}))
+    sheet.apply_action("choose", _as_the_canvas_sends_it({"url": "Lagoon 400 S2"}))
+    sheet.apply_action("detail", _as_the_canvas_sends_it({"url": "Lagoon 380"}))
     default = sheet.view_data("")
     assert default.get("items") == [], default
     assert default.get("view") is None, default
@@ -74,7 +74,7 @@ def test_an_explicit_sheet_still_wins_over_q(sheet):
     an explicit one must not be overridden."""
     sheet.apply_action("present", {"sheet": "errand2", "title": "Otra",
                                    "items": [{"title": "Bali 4.1"}]})
-    res = sheet.apply_action("detail", {"title": "Bali 4.1", "sheet": "errand2", "q": "errand1"})
+    res = sheet.apply_action("detail", {"url": "Bali 4.1", "sheet": "errand2", "q": "errand1"})
     assert res.get("ok") is True, res
     assert sheet.view_data("errand2").get("focus") == "Bali 4.1"
     assert sheet.view_data("errand1").get("view") is None, "it wrote to the sheet named by q, not by sheet"

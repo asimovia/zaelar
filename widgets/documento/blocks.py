@@ -42,11 +42,15 @@ def _process(db: dict):
 
 
 def _sections(body: str) -> list:
-    out = []
+    """The headings as rows named by an ANCHOR (`sectionId`, CRIT-K74): a slug of the title, never its place."""
+    out, seen = [], set()
     for b in _blocks(body):
         if b.startswith("#"):
-            level = len(b) - len(b.lstrip("#"))
-            out.append({"n": len(out) + 1, "title": b.lstrip("# ").strip(), "level": level})
+            title = b.lstrip("# ").strip()
+            base = "-".join("".join(c if c.isalnum() else " " for c in title.lower()).split()) or "section"
+            sid = next(x for k in range(1, len(seen) + 2) if (x := base if k == 1 else f"{base}-{k}") not in seen)
+            seen.add(sid)
+            out.append({"sectionId": sid, "title": title, "level": len(b) - len(b.lstrip("#"))})
     return out
 
 

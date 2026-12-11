@@ -49,16 +49,9 @@ def _a_rsvp_meeting(action, payload, db, _extra) -> dict:
         _ans = "tentative"
     else:
         return {"ok": False, "error": "dime si aceptas o rechazas la invitación"}
-    title = _d._strip_accents((payload.get("title") or "").strip().lower())
-    raw_date = payload.get("date", "")
-    date = _d._resolve_date(raw_date) if raw_date else ""
-    _hits = [m for m in db.get("meetings", [])
-             if (not title or title in _d._strip_accents(m.get("title", "").strip().lower()))
-             and (not date or _d.series.on(m, date))]
-    if not title or not _hits:
-        return {"ok": False,
-                "error": "no encuentro esa invitación — dime el título tal como está apuntada "
-                         "(y la fecha si hay varias)"}
+    _hits = _d.sweep._matches(db, payload)                 # the invitation it names by id (V2-965)
+    if not _hits:
+        return _d.edit.not_found(db, payload)
     m = _hits[0]
     _ok, _why = _d.gcal.rsvp_google(m, _ans)
     if not _ok:

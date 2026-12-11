@@ -8,7 +8,7 @@ from .. import data as _d
 from widgets.contract import ORDER_REF
 from ..words import say as _say
 from .replies import (_NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
-                      reply_parts, replies_shown, who_of)
+                      reply_parts, replies_shown, send_parts, sends_shown, who_of)
 
 
 # Reply to a message (V2-051, V2-965): enqueue into pending_reply for the platform's connector; the exit door already
@@ -125,8 +125,8 @@ def would_refuse(action: str, payload: dict) -> dict | None:
         from .fetch import unsent
         return unsent(_d.load_db(), p)[1]
     if action == "send_to":                # who and how, read as the send will read them: a channel that is down, or
-        t = _sent_to(p)                    # several people his word names, is said BEFORE he is asked anything
-        if not t.get("ok"):
+        t = _sent_to(p) if not p.get("sends") else (send_parts(p)[1] or {"ok": True})    # several people his word
+        if not t.get("ok"):                # names, or one of a batch that does not resolve, is said BEFORE he is asked
             return {**t, "ok": False, "message": str(t.get("message") or t.get("error") or "")}
     if action == "reply" and not any(str(p.get(k) or "").strip() for k in ("contact", "to")):
         db = _d.load_db()
@@ -151,6 +151,8 @@ def confirm_values(action: str, payload: dict) -> dict:
     if action == "edit_group":
         from ..group_edit import shown as edit_shown
         return edit_shown(dict(payload or {}))
+    if action == "send_to" and (payload or {}).get("sends"):   # a batch: each person with her text (V2-965)
+        return sends_shown(dict(payload))
     if action == "send_to":                # the person it resolves to and the channel it leaves by, as the send reads them
         t = _sent_to(dict(payload or {}))
         return {"who": str(t.get("name") or ""), "channel": _d._outbound.label(str(t.get("platform") or ""))} \
@@ -258,11 +260,12 @@ def _held(db: dict, ref: str, target: dict, text: str, why: str, fact: dict | No
 
 def _a_send_to(action, payload) -> dict:
     # Writing to a PERSON who has not written (V2-683): WHO and WHICH channel resolve in `outbound.py`; an
-    # unresolved one is a refusal saying what is missing — words to the WRONG person cannot be taken back.
+    # unresolved one is a refusal saying what is missing — words to the WRONG person cannot be taken back. N new sends of
+    # one errand (`sends`) are ONE act (V2-965, CRIT-C23): every person resolved first, one order, one outbox row of N.
     db = _d.load_db()
-    t = _d._outbound.resolve_target(payload)
-    if not t.get("ok"):
-        return _unresolved(db, t)
+    parts, refused = send_parts(payload)
+    if refused is not None:
+        return _unresolved(db, refused)
     # FORWARDING: `attach_from` names a message on the card (its `messageId`, or `{}` for the open one) whose files
     # travel with this send. Asked for and absent is a refusal, never a mail announcing a missing attachment.
     atts = []
@@ -277,14 +280,14 @@ def _a_send_to(action, payload) -> dict:
     if payload.get("files"):
         atts += [p for p in _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
                  if p not in atts]
+    if len(parts) > 1:
+        return _send_many(db, payload, parts, atts)
+    t = parts[0][0]
     # A chat message is written on screen before it leaves (`_composing`); an email is a document, not a
     # line typed into a conversation, and goes straight out.
     seen = t.get("platform") != "email" and bool(str(t.get("chatId") or "").strip())
     send_at = _d.time.time() + _d._compose_seconds(payload.get("text")) if seen else 0.0
-    order = _d._outbound.enqueue(db, t, payload.get("text"), subject=str(payload.get("subject") or ""),
-                              objective=str(payload.get("objective") or ""), attachments=atts,
-                              playbook=str(payload.get("playbook") or ""),
-                              not_before=send_at, ref=_d._outbound.ref_for(payload))
+    order = _queue(db, t, payload, payload, atts, _d._outbound.ref_for(payload), not_before=send_at)
     if order.get("already_sent"):
         # The same message to the same chat a moment ago is one send: reported as done, never queued again.
         _d.store.save(_d.WIDGET_ID, db)
@@ -302,6 +305,28 @@ def _a_send_to(action, payload) -> dict:
     return {"ok": True, "result": {"to": t.get("name"), "channel": t.get("platform"),
                                    "ref": order.get("ref"), "attachments": len(atts),
                                    **({"learned": learned} if learned else {})}}
+
+
+def _queue(db: dict, t: dict, part: dict, payload: dict, atts: list, ref: str, *, not_before: float = 0.0) -> dict:
+    """THE road a `send_to` takes into the queue — one send or each part of a batch (V2-965): this part's text and
+    subject, the call's objective and playbook."""
+    return _d._outbound.enqueue(db, t, part.get("text"), subject=str(part.get("subject") or ""), attachments=atts,
+                                objective=str(payload.get("objective") or ""), playbook=str(payload.get("playbook") or ""),
+                                not_before=not_before, ref=ref)
+
+
+def _send_many(db: dict, payload: dict, parts: list, atts: list) -> dict:
+    """N new sends of one errand: one order `ref`, each part queued under it, ONE outbox row waiting on its N parts
+    (`sent.outbox_parts`, as a batch of replies) — `sent` only when all N are."""
+    from widgets.messages import sent as _sent
+    ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
+    for t, p in parts:
+        _queue(db, t, p, payload, atts, ref)
+    _sent.outbox_parts(db, ref, [f"{t.get('platform')}|{t.get('chatId') or t.get('to')}" for t, _p in parts],
+                       [str(t.get("name") or "") for t, _p in parts])
+    _d.store.save(_d.WIDGET_ID, db)
+    return {"ok": True, "result": {"ref": ref, "sends": len(parts), "to": [t.get("name") for t, _p in parts],
+                                   "channel": [t.get("platform") for t, _p in parts], "attachments": len(atts)}}
 
 
 def _a_forward(action, payload) -> dict:

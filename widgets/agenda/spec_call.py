@@ -22,7 +22,9 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         p = _the_task_change(p)
     if action == "done" and p.get("all") is True:      # a whole list: what it owes is read in THAT list
         from . import data, task_read
-        lst = task_read.pick_list(data.load_db(), p.get("list") or p.get("listId"))[0]
+        raw = p.get("list") or p.get("listId")
+        lst = (task_read.list_by_id(data.load_db(), raw) if str(raw or "").strip()
+               else task_read.pick_list(data.load_db(), task_read.GENERAL))[0]
         p = {**p, **({"doneListId": lst["id"]} if lst else {})}
     if action == "update_meeting" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
         action = "move_meeting"
@@ -37,14 +39,15 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
 
 
 def _the_list(action: str, p: dict) -> tuple[str, dict]:
-    """A list named by its name or number owes its end state over its ID (`listId`), read by the same `pick_list` the
-    act and its radius use: no task left in it, and for `delete_list` the list gone too. General is only emptied, so its
-    delete owes `clear_list`'s end state. A list it cannot pick leaves `listId` out: the end state stays unverifiable."""
+    """A list named by its id owes its end state over that id (`listId`), read by the same `list_by_id` the act and its
+    radius use (V2-965: the door resolved his name or number to it): no task left in it, and for `delete_list` the list
+    gone too. General is only emptied, so its delete owes `clear_list`'s end state. An id no list has leaves `listId`
+    out: the end state stays unverifiable."""
     raw = p.get("list") or p.get("name") or p.get("listId")
     if not str(raw or "").strip():
         return action, p
     from . import data, task_read
-    lst = task_read.pick_list(data.load_db(), raw)[0]
+    lst = task_read.list_by_id(data.load_db(), raw)[0]
     if lst is None:
         return action, p
     p["listId"] = lst["id"]

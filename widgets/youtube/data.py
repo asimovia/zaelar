@@ -10,8 +10,8 @@ from .. import store
 from i18n import langs as _langs   # V2-778 F3-30: hints are read back aloud, in the agent's language
 from . import account, channels, home_feed, library, lists   # channels: followed channels as cards and pages
 from .helpers import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names
-    _RESULTS_RE, _SEED, _YT_RE, _bump, _drop_blocked, _extract_id, _goto, _index_list, _is_blocked, _norm,
-    _oembed_title, _play_pos, _resolve_item, _results_query, _seed, _tab_alias)
+    _RESULTS_RE, _SEED, _YT_RE, _bump, _drop_blocked, _extract_id, _goto, _is_blocked, _norm,
+    _oembed_title, _play_pos, _results_query, _row_of, _rows_of, _seed, _tab_alias)
 
 WID = "youtube"
 
@@ -234,24 +234,24 @@ def prompt_digest() -> str:
     res = db.get("search_results") or []
     if not res:
         if lines and db.get("list"):          # a digest replaces the items line in the brief: keep the queue
-            from widgets import refs as _refs
-            lines.append(_refs.items_line(WID))
+            from widgets import result_refs as _rr
+            lines.append(_rr.queue_line(db))
         return "\n".join(lines)
     q = str(db.get("search_query") or "").strip()
     # V2-756 — the NEGATIVE belongs here too. «ponme el vídeo número tres» over this band came back as
     # `play_video(action=list)`, a fresh search, three turns running. This block costs prompt only while
     # the card is open (V2-526's pattern), which is exactly when the sentence is true.
     lines += [f"BÚSQUEDA DE VÍDEOS EN PANTALLA («{q}», {len(res)} resultados numerados — "
-              "«el tercero» = el 3; reproducir: play_result{item:N} · a la cola: add_results{items:\"1,3\"|\"all\"}"
-              " · quitar varios de la cola: remove{items:\"4,5,6\"}. Elegir uno de ESTOS por número NO es "
-              "play_video: volver a buscar RENUMERA esta lista):"]
+              "cada fila con su [videoId]; reproducir: play_result{videoId} · a la cola: add_results{videoIds:[…]}"
+              " o {count:N|\"all\"} · quitar de la cola: remove{videoIds:[…]}. Elegir uno de ESTOS NO es "
+              "play_video: volver a buscar CAMBIA esta lista):"]
     for i, r in enumerate(res, 1):
         bits = [str(r.get("title") or "")[:70]]
         if r.get("channel"):
             bits.append(str(r["channel"])[:30])
         if r.get("published"):                           # V2-791: when — «the one from today» is read, not guessed
             bits.append(str(r["published"])[:30])
-        lines.append(f"  {i}. " + " — ".join(bits))
+        lines.append(f"  {i}. " + " — ".join(bits) + f" [{r.get('videoId') or ''}]")
     from widgets import result_refs as _rr
     lines.append(_rr.queue_line(db))
     return "\n".join(lines)
@@ -266,43 +266,24 @@ def confirm_values(action: str, payload: dict) -> dict:
 
 
 def ref_index() -> list:
-    """The videos in the LIST, so the brain can name one instead of guessing an index (`widgets/refs.py`).
-
-    The only member of the media family that did not publish its items — measured 2026-08-28 comparing the
-    three: `musica` and `imagenes` answer, this one returned "". Two consequences, and the second is the
-    expensive one: «play the third one» / «remove the Beatles one» had nothing to resolve against (and the
-    model must never invent an id, V2-026); and with the card OPEN AND EMPTY the brief could not say so,
-    which is exactly the «I consider what is missing delivered» that V2-377/380/383 each paid for once.
-
-    `field: "item"` matches `play_item`/`remove`/`move`'s own payload key, and the label is the title the
-    operator would actually say. The CURRENT one is marked in the hint: «the one that is playing» is a real way to
-    refer to a video, and without it the brain cannot tell which of twelve is playing."""
+    """The videos the card shows, keyed by `videoId` (V2-965) — `tab_answer.on_screen` reads which, in paint order."""
     try:
         db = _load()
     except Exception:  # noqa: BLE001
         return []
-    # `db.get("pos") or -1` was a falsy-zero bug (V2-469): with the FIRST video playing (pos=0, the most
-    # common case) the `or` turned it into -1 and no item was ever marked as playing.
-    cur = int(db.get("pos", -1))
-    # «the one that is playing» over a broken player is a lie (V2-469, measured: play → player_error ×2, embedding
-    # disabled, and the model answered «what is playing?» with evasions for four turns — nothing it READS
-    # carried the fact). V2-401 fixed the producing predicate; this is the hint's half.
-    roto = bool(str(db.get("player_error") or "").strip())
-    out = []
-    for i, it in enumerate(db.get("list") or []):
-        titulo = str(it.get("title") or it.get("url") or it.get("videoId") or "").strip()
-        if not titulo:
-            continue
-        _estado = ""
-        if i == cur:
-            _estado = _langs.words("hints.cannot_play" if roto else "hints.playing", default="")
-        _estado = _estado or _plays.hint(db, it)    # a refused row is still in the list (2026-10-11)
-        # V2-791 — the publication date rides the hint: «which of these is today's?» is read, not guessed
-        pistas = [p for p in (str(it.get("channel") or "").strip(), str(it.get("published") or "").strip(),
-                              _estado) if p]
-        out.append({"id": str(i + 1), "label": titulo[:80], "field": "item",
-                    "hint": " · ".join(pistas)})
-    return out
+    from . import tab_answer as _ta
+    return _ta.on_screen(db, _face(db))
+
+
+def _face(db: dict) -> str:
+    """The face the card shows now: its own report (`report.screen`), else the last face the widget sent it to."""
+    try:
+        from widgets import state_render
+        got = state_render.read(WID)["surfaces"]
+        face = str(got[0]["fields"].get("screen") or "") if got else ""
+    except Exception:  # noqa: BLE001
+        face = ""
+    return face or str((db.get("goto_tab") or {}).get("tab") or "inicio")
 
 
 # V2-778 F1-12 — the action handlers live in `actions.py`, imported back under their names (that module

@@ -25,7 +25,7 @@ def data(monkeypatch, tmp_path):
 
 
 def _refusals(d):
-    return [d.apply_action("show", {"items": []}), d.apply_action("next", {}), d.apply_action("select", {"item": "1"}),
+    return [d.apply_action("show", {"items": []}), d.apply_action("next", {}), d.apply_action("select", {"url": "https://img.invalid/1.jpg"}),
             d.apply_action("wallpaper", {}), d.apply_action("slideshow", {})]
 
 
