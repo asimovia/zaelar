@@ -83,6 +83,8 @@ async def fire(uid: str, now: float | None = None) -> dict:
     if isinstance(res, dict) and res.get("ok"):
         if not entry.get("followed"):                       # a send is followed to its receipt, which ends the row
             circuit.settle(row=uid, state="done", outcome=str(row.get("title") or ""))
+        else:                                               # no session: its last receipt is the row's end
+            __import__("nucleo.request.errand_end", fromlist=["x"]).no_session(uid)
         _l._event("✅ a scheduled task ran", str(row.get("title") or ""), uid)
         return res
     why = str((res or {}).get("message") or (res or {}).get("error") or "it did not run")   # his words first

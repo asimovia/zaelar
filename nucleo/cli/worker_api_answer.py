@@ -170,6 +170,9 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         from nucleo.circuit import ledger
         ledger.resumed(uid, followed=bool(e.get("followed")))
     _m._clear_waiting(str(e.get("task_id") or ""), corr_id)
+    if uid and e.get("followed") and not e.get("refused_send"):   # no session resumes: its receipt ends the row
+        from nucleo.request import errand_end
+        errand_end.no_session(uid)
     if uid and e.get("refused_send"):
         from nucleo import circuit
         circuit.settle(row=uid, state="cancelled", by="him", why="send_refused")

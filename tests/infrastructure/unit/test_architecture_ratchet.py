@@ -2831,3 +2831,10 @@ _raise("nucleo/conversation_host", 2)   # measured: the note and its cause
 # 2026-12-11 V2-965 live test (4.844): the backed route's check reads a `send_to` as the act reads it (`send_parts`:
 # each of `sends` over the call), so a confirmed batch reaches its owner.
 _raise("widgets", 6)   # measured: the batch branch of `answers._send_or_forward`
+# 2026-12-11 V2-965 live test (4.845): a yes the engine follows resumes no session — the answer door and a task for
+# later say so to the errand (`errand_end.no_session`), so its last receipt ends the row.
+_raise("nucleo/request", 5)   # measured: `errand_end.no_session`
+_raise("nucleo/cli", 3)   # measured: the answer door's call
+_raise("nucleo/circuit", 2)   # measured: the task for later's call
+# a collection written where the op goes is refused naming the call it meant (`rows.plan`)
+_raise("widgets", 6)   # measured: the op check

@@ -77,6 +77,13 @@ def close(uid: str) -> None:
     bound(_closed)
 
 
+def no_session(uid: str) -> None:
+    """His yes ran the act and NO session is resumed for it (the engine follows the receipt, `followed`): the errand
+    takes no more acts, so its last receipt ends the row — and one that already landed ends it now (V2-965)."""
+    if uid and not session_closed(uid):
+        close(uid)
+
+
 def session_closed(uid: str) -> bool:
     """The errand's session ended: it takes no more acts. True when the engine took one of its acts to its receipt —
     the receipt is then the verdict, and the circuit's own close stands aside. When every act already landed, the

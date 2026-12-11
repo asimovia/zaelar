@@ -319,6 +319,10 @@ def plan(widget_id: str, op: str, payload: dict | None) -> dict:
     cols = declared(wid)
     if not cols:
         return _refuse(UNKNOWN_COLLECTION, f"«{wid}» no declara colecciones de datos.", collections=[])
+    if op not in ALL_OPS:            # a collection written where the op goes (`rows.held`): the call it meant, named
+        return _refuse(OP_NOT_ALLOWED, f"«rows.{op}» no es una operación (son {', '.join(ALL_OPS)})"
+                       + (f": para leer «{op}», rows.list con collection=«{op}»." if op in cols else "."),
+                       collections=sorted(cols))
     if coll not in cols:
         return _refuse(UNKNOWN_COLLECTION,
                        f"«{coll or '∅'}» no es una colección de «{wid}». Tiene: {', '.join(sorted(cols))}.",
