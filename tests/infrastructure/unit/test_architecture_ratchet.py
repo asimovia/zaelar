@@ -2875,3 +2875,4 @@ _raise("nucleo/pulse", 4)   # measured (auditor, #764): `syncs._inflight` — a 
 _raise("connectors", 1)     # measured: `stop` unregisters the held sends' row
 # 2026-12-11 T-pulse-one-waker, Telegram mover (2.1934): Telethon's handlers wake the connector; it listens
 _raise("connectors", 75)   # measured: `_serve`/`_woken`/`_keep_connected`, the walk's pulse row, `ingest.retry_later` (a failed order re-queued once, later, for every listening connector); the batch tick went (+2: the IDLE close logs what failed)
+_raise("connectors", 17)    # measured (auditor, #765): `retry_later` bounded by `RETRY_MAX` attempts; the walk row paced only while a walk or an ask is pending (`walker.busy`)

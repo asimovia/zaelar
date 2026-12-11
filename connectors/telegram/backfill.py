@@ -148,6 +148,10 @@ class Walker:
             if key:
                 archive.served(PLATFORM, key)
 
+    def busy(self) -> bool:
+        """A page is due soon: an ask is waiting, or the first import still has conversations to walk."""
+        return bool(archive.wanted(PLATFORM)) or not (self.full or not self.queue)
+
     async def tick(self, client) -> bool:
         """Start one page when one is due; True when it did (the pulse records only those)."""
         if client is None or not history.walk_enabled(PLATFORM):

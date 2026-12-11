@@ -305,8 +305,13 @@ def _walk_row() -> None:
     declares under `background` (`connectors/catalog/telegram.json`); a turn that starts no page records nothing."""
     from connectors import catalog
     from nucleo.pulse import syncs
+    from connectors.telegram import backfill
     spec = next((m.get("background") for m in catalog.load_manifests() if m.get("id") == "telegram"), None)
-    syncs.register("connector:telegram", syncs.every_s(spec) or 5, _walk_tick, empty=lambda started: not started)
+    pace = syncs.every_s(spec) or 5
+
+    def due(now, last, _started) -> bool:     # the pace while a walk or an ask is pending, else the relist cadence
+        return last is None or now - last >= (pace if backfill.walker.busy() else backfill.RELIST_S)
+    syncs.register("connector:telegram", pace, _walk_tick, due=due, empty=lambda started: not started)
 
 
 def start() -> None:
