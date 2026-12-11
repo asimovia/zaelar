@@ -138,7 +138,7 @@ def test_a_create_alone_or_a_receipt_with_no_class_keeps_the_models_words(store,
 
 @pytest.mark.parametrize("widget,action,cls", [("agenda", "add_reminder", ADD), ("agenda", "update_task", EDIT),
                                                ("contactos", "add_contact", ADD), ("contactos", "update_contact", EDIT),
-                                               ("contactos", "remove_contact", "remove"), ("agenda", "find_free", "")])
+                                               ("contactos", "remove_contact", "remove"), ("agenda", "find_free", "read")])
 def test_the_host_stamps_the_class_its_owner_declares(widget, action, cls):
     from nucleo.conversation_host import acts
     args = {"widget": widget, "action": action}

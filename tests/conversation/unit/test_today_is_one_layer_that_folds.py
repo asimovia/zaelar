@@ -107,30 +107,24 @@ def test_a_line_whose_sound_is_not_settled_never_folds_and_a_reopened_task_leave
 
 
 def test_what_ended_is_a_task_as_history_and_only_an_act_on_his_data(monkeypatch):
-    from memory.api import conv
+    """The host draws a task of his; an act of ours is drawn from its receipt by the composer — one on his data, never
+    one that only showed a screen or moved what plays (their class declares it)."""
+    from conversation.composer import acts
     from nucleo import queue
     from nucleo.conversation_host import memory_read
-    from widgets import effects
     monkeypatch.setattr(queue, "recent", lambda now=None, since=None: [
         {"id": "t1", "num": 7, "state": "done", "finished_at": 5.0, "title": "w_group", "outcome": "w_created"},
         {"id": "t2", "num": 8, "state": "failed", "finished_at": 6.0, "title": "w_send", "outcome": "500 bad-request"}])
-
-    class _Rows:
-        def __init__(self, account):
-            pass
-
-        def recent(self, table, n):
-            act = lambda i, a: (i, {"id": i, "kind": "effect", "state": "provider_accepted", "updated_ms": 7000,
-                                    "data": {"tool": "widget_action", "args": {"widget": "agenda", "action": a},
-                                             "summary": f"widget_action · agenda · {a}"}})
-            return [act("e1", "add_event"), act("e2", "show_week"), act("e3", "pause")]
-    monkeypatch.setattr(conv, "Reader", _Rows)
-    monkeypatch.setattr(effects, "of", lambda w, a: {"add_event": {"data.write"}, "show_week": {"data.read"},
-                                                     "pause": {"data.write", "output.stop"}}.get(a, set()))
     got = memory_read._ended("a", 0)
-    assert [g["text"] for g in got] == ["task #7 done · w_group · «w_created»", "task #8 failed · w_send",   # its number: his words reach it by it
-                                        "done · widget_action · agenda · add_event"]
-    assert [g["key"] for g in got] == ["task:t1", "task:t2", "act:e1"] and got[0]["at"] == 5000
+    assert [g["text"] for g in got] == ["task #7 done · w_group · «w_created»", "task #8 failed · w_send"]   # its number: his words reach it by it
+    assert [g["key"] for g in got] == ["task:t1", "task:t2"] and got[0]["at"] == 5000
+    act = lambda i, a, cls: {"id": i, "kind": "effect", "state": "provider_accepted", "updated_ms": 7000,   # noqa: E731
+                             "data": {"tool": "widget_action", "args": {"widget": "agenda", "action": a},
+                                      "kept": {"act_class": cls}}}
+    drawn = acts.lines([act("e1", "add_event", "add"), act("e2", "show_week", "go"), act("e3", "pause", "control")],
+                       0, 12)
+    assert [(d["text"], d["key"]) for d in drawn] == [("done · widget_action · widget: agenda · action: add_event",
+                                                        "act:e1")]
 
 
 def _ep(at: int, n: int = 40) -> dict:

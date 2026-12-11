@@ -2890,3 +2890,8 @@ _raise("nucleo/conversation_host", 22)   # measured, T-shortcut-learns design ga
 _raise("conversation", 53)   # measured (the product grows 53; the package had 5 lines of slack)
 # the host stamps each act's receipt with the class its owner declares (`acts.act_class` / `_classed`).
 _raise("nucleo/conversation_host", 32)   # measured (grows 32; 2 lines of slack)
+# 2026-12-11 T-conv-design-review §9.2, EFFECTS: our acts in TIMELINE, each drawn from its receipt in the book by ONE
+# pure drawer (`composer/acts.py`); the gateway keeps the receipt's declared fields (`dispatch._kept`), a line's re-read
+# is kept on its row (`BookTx.reread`). The host's act lines left `memory_read._ended` (moved, net 7 lines).
+_raise("conversation", 7, moved_from="nucleo/conversation_host")   # measured
+_raise("conversation", 120)   # measured (the product grows 120)

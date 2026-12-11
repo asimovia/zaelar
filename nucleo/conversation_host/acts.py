@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import ACT_CLASS, ADD, COVER, EDIT, REMOVE, SOUND, ToolResult, ToolSpec
+from conversation.ports import (ACT_CLASS, ACT_HANDLE, ADD, COVER, EDIT, REFUSED, REMOVE, SOUND, TRANSIENT, ToolResult,
+                                ToolSpec)
 from nucleo.conversation_host import tools_read
 from nucleo.conversation_host.declared import declared
 
@@ -341,21 +342,35 @@ def act_class(name: str, args: dict) -> str:
             got = set()
     else:
         got = {EDIT} if ACTS.get(name, {}).get("op") == "change" else set()
-    got = got & {ADD, EDIT, REMOVE}
+    got = got & ({ADD, EDIT, REMOVE} | TRANSIENT)
     return next(iter(got)) if len(got) == 1 else ""
 
 
+def act_handle(data: dict) -> str:
+    """The handle of the object an act made or touched, from what its door's receipt already returns — ONE precedence
+    for every door: its #n, else its row, else its id (on the receipt, or on the door's own `receipt` inside it)."""
+    for where in (data, data.get("receipt") if isinstance(data.get("receipt"), dict) else {}):
+        if str(where.get("num") or "").strip():
+            return f"#{str(where['num']).lstrip('#')}"
+        for key in ("row", "id"):
+            if isinstance(where.get(key), (str, int)) and not isinstance(where.get(key), bool) and str(where[key]).strip():
+                return str(where[key]).strip()
+    return ""
+
+
 def _classed(name: str, args: dict, got: ToolResult) -> ToolResult:
-    """Every act's receipt carries its `act_class` when its owner declares one: how the package tells a create from a
-    correction without naming an act."""
+    """Every act's receipt carries what the package reads it by, never an act's name: its `act_class` when its owner
+    declares one, its handle (`act_handle`) when the door returned one, and on a refusal the door's code (`refused`)."""
     from dataclasses import replace
 
     from nucleo import circuit
     data = getattr(got, "data", None)
     if name not in ACTS or not isinstance(data, dict) or ACT_CLASS in data or not circuit.receipt_waits():
         return got
-    cls = act_class(name, args if isinstance(args, dict) else {})
-    return replace(got, data={**data, ACT_CLASS: cls}) if cls else got
+    stamp = {ACT_CLASS: act_class(name, args if isinstance(args, dict) else {}), ACT_HANDLE: act_handle(data),
+             REFUSED: str(data.get("error") or data.get("reason") or "") if got.status != "ok" else ""}
+    stamp = {k: v for k, v in stamp.items() if v and k not in data}
+    return replace(got, data={**data, **stamp}) if stamp else got
 
 
 def _unsaid(got: ToolResult) -> ToolResult:

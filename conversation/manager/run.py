@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 from conversation import guard
 from conversation.composer import compose, snapshot, timeline, view_from
 from conversation.composer.blocks import entry_facts
+from conversation.composer.compose import ended as composer_ended
 from conversation.gateway.authority import RunCtx
 from conversation.gateway.outbox import PERSON_SPEAKING
 from conversation.inbox.mailbox import Batch
@@ -187,14 +188,14 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
     him, rebuilt = snapshot.him(conv.store, conv.lease, conv.account, him_read and him_read.text, now)
     view = view_from(conv.store.view(conv.account), prefix=conv.prefix, now_ms=now, tz_offset_min=offset,
                      tz_name=zone, rows=conv.cfg.timeline_rows, since_ms=since,
-                     voice_endpoint=r.ctx.endpoint, memory=tuple(memory), him=him)
+                     voice_endpoint=r.ctx.endpoint, memory=tuple(memory), him=him, act_rows=conv.cfg.act_rows)
     batch_ms = min((e.sealed_ms for e in batch.envelopes), default=now)
     folded, until, folded_why = snapshot.timeline(conv.store, conv.lease, conv.account, view, ended, batch_ms, conv.cfg)
     view = dataclasses.replace(view, folded=tuple(folded), until_ms=until, ended=tuple(ended or ()))
     prompt = compose(view, batch.envelopes, conv.cfg)
     r.known = {"HIM": {"text": prompt.him, "clocks": ()},
-               "TIMELINE": timeline.evidence(list(view.folded), view.until_ms, list(view.turns), list(view.ended),
-                                             now, conv.cfg, offset)}
+               "TIMELINE": timeline.evidence(list(view.folded), view.until_ms, list(view.turns),
+                                             composer_ended(view, conv.cfg), now, conv.cfg, offset)}
     lines, focus_meta = await focus.take(conv, asked)
     text, evidence, did = focus.block(lines, conv.cfg, set(str((him_read and him_read.ref) or "").split("\n")) - {""},
                                       r.known, since)

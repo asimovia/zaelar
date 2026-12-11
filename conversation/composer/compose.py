@@ -11,10 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from conversation import envelopes as E
-from conversation.composer import blocks, timeline
+from conversation.composer import acts, blocks, timeline
 from conversation.config import Config
 from conversation.ledger.items import SETTLED_FOR_NOW, TRANSITIONS
 from conversation.ports import Block, PromptParts
+from conversation.types import ItemKind
 
 ITEMS, INBOX, SAYS, IVS = "items", "inbox", "says", "interventions"
 #: a line of ours whose sound is settled: what it was heard is known, and it may fold
@@ -49,7 +50,8 @@ class View:
     him: str = ""                                   # the HIM layer, resolved by the manager from its snapshot
     folded: tuple[dict, ...] = ()                   # TIMELINE's fold as the manager keeps it, and its point
     until_ms: int = 0
-    ended: tuple[dict, ...] = ()                    # what ended today, by the host: a task, an act on his data
+    ended: tuple[dict, ...] = ()                    # what ended today, by the host: a task of his
+    acts: tuple[dict, ...] = ()                     # our acts as the book holds them (`effect` items), newest first
     lost: tuple[tuple[int, str, str], ...] = ()     # (when, intervention, why): his voices that brought nothing whole
 
 
@@ -61,7 +63,8 @@ OPEN_STATES = tuple(sorted({s for by_kind in TRANSITIONS.values() for s in by_ki
 LOST_ROWS = 48
 
 
-def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, since_ms: int = 0, **kw) -> View:
+def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, since_ms: int = 0, act_rows: int = 200,
+              **kw) -> View:
     """Today's turns come from the person's entries and our lines — the inbox and the says — in the order they
     happened, each with its time and whether it is final; no table of turns keeps a second copy (the durable pair goes
     to the host's record). Every read is BOUNDED: the open items by state, and the newest `rows` of his entries (by
@@ -84,7 +87,15 @@ def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, since_ms: 
             if r.get("phase") == "discarded" and r.get("reason") not in NOT_LOST]
     lost += [(r["env"]["sealed_ms"], r["env"]["body"]["intervention_id"], r["env"]["body"].get("reason") or "incomplete")
              for r in inbox if r["kind"] == "user.utterance" and r["env"]["body"].get("coverage") == "incomplete"]
-    return View(prefix=prefix, now_ms=now_ms, items=items, turns=turns, lost=tuple(sorted(lost)), **kw)
+    acts = tuple(r for _k, r in snapshot.recent(ITEMS, act_rows, (str(ItemKind.EFFECT),), since_ms))
+    return View(prefix=prefix, now_ms=now_ms, items=items, turns=turns, lost=tuple(sorted(lost)), acts=acts, **kw)
+
+
+def ended(view: View, cfg: Config) -> list[dict]:
+    """What ended, for TIMELINE: the host's lines (a task of his) and our acts drawn from their receipts since the
+    fold point — never folded: an act older than the fold point leaves."""
+    drawn = acts.lines(view.acts, view.until_ms, cfg.effects_max)
+    return sorted(list(view.ended) + drawn, key=lambda e: e["at"])
 
 
 def compose(view: View, batch: tuple[E.Envelope, ...], cfg: Config) -> PromptParts:
@@ -100,6 +111,6 @@ def compose(view: View, batch: tuple[E.Envelope, ...], cfg: Config) -> PromptPar
             state.append(blocks.lost_block(view.now_ms, lost))
     return PromptParts(prefix=view.prefix, state="\n\n".join(state),
                        conversation=timeline.layer(list(view.folded), view.until_ms, list(view.turns),
-                                                   list(view.ended), view.now_ms, cfg, view.tz_offset_min),
+                                                   ended(view, cfg), view.now_ms, cfg, view.tz_offset_min),
                        input=blocks.input_block(batch, view.tz_offset_min),
                        him=f"{blocks.Title.HIM.value}\n{view.him}" if view.him else "")

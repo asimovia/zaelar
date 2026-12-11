@@ -11,7 +11,7 @@ import asyncio
 
 from conversation.gateway import authority
 from conversation.gateway.outbox import FLAGS, Gateway
-from conversation.ports import ToolCall, ToolResult, Tools
+from conversation.ports import RECEIPT_FIELDS, ToolCall, ToolResult, Tools
 from conversation.ledger.items import TRANSITIONS, UNRESOLVED
 from conversation.types import EffectClass, ItemKind
 
@@ -99,12 +99,21 @@ async def submit(gw: Gateway, tools: Tools, effect_id: str, deadline_mono_ms: in
     def settle(b):
         b.move(effect_id, to, data={"receipt": result.receipt,     # a repeat reads its verdict back — and what it
                                     "said": _shown(result.data),  # said, which an order run again reads as its step
+                                    "kept": _kept(result.data),   # the receipt's fields TIMELINE draws it from
                                     **_verdict(result.data, gw.cfg.verdicts)})
         gw._note("unknown" if to == "submission_unknown" else "receipt", None, effect=effect_id, state=to,
                  req=row["data"].get("req"), run=row["data"].get("run"), status=result.status,
                  result=_shown(result.data), **_verdict(result.data, gw.cfg.verdicts))
     gw._decide(settle)
     return result
+
+
+def _kept(data) -> dict:
+    """The receipt's declared fields (`RECEIPT_FIELDS`: class, handle, a refusal's code and field), structured and
+    short — never the door's prose."""
+    if not isinstance(data, dict):
+        return {}
+    return {k: str(data[k])[:80] for k in RECEIPT_FIELDS if isinstance(data.get(k), (str, int)) and str(data[k]).strip()}
 
 
 def _verdict(data, verdicts) -> dict:
