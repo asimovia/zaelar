@@ -89,6 +89,7 @@ def test_a_part_names_three_then_counts():
 def test_a_surface_back_after_every_one_was_gone_is_a_return_once(monkeypatch):
     screens._reset_for_tests()
     back = []
+    monkeypatch.setattr(screens, "_back_listeners", [])   # only this test's: the server's own starts a digest thread
     screens.on_back(lambda dev, since: back.append((dev, since)))
     t = [10_000.0]
     monkeypatch.setattr(screens.time, "time", lambda: t[0])
@@ -103,4 +104,3 @@ def test_a_surface_back_after_every_one_was_gone_is_a_return_once(monkeypatch):
     assert back == [("phone-1", 10_000.0 + screens.GONE_AFTER_S / 2)], back
     screens.attach("tab-2")
     assert len(back) == 1, "one surface open: another joining is no return"
-    screens._back_listeners.clear()

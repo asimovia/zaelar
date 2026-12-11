@@ -115,6 +115,7 @@ def test_a_typed_line_marks_its_surface_present(monkeypatch):
     from nucleo.conversation_host import entry
     from voice import screens
     screens._reset_for_tests()
+    monkeypatch.setattr(screens, "_back_listeners", [])   # no server digest thread outliving the test
     monkeypatch.setattr(entry, "_conversation", lambda: None, raising=False)
     try:
         entry.typed("w_hello", "phone-1")
