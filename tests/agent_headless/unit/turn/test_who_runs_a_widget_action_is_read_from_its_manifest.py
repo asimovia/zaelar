@@ -473,13 +473,16 @@ def _followed_row():
 
 
 def test_a_receipt_watcher_that_breaks_ends_the_row(monkeypatch):
-    """A followed row is ended by its receipt — and when the watcher itself breaks, by the same one writer, never left
-    RUNNING on the worker's lane for ever."""
+    """A watcher that breaks is a receipt too: the errand goes back to its worker (CRIT-T2f) — and a worker that cannot
+    be resumed ends the row `worker_lost` through the one writer, never left RUNNING on the worker's lane for ever."""
     import asyncio
     from memory import tasks_store as ts
-    from nucleo.request import send_receipt
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end, send_receipt
     monkeypatch.setattr("memory.api.write", lambda *a, **k: None)
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda *a, **k: 0)
     tid = _followed_row()
+    errand_end.close(tid)                     # its session is over
     monkeypatch.setattr(send_receipt, "_version", lambda wid: (_ for _ in ()).throw(RuntimeError("w_broken")))
     assert asyncio.run(send_receipt.follow(tid, "mensajeria", "create_group", GROUP, {"ok": True}, None)) == "unconfirmed"
     assert ts.task_get(tid)["state"] in ("done", "failed", "cancelled"), ts.task_get(tid)["state"]

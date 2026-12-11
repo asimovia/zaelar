@@ -43,8 +43,8 @@ def _line(key: str) -> str:
 
 def test_a_send_taken_to_its_receipt_is_never_judged_unmet_nor_relaunched(monkeypatch):
     """The session ended two seconds before the connector's receipt; its close read the goal «unmet» and relaunched the
-    task on another model, which verified a sent message and said so again. The receipt is the verdict of a send the
-    engine follows: the close steps aside."""
+    task on another model, which verified a sent message and said so again. A close with its act still out is not
+    judged: the close steps aside, and the receipt hands the errand back to its worker (CRIT-T2f)."""
     from nucleo import circuit
     from nucleo.request import send_receipt
     launched = []
@@ -54,6 +54,8 @@ def test_a_send_taken_to_its_receipt_is_never_judged_unmet_nor_relaunched(monkey
     rec = SimpleNamespace(uid="s2-3", status="done", handoff="", task_id="9", goal="Message to Quinn", kind="generic",
                           trace_id="", done_when={}, depth=0, relay_gen=0, goal_retried=False, result_summary="", ok=True)
     monkeypatch.setitem(send_receipt._taken, "s2-3", time.time())
+    from nucleo.request import errand_end
+    monkeypatch.setitem(errand_end._live, "s2-3", 1)          # its act is out: the receipt hands it back (CRIT-T2f)
     assert circuit._close(rec, 3) == "skipped" and launched == [] and rec.verdict == "skipped"
     assert send_receipt.owns_the_verdict("s2-3") and not send_receipt.owns_the_verdict("nobody")
 

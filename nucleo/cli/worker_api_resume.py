@@ -81,8 +81,9 @@ def rebrief(row: dict, entry: dict) -> str:
                          "change (he is asked again).")
         elif res is not None and not entry.get("declined"):
             lines.append(f"The act you asked to confirm ({act}) RAN; its result: {res}"
-                         + (f". Its receipt came back: {entry['receipt']}. Do NOT do it again: go on with what the task "
-                            "still owes." if entry.get("receipt") else ""))
+                         + (f". Its receipt came back: {entry['receipt']}. What landed is done: never do it again; what failed or "
+                            "is unconfirmed is yours to decide by your playbook (retry, ask or report). Go on with what "
+                            "the task still owes, then verify against his request (checkpoint 8)." if entry.get("receipt") else ""))
         else:
             lines.append(f"The act you asked to confirm did NOT run: he said no to THAT act — {declined_act(entry)}. "
                          "His no is scoped to that act; nothing else the task does is refused by it.")

@@ -85,6 +85,7 @@ REASONS = {
     "already_left": "the same act already left on another row",
     "already_so": "nothing left to do: it already was so",
     "receipt_lost": "its receipt could not be followed",
+    "worker_lost": "its worker could not be resumed to finish it",
     "send_confirmed": "the connector confirmed the send",
     "no_receipt": "no receipt from the connector",
     "already_in_task": "already being done in another task",

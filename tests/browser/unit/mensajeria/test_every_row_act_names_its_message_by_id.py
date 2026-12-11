@@ -11,7 +11,7 @@ the list; a place past the screen's end; a stored call with a place beside its i
 Invented people only.
 
 Disarm: give `reply` back a per-part order (`outbox_parts` skipped) → `test_a_batch_of_replies_is_one_act_one_row_n_parts`
-goes red; settle `met` on the first receipt again → `test_an_errand_is_met_only_with_its_last_act` goes red.
+goes red; hand the errand back on the first receipt again → `test_an_errand_goes_back_to_its_worker_only_with_its_last_act` goes red.
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ import re
 from pathlib import Path
 
 import pytest
+
+from tests.waiting import until
 
 from widgets import store as wstore
 from widgets.mensajeria import data
@@ -214,11 +216,17 @@ def test_a_mail_that_left_the_list_is_still_archived_by_its_id(box, monkeypatch)
 
 # ── the errand ends with its last act ────────────────────────────────────────────────────────────────────────────────
 
-def test_an_errand_is_met_only_with_its_last_act(monkeypatch):
+def test_an_errand_goes_back_to_its_worker_only_with_its_last_act(monkeypatch):
+    """CRIT-T2f: no receipt ends a worker's errand. Receipts that land while its session is live are its to read, and
+    its own close is the circuit's to judge; a session that closed with an act still out is resumed by that act's
+    receipt, the last one."""
     from nucleo import circuit
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end
     from nucleo.request import send_receipt as sr
-    settled, said = [], []
+    settled, said, resumed = [], [], []
     monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw))
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, **k: resumed.append((u, entry["receipt"])) or 7)
 
     async def _say(uid, stage, key, **fmt):
         said.append(stage)
@@ -231,18 +239,14 @@ def test_an_errand_is_met_only_with_its_last_act(monkeypatch):
     async def run():
         uid = "errand-1"
         assert await sr.follow(uid, "mensajeria", "reply", {}, {"ref": "r1"}, None, poll_s=0) == "sent"
-        assert settled == [] and said == [], "the first act's receipt closed an errand that goes on"
         assert await sr.follow(uid, "mensajeria", "archive", {}, {"ref": "r2"}, None, poll_s=0) == "sent"
-        assert settled == []
-        assert __import__("nucleo.request.errand_end", fromlist=["x"]).session_closed(uid) is True
-        await asyncio.sleep(0)
-        assert [s["verdict"] for s in settled] == ["met"] and said == ["sent"]
-        # the other order: the session closes first, and the last receipt ends it
-        settled.clear(), said.clear()
-        sr._taken["errand-2"] = 1.0
-        assert __import__("nucleo.request.errand_end", fromlist=["x"]).session_closed("errand-2") is True and settled == []
-        assert await sr.follow("errand-2", "mensajeria", "reply", {}, {"ref": "r3"}, None, poll_s=0) == "sent"
-        assert [s["verdict"] for s in settled] == ["met"] and said == ["sent"]
+        assert errand_end.session_closed(uid) is False, "its receipts are in: its own close is judged as any session's"
+        assert settled == [] and said == [] and resumed == []
+        sr._taken["errand-2"] = 1.0                 # the other order: the session closes with an act still out
+        errand_end.began("errand-2")
+        assert errand_end.session_closed("errand-2") is True and settled == []
+        assert await sr.follow("errand-2", "mensajeria", "reply", {}, {"ref": "r3"}, None, poll_s=0, counted=True) == "sent"
+        assert resumed == [("errand-2", "sent")] and settled == [] and said == [], (resumed, settled, said)
     asyncio.run(run())
 
 
@@ -254,7 +258,8 @@ class _Rec:
 
 def test_an_archive_the_worker_runs_unasked_is_an_act_the_errand_waits_for(box, monkeypatch):
     """Through the worker's door: `archive` is `safe` and runs with no question, yet its answer names its own outbox
-    row — so it is followed to its receipt like a send, and «reply + archive» is not `met` before the mail is out."""
+    row — so it is followed to its receipt like a send: a worker that closes before the mail is out is not judged, and the
+    archive's receipt hands the errand back to that worker, never `met` from the engine (CRIT-T2f)."""
     from nucleo import circuit
     from nucleo.cli import worker_api, worker_policy
     from nucleo.request import errand_end
@@ -277,33 +282,37 @@ def test_an_archive_the_worker_runs_unasked_is_an_act_the_errand_waits_for(box, 
     monkeypatch.setattr(sr, "POLL_S", 0.01)
     monkeypatch.setattr(sr, "REREAD_S", 0.0)
     uid = "errand-door"
-    errand_end.began(uid), errand_end.landed(uid), errand_end.let_go(uid)    # its reply already landed
+    errand_end._outcomes[uid] = ["sent"]                                     # its reply already landed
     sr._taken[uid] = 1.0
+    from nucleo.cli import worker_api_resume
+    resumed = []
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, **k: resumed.append(entry.get("receipt")) or 7)
 
     async def run():
         call = {"widget_id": "mensajeria", "action": "archive", "payload": {"messageId": "email|bank@x.invalid|4471"}}
         res = await worker_api._one_act(_Rec(uid), "widget_data", call)
         assert res.get("ok"), res
-        errand_end.session_closed(uid)                       # the worker is done: its session closes
+        assert errand_end.session_closed(uid) is True        # the worker closes: not judged while the archive is out
         await asyncio.sleep(0.05)
         assert settled == [] and said == [], "the errand was met before its archive left the inbox"
         d = box.load_db()
         ref = next(r["ref"] for r in d["outbox"] if r.get("kind") == "archive")
         sent.outbox_settle(d, ref, True, part="email|bank@x.invalid")     # the connector: the mail is out
         wstore.save("mensajeria", d)
-        for _ in range(100):
-            await asyncio.sleep(0.01)
-            if settled:
-                break
-        assert settled == ["met"] and said == ["sent"], (settled, said)
+        await until(lambda: resumed, "the archive's receipt handed the errand back to its worker")
+        assert resumed == ["sent; sent"] and settled == [] and said == [], (resumed, settled, said)
     asyncio.run(run())
 
 
-def test_a_failed_act_is_the_errands_verdict_whatever_lands_after(monkeypatch):
+def test_a_failed_act_goes_back_to_its_worker_with_what_landed_after(monkeypatch):
+    """A failed act is never the engine's `unmet` on a worker's errand: its worker resumes with every receipt."""
     from nucleo import circuit
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end
     from nucleo.request import send_receipt as sr
-    settled = []
-    monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw["verdict"]))
+    settled, resumed = [], []
+    monkeypatch.setattr(circuit, "settle", lambda **kw: settled.append(kw))
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda u, entry, **k: resumed.append(entry["receipt"]) or 7)
 
     async def _say(*a, **k):
         return None
@@ -315,12 +324,13 @@ def test_a_failed_act_is_the_errands_verdict_whatever_lands_after(monkeypatch):
     monkeypatch.setattr(sr, "receipt", lambda wid, ref, dw: next(verdicts))
 
     async def run():
-        await sr.follow("errand-3", "mensajeria", "reply", {}, {"ref": "a"}, None, poll_s=0)
-        await sr.follow("errand-3", "mensajeria", "reply", {}, {"ref": "b"}, None, poll_s=0)
-        __import__("nucleo.request.errand_end", fromlist=["x"]).session_closed("errand-3")
-        await asyncio.sleep(0)
+        errand_end.began("errand-3"), errand_end.began("errand-3")
+        sr._taken["errand-3"] = 1.0
+        assert errand_end.session_closed("errand-3") is True
+        await sr.follow("errand-3", "mensajeria", "reply", {}, {"ref": "a"}, None, poll_s=0, counted=True)
+        await sr.follow("errand-3", "mensajeria", "reply", {}, {"ref": "b"}, None, poll_s=0, counted=True)
     asyncio.run(run())
-    assert settled == ["unmet"]
+    assert resumed == ["failed: down; sent"] and settled == [], (resumed, settled)
 
 
 def test_delete_for_everyone_deletes_the_message_he_pressed_not_the_last_one(box):

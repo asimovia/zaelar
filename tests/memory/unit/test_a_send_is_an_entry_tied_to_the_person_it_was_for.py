@@ -104,6 +104,8 @@ def test_the_final_line_says_it_left_and_to_whom_and_the_card_keeps_no_text(book
     monkeypatch.setattr(wording, "_ask", lambda *a: "")                 # no model: the language's own line is said
     monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[lang])
     monkeypatch.setattr(circuit, "settle", lambda **kw: ended.append((kw["verdict"], kw["why"])))
+    from nucleo.request import errand_end                              # a row no worker drives says its own line;
+    monkeypatch.setattr(errand_end, "_no_worker", {"u1"})              # a worker's reads it in its re-brief (CRIT-T2f)
     got = asyncio.run(send_receipt.follow("u1", "mensajeria", "send_to", {}, {"ref": "r1"}, None,
                                           receipt_s=5, late_s=5, poll_s=0.01))
     assert (got, said, ended) == ("other", [line], [("unmet", "send_other")])

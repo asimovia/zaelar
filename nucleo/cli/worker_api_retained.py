@@ -69,7 +69,7 @@ async def _run_held(e: dict, rec) -> dict:
                 uid = str(e.get("uid") or getattr(rec, "uid", "") or "")
                 send_receipt.record_end_state(uid, wid, act, inner, e.get("answer") or "", done_when=dw, result=result)
                 send_receipt.follow_soon(uid, wid, act, inner, result, dw, terms)
-                e["followed"] = True               # the engine says the final line: the session is not resumed for it
+                e["followed"] = True               # followed to its receipt; the worker resumes with it (`errand_end`)
         from nucleo.workers import task_files      # his yes ran it: its artefact on the task, at the door
         task_files.record(rec, str(retained["action"]), payload, result)
         task_files.said(rec, str(retained["action"]), payload, result)
