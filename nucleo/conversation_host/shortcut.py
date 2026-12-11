@@ -13,6 +13,10 @@ punctuation and a leading wake word aside) — never a split, never an intent re
 The call is then run by the manager through the SAME gateway and doors as a model's (`before_model.taken` →
 `act._tool`): reserved on his entries, idempotent by its operation, held while he speaks. Anything else — no hit, a
 check that fails, a door that does not answer `ok` — goes to the model unchanged: when in doubt, the model.
+
+Two feeds, ONE table (`index`): the shipped rows, and the rows each account LEARNED from verdicts the model already
+made and a door already met (`shortcut_learn.py`, which only writes rows here). A shipped row wins. The learned rows
+live per account and language behind the memory's KV door (`store_key`).
 """
 from __future__ import annotations
 
@@ -30,6 +34,11 @@ KIND = "shortcut"
 _PUNCT = re.compile(r"[.,;:!?¡¿…\"'«»()\[\]]+")
 _WS = re.compile(r"\s+")
 _cache: dict[str, dict] = {}
+#: where a row comes from; `operator` is reserved (his own rows, no door yet)
+SHIPPED, LEARNED = "shipped", "learned"
+#: only an `active` learned row is in the table (the feed's states: `shortcut_learn.py`)
+ACTIVE = "active"
+_learned: dict[str, dict] = {}       # store key → its rows, as read once and written through
 
 
 def normalize(text: str) -> str:
@@ -85,12 +94,46 @@ def refused(phrase: str, tree: dict) -> str:
     return "bare_stop" if covered[-1] else ""
 
 
-def index(code: str | None = None) -> dict[str, dict]:
+def index(code: str | None = None, account: str = "") -> dict[str, dict]:
+    """The ONE table: the account's active learned rows under the shipped ones (a shipped row wins), each with its
+    `source`."""
     from i18n import langs
     code = code or langs.current_code()
     if code not in _cache:
-        _cache[code] = rows(pack(code))
-    return _cache[code]
+        _cache[code] = {p: {**r, "source": SHIPPED} for p, r in rows(pack(code)).items()}
+    if not account:
+        return _cache[code]
+    mine = {p: {"tool": r["tool"], "args": r["args"], "source": LEARNED} for p, r in learned(account, code).items()
+            if r.get("state") == ACTIVE}                   # refused phrases never become rows (`shortcut_learn.learn`)
+    return {**mine, **_cache[code]}
+
+
+def store_key(account: str, code: str) -> str:
+    return f"shortcut:{account}:{code}"
+
+
+def learned(account: str, code: str) -> dict[str, dict]:
+    key = store_key(account, code)
+    if key not in _learned:
+        from memory import api
+        got = api.kv_get(key, {})
+        _learned[key] = got if isinstance(got, dict) else {}
+    return _learned[key]
+
+
+def forget() -> None:
+    """Drop what this process holds (the store keeps the rows)."""
+    from nucleo.conversation_host import shortcut_learn
+    for d in (_cache, _learned, shortcut_learn._runs, shortcut_learn._hit, shortcut_learn._offered):
+        d.clear()
+
+
+def keep(account: str, code: str, phrase: str, row: dict) -> None:
+    """Write one learned row, through the store door: a new dict, so a lookup on another thread reads it whole."""
+    from memory import api
+    key = store_key(account, code)
+    _learned[key] = {**learned(account, code), phrase: row}
+    api.kv_set(key, _learned[key])
 
 
 def problem(tool: str, args: dict) -> str:
@@ -149,9 +192,9 @@ def ready(tool: str, args: dict, open_ids: list[str]) -> bool:
     return True
 
 
-def match(text: str) -> dict | None:
+def match(text: str, account: str = "") -> dict | None:
     """The row his whole utterance is, verbatim — retried once with a leading wake word off."""
-    idx = index()
+    idx = index(None, account)
     got = idx.get(normalize(text))
     if got is None:
         from voice import attention
@@ -160,10 +203,10 @@ def match(text: str) -> dict | None:
     return got
 
 
-def call(text: str) -> ToolCall | None:
+def call(text: str, account: str = "") -> ToolCall | None:
     """The tool call his words are, when they are one verbatim and it may run now; None: the model's."""
     t0 = time.perf_counter()
-    hit = match(text)
+    hit = match(text, account)
     if hit is None or problem(hit["tool"], hit["args"]):
         return None
     from nucleo.conversation_host.acts import _open
@@ -172,5 +215,5 @@ def call(text: str) -> ToolCall | None:
     from voice.observer import emit
     emit(KIND, f"⚡ shortcut: {hit['tool']}", text=str(text)[:160], role="user",
          extra={"tool": hit["tool"], "args": hit["args"], "match_ms": round((time.perf_counter() - t0) * 1000, 2),
-                "origin": KIND, "src": KIND})
+                "origin": KIND, "src": KIND, "source": hit["source"]})
     return ToolCall(f"{KIND}-{time.time_ns()}", hit["tool"], dict(hit["args"]))

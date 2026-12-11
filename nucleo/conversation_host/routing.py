@@ -33,10 +33,11 @@ class HostRoute:
 
     async def shortcut(self, account: str, text: str):
         """Its first stage that can act (`shortcut.call`): his whole utterance as the declared act it is verbatim, when
-        the manifest and the screen allow it now — the manager runs it through its gateway; None, the model's."""
+        the manifest and the screen allow it now — the shipped rows and the ones this account learned; the manager runs
+        it through its gateway; None, the model's."""
         import asyncio
         from nucleo.conversation_host import shortcut
-        return await asyncio.to_thread(shortcut.call, text)
+        return await asyncio.to_thread(shortcut.call, text, account)
 
 
 def answered(text: str) -> str | None:
