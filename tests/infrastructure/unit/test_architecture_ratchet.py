@@ -2825,3 +2825,6 @@ _raise("nucleo/conversation_host", 9)   # measured: the reading shared by `answe
 # shown at once on the screen open, by its other way (`owed.release` → `notices.drain_to_screen(key=)`), and a
 # question painted there is told (`asked_last`).
 _raise("nucleo/conversation_host", 11)   # measured: the release's drain and its screen reading (+10 the package, +1 the total)
+# 2026-12-11 V2-965 live test (4.843): a line written on his wall whose voice never began is noted as told, with the
+# question it relays (`asks`) — the never-started branch of the mouth notes as the text path does.
+_raise("nucleo/conversation_host", 2)   # measured: the note and its cause
