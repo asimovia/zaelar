@@ -127,7 +127,7 @@ def test_today_names_the_row_an_accepted_act_wrote():
              "data": {"tool": "note_for_support", "args": {"note": "w_long"}, "done": "met",
                       "kept": {k: v for k, v in got.data.items() if k in ("act_class", "act_handle")}}}]
     assert [(e["text"], e["key"]) for e in acts.lines(rows, 0, 12)] == [
-        ("done · note_for_support · note: w_long · w_row7", "act:e1")]
+        ("met · note_for_support · note: w_long · w_row7", "act:e1")]
 
 
 def test_the_door_carries_the_row_it_amends(monkeypatch):

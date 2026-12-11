@@ -16,13 +16,11 @@ from __future__ import annotations
 
 import json
 
-from conversation.ports import ACT_CLASS, ACT_HANDLE, FIELD, REFUSED, RELIEVED, TRANSIENT
+from conversation.ports import ACT_CLASS, ACT_HANDLE, FIELD, REFUSED, TRANSIENT
 
 VALUE_CHARS = 60
-#: the book's state of an act → the line's verdict; a settled act's own read-back (`done`) refines «done»
-STATES = {"withdrawn": "not sent", "rejected": "not done", "submission_unknown": "unknown", "unresolved": "unknown"}
-DONE = {"met": "done", "started": "started", "unverifiable": "done, unverified", "unmet": "not done",
-        RELIEVED: "changed since by him"}
+#: an act the book still has in course: OPEN names it
+IN_COURSE = ("claimed", "submitting")
 
 
 def _value(v) -> str:
@@ -42,16 +40,17 @@ def fields(args: dict) -> list[str]:
 
 
 def verdict(row: dict) -> str:
-    d = row.get("data") or {}
+    """In the receipts' own words, the ones the model reads in a run's steps: an accepted act by its read-back
+    (`done`: met, started, unverifiable, unmet, relieved — `accepted` with none), any other by the book's state."""
     if row.get("state") == "provider_accepted":
-        return DONE.get(str(d.get("done") or "met"), "done")
-    return STATES.get(str(row.get("state")), str(row.get("state")))
+        return str((row.get("data") or {}).get("done") or "accepted")
+    return str(row.get("state"))
 
 
 def line(row: dict) -> str | None:
     d = row.get("data") or {}
     kept = d.get("kept") if isinstance(d.get("kept"), dict) else None
-    if row.get("state") not in STATES and row.get("state") != "provider_accepted":
+    if row.get("state") in IN_COURSE:
         return None                             # in course: OPEN names it
     if kept is None and row.get("state") in ("provider_accepted", "rejected"):
         return None

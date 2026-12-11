@@ -101,10 +101,9 @@ def _offset(inp: dict) -> int | None:
 
 
 def _handle(result: dict) -> str:
-    """The handle a create's receipt gave its object: its #n, else its id."""
-    if result.get("num") not in (None, ""):
-        return f"#{result['num']}"
-    return str(result.get("id") or result.get("task") or "")
+    """The handle a create's receipt gave its object, by the host's own precedence (`acts.act_handle`): one function."""
+    from nucleo.conversation_host.acts import act_handle
+    return act_handle(result if isinstance(result, dict) else {})
 
 
 def build(ev: list[dict], source: str) -> list[dict]:

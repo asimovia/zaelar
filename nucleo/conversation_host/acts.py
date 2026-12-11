@@ -329,8 +329,8 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
 
 def act_class(name: str, args: dict) -> str:
     """What the act does to an object, read from its owner: a widget action's protocol class
-    (`validator_protocol.class_of`), else the declared act's `op` (`change` → edit). '' when the owner declares none, or
-    more than one."""
+    (`validator_protocol.class_of`), else the declared act's own `class` (`declared.json`). '' when the owner declares
+    none, or more than one."""
     if ACTS.get(name, {}).get("door") == "widget":
         from widgets import read as widget_read
         from widgets import runtime, validator_protocol
@@ -340,18 +340,19 @@ def act_class(name: str, args: dict) -> str:
             got = validator_protocol.class_of(runtime.get(base) or {}).get(action, set())
         except Exception:  # noqa: BLE001 — a manifest unread declares no class: the receipt carries none
             got = set()
-    else:
-        got = {EDIT} if ACTS.get(name, {}).get("op") == "change" else set()
+    else:                                   # any other declared act: the class its declaration names
+        got = {str(ACTS.get(name, {}).get("class") or "")} - {""}
     got = got & ({ADD, EDIT, REMOVE} | TRANSIENT)
     return next(iter(got)) if len(got) == 1 else ""
 
 
 def act_handle(data: dict) -> str:
-    """The handle of the object an act made or touched, from what its door's receipt already returns — ONE precedence
-    for every door: its #n, else its row, else its id (on the receipt, or on the door's own `receipt` inside it)."""
+    """The handle of the object an act touched, from its door's receipt (or the `receipt` inside it) — ONE precedence
+    for every door: its #n (`num`, or the task door's `task`), else its row, else its id."""
     for where in (data, data.get("receipt") if isinstance(data.get("receipt"), dict) else {}):
-        if str(where.get("num") or "").strip():
-            return f"#{str(where['num']).lstrip('#')}"
+        for key in ("num", "task"):             # a numbered object's #n: the task door names it `task`
+            if isinstance(where.get(key), (str, int)) and str(where[key]).lstrip("#").isdigit():
+                return f"#{str(where[key]).lstrip('#')}"
         for key in ("row", "id"):
             if isinstance(where.get(key), (str, int)) and not isinstance(where.get(key), bool) and str(where[key]).strip():
                 return str(where[key]).strip()

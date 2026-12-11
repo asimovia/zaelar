@@ -123,7 +123,7 @@ def test_what_ended_is_a_task_as_history_and_only_an_act_on_his_data(monkeypatch
                                       "kept": {"act_class": cls}}}
     drawn = acts.lines([act("e1", "add_event", "add"), act("e2", "show_week", "go"), act("e3", "pause", "control")],
                        0, 12)
-    assert [(d["text"], d["key"]) for d in drawn] == [("done · widget_action · widget: agenda · action: add_event",
+    assert [(d["text"], d["key"]) for d in drawn] == [("accepted · widget_action · widget: agenda · action: add_event",
                                                         "act:e1")]
 
 
