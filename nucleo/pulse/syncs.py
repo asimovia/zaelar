@@ -13,7 +13,26 @@ import asyncio
 import time
 
 _rows: dict[str, dict] = {}
+_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 _running: set[asyncio.Task] = set()
+
+
+def every_s(spec) -> int | None:
+    """An owner's declared cadence in seconds (minimum 1): seconds, `"90"`, `"30s"`, `"5m"`, `"1h"`, `"1d"`, or
+    `{"every": …}` — the ONE reader of the `background` key every owner declares (a widget's manifest, a connector's
+    catalog entry). None when absent or invalid."""
+    import re
+    if isinstance(spec, dict):
+        spec = spec.get("every")
+    if isinstance(spec, bool):                 # bool is a subtype of int; reject it explicitly
+        return None
+    if isinstance(spec, (int, float)):
+        return max(1, int(spec))
+    if isinstance(spec, str):
+        m = re.fullmatch(r"\s*(\d+)\s*([smhd]?)\s*", spec.lower())
+        if m:
+            return max(1, int(m.group(1)) * _UNITS.get(m.group(2) or "s", 1))
+    return None
 
 
 def register(owner: str, every_s: float, run, *, due=None, why: str = "cadence", empty=None) -> None:

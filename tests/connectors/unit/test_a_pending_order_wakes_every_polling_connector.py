@@ -90,10 +90,10 @@ def test_the_loop_naps_on_its_send_inboxes_only_while_connected(name, interval, 
     assert not any(interval in s for s in sleeps), f"{name}: the interval is still slept blind"
 
 
-def test_the_mail_connector_naps_on_the_shared_seam():
+def test_the_mail_connector_no_longer_polls_it_listens():
+    """Email moved to IMAP IDLE (T-pulse-one-waker): its orders are awaited (`ingest.wait_any`), never napped on."""
     from connectors.email import service
-    src = inspect.getsource(service._nap)
-    assert "ingest.nap(total, _on_demand())" in src
+    assert not hasattr(service, "_nap") and "ingest.wait_any(_on_demand())" in inspect.getsource(service._serve_demands)
 
 
 def test_disarmed_a_nap_blind_to_its_inboxes_turns_the_wake_red(monkeypatch):

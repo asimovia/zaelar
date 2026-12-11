@@ -4,7 +4,8 @@
 # (imaplib/smtplib), NO Node bridge (WhatsApp), and no third-party lib (Telethon). Network logic lives in `mailbox/`
 # and ALWAYS runs in asyncio.to_thread (IMAP/SMTP block) → never clogs the server event loop.
 #
-# Flow (stateless v2 production path, BRAIN=nucleo): IMAP/SMTP login → poll INBOX (BODY.PEEK, does not mark read)
+# Flow (stateless v2 production path, BRAIN=nucleo): IMAP/SMTP login → LISTEN to INBOX (IMAP IDLE; BODY.PEEK, does
+# not mark read; a server without IDLE is refreshed by the pulse)
 # → publish NEW emails to the messaging widget (connector.msg), which triages/saves/notifies. Drains:
 #   · msg.mark_read (MarkReadInbox) → mailbox.mark_seen (marks \Seen in IMAP).
 #   · msg.reply      (ReplyInbox)   → mailbox.send_reply (SMTP with In-Reply-To/References threading).
@@ -183,7 +184,7 @@ def _set_status(status: str, qr=None, detail=None) -> None:
         logger.debug(f"Email set_status: {e}")
 
 
-# The drains, imported back under their names (see the header): `_loop` and `_serve_demands` call these GLOBALS.
+# The drains, imported back under their names (see the header): `_refresh` and `_serve_demands` call these GLOBALS.
 from .errors import _auth_failure_hint, _friendly_error  # noqa: E402,F401
 from .history import _drain_fetch, _drain_history, _drain_mailbox  # noqa: E402
 from .inbound import (  # noqa: E402,F401
@@ -229,87 +230,88 @@ async def _loop() -> None:
     _set_status("connected", None, f"Conectado como {config.address()}.")
     logger.info(f"Email conectado ({config.address()}) — escuchando tu buzón")
     global _demand_task
-    if _demand_task is None or _demand_task.done():
+    if (_demand_task is None or _demand_task.done()) and any(i is not None for i in _on_demand()):
         _demand_task = asyncio.create_task(_serve_demands(mb))
+    await _listen(mb)
+
+
+async def _refresh(mb) -> None:
+    """What the mailbox holds now: new mail in, then what he did in his own client to what the card shows — one IMAP
+    login for both (V2-950 L4). Run on every change IDLE reports and on every (re)connect, so mail that arrived while
+    nothing listened comes in too."""
+    token, holder = mb.begin_poll()
+    try:
+        for what, fn in (("ingest", _ingest_new), ("flags", _poll_external_flags)):
+            try:
+                await fn(mb)
+            except Exception as e:  # noqa: BLE001 — each step its own failure
+                logger.debug(f"Email {what} (refresh): {e}")
+    finally:
+        await asyncio.to_thread(mb.close_poll, mb.end_poll(token, holder))
+
+
+#: A broken IDLE line is reopened after this, doubling up to `_BACKOFF_MAX_S` while it keeps breaking.
+_BACKOFF_S, _BACKOFF_MAX_S = 2.0, 300.0
+_idle_hold: dict = {}            # the IDLE socket, so `stop` can close it from this side
+
+
+async def _listen(mb) -> None:
+    """The connector LISTENS (IMAP IDLE, `connectors/email/idle.py`; T-pulse-one-waker): a refresh at every
+    (re)connect and at every change the server reports, nothing in between. The cursor (R30) still trails delivery: it
+    advances on each refresh. A server without IDLE gets a row in the pulse's sync table (`_poll_without_idle`)."""
+    from connectors.email import idle
+    backoff = _BACKOFF_S
     while True:
-        token, holder = mb.begin_poll()       # ONE IMAP login per poll, shared by its steps (V2-950 L4)
+        await _refresh(mb)
         try:
-            await _poll_once(mb)
-        finally:
-            await asyncio.to_thread(mb.close_poll, mb.end_poll(token, holder))
-        await _nap(config.poll_interval())
+            got = await asyncio.to_thread(idle.wait_change, config.mailbox() or mb, idle.RENEW_S, _idle_hold)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — the line broke: reopen it, a little later each time
+            logger.info(f"Email: IDLE line broke ({type(e).__name__}); reopening in {int(backoff)} s")
+            await asyncio.sleep(backoff)
+            backoff = min(_BACKOFF_MAX_S, backoff * 2)
+            continue
+        backoff = _BACKOFF_S
+        if got == idle.UNSUPPORTED:
+            _poll_without_idle(mb)
+            return
 
 
-async def _poll_once(mb) -> None:
-    """One poll: the operator's queues first, then new mail, then the housekeeping — each step its own failure."""
-    # What the OPERATOR is waiting for goes first (demo pass 48, 2026-09-29: the receipt's history order,
-    # asked at E1, landed 43 s later — after this tick's new-mail fetch, flag poll and the rest, each its own
-    # IMAP login — with «open it» and the forward already failed). `_nap` wakes on these same three orders.
-    for what, fn in (("sends", _drain_sends), ("history", _drain_history), ("fetch", _drain_fetch),
-                     ("mailbox", _drain_mailbox)):
-        try:
-            await fn(mb)
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"Email {what} tick (first): {e}")
-    try:
-        await _ingest_new(mb)
-    except Exception as e:
-        logger.debug(f"Email ingest tick: {e}")
-    try:
-        await _drain_reads(mb)
-    except Exception as e:
-        logger.debug(f"Email reads tick: {e}")
-    try:
-        await _drain_replies(mb)
-    except Exception as e:
-        logger.debug(f"Email reply tick: {e}")
-    try:
-        await _drain_disposals(mb)
-    except Exception as e:
-        logger.debug(f"Email disposal tick: {e}")
-    for what, fn in (("sends", _drain_sends), ("unreads", _drain_unreads), ("flags", _poll_external_flags),
-                     ("history", _drain_history), ("fetch", _drain_fetch)):
-        try:
-            await fn(mb)
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"Email {what} tick: {e}")
-
-
-_NAP_STEP_S = 0.5
+def _poll_without_idle(mb) -> None:
+    """A server that cannot IDLE is refreshed by the pulse (the one waker) on the connector's declared `background`
+    cadence (`connectors/catalog/email.json`), never by a loop of its own."""
+    from connectors import catalog
+    from nucleo.pulse import syncs
+    spec = next((m.get("background") for m in catalog.load_manifests() if m.get("id") == PLATFORM), None)
+    every = syncs.every_s(spec) or int(config.poll_interval())
+    syncs.register(f"connector:{PLATFORM}", every, lambda: _refresh(mb))
+    logger.info(f"Email: the server has no IMAP IDLE; the pulse refreshes it every {every} s")
 
 
 def _on_demand() -> tuple:
-    """The queues an operator waits on: a send, a history order, a pull, a folder page."""
-    return (_history_inbox, _send_inbox, _fetch_inbox, _mailbox_inbox)
+    """Every queue the operator's orders arrive on: a send, a history order, a pull, a folder page, a read, a reply,
+    a disposal, an unread."""
+    return (_history_inbox, _send_inbox, _fetch_inbox, _mailbox_inbox, _mark_inbox, _reply_inbox, _archive_inbox,
+            _trash_inbox, _unread_inbox)
+
+
 _demand_task: "asyncio.Task | None" = None
 
 
 async def _serve_demands(mb) -> None:
-    """The operator's on-demand orders — a send, a history fetch, a pull — served the moment they arrive, beside the
-    poll loop instead of inside it (demo pass 48: an order that arrives while a tick is mid-housekeeping waited for
-    the whole tick, 43 s, and the next two turns failed). Each drain opens its own IMAP/SMTP connection, so running
-    beside the housekeeping costs nothing but a second login; a queue is taken once, so nothing is done twice."""
+    """The operator's orders, served the moment they arrive (a LISTENER: it awaits his queues, no interval). Each drain
+    opens its own IMAP/SMTP connection, so it runs beside the IDLE line; a queue is taken once, so nothing is done
+    twice. What he waits on (a send, a history, a pull, a folder page) goes first."""
     while True:
-        try:
-            if any(i is not None and i.pending() for i in _on_demand()):
-                for what, fn in (("sends", _drain_sends), ("history", _drain_history), ("fetch", _drain_fetch),
-                                ("mailbox", _drain_mailbox)):
-                    try:
-                        await fn(mb)
-                    except Exception as e:  # noqa: BLE001
-                        logger.debug(f"Email {what} (on demand): {e}")
-            await asyncio.sleep(_NAP_STEP_S)
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"Email demand loop: {e}")
-            await asyncio.sleep(_NAP_STEP_S)
-
-
-async def _nap(total: float) -> None:
-    """Sleep until the next poll — or until an ON-DEMAND order arrives (demo pass 31, E2: the history order had waited
-    out the 20 s poll). A send, a history or a fetch order is the operator waiting. The wake is the shared one."""
-    await ingest.nap(total, _on_demand())
+        await ingest.wait_any(_on_demand())
+        for what, fn in (("sends", _drain_sends), ("history", _drain_history), ("fetch", _drain_fetch),
+                         ("mailbox", _drain_mailbox), ("reads", _drain_reads), ("replies", _drain_replies),
+                         ("disposals", _drain_disposals), ("unreads", _drain_unreads)):
+            try:
+                await fn(mb)
+            except Exception as e:  # noqa: BLE001
+                logger.debug(f"Email {what} (on demand): {e}")
 
 
 def start() -> None:
@@ -338,6 +340,14 @@ async def stop() -> None:
     if _demand_task:
         _demand_task.cancel()
         _demand_task = None
+    sock = _idle_hold.get("sock")
+    if sock is not None:                         # the IDLE thread is blocked on it: closing it lets the thread end
+        try:
+            sock.close()
+        except OSError as e:
+            logger.debug(f"Email: IDLE socket close: {e!r}")
+    from nucleo.pulse import syncs
+    syncs.unregister(f"connector:{PLATFORM}")
     for inbox in (_mark_inbox, _reply_inbox, _send_inbox, _archive_inbox, _trash_inbox, _unread_inbox):
         try:
             if inbox is not None:

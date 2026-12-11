@@ -32,7 +32,6 @@ _DELAYS = {"call_later", "call_at", "Timer"}
 
 #: Cadences still to move to the pulse (T-pulse-one-waker §1). Frozen: see `_DEBT_CEILING` and `_raise_debt`.
 DEBTS = {
-    "connectors/email/service/__init__.py::_serve_demands": "IMAP poll → IMAP IDLE, a listener (operator 2026-12-11)",
     "connectors/meshkore/bridge/__init__.py::_heartbeat": "presence keepalive to the network → a pulse row",
     "connectors/messaging/supervisor.py::_loop": "polls its control queue → await the queue",
     "connectors/telegram/service/__init__.py::_loop": "batch tick: inboxes awaited, history/contacts → rows",
@@ -53,6 +52,7 @@ UNSCANNED_DEBTS = {
 ALLOWED = {
     "bus/log.py::_write_batch": "retries one write with a growing delay, bounded",
     "connectors/meshkore/client.py::_run": "a socket listener's reconnect backoff",
+    "connectors/email/service/__init__.py::_listen": "the IMAP IDLE listener's reconnect backoff",
     "connectors/telegram/service/__init__.py::_login_qr": "waits for one QR scan, renewed when it expires",
     "nucleo/circuit/__init__.py::confirm": "waits for one screen order",
     "nucleo/daemon_egress/mux.py::_ping": "a live socket's own ping",
@@ -74,10 +74,9 @@ ALLOWED = {
     "widgets/supervisor.py::_run": "restarts the widget host with backoff (a listener)",
 }
 
-_DEBT_CEILING = 11
+_DEBT_CEILING = 10
 #: The debts as they were frozen: a mover drops its id here too; only `_raise_debt` adds one.
 _FROZEN = frozenset({
-    "connectors/email/service/__init__.py::_serve_demands",
     "connectors/meshkore/bridge/__init__.py::_heartbeat",
     "connectors/messaging/supervisor.py::_loop",
     "connectors/telegram/service/__init__.py::_loop",
