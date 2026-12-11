@@ -110,8 +110,9 @@ def test_a_widget_with_two_collections_and_no_name_is_not_guessed(agenda):
 
 def test_a_single_collection_widget_needs_no_name(agenda):
     # contactos holds people AND groups since V2-854, and musica its queue AND what a search found
-    # since INI-090 S5, so both are the two-collection case now; the file browser holds one
-    assert verify.check_clause({"widget": "archivos", "where": {}}) in (True, False)
+    # since INI-090 S5, and the file browser its entries, releases and transfers since V2-965 P2: the results sheet
+    # holds one
+    assert verify.check_clause({"widget": "results", "where": {}}) in (True, False)
 
 
 def test_the_checker_never_raises(agenda, monkeypatch):

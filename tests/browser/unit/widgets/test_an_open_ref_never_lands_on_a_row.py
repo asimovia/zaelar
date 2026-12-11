@@ -63,6 +63,7 @@ def _draft(tmp_path, lang: str, resolve: str, ref) -> str:
     (d / "manifest.json").write_text(json.dumps({
         "id": "zzruta", "title": "Ruta zz", "keywords": ["ruta zz"], "screens": "shared", "uses": [],
         "state": {"order": {"to": "to"}, "report": {"shown": {"type": "text:40", "follows": "to", "rest": ""}}},
+        "collections": {"places": {"id": "to", "label": "to", "from": "view", "ops": ["list"]}},   # a closed ref keys a collection (V2-965)
         "actions": {"go": {"desc": "route to a place", "payload": {"to": "a place"}, "direct": True, "ref": ref,
                            "done_when": {"widget": "zzruta", "field": "to", "expect": "changed"}}},
     }), encoding="utf-8")
@@ -108,7 +109,8 @@ def test_a_closed_ref_with_no_rows_published_is_refused_at_level_0(tmp_path, lan
     data.write_text(data.read_text().replace("def ref_index", "def _no_rows"), encoding="utf-8")
     report = check.run(folder, upto=1)
     problems = _level(report, "static")["problems"]
-    assert not report["ok"] and any("declares a closed `ref`" in p for p in problems), problems
+    # the row contract says it first (`widgets/check/ids.py`, V2-965 P3): a closed ref with no rows in screen order
+    assert not report["ok"] and any("publishes no `ref_index`" in p for p in problems), problems
 
 
 def test_a_closed_ref_over_published_rows_reads_clean(tmp_path):

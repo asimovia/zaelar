@@ -498,7 +498,7 @@
       "consent_class": "calendar.rsvp",
       "payload": {
         "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
-        "answer": "accepted | declined | tentative (o dilo como él: «sí voy», «no puedo», «quizá»)"
+        "date": "the day of that occurrence when the invitation is a series (optional, YYYY-MM-DD)", "answer": "accepted | declined | tentative (o dilo como él: «sí voy», «no puedo», «quizá»)"
       },
       "types": {"date": "day"},
       "effects": [
