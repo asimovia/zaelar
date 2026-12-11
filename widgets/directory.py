@@ -56,11 +56,14 @@ def _digits(s) -> str:
     return re.sub(r"\D", "", str(s or ""))
 
 
+def phone_key(s) -> str:
+    """ONE number's key wherever it is stored: its last nine digits (a country prefix or not), "" under the floor."""
+    return d[-9:] if len(d := _digits(s)) >= _PHONE_MIN_DIGITS else ""
+
+
 def _same_phone(a, b) -> bool:
     da, db = _digits(a), _digits(b)
-    if len(da) < _PHONE_MIN_DIGITS or len(db) < _PHONE_MIN_DIGITS:
-        return False
-    return da.endswith(db) or db.endswith(da)
+    return min(len(da), len(db)) >= _PHONE_MIN_DIGITS and (da.endswith(db) or db.endswith(da))
 
 
 def _phones(contact: dict) -> list[str]:
@@ -68,14 +71,12 @@ def _phones(contact: dict) -> list[str]:
     mobile and its billing line; a resolver that only ever read `phone` would fail to recognise the very
     number the operator dictated, on a row that holds it."""
     out = [str(r.get("value") or "") for r in (contact.get("phones") or []) if isinstance(r, dict)]
-    head = str(contact.get("phone") or "").strip()
-    return out or ([head] if head else [])
+    return out or [h for h in [str(contact.get("phone") or "").strip()] if h]
 
 
 def _emails(contact: dict) -> list[str]:
     out = [str(r.get("value") or "") for r in (contact.get("emails") or []) if isinstance(r, dict)]
-    head = str(contact.get("email") or "").strip()
-    return out or ([head] if head else [])
+    return out or [h for h in [str(contact.get("email") or "").strip()] if h]
 
 
 def _contacts() -> list[dict]:
@@ -139,7 +140,7 @@ def _traffic() -> dict:
         from connectors.messaging import archive
         for p, row in ((p, r) for p in PLATFORMS for r in archive.chats(p, limit=100000)):
             cid, ts = str(row.get("chatId") or "").strip(), float(row.get("ts") or 0)
-            for k in ((p, cid), (p, cid.lower()), ("tel", _digits(_phone_of(p, cid))[-9:]) if _phone_of(p, cid) else None):
+            for k in ((p, cid), (p, cid.lower()), ("tel", phone_key(_phone_of(p, cid))) if _phone_of(p, cid) else None):
                 if k and k[1] and ts > by.get(k, 0.0):
                     by[k] = ts
     except Exception as e:  # noqa: BLE001 — no archive: the channels' own stamps are all there is
@@ -160,7 +161,7 @@ def last_contact(c: dict) -> float:
             keys += [(p, str(ch.get(k) or "").strip()) for k in ("chatId", "handle")]
             keys += [(p, str(ch.get(k) or "").strip().lower()) for k in ("chatId", "handle", "email")]
     keys += [("email", e.strip().lower()) for e in _emails(c)]
-    keys += [("tel", _digits(t)[-9:]) for t in _phones(c) if len(_digits(t)) >= _PHONE_MIN_DIGITS]
+    keys += [("tel", phone_key(t)) for t in _phones(c)]
     stamped = [float(ch.get("last_seen") or 0) for ch in c.get("channels") or [] if isinstance(ch, dict)]
     return max([by.get(k, 0.0) for k in keys if k[1]] + stamped + [0.0])
 

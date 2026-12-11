@@ -236,10 +236,19 @@ def label(m: dict) -> str:
     return f"«{m.get('title') or '?'}» {m.get('date', '')} {'' if m.get('allDay') else m.get('startTime', '')}".strip()
 
 
+def with_copies(db: dict, rows: list[dict]) -> list[dict]:
+    """`rows` and every identical copy of each (one `dup_key`), told apart BY IDENTITY: an id names the appointment,
+    and eleven copies of one «Dentist» are one appointment — cancelling it takes them all (`ref_index` publishes the
+    group as ONE row; `dedupe_meetings` is the act that keeps one)."""
+    keys = {dup_key(m) for m in rows}
+    seen = {id(m) for m in rows}
+    return list(rows) + [m for m in db.get("meetings", []) if id(m) not in seen and dup_key(m) in keys]
+
+
 def dup_key(m: dict) -> tuple[str, str, str]:
     """WHAT MAKES TWO ROWS THE SAME APPOINTMENT: title, day, hour. One function, because two readers decide from
-    it — `index.ref_index` publishes a group as ONE row (so «which of the eleven?» is never asked; V2-965: an act
-    then takes that one copy by its id) and `dedupe_meetings` keeps one member of the group. If they ever grouped
+    it — `index.ref_index` publishes a group as ONE row (so «which of the eleven?» is never asked; its id names the
+    group, and `cancel_meeting` takes every copy, `with_copies`) and `dedupe_meetings` keeps one member of the group. If they ever grouped
     differently, one of them would be folding rows the other calls distinct."""
     return (str(m.get("title") or "").strip().lower(), str(m.get("date") or ""),
             str(m.get("startTime") or ""))
@@ -340,9 +349,9 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
         return {"ok": False, "error": "selector_missing",
                 "detail": "cancel_meeting needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
     rows, unknown = named(db, payload)
-    hits = _matches(db, payload)
-    if unknown or len(hits) < len(rows):
-        off = [label(m) for m in rows if m not in hits]
+    hits = with_copies(db, _matches(db, payload))
+    if unknown or not set(map(id, rows)) <= set(map(id, hits)):
+        off = [label(m) for m in rows if id(m) not in set(map(id, hits))]
         return {"ok": False, "error": "not_found", "unknown": unknown,     # `actions` asks him which (V2-950 T3)
                 "detail": ("nothing was cancelled: " + (f"no appointment has the id {', '.join(unknown)}" if unknown
                            else f"{'; '.join(off)} is not on that day"))}, []

@@ -171,7 +171,8 @@ def _near_recipient(who: str) -> list[dict]:
 
 
 def _one_mailbox(hits: list[dict], want: str, d) -> list[dict]:
-    """Several contacts that all reach the SAME place are one recipient — [the first] — else [].
+    """Several contacts that all reach the SAME place are one recipient — [the first], read only for its channel: the
+    order names the address, never that contact (`resolve_target`) — else [].
 
     Asking which cannot change where the mail goes. Two contacts with DIFFERENT channels stay an ambiguity."""
     keys = set()
@@ -260,8 +261,8 @@ def resolve_target(payload: dict | None = None, card=None, *, sending: bool = Tr
         if front.get("ok"):
             return front
         hits = front.get("ask") or _resolve_recipient(who, want)
-    if len(hits) > 1 and not front.get("ask"):
-        hits = _one_mailbox(hits, want or _address_platform(who, card), d) or hits   # an address names its channel
+    one = _one_mailbox(hits, want or _address_platform(who, card), d) if len(hits) > 1 and not front.get("ask") else []
+    shared, hits = bool(one), one or hits      # several contacts on ONE address: the recipient is it (T2b: no pick)
     if len(hits) > 1:
         d.asked(who, hits, rel)
         # V2-849 — the closest ones (the directory orders them), each with what tells them apart, and how many more.
@@ -323,9 +324,9 @@ def resolve_target(payload: dict | None = None, card=None, *, sending: bool = Tr
                                       f"de Telegram, ni correo. Pregúntaselo al operador y guárdalo con "
                                       f"contactos/set_channel."}
 
-    return {"ok": True, "platform": ch["platform"], "to": str(ch.get("handle") or ch.get("chatId") or ""),
-            "chatId": str(ch.get("chatId") or ""), "name": c.get("name") or who,
-            "contactId": c.get("id") or "", "known": True}
+    to = str(ch.get("handle") or ch.get("chatId") or "")
+    return {"ok": True, "platform": ch["platform"], "to": to, "chatId": str(ch.get("chatId") or ""), "known": True,
+            "name": (to or who) if shared else (c.get("name") or who), "contactId": "" if shared else c.get("id") or ""}
 
 
 def describe(payload: dict | None = None) -> dict:

@@ -202,7 +202,8 @@ def _a_cancel_meeting(action, payload, db, _extra) -> dict:
                                       if _soon else _d._spoken("widget_selector_missing_bare"))}
         return _d.answer(res)
     for _mid in _d.sweep.ids_of(payload):              # this cancel's end state, one entry per id it named
-        _d.writes.note(db, "cancel_meeting", title=str(res.get("title") or ""), mid=_mid)
+        _d.writes.note(db, "cancel_meeting", title=str(res.get("title") or ""), mid=_mid,
+                       batch=_d.writes.batch_of(payload))
     db["currentPlan"] = _d.compute_plan(db)
     _d.store.save(_d.WIDGET_ID, db)
     d = _d.view_data()

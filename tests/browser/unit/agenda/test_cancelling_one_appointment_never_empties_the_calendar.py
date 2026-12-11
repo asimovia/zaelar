@@ -81,16 +81,17 @@ def test_the_same_title_with_a_date_picks_that_one(agenda, monkeypatch):
     assert res.get("ok") is True and [m["id"] for m in agenda.load_db()["meetings"]] == ["m1"]
 
 
-def test_identical_duplicates_are_rows_and_one_id_cancels_one(agenda, monkeypatch):
-    """The calendar held 11 copies of «Dentist» on 16/09 at 17:00: each a row with its own id. An act on one id never
-    reaches its namesakes; folding copies is `dedupe_meetings`, with its own question."""
+def test_identical_duplicates_are_one_appointment_and_its_id_takes_every_copy(agenda, monkeypatch):
+    """The calendar held 11 copies of «Dentist» on 16/09 at 17:00: one appointment (a sync artifact). Its id takes
+    every copy, never «which of the eleven?»; a namesake on another day or hour is not touched; keeping one copy is
+    `dedupe_meetings`, with its own question."""
     _seed(agenda, [{"id": f"m{i}", "title": "Dentist", "date": "2099-09-16", "startTime": "17:00"}
                    for i in range(11)] + [{"id": "x", "title": "Other", "date": "2099-09-17", "startTime": "08:00"}])
     _google_always_ok(monkeypatch)
     first = agenda.load_db()["meetings"][0]["meetingId"]
     res = agenda.apply_action("cancel_meeting", {"meetingId": first})
-    assert res.get("ok") is True and res["result"]["removed"] == 1
-    assert len(agenda.load_db()["meetings"]) == 11
+    assert res.get("ok") is True and res["result"]["removed"] == 11
+    assert [m["title"] for m in agenda.load_db()["meetings"]] == ["Other"]
 
 
 def test_no_match_is_said_with_what_is_coming_up(agenda, monkeypatch):

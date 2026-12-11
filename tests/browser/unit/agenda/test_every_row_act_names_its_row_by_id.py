@@ -112,12 +112,38 @@ def test_a_batch_of_three_is_one_question_naming_each_and_nothing_goes_before_th
     res = agenda.apply_action("cancel_meeting", batch)                # his yes runs the one act it asked
     assert res.get("ok") is True and res["result"]["removed"] == 3
     assert _titles(agenda) == ["Insurance"]
+    from nucleo.circuit import spec as _spec                          # its end state reads every id of the batch
+    where = _spec._fill(_spec.template_of("agenda", "cancel_meeting"), batch)["where"]
+    entries = [w for w in agenda.load_db()["writes"] if w["action"] == "cancel_meeting"]
+    assert where["askedIds"] == ", ".join(batch["meetingIds"]) and entries
+    assert all(w["askedIds"] == where["askedIds"] for w in entries) and {w["askedId"] for w in entries} == set(batch["meetingIds"])
 
 
 def test_one_named_appointment_runs_without_a_question(agenda):
+    """One clear appointment is cancelled at once, by voice and by a worker: `restore_meeting` undoes it (golden rule
+    3, ask only in doubt). Only a batch asks — the radius, not the act's name."""
     from nucleo.acts import frontend
+    from nucleo.cli import worker_policy as wp
     from widgets import actions
-    assert frontend.action_mode_now("agenda", "cancel_meeting", {"meetingId": _ids(agenda)["Piano"]}) == actions.FAST
+    ids = _ids(agenda)
+    assert frontend.action_mode_now("agenda", "cancel_meeting", {"meetingId": ids["Piano"]}) == actions.FAST
+    door = lambda p: wp.classify_act("widget_data", {"widget_id": "agenda", "action": "cancel_meeting", "payload": p})
+    assert door({"meetingId": ids["Piano"]}) == wp.ALLOW
+    assert door({"meetingIds": [ids["Piano"], ids["Dentist"]]}) == wp.CONFIRM
+
+
+def test_an_id_names_its_appointment_with_every_identical_copy(agenda):
+    """Eleven copies of one «Dentist» are one appointment (`ref_index` publishes the group as one row): its id takes
+    them all, one entry in the end state per id named, and nothing asked. Keeping one is `dedupe_meetings`."""
+    from widgets import store
+    db = agenda.load_db()
+    db["meetings"] += [{"title": "Dentist", "date": "2099-09-16", "startTime": "17:00", "endTime": "17:00"}
+                       for _ in range(2)]
+    store.save(agenda.WIDGET_ID, db)
+    one = next(m["meetingId"] for m in agenda.load_db()["meetings"] if m["title"] == "Dentist")
+    res = agenda.apply_action("cancel_meeting", {"meetingId": one})
+    assert res.get("ok") is True and res["result"]["removed"] == 3
+    assert "Dentist" not in _titles(agenda)
 
 
 def test_one_unknown_id_refuses_the_whole_batch(agenda):

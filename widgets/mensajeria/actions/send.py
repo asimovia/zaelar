@@ -287,10 +287,7 @@ def _a_send_to(action, payload) -> dict:
     # line typed into a conversation, and goes straight out.
     seen = t.get("platform") != "email" and bool(str(t.get("chatId") or "").strip())
     send_at = _d.time.time() + _d._compose_seconds(payload.get("text")) if seen else 0.0
-    order = _d._outbound.enqueue(db, t, payload.get("text"), subject=str(payload.get("subject") or ""),
-                              objective=str(payload.get("objective") or ""), attachments=atts,
-                              playbook=str(payload.get("playbook") or ""),
-                              not_before=send_at, ref=_d._outbound.ref_for(payload))
+    order = _queue(db, t, payload, payload, atts, _d._outbound.ref_for(payload), not_before=send_at)
     if order.get("already_sent"):
         # The same message to the same chat a moment ago is one send: reported as done, never queued again.
         _d.store.save(_d.WIDGET_ID, db)
@@ -310,14 +307,21 @@ def _a_send_to(action, payload) -> dict:
                                    **({"learned": learned} if learned else {})}}
 
 
+def _queue(db: dict, t: dict, part: dict, payload: dict, atts: list, ref: str, *, not_before: float = 0.0) -> dict:
+    """THE road a `send_to` takes into the queue — one send or each part of a batch (V2-965): this part's text and
+    subject, the call's objective and playbook."""
+    return _d._outbound.enqueue(db, t, part.get("text"), subject=str(part.get("subject") or ""), attachments=atts,
+                                objective=str(payload.get("objective") or ""), playbook=str(payload.get("playbook") or ""),
+                                not_before=not_before, ref=ref)
+
+
 def _send_many(db: dict, payload: dict, parts: list, atts: list) -> dict:
     """N new sends of one errand: one order `ref`, each part queued under it, ONE outbox row waiting on its N parts
     (`sent.outbox_parts`, as a batch of replies) — `sent` only when all N are."""
     from widgets.messages import sent as _sent
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     for t, p in parts:
-        _d._outbound.enqueue(db, t, p.get("text"), subject=str(p.get("subject") or ""), attachments=atts, ref=ref,
-                             objective=str(payload.get("objective") or ""), playbook=str(payload.get("playbook") or ""))
+        _queue(db, t, p, payload, atts, ref)
     _sent.outbox_parts(db, ref, [f"{t.get('platform')}|{t.get('chatId') or t.get('to')}" for t, _p in parts],
                        [str(t.get("name") or "") for t, _p in parts])
     _d.store.save(_d.WIDGET_ID, db)

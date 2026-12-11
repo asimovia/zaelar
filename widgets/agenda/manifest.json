@@ -211,7 +211,7 @@
     "cancel_meeting": {
       "hint": "removes the appointments named by id; or one day of a series",
       "direct": true,
-      "desc": "cancela/elimina las citas que nombra por su id — una (`meetingId`) o varias en UNA sola llamada (`meetingIds`: «borra todas las de gimnasio del viernes» = sus ids, cada copia incluida); varias se le preguntan juntas, nombrando cada una. Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»); `whole` = la serie entera",
+      "desc": "cancela/elimina las citas que nombra por su id — una (`meetingId`) o varias en UNA sola llamada (`meetingIds`: «borra todas las de gimnasio del viernes» = sus ids); UNA va directa (se deshace con restore_meeting); varias se le preguntan juntas, nombrando cada una. Un id se lleva la cita con TODAS sus copias idénticas (mismo título, día y hora). Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»); `whole` = la serie entera",
       "ref": {"key": "meetingId"},
       "payload": {
         "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
@@ -229,7 +229,8 @@
         "collection": "writes",
         "where": {
           "action": "cancel_meeting",
-          "askedId": "{meetingId?}"
+          "askedId": "{meetingId?}",
+          "askedIds": "{meetingIds?}"
         },
         "expect": "added"
       }

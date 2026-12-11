@@ -126,17 +126,17 @@ def test_an_id_no_row_has_asks_instead_of_sweeping():
 
 # ── 2 · the decision that stays ─────────────────────────────────────────────────────────────────────────
 
-def test_cancel_meeting_takes_only_the_copy_it_names():
-    """V2-965: nothing that is not named by its id is cancelled — not even an identical twin."""
+def test_cancel_meeting_takes_the_appointment_with_every_copy():
+    """V2-965: an id names its appointment, and identical copies (one `dup_key`) are that appointment — all go."""
     db = _stored()
     res, _ = sweep.cancel_meeting(db, {"meetingId": _id(db, "Agencia")})
-    assert res["ok"] and res["removed"] == 1
-    assert sum(1 for m in db["meetings"] if "Agencia" in m["title"]) == 1
+    assert res["ok"] and res["removed"] == 2
+    assert sum(1 for m in db["meetings"] if "Agencia" in m["title"]) == 0
 
 
 def test_a_group_is_one_dup_key_and_only_dedupe_folds_it():
     """One `dup_key` says what a group of copies IS. `dedupe_meetings` named by one copy keeps one member of its
-    group; `cancel_meeting` named by the same copy takes that copy alone (V2-965)."""
+    group; `cancel_meeting` named by the same copy takes the whole group (V2-965)."""
     a = {"title": "Dentist", "date": "2026-09-17", "startTime": "17:00"}
     b = {"title": " dentist ", "date": "2026-09-17", "startTime": "17:00", "notes": "different notes"}
     assert sweep.dup_key(a) == sweep.dup_key(b), "same title/day/hour is one appointment"
@@ -147,7 +147,7 @@ def test_a_group_is_one_dup_key_and_only_dedupe_folds_it():
     kept, _ = sweep.dedupe_meetings(d1, {"meetingId": "d1"})
     took, _ = sweep.cancel_meeting(d2, {"meetingId": "d1"})
     assert kept["removed"] == 1 and len(d1["meetings"]) == 1
-    assert took["removed"] == 1 and [m["meetingId"] for m in d2["meetings"]] == ["d2"]
+    assert took["removed"] == 2 and d2["meetings"] == []
 
 
 # ── 3 · declared, reachable and gated ───────────────────────────────────────────────────────────────────

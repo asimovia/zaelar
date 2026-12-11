@@ -6,7 +6,8 @@ were counted as other people. Where a send goes is the address; asking «which o
 
 Varied: the address said (three contacts, one named by the address), a number said (three contacts, one phone), the
 name said of a person whose namesake shares her address. Two people one name fits, with DIFFERENT addresses, are
-still asked which one. Invented people only.
+still asked which one. The order records the address, never one of the contacts it reaches (CRIT-T2b: never a
+pick). Invented people only.
 
 Disarm: drop the shared-place reading (`several.places` answers nothing) → the number case goes red; read the
 address's words as names again → the address case goes red.
@@ -44,6 +45,7 @@ def test_three_contacts_with_one_address_are_one_recipient(directory):
         _add(directory, name, email=ADDR)
     t = _to(ADDR)
     assert t.get("ok") and t["platform"] == "email" and t["to"] == ADDR, t
+    assert t["contactId"] == "" and t["name"] == ADDR, t      # the order names the address, never one picked contact
 
 
 def test_three_contacts_with_one_number_are_one_recipient(directory):

@@ -37,13 +37,6 @@ def move(widget_id: str, where: str) -> str:
     return f"[[move:{wid}:{w}]]"
 
 
-# CANVAS verbs the small model slips in as a `widget_data` action (diag 2026-07-15: clock, action="show").
-# Not data-ops: the CANVAS vs DATA boundary (V2-027), only when NOT declared (a declared one wins). es/en.
-_CANVAS_SHOW = {"show", "open", "display", "view", "reveal", "unhide", "mostrar", "abrir", "abre", "muestra",
-                "ensenar", "ensena", "ver"}
-_CANVAS_CLOSE = {"close", "hide", "cerrar", "cierra", "ocultar", "oculta", "esconder"}
-
-
 ACTION_INSTRUCTIONS = (
     "Name the widget action the user wants. "
     "The assistant guessed an action the widget does not declare; "
