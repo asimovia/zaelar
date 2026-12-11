@@ -249,6 +249,7 @@ async def stop() -> None:
     _up.clear()
     from nucleo.pulse import syncs
     syncs.unregister(f"connector:{PLATFORM}")
+    syncs.unregister(f"connector:{PLATFORM}:held")
     await bridge.stop()
 
 

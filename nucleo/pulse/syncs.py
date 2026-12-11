@@ -15,6 +15,7 @@ import time
 _rows: dict[str, dict] = {}
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 _running: set[asyncio.Task] = set()
+_inflight: dict[str, asyncio.Task] = {}   # owner → its run still going: never started twice (kept across re-register)
 
 
 def every_s(spec) -> int | None:
@@ -51,6 +52,7 @@ def clear() -> None:
     for t in list(_running):
         t.cancel()
     _running.clear()
+    _inflight.clear()
 
 
 def owners() -> list[str]:
@@ -69,10 +71,12 @@ def beat(now: float | None = None) -> int:
     now = time.monotonic() if now is None else now
     n = 0
     for owner, row in list(_rows.items()):
-        if not _due(row, now):
-            continue
+        busy = _inflight.get(owner)
+        if (busy is not None and not busy.done()) or not _due(row, now):
+            continue                  # a run still going is never doubled: its turn comes again after it ends
         row["last"] = now
         task = asyncio.ensure_future(ran.run("sync", owner, row["why"], row["run"], empty=row["empty"]))
+        _inflight[owner] = task
         _running.add(task)
         task.add_done_callback(_settled)
         n += 1
