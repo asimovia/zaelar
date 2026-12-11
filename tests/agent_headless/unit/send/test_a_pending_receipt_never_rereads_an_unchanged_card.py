@@ -35,6 +35,9 @@ def stores(tmp_path, monkeypatch):
 def followed(stores, monkeypatch):
     """A send being followed over a real store, with a count of the receipt reads and of what it ended as."""
     from nucleo import circuit
+    from nucleo.request import errand_end
+    for ledger in ("_live", "_landed_n", "_closed", "_failed"):     # an earlier test's «u1» is not this errand's
+        monkeypatch.setattr(errand_end, ledger, type(getattr(errand_end, ledger))())
     stores.save("mensajeria", {"outbox": [{"ref": "r1", "state": "queued"}]})
     seen = {"reads": 0, "said": [], "settled": []}
 

@@ -4216,6 +4216,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/infrastructure/unit/test_every_import_names_a_module_that_exists.py']},
         {"id": "2.1822", "title": "Every live module of the product IMPORTS, not only resolves (INI-078 L1, B0): one process imports them all; a failure that is not an import-order artefact is red, and a module that cannot be imported first on its own is declared debt that only shrinks",
             "ch": UNIT, "paths": ['tests/infrastructure/unit/test_every_live_module_imports.py']},
+        {"id": "2.1931", "title": "A widget's parts import cold in either order (V2-965): `data` and its `actions` read each other, so the package loads `data`, its one entry, first; a part imported first no longer finds the package half built",
+            "ch": UNIT, "paths": ['tests/infrastructure/unit/test_a_widget_part_imports_cold_in_any_order.py']},
         {"id": "2.1823", "title": "A card op that fails on a row it claimed inside a run is said once, by the run: only a row the caller hands (a resume out of turn) or an answer past the mouth's wait goes out of turn (INI-078 L1, B6)",
             "ch": UNIT, "paths": ['tests/agent_headless/unit/test_a_row_op_failure_in_a_run_is_said_once.py']},
         {"id": "2.909", "title": "A song title is a NAME: every music line quotes it, so an English title inside a Spanish line never makes it an English reply, and a play with no title says «the music» in his language (refactor2710-99, use case play-music-and-build-playlist__es)",

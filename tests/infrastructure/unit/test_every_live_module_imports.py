@@ -26,14 +26,10 @@ _OURS = ("nucleo", "voice", "widgets", "server", "memory", "connectors", "search
 
 #: Modules that cannot be imported FIRST, on their own: a package and its parts import each other, and the part
 #: reached first finds the package half built. Measured 2026-11-21; each is debt, the list only shrinks — a module
-#: that imports cleanly on its own leaves it in the same commit.
+#: that imports cleanly on its own leaves it in the same commit. A widget's `data` ↔ `actions` pair left it 2026-12-11
+#: (V2-965): the package loads `data`, its one entry, first (`widgets/<id>/__init__.py`).
 KNOWN_ORDER_CYCLES = {
     "connectors.telegram.account_ops", "nucleo.acts.act_policy", "nucleo.acts.card_verdict",
-    "widgets.agenda.actions", "widgets.archivos.actions", "widgets.archivos.cloud", "widgets.contactos.actions",
-    "widgets.documento.actions", "widgets.mensajeria.actions", "widgets.mensajeria.actions.fetch",
-    "widgets.mensajeria.actions.groups", "widgets.mensajeria.actions.leave", "widgets.mensajeria.actions.open",
-    "widgets.mensajeria.actions.send", "widgets.musica.actions", "widgets.results.actions",
-    "widgets.youtube.actions", "widgets.youtube.blocking",
 }
 
 _SWEEP = r"""

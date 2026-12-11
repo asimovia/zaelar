@@ -60,11 +60,11 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
     from widgets.contactos import data as d
     from widgets import directory
-    directory._WINDOW.clear()
-    directory._MARGIN.clear()
+    for ledger in (directory._WINDOW, directory._MARGIN, directory._ASKED, directory._TRAFFIC):   # no earlier test's
+        ledger.clear()                                                                     # «who did you mean?»
     yield d, directory
-    directory._WINDOW.clear()
-    directory._MARGIN.clear()
+    for ledger in (directory._WINDOW, directory._MARGIN, directory._ASKED, directory._TRAFFIC):
+        ledger.clear()
 
 
 def _put(d, rows):
