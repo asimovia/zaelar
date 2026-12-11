@@ -42,9 +42,19 @@ def _events(path: Path) -> list[dict]:
     return rows
 
 
-def convert(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(signals, pieces). A piece is one intervention that closed with words: what the labels are written over."""
-    tok = Tokens()
+class Words:
+    """His words as he said them, split on spaces — for a bench that runs a REAL model in memory (`flashbrain_bench`);
+    never written to a fixture."""
+
+    @staticmethod
+    def of(text: str) -> list[str]:
+        return text.split()
+
+
+def convert(rows: list[dict], words: bool = False) -> tuple[list[dict], list[dict]]:
+    """(signals, pieces). A piece is one intervention that closed with words: what the labels are written over.
+    `words`: keep his words (in memory only) instead of tokens; a typed entry is his text, or its tokens."""
+    tok = Words() if words else Tokens()
     signals: list[dict] = []
     pieces: list[dict] = []
     text_of = {r["p"].get("refs", {}).get("iv"): str(r["p"].get("text") or "")
@@ -61,6 +71,9 @@ def convert(rows: list[dict]) -> tuple[list[dict], list[dict]]:
             words = tok.of(p["text"])
             signals.append({"sig": "WordSpan", "stream": DEVICE, "seq": seq, "revision": rev, "final": False,
                             "words": _spread(words, max(t - 40 * len(words), 0), t), "window": [t, t]})
+        elif kind == "conv_ear" and label == "typed":
+            signals.append({"sig": "TypedSubmit", "endpoint": DEVICE, "client_id": iv or f"c{len(signals)}",
+                            "text": " ".join(tok.of(text_of.get(iv, ""))), "t_ms": t})
         elif kind == "conv_ear" and label == "onset":
             onset_of[iv] = int(p.get("t_onset_ms") or t)
         elif kind == "conv_ear" and label in ("tentative", "extended"):

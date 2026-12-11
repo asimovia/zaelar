@@ -8,7 +8,8 @@ the recording did: not replayed — this manager answers on its own). Between th
 watermark is filled in every 240 ms, as Flux sends it while the microphone streams (adapter doc A2). The model is
 scripted (it answers by id, never by text) and THINKS `think_ms` of simulated time before answering — the recorded
 signals of that span arrive while it runs, so a continuation during the model's turn reaches a checkpoint exactly as
-it would live. `--events` writes the manager's events in the observer's shape (`i, t_ms, kind, label, extra, trace,
+it would live. A bench may hand in a REAL model port (`model`), its tools and its memory: the model's wall time is
+then the time it thinks (`Timed`), and the tools are whatever answers the calls (the recorded receipts, at most). `--events` writes the manager's events in the observer's shape (`i, t_ms, kind, label, extra, trace,
 piece`), for the viewers; the piece of an event is `c_<owner>`.
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ import argparse
 import asyncio
 import json
 import sys
+import time
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -74,23 +76,42 @@ def with_beats(signals: list[dict]) -> list[dict]:
     return sorted(signals + beats, key=_time)
 
 
+class Timed:
+    """A real model port inside the replay: while it answers, the recorded signals of the wall time it takes arrive —
+    the time it thinks is its own, never a scripted one."""
+
+    def __init__(self, model, replay: "Replay") -> None:
+        self.model, self.replay = model, replay
+
+    async def stream(self, prompt, tools, *, run_id: str, model_id: str):
+        t0, start = time.monotonic(), self.replay.clock.now_ms()
+        async for ev in self.model.stream(prompt, tools, run_id=run_id, model_id=model_id):
+            self.replay.until(start + int((time.monotonic() - t0) * 1000))
+            yield ev
+
+
 @dataclass
 class Replay:
     signals: list[dict]
     think_ms: int = 800
     config: Config = field(default_factory=Config)
+    model: object = None        # a real `Model` port; None: the scripted one
+    tools: object = None        # the `Tools` that answer its calls; None: every call answered ok
+    memory: object = None
+    prefix: str = "REPLAY"
 
     def __post_init__(self) -> None:
         self.queue = with_beats(self.signals)
         self.i, self._pumped = 0, -1 << 62
         start = _time(self.queue[0]) if self.queue else 0
         self.clock = FakeClock(t0_ms=start)
-        self.tel, self.tools, self.mouth = ListTelemetry(), RecordingTools(), AckingMouth()
-        self.model = ScriptedModel(default=self._answer)
+        self.tel, self.mouth = ListTelemetry(), AckingMouth()
+        self.tools = self.tools or RecordingTools()
+        self.model = Timed(self.model, self) if self.model is not None else ScriptedModel(default=self._answer)
         self.store = AuditedStore()
         self.conv = Conversation(account=ACCOUNT, owner="replay", model=self.model, tools=self.tools,
-                                 store=self.store, memory=NoMemory(), clock=self.clock, mouth=self.mouth,
-                                 telemetry=self.tel, config=self.config, prefix="REPLAY")
+                                 store=self.store, memory=self.memory or NoMemory(), clock=self.clock,
+                                 mouth=self.mouth, telemetry=self.tel, config=self.config, prefix=self.prefix)
         self.mouth.ack = self.conv.ack
         # our own voice reaches the ear as the device's playback, as it would live
         self.mouth.playback = lambda ep: self.conv.hear(S.PlaybackState(ep, True, self.clock.now_ms()))
