@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import COVER, SOUND, ToolResult, ToolSpec
+from conversation.ports import ACT_CLASS, ADD, COVER, EDIT, REMOVE, SOUND, ToolResult, ToolSpec
 from nucleo.conversation_host import tools_read
 from nucleo.conversation_host.declared import declared
 
@@ -326,6 +326,38 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
     return replace(got, data={**got.data, "done": done})
 
 
+def act_class(name: str, args: dict) -> str:
+    """What the act does to an object, read from its owner: a widget action's protocol class
+    (`validator_protocol.class_of`), else the declared act's `op` (`change` → edit). '' when the owner declares none, or
+    more than one."""
+    if ACTS.get(name, {}).get("door") == "widget":
+        from widgets import read as widget_read
+        from widgets import runtime, validator_protocol
+        named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
+        try:
+            base = str(widget_read.resolve(named) or named).split("::", 1)[0].strip().lower()
+            got = validator_protocol.class_of(runtime.get(base) or {}).get(action, set())
+        except Exception:  # noqa: BLE001 — a manifest unread declares no class: the receipt carries none
+            got = set()
+    else:
+        got = {EDIT} if ACTS.get(name, {}).get("op") == "change" else set()
+    got = got & {ADD, EDIT, REMOVE}
+    return next(iter(got)) if len(got) == 1 else ""
+
+
+def _classed(name: str, args: dict, got: ToolResult) -> ToolResult:
+    """Every act's receipt carries its `act_class` when its owner declares one: how the package tells a create from a
+    correction without naming an act."""
+    from dataclasses import replace
+
+    from nucleo import circuit
+    data = getattr(got, "data", None)
+    if name not in ACTS or not isinstance(data, dict) or ACT_CLASS in data or not circuit.receipt_waits():
+        return got
+    cls = act_class(name, args if isinstance(args, dict) else {})
+    return replace(got, data={**data, ACT_CLASS: cls}) if cls else got
+
+
 def _unsaid(got: ToolResult) -> ToolResult:
     """An act whose effect was not read back met carries no line of its own: its door's `say` speaks for a done act, and
     beside `done: unmet` the model copied it («I'm turning the volume up» over a volume that never moved). The receipt
@@ -401,7 +433,7 @@ class HostTools:
             with trace.scope(tid):
                 got = await self._call(name, args, effect_id=effect_id, idempotency_key=idempotency_key,
                                        deadline_mono_ms=deadline_mono_ms)
-        got = _unsaid(_with_done(name, got))
+        got = _classed(name, args, _unsaid(_with_done(name, got)))
         route.acted(name, args if isinstance(args, dict) else {}, getattr(got, "status", ""),   # S1: what it did
                     getattr(got, "data", None))
         return got

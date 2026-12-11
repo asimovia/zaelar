@@ -122,14 +122,3 @@ def test_a_second_no_reply_after_reads_closes_silent_and_is_counted(store):
     h.settle(2000)
     ended = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "ended"]
     assert ended[-1]["outcome"] == "no_reply" and ended[-1]["after_reads"] and len(h.model.calls) == 3
-
-
-def test_a_no_reply_to_his_voice_stands(store):
-    """A no_reply to his voice is the model's judgement and stands (13.111): never asked
-    again, cut line or not — a typed line is still asked once."""
-    from conversation.ports import Command
-    h = Harness(store, grace=False)
-    h.model.default = lambda ids: [Command("no_reply", {"reason": "w_not_for_us"}), Done()]
-    h.utter([(["w1"], 0)])
-    h.settle(2000)
-    assert len(h.model.calls) == 1 and "no_reply_voice" not in _commands(h)

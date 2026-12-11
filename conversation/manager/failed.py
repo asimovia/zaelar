@@ -146,13 +146,16 @@ async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list
     return True
 
 
+def went(res) -> bool:
+    """An act's receipt says it went out: not refused, not read back `unmet`, not the gateway's answer to a repeat."""
+    data = res.data if isinstance(res.data, dict) else {}
+    return res.status in ("ok", "unknown") and data.get("done") != "unmet" and not data.get("repeat")
+
+
 def landed(conv: "Conversation", steps: list, effects: dict | None = None) -> list[dict]:
     """The acts of the run that went out — not a read, not refused, not read back `unmet`, not the gateway's answer to
     a repeat of one (`repeat`) — each as its call and what came back (`act`, `args`, `data`): what the host words.
     Given the run's reservations (`effects`), each also carries its own (`effect`): what the publish door re-reads."""
-    def went(res) -> bool:
-        data = res.data if isinstance(res.data, dict) else {}
-        return res.status in ("ok", "unknown") and data.get("done") != "unmet" and not data.get("repeat")
     return [{"act": c.name, "args": dict(c.args or {}), "data": dict(res.data) if isinstance(res.data, dict) else {},
              **({"effect": effects[c.call_id]} if effects and c.call_id in effects else {})}
             for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c) and went(res)]

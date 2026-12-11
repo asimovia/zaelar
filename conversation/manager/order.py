@@ -8,11 +8,11 @@ from conversation.inbox.mailbox import Batch
 from conversation.manager import claims as CL
 from conversation.manager import commands
 from conversation.manager import stop
-from conversation.ports import ToolCall, ToolResult
-from conversation.manager.failed import fail as _fail, landed as _landed, say_lost as _say_lost
-from conversation.manager.ending import RESTATED, UNVERIFIED, UNVERIFIED_ALT, _emit, close
+from conversation.ports import ACT_CLASS, ADD, EDIT, ToolCall, ToolResult
+from conversation.manager.failed import fail as _fail, landed as _landed, say_lost as _say_lost, went as _went
+from conversation.manager.ending import RECEIPT, RESTATED, UNVERIFIED, UNVERIFIED_ALT, _emit, close
 from conversation.manager.act import _reads, _real, _said_something
-from conversation.manager.say import _barge_cut, _last_answer, _line, _listening, _park, _publish, _silent, _typed_only
+from conversation.manager.say import _acted, _barge_cut, _last_answer, _line, _listening, _park, _publish, _silent, _typed_only
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
@@ -33,7 +33,7 @@ EMPTY = "a reply is the words he hears: it has none"
 
 
 OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply answers it, or says what is missing"
-TYPED_TO_YOU = "a line typed to you is addressed to you: reply to it"
+HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_reply with not_his if they are not his"
 
 
 LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
@@ -116,6 +116,53 @@ async def _heard_open(conv, steps) -> str:
         return ""
 
 
+def _made_for_a_change(steps: list) -> bool:
+    """In this run, a change that did not land, NO change that did, and a create that landed after it (by the receipts'
+    `act_class`, never a name): what the run made is not the correction he asked for."""
+    failed = made = False
+    for _c, res in steps:
+        cls = res.data.get(ACT_CLASS) if isinstance(res.data, dict) else None
+        if cls == EDIT and _went(res):
+            return False                        # the change landed: whatever else was made, his reply says it
+        failed = failed or cls == EDIT
+        made = made or (failed and cls == ADD and _went(res))
+    return made
+
+
+async def _by_receipt(conv, r, batch: Batch, steps: list, now: int) -> bool:
+    """A create is never said as a correction (CRIT-CT18): when the change did not land and a create did, he hears the
+    host's line of what the receipts say — what was made, and that the rest was not done — never the model's words.
+    It bounds what is SAID; the second object itself is the amend door's. No line in his language: the reply as is."""
+    if not _made_for_a_change(steps):
+        return False
+    line = await _acted(conv, r, r.facts, rest="not_done")
+    if not line:
+        return False
+    _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts))
+    r.origin = RECEIPT
+    if not _park(conv, r, batch, commands.Reply(line, complete=getattr(r, "reading", None)), line, _real(steps), now):
+        await _publish(conv, r, batch, line, _real(steps))
+    return True
+
+
+def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> bool:
+    """Silence only on «not his» (CRIT-CT6): a no_reply on a turn of his — voice or typed, read for or not — is asked
+    ONCE (True); asked and silent again, it stands, counted apart. A barge that cut our line is his stop; half a thought
+    with no read waits for its rest."""
+    if not isinstance(cmd, commands.NoReply) or r.judged_not_his:
+        return False
+    if (reads or (cmd.complete is not False and not _barge_cut(conv, r))) and _said_something(r) \
+            and not r.asked_after_reads:
+        r.asked_after_reads = True
+        _emit(conv, "command", r, command="no_reply_after_reads" if reads else "no_reply_on_his_turn", tools=reads)
+        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data=(
+            {"read": reads, "reason": SAY_WHAT_WAS_FOUND} if reads else {"reason": HIS_TURN}))))
+        return True
+    if r.asked_after_reads and cmd.complete is not False:
+        _emit(conv, "command", r, command="silent_after_asked", voice=not typed)
+    return False
+
+
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
@@ -127,6 +174,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             return False
         if not await _say_lost(conv, r, batch, steps, unsaid[0]):
             _silent(conv, r, unsaid[0], now)
+        return True
+    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now):
         return True
     if isinstance(cmd, commands.Reply) and cmd.offers and not last_try and not any(
             isinstance(x.data, dict) and x.data.get("asked") for _, x in steps):   # offered in prose: handed back ONCE
@@ -218,12 +267,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         return False
     reads = _reads(steps, conv)
     typed = _typed_only(r)
-    if (isinstance(cmd, commands.NoReply) and (reads or (typed and not _barge_cut(conv, r))) and _said_something(r)
-            and not r.asked_after_reads and not r.judged_not_his):   # «not his», read for or not, is its judgement           # it read for him, or he typed to us — and then nothing: asked
-        r.asked_after_reads = True                  # once. A no_reply to his VOICE is the model's judgement: final
-        _emit(conv, "command", r, command="no_reply_after_reads" if reads else "no_reply_typed", tools=reads)
-        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data=(
-            {"read": reads, "reason": SAY_WHAT_WAS_FOUND} if reads else {"reason": TYPED_TO_YOU}))))
+    if _asked_on_his_turn(conv, r, cmd, steps, reads, typed):
         return False
     if isinstance(cmd, commands.NoReply) and cmd.complete is False and _park(conv, r, batch, cmd, None, _real(steps), now):
         return True                             # «something is missing» and no reply: silent only once he did not go on

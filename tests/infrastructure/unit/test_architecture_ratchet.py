@@ -2884,3 +2884,9 @@ _raise("conversation", 130)   # measured (the product grows 130; the package had
 # second call, retired on a miss or a correction. No executor, no second table (`nucleo/actionmap` stays deleted).
 _raise("nucleo/conversation_host", 186)   # measured (the package had 2 lines of slack, the total none)
 _raise("nucleo/conversation_host", 22)   # measured, T-shortcut-learns design gate: words that may answer us never learn (`route.was_asked`, the last reply's `offers`), any other resolution disqualifies a counting phrase, a hit is corrected only by its own account
+# 2026-12-11 T-conv-design-review §9.1, dispositions by receipt: a no_reply on a turn of his is asked once by one path
+# (`order._asked_on_his_turn`, its second silence counted apart), and a create after a change that did not land is said
+# by the host's receipt line (`order._by_receipt`); the receipt's class vocabulary in `ports`, `failed.went` shared.
+_raise("conversation", 53)   # measured (the product grows 53; the package had 5 lines of slack)
+# the host stamps each act's receipt with the class its owner declares (`acts.act_class` / `_classed`).
+_raise("nucleo/conversation_host", 32)   # measured (grows 32; 2 lines of slack)
