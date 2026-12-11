@@ -7,6 +7,7 @@
   "auth": "app-password",
   "state": "built",
   "consent_class": "messaging.send_new",
+  "background": {"every": "1m", "only": "a server without IMAP IDLE; with IDLE the connector listens"},
   "capabilities": [
     "email",
     "correo",

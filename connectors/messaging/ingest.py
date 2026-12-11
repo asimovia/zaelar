@@ -185,9 +185,11 @@ class _PlatformInbox:
     def __init__(self, platform: str):
         self.platform = platform
         self._sub = bus.subscribe(self._TOPIC)
+        self._held: list = []            # what `wait` took off the queue to see it arrive: first in line, kept
 
     def drain(self) -> list[dict]:
-        out: list[dict] = []
+        out: list[dict] = [ev for ev in self._held if (ev or {}).get("platform") == self.platform]
+        self._held.clear()
         q = self._sub.queue
         while True:
             try:
@@ -202,9 +204,17 @@ class _PlatformInbox:
         """Is anything waiting (for any platform — `drain` discards the rest)? Lets a polling connector WAKE
         for an on-demand order instead of sleeping through its interval."""
         try:
-            return not self._sub.queue.empty()
+            return bool(self._held) or not self._sub.queue.empty()
         except Exception:  # noqa: BLE001
             return False
+
+    async def wait(self) -> None:
+        """Until something is waiting: a LISTENER's await, no interval. What it takes off the queue to see it arrive is
+        held first in line, so `drain` keeps the order and loses nothing; a cancel between the two cannot happen (no
+        await in between)."""
+        if self.pending():
+            return
+        self._held.append(await self._sub.queue.get())
 
     def close(self) -> None:
         try:
@@ -214,6 +224,21 @@ class _PlatformInbox:
 
 
 NAP_STEP_S = 0.5
+
+
+async def wait_any(inboxes) -> None:
+    """Until one of `inboxes` holds an order — a listener's await on the operator's queues, with no interval at all
+    (the email connector, T-pulse-one-waker). The waits that did not win are cancelled; nothing they took is lost."""
+    import asyncio
+    live = [i for i in inboxes if i is not None]
+    if not live or any(i.pending() for i in live):
+        return
+    tasks = [asyncio.ensure_future(i.wait()) for i in live]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in tasks:
+            t.cancel()
 
 
 async def nap(total: float, inboxes) -> None:

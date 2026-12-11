@@ -92,7 +92,8 @@ def test_a_connection_that_broke_is_replaced_for_the_next_step(server):
 
 
 def test_the_service_poll_shares_one_login_across_its_steps(server, monkeypatch):
-    """The wiring: the service loop opens one session per poll, with queued work in it (three of its steps read)."""
+    """The wiring: the listener's refresh (at connect, and at every change IDLE reports) is one session, with both of
+    its steps reading in it."""
     from connectors.email import service as S
     mb = _mailbox()
     monkeypatch.setattr(S.config, "mailbox", lambda: mb)
@@ -112,17 +113,22 @@ def test_the_service_poll_shares_one_login_across_its_steps(server, monkeypatch)
     for name in ("_drain_sends", "_drain_history", "_drain_fetch", "_drain_mailbox", "_drain_replies",
                  "_drain_disposals", "_drain_unreads"):
         monkeypatch.setattr(S, name, _idle)
-    for name in ("_ingest_new", "_drain_reads", "_poll_external_flags"):
+    for name in ("_ingest_new", "_poll_external_flags"):
         monkeypatch.setattr(S, name, _read)
 
     class _Stop(Exception):
         pass
 
-    async def _nap(_s):
+    def _idle_line(*_a, **_k):
         raise _Stop
-
-    monkeypatch.setattr(S, "_nap", _nap)
+    from connectors.email import idle
+    monkeypatch.setattr(idle, "wait_change", _idle_line)
     monkeypatch.setattr(S, "_demand_task", None)
+
+    async def _sleep(_s):
+        raise _Stop                          # the broken-line backoff: the test ends there
+
+    monkeypatch.setattr(S.asyncio, "sleep", _sleep)
 
     async def _run():
         with pytest.raises(_Stop):
@@ -133,7 +139,7 @@ def test_the_service_poll_shares_one_login_across_its_steps(server, monkeypatch)
 
 # ── no step outlives the poll's session ───────────────────────────────────────────────────────────────────────────
 # A task started inside the poll copies its context, so it would still see the poll's holder after `end_poll`: its
-# first read would log in into a session nobody closes any more. Read 2026-11-27: no step of `_poll_once` starts a task
+# first read would log in into a session nobody closes any more. Read 2026-11-27: no step of `_refresh` starts a task
 # of its own (the bus only enqueues, and every other caller builds its own `Mailbox`), so this pins it.
 
 def _wire_service(monkeypatch, mb):
@@ -158,11 +164,7 @@ def _poll_tracking_tasks(S, mb) -> tuple[list, list]:
                 spawned.append(task)
             return task
         loop.set_task_factory(factory)
-        token, holder = mb.begin_poll()
-        try:
-            await S._poll_once(mb)
-        finally:
-            await asyncio.to_thread(mb.close_poll, mb.end_poll(token, holder))
+        await S._refresh(mb)
         left = [t for t in spawned if not t.done()]
         await asyncio.sleep(0.05)              # what is left gets its chance to read after the poll
         for t in spawned:

@@ -51,31 +51,19 @@ from __future__ import annotations
 
 import asyncio
 import importlib
-import re
 
 from loguru import logger
 
 from . import runtime
 
-_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 _inflight: set[str] = set()                # wids whose tick is still running (prevents overlap)
 _OWNER = "widget:"                         # the owner a widget's row carries in the pulse's sync table
 
 
 def parse_period(v) -> int | None:
-    """Normalize a cycle spec to seconds (minimum 1). Accepts int/float seconds, a dict `{"every": ...}`, or a
-    string `"90"`, `"30s"`, `"5m"`, `"1h"`, `"1d"`. Returns None when invalid."""
-    if isinstance(v, dict):
-        v = v.get("every")
-    if isinstance(v, bool):                # bool is a subtype of int; reject it explicitly
-        return None
-    if isinstance(v, (int, float)):
-        return max(1, int(v))
-    if isinstance(v, str):
-        m = re.fullmatch(r"\s*(\d+)\s*([smhd]?)\s*", v.lower())
-        if m:
-            return max(1, int(m.group(1)) * _UNITS.get(m.group(2) or "s", 1))
-    return None
+    """Normalize a cycle spec to seconds (minimum 1); the one reader is the pulse's (`nucleo/pulse/syncs.every_s`)."""
+    from nucleo.pulse import syncs
+    return syncs.every_s(v)
 
 
 def background_period(w: dict) -> int | None:
