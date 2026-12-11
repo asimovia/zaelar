@@ -2821,3 +2821,7 @@ _raise("nucleo/cli", 14)   # measured: the worker door asks the contract, and sa
 # read through the host's one reading of that question (`Route.heard_open` → `routing._heard_last`).
 _raise("conversation", 41)   # measured: the guard, its reason and its port method (+37 the package, +4 the total)
 _raise("nucleo/conversation_host", 9)   # measured: the reading shared by `answered` and `heard_open`
+# 2026-12-11 V2-965 live test (4.842): a declared new mechanism — a line claimed for the voice that never sounded is
+# shown at once on the screen open, by its other way (`owed.release` → `notices.drain_to_screen(key=)`), and a
+# question painted there is told (`asked_last`).
+_raise("nucleo/conversation_host", 11)   # measured: the release's drain and its screen reading (+10 the package, +1 the total)
