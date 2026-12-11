@@ -2828,3 +2828,6 @@ _raise("nucleo/conversation_host", 11)   # measured: the release's drain and its
 # 2026-12-11 V2-965 live test (4.843): a line written on his wall whose voice never began is noted as told, with the
 # question it relays (`asks`) — the never-started branch of the mouth notes as the text path does.
 _raise("nucleo/conversation_host", 2)   # measured: the note and its cause
+# 2026-12-11 V2-965 live test (4.844): the backed route's check reads a `send_to` as the act reads it (`send_parts`:
+# each of `sends` over the call), so a confirmed batch reaches its owner.
+_raise("widgets", 6)   # measured: the batch branch of `answers._send_or_forward`
