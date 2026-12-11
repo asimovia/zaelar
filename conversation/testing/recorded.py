@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import ast
 import json
-import re
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -18,7 +17,7 @@ from conversation.ports import ToolResult, ToolSpec
 
 DIVERGED, UNRECORDED = "diverged", "unrecorded"
 CUT = "_cut_at"             # where a recorded object stopped being whole JSON (the recorder's length cap)
-_IDENT = re.compile(r"^[a-z0-9_#.:-]{1,64}$")
+_IDENT = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_#.:-")   # an identifier: short, lower-case, no space
 
 
 def head(raw: str) -> dict:
@@ -62,7 +61,7 @@ def same(asked: dict, recorded: dict) -> bool:
         if isinstance(rv, dict) or isinstance(av, dict):
             if not same(av if isinstance(av, dict) else {}, rv if isinstance(rv, dict) else {}):
                 return False
-        elif isinstance(rv, str) and _IDENT.match(rv) and str(av).strip().lower() != rv:
+        elif isinstance(rv, str) and 0 < len(rv) <= 64 and set(rv) <= _IDENT and str(av).strip().lower() != rv:
             return False
     return True
 
