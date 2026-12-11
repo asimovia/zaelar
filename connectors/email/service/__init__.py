@@ -176,9 +176,9 @@ def enabled() -> bool:
 def _set_status(status: str, qr=None, detail=None) -> None:
     try:
         if ingest.v2_enabled():
-            ingest.publish_status(PLATFORM, status, qr, detail)
+            ingest.publish_status(PLATFORM, status, qr, detail, own=config.address())   # the account: «to me»
         else:
-            store.set_platform_status(PLATFORM, status, qr, detail)
+            store.set_platform_status(PLATFORM, status, qr, detail, own=config.address())
     except Exception as e:
         logger.debug(f"Email set_status: {e}")
 

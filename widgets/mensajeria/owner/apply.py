@@ -192,7 +192,8 @@ class _Apply:
                 break
             platform = (ev or {}).get("platform")
             if platform:
-                msgstore.set_platform_status(platform, ev.get("status", "off"), ev.get("qr"), ev.get("detail"))
+                msgstore.set_platform_status(platform, ev.get("status", "off"), ev.get("qr"), ev.get("detail"),
+                                             own=str(ev.get("own") or ""))
 
     async def _triage_quietly(self) -> None:
         try:

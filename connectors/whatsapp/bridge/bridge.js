@@ -1535,6 +1535,8 @@ app.get('/health', (req, res) => {
     uptime: process.uptime(),
     scriptHash: SCRIPT_HASH,
     qr: currentQR,  // ZAELAR-PATCH: data-URI PNG of the pairing QR (null once connected)
+    // ZAELAR-PATCH: the account it is signed into, as its own chat («send it to me»): number@s.whatsapp.net
+    me: sock?.user?.id ? String(sock.user.id).replace(/:.*@/, '@') : null,
   });
 });
 
