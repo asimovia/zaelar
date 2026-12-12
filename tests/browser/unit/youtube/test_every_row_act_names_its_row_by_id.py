@@ -88,7 +88,9 @@ def test_a_place_he_says_on_the_queue_face_resolves_to_that_rows_id(face, card):
     face["face"] = "cola"
     got = refs.resolve("youtube", "remove", "2", {})
     assert got.ok and got.payload["videoId"] == vid(6), "the second row he SEES (after the one playing)"
-    moved = refs.resolve_ids("youtube", "move", {"videoId": vid(1), "before": "1"})
+    assert refs.resolve_ids("youtube", "move", {"videoId": vid(1), "before": "1"}).needs == refs.UNTYPED, \
+        "a place in a SECOND id key is no id (identity standard S1): the row goes by its id"
+    moved = refs.resolve_ids("youtube", "move", {"videoId": vid(1), "before": vid(5)})
     assert moved.ok and moved.payload["before"] == vid(5)
     by_title = refs.resolve("youtube", "play_item", "How to Prune an Olive Tree", {})
     assert by_title.ok and by_title.payload["videoId"] == vid(5)

@@ -64,7 +64,7 @@ def ended(wuid: str) -> None:
     Only the row's CURRENT run writes (`runs.worker`); any other ending is not a run of a timed row."""
     w = _f._ts().task_get(wuid) or {}
     uid = str(w.get("parent_id") or "")
-    if not uid.startswith(_l.PREFIX):
+    if not _l.is_timed(uid):
         return
     art = _f._ts().artifact_get(uid, _l.SLOT) or {}
     runs = dict(art.get("runs") or {})

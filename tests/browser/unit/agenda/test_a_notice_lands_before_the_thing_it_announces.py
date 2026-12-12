@@ -9,6 +9,7 @@ import datetime as dt
 
 import pytest
 
+from nucleo.circuit import later
 from widgets.agenda import notice
 
 NOW = dt.datetime(2026, 10, 28, 12, 0)          # a Wednesday, noon
@@ -87,7 +88,7 @@ def test_add_reminder_is_the_agendas_own_action(_scheduler_never_touches_the_liv
     out = data.apply_action("add_reminder", {"notice_at": "2099-03-04 09:00", "commitment": "renew the insurance"})
     job = list(jobs.values())[-1]
     assert out.get("ok") and (job["prompt"], job["schedule"]) == ("renew the insurance", "2099-03-04 09:00"), (out, jobs)
-    assert str(out["id"]).startswith("later-") and out["num"] and out["name"] == "renew the insurance", out
+    assert later.is_timed(out["id"]) and out["num"] and out["name"] == "renew the insurance", out
 
 
 def test_offsets_read_only_iso_durations():

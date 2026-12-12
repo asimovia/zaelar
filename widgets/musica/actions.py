@@ -11,6 +11,8 @@ import random
 
 from loguru import logger as _log
 
+from nucleo import runtime_ids as _ids
+
 from . import data as _d
 
 
@@ -38,9 +40,7 @@ def _a_create_playlist(action: str, p: dict) -> dict:
     name = (p.get("name") or p.get("playlist") or "").strip() or "Nueva lista"
     db = _d._load_db()
     used = {pl.get("id") for pl in db["playlists"]}
-    pid = _d._slug(name); base, i = pid, 2
-    while pid in used:
-        pid = f"{base}-{i}"; i += 1
+    pid = _ids.new_id("pls", used)                       # never its name (§18): a rename, two alike
     db["playlists"].append({"id": pid, "name": name, "art": "", "tracks": []})
     db["view"] = {"kind": "playlist", "id": pid}          # screen adapts to the new playlist
     _d._persist(db)

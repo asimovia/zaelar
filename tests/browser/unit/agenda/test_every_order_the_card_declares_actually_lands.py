@@ -62,9 +62,9 @@ _SCRIPT = [
     ("show_tasks", {"list": "Obra"}, None),
     ("update_task", {"task": "1", "list": "Obra", "newTitle": "comprar pan y leche"}, None),
     ("done", {"task": "2", "list": "Obra"}, None),
-    ("snooze", {"taskId": "t_comprar_el_pan"}, None),
-    ("not_now", {"taskId": "t_comprar_el_pan"}, None),
-    ("drop", {"taskId": "t_pintar_el_techo"}, None),
+    ("snooze", {"task": "comprar pan y leche", "list": "Obra"}, None),
+    ("not_now", {"task": "comprar pan y leche", "list": "Obra"}, None),
+    ("drop", {"task": "pintar el techo", "list": "Obra"}, None),
     ("rename_list", {"list": "Obra", "newName": "La obra"}, None),
     ("delete_task", {"task": "comprar pan y leche", "list": "La obra"}, None),
     ("restore", {}, None),
@@ -144,11 +144,15 @@ def test_the_credential_store_is_moved_too(ag, tmp_path):
     assert ".meshkore/credentials" not in str(_oauth.STORE)
 
 
+def _obra(ag):
+    return next(l["id"] for l in ag.view_data()["tasks"]["lists"] if l["name"] == "Obra")   # minted (S1)
+
+
 def test_a_write_verb_really_changes_the_store(ag):
     """`ok: True` is not evidence. Each of these is read back from `view_data()`, which is the screen."""
     ag.apply_action("add_list", {"name": "Obra"})
     ag.apply_action("add_task", {"title": "comprar el pan", "list": "Obra"})
-    titles = lambda: [r["title"] for r in ag.view_data()["tasks"]["items"]["tl_obra"]]
+    titles = lambda: [r["title"] for r in ag.view_data()["tasks"]["items"][_obra(ag)]]
     assert titles() == ["comprar el pan"]
     said("update_task", {"task": "1", "list": "Obra", "newTitle": "comprar pan y leche"})
     assert titles() == ["comprar pan y leche"]

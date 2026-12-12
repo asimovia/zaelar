@@ -48,7 +48,7 @@ def obra(ag):
     ag.apply_action("add_list", {"name": "Obra"})
     for title in ("comprar el pan", "pintar el techo", "llamar al fontanero"):
         ag.apply_action("add_task", {"title": title, "list": "Obra"})
-    return "tl_obra"
+    return next(l["id"] for l in ag.view_data()["tasks"]["lists"] if l["name"] == "Obra")   # minted (S1)
 
 
 def _titles(ag, list_id):

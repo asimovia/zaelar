@@ -96,7 +96,7 @@ def ref_index(sheet=None) -> list[dict]:
         data = _d.view_data(sid)
         titulo = str(data.get("title") or "").strip()
         for n, it in enumerate(data.get("items", []), 1):
-            bits = [f"#{n}"]
+            bits = [f"{n}."]
             if varias and titulo:
                 bits.append(_langs.words("hints.from_sheet", default="«{title}»").format(title=titulo))
             if it.get("price"):

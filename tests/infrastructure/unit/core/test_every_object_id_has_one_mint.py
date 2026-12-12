@@ -35,8 +35,8 @@ MINTS = {
     "a2a/transport/fake.py": 2, "connectors/architect/service.py": 1, "connectors/calendar/google_calendar.py": 1,
     "connectors/calendar/ics.py": 1, "connectors/email/service/orders.py": 2, "connectors/oauth_pkce.py": 2,
     "connectors/spotify/auth.py": 1, "connectors/whatsapp/service/outbound.py": 2, "daemon/config.py": 3,
-    "daemon/relay/ws.py": 2, "nucleo/acts/data_ops.py": 1, "nucleo/circuit/later.py": 1,
-    "nucleo/circuit/later_rows.py": 1, "nucleo/cli/worker_api.py": 1, "nucleo/conversation_host/controls.py": 2,
+    "daemon/relay/ws.py": 2, "nucleo/acts/data_ops.py": 1,
+    "nucleo/cli/worker_api.py": 1, "nucleo/conversation_host/controls.py": 2,
     "nucleo/conversation_host/entry.py": 1, "nucleo/conversation_host/events_in.py": 2,
     "nucleo/conversation_host/tools_read.py": 1, "nucleo/daemon_egress/tokens.py": 1, "nucleo/dispatch/__init__.py": 1,
     "nucleo/dispatch/confirm.py": 1, "nucleo/errands/__init__.py": 1, "nucleo/mesh_dialog.py": 1,
@@ -44,7 +44,7 @@ MINTS = {
     "rules/__init__.py": 1, "server/a2a_cards.py": 1, "server/livekit_api.py": 2, "server/memory_routes.py": 1,
     "server/notices_api.py": 1, "server/ui_session.py": 1, "voice/child_process.py": 1,
     "voice/engine/pipeline/body_link.py": 1, "voice/remote_session.py": 1, "voice/trace.py": 1,
-    "widgets/agenda/tasklists.py": 2, "widgets/agenda/writes.py": 1, "widgets/messages/outbound/queue.py": 1,
+    "widgets/agenda/writes.py": 1, "widgets/messages/outbound/queue.py": 1,
     "widgets/mint.py": 1, "widgets/musica/tracks.py": 1, "widgets/rows.py": 1, "widgets/uploads.py": 1,
     "widgets/voice_note.py": 1, "widgets/youtube/lists.py": 1,
 }
@@ -102,6 +102,15 @@ def _registered() -> list[tuple[str, str]]:
         out += [(str(c["prefix"]), f"{man.parent.name}.{k}") for k, c in (cols if isinstance(cols, dict) else {}).items()
                 if isinstance(c, dict) and c.get("prefix")]
     return out
+
+
+def test_the_run_time_registry_is_what_the_tree_declares():
+    """`runtime_ids.registered()` reads the declarations as LOADED (the owners `nucleo/id_owners.json` declares, the manifests through
+    `widgets.runtime`), never the source: this scan proves its owner list and its kinds are the tree's."""
+    scanned = _registered()
+    owners = {rel[:-3].replace("/__init__", "").replace("/", ".") for p, rel in scanned if rel.endswith(".py")}
+    assert set(runtime_ids.owners()) == owners, "`nucleo/id_owners.json` is not the list of modules that declare ID_PREFIXES"
+    assert set(runtime_ids.registered()) == {p for p, _o in scanned if runtime_ids.kind_of(f"{p}_{'a' * 8}") == p}
 
 
 def test_the_mint_gives_a_prefixed_random_id_whose_kind_reads_back():

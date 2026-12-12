@@ -30,6 +30,16 @@ TASK_ACTS = ("update_task", "delete_task", "done", "drop", "snooze", "not_now")
 LIST_ACTS = ("rename_list", "clear_list", "delete_list", "show_tasks", "done")
 
 
+def _list_said(db: dict, said: str) -> dict | None:
+    """The list he names: the number he reads beside it is a place (`pos`, resolved by its printed `no`), else the
+    list key's own resolver (its id or name; identity standard S1)."""
+    from widgets.agenda import task_read
+    n = task_read.number_in(str(said))
+    if n is not None:
+        return next((l for l in task_read.lists(db) if l["no"] == n), None)
+    return task_read.pick_list(db, said)[0]
+
+
 def said(action: str, payload: dict) -> dict:
     """`action` with the payload a model holding the ids would write for what he SAID: a title (with its day and the
     hour it is at now) → that appointment's `meetingId`; a task's number or name in its list → its `taskId`; a list's
@@ -53,10 +63,10 @@ def said(action: str, payload: dict) -> dict:
             if rows:
                 p["meetingId"] = rows[0]["meetingId"]
     if action in LIST_ACTS and str(p.get("list") or "").strip() and not (action == "done" and not p.get("all")):
-        lst = task_read.pick_list(db, p["list"])[0]
+        lst = _list_said(db, p["list"])
         p["list"] = lst["id"] if lst else p["list"]
     if action in TASK_ACTS:
-        lst = task_read.pick_list(db, p.get("list") or "")[0]
+        lst = _list_said(db, p.get("list") or "")
         for k in ("task", "item", "title"):
             if str(p.get(k) or "").strip() and not p.get("taskId"):
                 t = task_read.pick_task(db, lst, p[k])[0] if lst else None

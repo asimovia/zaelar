@@ -282,7 +282,7 @@
    "act": "widget.action", "done_when": {"manifest": "the widget's own `done_when` for the action (widgets/*/manifest.json)"},
    "door": "widget",
    "op": "action",
-   "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task, and so is any act he wants done LATER; its receipt says whether the widget is still on_screen (he asked to close it: close_widget too); the row an action acts on goes by identity — its id, the number the card prints, or a name the row declares (its exact name, or one it is known by; call with the name he said): two rows with that name answer which_one with the rows (item, label, hint): call again with the item of the one he means in key and the payload it gives back, or ask him only if their hints leave you in doubt; anything else answers not_a_row with the rows that only look like it: none is what he said, so take one only if it is plainly what he meant, else say it is not there; an action whose payload has `where` picks one row of a list and takes there the CONDITION his request puts on it, over the fields the list's receipt shows (`{\"field>=\": value}`, `field~` contains, `field<` below, `field` equal): it acts only on a row that meets it, and with none it answers nothing_matched with what there is — nothing was done, and nothing else is done in its place",
+   "about": "do one of a widget's declared actions not marked (task) — playing included (FRONT or read_widget give them with their fields): the widget by id or his name for it, the action, its payload; one marked (task) is start_task, and so is any act he wants done LATER; its receipt says whether the widget is still on_screen (he asked to close it: close_widget too); the row an action acts on goes by identity — its id in the action's id key, or a name the row declares (its exact name, or one it is known by; call with the name he said); the number the card prints beside a row is `pos`, never the id key: two rows with that name answer which_one with the rows (item, label, hint): call again with the item of the one he means in key and the payload it gives back, or ask him only if their hints leave you in doubt; anything else answers not_a_row with the rows that only look like it: none is what he said, so take one only if it is plainly what he meant, else say it is not there; an action whose payload has `where` picks one row of a list and takes there the CONDITION his request puts on it, over the fields the list's receipt shows (`{\"field>=\": value}`, `field~` contains, `field<` below, `field` equal): it acts only on a row that meets it, and with none it answers nothing_matched with what there is — nothing was done, and nothing else is done in its place",
    "schema": {
     "type": "object",
     "required": [
@@ -302,6 +302,8 @@
      "run_at": {
       "type": "string"
      },
+     "pos": {"type": ["integer", "array"], "items": {"type": "integer"},
+      "description": "the number the card prints beside the row the action acts on (several: a list), in place of its id"},
      "if_late": {
       "type": "string", "enum": ["ask", "run", "drop"], "default": "ask",
       "description": "with run_at: what to do if the agent was off at that time — ask him (a reminder is told late, saying how late), do it late, or give up because it only made sense then"

@@ -131,7 +131,7 @@ def one(data: dict) -> str:
     if _gap:
         lines.append(_t("gap", "[NO row carries data (price, rating, phone) for: {gap}. Tell him that was NOT found; do not present them as meeting it.]", gap=" · ".join(_gap)[:200]))
     for n, it in enumerate(items[:12], 1):
-        fila = f"#{n} {it.get('title','')}"
+        fila = f"{n}. {it.get('title','')}"
         if it.get("price"):
             fila += f" — {it['price']}"
         if it.get("badge"):

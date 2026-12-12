@@ -210,7 +210,7 @@ def job_moved(entry: dict) -> None:
 def on_ended(ev: dict) -> None:
     """`task.ended`: a scheduled row that ended (cancelled on the board, failed) takes its clock with it."""
     uid = str((ev or {}).get("task_id") or "")
-    if not uid.startswith(_l.PREFIX):
+    if not _l.is_timed(uid):
         from nucleo.circuit import later_goal       # a run's worker that ended: its outcome on its row
         return later_goal.ended(uid)
     job = _job_of(_ts().task_get(uid) or {})

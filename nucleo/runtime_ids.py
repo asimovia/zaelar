@@ -81,12 +81,14 @@ def errand_key(rec_or_id) -> str:
 ID_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 
 
-def new_id(prefix: str) -> str:
+def new_id(prefix: str, taken=()) -> str:
     """THE mint of every object id (§18.1, §20): `<prefix>_<8 of ID_ALPHABET>`, its prefix registered once; its owner's
     store refuses a duplicate at insert and mints again; plumbing ids keep their legacy form (§20.7)."""
     if not prefix or kind_of(f"{prefix}_{'a' * 8}") != prefix:
         raise ValueError(f"an id prefix is three lowercase letters, not {prefix!r}")
-    return f"{prefix}_{''.join(secrets.choice(ID_ALPHABET) for _ in range(8))}"
+    while (got := f"{prefix}_{''.join(secrets.choice(ID_ALPHABET) for _ in range(8))}") in taken:
+        pass                                            # its owner's store holds it already: mint again
+    return got
 
 
 def kind_of(oid) -> str:
@@ -94,3 +96,28 @@ def kind_of(oid) -> str:
     head, _sep, tail = str(oid or "").partition("_")
     return head if len(tail) == 8 and set(tail) <= set(ID_ALPHABET) and len(head) == 3 and head.isalpha() \
         and head.islower() and head.isascii() else ""
+
+
+_KINDS: dict[str, str] = {}
+
+
+def owners() -> list[str]:
+    """The modules that register object kinds: declared data (`id_owners.json`), proven equal to the tree by its ratchet."""
+    import json, pathlib
+    return json.loads((pathlib.Path(__file__).with_name("id_owners.json")).read_text(encoding="utf-8"))["owners"]
+
+
+def registered() -> dict[str, str]:
+    """Every standard prefix → its owner, from the declarations as loaded (the `ID_PREFIXES` of the owners declared in
+    `id_owners.json`, the manifests' `collections.<c>.prefix` through `widgets.runtime`), once; only a door refusing
+    an id no row of its own asks (§22)."""
+    if not _KINDS:
+        import importlib
+        from widgets import runtime
+        for mod in owners():
+            decl = getattr(importlib.import_module(mod), "ID_PREFIXES", {})
+            _KINDS.update({k: mod for k in decl if kind_of(f"{k}_{'a' * 8}") == k})
+        for wid in (c.get("id") for c in runtime.catalog()):
+            cols = (runtime.get(wid) or {}).get("collections") or {}
+            _KINDS.update({c["prefix"]: f"{wid}.{n}" for n, c in cols.items() if isinstance(c, dict) and c.get("prefix")})
+    return _KINDS

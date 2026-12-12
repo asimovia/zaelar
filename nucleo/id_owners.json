@@ -1,0 +1,26 @@
+{
+ "about": "The modules that register object kinds (`ID_PREFIXES`), read as loaded by `runtime_ids.registered`; the ratchet proves this is the tree's list (identity standard S1).",
+ "owners": [
+  "conversation.ear.arbiter",
+  "conversation.gateway.authority",
+  "conversation.inbox.mailbox",
+  "conversation.manager.events",
+  "conversation.manager.loop",
+  "conversation.manager.run",
+  "conversation.mouth.say",
+  "memory.writer",
+  "nucleo.circuit.later",
+  "nucleo.conversation_host.controls",
+  "nucleo.conversation_host.events_in",
+  "nucleo.conversation_host.tools_read",
+  "nucleo.conversation_host.wall",
+  "nucleo.errands",
+  "nucleo.mesh_dialog",
+  "nucleo.queue",
+  "rules",
+  "widgets.cycling.segments",
+  "widgets.rows",
+  "widgets.uploads",
+  "widgets.voice_note"
+ ]
+}

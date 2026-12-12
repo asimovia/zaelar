@@ -148,18 +148,17 @@ def _match(rows: list[dict], raw: str, key: str) -> tuple[dict | None, list[dict
 
 
 def pick_list(db: dict, raw) -> tuple[dict | None, str]:
-    """Which list he means: a number, a name, or —said nothing— the one on screen, else General."""
+    """Which list a list key names: its id, a name, or —said nothing— the one on screen, else General. Never a number
+    (§22): «#1» or «2» in a list key is `untyped` — a printed place goes in `pos`, the primary key's (`show_tasks`)."""
     ls = lists(db)
     s = str(raw or "").strip()
     if not s:
         cur = (fresh_view(db) or {}).get("list") or GENERAL
         return next((l for l in ls if l["id"] == cur), ls[0]), ""
-    n = number_in(s)
-    if n is not None:
-        hit = next((l for l in ls if l["no"] == n), None)
-        return (hit, "") if hit else (None, f"no tienes ninguna lista número {n} — tienes "
-                                             f"{len(ls)}: {_names(ls)}")
-    hit = next((l for l in ls if l["id"] == _slug(s)), None)
+    if number_in(s.lstrip("#")) is not None:
+        return None, "untyped: a list key takes the list's id or its name, never its number — " + "; ".join(
+            f"{l['name']} (id {l['id']})" for l in ls[:8])
+    hit = next((l for l in ls if l["id"] in (s, _slug(s))), None)     # its id, or `general` said by name
     if hit:
         return hit, ""
     hit, cands = _match(ls, s, "name")
@@ -287,12 +286,12 @@ def ref_rows(db: dict) -> list[dict]:
         for r in items(db, l["id"]):
             if r["status"] == "done":
                 continue
-            hint = f"{l['name']} #{r['no']}" + (f" {r['date']}" if r["date"] else "")
+            hint = f"{l['name']} {r['no']}." + (f" {r['date']}" if r["date"] else "")
             for f in _TASK_FIELDS:
                 out.append({"id": r["id"], "label": r["title"], "field": f, "hint": hint,
                             "no": r["no"], "group": l["name"]})
     for l in lists(db):
-        hint = f"#{l['no']} · {l['done']}/{l['total']}"
+        hint = f"{l['no']}. · {l['done']}/{l['total']}"
         for f in _LIST_FIELDS:
             out.append({"id": l["id"], "label": l["name"], "field": f, "hint": hint, "no": l["no"]})
     return out

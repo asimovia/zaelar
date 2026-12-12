@@ -2,6 +2,7 @@
   "id": "cycling",
   "icon": "icon.svg",
   "screens": "shared",
+  "positional": false,
   "state": {
     "order": {
       "status": "status",
@@ -631,7 +632,6 @@
         "named_by": [
           "name",
           "date",
-          "number",
           "id"
         ]
       },
@@ -639,7 +639,6 @@
         "home": "zaelar",
         "named_by": [
           "name",
-          "number",
           "id"
         ]
       },
@@ -677,14 +676,14 @@
         "named_by": [
           "name",
           "date",
-          "number"
+          "id"
         ],
         "resolver": "data:resolve_ride",
         "via": "show",
         "args": {
           "name": "ride",
           "date": "ride",
-          "number": "ride"
+          "id": "ride"
         },
         "done_when": {
           "widget": "cycling",
@@ -697,13 +696,13 @@
         "collection": "segments",
         "named_by": [
           "name",
-          "number"
+          "id"
         ],
         "resolver": "data:resolve_segment",
         "via": "show",
         "args": {
           "name": "segment",
-          "number": "segment"
+          "id": "segment"
         },
         "done_when": {
           "widget": "cycling",

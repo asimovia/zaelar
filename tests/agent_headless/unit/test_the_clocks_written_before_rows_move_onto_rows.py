@@ -115,7 +115,7 @@ def test_add_reminder_writes_a_say_row_not_a_loose_clock():
     from nucleo.circuit import later, later_migrate
     from widgets.agenda import data
     out = data.apply_action("add_reminder", {"notice_at": _AT, "commitment": "renew the passport"})
-    assert out.get("ok") and str(out["id"]).startswith(later.PREFIX), out
+    assert out.get("ok") and later.is_timed(out["id"]), out
     assert not later_migrate.loose(), "nothing left for a migration to move"
 
 
