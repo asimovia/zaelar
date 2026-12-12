@@ -94,8 +94,7 @@ def carries(r: dict, carried: set, now: float | None = None, budget: float | Non
     now = time.time() if now is None else now
     budget = float(_q.rule(ORPHAN_KEY, ORPHAN_S)) if budget is None else budget
     tid = str(r.get("id") or "")
-    return (r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid)
-            or now - _last_sign(r) < budget)
+    return (r.get("phase") == _q.FOLLOWING or tid in carried or lanes.waiting(tid) or now - _last_sign(r) < budget)
 
 
 def bring_back(r: dict, carried: set, now: float | None = None, budget: float | None = None) -> bool:

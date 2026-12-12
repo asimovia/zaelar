@@ -21,6 +21,7 @@ from . import defaults as _defaults
 from . import scope as _scope
 from . import store as _store
 from .scope import GLOBAL, SEARCH, class_scope, covers, norm, path, split_key  # noqa: F401 — the public grammar
+ID_PREFIXES = {"rul": "a standing rule", "r_": "legacy: a standing rule"}  # its ids' kinds (runtime_ids)
 
 KINDS = ("gate", "pref")
 ALLOW, ASK, NEVER, GATE_VALUES = _cascade.ALLOW, _cascade.ASK, _cascade.NEVER, _cascade.GATE_VALUES

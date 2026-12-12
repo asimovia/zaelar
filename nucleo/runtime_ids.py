@@ -1,29 +1,12 @@
-"""nucleo/runtime_ids.py — the ONE owner of process identity: the boot stamp and the sequence counters.
+"""nucleo/runtime_ids.py — the ONE owner of identity: the process's (boot stamp, named counters) and every object's.
 
-F5 of the 2026-08-23 architecture audit. Three incidents in 48 hours had the SAME shape — a per-instance counter
-read as if it were global:
-
-  · `escalate._seq` restarts at 0 in every process, so `task_id`s repeat across restarts; the sheet keyed on
-    them, and the first errand after a restart landed on the PREVIOUS session's sheet and wiped it (`32c7dc6`).
-  · `context_retried`/`provider_retried` lived on the SessionRecord, and every relay builds a fresh record — so
-    "relaunched ONCE" bounded nothing and six workers ran one car search (`0399a1d`).
-  · the accumulator's `clear()` was copied into all four act exits, and the watermark had to be stamped in every
-    copy (`3b316b4`).
-
-The fixes each landed where they hurt; what none of them closed is the CLASS — nothing stopped the next
-module-level `_seq = 0` from being born and read as an identity. This module closes it: anything that must be
-unique across a restart, or that several modules count on, lives HERE, and a ratchet test greps the tree so a
-counter born elsewhere goes red with a name.
-
-Two primitives, deliberately small:
-
-  · `boot_id()` — a short random stamp for this RUN. Compose it into any id that must not collide with the
-    previous run's (`dispatch.sheet_id_for` → `f"{boot_id()}-{task_id}"`). Minted once per process AND rolled
-    whenever a counter is rewound (see `reset_seq`): a stamp that survives a rewind does not buy uniqueness,
-    it only looks like it does.
-  · `next_seq(name)` — a named, thread-safe, monotonic counter. Per PROCESS by design: callers that need
-    cross-restart uniqueness compose with `boot_id()` rather than persisting counters — a persisted counter is
-    shared mutable state on disk, and the boot stamp buys the same property for free.
+  · `boot_id()` — a short random stamp for this run, rolled whenever a counter is rewound (`reset_seq`). Compose it
+    into any id that must not collide with a previous run's (`sheets.sheet_id_for` → `f"{boot_id()}-{task_id}"`).
+  · `next_seq(name)` — a named, thread-safe, monotonic counter, per process by design: a counter born elsewhere
+    as a module-level `_seq` is red in the architecture ratchet (`test_process_identity_has_ONE_owner`).
+  · `new_id(prefix)` / `kind_of(id)` — the one mint of an object id and the kind it names (T-conv-design-review
+    §18, §20). Each owner registers its prefixes once (`ID_PREFIXES`) and its pre-standard forms as they are
+    (any other key); node 7.231 holds a prefix to one owner and counts the mints made outside this door.
 """
 from __future__ import annotations
 
@@ -66,25 +49,10 @@ def next_seq(name: str) -> int:
 
 
 def reset_seq(name: str) -> None:
-    """Restart one named counter — AND roll the boot stamp with it, because that is what keeps the promise.
-
-    ⚠️ This docstring used to say «for TESTS … production never rewinds a sequence», and that was FALSE the
-    day it was written: `escalate.reset()` is called by `nucleo/reset.py::reset_all()`, which is the operator's
-    ⏻ «we start from zero» and the harness's reset between cases. So the exact repeated-id class this module
-    exists to end was happening in production, through the door its author believed was test-only.
-
-    Measured on the batch of 2026-08-24 03:02: FOUR cases in one lab process, and all four errands got the
-    sheet `results--c2567e-1` — the same box, each one striking the previous case's findings with
-    `begin_task(fresh=True)`. That is literally the defect the operator asked to remove when he asked for one
-    sheet per errand: «con esta regla no cometeremos errores de borrar búsquedas». V2-259's addendum closed
-    the PROCESS-restart door with `boot_id()`; this is the same bug through the reset door, and `boot_id` could
-    not see it because it only rolls on a new process.
-
-    Rolling the stamp fixes the CLASS and not the instance: any durable id composed with `boot_id()` — present
-    or future — stops colliding across a rewind by construction, which is the property the stamp was sold as
-    having. The cost is intended: sheets from before the reset become unreachable by id, and they belong to
-    the session the operator just said to forget.
-    """
+    """Restart one named counter AND roll the boot stamp with it. A rewind is not test-only: the operator's reset
+    (`nucleo/reset.py::reset_all`) calls it, and with the old stamp every errand of the next session got the same
+    sheet as the previous one's first errand. Rolling the stamp keeps every id composed with `boot_id()` unique
+    across a rewind by construction; sheets from before the reset belong to the session it forgot."""
     global _BOOT
     with _lock:
         _seqs.pop(name, None)
@@ -93,15 +61,8 @@ def reset_seq(name: str) -> None:
 
 def errand_key(rec_or_id) -> str:
     """THE key of anything stored per errand (V2-868): the durable row id when the errand has one, else the
-    boot-stamped task id — the same composition as `ledger.task_uid`, `sheets.sheet_id_for` and `workdir.for_task`.
-
-    A bare `task_id` is the per-process counter (`escalate._seq` restarts at 1 every boot) and was the key of the
-    research brief in the memory KV, which survives restarts: the first errand of a boot read the brief of the
-    previous boot's first errand, judged itself against it and relaunched with it. That is the class V2-288 and
-    V2-259 closed for the workdir and the sheet; this door closes it for every errand-scoped store at once.
-
-    Accepts a record (`uid`, `task_id`) or an id. An id that is only the counter (all digits) is composed with this
-    boot's stamp; anything else is already durable and is returned as it is. "" when there is nothing to key on."""
+    boot-stamped task id (the same composition as `ledger.task_uid` and `sheets.sheet_id_for`); a bare counter
+    repeats across restarts. Accepts a record (`uid`, `task_id`) or an id; "" when there is nothing to key on."""
     if rec_or_id is None:
         return ""
     if isinstance(rec_or_id, (str, int)):
@@ -114,3 +75,22 @@ def errand_key(rec_or_id) -> str:
     if not tid:
         return ""
     return f"{boot_id()}-{tid}" if tid.isdigit() else tid
+
+
+#: The 8 characters after an id's prefix: lowercase and digits with no look-alikes (no 0/o, 1/l/i).
+ID_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
+
+
+def new_id(prefix: str) -> str:
+    """THE mint of every object id (§18.1, §20): `<prefix>_<8 of ID_ALPHABET>`, its prefix registered once; its owner's
+    store refuses a duplicate at insert and mints again; plumbing ids keep their legacy form (§20.7)."""
+    if not prefix or kind_of(f"{prefix}_{'a' * 8}") != prefix:
+        raise ValueError(f"an id prefix is three lowercase letters, not {prefix!r}")
+    return f"{prefix}_{''.join(secrets.choice(ID_ALPHABET) for _ in range(8))}"
+
+
+def kind_of(oid) -> str:
+    """The kind an id from `new_id` names, or "" for anything else (a title, a number, «#n», a legacy id)."""
+    head, _sep, tail = str(oid or "").partition("_")
+    return head if len(tail) == 8 and set(tail) <= set(ID_ALPHABET) and len(head) == 3 and head.isalpha() \
+        and head.islower() and head.isascii() else ""

@@ -7393,6 +7393,10 @@ DOMAINS: list[dict] = [
                       # casos de una tanda cayeron en la MISMA hoja, borrándose unos a otros. La docstring del
                       # módulo afirmaba «production never rewinds a sequence», falsa desde el primer día.
                       "tests/agent_headless/unit/test_a_reset_does_not_reuse_the_sheet.py"]},
+        # Identity standard S0 (T-conv-design-review §18, §20): every object id has ONE mint, `new_id(prefix)`; a
+        # prefix is registered once by its owner; the mints outside the door are counted by file and only go down.
+        {"id": "7.231", "title": "Every object id has one mint and its kind is registered once",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/core/test_every_object_id_has_one_mint.py"]},
         # 2026-08-23, reportado por el arnés con la ronda que le mató: `cheapest-monitor` murió en el turno 10
         # con un 500 y el log traía `IndexError` desde `str(e).splitlines()[0][:200]` — `"".splitlines()` es
         # `[]`, así que cualquier excepción SIN MENSAJE hace reventar la propia línea. Las quince copias vivían

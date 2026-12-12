@@ -17,6 +17,7 @@ import logging
 import os
 import secrets
 import shutil
+ID_PREFIXES = {"up_": "legacy: a voice note, in the form of an upload"}  # its ids' kinds (runtime_ids)
 
 logger = logging.getLogger("zaelar.widgets.voice_note")
 

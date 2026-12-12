@@ -35,6 +35,7 @@ from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs
                                 Telemetry, Tools, Words)
 from conversation.telemetry import Emitter
 from conversation.types import Channel, ControlOp, Coverage, EnvelopeKind, Ids, ItemKind, MgrState, Op
+ID_PREFIXES = {"r_": "legacy: a request, from its entry id"}  # its ids' kinds (runtime_ids)
 
 REQUESTS = (EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT)
 

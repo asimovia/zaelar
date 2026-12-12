@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from conversation import envelopes as E
 from conversation.types import Coverage, EnvelopeKind
+ID_PREFIXES = {"x_": "legacy: an effect, its idempotency hash (bytes kept)"}  # its ids' kinds (runtime_ids)
 
 CONTENT = frozenset({EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT})
 

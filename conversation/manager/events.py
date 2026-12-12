@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from conversation import guard
 from conversation.inbox.mailbox import Batch
 from conversation.types import EnvelopeKind
+ID_PREFIXES = {"ev_": "legacy: the request of an event"}  # its ids' kinds (runtime_ids)
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation

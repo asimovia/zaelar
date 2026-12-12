@@ -37,6 +37,7 @@ from conversation.manager.ending import REQUEST_KINDS, _Stalled, _Stop, _emit, _
 from conversation.manager.act import READS_DONE, STEPS_DONE, STEPS_ID, _is_read, _read_budget, _real, _tool
 from conversation.manager.say import _hold
 from conversation.manager.order import NO_ORDER, UNREAD, _command
+ID_PREFIXES = {"run_": "legacy: a run (a counter)"}  # its ids' kinds (runtime_ids)
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running

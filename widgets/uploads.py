@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import secrets
+ID_PREFIXES = {"upl": "an upload or a voice note", "up_": "legacy: an upload"}  # its ids' kinds (runtime_ids)
 
 UPLOAD_MAX_BYTES = 64 * 1024 * 1024        # a phone video; more than that is not a message attachment
 _CHUNK = 1024 * 1024

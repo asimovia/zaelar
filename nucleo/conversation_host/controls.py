@@ -2,14 +2,14 @@
 stop he says or types is no control here — his words reach the model, which chooses a stop order (plan v3.2 §3), and
 no word of his is read on the manager's path. And his phrase a device's own ear caught (the browser's wake word): VOICE,
 an entry of its own, never typed and never the old turn. And the switch turned off: the conversation this process
-opened retires, with no restart.
-"""
+opened retires, with no restart."""
 from __future__ import annotations
 
 import time
 import uuid
 
 from nucleo.conversation_host import entry
+ID_PREFIXES = {"k_": "legacy: a control producer", "l_": "legacy: a local phrase"}  # its ids' kinds (runtime_ids)
 
 
 #: where a stop came from → its producer and channel (the package refuses a control from anyone else)
@@ -52,8 +52,7 @@ def local_phrase(text: str, dev: str = "") -> None:
                                         refs={"endpoint": where, "channel": "voice"}, trace=f"local:{where}",
                                         text=str(text)[:400], reason=HEARD_BY_EAR))
         return
-    sig = S.LocalPhrase(dev or "holder", f"l_{uuid.uuid4().hex[:12]}", str(text).strip(),
-                        int(time.time() * 1000))
+    sig = S.LocalPhrase(dev or "holder", f"l_{uuid.uuid4().hex[:12]}", str(text).strip(), int(time.time() * 1000))
     entry._hand(lambda c: c.hear(sig))
 
 

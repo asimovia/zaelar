@@ -15,6 +15,7 @@ import time
 import uuid
 
 from typing import Any
+ID_PREFIXES = {"ev_": "legacy: an event in"}  # its ids' kinds (runtime_ids)
 
 #: the routes given to the conversation, by event id, until their door obeys them: (event, route, when)
 _GIVEN: dict[str, tuple[dict, dict, float]] = {}

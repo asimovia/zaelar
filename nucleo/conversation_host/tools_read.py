@@ -26,6 +26,7 @@ from typing import Callable
 from conversation.ports import ToolResult, ToolSpec
 from conversation.types import EffectClass, Evidence
 from nucleo.conversation_host.declared import declared
+ID_PREFIXES = {"ev_": "legacy: a piece of evidence"}  # its ids' kinds (runtime_ids)
 
 
 def derive(act: str, reads_only: bool) -> EffectClass:

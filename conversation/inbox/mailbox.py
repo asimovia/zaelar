@@ -27,6 +27,7 @@ from conversation.inbox import ordering
 from conversation.ports import Lease, Store
 from conversation.telemetry import Emitter
 from conversation.types import ControlOp, Coverage, EnvelopeKind, Ids
+ID_PREFIXES = {"e_": "legacy: an envelope (a counter)"}  # its ids' kinds (runtime_ids)
 
 T = "inbox"
 #: the newest entries a question about «just now» reads — never the account's history

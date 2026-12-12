@@ -489,8 +489,7 @@ def kept_result(rec) -> None:
     rows = payload.get("rejected") if isinstance(payload.get("rejected"), list) else []
     considered, kept = int(getattr(rec, "considered", -1) or -1), int(getattr(rec, "kept", -1) or -1)
     if considered >= 0 or kept >= 0 or rows:
-        _ts.artifact_put(uid, "considered",
-                         {"considered": considered, "kept": kept, "rows": rows})
+        _ts.artifact_put(uid, "considered", {"considered": considered, "kept": kept, "rows": rows})
 
 
 def remembered(rec, *, state: str = "done", outcome: str = "") -> None:
