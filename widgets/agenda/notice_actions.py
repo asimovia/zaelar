@@ -89,8 +89,8 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
         if m is not None:                          # this write's end state: an entry that did not exist before
             __import__("widgets.mint", fromlist=["x"]).fill(_d.WIDGET_ID, db)   # its id now: the undo names it
             _d.writes.note(db, "add_meeting", m, asked=str(payload.get("title") or ""))
-            if res.value.get("revert"):            # the call that takes THIS row back out, by its id (V2-965)
-                res.value["revert"] = {"action": "cancel_meeting", "payload": {"meetingId": m.get("meetingId"), "whole": True}}
+            undo = {"action": "cancel_meeting", "payload": {"meetingId": m.get("meetingId"), "whole": True}}  # by its id (V2-965)
+            res.value.update(id=m.get("meetingId"), **({"revert": undo} if res.value.get("revert") else {}))  # what update_meeting takes
     if raw is None or not isinstance(res, _d._Continue):
         return res
     if m is not None and m not in db.get("meetings", []):

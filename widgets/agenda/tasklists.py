@@ -99,16 +99,14 @@ def _add_list(p: dict, db: dict) -> dict:
         return {"ok": False, "error": "la lista no lleva nombre — vuelve a llamar a add_list con `name` "
                                       "(«la compra», «casa», «viaje a Roma»); NO inventes uno"}
     _task_read.migrate(db)                                   # …before reading the array: it may create it
-    if any(_task_read._norm(l.get("name")) == _task_read._norm(name) for l in db["taskLists"]):
-        hit = next(l for l in _task_read.lists(db) if _task_read._norm(l["name"]) == _task_read._norm(name))
-        out = {"ok": True, "list": hit["id"], "listNo": hit["no"], "existed": True}
+    if hit := next((l for l in _task_read.lists(db) if _task_read._norm(l["name"]) == _task_read._norm(name)), None):
+        out = {"ok": True, "id": hit["id"], "list": hit["id"], "listNo": hit["no"], "existed": True}
     else:
         lid = _task_read._slug(name, "tl_") or f"tl_{int(time.time()) % 1000000}"
-        taken = {str(l.get("id")) for l in db["taskLists"]}
-        if lid in taken:
+        if lid in {str(l.get("id")) for l in db["taskLists"]}:
             lid = f"{lid}_{int(time.time()) % 100000}"
         db["taskLists"].append({"id": lid, "name": name, "createdAt": _today()})
-        out = {"ok": True, "list": lid, "listNo": len(db["taskLists"]), "created": True}
+        out = {"ok": True, "id": lid, "list": lid, "listNo": len(db["taskLists"]), "created": True}
     # A list asked for WITH what goes in it is one order: its rows land in the same write, through the one
     # `add_task` door, skipping a row the list already has (asked twice is not two rows).
     have = {_task_read._norm(t["title"]) for t in _task_read.items(db, out["list"])}
@@ -220,7 +218,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         db.setdefault("tasks", []).append(t)
         # V2-769 — `revert` names the call that takes this row back out: the turn layer runs it when the
         # whole sentence arrives and this write turns out to have come from a piece of it.
-        return {"ok": True, "task": tid, "list": lst["id"], "no": len(_task_read.items(db, lst["id"])),
+        return {"ok": True, "id": tid, "task": tid, "list": lst["id"], "no": len(_task_read.items(db, lst["id"])),
                 "revert": {"action": "delete_task", "payload": {"taskId": tid}}}
 
     if act == "done" and p.get("all") is True:        # every pending task of a list but the ones he keeps: ONE act
