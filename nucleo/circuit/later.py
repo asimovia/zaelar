@@ -24,6 +24,7 @@ from __future__ import annotations
 import time
 
 from loguru import logger
+ID_PREFIXES = {"sch": "a timed row", "later-": "legacy: a timed row (also minted in later_rows)"}
 
 #: The envelope key a `widget_data` call carries when he wants it LATER: an ISO local date-time («2026-11-29 10:12»)
 #: or the scheduler's relative form («30m», «2h»). Read here and nowhere else; the card never sees it.

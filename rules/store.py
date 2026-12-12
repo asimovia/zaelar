@@ -116,8 +116,7 @@ def put(row: dict) -> dict:
 def insert_new(row: dict) -> bool:
     """Insert only if the id is not there yet — the one-time migrations' door. True = it was inserted."""
     with _lock:
-        cur = _conn().execute(f"INSERT OR IGNORE INTO rules ({_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                              _values(row))
+        cur = _conn().execute(f"INSERT OR IGNORE INTO rules ({_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", _values(row))
         _invalidate()
         return cur.rowcount > 0
 

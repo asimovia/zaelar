@@ -811,7 +811,7 @@
         "list"
       ]
     },
-    "sends": {
+    "sends": {"prefix": "snd", "legacy": "s<ms>-<random>",
       "key": "outbox",
       "id": "ref",
       "record": {"kind": "send", "by": "record", "lasts": true,

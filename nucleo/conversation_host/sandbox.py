@@ -36,8 +36,7 @@ def forget_cases() -> int:
     if _mark["memory"] is None:
         _mark["memory"], _mark["notices"] = memory.high_water(), notices.high_water()
         return memory.clear_conversation()
-    return (memory.forget_after(_mark["memory"]) + memory.clear_conversation()
-            + notices.forget_after(_mark["notices"]))
+    return (memory.forget_after(_mark["memory"]) + memory.clear_conversation() + notices.forget_after(_mark["notices"]))
 
 
 def close() -> None:

@@ -39,6 +39,7 @@ from conversation.ear.spans import Spans
 from conversation.ear.typed import phrase, submit
 from conversation.telemetry import Emitter
 from conversation.types import Channel, Coverage, EnvelopeKind, Ids, IvState
+ID_PREFIXES = {"iv_": "legacy: an entry (a counter, deterministic for replay)"}  # its ids' kinds (runtime_ids)
 
 OPEN_STATES = (IvState.OPEN, IvState.TENTATIVE)
 ENDED_STATES = (IvState.CLOSED, IvState.INCOMPLETE)

@@ -21,6 +21,7 @@ import threading
 import time
 
 from loguru import logger
+ID_PREFIXES = {"tsk": "a queue task (its #n the label)", "q-": "legacy: the queue row"}  # its ids' kinds (runtime_ids)
 
 #: who runs a task of the queue; each one is a lane
 OWNERS = ("worker", "send", "processor", "errand", "manager")

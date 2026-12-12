@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import threading
 import time
+ID_PREFIXES = {"c_": "legacy: a client (a screen's id for a line)"}  # its ids' kinds (runtime_ids)
 
 CID_MAX = 48
 CID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-")

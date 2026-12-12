@@ -21,6 +21,7 @@ from conversation.config import Config
 from conversation.ports import Clock, Lease, Mouth, SayOrder, Store
 from conversation.telemetry import Emitter
 from conversation.types import Ids
+ID_PREFIXES = {"s_": "legacy: a say (a counter)"}  # its ids' kinds (runtime_ids)
 
 SAYS = "says"
 LIVE = ("ordered", "playing")

@@ -576,14 +576,14 @@
         "list"
       ]
     },
-    "playlists": {
+    "playlists": {"prefix": "pls", "legacy": "<slug of name>",
       "id": "id",
       "label": "name",
       "ops": [
         "list"
       ]
     },
-    "tracks": {"id": "trackId", "label": "title", "ops": ["list"]},
+    "tracks": {"prefix": "trk", "id": "trackId", "label": "title", "ops": ["list"]},
     "queue": {"id": "query", "label": "title", "key": "queue.items", "ops": ["list"]}
   },
   "protocol": {

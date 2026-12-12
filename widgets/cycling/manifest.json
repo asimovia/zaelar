@@ -92,11 +92,11 @@
   },
   "usage": "His bike rides. «Open the bike widget» is `show` (menu) and starts nothing; «start my ride», «I'm off», «start the stopwatch» with this widget open is `start` (a 5-second GPS countdown first), never the kitchen timer; «pause»/«resume»; «I'm done» or «save the ride» is `stop`; «throw this ride away» is `discard`. «Show my rides» / «yesterday's ride» / «the climb segment» is `show`. Segments are made from a ride (`create_segment`); a saved ride is matched against every segment and keeps its PRs. «Today I'm on the electric» is `set_bike` (kind electric); «my bikes» is `show` setup (part bikes). Comparisons (ghost, rankings, PRs) are against rides on the same kind of bike unless he switches it off; that and his other ride options are `set_option`.",
   "collections": {
-    "rides": {"key": "sessions", "id": "ride", "label": "name", "ops": ["list", "patch", "delete"],
+    "rides": {"prefix": "rde", "legacy": "<counter>", "key": "sessions", "id": "ride", "label": "name", "ops": ["list", "patch", "delete"],
               "via": {"patch": "rename_ride", "delete": "delete_ride"}},
-    "segments": {"id": "segment", "label": "name", "ops": ["list", "patch", "delete"],
+    "segments": {"prefix": "seg", "legacy": "<counter>", "id": "segment", "label": "name", "ops": ["list", "patch", "delete"],
                  "via": {"patch": "rename_segment", "delete": "delete_segment"}},
-    "bikes": {"id": "bike", "label": "name", "ops": ["list", "patch", "delete"],
+    "bikes": {"prefix": "bik", "legacy": "<counter>", "id": "bike", "label": "name", "ops": ["list", "patch", "delete"],
               "via": {"patch": "edit_bike", "delete": "delete_bike"}}
   },
   "actions": {

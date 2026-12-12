@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import time
 import unicodedata
+ID_PREFIXES = {"r_": "legacy: a widget row put with no id"}  # its ids' kinds (runtime_ids)
 
 #: A read never returns an unbounded store (the agenda answered `read_widget` with 59 955 bytes once, and
 #: the worker could not read the file it was handed — V2-692c). The model pages with `where`, not with luck.

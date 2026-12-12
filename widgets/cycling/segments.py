@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 
 from .engine import _geo, find_segment_passes, haversine_km, jround, now_iso
+ID_PREFIXES = {"att": "a segment attempt"}  # its ids' kinds (runtime_ids)
 
 
 def _next_id(db: dict, kind: str) -> int:

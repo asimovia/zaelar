@@ -638,7 +638,7 @@
   },
   "positional": false,
   "collections": {
-    "meetings": {
+    "meetings": {"prefix": "mtg",
       "clock": "reminder_id",
       "his": ["title", "location"],
       "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
@@ -657,7 +657,7 @@
         "put": "add_meeting"
       }
     },
-    "tasks": {
+    "tasks": {"prefix": "atk", "legacy": "t_<slug of title>",
       "his": ["title"],
       "id": "taskId",
       "label": "title",
@@ -667,7 +667,7 @@
         "put": "add_task"
       }
     },
-    "projects": {
+    "projects": {"prefix": "prj",
       "his": ["name"],
       "id": "projectId",
       "label": "name",
@@ -675,7 +675,7 @@
         "delete": "drop_project"
       }
     },
-    "taskLists": {
+    "taskLists": {"prefix": "lst", "legacy": "tl_<slug of name>",
       "id": "list",
       "label": "name",
       "via": {

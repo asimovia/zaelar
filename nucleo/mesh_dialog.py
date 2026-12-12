@@ -16,6 +16,7 @@ from __future__ import annotations
 import copy
 import secrets
 import time
+ID_PREFIXES = {"thr": "a message thread", "mt_": "legacy: a message thread"}  # its ids' kinds (runtime_ids)
 
 _TEXT_MAX, _LABEL_MAX, _MAX_QUESTIONS, _MAX_CHOICES = 400, 160, 12, 12
 _KV_THREAD = "mesh:thread:"

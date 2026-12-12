@@ -58,8 +58,7 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     r.stages["acts_ms"] = r.stages.get("acts_ms", 0) + conv.clock.mono_ms() - t_tool     # never the reads' budget
     if result is None:
         standing = conv.gw.standing(claimed.effect_id)        # a repeat: where it stands, with its verdict
-        result = ToolResult(dispatch.status_of(standing["state"]),
-                            data={**standing, "repeat": claimed.repeat})
+        result = ToolResult(dispatch.status_of(standing["state"]), data={**standing, "repeat": claimed.repeat})
     data = result.data if isinstance(result.data, dict) else {}
     if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its
         r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model

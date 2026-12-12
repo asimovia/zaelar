@@ -25,6 +25,7 @@ from ..retriever import channels as _channels
 from .ops import (  # noqa: F401
     REINFORCE_STEP, _apply_correction_supersedes, _mark_embed_pending, delete_memory, demote_summarized, link,
     reinforce, set_pinned, supersede)
+ID_PREFIXES = {"mem": "a memory, reserved: rowids stay until V2-966"}  # its ids' kinds (runtime_ids)
 _edges.declare("about", walk=True)   # pill ↔ concept: the graph's own edges, walked by recall
 from .paraphrases import drop_paraphrases, index_paraphrases  # noqa: F401
 from .policy import (  # noqa: F401

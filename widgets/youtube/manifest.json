@@ -836,7 +836,7 @@
         "list"
       ]
     },
-    "lists": {
+    "lists": {"prefix": "ytl", "legacy": "l<hex10>",
       "id": "id",
       "label": "name",
       "from": "view",

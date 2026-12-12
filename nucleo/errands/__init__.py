@@ -47,6 +47,7 @@ import secrets
 import time
 
 from loguru import logger
+ID_PREFIXES = {"errand:": "legacy: an errand (one task, up to three ids today: §20)"}  # its ids' kinds (runtime_ids)
 
 #: Its live states are `gathering` (waiting on the OPERATOR, a datum only he can give), `contacting`, `negotiating`,
 #: `agreed` — all of them a task of the queue WAITING for the world. Its endings, each the archived state of its task:
