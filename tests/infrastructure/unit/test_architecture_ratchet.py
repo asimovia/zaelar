@@ -2895,3 +2895,10 @@ _raise("nucleo/conversation_host", 32)   # measured (grows 32; 2 lines of slack)
 # is kept on its row (`BookTx.reread`). The host's act lines left `memory_read._ended` (moved, net 7 lines).
 _raise("conversation", 7, moved_from="nucleo/conversation_host")   # measured
 _raise("conversation", 120)   # measured (the product grows 120)
+# 2026-12-12 identity standard S1 (T-conv-design-review §18), approved by the operator 2026-12-12: an id key takes an
+# id — `untyped`/`wrong_kind` at the one door (`widgets/refs.py`), `pos` for the printed number, the prefix registry
+# read on a refusal (`runtime_ids.registered`), one `sch` mint for timed rows read in either form, minted list, task,
+# playlist and segment ids.
+_raise("widgets", 26)   # measured (refs: the door's two refusals and `pos`; mints replace title slugs; segment mint)
+_raise("nucleo (top)", 24)   # measured (runtime_ids: the prefix registry, the mint refusing a taken id)
+_raise("nucleo/circuit", 10)   # measured (later: one `sch` mint, `is_timed` for both forms)

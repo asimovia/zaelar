@@ -20,6 +20,8 @@ import re
 import time
 import unicodedata
 
+from nucleo import runtime_ids as _ids
+
 from .. import store
 from . import local_audio as _local   # V2-638: a track that is a FILE in the agent's own library
 from widgets.say import say  # noqa: F401 — the card's answers in his language (`_d.say`)
@@ -40,11 +42,6 @@ _log = logging.getLogger("zaelar.widgets.musica")
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
     return s.lower().strip()
-
-
-def _slug(s: str) -> str:
-    base = re.sub(r"[^a-z0-9]+", "-", _norm(s)).strip("-")
-    return base or "lista"
 
 
 # Store: persisted db (yt + playlists + recent + counts + view).
@@ -192,9 +189,7 @@ def _find_or_create_playlist(db: dict, name: str) -> "tuple[dict, bool]":
         return pl, False
     name = (str(name or "").strip() or "Nueva lista")
     used = {x.get("id") for x in db["playlists"]}
-    pid = _slug(name); base, i = pid, 2
-    while pid in used:
-        pid = f"{base}-{i}"; i += 1
+    pid = _ids.new_id("pls", used)                       # never its name (§18): a rename, two alike
     pl = {"id": pid, "name": name, "art": "", "tracks": []}
     db["playlists"].append(pl)
     return pl, True

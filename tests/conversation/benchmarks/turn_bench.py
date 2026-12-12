@@ -359,6 +359,21 @@ def names(args: dict, handle: str) -> bool:
     return False
 
 
+def typed(acts: list[tuple[str, dict]]) -> tuple[int, int]:
+    """(untyped, pos) over the widget acts (identity standard S1): a number or «#n» in the action's id key — what the
+    door refuses `untyped` — and a call that names its row by the number the card prints (`pos`)."""
+    from widgets import refs
+    untyped = pos = 0
+    for n, a in acts:
+        if n != "widget_action" or not isinstance(a, dict):
+            continue
+        pos += a.get("pos") not in (None, "", [])
+        key = refs.id_field_for_action(str(a.get("widget") or "").split("::")[0], str(a.get("action") or ""))
+        v = str(((a.get("payload") or {}) if isinstance(a.get("payload"), dict) else {}).get(key or "") or "").strip()
+        untyped += bool(v) and all(p.strip().lstrip("#").strip().isdigit() for p in v.split(","))
+    return untyped, pos
+
+
 def score(case: dict, calls: list[tuple[str, dict]], reads: set, specs: dict) -> dict:
     exp = case["expect"]
     order = next((n for n, _a in calls if n in ("reply", "no_reply")), None)
@@ -369,7 +384,7 @@ def score(case: dict, calls: list[tuple[str, dict]], reads: set, specs: dict) ->
     return {"first": first, "silent": bool(exp["answer"] and order == "no_reply" and not not_his),
             "owed_left": (order == "no_reply" and not not_his) if exp["owed"] else None,
             "handle_used": any(names(a, exp["handle"]) for _n, a in acts) if exp["handle"] else None,
-            "field_errors": bad, "reads": sum(1 for n, _a in calls if n in reads),
+            "field_errors": bad, "reads": sum(1 for n, _a in calls if n in reads), "typed": typed(acts),
             "landed_first": (first in exp["landed"]) if exp["landed"] else None}
 
 
@@ -424,6 +439,7 @@ def totals(per: dict) -> dict:
     return {"samples": len(samples), "failed": len(samples) - len(ok),
             "silent_on_his_turn": sum(s["silent"] for s in ok), "owed_left": rate("owed_left"),
             "handle_used": rate("handle_used"), "field_errors": sum(len(s["field_errors"]) for s in ok),
+            "untyped": sum(s.get("typed", (0, 0))[0] for s in ok), "pos_used": sum(s.get("typed", (0, 0))[1] for s in ok),
             "reads_per_decision": round(sum(s["reads"] for s in ok) / len(ok), 2) if ok else None,
             "first_is_what_landed": rate("landed_first")}
 

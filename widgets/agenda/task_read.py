@@ -159,7 +159,7 @@ def pick_list(db: dict, raw) -> tuple[dict | None, str]:
         hit = next((l for l in ls if l["no"] == n), None)
         return (hit, "") if hit else (None, f"no tienes ninguna lista número {n} — tienes "
                                              f"{len(ls)}: {_names(ls)}")
-    hit = next((l for l in ls if l["id"] == _slug(s)), None)
+    hit = next((l for l in ls if l["id"] in (s, _slug(s))), None)     # its id, or `general` said by name
     if hit:
         return hit, ""
     hit, cands = _match(ls, s, "name")
@@ -287,12 +287,12 @@ def ref_rows(db: dict) -> list[dict]:
         for r in items(db, l["id"]):
             if r["status"] == "done":
                 continue
-            hint = f"{l['name']} #{r['no']}" + (f" {r['date']}" if r["date"] else "")
+            hint = f"{l['name']} {r['no']}." + (f" {r['date']}" if r["date"] else "")
             for f in _TASK_FIELDS:
                 out.append({"id": r["id"], "label": r["title"], "field": f, "hint": hint,
                             "no": r["no"], "group": l["name"]})
     for l in lists(db):
-        hint = f"#{l['no']} · {l['done']}/{l['total']}"
+        hint = f"{l['no']}. · {l['done']}/{l['total']}"
         for f in _LIST_FIELDS:
             out.append({"id": l["id"], "label": l["name"], "field": f, "hint": hint, "no": l["no"]})
     return out

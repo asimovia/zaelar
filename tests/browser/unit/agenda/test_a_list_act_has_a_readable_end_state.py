@@ -36,7 +36,7 @@ def test_the_act_is_met_when_it_landed(ag, name, rows, by, action):
     lst = _list(ag, name, rows)
     _list(ag, "otra" if name == "compras" else "other", ["x"])           # a neighbour that must stay
     from widgets import refs
-    got = refs.resolve_ids("agenda", action, {"list": name if by == "name" else str(lst["no"])})
+    got = refs.resolve_ids("agenda", action, {"list": name} if by == "name" else {}, None if by == "name" else lst["no"])
     assert got.ok and got.payload["list"] == lst["id"], (got.needs, got.payload)
     want = spec.render("agenda", action, got.payload)
     assert want is not None, "the end state renders over the list's id"

@@ -232,6 +232,8 @@ def problem(man: dict) -> str | None:
             return f"protocol.collections.{cname}.home is `zaelar` or one of the connector shelves in its uses {sorted(families - {'zaelar'})}"
         if not _names(c.get("named_by")):
             return f"protocol.collections.{cname}.named_by lists how an item is named (name, number, id, …)"
+        if "number" in c["named_by"] and ((man.get("collections") or {}).get(cname) or {}).get("legacy") == "<counter>":
+            return f"protocol.collections.{cname}: integer ids never also offer a position (`number`): «3» names one"
     targets, p_acts = p.get("targets") or {}, p.get("acts") or {}
     if not isinstance(targets, dict) or not isinstance(p_acts, dict):
         return "protocol.targets and protocol.acts map a name to its declaration"

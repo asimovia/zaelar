@@ -154,9 +154,8 @@ def resolve_segment(db: dict, ref) -> dict | None:
     if isinstance(ref, (int, float)) and not isinstance(ref, bool):
         return SG.get_segment(db, int(ref))
     r = str(ref).strip().lower()
-    if r.isdigit():
-        return SG.get_segment(db, int(r))
-    return NM.pick(db.get("segments") or [], ref, lambda s: [s.get("name")], "segment")
+    return (next((s for s in db.get("segments") or [] if str(s.get("id")).lower() == r), None)   # its id, either form
+            or NM.pick(db.get("segments") or [], ref, lambda s: [s.get("name")], "segment"))
 
 
 def ref_index() -> list[dict]:

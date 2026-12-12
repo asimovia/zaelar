@@ -24,7 +24,9 @@ from __future__ import annotations
 import time
 
 from loguru import logger
-ID_PREFIXES = {"sch": "a timed row", "later-": "legacy: a timed row (also minted in later_rows)"}
+
+from nucleo import runtime_ids as _ids
+ID_PREFIXES = {"sch": "a timed row", "later-": "legacy: a timed row, before the standard"}
 
 #: The envelope key a `widget_data` call carries when he wants it LATER: an ISO local date-time («2026-11-29 10:12»)
 #: or the scheduler's relative form («30m», «2h»). Read here and nowhere else; the card never sees it.
@@ -41,8 +43,18 @@ SLOT = "later"
 ORIGIN = "task"
 #: What a parked row waits for (`waits.py`): its time.
 TIME = "time"
-#: The row ids this door writes: what the ending's follower recognises.
+#: The row ids this door wrote before the identity standard (§20.7); a new row is `sch_…` (`new_uid`), both are its.
 PREFIX = "later-"
+
+
+def new_uid() -> str:
+    """A timed row's id: its ONE mint (§20.7)."""
+    return _ids.new_id("sch")
+
+
+def is_timed(uid) -> bool:
+    """Is this row id one of this door's, in either form (what the ending's follower and the board recognise)?"""
+    return str(uid or "").startswith(PREFIX) or _ids.kind_of(uid) == "sch"
 #: The furthest ahead a task may be parked: an order parked for months is a forgotten order.
 MAX_AHEAD_S = 30 * 86400
 #: Past its time by more than this, a held act no longer runs by itself: an engine that slept through it (a Machine
@@ -203,7 +215,6 @@ def parks(rec, action: str, payload: dict | None, *, verdict: str = "pass") -> t
 
 def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: str = "pass", late: str = "") -> dict:
     """The one door that parks: the row, its held act and its clock, in one step."""
-    import secrets
     from nucleo import circuit
     from nucleo.circuit import waits
     from nucleo.pulse import scheduler
@@ -214,7 +225,7 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
                 "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action), when=said({RUN_AT: display}).strip() or display)}
     prow = (ts.task_get(parent) or {}) if parent else {}
     title = str(getattr(rec, "title", "") or prow.get("title") or getattr(rec, "goal", "") or _named(action, payload))[:120]
-    uid = f"{PREFIX}{secrets.token_hex(5)}"
+    uid = new_uid()
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at)}, now, title=title, goal=str(getattr(rec, "goal", "") or prow.get("goal") or title), due_at=int(at),
                  kind=str(getattr(rec, "kind", "") or "generic"), origin=ORIGIN, surface=str(getattr(rec, "surface", "") or ""), parent_id=parent, trace_id=str(getattr(rec, "trace_id", "") or ""))
     ts.artifact_put(uid, SLOT, {"does": "act", "retained": {"action": action, "payload": payload}, "at": at,

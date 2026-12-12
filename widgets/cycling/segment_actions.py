@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import time
 
+from nucleo import runtime_ids as _ids
+
 from . import engine as E
 from . import ghost as G
 from . import names as NM
@@ -68,7 +70,7 @@ def a_create_segment(action: str, p: dict) -> dict:
     geo, err = _geometry(db, p)
     if not geo:
         return err
-    seg = {"id": SG._next_id(db, "segment"), "name": name, "distance_m": geo["distance_m"],
+    seg = {"id": _ids.new_id("seg", {s.get("id") for s in db.get("segments") or []}), "name": name,   # minted (§18) "distance_m": geo["distance_m"],
            "start_lat": geo["start_lat"], "start_lng": geo["start_lng"], "end_lat": geo["end_lat"],
            "end_lng": geo["end_lng"], "polyline": geo["polyline"], "ele_gain_m": geo["ele_gain_m"],
            "pr_time_sec": None, "pr_session_id": None, "pr_at": None, "attempts": 0,
@@ -153,8 +155,8 @@ def inside_pick(db: dict, ref=None) -> tuple[dict | None, list]:
     inside = G.order((cur.get("ghost") or {}).get("inside"))
     seg = None
     if ref not in (None, ""):
-        seg = (next((s for s in inside if str(s["id"]) == str(ref).strip()), None) if str(ref).strip().isdigit()
-               else NM.pick(inside, ref, lambda s: [s.get("name")], "segment")) or _d.resolve_segment(db, ref)
+        seg = (next((s for s in inside if str(s["id"]) == str(ref).strip()), None)
+               or NM.pick(inside, ref, lambda s: [s.get("name")], "segment") or _d.resolve_segment(db, ref))
     return (seg if seg and any(s["id"] == seg["id"] for s in inside) else None), inside
 
 

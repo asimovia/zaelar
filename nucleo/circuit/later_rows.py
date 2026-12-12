@@ -15,7 +15,6 @@ A scheduled task is a task row with a derived clock (`later.py`). The row is the
 """
 from __future__ import annotations
 
-import secrets
 import time
 
 from nucleo.circuit import later as _l
@@ -113,7 +112,7 @@ def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: s
            surface: str = "", now: float, runs: dict | None = None, if_late: str = "") -> tuple[str, str, int]:
     """Write a timed row with no clock yet — its `#n`, lifetime and what it does: `(uid, title, num)`. The caller gives
     it its clock (`schedule` a new one, `later_migrate` an existing one it adopts)."""
-    uid, name, mode = f"{_l.PREFIX}{secrets.token_hex(5)}", str(title or what)[:120], _mode(sch)
+    uid, name, mode = _l.new_uid(), str(title or what)[:120], _mode(sch)
     from nucleo.circuit import waits
     waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
                        "spec": spec}, now, title=name, goal=what if does == "goal" else name, due_at=int(sch["next_run"]),
@@ -150,7 +149,7 @@ def ringing_at(at, does: str, what: str, parent: str = "") -> dict | None:
 # ── what it says about itself: OPEN's line, the board's fields ───────────────────────────────────────────────
 def mine(row: dict | None) -> bool:
     """A timed row of this door (any `does`, either mode)."""
-    return bool(row) and str(row.get("origin") or "") == _l.ORIGIN and str(row.get("id") or "").startswith(_l.PREFIX)
+    return bool(row) and str(row.get("origin") or "") == _l.ORIGIN and _l.is_timed(row.get("id"))
 
 
 def live() -> list[dict]:

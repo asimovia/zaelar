@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 import time
 
+from nucleo import runtime_ids as _ids
+
 from .when import _strip_accents, _resolve_date, _resolve_time, _today
 from widgets.agenda import task_read as _task_read  # split out (refactor2710-99)
 from widgets.contract import ASKS_WHICH
@@ -102,9 +104,7 @@ def _add_list(p: dict, db: dict) -> dict:
     if hit := next((l for l in _task_read.lists(db) if _task_read._norm(l["name"]) == _task_read._norm(name)), None):
         out = {"ok": True, "id": hit["id"], "list": hit["id"], "listNo": hit["no"], "existed": True}
     else:
-        lid = _task_read._slug(name, "tl_") or f"tl_{int(time.time()) % 1000000}"
-        if lid in {str(l.get("id")) for l in db["taskLists"]}:
-            lid = f"{lid}_{int(time.time()) % 100000}"
+        lid = _ids.new_id("lst", {str(l.get("id")) for l in db["taskLists"]})    # never its name (§18): a rename
         db["taskLists"].append({"id": lid, "name": name, "createdAt": _today()})
         out = {"ok": True, "id": lid, "list": lid, "listNo": len(db["taskLists"]), "created": True}
     # A list asked for WITH what goes in it is one order: its rows land in the same write, through the one
@@ -210,9 +210,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         if not lst:
             return {"ok": False, "error": why}
         _task_read.migrate(db)
-        tid = _task_read._slug(title, "t_") or f"t_{int(time.time()) % 1000000}"
-        if any(t.get("id") == tid for t in db.get("tasks", [])):
-            tid = f"{tid}_{int(time.time()) % 100000}"     # same slug twice is a second task, not a lost write
+        tid = _ids.new_id("atk", {t.get("id") for t in db.get("tasks", [])})   # never its title (§18): two alike
         t = {"id": tid, "title": title, "status": "todo", "listId": lst["id"], "createdAt": _today()}
         _task_read._details(t, p)
         db.setdefault("tasks", []).append(t)

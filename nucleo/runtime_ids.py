@@ -81,12 +81,14 @@ def errand_key(rec_or_id) -> str:
 ID_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 
 
-def new_id(prefix: str) -> str:
+def new_id(prefix: str, taken=()) -> str:
     """THE mint of every object id (§18.1, §20): `<prefix>_<8 of ID_ALPHABET>`, its prefix registered once; its owner's
     store refuses a duplicate at insert and mints again; plumbing ids keep their legacy form (§20.7)."""
     if not prefix or kind_of(f"{prefix}_{'a' * 8}") != prefix:
         raise ValueError(f"an id prefix is three lowercase letters, not {prefix!r}")
-    return f"{prefix}_{''.join(secrets.choice(ID_ALPHABET) for _ in range(8))}"
+    while (got := f"{prefix}_{''.join(secrets.choice(ID_ALPHABET) for _ in range(8))}") in taken:
+        pass                                            # its owner's store holds it already: mint again
+    return got
 
 
 def kind_of(oid) -> str:
@@ -94,3 +96,25 @@ def kind_of(oid) -> str:
     head, _sep, tail = str(oid or "").partition("_")
     return head if len(tail) == 8 and set(tail) <= set(ID_ALPHABET) and len(head) == 3 and head.isalpha() \
         and head.islower() and head.isascii() else ""
+
+
+_KINDS: dict[str, str] = {}
+
+
+def registered() -> dict[str, str]:
+    """Every standard prefix → its owner, read once from the declarations (`ID_PREFIXES` lines, manifests' collections);
+    only a door refusing an id that is no row of its own asks (§22: `wrong_kind` is another owner's registered kind)."""
+    if not _KINDS:
+        import ast, json, pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        owners = ("nucleo", "widgets", "rules", "memory", "conversation")
+        for p in (q for d in owners for q in (root / d).rglob("*.py")):
+            for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("ID_PREFIXES = {"):
+                    decl = ast.literal_eval(line.split("=", 1)[1].split("}")[0] + "}")
+                    _KINDS.update({k: str(p.relative_to(root)) for k in decl if kind_of(f"{k}_{'a' * 8}") == k})
+        for m in root.glob("widgets/*/manifest.json"):
+            cols = json.loads(m.read_text(encoding="utf-8")).get("collections") or {}
+            _KINDS.update({c["prefix"]: f"{m.parent.name}.{n}" for n, c in cols.items()
+                           if isinstance(c, dict) and c.get("prefix")})
+    return _KINDS

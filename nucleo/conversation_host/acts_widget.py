@@ -43,10 +43,10 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     card = instances.data_target(wid, _open())
     if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}
-    if not (got := refs.resolve_ids(base, action, payload)).ok:   # not a row by identity: the rows, to the CALLER (H5)
+    if not (got := refs.resolve_ids(base, action, payload, **({"pos": args["pos"]} if args.get("pos") else {}))).ok:   # not a row by identity: the rows, to the CALLER (H5)
         return ToolResult("failed", {"reason": refs.REASON.get(got.needs, "which_one"), "rows": got.rows,
                                      "more": got.more, "key": refs.id_field_for_action(base, action) or "item",
-                                     "payload": got.payload or payload})
+                                     "payload": got.payload or payload, **({"kind": got.kind} if got.kind else {})})
     return card, action, got.payload
 
 
@@ -101,7 +101,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     target = await asyncio.to_thread(_widget_target, args if isinstance(args, dict) else {})
     if isinstance(target, ToolResult):
         return target
-    card, action, payload = target
+    card, action, payload, hit = *target, target[2].pop("_ref", None)   # `hit`: the row(s) `pos` named (§22)
     if payload.pop("_work", False) or str((args or {}).get("run_at") or "").strip():   # work, or for LATER: a task,
         return _is_task(card, action)                        # opened by `start_task` alone (C16, V2-953 #6)
     from nucleo.acts import frontend                      # the act policy's one public face (its import order)
@@ -119,7 +119,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     res = res if isinstance(res, dict) else {}
     ok = res.get("ok") is not False and not res.get("error")
     shown = await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}") if ok else None
-    got = receipt(card, res, ok)
+    got = {**receipt(card, res, ok), **({"rows": hit} if hit else {})}
     _kept(effect_id, box.get("entry"))                     # what a line about this act re-reads before it is said
     if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown):   # read back where it lives
         got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its

@@ -26,6 +26,8 @@ import re
 import threading
 import unicodedata
 
+from nucleo import runtime_ids as _ids
+
 from . import numbers_said, ref_day, runtime
 from .directory import one_per_spelling
 
@@ -402,7 +404,8 @@ def _score(ref_n: str, label_n: str) -> float:
 
 # Result of reference resolution.
 class RefResult:
-    def __init__(self, ok, payload=None, needs=None, candidates=None, rows=None, more=0):
+    def __init__(self, ok, payload=None, needs=None, candidates=None, rows=None, more=0, kind=""):
+        self.kind = kind                # `wrong_kind`: the kind the given id names
         self.ok = ok
         self.payload = payload          # payload updated with the real id (if ok)
         self.needs = needs              # 'ref' | 'ambiguous' | 'not_a_row' | 'no_match' when ok=False
@@ -434,7 +437,10 @@ _SHOWN = 6
 NOT_A_ROW = "not_a_row"
 #: Why no row was named, as the calling model reads it: homonyms `which_one` (every row IS it; also `ambiguous`/`ref`),
 #: look-alikes `not_a_row` (none is), nothing alike `no_match`.
-REASON = {"no_match": "no_match", NOT_A_ROW: "not_a_row"}
+#: An id key given what is no id (§18, §22): a number or «#n» `untyped` (the place the card prints goes in `pos`),
+#: an id whose prefix another owner registered `wrong_kind`.
+UNTYPED, WRONG_KIND = "untyped", "wrong_kind"
+REASON = {"no_match": "no_match", NOT_A_ROW: "not_a_row", UNTYPED: UNTYPED, WRONG_KIND: WRONG_KIND}
 
 
 def _asks(needs: str, rows: list[dict], total: int, payload: dict | None = None) -> "RefResult":
@@ -480,31 +486,50 @@ def _near(ref: str, idx: list[dict]) -> list[dict]:
 
 
 def _rows_already_named(widget_id, action, ref, given, idx, payload, field) -> "RefResult | None":
-    """The reference needs no search: the model ALREADY gave an id that really exists (respected, never overwritten),
-    or several row numbers for an action that takes them at once («4,5,6» → the declared `items`)."""
+    """The reference needs no search: the model ALREADY gave an id that really exists (respected, never overwritten).
+    What is no id is refused by what it is (§22): a number, «#n» or «4,5,6» `untyped` (places go in `pos`), an id
+    of another owner's kind `wrong_kind` — the prefix alone never accepts: a stored id of any form is a row or not."""
     if given and any(i["id"] == given for i in idx):
         return RefResult(True, payload)
-    several = _several_rows(widget_id, action, ref or given, idx, field)
-    if several:
-        payload.pop(field, None)
-        payload[field + "s"] = several
-        return RefResult(True, payload)
+    if not given or str(ref or "").strip():
+        return None
+    if all(p.strip().lstrip("#").strip().isdigit() for p in given.split(",")):
+        return _asks(UNTYPED, idx, len(idx), payload)
+    kind = _ids.kind_of(given)
+    if kind and kind != _own_prefix(widget_id, field) and kind in _ids.registered():
+        got = _asks(WRONG_KIND, idx, len(idx), payload)
+        got.kind = _ids.registered()[kind]
+        return got
     return None
 
 
-def _several_rows(widget_id: str, action: str, ref: str, idx: list[dict], field: str) -> list:
-    """«4,5,6» — several rows the screen numbers — for an action that declares the plural of its id key (`<field>s`,
-    youtube `remove {videoIds}`, messaging `messageIds`): each place turned into its row's id. Every place must name
-    exactly one row; otherwise [] and the single-row resolution answers as before. The plural key is the widget's own
-    declaration, not a word this module reads (V2-965: a place is only the screen's alias)."""
-    parts = [p.strip() for p in str(ref or "").split(",")]
-    if len(parts) < 2 or not all(p.isdigit() for p in parts):
-        return []
-    spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}   # read just above, by `id_field_for_action`
-    if field + "s" not in (spec.get("payload") or {}):
-        return []
-    rows = [identify(p, idx, positional(widget_id, action)) for p in parts]
-    return [r[0]["id"] for r in rows] if all(len(r) == 1 for r in rows) else []
+def _own_prefix(widget_id: str, field: str) -> str:
+    """The prefix the collection whose id is `field` registered in its manifest ("" when it registered none)."""
+    cols = (runtime.get(widget_id) or {}).get("collections") or {}
+    return next((str(c.get("prefix") or "") for c in cols.values() if isinstance(c, dict) and c.get("id") == field), "")
+
+
+def _at_places(widget_id: str, action: str, pos, payload: dict) -> "RefResult":
+    """`pos`: the place(s) the card prints beside its rows (§22), for the action's PRIMARY id key only — read against
+    the number each row publishes as printed now (`no` in `ref_index`, never its place in the list nor its id); a list
+    that changed since he looked is that gap. Rows that publish no number, or an action that does not count its rows
+    (`positional`), make a place `untyped`; several places go to the plural key the action declares (`<field>s`,
+    youtube `remove {videoIds}`) or are `untyped`. The id and label it resolved to ride back in `_ref`, for the receipt."""
+    field = id_field_for_action(widget_id, action) or ""
+    idx = [i for i in _ref_index(widget_id) if i.get("field") == field]
+    places = pos if isinstance(pos, list) else [pos]
+    spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
+    plural = len(places) > 1 and field + "s" in (spec.get("payload") or {})
+    if not field or not positional(widget_id, action) or (len(places) > 1 and not plural) or not any(
+            isinstance(i.get("no"), int) for i in idx) or not all(str(p).strip().isdigit() for p in places):
+        return _asks(UNTYPED, idx, len(idx), payload)
+    rows = [[i for i in idx if i.get("no") == int(str(p).strip())] for p in places]
+    if not all(len(r) == 1 for r in rows):
+        return _asks(NOT_A_ROW, idx, len(idx), payload)
+    payload.pop(field, None)
+    payload.update({field + "s": [r[0]["id"] for r in rows]} if plural else {field: rows[0][0]["id"]})
+    payload["_ref"] = [{"id": r[0]["id"], "label": r[0]["label"]} for r in rows]
+    return RefResult(True, payload)
 
 
 def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
@@ -551,10 +576,15 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
     return _asks(NOT_A_ROW, near, len(near), payload) if near else RefResult(False, payload, needs="no_match")
 
 
-def resolve_ids(widget_id: str, action: str, payload: dict | None = None) -> RefResult:
+def resolve_ids(widget_id: str, action: str, payload: dict | None = None, pos=None) -> RefResult:
     """Every id key of a call to its row (`widget_action`'s one door): the first by `resolve`, and a second key
     (`link_contact` `parentId`) by `match` against the rows published for it (a row names its other keys in `keys`).
-    A key with no rows, or EMPTY, goes as given (an empty `item` beside `items` is the handler's to read)."""
+    A key with no rows, or EMPTY, goes as given (an empty `item` beside `items` is the handler's to read). `pos`, the
+    number the card prints beside the row (§22), names it in place of its id."""
+    if pos not in (None, "", []):
+        payload = dict(payload or {})
+        if not (got := _at_places(widget_id, action, pos, payload)).ok:
+            return got
     first = id_field_for_action(widget_id, action)
     got = resolve(widget_id, action, "", payload) if not first or str((payload or {}).get(first) or "").strip() else RefResult(True, dict(payload or {}))
     idx = _ref_index(widget_id) if got.ok and first and _exposes_ref_index(widget_id) else []
