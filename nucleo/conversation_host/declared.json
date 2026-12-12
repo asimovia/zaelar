@@ -396,7 +396,7 @@
    "act": "schedule.change", "done_when": {"door": "task", "reads": "the timed row and its clock the door re-reads"},
    "door": "task",
    "op": "change",
-   "about": "he changes a scheduled task he names by its #number in OPEN — how often it rings (when: «every 5m», «every 2h», a 5-field cron «minute hour day-of-month month day-of-week» such as «0 9 * * 1-5» or «0 9 19 8 *», or one ISO local «YYYY-MM-DD HH:MM») or the end he names (until: ISO local, or «2h» from now; with none it lives on), or what a reminder still waiting says (title, as add_reminder takes it); the same #number stays: a correction of a reminder just made is this act on its #number, never a new one",
+   "about": "he changes a scheduled task he names by its #number in OPEN — how often it rings (when: «every 5m», «every 2h», a 5-field cron «minute hour day-of-month month day-of-week» such as «0 9 * * 1-5» or «0 9 19 8 *», or one ISO local «YYYY-MM-DD HH:MM») or the end he names (until: ISO local, or «2h» from now; with none it lives on), or what a reminder still waiting says (title, as add_reminder takes it); the same #number stays",
    "schema": {
     "type": "object",
     "required": [
