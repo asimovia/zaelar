@@ -83,6 +83,32 @@ def test_a_number_in_an_id_key_is_untyped_and_nothing_changes(tools, given):
     assert _tasks() == before
 
 
+@pytest.mark.parametrize("given", ["#1", "2"], ids=["queue-handle", "digit"])
+def test_a_number_in_a_second_id_key_is_untyped_and_nothing_changes(tools, given):
+    """The same class one key over: `done {list, all}` names its list in a SECOND id key (the first is `taskId`)."""
+    before = _two_tasks(tools)
+    assert _agenda(tools, "add_list", {"name": "w_trip"}).status == "ok"
+    got = _agenda(tools, "done", {"list": given, "all": True})
+    assert got.status == "failed" and got.data["reason"] == "untyped", got
+    from widgets.agenda import data
+    assert _tasks() == before and all(t.get("status") != "done" for t in data.load_db()["tasks"])
+
+
+@pytest.mark.parametrize("act, payload", [("add_task", {"title": "w_buy oil", "list": "#1"}),
+                                          ("update_task", {"newList": "2"})], ids=["add_task.list", "update_task.newList"])
+def test_a_number_in_the_agendas_own_list_key_is_untyped_and_nothing_changes(tools, act, payload):
+    """The agenda's own list resolver (`task_read.pick_list`), behind keys the generic door does not type: a number
+    there is no list — refused `untyped` with the lists by id, nothing written; the list goes by its id or name."""
+    before = _two_tasks(tools)
+    assert _agenda(tools, "add_list", {"name": "w_trip"}).status == "ok"
+    payload = {**payload, **({"taskId": before[0][0]} if act == "update_task" else {})}
+    got = _agenda(tools, act, payload)
+    assert got.status != "ok" and "untyped" in str(got.data), got
+    assert _tasks() == before
+    from widgets.agenda import data
+    assert all(t["listId"] == "general" for t in data.load_db()["tasks"])
+
+
 def test_an_id_of_another_owners_kind_is_wrong_kind(tools):
     before = _two_tasks(tools)
     from nucleo.circuit import later
@@ -175,11 +201,24 @@ def test_a_new_segment_is_minted_and_a_stored_one_keeps_its_integer():
     assert cy.resolve_segment(db, "3") is None
 
 
-def test_the_segment_door_mints_its_id():
-    import inspect
-    from widgets.cycling import segment_actions
-    src = inspect.getsource(segment_actions)
-    assert '_ids.new_id("seg"' in src and '_next_id(db, "segment")' not in src
+def test_the_segment_door_mints_its_id_and_writes_every_field(monkeypatch):
+    """Through the door (`create_segment`), the store and the ride's geometry doubled: the new segment is `seg_…` and
+    carries every field the door wrote before the standard — only its id changed."""
+    from widgets.cycling import data as cy, segment_actions as sa
+    db, geo = {"segments": [{"id": 2, "name": "w_old climb"}]}, {
+        "distance_m": 900.0, "start_lat": 1.0, "start_lng": 2.0, "end_lat": 1.1, "end_lng": 2.1, "polyline": "w_p",
+        "ele_gain_m": 40.0, "ride": 7}
+    monkeypatch.setattr(cy, "_load", lambda: db)
+    monkeypatch.setattr(cy, "_save", lambda d: None)
+    monkeypatch.setattr(sa, "_geometry", lambda d, p: (geo, {}))
+    monkeypatch.setattr(sa, "_ranked", lambda d, seg, before: {})
+    monkeypatch.setattr(sa, "_ui", lambda *a, **k: None)
+    got = sa.a_create_segment("create_segment", {"name": "w_new climb", "ride": 7, "from_km": 1, "to_km": 2})
+    assert got["ok"] and got["distance_m"] == 900.0, got
+    new = db["segments"][-1]
+    assert runtime_ids.kind_of(new["id"]) == "seg" and new["id"] == got["segment"]
+    assert set(new) == {"id", "name", "distance_m", "start_lat", "start_lng", "end_lat", "end_lng", "polyline",
+                        "ele_gain_m", "pr_time_sec", "pr_session_id", "pr_at", "attempts", "source", "created_at", "ride"}
 
 
 def test_integer_ids_never_also_offer_a_position():

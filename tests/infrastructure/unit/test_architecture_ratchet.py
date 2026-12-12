@@ -2899,6 +2899,6 @@ _raise("conversation", 120)   # measured (the product grows 120)
 # id — `untyped`/`wrong_kind` at the one door (`widgets/refs.py`), `pos` for the printed number, the prefix registry
 # read on a refusal (`runtime_ids.registered`), one `sch` mint for timed rows read in either form, minted list, task,
 # playlist and segment ids.
-_raise("widgets", 26)   # measured (refs: the door's two refusals and `pos`; mints replace title slugs; segment mint)
-_raise("nucleo (top)", 24)   # measured (runtime_ids: the prefix registry, the mint refusing a taken id)
+_raise("widgets", 31)   # measured (refs: the two refusals on every id key and `pos`; mints replace title slugs; segment mint)
+_raise("nucleo (top)", 27)   # measured (runtime_ids: the prefix registry read from its owners as loaded, the mint refusing a taken id)
 _raise("nucleo/circuit", 10)   # measured (later: one `sch` mint, `is_timed` for both forms)

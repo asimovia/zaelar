@@ -70,7 +70,7 @@ def a_create_segment(action: str, p: dict) -> dict:
     geo, err = _geometry(db, p)
     if not geo:
         return err
-    seg = {"id": _ids.new_id("seg", {s.get("id") for s in db.get("segments") or []}), "name": name,   # minted (§18) "distance_m": geo["distance_m"],
+    seg = {"id": _ids.new_id("seg", {s.get("id") for s in db.get("segments") or []}), "name": name, "distance_m": geo["distance_m"],
            "start_lat": geo["start_lat"], "start_lng": geo["start_lng"], "end_lat": geo["end_lat"],
            "end_lng": geo["end_lng"], "polyline": geo["polyline"], "ele_gain_m": geo["ele_gain_m"],
            "pr_time_sec": None, "pr_session_id": None, "pr_at": None, "attempts": 0,

@@ -101,20 +101,23 @@ def kind_of(oid) -> str:
 _KINDS: dict[str, str] = {}
 
 
+def owners() -> list[str]:
+    """The modules that register object kinds: declared data (`id_owners.json`), proven equal to the tree by its ratchet."""
+    import json, pathlib
+    return json.loads((pathlib.Path(__file__).with_name("id_owners.json")).read_text(encoding="utf-8"))["owners"]
+
+
 def registered() -> dict[str, str]:
-    """Every standard prefix → its owner, read once from the declarations (`ID_PREFIXES` lines, manifests' collections);
-    only a door refusing an id that is no row of its own asks (§22: `wrong_kind` is another owner's registered kind)."""
+    """Every standard prefix → its owner, from the declarations as loaded (the `ID_PREFIXES` of the owners declared in
+    `id_owners.json`, the manifests' `collections.<c>.prefix` through `widgets.runtime`), once; only a door refusing
+    an id no row of its own asks (§22)."""
     if not _KINDS:
-        import ast, json, pathlib
-        root = pathlib.Path(__file__).resolve().parents[1]
-        owners = ("nucleo", "widgets", "rules", "memory", "conversation")
-        for p in (q for d in owners for q in (root / d).rglob("*.py")):
-            for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
-                if line.startswith("ID_PREFIXES = {"):
-                    decl = ast.literal_eval(line.split("=", 1)[1].split("}")[0] + "}")
-                    _KINDS.update({k: str(p.relative_to(root)) for k in decl if kind_of(f"{k}_{'a' * 8}") == k})
-        for m in root.glob("widgets/*/manifest.json"):
-            cols = json.loads(m.read_text(encoding="utf-8")).get("collections") or {}
-            _KINDS.update({c["prefix"]: f"{m.parent.name}.{n}" for n, c in cols.items()
-                           if isinstance(c, dict) and c.get("prefix")})
+        import importlib
+        from widgets import runtime
+        for mod in owners():
+            decl = getattr(importlib.import_module(mod), "ID_PREFIXES", {})
+            _KINDS.update({k: mod for k in decl if kind_of(f"{k}_{'a' * 8}") == k})
+        for wid in (c.get("id") for c in runtime.catalog()):
+            cols = (runtime.get(wid) or {}).get("collections") or {}
+            _KINDS.update({c["prefix"]: f"{wid}.{n}" for n, c in cols.items() if isinstance(c, dict) and c.get("prefix")})
     return _KINDS

@@ -491,8 +491,12 @@ def _rows_already_named(widget_id, action, ref, given, idx, payload, field) -> "
     of another owner's kind `wrong_kind` — the prefix alone never accepts: a stored id of any form is a row or not."""
     if given and any(i["id"] == given for i in idx):
         return RefResult(True, payload)
-    if not given or str(ref or "").strip():
-        return None
+    return None if not given or str(ref or "").strip() else _not_an_id(widget_id, field, given, idx, payload)
+
+
+def _not_an_id(widget_id, field, given, idx, payload) -> "RefResult | None":
+    """An id key's value that is no id, refused by what it is — on EVERY id key of a call, the first and a second
+    (§22): a number, «#n» or «4,5,6» `untyped`; an id of another owner's registered kind `wrong_kind`; else None."""
     if all(p.strip().lstrip("#").strip().isdigit() for p in given.split(",")):
         return _asks(UNTYPED, idx, len(idx), payload)
     kind = _ids.kind_of(given)
@@ -592,6 +596,8 @@ def resolve_ids(widget_id: str, action: str, payload: dict | None = None, pos=No
         rows = [i for i in idx if k in (i["field"], *(i.get("keys") or ()))]
         if k == first or not rows or not str(v or "").strip() or any(str(i["id"]) == str(v) for i in rows):
             continue
+        if bad := _not_an_id(widget_id, k, str(v).strip(), rows, got.payload):
+            return bad
         if not (m := match(str(v), rows)).ok:
             return m
         got.payload[k] = m.payload["id"]

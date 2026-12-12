@@ -146,12 +146,19 @@ def test_an_item_is_reachable_by_the_number_the_screen_shows(shopping):
         [(1, "todo"), (2, "done"), (3, "todo")]
 
 
-@pytest.mark.parametrize("said", ["2", "la 2", "lista 2", "la lista número 2", "segunda",
-                                  "la compra", "COMPRA", "<its id>"])
+@pytest.mark.parametrize("said", ["la compra", "COMPRA", "<its id>"])
 def test_however_he_names_the_list_it_is_the_same_list(shopping, said):
     lid = _lid(shopping, "la compra")
     r = shopping.apply_action("add_task", {"title": "Aceite", "list": lid if said == "<its id>" else said})
     assert r["list"] == lid, (said, r)
+
+
+@pytest.mark.parametrize("said", ["2", "#2", "la 2", "lista 2", "la lista número 2", "segunda"])
+def test_a_list_number_in_a_list_key_is_untyped(shopping, said):
+    """The number he reads is what he SAYS (V2-744), and it travels as `pos` — the primary key's (`show_tasks`,
+    `rename_list`…). In a key that takes a list (`add_task.list`, `newList`) a number is no list (identity standard S1)."""
+    r = shopping.apply_action("add_task", {"title": "Aceite", "list": said})
+    assert r.get("ok") is False and str(r["error"]).startswith("untyped"), (said, r)
 
 
 @pytest.mark.parametrize("said", ["2", "el 2", "el ítem 2", "item numero 2", "segundo", "Leche", "leche"])

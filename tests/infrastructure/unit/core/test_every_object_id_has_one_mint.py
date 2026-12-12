@@ -104,6 +104,15 @@ def _registered() -> list[tuple[str, str]]:
     return out
 
 
+def test_the_run_time_registry_is_what_the_tree_declares():
+    """`runtime_ids.registered()` reads the declarations as LOADED (the owners `nucleo/id_owners.json` declares, the manifests through
+    `widgets.runtime`), never the source: this scan proves its owner list and its kinds are the tree's."""
+    scanned = _registered()
+    owners = {rel[:-3].replace("/__init__", "").replace("/", ".") for p, rel in scanned if rel.endswith(".py")}
+    assert set(runtime_ids.owners()) == owners, "`nucleo/id_owners.json` is not the list of modules that declare ID_PREFIXES"
+    assert set(runtime_ids.registered()) == {p for p, _o in scanned if runtime_ids.kind_of(f"{p}_{'a' * 8}") == p}
+
+
 def test_the_mint_gives_a_prefixed_random_id_whose_kind_reads_back():
     got = {runtime_ids.new_id("tsk") for _ in range(200)}
     assert len(got) == 200 and all(runtime_ids.kind_of(i) == "tsk" and len(i) == 12 for i in got)

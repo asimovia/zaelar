@@ -81,5 +81,6 @@ def test_the_one_playing_is_a_row_the_index_marks_and_refs_names_by_its_id(queue
     assert rows[0]["id"] == PLAYING and rows[0]["no"] == 1, "the face paints the playing row first"
     monkeypatch.setattr(refs, "_ref_index", lambda w: rows)
     monkeypatch.setattr(refs, "_exposes_ref_index", lambda w: True)
-    got = refs.resolve_ids("youtube", "move", {"videoId": "VID00000000", "after": "1"})
+    assert refs.resolve_ids("youtube", "move", {"videoId": "VID00000000", "after": "1"}).needs == refs.UNTYPED
+    got = refs.resolve_ids("youtube", "move", {"videoId": "VID00000000", "after": rows[0]["id"]})   # by its id (S1)
     assert got.ok and got.payload["after"] == PLAYING
