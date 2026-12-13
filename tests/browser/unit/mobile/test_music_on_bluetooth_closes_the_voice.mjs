@@ -97,19 +97,19 @@ assert.equal(hold.listening(), false, "his mute during media: the default again"
 assert.equal(store.mediaHeld(), true, "…and the media switches the voice off again");
 
 // EVERY CYCLE THE SAME (V2-956, «it works only the first time», 2026-12-03): tap → call mode, his mute → stereo, five
-// times in a row, read from the route log the app writes (`🔈 audio route`). The OS here is the measured physics
+// times in a row, read from the route rows of the audio trace (`🔈 audio`, step `route`: port type and rate). The OS here is the measured physics
 // (§2.3): the headset is a call while the voice's connection is open, stereo 48 kHz once it is closed. Disarm: a tap
 // that does not open his switch comes up muted, reads as «his mute during media» and is held again — cycle 2 is red.
 const routes = [];
 const fetch1 = globalThis.fetch;
 globalThis.fetch = async (u, o) => {
-  if (String(u).endsWith("/api/client-log")) { const b = JSON.parse(o.body); if (b.label === "🔈 audio route") routes.push(b.text); }
+  if (String(u).endsWith("/api/client-log")) { const b = JSON.parse(o.body); if (b.label === "🔈 audio" && b.trace.step === "route") routes.push(`${b.trace.out} ${b.trace.rate}Hz`); }
   return fetch1(u, o);
 };
 const AIRPODS = { output: "bluetooth", name: "AirPods Pro" };
 const osRoute = () => (store.started()
-  ? { ...AIRPODS, outputPort: "BluetoothHFP", sampleRate: 24000, inputPort: "BluetoothHFP" }
-  : { ...AIRPODS, outputPort: "BluetoothA2DPOutput", sampleRate: 48000, inputPort: "MicrophoneBuiltIn" });
+  ? { ...AIRPODS, out: "bt_hfp", in: "bt_hfp", sampleRate: 24000 }
+  : { ...AIRPODS, out: "bt_a2dp", in: "mic", sampleRate: 48000 });
 let onRoute = null;
 globalThis.ZaelarNative = { audio: {
   route: async () => osRoute(), onRouteChange: async (cb) => { onRoute = cb; return () => {}; }, onInterruption: async () => () => {},
@@ -123,13 +123,13 @@ for (let i = 1; i <= 5; i++) {
   live(); await tick();                                 // the voice comes up (the room, in a real engine)
   assert.equal(store.mediaHeld(), false, `cycle ${i}: his tap is not undone by his earlier mute`);
   assert.equal(store.micMuted(), false, `cycle ${i}: his tap opened the mic`);
-  assert.match(lastRoute(), /BluetoothHFP 24000Hz/, `cycle ${i}: call mode while he talks`);
+  assert.match(lastRoute(), /bt_hfp 24000Hz/, `cycle ${i}: call mode while he talks`);
   mic.setMuted(true, "dock"); await tick();             // his mute
   assert.equal(store.mediaHeld(), true, `cycle ${i}: his mute holds the voice again`);
   assert.equal(store.started(), false, `cycle ${i}: the voice is closed`);
-  assert.match(lastRoute(), /BluetoothA2DPOutput 48000Hz/, `cycle ${i}: stereo again`);
+  assert.match(lastRoute(), /bt_a2dp 48000Hz/, `cycle ${i}: stereo again`);
 }
-assert.equal(routes.filter((r) => /A2DP/.test(r)).length, 5, "five times stereo, one per mute: " + routes.join(" | "));
+assert.equal(routes.filter((r) => /a2dp/.test(r)).length, 5, "five times stereo, one per mute: " + routes.join(" | "));
 
 // RULE 4 — the media's end puts back his pre-media switch: open before the media → open after (his mute inside the
 // media does not outlive it); and RULE 5 — closed before the media → closed after (his mute outside media is his)

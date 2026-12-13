@@ -78,7 +78,7 @@ def test_the_audio_bridge_reads_the_route_and_never_sets_a_level() -> None:
     for name in ("available", "route", "setSpeaker", "listen", "stopListening"):
         assert f'CAPPluginMethod(name: "{name}"' in swift and f"@objc func {name}(" in swift, name
     assert 'jsName = "ZaelarAudio"' in swift
-    assert 'notifyListeners("audioRoute"' in swift and 'notifyListeners("audioInterruption"' in swift
+    assert 'tell("audioRoute"' in swift and 'tell("audioInterruption"' in swift and "notifyListeners(event, data: d)" in swift
     assert "routeChangeNotification" in swift and "interruptionNotification" in swift
     code = "\n".join(l for l in swift.splitlines() if not l.strip().startswith("///") and not l.strip().startswith("//"))
     for banned in ("setCategory", "setActive", "outputVolume", "MPVolumeView"):

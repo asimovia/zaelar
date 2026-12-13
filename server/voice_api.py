@@ -8,6 +8,7 @@ the ⚙ settings + voice catalog, and client-log ingestion. No Pipecat, no /api/
 import asyncio
 import json
 import os
+import re
 import time
 
 from fastapi import APIRouter, Request
@@ -256,15 +257,27 @@ async def stt_mode():
     return JSONResponse({"mode": "server", "lang": lang})
 
 
+_KIND = re.compile(r"[a-z0-9_:.+-]{1,40}")
+
+
+def trace_row(row) -> dict:
+    """A row of the client audio trace (`frontend/app/services/audio-trace.js`) as it may be kept: kind-named fields
+    holding a number, a boolean or a short lowercase kind — anything else (a device's name above all) is dropped."""
+    ok = lambda v: (isinstance(v, (bool, int, float)) and v == v and abs(v) < 1e15) or (isinstance(v, str) and _KIND.fullmatch(v))
+    return {k: v for k, v in list(row.items())[:40] if _KIND.fullmatch(str(k)) and ok(v)} if isinstance(row, dict) else {}
+
+
 @router.post("/api/client-log")
 async def client_log(payload: dict):
     """Browser-side diagnostics into the SAME debug stream (so /debug shows the mic device, muted state and the
     measured browser-side RMS). This is how we tell apart 'mic captures silence in the browser' from server issues."""
     label = str(payload.get("label", "client"))[:80]
     text = str(payload.get("text", ""))[:300]
-    return JSONResponse(emit("client", label, text=text, extra={k: payload[k] for k in
-                             ("device", "muted", "enabled", "state", "rms", "raw", "dev",
-                              "verdict", "cos", "dur", "ms", "calib", "peak_rms", "start_floor", "ready_ms") if k in payload}))
+    extra = {k: payload[k] for k in ("device", "muted", "enabled", "state", "rms", "raw", "dev", "verdict", "cos", "dur",
+                                     "ms", "calib", "peak_rms", "start_floor", "ready_ms") if k in payload}
+    if "trace" in payload:
+        extra["trace"] = trace_row(payload["trace"])
+    return JSONResponse(emit("client", label, text=text, extra=extra))
 
 
 @router.post("/api/ui-event")

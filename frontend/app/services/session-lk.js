@@ -488,7 +488,7 @@ const _micDevice = createMicDevice({
   },
   roomUp: () => !!room && room.state === ConnectionState.Connected,
   log: (what, e) => {
-    if (e && what === "reopen_failed") health.micCaptureResult(e);   // a refused retake is the mic's health, not a log
+    _heal.door(what); if (e && what === "reopen_failed") health.micCaptureResult(e);   // its step: the heal's row; a refused retake: the mic's health
     try { api.clientLog("🎙️ mic " + what, { text: e ? String(e.name || e) : what, state: what }); } catch (_) {}
   },
 });

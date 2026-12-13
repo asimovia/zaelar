@@ -229,7 +229,8 @@ assert.equal(store.spkHealth().reason, "no_output", "still empty after it settle
 devs.push({ kind: "audiooutput", deviceId: "default", label: "Headphones" });
 await health.checkDevices(nav, later);
 assert.equal(red("spk"), false, "an output back clears it at once");
-assert.ok(posts.some(p => p.state === "default_output:Headphones"), "a change of default output is reported");
+assert.ok(posts.some(p => p.state === "outputs:1"), "a change of the outputs is reported");
+assert.ok(!posts.some(p => /AirPods|Headphones/.test(JSON.stringify(p))), "never by its name: what a device is called is his (V2-970)");
 
 // ══ 7 · A STOPPED SESSION IS NOT A BROKEN DEVICE ═══════════════════════════════════════════════════════════
 const mic3 = new FakeTrack("m"); health.watchMicTrack(mic3); mic3.fire("ended");

@@ -338,12 +338,12 @@ export async function checkDevices(nav = globalThis.navigator, { setT = _setT, s
     setCondition("mic", "no_device", ins.length === 0, "no audioinput listed");
     if (_micTrack && _micTrack.getSettings) {
       const id = (_micTrack.getSettings() || {}).deviceId;
-      if (id && ins.length && !ins.some(d => d.deviceId === id)) note("mic", "device", "gone", String(_micTrack.label || ""));
+      if (id && ins.length && !ins.some(d => d.deviceId === id)) note("mic", "device", "gone");
     }
     if (outs.length) _sawOutputs = true;
     if (_sawOutputs) {
       const def = outs.find(d => d.deviceId === "default") || outs[0];
-      note("spk", "default_output", def ? String(def.label || def.groupId || "?").slice(0, 80) : "none");
+      note("spk", "outputs", def ? outs.length : "none");   // how many, never what they are called (a name is his)
       if (outs.length || settled) setCondition("spk", "no_output", outs.length === 0, "no audiooutput listed after the route settled");
       else if (!_noOutPending) {
         _noOutPending = true;

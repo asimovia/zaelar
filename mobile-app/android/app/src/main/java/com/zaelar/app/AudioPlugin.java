@@ -7,6 +7,8 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import java.util.ArrayDeque;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -22,11 +24,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * {@link AudioManager}'s stream volumes are the person's system volume. Chromium puts the audio in communication mode
  * for the WebRTC call itself; this plugin reads that state and only picks the communication device when asked.
  * A call is seen through the audio mode (ringtone / in call), which needs no phone-state permission.
+ *
+ * Every route change, call and foreground/background move is also KEPT, numbered ({@code nseq}) and timed ({@code at},
+ * ms), in a ring of {@link #TRAIL_MAX}: a paused WebView hears no event, and the page reads what it missed once it is
+ * shown again ({@code trail {since}}). A device is said by its TYPE ({@code bt_a2dp}, {@code wired}…), never its name.
  */
 @CapacitorPlugin(name = "ZaelarAudio")
 public class AudioPlugin extends Plugin {
 
+    static final int TRAIL_MAX = 200;
     private AudioManager am;
+    private final ArrayDeque<JSObject> kept = new ArrayDeque<>();
+    private int nseq = 0;
+    private String lastOut = "none";
     private boolean speakerForced = false;
     private boolean inCall = false;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -46,6 +56,34 @@ public class AudioPlugin extends Plugin {
             am.addOnCommunicationDeviceChangedListener(getContext().getMainExecutor(), d -> tellRoute("override"));
         }
     }
+
+    /** The event numbered, timed and kept in the ring, then sent to the page (which may be paused and miss it). */
+    private void tell(String event, String step, JSObject e) {
+        nseq += 1;
+        e.put("nseq", nseq);
+        e.put("at", System.currentTimeMillis());
+        e.put("step", step);
+        kept.addLast(e);
+        while (kept.size() > TRAIL_MAX) kept.removeFirst();
+        notifyListeners(event, e);
+    }
+
+    /** {@code {since}} → {@code {events}}: every kept event after {@code since}, oldest first. */
+    @PluginMethod
+    public void trail(PluginCall call) {
+        int since = call.getInt("since", 0);
+        JSArray events = new JSArray();
+        for (JSObject e : kept) if (e.optInt("nseq", 0) > since) events.put(e);
+        JSObject r = new JSObject();
+        r.put("events", events);
+        call.resolve(r);
+    }
+
+    @Override
+    protected void handleOnPause() { super.handleOnPause(); JSObject e = new JSObject(); e.put("state", "bg"); tell("audioApp", "app", e); }
+
+    @Override
+    protected void handleOnResume() { super.handleOnResume(); JSObject e = new JSObject(); e.put("state", "fg"); tell("audioApp", "app", e); }
 
     @Override
     protected void handleOnDestroy() {
@@ -99,25 +137,27 @@ public class AudioPlugin extends Plugin {
         inCall = call;
         JSObject e = new JSObject();
         e.put("phase", call ? "began" : "ended");
-        e.put("t", System.currentTimeMillis());
-        if (call) e.put("reason", "call"); else e.put("shouldResume", true);
-        notifyListeners("audioInterruption", e);
+        if (call) e.put("cause", "call"); else e.put("shouldResume", true);
+        tell("audioInterruption", "cut", e);
     }
 
     private void tellRoute(String reason) {
         JSObject r = describe();
         r.put("reason", reason);
-        notifyListeners("audioRoute", r);
+        r.put("prev_out", lastOut);
+        lastOut = r.getString("out", "none");
+        tell("audioRoute", "route", r);
     }
 
-    /** The current output as one word the page can act on, plus what the system calls it. */
+    /** The current output as one word the page can act on ({@code output}) and as its type ({@code out}) — never
+     *  what the device is called (a product name is often its owner's). */
     private JSObject describe() {
         JSObject r = new JSObject();
         AudioDeviceInfo out = null;
         if (am != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) out = am.getCommunicationDevice();
         if (out == null && am != null) out = loudestOutput();
         r.put("output", out == null ? "none" : kind(out.getType()));
-        r.put("name", out == null ? "" : String.valueOf(out.getProductName()));
+        r.put("out", out == null ? "none" : portKind(out.getType()));
         r.put("speakerForced", speakerForced);
         r.put("mode", am == null ? -1 : am.getMode());
         return r;
@@ -134,6 +174,23 @@ public class AudioPlugin extends Plugin {
             if (r > rank) { rank = r; best = d; }
         }
         return best;
+    }
+
+    /** A device by its type, the trace's word: what kind of device, never which one. */
+    static String portKind(int type) {
+        switch (type) {
+            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "speaker";
+            case AudioDeviceInfo.TYPE_BUILTIN_EARPIECE: return "receiver";
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return "bt_a2dp";
+            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO: return "bt_hfp";
+            case AudioDeviceInfo.TYPE_BLE_HEADSET:
+            case AudioDeviceInfo.TYPE_BLE_SPEAKER: return "bt_le";
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+            case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "wired";
+            case AudioDeviceInfo.TYPE_USB_DEVICE:
+            case AudioDeviceInfo.TYPE_USB_HEADSET: return "usb";
+            default: return "other";
+        }
     }
 
     static String kind(int type) {
