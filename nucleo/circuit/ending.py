@@ -51,6 +51,43 @@ def keep(uid: str, state: str, v, done_when, why: str, by: str, now: float) -> N
         logger.debug(f"circuit: ending of {uid} not kept — {e!r}")
 
 
+#: V2-968 C9 — the cause a worker cannot outlive: the account's energy ran out under it.
+OUT_OF_ENERGY = "out_of_energy"
+
+
+def cut(rec) -> str:
+    """Why a worker that ended NOT ok was CUT rather than failed: `OUT_OF_ENERGY` while the account's energy is out —
+    the engine's own declared state (`energy.limits.exhausted`), never the provider's text —; "" otherwise. A cut
+    errand did not finish: it is never judged by its end state (one already true is not its doing) nor said as a
+    provider's fault (audit 2026-12-13: «cumplido y comprobado» and «un fallo del proveedor» for one cut)."""
+    if bool(getattr(rec, "ok", True)):
+        return ""
+    try:
+        from nucleo.energy import limits
+        return OUT_OF_ENERGY if limits.exhausted() else ""
+    except Exception as e:  # noqa: BLE001 — unread: the ending is judged as before
+        logger.debug(f"circuit: energy state unread — {e!r}")
+        return ""
+
+
+def cut_line(rec) -> str:
+    """What he hears of a cut: the energy's own line (`energy.limits.spoken_line`, by the stop's cause), then what its
+    acts did before it — their receipts' sentence, never the worker's last words."""
+    from nucleo.energy import limits
+    from nucleo.workers import spoken_delivery
+    cause = limits.spoken_line((limits.exhausted() or {}).get("reason"))
+    return " ".join(x for x in (cause, spoken_delivery.told(str(getattr(rec, "uid", "") or ""))) if x)
+
+
+def cut_ending(rec, why: str, entry):
+    """A cut's record: `cannot` with its cause (kept on the row, `ending_why`) and its line; its spec `entry` back, for
+    `circuit._close` — the one writer of a worker's ending (CRIT-T2f) — to close."""
+    from nucleo import circuit
+    rec.result_summary, rec.verdict, rec.ending_why = cut_line(rec), "cannot", why
+    circuit._emit(rec, "cannot", missing=_verdict.REASONS[why])
+    return entry
+
+
 def relaunch_brief(goal: str, missing: str) -> str:
     return (f"{goal}\n\n[HARNESS] This was left NOT done and is what must be finished: {missing}. "
             f"The rest is already done: do not repeat it.")

@@ -42,6 +42,7 @@ def world(tmp_path, monkeypatch):
         return w["voice"]
     monkeypatch.setattr(proactive, "notify", spoken)
     still_on_it._said.clear()
+    still_on_it._held.clear()
     yield w
     rules._reset_for_tests()
     memdb.reset_db()
@@ -61,8 +62,27 @@ def test_only_an_errand_being_worked_on_counts(world):
     paused = {**RUNS, "id": "5", "paused": True}
     assert [s["id"] for s in still_on_it.running([RUNS, waits, queued, paused])] == ["2"]
     assert _beat([waits, queued, paused]) is False and world["said"] == [], "nothing runs: nothing to say"
-    held = {**RUNS, "id": "6", "held": "waiting_host", "held_s": 1200}     # not started: its row says so, no voice
-    assert still_on_it.running([held]) == [] and _beat([held]) is False and world["said"] == []
+    held = {**RUNS, "id": "6", "uid": "b0-6", "held": "waiting_host", "held_s": still_on_it.HELD_S - 1}
+    assert still_on_it.running([held]) == [] and _beat([held]) is False and world["said"] == [], \
+        "not started, and not held long: its row says it waits, no voice"
+
+
+@pytest.mark.parametrize("why, phase", [("waiting_voice", "the voice goes first — it starts once it settles"),
+                                        ("waiting_room", "not started yet — it starts as soon as it can")])
+def test_an_errand_held_past_its_bound_is_told_once_that_it_has_not_started(world, monkeypatch, why, phase):
+    """V2-968 C8 (audit 2026-12-13: three errands held six minutes, nothing said): told ONCE, as not started and why —
+    never as «still on it» — and the gate still starts nothing (T592)."""
+    from nucleo import wording
+    facts: list = []
+    monkeypatch.setattr(wording, "word", lambda fact, **kw: facts.append(fact) or "It has not started yet.")
+    held = {**RUNS, "id": "7", "uid": "b0-7", "held": why, "held_s": still_on_it.HELD_S, "phase": phase,
+            "status": "queued"}
+    assert _beat([held]) is True and world["said"] == ["It has not started yet."]
+    assert "NOT started" in facts[0] and phase in facts[0] and "still working" not in facts[0]
+    assert _beat([held], NOW + 600) is False and len(world["said"]) == 1, "once, however long it waits"
+    world["he_speaks"] = True
+    other = {**held, "id": "8", "uid": "b0-8"}
+    assert _beat([held, other]) is False, "never over anybody"
 
 
 def test_after_the_first_silence_he_hears_one_short_line_about_what_he_asked_for(world):
