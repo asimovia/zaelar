@@ -14,6 +14,8 @@
 //   5. FOCUS lost — the wire stopped carrying the capture → revived; the speaker that cannot sound is woken.
 //   6. A capture that will not come back asks for ONE tap (alert + red mic); healing clears both.
 //   7. A getUserMedia that never answers is bounded and its late stream closed.
+//   9. A GATE on a healthy mic (exact zeros that no revive changes) is asked about once, then left to his tap or a
+//      non-zero peak — never a revive loop; the heal hides only its own alert; no speaker beat without a live voice.
 //
 // Run: node tests/browser/unit/voice/test_every_interruption_ends_in_one_heal.mjs
 // ============================================================================
@@ -37,9 +39,9 @@ store.setStarted(true); store.setMicMuted(false);
 // One rig per section: a fake capture, fake clock, a revive that answers what the section says.
 function rig({ level = 0.02, wire = true, interrupted = false, reviveOk = [true] } = {}) {
   const r = { clock: 1_000_000, level, wire, interrupted, tr: { readyState: "live", muted: false, enabled: true },
-              revives: [], recovers: [], wakes: [], reviveOk: [...reviveOk], owed: false };
+              revives: [], recovers: [], wakes: [], reviveOk: [...reviveOk], owed: false, open: true };
   r.heal = createVoiceHeal({
-    open: () => true, track: () => r.tr, owed: () => r.owed, level: async () => r.level, wire: () => r.wire,
+    open: () => r.open, track: () => r.tr, owed: () => r.owed, level: async () => r.level, wire: () => r.wire,
     interrupted: () => r.interrupted, now: () => r.clock, setT: () => 0, clearT: () => {},
     wake: (why) => r.wakes.push(why),
     revive: async (why) => {
@@ -124,6 +126,12 @@ await section("focus", async () => {
   const before = s.wakes.length;
   await s.run(SPK_WAKE_MS * 2);
   assert.equal(s.wakes.length, before, "a healthy speaker is left alone");
+  const o = rig();
+  o.open = false;                        // no live voice: nothing to wake the speaker for
+  store.setDeviceConds({ mic: {}, spk: { context_interrupted: "AudioContext=interrupted" } });
+  await o.run(SPK_WAKE_MS * 3);
+  assert.deepEqual(o.wakes, [], "the speaker beat runs only while the voice is up");
+  store.setDeviceConds({ mic: {}, spk: {} });
   const t = rig({ reviveOk: [true] });   // a transient refusal at start: the real mic is owed
   t.owed = true;
   await t.run(1000);
@@ -170,6 +178,33 @@ await section("rewire", async () => {
   });
   assert.equal(await dev.revive(() => false, { force: true }), true, "the capture comes back");
   assert.equal(republished, 1, "a capture the wire does not carry is published again, never believed");
+});
+
+// ══ 9 · a GATE on a healthy mic: zeros no revive changes are asked about once, never looped ═══════════════════
+await section("gate", async () => {
+  store.hideAlert(); store.setDeviceConds({ mic: {}, spk: {} });
+  const r = rig({ level: 0, reviveOk: Array(50).fill(false) });   // a noise gate / input volume 0: zeros, mic fine
+  await r.run(DEAD_AIR_MS + BACKOFF_MS.slice(0, TELL_AFTER + 1).reduce((a, b) => a + b, 0) + 3000);
+  assert.equal(r.revives.length, TELL_AFTER, "dead air is revived until the tap is asked");
+  assert.ok(store.alert(), "and the tap is asked");
+  await r.run(120000);
+  assert.equal(r.revives.length, TELL_AFTER, "after the ask, zeros are NOT revived again and again (a gate is not a loop)");
+  r.level = 0.01;                        // he speaks past the gate
+  await r.run(2000);
+  assert.equal(store.alert(), null, "a non-zero peak clears the ask");
+  assert.equal(store.micHealth().ok, true, "and the mic is no longer red");
+  const e = rig({ reviveOk: Array(50).fill(false) });   // an ENDED capture keeps its unbounded retry
+  e.tr.readyState = "ended";
+  await e.run(120000);
+  assert.ok(e.revives.length > TELL_AFTER + 2, "an ended capture is retried for as long as it stays dead");
+  store.hideAlert(); store.setDeviceConds({ mic: {}, spk: {} });
+  const m = rig({ level: 0, reviveOk: Array(50).fill(false) });   // its own alert, and only its own
+  await m.run(DEAD_AIR_MS + BACKOFF_MS.slice(0, TELL_AFTER + 1).reduce((a, b) => a + b, 0) + 3000);
+  store.showAlert("another piece's warning", () => {});
+  m.level = 0.01;
+  await m.run(2000);
+  assert.equal(store.alert()?.msg, "another piece's warning", "healing hides only the heal's own alert");
+  store.hideAlert();
 });
 
 console.log("ALL OK");
