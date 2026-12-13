@@ -173,7 +173,7 @@ export function DockBar() {
       // it says Upgrade or Add credit (`creditAction`), and in the native app (no purchase path, V2-870) the account.
       h("a", {
         class: () => "zm-topup zm-free-only" + (noticeKind(store.energy()) === "out" ? "" : " zm-hide"),
-        href: () => accountHref(topUpSection()) || null,
+        href: () => (noticeKind(store.energy()) === "out" && accountHref(topUpSection())) || null,
         target: "_blank", rel: "noopener", onClick: () => { spendTicket(); api.uiEvent("energy:top_up", { where: "dock" }); },
       }, () => t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()))),
     ),
