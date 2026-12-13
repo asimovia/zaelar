@@ -42,9 +42,11 @@ def test_a_closed_turn_carries_its_confidence_its_words_and_how_far_the_final_mo
 
 def test_the_input_is_what_the_device_declares_or_unknown():
     room = SimpleNamespace(remote_participants={
-        "PA_x": SimpleNamespace(attributes={"zaelar.mic": "AirPods Pro", "zaelar.rate": "16000",
+        "PA_x": SimpleNamespace(attributes={"zaelar.mic": "bt_hfp", "zaelar.rate": "16000",
                                             "zaelar.route": "bluetooth"})})
-    assert child_session.input_of(room) == {"mic": "AirPods Pro", "rate": "16000", "route": "bluetooth"}
+    assert child_session.input_of(room) == {"mic": "bt_hfp", "rate": "16000", "route": "bluetooth"}
+    old = SimpleNamespace(remote_participants={"PA_z": SimpleNamespace(attributes={"zaelar.mic": "Pat's AirPods"})})
+    assert child_session.input_of(old)["mic"] == "unknown", "a label (a person's name) from an older client is never kept"
     bare = SimpleNamespace(remote_participants={"PA_y": SimpleNamespace(attributes={})})
     assert child_session.input_of(bare) == {"mic": "unknown", "rate": "unknown", "route": "unknown"}
     assert child_session.input_of(SimpleNamespace()) == {"mic": "unknown", "rate": "unknown", "route": "unknown"}

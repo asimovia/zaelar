@@ -127,9 +127,11 @@ for (let i = 1; i <= 5; i++) {
   mic.setMuted(true, "dock"); await tick();             // his mute
   assert.equal(store.mediaHeld(), true, `cycle ${i}: his mute holds the voice again`);
   assert.equal(store.started(), false, `cycle ${i}: the voice is closed`);
+  await new Promise((r) => setTimeout(r, 900));         // the route the app reads at the voice's close (its edge row)
   assert.match(lastRoute(), /bt_a2dp 48000Hz/, `cycle ${i}: stereo again`);
 }
-assert.equal(routes.filter((r) => /a2dp/.test(r)).length, 5, "five times stereo, one per mute: " + routes.join(" | "));
+const changes = routes.filter((r, i) => r !== routes[i - 1]);   // a route read twice in a row is the same route
+assert.equal(changes.filter((r) => /a2dp/.test(r)).length, 5, "five times stereo, one per mute: " + routes.join(" | "));
 
 // RULE 4 — the media's end puts back his pre-media switch: open before the media → open after (his mute inside the
 // media does not outlive it); and RULE 5 — closed before the media → closed after (his mute outside media is his)

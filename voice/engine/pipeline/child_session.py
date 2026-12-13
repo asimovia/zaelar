@@ -21,6 +21,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import time
 
 from livekit.agents import AgentSession, JobContext
@@ -47,12 +48,14 @@ def alias_of(speech_id: str) -> str:
 
 
 def input_of(room) -> dict:
-    """The input the person's device declares on its participant — which mic, at what rate, through which route
-    (`zaelar.mic`, `zaelar.rate`, `zaelar.route`: built-in · bluetooth · wired) — or `unknown`."""
+    """The input the person's device declares on its participant — what KIND of mic, at what rate, through which
+    route (`zaelar.mic`, `zaelar.rate`, `zaelar.route`: built-in · bluetooth · wired) — or `unknown`. A value that is
+    not a kind (an older client sent the capture's label, often a person's name) is never kept: `unknown`."""
     for p in (getattr(room, "remote_participants", None) or {}).values():
         a = dict(getattr(p, "attributes", None) or {})
         if any(k.startswith("zaelar.") for k in a):
-            return {k: str(a.get(f"zaelar.{k}") or "unknown")[:60] for k in ("mic", "rate", "route")}
+            kind = lambda v: v if re.fullmatch(r"[a-z0-9_.:+-]{1,40}", v) else "unknown"
+            return {k: kind(str(a.get(f"zaelar.{k}") or "unknown")) for k in ("mic", "rate", "route")}
     return {"mic": "unknown", "rate": "unknown", "route": "unknown"}
 
 

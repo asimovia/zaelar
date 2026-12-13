@@ -75,11 +75,11 @@ assert.equal(native.watch(), true, "inside the app the bridge is watched");
 // ══ 1 · NAME: port types, never what the device is called ═══════════════════════════════════════════════════════
 await section("name", async () => {
   emit("audioRoute", "route", { reason: "device_added", output: "bluetooth", out: "bt_hfp", in: "bt_hfp", prev_out: "speaker",
-                                name: "Ana's AirPods", inputName: "Ana's AirPods", by: "Ana's AirPods", sampleRate: 16000 });
+                                name: "Pat's AirPods", inputName: "Pat's AirPods", by: "Pat's AirPods", sampleRate: 16000 });
   const r = rows().find((p) => p.step === "route");
   assert.ok(r, "a route change is a row");
   assert.equal(r.out, "bt_hfp"); assert.equal(r.in, "bt_hfp"); assert.equal(r.prev_out, "speaker"); assert.equal(r.rate, 16000);
-  assert.ok(!JSON.stringify(posts).includes("Ana"), "what a device is called never leaves the phone");
+  assert.ok(!JSON.stringify(posts).includes("Pat"), "what a device is called never leaves the phone");
 });
 
 // ══ 2 · CALL with no end: no `back` while the OS holds the audio; its end is `free`, then `back` ═══════════════
@@ -152,6 +152,38 @@ await section("caps", async () => {
   const ep = rows().filter((p) => p.ep === 1);
   assert.equal(ep.filter((p) => p.step !== "trace_capped").length, tr.MAX_PER_EPISODE, "bounded per episode");
   assert.equal(ep.filter((p) => p.step === "trace_capped").length, 1, "and the cap is said once");
+});
+
+// ══ 8 · VOICE OFF: what the phone does with no voice up is not an episode of the voice ═════════════════════════
+await section("off", async () => {
+  posts.length = 0; tr._reset();
+  store.setStarted(false);
+  emit("audioApp", "app", { state: "bg" });
+  emit("audioInterruption", "cut", { phase: "began", cause: "unknown" });
+  emit("audioRoute", "route", { reason: "device_added", output: "bluetooth", out: "bt_a2dp" });
+  assert.equal(rows().length, 0, "no row while the voice is off");
+  assert.equal(tr.episode(), 0, "and no episode opened");
+  emit("audioInterruption", "cut", { phase: "ended" });
+  store.setStarted(true);
+});
+
+// ══ 7 · LABELS: a capture is said by its kind on every path — client log, condition, participant attribute ══════
+await section("labels", async () => {
+  posts.length = 0;
+  const health = await import("../../../../frontend/app/services/device-health.js?v=1");
+  const { inputAttributes } = await import("../../../../frontend/app/services/mic-device.js?v=1");
+  const L2 = {};
+  const t = { label: "Pat's AirPods", muted: false, readyState: "live", enabled: true, getSettings: () => ({ sampleRate: 16000 }),
+              addEventListener: (ev, fn) => { L2[ev] = fn; } };
+  health.onMicLost(() => {});
+  health.watchMicTrack(t, { setT: (fn) => { fn(); return 0; }, clearT: () => {} });
+  t.muted = true; L2.mute && L2.mute(); t.readyState = "ended"; L2.ended && L2.ended();
+  await flush();
+  const attrs = inputAttributes(t, { output: "bluetooth", input: "bluetooth", in: "bt_hfp" });
+  const out = JSON.stringify(posts) + JSON.stringify(store.deviceConds()) + JSON.stringify(attrs) + JSON.stringify(inputAttributes(t));
+  assert.ok(posts.length > 0, "the capture's loss was reported");
+  assert.ok(!out.includes("Pat"), "no capture label in any client row, condition or attribute: " + out.slice(0, 300));
+  assert.equal(attrs["zaelar.mic"], "bt_hfp", "the input is declared by its kind");
 });
 
 console.log("ALL OK");

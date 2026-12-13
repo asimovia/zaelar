@@ -10,6 +10,7 @@
 // ============================================================================
 import * as store from "../core/store.js?v=2";
 import * as micDenial from "./mic-denial.js?v=1";
+import { inputRoute } from "./mic-device.js?v=1";
 import * as audio from "./audio.js?v=2";
 import * as api from "./api.js?v=2";
 import * as vol from "./volume.js?v=1";
@@ -128,7 +129,7 @@ function diagMic(tag) {
     console.info("🎙️ [" + tag + "]", tr.label || "(sin nombre)", "· muted:", tr.muted, "· enabled:", tr.enabled, "· state:", tr.readyState, "· settings:", st);
     const mv = document.getElementById("micv"); if (mv) mv.textContent = (tr.label || "micro").slice(0, 22) + (tr.muted ? " ⚠️muted" : "");
     const mbw = document.getElementById("micbarwrap"); if (mbw) mbw.style.display = "inline-block";
-    api.clientLog("🎙️ mic " + tag, { device: (tr.label || "(sin nombre)"), muted: tr.muted, enabled: tr.enabled, state: tr.readyState, text: "sr=" + st.sampleRate + " ch=" + st.channelCount + " aec=" + st.echoCancellation });
+    api.clientLog("🎙️ mic " + tag, { device: inputRoute(null, tr.label), muted: tr.muted, enabled: tr.enabled, state: tr.readyState, text: "sr=" + st.sampleRate + " ch=" + st.channelCount + " aec=" + st.echoCancellation });
   } catch (e) { console.warn("diagMic err", e); }
 }
 // Decisive test: is the BROWSER itself capturing sound? Sample peak RMS for ~2.5s, report it, and if it stays
@@ -137,7 +138,7 @@ function auditMicCapture() {
   let peak = 0; const iv = setInterval(() => { const r = audio.micRMS(); if (r > peak) peak = r; }, 100);
   setTimeout(() => {
     clearInterval(iv);
-    const tr = stream && stream.getAudioTracks()[0], dev = tr ? (tr.label || "(sin nombre)") : "(no track)";
+    const tr = stream && stream.getAudioTracks()[0], dev = tr ? inputRoute(null, tr.label) : "no_track";   // its kind, never its label
     const sp2 = new URLSearchParams(location.search);
     const mode = sp2.get("raw") === "1" ? "raw" : sp2.get("aec") === "1" ? "aec(echoCancel only)" : "full(interviewer: aec+ns+agc+voiceIso)";
     api.clientLog("🔎 mic capture audit", { rms: Math.round(peak * 1000) / 1000, raw: sp2.get("raw") === "1", device: dev, text: (peak > 0.02 ? "OK: browser capturing sound" : "SILENT: browser captures ~0 over 2.5s") + " · dev=" + dev + " · " + mode });

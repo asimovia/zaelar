@@ -26,6 +26,7 @@
 import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
 import * as audio from "./audio.js?v=2";
+import { inputRoute } from "./mic-device.js?v=1";   // a capture is said by its KIND, never its label (often a person's name)
 
 // Speech the engine says is playing, with no energy in the RECEIVED remote audio for this long, is the signature
 // of «I can't hear it» that no element event carries (a live track can deliver pure silence).
@@ -132,7 +133,7 @@ const _setT = (fn, ms) => setTimeout(fn, ms), _clearT = (t) => clearTimeout(t);
 export function onMicLost(fn) { _onLost = typeof fn === "function" ? fn : null; }
 function _lost(why) {
   if (!_onLost) return;
-  note("mic", "lost", why + ":" + Date.now(), String((_micTrack && _micTrack.label) || "").slice(0, 80));
+  note("mic", "lost", why + ":" + Date.now(), inputRoute(null, _micTrack && _micTrack.label));
   try { _onLost(why); } catch (_) {}
 }
 /** Is the watched capture track dead (ended, or muted by its source)? Asked on visibility and context changes. */
@@ -177,7 +178,7 @@ export function watchMicTrack(track, { setT = _setT, clearT = _clearT } = {}) {
   _micTrack = track;
   setCondition("mic", "track_ended", false, "new track");
   setCondition("mic", "track_muted", !!track.muted, track.muted ? "born muted by its source" : "new track");
-  const label = () => String(track.label || "").slice(0, 80);
+  const label = () => inputRoute(null, track.label);
   const armMute = () => {
     if (_muteTimer) clearT(_muteTimer);
     _muteTimer = setT(() => { _muteTimer = null; if (_micTrack === track && track.muted) _lostOrWait("track_muted"); },
