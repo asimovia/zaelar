@@ -200,6 +200,14 @@ export function level(an) {
   let s = 0; for (let i = 0; i < b.length; i++) s += b[i]; return s / b.length / 255;
 }
 
+/** The capture's peak over one frame, or null while the context does not run (an idle analyser reads zeros). Exact 0 is
+ *  digital silence: a live microphone always carries a noise floor (V2-970, the voice heal's dead-air test). */
+export function micPeak() {
+  if (!micAn || !ac || ac.state !== "running" || !micAn.getFloatTimeDomainData) return null;
+  const b = new Float32Array(micAn.fftSize); micAn.getFloatTimeDomainData(b);
+  let m = 0; for (let i = 0; i < b.length; i++) m = Math.max(m, Math.abs(b[i])); return m;
+}
+
 // True time-domain RMS of the mic (0..1-ish) — the on-screen "are you actually being heard" meter.
 export function micRMS() {
   if (!micAn) return 0;

@@ -249,7 +249,7 @@ export const [audioBlocked, setAudioBlocked] = createSignal(false);
 // `no_agent` (2026-11-16) is not the device: it is the far end of the same wire — rooms asked for and none joined by
 // the agent. To the person it is the same fact («nobody hears me»), so it paints the mic, and no mute explains it.
 export const DEVICE_PROBLEMS = {
-  mic: ["permission_denied", "no_device", "capture_error", "track_ended", "track_muted", "no_agent"],
+  mic: ["permission_denied", "no_device", "capture_error", "track_ended", "track_muted", "dead_air", "no_agent"],
   spk: ["blocked", "track_ended", "element_error", "paused", "context_interrupted", "no_output", "sink_lost",
         "silent_while_speaking", "remote_muted"],
 };
