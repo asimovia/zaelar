@@ -35,6 +35,12 @@ DISARMS = [
     ("services/native-audio.js", 'if (typeof bridge.trail === "function")', "if (false)",
      "what the app kept while the page was frozen is lost"),
     ("services/native-audio.js", "if (n && n <= _nseq) return false;", "", "a kept row is sent twice"),
+    ("services/native-audio.js", "!!store.started() || reason", "true || reason", "a phone moved with no voice opens an episode"),
+    ("services/mic-device.js", '"zaelar.mic": port || route', '"zaelar.mic": track.label', "the capture's label is declared"),
+    ("services/device-health.js", "const label = () => inputRoute(null, track.label);", "const label = () => track.label;",
+     "a lost capture is told by its label"),
+    ("services/device-health.js", "inputRoute(null, _micTrack && _micTrack.label));", "_micTrack.label);",
+     "a lost capture's note carries its label"),
 ]
 
 
@@ -66,9 +72,9 @@ def test_disarm_each_guard_turns_red(tmp_path, rel, guard, disarmed, why):
 def test_the_server_keeps_only_typed_trace_fields():
     from server.voice_api import trace_row
     x = trace_row({"step": "route", "out": "bt_hfp", "prev_out": "speaker", "at": 1.7e12, "seq": 4, "should_resume": True,
-                   "by": "Ana's AirPods", "name": "Ana's AirPods", "in": "Car Kit", "Ana": 1})
+                   "by": "Pat's AirPods", "name": "Pat's AirPods", "in": "Car Kit", "Pat": 1})
     assert x == {"step": "route", "out": "bt_hfp", "prev_out": "speaker", "at": 1.7e12, "seq": 4, "should_resume": True}
-    assert trace_row("Ana's AirPods") == {}
+    assert trace_row("Pat's AirPods") == {}
 
 
 def test_no_native_audio_event_carries_a_device_name():
@@ -77,4 +83,4 @@ def test_no_native_audio_event_carries_a_device_name():
                / "AudioPlugin.java").read_text(encoding="utf-8")
     assert "portName" not in ios, "iOS says a port by its type, never by what it is called"
     assert "getProductName" not in android, "Android says a device by its type, never by its product name"
-    assert '"trail"' in ios and "public void trail(" in android, "both apps keep a trail the page reads when shown"
+    assert '"trail"' in ios and "void trail(PluginCall" in android, "both apps keep a trail the page reads when shown"

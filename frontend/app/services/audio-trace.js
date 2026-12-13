@@ -22,7 +22,7 @@ export const MAX_PER_HOUR = 300;
 export const FIELDS = ["state", "reason", "cause", "out", "in", "prev_out", "rate", "should_resume", "by", "applied",
                        "ready", "muted", "enabled", "wire", "ctx", "level", "problem", "why", "attempt", "door",
                        "result", "ms", "frozen_ms", "gap_ms", "src", "nseq"];
-const _KIND = /^[a-z0-9_:.+-]{1,40}$/;   // a kind is a short lowercase token: a name («AirPods de Ana») never is one
+const _KIND = /^[a-z0-9_:.+-]{1,40}$/;   // a kind is a short lowercase token: a name («<person>'s AirPods») never is one
 
 let seq = 0, ep = 0, epRows = 0, open = false, freeAt = 0, byHeal = false, hourAt = 0, hourRows = 0, cappedEp = -1, cappedHour = -1;
 

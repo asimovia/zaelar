@@ -9,8 +9,11 @@ const LK = readFileSync(new URL("../../../../frontend/app/services/session-lk.js
 
 const track = (label, sampleRate) => ({ label, getSettings: () => (sampleRate ? { sampleRate } : {}) });
 // the phone app's bridge says the route: its INPUT first (iOS), else its output (Android)
-assert.deepEqual(inputAttributes(track("iPhone Microphone", 48000), { output: "bluetooth", input: "bluetooth" }),
-  { "zaelar.mic": "iPhone Microphone", "zaelar.rate": "48000", "zaelar.route": "bluetooth" });
+// `zaelar.mic` is the input's KIND — the app's port type, else the route — never the capture's label (a person's name)
+assert.deepEqual(inputAttributes(track("Pat's AirPods", 48000), { output: "bluetooth", input: "bluetooth", in: "bt_hfp" }),
+  { "zaelar.mic": "bt_hfp", "zaelar.rate": "48000", "zaelar.route": "bluetooth" });
+assert.deepEqual(inputAttributes(track("Pat's AirPods", 16000)),
+  { "zaelar.mic": "bluetooth", "zaelar.rate": "16000", "zaelar.route": "bluetooth" }, "a browser: the kind its label tells, never the label");
 assert.equal(inputRoute({ output: "bluetooth", input: "mic" }), "built-in", "AirPods out, the phone's own mic in: built-in");
 assert.equal(inputRoute({ output: "car" }), "bluetooth");
 assert.equal(inputRoute({ output: "headphones", input: "headphones" }), "wired");
@@ -32,7 +35,7 @@ const run = (env) => new Function(...Object.keys(env), `${src}\nreturn _declareI
 const env = { inputAttributes, stream: mic, _nativeRoute: { output: "bluetooth", input: "bluetooth" }, room,
               ConnectionState: { Connected: "connected" } };
 assert.equal(run(env), true);
-assert.deepEqual(sent.pop(), { "zaelar.mic": "AirPods Pro", "zaelar.rate": "16000", "zaelar.route": "bluetooth" });
+assert.deepEqual(sent.pop(), { "zaelar.mic": "bluetooth", "zaelar.rate": "16000", "zaelar.route": "bluetooth" });
 assert.equal(run({ ...env, room: { ...room, state: "reconnecting" } }), false, "only on a connected room");
 assert.equal(run({ ...env, stream: { __silent: true, getAudioTracks: () => [track("x", 1)] } }), false, "a chat-only session declares no mic");
 assert.equal(sent.length, 0);

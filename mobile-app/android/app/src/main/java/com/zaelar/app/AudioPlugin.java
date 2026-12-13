@@ -57,8 +57,9 @@ public class AudioPlugin extends Plugin {
         }
     }
 
-    /** The event numbered, timed and kept in the ring, then sent to the page (which may be paused and miss it). */
-    private void tell(String event, String step, JSObject e) {
+    /** The event numbered, timed and kept in the ring, then sent to the page (which may be paused and miss it).
+     *  Synchronized with {@link #trail}: events arrive on the main looper, the page's call on the plugin's thread. */
+    private synchronized void tell(String event, String step, JSObject e) {
         nseq += 1;
         e.put("nseq", nseq);
         e.put("at", System.currentTimeMillis());
@@ -70,7 +71,7 @@ public class AudioPlugin extends Plugin {
 
     /** {@code {since}} → {@code {events}}: every kept event after {@code since}, oldest first. */
     @PluginMethod
-    public void trail(PluginCall call) {
+    public synchronized void trail(PluginCall call) {
         int since = call.getInt("since", 0);
         JSArray events = new JSArray();
         for (JSObject e : kept) if (e.optInt("nseq", 0) > since) events.put(e);

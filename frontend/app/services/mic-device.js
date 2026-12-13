@@ -133,7 +133,9 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
 // R11.1 (voz a tope, 2026-11-24) — THE INPUT A DEVICE DECLARES on its LiveKit participant (`zaelar.mic`, `zaelar.rate`,
 // `zaelar.route`: built-in · bluetooth · wired), so the engine can say through which input each turn was heard. The
 // route comes from the phone app's audio bridge (its `input`, else its `output`); in a browser only the capture's own
-// label can say it. All three are always sent — `unknown` where nothing says it — so a stale route never lingers.
+// label can say it. `zaelar.mic` is the input's KIND — the phone app's port type (`bt_hfp`, `mic`, `wired`…), else the
+// route — never the capture's label, which is often a person's name (V2-970). All three are always sent — `unknown`
+// where nothing says it — so a stale route never lingers.
 const ROUTE_OF = { mic: "built-in", speaker: "built-in", earpiece: "built-in", bluetooth: "bluetooth", car: "bluetooth",
                    headphones: "wired", usb: "wired" };
 export function inputRoute(native, label = "") {
@@ -150,8 +152,8 @@ export function inputAttributes(track, native = null) {
   if (!track) return null;
   let rate = 0;
   try { rate = (track.getSettings && track.getSettings().sampleRate) || 0; } catch (_) {}
-  return { "zaelar.mic": String(track.label || "").slice(0, 60) || "unknown", "zaelar.rate": rate ? String(rate) : "unknown",
-           "zaelar.route": inputRoute(native, track.label) };
+  const route = inputRoute(native, track.label), port = native && native.in && native.in !== "none" ? native.in : "";
+  return { "zaelar.mic": port || route, "zaelar.rate": rate ? String(rate) : "unknown", "zaelar.route": route };
 }
 
 // A Bluetooth or car output plays our voice in the room, far from the capture, and the device's echo cancellation

@@ -31,6 +31,7 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
     private var speakerForced = false
     private let ear = WakeEar()
     private var kept: [[String: Any]] = []
+    private let keptLock = NSLock()   // audio notifications arrive on their own thread, the page's call on the plugin's
     private var nseq = 0
     private var lastOut = "none"
 
@@ -50,18 +51,23 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// The event numbered, timed and kept in the ring, then sent to the page (which may be frozen and miss it).
     private func tell(_ event: String, _ step: String, _ data: [String: Any]) {
+        keptLock.lock()
         nseq += 1
         var d = data
         d["nseq"] = nseq; d["at"] = Date().timeIntervalSince1970 * 1000; d["step"] = step
         kept.append(d)
         if kept.count > Self.TRAIL_MAX { kept.removeFirst(kept.count - Self.TRAIL_MAX) }
+        keptLock.unlock()
         notifyListeners(event, data: d)
     }
 
     /// `{since}` → `{events}`: every kept event after `since`, oldest first.
     @objc func trail(_ call: CAPPluginCall) {
         let since = call.getInt("since") ?? 0
-        call.resolve(["events": kept.filter { ($0["nseq"] as? Int ?? 0) > since }])
+        keptLock.lock()
+        let events = kept.filter { ($0["nseq"] as? Int ?? 0) > since }
+        keptLock.unlock()
+        call.resolve(["events": events])
     }
 
     @objc private func wentBack(_ note: Notification) { tell("audioApp", "app", ["state": "bg"]) }

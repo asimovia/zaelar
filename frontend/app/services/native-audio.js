@@ -22,23 +22,26 @@ const MIC_SETTLE_MS = 800;   // WebKit reconfigures the session after the captur
 let _nseq = 0;
 const _fresh = (e) => { const n = Number(e && e.nseq) || 0; if (n && n <= _nseq) return false; if (n) _nseq = n; return true; };
 const _at = (e) => (e && Number(e.at)) || Date.now();
+// Rows only while the voice is up (the page's own life is gated the same way): a phone moved or rerouted with no
+// session is not an episode of the voice; the voice's own open and close reads are its edges, always said.
+const _live = (reason) => !!store.started() || reason === "mic_open" || reason === "mic_closed";
 function logRoute(r, reason) {
-  if (!r) return;
+  if (!r || !_live(reason)) return;
   trace("route", { reason, out: r.out || r.output, in: r.in || r.input, prev_out: r.prev_out, rate: r.sampleRate,
                    state: r.speakerForced ? "speaker_forced" : undefined, applied: r.applied, by: r.by, nseq: r.nseq, src: "app" }, _at(r));
   if (reason === "device_added" || reason === "device_removed") trace("free", { by: "route" }, _at(r));
 }
 function onCut(e) {
-  trace("cut", { state: e.phase, cause: e.cause || e.reason, should_resume: e.shouldResume, nseq: e.nseq, src: "app" }, _at(e));
+  if (_live()) trace("cut", { state: e.phase, cause: e.cause || e.reason, should_resume: e.shouldResume, nseq: e.nseq, src: "app" }, _at(e));
   _began = e.phase === "began";
-  if (e.phase === "ended" || e.phase === "reset") { trace("free", { by: "cut_" + e.phase }, _at(e)); audio.revive("interruption_" + e.phase); }
+  if (e.phase === "ended" || e.phase === "reset") { if (_live()) trace("free", { by: "cut_" + e.phase }, _at(e)); audio.revive("interruption_" + e.phase); }
 }
 function onRoute(r) {
   _follow(r);
   logRoute(r, r.reason);
   audio.revive("route:" + (r.reason || r.output || ""));   // 2026-11-24: nobody resumed after a route change (V2)
 }
-const onApp = (e) => trace("app", { state: e.state, nseq: e.nseq, src: "app" }, _at(e));
+const onApp = (e) => _live() && trace("app", { state: e.state, nseq: e.nseq, src: "app" }, _at(e));
 const _ON = { route: onRoute, cut: onCut, app: onApp };
 
 let _watching = false;
