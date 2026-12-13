@@ -95,7 +95,7 @@
         "notes": "detalles (opcional): qué llevar, con quién, cualquier cosa que él querrá recordar",
         "attendees": "quién viene: lista de nombres, «Ana y Luis», o un NÚMERO si solo sabe cuántos (opcional)",
         "location": "dónde (opcional)",
-        "category": "one of its values (in his language or as declared) — colours the appointment. A personal date that comes back every year (a birthday, an anniversary) ALWAYS carries the value of its kind (`birthday` for a birthday): it is what makes it read back as that kind in `record`",
+        "category": "one of its values (in his language or as declared), or his own word — colours the appointment. A personal date that comes back every year (a birthday, an anniversary) ALWAYS carries the value of its kind (`birthday` for a birthday): it is what makes it read back as that kind in `record`",
         "allDay": "true si es de todo el día (sin hora)",
         "meet": "true si la cita lleva videollamada de Google Meet — se crea el enlace con la cita y se ve en el widget (solo si el calendario de Google está conectado)",
         "repeat": "weekly | daily | monthly | yearly (opcional — SOLO si se repite; `date` es el primer día o el día en que empieza). A birthday forever: repeat yearly + allDay + its category, no until",
@@ -105,7 +105,7 @@
         "remind": "when its notice rings, if he asks for another than the default: a lead before the item (1d, 1h, 30), an hour HH:MM on the item's own day, or a dated instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour, 09:00 if all-day) (optional)",
         "calendar": "en cuál de sus calendarios de Google va, si lo nombra («el del trabajo») — solo para esta cita (opcional; sin él, el calendario por defecto)"
       },
-      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool", "remind": "notice", "repeat": "rule", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday"]},
+      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool", "remind": "notice", "repeat": "rule", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday", "*"]},
       "done_when": {
         "all": [
           {
@@ -442,7 +442,7 @@
         "days": "días de la semana (si es weekly)",
         "until": "YYYY-MM-DD — hasta cuándo se repite"
       },
-      "types": {"repeat": "rule", "date": "day", "meet": "bool", "allDay": "bool", "all_day": "bool", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday"]},
+      "types": {"repeat": "rule", "date": "day", "meet": "bool", "allDay": "bool", "all_day": "bool", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday", "*"]},
       "done_when": {
         "widget": "agenda",
         "collection": "writes",

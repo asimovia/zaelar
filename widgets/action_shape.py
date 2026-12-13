@@ -36,5 +36,5 @@ def on_refusal(wid: str, action: str, payload, res):
         from widgets import field_types
         kind = field_types.declared(wid, action).get(str(out.get("field") or ""))
         if isinstance(kind, list) and kind:
-            out["values"] = [str(v) for v in kind]
+            out["values"] = [str(v) for v in kind if v != field_types.OPEN]
     return out

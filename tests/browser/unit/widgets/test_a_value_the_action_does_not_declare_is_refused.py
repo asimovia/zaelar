@@ -34,7 +34,8 @@ def _value_sets() -> list[tuple[str, str, str, dict]]:
     return out
 
 
-SETS = _value_sets()
+SETS = [s for s in _value_sets() if field_types.OPEN not in s[3]]        # closed: anything else is refused
+OPEN_SETS = [s for s in _value_sets() if field_types.OPEN in s[3]]      # open: his own word is kept as it came
 
 
 def test_the_value_sets_are_declared_where_youtube_reads_its_order():
@@ -106,3 +107,16 @@ def test_an_order_the_card_does_not_know_never_reaches_it(seen, order):
     got = asyncio.run(server_api._dispatch("youtube", "search", {"query": "canal X", "order": order}))
     assert got["error"] == contract.VALUE_UNKNOWN and got["field"] == "order" and "latest" in got["values"]
     assert seen == []
+
+
+@pytest.mark.parametrize("wid,action,field,values", OPEN_SETS, ids=[f"{w}.{a}.{f}" for w, a, f, _ in OPEN_SETS])
+def test_an_open_set_keeps_his_own_word_and_folds_its_declared_ones(wid, action, field, values):
+    """An open value set (`*`) never refuses: his own word is kept as it came, a declared value still folds."""
+    assert contract.guard(wid, action, {field: "zz_his_own"}) is None
+    assert field_types.coerce(wid, action, {field: "zz_his_own"})[field] == "zz_his_own"
+    for value in (v for v in values if v != field_types.OPEN):
+        assert field_types.coerce(wid, action, {field: value.upper()})[field] == value
+
+
+def test_the_open_sets_are_found():
+    assert ("agenda", "add_meeting", "category") in {(w, a, f) for w, a, f, _ in OPEN_SETS}
