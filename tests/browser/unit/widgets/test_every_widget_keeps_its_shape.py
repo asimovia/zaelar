@@ -54,6 +54,8 @@ CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 246)
 # sheet with his lists checked and a new list (`sheet.js`), ← putting live results away; the ⋮, the four queue
 # controls, the old saved-lists face and the queue-save form left (−).
 CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 109)
+# +17 js 2026-12-13 (#776, 57f8e614c): an ordered start begins muted and gets its sound when it plays.
+CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 17)
 
 def _lines(p: Path) -> int:
     return p.read_text(encoding="utf-8").count("\n") + 1
