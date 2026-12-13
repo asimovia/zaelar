@@ -82,6 +82,8 @@ class SessionRecord:
     # V2-776 D2 — WHY it failed, in the A5 vocabulary (network | credit | auth | rate | stalled | ours). Written by
     # whoever detects the cause (the stall watchdog, the generator), copied into the durable row on close.
     error_class: str = ""
+    # V2-968 C9 — the ending's cause in `circuit.verdict.REASONS` when the circuit names one (a cut), kept on the row.
+    ending_why: str = ""
     injects: list = field(default_factory=list)     # [Inject]
     transcript: list = field(default_factory=list)  # its events, buffered until `task_record.flush` writes them
     # V2-935 — NOT started: why the admission gate holds it (`workers/envelope.reason`, "" once admitted) and since when.

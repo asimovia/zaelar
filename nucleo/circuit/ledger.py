@@ -440,12 +440,12 @@ def closed(rec, *, outcome: str = "") -> None:
         _ts.task_patch(uid, state="waiting" if state == "waiting" else "pending" if state == "pending" else "running")
         _progress.changed(uid, "closed", before)
         return
-    said = outcome or str(getattr(rec, "result_summary", "") or "")
+    said, cause = outcome or str(getattr(rec, "result_summary", "") or ""), str(getattr(rec, "ending_why", "") or "")
     kept_result(rec)                     # BEFORE the ending: a task of the queue leaves a pill naming its artifacts
     _settle(row=uid, state=state, outcome=said, extra={
         "error_class": str(getattr(rec, "error_class", "") or "") if state == "failed" else "",
         # V2-776 M3 — the circuit's verdict (`circuit.close` set it on the record), never the worker's word
-        "verdict": _ending_verdict(rec)})
+        "verdict": _ending_verdict(rec)}, why=cause)   # V2-968 C9: the cause the circuit named (a cut)
     if not before.get("owner"):          # a task of the queue left its ONE pill when it was archived (`queue`)
         remembered(rec, state=state, outcome=said)
 

@@ -178,7 +178,12 @@ def cancel_row(uid: str, *, why: str = "stopped", by: str = "him", outcome: str 
     from nucleo.circuit import later
     if later.mine(row):                 # a timed row: the row and its clock, its state read back (INI-090 S1)
         return str(later.stop(str(uid)).get("state") or "")
-    for k, r in [(k, r) for k, r in _d._SESSIONS.items() if str(getattr(r, "uid", "") or "") == str(uid)]:
+    recs = [(k, r) for k, r in _d._SESSIONS.items() if str(getattr(r, "uid", "") or "") == str(uid)]
+    # V2-968 C8: a stop that finds it never started (still pending, or every worker of it still held by the gate) ends
+    # it «withdrawn before it ran» — never read as a stop of work in course, whose part done stands
+    if why == "stopped" and (row.get("state") == "pending" or (recs and all(getattr(r, "held", "") for _k, r in recs))):
+        why = "withdrawn"
+    for k, r in recs:
         r.status = "cancelled"          # its finish path closes the row as the cancel it is, never a failure
         _d.cancel_session(k, reason="operator")
     circuit.settle(row=str(uid), state="cancelled", why=why, by=by, outcome=outcome)

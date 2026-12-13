@@ -2910,3 +2910,11 @@ _raise("widgets", 92)   # measured (the product grows 92: day.py, the readers mo
 _raise("conversation", 12)   # measured (the read's `answered` event)
 _raise("config", 28)   # 2026-12-13 V2-969 (operator decision): HIS idle timeout, one knob — `settings.idle_min` (default 5, refused outside the policy's `idle_min_bounds`, the ⚙ row); the product total holds (the tab's own sleep and the «left» path went)
 _TOTAL_MAX -= 28     # same cause: the product total does not grow — the tab's own sleep and the «left» path went
+# 2026-12-13 V2-968 C8+C9 (operator's yes): a worker cut by the account's energy settles `cannot` with its cause
+# (`circuit.ending.cut`/`cut_line`, `REASONS["out_of_energy"]`, the row keeps it — `ending_why`); a stop that finds an
+# errand never started ends it `withdrawn` (`control.cancel_row`); a held errand is told once that it has not started
+# (`still_on_it.held_due`, the gate still starts nothing — T592).
+_raise("nucleo/circuit", 39)   # measured
+_raise("nucleo/dispatch", 5)   # measured
+_raise("nucleo/pulse", 24)     # measured (still_on_it: `HELD_S`, `HELD`, `held_due`)
+_raise("nucleo/workers", 2)    # measured (the record's `ending_why`)

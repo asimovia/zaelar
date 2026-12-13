@@ -15,7 +15,9 @@ session in between (it waited on him, it was started again). The line is a FACT 
 (`nucleo/wording.py`): that it goes on, and the phase it is at when the errand reported one.
 
 An errand that has NOT started — the admission gate holds it while the host has no room — is never told as «still
-on it», and nothing is spoken for it: its row says it waits, on his screen.
+on it»: its row says it waits, on his screen. Held past `HELD_S`, it is told ONCE that it has not started and why (V2-968
+C8, 2026-12-13: three errands held six minutes under «la voz va primero» and he heard nothing); the gate itself still
+starts nothing before there is room (V2-867 T592).
 
 It is a courtesy, never a debt: a line that could not be said is dropped — not pushed to his phone, not owed, not
 retried when the errand is long over (`notices.notify(ephemeral=True)`). And it is HIS to silence: the genesis style
@@ -42,6 +44,12 @@ FACT = ("You are still working on what he asked for; it is not finished yet. {st
 STEP = "Where it is right now: {phase}. "
 
 _said: dict = {}           # errand → [how many times «still on it» was said for it, the plan step it had reached]
+#: How long an errand is held before he is told, once, that it has not started (V2-968 C8).
+HELD_S = 60.0
+#: The fact of that line. `{why}` is the reason its row shows (`task.phase.<why>`, in his language).
+HELD = ("What he asked for has NOT started yet: {why}. It starts on its own as soon as there is room. Tell him so in a "
+        "few words, once — no apology, no promise of when.")
+_held: set = set()         # errands already told they have not started
 
 
 def _wait(n: int, first: float, cap: float) -> float:
@@ -114,12 +122,25 @@ def _step(s: dict) -> int:
     return done if isinstance(done, int) else 0
 
 
+def held_due(sessions: list[dict]) -> dict | None:
+    """The errand held longest past `HELD_S` that he has not been told about, when his channel is free; or None."""
+    global _held
+    _held &= {_key(s) for s in sessions or []}
+    held = [s for s in sessions or [] if s.get("held") and _key(s) not in _held
+            and float(s.get("held_s") or 0) >= HELD_S]
+    s = max(held, key=lambda r: float(r.get("held_s") or 0)) if held else None
+    return s if s is not None and cap_s() and _floor_free() else None
+
+
 def line(s: dict, say) -> str:
     """The line for errand `s`, worded for him; the language's own line is the example and the last resort. Blocking —
     call it off the loop."""
     from nucleo import wording
     plain = str(say("still_on_it") or "")
     phase = " ".join(str(s.get("phase") or "").split())
+    if s.get("held"):
+        fact = HELD.format(why=phase or str(s.get("held")))
+        return wording.word(fact, about=str(s.get("title") or s.get("goal") or "")[:160], fallback=phase)
     fact = FACT.format(step=STEP.format(phase=phase) if phase else "")
     return wording.word(fact, about=str(s.get("title") or s.get("goal") or "")[:160], examples=(plain,),
                         fallback=plain)
@@ -131,11 +152,14 @@ async def beat(sessions: list[dict], now: float, say) -> bool:
         import asyncio
 
         from nucleo.pulse import notices
-        s = due(sessions, now)
+        s = held_due(sessions) or due(sessions, now)
         if s is None:
             return False
         uid = _key(s)
-        _said[uid] = [_said.get(uid, [0])[0] + 1, _step(s)]      # said or not, the next one waits twice as long
+        if s.get("held"):
+            _held.add(uid)                                         # said or not, once
+        else:
+            _said[uid] = [_said.get(uid, [0])[0] + 1, _step(s)]  # said or not, the next one waits twice as long
         text = await asyncio.to_thread(line, s, say)
         if not text:
             return False

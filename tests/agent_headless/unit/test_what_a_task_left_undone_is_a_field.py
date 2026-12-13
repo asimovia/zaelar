@@ -102,6 +102,25 @@ def test_what_he_hears_on_giving_up_is_in_his_language(lang):
     assert "[HARNESS]" in circuit.relaunch_brief("g", "x") and "NOT done" in circuit.relaunch_brief("g", "x")
 
 
+@pytest.mark.parametrize("state, held, why", [("pending", "", "withdrawn"), ("running", "waiting_voice", "withdrawn"),
+                                              ("running", "", "stopped")],
+                         ids=["never-admitted", "held-by-the-gate", "in-course"])
+def test_a_stop_of_an_errand_that_never_started_is_said_withdrawn(fresh_db, monkeypatch, state, held, why):
+    """V2-968 C8: a stop that finds the errand never started ends it «withdrawn before it ran», so what reads the row
+    says it NOT done and never ran — not a stop of work in course, whose part done stands."""
+    from types import SimpleNamespace
+    from nucleo import dispatch as _d
+    from nucleo.circuit import verdict
+    from nucleo.dispatch import control
+    ts.task_put({"id": "c8", "goal": "x", "title": "x", "state": state, "created_at": 1})
+    rec = SimpleNamespace(uid="c8", held=held, status="queued" if held else "running")
+    monkeypatch.setattr(_d, "_SESSIONS", {"k8": rec} if state == "running" else {})
+    monkeypatch.setattr(_d, "cancel_session", lambda k, reason="": True)
+    assert control.cancel_row("c8") == "cancelled"
+    assert circuit.ending_of("c8")["why"] == why
+    assert f"NOT DONE (by him; {verdict.REASONS[why]})" in open_block.did(ts.task_get("c8"))
+
+
 def test_his_stop_and_a_done_row_with_a_reason_say_why_by_its_code(fresh_db, monkeypatch):
     from nucleo.circuit import verdict
     from nucleo.dispatch import control

@@ -103,6 +103,7 @@ REASONS = {
     "no_answer": "closed: no answer to its question within its wait",
     "turn_ended": "closed when the turn ended; what it stopped came back",
     "never_sounded": "closed: its line never sounded",
+    "out_of_energy": "cut: the account ran out of energy before it finished",
 }
 
 #: How an act is said by its receipt's verdict (CRIT-CT18) — ONE sentence, read by the turn's prefix and by the mouth out
