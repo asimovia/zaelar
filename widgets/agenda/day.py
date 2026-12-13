@@ -7,8 +7,8 @@ of a day — `show_day`'s answer, `read_query`, the prompt's today/tomorrow bloc
 reader of `record` may say a day is complete or free: it read both.
 
 Each row says what it is (`kind`) and carries its own id (identity standard §17/§18): `meetingId` (`mtg…`) for an
-appointment, the task's `id` (`atk…`) for a task. An appointment whose declared `category` is a birthday is the
-`birthday` kind (its title decides nothing). A timed stretch (`endDate`) is on every day it covers: from its hour on
+appointment, the task's `id` (`atk…`) for a task. Any other kind of appointment is the one `record` declares in the
+manifest (`kinds`: a birthday is `category: birthday`) — its title decides nothing. A timed stretch (`endDate`) is on every day it covers: from its hour on
 the first, whole in between, until its end on the last.
 
 `read_rows(collection, lo, hi)` is the seam the generic query door reads a ranged collection through
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from . import recur
 
-APPOINTMENT, TASK, BIRTHDAY = "appointment", "task", "birthday"
+APPOINTMENT, TASK = "appointment", "task"
 
 #: a task still to do: a done or dropped one is no longer on the day
 _LIVE = (None, "todo", "in_progress")
@@ -48,8 +48,20 @@ def _task_row(t: dict, day: str, lists: dict) -> dict:
     return row
 
 
-def _meeting_row(m: dict, day: str) -> dict:
-    kind = BIRTHDAY if str(m.get("category") or "").strip().lower() == BIRTHDAY else APPOINTMENT
+def kinds() -> dict:
+    """{kind: the fields and values that make a row that kind}: the `record` collection's own declaration (`kinds`)."""
+    from widgets import rows
+    got = rows.spec("agenda", "record").get("kinds")
+    return got if isinstance(got, dict) else {}
+
+
+def _kind(m: dict, declared: dict) -> str:
+    return next((k for k, want in declared.items() if isinstance(want, dict) and want
+                 and all(str(m.get(f) or "").strip().lower() == str(v).lower() for f, v in want.items())), APPOINTMENT)
+
+
+def _meeting_row(m: dict, day: str, declared: dict | None = None) -> dict:
+    kind = _kind(m, declared or {})
     row = {"kind": kind, "id": str(m.get("meetingId") or ""), "title": str(m.get("title") or ""),
            "date": day, "startTime": "" if m.get("allDay") else str(m.get("startTime") or ""), "meeting": m}
     first, last = str(m.get("seriesDate") or m.get("date") or ""), str(m.get("endDate") or "")
@@ -74,7 +86,8 @@ def records(db: dict, lo: str, hi: str, today: str) -> list[dict]:
     for a reader that says more of it (its people, its place) — `seen` hands a row as a model reads it, without them."""
     meets = [m for m in db.get("meetings") or [] if isinstance(m, dict)]
     near = [m for m in meets if isinstance(m.get("repeat"), dict) or m.get("endDate") or lo <= str(m.get("date") or "") <= hi]
-    rows = [_meeting_row(m, str(m.get("date") or "")) for m in recur.expand(near, lo, hi)
+    declared = kinds()
+    rows = [_meeting_row(m, str(m.get("date") or ""), declared) for m in recur.expand(near, lo, hi)
             if lo <= str(m.get("date") or "") <= hi]
     lists = {str(l.get("id") or ""): str(l.get("name") or "") for l in db.get("taskLists") or [] if isinstance(l, dict)}
     for t in db.get("tasks") or []:
