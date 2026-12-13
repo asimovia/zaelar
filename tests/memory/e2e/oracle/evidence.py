@@ -90,7 +90,18 @@ def seen(question: str) -> dict:
     rows = _rows(ids + [ln["id"] for ln in lines if isinstance(ln.get("id"), int)])
     turns = {r["turn"] for r in rows.values() if r["turn"]} | {str(ln.get("turn") or "") for ln in lines} - {""}
     return {"text": (text + "\n\n" + (got.get("text") or "")).strip(), "turns": sorted(turns),
-            "rows": list(rows.values())}
+            "rows": list(rows.values()), "owners": sorted({str(ln.get("owner")) for ln in lines if ln.get("lane") == "owner"})}
+
+
+def points(owner: str, shown: dict) -> str:
+    """A question a piece owns, scored by code (V2-967-T5): `points` when the reader shows the pointer to `owner` and
+    no owned row's text; `answered` when an owned row's value is shown anyway; `absent` when there is no pointer."""
+    from memory import db as _db
+    owned = [str(r["text"] or "").strip() for r in _db.get_db().query(
+        "SELECT text FROM memories WHERE valid=1 AND json_extract(meta,'$.owner') = ?", (owner,))]
+    if any(t and t in shown["text"] for t in owned):
+        return "answered"
+    return "points" if owner in shown.get("owners", ()) else "absent"
 
 
 def grounded(evidence: list[list[str]], turns, *, all_of: bool = False) -> bool:

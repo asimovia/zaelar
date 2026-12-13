@@ -1,8 +1,8 @@
 """One-shot: stamp `meta.owner` on the facts written before the owner existed (V2-967-T5).
 
 The same two sources as a new pill, in the same order: the origin first (the task the pill came from, its declared end
-state), else the distiller's own verdict — the SAME prompt run over the pill's text, its `about` kept only when the kind
-is registered. It stamps the owner and nothing else; `--undo <file>` removes the stamps of the ids an `--apply` printed
+state), else the SAME verdict a live write runs (`owner.verdict`): a `<kind>.<field>` kept only when that field is
+declared. It stamps the owner and nothing else; `--undo <file>` removes the stamps of the ids an `--apply` printed
 (its JSON saved to that file). A dry run by default.
 
     python -m nucleo.memory_agent.owner_backfill [--apply] [--limit N] > stamped.json   # this engine's memory
@@ -15,16 +15,6 @@ import asyncio
 import json
 
 
-async def _verdict(text: str) -> str:
-    """The distiller's `about` over the pill's text, as its owner ('' when none, or no model answered)."""
-    from nucleo.memory_agent import owner
-    from nucleo.memory_agent.processor import distill
-    for atom in await distill.process(text) or ():
-        if (o := owner.of_kind(atom.get("about"))):
-            return o
-    return ""
-
-
 async def run(*, apply: bool = False, limit: int = 500) -> dict:
     """{seen, origin, verdict, stamped, owners}: what was (or would be) stamped, by which source."""
     from memory import api as memory
@@ -35,7 +25,7 @@ async def run(*, apply: bool = False, limit: int = 500) -> dict:
     for r in rows:
         if (o := owner.of_task(r["task_id"])):
             origin += 1
-        elif (o := await _verdict(r["text"])):
+        elif (o := await owner.verdict(r["text"])):
             verdict += 1
         if o:
             found[r["id"]] = o

@@ -33,6 +33,8 @@ MAX_HOURS = 24.0 * 90
 LANE_MEMORY = "memory"
 LANE_CONVERSATION = "conversation"
 LANE_MESSAGE = "message"
+#: The kinds no piece can own (V2-967-T5): the dialogue, a message, a concept, who he is and what he likes.
+UNOWNED_KINDS = ("conv", "msg", "concept", "profile", "pref")
 
 
 def iso(ts) -> str:

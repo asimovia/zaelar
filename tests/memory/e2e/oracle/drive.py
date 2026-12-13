@@ -89,9 +89,12 @@ async def _captured(held: _Held) -> None:
     from memory.queue import get_queue
     from nucleo.conversation_host import record
     held.gate.set()
+    from nucleo.memory_agent import owner
     while record._PENDING:
         await asyncio.gather(*list(record._PENDING), return_exceptions=True)
     await get_queue().join()
+    while owner.PENDING:                    # V2-967-T5: each written pill's owner verdict lands with what it wrote
+        await asyncio.gather(*list(owner.PENDING), return_exceptions=True)
 
 
 async def _deliver(step: dict, held: _Held, book_rows: dict) -> dict:
@@ -140,6 +143,9 @@ def _verdict(q: dict, shown: dict, binds: list[dict], doubt: bool) -> tuple[dict
     it stays in the totals and is never a pass."""
     ok_ev = evidence.grounded(q.get("evidence", []), shown["turns"], all_of=doubt)
     blind = q.get("class") == "identity" and not doubt and not evidence.tied(q.get("evidence", []))
+    if q.get("points_to"):                       # a piece owns the answer: memory points to it (V2-967-T5)
+        got = evidence.points(q["points_to"], shown)
+        return {"verdict": "correct" if got == "points" else got, "why": "by code"}, got == "points"
     v = ({"verdict": evidence.doubt(ok_ev, binds), "why": "by code"} if doubt
          else {"verdict": "unmeasurable", "why": "no row of its evidence is tied to a contact"} if blind
          else judge.verdict(q["ask"], q["answer"], shown["text"]))

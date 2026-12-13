@@ -1,7 +1,7 @@
 """The owner stamp of a fact a piece keeps (V2-967-T5), for the one-shot backfill of pills written before it existed.
 
-`ownerless` lists the facts that could be owned and carry no stamp; `stamp_owners` sets `meta.owner` on them and
-touches nothing else (text, kind, validity stay); `unstamp_owners` removes the stamp again — the backfill is reversible.
+`ownerless` lists the facts that could be owned and carry no stamp; `stamp_owners` sets `meta.owner` on them (and
+`stamp_written` on the row a live write just landed) and touches nothing else (text, kind, validity stay); `unstamp_owners` removes the stamp again — the backfill is reversible.
 """
 from __future__ import annotations
 
@@ -9,16 +9,14 @@ import json
 
 from .. import db as _db
 from .. import record_kinds as _rk
-
-#: kinds that are never a fact a piece keeps: the dialogue, a message, a concept, who he is, what he likes.
-_NEVER = ("conv", "msg", "concept", "profile", "pref")
+from ..history import UNOWNED_KINDS
 
 
 def ownerless(limit: int = 500, after_id: int = 0) -> list[dict]:
     """[{id, text, kind, task_id}] — valid facts with no `meta.owner`, not an entry, oldest id first after `after_id`."""
     rows = _db.get_db().query(
         f"SELECT id, text, kind, meta FROM memories WHERE valid=1 AND id > ? AND kind NOT IN "
-        f"({', '.join(repr(k) for k in _NEVER)}) AND {_rk.not_entry_sql()} AND json_extract(meta,'$.owner') IS NULL "
+        f"({', '.join(repr(k) for k in UNOWNED_KINDS)}) AND {_rk.not_entry_sql()} AND json_extract(meta,'$.owner') IS NULL "
         "AND (json_extract(meta,'$.trust') IS NULL OR json_extract(meta,'$.trust') != 'untrusted') "
         "ORDER BY id LIMIT ?", (int(after_id), int(limit)))
     out = []
@@ -41,6 +39,16 @@ def stamp_owners(pairs: dict[int, str]) -> int:
                        "'$.owner',?) WHERE id=?", (owner, int(mid)))
             n += 1
     return n
+
+
+def stamp_written(text: str, turn: str, owner: str) -> int:
+    """Stamp `owner` on the valid row a write just landed (its exact text, from that dialogue turn); the count."""
+    if owner not in set(_rk.owners().values()):
+        return 0
+    db = _db.get_db()
+    rows = db.query("SELECT id FROM memories WHERE valid=1 AND text=? AND COALESCE(json_extract(meta,'$.turn'),'')=? "
+                    "AND json_extract(meta,'$.owner') IS NULL", (str(text), str(turn or "")))
+    return stamp_owners({int(r["id"]): owner for r in rows})
 
 
 def unstamp_owners(ids) -> int:

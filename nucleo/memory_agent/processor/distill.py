@@ -14,8 +14,7 @@ One pill (`process()` returns `list[dict]`)::
 
     {"text": str,  "dest": "state"|"short"|"long",  "kind": str,  "importance": 0..1,  "ttl_days": float|None,
      "slot": str|None,  "value": str|None,  "change": "none"|"update"|"correction",  "concepts": [str ≤3],
-     "state_patch": dict (only for dest=state),  "supersedes": [int] (V2-565, ids offered as recent),
-     "about": str|None (V2-967-T5, the registered record kind of a fact a piece keeps)}
+     "state_patch": dict (only for dest=state),  "supersedes": [int] (V2-565, ids offered as recent)}
 
 `kind` follows the pill grammar in `nucleo.memory_agent.writer`: the processor never produces a `result`.
 """
@@ -262,7 +261,6 @@ def _pill(a: dict) -> dict | None:
         "state_patch": patch if dest == "state" else {},
         "supersedes": supersedes,
         "person": _person(a.get("person")),
-        "about": str(a.get("about") or "").strip().lower()[:32] or None,   # V2-967-T5: a registered kind, checked at write
         "said": a.get("said") is True,          # only an explicit mark: losing it costs recall, never authority
     }
 
