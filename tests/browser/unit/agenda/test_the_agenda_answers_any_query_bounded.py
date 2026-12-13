@@ -226,7 +226,9 @@ def test_a_category_in_either_language_lands_as_its_one_declared_value(said):
     assert field_types.coerce("agenda", "add_meeting", {"category": said})["category"] == "birthday"
     assert field_types.coerce("agenda", "update_meeting", {"category": "trabajo"})["category"] == "work"
     assert field_types.unknown_value("agenda", "add_meeting", {"category": said}) is None
-    assert field_types.unknown_value("agenda", "add_meeting", {"category": "dentista"})[0] == "category"
+    # his own word is kept as it came, a free colour with no kind: never refused (a refusal costs him a turn)
+    assert field_types.unknown_value("agenda", "add_meeting", {"category": "dentista"}) is None
+    assert field_types.coerce("agenda", "add_meeting", {"category": "dentista"})["category"] == "dentista"
 
 
 def test_a_kind_is_what_the_record_declares_never_a_literal(ag, monkeypatch):
@@ -253,5 +255,14 @@ def test_a_rule_in_a_day_field_is_refused_naming_where_a_rule_goes(rule):
 def test_a_date_in_the_wrong_form_is_not_told_about_rules(monkeypatch):
     from widgets import field_types
     assert "repeat" not in field_types.model_form("agenda", "add_reminder", {"title": "x", "date": "2027-03-04"})["detail"]
+    assert "repeat" not in field_types.model_form("agenda", "add_reminder", {"title": "x", "when": "2027-03-04 09:00"})["detail"]
     monkeypatch.setattr(field_types, "rule_fields", lambda wid: [])
     assert "repeat" not in field_types.model_form("agenda", "add_reminder", {"title": "x", "when": "0 9 4 3 *"})["detail"]
+
+
+def test_his_own_category_is_kept_and_reads_back_with_no_kind(ag):
+    res = ag.apply_action("add_meeting", {"title": "Revisión", "date": _day(6), "startTime": "10:00",
+                                           "category": "dentista"})
+    assert (res.get("stored") or {}).get("category") == "dentista", res
+    row = [r for r in _list({"date": _day(6)})["rows"] if r.get("title") == "Revisión"]
+    assert row and row[0]["kind"] == "appointment" and row[0].get("category") == "dentista"

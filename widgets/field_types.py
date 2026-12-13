@@ -128,6 +128,11 @@ def _spelling(value) -> str:
     return "_".join(str(value).strip().lower().replace("-", " ").split())
 
 
+#: In a value set, the mark that any OTHER value is kept as it came (`"category": ["work", …, "*"]`): only the declared
+#: values mean something to the owner; another one is never refused — a refusal costs him a turn.
+OPEN = "*"
+
+
 def value_of(values: list, value, said: dict | None = None) -> str | None:
     """The declared value `value` is, read by `_spelling`, or None when the set holds none. `said`: each value's word in
     every language (`value_words`) — a value written in his language is that value, never a second one."""
@@ -157,7 +162,7 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
         val = payload.get(key)
         if not isinstance(kind, list) or val is None or not str(val).strip():
             continue
-        if value_of(kind, val, value_words(wid, key)) is None:
+        if OPEN not in kind and value_of(kind, val, value_words(wid, key)) is None:
             return key, [str(v) for v in kind]
     return None
 
@@ -283,9 +288,6 @@ def coerce(wid: str, action: str, payload):
     return out
 
 
-_DATE_IN = __import__("re").compile(r"\d{4}-\d{2}-\d{2}")
-
-
 def _week(date: str) -> str:
     """`; the week around it: thu 2027-01-14; fri 2027-01-15; …` (three days each side, in DAYS' form), or "" when
     `date` names no day: the rows the model picks his weekday from, beside the date it wrote (INI-083, measured
@@ -328,7 +330,7 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
              "instant; " if declared(wid, act).get(field) == NOTICE else ""     # most notices need no date
     from .contract import DAY_FORM as _REFUSED
     week = _week((val.split() or [""])[0].split("T")[0])
-    takers = [] if _DATE_IN.search(str(val)) else rule_fields(wid)      # no date in it: words, or a rule
+    takers = [] if any(_date(t[:10]) for t in str(val).split()) else rule_fields(wid)   # no day in it: words or a rule
     rule = (f" If it is a rule that repeats, it goes in {' or '.join(f'`{t}`' for t in takers)} of this widget, "
             f"with the day field its first day.") if takers else ""
     return {"ok": False, "error": _REFUSED, "field": field, "widget": wid, "action": act,
