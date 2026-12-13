@@ -78,7 +78,7 @@
   ],
   "entry": "widget.js",
   "dataSchemaRef": "schema:DB",
-  "usage": "Añade citas con add_meeting (title+date+startTime[+endTime]; opcionales attendees/location/category/notes/allDay; cada cita crea su aviso ~2h antes; una de día entero, a las 9:00 ese día) y TAREAS sin hora con add_task. Una cita que SE REPITE es UNA sola: add_meeting con repeat:'weekly'|'daily'|'monthly', days:'martes' y until:'AAAA-MM-DD'. Con una cita: open_meeting(title[,date]) ABRE SU FICHA en pantalla y close_meeting la cierra (no cierra la agenda). update_meeting cambia título (newTitle), descripción (notes), lugar, quién viene, estado o su repetición. move_meeting cambia día (newDate), hora (newTime) o fin (endTime o duration) — en una que se repite, CON date = SOLO ese día («el piano del martes que viene pásalo al miércoles» → date del martes + newDate), sin date = toda la serie. cancel_meeting la borra; en una que se repite: date = anula SOLO ese día, from = la termina desde ese día («a partir de noviembre»), whole:true = borra la serie entera — y si el título nombra VARIAS citas sueltas, whole:true las borra todas («quítalas todas», «kill all entries like this»). set_reminder mueve el aviso de una cita, y SIN title + con date pone avisos a todas las citas de ese día. Estado de tareas: done/snooze/not_now/drop (taskId). Para VACIARLA ENTERA y para siempre usa clear_all (confirma; nunca tires elementos de uno en uno). Para limpiar UN TRAMO usa clear_range con from y to (fechas habladas valen: «hoy», «mañana», «el lunes») — «esta semana» es from=lunes to=domingo. Si dice «menos X» o «excepto X», eso va en keep, que admite un nombre suelto («el kickoff») o {title, date, time} cuando nombre una hora («lo de mañana a las 15h» → {date:«mañana», time:«15:00»}). clear_all NO sabe conservar nada: cualquier orden con una excepción es clear_range. Para CAMBIAR LA VISTA («la agenda de hoy/mañana», «enséñame el jueves», «vista semanal», «vista de mes», «la lista de lo que viene») usa show_day con day=hoy|mañana|<día>|semana|mes|lista — es la ÚNICA forma de mover lo que se ve; reabrir el widget siempre abre por hoy. Los detalles de cada cita (hora, aviso, quién viene, si está confirmada, notas) los tienes en su digest cuando la agenda está abierta, así que contéstalos sin preguntar. Para ENLAZAR con Google Calendar usa connect: deja el widget en el paso de conectar y tú le dices que pulse el botón — el permiso lo da él en la ventana de Google, tú no puedes. ▸ TAREAS (la otra sección de este widget, la personal del operador — NO los procesos del agente): add_task(title[, list, date, time]) apunta una; sin `list` va a «General». Las listas se crean con add_list(name) y se nombran por NÚMERO o por nombre indistintamente: «la lista 2», «la compra». Dentro de una lista, cada ítem tiene su NÚMERO tal como lo ve en pantalla, así que «el ítem 2 de la compra» es task='2' + list='la compra' — el digest de este widget te da esos números, úsalos. done/delete_task/update_task(newTitle|date|time|newList|status) operan sobre un ítem; clear_list VACÍA una lista (confirma) y delete_list se la lleva entera (confirma); rename_list la renombra. Para ABRIR la sección de tareas o una lista concreta usa show_tasks(list) — es la única forma, reabrir el widget abre por la agenda.",
+  "usage": "Añade citas con add_meeting (title+date+startTime[+endTime]; opcionales attendees/location/category/notes/allDay; cada cita crea su aviso ~2h antes; una de día entero, a las 9:00 ese día) y TAREAS sin hora con add_task. Una cita que SE REPITE es UNA sola: add_meeting con repeat:'weekly'|'daily'|'monthly', days:'martes' y until:'AAAA-MM-DD'. Con una cita: open_meeting(title[,date]) ABRE SU FICHA en pantalla y close_meeting la cierra (no cierra la agenda). update_meeting cambia título (newTitle), descripción (notes), lugar, quién viene, estado o su repetición. move_meeting cambia día (newDate), hora (newTime) o fin (endTime o duration) — en una que se repite, CON date = SOLO ese día («el piano del martes que viene pásalo al miércoles» → date del martes + newDate), sin date = toda la serie. cancel_meeting la borra; en una que se repite: date = anula SOLO ese día, from = la termina desde ese día («a partir de noviembre»), whole:true = borra la serie entera — y si el título nombra VARIAS citas sueltas, whole:true las borra todas («quítalas todas», «kill all entries like this»). set_reminder mueve el aviso de una cita, y SIN title + con date pone avisos a todas las citas de ese día. Estado de tareas: done/snooze/not_now/drop (taskId). Para VACIARLA ENTERA y para siempre usa clear_all (confirma; nunca tires elementos de uno en uno). Para limpiar UN TRAMO usa clear_range con from y to (fechas habladas valen: «hoy», «mañana», «el lunes») — «esta semana» es from=lunes to=domingo. Si dice «menos X» o «excepto X», eso va en keep, que admite un nombre suelto («el kickoff») o {title, date, time} cuando nombre una hora («lo de mañana a las 15h» → {date:«mañana», time:«15:00»}). clear_all NO sabe conservar nada: cualquier orden con una excepción es clear_range. Para CAMBIAR LA VISTA («la agenda de hoy/mañana», «enséñame el jueves», «vista semanal», «vista de mes», «la lista de lo que viene») usa show_day con day=hoy|mañana|<día>|semana|mes|lista — es la ÚNICA forma de mover lo que se ve; reabrir el widget siempre abre por hoy. Los detalles de cada cita (hora, aviso, quién viene, si está confirmada, notas) los tienes en su digest cuando la agenda está abierta, así que contéstalos sin preguntar. Para ENLAZAR con Google Calendar usa connect: deja el widget en el paso de conectar y tú le dices que pulse el botón — el permiso lo da él en la ventana de Google, tú no puedes. ▸ TAREAS (la otra sección de este widget, la personal del operador — NO los procesos del agente): add_task(title[, list, date, time]) apunta una; sin `list` va a «General». Las listas se crean con add_list(name) y se nombran por NÚMERO o por nombre indistintamente: «la lista 2», «la compra». Dentro de una lista, cada ítem tiene su NÚMERO tal como lo ve en pantalla, así que «el ítem 2 de la compra» es task='2' + list='la compra' — el digest de este widget te da esos números, úsalos. done/delete_task/update_task(newTitle|date|time|newList|status) operan sobre un ítem; clear_list VACÍA una lista (confirma) y delete_list se la lleva entera (confirma); rename_list la renombra. Para ABRIR la sección de tareas o una lista concreta usa show_tasks(list) — es la única forma, reabrir el widget abre por la agenda. ▸ QUERIES (a read, never an act): every question about what he has is ONE query over the collection `record` — read_widget with `query` (a worker: rows.list) = {collection:'record', where:{…}, limit?}. `where` takes the days as `date>=`/`date<=` (ISO; one day: `date`; none: today) and the subject as `field~` contains, several fields at once as `title|notes|location|attendees~`, a list = any of them; `kind`: appointment | birthday | task. Write the terms in every language the row may be written in (dentist/dentista, inspection/ITV, lunch/comida). A week: {where:{'date>=':'2026-12-14','date<=':'2026-12-20'}}. «Dentist next year»: {where:{'date>=':'2027-01-01','date<=':'2027-12-31','title|notes|location~':['dentist','dentista']}}. «Is lunch with the school group on?»: {where:{'date>=':<today>,'date<=':<today+180>,'title|attendees|notes~':['lunch','comida','school','colegio']}}. The answer: rows (id, kind, date, startTime, endTime, title, list, attendees, location, series, span), n, truncated + more (narrow by date or terms), range_read {from, to, clipped} (at most 400 days a read: ask the rest as another range), complete and answered (one line saying what was read). Say «nothing» or «free» ONLY when complete is true and n is 0; otherwise say what was read and what was not.",
   "actions": {
     "add_meeting": {
       "text_field": "title",
@@ -95,12 +95,13 @@
         "notes": "detalles (opcional): qué llevar, con quién, cualquier cosa que él querrá recordar",
         "attendees": "quién viene: lista de nombres, «Ana y Luis», o un NÚMERO si solo sabe cuántos (opcional)",
         "location": "dónde (opcional)",
-        "category": "trabajo | personal | salud | social | viaje | … — solo colorea la cita (opcional)",
+        "category": "trabajo | personal | salud | social | viaje | birthday | … — colours the appointment; `birthday` also makes it read back as kind birthday (optional)",
         "allDay": "true si es de todo el día (sin hora)",
         "meet": "true si la cita lleva videollamada de Google Meet — se crea el enlace con la cita y se ve en el widget (solo si el calendario de Google está conectado)",
-        "repeat": "weekly | daily | monthly (opcional — SOLO si se repite; `date` es el primer día o el día en que empieza)",
+        "repeat": "weekly | daily | monthly | yearly (opcional — SOLO si se repite; `date` es el primer día o el día en que empieza). A birthday forever: repeat yearly + allDay + category birthday, no until",
         "days": "días de la semana en que se repite, si es weekly: «martes», «lunes y jueves» o [0..6] con lunes=0 (sin él, el día de `date`)",
-        "until": "último día de la repetición o del tramo de varios días, YYYY-MM-DD (o «junio de 2027» = hasta el 30 de junio); sin él no acaba",
+        "until": "último día de la repetición o del tramo de varios días de día entero, YYYY-MM-DD (o «junio de 2027» = hasta el 30 de junio); sin él no acaba",
+        "endDate": "a TIMED stretch that ends on another day («Friday 18:00 to Sunday 20:00»): its last day YYYY-MM-DD, with endTime the hour it ends that day — ONE row, on every day it covers (optional; never with repeat)",
         "remind": "when its notice rings, if he asks for another than the default: a lead before the item (1d, 1h, 30), an hour HH:MM on the item's own day, or a dated instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour, 09:00 if all-day) (optional)",
         "calendar": "en cuál de sus calendarios de Google va, si lo nombra («el del trabajo») — solo para esta cita (opcional; sin él, el calendario por defecto)"
       },
@@ -183,7 +184,7 @@
       "text_field": "title",
       "hint": "a notice with no appointment: what + when, both required",
       "direct": true,
-      "desc": "un AVISO suelto, sin cita («recuérdame el miércoles renovar el seguro», «avísame en una hora»): el instante lo das tú en `notice_at`; si es para una CITA, va en `remind` de add_meeting",
+      "desc": "un AVISO suelto, sin cita («recuérdame el miércoles renovar el seguro», «avísame en una hora»): el instante lo das tú en `notice_at`; si es para una CITA, va en `remind` de add_meeting. Something that COMES BACK on its date (a birthday, an anniversary, «every year») is not a notice: it is add_meeting with repeat, and its notice rides with it",
       "payload": {
         "title": "string — REQUIRED: what to remind him of, in his own words (the same as commitment). Never a placeholder («reminder», «aviso»): if he did not say what, leave it out and the card asks him",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them); the day it rings, as add_task takes it (with time, instead of notice_at)",
@@ -639,6 +640,7 @@
   "positional": false,
   "collections": {
     "meetings": {"prefix": "mtg",
+      "about": "the stored appointments, ONE row per series (never its days): what he has on which days is `record`",
       "clock": "reminder_id",
       "his": ["title", "location"],
       "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
@@ -657,7 +659,8 @@
         "put": "add_meeting"
       }
     },
-    "tasks": {"prefix": "atk", "legacy": "t_<slug of title>",
+    "tasks": {"prefix": "atk",
+      "about": "his list tasks as stored; the ones with an hour, on their days, are in `record`", "legacy": "t_<slug of title>",
       "his": ["title"],
       "id": "taskId",
       "label": "title",
@@ -685,6 +688,15 @@
       }
     },
     "reminders": {"id": "id", "label": "title", "from": "view", "key": "systemTasks", "ops": ["list"]},
+    "record": {
+      "id": "id",
+      "label": "title",
+      "ops": ["list"],
+      "range": {"field": "date", "max_days": 400, "default": "today"},
+      "max_rows": 40,
+      "fields": ["id", "kind", "date", "startTime", "endTime", "allDay", "title", "list", "attendees", "location", "notes", "series", "span"],
+      "about": "EVERY commitment of a span of days: appointments, birthdays (kind birthday) and list tasks with an hour (kind task), each series and stretch on every day it falls on — the collection for «what do I have…», «do I have…», «is … scheduled», «am I free…»"
+    },
     "occurrences": {
       "id": "meetingId",
       "label": "title",

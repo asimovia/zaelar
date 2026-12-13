@@ -359,7 +359,9 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     # V2-770 — «a partir de enero ya no hay piano»: the series ENDS the day before; nothing earlier is touched.
     _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (restore_meeting)
     _prev = {id(m): str((m.get("repeat") or {}).get("until") or "") for m in _ser}
-    if _ser and not payload.get("whole") and all(edit.cut_from(m, payload) for m in _ser):
+    # A `from` beside `whole` is the cut, never the whole series: of two readings of one call, the one that touches less
+    # (measured: «delete her birthday from 2029 on» came as {whole, from} and every year of it went).
+    if _ser and all(edit.cut_from(m, payload) for m in _ser):
         for m in _ser:
             gcal.patch_google(m)
             meeting_trash.put(db, "cut", [m], until_before=_prev.get(id(m), ""))

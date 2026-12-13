@@ -244,7 +244,7 @@ def excluded(row: dict, nots) -> bool:
     return False
 
 
-def group(widget_id: str, collection: str, payload: dict | None) -> list[dict]:
+def group(widget_id: str, collection: str, payload: dict | None, held_rows: list[dict] | None = None) -> list[dict]:
     """The rows an expression names — THE GROUP (V2-720).
 
     Three clauses, and a person's sentence usually needs two of them at once:
@@ -268,7 +268,7 @@ def group(widget_id: str, collection: str, payload: dict | None) -> list[dict]:
     ids = pl.get("ids") if isinstance(pl.get("ids"), (list, tuple)) else None
     idf = str(spec(widget_id, coll).get("id") or "id")
 
-    out = [r for r in _rows(widget_id, coll) if matches(r, where)]
+    out = [r for r in (_rows(widget_id, coll) if held_rows is None else held_rows) if matches(r, where)]
     if ids is not None:
         wanted = [str(i) for i in ids]
         out = [r for r in out if any(_one(r.get(idf), "=", w) or _one(r.get("id"), "=", w) for w in wanted)]
@@ -295,6 +295,10 @@ def relabel(where, cspec: dict):
         suffix = str(key)[len(field):]
         out["|".join(f"title|{lab}" if f == "title" else f for f in field.split("|")) + suffix] = want   # both: never less
     return out
+
+
+def _today() -> str:
+    return time.strftime("%Y-%m-%d")
 
 
 def _label(cspec: dict, row: dict) -> str:
@@ -327,17 +331,26 @@ def plan(widget_id: str, op: str, payload: dict | None) -> dict:
     if coll not in cols:
         return _refuse(UNKNOWN_COLLECTION,
                        f"«{coll or '∅'}» no es una colección de «{wid}». Tiene: {', '.join(sorted(cols))}.",
-                       collections=sorted(cols))
+                       collections=sorted(cols), about=__import__("widgets.rows_range", fromlist=["x"]).abouts(cols))
     if op not in ops_for(wid, coll):
         return _refuse(OP_NOT_ALLOWED,
                        f"«{coll}» no admite «{op}» (admite {', '.join(ops_for(wid, coll))}).")
 
     cspec = cols[coll]
+    if op == "list":                    # one answer shape, ranged or not: what matched, and how complete (rows_range)
+        from . import rows_range
+        got, read = rows_range.ranged_rows(wid, coll, cspec, pl.get("where"), _today())
+        if got is None and cspec.get("range"):        # a span that could not be read is never an empty one
+            return _refuse("unread", f"«{coll}» could not be read now: nothing is known about it, never «none».")
+        held_rows = got if got is not None else _rows(wid, coll)
+        nots = pl.get("not") if pl.get("not") is not None else pl.get("except")
+        if (odd := rows_range.unknown_fields(cspec, held_rows, [pl.get("where"), *(nots if isinstance(nots, list) else [nots])])):
+            return _refuse("unknown_field", f"«{coll}» has no field {', '.join(odd)}: a clause on it matches nothing, "
+                           "never «none».", fields=sorted({k for r in held_rows[:20] for k in r} | set(cspec.get("fields") or [])))
+        rows = group(wid, coll, {**pl, "collection": coll}, held_rows)
+        return {"ok": True, "op": op, "collection": coll, "confirm": False,
+                **rows_range.answer(coll, {"max_rows": MAX_ROWS, **cspec}, rows, pl.get("limit"), read)}
     rows = group(wid, coll, {**pl, "collection": coll})
-
-    if op == "list":
-        return {"ok": True, "op": op, "collection": coll, "n": len(rows),
-                "rows": rows[:int(pl.get("limit") or MAX_ROWS)], "confirm": False}
     if op == "put":
         return {"ok": True, "op": op, "collection": coll, "n": 1, "rows": [], "confirm": False,
                 "via": (cspec.get("via") or {}).get("put", "")}
@@ -375,7 +388,7 @@ async def apply(widget_id: str, op: str, payload: dict | None, *, confirmed: boo
                        n=p["n"], names=p.get("names") or [], collection=p["collection"],
                        needs_confirm=True)
     if op == "list":
-        return {"ok": True, "n": p["n"], "rows": p["rows"]}
+        return {k: v for k, v in p.items() if k not in ("op", "confirm")}
 
     wid = str(widget_id or "").strip().lower()
     pl = payload if isinstance(payload, dict) else {}

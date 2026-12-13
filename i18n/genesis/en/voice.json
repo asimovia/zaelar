@@ -511,6 +511,8 @@
    "daily_many": "every {n} days",
    "monthly_one": "every month",
    "monthly_many": "every {n} months",
+   "yearly_one": "every year",
+   "yearly_many": "every {n} years",
    "until": "until {date}",
    "no_end": "(no end date)",
    "except": "except {days}"
