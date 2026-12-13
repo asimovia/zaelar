@@ -3,7 +3,8 @@
 //
 // An engine with an idle stop ends when nobody uses it, and any request can start it again. An open tab whose
 // EventSource reconnects on its own after every stop starts it again and again. Presence is the person: a tab
-// reconnects only while visible AND touched recently, with a capped backoff; otherwise it sleeps until a gesture.
+// reconnects only while visible AND touched within his timeout, with a capped backoff; otherwise it sleeps until a
+// gesture. It never sleeps on a timer of its own (V2-969: the engine is the one owner of sleep).
 //
 // Run: node tests/browser/unit/arranque/test_a_sleeping_tab_never_reconnects_on_its_own.mjs
 // ============================================================================
@@ -34,16 +35,16 @@ const last = () => seen[seen.length - 1];
   assert.deepEqual(P.reconnectDecision({ ...here, attempt: 30 }), { reconnect: true, delayMs: 60000 }, "the backoff is capped");
   assert.equal(P.reconnectDecision({ ...here, visible: false }).reconnect, false, "a hidden tab never reconnects");
   assert.equal(P.reconnectDecision({ ...here, asleep: true }).reconnect, false, "a sleeping tab never reconnects");
-  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 11 * MIN }).reconnect, false,
-               "THE BUG: a visible tab nobody touched for tab_sleep_min reconnected and woke the engine");
+  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 6 * MIN }).reconnect, false,
+               "THE BUG: a visible tab nobody touched for his timeout reconnected and woke the engine");
   assert.equal(P.reconnectDecision({ ...here, lastInputMs: 0 }).reconnect, false, "no input at all is nobody");
-  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 11 * MIN, sleepMin: 0 }).reconnect, true,
-               "tab_sleep_min 0 turns the sleep off");
-  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 4 * MIN, sleepMin: 3 }).reconnect, false,
-               "the deployment's value is the one that counts");
-  assert.equal(P.sleepDue({ lastInputMs: NOW - 10 * MIN, nowMs: NOW }), true);
-  assert.equal(P.sleepDue({ lastInputMs: NOW - 9 * MIN, nowMs: NOW }), false);
-  assert.equal(P.sleepDue({ lastInputMs: NOW - 99 * MIN, nowMs: NOW, sleepMin: 0 }), false);
+  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 11 * MIN, idleMin: 0 }).reconnect, true,
+               "an engine that never sleeps (idle_min 0): input never goes stale");
+  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 4 * MIN, idleMin: 3 }).reconnect, false,
+               "his timeout is the one that counts");
+  assert.equal(P.reconnectDecision({ ...here, lastInputMs: NOW - 200 * MIN, idleMin: 300 }).reconnect, true,
+               "…hours long when he set hours");
+  assert.equal(P.sleepDue, undefined, "V2-969: the tab has no timer of its own to sleep on");
 }
 
 // ── 2. the wiring: an error with him here retries; `engine.sleep` puts the tab to sleep; a gesture wakes it ──
@@ -97,20 +98,21 @@ const last = () => seen[seen.length - 1];
   assert.deepEqual(last(), { face: "", waking: false }, "…and lifts when it does");
 }
 
-// ── 4. the hello's tab_sleep_min is the deployment's ───────────────────────────────────────────────────────
+// ── 4. the hello's idle_min is his timeout ───────────────────────────────────────────────────────────────
 {
-  P.presenceEvent({ kind: "session", label: "SSE", tab_sleep_min: 0 });
+  P.presenceEvent({ kind: "session", label: "SSE", idle_min: 0 });
   assert.equal(P.asleep(), false);
 }
 
 // ── 5. a VISIBLE tab nobody touched is not a person (2026-11-11): it never beats, so it keeps nothing awake ───
 {
   const up = { visible: true, open: true, asleep: false, nowMs: NOW };
-  assert.equal(P.beatDue({ ...up, lastGestureMs: NOW - 2 * MIN }), true, "a tab he touched two minutes ago beats");
+  assert.equal(P.beatDue({ ...up, lastGestureMs: NOW - 30000 }), true, "a tab he touched since the last beat beats");
+  assert.equal(P.beatDue({ ...up, lastGestureMs: NOW - 2 * MIN }), false,
+               "V2-969: a screen nobody touched since the last beat is static — his timeout runs from his touch");
   assert.equal(P.beatDue({ ...up, lastGestureMs: 0 }), false,
                "THE BUG: a tab that only came to the foreground beat, and a hosted engine stayed awake with nobody there");
-  assert.equal(P.beatDue({ ...up, lastGestureMs: NOW - 11 * MIN }), false, "a gesture older than tab_sleep_min is gone");
-  assert.equal(P.beatDue({ ...up, lastGestureMs: 0, sleepMin: 0 }), true, "no idle stop: any visible tab may beat");
+  assert.equal(P.beatDue({ ...up, lastGestureMs: 0, idleMin: 0 }), true, "no idle stop: any visible tab may beat");
   assert.equal(P.beatDue({ ...up, visible: false, lastGestureMs: NOW }), false);
   assert.equal(P.beatDue({ ...up, asleep: true, lastGestureMs: NOW }), false);
   assert.equal(P.openedByPerson({ navType: "navigate" }), true, "he opened the page");

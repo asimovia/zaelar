@@ -10,7 +10,7 @@ import * as vault from "./vault.js?v=1";
 import { t, applyLang } from "../core/i18n.js?v=1";
 import { setWallpaper } from "./theme.js?v=2";
 import { takeoverOnReset, browserTakeoverArgs } from "../core/first-run.js?v=1";
-import { DEVICE, CLIENT_TAG, AUTOMATED, screensBring, screensPresent, screensLeft } from "./api.js?v=2";
+import { DEVICE, CLIENT_TAG, AUTOMATED, screensBring, screensPresent } from "./api.js?v=2";
 import { placement } from "./event-scope.js?v=1";
 import * as screens from "./screens.js?v=1";
 import * as asks from "../core/asks.js?v=1";
@@ -49,7 +49,7 @@ export function openSSE(desktop, { wake = false } = {}) {
   // deployment starts a stopped engine for a person, never for a stream the browser retries on its own.
   es = new EventSource("/events?dev=" + encodeURIComponent(DEVICE) + (wake ? "&wake=1" : "") + "&tz=" + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "")
     + (CLIENT_TAG ? "&client=" + encodeURIComponent(CLIENT_TAG) : "") + (AUTOMATED ? "&auto=1" : ""));   // not his screen: his zone stays
-  wirePresence({ open: (o) => openSSE(desktop, o), close: closeSSE, t, beat: screensPresent, dormant: store.setDormant, left: screensLeft, comeBack: () => syncRunState(store), inUse: () => inUseNow().length > 0 });   // V2-872: no auto-reconnect; presence beat; the veil
+  wirePresence({ open: (o) => openSSE(desktop, o), close: closeSSE, t, beat: screensPresent, dormant: store.setDormant, comeBack: () => syncRunState(store), inUse: () => inUseNow().length > 0 });   // V2-872: no auto-reconnect; presence beat; the veil
   // V2-038: on (re)connect, RECONCILE activity chips against the server's truth (GET /api/tasks reads the RAM
   // registry) → no more orphaned chips after a restart/crash. STATE leads; the UI is its mirror.
   es.onerror = () => { closeSSE(); onStreamError(); };   // reopening is presence.js's decision, never the browser's
@@ -89,7 +89,7 @@ function field(d, key) {
 export function routeEvent(desktop, d) {
     if (!d) return;
     store.noteServerTime(d.t_ms);   // the engine's clock as of this event: the attention hold compares on it
-    presenceEvent(d);   // V2-872: the hello's tab_sleep_min, `engine.sleep`, his spoken turn
+    presenceEvent(d);   // V2-969: the hello's idle_min, `engine.sleep`, his spoken turn
     // V2-792 — ONE AGENT, MANY SCREENS. What a request does to a screen (open a card, go full screen, open the
     // panel) happens on the screen that asked; this one keeps at most a chip. `event-scope.js` is the table.
     if (placement(d, DEVICE) === "elsewhere") { if (desktop) screens.noteElsewhere(desktop, d); return; }

@@ -51,6 +51,34 @@ ENV_KEYS = {
 # ZAELAR_MEM_OBSERVABILITY.
 BOOL_DEFAULTS = {"memory_observability": True}
 
+#: V2-969 — HIS timeout: minutes awake once nothing runs, plays or is touched (minutes to hours), read by
+#: `nucleo/idle_stop.window_min`; outside the resources policy's `idle_min_bounds` a value is refused, never clamped.
+IDLE_MIN_DEFAULT = 5
+
+
+def idle_min_bounds() -> tuple[int, int]:
+    from nucleo.workers import envelope
+    lo, hi = envelope.policy().get("idle_min_bounds", (1, 720))
+    return int(lo), int(hi)
+
+
+def _idle_min_ok(raw) -> int | None:
+    v, (lo, hi) = str(raw).strip(), idle_min_bounds()
+    return int(v) if v.isdigit() and lo <= int(v) <= hi else None
+
+
+def _take_idle_min(raw, d: dict, applied: list) -> dict | None:
+    """`update`'s share of his timeout: stored when in bounds, else the refusal it answers (never clamped)."""
+    if (v := _idle_min_ok(raw)) is None:
+        return {"ok": False, "applied": [], "needs_reconnect": False, "note": "idle_min: %d..%d min" % idle_min_bounds()}
+    d["idle_min"] = v
+    applied.append("idle_min")
+
+
+def idle_min() -> int:
+    """His timeout in minutes (`IDLE_MIN_DEFAULT` until he sets one; a stored value now out of bounds → the default)."""
+    return _idle_min_ok(get("idle_min", IDLE_MIN_DEFAULT)) or IDLE_MIN_DEFAULT
+
 
 def get(key: str, default=None):
     """Read a persisted knob (settings.json). For boolean knobs, falls back to the declared default when absent."""
@@ -289,6 +317,9 @@ def effective() -> dict:
              [("3 s", "3"), ("4 s", "4"), (_say("config.knob.window_max", "5 s (maximum)"), "5")], "live",
              _say("config.knob.window_note", "seconds it keeps listening without you repeating its name after addressing it (smart mode); "
                                              "hard ceiling of 5 s")),
+        knob("idle_min", _say("config.knob.idle_label", "Sleep · after"), str(idle_min()),
+             [(f"{m} min" if m < 60 else f"{m // 60} h", str(m)) for m in (5, 15, 30, 60, 180, 300, 720) if _idle_min_ok(m)],
+             "live", _say("config.knob.idle_note", "once nothing runs, plays or is touched, the agent sleeps after this long")),
     ]
     # Read-only, for the orb's 🤖 tooltip (2026-09-09): the wake-word IS the current spoken name (renamed via
     # voice, `nucleo/conversation_host/acts_self.py`), not the literal "zaelar" the tooltip used to hardcode.
@@ -433,8 +464,7 @@ def update(payload: dict) -> dict:
                 applied.append("language_region")
             elif _region:
                 d["language_region"] = _region
-    # Appearance (V2-617) — applies LIVE on the client, never needs a reconnect.
-    if "theme_profile" in payload:
+    if "theme_profile" in payload:   # appearance (V2-617): applies LIVE on the client, never needs a reconnect
         prof = str(payload.get("theme_profile") or "").strip()
         if _SLUG_RE.match(prof):
             d["theme_profile"] = prof
@@ -472,8 +502,9 @@ def update(payload: dict) -> dict:
     for k in (k for k in ("intro_done", "intro_offer_told", "intro_presentation_said", "intro_told") if k in payload):   # A7: the offer told once is the phase's second fact; `intro_told`, the ids of the points told
         d[k] = [str(i) for i in payload[k]] if isinstance(payload[k], (list, tuple)) else bool(payload[k])
         applied.append(k)
-    # Boolean knobs (apply live, without reconnecting): e.g. memory_observability.
-    for k in BOOL_DEFAULTS:
+    if "idle_min" in payload and (refused := _take_idle_min(payload["idle_min"], d, applied)):
+        return refused
+    for k in BOOL_DEFAULTS:   # boolean knobs (apply live, without reconnecting): e.g. memory_observability
         if k in payload:
             d[k] = bool(payload[k]) if not isinstance(payload[k], str) else payload[k].strip().lower() not in ("0", "false", "no", "off", "")
             applied.append(k)
@@ -603,6 +634,7 @@ AGENT_KEYS = frozenset({
     "theme",              # V2-617 skin profile
     "theme_custom",       # V2-617 custom knobs
     "memory_observability",
+    "idle_min",           # V2-969, his timeout before the agent sleeps
     # V2-675 — the introduction phase, once it is over. Deliberately on the AGENT side and not with the
     # installation's own setup: it records something about the RELATIONSHIP, so a factory reset ("empezar de
     # cero, como si fuera la primera vez") correctly makes the agent introduce itself again.

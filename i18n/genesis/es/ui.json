@@ -2107,6 +2107,8 @@
  "config.knob.window_label": "Atención · ventana de conversación",
  "config.knob.window_max": "5 s (máximo)",
  "config.knob.window_note": "segundos que sigue atendiendo sin repetir su nombre tras dirigirte a él (modo inteligente); tope duro de 5 s",
+ "config.knob.idle_label": "Dormir · tras",
+ "config.knob.idle_note": "cuando nada corre, suena ni se toca, el agente se duerme pasado este tiempo",
  "config.knob.reconnect_note": "recarga la sesión de voz (Reconnect) para aplicar STT/TTS/voz/idioma",
  "config.catalog.fast.note": "Modelos rápidos que contestan sin pausa de razonamiento, para que la voz responda al momento. La dirección la pone el proveedor: no hay URL que escribir.",
  "config.catalog.fast.provider.deepseek.label": "DeepSeek (recomendado)",

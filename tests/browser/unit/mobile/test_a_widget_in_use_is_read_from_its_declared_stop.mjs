@@ -30,6 +30,16 @@ assert.deepEqual(rep.liveStopsOf(man("youtube")), { playing: true });
 assert.deepEqual(rep.liveStopsOf(man("agenda")), {}, "an agenda on screen is never in use");
 assert.deepEqual(rep.stopsOf(man("imagenes")), {}, "a slideshow does not sound: the mic hold is unchanged");
 
+// ── V2-969: awake unless provably still — a manifest not read, or a stop field not reported, is a doubt and holds ──
+assert.equal(rep.mayRun(null, {}), true, "a manifest not read yet holds");
+assert.equal(rep.mayRun({ playing: true }, {}), false, "a card with no player never says it: the engine weighs that doubt");
+assert.equal(rep.mayRun({ playing: true }, { playing: true }), true, "at its when: in use");
+assert.equal(rep.mayRun({ playing: true }, { playing: false }), false, "reported away from its when: still");
+assert.equal(rep.mayRun({}, { view: "week" }), false, "no stop declared: never in use");
+const early = rep.stateReporter("youtube", "youtube-early", { fetch: async () => ({ json: async () => ({ facts: [] }) }) });
+assert.deepEqual(rep.inUseNow().map((r) => r.app), ["youtube"], "THE CLASS: a card whose manifest is not read yet holds");
+early.dispose();
+
 // ── live mounts: in use while the field is at its `when`, not before, not after ──
 const quiet = { fetch: async () => ({ json: async () => ({ facts: [] }) }) };
 const tick = () => new Promise((r) => setTimeout(r, 20));

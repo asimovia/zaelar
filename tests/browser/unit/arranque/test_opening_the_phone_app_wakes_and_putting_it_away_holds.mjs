@@ -1,13 +1,13 @@
 // ============================================================================
-// test_opening_the_phone_app_wakes_and_leaving_it_says_so.mjs — the app on his phone is opened by a person.
+// test_opening_the_phone_app_wakes_and_putting_it_away_holds.mjs — the app on his phone is opened by a person.
 //
 // Measured by the operator (2026-11-16): he opened the phone app, found the agent asleep and had to press a button to
 // wake it — two actions for one. In the app (the native companion, or the page installed on the home screen) coming
-// to the foreground IS the gesture: it wakes a sleeping tab, and the tab's `wake=1` wakes a sleeping engine. Leaving
-// it is said (`left`), so the engine does not wait its whole window for a phone that was put away. A browser tab
-// keeps the rule of 2026-11-11: becoming visible is not a person.
+// to the foreground IS the gesture: it wakes a sleeping tab, and the tab's `wake=1` wakes a sleeping engine. Putting
+// it away says nothing and never sleeps the tab (V2-969: the engine alone decides sleep). A browser tab keeps the
+// rule of 2026-11-11: becoming visible is not a person.
 //
-// Run: node tests/browser/unit/arranque/test_opening_the_phone_app_wakes_and_leaving_it_says_so.mjs [app|pwa|tab|desk]
+// Run: node tests/browser/unit/arranque/test_opening_the_phone_app_wakes_and_putting_it_away_holds.mjs [app|pwa|tab|desk]
 //   app  = the native companion · pwa = installed on a phone's home screen · tab = a browser tab ·
 //   desk = a standalone window on a COMPUTER (an installed desktop app): standalone, but not a phone
 // ============================================================================
@@ -41,9 +41,8 @@ assert.equal(P.installedApp({ inApp: true }), true, "the native companion");
 assert.equal(P.installedApp({ standalone: true }), true, "iOS home-screen app");
 assert.equal(P.installedApp({ displayStandalone: true, coarse: true }), true, "a page installed on a phone");
 assert.equal(P.installedApp({ displayStandalone: true }), false, "a standalone window on a computer is not a phone");
-// a widget in use (INI-090 S6.3b): the tab does not sleep on its own, and a lost stream is reopened even hidden
-assert.equal(P.sleepDue({ lastInputMs: 0, nowMs: 99 * 60000, inUse: true }), false, "a video playing is not an idle tab");
-assert.equal(P.sleepDue({ lastInputMs: 0, nowMs: 99 * 60000 }), true);
+// the tab never sleeps on its own (V2-969); with a widget in use a lost stream is reopened even hidden
+assert.equal(P.sleepDue, undefined, "no second sleeper in the tab");
 assert.equal(P.reconnectDecision({ visible: false, lastInputMs: 0, nowMs: 99 * 60000, asleep: false, inUse: true }).reconnect, true,
              "a hidden screen with a widget in use keeps its stream");
 assert.equal(P.reconnectDecision({ visible: false, lastInputMs: 0, nowMs: 99 * 60000, asleep: false }).reconnect, false);
@@ -59,7 +58,7 @@ assert.equal(plain.cookie, "");
 
 let opens = 0, wakes = 0, closes = 0, lefts = 0, beats = 0;
 P.wirePresence({ open: (o) => { opens++; if (o && o.wake) wakes++; }, close: () => closes++, t: (k) => k,
-                 beat: () => beats++, left: () => lefts++, dormant: () => {}, inUse: () => using });
+                 beat: () => beats++, left: () => lefts++, dormant: () => {}, inUse: () => using });   // `left`: never called
 const show = (visible) => { globalThis.document.hidden = !visible; for (const fn of docListeners.visibilitychange || []) fn(); };
 
 assert.equal(/zaelar_app=1/.test(globalThis.document.cookie || ""), MODE === "app", "wiring presence marks the native app, and only it");
@@ -77,7 +76,7 @@ if (MODE === "tab" || MODE === "desk") {
   listeners.pointerdown[0]();
   assert.equal(P.asleep(), false, "…his touch wakes it, as before");
 } else {
-  assert.equal(lefts, 0, "asleep, the app sends nothing — not even that he left");
+  assert.equal(lefts, 0, "asleep, the app sends nothing");
   show(true);
   assert.equal(P.asleep(), false, "THE BUG: coming back to the phone app wakes it, with nothing to press");
   assert.equal(opens, 1, "…its stream reopens");
@@ -85,17 +84,11 @@ if (MODE === "tab" || MODE === "desk") {
   P.onStreamOpen();
   const before = beats;
   show(false);
-  assert.equal(lefts, 1, "putting the app away, awake, says the person left");
+  assert.equal(lefts, 0, "THE V2-969 BUG: putting the app away says nothing — what plays on it holds the engine");
+  assert.equal(P.asleep(), false, "…and the tab does not sleep: only the engine's goodnight does");
   assert.equal(beats, before, "…and a hidden app says nobody is present");
   show(true);
-  assert.equal(lefts, 1, "coming back is not leaving");
   assert.ok(beats > before, "…and a visible, awake app he just opened says he is here");
-
-  using = true;                     // a widget in use: a video in the YouTube EMBED, which the page's DOM cannot see
-  show(false);
-  assert.equal(lefts, 1, "putting the phone away with a widget in use is not leaving");
-  using = false;
-  show(true);
 
   // the goodnight the engine sent while the page was frozen arrives just after he brought the app to the front
   later(120000); show(false); show(true); later(2000);

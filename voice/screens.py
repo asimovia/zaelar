@@ -68,13 +68,9 @@ _input = {"at": 0.0}
 #: never speaks. The idle stop reads `last_presence_ms` = the later of this and his input (`nucleo/idle_stop.py`).
 _presence = {"at": 0.0}
 
-#: When the person LEFT: the app on his phone said it went to the background or was closed (`left`), and no other
-#: screen of his was on. Later presence is later than this, so it only speaks while nobody has come back.
-_left = {"at": 0.0}
-
-#: When the live session last ended (`clear_typed`): a session that drops with the phone put away is not «gone for a
-#: minute already» — the short window counts from this moment, so he can come back to it (`last_left_ms`).
-_voice_end = {"at": 0.0}
+#: A screen gone this long is forgotten. Long, on purpose: a screen that went silent while something played on it
+#: holds the idle stop for up to his timeout (hours) from its last beat (V2-969, `widgets/screen_doc.recent`).
+FORGET_AFTER_S = 24 * 3600
 
 #: Where each one-screen card plays right now (`youtube` → its screen) and how to tell which cards are one-screen.
 #: The policy is the WIDGET's (`widgets/screen_policy.py`); this module only asks, through a registered predicate,
@@ -246,8 +242,6 @@ def beat(dev, *, visible=None, camera=None, face=None) -> None:
             e["camera"] = camera
         if isinstance(face, list):
             e["face"] = {"acts": face, "at": now}
-    if visible is True:
-        _left["at"] = 0.0             # a screen is on again: whatever said he left no longer speaks
 
 
 def touched(dev) -> None:
@@ -281,29 +275,11 @@ def present(dev) -> None:
         e["visible"] = True
 
 
-def left(dev) -> None:
-    """The app on a phone says the person left it (`frontend/app/services/presence.js`: it went to the background or
-    was closed). The screen is hidden from now; and when no OTHER screen of his is open and visible, nobody is there —
-    the idle stop then counts its short window from this moment instead of waiting the whole one (`nucleo/idle_stop`)."""
-    d = clean(dev)
-    if not d:
-        return
-    now = time.time()
+def last_seen(dev) -> float | None:
+    """When screen `dev` last spoke (a beat, an input, its stream), epoch seconds; None once forgotten."""
     with _mx:
-        e = _entry(d, now)
-        e["seen_at"] = now
-        e["visible"] = False
-        others = any(k != d and o.get("visible") and _is_open(o, now) for k, o in _screens.items())
-    if not others:
-        _left["at"] = now
-
-
-def last_left_ms() -> int | None:
-    """When the person left with no other screen on (epoch ms) — only while nobody has been present since; else None."""
-    at = _left["at"]
-    if not at or at < max(_input["at"], _presence["at"]):
-        return None
-    return round(max(at, _voice_end["at"]) * 1000)     # a voice session that ended since: the window counts from there
+        e = _screens.get(clean(dev))
+        return e["seen_at"] if e else None
 
 
 def last_presence_ms() -> int | None:
@@ -356,8 +332,8 @@ def open_screens() -> list[dict]:
     hold = holder()
     with _mx:
         out = [dict(e) for e in _screens.values() if _is_open(e, now)]
-        for d in [k for k, e in _screens.items() if not _is_open(e, now) and now - e["seen_at"] > 6 * GONE_AFTER_S]:
-            _screens.pop(d, None)          # a surface gone for many minutes is forgotten, not kept forever
+        for d in [k for k, e in _screens.items() if not _is_open(e, now) and now - e["seen_at"] > FORGET_AFTER_S]:
+            _screens.pop(d, None)          # a surface gone for a day is forgotten, not kept forever
     for e in out:
         e["holds_voice"] = e["dev"] == hold
         e["surface"] = surface(e["dev"])
@@ -546,8 +522,6 @@ def register_typed(fn) -> None:
 
 def clear_typed(fn=None) -> None:
     if fn is None or _typed["fn"] is fn:
-        if _typed["fn"] is not None:
-            _voice_end["at"] = time.time()
         _typed["fn"] = None
 
 
@@ -600,6 +574,5 @@ def _reset_for_tests() -> None:
         _holder["dev"], _holder["ts"] = "", 0.0
         _last["dev"] = ""
     _typed["fn"] = None
-    _left["at"] = _voice_end["at"] = 0.0
     _input["at"] = 0.0
     _presence["at"] = 0.0

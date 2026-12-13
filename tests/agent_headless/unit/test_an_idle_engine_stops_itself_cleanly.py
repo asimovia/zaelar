@@ -1,7 +1,8 @@
 """An engine nobody is using ends its own process, and every stop ends within a bounded time.
 
 Two mechanisms, one promise — the process exits on its own, with status 0, instead of being killed:
-  * `nucleo/idle_stop.py`: with `ZAELAR_IDLE_STOP_MIN` set, no real activity, no worker and no notice due soon
+  * `nucleo/idle_stop.py`: with `ZAELAR_IDLE_STOP_MIN` set, no real activity, no worker and no notice due within his
+    timeout (`config/settings.idle_min`)
     → the server is asked to shut down gracefully (never a signal to itself);
   * `server/lifespan.py`: each shutdown step has a timeout and the whole shutdown a hard deadline.
 """
@@ -127,25 +128,38 @@ def test_workers_and_due_notices_keep_their_veto_inside_the_grace(workers, next_
     assert idle_stop.decide(NOW, None, NOW - 10 * MIN, workers, next_due, 15 * MIN, grace_ms=GRACE) is None
 
 
-def test_the_two_windows_are_declared_in_the_resources_policy(monkeypatch):
+def test_the_grace_is_declared_in_the_resources_policy(monkeypatch):
     from nucleo.workers import envelope
     pol = envelope.policy()
-    assert pol["wake_grace_min"] == 1 and pol["tab_sleep_min"] == 10
+    assert pol["wake_grace_min"] == 1 and "tab_sleep_min" not in pol, "V2-969: the tab has no timer of its own"
     monkeypatch.setenv("ZAELAR_IDLE_STOP_MIN", "15")
-    assert idle_stop.wake_grace_min() == 1 and idle_stop.tab_sleep_min() == 10
+    assert idle_stop.wake_grace_min() == 1
     monkeypatch.setenv("ZAELAR_WAKE_GRACE_MIN", "2.5")
     assert idle_stop.wake_grace_min() == 2.5, "one deployment may set its own grace"
     monkeypatch.setenv("ZAELAR_WAKE_GRACE_MIN", "soon")
     assert idle_stop.wake_grace_min() == 1, "a value that is not a number keeps the policy's"
 
 
-def test_an_engine_that_never_stops_never_puts_a_tab_to_sleep(monkeypatch):
-    """Self-host (no idle stop): the hello says 0 — an open stream costs nothing there and a wall display is read
-    without being touched. The policy's 10 is for a host that stops when idle."""
-    monkeypatch.delenv("ZAELAR_IDLE_STOP_MIN", raising=False)
-    assert idle_stop.tab_sleep_min() == 0.0
+def test_the_window_is_his_timeout_set_live_and_refused_out_of_bounds(monkeypatch, tmp_path):
+    """V2-969: the window is HIS setting (`idle_min`, default 5, minutes to hours), not the deployment's env, which is
+    only the on/off; a value outside `idle_min_bounds` is refused, never clamped; the hello serves it."""
+    from config import settings
+    monkeypatch.setattr(settings, "SETTINGS_FILE", tmp_path / "settings.json")
+    assert settings.idle_min_bounds() == (1, 720)
+    assert idle_stop.window_min() == 0, "self-host: never sleeps, and the hello says 0"
     monkeypatch.setenv("ZAELAR_IDLE_STOP_MIN", "15")
-    assert idle_stop.tab_sleep_min() == 10
+    assert idle_stop.window_min() == 5, "his default, whatever the deployment's old number"
+    assert settings.update({"idle_min": 2})["ok"] and idle_stop.window_min() == 2
+    assert settings.update({"idle_min": "10"})["ok"] and idle_stop.window_min() == 10, "2 → 10 moves the window live"
+    for bad in (0, 721, -5, "soon"):
+        r = settings.update({"idle_min": bad})
+        assert not r["ok"] and "1..720" in r["note"] and idle_stop.window_min() == 10, f"{bad!r} was not refused"
+    assert settings.update({"idle_min": 300})["ok"] and idle_stop.window_min() == 300, "hours, for always listening"
+    knob = next(k for k in settings.effective()["knobs"] if k["key"] == "idle_min")
+    assert knob["value"] == "300" and {"5", "300"} <= {o["value"] for o in knob["options"]}
+    assert "idle_min" in settings.AGENT_KEYS
+    from server import voice_api
+    assert "'idle_min': _idle.window_min()" in __import__("inspect").getsource(voice_api)
 
 
 def test_a_stream_a_beat_or_visibility_is_not_presence_and_his_input_is():

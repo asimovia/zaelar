@@ -239,6 +239,21 @@ def elsewhere(dev) -> list[dict]:
     return [{"id": r["id"], "dev": v.dev} for d in docs if d.dev != me and (v := _valid(d)) for r in v.open]
 
 
+def recent(silent_s: float = 0.0) -> list[dict]:
+    """`[{id, dev}]`: the apps every open screen shows, and every SILENT one (its stream dropped: a locked phone, a
+    frozen tab) for `silent_s` after its last beat, as it last reported them — silence is not stillness (V2-969)."""
+    from voice import screens
+    now = time.time()
+    with _LOCK:
+        docs = list(_DOCS.values())
+    def _counts(d: Doc) -> Doc | None:
+        if screens.is_open(d.dev) or d.unknown:
+            return _valid(d)
+        seen = screens.last_seen(d.dev)
+        return d if seen is not None and now - seen < silent_s else None
+    return [{"id": r["id"], "dev": v.dev} for d in docs if (v := _counts(d)) for r in v.open]
+
+
 def open_ids(dev=None) -> list[str] | None:
     """Every app mounted on the screen, top layer first; `None` = unknown, `[]` = nothing open."""
     d = read(dev)

@@ -42,10 +42,9 @@ const _soundCbs = new Set();
 const _soundChanged = () => { for (const cb of _soundCbs) { try { cb(); } catch (_) {} } };
 export function onSounding(cb) { _soundCbs.add(cb); return () => _soundCbs.delete(cb); }
 export function soundingNow() { return [..._live].filter((r) => r.sounding); }
-// What is IN USE on this screen (INI-090 S6.3b): a reported field at the `when` of its declared stop, on ANY output —
-// a video, a ride recording, a slideshow turning. The engine's idle stop holds on the same reading
-// (`widgets/state_render.in_use`); here it keeps the tab's stream open and the phone app from saying he LEFT
-// (`services/presence.js`). A widget with no stop declared (an agenda on screen) is never in use.
+// What is IN USE here (INI-090 S6.3b, V2-969): a declared stop field at its `when` (a video, a ride, a slideshow), or a
+// manifest not read yet; the engine holds on the same declaration (`state_render.in_use`), and here it keeps the tab's
+// stream open and the phone app from saying he LEFT (`services/presence.js`). No stop declared: never in use.
 export function inUseNow() { return [..._live].filter((r) => r.inUse); }
 // {field: when} of EVERY declared stop of a manifest, whatever its output. PURE.
 export function liveStopsOf(man) {
@@ -77,7 +76,8 @@ function _stopsOf(base, wait = 1000) {
   return "…";
 }
 const _sounds = (base, last) => { const st = _stopsOf(base); return typeof st === "object" && soundsBy(st.audio, last); };
-const _inUse = (base, last) => { const st = _stopsOf(base); return typeof st === "object" && soundsBy(st.all, last); };
+export const mayRun = (stops, report) => stops === null || soundsBy(stops, report);   // an unreported field: the engine's doubt
+const _inUse = (base, last) => { const st = _stopsOf(base); return mayRun(typeof st === "object" ? st.all : null, last); };
 
 function _onVisibility() {
   const hidden = document.visibilityState === "hidden";
