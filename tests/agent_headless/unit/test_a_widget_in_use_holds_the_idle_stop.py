@@ -232,3 +232,18 @@ def test_a_card_opened_with_nothing_ever_asked_of_it_is_still(armed):
     show(DEV, ["youtube"])
     assert idle_stop.in_use() == ""
     assert _slept(armed)
+
+
+def test_a_screen_whose_document_is_unknown_holds_as_a_doubt(armed):
+    """V2-969 (Advisor patch-read): a host restoring reports `unknown` — what it shows is a doubt, never still; open or
+    silent within his timeout it holds, past it nothing."""
+    from widgets import screen_doc
+    show(DEV, ["agenda"])
+    ok, why = screen_doc.write(DEV, "test", 10_000, {"layout": "deck", "unknown": True})
+    assert ok, why
+    assert idle_stop.in_use() == "screen:restoring=?"
+    assert idle_stop.maybe_stop() is False and "exit" not in armed
+    _silent_for(3)
+    assert idle_stop.in_use(5 * 60) == "screen:restoring=?"
+    _silent_for(6)
+    assert idle_stop.in_use(5 * 60) == ""

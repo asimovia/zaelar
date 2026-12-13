@@ -44,7 +44,7 @@ export function onSounding(cb) { _soundCbs.add(cb); return () => _soundCbs.delet
 export function soundingNow() { return [..._live].filter((r) => r.sounding); }
 // What is IN USE here (INI-090 S6.3b, V2-969): a declared stop field at its `when` (a video, a ride, a slideshow), or a
 // manifest not read yet; the engine holds on the same declaration (`state_render.in_use`), and here it keeps the tab's
-// stream open and the phone app from saying he LEFT (`services/presence.js`). No stop declared: never in use.
+// stream open, reopened even hidden (`services/presence.js`). No stop declared: never in use.
 export function inUseNow() { return [..._live].filter((r) => r.inUse); }
 // {field: when} of EVERY declared stop of a manifest, whatever its output. PURE.
 export function liveStopsOf(man) {

@@ -182,8 +182,9 @@ def in_use(silent_s: float = 0.0) -> list[tuple[str, str, str]]:
     field on an open screen — or one silent for under `silent_s` — unless that screen REPORTED it (acked or not) away
     from its `when`; never reported is a doubt (`field=?`) unless the app's ORDER is away or there is none."""
     from widgets import screen_doc, store
-    shown = {(r["dev"], decl.base(r["id"]), r["id"]) for r in screen_doc.recent(silent_s)}
-    out = []
+    rows = screen_doc.recent(silent_s)
+    shown = {(r["dev"], decl.base(r["id"]), r["id"]) for r in rows if r["id"]}
+    out = [("screen", r["dev"], "restoring=?") for r in rows if not r["id"]]   # unknown: a doubt, never still
     for app in sorted({a for _d, a, _i in shown}):
         stops = {f: got[1] for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
         if not stops or not _surface_acts(app):
