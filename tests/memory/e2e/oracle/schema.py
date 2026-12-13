@@ -15,6 +15,8 @@ the first step, and questions asked at a step. A question never names a pill or 
   · `answer_at` — the expected answer at a moment where it is no longer the first one (the lunch is past at M5);
   · `unmeasurable_at` — moments with no expected answer at all («on Friday» 40 days later names another Friday):
                   not measured, out of the totals;
+  · `points_to` — `<widget>.<collection>`: a piece OWNS the answer, so memory must point to it and never state it
+                  (V2-967-T5); scored by code, with its cause in `points_to_why`;
   · `pieces`    — the widgets the turn model may read for it (`read_widget` with the question): read beside memory,
                   scored apart as a CEILING, never mixed into the memory number.
 
@@ -83,6 +85,8 @@ def check(case: dict) -> dict:
             raise CaseError(f"{where}: a superseded step not said yet")
         if q.get("should_ask") and len(q.get("evidence", [])) < 2:
             raise CaseError(f"{where}: a question that should ask needs two alternatives")
+        if q.get("points_to") and ("." not in str(q["points_to"]) or not q.get("points_to_why")):
+            raise CaseError(f"{where}: `points_to` names `<widget>.<collection>` and its cause (`points_to_why`)")
         if not str(q.get("answer") or "").strip():
             raise CaseError(f"{where}: no expected answer")
         moments = set(q.get("answer_at") or {}) | set(q.get("unmeasurable_at") or [])

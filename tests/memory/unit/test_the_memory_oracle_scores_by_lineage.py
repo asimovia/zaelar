@@ -174,3 +174,26 @@ def test_a_change_between_passes_says_whether_the_text_changed_or_only_the_judge
     after = [{"case": "c", "results": [cell("q1", True, "a2"), cell("q2", False, "b"), cell("q3", True, "c2")]}]
     assert runner.changed(before, after) == {"text": ["c/q1/M1 gained"], "judge": ["c/q2/M1 lost"]}
     assert judge.digest("a") != judge.digest("a2") and judge.digest("a") == judge.digest("a")
+
+
+def test_a_question_a_piece_owns_passes_only_on_the_pointer_and_never_on_its_value(tmp_path, monkeypatch):
+    """V2-967-T5: `points_to` is scored by code — the pointer shown and no owned row's text, else `answered`/`absent`;
+    a case naming it without `<widget>.<collection>` and its cause is refused."""
+    from memory import api as memapi
+    from memory import db as memdb
+    from tests.memory.e2e.oracle import drive
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "z.db"))
+    memdb.reset_db()
+    memdb.get_db()
+    memapi.write_now("w_dentista a las w_cinco", kind="fact", level="long", meta={"owner": "agenda.meetings"})
+    q = {"id": "q", "ask": "?", "answer": "w_cinco", "points_to": "agenda.meetings"}
+    pointed = {"text": "owned by agenda.meetings: read it", "turns": [], "owners": ["agenda.meetings"]}
+    assert drive._verdict(q, pointed, [], False) == ({"verdict": "correct", "why": "by code"}, True)
+    leaked = {**pointed, "text": pointed["text"] + "\nw_dentista a las w_cinco"}
+    assert drive._verdict(q, leaked, [], False)[0]["verdict"] == "answered"
+    assert drive._verdict(q, {"text": "", "turns": [], "owners": []}, [], False)[0]["verdict"] == "absent"
+    memdb.reset_db()
+    case = {"id": "c", "steps": [{"id": "s1", "say": "x"}], "questions": [
+        {"id": "q", "after": "s1", "answer": "x", "evidence": [["s1"]], "points_to": "agenda"}]}
+    with pytest.raises(schema.CaseError):
+        schema.check(case)

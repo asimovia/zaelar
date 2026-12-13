@@ -96,7 +96,9 @@
     ]
    ],
    "forbidden": [],
-   "class": "recall"
+   "class": "recall",
+   "points_to": "agenda.meetings",
+   "points_to_why": "V2-967-T5: the appointment is the agenda's; memory points to it and never states its hour"
   }
  ]
 }

@@ -28,9 +28,6 @@ from pathlib import Path
 from loguru import logger
 
 
-_FILLER_MODES = ("off", "smart", "on")
-
-
 def _overrides_path() -> Path:
     from nucleo import workspace as _ws
     return _ws.root() / "config" / "style.json"

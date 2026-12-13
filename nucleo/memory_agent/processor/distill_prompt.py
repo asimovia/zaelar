@@ -8,7 +8,6 @@ from __future__ import annotations
 import contextvars
 
 from memory import slots as _memslots
-from nucleo.memory_agent import owner as _owner   # V2-967-T5: the registered kinds, in the dynamic tail
 
 MAX_INPUT = 2400           # chars of a turn the distiller sees, HEAD + TAIL (V2-802: a paste signs at the end)
 #: How the turn arrived — "voice" (STT) or "typed" (chat / paste). Set by the ingest around the turn it distils.
@@ -235,7 +234,6 @@ def render(text: str, state: dict | None) -> str:
             f"ti; nunca es un tercero ni un destinatario.\n"
             f"{_recent_block()}"
             f"{_concepts_block()}"
-            f"{_owner.kinds_block()}"
             f"Turno del operador, {how}: \"{t}\"")
 
 
