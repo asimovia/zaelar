@@ -112,30 +112,45 @@ def _span(days: list[str]) -> list[str]:
     return [(ds[0] + _dt.timedelta(days=i)).isoformat() for i in range((ds[-1] - ds[0]).days + 1)]
 
 
-def _period_record(meets: list[dict], days: list[str]) -> str:
-    """The whole period, day by day: what has an hour on each day, which days have none, and the all-day rows
-    (a trip, somebody's holiday) said once — they cover the days, the reader decides whether they block him."""
+def _period_record(db: dict, days: list[str]) -> str:
+    """The whole period, day by day, from each day's record (`day.record`: appointments AND timed tasks): what has an
+    hour on each day, which days have none, and the all-day rows (a trip, somebody's holiday) said once — they cover
+    the days, the reader decides whether they block him."""
+    from . import day as _day
     timed, whole, seen = {}, {}, {}
-    for m in meets:
-        for d in days:
-            if _on_day(m, d):
-                if m.get("allDay"):
-                    whole.setdefault(id(m), m)
-                else:
-                    timed.setdefault(d, []).append(m)
-    free = [d for d in days if d not in timed]
-    lines = [f"Periodo {days[0]} → {days[-1]} ({len(days)} días) — el registro COMPLETO de esos días:"]
     for d in days:
-        for m in sorted(timed.get(d, []), key=lambda m: str(m.get("startTime") or "")):
-            lines.append(_row(m, seen).replace(f"· {m.get('date', '?')}", f"· {d}", 1))
-    lines.append(f"Días SIN ninguna cita con hora ({len(free)}): " + (", ".join(free) if free else "ninguno"))
+        for r in _day.record(db, d, _today()):
+            if r.get("allDay"):
+                whole.setdefault((r["id"], r["title"]), r)
+            else:
+                timed.setdefault(d, []).append(r)
+    free = [d for d in days if d not in timed]
+    lines = [f"Periodo {days[0]} → {days[-1]} ({len(days)} días) — el registro COMPLETO de esos días "
+             "(citas del calendario y tareas con hora):"]
+    for d in days:
+        lines += [_line(r, seen) for r in timed.get(d, [])]
+    lines.append(f"Días SIN ninguna cita ni tarea con hora ({len(free)}): " + (", ".join(free) if free else "ninguno"))
     if whole:
         lines.append("De todo el día en ese periodo (no tienen hora; cubren esos días):")
-        lines += [_row(m, seen) for m in whole.values()]
+        lines += [_line(r, seen) for r in whole.values()]
     return "\n".join(lines)
 
 
-def _coming(meets: list[dict], terms: list[str]) -> str:
+def _line(r: dict, seen: dict) -> str:
+    """One row of a day's record as the read says it: an appointment as `_row` does, a timed task as what it is — both
+    with their kind and their own id (identity §18), so «the 10:00» is never a fact without its row."""
+    if r.get("meeting") is not None:
+        m = r["meeting"]
+        return _row(m, seen).replace(f"· {m.get('date', '?')}", f"· {r['date']}", 1) + f" · cita id={r['id']}"
+    row = f"· {r['date']} {r['startTime']} «{r['title']}» · TAREA"
+    if r.get("list"):
+        row += f" de la lista «{r['list']}»"
+    if r.get("minutes"):
+        row += f" · {r['minutes']} min"
+    return row + f" · id={r['id']}"
+
+
+def _coming(db: dict, terms: list[str]) -> str:
     """No day placed and no row named: TIME this door cannot place («la semana que viene», «this weekend»). The coming
     days to the end of next month, dated; the turn places the period on them as on its day list (CRIT-C4e), no word
     read here. Desktop, 2026-11-14: «semana que viene, ¿qué tengo que hacer?» was answered from today's summary."""
@@ -144,7 +159,7 @@ def _coming(meets: list[dict], terms: list[str]) -> str:
     last = ((today.replace(day=1) + _dt.timedelta(days=62)).replace(day=1) - _dt.timedelta(days=1)).isoformat()
     said = ", ".join(f"«{t}»" for t in terms)
     return (f"Ninguna cita del calendario entero lleva {said}; si pregunta por un periodo, sitúalo en estas fechas:\n"
-            if said else "") + _period_record(meets, _span([today.isoformat(), last]))
+            if said else "") + _period_record(db, _span([today.isoformat(), last]))
 
 
 def _on_day(m: dict, day: str) -> bool:
@@ -231,26 +246,29 @@ def read_query(question: str) -> str:
         return ""
     try:
         from . import data as _data
-        meets = list((_data.load_db() or {}).get("meetings") or [])
+        db = _data.load_db() or {}
+        meets = list(db.get("meetings") or [])
     except Exception:                                    # noqa: BLE001 — a broken read answers nothing
         return ""
     period = _span(days)
     if period:
-        return _period_record(meets, period)
+        return _period_record(db, period)
     if days:
-        # A DAY is asked about: its whole record, in time order — «What do I have tomorrow afternoon?» over an
-        # empty Sunday used to return every row of the calendar (the year matched them all) and the model
-        # then read Monday's meetings as tomorrow's. An empty day is an answer, not an absence.
-        rows = [m for m in meets if any(_on_day(m, d) for d in days)]
+        # A DAY is asked about: its whole record (`day.record`: appointments AND timed tasks), in time order — «What do
+        # I have tomorrow afternoon?» over an empty Sunday used to return every row of the calendar (the year matched
+        # them all). An empty day is an answer, not an absence — and only a record that read both collections says it.
+        from . import day as _day
+        rows = [r for d in days for r in _day.record(db, d, _today())]
         if terms:
-            named = [m for m in rows if _hits(terms, _haystack(m, seen))]
+            named = [r for r in rows if _hits(terms, _haystack(r["meeting"], seen) if r.get("meeting") is not None
+                                              else _norm(r["title"]))]
             rows = named or rows
-        rows.sort(key=lambda m: (str(m.get("date") or ""), not m.get("allDay"), str(m.get("startTime") or "")))
         when = ", ".join(days)
         if not rows:
-            return f"Ningún compromiso el {when}: ese día está LIBRE en el calendario (esto SÍ es el registro completo del día)."
-        return "\n".join([f"Citas del {when} — el registro COMPLETO de ese día ({len(rows)}):"]
-                         + [_row(m, seen) for m in rows[:_MAX_ROWS * 2]])
+            return (f"Ningún compromiso el {when}: ni citas ni tareas con hora — ese día está LIBRE (esto SÍ es el "
+                    "registro completo del día: calendario y tareas).")
+        return "\n".join([f"El {when} — el registro COMPLETO de ese día, citas y tareas con hora ({len(rows)}):"]
+                         + [_line(r, seen) for r in rows[:_MAX_ROWS * 2]])
     if not meets:
         return ""
     scored = []
@@ -260,7 +278,7 @@ def read_query(question: str) -> str:
         if hits:
             scored.append((hits, str(m.get("date") or ""), str(m.get("startTime") or ""), m))
     if not scored:
-        return _coming(meets, terms)
+        return _coming(db, terms)
     scored.sort(key=lambda t: (-t[0], t[1], t[2]))
     # THE SAME APPOINTMENT TWICE IS ONE APPOINTMENT, and saying how many copies there are beats repeating it.
     # The operator's calendar holds seven identical «renovar el seguro del coche» and five «Dentist» at the same

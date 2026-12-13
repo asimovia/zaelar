@@ -67,7 +67,7 @@ def policy(cid: str, item: str, verb: str) -> str | None:
 
 
 def busy(frm: str, to: str) -> list[dict]:
-    """The calendar item's free/busy: timed appointments between two dates, intervals only (no title leaves)."""
+    """The calendar item's free/busy: the timed rows of each day's record between two dates, intervals only (no title leaves)."""
     from widgets.agenda import data as agenda_data, free
     try:
         d0 = _dt.date.fromisoformat(str(frm)[:10])
@@ -75,11 +75,11 @@ def busy(frm: str, to: str) -> list[dict]:
     except ValueError as exc:
         logger.debug("a2a: server/a2a_wiring.py:busy failed: {!r}", exc)
         return []
-    meetings = agenda_data.load_db().get("meetings") or []
+    db = agenda_data.load_db() or {}
     out = []
     for i in range(min(max((d1 - d0).days, 0) + 1, _MAX_DAYS)):
         day = (d0 + _dt.timedelta(days=i)).isoformat()
-        for s, e, _title in free.busy(meetings, day):
+        for s, e, _title in free.busy(db, day):
             out.append({"start": f"{day}T{s // 60:02d}:{s % 60:02d}", "end": f"{day}T{e // 60:02d}:{e % 60:02d}"})
     return out
 

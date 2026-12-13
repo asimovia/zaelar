@@ -173,21 +173,21 @@ RECEIPT_ITEMS, RECEIPT_CHARS = 8, 400
 RECEIPT_MAX = 1200
 #: what the model reads first of a card's answer — what it said and did — is declared (`declared.json` `receipt_answer`)
 CUT = "…"
+_PLAIN = (str, int, float, bool, type(None))   # a value a receipt carries as it is (a row's fields at its last level)
 
 
 def _bounded(v, depth: int = 0, items: int = RECEIPT_ITEMS, chars: int = RECEIPT_CHARS, deep: int = 3):
-    if isinstance(v, str):
-        return v[:chars]
-    if isinstance(v, (int, float, bool)) or v is None:
-        return v
-    if depth >= deep:
+    """`v` bounded level by level; at the last level a row keeps its plain fields as fields, the rest counted (C2)."""
+    if isinstance(v, _PLAIN):
+        return v[:chars] if isinstance(v, str) else v
+    seq = list(v.items()) if isinstance(v, dict) else list(v) if isinstance(v, (list, tuple)) else None
+    if seq is None:
         return str(v)[:chars]
+    kept = [x for x in seq if depth < deep or isinstance(x[1] if isinstance(v, dict) else x, _PLAIN)][:items]
     if isinstance(v, dict):
-        out = {str(k): _bounded(x, depth + 1, items, chars, deep) for k, x in list(v.items())[:items]}
-        return out | ({CUT: len(v) - items} if len(v) > items else {})
-    if isinstance(v, (list, tuple)):
-        return [_bounded(x, depth + 1, items, chars, deep) for x in list(v)[:items]] + ([CUT] if len(v) > items else [])
-    return str(v)[:chars]
+        out = {str(k): _bounded(x, depth + 1, items, chars, deep) for k, x in kept}
+        return out | ({CUT: len(v) - len(out)} if len(v) > len(out) else {})
+    return [_bounded(x, depth + 1, items, chars, deep) for x in kept] + ([CUT] if len(v) > len(kept) else [])
 
 
 #: a field that does not fit is shrunk, never dropped: fewer items, shorter texts, a level deeper (a view's rows keep

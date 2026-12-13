@@ -4,7 +4,7 @@ Demo passes 2026-09-28 (C2, three passes running): the question booked the meeti
 said in so many words that finding a slot is a question, and it did not matter: the agenda had no action that
 FINDS time, so the model reached for the nearest one it had, which writes. An undeclared capability is not one the
 model can decline. This is that capability: the free stretches of a day, inside a window, at least as long as asked.
-Stdlib only; the day's appointments come from the same store and the same day test the reader uses."""
+Stdlib only; what is taken is the day's record (`day.record`), the one every reader of a day uses."""
 from __future__ import annotations
 
 _DAY_START, _DAY_END = "08:00", "20:00"
@@ -44,18 +44,18 @@ def _minutes(payload: dict) -> int:
     return 30
 
 
-def busy(meetings: list, day: str) -> list[tuple[int, int, str]]:
-    """(start, end, title) of every timed appointment that day, sorted. An all-day one blocks nothing by the clock."""
-    from .query import _on_day
+def busy(db: dict, day: str) -> list[tuple[int, int, str]]:
+    """(start, end, title) of every timed row of that day's record (`day.record`: appointments AND timed tasks — a
+    10:00 task is not a free 10:00, V2-967), sorted. An all-day one blocks nothing by the clock; a task without a
+    length holds its half hour."""
+    from . import data as _d, day as _day
     out = []
-    for mt in meetings or []:
-        if not isinstance(mt, dict) or mt.get("allDay") or not _on_day(mt, day):
-            continue
-        s = _m(mt.get("startTime") or mt.get("start") or mt.get("time"))
+    for r in _day.record(db or {}, day, _d._today()):
+        s = None if r.get("allDay") else _m(r["startTime"])
         if s is None:
             continue
-        e = _m(mt.get("endTime") or mt.get("end"))
-        out.append((s, e if e and e > s else s + 30, str(mt.get("title") or "")))
+        e = _m(r.get("endTime")) or (s + int(r["minutes"]) if r.get("minutes") else None)
+        out.append((s, e if e and e > s else s + 30, r["title"]))
     return sorted(out)
 
 
@@ -79,10 +79,10 @@ def _yes(v) -> bool:
     return v is True or str(v or "").strip().lower() in ("true", "1", "yes", "si", "sí")
 
 
-def find(meetings: list, day: str, payload: dict) -> dict:
+def find(db: dict, day: str, payload: dict) -> dict:
     need = _minutes(payload)
     lo, hi = _window(payload)
-    taken = busy(meetings, day)
+    taken = busy(db, day)
     if _yes(payload.get("after_last")) and taken:
         lo = max(lo, max(e for _s, e, _t in taken))
     slots, cur = [], lo
@@ -129,7 +129,7 @@ def with_the_slot_found(db: dict, payload: dict, resolve_date) -> dict:
             "endTime": str(payload.get("endTime") or "") or p["endTime"]}
 
 
-def clashes(meetings: list, row: dict | None) -> list[dict]:
+def clashes(db: dict, row: dict | None) -> list[dict]:
     """Timed appointments a just-written row overlaps that day — said back, never refused: he may mean it."""
     if not isinstance(row, dict) or row.get("allDay"):
         return []
@@ -137,7 +137,7 @@ def clashes(meetings: list, row: dict | None) -> list[dict]:
     if s is None:
         return []
     e = e if e and e > s else s + 30
-    return [{"title": t, "from": _hhmm(a), "to": _hhmm(b)} for a, b, t in busy(meetings, str(row.get("date") or ""))
+    return [{"title": t, "from": _hhmm(a), "to": _hhmm(b)} for a, b, t in busy(db, str(row.get("date") or ""))
             if a < e and s < b and t != str(row.get("title") or "")]
 
 
@@ -169,7 +169,7 @@ def span_end(meetings: list, day: str, payload: dict) -> str:
     return (d0 + _dt.timedelta(days=-(-need // (24 * 60)) - 1)).isoformat()
 
 
-def find_span(meetings: list, first: str, last: str, payload: dict) -> dict:
+def find_span(db: dict, first: str, last: str, payload: dict) -> dict:
     """Across days («five days in her vacation where I'm free»): which days in [first, last] have NO timed
     appointment — and, for the others, whether the slot asked for still fits. An all-day entry (her vacation
     itself) blocks nothing by the clock, as on one day."""
@@ -183,11 +183,11 @@ def find_span(meetings: list, first: str, last: str, payload: dict) -> dict:
     days = [(d0 + _dt.timedelta(days=i)).isoformat() for i in range(min((d1 - d0).days + 1, _MAX_SPAN_DAYS))]
     free_days, busy_days = [], []
     for day in days:
-        taken = busy(meetings, day)
+        taken = busy(db, day)
         if not taken:
             free_days.append(day)
         else:
-            fits = find(meetings, day, payload)["free"]
+            fits = find(db, day, payload)["free"]
             busy_days.append({"date": day, "busy": [f"{_hhmm(s)}-{_hhmm(e)} {t}" for s, e, t in taken],
                               "still_fits": bool(fits)})
     return {"ok": True, "from": days[0], "until": days[-1], "free_days": free_days, "days_with_appointments": busy_days,

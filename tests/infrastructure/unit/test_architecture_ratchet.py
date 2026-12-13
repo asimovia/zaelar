@@ -2902,3 +2902,9 @@ _raise("conversation", 120)   # measured (the product grows 120)
 _raise("widgets", 31)   # measured (refs: the two refusals on every id key and `pos`; mints replace title slugs; segment mint)
 _raise("nucleo (top)", 27)   # measured (runtime_ids: the prefix registry read from its owners as loaded, the mint refusing a taken id)
 _raise("nucleo/circuit", 10)   # measured (later: one `sch` mint, `is_timed` for both forms)
+# 2026-12-13 V2-967: a day is ONE record — `widgets/agenda/day.py::record` gives a day's appointments AND timed tasks,
+# each with its kind and id, and every reader of a day reads through it (show_day, read_query, today_line, free time,
+# the planner); `show_day`'s synonyms fold at the one funnel (`contract._ALIASES`). A read leaves what it answered
+# (`dispatch.read` → `conv_effect/answered`: its first characters, length and hash).
+_raise("widgets", 92)   # measured (the product grows 92: day.py, the readers moved onto it, the `day` synonyms)
+_raise("conversation", 12)   # measured (the read's `answered` event)

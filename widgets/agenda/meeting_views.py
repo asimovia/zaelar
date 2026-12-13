@@ -1,7 +1,7 @@
 """widgets/agenda/meeting_views.py — the agenda's READING and INVITING actions: show a day, find a free slot, open a meeting, invite, answer, propose, connection (split from `actions.py`)."""
 from __future__ import annotations
 
-from . import data as _d, details as _details
+from . import data as _d
 from . import title_when as _tw
 from . import twins as _twins
 
@@ -90,11 +90,10 @@ def _a_show_day(action, payload, db, _extra) -> dict:
     # the token moves — so without `n`, asking for tomorrow, clicking back to today and asking again would
     # write the identical `sel`, change no signature and move nothing, which is the exact failure being
     # fixed here wearing a different mask.
-    # V2-639 — the model's natural alias must not cost the fact (the V2-341/V2-473 rule). Measured
-    # live 2026-09-09 19:27: «Muéstrame la agenda con vista mensual» arrived as `{view: 'month'}`,
-    # only `day`/`date` were read, and the view silently fell to TODAY four requests in a row.
-    _raw = str(payload.get("day") or payload.get("date") or payload.get("view")
-               or payload.get("mode") or payload.get("vista") or "").strip()
+    # V2-639/V2-967 — the model's natural alias must not cost the fact (the V2-341/V2-473 rule), and the manifest is the
+    # one owner of what this act reads: `day` and `anchor`. Its synonyms (`date`, `view`, …) are folded to `day` at the
+    # funnel (`contract._ALIASES`), so the door that checks the call and this handler read the same keys.
+    _raw = str(payload.get("day") or "").strip()
     _n = _d._strip_accents(_raw.lower())
     if "seman" in _n or "week" in _n:
         _sel = "week"
@@ -113,10 +112,10 @@ def _a_show_day(action, payload, db, _extra) -> dict:
     # the op's return — the generic view, i.e. THIS week — and said «there's nothing in your calendar about
     # Anna's vacation». A day view answers with that day's rows.
     if _d.re.match(r"^\d{4}-\d{2}-\d{2}$", str(_sel)):
-        from . import query as _q_sd
-        _extra = {"result": {"day": _sel, "meetings": [
-            {k: v for k, v in _details.as_seen(m).items() if k != "repeat"}
-            for m in (db.get("meetings") or []) if _q_sd._on_day(m, _sel)]}}
+        # V2-967 — the day's WHOLE record (`day.record`): its appointments and its timed tasks, each with its kind and
+        # id. Answering with the calendar alone let the model call a day with a 10:00 task on screen empty.
+        from . import day as _day
+        _extra = {"result": {"day": _sel, "items": [_day.seen(r) for r in _day.record(db, _sel, _d._today())]}}
     return _d._Continue(_extra)
 
 
@@ -151,8 +150,8 @@ def _a_find_free(action, payload, db, _extra) -> dict:
     import time as _tm
     db["view"] = {"sel": _day if not _until else "month", "n": int((db.get("view") or {}).get("n", 0)) + 1,
                   "at": _tm.time()}
-    _got = (_free.find_span(db.get("meetings") or [], _day, _d._resolve_date(_until), payload) if _until
-            else _free.remember(db, _free.find(db.get("meetings") or [], _day, payload), payload))
+    _got = (_free.find_span(db, _day, _d._resolve_date(_until), payload) if _until
+            else _free.remember(db, _free.find(db, _day, payload), payload))
     _d.store.save(_d.WIDGET_ID, db)
     return _got
 

@@ -59,15 +59,21 @@ def _in_days(n: int) -> str:
 
 # ── the measured bug: the view alias the model actually sent ─────────────────────────────────────────────
 
+def _folded(action: str, payload: dict) -> dict:
+    """The act as the funnel runs it: the model's synonyms folded to the keys the manifest declares (V2-967 C3)."""
+    from widgets import contract
+    return agenda.apply_action(action, contract.fold_aliases("agenda", action, payload))
+
+
 def test_show_day_reads_the_view_alias_the_model_sent_live():
     """«Muéstrame la agenda con vista mensual» arrived as {view: 'month'} and fell to today, silently."""
-    d = agenda.apply_action("show_day", {"view": "month"})
+    d = _folded("show_day", {"view": "month"})
     assert d["view"]["sel"] == "month"
 
 
 def test_show_day_reads_mode_and_vista_too():
-    assert agenda.apply_action("show_day", {"mode": "semana"})["view"]["sel"] == "week"
-    assert agenda.apply_action("show_day", {"vista": "mes"})["view"]["sel"] == "month"
+    assert _folded("show_day", {"mode": "semana"})["view"]["sel"] == "week"
+    assert _folded("show_day", {"vista": "mes"})["view"]["sel"] == "month"
 
 
 def test_show_day_day_key_still_wins_and_resolves_relative_dates():
