@@ -20,7 +20,7 @@ def _horizon(db: dict, span: int = 7) -> list[dict]:
     for i in range(span):
         d = _t.localtime(base + i * 86400)
         date = _t.strftime("%Y-%m-%d", d)
-        plan = planner.plan_day(db, date=date, now=_d._now() if date == today else "", lang=lang)
+        plan = planner.plan_day(db, date=date, now=_d._now() if date == today else "", lang=lang, today=today)
         label = words[0] if i == 0 else (words[1] if i == 1 else wk[d.tm_wday])
         out.append({"date": date, "label": label, "weekday": wk[d.tm_wday], "plan": plan})
     return out

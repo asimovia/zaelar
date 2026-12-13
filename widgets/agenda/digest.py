@@ -3,7 +3,6 @@
 # (`_spoken`), the coach context and today's block for the turn prompt; `data.py` re-exports them. State
 # (`load_db`, `_today`, `view_data`) is read through `data` so a test that patches it there reaches these.
 #
-from . import recur
 
 
 def _spoken(field: str) -> str:
@@ -43,37 +42,41 @@ def coach_context() -> str:
 
 
 def today_line(limit: int = 8) -> str:
-    """TODAY's and TOMORROW's meetings as ONE compact block for the turn prompt, open card or not (V2-668b).
-    A memory pill in the prompt outranks a widget a tool call away, so the calendar rides in the state and the
-    header says the widget WINS a disagreement. Each day is named by its DATE; nothing on either day → ""."""
+    """TODAY's and TOMORROW's record as ONE compact block for the turn prompt, open card or not (V2-668b). A memory pill
+    in the prompt outranks a widget a tool call away, so the day rides in the state and the header says the widget WINS
+    a disagreement. Each day is named by its DATE and is its whole record (`day.record`: appointments AND timed tasks,
+    V2-967) — «nada» is said only over both. Nothing on either day → ""."""
     try:
         import datetime as _dt
+        from . import day as _day
         db = _d.load_db()
         today = _d._today()
         days = [("HOY", today), ("MAÑANA", (_dt.date.fromisoformat(today) + _dt.timedelta(days=1)).isoformat())]
-        per = [(label, day, sorted(recur.on_date(db.get("meetings", []), day),
-                                   key=lambda m: (bool(not m.get("allDay")), str(m.get("startTime") or ""))))
-               for label, day in days]
+        per = [(label, day, _day.record(db, day, today)) for label, day in days]
     except Exception:
         return ""
-    if not any(meets for _l, _d, meets in per):
+    if not any(rows for _l, _d, rows in per):
         return ""
-    rows = []
-    for label, day, meets in per:
-        rows.append(f"{label} ({day}):" + ("" if meets else " nada"))
-        for m in meets[:limit]:
-            if m.get("allDay"):
+    out = []
+    for label, day, rows in per:
+        out.append(f"{label} ({day}):" + ("" if rows else " nada"))
+        for r in rows[:limit]:
+            m = r.get("meeting") or {}
+            if r.get("allDay"):
                 when = "todo el día"
             else:
-                when = str(m.get("startTime") or "?") + (f"–{m['endTime']}" if m.get("endTime") else "")
-            row = f"  {when} · {str(m.get('title') or 'Cita')[:80]}"
-            if m.get("location"):
+                when = r["startTime"] or "?"
+                when += f"–{r['endTime']}" if r.get("endTime") else ""
+            row = f"  {when} · {r['title'][:80] or 'Cita'}"
+            if r["kind"] == _day.TASK:
+                row += " · tarea"
+            elif m.get("location"):
                 row += f" · {str(m['location'])[:40]}"
-            rows.append(row)
-        if len(meets) > limit:
-            rows.append(f"  … y {len(meets) - limit} más (read_widget agenda)")
+            out.append(row)
+        if len(rows) > limit:
+            out.append(f"  … y {len(rows) - limit} más (read_widget agenda)")
     return ("AGENDA — lo que GUARDA el widget agenda; si un recuerdo dice otra hora u otro día, MANDA esto "
-            "(para otro día o más detalle: read_widget):\n" + "\n".join(rows))
+            "(para otro día o más detalle: read_widget):\n" + "\n".join(out))
 
 
 from widgets.agenda import data as _d  # noqa: E402 — the facade, read at call time

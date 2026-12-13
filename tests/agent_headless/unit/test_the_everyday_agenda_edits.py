@@ -114,7 +114,7 @@ def test_an_opened_appointment_answers_with_a_field_nobody_listed():
     assert got["meetLink"] == "https://meet.example/abc" and got["venueNote"] == "planta 2", got
     assert "googleId" not in got and "reminder_id" not in got, got
     day = str(db["meetings"][0].get("date") or "")
-    rows = agenda.apply_action("show_day", {"date": day})["result"]["meetings"]
+    rows = agenda.apply_action("show_day", {"day": day})["result"]["items"]
     assert rows and rows[0].get("venueNote") == "planta 2" and "googleId" not in rows[0], rows
 
 

@@ -8,6 +8,7 @@ which keeps its slot and is reconciled by looking, never by sending again.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 
 from conversation.gateway import authority
 from conversation.gateway.outbox import FLAGS, Gateway
@@ -18,11 +19,7 @@ from conversation.types import EffectClass, ItemKind
 
 def _shown(data) -> str:
     """What an act's door answered, as its event carries it: bounded, never the whole of it."""
-    import json
-    try:
-        return json.dumps(data, ensure_ascii=False, default=str)[:400]
-    except (TypeError, ValueError):
-        return str(data)[:400]
+    return _whole(data)[:400]
 
 
 def _settled(status: str) -> str:
@@ -46,19 +43,33 @@ def went(status: str) -> bool:
     return status != "refused" and _settled(status) != "rejected"
 
 
-async def read(gw: Gateway, tools: Tools, call: ToolCall, deadline_mono_ms: int) -> ToolResult:
+async def read(gw: Gateway, tools: Tools, call: ToolCall, deadline_mono_ms: int, ctx=None) -> ToolResult:
     """A read goes straight to the port — only a read (the catalog says so), without the model's attribution
-    hint, under its deadline: no seal, no reservation, nothing to undo."""
+    hint, under its deadline: no seal, no reservation, nothing to undo. What it answered is said (`answered`), as an
+    act's receipt is: its first characters, its length and its hash — a read the model reasoned from is observable."""
     spec = gw.specs().get(call.name)
     if spec is None or spec.effect_class is not EffectClass.READ:
         return ToolResult("refused", data={"reason": "not_a_read"})
     args = authority.own_args(spec, call.args)
     budget = max(1, deadline_mono_ms - gw.clock.mono_ms())
     try:
-        return await asyncio.wait_for(tools.call(call.name, args, effect_id=None, idempotency_key=None,
-                                                 deadline_mono_ms=deadline_mono_ms), timeout=budget / 1000)
+        result = await asyncio.wait_for(tools.call(call.name, args, effect_id=None, idempotency_key=None,
+                                                   deadline_mono_ms=deadline_mono_ms), timeout=budget / 1000)
     except asyncio.TimeoutError:
-        return ToolResult("failed", data={"reason": "timeout"})
+        result = ToolResult("failed", data={"reason": "timeout"})
+    whole = _whole(result.data)
+    gw._note("answered", ctx, tool=call.name, status=result.status, result=whole[:400], chars=len(whole),
+             sha=hashlib.sha256(whole.encode("utf-8", "replace")).hexdigest()[:16])
+    gw._flush()
+    return result
+
+
+def _whole(data) -> str:
+    import json
+    try:
+        return json.dumps(data, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        return str(data)
 
 
 async def submit(gw: Gateway, tools: Tools, effect_id: str, deadline_mono_ms: int) -> ToolResult | None:

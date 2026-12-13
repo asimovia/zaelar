@@ -85,7 +85,7 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
     # («Dentist» for «Kids' dentist appointment», EN live 2026-11-06) and refused the asked hour against its day
     m = res.value.pop("_row", None) if isinstance(res, _d._Continue) else None
     if isinstance(res, _d._Continue):
-        res.value["clashes"] = _free.clashes(db.get("meetings"), res.value.get("stored"))
+        res.value["clashes"] = _free.clashes(db, res.value.get("stored"))
         if m is not None:                          # this write's end state: an entry that did not exist before
             __import__("widgets.mint", fromlist=["x"]).fill(_d.WIDGET_ID, db)   # its id now: the undo names it
             _d.writes.note(db, "add_meeting", m, asked=str(payload.get("title") or ""))

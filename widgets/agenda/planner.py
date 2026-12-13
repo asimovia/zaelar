@@ -40,7 +40,7 @@ def _lbl(lang: str) -> dict:
     return _langs.words("agenda.plan", code=(lang or "").lower()[:2] or None, default={})
 
 
-def plan_day(db: dict, date: str = "", now: str = "", lang: str = "") -> dict:
+def plan_day(db: dict, date: str = "", now: str = "", lang: str = "", today: str = "") -> dict:
     L = _lbl(lang)
     user = db.get("user", {})
     ws, we = _m(user.get("workStart", "09:00")), _m(user.get("workEnd", "18:00"))
@@ -57,21 +57,24 @@ def plan_day(db: dict, date: str = "", now: str = "", lang: str = "") -> dict:
         ok = days == "daily" or (isinstance(days, list) and ((weekday + 1) % 7) in days)
         if ok:
             reserved.append((_m(r["startTime"]), _m(r["endTime"]), r.get("title", L["block"]), "personal", {}))
-    # V2-769 — a repeating appointment is ONE row; `recur.on_date` hands back the occurrence on this day.
-    from . import recur
-    for mt in (recur.on_date(db.get("meetings", []), date) if date else db.get("meetings", [])):
+    # V2-967 — the day's appointments and timed tasks are ONE record (`day.record`): the plan places exactly the rows
+    # every answer about this day reads, never a timed task dated another day.
+    from . import day as _day
+    date = date or datetime.now().strftime("%Y-%m-%d")
+    for row in _day.record(db, date, today or date):
+        if row["kind"] == _day.TASK:
+            t = row["task"]
+            s = _m(t["startTime"]); reserved.append((s, s + int(t.get("estimateMinutes", 30)),
+                                                      t.get("title", L["task"]), "deep" if t.get("deep") else "admin",
+                                                      {"taskId": t["id"], "projectId": t.get("projectId")}))
+            continue
+        mt = row["meeting"]
         # V2-642 — an ALL-DAY entry has no hours and belongs to the calendar's all-day band, never to the
         # working day's timeline: it blocks no slot, and reading `mt["startTime"]` on one raised a KeyError
         # that took the whole plan down (found by this module's own test the day all-day events shipped).
         if mt.get("allDay") or not mt.get("startTime") or not mt.get("endTime"):
             continue
-        if not date or str(mt.get("date", "")).startswith(date):
-            reserved.append((_m(mt["startTime"]), _m(mt["endTime"]), mt.get("title", L["meeting"]), "meeting", {}))
-    for t in db.get("tasks", []):
-        if t.get("fixed") and t.get("startTime") and t.get("status") in (None, "todo", "in_progress"):
-            s = _m(t["startTime"]); reserved.append((s, s + int(t.get("estimateMinutes", 30)),
-                                                      t.get("title", L["task"]), "deep" if t.get("deep") else "admin",
-                                                      {"taskId": t["id"], "projectId": t.get("projectId")}))
+        reserved.append((_m(mt["startTime"]), _m(mt["endTime"]), mt.get("title", L["meeting"]), "meeting", {}))
 
     # 2) reserve lunch + exercise
     if user.get("lunchStart") and user.get("lunchEnd"):
@@ -97,7 +100,7 @@ def plan_day(db: dict, date: str = "", now: str = "", lang: str = "") -> dict:
     # never asked to schedule. `tasklists.plannable` is the whole rule — a duration, an hour, or a project.
     low = user.get("energy") == "low"
     cand = [t for t in db.get("tasks", [])
-            if t.get("status") in (None, "todo", "in_progress") and not t.get("fixed")
+            if t.get("status") in (None, "todo", "in_progress") and not t.get("fixed") and not t.get("startTime")
             and not t.get("snoozedUntil") and _plannable(t)]
 
     def keyfn(t):

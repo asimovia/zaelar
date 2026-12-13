@@ -50,6 +50,7 @@ class LedgerLabels(_Labels):
 
 class EffectLabels(_Labels):
     READ, SEALED, CLAIMED, REFUSED = "read", "sealed", "claimed", "refused"
+    ANSWERED = "answered"           # what a read returned: its first characters, its length, its hash
     SUBMITTED, RECEIPT, UNKNOWN, RECONCILED = "submitted", "receipt", "unknown", "reconciled"
     WRITE_DISABLED = "write_disabled"
     WITHDRAWN, UNRESOLVED = "withdrawn", "unresolved"     # the clock's turn: no run will submit it · unknown past its deadline

@@ -46,7 +46,7 @@ def model(monkeypatch):
 
 
 PARTE = {"executed": "widget_data", "widget": "agenda", "act": "show_day", "ops": [{"widget": "agenda", "act": "show_day"}],
-         "answers": [("agenda", {"result": {"day": "2026-10-08", "meetings": [
+         "answers": [("agenda", {"result": {"day": "2026-10-08", "items": [
              {"title": "Dental checkup with Dr Ruiz", "date": "2026-10-08", "startTime": "11:30"}]}})]}
 
 
@@ -57,5 +57,5 @@ def test_a_day_view_answers_with_that_days_rows_and_their_hours(tmp_path, monkey
     agenda.apply_action("add_meeting", {"title": "Dental checkup", "date": "2026-10-08", "startTime": "11:30"})
     agenda.apply_action("add_meeting", {"title": "Piano", "date": "2026-10-07", "startTime": "17:00"})
     got = agenda.apply_action("show_day", {"day": "2026-10-08"})["result"]
-    assert [m["title"] for m in got["meetings"]] == ["Dental checkup"] and got["meetings"][0]["startTime"] == "11:30"
+    assert [m["title"] for m in got["items"]] == ["Dental checkup"] and got["items"][0]["startTime"] == "11:30"
 

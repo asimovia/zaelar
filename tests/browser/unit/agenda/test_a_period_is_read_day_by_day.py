@@ -35,7 +35,7 @@ def test_a_period_is_answered_with_every_day_in_it(question):
     out = query.read_query(question)
     assert "2026-12-20" in out and "2027-01-04" in out
     assert "Periodo" in out, out
-    free = out.split("Días SIN ninguna cita con hora")[1].split("\n")[0]
+    free = out.split("Días SIN ninguna cita ni tarea con hora")[1].split("\n")[0]
     assert "2026-12-21" in free and "2026-12-23" in free
     assert "2026-12-22" not in free, "the dentist's day was listed as free"
     assert "Dentist" in out and "Anna's vacation" in out
@@ -76,7 +76,7 @@ def test_a_period_he_names_by_words_is_read_as_the_coming_days(monkeypatch, ques
     assert "Periodo 2026-11-14 → 2026-12-31" in out, out
     assert "Dentist" in out and "Cena de empresa" in out and "Fútbol" in out
     assert "Notario" not in out and "Reyes" not in out, "a day outside the coming period leaked in"
-    free = out.split("Días SIN ninguna cita con hora")[1].split("\n")[0]
+    free = out.split("Días SIN ninguna cita ni tarea con hora")[1].split("\n")[0]
     assert "2026-11-17" in free and "2026-11-18" not in free
 
 

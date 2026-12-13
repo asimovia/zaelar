@@ -233,6 +233,9 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "url": ("link", "href", "address", "enlace"),
     "item": ("ref", "reference", "target"),
     "date": ("day", "fecha", "dia", "día"),
+    # its twin, and the view a day field also names (`show_day`): {date: …} was refused «it takes {day, anchor}» while
+    # the handler read `date` itself (V2-967 C3); {view: 'month'} measured in V2-639
+    "day": ("date", "fecha", "dia", "día", "view", "mode", "vista"),
     "time": ("hour", "startTime", "hora"),
     "startTime": ("time", "hour", "hora"),
     # the END had its twin (`newEndTime`) and the START did not: «Move it 30 minutes later» stretched the

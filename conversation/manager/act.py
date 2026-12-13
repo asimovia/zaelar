@@ -25,7 +25,7 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
     if isinstance(decision, Read):
         t_tool = conv.clock.mono_ms()
         with guard.measured(conv.em, conv.cfg, "tools", {"run": r.run_id}):
-            result = await dispatch.read(conv.gw, conv.tools, call, deadline)
+            result = await dispatch.read(conv.gw, conv.tools, call, deadline, ctx=r.ctx)
         r.stages["tools_ms"] = r.stages.get("tools_ms", 0) + conv.clock.mono_ms() - t_tool
         with conv.store.tx(conv.lease) as tx:
             CL.remember(tx, result.evidence, conv.clock.now_ms(), conv.cfg.evidence_ttl_ms)
