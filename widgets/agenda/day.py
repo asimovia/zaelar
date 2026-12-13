@@ -7,13 +7,19 @@ of a day — `show_day`'s answer, `read_query`, the prompt's today/tomorrow bloc
 reader of `record` may say a day is complete or free: it read both.
 
 Each row says what it is (`kind`) and carries its own id (identity standard §17/§18): `meetingId` (`mtg…`) for an
-appointment, the task's `id` (`atk…`) for a task.
+appointment, the task's `id` (`atk…`) for a task. An appointment whose declared `category` is a birthday is the
+`birthday` kind (its title decides nothing). A timed stretch (`endDate`) is on every day it covers: from its hour on
+the first, whole in between, until its end on the last.
+
+`read_rows(collection, lo, hi)` is the seam the generic query door reads a ranged collection through
+(`widgets/rows_range.py`): the `record` collection is these rows over every day of [lo, hi], each one as a model
+reads it, the series expanded once for the whole range.
 """
 from __future__ import annotations
 
 from . import recur
 
-APPOINTMENT, TASK = "appointment", "task"
+APPOINTMENT, TASK, BIRTHDAY = "appointment", "task", "birthday"
 
 #: a task still to do: a done or dropped one is no longer on the day
 _LIVE = (None, "todo", "in_progress")
@@ -42,22 +48,47 @@ def _task_row(t: dict, day: str, lists: dict) -> dict:
     return row
 
 
-def record(db: dict, day: str, today: str) -> list[dict]:
-    """Every row of `day`, appointments and timed tasks together, in time order (all-day rows first). Each row is
-    `{kind, id, title, date, startTime, …}`; each keeps its source row (`meeting`, `task`) for a reader that says more
-    of it (its people, its place) — `seen` hands a row as a model reads it, without them."""
-    rows = []
-    for m in recur.on_date(db.get("meetings") or [], day):
-        row = {"kind": APPOINTMENT, "id": str(m.get("meetingId") or ""), "title": str(m.get("title") or ""),
-               "date": day, "startTime": "" if m.get("allDay") else str(m.get("startTime") or ""), "meeting": m}
-        if m.get("allDay"):
-            row["allDay"] = True
-        elif m.get("endTime"):
-            row["endTime"] = str(m["endTime"])
-        rows.append(row)
+def _meeting_row(m: dict, day: str) -> dict:
+    kind = BIRTHDAY if str(m.get("category") or "").strip().lower() == BIRTHDAY else APPOINTMENT
+    row = {"kind": kind, "id": str(m.get("meetingId") or ""), "title": str(m.get("title") or ""),
+           "date": day, "startTime": "" if m.get("allDay") else str(m.get("startTime") or ""), "meeting": m}
+    first, last = str(m.get("seriesDate") or m.get("date") or ""), str(m.get("endDate") or "")
+    if m.get("allDay"):
+        row["allDay"] = True
+    elif last:                                           # a stretch: its hour on its first day, its end on its last
+        row["startTime"] = row["startTime"] if day == first else "00:00"
+        row["endTime"] = str(m.get("endTime") or "23:59") if day == last else "23:59"
+        row["span"] = {"from": f"{first} {m.get('startTime') or ''}".strip(), "to": f"{last} {m.get('endTime') or ''}".strip()}
+    elif m.get("endTime"):
+        row["endTime"] = str(m["endTime"])
+    return row
+
+
+def _sorted(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda r: (r["date"], not r.get("allDay"), r["startTime"]))
+
+
+def records(db: dict, lo: str, hi: str, today: str) -> list[dict]:
+    """Every row of every day in [lo, hi], appointments and timed tasks together, in date and time order (all-day rows
+    first each day). Each row is `{kind, id, title, date, startTime, …}` and keeps its source row (`meeting`, `task`)
+    for a reader that says more of it (its people, its place) — `seen` hands a row as a model reads it, without them."""
+    meets = [m for m in db.get("meetings") or [] if isinstance(m, dict)]
+    near = [m for m in meets if isinstance(m.get("repeat"), dict) or m.get("endDate") or lo <= str(m.get("date") or "") <= hi]
+    rows = [_meeting_row(m, str(m.get("date") or "")) for m in recur.expand(near, lo, hi)
+            if lo <= str(m.get("date") or "") <= hi]
     lists = {str(l.get("id") or ""): str(l.get("name") or "") for l in db.get("taskLists") or [] if isinstance(l, dict)}
-    rows += [_task_row(t, day, lists) for t in timed_tasks(db, day, today)]
-    return sorted(rows, key=lambda r: (not r.get("allDay"), r["startTime"]))
+    for t in db.get("tasks") or []:
+        if not (isinstance(t, dict) and t.get("startTime") and t.get("status") in _LIVE):
+            continue
+        day = str(t.get("date") or "") or today            # undated: today's until done
+        if lo <= day <= hi:
+            rows.append(_task_row(t, day, lists))
+    return _sorted(rows)
+
+
+def record(db: dict, day: str, today: str) -> list[dict]:
+    """Every row of `day` (see `records`)."""
+    return records(db, day, day, today)
 
 
 def seen(row: dict) -> dict:
@@ -66,6 +97,18 @@ def seen(row: dict) -> dict:
     from .details import as_seen
     out = {k: v for k, v in row.items() if k not in ("meeting", "task")}
     if row.get("meeting"):
-        extra = {k: v for k, v in as_seen(row["meeting"]).items() if k not in ("repeat", "date") and k not in out}
+        m = row["meeting"]
+        extra = {k: v for k, v in as_seen(m).items() if k not in ("repeat", "date", "endDate", "seriesDate") and k not in out}
         out.update(extra)
+        if isinstance(m.get("repeat"), dict):
+            out["series"] = recur.describe(m["repeat"])
     return out
+
+
+def read_rows(collection: str, lo: str, hi: str) -> list[dict] | None:
+    """The rows of a ranged collection over [lo, hi] (the generic query door's seam). None: not a ranged collection."""
+    if collection != "record" or not (recur._date(lo) and recur._date(hi)):
+        return None
+    from . import data as _data
+    return [seen(r) for r in records(_data.load_db() or {}, lo, hi, _data._today())]
+

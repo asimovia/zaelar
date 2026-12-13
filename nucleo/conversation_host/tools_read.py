@@ -18,6 +18,7 @@ as numbers (`figures.py`), so a claim is checked by value against what the read 
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 import json
 import uuid
@@ -42,7 +43,8 @@ def derive(act: str, reads_only: bool) -> EffectClass:
 def _obj(args, optional: dict | None = None, describe: dict | None = None) -> dict:
     """A read's schema from its declaration: its required args, its optional ones, each with what it is (declared)."""
     say = {**(describe or {}), **(optional or {})}
-    props = {k: {"type": "string", **({"description": say[k]} if k in say else {})} for k in [*args, *(optional or {})]}
+    props = {k: (say[k] if isinstance(say.get(k), dict) else {"type": "string", **({"description": say[k]} if k in say else {})})
+             for k in [*args, *(optional or {})]}
     return {"type": "object", "required": list(args), "properties": props}
 
 
@@ -95,13 +97,30 @@ def _widget(args: dict) -> ToolResult:
         from widgets import runtime
         return ToolResult("failed", {"reason": "no_such_widget", "named": named,
                                      "widgets": sorted(str(w.get("id")) for w in runtime.catalog() if w.get("id"))})
+    if (query := _query(args.get("query"))) is not None:
+        from widgets import rows
+        got = rows.plan(wid, "list", query)            # the widget's one query door: a read, it writes nothing
+        data = {"widget": wid, **{k: v for k, v in got.items() if k not in ("ok", "op", "confirm")}}
+        return ToolResult("ok" if got.get("ok") else "failed", data, _text_evidence(f"widget:{wid}", data))
     from nucleo.conversation_host.memory_read import widget_facts
     facts = widget_facts(wid, every_screen=True)      # every action, grouped by the screen it is offered on
     text = widget_read.lookup(wid, q) or facts["holds"]
+    from widgets import rows, rows_range
+    queries = rows_range.abouts(rows.declared(wid))      # the collections a `query` reads, each with what it holds
     return ToolResult("ok" if text or facts["actions"] else "failed",
                       {"widget": wid, "text": text or "nothing readable", "actions": facts["actions"],
-                       "fields": facts["fields"]},
+                       "fields": facts["fields"], **({"queries": queries} if queries else {})},
                       _text_evidence(f"widget:{wid}", text or ""))
+
+
+def _query(raw) -> dict | None:
+    """A read's structured query, as the model wrote it (an object, or the same as JSON text); None when it wrote none."""
+    if isinstance(raw, str) and raw.strip():
+        try:
+            raw = json.loads(raw)
+        except ValueError:             # the same object written as a literal ({'k': 'v'}); anything else raises:
+            raw = ast.literal_eval(raw)    # the read fails and the model sees why (`call`)
+    return raw if isinstance(raw, dict) and raw else None
 
 
 def _topic(args: dict) -> ToolResult:

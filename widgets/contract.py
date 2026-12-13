@@ -222,6 +222,7 @@ def _spoken(menu: str, field: str = "") -> str:
 # A fold is announced on the observer line like any other door decision — a rename that nobody can see is
 # how a payload starts meaning something the operator never said.
 _ALIASES: dict[str, tuple[str, ...]] = {
+    "repeat": ("recurrence", "recurring", "rrule", "frequency", "repeats", "repetition"),   # a series' rule (agenda)
     "text": ("message", "msg", "body", "content", "mensaje", "texto", "note", "nota"),   # `note`: demo pass 52, E3
     "message": ("text", "msg", "body", "mensaje"),
     # `name` (demo run 2026-09-26: {"name": "Oscar", "platform": "telegram"} was refused «no recipient»)
@@ -422,6 +423,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
                                  field_scope or UNDECLARED_SCOPE[FIELD_UNKNOWN]):
         error, field, values = FIELD_UNKNOWN, extra[0], []
         detail = f"it takes {{{', '.join(declared)}}}: «{', '.join(extra)}» is none of them nor a synonym of one"
+        if (there := _takes_it(widget_id, action, field)):      # measured: a yearly rule sent to a one-off notice
+            detail += f"; {', '.join(there)} of this widget takes it — what he asked may be that act"
     else:
         return None
     return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),
@@ -431,6 +434,18 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
             # a day to correct ends with its own rule (correct his unsaid half, or ask him which): no «call again» over it
             "detail": f"`{action}` on `{widget_id}`: {detail}"
                       f"{'' if error == DAY_MISMATCH else ' — call again with what it declares'}. Nothing was done."}
+
+
+def _takes_it(widget_id: str, action: str, field: str) -> list[str]:
+    """The OTHER actions of this widget that declare `field`, or a field it is a synonym of (`_ALIASES`)."""
+    from . import runtime
+    acts = (runtime.get(str(widget_id or "").split("::", 1)[0]) or {}).get("actions")
+    out = []
+    for name, spec in (acts.items() if isinstance(acts, dict) else []):
+        pl = spec.get("payload") if isinstance(spec, dict) and isinstance(spec.get("payload"), dict) else {}
+        if name != action and any(field == k or field in _ALIASES.get(k, ()) for k in pl):
+            out.append(name)
+    return out[:3]
 
 
 def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:

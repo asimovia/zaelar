@@ -5,7 +5,7 @@ the rule smuggled into `category`/`notes`, or sent as `recurrence` and dropped b
 
 THE SHAPE. A series is ONE meeting row carrying
 
-    "repeat": {"freq": "daily" | "weekly" | "monthly", "interval": 1,
+    "repeat": {"freq": "daily" | "weekly" | "monthly" | "yearly", "interval": 1,
                "days": [0..6]   (weekly only; Monday = 0),
                "until": "YYYY-MM-DD" | "",          (inclusive; "" = open-ended)
                "skip": ["YYYY-MM-DD", …]}           (occurrences cancelled one by one)
@@ -23,7 +23,7 @@ import datetime as _dt
 import re
 import unicodedata
 
-FREQS = ("daily", "weekly", "monthly")
+FREQS = ("daily", "weekly", "monthly", "yearly")
 
 #: The keys a caller may use for the rule. The model's own natural names are here on purpose — measured, it
 #: sent `recurrence` + `repeatUntil` the first time it had anything to say it with — and a natural alias must
@@ -50,7 +50,8 @@ _MONTHS = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio":
            "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
            "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7,
            "august": 8, "september": 9, "october": 10, "november": 11, "december": 12}
-_FREQ_WORDS = (("daily", ("daily", "diari", "cada dia", "todos los dias", "every day", "a diario", "day")),
+_FREQ_WORDS = (("yearly", ("yearly", "annual", "anual", "cada ano", "todos los anos", "every year", "year")),
+               ("daily", ("daily", "diari", "cada dia", "todos los dias", "every day", "a diario", "day")),
                ("monthly", ("monthly", "mensual", "cada mes", "todos los meses", "every month", "month")),
                ("weekly", ("weekly", "semanal", "cada semana", "todas las semanas", "every week", "week",
                            "todos los", "todas las", "cada")))
@@ -179,8 +180,8 @@ def parse(payload: dict, start_date: str, today: _dt.date | None = None) -> tupl
     if not freq:
         freq = "weekly" if (days_raw or raw is True or raw is None) else ""
     if freq not in FREQS:
-        return None, (f"no entiendo cada cuánto se repite («{raw}») — manda `repeat` con freq daily, weekly "
-                      f"o monthly, `days` (lunes…domingo) y `until` (YYYY-MM-DD)")
+        return None, (f"no entiendo cada cuánto se repite («{raw}») — manda `repeat` con freq daily, weekly, "
+                      f"monthly o yearly, `days` (lunes…domingo) y `until` (YYYY-MM-DD)")
     until, ok = parse_until(until_raw, today)
     if not ok:
         return None, (f"no entiendo hasta cuándo se repite («{until_raw}») — manda `until` como YYYY-MM-DD "
@@ -222,7 +223,8 @@ def occurrences(m: dict, lo: str, hi: str) -> list[str]:
     if not d0 or not a or not b:
         return []
     if not rep:
-        return [d0.isoformat()] if a <= d0 <= b else []
+        last = max(d0, _date(m.get("endDate")) or d0)        # a timed span: every day from its start to its end
+        return [(d0 + _dt.timedelta(days=i)).isoformat() for i in range(max(0, (a - d0).days), (min(b, last) - d0).days + 1)]
     end = _date(rep.get("until")) or b
     b = min(b, end)
     skip = set(rep.get("skip") or [])
@@ -248,6 +250,11 @@ def occurrences(m: dict, lo: str, hi: str) -> list[str]:
             if cur.weekday() in days and ((cur - week0).days // 7) % iv == 0 and cur.isoformat() not in skip:
                 out.append(cur.isoformat())
             cur += _dt.timedelta(days=1)
+    elif freq == "yearly":                    # a birthday: its day each year (29 Feb → the month's last day)
+        for y in range(max(d0.year, a.year), b.year + 1):
+            dd = _dt.date(y, d0.month, min(d0.day, _last_day(y, d0.month)))
+            if (y - d0.year) % iv == 0 and a <= dd <= b and dd >= d0 and dd.isoformat() not in skip:
+                out.append(dd.isoformat())
     elif freq == "monthly":
         y, mo, i = d0.year, d0.month, 0
         for _ in range(_MAX_STEPS):
@@ -286,7 +293,8 @@ def expand(meetings: list[dict], lo: str, hi: str) -> list[dict]:
     out: list[dict] = []
     for m in meetings or []:
         if not isinstance(m.get("repeat"), dict):
-            out.append(m)
+            out += [m] if not m.get("endDate") else [{**m, "date": d, "seriesDate": m.get("date")}
+                                                      for d in occurrences(m, lo, hi)]
             continue
         for occ in occurrences(m, lo, hi):
             c = dict(m)
@@ -300,8 +308,8 @@ def expand(meetings: list[dict], lo: str, hi: str) -> list[dict]:
 
 def on_date(meetings: list[dict], date: str) -> list[dict]:
     """The rows (occurrences included) that fall on one day."""
-    return expand([m for m in meetings or [] if isinstance(m.get("repeat"), dict) or m.get("date") == date],
-                  date, date)
+    return expand([m for m in meetings or [] if isinstance(m.get("repeat"), dict) or m.get("date") == date
+                   or (m.get("endDate") and str(m.get("date") or "") <= date <= str(m["endDate"]))], date, date)
 
 
 def describe(rep: dict, lang: str = "es") -> str:
@@ -322,7 +330,8 @@ def describe(rep: dict, lang: str = "es") -> str:
     elif f == "daily":
         s = W["daily_one"] if iv == 1 else W["daily_many"].format(n=iv)
     else:
-        s = W["monthly_one"] if iv == 1 else W["monthly_many"].format(n=iv)
+        k = "yearly" if f == "yearly" else "monthly"
+        s = W[f"{k}_one"] if iv == 1 else W[f"{k}_many"].format(n=iv)
     if rep.get("until"):
         s += " " + W["until"].format(date=rep["until"])
     else:

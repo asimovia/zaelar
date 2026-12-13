@@ -25,6 +25,9 @@ def attach(new: dict, payload: dict, today: str) -> str:
     """Give a NEW meeting its rule, if the write carries one. Returns why it could not ("" when fine).
     The row's `date` becomes the first day the rule lands on, so «los martes» said on a Friday starts on a
     Tuesday."""
+    if (end := _span_end(new, payload, today)):
+        new["endDate"] = end                 # a timed stretch is ONE row that ends on another day, never a series
+        return ""
     rep, why = _recur.parse(payload, str(new.get("date") or today), _recur._date(today))
     if why:
         return why
@@ -32,6 +35,22 @@ def attach(new: dict, payload: dict, today: str) -> str:
         new["date"] = _recur.first_on_or_after(rep, str(new.get("date") or today))
         new["repeat"] = rep
     return ""
+
+
+#: The key that names where a TIMED stretch ends («from Friday 18:00 to Sunday 20:00»): `endDate`, with `endTime` the
+#: hour on that last day. With a rule or weekdays beside it, or on an all-day row (every day of it whole), it is still
+#: the end of a series (`recur.UNTIL_KEYS`).
+SPAN_KEYS = ("endDate", "end_date")
+
+
+def _span_end(new: dict, payload: dict, today: str) -> str:
+    """The last day of a timed stretch this write declares, or ""."""
+    p = payload or {}
+    if new.get("allDay") or not new.get("startTime") or any(p.get(k) not in (None, "", [], False) for k in
+                                                           _recur.RULE_KEYS + _recur.DAYS_KEYS):
+        return ""
+    end, ok = _recur.parse_until(next((p[k] for k in SPAN_KEYS if p.get(k) not in (None, "")), ""), _recur._date(today))
+    return end if ok and end > str(new.get("date") or "") else ""
 
 
 def update(m: dict, payload: dict, today: str) -> str:
@@ -42,6 +61,9 @@ def update(m: dict, payload: dict, today: str) -> str:
     raw = next((payload[k] for k in _recur.RULE_KEYS if k in payload), None)
     if raw is False or (isinstance(raw, str) and _recur._fold(raw) in _recur._NONE_WORDS):
         m.pop("repeat", None)
+        return ""
+    if m.get("endDate") and (end := _span_end(m, payload, today)):
+        m["endDate"] = end                   # a stretch's end moves; it stays one row
         return ""
     cur = m.get("repeat") if isinstance(m.get("repeat"), dict) else None
     if cur and raw is None and not any(payload.get(k) for k in _recur.DAYS_KEYS):

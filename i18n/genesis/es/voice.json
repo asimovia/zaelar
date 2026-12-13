@@ -516,6 +516,8 @@
    "daily_many": "cada {n} días",
    "monthly_one": "todos los meses",
    "monthly_many": "cada {n} meses",
+   "yearly_one": "todos los años",
+   "yearly_many": "cada {n} años",
    "until": "hasta el {date}",
    "no_end": "(sin fecha de fin)",
    "except": "salvo {days} (anulados)"

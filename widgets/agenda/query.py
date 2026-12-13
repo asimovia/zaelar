@@ -141,7 +141,7 @@ def _line(r: dict, seen: dict) -> str:
     with their kind and their own id (identity §18), so «the 10:00» is never a fact without its row."""
     if r.get("meeting") is not None:
         m = r["meeting"]
-        return _row(m, seen).replace(f"· {m.get('date', '?')}", f"· {r['date']}", 1) + f" · cita id={r['id']}"
+        return _row(m, seen).replace(f"· {m.get('date', '?')}", f"· {r['date']}", 1) .replace(f" · id={r['id']}", f" · cita id={r['id']}")
     row = f"· {r['date']} {r['startTime']} «{r['title']}» · TAREA"
     if r.get("list"):
         row += f" de la lista «{r['list']}»"
@@ -227,7 +227,7 @@ def _row(m: dict, seen: dict | None = None) -> str:
         row += f" · próxima {nxt}" if nxt else " · ya no quedan días"
     if m.get("notes"):
         row += f" — {str(m['notes'])[:200]}"
-    return row
+    return row + (f" · id={m['meetingId']}" if m.get("meetingId") else "")    # the id an edit names it by (V2-965)
 
 
 def _today() -> str:

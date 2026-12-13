@@ -138,6 +138,7 @@ from .edit import correction_owed, undo_of  # noqa: F401,E402 — the card's und
 
 # A QUESTION is answered by SEARCHING, not by the summary below (`query.py`, V2-704).
 from .query import read_query  # noqa: F401,E402 — re-export
+from .day import read_rows  # noqa: F401,E402 — the query door's seam (`widgets/rows_range.py`)
 
 
 # The SYSTEM's own timed work (V2-728) — extracted like `reminders.py`, re-exported as the known seam.

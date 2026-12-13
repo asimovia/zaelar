@@ -116,7 +116,10 @@
    ],
    "core": false,
    "reads": true,
-   "about": "one of his widgets, by id or his name for it: what it holds, its actions and their fields — read it before saying you cannot do something"
+   "about": "one of his widgets, by id or his name for it: what it holds, its actions and their fields — read it before saying you cannot do something",
+      "optional": {
+        "query": {"type": "object", "description": "a JSON object, for a widget whose read lists `queries` (each collection and what it holds; its usage says how to write one): {collection, where, limit} over one of them — the answer is rows, n, truncated/more, range_read and complete; «none» only when complete is true"}
+      }
   },
   "read_state": {
    "args": [
