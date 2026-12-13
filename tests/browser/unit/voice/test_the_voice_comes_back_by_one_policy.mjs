@@ -160,7 +160,7 @@ await section("silent", async () => {
   const src = block(LK, LK.indexOf("function _reviveMic("));
   const did = [];
   const env = { started: true, mic: { muted: () => false }, _gen: 1, _micDevice: dev, api: { clientLog: (l) => did.push(l) },
-                _realMic: { cancel: () => did.push("cancel") }, health: { micCaptureResult: () => did.push("health") },
+                health: { micCaptureResult: () => did.push("health") },
                 store: { setMicBlocked: (b) => did.push("blocked:" + b.show) }, _pauseCapture: (on) => did.push("capture:" + on) };
   const revive = (st) => new Function(...Object.keys(env), "stream", `${src}\nreturn _reviveMic;`)(...Object.values(env), st);
   assert.equal(await revive(stream(track(), { __silent: true }))("lost"), false, "a permanent denial keeps the chat-only session");
@@ -169,12 +169,12 @@ await section("silent", async () => {
   assert.equal(n.acquire, 1); assert.equal(n.adopted.getAudioTracks()[0].label, "iPhone Microphone", "the real capture is adopted (replaceTrack)");
   assert.equal(n.restart, 0, "in the same room: no restart, no new room");
   assert.equal(silentTr.readyState, "ended", "the silent track is closed once the real one is in");
-  assert.ok(did.includes("🎙️ real mic taken") && did.includes("cancel") && did.includes("blocked:false"), "the retries stop and the mic is no longer shown blocked");
+  assert.ok(did.includes("🎙️ real mic taken") && did.includes("blocked:false"), "the real mic is in and the mic is no longer shown blocked");
   assert.deepEqual(did.filter((x) => String(x).startsWith("capture:")), ["capture:true", "capture:false"], "R5: the ear is told the capture paused for the revive, and back after it");
-  // the session marks it, retries it with backoff, and asks again on the way back to the front / on a route change
+  // the session marks it; the ONE heal (V2-970) owes it, retries it with backoff, and at once on the way back / a route
   assert.match(LK, /const _TRANSIENT_MIC = new Set\(\["NotReadableError", "AbortError"\]\);/);
   assert.match(LK, /captured\.__transient = _TRANSIENT_MIC\.has\(err\.name\);/);
-  assert.match(LK, /if \(captured\.__transient\) _realMic\.schedule\(\);/);
-  for (const ev of ["visible", "pageshow", "devicechange"]) assert.ok(LK.includes(`_realMicNow("${ev}")`), `${ev} asks for the real mic`);
+  assert.match(LK, /owed: \(\) => !!stream\.__transient/);
+  for (const ev of ["visible", "pageshow", "devicechange"]) assert.ok(LK.includes(`_heal.poke("${ev}")`), `${ev} asks for the real mic`);
   console.log("ok silent");
 });

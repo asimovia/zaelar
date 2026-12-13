@@ -39,6 +39,7 @@ import { t } from "../core/i18n.js?v=1";
 import { createOutbox } from "./outbox.js?v=1";
 import { heardAloud, clearWall } from "./wall-bridge.js?v=1";   // the wall hears what sounds
 import * as health from "./device-health.js?v=1";
+import { createVoiceHeal } from "./voice-heal.js?v=1";   // V2-970: a dead capture is repaired until it works
 import { MIC_MODES as _MIC_MODES, defaultMicMode, captureConstraints } from "./mic-profile.js?v=1";
 import * as micDenial from "./mic-denial.js?v=1";
 import * as arrival from "./voice-arrival.js?v=2";   // V2-873: «ready» only with the agent in the room
@@ -474,7 +475,7 @@ const _micDevice = createMicDevice({
   },
   // 2026-11-18 — a revive is PROVED on the wire, republished, or the session restarts (`mic-device.js` VERIFY_MS).
   current: () => stream,
-  probe: async () => { const tr = stream && stream.getAudioTracks()[0]; return tr ? { ended: tr.readyState === "ended", muted: tr.muted, level: tr.enabled ? await sentLevel(room) : null } : null; },
+  probe: async () => { const tr = stream && stream.getAudioTracks()[0]; return tr ? { ended: tr.readyState === "ended", muted: tr.muted, wired: room && room.state === ConnectionState.Connected ? wireOpen(room) : null, level: tr.enabled ? await _capLevel() : null } : null; },
   republish: async () => { await republishMic({ room, track: stream && stream.getAudioTracks()[0], closed: mic.muted() || _micHeld(), wrap: (tr) => new LocalAudioTrack(tr) }); mic.readWire(); },
   restart: async () => { try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {} await _down(); return start(); },
   // voz a tope V3: the smallest repair first — the context resumed and the live track enabled again, in place
@@ -491,9 +492,9 @@ const _micDevice = createMicDevice({
     try { api.clientLog("🎙️ mic " + what, { text: e ? String(e.name || e) : what, state: what }); } catch (_) {}
   },
 });
-// 2026-11-16 — the SYSTEM lost the capture track (`device-health.onMicLost`): take the device again, while his mic is
-// open and a real capture backs the session. Bounded inside `mic-device.revive`; past the bound the icon stays red
-// and his tap (`recoverMic`) gets one more try.
+// V2-970: the capture's own peak, else the sender's level — iOS gives no sender level and a null was believed (4 min of silence).
+const _capLevel = async () => { const p = audio.micPeak(); return p != null ? p : (room ? sentLevel(room) : null); };
+// 2026-11-16 — the SYSTEM lost the capture track (`device-health.onMicLost`): take the device again (`voice-heal.js`).
 // voz a tope V3 (session 910ebe59): a chat-only session born of a TRANSIENT refusal (`__transient`: iOS answers
 // NotReadableError while its audio is interrupted) is a mic not taken YET — revived like a lost one, the real capture
 // replacing the silent track in the same room. A permanent denial keeps the chat-only session until his gesture.
@@ -503,19 +504,19 @@ function _reviveMic(why, opts) {
   _pauseCapture(true);   // never with his mic closed: the guard above returned first
   return _micDevice.revive(() => g !== _gen || mic.muted(), opts).finally(() => _pauseCapture(false)).then((ok) => {
     try { api.clientLog(ok ? (silent ? "🎙️ real mic taken" : "🎙️ mic revived") : "🎙️ mic not revived", { text: String(why), state: ok ? "revived" : "revive_failed" }); } catch (_) {}
-    if (ok && silent) { _realMic.cancel(); health.micCaptureResult(null); store.setMicBlocked({ show: false, msg: "" }); }
+    if (ok && silent) { health.micCaptureResult(null); store.setMicBlocked({ show: false, msg: "" }); }
     return ok;
   });
 }
-// The real mic over a transient refusal, retried with backoff (and at once on visible, pageshow, a route change).
+// ONE door brings the capture back, whatever killed it — a lock, a call, a route, a transient refusal (V2-970).
 const _TRANSIENT_MIC = new Set(["NotReadableError", "AbortError"]);
-const _realMic = arrival.createReconnect({
-  want: () => !!stream && !!stream.__transient && !mic.muted(),
-  start: () => _reviveMic("retry", { force: true }).then((ok) => { if (!ok) _realMic.schedule(); }),
-  backoff: [1500, 3000, 6000, 12000, 30000],
+const _heal = createVoiceHeal({
+  open: () => started && !!stream && !mic.muted() && !_micHeld() && (!stream.__silent || !!stream.__transient),
+  track: () => stream.getAudioTracks()[0], owed: () => !!stream.__transient, level: _capLevel,
+  wire: () => (room && room.state === ConnectionState.Connected ? wireOpen(room) : null),
+  revive: (why) => _reviveMic(why, { force: true }), recover: (why) => recoverMic(why),
 });
-const _realMicNow = (why) => { if (stream && stream.__transient) { _realMic.now(0); try { api.clientLog("🎙️ real mic asked", { text: why }); } catch (_) {} } };
-try { navigator.mediaDevices.addEventListener("devicechange", () => { _realMicNow("devicechange"); _declareInput(); }); } catch (_) {}
+try { navigator.mediaDevices.addEventListener("devicechange", () => { _heal.poke("devicechange"); _declareInput(); }); } catch (_) {}
 // R11.1 — this device's input, declared on its participant (`mic-device.inputAttributes`) so the engine can say how each
 // turn was heard: when the mic is published, on a new capture, and on every route change (the phone app's bridge).
 let _nativeRoute = null;
@@ -802,7 +803,7 @@ export async function start() {
         // the mic says why it is off. With no audio context the refusal stands, and the catch below gates it.
         if (!micDenial.isRefusal(err) && !_TRANSIENT_MIC.has(err && err.name)) throw err;
         try { captured = micDenial.silentStream(); } catch (_) { throw err; }
-        captured.__transient = _TRANSIENT_MIC.has(err.name);   // the real mic is asked for again (`_realMic`)
+        captured.__transient = _TRANSIENT_MIC.has(err.name);   // the real mic is asked for again (`_heal`)
         health.micCaptureResult(err);
         store.setMicBlocked({ show: true, msg: err.name === "NotAllowedError" ? t("voice.mic_denied") : t("voice.mic_in_use") });
         try { api.clientLog("🎙️ chat-only session", { text: `mic refused (${err.name}): session without a mic`, state: "chat_only" }); } catch (_) {}
@@ -814,7 +815,6 @@ export async function start() {
     // nobody else will do it: the operator would be left with the browser's red dot lit over a stopped agent.
     if (gen !== _gen) return _abortedStartup(gen, captured);
     stream = captured; streamKey = key; _micDevice.reset();
-    if (captured.__transient) _realMic.schedule();
     if (mic.muted()) captured.getAudioTracks().forEach((tr) => { tr.enabled = false; });   // closed from the first frame
     if (!captured.__silent) health.micCaptureResult(null);
     health.watchMicTrack(captured.getAudioTracks()[0]);
@@ -1070,8 +1070,8 @@ function _resumeVoice(why) {
 }
 try {
   window.addEventListener("online", () => _resumeVoice("online"));
-  window.addEventListener("pageshow", () => { _resumeVoice("pageshow"); _realMicNow("pageshow"); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { _resumeVoice("visible"); _realMicNow("visible"); } });
+  window.addEventListener("pageshow", () => { _resumeVoice("pageshow"); _heal.poke("pageshow"); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { _resumeVoice("visible"); _heal.poke("visible"); } });
 } catch (_) {}
 
 // ── V2-749 · THE CHEAP EAR, AND WHEN THE TAP IS ALLOWED TO CLOSE ───────────────────────────────────────
@@ -1149,7 +1149,7 @@ function _applyPark() {
 // V2-788 — device health. Recovery re-runs the existing unlock (startAudio + re-play) and resumes the analyser
 // context, from inside the gesture; the silence detector reads the RECEIVED remote audio's energy.
 function _installHealth() {
-  health.onMicLost((why) => { _reviveMic(why); });
+  health.onMicLost((why) => _heal.poke(why));
   health.install({
     recover: () => { const c = audio.context(); if (c && c.state === "suspended" && c.resume) c.resume().catch(() => {}); return unlockAudio(); },
     level: () => audio.level(audio.botAnalyser()),

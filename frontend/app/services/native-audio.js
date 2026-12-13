@@ -28,6 +28,9 @@ function logRoute(r, reason) {
 }
 
 let _watching = false;
+// V2-970: the OS holds the audio (an interruption began and has not ended) — the voice heal waits for its end, bounded.
+let _began = false;
+export const osInterrupted = () => _began;
 
 /** Start listening once, if this page runs inside the app. Returns whether it did. */
 export function watch() {
@@ -39,6 +42,7 @@ export function watch() {
   audio.bypassGain(true);
   bridge.onInterruption((e) => {
     try { api.clientLog("🔈 audio interrupted", { text: `${e.phase} ${e.reason || ""}`.trim(), state: e.phase }); } catch (_) {}
+    _began = e.phase === "began";
     if (e.phase === "ended" || e.phase === "reset") audio.revive("interruption_" + e.phase);
   });
   bridge.onRouteChange((r) => {

@@ -39,7 +39,7 @@ const _ICON = { mic: "🎤", spk: "🔈" };
 const _TITLE_KEYS = {
   mic: { permission_denied: "orb.mic_problem_permission", no_device: "orb.mic_problem_no_device",
          capture_error: "orb.mic_problem_capture", track_ended: "orb.mic_problem_track_ended",
-         track_muted: "orb.mic_problem_track_muted", no_agent: "orb.mic_problem_no_agent" },
+         track_muted: "orb.mic_problem_track_muted", dead_air: "orb.mic_problem_dead_air", no_agent: "orb.mic_problem_no_agent" },
   spk: { blocked: "orb.spk_problem_blocked", track_ended: "orb.spk_problem_track_ended",
          element_error: "orb.spk_problem_element_error", paused: "orb.spk_problem_paused",
          context_interrupted: "orb.spk_problem_interrupted", no_output: "orb.spk_problem_no_output",

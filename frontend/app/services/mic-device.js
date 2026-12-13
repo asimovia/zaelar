@@ -29,6 +29,15 @@ export const REVIVE_WINDOW_MS = 60000;
 // room is connected (`roomUp()`): only a room that dropped or that the agent left opens another one. On iOS a fresh
 // room per interruption was a fresh page of trouble; a connected room with a red mic waits for his tap instead.
 export const VERIFY_MS = 2500;
+// V2-970 — the browser's answer is bounded: a getUserMedia that never answers (iOS, measured 2.5 min) held every later
+// revive behind it. Past `ACQUIRE_MS` it counts as failed, and a stream that arrives late is closed.
+export const ACQUIRE_MS = 10000;
+const _close = (s) => { try { s.getTracks().forEach((tr) => tr.stop()); } catch (_) {} };
+export const boundedAcquire = (p, ms = ACQUIRE_MS) => new Promise((res, rej) => {
+  let late = false;
+  const tm = setTimeout(() => { late = true; rej(Object.assign(new Error("no answer from the device"), { name: "AcquireTimeout" })); }, ms);
+  Promise.resolve(p).then((s) => { clearTimeout(tm); if (late) _close(s); else res(s); }, (e) => { clearTimeout(tm); rej(e); });
+});
 export const VERIFY_STEP_MS = 250;
 
 /** `acquire()` → a fresh MediaStream; `adopt(stream)` swaps it into the session; `log(what, err)` is the audit.
@@ -41,7 +50,7 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
     for (let t = 0; ; t += VERIFY_STEP_MS) {
       const p = await probe();
       if (!p || p.ended) return false;
-      if (!p.muted && (p.level == null || p.level > 0)) return true;
+      if (!p.muted && p.wired !== false && (p.level == null || p.level > 0)) return true;   // V2-970: the wire carries it
       if (t >= VERIFY_MS) return false;
       await wait(VERIFY_STEP_MS);
     }
@@ -96,7 +105,7 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
       const prev = current();
       pending = (async () => {
         try {
-          const fresh = await acquire();
+          const fresh = await boundedAcquire(acquire());
           if (isStale()) { try { fresh.getTracks().forEach((tr) => tr.stop()); } catch (_) {} return false; }
           await adopt(fresh);
           released = false;
