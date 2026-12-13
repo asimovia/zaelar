@@ -1,14 +1,15 @@
-"""Inside the native app, a link to the account page arrives SIGNED IN (INI-089-T1, operator 2026-12-13).
+"""A link to the account page arrives SIGNED IN wherever it opens (INI-089-T1, operator 2026-12-13).
 
-The app's WebView holds the session cookie; a link to the account page leaves for the system browser, which has none,
-so «go to my account» asked for the password again. The class: a link that leaves the agent's cookie jar carries its
-own one-time sign-in, minted by the deployment's front door on the agent's own origin (`POST /__account/handoff`).
-Rendered with the REAL `core/account-door.js` and the free bar's way back (`DockBar.js`):
-  * in the app, the link becomes the door's ticket opening the right section (`&to=buy`), asked BEFORE the tap;
+The native app's WebView and a page installed on the home screen both hold the session cookie in a jar the link
+leaves: the system browser has none, so «go to my account» asked for the password again. The class: a link that may
+leave the agent's cookie jar carries its own one-time sign-in, minted by the deployment's front door on the agent's own
+origin (`POST /__account/handoff`) — whatever the container, since no container check can list them all.
+Rendered with the REAL `core/account-door.js`:
+  * in the app AND in a plain page (standalone or tab), the link becomes the door's ticket opening the right section
+    (`&to=buy`), asked BEFORE the tap;
   * a tap spends it, and the next read asks for a fresh one (single-use);
-  * in a browser nothing is asked (the cookie is the same jar) and the plain link stays;
   * with no door (self-host: no JSON) the plain link stays and the door is not asked again on every read.
-Disarm (in this file): `accountHref` served without its native branch — the ticket check must fail.
+Disarm (in this file): `accountHref` served with a native-only gate — the ticket check outside the app must fail.
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from tests.waiting import until_sync
 
 ENGINE = Path(__file__).resolve().parents[4]
 DOOR = ENGINE / "frontend/app/core/account-door.js"
-BRANCH = "if (!plain || !inNativeApp()) return plain;"
+BRANCH = "if (!plain) return plain;"
 ACCOUNT = "https://account.example.test/account"
 
 
@@ -92,10 +93,11 @@ def test_in_the_app_the_link_carries_its_one_time_sign_in(browser_and_port):
     pg.close()
 
 
-def test_in_a_browser_the_plain_link_is_enough(browser_and_port):
+def test_outside_the_app_the_link_carries_it_too(browser_and_port):
     b, port = browser_and_port
     pg = _page(b, port, native=False)
-    assert pg.evaluate("window.__href") == ACCOUNT + "#buy" and pg._asked == 0
+    assert pg.evaluate("window.__href") == "https://zaelar.example.test/login/handoff?token=T1&to=buy", \
+        "a home-screen page opens the system browser too: the ticket cannot depend on the native app"
     pg.close()
 
 
@@ -109,10 +111,10 @@ def test_without_a_door_the_plain_link_stays_and_it_is_not_asked_again(browser_a
     pg.close()
 
 
-def test_disarm_without_the_native_branch_the_ticket_check_is_red(browser_and_port):
+def test_disarm_a_native_only_gate_is_red(browser_and_port):
     src = DOOR.read_text(encoding="utf-8")
     assert BRANCH in src, "the line this disarm moves is gone — update the disarm"
     b, port = browser_and_port
-    pg = _page(b, port, native=True, src=src.replace(BRANCH, "return plain;"))
+    pg = _page(b, port, native=False, src=src.replace(BRANCH, "if (!plain || !inNativeApp()) return plain;"))
     assert pg.evaluate("window.__href") == ACCOUNT + "#buy", "the disarm stayed green"
     pg.close()

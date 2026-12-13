@@ -381,7 +381,7 @@ export function WidgetRail(){
   const topup=document.createElement("a"); topup.className="wr-topup"; topup.target="_blank"; topup.rel="noopener";
   topup.onclick=()=>{ spendTicket(); api.uiEvent("energy:top_up", { where: "bar" }); };
   createEffect(()=>{ document.body.classList.toggle("hb-free", noCredit(store.energy()));
-                     const href=accountHref(topUpSection());
+                     const href=noticeKind(store.energy())==="out" && accountHref(topUpSection());
                      if (href) topup.href=href; else topup.removeAttribute("href");
                      topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()));
                      topup.title=t("energy.free.label"); topup.classList.toggle("unknown", noticeKind(store.energy())!=="out"); });
