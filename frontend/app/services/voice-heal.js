@@ -16,7 +16,10 @@
 // dead capture is revived (the session's own `revive`), never during an OS interruption unless the interruption
 // outlived `INTERRUPTION_CAP_MS` (its end is not always delivered); a failed revive is tried again with backoff, for
 // as long as it stays dead. After `TELL_AFTER` failures the screen asks for ONE tap (the tap's recover runs inside the
-// gesture), and the mic shows red. A speaker that cannot sound is woken on the same beat. No cause has a branch.
+// gesture), and the mic shows red. Exact zeros are the one ambiguous sign — a noise gate, a hardware mute or an input
+// volume of 0 give them on a healthy mic — so once the tap is asked for dead air, the duty stops reviving for it and
+// waits for his tap or a non-zero peak. A speaker that cannot sound is woken on the same beat (only while the voice is
+// up). No cause has a branch.
 //
 // No session internals are imported: the session engine hands in what it owns, and a node test drives it.
 // ============================================================================
@@ -55,30 +58,33 @@ export function createVoiceHeal({ open, track, owed = () => false, level = async
                                   setT = setTimeout, clearT = clearTimeout, wake = health.wake }) {
   let deadSince = 0, why = "", fails = 0, nextAt = 0, busy = false, told = false, intSince = 0, spkAt = 0, timer = null;
   const log = (what, text) => { try { api.clientLog("🩹 voice heal " + what, { text, state: what }); } catch (_) {} };
+  const ALERT = "voice_heal";
+  const hideMine = () => { const a = store.alert(); if (a && a.from === ALERT) store.hideAlert(); };
   const healthy = () => {
     if (deadSince && fails) log("healed", why + " after " + fails);
     deadSince = 0; fails = 0; nextAt = 0;
     health.setCondition("mic", "dead_air", false, "capture flowing");
-    if (told) { told = false; store.hideAlert(); }
+    if (told) { told = false; hideMine(); }
   };
   const tell = () => {
     if (told) return;
     told = true;
     health.setCondition("mic", "dead_air", true, why);
     log("asks a tap", why);
-    store.showAlert(t("voice.alert_mic_tap"), () => { told = false; store.hideAlert(); recover("heal_tap"); });
+    store.showAlert(t("voice.alert_mic_tap"), () => { told = false; hideMine(); recover("heal_tap"); }, { from: ALERT });
   };
   async function tick() {
-    const t0 = now();
-    if (!store.spkHealth().ok && t0 - spkAt >= SPK_WAKE_MS) { spkAt = t0; try { wake("heal"); } catch (_) {} }
+    const t0 = now(), live = open();
+    if (live && !store.spkHealth().ok && t0 - spkAt >= SPK_WAKE_MS) { spkAt = t0; try { wake("heal"); } catch (_) {} }
     if (busy) return;
-    if (!open()) { deadSince = 0; fails = 0; nextAt = 0; return; }
+    if (!live) { deadSince = 0; fails = 0; nextAt = 0; return; }
     const tr = track();
     const r = deadReason({ track: tr, owed: owed(), wire: wire(), level: tr && tr.enabled && !tr.muted ? await level() : null });
     if (r === undefined) return;   // unknown is not healthy: nothing is cleared, nothing is tried
     if (!r) { healthy(); return; }
     if (!deadSince || why !== r[0]) { deadSince = deadSince || t0; why = r[0]; }
     if (t0 - deadSince < r[1] || t0 < nextAt) return;
+    if (told && why === "dead_air") return;   // zeros may be a gate on a healthy mic: after the ask, his tap or a peak
     if (interrupted()) { intSince = intSince || t0; if (t0 - intSince < INTERRUPTION_CAP_MS) return; } else intSince = 0;
     busy = true;
     let ok = false;
