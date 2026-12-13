@@ -110,10 +110,9 @@ async def events(dev: str = "", wake: str = "", tz: str = "", client: str = "", 
         if wake == "1":
             _screens.touched(dev)     # V2-872: the tab reopened on a gesture — a person, so the idle stop counts it as input
         try:
-            # V2-872: the hello tells the tab how long it keeps this stream with nobody touching it.
+            # V2-969: the hello brings his timeout (0 = this engine never sleeps): how long a touch keeps it awake.
             from nucleo import idle_stop as _idle
-            hello = {'kind': 'session', 'label': 'SSE', 'voice_dev': _screens.holder(),
-                     'tab_sleep_min': _idle.tab_sleep_min()}
+            hello = {'kind': 'session', 'label': 'SSE', 'voice_dev': _screens.holder(), 'idle_min': _idle.window_min()}
             yield f"data: {json.dumps(hello)}\n\n"
             try:
                 from nucleo.pulse import notices as _notices   # V2-796: what no channel could take is shown here

@@ -2908,3 +2908,5 @@ _raise("nucleo/circuit", 10)   # measured (later: one `sch` mint, `is_timed` for
 # (`dispatch.read` → `conv_effect/answered`: its first characters, length and hash).
 _raise("widgets", 92)   # measured (the product grows 92: day.py, the readers moved onto it, the `day` synonyms)
 _raise("conversation", 12)   # measured (the read's `answered` event)
+_raise("config", 28)   # 2026-12-13 V2-969 (operator decision): HIS idle timeout, one knob — `settings.idle_min` (default 5, refused outside the policy's `idle_min_bounds`, the ⚙ row); the product total holds (the tab's own sleep and the «left» path went)
+_TOTAL_MAX -= 28     # same cause: the product total does not grow — the tab's own sleep and the «left» path went

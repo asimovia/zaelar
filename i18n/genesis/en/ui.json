@@ -2107,6 +2107,8 @@
  "config.knob.window_label": "Attention · conversation window",
  "config.knob.window_max": "5 s (maximum)",
  "config.knob.window_note": "seconds it keeps listening without you repeating its name after addressing it (smart mode); hard ceiling of 5 s",
+ "config.knob.idle_label": "Sleep · after",
+ "config.knob.idle_note": "once nothing runs, plays or is touched, the agent sleeps after this long",
  "config.knob.reconnect_note": "reload the voice session (Reconnect) to apply STT/TTS/voice/language",
  "config.catalog.fast.note": "Fast models that answer without a reasoning pause, so spoken replies stay quick. The provider sets the address: there is no URL to type.",
  "config.catalog.fast.provider.deepseek.label": "DeepSeek (recommended)",

@@ -5,9 +5,9 @@
 // tab whose EventSource reconnects on its own after every stop starts the engine again and again, each boot spending
 // the host's CPU with nobody there. So this tab never reconnects by itself:
 //   · a stream error CLOSES the stream; reopening it is `reconnectDecision`'s call — only while the tab is visible
-//     AND had input (pointer, key, his spoken turn) within `tab_sleep_min`, with a 2 s → 60 s backoff;
-//   · a tab with no input for `tab_sleep_min` sleeps on its own, and so does one on the engine's `engine.sleep`:
-//     either way the WHOLE screen goes dark (`Veil.js`, face "sleep") with a wake button; any gesture wakes it, and
+//     AND had input (pointer, key, his spoken turn) within his timeout (`idle_min`), with a 2 s → 60 s backoff;
+//   · the tab never sleeps on its own (V2-969: the engine is the one owner of sleep); on the engine's `engine.sleep`,
+//     or a stream it may not reopen, the WHOLE screen goes dark (`Veil.js`, face "sleep") with a wake button; any gesture wakes it, and
 //     the veil stays, with a loader, until the stream answers (operator, 2026-11-19: an open screen that is neither
 //     listening, speaking nor working is never shown bare — the tab's own sleep had only a line under the orb);
 //   · a stream lost while he is here (it had answered on this page) shows the veil's "connecting" face from its first
@@ -17,8 +17,8 @@
 //
 // A WIDGET IN USE IS NOT IDLE (INI-090 S6.3b): while something on this screen runs — a video, a ride recording, a
 // slideshow; what its manifest declares as its stop, read by `widgets/state-reporter.js` `inUseNow` and handed in as
-// `h.inUse` — the tab does not sleep on its own, a lost stream is reopened even hidden, and the phone app put away
-// does not say he LEFT. The engine holds its idle stop on the same declaration (`widgets/state_render.in_use`).
+// `h.inUse` — a lost stream is reopened even hidden. The engine holds its idle stop on the same declaration
+// (`widgets/state_render.in_use`), and keeps holding on a screen that went silent with it (V2-969).
 // Every open this module decides carries `wake=1`: it is a person, and a deployment whose edge lets only a person
 // start a stopped engine (a navigation or this mark) tells it apart from a stream the browser would retry on its own.
 //
@@ -26,22 +26,21 @@
 // merely VISIBLE is not a person. A tab that comes to the foreground, or that the browser itself reloads (a discarded
 // tab restored, a session restore, a back/forward or prerender load), kept a hosted engine awake with nobody using
 // it. So the beat (`h.beat`, `POST /api/screens/beat {present}`) goes out only while the tab is visible, awake, with
-// its stream open AND had a GESTURE within `tab_sleep_min`: a pointer, a key, his spoken turn, or a page he opened
-// himself (`openedByPerson`). Never while hidden or asleep. The idle stop keeps the engine up for its whole window
-// after the last beat (`nucleo/idle_stop.py`).
+// its stream open AND had a GESTURE since the last beat: a pointer, a key, his spoken turn, or a page he opened
+// himself (`openedByPerson`). Never while hidden or asleep. A screen nobody touches is static: his timeout runs from
+// his last gesture (`nucleo/idle_stop.py`, V2-969).
 //
 // THE PHONE APP IS THE EXCEPTION (operator, 2026-11-16): the app on his phone — the native companion (`in-app` on the
 // root, set by its own glue) or the page installed on the home screen (a standalone display) — shows a page only when
 // he opens it or comes back to it; there is no tab the system brings forward behind his back. So there, coming to the
 // foreground IS the gesture: it counts as input, it wakes a sleeping tab and, through the tab's `wake=1`, a sleeping
-// engine, with nothing to press. And leaving it says so (`h.left`), so the engine sleeps soon after instead of
-// waiting its whole window for someone who put the phone away. A browser tab keeps the rule above.
+// engine, with nothing to press. Putting it away says nothing: what played on it holds (V2-969).
 //
 // No imports on purpose: the decision is driven by a node test, and the shell hands in what it needs.
 // ============================================================================
 
-//: The policy key `tab_sleep_min` (config/resources.default.json); the stream's hello brings the deployment's value.
-export const TAB_SLEEP_MIN = 10;
+//: His timeout's default (`config/settings.py` `idle_min`); the stream's hello brings his (0 = the engine never sleeps).
+export const IDLE_MIN = 5;
 //: How often a visible, connected, awake tab tells the engine a person is there.
 export const PRESENCE_BEAT_MS = 60000;
 const BACKOFF_FIRST_MS = 2000, BACKOFF_CAP_MS = 60000;
@@ -49,22 +48,17 @@ const BACKOFF_FIRST_MS = 2000, BACKOFF_CAP_MS = 60000;
 const JUST_OPENED_MS = 10000;
 
 /** Whether a closed stream may be reopened now, and after how long. Pure: everything comes in as arguments.
- *  `sleepMin` 0 turns the sleep off (input never goes stale); a hidden or sleeping tab never reconnects. */
-export function reconnectDecision({ visible, lastInputMs, nowMs, asleep, attempt = 0, sleepMin = TAB_SLEEP_MIN, inUse = false }) {
-  const recent = sleepMin <= 0 || (lastInputMs > 0 && nowMs - lastInputMs < sleepMin * 60000);
+ *  `idleMin` 0 (an engine that never sleeps): input never goes stale; a hidden or sleeping tab never reconnects. */
+export function reconnectDecision({ visible, lastInputMs, nowMs, asleep, attempt = 0, idleMin = IDLE_MIN, inUse = false }) {
+  const recent = idleMin <= 0 || (lastInputMs > 0 && nowMs - lastInputMs < idleMin * 60000);
   if (asleep || !(inUse || (visible && recent))) return { reconnect: false, delayMs: 0 };
   return { reconnect: true, delayMs: Math.min(BACKOFF_CAP_MS, BACKOFF_FIRST_MS * 2 ** Math.max(0, attempt | 0)) };
 }
 
-/** Whether a tab with no input since `lastInputMs` should go to sleep now — never while a widget on it is in use. */
-export function sleepDue({ lastInputMs, nowMs, sleepMin = TAB_SLEEP_MIN, inUse = false }) {
-  return !inUse && sleepMin > 0 && nowMs - lastInputMs >= sleepMin * 60000;
-}
-
-/** Whether a presence beat is owed now: a visible tab, awake, with its stream open, touched by a person within
- *  `sleepMin` (0 = no idle stop: an open stream costs nothing, any visible tab may beat). Pure. */
-export function beatDue({ visible, open, asleep, lastGestureMs = 0, nowMs = 0, sleepMin = TAB_SLEEP_MIN }) {
-  const touched = sleepMin <= 0 || (lastGestureMs > 0 && nowMs - lastGestureMs < sleepMin * 60000);
+/** Whether a presence beat is owed now: a visible tab, awake, with its stream open, touched by a person since the
+ *  last beat (`idleMin` 0 = no idle stop: an open stream costs nothing, any visible tab may beat). Pure. */
+export function beatDue({ visible, open, asleep, lastGestureMs = 0, nowMs = 0, idleMin = IDLE_MIN }) {
+  const touched = idleMin <= 0 || (lastGestureMs > 0 && nowMs - lastGestureMs <= PRESENCE_BEAT_MS);
   return !!(visible && open && !asleep && touched);
 }
 
@@ -98,9 +92,9 @@ export function markNativeApp(doc = globalThis.document, loc = globalThis.locati
   } catch (_) { return ""; }
 }
 
-// Whether a widget on this screen is in use now (`h.inUse`, the declared stops). Unreadable counts as not in use.
+// Whether a widget on this screen may be in use now (`h.inUse`, the declared stops). Unreadable holds (V2-969).
 function _inUse() {
-  try { return !!(_p.h && _p.h.inUse && _p.h.inUse()); } catch (_) { return false; }
+  try { return !!(_p.h && _p.h.inUse && _p.h.inUse()); } catch (_) { return true; }
 }
 
 function _appNow() {
@@ -140,9 +134,9 @@ function _navNow() {
 }
 
 // A page load is someone opening it: the first stream, and its retries while visible, are allowed for one window.
-// `why` is what put the tab to sleep: "tab" (its own timer, a failed reconnect) or "engine" (`engine.sleep`).
-// `lastInput` keeps a just-loaded tab's stream (its retries, its own sleep timer); `lastGesture` is what a beat needs.
-const _p = { lastInput: Date.now(), lastGesture: openedByPerson(_navNow()) ? Date.now() : 0, asleep: false, why: "", waking: false, open: false, sleepMin: TAB_SLEEP_MIN,
+// `why` is what put the tab to sleep: "tab" (a reconnect it may not make) or "engine" (`engine.sleep`).
+// `lastInput` keeps a just-loaded tab's stream (its retries); `lastGesture` is what a beat needs.
+const _p = { lastInput: Date.now(), lastGesture: openedByPerson(_navNow()) ? Date.now() : 0, asleep: false, why: "", waking: false, open: false, idleMin: IDLE_MIN,
              attempt: 0, timer: null, h: null, lost: false, answered: false };
 
 export const asleep = () => _p.asleep;
@@ -151,7 +145,7 @@ const _visible = () => { try { return !document.hidden; } catch (_) { return tru
 
 function _beat() {
   if (!beatDue({ visible: _visible(), open: _p.open, asleep: _p.asleep, lastGestureMs: _p.lastGesture,
-                 nowMs: Date.now(), sleepMin: _p.sleepMin })) return;
+                 nowMs: Date.now(), idleMin: _p.idleMin })) return;
   try { _p.h && _p.h.beat && _p.h.beat(); } catch (_) {}
 }
 
@@ -176,30 +170,23 @@ export function wirePresence(h) {
   if (_appNow()) _p.lastGesture = _p.lastInput = Date.now();   // the app was opened: however the page was loaded, he did it
   markNativeApp();
   for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, input, { capture: true, passive: true });
-  const iv = setInterval(() => { if (!_p.asleep && sleepDue({ lastInputMs: _p.lastInput, nowMs: Date.now(), sleepMin: _p.sleepMin, inUse: _inUse() })) sleep(); }, 30000);
-  if (iv && iv.unref) iv.unref();   // a node harness that mounts sse.js must still exit; a browser returns a number
   const bv = setInterval(_beat, PRESENCE_BEAT_MS);
-  if (bv && bv.unref) bv.unref();
+  if (bv && bv.unref) bv.unref();   // a node harness that mounts sse.js must still exit; a browser returns a number
   // Becoming visible is not a GESTURE: it reopens nothing and beats only for a tab a person touched recently. It
   // does read the ⏻ again (`h.comeBack`, a background request a hosted edge answers without waking anything).
   try {
     document.addEventListener("visibilitychange", () => {
-      if (_appNow()) {                       // the phone app: coming to the foreground is the gesture, leaving is said
-        if (_visible()) input();
-        else if (!_p.asleep && !_inUse()) {             // asleep, a tab sends nothing; with a widget in use he has not left
-          try { _p.h && _p.h.left && _p.h.left(); } catch (_) {}
-        }
-      }
+      if (_appNow() && _visible()) input();  // the phone app: coming to the foreground is the gesture
       _beat();
       if (_visible() && !_p.asleep) { try { _p.h && _p.h.comeBack && _p.h.comeBack(); } catch (_) {} }
     });
   } catch (_) {}
 }
 
-/** What the stream itself says about presence: the hello's `tab_sleep_min`, `engine.sleep`, and his spoken turn. */
+/** What the stream itself says about presence: the hello's `idle_min`, `engine.sleep`, and his spoken turn. */
 export function presenceEvent(d) {
   if (!d) return;
-  if (d.kind === "session" && d.tab_sleep_min !== undefined && Number(d.tab_sleep_min) >= 0) _p.sleepMin = Number(d.tab_sleep_min);
+  if (d.kind === "session" && d.idle_min !== undefined && Number(d.idle_min) >= 0) _p.idleMin = Number(d.idle_min);
   else if (d.kind === "session" && d.label === "engine.sleep") {
     sleep("engine");
     // The phone app he has JUST brought to the front can still receive the goodnight the engine sent while the page
@@ -220,7 +207,7 @@ export function onStreamOpen() {
 export function onStreamError() {
   _p.open = false;
   if (_p.timer || _p.asleep) return;
-  const now = () => ({ visible: !document.hidden, lastInputMs: _p.lastInput, nowMs: Date.now(), asleep: _p.asleep, sleepMin: _p.sleepMin,
+  const now = () => ({ visible: !document.hidden, lastInputMs: _p.lastInput, nowMs: Date.now(), asleep: _p.asleep, idleMin: _p.idleMin,
                        inUse: _inUse() });
   const d = reconnectDecision({ ...now(), attempt: _p.attempt });
   if (!d.reconnect) return sleep();
@@ -235,7 +222,7 @@ export function onStreamError() {
   }, d.delayMs);
 }
 
-/** `why` "engine" is the engine's goodnight, "tab" the tab's own timer or a reconnect it gave up: both darken the
+/** `why` "engine" is the engine's goodnight, "tab" a reconnect it may not make: both darken the
  *  whole screen (the veil). A wake that gives up returns to the veil it came from. */
 export function sleep(why = "tab") {
   if (why === "engine" || _p.waking) _p.why = "engine";

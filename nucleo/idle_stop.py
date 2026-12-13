@@ -6,32 +6,34 @@ tab open) can look like traffic for hours. The engine knows better: it keeps a c
 (`observability/identity.py` — voice, workers, memory, widgets; never the pulse, a heartbeat or a widget's own
 background tick) and a clock of PRESENCE (`voice/screens.py`).
 
-So, when enabled, the pulse asks `maybe_stop()` once per tick, and the engine stops when ALL hold:
-  * no real activity and nobody present for `ZAELAR_IDLE_STOP_MIN` minutes (counted from the later of those and the
-    process start — or the last resume);
+This is the ONE owner of awake and asleep (V2-969: the tab never sleeps on its own, it follows `engine.sleep`). When
+enabled, the pulse asks `maybe_stop()` once per tick, and the engine stops when ALL hold:
+  * no real activity and nobody present for HIS timeout (`config/settings.idle_min`, default 5 min, minutes to
+    hours; counted from the later of those and the process start — or the last resume);
   * no Brain Worker session is active;
   * the next scheduled notice the engine can still fire is not due within that same window (a deployment that wakes
     engines for notices starts it again before it — `nucleo/pulse/wake.py`). A job already past due when the pulse
     reaches this check is one this tick could not fire (⏻ off and no device to push to, or work that waits for ⏻):
     it waits for a person, not for the clock, so it vetoes nothing (`nucleo/pulse/due.py::next_owed`);
-  * nothing is IN USE: no open screen reports a widget field at the `when` of its declared stop — a video playing, a
-    ride recording, a slideshow turning (`widgets/state_render.in_use`). The widget's manifest says what «running»
-    is; nothing here knows a widget. An open widget with nothing running (an agenda on screen) holds nothing.
+  * nothing MAY RUN: every screen showing a widget that declares a stop proves it still — its report of the stop's
+    field is known and away from the `when` (V2-969: awake unless provably static; a video playing, a ride recording,
+    or a field not yet reported all hold — `widgets/state_render.in_use`). A screen that went SILENT (a locked phone,
+    a frozen tab) still holds with its last word, up to his timeout from its last beat: silence is not stillness. The
+    widget's manifest says what «running» is; nothing here knows a widget. A widget with no stop holds nothing.
 
-PRESENCE IS A CONNECTED PERSON. A screen's input (a touch, a typed line, a spoken turn) is presence, and so is a
-VISIBLE tab whose stream is open: it says so with a beat every minute (`frontend/app/services/presence.js`), which
-the server records as `screens.present()`. A stream open alone never is — a reconnecting tab is a request, not a
-person — and a tab with no input for `tab_sleep_min` stops beating and closes its stream. Until someone is present
-after boot (or after a resume) the window is the short `wake_grace_min`: an engine woken by a request that brought
-nobody stops again in about a minute instead of a full window. The same short window runs from the moment the person
-LEFT — the app on his phone said it was put away and no other screen of his is on (`screens.left`) — unless a voice
-session is open. Workers, due notices and a widget in use keep their veto in all three.
+PRESENCE IS A PERSON. A screen's input (a touch, a typed line, a spoken turn) is presence, and so is a VISIBLE tab
+he touched since its last beat (`frontend/app/services/presence.js`, recorded as `screens.present()`): a screen left
+untouched is static, and his timeout runs from his last touch. A stream open alone never is — a reconnecting tab is
+a request, not a person. Until someone is present after boot (or after a resume) the window is the short
+`wake_grace_min`: an engine woken by a request that brought nobody (a notice's wake) stops again in about a minute.
+Workers, due notices and a widget in use keep their veto in both.
 
 HOW IT STOPS, AND THE RESUME. Once this decides, `nucleo/suspend.py` carries the stop out: the wake report first,
 the goodnight on every open stream, then the deployment's sleep endpoint (suspend this host) or the server's own clean
 exit; and on every beat it reads the clocks for a resume, after which the idle state counts from that instant.
 
-Off by default: with `ZAELAR_IDLE_STOP_MIN` unset or 0 nothing here ever runs — a self-hosted engine stays up.
+Off by default: `ZAELAR_IDLE_STOP_MIN` unset or 0 (it is only the deployment's on/off) and nothing here ever runs —
+a self-hosted engine stays up.
 """
 from __future__ import annotations
 
@@ -43,17 +45,24 @@ from loguru import logger
 from nucleo import suspend
 
 _STARTED_MS = round(time.time() * 1000)
-#: Fallbacks when the resources policy cannot be read (its keys `wake_grace_min` and `tab_sleep_min`).
-_POLICY_FALLBACK = {"wake_grace_min": 1, "tab_sleep_min": 10}
+#: Fallback when the resources policy cannot be read (its key `wake_grace_min`).
+_POLICY_FALLBACK = {"wake_grace_min": 1}
 #: What held the last stop that was due (logged once per change, never per beat).
 _held = {"what": ""}
 
 
-def window_min() -> int:
+def enabled() -> bool:
+    """A deployment that sleeps: `ZAELAR_IDLE_STOP_MIN` > 0 (its value is no window any more — his timeout is)."""
     try:
-        return max(0, int(os.getenv("ZAELAR_IDLE_STOP_MIN", "0") or 0))
+        return int(os.getenv("ZAELAR_IDLE_STOP_MIN", "0") or 0) > 0
     except ValueError:
-        return 0
+        return False
+
+
+def window_min() -> int:
+    """His timeout (`config/settings.idle_min`) on a deployment that sleeps; 0 on one that never does."""
+    from config import settings
+    return settings.idle_min() if enabled() else 0
 
 
 def _policy_min(key: str) -> float:
@@ -77,35 +86,20 @@ def wake_grace_min() -> float:
     return _policy_min("wake_grace_min")
 
 
-def tab_sleep_min() -> float:
-    """How long a visible tab with no input keeps its stream (the client reads it from the stream's hello). An engine
-    that never stops (no idle stop: a self-hosted laptop) never puts a tab to sleep — an open stream costs it nothing,
-    and a wall display is read without being touched — so it tells the tab 0."""
-    return _policy_min("tab_sleep_min") if window_min() > 0 else 0.0
-
-
 def decide(now_ms: int, last_real_ms: int | None, started_ms: int, workers_active: bool,
            next_due_s: float | None, window_ms: int, *, last_presence_ms: int | None = None,
-           grace_ms: int = 0, left_ms: int | None = None) -> str | None:
+           grace_ms: int = 0) -> str | None:
     """Why the engine should stop now, or None. Pure — the clock and every reading come in as arguments.
 
     `last_presence_ms` is the last moment a person was present (input, or a visible connected screen's beat); nothing
     else is presence. Until one lands after `started_ms` (the boot or the last resume), the window is `grace_ms`
     counted from that start alone (`last_real_ms` is not read: a boot moves it with nobody there); after it, the full
-    window from the latest activity of either kind.
-
-    `left_ms` is the moment the person LEFT with no other screen on (`screens.last_left_ms`: the app on his phone was
-    put away, and nobody has been present since). From then the window is the short `grace_ms` again, counted from
-    the later of that moment and the last real activity — he said he is gone, so the engine does not wait a whole
-    window for him. The caller passes None while a voice session is open: someone listening is not gone."""
+    window from the latest activity of either kind."""
     if window_ms <= 0:
         return None
     present = last_presence_ms is not None and last_presence_ms >= started_ms
-    gone = left_ms is not None and left_ms >= max(last_presence_ms or 0, started_ms)
     if not present and 0 < grace_ms < window_ms:
         quiet_ms, win, what = now_ms - started_ms, grace_ms, "nobody present since boot or resume"
-    elif gone and 0 < grace_ms < window_ms:
-        quiet_ms, win, what = now_ms - max(left_ms, last_real_ms or 0), grace_ms, "the person left and nobody came back"
     else:
         quiet_ms = now_ms - max(last_real_ms or 0, last_presence_ms or 0, started_ms)
         win, what = window_ms, "no real activity and nobody present"
@@ -121,7 +115,7 @@ def decide(now_ms: int, last_real_ms: int | None, started_ms: int, workers_activ
 def note_tick(wall: float | None = None, mono: float | None = None, tick_s: float = 1.0) -> bool:
     """The pulse's first call on every beat: True when the process was suspended and has just resumed
     (`suspend.note_tick`; it only looks while the idle stop is on)."""
-    return suspend.note_tick(wall, mono, tick_s, enabled=bool(window_min()))
+    return suspend.note_tick(wall, mono, tick_s, enabled=enabled())
 
 
 def _since_ms() -> int:
@@ -154,27 +148,16 @@ def _last_presence() -> int | None:
         return None
 
 
-def _left() -> int | None:
-    """When the person left with no other screen on — None while a voice session is open (someone listening is not
-    gone) or when it cannot be read (the whole window holds)."""
-    try:
-        from voice import screens
-        return None if screens.has_session() else screens.last_left_ms()
-    except Exception as e:  # noqa: BLE001 — unreadable: nobody counted as gone, the full window holds
-        logger.warning(f"idle stop: whether the person left is unreadable, the full window holds: {e!r}")
-        return None
-
-
-def in_use() -> str:
-    """What a live screen says is running now, as `app:field=value` joined by `, ` — "" when nothing is. Unreadable
-    counts as nothing in use: the screens' reports are process memory, and an engine kept up on a guess forever is the
-    failure this module exists to end; a worker or a due notice still holds on its own."""
+def in_use(silent_s: float = 0.0) -> str:
+    """What may run on a screen, `app:field=value` joined by `, ` (`field=?` a doubt); "" only when every screen —
+    a silent one up to `silent_s` after its last beat — proves it still (`widgets/state_render.in_use`). Unreadable
+    holds: when in doubt it stays on (V2-969)."""
     try:
         from widgets import state_render
-        return ", ".join(sorted({f"{app}:{fv}" for app, _inst, fv in state_render.in_use()}))
+        return ", ".join(sorted({f"{app}:{fv}" for app, _inst, fv in state_render.in_use(silent_s)}))
     except Exception as e:  # noqa: BLE001
-        logger.warning(f"idle stop: what is in use is unreadable, nothing counted as in use: {e!r}")
-        return ""
+        logger.warning(f"idle stop: what is in use is unreadable, staying up: {e!r}")
+        return "unreadable"
 
 
 def maybe_stop(now: float | None = None) -> bool:
@@ -189,9 +172,9 @@ def maybe_stop(now: float | None = None) -> bool:
     now_ms = round(now * 1000)
     last, workers, nxt = _readings(now)
     why = decide(now_ms, last, _since_ms(), workers, nxt, window, last_presence_ms=_last_presence(),
-                 grace_ms=round(wake_grace_min() * 60_000), left_ms=_left())
+                 grace_ms=round(wake_grace_min() * 60_000))
     if why:                                             # read only when a stop is due: the beat stays cheap
-        using = in_use()
+        using = in_use(window / 1000)
         if using != _held["what"]:
             _held["what"] = using
             if using:

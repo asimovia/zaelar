@@ -27,7 +27,7 @@ const Fresh = await import("../../../../frontend/app/services/presence.js?v=fres
 const T = 1_800_000_000_000;
 assert.equal(P.beatDue({ visible: true, open: true, asleep: false, lastGestureMs: T - 1000, nowMs: T }), true);
 assert.equal(P.beatDue({ visible: true, open: true, asleep: false }), false,
-             "visible and connected is not enough: a person touched it within tab_sleep_min (2026-11-11)");
+             "visible and connected is not enough: a person touched it since the last beat (2026-11-11, V2-969)");
 assert.equal(P.beatDue({ visible: false, open: true, asleep: false }), false, "a hidden tab is nobody");
 assert.equal(P.beatDue({ visible: true, open: false, asleep: false }), false, "no stream: nothing to keep up");
 assert.equal(P.beatDue({ visible: true, open: true, asleep: true }), false, "a sleeping tab sends nothing");

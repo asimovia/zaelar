@@ -177,22 +177,23 @@ def stops_now(app) -> list[tuple[str, str, str]]:
     return out
 
 
-def in_use() -> list[tuple[str, str, str]]:
-    """What a live screen says RUNS now, on any app: `(app, instance, "field=value")` for every REPORTED field at the
-    `when` of its declared stop (`state.report.<field>.stop`) — a video playing, a ride recording, a slideshow turning.
-    The idle stop's hold (`nucleo/idle_stop.py`): an engine never sleeps under something in use. Only what an open
-    screen confirms counts, never what was ORDERED — a stale order (a phone that died mid-video) must not keep an engine
-    up, and a countdown with no screen has its own due notice. An app whose screens do not speak for it
-    (`surface_acts` False: music on a provider's own device) holds nothing here. A field with no stop (an agenda on
-    screen) is never in use."""
+def in_use(silent_s: float = 0.0) -> list[tuple[str, str, str]]:
+    """`(app, instance, "field=value")` the idle stop holds on (V2-969: awake unless provably static): a declared stop
+    field on an open screen — or one silent for under `silent_s` — unless that screen REPORTED it (acked or not) away
+    from its `when`; never reported is a doubt (`field=?`) unless the app's ORDER is away or there is none."""
+    from widgets import screen_doc, store
+    shown = {(r["dev"], decl.base(r["id"]), r["id"]) for r in screen_doc.recent(silent_s)}
     out = []
-    for app in state.reported_apps():
+    for app in sorted({a for _d, a, _i in shown}):
         stops = {f: got[1] for f, sp in decl.report_fields(decl.of(app)).items() if (got := decl.stop_of(sp))}
         if not stops or not _surface_acts(app):
             continue
-        for s in read(app)["surfaces"]:
-            out += [(app, s["instance"], f"{f}={s['fields'][f]}") for f, when in stops.items()
-                    if f in s["fields"] and s["fields"][f] == when]
+        said = {(d, i): {f: h[0] for f, h in snap["fields"].items() if h is not None} for i, d, snap in state.snapshots(app)}
+        for d, inst, known in ((d, i, said.get((d, i), {})) for d, a, i in sorted(shown) if a == app):
+            asked = ordered(app, inst, known) if (left := stops.keys() - known.keys()) else {}
+            never = bool(left) and not store.has_state(state.disk_id(inst))   # nothing ever asked of it: still
+            out += [(app, inst, f"{f}={known[f]}" if f in known else f"{f}=?") for f, when in stops.items()
+                    if (known[f] == when if f in known else not never and asked.get(f, when) == when)]
     return out
 
 

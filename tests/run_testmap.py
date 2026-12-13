@@ -2595,7 +2595,7 @@ DOMAINS: list[dict] = [
         # 2026-09-27, his reset with the tab open: the epoch was read at BOOT only, so the tab came back from
         # the restart with every old card and re-reported them to the server as open — the ghosts were in the
         # server's canvas state before anyone typed. The SSE re-open IS the restart seen from the tab.
-        {"id": "4.433", "title": "A tab sleeps on its own and never reconnects without a gesture (V2-872): a stream error CLOSES the EventSource and `presence.reconnectDecision` reopens it only while visible and touched within `tab_sleep_min` (the hello's value), with a 2 s → 60 s backoff; a hidden or untouched tab goes dormant (the orb dims, «Zaelar duerme — toca para despertar») and every poller asks `asleep()` before it reaches the server; `engine.sleep` puts it to sleep; the first gesture wakes it, and every open the tab decides says it is a person (`wake=1`, counted as input by the engine) so a hosted edge may start a stopped engine for it and never for a browser's own retry", "ch": UNIT, "paths": ["tests/browser/unit/arranque/test_a_sleeping_tab_never_reconnects_on_its_own.py"]},
+        {"id": "4.433", "title": "A tab never sleeps on a timer of its own (V2-969) and never reconnects without a gesture (V2-872): a stream error CLOSES the EventSource and `presence.reconnectDecision` reopens it only while visible and touched within his timeout (the hello's `idle_min`), with a 2 s → 60 s backoff; a hidden or untouched tab goes dormant (the orb dims, «Zaelar duerme — toca para despertar») and every poller asks `asleep()` before it reaches the server; `engine.sleep` puts it to sleep; the first gesture wakes it, and every open the tab decides says it is a person (`wake=1`, counted as input by the engine) so a hosted edge may start a stopped engine for it and never for a browser's own retry", "ch": UNIT, "paths": ["tests/browser/unit/arranque/test_a_sleeping_tab_never_reconnects_on_its_own.py"]},
         {"id": "4.600", "title": "A phone back from the background runs the new screen (2026-11-19): on the phone shell "
                                  "(`watch.reloadOnReturn`) coming back to the foreground onto a newer frontend (`ui_rev`) reloads "
                                  "at once instead of showing the bar; the desktop keeps the bar; the same frontend reloads nothing. "
@@ -5679,13 +5679,13 @@ DOMAINS: list[dict] = [
         # 2026-11-16 — disarmed: «the app in front» put back in brief_screen → red; an allowlist row that matches nothing → red.
         {"id": "4.552", "title": "The model never hears «app» for a widget (INI-068 F5, V2-923: «open activity» → «the activity app is open»): every string of voice.json, every manifest's model-facing text and the string literals of the model-facing modules say «widget»; «app» stays only for Zaelar, a provider's own app and the user's words, on an allowlist that can only shrink",
             "ch": UNIT, "paths": ["tests/browser/unit/i18n/test_the_model_never_hears_app_for_a_widget.py"]},
-        {"id": "4.553", "title": "Opening the app on his phone wakes the agent and leaving it says so (V2-924): in the "
+        {"id": "4.553", "title": "Opening the app on his phone wakes the agent and putting it away holds (V2-924, V2-969): in the "
                                  "native companion or a page installed on the home screen, coming to the foreground is "
                                  "the gesture — it counts as input, wakes a sleeping tab and reopens its stream with "
-                                 "wake=1; putting it away says the person left, and the idle stop counts its short window "
-                                 "from that moment unless another screen is on, a voice session is open, a worker runs or "
-                                 "a notice is due; a browser tab coming to the foreground is still not a person",
-            "ch": UNIT, "paths": ["tests/browser/unit/arranque/test_opening_the_phone_app_wakes_and_leaving_it_says_so.py"]},
+                                 "wake=1; putting it away says nothing and never sleeps the tab (V2-969: the engine alone decides "
+                                 "sleep, and a screen gone silent keeps its last word); a browser tab coming to the "
+                                 "foreground is still not a person",
+            "ch": UNIT, "paths": ["tests/browser/unit/arranque/test_opening_the_phone_app_wakes_and_putting_it_away_holds.py"]},
         {"id": "4.554", "title": "The loader draws on its own thread from the first byte, and on a phone the words sit under "
                                  "it (V2-925): preboot.js starts the brain in a worker on an OffscreenCanvas before any "
                                  "module exists, it keeps growing while the page's thread is busy, the animation runs "
