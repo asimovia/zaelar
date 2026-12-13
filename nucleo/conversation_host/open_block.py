@@ -54,7 +54,9 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str
     bits = [f"#{row.get('num')}", str(row.get("owner") or ""), str(row.get("state") or ""),
             " ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     prog = {**(row.get("progress") or {}), **{k: v for k, v in (live or {}).items() if k in ("done", "total", "note")}}
-    if row.get("state") == "running":
+    if (held := (live or {}).get("held")):     # V2-968 C8: the gate holds it — the next reply says it NOT started
+        bits.append(f"NOT started, held {int(live.get('held_s') or 0)} s: {live.get('phase') or held}"[:140])
+    if row.get("state") == "running" and not held:
         if prog.get("total"):
             bits.append(f"step {min(int(prog.get('done') or 0), int(prog['total']))}/{prog['total']}")
         if (phase := (live or {}).get("phase") or row.get("phase")):
@@ -169,7 +171,7 @@ def text(now: float | None = None) -> str:
     for lane in LANES:
         for i, r in enumerate(view[lane]["pending"], 1):
             if len(lines) < MAX_LINES:
-                lines.append(line(r, now, place=i))
+                lines.append(line(r, now, place=i, live=live.get(str(r.get("id") or ""))))
             else:
                 pending_left += 1
     timed = _timed()

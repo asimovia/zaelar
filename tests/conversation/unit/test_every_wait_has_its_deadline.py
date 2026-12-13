@@ -25,6 +25,9 @@ HERE = U + "test_every_wait_has_its_deadline"
 
 #: wait → (the thresholds that bound it, the test that crosses it — or why no test of this package can)
 WAITS: dict[str, tuple[tuple[str, ...], str]] = {
+    "a reply over an act whose end state was not seen": (("confirm_wait_ms",), U + "test_an_act_is_said_done_only_once_"
+                                                         "its_end_state_holds::test_an_act_whose_end_state_never_holds_"
+                                                         "is_said_as_ordered_never_as_done"),
     "end of turn after the voice falls": (("close_cap_ms", "patience_ms"), U + "test_one_arbiter_closes_a_turn::"
                                           "test_at_the_cap_coverage_closes_and_its_absence_is_incomplete"),
     "more patience for a declared expectation": (("patience_ms",), U + "test_one_arbiter_closes_a_turn::"

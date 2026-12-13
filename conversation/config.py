@@ -106,6 +106,9 @@ class Config:
     #: A searched turn takes 2–3 (a read, maybe another, the order) and the repairs one each; its last step is offered
     #: no call and says what it did and what is still to do; a run that calls past it ends in `mute_lines`, never silence.
     max_steps: int = 6
+    #: verify-after-act (V2-968): a reply over an act of its run whose end state was not seen reads it again for at
+    #: most this long; still not seen, the host says the act as ordered (`order._by_receipt`) — never as done.
+    confirm_wait_ms: int = 3_000
     #: a run reads at most this many times, and for at most this long in all: then the next step is offered no read
     #: and answers with what it has, saying what is missing — a timely honest answer over a slow spiral. Thresholds.
     max_reads: int = 2

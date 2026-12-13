@@ -87,3 +87,41 @@ def test_a_worker_that_finished_is_not_cut(world):
     limits.note_exhausted("balance_depleted")
     rec = _rec(THERE, ok=True, result_summary="Booked for Monday 16:30.")
     assert circuit.close(rec, relay_cap=2) == "met"
+
+
+@pytest.mark.parametrize("where", ["step_result", "result", "error"])
+def test_the_audits_shape_a_worker_that_put_the_refusal_in_words_and_ended_ok_is_cut(world, where):
+    """The record keeps the refusal its worker received — read as the gateway's `error` code, never words — so a worker
+    that ended «ok» after it (it worded the error) is still cut; the account's state is not read at all."""
+    from nucleo.workers.session import SessionRecord
+    from nucleo.workers import session_events
+    rec = SessionRecord(task_id="t1", goal="book the car inspection", done_when=THERE)
+    T.opened(rec, {"src": "voice"})
+    data = {"step_result": {"text": 'tool error: {"error":"out_of_energy"}'},
+            "result": {"summary": PROVIDER, "ok": True},
+            "error": {"message": PROVIDER}}[where]
+    host = type("H", (), {"_rec": rec, "_bus": lambda *a, **k: None, "_emit_step_result": lambda *a: None,
+                          "_maybe_unstick_permission": lambda *a: None, "_maybe_hand_web": lambda *a: None,
+                          "_model": "", "_base_url": "", "_provider": ""})()
+    session_events._on_event(host, type("E", (), {"type": where, "data": data})())
+    rec.ok, rec.result_summary = True, "I could not finish: the service said I am out of energy."
+    assert limits.exhausted() is None and rec.cut == ending.OUT_OF_ENERGY
+    assert circuit.close(rec, relay_cap=2) == "cannot", "never «done and checked» over a cut"
+
+
+@pytest.mark.parametrize("text, cut", [('API Error: 402 {"error":"out_of_energy"}', True),
+                                       ('{"error": "rate_limited"}', False),
+                                       ("out_of_energy, it said", False), ("", False)])
+def test_the_refusal_is_the_gateways_code_read_as_data(text, cut):
+    assert limits.refused(text) is cut
+
+
+def test_another_failure_while_the_energy_is_out_is_not_labelled_energy(world):
+    limits.note_exhausted("balance_depleted")
+    rec = _rec(GONE, error_class="network")
+    assert circuit.close(rec, relay_cap=2) != "cannot" and rec.ending_why == ""
+
+
+def test_energy_renewed_before_the_close_still_settles_the_cut(world):
+    rec = _rec(THERE, cut=ending.OUT_OF_ENERGY)
+    assert limits.exhausted() is None and circuit.close(rec, relay_cap=2) == "cannot"
