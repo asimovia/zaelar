@@ -56,7 +56,10 @@ async def result_of_a_rowless_session(rec, summary: str) -> bool:
     v, why = admits(task_id, str(getattr(rec, "verdict", "") or ""), str(summary or "").strip())
     if why:
         return False
+    from nucleo.memory_agent import owner
     from nucleo.memory_agent.external import remember
     await remember({"text": text, "kind": RESULT, "level": "mid", "importance": 0.5,
-                    "meta": {"source": f"worker:{task_id}", "verdict": v}, "by": "outside"})
+                    "meta": {"source": f"worker:{task_id}", "verdict": v,
+                             **({"owner": o} if (o := owner.of_task(task_id)) else {})},
+                    "by": "outside"})
     return True

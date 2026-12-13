@@ -352,6 +352,7 @@ def salient_long(limit: int = 8, max_chars: int = 800) -> list[dict]:
         "WHERE valid=1 AND level IN ('mid','long') AND kind NOT IN ('profile','pref','msg','concept') "
         "AND (slot IS NULL OR slot NOT LIKE '%:%') "
         "AND (json_extract(meta,'$.critical') IS NULL) "        # los CRÍTICOS van en su línea propia (no aquí, sin dup)
+        "AND (json_extract(meta,'$.owner') IS NULL) "  # V2-967-T5: a fact a piece owns is read from it, never known
         "AND (json_extract(meta,'$.trust') IS NULL OR json_extract(meta,'$.trust') != 'untrusted') "
         "ORDER BY (importance * weight) DESC, updated DESC LIMIT ?", (int(limit) * 3,)
     )

@@ -525,10 +525,16 @@ def remembered(rec, *, state: str = "done", outcome: str = "") -> None:
         from memory import api as _memory
         _memory.write(line, kind=_mw.RESULT, level="mid", importance=0.55,
                       supersedes=_memory.task_trace_ids(uid) or None,
-                      meta={"source": "task", "task_id": uid, "verdict": v,
+                      meta={"source": "task", "task_id": uid, "verdict": v, **_owner_of(uid),
                             "task_kind": str(getattr(rec, "kind", "") or ""), "task_state": state}, by="door")
     except Exception:  # noqa: BLE001 — a commission that finished is not undone by a memory that did not
         return
+
+
+def _owner_of(uid: str) -> dict:
+    """`{owner}`: the piece that owns what the task acted on (V2-967-T5), from its declared end state; {} when none."""
+    from nucleo.memory_agent import owner
+    return {"owner": o} if (o := owner.of_task(uid)) else {}
 
 
 # ── the operator's board ─────────────────────────────────────────────────────────────────────────────────

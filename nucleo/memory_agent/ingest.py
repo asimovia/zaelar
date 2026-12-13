@@ -191,6 +191,9 @@ async def _write_atom(atom: dict, *, raw: str = "") -> None:
     meta = {"source": _channel(), "path": "llm", "raw": (raw or "")[:120]}
     if _prompt.TURN.get():                      # the dialogue turn it was distilled from (F4): a recall names it
         meta["turn"] = _prompt.TURN.get()
+    if atom.get("about"):                       # V2-967-T5: a registered kind's owner, or nothing (never a word)
+        from nucleo.memory_agent import owner
+        meta.update({"owner": o} if (o := owner.of_kind(atom["about"])) else {})
     _patch = _sanitize_state_patch(atom.get("state_patch"))   # slot-name→state_field (no claves stray, V2-050)
     atom = dict(atom, state_patch=_patch)
     if _patch:
