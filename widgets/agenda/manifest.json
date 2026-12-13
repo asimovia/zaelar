@@ -105,7 +105,7 @@
         "remind": "when its notice rings, if he asks for another than the default: a lead before the item (1d, 1h, 30), an hour HH:MM on the item's own day, or a dated instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour, 09:00 if all-day) (optional)",
         "calendar": "en cuál de sus calendarios de Google va, si lo nombra («el del trabajo») — solo para esta cita (opcional; sin él, el calendario por defecto)"
       },
-      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool", "remind": "notice", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday"]},
+      "types": {"happened": "bool", "date": "day", "when": "day", "allDay": "bool", "all_day": "bool", "meet": "bool", "remind": "notice", "repeat": "rule", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday"]},
       "done_when": {
         "all": [
           {
@@ -442,7 +442,7 @@
         "days": "días de la semana (si es weekly)",
         "until": "YYYY-MM-DD — hasta cuándo se repite"
       },
-      "types": {"date": "day", "meet": "bool", "allDay": "bool", "all_day": "bool", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday"]},
+      "types": {"repeat": "rule", "date": "day", "meet": "bool", "allDay": "bool", "all_day": "bool", "category": ["work", "meeting", "health", "travel", "social", "personal", "exercise", "birthday"]},
       "done_when": {
         "widget": "agenda",
         "collection": "writes",

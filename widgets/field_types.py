@@ -52,6 +52,17 @@ def declared(wid: str, action: str) -> dict:
 #: The kinds a manifest's `types` may declare. `bool` is converted at the widget door (`coerce`); `list` is read only
 #: (`filled`) — the card turns its items into what it needs.
 BOOL, LIST, DAY, NOTICE = "bool", "list", "day", "notice"
+#: A field that holds a REPETITION RULE (`"types": {"repeat": "rule"}`): converted by no one here (the owner parses it);
+#: declared so a day field that receives a rule is refused naming where a rule goes (`rule_fields`).
+RULE = "rule"
+
+
+def rule_fields(wid: str) -> list[str]:
+    """`action.field` for every field this widget declares a `rule`, from its manifest (none: [])."""
+    from widgets import runtime
+    acts = (runtime.get(str(wid).split("::", 1)[0]) or {}).get("actions")
+    return [f"{a}.{f}" for a in (acts if isinstance(acts, dict) else {})
+            for f, k in declared(wid, a).items() if k == RULE]
 #: a lead's units, in minutes: a format, like the weekday codes
 _LEAD_UNITS = {"m": 1, "h": 60, "d": 1440}
 
@@ -272,6 +283,9 @@ def coerce(wid: str, action: str, payload):
     return out
 
 
+_DATE_IN = __import__("re").compile(r"\d{4}-\d{2}-\d{2}")
+
+
 def _week(date: str) -> str:
     """`; the week around it: thu 2027-01-14; fri 2027-01-15; …` (three days each side, in DAYS' form), or "" when
     `date` names no day: the rows the model picks his weekday from, beside the date it wrote (INI-083, measured
@@ -314,9 +328,12 @@ def model_form(widget_id: str, action: str, payload: dict | None) -> dict | None
              "instant; " if declared(wid, act).get(field) == NOTICE else ""     # most notices need no date
     from .contract import DAY_FORM as _REFUSED
     week = _week((val.split() or [""])[0].split("T")[0])
+    takers = [] if _DATE_IN.search(str(val)) else rule_fields(wid)      # no date in it: words, or a rule
+    rule = (f" If it is a rule that repeats, it goes in {' or '.join(f'`{t}`' for t in takers)} of this widget, "
+            f"with the day field its first day.") if takers else ""
     return {"ok": False, "error": _REFUSED, "field": field, "widget": wid, "action": act,
             "detail": f"`{act}` on `{wid}`: `{field}` «{val}» is not a coded day — {notice}{DAY_FORM}{week}. "
-                      f"This refusal is not his to hear. Nothing was done."}
+                      f"This refusal is not his to hear. Nothing was done.{rule}"}
 
 
 #: an act's keys that only its card's own SCREEN writes (`"screen_only": ["box_key", …]` beside `payload`): never in
