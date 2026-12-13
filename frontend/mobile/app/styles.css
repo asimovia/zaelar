@@ -189,9 +189,10 @@ body {
 .zm-vbar { position: absolute; left: 50%; top: -1px; width: min(78%, 520px); height: 2px; transform: translateX(-50%);
   pointer-events: none; }
 .zm-vbar i { position: absolute; top: 0; height: 2px; width: calc(46px + var(--lv, 0) * (50% - 46px)); border-radius: 2px;
-  background: var(--hb-muted-2); transition: width .06s linear, background .2s; }
+  background: var(--hb-wave, var(--hb-muted-2)); transition: width .06s linear, background .2s; }
 .zm-vbar i.a { right: 50%; } .zm-vbar i.b { left: 50%; }
-.zm-dock.st-speaking .zm-vbar i { background: #ff8a2a; box-shadow: 0 0 8px rgba(255, 138, 42, .7); }
+.zm-dock.st-speaking .zm-vbar i { background: var(--hb-wave, #ff8a2a); box-shadow: 0 0 8px var(--hb-wave, rgba(255, 138, 42, .7)); }
+/* (--hb-wave: the credit tone, `html[data-credit]` — yellow under 5 %, red under 1 %; core/shared-surfaces.css) */
 .zm-dock.st-off .zm-vbar { display: none; }
 /* The centre slot's two faces are both mounted and swapped by visibility, never rebuilt — see DockBar.js.
    `display: none` and not opacity: a hidden face must take no space and catch no taps. */
@@ -485,6 +486,7 @@ button.zm-page-btn:active { background: var(--hb-bubble); }
 .zm-eline i { display: block; height: 100%; border-radius: 0 2px 2px 0;
   background: linear-gradient(90deg, var(--hb-accent2), var(--hb-accent)); transition: width .4s; }
 .zm-eline.low i { background: var(--hb-warn); }
+.zm-eline.critical i { background: var(--hb-risk); }
 .zm-eline.out { background: color-mix(in srgb, var(--hb-risk) 45%, transparent); animation: zm-eline-pulse 1.6s ease-in-out infinite; }
 @keyframes zm-eline-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 

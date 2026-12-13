@@ -15,7 +15,7 @@ import { t } from "../core/i18n.js?v=1";
 import { GEAR_ICON, COMPASS_ICON, MOON_ICON, USER_ICON, MEM_ICON, DESKTOP_ICON } from "../lib/icons.js?v=2";
 import * as daemon from "../services/daemon.js?v=3";
 import { EnergyGauge } from "./EnergyGauge.js?v=3";
-import { accountLink } from "../core/account-link.js?v=3";
+import { accountHref, spendTicket } from "../core/account-door.js?v=1";
 
 // Status dot is a plain filled circle (see .statusBtn svg below) — recolors via the SAME --hb-ok/--hb-warn/--hb-risk
 // tokens the rest of the app uses for health state, instead of a one-off emoji/dingbat only this button had.
@@ -158,9 +158,10 @@ function AccountPanel() {
       h("div", { class: "rc-actions" },
         h("a", {
           class: "rc-btn rc-yes",
-          href: () => accountLink(store.accountUrl()) || null,
+          href: () => accountHref() || null,
           target: "_blank",
           rel: "noopener",
+          onClick: spendTicket,
         }, () => t("account.manage")),
         h("button", { class: "rc-btn rc-no", onClick: close }, () => t("account.close")),
       ),

@@ -33,8 +33,7 @@ import { ConfigPanel } from "../components/ConfigPanel.js?v=9";
 import { DaemonSetup } from "../components/DaemonSetup.js?v=1";
 import { FeedbackWidget } from "../components/FeedbackWidget.js?v=2";
 import { FaultModal } from "../components/FaultModal.js?v=1";
-import { EnergyNotice } from "../components/EnergyNotice.js?v=1";
-import { EnergyLow } from "../components/EnergyLow.js?v=1";
+import { EnergyNotice } from "../components/EnergyNotice.js?v=2";
 import { ElsewhereChips } from "../components/ElsewhereChips.js?v=1";
 import { LanguageOnboarding } from "../components/LanguageOnboarding.js?v=1";
 import { MemoryMap } from "../components/MemoryMap.js?v=6";
@@ -166,20 +165,16 @@ export const SYSTEM_SURFACES = [
   { id: "fault",      comp: FaultModal,   target: "body", phase: "overlay", kind: "modal",
     toggle: "store.showFault (the agent cannot work — e.g. no model credit)", label: "Blocking fault",
     name: null, aliases: null },
-  // V2-785 — out of Energy, on screen, with a button to the account page's top-up section. Until then running
-  // out was only SPOKEN, and the screen gave no hint of where to go. Shared with the phone (CSS in
-  // `core/shared-surfaces.css`); not voice-addressable — it appears when the agent has stopped.
-  { id: "energy-notice", comp: EnergyNotice, target: "body", phase: "overlay", kind: "modal",
-    toggle: "store.energy().exhausted (SSE kind:energy · /api/energy)", label: "Out of Energy + top up",
+  // V2-785 → INI-089-T1 — the ONE credit card: under 5 %, out of credit (the free mode, Top up · Change subscription ·
+  // Free) or paused. A corner card, never a modal: out of credit the widgets still work by hand. Shared with the phone
+  // (CSS in `core/shared-surfaces.css`); not voice-addressable.
+  { id: "energy-notice", comp: EnergyNotice, target: "body", phase: "overlay", kind: "transient",
+    toggle: "store.energy() (SSE kind:energy · /api/energy): account-link.creditLevel / noticeKind", label: "Credit: low, out (free mode) or paused",
     name: null, aliases: null },
   // 2026-12-07 — the one line the HOST may show about the account (asked of the origin, drawn as it comes; nothing on a
   // self-hosted engine). The same component as the phone's: one rule. Not voice-addressable.
   { id: "host-notice", comp: HostNotice, target: "body", phase: "overlay", kind: "transient",
     toggle: "GET /__account/notice (the origin's answer)", label: "The host's account notice",
-    name: null, aliases: null },
-  // 2026-11-19 — under 5 % of the cycle's Energy: a corner card BEFORE the stop, never a modal. Shared with the phone.
-  { id: "energy-low", comp: EnergyLow, target: "body", phase: "overlay", kind: "transient",
-    toggle: "store.energy() balance under 5 % of capacity", label: "Low Energy warning",
     name: null, aliases: null },
   // V2-792 — what the agent did on the OTHER screen (a card opened there, a video playing there), one tap away.
   { id: "elsewhere",  comp: ElsewhereChips, target: "body", phase: "overlay", kind: "transient",

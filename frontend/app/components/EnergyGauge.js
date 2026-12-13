@@ -19,7 +19,7 @@
 import { h } from "../core/dom.js?v=2";
 import * as store from "../core/store.js?v=2";
 import { t } from "../core/i18n.js?v=1";
-import { accountLink } from "../core/account-link.js?v=3";
+import { accountHref, spendTicket } from "../core/account-door.js?v=1";
 
 /** Bars for a screen width. On a wide screen each bar is 2% of the cycle (50 bars, the operator's ask: «50 for 50%»),
  * 4% on a medium one and 5% on a narrow one — enough detail to read the battery, never enough to crowd the window. */
@@ -48,9 +48,9 @@ export function scale(balance, capacity, plan, width) {
 // When an account url is configured the battery is a LINK to the account page's energy section (new tab, keyboard
 // reachable because it is a real <a href>), with a translated label. Without one it is a plain <div>.
 function shell(cls, title, ticks) {
-  const href = accountLink(store.accountUrl(), "buy");
+  const href = accountHref("buy");
   const props = { class: cls, title };
-  if (href) Object.assign(props, { href, target: "_blank", rel: "noopener", "aria-label": t("energy.buy_aria") });
+  if (href) Object.assign(props, { href, target: "_blank", rel: "noopener", "aria-label": t("energy.buy_aria"), onClick: spendTicket });
   return h(href ? "a" : "div", props, ...ticks);
 }
 

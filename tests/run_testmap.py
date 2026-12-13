@@ -5778,8 +5778,8 @@ DOMAINS: list[dict] = [
                                  "read for it; the screen document says it holds nothing; no empty page row with no app open. "
                                  "Disarm: the deck draws a line on its home",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_home_is_the_face.py"]},
-        {"id": "4.596", "title": "Under 5 % of the cycle's Energy a corner card warns BEFORE the stop, never a modal (rendered with the real `EnergyLow.js`): at 4 % it shows, translated, saying nothing is lost at zero, and the screen stays clickable; at 6 %, at zero with the stop in place, or on self-host it does not",
-            "ch": UNIT, "paths": ["tests/browser/unit/energy/test_low_energy_warns_before_the_stop_without_blocking.py"]},
+        {"id": "4.596", "title": "The credit is ONE corner card that never blocks (rendered with the real `EnergyNotice.js`, INI-089-T1): under 5 % it warns that at zero he moves to the free version; under 1 % the page wears the critical tone and the voice waves turn red; out of credit Top up credit · Change subscription · Free, still a corner card; paused has no top-up; at 6 % or on self-host nothing",
+            "ch": UNIT, "paths": ["tests/browser/unit/energy/test_the_credit_card_warns_and_never_blocks.py", "tests/browser/unit/energy/test_the_account_opens_signed_in.py"]},
         {"id": "4.597", "title": "Every ⚙ Settings page is drawn by ONE layout (`components/settings/layout.js`): breadcrumb, title, one line, rows with a fixed label column, Cancel + Save at the bottom right; every section reaches the screen through it and the benchmarks screen is gone (read from the sources)",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_every_settings_page_uses_the_one_layout.py"]},
         # V2-928 T12 — «the face answers you»: what he does in front of the camera (a smile, a laugh, a wink, a tongue, a

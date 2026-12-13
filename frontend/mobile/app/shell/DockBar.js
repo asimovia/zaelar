@@ -39,7 +39,8 @@ import { problemTitleKey } from "../../../app/services/device-health.js?v=1";
 import * as wake from "./wake.js?v=1";
 import { connectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { accountOpen } from "./AccountSheet.js?v=1";
-import { accountLink, creditAction, noCredit, noticeKind } from "../../../app/core/account-link.js?v=3";
+import { creditAction, noCredit, noticeKind } from "../../../app/core/account-link.js?v=3";
+import { accountHref, spendTicket, topUpSection } from "../../../app/core/account-door.js?v=1";
 import { inNativeApp } from "../../../app/core/native.js?v=1";   // V2-870: no purchase path inside the app
 import { barSides } from "../../../app/lib/bar-order.js?v=1";   // the ONE order of the bar, read by the desktop too
 
@@ -172,8 +173,8 @@ export function DockBar() {
       // it says Upgrade or Add credit (`creditAction`), and in the native app (no purchase path, V2-870) the account.
       h("a", {
         class: () => "zm-topup zm-free-only" + (noticeKind(store.energy()) === "out" ? "" : " zm-hide"),
-        href: () => accountLink(store.accountUrl(), inNativeApp() ? "" : "buy") || null,
-        target: "_blank", rel: "noopener", onClick: () => api.uiEvent("energy:top_up", { where: "dock" }),
+        href: () => accountHref(topUpSection()) || null,
+        target: "_blank", rel: "noopener", onClick: () => { spendTicket(); api.uiEvent("energy:top_up", { where: "dock" }); },
       }, () => t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()))),
     ),
 

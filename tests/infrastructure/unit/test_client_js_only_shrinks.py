@@ -71,6 +71,7 @@ JS_TOTAL_MAX += 42   # 2026-11-24 R11.1 (3.254): the device declares which mic, 
 JS_TOTAL_MAX += 8    # 2026-11-24 voice R7 (13.90): the heartbeat carries this surface's speaker verdict (`api.useSpeakerVerdict`, `device-health.speakerVerdict`) so a line spoken over a broken speaker is never «heard»
 JS_TOTAL_MAX += 3    # 2026-11-24 R5 (13.187): the tap's state says the capture paused for a revive (session-lk.js `_pauseCapture`), so the ear waits for a sentence the mic cut
 JS_TOTAL_MAX += 82   # 2026-12-09 INI-089 (4.779): out of credit the bottom bar is the free bar on both shells, the voice is never asked for (`session-lk` start/verdict/effect), a courtesy lot is one banner (`sse.js`)
+JS_TOTAL_MAX += 75   # 2026-12-13 INI-089-T1: the account opens signed in from the native app (`core/account-door.js`, the one door every account link reads), the credit level declared once (`account-link.creditLevel`) and worn as the waves' and battery's tone (`visualizer.waveFill`); the low card and the out-of-credit modal are ONE corner card (`EnergyNotice.js`; −50 `EnergyLow.js`)
 
 
 def _ours(p: Path) -> bool:

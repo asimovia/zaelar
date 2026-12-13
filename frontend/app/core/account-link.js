@@ -57,3 +57,32 @@ export function noticeKind(energy) {
 
 /** The free bar's way back, as an `energy.free.` key: "upgrade" with no `plan.tier` above 0, else "add_credit". */
 export const creditAction = (energy) => (Number(((energy || {}).plan || {}).tier) > 0 ? "add_credit" : "upgrade");
+
+/** THE CREDIT LEVEL (INI-089-T1): the ONE place the shares are declared. Every surface that shows how much credit is
+ *  left — the notice, the battery, the phone's line, the voice waves — reads this word, never a share of its own.
+ *  "" = enough or not known, "low" = under LOW_SHARE of the cycle, "critical" = under CRITICAL_SHARE, "out" = no
+ *  credit (the free mode). Pure. */
+export const LOW_SHARE = 0.05;
+export const CRITICAL_SHARE = 0.01;
+export function creditLevel(energy) {
+  const e = energy || {};
+  if (noCredit(e)) return "out";
+  const bal = Number(e.balance), cap = Number(e.capacity);
+  if (!e.cloud || !e.known || !(cap > 0) || !Number.isFinite(bal) || bal <= 0) return "";
+  return bal < cap * CRITICAL_SHARE ? "critical" : bal < cap * LOW_SHARE ? "low" : "";
+}
+
+/** The front door's one-time sign-in for the account page (INI-089-T1) → `{ url, until }` or null. Only an https url
+ *  is followed. Pure. */
+export function parseTicket(body, now = Date.now()) {
+  const b = body && typeof body === "object" ? body : {};
+  const until = Date.parse(b.expires_at || "");
+  if (typeof b.url !== "string" || !/^https:\/\//.test(b.url) || !(until > now)) return null;
+  return { url: b.url, until };
+}
+
+/** The ticket's url opening the account page at `section`. Pure. */
+export function ticketLink(ticket, section = "") {
+  const s = String(section || "").replace(/[^a-z]/g, "");
+  return s ? `${ticket.url}${ticket.url.includes("?") ? "&" : "?"}to=${s}` : ticket.url;
+}
