@@ -14,6 +14,7 @@ export const Y = {
   // V2-791 — the SOUND the player really has. `muted` in the store is what was ORDERED; whether the browser let a
   // cross-origin player be unmuted without a gesture is only known from the player's own `infoDelivery.muted`.
   soundAsked: 0,   // when an unMute was last posted: a player still muted inside this grace is not yet a verdict
+  soundOnStart: null,   // V2-968 C6: the order whose sound is applied when the player it started says it plays
   plNow: null,     // the current player element, for the one-shot gesture unlock
   unlockArmed: false,   // the card the one-shot unlock listens on (false = none)
   // Module-lived screen state (the module loads once, so it survives re-renders — the messaging pattern):

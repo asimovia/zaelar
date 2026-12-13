@@ -6,25 +6,28 @@ import { Y } from "./state.js";
 import { el, halted, tt } from "./shared.js";
 import { reportState } from "./report.js";
 import { resumeAt, watchOf } from "./watched.js";
-import { post, heard, ownControls, startListening, applyState, applySound, applyCaptions } from "./player.js";
+import { post, heard, ownControls, startListening, applyState, applySound, applyCaptions, start } from "./player.js";
 
-// Whether this render's video can go into the mounted embed: both embeds, the new one not searching, and the embed
-// already taking commands (a load posted before the player is ready would be lost — that case rebuilds, as before).
+// Whether this render's video can go into the mounted embed: both embeds, the new one not searching, the embed
+// already taking commands (a load posted before the player is ready would be lost — that case rebuilds, as before),
+// and the embed has STARTED once: one mounted paused that never played (a card restored after a reload) refuses a
+// scripted start on a phone, so it is rebuilt — a fresh embed starts on its own, muted (V2-968 C6).
 export function canSwap(st, iframe, key, loading){
-  return !!(st && iframe && iframe._hbReady && iframe.isConnected && !loading && !st.loading
+  return !!(st && iframe && iframe._hbReady && iframe._hbPlayed && iframe.isConnected && !loading && !st.loading
             && st.key !== key && st.key.length > 2 && st.key.slice(0, 2) === "y:" && key.slice(0, 2) === "y:" && key.length > 2);
 }
 
-// The new video, in the same player: loaded (it plays) or cued (paused, or the agent stopped). Its sound stays what the
-// player has — a phone that was given sound keeps it — and the order's mute and captions are re-asserted.
+// The new video, in the same player: loaded (it plays) or cued (paused, or the agent stopped). A load is a START
+// (`start`, player.js: muted until the new video says it plays, then the ordered sound — an unmuted embed on a phone
+// never started it, V2-968 C6); a cue only re-asserts the order's sound. Captions are re-asserted either way.
 export function swapVideo(iframe, data, ctx, id){
   Y.pstate = ""; Y.ytLoaded = ""; Y.tcur = 0; Y.tdur = 0;           // the new video has said nothing yet
   Y.swapTo = id; Y.swapAt = Date.now();                              // its old video's words are dropped (player.js)
   const at = resumeAt(watchOf(data, id));                            // V2-952: a half-watched video goes on
-  const go = !data.paused && !halted(ctx);
-  post(iframe, go ? "loadVideoById" : "cueVideoById", [{videoId: id, startSeconds: at || 0}]);
+  const args = [{videoId: id, startSeconds: at || 0}];
   iframe.title = data.title || "YouTube";
-  applySound(iframe, data);
+  if(!data.paused && !halted(ctx)) start(iframe, "loadVideoById", args, data);
+  else { post(iframe, "cueVideoById", args); applySound(iframe, data); }
   applyCaptions(iframe, data);
 }
 
@@ -32,7 +35,7 @@ export function swapVideo(iframe, data, ctx, id){
 // or the «searching» / placeholder face (moved out of render(), refactor2710-12 T-03).
 export function buildFrame(data, ctx, loading, isStream, src, id){
   const frame = el("div", "hb-yt-frame");
-  Y.pstate = ""; Y.pmuted = null; Y.pvol = null; Y.ytLoaded = ""; Y.swapTo = "";   // a new player has said nothing yet (INI-042 #53)
+  Y.pstate = ""; Y.pmuted = null; Y.pvol = null; Y.ytLoaded = ""; Y.swapTo = ""; Y.soundOnStart = null;   // a new player has said nothing yet (INI-042 #53)
   let iframe = null;
   let video = null;
   let unmuteHint = null;

@@ -232,6 +232,9 @@ def test_another_video_forgets_the_old_player_and_waits_for_the_new_one(_page):
     _mount(_page, _data(_rev={"epoch": "e1", "rev": 7}))
     _player_says(_page, False, until="() => window.__posts.some(b => b.patch.muted === false)")
     _page.wait_for_function("() => window.__posts.some(b => b.ack && b.ack.rev === 7)", timeout=4000)
+    # it played: an embed that never started is rebuilt, not loaded into (V2-968 C6)
+    _page.evaluate("() => window.postMessage(JSON.stringify({event: 'onStateChange', id: 'hb-youtube', info: 1}), '*')")
+    _page.wait_for_timeout(200)
     n0 = len(_posts(_page))
     _remount(_page, _data(videoId=_V2, title="Otro", cmd_seq=2, _rev={"epoch": "e1", "rev": 8}))
     _page.wait_for_timeout(1900)                         # the new player is slow: nothing acks rev 8 meanwhile

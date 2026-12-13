@@ -5,7 +5,9 @@ did not play on its own. This renders the real card over a stubbed embed that ec
 REAL host reporter, and checks: the second video keeps the same <iframe> element and its src, and the embed receives
 `loadVideoById` with the new id; what the embed says before it delivers the new video (the old one's `ended`) is
 dropped; the new video's word is reported with ITS id, and its `ended` names it; a change of KIND (a stream of ours)
-still rebuilds the frame. Disarm: `canSwap` returning false → a new iframe (red).
+still rebuilds the frame. The swap is for an embed that has started once (an embed restored paused that never played is
+rebuilt: `test_an_unstarted_embed_is_rebuilt_and_a_start_is_muted_first`). Disarm: `canSwap` returning false → a new
+iframe (red).
 """
 from __future__ import annotations
 
@@ -85,6 +87,7 @@ def _post(pg, msg: dict):
 
 def test_another_video_is_loaded_into_the_same_embed_and_its_end_names_it(pg):
     _mount(pg, {**_DATA, "videoId": _V1})
+    _post(pg, {"event": "infoDelivery", "id": "hb-youtube", "info": {"playerState": 1, "videoData": {"video_id": _V1}}})
     pg.evaluate("() => { window.__f = document.querySelector('.hb-yt-frame iframe'); window.__src = window.__f.src; }")
     _render(pg, {**_DATA, "videoId": _V2, "title": "Dos", "cmd_seq": 2, "last_cmd": "next"})
     same = pg.evaluate("() => document.querySelector('.hb-yt-frame iframe') === window.__f && window.__f.src === window.__src")

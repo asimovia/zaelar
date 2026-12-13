@@ -591,7 +591,7 @@ export class Deck {
         action: async (name, payload) => {
           try {
             return await fetch(`/widgets/${baseId}/action`, { method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: name, payload: { ...(payload || {}), q } }) }).then(r => r.json());
+              body: JSON.stringify({ action: name, payload: { ...(payload || {}), ...(q ? { q } : {}) } }) }).then(r => r.json());
           } catch (_) { return null; }
         },
         close: (by) => this.close(w.id, { by: by === "hand" ? "hand" : "card" }),
