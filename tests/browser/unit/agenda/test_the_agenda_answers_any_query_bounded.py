@@ -239,3 +239,19 @@ def test_a_kind_is_what_the_record_declares_never_a_literal(ag, monkeypatch):
     assert [r["kind"] for r in _list({"date": _day(5)})["rows"] if r["id"] == "mtg_aniv"] == ["appointment"]
     monkeypatch.setattr(day, "kinds", lambda: {"anniversary": {"category": "social"}})
     assert [r["kind"] for r in _list({"date": _day(5)})["rows"] if r["id"] == "mtg_aniv"] == ["anniversary"]
+
+
+@pytest.mark.parametrize("rule", ["0 9 4 3 *", "yearly", "every year on March 4"])
+def test_a_rule_in_a_day_field_is_refused_naming_where_a_rule_goes(rule):
+    """A repetition rule sent in a day field (a cron, a frequency) is refused naming the fields this widget declares
+    `rule` — read from the manifest, never a hard-coded action."""
+    from widgets import field_types
+    detail = field_types.model_form("agenda", "add_reminder", {"title": "x", "when": rule})["detail"]
+    assert "`add_meeting.repeat`" in detail
+
+
+def test_a_date_in_the_wrong_form_is_not_told_about_rules(monkeypatch):
+    from widgets import field_types
+    assert "repeat" not in field_types.model_form("agenda", "add_reminder", {"title": "x", "date": "2027-03-04"})["detail"]
+    monkeypatch.setattr(field_types, "rule_fields", lambda wid: [])
+    assert "repeat" not in field_types.model_form("agenda", "add_reminder", {"title": "x", "when": "0 9 4 3 *"})["detail"]
