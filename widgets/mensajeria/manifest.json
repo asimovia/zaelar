@@ -812,6 +812,7 @@
       ]
     },
     "sends": {"prefix": "snd", "legacy": "s<ms>-<random>",
+      "about": "the messages that went out from him (by him or on his behalf): to whom, by which channel, when and what was said",
       "key": "outbox",
       "id": "ref",
       "record": {"kind": "send", "by": "record", "lasts": true,

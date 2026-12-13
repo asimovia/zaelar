@@ -84,6 +84,7 @@ def provenance(ids) -> dict[int, dict]:
             "kind": r["kind"], "slot": r["slot"] or "", "source": m.get("source"), "entity": m.get("entity"),
             "contact_id": m.get("contact_id"),   # V2-854 F3: the contact this row is about, when the writer knew it
             "turn": m.get("turn") or m.get("conv") or "",   # the dialogue turn it came from (F4), or its own ref
+            "owner": m.get("owner") or "",   # V2-967-T5: the `<widget>.<collection>` that owns this fact, when declared
             "lane": lane_of(r["kind"]),
         }
     return out

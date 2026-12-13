@@ -17,12 +17,18 @@ messages he received — lanes never fused, every line with its date and where i
     shown again in the conversation lane.
   · Bounded: each line is cut around what matched (`line_chars`) and each lane to `lane_chars`.
 
-Returns `{lines, text, his, ours}`: `lines` the rows, `text` what the reader reads, `his` the text a figure may rest
+A fact a piece OWNS (V2-967-T5) is never answered here: a row whose `meta.owner` names a `<widget>.<collection>` (its
+entries are out of these lanes already) comes back as ONE pointer per owner — «owned by agenda.meetings, read it» —
+never its value; and every result names, in one line (`owned`), the kinds it does not answer, so an empty recall is
+never read as «none» about them. The owner is a declaration (the registry, the act's origin), never a word.
+
+Returns `{lines, text, his, ours, owned}`: `lines` the rows, `text` what the reader reads, `his` the text a figure may rest
 on (his memory, his tasks, HIS words — never ours), `ours` what we said (read, never evidence for itself).
 """
 from __future__ import annotations
 
 from .. import history as _history
+from .. import record_kinds as _rk
 from .._prompt.compose import _ERRAND_KINDS
 
 OWN, ALL, MEMORY, TASKS, CONVERSATION, MESSAGES = "own", "all", "memory", "tasks", "conversation", "messages"
@@ -67,7 +73,7 @@ def _pills(query: str, lane: str, k: int, since_ms: int, until_ms: int, embed_bu
         row = {"id": int(m["id"]), "text": m["text"], "kind": p.get("kind") or m.get("kind") or "",
                "slot": p.get("slot") or "", "ts": p.get("created_ts"), "source": p.get("source"),
                "entity": p.get("entity"), "lane": p.get("lane") or "memory", "turn": p.get("turn") or "", "who": "",
-               "relevance": _relevance(m)}
+               "relevance": _relevance(m), "owner": p.get("owner") or ""}
         if row["slot"] and until_ms:                  # a fact that changed: as it was then, or nothing
             then = as_of(row["slot"], int(until_ms // 1000))
             if not then:
@@ -122,11 +128,33 @@ def _tasks_by_window(k: int, since_ms: int, until_ms: int) -> list[dict]:
     from .. import db as _db
     marks = ",".join("?" * len(TASK_KINDS))
     rows = _db.get_db().query(
-        f"SELECT id, text, kind, created FROM memories WHERE valid=1 AND kind IN ({marks}) AND created >= ? "
+        f"SELECT id, text, kind, created, json_extract(meta,'$.owner') AS owner FROM memories WHERE valid=1 AND kind IN ({marks}) AND created >= ? "
         f"AND created <= ? ORDER BY created DESC, id DESC LIMIT ?",
         (*sorted(TASK_KINDS), int(since_ms // 1000), int(until_ms // 1000) if until_ms else 2 ** 62, 4 * k))
     return [{"id": int(r["id"]), "text": r["text"], "kind": r["kind"], "slot": "", "ts": r["created"], "source": None,
-             "entity": None, "lane": "memory", "turn": "", "who": ""} for r in reversed(rows)]
+             "entity": None, "lane": "memory", "turn": "", "who": "", "owner": r["owner"] or ""} for r in reversed(rows)]
+
+
+def _pointers(rows: list[dict]) -> list[dict]:
+    """Each row a piece owns becomes ONE pointer per owner, in its place: the owner, never the row's value."""
+    out, seen = [], set()
+    for r in rows:
+        owner = str(r.get("owner") or "")
+        if owner and owner not in seen:
+            seen.add(owner)
+            out.append({"id": 0, "text": f"owned by {owner}: read it there now — memory does not answer it", "kind": "",
+                        "slot": "", "ts": None, "source": None, "entity": None, "lane": "owner", "turn": "",
+                        "who": "owner", "owner": owner})
+        elif not owner:
+            out.append(r)
+    return out
+
+
+def _owned() -> str:
+    """The one line naming the kinds memory does not answer, each with its owner ('' while none is registered)."""
+    owners = _rk.owners()
+    return ("not answered by memory — read its owner: " + ", ".join(f"{k} → {o}" for k, o in sorted(owners.items()))
+            if owners else "")
 
 
 def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0, until_ms: int = 0,
@@ -153,21 +181,25 @@ def recall(query: str = "", *, k: int = 8, where: str = "all", since_ms: int = 0
         rows += _pills(query, "messages", k, since_ms, until_ms, embed_budget_ms, how)
     used: dict[str, int] = {}
     lines = []
-    for r in rows:
+    for r in _pointers(rows):
         text = _cut(r["text"], query, line_chars)
         if used.get(r["lane"], 0) + len(text) > lane_chars:
             continue
         used[r["lane"]] = used.get(r["lane"], 0) + len(text)
         lines.append({**r, "text": text, "created": _history.iso(r["ts"])})
         lines[-1]["line"] = _line(lines[-1])
-    his = [x.get("his", x["text"]) for x in lines if x["lane"] != "conversation" or x["who"] in ("operator", "episode")]
+    his = [x.get("his", x["text"]) for x in lines
+           if x["lane"] not in ("conversation", "owner") or x["who"] in ("operator", "episode")]
     ours = [x.get("ours", x["text"]) for x in lines if x["lane"] == "conversation" and x["who"] in ("assistant", "episode")]
-    return {"lines": lines, "text": "\n".join(x["line"] for x in lines), "his": "\n".join(his), "ours": "\n".join(ours)}
+    owned = _owned()
+    return {"lines": lines, "text": "\n".join([x["line"] for x in lines] + ([owned] if owned else [])),
+            "his": "\n".join(his), "ours": "\n".join(ours), "owned": owned}
 
 
 def _line(x: dict) -> str:
     """One line a reader can cite: [when · where · who / whose / id] text."""
     where = f"memory/{x['kind'] or '?'}" if x["lane"] == "memory" else x["lane"]
-    who = {"operator": "he said", "assistant": "we said", "episode": "episode"}.get(x.get("who") or "", f"id {x['id']}")
+    who = {"operator": "he said", "assistant": "we said", "episode": "episode", "owner": "pointer"}.get(
+        x.get("who") or "", f"id {x['id']}")
     who = f"from {x.get('entity') or x.get('source') or '?'} · id {x['id']}" if x["lane"] == "message" else who
     return f"- [{x['created'] or '?'} · {where} · {who}] {x['text']}"

@@ -82,6 +82,11 @@ def kinds() -> tuple[str, ...]:
     return tuple(sorted({*_owners, *_stored()}))
 
 
+def owners() -> dict[str, str]:
+    """{kind: `<widget>.<collection>`} for every registered kind: who owns the facts of that kind (V2-967-T5)."""
+    return {**_stored(), **_owners}
+
+
 def is_entry(kind: str) -> bool:
     return str(kind or "") in kinds()
 
