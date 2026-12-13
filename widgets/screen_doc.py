@@ -240,18 +240,17 @@ def elsewhere(dev) -> list[dict]:
 
 
 def recent(silent_s: float = 0.0) -> list[dict]:
-    """`[{id, dev}]`: the apps every open screen shows, and every SILENT one (its stream dropped: a locked phone, a
-    frozen tab) for `silent_s` after its last beat, as it last reported them — silence is not stillness (V2-969)."""
+    """Apps on open screens and on silent ones under `silent_s` from their beat (V2-969); unknown → `{id: "", dev}`."""
     from voice import screens
     now = time.time()
     with _LOCK:
         docs = list(_DOCS.values())
     def _counts(d: Doc) -> Doc | None:
-        if screens.is_open(d.dev) or d.unknown:
+        if screens.is_open(d.dev) and not d.unknown:
             return _valid(d)
-        seen = screens.last_seen(d.dev)
-        return d if seen is not None and now - seen < silent_s else None
-    return [{"id": r["id"], "dev": v.dev} for d in docs if (v := _counts(d)) for r in v.open]
+        return d if screens.is_open(d.dev) or now - (screens.last_seen(d.dev) or 0) < silent_s else None
+    return [row for d in docs if (v := _counts(d))
+            for row in ([{"id": "", "dev": v.dev}] if v.unknown else [{"id": r["id"], "dev": v.dev} for r in v.open])]
 
 
 def open_ids(dev=None) -> list[str] | None:
