@@ -880,7 +880,7 @@ export class Desktop {
       const l=w.card.querySelector(".hb-load"); if(l)l.remove();
       const rep = mountState(w, baseId, id, data);       // V2-884: what this card shows, through one door
       const ctx={ action:async(name,payload)=>{ try{return await fetch(`/widgets/${baseId}/action`,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),q}})}).then(r=>r.json());}catch(_){return null;} },
+          headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),...(q?{q}:{})}})}).then(r=>r.json());}catch(_){return null;} },
         state:(patch, o)=>rep.report(patch, o),
         // V2-613 — a SYSTEM widget's own UI chrome (button labels, headers, empty states) can be translated the
         // same way the rest of the app is: `i18n/genesis/en/ui.json`+`es.json` under a `widgets.<id>.*` key, read
@@ -1005,7 +1005,7 @@ export class Desktop {
       mount.textContent="";
       const rep = mountState(this._actHold = this._actHold || {}, id, id, data);   // V2-884: same door as a card
       const ctx={ state:(patch, o)=>rep.report(patch, o), action:async(name,payload)=>{ try{return await fetch(`/widgets/${id}/action`,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),q}})}).then(r=>r.json());}catch(_){return null;} },
+          headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),...(q?{q}:{})}})}).then(r=>r.json());}catch(_){return null;} },
         close:()=>this.close(id),                            // the one close: it ends the rail's reporter too
         t:tr, device:_sensors, get lang(){ return store.lang(); },             // V2-613: same contract as on a normal card
         // The rest of a normal card's members: a member this host forgot was a TypeError inside the card on tap.

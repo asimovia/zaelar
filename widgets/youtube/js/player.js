@@ -57,6 +57,8 @@ if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
     const st = d.event === "onStateChange" ? Number(d.info) : (d.event === "infoDelivery" && d.info && "playerState" in d.info ? Number(d.info.playerState) : NaN);
     if(_STATES[st]) heard({pstate: _STATES[st]});
     if((st === 1 || st === 2 || st === 0) && Y.ytState) Y.ytState(st === 1, Y.ytLoaded || "");
+    if(st === 1 && Y.plNow) Y.plNow._hbPlayed = true;              // this embed has started once (frame.js canSwap)
+    if(st === 1 && Y.soundOnStart){ const o = Y.soundOnStart; Y.soundOnStart = null; applySound(Y.plNow, o); }   // see start()
     // onError codes: 2 bad id · 5 HTML5 error · 100 removed · 101/150 embedding disabled by the owner.
     // Without this, "This video is unavailable" on screen coexisted with a declared state that said
     // playing — and /widgets/producing, the brain and the judge all believed the declared state (V2-401).
@@ -65,10 +67,11 @@ if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
     // a badge at all), so the player is the ONLY honest source, and this is the only moment it exists. Read
     // from the `infoDelivery` the player already sends because we asked to listen; reported ONCE per video,
     // because that stream repeats several times a second and each report is a store write.
+    // It names its video (the one delivered with it, else the one the embed last delivered); with none it waits — an
+    // anonymous report named no row and was refused (V2-968 C6).
     if(d.event === "infoDelivery" && d.info && d.info.availableQualityLevels && Y.ytQuality){
-      const vid = String(d.info.videoData && d.info.videoData.video_id || "");
-      const key = vid || "current";
-      if(key !== Y.qSeen){ Y.qSeen = key; Y.ytQuality(d.info.availableQualityLevels, vid); }
+      const vid = String(d.info.videoData && d.info.videoData.video_id || Y.ytLoaded || "");
+      if(vid && vid !== Y.qSeen){ Y.qSeen = vid; Y.ytQuality(d.info.availableQualityLevels, vid); }
     }
     // 2026-11-17 — the player's own clock, for the watch page's seek bar and the mini-player's line (watch.js).
     if(d.event === "infoDelivery" && d.info && (typeof d.info.currentTime === "number" || typeof d.info.duration === "number")){
@@ -144,8 +147,21 @@ export function applyState(iframe, data, ctx){
   applyCaptions(iframe, data);
   // With the agent stopped, ALWAYS pause, whatever saved state says: this is the last line of defense in case the
   // store kept `paused:false` from before stop (or from an older engine version).
-  if(data.paused || halted(ctx)) post(iframe, "pauseVideo", []);
-  else post(iframe, "playVideo", []);
+  if(data.paused || halted(ctx)){ applySound(iframe, data); post(iframe, "pauseVideo", []); }
+  else { if(playingNow()) applySound(iframe, data); start(iframe, "playVideo", [], data); }
+}
+
+// V2-968 C6 — THE way a video is started by an order (voice, the agent, a button of the card): a start with no touch
+// of his INSIDE the embed is allowed only muted (the embed on a phone refuses a scripted start with sound, silently —
+// measured: `muted:false`, `playing:false` for ever), so a player that is not playing yet is muted, started, and given
+// its ordered sound (`applySound`) only when it says it plays. A player already playing just gets the order; our own
+// <video> is started as it is.
+export function start(target, func, args, data){
+  const embed = !!(target && target.contentWindow && String(target.tagName || "").toLowerCase() !== "video");
+  if(!embed || playingNow()){ Y.soundOnStart = null; post(target, func, args); return; }
+  post(target, "mute", []);
+  Y.soundOnStart = data && !data.muted ? data : null;
+  post(target, func, args);
 }
 
 // The ordered sound: muted, held silent while the page has had no gesture (V2-791, see holdSilent), else sound —
@@ -175,7 +191,7 @@ export function applyCmd(iframe, data, ctx){
     post(iframe, "pauseVideo", []);
     return;
   }
-  if(c === "play") post(iframe, "playVideo", []);
+  if(c === "play") start(iframe, "playVideo", [], data);
   else if(c === "pause") post(iframe, "pauseVideo", []);
   else if(c === "mute") post(iframe, "mute", []);
   // V2-791 — a voice order is no gesture: on a page that has had none, the block is REPORTED (holdSilent) rather
@@ -184,11 +200,11 @@ export function applyCmd(iframe, data, ctx){
     if(data.muted || !holdSilent(iframe, data)) post(iframe, "unMute", []);   // sound on; its level is the device's
   }
   else if(c === "captions_on" || c === "captions_off"){ applyCaptions(iframe, data); }
-  else if(c === "restart"){ post(iframe, "seekTo", [0, true]); post(iframe, "playVideo", []); }
+  else if(c === "restart"){ post(iframe, "seekTo", [0, true]); start(iframe, "playVideo", [], data); }
   // A queue jump normally lands as a NEW videoId (loaded into the embed); when the target is the SAME video (a list
   // with the current one repeated after a manual load) nothing rebuilds — treat it as a restart.
   else if(c === "next" || c === "previous" || c === "play_item"){
-    post(iframe, "seekTo", [0, true]); post(iframe, "playVideo", []);
+    post(iframe, "seekTo", [0, true]); start(iframe, "playVideo", [], data);
   }
 }
 
