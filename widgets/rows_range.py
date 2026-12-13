@@ -25,10 +25,12 @@ _DEFAULT_MAX = 60
 
 
 def _day(v) -> _dt.date | None:
+    day = None
     try:
-        return _dt.date.fromisoformat(str(v or "")[:10])
+        day = _dt.date.fromisoformat(str(v or "")[:10])
     except ValueError:
-        return None
+        day = None             # the parser's answer «no day», not a failure
+    return day
 
 
 def span(cspec: dict, where: dict, today: str) -> tuple[str, str, bool]:
@@ -81,10 +83,8 @@ def abouts(cols: dict) -> dict:
 def answer(coll: str, cspec: dict, matched: list[dict], limit, range_read: dict | None) -> dict:
     """The one shape every `rows.list` answers (see the module's note)."""
     cap = max(1, int(cspec.get("max_rows") or _DEFAULT_MAX))
-    try:
-        cap = max(1, min(cap, int(limit))) if limit not in (None, "") else cap
-    except (TypeError, ValueError):
-        pass
+    if str(limit if limit is not None else "").strip().isdigit():
+        cap = max(1, min(cap, int(str(limit).strip())))
     n = len(matched)
     rows = matched[:cap]
     more = n - len(rows)

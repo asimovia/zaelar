@@ -216,3 +216,26 @@ def test_a_rule_sent_to_the_one_off_notice_names_the_act_that_takes_it(ag):
                               {"title": "Ana", "recurrence": "yearly"}, field_scope="every act")
     assert got["error"] == "field_unknown" and "add_meeting" in got["detail"]
     assert contract.fold_aliases("agenda", "add_meeting", {"title": "Ana", "recurrence": "yearly"}).get("repeat") == "yearly"
+
+
+@pytest.mark.parametrize("said", ["birthday", "Birthday", "cumpleaños", "Cumpleaños"])
+def test_a_category_in_either_language_lands_as_its_one_declared_value(said):
+    """The Advisor's patch-read of #782: `category` is a declared value set and each value's word in each language is in
+    the pack (`values.agenda.category`), so «cumpleaños» and «birthday» are one value; one the set lacks is refused."""
+    from widgets import field_types
+    assert field_types.coerce("agenda", "add_meeting", {"category": said})["category"] == "birthday"
+    assert field_types.coerce("agenda", "update_meeting", {"category": "trabajo"})["category"] == "work"
+    assert field_types.unknown_value("agenda", "add_meeting", {"category": said}) is None
+    assert field_types.unknown_value("agenda", "add_meeting", {"category": "dentista"})[0] == "category"
+
+
+def test_a_kind_is_what_the_record_declares_never_a_literal(ag, monkeypatch):
+    from widgets import store
+    from widgets.agenda import day
+    db = ag.load_db()
+    db["meetings"].append({"meetingId": "mtg_aniv", "title": "Aniversario", "date": _day(5), "allDay": True,
+                           "category": "social"})
+    store.save(ag.WIDGET_ID, db)
+    assert [r["kind"] for r in _list({"date": _day(5)})["rows"] if r["id"] == "mtg_aniv"] == ["appointment"]
+    monkeypatch.setattr(day, "kinds", lambda: {"anniversary": {"category": "social"}})
+    assert [r["kind"] for r in _list({"date": _day(5)})["rows"] if r["id"] == "mtg_aniv"] == ["anniversary"]

@@ -117,10 +117,24 @@ def _spelling(value) -> str:
     return "_".join(str(value).strip().lower().replace("-", " ").split())
 
 
-def value_of(values: list, value) -> str | None:
-    """The declared value `value` is, read by `_spelling`, or None when the set holds none."""
+def value_of(values: list, value, said: dict | None = None) -> str | None:
+    """The declared value `value` is, read by `_spelling`, or None when the set holds none. `said`: each value's word in
+    every language (`value_words`) — a value written in his language is that value, never a second one."""
     word = _spelling(value)
-    return next((str(v) for v in values if _spelling(v) == word), None)
+    return next((str(v) for v in values if _spelling(v) == word or word in {_spelling(w) for w in (said or {}).get(str(v), ())}),
+                None)
+
+
+def value_words(wid: str, field: str) -> dict:
+    """{value: its words} for a value set, from every language's pack (`values.<widget>.<field>`: one word per value and
+    language, the value's NAME there — never a list of other words)."""
+    from i18n import langs
+    out: dict = {}
+    for spec in langs.supported():
+        got = langs.words(f"values.{str(wid).split('::', 1)[0]}.{field}", code=spec.code, default={}) or {}
+        for v, w in (got.items() if isinstance(got, dict) else []):
+            out.setdefault(str(v), set()).add(str(w))
+    return out
 
 
 def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | None:
@@ -132,7 +146,7 @@ def unknown_value(wid: str, action: str, payload) -> tuple[str, list[str]] | Non
         val = payload.get(key)
         if not isinstance(kind, list) or val is None or not str(val).strip():
             continue
-        if value_of(kind, val) is None:
+        if value_of(kind, val, value_words(wid, key)) is None:
             return key, [str(v) for v in kind]
     return None
 
@@ -252,7 +266,7 @@ def coerce(wid: str, action: str, payload):
             if got and got[0] == _weekday_of(got[1]):
                 out[key] = got[1] + (f" {got[2].strip().zfill(5)}" if got[2] else "")
         elif isinstance(kind, list):           # the declared value written as declared; an unknown one left as it came
-            out[key] = value_of(kind, out[key]) or out[key]
+            out[key] = value_of(kind, out[key], value_words(wid, key)) or out[key]
         else:
             out[key] = as_bool(out[key])
     return out
