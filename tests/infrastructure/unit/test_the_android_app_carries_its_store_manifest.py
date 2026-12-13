@@ -101,7 +101,7 @@ def test_the_audio_bridge_reads_the_route_and_never_sets_a_level() -> None:
     assert '@CapacitorPlugin(name = "ZaelarAudio")' in src
     for name in ("available", "route", "setSpeaker"):
         assert re.search(rf"@PluginMethod\s+public void {name}\(PluginCall", src), name
-    assert 'notifyListeners("audioRoute"' in src and 'notifyListeners("audioInterruption"' in src
+    assert 'tell("audioRoute"' in src and 'tell("audioInterruption"' in src and "notifyListeners(event, e)" in src
     code = "\n".join(l for l in src.splitlines() if not l.strip().startswith(("*", "/*", "//")))
     for banned in ("setStreamVolume", "adjustStreamVolume", "adjustVolume", "requestAudioFocus"):
         assert banned not in code, f"the audio bridge must not {banned}: the volume is the person's, the focus the WebView's"

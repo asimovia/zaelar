@@ -1,6 +1,7 @@
 import AVFoundation
 import Capacitor
 import Speech
+import UIKit
 
 /// The voice's audio as the phone sees it (`window.ZaelarNative.audio`, through `www/in-app.js`): where the sound goes,
 /// forcing the loudspeaker, and the events that stop the conversation from outside — a call, Siri, another app.
@@ -9,6 +10,10 @@ import Speech
 /// volume is the person's; the agent's voice level is a Web Audio gain inside the page (engine `services/volume.js`).
 /// The session's category is set once by `AppDelegate.swift` and driven by WebKit while the page captures; this plugin
 /// reads it, overrides only the output port when asked, and never changes its category or activates it.
+///
+/// Every route change, interruption and foreground/background move is also KEPT, numbered (`nseq`) and timed (`at`, ms),
+/// in a ring of `TRAIL_MAX`: a suspended WebView hears no event, and the page reads what it missed once it is shown
+/// again (`trail {since}`). A port is said by its TYPE (`bt_a2dp`, `car`, `wired`…), never by what the device is called.
 @objc(AudioPlugin)
 public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AudioPlugin"
@@ -19,10 +24,15 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setSpeaker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopListening", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "trail", returnType: CAPPluginReturnPromise),
     ]
 
+    static let TRAIL_MAX = 200
     private var speakerForced = false
     private let ear = WakeEar()
+    private var kept: [[String: Any]] = []
+    private var nseq = 0
+    private var lastOut = "none"
 
     override public func load() {
         let center = NotificationCenter.default
@@ -33,7 +43,29 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
                            name: AVAudioSession.interruptionNotification, object: session)
         center.addObserver(self, selector: #selector(servicesReset(_:)),
                            name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+        center.addObserver(self, selector: #selector(wentBack(_:)), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(cameFront(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
+        lastOut = Self.describe(session, forced: false)["out"] as? String ?? "none"
     }
+
+    /// The event numbered, timed and kept in the ring, then sent to the page (which may be frozen and miss it).
+    private func tell(_ event: String, _ step: String, _ data: [String: Any]) {
+        nseq += 1
+        var d = data
+        d["nseq"] = nseq; d["at"] = Date().timeIntervalSince1970 * 1000; d["step"] = step
+        kept.append(d)
+        if kept.count > Self.TRAIL_MAX { kept.removeFirst(kept.count - Self.TRAIL_MAX) }
+        notifyListeners(event, data: d)
+    }
+
+    /// `{since}` → `{events}`: every kept event after `since`, oldest first.
+    @objc func trail(_ call: CAPPluginCall) {
+        let since = call.getInt("since") ?? 0
+        call.resolve(["events": kept.filter { ($0["nseq"] as? Int ?? 0) > since }])
+    }
+
+    @objc private func wentBack(_ note: Notification) { tell("audioApp", "app", ["state": "bg"]) }
+    @objc private func cameFront(_ note: Notification) { tell("audioApp", "app", ["state": "fg"]) }
 
     deinit { NotificationCenter.default.removeObserver(self) }
 
@@ -71,7 +103,8 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
         data["by"] = by
         data["applied"] = applied
         if on && external { data["refusedBecause"] = "external_output" }
-        notifyListeners("audioRoute", data: data)
+        data["prev_out"] = lastOut; lastOut = data["out"] as? String ?? "none"
+        tell("audioRoute", "route", data)
         call.resolve(data)
     }
 
@@ -106,42 +139,55 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
         if reason == .newDeviceAvailable || reason == .oldDeviceUnavailable { ear.stop("route") }
         var data = Self.describe(AVAudioSession.sharedInstance(), forced: speakerForced)
         data["reason"] = Self.reasonName(reason)
+        data["prev_out"] = lastOut; lastOut = data["out"] as? String ?? "none"
         NSLog("[zaelar] route %@ hqRequested=%d out=%@ in=%@ rate=%.0f hq=%@", Self.reasonName(reason), Self.hqRequested ? 1 : 0, data["outputPort"] as? String ?? "",
               data["inputPort"] as? String ?? "", AVAudioSession.sharedInstance().sampleRate,
               (data["hq"] as? [String] ?? []).joined(separator: ";"))
-        notifyListeners("audioRoute", data: data)
+        tell("audioRoute", "route", data)
     }
 
     @objc private func interrupted(_ note: Notification) {
         guard let info = note.userInfo, let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         if type == .began { ear.stop("interrupted") }
-        var data: [String: Any] = ["phase": type == .began ? "began" : "ended", "t": Date().timeIntervalSince1970 * 1000]
+        var data: [String: Any] = ["phase": type == .began ? "began" : "ended"]
         if type == .ended, let o = info[AVAudioSessionInterruptionOptionKey] as? UInt {
             data["shouldResume"] = AVAudioSession.InterruptionOptions(rawValue: o).contains(.shouldResume)
         }
-        if type == .began, let r = info[AVAudioSessionInterruptionReasonKey] as? UInt {
-            data["reason"] = r == AVAudioSession.InterruptionReason.builtInMicMuted.rawValue ? "mic_muted" : "default"
-        }
-        notifyListeners("audioInterruption", data: data)
+        if type == .began { data["cause"] = Self.causeOf(info) }
+        tell("audioInterruption", "cut", data)
+    }
+
+    /// What iOS says took the audio. A call, Siri and another app all arrive as `default` — iOS does not tell them
+    /// apart without CallKit, which this app does not link — so they stay `unknown`; the page's own rows (the capture
+    /// muted, the app sent back) and their timing tell the rest.
+    static func causeOf(_ info: [AnyHashable: Any]) -> String {
+        guard let r = info[AVAudioSessionInterruptionReasonKey] as? UInt,
+              let reason = AVAudioSession.InterruptionReason(rawValue: r) else { return "unknown" }
+        if reason == .builtInMicMuted { return "mic_muted" }
+        if reason == .appWasSuspended { return "lock" }
+        if #available(iOS 17.0, *), reason == .routeDisconnected { return "route_lost" }
+        return "unknown"
     }
 
     @objc private func servicesReset(_ note: Notification) {
         speakerForced = false
-        notifyListeners("audioInterruption", data: ["phase": "reset", "t": Date().timeIntervalSince1970 * 1000])
+        tell("audioInterruption", "cut", ["phase": "reset", "cause": "services_reset"])
     }
 
-    /// The current output as one word the page can act on, plus what iOS calls it (e.g. «AirPods Pro de Ana»).
+    /// The current output as one word the page can act on (`output`), and each end of the route as its port TYPE
+    /// (`out`/`in`: `bt_a2dp` vs `bt_hfp`, `car`, `wired`…) — never what the device is called («<person>'s AirPods»).
     /// `outputPort`/`inputPort` are iOS's own port types (`BluetoothA2DPOutput`, `BluetoothHFP`, `Speaker`,
     /// `MicrophoneBuiltIn`…): `output` folds every Bluetooth profile into one word, and only the port type tells a
     /// stereo A2DP route from a hands-free one. `sampleRate`, `outputChannels`, `mode` and `options` complete the reading.
     static func describe(_ session: AVAudioSession, forced: Bool) -> [String: Any] {
         let out = session.currentRoute.outputs.first
         let inp = session.currentRoute.inputs.first
-        return ["output": out.map { outputKind($0.portType) } ?? "none", "name": out?.portName ?? "",
+        return ["output": out.map { outputKind($0.portType) } ?? "none",
                 "input": inp.map { outputKind($0.portType) } ?? "none",
+                "out": out.map { portKind($0.portType) } ?? "none", "in": inp.map { portKind($0.portType) } ?? "none",
                 "outputPort": out?.portType.rawValue ?? "none", "inputPort": inp?.portType.rawValue ?? "none",
-                "inputName": inp?.portName ?? "", "sampleRate": session.sampleRate,
+                "sampleRate": session.sampleRate,
                 "outputChannels": session.outputNumberOfChannels, "mode": session.mode.rawValue,
                 "options": session.categoryOptions.rawValue,
                 "outputs": session.currentRoute.outputs.map { $0.portType.rawValue },
@@ -154,12 +200,12 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
     static var hqRequested: Bool { UserDefaults.standard.bool(forKey: "ZaelarBTHQ") }
 
     /// iOS 26: per Bluetooth mic port, whether it supports high-quality recording and whether it is on now
-    /// («AirPods Pro:supported,enabled»). Empty where the OS or the port lacks it (V2-956 T5).
+    /// («BluetoothHFP:supported,enabled» — the port's type, never its name). Empty where the OS or the port lacks it (V2-956 T5).
     static func hqOf(_ ports: [AVAudioSessionPortDescription]) -> [String] {
         guard #available(iOS 26.0, *) else { return [] }
         return ports.compactMap { p in
             guard let hq = p.bluetoothMicrophoneExtension?.highQualityRecording else { return nil }
-            return "\(p.portName):\(hq.isSupported ? "supported" : "unsupported"),\(hq.isEnabled ? "enabled" : "off")"
+            return "\(p.portType.rawValue):\(hq.isSupported ? "supported" : "unsupported"),\(hq.isEnabled ? "enabled" : "off")"
         }
     }
 
@@ -173,6 +219,24 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
         case .airPlay: return "airplay"
         case .carAudio: return "car"
         case .usbAudio: return "usb"
+        default: return "other"
+        }
+    }
+
+    /// A port by its type, the trace's word: what kind of device, never which one.
+    static func portKind(_ p: AVAudioSession.Port) -> String {
+        switch p {
+        case .builtInSpeaker: return "speaker"
+        case .builtInReceiver: return "receiver"
+        case .builtInMic: return "mic"
+        case .bluetoothA2DP: return "bt_a2dp"
+        case .bluetoothHFP: return "bt_hfp"
+        case .bluetoothLE: return "bt_le"
+        case .headphones, .headsetMic, .lineIn, .lineOut: return "wired"
+        case .carAudio: return "car"
+        case .usbAudio: return "usb"
+        case .airPlay: return "airplay"
+        case .HDMI: return "hdmi"
         default: return "other"
         }
     }

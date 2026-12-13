@@ -134,6 +134,10 @@
       setSpeaker: function (on, by) { return call('setSpeaker', { on: on !== false, by: String(by || 'page') }); },
       onRouteChange: function (cb) { return listen('audioRoute', cb); },
       onInterruption: function (cb) { return listen('audioInterruption', cb); },
+      // The app sent to the background / brought back, and every event the app KEPT after `since` (its `nseq`):
+      // a frozen page reads what it missed when it is shown again (`audio-trace.js`).
+      onApp: function (cb) { return listen('audioApp', cb); },
+      trail: function (since) { return call('trail', { since: Number(since) || 0 }); },
       // iOS: the app's own ear for the wake word while the page's voice is closed (on-device, no voice processing);
       // `listen(lang)` → Promise<{ok, why}>, `heard {text, final}` events, `earStopped {why}` when it stops by itself.
       listen: function (lang) { return call('listen', { lang: String(lang || 'en-US') }); },

@@ -2,13 +2,15 @@
 // mobile-app/www/in-app.js; absent in a browser). An interruption that ends (a call, Siri, the media services reset)
 // and a ROUTE change (AirPods in or out, the car, the speaker) revive the context the iOS voice gain plays in
 // (`audio.revive`: resume, else rebuild), so the agent is heard again without a tap; every route change and interruption
-// is recorded for the session's trace. The level is never the app's: it stays services/volume.js's.
-// The record names the real port (`BluetoothA2DPOutput` vs `BluetoothHFP`), the sample rate and the input, and the
-// route is read again each time the mic opens or closes (WebKit may reconfigure the session while it captures).
+// is a row of the client audio trace (`audio-trace.js`). The level is never the app's: it stays services/volume.js's.
+// A route row says the output and input as port TYPES (`bt_a2dp` vs `bt_hfp`, `car`, `wired`…) and the sample rate —
+// never what the device is called — and the route is read again each time the mic opens or closes (WebKit may
+// reconfigure the session while it captures). The app keeps its own rows while the page is frozen (a lock is exactly
+// that window); the page reads them once when it is shown again (`trail`), each with the time it happened.
 import * as audio from "./audio.js?v=2";
-import * as api from "./api.js?v=2";
 import * as store from "../core/store.js?v=2";
 import { createEffect, createSignal } from "../core/reactive.js?v=2";
+import { trace, onShown, installLifecycle } from "./audio-trace.js?v=1";
 
 // The phone's sound leaves through a Bluetooth device or a car (the app's own word for the route's output).
 export const [externalOut, setExternalOut] = createSignal(false);
@@ -16,16 +18,28 @@ const _follow = (r) => { if (r && r.output) setExternalOut(r.output === "bluetoo
 
 const MIC_SETTLE_MS = 800;   // WebKit reconfigures the session after the capture starts or stops
 
+// The app's rows by their own sequence: one already seen (live, then again in the trail) is never sent twice.
+let _nseq = 0;
+const _fresh = (e) => { const n = Number(e && e.nseq) || 0; if (n && n <= _nseq) return false; if (n) _nseq = n; return true; };
+const _at = (e) => (e && Number(e.at)) || Date.now();
 function logRoute(r, reason) {
   if (!r) return;
-  const port = r.outputPort ? ` ${r.outputPort} ${r.sampleRate ? Math.round(r.sampleRate) + "Hz" : ""}`.trimEnd() : "";
-  const inp = r.inputPort ? ` in:${r.inputPort}` : "";
-  const outs = Array.isArray(r.outputs) ? ` outs:${r.outputs.join("+")}` : "";
-  const avail = Array.isArray(r.availableInputs) ? ` avail:${r.availableInputs.join("+")}` : "";
-  const ask = reason === "speaker_asked" ? ` asked:${r.asked} by:${r.by} applied:${r.applied}${r.refusedBecause ? " refused:" + r.refusedBecause : ""}` : "";
-  const forced = r.speakerForced ? " forced" : "";
-  try { api.clientLog("🔈 audio route", { text: `${r.output} ${r.name || ""} (${reason || ""})${port}${inp}${outs}${avail}${forced}${ask}`, state: r.output }); } catch (_) {}
+  trace("route", { reason, out: r.out || r.output, in: r.in || r.input, prev_out: r.prev_out, rate: r.sampleRate,
+                   state: r.speakerForced ? "speaker_forced" : undefined, applied: r.applied, by: r.by, nseq: r.nseq, src: "app" }, _at(r));
+  if (reason === "device_added" || reason === "device_removed") trace("free", { by: "route" }, _at(r));
 }
+function onCut(e) {
+  trace("cut", { state: e.phase, cause: e.cause || e.reason, should_resume: e.shouldResume, nseq: e.nseq, src: "app" }, _at(e));
+  _began = e.phase === "began";
+  if (e.phase === "ended" || e.phase === "reset") { trace("free", { by: "cut_" + e.phase }, _at(e)); audio.revive("interruption_" + e.phase); }
+}
+function onRoute(r) {
+  _follow(r);
+  logRoute(r, r.reason);
+  audio.revive("route:" + (r.reason || r.output || ""));   // 2026-11-24: nobody resumed after a route change (V2)
+}
+const onApp = (e) => trace("app", { state: e.state, nseq: e.nseq, src: "app" }, _at(e));
+const _ON = { route: onRoute, cut: onCut, app: onApp };
 
 let _watching = false;
 // V2-970: the OS holds the audio (an interruption began and has not ended) — the voice heal waits for its end, bounded.
@@ -40,16 +54,14 @@ export function watch() {
   // Inside the app the agent's voice always leaves through the element, never our gain: no level of ours, the phone's
   // buttons are the only volume, and nothing of ours can make it rise or fall (operator 2026-11-28).
   audio.bypassGain(true);
-  bridge.onInterruption((e) => {
-    try { api.clientLog("🔈 audio interrupted", { text: `${e.phase} ${e.reason || ""}`.trim(), state: e.phase }); } catch (_) {}
-    _began = e.phase === "began";
-    if (e.phase === "ended" || e.phase === "reset") audio.revive("interruption_" + e.phase);
-  });
-  bridge.onRouteChange((r) => {
-    _follow(r);
-    logRoute(r, r.reason);
-    audio.revive("route:" + (r.reason || r.output || ""));   // 2026-11-24: nobody resumed after a route change (V2)
-  });
+  bridge.onInterruption((e) => { if (_fresh(e)) onCut(e); });
+  bridge.onRouteChange((r) => { if (_fresh(r)) onRoute(r); });
+  if (typeof bridge.onApp === "function") bridge.onApp((e) => { if (_fresh(e)) onApp(e); });
+  installLifecycle();
+  // A frozen page hears nothing: what the app kept meanwhile is read once, in order, when the page is shown again.
+  if (typeof bridge.trail === "function") onShown(() => Promise.resolve(bridge.trail(_nseq)).then((t) => {
+    for (const e of (t && t.events) || []) if (_ON[e.step] && _fresh(e)) _ON[e.step](e);
+  }, () => {}));
   if (typeof bridge.route !== "function") return true;
   Promise.resolve(bridge.route()).then(_follow, () => {});
   let micOpen = null;   // a closed mic releases the device (mic-device.js): open = a live session with the mic on
