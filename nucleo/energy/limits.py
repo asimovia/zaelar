@@ -56,6 +56,26 @@ _exhausted: dict = {"reason": None, "at": 0.0}
 ACCOUNT_EMPTY = frozenset({"energy_denied", "balance_depleted"})
 
 
+#: V2-968 C9 — the code the energy gateway answers a call it refuses for the account's energy with: `{"error": <code>}`.
+REFUSED = "out_of_energy"
+
+
+def refused(text) -> bool:
+    """Does an answer carry the gateway's energy refusal — the `error` code of a JSON body in it, read as data (a CLI
+    wraps the body in its own words: «API Error: 402 {…}»), never a word of the text. Never raises."""
+    import json
+    t, dec = str(text or ""), json.JSONDecoder()
+    for i in [i for i, ch in enumerate(t) if ch == "{"][:8]:
+        try:
+            body = dec.raw_decode(t[i:])[0]
+        except ValueError as e:              # not a body from here: the next brace
+            logger.debug(f"account_limits: no JSON body at {i} — {e!r}")
+            continue
+        if isinstance(body, dict) and body.get("error") == REFUSED:
+            return True
+    return False
+
+
 def says_account_empty(reason) -> bool:
     return str(reason or "") in ACCOUNT_EMPTY
 

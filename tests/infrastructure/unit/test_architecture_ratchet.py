@@ -2917,4 +2917,12 @@ _TOTAL_MAX -= 28     # same cause: the product total does not grow — the tab's
 _raise("nucleo/circuit", 39)   # measured
 _raise("nucleo/dispatch", 5)   # measured
 _raise("nucleo/pulse", 24)     # measured (still_on_it: `HELD_S`, `HELD`, `held_due`)
-_raise("nucleo/workers", 2)    # measured (the record's `ending_why`)
+_raise("nucleo/workers", 7)    # measured (the record's `ending_why` and `cut`, the events that keep the refusal)
+# 2026-12-13 V2-968 Advisor fixes + C7 (operator's yes): the cut is keyed on the record's own cause — the gateway's
+# energy refusal read as its declared code (`energy.limits.refused`), kept by `ending.note_cut` from the worker's events
+# —; verify-after-act: a reply over an act whose end state was not seen waits `confirm_wait_ms` for it, else the host's
+# receipt line says it as ordered (`order._unconfirmed` in `_by_receipt`'s path).
+_raise("conversation", 38)     # measured
+_raise("nucleo/circuit", 17)   # measured
+_raise("nucleo/energy", 20)    # measured
+_raise("nucleo/conversation_host", 2)   # measured (`open_block.line`: a held errand is NOT started, with why)

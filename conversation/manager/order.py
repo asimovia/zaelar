@@ -129,16 +129,51 @@ def _made_for_a_change(steps: list) -> bool:
     return made
 
 
+#: a receipt's verdicts that say the act went out but its end state was not seen (yet): `started`, `unverifiable`
+UNSEEN = ("started", "unverifiable")
+#: how often an act's end state is read again while its reply waits for it (verify-after-act)
+CONFIRM_EVERY_MS = 250
+
+
+async def _unconfirmed(conv, r) -> bool:
+    """Verify-after-act (V2-968): every act of this run whose receipt did not see its end state and whose end state
+    can be read where it lives (`Tools.attest`) is read again until it holds or `confirm_wait_ms` passes; one that
+    holds is a fact `met` from then on. True when one still does not — it is then a fact asked and not confirmed
+    (`unverifiable`): the reply may not say it as done. An act with no end state to read, or one a later order of his
+    moved, is not waited for. Never a word of the reply is read."""
+    import asyncio
+    attest = getattr(conv.tools, "attest", None)
+    todo = [i for i, f in enumerate(r.facts) if f.get("effect") and (f.get("data") or {}).get("done") in UNSEEN]
+    until, unseen = conv.clock.mono_ms() + conv.cfg.confirm_wait_ms, set()
+    while attest is not None and todo:
+        unseen = set()
+        for i in todo:
+            now = await asyncio.to_thread(attest, r.facts[i]["effect"])
+            if now == "met":
+                r.facts[i] = {**r.facts[i], "data": {**(r.facts[i].get("data") or {}), "done": "met"}}
+            unseen |= {i} if now == "unmet" else set()
+        todo = sorted(unseen)
+        if not todo or conv.clock.mono_ms() >= until:
+            break
+        await conv.clock.sleep_until(min(until, conv.clock.mono_ms() + CONFIRM_EVERY_MS))
+    for i in unseen:            # read and not seen: said as asked and not confirmed — «started» is worded as under way
+        r.facts[i] = {**r.facts[i], "data": {**(r.facts[i].get("data") or {}), "done": "unverifiable"}}
+    return bool(unseen)
+
+
 async def _by_receipt(conv, r, batch: Batch, steps: list, now: int) -> bool:
-    """A create is never said as a correction (CRIT-CT18): when the change did not land and a create did, he hears the
-    host's line of what the receipts say — what was made, and that the rest was not done — never the model's words.
-    It bounds what is SAID; the second object itself is the amend door's. No line in his language: the reply as is."""
-    if not _made_for_a_change(steps):
+    """The host's line of what the receipts say, never the model's words, when the words could say more than they do:
+    a create is never said as a correction (CRIT-CT18) — the change did not land and a create did: what was made, and
+    that the rest was not done —; and an act of this run whose end state does not hold after its wait (`_unconfirmed`,
+    V2-968) is said as ordered, never as done. It bounds what is SAID; the objects are their doors'. No line in his
+    language: the reply as is."""
+    made = _made_for_a_change(steps)
+    if not made and not await _unconfirmed(conv, r):
         return False
-    line = await _acted(conv, r, r.facts, rest="not_done")
+    line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
     if not line:
         return False
-    _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts))
+    _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts), why="correction" if made else "unconfirmed")
     r.origin = RECEIPT
     if not _park(conv, r, batch, commands.Reply(line, complete=getattr(r, "reading", None)), line, _real(steps), now):
         await _publish(conv, r, batch, line, _real(steps))

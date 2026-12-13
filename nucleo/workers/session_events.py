@@ -6,6 +6,7 @@ from loguru import logger
 import asyncio
 import time
 
+from nucleo.circuit import ending as _ending   # V2-968 C9: the cause a refusal leaves on the record
 from nucleo.workers import task_record as _record
 
 
@@ -71,6 +72,7 @@ def _on_event(self, ev) -> None:
         if getattr(self, "_tool_phase", None) and rec.phase == self._tool_phase:
             rec.phase, self._tool_phase = _s._default_label(rec.kind), None   # V2-831: the call returned, «reading X» is over
         _s._stall.spin_result(getattr(self, "_spin", None), d.get("text"))   # a new answer to the same step is progress
+        _ending.note_cut(rec, d.get("text"))              # V2-968 C9: a refusal for the account's energy is its cause
         self._emit_step_result(d)                          # 2026-08-10: what ANSWERED that step
         self._maybe_unstick_permission(d)                  # V2-211: did it hit OUR own gate?
         self._maybe_hand_web(d)                            # V2-236: what the SEARCH brought to the conversation
@@ -119,6 +121,7 @@ def _on_event(self, ev) -> None:
         rec.result_summary = str(d.get("summary") or "").strip()
         rec.ok = bool(d.get("ok", True))
         rec.error_class = str((d.get("data") or {}).get("error_class") or rec.error_class or "")
+        _ending.note_cut(rec, rec.result_summary)
         self._usage = d.get("usage") or {}
         self._cost = d.get("cost")
         self._model = d.get("model") or self._model
@@ -131,6 +134,7 @@ def _on_event(self, ev) -> None:
         self._bus("worker.say", {"id": rec.task_id, "text": (d.get("text") or "")[:400]})
     elif ev.type == "error":
         rec.ok = False
+        _ending.note_cut(rec, d.get("message"))
         if d.get("fatal") and not rec.result_summary:
             # the operator must HEAR that it failed (never silence): _finish delivers this summary via voice+UI.
             rec.result_summary = "No pude completar la tarea."

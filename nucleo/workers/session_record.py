@@ -84,6 +84,7 @@ class SessionRecord:
     error_class: str = ""
     # V2-968 C9 — the ending's cause in `circuit.verdict.REASONS` when the circuit names one (a cut), kept on the row.
     ending_why: str = ""
+    cut: str = ""                 # V2-968 C9 — the gateway refused a call of it for the account's energy (`ending.note_cut`)
     injects: list = field(default_factory=list)     # [Inject]
     transcript: list = field(default_factory=list)  # its events, buffered until `task_record.flush` writes them
     # V2-935 — NOT started: why the admission gate holds it (`workers/envelope.reason`, "" once admitted) and since when.

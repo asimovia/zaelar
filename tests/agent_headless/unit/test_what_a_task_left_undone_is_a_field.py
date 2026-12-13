@@ -132,3 +132,14 @@ def test_his_stop_and_a_done_row_with_a_reason_say_why_by_its_code(fresh_db, mon
     assert (stop["outcome"], already["outcome"]) == ("", ""), "no sentence of the core in a row's outcome"
     assert f"NOT DONE (by him; {verdict.REASONS['stopped']})" in open_block.did(stop)
     assert open_block.did(already).endswith(f"why: {verdict.REASONS['already_so']}")
+
+
+@pytest.mark.parametrize("state", ["pending", "running"])
+def test_an_errand_the_gate_holds_is_said_not_started_to_the_next_reply(state):
+    """V2-968 C8: the told line sounds only on a free floor; under continuous talk the next reply still reads, in the
+    open-task block, that the errand has NOT started and why — from its live session, never a guess."""
+    row = {"num": 4, "owner": "worker", "state": state, "title": "Read the housing forecasts"}
+    live = {"held": "waiting_voice", "held_s": 75, "phase": "the voice goes first — it starts once it settles"}
+    said = open_block.line(row, 0.0, place=1, live=live)
+    assert "NOT started, held 75 s: the voice goes first" in said, said
+    assert "NOT started" not in open_block.line(row, 0.0, place=1), "not held: no such claim"

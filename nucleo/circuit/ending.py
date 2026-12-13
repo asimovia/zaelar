@@ -55,12 +55,26 @@ def keep(uid: str, state: str, v, done_when, why: str, by: str, now: float) -> N
 OUT_OF_ENERGY = "out_of_energy"
 
 
+def note_cut(rec, text) -> None:
+    """An answer the worker got (a step's result, its own result, an error) carried the gateway's energy refusal
+    (`energy.limits.refused`): the record keeps that cause, whatever the worker made of it afterwards. Never raises."""
+    try:
+        from nucleo.energy import limits
+        if not getattr(rec, "cut", "") and limits.refused(text):
+            rec.cut = OUT_OF_ENERGY
+    except Exception as e:  # noqa: BLE001 — unread: the ending is judged as before
+        logger.debug(f"circuit: refusal unread — {e!r}")
+
+
 def cut(rec) -> str:
-    """Why a worker that ended NOT ok was CUT rather than failed: `OUT_OF_ENERGY` while the account's energy is out —
-    the engine's own declared state (`energy.limits.exhausted`), never the provider's text —; "" otherwise. A cut
-    errand did not finish: it is never judged by its end state (one already true is not its doing) nor said as a
-    provider's fault (audit 2026-12-13: «cumplido y comprobado» and «un fallo del proveedor» for one cut)."""
-    if bool(getattr(rec, "ok", True)):
+    """Why a worker was CUT rather than finished: the refusal its record kept (`note_cut`) — even when it ended
+    «ok», having put the refusal in words —; failing that, an ending NOT ok of no other class while the account's
+    energy is out (`energy.limits.exhausted`); "" otherwise. A cut errand did not finish: it is never judged by its
+    end state (one already true is not its doing) nor said as a provider's fault (audit 2026-12-13: «cumplido y
+    comprobado» and «un fallo del proveedor» for one cut)."""
+    if getattr(rec, "cut", ""):
+        return str(rec.cut)
+    if bool(getattr(rec, "ok", True)) or str(getattr(rec, "error_class", "") or "") not in ("", "credit"):
         return ""
     try:
         from nucleo.energy import limits

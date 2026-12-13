@@ -19,7 +19,7 @@ def _of(spec, key: str) -> str:
 
 
 #: what a run that acted and lost its answer tells him, worded from the receipts' facts (C4w: never a fixed sentence)
-ACTED = ("Your answer to him was lost, but some of what he asked for was acted on. Tell him what landed, exactly as the "
+ACTED = ("Some of what he asked for was acted on. Tell him what landed, exactly as the "
          "facts say: confirmed is done (a removal said as removed), a question waiting for his yes is asked again as it is, "
          "the rest asked but not confirmed — never done. "
          "{rest} Never ask him to say it again. The facts: {facts}")
