@@ -17,12 +17,12 @@ import * as session from "../../../app/services/session.js?v=3";
 import * as api from "../../../app/services/api.js?v=2";
 import { t } from "../../../app/core/i18n.js?v=1";
 import { logoutLink, noCredit } from "../../../app/core/account-link.js?v=3";
-import { inNativeApp } from "../../../app/core/native.js?v=1";
 import { ZAP_ICON, USER_ICON, GEAR_ICON, MIC_ICON, PLUG_ICON, MESSAGE_SQUARE_ICON, DESKTOP_ICON, LOG_OUT_ICON, FACE_ICON } from "../../../app/lib/icons.js?v=2";
 import * as daemon from "../../../app/services/daemon.js?v=3";
 import { Page } from "./Page.js?v=1";
 import { setConnectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { setAccountOpen, openAccount } from "./AccountSheet.js?v=1";
+import { topUpSection, warmTicket } from "../../../app/core/account-door.js?v=1";
 import { setDevicesOpen, devicesSummaryKey } from "./DevicesSheet.js?v=1";
 import { Row } from "./menu-row.js?v=1";
 import { VersionLabel } from "../../../app/update/VersionLabel.js?v=1";
@@ -53,6 +53,7 @@ async function logOut() {
 
 export function MenuSheet() {
   const close = () => store.setMobileMenuOpen(false);
+  warmTicket(store.mobileMenuOpen);   // its Energy row opens the account signed in (core/account-door.js)
   // A row that opens another page: that page replaces this one, and its ‹ comes back (Page.js).
   const go = (set) => () => { close(); set(true); };
 
@@ -83,7 +84,7 @@ export function MenuSheet() {
       // ── ENERGY, first: the balance shows inline instead of hiding it one tap deep, and the row IS the top-up (the
       //    account page's #buy, like the desktop battery). `known:false` (the machine still booting) renders "—",
       //    never a fabricated 0 — a wrong balance is worse than no balance.
-      h("button", { class: () => "zm-energy" + (store.energy().cloud ? "" : " hide"), onClick: () => openAccount(inNativeApp() ? "" : "buy") },   // V2-870: no #buy in the app
+      h("button", { class: () => "zm-energy" + (store.energy().cloud ? "" : " hide"), onClick: () => openAccount(topUpSection()) },   // V2-870: no #buy in the app
         h("span", { class: "zm-row-i", "aria-hidden": "true" }, raw(ZAP_ICON)),
         h("span", null, () => t("energy.label")),
         h("b", null, () => {

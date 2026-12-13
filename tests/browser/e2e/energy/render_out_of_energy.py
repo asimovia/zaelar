@@ -118,7 +118,7 @@ def run(url):
         pg.evaluate(LIFT_VEIL)
         pg.wait_for_timeout(300)
 
-        box = pg.evaluate(MEASURE, ".en-ovl.on .en-box")
+        box = pg.evaluate(MEASURE, ".en-card.on")
         check("the out-of-energy notice is painted", bool(box.get("found")),
               "nothing on screen — exactly the state the 2026-10-22 account was left in")
         if box.get("found"):
@@ -127,7 +127,7 @@ def run(url):
             check("…visible", bool(box.get("visible")))
             check("…in translated words, not i18n keys", box.get("text") and "energy." not in box["text"],
                   f"text={box.get('text')!r}")
-        btn = pg.evaluate(MEASURE, ".en-ovl.on a.en-btn.primary")
+        btn = pg.evaluate(MEASURE, ".en-card.on a.en-btn.primary")
         check("the notice has a Top up link", bool(btn.get("found")))
         if btn.get("found"):
             check("…to the ENGINE's account url, top-up section", btn.get("href") == ACCOUNT + "#buy",
@@ -146,9 +146,9 @@ def run(url):
             check("…reachable from the keyboard", bool(focused))
 
         if box.get("found"):
-            pg.click(".en-ovl.on .en-btn:not(.primary)")
+            pg.click(".en-card.on .en-x")
             pg.wait_for_timeout(300)
-            check("closing the notice closes it", not pg.evaluate(MEASURE, ".en-ovl.on .en-box").get("found"))
+            check("closing the notice closes it", not pg.evaluate(MEASURE, ".en-card.on").get("found"))
 
         mine = [e for e in errors if "EnergyNotice" in e or "account-link" in e or "EnergyGauge" in e]
         check("no page error from the new code", not mine, f"{mine}")
@@ -174,7 +174,7 @@ def run_paused(url):
         pg.wait_for_timeout(3000)
         pg.evaluate(LIFT_VEIL)
         pg.wait_for_timeout(300)
-        box = pg.evaluate(MEASURE, ".en-ovl.on .en-box")
+        box = pg.evaluate(MEASURE, ".en-card.on")
         check("paused: the notice is painted", bool(box.get("found")) and box.get("area", 0) >= MIN_AREA)
         if box.get("found"):
             text = box.get("text") or ""
@@ -183,7 +183,7 @@ def run_paused(url):
                                         return m.t('energy.out.title'); }""")
             check("paused: never the «out of Energy» title next to a lit battery",
                   bool(out_title) and out_title not in text, f"text={text!r} out_title={out_title!r}")
-        btn = pg.evaluate(MEASURE, ".en-ovl.on a.en-btn.primary")
+        btn = pg.evaluate(MEASURE, ".en-card.on a.en-btn.primary")
         check("paused: no Top up offered", not btn.get("found") or not btn.get("visible") or btn.get("area", 0) == 0,
               f"top-up={btn}")
         mine = [e for e in errors if "EnergyNotice" in e or "account-link" in e]

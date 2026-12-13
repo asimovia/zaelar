@@ -39,7 +39,7 @@ import { APPS_ICON, CHAT_ICON, FACE_ICON, FACE_OFF_ICON, GEAR_ICON, USER_ICON } 
 import { ProcessCount } from "./ProcessCount.js?v=1";
 import { BarMenu, BAR_MENU_CSS } from "./BarMenu.js?v=1";
 import { barSides } from "../lib/bar-order.js?v=1";
-import { accountLink, creditAction, noCredit, noticeKind } from "../core/account-link.js?v=3";
+import { creditAction, noCredit, noticeKind } from "../core/account-link.js?v=3"; import { accountHref, spendTicket, topUpSection } from "../core/account-door.js?v=1";
 import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
 import * as api from "../services/api.js?v=2";
 
@@ -173,9 +173,9 @@ function injectStyles(){
   /* THE AGENT'S VOICE: the phone's bar on the top edge (visualizer.js writes --lv), only while the eye is in the bar. */
   #wrail .wr-vbar{position:absolute;left:50%;top:0;width:min(60%,520px);height:2px;transform:translateX(-50%);pointer-events:none}
   #wrail .wr-vbar i{position:absolute;top:0;height:2px;width:calc(46px + var(--lv,0) * (50% - 46px));border-radius:2px;
-    background:var(--hb-muted-2,#99A2AE);transition:width .06s linear,background .2s}
+    background:var(--hb-wave,var(--hb-muted-2,#99A2AE));transition:width .06s linear,background .2s}
   #wrail .wr-vbar i.a{right:50%} #wrail .wr-vbar i.b{left:50%}
-  #wrail[data-st="speaking"] .wr-vbar i{background:#ff8a2a;box-shadow:0 0 8px rgba(255,138,42,.7)}
+  #wrail[data-st="speaking"] .wr-vbar i{background:var(--hb-wave,#ff8a2a);box-shadow:0 0 8px var(--hb-wave,rgba(255,138,42,.7))}
   body:not(.hb-orb-bar) #wrail .wr-vbar,#wrail[data-st="off"] .wr-vbar{display:none}
   /* FREE MODE (INI-089): out of credit the controls that think aloud leave the bar — the 💬 and its count, the mic,
      speaker, captions, wake word and «only my voice» — the centre is the plain ⏻ (lit: the agent runs), and the way
@@ -379,9 +379,9 @@ export function WidgetRail(){
   createEffect(()=>{ apps.classList.toggle("on", !!store.appsWindowOpen()); });
   // FREE MODE (INI-089): the body class every shell rule above reads, and the way back to credit.
   const topup=document.createElement("a"); topup.className="wr-topup"; topup.target="_blank"; topup.rel="noopener";
-  topup.onclick=()=>api.uiEvent("energy:top_up", { where: "bar" });
+  topup.onclick=()=>{ spendTicket(); api.uiEvent("energy:top_up", { where: "bar" }); };
   createEffect(()=>{ document.body.classList.toggle("hb-free", noCredit(store.energy()));
-                     const href=accountLink(store.accountUrl(), inNativeApp() ? "" : "buy");
+                     const href=accountHref(topUpSection());
                      if (href) topup.href=href; else topup.removeAttribute("href");
                      topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()));
                      topup.title=t("energy.free.label"); topup.classList.toggle("unknown", noticeKind(store.energy())!=="out"); });

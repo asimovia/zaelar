@@ -311,7 +311,7 @@ def test_the_notice_never_contradicts_the_battery():
 
 def test_the_paused_notice_has_its_words_and_no_top_up():
     src = (ENGINE / "frontend" / "app" / "components" / "EnergyNotice.js").read_text(encoding="utf-8")
-    assert "energy.${kind()}.title" in src and 'kind() !== "out"' in src
+    assert "energy.${face()}.title" in src and 'face() === "paused"' in src
     for lang in ("es", "en"):
         ui = json.loads((ENGINE / "i18n" / "genesis" / lang / "ui.json").read_text(encoding="utf-8"))
         voice = json.loads((ENGINE / "i18n" / "genesis" / lang / "voice.json").read_text(encoding="utf-8"))

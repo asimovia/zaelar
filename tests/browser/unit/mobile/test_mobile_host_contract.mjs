@@ -274,7 +274,7 @@ check("the menu button is ☰ and the menu leads with the Energy, then the accou
   && MENUSHEET.indexOf('t("feedback.title")') < MENUSHEET.indexOf('t("mobile.logout")')
   && MENUSHEET.indexOf('t("mobile.logout")') < MENUSHEET.indexOf("VersionLabel({")
   && !/daemon\.mobile\.(row|hint|connected)/.test(MENUSHEET)
-  && /openAccount\((?:inNativeApp\(\) \? "" : )?"buy"\)/.test(MENUSHEET),   // V2-870: no #buy inside the native app
+  && /openAccount\(topUpSection\(\)\)/.test(MENUSHEET),   // V2-870: no #buy inside the native app (core/account-door.js)
   "the ☰ sheet must open with Energy, then the account; Devices is one row whose page holds the computer; the foot is feedback, log out, then the build number (operator 2026-11-17)");
 // Feedback 9c654886: «Log out» posted to the account service's origin, a front door that refuses cross-origin
 // writes refused it, the error was swallowed and the reload signed the person straight back in. The sign-out is a

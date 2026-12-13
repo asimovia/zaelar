@@ -425,6 +425,12 @@ body.chatdock-r .statuspanel{right:calc(18px + var(--chatdock-r))}
 /* DEPLETED: the cycle's boxes pulse red. The «out of Energy» notice still opens; this is so it is no surprise. */
 .eg-dead .eg-t.eg-spent{border-color:var(--hb-risk);animation:eg-pulse 1.6s ease-in-out infinite}
 @keyframes eg-pulse{0%,100%{opacity:.9}50%{opacity:.35}}
+/* THE CREDIT TONE (INI-089-T1, `html[data-credit]` from account-link.creditLevel): under 5 % the lit bars turn yellow,
+   under 1 % red and they BLINK — the desktop has no voice bar always in sight, the battery is what the eye finds. */
+html[data-credit="low"] .eg{--eg-c:var(--hb-warn,#FFC21A)}
+html[data-credit="critical"] .eg{--eg-c:var(--hb-risk,#FF7384)}
+html[data-credit="critical"] .eg-t.eg-on{animation:eg-pulse 1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){html[data-credit="critical"] .eg-t.eg-on{animation:none}}
 /* In a cloud account the battery is a LINK to the top-up section: a hand, no underline, a visible focus. */
 a.eg{cursor:pointer;text-decoration:none;color:inherit}
 a.eg:focus-visible{outline:2px solid var(--hb-accent);outline-offset:3px;border-radius:4px}

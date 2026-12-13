@@ -55,6 +55,19 @@ function _mixHex(a, b, t) {
   return `rgb(${Math.round(ar + (br2 - ar) * t)},${Math.round(ag + (bg3 - ag) * t)},${Math.round(ab + (bb2 - ab) * t)})`;
 }
 
+// THE WAVES' COLOUR: blue, or the credit tone the page wears (`html[data-credit]`, INI-089-T1: --hb-wave, yellow under
+// 5 %, red under 1 %). Read again only when the tone changes, never per frame.
+let _tone = null, _fill = "rgb(61,111,224)";
+function waveFill() {
+  const tone = document.documentElement.dataset.credit || "";
+  if (tone !== _tone) {
+    _tone = tone;
+    const v = tone && getComputedStyle(document.documentElement).getPropertyValue("--hb-wave").trim();
+    _fill = v || "rgb(61,111,224)";
+  }
+  return _fill;
+}
+
 // PRO radial spectrum (ported from prototype_interviewer), driven by the PERSON's voice.
 function drawOrbPro(x, W, H, buf, lvl) {
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.34;
@@ -181,8 +194,8 @@ export function startVisualizer({ orbCanvas, vizCanvas, barEl, getStream, getGat
     if (vc && w) {
       if (vc.width !== w * dpr) { vc.width = w * dpr; vc.height = hh * dpr; }
       const x = vc.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, hh);
-      const N = 42, bw = w / N; x.fillStyle = "rgba(61,111,224,.6)";
-      if (mbuf) for (let i = 0; i < N; i++) { const v = mbuf[Math.floor(i * mbuf.length / N)] / 255; const bh = Math.max(2, v * hh * 0.95); x.fillRect(i * bw + 1, hh - bh, bw - 2, bh); }
+      const N = 42, bw = w / N; x.fillStyle = waveFill(); x.globalAlpha = .6;
+      if (mbuf) for (let i = 0; i < N; i++) { const v = mbuf[Math.floor(i * mbuf.length / N)] / 255; const bh = Math.max(2, v * hh * 0.95); x.fillRect(i * bw + 1, hh - bh, bw - 2, bh); } x.globalAlpha = 1;
     }
     raf = requestAnimationFrame(draw);
   }
