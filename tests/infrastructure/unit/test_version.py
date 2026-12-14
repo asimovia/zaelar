@@ -14,7 +14,7 @@ def test_version_info_shape():
     info = version.info()
     for k in ("version", "build", "sha", "short", "started_ms", "uptime_s"):
         assert k in info
-    # V2-807 T-15: the stamp is the RUNNING build (update/BUILD), not the hand-bumped VERSION constant.
+    # V2-807 T-15: the stamp is the RUNNING build (update/BUILD), not VERSION (the release tag's number).
     assert info["short"] == f"b{info['build']}+{info['sha']}"
     assert isinstance(info["started_ms"], int) and info["started_ms"] > 0
 

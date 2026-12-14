@@ -64,6 +64,32 @@ def test_bump_only_ever_goes_up(tmp_path, monkeypatch):
     assert update.bump(0) == 9, "a bump of «nothing» is still a release; the floor is +1"
 
 
+def test_bump_writes_the_tags_number_into_VERSION(tmp_path, monkeypatch):
+    """The tag owns the release number; the build commit copies it into `version.VERSION` so the shipped tree
+    says which tag it is (the local push gate refuses a mismatch). Only that line moves; a malformed tag moves nothing."""
+    import version
+    f = tmp_path / "version.py"
+    f.write_text((ENGINE / "version.py").read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(update, "VERSION_FILE", f)
+    monkeypatch.setattr(update, "BUILD_FILE", tmp_path / "BUILD")
+    monkeypatch.setattr(update, "_CACHE", {})
+    before = f.read_text(encoding="utf-8")
+    update.bump(tag="v9.1001")
+    after = f.read_text(encoding="utf-8")
+    assert 'VERSION = "9.1001"' in after
+    assert after.replace('VERSION = "9.1001"', f'VERSION = "{version.VERSION}"') == before, "only the VERSION line moves"
+    with pytest.raises(ValueError):
+        update.bump(tag="3.235")
+    assert f.read_text(encoding="utf-8") == after
+
+
+def test_the_next_tag_is_the_last_one_plus_one(monkeypatch):
+    class _Out:
+        stdout = "v3.234\nv3.233\nv3.99\n"
+    monkeypatch.setattr(update.subprocess, "run", lambda *a, **k: _Out())
+    assert update.next_tag() == "v3.235"
+
+
 def test_a_missing_number_is_zero_and_not_a_crash(tmp_path, monkeypatch):
     monkeypatch.setattr(update, "BUILD_FILE", tmp_path / "absent")
     monkeypatch.setattr(update, "_CACHE", {})
@@ -201,6 +227,8 @@ def test_the_release_cli_answers(cmd, tmp_path, monkeypatch):
     """`python -m update` is what a human and CI both call; a CLI that raises at release time is worse than
     no CLI. `bump` is exercised against a throwaway file so the shipped number is never touched by a test."""
     monkeypatch.setattr(update, "BUILD_FILE", tmp_path / "BUILD")
+    monkeypatch.setattr(update, "VERSION_FILE", tmp_path / "version.py")
+    (tmp_path / "version.py").write_text('VERSION = "0"\n', encoding="utf-8")
     monkeypatch.setattr(update, "_CACHE", {})
     from update.__main__ import main
     assert main(cmd) == 0
