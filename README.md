@@ -65,27 +65,56 @@ Zaelar orchestrates those services; it doesn't reimplement them. What they offer
 
 ## Architecture at a glance
 
+<!-- generated: tests/_architecture.py readme_mermaid -->
 ```mermaid
 flowchart LR
-    U(("🎙 You")) <-->|audio| LK["LiveKit<br/>(local)"]
-    LK <--> V["voice/<br/>STT · VAD · TTS"]
-    V <--> FB["FlashBrain<br/>conversation/ · the manager"]
-    FB -->|acts · SSE| UI["Canvas & widgets<br/>frontend/ · widgets/"]
-    FB -->|route| T[("Task row<br/>tasks")]
-    T <--> BW["Brain Worker<br/>Claude Code CLI · playbook"]
-    BW -->|verify| ST["circuit.settle<br/>the one ending"]
-    ST -->|notices| FB
-    BW --> BR["Real browser"]
-    BW --> CN["Connectors<br/>connectors/"]
-    FB <--> M[("Memory<br/>memory/ · SQLite")]
-    BW --> M
-    D["Local daemon<br/>daemon/ · read-only"] --> FB
+    subgraph engine["The engine<br/>a process for the body, one for the voice"]
+        a_conv["Conversation & turn manager<br/>hears you, decides with the model, acts through declared doors"]
+        a_events["Events and your rules<br/>a message, a due job, a peer's turn: routed by code and your rules"]
+        a_tasks["Tasks and Brain Workers<br/>one row, one worker, two at a time (one in the browser); the circuit writes the ending"]
+        a_send["Messages out<br/>a worker's task, one exit"]
+        a_widgets["Widgets<br/>one folder each: declared actions, its data, its UI"]
+        a_memory["Memory<br/>one entry, one writer, hybrid recall"]
+        a_services["Search, the browser, the page reader, network agents"]
+        a_dna["Agent DNA<br/>factory genes and what it learns"]
+    end
+    v_you["You<br/>voice, chat, buttons, the face"]
+    v_voice["Voice providers<br/>speech in, speech out"]
+    v_models["Language models<br/>per call, each with a stand-in"]
+    v_world["The world<br/>messaging apps, mail, Google, web pages"]
+    v_browser["A remote browser<br/>reached over CDP, on a lease, when it does not run here"]
+    v_mesh["MeshKore network<br/>clusters and agents"]
+    v_daemon["Local daemon<br/>the files you choose and a window on your desktop"]
+    v_you -->|"your voice"| v_voice
+    v_voice -->|"words, end of turn"| a_conv
+    a_conv -->|"speech"| v_voice
+    v_you -->|"typed lines, buttons"| a_conv
+    a_conv -->|"the chat wall"| v_you
+    a_conv <-->|"prompt · orders, tool calls"| v_models
+    a_conv <-->|"open, close, read, a declared action"| a_widgets
+    a_conv -->|"start · answer · stop, by id"| a_tasks
+    a_conv -->|"a message, as a task"| a_send
+    a_conv <-->|"state, recall · your words filed"| a_memory
+    a_conv <-->|"search, listings"| a_services
+    a_send -->|"the open draft, in its box"| a_widgets
+    a_send <-->|"one exit · the receipt"| v_world
+    v_world -->|"a message arrives"| a_events
+    v_mesh <-->|"a peer's turn"| a_events
+    a_events -->|"an event, with its source's authority"| a_conv
+    a_events -->|"a row resumed · a rule's worker"| a_tasks
+    a_tasks -->|"ended · asked"| a_events
+    a_tasks <-->|"the worker's models"| v_models
+    a_tasks <-->|"web, pages, network"| a_services
+    a_tasks <-->|"through its one entry"| a_memory
+    a_services <--> v_world
+    a_services <-->|"CDP · a lease"| v_browser
+    a_services <-->|"a skill by id"| v_mesh
+    a_widgets -->|"durable data"| a_memory
+    v_daemon <-->|"a window, the same agent"| a_conv
 ```
+<!-- /generated -->
 
-Three decoupled layers — **voice + canvas** (the only user surface), **the brain** (`nucleo/`, decides and
-acts) and **compute** (short-lived agents that build widgets and exit). The full model, with every seam, is in
-`zaelar-architecture.md` (note `docs/architecture/zaelar-architecture`) and on
-[zaelar.com/technology](https://zaelar.com/technology/).
+Every box, every seam and every flow, piece by piece: [zaelar.com/technology](https://zaelar.com/technology/).
 
 ## Quick start
 
@@ -122,19 +151,28 @@ points it at the model in the table below — it does not need an Anthropic subs
 ## Models and keys
 
 Zaelar brings no model of its own and holds no key of yours in the repo. Every piece has a **titular** and one
-**stand-in**, and you can change any of them from the settings panel. These are the defaults
+**stand-in** (the Brain Worker also takes an optional **lead** ahead of them), and you can change any of them
+from the settings panel. These are the defaults
 ([`config/models.default.json`](config/models.default.json)):
 
-| Piece | What it does | Default | Stand-in | Key |
-|---|---|---|---|---|
-| **FlashBrain** | the voice and chat turn | DeepSeek `deepseek-flash` | OpenAI `gpt-4.1-mini` | `DEEPSEEK_API_KEY` |
-| **Brain Worker** | browses and executes, via Claude Code | Z.AI `glm-5.4` | DeepSeek | `Z_AI_API_KEY` |
-| **Memory** | distils every turn; nightly consolidation | DeepSeek | OpenAI | `DEEPSEEK_API_KEY` |
-| **Embeddings** | the semantic space of the memory | OpenAI `text-embedding-3-small` | — | `OPENAI_API_KEY` |
-| **Speech-to-text** | streaming transcription | Deepgram | Mistral Voxtral | `DEEPGRAM_API_KEY` |
-| **Text-to-speech** | the voice you hear | Inworld | ElevenLabs | `INWORLD_API_KEY` |
+<!-- generated: tests/_architecture.py readme_models -->
+| Piece | Default | Stand-in | Key |
+|---|---|---|---|
+| **FlashBrain** — the voice and chat turn | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
+| **Brain Worker / SlowBrain** — the one that browses and executes · lead, when its key is set | `claude_code` · `claude-opus-5-5` | — | `CLAUDE_SUBSCRIPTION_OAUTH_TOKEN` |
+| **Brain Worker / SlowBrain** — the one that browses and executes | `claude_code` · `glm-5.4` | `claude_code` · `deepseek-v4-pro` | `Z_AI_API_KEY` · `DEEPSEEK_API_KEY` |
+| **Brief composer** — steers the worker's search | `deepseek` · `deepseek-v4-pro` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
+| **Memory · HEART** — distils every turn into pills | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
+| **Memory · REM sleep** — nightly synthesis and repair | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
+| **Memory · embeddings (the semantic space)** | `openai` · `text-embedding-3-small` | — | `OPENAI_API_KEY` |
+| **Memory · reranker** | off | — | — |
+| **Voice · STT (speech to text)** | `deepgram` | `openai` | `DEEPGRAM_API_KEY` · `OPENAI_API_KEY` |
+| **Voice · TTS (text to speech)** | `inworld` | `openai` | `INWORLD_API_KEY` · `OPENAI_API_KEY` |
+| **Messaging · triage of what arrives** | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
+| **Chat attachments · reads an image added to the chat (V2-809)** | `deepseek` · `deepseek-flash` | `gemini` · `gemini-2.5-flash-lite` | `DEEPSEEK_API_KEY` · `GEMINI_API_KEY` |
+<!-- /generated -->
 
-**The short list for full voice:** DeepSeek, OpenAI, Deepgram and Inworld (or ElevenLabs). Add Z.AI for the
+**The short list for full voice:** DeepSeek, OpenAI, Deepgram and Inworld. Add Z.AI for the
 Brain Worker's default model; without it the worker uses its DeepSeek stand-in. Web search can use Gemini,
 OpenAI, Perplexity, Tavily or Brave — whichever keys you have.
 
@@ -201,8 +239,7 @@ Open Zaelar, click the **🖥 icon at the top right**, and choose which folders 
 
 It is **read-only**, it listens on **127.0.0.1 only**, and keys, credential files, browser cookie stores and
 `.git` internals are never served **even inside a folder you allowed**. Every operation, allowed or refused,
-is written to an audit log you own. The threat model:
-`zaelar-daemon-security.md` (note `docs/security/zaelar-daemon-security`).
+is written to an audit log you own.
 
 ## Your data is yours
 
@@ -248,10 +285,7 @@ Everything else (voice server, models, dependencies) is fetched into `.venv/` an
 |---|---|
 | **Product & concepts** | [zaelar.com/guide](https://zaelar.com/guide/) |
 | **Technology** | [FlashBrain](https://zaelar.com/technology/flashbrain/) · [Brain Workers](https://zaelar.com/technology/brainworkers/) · [Memory](https://zaelar.com/technology/memory/) · [Architecture](https://zaelar.com/technology/architecture/) · [Developers](https://zaelar.com/technology/developers/) |
-| **Architecture (source)** | `zaelar-architecture.md` (note `docs/architecture/zaelar-architecture`) · `zaelar-memory.md` (note `docs/architecture/zaelar-memory`) · `zaelar-i18n.md` (note `docs/architecture/zaelar-i18n`) · the MeshKore network (note `docs/architecture/zaelar-meshkore-network`) |
-| **Modules** | modules (note `docs/modules/zaelar-modules`) · first run (note `docs/modules/zaelar-first-run`) · search (note `docs/modules/zaelar-search`) · update channel (note `docs/modules/zaelar-update-channel`) |
-| **Security** | `zaelar-security.md` (note `docs/security/zaelar-security`) · daemon threat model (note `docs/security/zaelar-daemon-security`) |
-| **Contributing & testing** | [`tests/README.md`](tests/README.md) · conventions (note `docs/conventions/zaelar-conventions`) |
+| **Contributing & testing** | [`tests/README.md`](tests/README.md) |
 
 ## Testing
 

@@ -93,3 +93,72 @@ def of_event(ev: dict) -> str:
     if pc:
         return pc if known(pc) else UNMAPPED
     return piece_for(str(ev.get("piece_src") or ""), str(ev.get("kind") or "")) if ev.get("piece_src") not in (None, "", "?") else UNMAPPED
+
+
+# ── The README's generated blocks ───────────────────────────────────────────────────────────────────────────────
+# `README.md` shows two copies of owned data: the architecture drawing (owner: this map's `views.architecture`) and the
+# model table (owner: `config/models.default.json`). Each sits between `<!-- generated: tests/_architecture.py <fn> -->`
+# and `<!-- /generated -->`; `test_the_architecture_map_matches_the_code.py` requires the block to equal what these
+# functions render, and its failure prints the block to paste. Nothing writes the README: the test compares.
+
+def _mm(text: str) -> str:
+    return str(text).replace('"', "#quot;").replace("|", "#124;")
+
+
+def _box(label: str) -> str:
+    head, sep, tail = str(label).partition(" — ")
+    return _mm(f"{head}<br/>{tail}" if sep else head)
+
+
+def readme_mermaid(view: str = "architecture") -> str:
+    """The README's architecture drawing: the map's view `view`, rendered as a mermaid flowchart."""
+    v = MAP["views"][view]
+    names = {p["id"]: p.get("name") or p["id"] for p in (MAP.get("pieces") or []) + (MAP.get("external") or [])
+             + (MAP.get("planned") or [])} | {z["id"]: z.get("name") or z["id"] for z in MAP.get("zones") or []}
+    dashed = ("decided", "retiring")
+    lines = ["```mermaid", "flowchart LR"]
+    frame = v["frame"]
+    inner = [(i, names.get(i, i), None) for i in v.get("inside") or []]
+    inner += [(b["id"], b["label"], b.get("status")) for b in v["outside"] if b.get("in_frame")]
+    outer = [(b["id"], b["label"], b.get("status")) for b in v["outside"] if not b.get("in_frame")]
+    lines.append(f'    subgraph {frame["id"]}["{_box(frame["label"])}"]')
+    lines += [f'        {i}["{_box(label)}"]' + (f":::{st}" if st in dashed else "") for i, label, st in inner]
+    lines.append("    end")
+    lines += [f'    {i}["{_box(label)}"]' + (f":::{st}" if st in dashed else "") for i, label, st in outer]
+    for e in v["edges"]:
+        a, b = (e["to"], e["from"]) if e["dir"] == "b>a" else (e["from"], e["to"])
+        arrow = "-.->" if e.get("status") in dashed else "-->"
+        if e["dir"] == "both":
+            arrow = "<" + arrow
+        label = f'|"{_mm(e["label"])}"|' if e.get("label") else ""
+        lines.append(f"    {a} {arrow}{label} {b}")
+    used = {st for _, _, st in inner + outer if st in dashed}
+    lines += [f"    classDef {st} stroke-dasharray: 5 5" for st in dashed if st in used]
+    lines.append("```")
+    return "\n".join(lines)
+
+
+def _rung(seat: dict | None) -> str:
+    if not seat or seat.get("provider") in (None, "", "off"):
+        return "off" if seat else "—"
+    return f'`{seat["provider"]}`' + (f' · `{seat["model"]}`' if seat.get("model") else "")
+
+
+def _keys(*seats) -> str:
+    keys = list(dict.fromkeys(s["key_env"] for s in seats if s and s.get("key_env")))
+    return " · ".join(f"`{k}`" for k in keys) or "—"
+
+
+def readme_models() -> str:
+    """The README's model table: every service of `config/models.default.json`, its optional lead rung on a row of its
+    own, then its default and its stand-in."""
+    table = json.loads((_project.ENGINE / "config" / "models.default.json").read_text(encoding="utf-8"))
+    rows = ["| Piece | Default | Stand-in | Key |", "|---|---|---|---|"]
+    for svc in table["services"].values():
+        head, sep, tail = str(svc.get("label", "")).partition(" — ")
+        piece = f"**{head}**" + (f" — {tail}" if sep else "")
+        if svc.get("lead"):
+            rows.append(f'| {piece} · lead, when its key is set | {_rung(svc["lead"])} | — | {_keys(svc["lead"])} |')
+        rows.append(f'| {piece} | {_rung(svc.get("titular"))} | {_rung(svc.get("failover"))} '
+                    f'| {_keys(svc.get("titular"), svc.get("failover"))} |')
+    return "\n".join(rows)

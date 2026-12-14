@@ -92,9 +92,9 @@ Talk to the operator in sentences, never in report objects.
 
 # zaelar
 
-A multilingual, always-on personal voice agent: STT → its own brain («Colmena», `nucleo/`) → TTS, on LiveKit
-Agents. Brain, memory and proactivity are part of this repo; for the outside world it orchestrates external
-services (agents on the MeshKore network, MCP servers, third-party APIs).
+A multilingual, always-on personal voice agent: STT → its own brain (the conversation manager, `conversation/`) →
+TTS, on LiveKit Agents. Brain, memory and proactivity are part of this repo; for the outside world it orchestrates
+external services (agents on the MeshKore network, MCP servers, third-party APIs).
 
 **Run it:** `make run` → http://localhost:43917. `make restart` picks up `.py` changes; `make status` says whether
 it is up. Fresh clone: `README.md`.
