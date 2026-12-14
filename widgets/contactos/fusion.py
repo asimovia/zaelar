@@ -106,19 +106,9 @@ def fold(db: dict, into: dict, other: dict, *, by: str = "") -> dict:
             if (other.get("aliasSources") or {}).get(a):
                 into.setdefault("aliasSources", {})[a] = other["aliasSources"][a]
     # ids: every account the folded row was keeps matching the next import of its source
-    for s, v in (other.get("externalIds") or {}).items():
-        if not into.setdefault("externalIds", {}).get(s):
-            into["externalIds"][s] = v
-        elif str(into["externalIds"][s]) != str(v):
-            into.setdefault("alsoIds", []).append({"source": s, "id": v})
-    if other.get("googleId"):
-        if not into.get("googleId"):
-            into["googleId"] = other["googleId"]
-        elif str(into["googleId"]) != str(other["googleId"]):
-            into.setdefault("alsoIds", []).append({"source": "google", "id": other["googleId"]})
-    into["alsoIds"] = (into.get("alsoIds") or []) + list(other.get("alsoIds") or [])
-    if not into["alsoIds"]:
-        into.pop("alsoIds")
+    for s in identity.sources_held(other):
+        for v in identity.resources(other, s):
+            identity.hold(into, s, v)
     gave["fields"] = [k for k in ("city", "address", "notes", "avatar", "preferred", "relation", "parentId", "agent")
                       if other.get(k) and not str(into.get(k) or "").strip()]
     for k in gave["fields"]:
