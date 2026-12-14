@@ -173,11 +173,9 @@ touch, not all of it.
 | a native surface | — | `docs/ops/zaelar-native-surface-workflow` |
 | observability | — | `docs/ops/zaelar-observability` |
 | security | — | `docs/security/zaelar-security` |
-| structure or invariants | — | `docs/ops/zaelar-docs-sync` |
+| closing a change | — | `docs/conventions/closure-protocol` |
 | testing | 7 | `tests/README.md`, then `docs/ops/zaelar-testing` |
-| «run the protocol» (restart, verify, version, docs) | — | `docs/ops/zaelar-change-protocol` |
 | «audit the system» | — | `docs/ops/zaelar-audit-workflow` |
-| «run the alignment review» | — | `docs/ops/zaelar-alignment-review` |
 | «run the battery» / the bot test | 7 | `docs/ops/zaelar-testing` |
 
 Which piece owns what, what it emits and which flows cross it:
@@ -197,5 +195,5 @@ the project's `cluster` config (`meshkore.py config get cluster`) first. `widget
 
 The test has a node in `tests/run_testmap.py` (a test outside the map does not exist); a rule that changed has its
 line in the criteria, and its reason in the `docs/decisions` note;
-the map and the docs follow the code (`docs/ops/zaelar-docs-sync`). The unit of work gets one diary
+the map and the docs follow the code (`docs/conventions/closure-protocol`). The unit of work gets one diary
 entry (`meshkore.py log`): what changed, the rule that now holds, the test that guards it.
