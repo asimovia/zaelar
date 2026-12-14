@@ -106,3 +106,36 @@ def test_every_view_draws_only_ids_the_map_has():
             assert e["dir"] in DIRS and e.get("status", "built") in STATUSES | {"built", "decided"}, f"{name}: {e}"
             if {e["from"], e["to"]} & planned:
                 assert e.get("status") == "decided", f"{name}: an edge to a planned piece drawn as built: {e}"
+
+
+# ── The README's copies of owned data (INI-093) ─────────────────────────────────────────────────────────────────────
+# The README draws the architecture and lists the models: copies of the map's `views.architecture` and of
+# `config/models.default.json`. A copy nothing compares drifts, so each sits between markers and must equal what its
+# owner renders. The failure prints the block to paste; nothing writes the README.
+
+README = ROOT / "README.md"
+END = "<!-- /generated -->"
+
+
+def _generated(fn: str) -> str:
+    text = README.read_text(encoding="utf-8")
+    start = f"<!-- generated: tests/_architecture.py {fn} -->"
+    assert text.count(start) == 1, f"README.md needs exactly one `{start}` … `{END}` block"
+    return text.split(start, 1)[1].split(END, 1)[0].strip()
+
+
+def test_the_readme_drawing_is_the_maps_architecture_view():
+    want = arch.readme_mermaid()
+    assert _generated("readme_mermaid") == want, f"README.md's drawing drifted from the map; paste this block:\n\n{want}"
+
+
+def test_the_readme_model_table_is_the_model_table():
+    want = arch.readme_models()
+    assert _generated("readme_models") == want, f"README.md's model table drifted from config/models.default.json; paste:\n\n{want}"
+
+
+def test_the_readme_cites_no_project_note():
+    # The notes are local to the maintainer (`tests/_project.py`); a public clone cannot follow `note docs/…`.
+    # What is public is zaelar.com/technology.
+    cited = [line.strip() for line in README.read_text(encoding="utf-8").splitlines() if "note `docs/" in line or "note docs/" in line]
+    assert not cited, f"README.md cites project notes a clone does not have: {cited}"
