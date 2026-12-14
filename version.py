@@ -4,111 +4,17 @@
 # several restarts with new code, there was no way to confirm that the live instance and the timeline lines
 # belonged to the updated version.
 #
-# Exposes: a semantic VERSION (bumped by hand for notable changes) + the short git SHA (changes only on each
+# Exposes: VERSION (the release tag's number) + the short git SHA (changes only on each
 # commit) + the process start time. Everything is cached (the SHA is read once; subsequent reads take µs).
 #
 import os
 import subprocess
 import time
 
-# Semantic version of the engine — bump it by hand when closing a notable block of changes.
-#
-# Latest (3.29): THE CLOSE LICENSE GOES LIVE IN BOTH CHANNELS. show_target.close_has_order is the one
-# close-order reader the voice provider and the probe share: grammar first, a confident Jev "close"
-# licenses a model [[close]] the grammar misses, a negated/narrated close vetoes even a confident Jev,
-# anything else keeps the V2-635 discard bit-for-bit (the source-shape ratchet still passes unchanged).
-# The ask fires once per turn, fail-soft to grammar-only. Restart required (hot path).
-#
-# Previous (3.28): JEV GOES GENERIC, AND THE CANVAS GETS A VERB. nucleo/jev.py generalizes from the single
-# hardcoded request_type question to a reusable Choice primitive (choose_sync/ask_async/resolve_choice)
-# with the filler API kept as a thin wrapper — node 3.58 passes unchanged. On top, show_target.py asks one
-# canvas question per turn (show/close/neither) through a resolver both channels will share; no provider or
-# probe wiring yet, so the hot path is bit-identical and no restart is required for this commit.
-#
-# Previous (3.27): THE PYRAMID, AND THE CIRCLE THAT CLOSES ITSELF. V2-705/V2-706, 2026-09-15, opened by the
-# operator halting the session — «arreglamos una cosa y estropeamos otra… debería funcionar de forma
-# piramidal» — after a `cancel_meeting {}` deleted 100 events from his real Google Calendar. One funnel for
-# every widget mutation (`widgets/contract.py`): a destructive action with an EMPTY selector is refused,
-# never widened to «all», and a payload spelled with a synonym is renamed to the manifest before it is
-# judged. ONE tolerant matcher for contacts, calendar and messages (`widgets/textmatch.py`). And the
-# meeting errand measured end to end: message → «Ok» → 20 s → real calendar row, Meet link minted, link
-# sent back — with a conversation that now REMEMBERS its gestión while the commitment is ahead, so the other
-# side can call it off and the row that errand wrote is unwritten without asking. Written where every spawn
-# reads it (note `context/principles`): mechanisms, not rules — a rail on CONSEQUENCES stays, a rail
-# on JUDGEMENT goes. Also: voice metrics had been dead since 09-10 (a copied import), and the WhatsApp bridge
-# is now a sidecar `stop` owns and `restart` keeps.
-#
-# Previous (3.19): THE WAIT SAYS WHAT IT IS DOING. The splash was a spinning ring under one fixed sentence,
-# held until the app modules finished — tens of seconds on a cold account Machine, and an unattended spinner
-# is indistinguishable from a hang. V2-558 gives both shells ONE narration: an outer progress arc, a line
-# that changes every couple of seconds, and a wake-up story chosen by a real signal (`/healthz`), not a timer.
-# It carries its own ES/EN strings because the i18n bundle needs the very engine being waited for — which is
-# what used to leak raw `boot.encendiendo` keys on a cold start. The property under test (node 4.105, rendered
-# in a phone-sized Chromium) is the honest one: the arc is asymptotic, capped, and cannot close on its own —
-# only the app announcing itself fills it. A bar that arrives while nothing happens is the lie this screen is
-# famous for.
-#
-# Previous (3.18): SEARCHING FOR LISTINGS, AND SAYING WHAT WE ALREADY HAVE. V2-556 makes the marketplace hunt
-# ONE tool: FlashBrain calls `search_listings` and never picks fast-vs-deep — the module runs a seconds-long
-# pass and either puts real rows on the sheet now or escalates to a Brain Worker that INHERITS that same
-# sheet, so the operator watches one box from first finding to final report. Two rounds of the same defect
-# were paid on the way: a page that prices itself (`AggregateOffer`, a `lowPrice` with no `price`) is a
-# COLLECTION, not a candidate — five category pages had been delivered as cars — and a fact stated NEXT TO an
-# imperative that does not mention it gets dropped, so a turn denied three cars it had by name and price and
-# invented a stall at 37s. The fork now goes inside the imperative, in both places (2.44, 2.45).
-#
-# V2-557 brings the operator's cloud FILES: a connector (Drive/OneDrive) behind an agnostic facade and a
-# generic explorer widget that does not know who it is talking to — a third provider is a client module and a
-# registry row. Its real design point is the permission SCOPE: a narrow one answers 200 with an empty list,
-# which is indistinguishable from an empty folder, so the facade returns a reason and the card prints it.
-#
-# And the architecture ratchet went red the day V2-556 existed, because the feature landed on three files
-# sitting exactly at their ceilings. Closed by EXTRACTION, never by raising one: the router's tool CATALOG is
-# pure data (964 -> 326 lines), the voice provider's deterministic widget-intent readers moved out
-# (3495 -> 3327), and probe shed two helpers to the modules that own them.
-#
-# Previous (3.17): THE IMAGE, AND WHAT IT WAS MISSING. Three things that all shipped without a single red
-# light. V2-553 the update channel — a build NUMBER a person can compare and a bar that offers a reload
-# only when the FRONTEND changed. V2-554 `config/models.default.json` was being dropped from the cloud
-# image by `.dockerignore`, and it did not crash the boot: the error was swallowed by the try/except
-# around the «Colmena» block, so four routers silently did not mount and the smoke went green over it.
-# And `widgets/instances.py` used `_re` with no `import re as _re` — valid syntax, green suite (the
-# working tree had the import, the tagged commit did not), three fail-soft callers, and three shipped
-# behaviours quietly gone. All three are now guarded: what git tracks inside a COPY must reach the
-# image (7.16), and no module may use a name it lacks at import time (7.30).
-#
-# Previous: DELIVERY + REACH. Two blocks, both closed the same night.
-#
-#   DELIVERY — V2-475 the guarantees now speak the operator's language (they were mute in English and spoke
-#   Spanish into English replies), V2-478 the backstop's gate is no longer LENGTH but whether the turn NAMES
-#   what the sheet holds, V2-479 twelve rows travel instead of five, V2-480 the worker's door into the
-#   scheduler normalizes like the other two, V2-481 a cold start no longer shows raw i18n keys.
-#
-#   REACH — V2-486 the «ask the mesh first» step reached only the BROWSER prompt, and a hotel that is SEARCHED
-#   (rather than booked) is routed to the generic worker, which never named the bridge: the network was built,
-#   verified live, and consulted zero times in 399 worker reports. V2-487 an agent answering 400 with the
-#   field it needs HAS answered — that was flattened into «the network did not reply», which sends a Chromium
-#   at Booking with the answer one field away; measured live, ten real New York hotels in 0.4 s. V2-488 the
-#   research composer asked a model that CANNOT stop reasoning to stop reasoning, and a 400 gives no relay
-#   tier, so every directed search silently degraded to a blind one. V2-489 the round now says whether the
-#   worker asked the network at all. V2-490 a critical health limit is repeated LAST and phrased as a check on
-#   what is about to be said — measurement still pending, and its initiative says so.
-# INIT DATA. What a brand-new account Machine actually starts with, and what it silently did not.
-#
-# V2-562 — a cloud Volume mounts EMPTY, and `workspace.root()` only ever answered WHERE a path lives, never
-# whether it EXISTS. On a self-host clone git ships `config/`, `credentials/` and `i18n/`, so no writer ever
-# needed a mkdir; `/data` held only `memory/` and `widgets/` — the two
-# writers that happen to makedirs — and the other three were simply absent. Every write into them raised
-# inside code that treats persistence as best-effort, so it was caught, logged at WARNING and stepped over:
-# the visible symptom was the language onboarding running again on EVERY cold boot, because `settings.json`
-# could never be written. `SUBDIRS` is now the single declaration of that tree, `ensure()` runs before the
-# app import, and a guard reads the real call sites so a new persistent root cannot silently reopen the hole.
-#
-# And the other half of the same class: a work session is usually born LAZILY, from whatever thread emits the
-# first event, and only the EXPLICIT door announced itself. So the central activity registry only ever
-# received `event="end"` — and closing a record nothing opened updates nothing, so no session was ever recorded.
-#
-VERSION = "3.45"
+# The number of the release TAG this tree ships as ("3.234" for `v3.234`). The tag owns it: `python -m update bump`
+# writes it in the release's build commit, and the local push gate refuses a tag that is not `v<VERSION>`.
+# Never edited by hand.
+VERSION = "3.234"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CACHE: dict = {}
@@ -142,8 +48,8 @@ def sha() -> str:
 def build() -> int:
     """The build number that is RUNNING (`update/BUILD`, the one a user is shown). 0 when unreadable.
 
-    V2-807 T-15: the stamp used to be `VERSION` — a constant bumped by hand that lagged dozens of releases
-    behind, so every event of an up-to-date deployment said an old version. The build file is the one
+    V2-807 T-15: the stamp used to be `VERSION` — a constant that then lagged dozens of releases behind, so
+    every event of an up-to-date deployment said an old version. The build file is the one
     version that ships with every release (the release gate refuses a tag that did not move it)."""
     import update               # `update.build()` never raises: an unreadable file is 0 there
     return int(update.build() or 0)

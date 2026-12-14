@@ -10,8 +10,8 @@ it. Nothing in `nucleo/`, `voice/`, `memory/` or `widgets/` knows it exists.
 WHAT IT PUBLISHES, and why each field is the shape it is:
 
   · `build` — a plain incrementing INTEGER, and the only version a user is ever shown. `version.VERSION`
-    ("3.16") already exists and is not a substitute: it is semantic, it is bumped by hand for notable
-    blocks, and it does not answer «am I newer than my colleague?» at a glance. This one does: 24 is one
+    is the release TAG's number ("3.234" for `v3.234`), written by the same `bump` that moves this one, and
+    it does not answer «am I newer than my colleague?» at a glance. This one does: 24 is one
     update after 23. It lives in a text FILE (`update/BUILD`) rather than being derived from git, because
     the cloud image has no repository at all — `.git` is not COPYed, so `version.sha()` only knows the
     commit there when the build passes it in (`ZAELAR_COMMIT`, V2-837). A file is the only source of truth that survives to production intact.
@@ -39,6 +39,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import version
@@ -49,6 +52,10 @@ _ENGINE = _HERE.parent
 #: The build number, as shipped. Bump with `python -m update bump` — the release procedure does this
 #: BEFORE cutting the tag.
 BUILD_FILE = _HERE / "BUILD"
+#: Where `version.VERSION` is written. The release tag owns that number; `bump` copies it here so the shipped
+#: tree says which tag it is, and the local push gate refuses a tag that differs.
+VERSION_FILE = _ENGINE / "version.py"
+_VERSION_LINE = re.compile(r'^VERSION = "[^"]*"$', re.M)
 
 _UI_ROOT = _ENGINE / "frontend"
 #: What a browser actually fetches and runs. Deliberately an allowlist: `frontend/` also holds ~17 MB of
@@ -117,9 +124,31 @@ def state() -> dict:
     }
 
 
-def bump(step: int = 1) -> int:
-    """Raise the build number and write it back. The ONE mutation in this module, and it is a release
-    step run by a human or by CI — never by the engine at runtime."""
+def next_tag() -> str:
+    """The tag the next release will carry: the highest `v*` tag of this repository with its last number raised
+    by one (`v3.234` -> `v3.235`). Empty when there is no git or no tag: the caller then has to name it."""
+    if not shutil.which("git"):                         # no git: the release names its tag instead
+        return ""
+    out = subprocess.run(["git", "tag", "--list", "v*", "--sort=-v:refname"], cwd=_ENGINE,
+                         capture_output=True, text=True, timeout=10).stdout
+    last = next((t for t in out.split() if re.fullmatch(r"v\d+(\.\d+)*", t)), "")
+    if not last:
+        return ""
+    head, _, tail = last.rpartition(".")
+    return f"{head}.{int(tail) + 1}" if head else f"v{int(last[1:]) + 1}"
+
+
+def bump(step: int = 1, tag: str = "") -> int:
+    """Raise the build number and write it back; with `tag` (`v3.235`), also write that number into
+    `version.VERSION`. The ONE mutation in this module, and it is a release step run by a human or by CI —
+    never by the engine at runtime."""
+    if tag:
+        if not re.fullmatch(r"v\d+(\.\d+)*", tag):
+            raise ValueError(f"a release tag looks like v3.235, not {tag!r}")
+        text = VERSION_FILE.read_text(encoding="utf-8")
+        if len(_VERSION_LINE.findall(text)) != 1:
+            raise ValueError(f"{VERSION_FILE.name} has no single `VERSION = \"…\"` line to write the tag into")
+        VERSION_FILE.write_text(_VERSION_LINE.sub(f'VERSION = "{tag[1:]}"', text), encoding="utf-8")
     n = build() + max(1, int(step))
     BUILD_FILE.write_text(f"{n}\n", encoding="utf-8")
     _CACHE["build"] = n
