@@ -159,8 +159,8 @@ from the settings panel. These are the defaults
 | Piece | Default | Stand-in | Key |
 |---|---|---|---|
 | **FlashBrain** — the voice and chat turn | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
-| **Brain Worker / SlowBrain** — the one that browses and executes · lead, when its key is set | `claude_code` · `claude-opus-5-5` | — | `CLAUDE_SUBSCRIPTION_OAUTH_TOKEN` |
-| **Brain Worker / SlowBrain** — the one that browses and executes | `claude_code` · `glm-5.4` | `claude_code` · `deepseek-v4-pro` | `Z_AI_API_KEY` · `DEEPSEEK_API_KEY` |
+| **Brain Worker** — the one that browses and executes · lead, when its key is set | `claude_code` · `claude-opus-5-5` | — | `CLAUDE_SUBSCRIPTION_OAUTH_TOKEN` |
+| **Brain Worker** — the one that browses and executes | `claude_code` · `glm-5.4` | `claude_code` · `deepseek-v4-pro` | `Z_AI_API_KEY` · `DEEPSEEK_API_KEY` |
 | **Brief composer** — steers the worker's search | `deepseek` · `deepseek-v4-pro` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
 | **Memory · HEART** — distils every turn into pills | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
 | **Memory · REM sleep** — nightly synthesis and repair | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
@@ -169,7 +169,7 @@ from the settings panel. These are the defaults
 | **Voice · STT (speech to text)** | `deepgram` | `openai` | `DEEPGRAM_API_KEY` · `OPENAI_API_KEY` |
 | **Voice · TTS (text to speech)** | `inworld` | `openai` | `INWORLD_API_KEY` · `OPENAI_API_KEY` |
 | **Messaging · triage of what arrives** | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
-| **Chat attachments · reads an image added to the chat (V2-809)** | `deepseek` · `deepseek-flash` | `gemini` · `gemini-2.5-flash-lite` | `DEEPSEEK_API_KEY` · `GEMINI_API_KEY` |
+| **Chat attachments · reads an image added to the chat** | `deepseek` · `deepseek-flash` | `gemini` · `gemini-2.5-flash-lite` | `DEEPSEEK_API_KEY` · `GEMINI_API_KEY` |
 <!-- /generated -->
 
 **The short list for full voice:** DeepSeek, OpenAI, Deepgram and Inworld. Add Z.AI for the
