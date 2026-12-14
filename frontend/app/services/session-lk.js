@@ -430,15 +430,15 @@ let _tapParked = false;
 let _waitReady = false, _readyTimer = null, _notReadyShown = false, _ownCaption = false;
 const READY_SILENCE_MS = 45000;   // no signal at all (the engine's own net answers at 12 s): an error with a retry, never an open mic
 const _micHeld = () => _tapParked || _waitReady;
-const [_notReadySig, _setNotReadySig] = createSignal(false);
-export function micNotReady() { return _notReadySig(); }   // reactive: the pipeline is NOT ready — the mic and orb say so, not only a banner
+// Not ready is a mic CONDITION (`device-health`, as `no_agent`): every surface paints it from `store.micHealth()`.
+const _setNotReady = (on, why) => health.setCondition("mic", "not_ready", on, why);
 const [_connectingSig, _setConnectingSig] = createSignal(false);
 export function micConnecting() { return _connectingSig(); }   // reactive: «connecting» until the pipeline says ready
 function _micReady(by) {
   if (!_waitReady) return;
   clearTimeout(_readyTimer); _readyTimer = null;
   if (_notReadyShown) { store.hideAlert(); if (_ownCaption) store.setMicBlocked({ show: false, msg: "" }); _ownCaption = false; }   // a late `ok:true` clears the error
-  _waitReady = false; _setConnectingSig(false); _notReadyShown = false; _setNotReadySig(false);
+  _waitReady = false; _setConnectingSig(false); _notReadyShown = false; _setNotReady(false, "ready");
   try { api.clientLog("🎙️ mic opened on ready", { text: by, state: "ready_" + by }); } catch (_) {}
   _applyMicTransport(mic.muted());
   _drainOutbox();   // what he typed while it connected goes now
@@ -446,7 +446,7 @@ function _micReady(by) {
 // The pipeline never got ready: say so plainly, keep the mic CLOSED, offer the retry. Idempotent (a rejoin repeats it).
 function _micNotReady(why) {
   if (!_waitReady || _notReadyShown) return;
-  _notReadyShown = true; clearTimeout(_readyTimer); _readyTimer = null; _setConnectingSig(false); _setNotReadySig(true);
+  _notReadyShown = true; clearTimeout(_readyTimer); _readyTimer = null; _setConnectingSig(false); _setNotReady(true, why);
   if (!store.micBlocked().show) { store.setMicBlocked({ show: true, msg: t("voice.alert_not_ready") }); _ownCaption = true; }   // on the orb itself; a real mic block keeps its own caption
   _drainOutbox();   // an error is not a hold: his lines go over HTTP now (the engine takes them as text)
   try { api.clientLog("🎙️ pipeline not ready", { text: why, state: "not_ready_" + why }); } catch (_) {}
@@ -1170,7 +1170,7 @@ async function _down() {
   // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.
   wake.stop();
   _tapParked = false; _setParkedSig(false);   // not through the transport: a reacquire mid-teardown leaked a capture (measured)
-  _waitReady = false; _notReadyShown = false; _setNotReadySig(false); _setConnectingSig(false); clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
+  _waitReady = false; _notReadyShown = false; _setNotReady(false, "stop"); _setConnectingSig(false); clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
   const a = botAudioEl;
   try { if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   _stopHeartbeat();   // stop renewing the lock; the server TTL releases it, or `pagehide` does when the tab closes

@@ -154,6 +154,14 @@ await mk()("tap");
 assert.deepEqual(calls, ["reset", "stop", "start"], "no agent → fresh bounds and a new room");
 assert.equal(store.micHealth().ok, true, "the tap takes the red off while the new room comes");
 calls.length = 0;
+health.setCondition("mic", "not_ready", true, "silence");
+store.setMicMuted(true);
+assert.equal(store.micHealth().reason, "not_ready", "a pipeline that never got ready is red even under his mute");
+store.setMicMuted(false);
+await mk()("tap");
+assert.deepEqual(calls, ["reset", "stop", "start"], "not ready → the same door: a new room");
+assert.equal(store.micHealth().ok, true);
+calls.length = 0;
 health.micCaptureResult({ name: "NotAllowedError", message: "denied" });
 globalThis.document = { ...globalThis.document, documentElement: { ...globalThis.document.documentElement,
   classList: { contains: (c) => c === "in-app" }, getAttribute: (k) => (k === "data-platform" ? "ios" : null) } };

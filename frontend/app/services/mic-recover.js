@@ -3,7 +3,8 @@
 //
 // «Si no hay micro utilizable, el icono en rojo y tachado; tocarlo lo recupera.» One door both shells call from the
 // tap, so it runs inside the gesture. What it does depends on WHY the mic is unusable (`store.micHealth().reason`):
-//   · no_agent           → a new room with fresh bounds (the engine counts the unserved rooms on its own side);
+//   · no_agent,
+//     not_ready          → a new room with fresh bounds (the engine counts the unserved rooms on its own side);
 //   · permission_denied,
 //     no_device          → ask the browser once more (it may allow it now); when the system no longer asks, ONE
 //                          sentence says where to allow it (`mic-denial.settingsHint`) and the native app opens its
@@ -26,8 +27,8 @@ export function createMicRecover({ started, start, stop, revive, resetRetries,
     const h = store.micHealth();
     try { api.clientLog("🎙️ mic recover", { text: `${reason}:${h.reason || "ok"}`, state: "recover:" + (h.reason || "ok") }); } catch (_) {}
     micDenial.gesture();
-    if (h.reason === "no_agent") {
-      health.setCondition("mic", "no_agent", false, "tap: a new room");
+    if (h.reason === "no_agent" || h.reason === "not_ready") {
+      health.setCondition("mic", h.reason, false, "tap: a new room");
       resetRetries();
       store.setMicBlocked({ show: false, msg: "" });
       await stop();

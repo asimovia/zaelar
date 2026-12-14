@@ -204,8 +204,10 @@ def test_a_screen_can_ask_for_the_barrier_and_the_error_lives_on_the_mic():
     assert js.count('_publish("zaelar-ready"') == 2, "on connect and when the agent joins"
     assert "hold: () => _waitReady && !_notReadyShown" in js, "an error is not a hold: lines go out"
     assert "store.hideAlert()" in js[js.index("function _micReady"):js.index("function _micNotReady")], "a late ok clears it"
+    assert '_setNotReady = (on, why) => health.setCondition("mic", "not_ready", on, why)' in js, "a mic condition"
+    assert "_setNotReady(true, why)" in js and js.count("_setNotReady(false,") == 2, "set on error; a late ok and stop clear it"
     orb = (ROOT / "frontend/app/components/Orb.js").read_text()
-    assert "micNotReady" in orb and "retry_not_ready" in orb
+    assert "micNotReady" not in orb, "the orb paints one verdict: store.micHealth()"
 
 
 def test_a_greeting_that_never_sounds_still_raises_ready_by_the_mouth():

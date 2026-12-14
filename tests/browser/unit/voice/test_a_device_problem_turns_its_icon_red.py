@@ -48,6 +48,14 @@ def test_the_orb_paints_the_verdict_on_both_icons():
     assert orb_wiring_problems(_code(APP / "components" / "Orb.js")) == []
 
 
+def test_disarm_a_second_mic_verdict_beside_the_store_is_caught():
+    """Disarm (V2-970-T3): a verdict decided in the orb, beside `store.micHealth()`, turns the wiring check red."""
+    orb = _code(APP / "components" / "Orb.js")
+    armed = orb.replace('store.micHealth().ok ? "" : " problem"',
+                        'store.micHealth().ok && !session.micNotReady() ? "" : " problem"', 1)
+    assert armed != orb and orb_wiring_problems(armed), "a second verdict on the orb must be caught"
+
+
 def test_a_red_speaker_click_recovers_instead_of_muting():
     orb = _code(APP / "components" / "Orb.js")
     btn = orb[orb.index('"data-ctl": "spk"'):]
