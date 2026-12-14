@@ -129,9 +129,8 @@ def _refresh(c: dict, inc: dict, source: str, _d) -> bool:
             c[k] = inc[k]
             _d.model.normalize(c)        # a new number joins the list as its primary, it does not sit beside it
             touched = True
-    for k in ("favorite", "googleId"):   # a ★ only ever travels one way; the source's own id names its row
-        if inc.get(k) and inc[k] != c.get(k) and not (k == "favorite" and c.get(k)):
-            c[k], touched = inc[k], True
+    if inc.get("favorite") and not c.get("favorite"):   # a ★ only ever travels one way
+        c["favorite"], touched = True, True
     for key, scalar in (("phones", "phone"), ("emails", "email")):
         for r in _details(inc, key, scalar):
             touched |= _d.model.add_detail(c, key, r.get("value"), r.get("label") or "")
@@ -148,14 +147,9 @@ def _refresh(c: dict, inc: dict, source: str, _d) -> bool:
         if _norm(g) not in {_norm(x) for x in c.get("groups") or []}:
             c.setdefault("groups", []).append(g)
             touched = True
-    for src, val in _ext(inc).items():
-        held = c.setdefault("externalIds", {}).get(src)
-        if val and not held:
-            c["externalIds"][src] = val
-            touched = True
-        elif val and str(held) != str(val) and not any(str(r.get("id")) == str(val) for r in c.get("alsoIds") or []):
-            c.setdefault("alsoIds", []).append({"source": src, "id": val})   # a second account of one person
-            touched = True
+    # the resource it came from: held beside the primary, never over it — one row may be two people of one book
+    for src, val in [*_ext(inc).items(), ("google", inc.get("googleId"))]:
+        touched |= identity.hold(c, src, val)
     touched |= identity.said(c, inc.get("name"), source)
     for n in inc.get("knownAs") or []:
         touched |= identity.known_as(c, n, source)

@@ -54,6 +54,41 @@ def state(db: dict) -> dict:
     return raw
 
 
+def _state(db: dict, source: str) -> dict:
+    from . import model
+    s = model.source_key(source)
+    return (db.get("sync") if s == "google" else (db.get("sources") or {}).get(s)) or {}
+
+
+def written(db: dict, source: str) -> dict | None:
+    """The write state of a source this store writes to (its outbound switch on) — Google's in `db["sync"]`, any
+    other's in `db["sources"][<source>]` — or None for a source that is only read."""
+    return st if (st := _state(db, source)).get("out") else None
+
+
+def owe(db: dict, c: dict) -> None:
+    """Removing `c` owes each written source EVERY resource of it the row holds: one left behind brings the person
+    back on the next read."""
+    from . import identity
+    for src in identity.sources_held(c):
+        if (st := written(db, src)) is not None:
+            pend = st.setdefault("pendingDeletes", [])
+            pend += [rid for rid in identity.resources(c, src) if rid not in pend]
+
+
+def withdraw(db: dict, c: dict) -> None:
+    """`c` comes back: a deletion still owed is withdrawn; one that left (a source with a queue that no longer holds
+    it — a fact of the deletion, not of the switch now) drops the resource; a source only read deleted nothing."""
+    from . import identity
+    for src in identity.sources_held(c):
+        pend = _state(db, src).get("pendingDeletes")
+        for rid in identity.resources(c, src):
+            if pend and rid in pend:
+                pend.remove(rid)
+            elif pend is not None:
+                identity.drop(c, src, rid)
+
+
 def connected(source: str) -> bool:
     """Is the underlying connector actually linked? A sync switch on a source he never connected would be
     a promise the card cannot keep."""

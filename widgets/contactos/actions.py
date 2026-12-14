@@ -225,11 +225,9 @@ def _a_remove_contact(action, payload, q, db, contacts, now) -> dict:
     # a pull CANNOT carry: once the row is gone from here there is nothing left to compare, so the
     # intention is written down now and spent by the next push — only while his outbound switch is on (2026-11-21):
     # with it off nothing ever leaves, and turning it on later never sends a deletion he made before.
-    gid = str(c.get("googleId") or "").strip()
-    if gid and (db.get("sync") or {}).get("out"):
-        pend = db.setdefault("sync", {}).setdefault("pendingDeletes", [])
-        if gid not in pend:
-            pend.append(gid)
+    # Every resource of every written source the row holds (`sources.owe`): one row may be two people of one book.
+    from . import sources
+    sources.owe(db, c)
     # …and the row is KEPT for `restore_contact` (2026-10-05): a deletion said by voice is undone by voice. Bounded
     # like the agenda's trash; the oldest falls off.
     bin_ = db.setdefault("trash", [])
@@ -258,12 +256,8 @@ def _a_restore_contact(action, payload, q, db, contacts, now) -> dict:
     if any(x.get("id") == c.get("id") for x in contacts):
         c["id"] = f"c{db.get('next_id', 1)}"
         db["next_id"] = int(db.get("next_id", 1)) + 1
-    gid = str(c.get("googleId") or "").strip()
-    pend = (db.get("sync") or {}).get("pendingDeletes") or []
-    if gid and gid in pend:
-        pend.remove(gid)
-    elif gid:
-        c.pop("googleId", None)          # already deleted there: the next push creates it again
+    from . import sources
+    sources.withdraw(db, c)              # owed and not sent: withdrawn; already deleted there: created again
     _d._touch(c, now)
     contacts.append(c)
     _d.store.save(_d.WIDGET_ID, db)
