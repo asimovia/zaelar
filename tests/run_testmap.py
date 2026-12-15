@@ -2390,6 +2390,8 @@ DOMAINS: list[dict] = [
         {"id": "4.14", "title": "Reset = superficies EN BLANCO (sin borrar el registro del operador) · la hoja se "
                                 "llena mientras el worker trabaja",
             "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_reset_blank_surfaces.py"]},
+        {"id": "4.864", "title": "What a person recorded with their own phone and strap is their record (V2-961): the cycling and activity cards declare `data.durable`, so a reset keeps their rows and the track files beside them (disarmed red: the declaration not read, the rides blanked)",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_recorded_activity_survives_a_reset.py"]},
         # 2026-08-10: el operador estuvo hablándole a un agente MUERTO porque los iconos seguían azules y el ECG
         # latía (lo late el servidor, no el agente). El estado del agente pasa a ser UNA verdad derivada y todo lo
         # que se ve deriva de ella; «parado» significa congelado de verdad y a la vista. Incluye el vúmetro del
