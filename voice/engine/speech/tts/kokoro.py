@@ -201,8 +201,9 @@ class MlxKokoroStream(tts.ChunkedStream):
 
 
 @registry.register("kokoro_local")
-def build():
-    """Metal (mlx-audio) on Apple Silicon, else Kokoro-FastAPI over HTTP."""
+def build(**_plugin):
+    """Metal (mlx-audio) on Apple Silicon, else Kokoro-FastAPI over HTTP. Local: it opens its own sessions, so a
+    caller's `http_session` (a voice sample) has nothing to replace."""
     pref = SETTINGS.tts_device
     want_metal = pref == "metal" or (pref == "auto" and accel.has_metal())
     if want_metal:

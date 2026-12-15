@@ -119,13 +119,10 @@ export const obsSessionEnd = (reason = "frontend", cause = "") => {
 };
 
 export const voices = () => fetch("/api/voices").then(json).catch(() => ({}));
-// ▶ test button: synthesize a SAMPLE for a provider+voice (does not touch the live session). Resolves to a
-// playable audio Blob; rejects with the server message so the caller can surface why a voice couldn't be tried.
-export const testVoice = (provider, voice, text = "") =>
-  postJSON("/api/test-voice", { provider, voice, text }).then(async (r) => {
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || ("HTTP " + r.status));
-    return r.blob();
-  });
+// ▶ in the voice picker: a short SAMPLE of `voice` (never the live session). Resolves to a playable audio Blob;
+// rejects with the HTTP status (429: this device's samples are capped for now).
+export const testVoice = (voice) => postJSON("/api/test-voice", { voice, dev: DEVICE })
+  .then((r) => { if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status }); return r.blob(); });
 
 // ---- settings panel ----
 export const getSettings = () => fetch("/api/settings").then(json);
