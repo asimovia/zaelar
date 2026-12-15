@@ -35,6 +35,8 @@ that raises takes the settings panel down with it.
 """
 from __future__ import annotations
 
+NAME = "ElevenLabs"   # how a picker names this provider
+
 import json
 import os
 import time

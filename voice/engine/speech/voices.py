@@ -54,6 +54,21 @@ def _lang(lang: str | None) -> str:
     return (lang or langs.current_code() or "").strip().lower()
 
 
+def provider_name(provider: str | None = None) -> str:
+    """How a picker names the provider: its catalogue's own `NAME` ("Inworld"), else its key."""
+    cat = _catalogue(provider)
+    return getattr(cat, "NAME", "") or (provider or tts_provider())
+
+
+def language_label() -> str:
+    """The active language as the operator chose it, in its own words: «Español (España)» (the picker's catalogue,
+    `i18n/catalog.py`, at the chosen region), else the plain language."""
+    from i18n import catalog
+    code = _lang("")
+    rows = {str(r.get("code") or "").lower(): str(r.get("native") or r.get("name") or "") for r in catalog.picker()}
+    return rows.get(f"{code}-{picked_region()}".lower()) or rows.get(code) or code
+
+
 def picked_region() -> str:
     """The REGION the operator chose with their language — "ES", "419", "GB"… '' when they picked a plain
     language or an older install never had one (V2-734).
@@ -150,4 +165,4 @@ def selected_voice(provider: str | None = None) -> str:
 
 
 __all__ = ["voices_for", "default_voice_for", "voice_is_aligned", "tts_provider", "selected_voice", "current_voice",
-           "describe_voice", "picked_region"]
+           "describe_voice", "picked_region", "provider_name", "language_label"]

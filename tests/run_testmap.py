@@ -5719,9 +5719,10 @@ DOMAINS: list[dict] = [
         # the phone mounting the desktop badge, goes red.
         # Disarmed 2026-12-15: the ☰ voice row stepped to the next voice in place → no voice page → red.
         {"id": "4.861", "title": "The agent's voice is chosen on a page of its own: the ☰ voice row opens it (the desktop's "
-                                 "⚙ › Voice mounts the same `VoicePicker.js`), the current voice wears ✓, a gender filter, "
-                                 "«Use this voice» saves `assistant_voice` through the one writer, the ✓ moves and the bar "
-                                 "says so, and the bar stays above the dock — RENDERED at 393×852",
+                                 "⚙ › Voice mounts the same `VoicePicker.js`), headed provider · language, opening on the current "
+                                 "voice (✓, in view), a gender filter, «Use this voice» saves `assistant_voice` through the one "
+                                 "writer, the ✓ moves and the bar says so; the list is its own scroller and ends where the bar "
+                                 "begins, above the dock — RENDERED at 393×852",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_voice_is_chosen_on_its_page.py"]},
         {"id": "4.568", "title": "The build number on the phone: the last line of the ☰ page, quiet and live, and "
                                  "without the desktop's floating badge",

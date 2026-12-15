@@ -509,7 +509,7 @@ def test_a_pinned_voice_is_always_on_the_list_so_it_is_never_dropped(monkeypatch
     assert all(r["native"] for r in ev.for_language("es")[:2])
 
 
-def test_the_settings_dropdown_says_which_variant_each_voice_speaks():
+def test_the_voice_picker_says_which_variant_each_voice_speaks():
     """«Que cada uno tenga en el catálogo, en los combos, en los desplegables, todas las voces… con la voz y
     el idioma preferido para esa voz.» A bare «Elena» hid that she is Peruvian."""
     from voice.engine.speech import voices as V
@@ -520,8 +520,8 @@ def test_the_settings_dropdown_says_which_variant_each_voice_speaks():
     assert V.describe_voice({"label": "Charlie", "lang": "en", "accent": "australian", "gender": "m"}) \
         == "Charlie · English (australian) \u2642", "an accent with no picker variant still says which"
     assert V.describe_voice({"label": "Dora (es)", "voice": "ef_dora"}) == "Dora (es)", "no language, no guess"
-    src = (ROOT / "config" / "settings.py").read_text(encoding="utf-8")
-    assert "describe_voice as _vlabel" in src and "(_vlabel(v), v[\"voice\"])" in src
+    src = (ROOT / "server" / "voice_api.py").read_text(encoding="utf-8")
+    assert '"where": describe_voice(v)' in src, "the picker's rows (`/api/voices`) say where each voice is native to"
 
 
 def test_a_session_re_points_its_prewarmed_tts_to_todays_voice(monkeypatch):

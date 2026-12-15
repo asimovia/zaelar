@@ -20,6 +20,8 @@ is an assistant/conversation and whose NATIVE locale is the variant:
 """
 from __future__ import annotations
 
+NAME = "Cartesia"   # how a picker names this provider
+
 import json
 from pathlib import Path
 

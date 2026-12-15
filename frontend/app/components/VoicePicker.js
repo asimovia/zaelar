@@ -2,7 +2,8 @@
 // language (`GET /api/voices`, its `rows`). ONE module for both shells: the phone's Voice page
 // (mobile/app/shell/VoiceSheet.js) and the desktop's ⚙ › Voice. A tap marks a voice; the sticky bar's «Use this
 // voice» saves it through the one door (services/voice-choice.js, the voice command's too), the ✓ moves to it and the
-// bar says the next thing it says uses it. Built afresh each time a surface opens, so it always reads the catalog.
+// bar says the next thing it says uses it. The list is its own scroller and the bar its foot, so nothing scrolls under
+// the bar. Built afresh each time a surface opens, so it always reads the catalog, the current voice in view.
 import { h, raw } from "../core/dom.js?v=2";
 import { createSignal } from "../core/reactive.js?v=2";
 import { t } from "../core/i18n.js?v=1";
@@ -17,7 +18,12 @@ export function VoicePicker() {
   const [sex, setSex] = createSignal("");
   const [mark, setMark] = createSignal("");                    // the voice tapped (the current one until then)
   const [said, setSaid] = createSignal({ k: "", name: "" });   // the bar's line: "", saving, done, failed
-  api.voices().then((d) => { setCat(d || {}); setMark((d || {}).voice || ""); });
+  let list;
+  api.voices().then((d) => {   // the voice speaking now opens in view, centred in the list (the list is its scroller)
+    setCat(d || {}); setMark((d || {}).voice || "");
+    const r = list.querySelector(".vp-row[aria-checked='true']");
+    if (r) list.scrollTop = r.offsetTop - (list.clientHeight - r.offsetHeight) / 2;
+  });
   const rows = () => (cat() || {}).rows || [];
   const nameOf = (id) => (rows().find((r) => r.voice === id) || {}).name || "";
   async function use() {
@@ -34,11 +40,12 @@ export function VoicePicker() {
     h("span", { class: "vp-t" }, h("b", null, r.name), r.where ? h("small", null, r.where) : null),
     () => (cat() || {}).voice === r.voice ? h("span", { class: "vp-now" }, raw(CHECK), t("voice.picker.current")) : null);
   return h("div", { class: "vp" },
-    h("p", { class: "vp-from" }, () => (cat() ? t("voice.picker.from", { n: rows().length }) : t("voice.picker.loading"))),
+    h("p", { class: "vp-from" }, () => (cat() ? [h("b", null, [cat().provider_name, cat().language].filter(Boolean).join(" · ")),
+      h("span", null, t("voice.picker.count", { n: rows().length }))] : t("voice.picker.loading"))),
     () => rows().some((r) => r.gender) ? h("div", { class: "hb-tabs vp-sex", role: "tablist" },
       ...SEXES.map(([g, k]) => h("button", { class: () => "hb-tab" + (sex() === g ? " is-on" : ""), role: "tab",
         "aria-selected": () => String(sex() === g), onClick: () => setSex(g) }, () => t(k)))) : null,
-    h("div", { class: "vp-list", role: "radiogroup" }, () => (cat() && !rows().length
+    h("div", { class: "vp-list", role: "radiogroup", ref: (el) => { list = el; } }, () => (cat() && !rows().length
       ? h("p", { class: "vp-none" }, t("voice.picker.none"))
       : rows().filter((r) => !sex() || r.gender === sex()).map(row))),
     h("div", { class: "vp-bar" },

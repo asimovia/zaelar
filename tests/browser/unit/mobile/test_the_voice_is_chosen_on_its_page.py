@@ -19,7 +19,8 @@ _ROWS = [{"voice": "v-ana", "name": "Ana", "gender": "f", "where": "Español (Es
          {"voice": "v-leo", "name": "Leo", "gender": "m", "where": "Español (México)"},
          {"voice": "v-sol", "name": "Sol", "gender": "f", "where": "Español (España)"}] + [
          {"voice": f"v-x{i}", "name": f"Voz {i}", "gender": "m", "where": "Español"} for i in range(12)]
-_VOICES = {"provider": "inworld", "voice": "v-ana", "current": 0, "rows": _ROWS,
+_VOICES = {"provider": "inworld", "provider_name": "Inworld", "language": "Español (España)", "voice": "v-x9",
+           "current": 12, "rows": _ROWS,
            "voices": [r["name"] for r in _ROWS], "ids": [r["voice"] for r in _ROWS], "genders": [r["gender"] for r in _ROWS]}
 
 SETUP = """
@@ -57,9 +58,10 @@ def test_the_menu_row_opens_the_voice_page_on_the_current_voice(phone):
     _open(phone)
     assert phone.evaluate("() => [...document.querySelectorAll('.zm-page.open')].map(e => e.dataset.page)") == ["voice"]
     now = phone.locator(".vp-row:has(.vp-now)")
-    assert now.count() == 1 and now.get_attribute("data-voice") == "v-ana"
+    assert now.count() == 1 and now.get_attribute("data-voice") == "v-x9"
     assert now.get_attribute("aria-checked") == "true"
     assert phone.locator(".vp-use").is_disabled(), "nothing to use until another voice is marked"
+    phone.wait_for_timeout(350)
     shot(phone, "voice-page")
 
 
@@ -83,9 +85,22 @@ def test_the_gender_filter_keeps_only_that_gender(phone):
     assert shown and "v-ana" not in shown and "v-sol" not in shown and "v-leo" in shown, shown
 
 
-def test_the_bar_stays_above_the_dock_with_a_long_list(phone):
+def test_the_page_opens_on_the_current_voice_and_names_provider_and_language(phone):
+    _open(phone)
+    assert phone.locator(".vp-from b").inner_text() == "Inworld · Español (España)"
+    g = phone.evaluate("""() => { const l = document.querySelector('.vp-list').getBoundingClientRect();
+        const r = document.querySelector('.vp-row[data-voice="v-x9"]').getBoundingClientRect();
+        return {top: l.top, bottom: l.bottom, rt: r.top, rb: r.bottom}; }""")
+    assert g["rt"] >= g["top"] and g["rb"] <= g["bottom"], f"the current voice opens out of view: {g}"
+
+
+def test_the_bar_is_the_foot_of_the_list_above_the_dock(phone):
+    """Nothing scrolls under «Use this voice»: the list is its own scroller and ends where the bar begins."""
     _open(phone)
     phone.tap(".vp-row[data-voice='v-x0']")
-    g = phone.evaluate("""() => { const b = document.querySelector('.vp-use').getBoundingClientRect();
-        const d = document.querySelector('.zm-dock').getBoundingClientRect(); return {bar: b.bottom, dock: d.top}; }""")
-    assert g["bar"] <= g["dock"], f"«Use this voice» is under the dock: {g}"
+    g = phone.evaluate("""() => { const q = s => document.querySelector(s).getBoundingClientRect();
+        return {list: q('.vp-list').bottom, bar: q('.vp-bar').top, barB: q('.vp-bar').bottom, dock: q('.zm-dock').top,
+                scrolls: document.querySelector('.vp-list').scrollHeight > document.querySelector('.vp-list').clientHeight}; }""")
+    assert g["scrolls"], "the fixture's list no longer overflows"
+    assert abs(g["list"] - g["bar"]) <= 1, f"rows show under the bar: {g}"
+    assert g["barB"] <= g["dock"] + 1, f"«Use this voice» is under the dock: {g}"

@@ -719,7 +719,7 @@
  "mobile.settings_sub": "Language, theme, notifications and permissions",
  "mobile.voice": "Change voice",
  "voice.picker.title": "The agent's voice",
- "voice.picker.from": "{n} voices in your language",
+ "voice.picker.count": "{n} voices",
  "voice.picker.loading": "Loading the voices…",
  "voice.picker.all": "All",
  "voice.picker.female": "Female",

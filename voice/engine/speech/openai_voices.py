@@ -5,6 +5,8 @@ provider and is told the language, so the person hears the same kind of voice wh
 """
 from __future__ import annotations
 
+NAME = "OpenAI"   # how a picker names this provider
+
 _BY_GENDER = {"m": "ash", "f": "coral"}
 
 
