@@ -59,9 +59,9 @@ def _fold(v) -> str:
 
 def _key(s: dict, sort: str) -> list:
     """The order of a ride in the list, ascending, ending in its id so two rides never tie (the cursor is this key)."""
-    t, i = E.ts_ms(s.get("started_at")) or 0, int(s.get("id") or 0)
+    t, age = E.ts_ms(s.get("started_at")) or 0, E.newest_first(s)
     field = _SORT_BY.get(sort)
-    return [-(s.get(field) or 0), -t, -i] if field else [-t, -i]
+    return [-(s.get(field) or 0), -t, *age] if field else [-t, *age]
 
 
 def _month_end(d: datetime) -> datetime:
@@ -118,15 +118,15 @@ def _prs(db: dict) -> set:
     return {a.get("session_id") for a in db.get("attempts") or [] if a.get("is_pr")}
 
 
-def after(cursor):
-    """A list's cursor as the sort key it carries; one that is not a sort key is no cursor (the first page)."""
+def after(cursor, size: int):
+    """A list's cursor as the sort key it carries (`size` numbers, the id last: text if minted); else the first page."""
     try:
         got = json.loads(cursor) if cursor else None
     except ValueError as e:
         _log.debug("cycling.rides: a cursor that is no sort key, the first page: %s", e)
         return None
-    ok = isinstance(got, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in got)
-    return got if ok else None
+    ok = isinstance(got, list) and len(got) == size and all(type(x) in (int, float) for x in got[:-1])
+    return got if ok and type(got[-1]) is (str if got[-3] == 0 else int) else None
 
 
 def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "newest", long_enough=False) -> dict:
@@ -145,7 +145,7 @@ def page(db: dict, cursor=None, q: str = "", kind=None, year=None, sort: str = "
     if year:
         rides = [s for s in rides if (TT.local(s.get("started_at")) or datetime.min).year == int(year)]
     rides.sort(key=lambda s: _key(s, sort))
-    past = after(cursor)
+    past = after(cursor, len(_key({}, sort)))
     todo = [s for s in rides if past is None or _key(s, sort) > past]
     rows, prs, months = todo[:SIZE], _prs(db), {}
     out_rows = []

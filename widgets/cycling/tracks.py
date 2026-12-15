@@ -24,8 +24,11 @@ def _dir() -> str:
     return d
 
 
-def path(ride_id) -> str:
-    return os.path.join(_dir(), f"{int(ride_id)}.jsonl")
+def path(ride_id, ext: str = "jsonl") -> str:
+    """A ride's file, named by its opaque id (a counter or a minted one), never a path."""
+    if not str(ride_id) or not all(c.isalnum() or c in "_-" for c in str(ride_id)):
+        raise ValueError(f"not a ride id: {ride_id!r}")
+    return os.path.join(_dir(), f"{ride_id}.{ext}")
 
 
 def append(ride_id, points: list) -> int:
@@ -90,7 +93,7 @@ def rewrite(ride_id, points: list) -> None:
 
 def orig_path(ride_id) -> str:
     """The track as it was saved, kept once by the first trim (a second trim never overwrites it)."""
-    return os.path.join(_dir(), f"{int(ride_id)}.orig.jsonl")
+    return path(ride_id, "orig.jsonl")
 
 
 def keep_original(ride_id) -> None:
@@ -112,7 +115,7 @@ def restore_original(ride_id) -> bool:
 
 def thumb_path(ride_id) -> str:
     """Where the ride's derived thumbnail is cached, beside its track (rides.thumb)."""
-    return os.path.join(_dir(), f"{int(ride_id)}.thumb.json")
+    return path(ride_id, "thumb.json")
 
 
 def delete(ride_id) -> None:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from .engine import _geo, find_segment_passes, haversine_km, jround, now_iso
+from .engine import _geo, find_segment_passes, haversine_km, jround, newest_first, now_iso
 ID_PREFIXES = {"att": "a segment attempt"}  # its ids' kinds (runtime_ids)
 
 
@@ -64,7 +64,7 @@ def process_session_segments(db: dict, session_id, load_tps, temp_at=None) -> di
         if t is not None:
             session["weather_temp_c"] = t
     passes = []
-    for seg in sorted(db.get("segments") or [], key=lambda s: -int(s.get("id") or 0)):   # ORDER BY id DESC
+    for seg in sorted(db.get("segments") or [], key=newest_first):   # the newest first
         for p in find_segment_passes(tps, seg):
             r = record_segment_attempt(db, _attempt_from(seg["id"], session_id, p))
             passes.append({"segment_id": seg["id"], "segment_name": seg.get("name"), **p,

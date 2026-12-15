@@ -50,7 +50,7 @@ def test_a_redraw_ranks_every_ride_again_through_the_saves_owner_and_says_it(cyc
     assert sorted(map(key, db["attempts"])) == sorted(map(key, saved["attempts"]))
     assert saved["segments"][0]["pr_time_sec"] == db["segments"][0]["pr_time_sec"]
     twin = cyc.apply_action("create_segment", {"ride": "Monday", "name": "the CLIMB", "from_km": 0.9, "to_km": 2.1})
-    assert (twin["error"], twin["segment"]) == ("name_taken", 1) and "redo_segment" in twin["note"]   # a name names one
+    assert (twin["error"], twin["segment"]) == ("name_taken", made["segment"]) and "redo_segment" in twin["note"]   # a name names one
     assert len(cyc._load()["segments"]) == 1
     cyc.apply_action("create_segment", {"ride": "Monday", "name": "Other", "from_km": 0.2, "to_km": 0.9})
     assert not cyc.apply_action("rename_segment", {"segment": "Other", "name": "The climb"})["ok"]

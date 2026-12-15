@@ -26,8 +26,8 @@ EDIT_POINTS = 1000             # the editor's profile and line: at most this man
 
 def _key(r: dict, sort: str) -> list:
     """The order of a segment in the list, ascending, ending in its id so two never tie (the cursor is this key)."""
-    i = int(r.get("id") or 0)
-    return ([-r["attempts"], -i] if sort == "ridden" else [-(r.get("distance_m") or 0), -i] if sort == "longest" else [-i])
+    age = E.newest_first(r)
+    return ([-r["attempts"], *age] if sort == "ridden" else [-(r.get("distance_m") or 0), *age] if sort == "longest" else age)
 
 
 def _grade(s: dict):
@@ -38,7 +38,7 @@ def _grade(s: dict):
 
 def _row(s: dict, c: dict) -> dict:
     pr, last = c.get("pr_time_sec"), c.get("last_time_sec")
-    return {"id": s.get("id"), "name": s.get("name"), "distance_m": s.get("distance_m"), "grade_pct": _grade(s),
+    return {"id": s.get("id"), "created_at": s.get("created_at"), "name": s.get("name"), "distance_m": s.get("distance_m"), "grade_pct": _grade(s),
             "pr_time_sec": pr, "last_time_sec": last, "attempts": c.get("attempts") or 0,
             "last_delta_sec": last - pr if last is not None and pr else None}
 
@@ -62,7 +62,7 @@ def top(db: dict, n: int = TOP) -> list:
 def page(db: dict, cursor=None, sort: str = "ridden") -> dict:
     sort = sort if sort in SORTS else "ridden"
     every = ordered(db, sort)
-    after = RD.after(cursor)
+    after = RD.after(cursor, len(_key({"attempts": 0}, sort)))
     todo = [r for r in every if after is None or _key(r, sort) > after]
     out = todo[:SIZE]
     return {"rows": out, "next": json.dumps(_key(out[-1], sort)) if len(todo) > SIZE else None, "total": len(every),

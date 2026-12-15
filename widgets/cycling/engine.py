@@ -53,6 +53,13 @@ def now_iso() -> str:
     return iso(time.time() * 1000.0)
 
 
+def newest_first(row: dict) -> list:
+    """Rows by age, newest first, as a sort key a JSON cursor carries, the opaque id last: a counter (older stores) is
+    older than any minted id (`seg_…`), which go by when they were made; the first item says which kind the id is."""
+    i = str(row.get("id") or "")
+    return [1, 0, -int(i)] if i.isdigit() else [0, -ts_ms(row.get("created_at") or row.get("started_at")), i]
+
+
 def haversine_km(lat1, lon1, lat2, lon2) -> float:
     d_lat = math.radians(lat2 - lat1)
     d_lon = math.radians(lon2 - lon1)

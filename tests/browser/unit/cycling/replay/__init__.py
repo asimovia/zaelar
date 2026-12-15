@@ -94,6 +94,7 @@ def figures(cyc, stop: dict, events: list, seen: set) -> dict:
     from widgets.cycling import tracks
     db = cyc._load()
     s = next(x for x in db["sessions"] if x["id"] == stop["ride"])
+    names = {g["id"]: g.get("name") for g in db.get("segments") or []}
     pts = tracks.load(stop["ride"])                     # a point moved without moving a total is seen by its digest
     keep = ("started_at", "ended_at", "status", "duration_sec", "distance_km", "avg_speed_kmh", "max_speed_kmh",
             "avg_hr", "max_hr", "elevation_gain_m", "start_lat", "start_lng")
@@ -101,6 +102,6 @@ def figures(cyc, stop: dict, events: list, seen: set) -> dict:
             "trackpoints": len(pts),
             "track_sha1": hashlib.sha1(json.dumps(pts, sort_keys=True).encode()).hexdigest(),
             "passes": stop["passes"], "prs": stop["prs"],
-            "attempts": sorted([[a["segment_id"], a["session_id"], a["time_sec"], bool(a.get("is_pr"))]
-                                for a in db.get("attempts") or []]),
+            "attempts": sorted([[names.get(a["segment_id"]), a["session_id"], a["time_sec"], bool(a.get("is_pr"))]
+                                for a in db.get("attempts") or []]),          # a segment by its name: its id is minted
             "events": [e.get("kind") for e in events], "laps": s.get("laps"), "timeline": s.get("timeline"), "seen": sorted(k for k in seen if k)}

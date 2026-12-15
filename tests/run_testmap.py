@@ -3745,6 +3745,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/map/test_every_row_act_names_its_row_by_id.py"]},
         {"id": "4.831", "title": "The cycling card declares `rides`, `segments` and `bikes` with their ids and acts; every row act names its row by that id and `ghost_select` takes a segment, never a place (V2-965 P2; disarmed red)",
             "ch": UNIT, "paths": ["tests/browser/unit/cycling/test_every_row_act_names_its_row_by_id.py"]},
+        {"id": "4.863", "title": "A cycling row's id is opaque (V2-961): a store holding counter ids and minted `seg_…` ids saves a ride and its passes on both, shows the view, names both in the index, pages them by age, the last made first (counters older than any minted row, minted rows by when they were made) and names a ride's files by its id, refusing one that is a path (disarmed red: the id read as a number)",
+            "ch": UNIT, "paths": ["tests/browser/unit/cycling/test_a_row_id_is_opaque.py"]},
         {"id": "4.832", "title": "The files card names entries by `fileId`, a torrent result by `releaseId` (its info-hash); `torrent_download` takes that id and a number he says resolves to it; no ordinal table in the handler (V2-965 P2; disarmed red)",
             "ch": UNIT, "paths": ["tests/browser/unit/archivos/test_every_row_act_names_its_row_by_id.py"]},
         {"id": "4.827", "title": "Several contacts sharing an address or a number are ONE recipient, never «which of them?»: a send to that address reaches it once; two people one name fits, with different addresses, are still asked (V2-965 P1 live test; disarmed: `several.places` gone → red)",
