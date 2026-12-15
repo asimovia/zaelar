@@ -83,13 +83,13 @@ def apply_voice(voice_id: str, lang: str | None = None) -> bool:
         took = False
         for i, (t, name) in enumerate(zip(inner, names)):
             want = voice_id if i == 0 else (_v.selected_voice(name) or _v.default_voice_for(name, lang))
-            ok = bool(want) and _point(t, want, lang, name)
+            ok = bool(want) and point(t, want, lang, name)
             took = took or (i == 0 and ok)
         return took
-    return _point(tts, voice_id, lang, _live["provider"])
+    return point(tts, voice_id, lang, _live["provider"])
 
 
-def _point(tts: object, voice_id: str, lang: str | None, provider: str) -> bool:
+def point(tts: object, voice_id: str, lang: str | None, provider: str) -> bool:
     """Re-point ONE plugin instance to `voice_id` (and its language where it takes one). Never raises."""
     fn = getattr(tts, "update_options", None)
     if not callable(fn):

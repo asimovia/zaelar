@@ -1458,6 +1458,9 @@ DOMAINS: list[dict] = [
         # Disarmed 2026-12-15: 3 red on the code before (no registry, another provider's list as fallback, no refresh).
         {"id": "3.265", "title": "Each TTS provider owns its voice catalogue: one registry provider → module (`for_language`, `default_voice`, `is_aligned`) for every buildable provider; a provider without one offers nothing, never another's list; reading a shipped table never touches the network; the tables are stamped with the date and cover every language they measured; the refresh keeps the curated languages and each language's default, gives no guessed gender, and names a curated voice the provider no longer offers",
             "ch": UNIT, "paths": ["tests/voice/unit/test_each_tts_provider_owns_its_voice_catalogue.py"]},
+        # Disarmed 2026-12-15: all 4 red on the code before (a 501 stub).
+        {"id": "3.266", "title": "The voice picker's sample (`POST /api/test-voice`): the fixed short phrase in the chosen voice, synthesised once per provider·voice·phrase by a TTS of its own (its own HTTP session, never the live session's) into the one phrase cache (`speech/ready_word.py`) and served from it after; a miss is capped per device and reports its characters through the metering hook; a voice the provider does not offer is refused",
+            "ch": UNIT, "paths": ["tests/voice/unit/test_a_voice_preview_is_cached_capped_and_never_live.py"]},
         {"id": "3.180", "title": "A LiveKit recycle is bounded, verified and never leaves the voice dead quietly (V2-871): the old close is abandoned after `recycle_close_s`, the new worker must REGISTER within `recycle_verify_s`, retried `recycle_attempts`; gave up or no worker `voice_dead_s` after a session was asked → alert + supervised exit / unsupervised retry and one notice; degraded marks and the audio lag inside `boot_grace_s` are warm-up, never degradation", "ch": UNIT, "paths": ["tests/voice/unit/test_a_voice_recycle_is_bounded_and_verified.py"]},
         # V2-891 — disarmed 2026-11-12: ZAELAR_VOICE_EMBEDDED=1 (3.190 a, 3.191 → p99 261 ms vs 5 ms own process),
         # `_LOCAL_BACKENDS = ()` (3.192 → 2 s), `engaged.pop(0)` (3.193), relative `os.nice` (3.194) → red.
@@ -5722,7 +5725,7 @@ DOMAINS: list[dict] = [
                                  "⚙ › Voice mounts the same `VoicePicker.js`), headed provider · language, opening on the current "
                                  "voice (✓, in view), a gender filter, «Use this voice» saves `assistant_voice` through the one "
                                  "writer, the ✓ moves and the bar says so; the list is its own scroller and ends where the bar "
-                                 "begins, above the dock — RENDERED at 393×852",
+                                 "begins, above the dock; ▶ plays the marked voice's sample and a capped device is told so — RENDERED at 393×852",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_voice_is_chosen_on_its_page.py"]},
         {"id": "4.568", "title": "The build number on the phone: the last line of the ☰ page, quiet and live, and "
                                  "without the desktop's floating badge",

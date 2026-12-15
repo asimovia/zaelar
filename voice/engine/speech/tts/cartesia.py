@@ -10,7 +10,7 @@ from . import registry
 
 
 @registry.register("cartesia")
-def build():
+def build(**plugin):   # `plugin`: what a caller adds to the plugin (a sample brings its own `http_session`)
     # Cartesia Sonic voices are multilingual; the language param (LIVE active language)
     # aligns the SAME voice to the current language — a switch applies on reconnect.
     kwargs = dict(
@@ -24,4 +24,4 @@ def build():
     voice = _voices.current_voice("cartesia") or SETTINGS.tts_voice_id
     if voice:
         kwargs["voice"] = voice
-    return _cartesia.TTS(**kwargs)
+    return _cartesia.TTS(**kwargs, **plugin)

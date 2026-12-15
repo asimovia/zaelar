@@ -104,3 +104,29 @@ def test_the_bar_is_the_foot_of_the_list_above_the_dock(phone):
     assert g["scrolls"], "the fixture's list no longer overflows"
     assert abs(g["list"] - g["bar"]) <= 1, f"rows show under the bar: {g}"
     assert g["barB"] <= g["dock"] + 1, f"«Use this voice» is under the dock: {g}"
+
+
+def test_listen_plays_a_sample_of_the_marked_voice_and_says_when_capped():
+    """▶ asks `/api/test-voice` for the MARKED voice and plays it on this device (play is stubbed: no sound in a
+    test); a capped device (429) is told so instead of silence."""
+    asked: list = []
+    status = {"code": 200}
+
+    def sample(r):
+        asked.append(json.loads(r.request.post_data or "{}"))
+        if status["code"] != 200:
+            return r.fulfill(status=status["code"], content_type="application/json", body="{}")
+        r.fulfill(status=200, content_type="audio/wav", body=b"RIFF0000WAVE")
+    setup = SETUP + "\n  window.__played = []; HTMLMediaElement.prototype.play = function () { window.__played.push(this.src); return Promise.resolve(); };"
+    with open_phone(setup, routes=[("**/api/voices", _json(_VOICES)), ("**/api/test-voice", sample)]) as pg:
+        pg.wait_for_timeout(200)
+        _open(pg)
+        pg.tap(".vp-row[data-voice='v-leo']")
+        pg.tap(".vp-play")
+        pg.wait_for_timeout(300)
+        assert asked and asked[0]["voice"] == "v-leo" and asked[0].get("dev"), asked
+        assert pg.evaluate("() => window.__played.length") == 1, "the sample was not played"
+        status["code"] = 429
+        pg.tap(".vp-play")
+        pg.wait_for_selector(".vp-said.cap")
+        assert not pg._errors, pg._errors

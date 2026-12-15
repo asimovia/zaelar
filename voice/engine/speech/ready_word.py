@@ -10,6 +10,8 @@ was lost and nothing told him when the gap was over. The session now raises ONE 
   presentation, and the manager never sees it as a line of its own.
 * It costs ~0 ms when the audio is cached. The frames are synthesised once per (provider, voice, text) and kept on
   disk; a miss speaks the word through the TTS that is already warm and fills the cache for the next start.
+
+This cache is the engine's ONE store of short fixed phrases: the voice picker's ▶ sample is kept here too (`make`).
 """
 from __future__ import annotations
 
@@ -86,6 +88,30 @@ async def store(tts, provider: str, voice: str, word: str) -> bool:
     except Exception:  # noqa: BLE001 — the cache is an optimisation; the word was spoken live anyway
         logger.debug("ready word: could not cache %r", word, exc_info=True)
         return False
+
+
+def cached_path(provider: str, voice: str, text: str) -> Path | None:
+    """The cached file of this phrase, or None."""
+    p = _path(provider, voice, text)
+    return p if p.is_file() else None
+
+
+async def make(engine: str, provider: str, voice: str, text: str, lang: str = "") -> Path | None:
+    """Synthesise `text` in `voice` with a TTS of its OWN (`engine`, the registry's name; its own HTTP session, as
+    no voice job lends one) and keep it. Never the live session's TTS, so never inside a voice turn. None if it gave
+    nothing."""
+    import aiohttp
+    from . import live_tts
+    from .tts import registry
+    async with aiohttp.ClientSession() as http:
+        tts = registry.create(engine, http_session=http)
+        try:
+            ok = live_tts.point(tts, voice, lang, provider) and await store(tts, provider, voice, text)
+        finally:
+            close = getattr(tts, "aclose", None)
+            if close:
+                await close()
+    return cached_path(provider, voice, text) if ok else None
 
 
 async def _one_frame(frame):

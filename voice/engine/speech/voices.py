@@ -69,6 +69,18 @@ def language_label() -> str:
     return rows.get(f"{code}-{picked_region()}".lower()) or rows.get(code) or code
 
 
+def cached_sample(voice: str, text: str):
+    """The picker's sample of `voice` saying `text`, if the phrase cache (`ready_word.py`) already has it; else None."""
+    from . import ready_word
+    return ready_word.cached_path(tts_provider(), voice, text)
+
+
+async def make_sample(voice: str, text: str):
+    """Synthesise that sample with a TTS of its own (never the live session's) and keep it. None if it gave nothing."""
+    from . import ready_word
+    return await ready_word.make(SETTINGS.tts_provider, tts_provider(), voice, text, _lang(""))
+
+
 def picked_region() -> str:
     """The REGION the operator chose with their language — "ES", "419", "GB"… '' when they picked a plain
     language or an older install never had one (V2-734).
@@ -165,4 +177,5 @@ def selected_voice(provider: str | None = None) -> str:
 
 
 __all__ = ["voices_for", "default_voice_for", "voice_is_aligned", "tts_provider", "selected_voice", "current_voice",
-           "describe_voice", "picked_region", "provider_name", "language_label"]
+           "describe_voice", "picked_region", "provider_name", "language_label",
+           "cached_sample", "make_sample"]

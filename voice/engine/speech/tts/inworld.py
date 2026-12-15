@@ -33,7 +33,7 @@ DEFAULT_MODEL = "inworld-tts-2"
 
 
 @registry.register("inworld")
-def build():
+def build(**plugin):   # `plugin`: what a caller adds to the plugin (a sample brings its own `http_session`)
     # EGRESS: a mediated deployment speaks through egress with its own credential (`nucleo.energy.egress`). The plugin
     # joins ABSOLUTE paths (`urljoin(base, "/tts/v1/…")`), which drops any path in the base: egress recognises
     # `/tts/v1/` as Inworld's own, so only the host of the routed URL matters here.
@@ -57,4 +57,4 @@ def build():
             kwargs["language"] = lang
     except Exception:  # noqa: BLE001 — a missing language must not take the TTS down
         pass
-    return _inworld.TTS(**{k: v for k, v in kwargs.items() if v is not None})
+    return _inworld.TTS(**{k: v for k, v in kwargs.items() if v is not None}, **plugin)

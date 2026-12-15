@@ -22,7 +22,7 @@ DEFAULT_MODEL, MIN_SENTENCE_LEN, ENCODING = "eleven_v4_turbo", 6, "pcm_24000"
 
 
 @registry.register("elevenlabs")
-def build():
+def build(**plugin):   # `plugin`: what a caller adds to the plugin (a sample brings its own `http_session`)
     # Multilingual model (`DEFAULT_MODEL`, env ELEVENLABS_MODEL overrides) + language LOCK to the operator's language. Accent drift
     # (English/Portuguese over Castilian Spanish) was addressed in V2-035: (1) native CASTILIAN voice (not the plugin's
     # default Anglo voice), (2) explicit `language` set to the active language → the model does not "guess" or drift.
@@ -47,4 +47,4 @@ def build():
             kwargs["language"] = lang
     except Exception:
         pass
-    return _eleven.TTS(**kwargs)
+    return _eleven.TTS(**kwargs, **plugin)

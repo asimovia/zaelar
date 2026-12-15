@@ -76,17 +76,36 @@ async def voices():
                          "provider_name": provider_name(), "language": language_label()})
 
 
+PREVIEW_CAP = 10   # samples a device may have SYNTHESISED per hour; a cached one is free and never counts
+_previews: dict[str, list[float]] = {}
+
+
 @router.post("/api/test-voice")
 async def test_voice(payload: dict):
-    """▶ test button in the ⚙ voice picker: WOULD synthesize a short sample for {provider, voice}.
-    Not available yet on the LiveKit engine (the old voice/tts/sample.py path is gone). Degrades gracefully
-    so the ⚙ picker still works (the voice change applies on reconnect); this is a nice-to-have audition only."""
-    # TODO: audition a voice over the LiveKit TTS plugins (Cartesia/Kokoro) without spinning up a full
-    # AgentSession — e.g. call the plugin's synthesize() into an in-memory buffer and return it as audio.
-    return JSONResponse(
-        {"error": "audición de voz no disponible aún en el motor LiveKit"},
-        status_code=501,
-    )
+    """▶ in the voice picker: the active language's fixed short phrase in `voice` (a voice the configured provider
+    offers), as WAV. Served from the phrase cache whenever it exists (`speech/ready_word.py`, one file per
+    provider·voice·phrase); a miss is synthesised once by a TTS of its own, never the live session's (so never inside
+    a voice turn), capped per device (`dev`), and its characters go through the metering hook, as a turn's do."""
+    from fastapi.responses import FileResponse
+    from i18n import runtime as _rt
+    from nucleo.energy import meter_report
+    import voice.engine.speech.voices as voices
+    prov, voice = voices.tts_provider(), str(payload.get("voice") or "").strip()
+    if not any(v["voice"] == voice for v in voices.voices_for(prov)):
+        return JSONResponse({"error": "unknown voice"}, status_code=404)
+    text = _rt.text("voice.preview.phrase", "Hi! This is how I sound.")
+    path = voices.cached_sample(voice, text)
+    if path is None:
+        dev, now = str(payload.get("dev") or "?")[:80], time.monotonic()
+        recent = [t for t in _previews.get(dev, []) if now - t < 3600]
+        if len(recent) >= PREVIEW_CAP:
+            return JSONResponse({"error": "too many samples, try again later"}, status_code=429)
+        _previews[dev] = recent + [now]
+        path = await voices.make_sample(voice, text)
+        if path is None:
+            return JSONResponse({"error": "this voice service cannot play a sample"}, status_code=502)
+        meter_report.report_tts_usage(characters=len(text), provider=prov)   # the metering hook, explicit
+    return FileResponse(path, media_type="audio/wav")
 
 
 @router.get("/events")
