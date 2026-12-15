@@ -12,7 +12,7 @@
 .pz-cats button.on{background:var(--hb-bubble);border-color:transparent;color:color-mix(in srgb,var(--hb-accent) 70%,var(--hb-ink));font-weight:600}
 .pz-body{flex:1 1 auto;display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;min-height:0}
 .pz.is-editing .pz-body{grid-template-columns:240px minmax(0,1fr) 300px}
-.pz-list{background:var(--hb-bg-soft);border:1px solid var(--hb-line);border-radius:var(--hb-r-l);padding:6px;overflow-y:auto;max-height:calc(100vh - 260px)}
+.pz-list{position:relative;background:var(--hb-bg-soft);border:1px solid var(--hb-line);border-radius:var(--hb-r-l);padding:6px;overflow-y:auto;max-height:calc(100vh - 260px)}
 .pz-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--hb-ink);text-align:left;padding:6px 8px;border-radius:10px;font:inherit;font-size:0.8125rem;cursor:pointer}
 .pz-item canvas{width:40px;height:40px;flex:none;border-radius:8px;background:var(--hb-bg)}
 .pz-item:hover{background:var(--hb-hover)}
@@ -95,7 +95,7 @@
   .pz-acts .pz-custom{flex:1 1 auto;min-height:44px}
   .pz-acts,.pz-editfoot{background:var(--hb-bg);border-top:1px solid var(--hb-line);box-shadow:0 -10px 18px -14px rgba(0,0,0,.55)}
   .pz.is-editing .pz-cats,.pz.is-editing .pz-list,.pz.is-editing .pz-foot,.pz.is-editing .pz-acts{display:none}
-  .pz.is-editing .pz-face{height:min(30vh,240px)}
+  .pz.is-editing .pz-face{position:sticky;top:0;z-index:2;height:min(30vh,240px)}   /* the face stays in view as the knobs scroll */
   .pz-editfoot{position:sticky;bottom:0;z-index:1;margin:0 -17px;padding:12px 16px}
   .pz-editfoot button{flex:1 1 0;min-height:44px}
   .pz-ctl{min-height:44px;grid-template-columns:104px 1fr}

@@ -72,7 +72,8 @@ export function mountPresence(host, msg = () => {}) {
       b.onclick = () => pick(e);
       list.appendChild(b); io.observe(b);
     }
-    const on = list.querySelector(".pz-item.on"); if (on) on.scrollIntoView({ block: "nearest" });
+    const on = list.querySelector(".pz-item.on"), go = () => { list.scrollLeft = on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2; list.scrollTop = on.offsetTop - (list.clientHeight - on.offsetHeight) / 2; };
+    if (on) { if (list.clientWidth) go(); else { const ro = new ResizeObserver(() => { if (list.clientWidth) { go(); ro.disconnect(); } }); ro.observe(list); } }   // the worn face in view, once the strip has a size
   }
   function paintStage() {
     $(".pz-name").textContent = faceName(picked);
@@ -115,8 +116,7 @@ export function mountPresence(host, msg = () => {}) {
     saveCustomFace(editing); editing = null; picked = faceById("mine", presenceCustom()); cat = "mine";
     face.setEntry(picked); paintList(); paintStage(); msg(t("presence.saved"));
   };
-  $(".pz-on").onchange = (e) => { setPresenceOn(e.target.checked, "settings"); msg(t(e.target.checked ? "presence.shown" : "presence.hidden")); };
-  $(".pz-cam").onchange = (e) => setLookCamera(e.target.checked, "settings");
+  $(".pz-on").onchange = (e) => { setPresenceOn(e.target.checked, "settings"); msg(t(e.target.checked ? "presence.shown" : "presence.hidden")); }; $(".pz-cam").onchange = (e) => setLookCamera(e.target.checked, "settings");
   $(".pz-reset").onclick = () => { resetPresence(); editing = null; picked = faceById(DEFAULT_FACE); cat = picked.cat; face.setEntry(picked); paintList(); paintStage(); msg(t("presence.restored")); };
   paintList(); paintStage();
 }

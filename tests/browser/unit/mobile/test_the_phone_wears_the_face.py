@@ -198,3 +198,34 @@ def test_the_section_is_laid_out_by_its_container_not_the_screen(phone):
       }
       return out; }""")
     assert got == {"900": "grid", "360": "contents"}, got
+
+
+_IN_VIEW = """(sel) => { const p = document.querySelector('.zm-page[data-page="presence"]'), e = p.querySelector(sel);
+  const b = p.querySelector('.zm-page-b').getBoundingClientRect(), r = e.getBoundingClientRect();
+  return r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= -1 && r.right <= innerWidth + 1; }"""
+
+
+def test_customising_keeps_the_face_in_view_while_the_knobs_scroll(phone):
+    phone.evaluate("() => window.__sheet.setPresenceOpen(true)")
+    phone.wait_for_timeout(600)
+    phone.click('.zm-page[data-page="presence"] .pz-custom')
+    phone.wait_for_timeout(400)
+    phone.evaluate("() => { const b = document.querySelector('.zm-page[data-page=\"presence\"] .zm-page-b'); b.scrollTop = b.scrollHeight; }")
+    phone.wait_for_timeout(200)
+    assert phone.evaluate(_IN_VIEW, ".pz-face"), "the face scrolled away while customising: the knobs change what nobody sees"
+    shot(phone, "presence-edit-scrolled")
+    phone.click('.zm-page[data-page="presence"] .pz-cancel')
+    phone.evaluate("() => window.__sheet.setPresenceOpen(false)")
+
+
+def test_the_strip_opens_on_the_face_worn_and_shows_it_scrolls(phone):
+    far = phone.evaluate("""async () => { const c = await import('/frontend/app/presence/catalog-api.js?v=1');
+        const xs = c.facesOf('classic'); window.__presence.setPresenceFace(xs[xs.length - 1].id); return xs[xs.length - 1].id; }""")
+    phone.evaluate("() => window.__sheet.setPresenceOpen(true)")
+    phone.wait_for_timeout(700)
+    assert phone.evaluate(_IN_VIEW, f'.pz-item[data-id="{far}"]'), "the face worn is off the strip when the page opens"
+    s = phone.evaluate("""() => { const l = document.querySelector('.zm-page[data-page="presence"] .pz-list');
+        return { scrolls: l.scrollWidth > l.clientWidth, cut: [...l.querySelectorAll('.pz-item')].some(i => {
+          const r = i.getBoundingClientRect(), b = l.getBoundingClientRect(); return r.left < b.right && r.right > b.right || r.left < b.left && r.right > b.left; }) }; }""")
+    assert s["scrolls"] and s["cut"], f"the strip does not show that it scrolls: {s}"
+    phone.evaluate("() => { window.__presence.resetPresence(); window.__sheet.setPresenceOpen(false); }")
