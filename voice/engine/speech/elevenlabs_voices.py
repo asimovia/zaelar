@@ -98,8 +98,8 @@ _tried_cold: set[str] = set()   # one network attempt per (process, language) on
 
 
 def _cache_path() -> Path:
-    from ..core.env import ZAELAR_ROOT
-    return Path(os.getenv("ZAELAR_WORKSPACE") or ZAELAR_ROOT) / "config" / "elevenlabs_voices.json"
+    from nucleo import workspace   # the per-install root has one owner
+    return workspace.root() / "config" / "elevenlabs_voices.json"
 
 
 def _api_key() -> str:

@@ -233,10 +233,10 @@ async def the_rest_and_the_light(*, SETTINGS, brain, has, health_state, items) -
     items.append({"key": "stt", "label": _t("status.row.stt", "STT · speech→text"), "state": stt_state, "detail": stt_detail})
 
     try:
-        from voice.engine.speech.voices import tts_provider, voices_for
+        from voice.engine.speech.voices import current_voice, tts_provider, voices_for
         prov = tts_provider()   # catalog key (kokoro_local → kokoro)
-        vs = voices_for(prov)
-        cur = vs[int(_va.S.STATE.get("voice", 0)) % len(vs)]["label"]
+        cur_id = current_voice(prov)
+        cur = next((v["label"] for v in voices_for(prov) if v["voice"] == cur_id), cur_id or "?")
     except Exception:
         prov, cur = SETTINGS.tts_provider, "?"
     tts_err = health_state.get("tts")

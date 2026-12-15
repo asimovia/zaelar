@@ -99,7 +99,7 @@ def _recent_activity_ts() -> float:
 
 
 def _voice_on() -> bool:
-    """A live `run_bot` session (V2-872: `STATE["voice"]` is the voice's INDEX, 0 read as «off»); errors abort the check."""
+    """A live `run_bot` session (counted by `server.active`); errors abort the check."""
     from server import active
     return active.count() > 0
 

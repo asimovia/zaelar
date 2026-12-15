@@ -60,11 +60,13 @@ async def set_user(payload: dict):
 
 @router.get("/api/voices")
 async def voices():
-    """Voices of the CURRENT TTS provider (cycled by tapping the orb). Provider itself is changed in the ⚙ config."""
-    from voice.engine.speech.voices import tts_provider, voices_for
+    """Voices of the CURRENT TTS provider for the active language, and the one that speaks now (`voice`, its id;
+    `current`, its row). A surface changes it by saving `assistant_voice` (`POST /api/settings`), never by index."""
+    from voice.engine.speech.voices import current_voice, tts_provider, voices_for
     vs = voices_for()
-    cur = S.STATE.get("voice", 0) % len(vs)
-    return JSONResponse({"provider": tts_provider(), "voices": [v["label"] for v in vs], "current": cur,
+    cur = current_voice()
+    idx = next((i for i, v in enumerate(vs) if v["voice"] == cur), 0)
+    return JSONResponse({"provider": tts_provider(), "voices": [v["label"] for v in vs], "current": idx, "voice": cur,
                          "ids": [v["voice"] for v in vs], "genders": [v.get("gender", "") for v in vs]})
 
 
@@ -79,20 +81,6 @@ async def test_voice(payload: dict):
         {"error": "audición de voz no disponible aún en el motor LiveKit"},
         status_code=501,
     )
-
-
-@router.post("/config")
-async def set_config(payload: dict):
-    """Session config from the UI before connecting. voice = index into the CURRENT provider's voices (orb cycles)."""
-    from voice.engine.speech.voices import voices_for
-    vs = voices_for()
-    if "voice" in payload:
-        try:
-            S.STATE["voice"] = int(payload["voice"]) % len(vs)
-        except Exception:
-            pass
-    cur = S.STATE.get("voice", 0) % len(vs)
-    return JSONResponse({"voice": cur, "label": vs[cur]["label"]})
 
 
 @router.get("/events")
