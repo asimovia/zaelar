@@ -107,7 +107,7 @@ def test_fast_client_complete_meters_by_the_provider(monkeypatch):
     cli = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
     monkeypatch.setattr(fast_client.FastClient, "_client_for", lambda self, spec, ck=None: cli)
     spec = SimpleNamespace(model="deepseek-flash", is_local=lambda: False, _is_zai=lambda: False,
-                           reasoning_effort=lambda: None, takes_thinking_field=lambda: False,
+                           reasoning_off=lambda asked=True: {},
                            resolved_base_url=lambda: "https://api.deepseek.com")
     out = asyncio.run(fast_client.FastClient().complete([{"role": "user", "content": "x"}], spec=spec))
     assert out == "hi"

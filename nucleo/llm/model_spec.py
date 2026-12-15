@@ -50,13 +50,6 @@ class ModelSpec:
         from nucleo.energy.keys import key_for_endpoint
         return key_for_endpoint(self.resolved_base_url())
 
-    def _is_openai(self) -> bool:
-        return "api.openai.com" in self.resolved_base_url().lower()
-
-    def _is_gemini(self) -> bool:
-        u = self.resolved_base_url().lower()
-        return "googleapis" in u or "generativelanguage" in u
-
     def _is_zai(self) -> bool:
         """The coding-plan (Anthropic-compatible) endpoint ONLY. Z.ai's pay-per-use credits live at
         `/api/paas/v4`, which is OpenAI-compatible: matching it here would force it down `_complete_zai`'s
@@ -65,21 +58,12 @@ class ModelSpec:
         u = self.resolved_base_url().lower()
         return "api.z.ai" in u and "/paas/" not in u
 
-    def takes_thinking_field(self) -> bool:
-        """Whether the request may carry `thinking:{type:disabled}`. OpenAI rejects the unknown field with a 400,
-        and Gemini turns reasoning off through `reasoning_effort` instead."""
-        return not (self._is_openai() or self._is_gemini())
-
-    def reasoning_effort(self) -> str:
-        """``reasoning_effort='none'`` apaga el thinking en GEMINI (su extensión) y también en DEEPSEEK DIRECTO.
-
-        DeepSeek direct does NOT reject it (measured 2026-08-14: HTTP 200 and zero `reasoning_tokens`).
-
-        Aun así aquí se sigue devolviendo "" para DeepSeek, y a propósito: el camino que apaga el razonamiento es
-        `thinking:{"type":"disabled"}` (ver `stream`), que DeepSeek directo obedece, así que no hace falta un
-        segundo mecanismo que mantener sincronizado. `reasoning_effort:"minimal"` NO sirve — medido, sigue razonando.
-        """
-        return "none" if self._is_gemini() else ""
+    def reasoning_off(self, *, asked: bool = True) -> dict:
+        """The request fields that turn this endpoint's reasoning OFF — HOW is the provider's row
+        (`nucleo/energy/providers.py`: DeepSeek's `thinking`, Gemini's `reasoning_effort`, nothing for OpenAI, which
+        400s on an unknown field); WHETHER is the caller's (`asked`). A row may send them on every call (`always`)."""
+        from nucleo.energy import providers
+        return providers.reasoning_off(self.resolved_base_url(), asked=asked)
 
 
 
@@ -106,19 +90,12 @@ def _provider_label(stored: str, base: str | None) -> str:
     s = (stored or "").strip().lower()
     if s == "ollama":
         return s
-    u = (base or "").lower()
-    for needle, name in (("api.deepseek.com", "deepseek"), ("api.openai.com", "openai"),
-                         ("mistral.ai", "mistral"), ("x.ai", "xai"), ("groq.com", "groq"),
-                         ("api.z.ai", "zai"), ("googleapis", "gemini"), ("generativelanguage", "gemini"),
-                         ("11434", "ollama"), ("localhost", "ollama"),
-                         ("127.0.0.1", "ollama")):
-        if needle in u:
-            return name
     # No base URL stored: the spec resolves to the default endpoint (DeepSeek direct), so that is the label.
-    # A stored label for an unrecognized endpoint is kept as-is (it may be truthful).
-    if not u:
+    if not (base or "").strip():
         return "deepseek"
-    return s or "deepseek"
+    # The endpoint's row names it; a row that names nothing, or a host no row knows, keeps the stored label.
+    from nucleo.energy import providers
+    return providers.label_for(base) or s or "deepseek"
 
 
 def spec_from_config() -> ModelSpec:

@@ -39,20 +39,11 @@ _TOKEN_ENV = "CONTROL_PLANE_SERVICE_TOKEN"
 # was told there were no credits, although the DeepSeek account had balance. Nothing was red: the header is optional by design, so its absence is indistinguishable
 # from "no preference". `test_llm_egress_names_every_provider_it_ships_with` now pins this against the shipped
 # allocation table so the two cannot drift apart again.
-_PROVIDER_BY_HOST = (
-    ("deepseek.com", "deepseek"),
-    ("api.x.ai", "xai"),
-    ("api.z.ai", "zai"),
-    ("mistral.ai", "mistral"),
-    # 2026-09-10 — the memory services' titular moved to OpenAI DIRECT (operator directive, see the table's
-    # memory_writer/memory_rem rows): without this entry the `X-Zaelar-Provider` header goes out EMPTY on every
-    # mediated memory write and the gateway falls back to its own default provider.
-    ("api.openai.com", "openai"),
-    # The Brain Worker's optional Claude-subscription rung (`brain_worker.lead` in the model table).
-    ("api.anthropic.com", "anthropic"),
-    # V2-809 — the chat's image reader (`image_reader` in the model table) speaks Gemini's OpenAI-compatible API.
-    ("generativelanguage.googleapis.com", "gemini"),
-)
+from nucleo.energy import providers as _providers  # noqa: E402
+
+# (needle, family) for every provider row with a family — a VIEW of `providers.ROWS` (the one table); `provider_of`
+# asks the rows themselves, so a more specific row (the video API before Gemini's `googleapis`) keeps its precedence.
+_PROVIDER_BY_HOST = tuple((needle, row.family) for row in _providers.ROWS if row.family for needle in row.needles)
 
 
 # A client that names itself. Mediated egress sits behind an edge that refuses the default `Python-urllib/x.y`
@@ -84,11 +75,7 @@ def is_local_endpoint(base_url: str) -> bool:
 
 
 def provider_of(base_url: str) -> str:
-    u = (base_url or "").lower()
-    for needle, name in _PROVIDER_BY_HOST:
-        if needle in u:
-            return name
-    return ""
+    return _providers.family_of(base_url)
 
 
 def route(base_url: str, api_key: str) -> tuple[str, str, dict]:

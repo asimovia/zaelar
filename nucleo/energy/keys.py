@@ -7,7 +7,7 @@ gemini/mistral/z.ai/deepseek/moonshot entirely. Pointing either at one of the mi
 to `""`/`"local"` and fails auth SILENTLY (fail-open masks it) instead of erroring loudly. One list, everyone reads
 it — a new endpoint gets added here once instead of in four places that can each forget it.
 
-ROUTING POLICY: every LLM call goes to the provider's own DIRECT endpoint listed below — there is no broker. This
+ROUTING POLICY: every LLM call goes to the provider's own DIRECT endpoint (the rows of `providers.py`) — there is no broker. This
 governs *which host to call*, never *whether to reason*: the memory tasks' routes carry a separate, explicit
 per-task `disable_thinking` flag, because a model's benchmarked quality can assume reasoning-on (the memory
 benchmark rounds). Picking a host is a routing decision; touching `disable_thinking` is a separate,
@@ -17,32 +17,12 @@ from __future__ import annotations
 
 import os
 
-# (substring to match in the lowercased base_url, env var name); the first match wins.
-_ENDPOINTS: tuple[tuple[str, str], ...] = (
-    ("openai.com", "OPENAI_API_KEY"),
-    ("x.ai", "XAI_API_KEY"),
-    ("groq.com", "GROQ_API_KEY"),
-    ("mistral.ai", "MISTRAL_API_KEY"),
-    ("z.ai", "Z_AI_API_KEY"),
-    ("generativelanguage.googleapis.com", "GEMINI_API_KEY"),
-    ("gemini", "GEMINI_API_KEY"),
-    ("moonshot", "MOONSHOT_API_KEY"),
-    ("deepseek.com", "DEEPSEEK_API_KEY"),
-    # Voice (2026-10-23): read by the voice builders through SETTINGS, listed here so a mediated deployment's egress
-    # credential stands in for them too (`llm_egress.stand_in_for_provider_keys`).
-    ("deepgram.com", "DEEPGRAM_API_KEY"),
-    ("elevenlabs.io", "ELEVENLABS_API_KEY"),
-    ("inworld.ai", "INWORLD_API_KEY"),
-    # The decision model (Jev, `nucleo/jev.py`): listed so mediated egress stands in for its key as well.
-    ("typesafe.ai", "TYPESAFE_API_KEY"),
-    # The search indexes (`search/providers`), so mediated egress stands in for their keys too.
-    ("perplexity.ai", "PERPLEXITY_API_KEY"),
-    ("search.brave.com", "BRAVE_API_KEY"),
-    ("tavily.com", "TAVILY_API_KEY"),
-    ("foursquare.com", "FOURSQUARE_SERVICE_KEY"),
-    ("brightdata.com", "BRIGHTDATA_API_TOKEN"),
-    ("www.googleapis.com/youtube", "YOUTUBE_API_KEY"),
-)
+from nucleo.energy import providers
+
+# (needle, env var name) for every provider row with a key, in the rows' order — a VIEW of `providers.ROWS`, kept for
+# the readers that list the keys (egress's stand-in set, the settings surfaces). The one table is `providers.py`.
+_ENDPOINTS: tuple[tuple[str, str], ...] = tuple(
+    (needle, row.key_env) for row in providers.ROWS if row.key_env for needle in row.needles)
 
 
 def key_for_endpoint(base_url: str, *, default: str = "") -> str:
@@ -50,8 +30,5 @@ def key_for_endpoint(base_url: str, *, default: str = "") -> str:
     endpoint matches AND when the matching env var is unset/empty — callers differ on whether that should stay
     `""` (fast_client, an explicit "no key") or `"local"` (mem_processor/memllm, an Ollama-compatible
     sentinel their HTTP client accepts as "any non-empty string")."""
-    low = (base_url or "").lower()
-    for needle, env_name in _ENDPOINTS:
-        if needle in low:
-            return os.getenv(env_name, "") or default
-    return default
+    env_name = providers.key_env_for(base_url)
+    return (os.getenv(env_name, "") if env_name else "") or default
