@@ -14,7 +14,7 @@ import time
 # The number of the release TAG this tree ships as ("3.234" for `v3.234`). The tag owns it: `python -m update bump`
 # writes it in the release's build commit, and the local push gate refuses a tag that is not `v<VERSION>`.
 # Never edited by hand.
-VERSION = "3.234"
+VERSION = "3.235"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CACHE: dict = {}
