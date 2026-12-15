@@ -4,7 +4,7 @@
 //   left   — the faces of the chosen category, by name (a small still of each);
 //   centre — the face alone, alive (no talk or gesture test buttons);
 //   right  — «Customise» opens the knobs; «Save» wears the result at once. «Restore default» = Porcelain, on.
-// A phone stacks the same pieces (styles.css `.pz` media rules). Every change goes through presence/state.js.
+// A narrow container stacks the same pieces (presence.css `@container pz`). Every change goes through state.js.
 import { t } from "../core/i18n.js?v=1";
 import { createRig } from "./rig.js?v=1";
 import { createFace, lookOf, fit, drawLook } from "./face.js?v=1";
@@ -27,7 +27,7 @@ function still(canvas, entry) {
 }
 
 export function mountPresence(host, msg = () => {}) {
-  if (!host) return;
+  if (!host) return; host.classList.add("pz-host");   // presence.css lays it out by THIS container's width
   if (live) { clearInterval(live.timer); live.fx(); live.face.dispose(); live = null; }
   const current = () => faceById(presenceFace(), presenceCustom()) || faceById(DEFAULT_FACE);
   let cat = current().cat, editing = null, picked = current();

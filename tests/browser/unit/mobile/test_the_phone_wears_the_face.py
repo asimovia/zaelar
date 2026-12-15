@@ -155,3 +155,46 @@ def test_the_voice_opens_the_phone_page(phone):
         "the platform's back from Presence must land on Settings"
     phone.evaluate("() => window.__store.setMobileSettingsOpen(false)")
     assert not phone._errors, phone._errors
+
+
+_BARS = """() => { const q = (s) => { const e = document.querySelector('.zm-page[data-page="presence"] ' + s);
+    return e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; };
+  const dock = document.querySelector('.zm-dock'), d = dock ? dock.getBoundingClientRect().top : innerHeight;
+  const native = [...document.querySelectorAll('.zm-page[data-page="presence"] .pz input, .zm-page[data-page="presence"] .pz select')]
+    .filter(e => getComputedStyle(e).appearance !== 'none').map(e => e.type || e.tagName);
+  return { dock: d, acts: q('.pz-acts') && q('.pz-acts').bottom, save: q('.pz-editfoot') && q('.pz-editfoot').bottom,
+           face: q('.pz-face') && q('.pz-face').top, foot: q('.pz-foot') && q('.pz-foot').top, native }; }"""
+
+
+def test_the_page_keeps_its_bars_above_the_dock_and_shows_nothing_native(phone):
+    """«Customise» and Cancel/Save are opaque bars at the foot of the page, above the dock; the switches come after
+    the face; every control is the house's (a switch, a select, a slider, a swatch), none the platform's."""
+    phone.evaluate("() => window.__sheet.setPresenceOpen(true)")
+    phone.wait_for_timeout(700)
+    s = phone.evaluate(_BARS)
+    assert s["acts"] is not None and s["acts"] <= s["dock"] + 1, f"«Customise» is under the dock: {s}"
+    assert s["foot"] > s["face"], f"on the phone the switches come after the face: {s}"
+    assert not s["native"], f"native controls show: {s['native']}"
+    phone.click('.zm-page[data-page="presence"] .pz-custom')
+    phone.wait_for_timeout(400)
+    s = phone.evaluate(_BARS)
+    assert s["save"] is not None and s["save"] <= s["dock"] + 1, f"Save is under the dock: {s}"
+    assert not s["native"], f"native controls show while customising: {s['native']}"
+    shot(phone, "presence-edit-bars")
+    phone.click('.zm-page[data-page="presence"] .pz-cancel')
+    phone.evaluate("() => window.__sheet.setPresenceOpen(false)")
+
+
+def test_the_section_is_laid_out_by_its_container_not_the_screen(phone):
+    """ONE section for both shells, laid out by the width of the place it is mounted in: a wide host on this narrow
+    screen gets the desktop's grid, a narrow one the hand's column."""
+    got = phone.evaluate("""async () => {
+      const { mountPresence } = await import('/frontend/app/presence/PresenceSection.js?v=1');
+      const out = {};
+      for (const w of [900, 360]) {
+        const h = document.createElement('div'); h.style.width = w + 'px'; document.body.append(h);
+        mountPresence(h); await new Promise(r => setTimeout(r, 100));
+        out[w] = getComputedStyle(h.querySelector('.pz-body')).display; h.remove();
+      }
+      return out; }""")
+    assert got == {"900": "grid", "360": "contents"}, got
