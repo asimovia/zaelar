@@ -200,7 +200,7 @@ def segment_ghost(db: dict, seg_id, kind: str | None = None) -> dict | None:
         return None
     atts = [dict(a, kind=BK.session_kind(db, a.get("session_id"))) for a in db.get("attempts") or []
             if a.get("segment_id") == seg_id and (a.get("time_sec") or 0) > 0]
-    atts = sorted((a for a in atts if not kind or a["kind"] == kind), key=lambda a: a["time_sec"])[:50]
+    atts = sorted((a for a in atts if BK.same_class(db, a.get("session_id"), kind)), key=lambda a: a["time_sec"])[:50]
     key = (seg_id, kind, tuple((a["id"], a["kind"]) for a in atts), seg.get("pr_session_id"), seg.get("pr_time_sec"))
     hit = _GHOST_CACHE.get((seg_id, kind))
     if hit and hit[0] == key:

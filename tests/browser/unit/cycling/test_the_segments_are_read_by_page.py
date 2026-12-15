@@ -48,8 +48,8 @@ def test_the_list_is_one_paged_read_and_the_state_does_not_grow_per_segment(cyc)
 def test_a_segments_page_ranks_within_the_kind_he_compares_with_and_names_it(cyc):
     pedal, ebike = _seed(cyc)
     det = cyc.apply_action("segment_detail", {"segment": "7"})
-    assert [x["time_sec"] for x in det["ranking"]] == [400] and det["ranked"] == 1      # only the pedal ride
-    assert det["pr"] == {"time_sec": 400, "at": "2026-11-01T08:10:00.000Z", "ride": 1, "kind": "pedal"}
+    assert [x["time_sec"] for x in det["ranking"]] == [380, 400] and det["ranked"] == 2  # the pedal ride and the one on no bike
+    assert det["pr"] == {"time_sec": 380, "at": "2026-11-03T08:10:00.000Z", "ride": 3, "kind": "pedal"}
     rev = cyc.view_data()["saved_rev"]
     cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     assert cyc.view_data()["saved_rev"] != rev                                          # the pages read again on it

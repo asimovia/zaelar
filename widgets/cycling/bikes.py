@@ -68,10 +68,16 @@ def session_kind(db: dict, session_id) -> str | None:
     return kind_of(db, s.get("bike_id")) if s else None
 
 
+def same_class(db: dict, session_id, kind: str | None) -> bool:
+    """With «only the same kind» on: a ride of that kind, or on no bike (unknown class, it enters; no bike is deduced
+    for its day). The ONE filter of the ranking, the PR, the passes, the ghost and a ride's page."""
+    return not kind or session_kind(db, session_id) in (None, kind)
+
+
 def ranking(db: dict, segment_id, kind: str | None) -> list:
     """A segment's timed attempts ridden on a bike of `kind` (every one with None), fastest first, the earlier first on a
     tie: the ONE order of a ranking — the PR is its first row, the segment's page lists it."""
-    return SG.ranking(db, segment_id, (lambda a: session_kind(db, a.get("session_id")) == kind) if kind else None)
+    return SG.ranking(db, segment_id, (lambda a: same_class(db, a.get("session_id"), kind)) if kind else None)
 
 
 def best_of_kind(db: dict, segment_id, kind: str) -> dict | None:
@@ -102,7 +108,7 @@ def compared(db: dict) -> dict:
                          "last_time_sec": None, "attempts": 0, "kind": kind} for s in segments_for(db, kind)}
     for a in sorted(db.get("attempts") or [], key=lambda a: str(a.get("started_at") or "")):
         row = out.get(a.get("segment_id"))
-        if row is not None and (a.get("time_sec") or 0) > 0 and (not kind or session_kind(db, a.get("session_id")) == kind):
+        if row is not None and (a.get("time_sec") or 0) > 0 and same_class(db, a.get("session_id"), kind):
             row["last_time_sec"] = a["time_sec"]
             row["attempts"] += 1
             if a.get("session_id") == row["pr_session_id"] and a["time_sec"] == row["pr_time_sec"]:

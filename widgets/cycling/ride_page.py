@@ -72,7 +72,7 @@ def _attempts(db: dict, s: dict, series: list, at) -> list:
     out = []
     for a in SG.list_session_attempts(db, s["id"]):
         same = [x["time_sec"] for x in db.get("attempts") or [] if x.get("segment_id") == a["segment_id"]
-                and (x.get("time_sec") or 0) > 0 and (not kind or BK.session_kind(db, x.get("session_id")) == kind)]
+                and (x.get("time_sec") or 0) > 0 and BK.same_class(db, x.get("session_id"), kind)]
         best = min(same) if kind and same else a.get("pr_time_sec")
         out.append({**a, "pr_time_sec": best, "position": sorted(same).index(a["time_sec"]) + 1 if a["time_sec"] in same else None,
                     "of": len(same), "rows": _rows(series, a, at)})
