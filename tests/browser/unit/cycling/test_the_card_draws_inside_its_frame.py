@@ -335,7 +335,7 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
       attempts: [] } } }; }""")
     page.evaluate("(d) => window.__data(d)", running)
     s = _seen(page)
-    assert (s["screen"], s["strip"], s["rootControls"]) == ("recording", False, 0), s
+    assert (s["screen"], s["strip"], s["rootControls"]) == ("data", False, 0), s
     # he may leave the live ride without stopping it, by Home at the head of its strip (§12.1): the strip comes back
     # with the pill that returns to it
     assert page.evaluate("() => document.querySelector('#host .cy-pages').firstChild.getAttribute('aria-label')") == "Home"
@@ -348,7 +348,7 @@ def test_a_recorded_ride_takes_the_whole_card_and_is_saved(cyc, phone_page):
     assert _seen(page)["screen"] == "menu"
     assert "stop" not in page.evaluate("() => window.__calls")
     _tap(page, ".cy-recpill")
-    assert _seen(page)["screen"] == "recording"
+    assert _seen(page)["screen"] == "data"
     fits = """(sel) => { const card = document.querySelector('.zm-scroll').getBoundingClientRect();
       const box = document.querySelector('#host .cy-screen');
       const wide = [...box.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect();

@@ -66,10 +66,11 @@ def test_with_a_ride_on_every_address_is_a_target_and_a_part_alone_is_the_live_p
     _ride(cyc, monkeypatch)
     for part in ("map", "ghost", "data"):
         r = cyc.apply_action("show", {"part": part})
-        assert (r["ok"], r["view"], r["part"]) == (True, "recording", part), r
+        assert (r["ok"], r["view"], r["part"]) == (True, part, None), r            # an old `part` alone: its page
+        assert cyc.apply_action("show", {"view": part})["view"] == part           # the page's one address
     for view in ("menu", "history", "segments", "stats", "setup"):
         assert cyc.apply_action("show", {"view": view})["view"] == view
-    assert cyc.apply_action("show", {"view": "recording", "part": "map"})["part"] == "map"
+    assert cyc.apply_action("show", {"view": "recording", "part": "map"})["view"] == "map"   # an old link, taken silently
 
 
 def test_without_a_ride_a_live_page_says_no_ride_is_on(cyc):
@@ -104,7 +105,7 @@ def test_a_show_with_a_part_alone_owes_the_screen_its_door_opens(cyc, monkeypatc
     from nucleo.circuit import spec
     _ride(cyc, monkeypatch)
     got = spec.render("cycling", "show", {"part": "map"})
-    assert got and got["all"][0].get("is") == "recording", got
+    assert got and got["all"][0].get("is") == "map", got
     assert spec.render("cycling", "show", {"view": "stats"})["all"][0].get("is") == "stats"
 
 
@@ -120,4 +121,25 @@ def test_the_names_live_only_in_the_bundle_and_the_digest_says_them(cyc, monkeyp
         assert not [w for w in words if re.search(rf"\b{re.escape(w)}\b", desc)], (lang, desc)
         monkeypatch.setattr(rt, "active_code", lambda lang=lang: lang)
         d = told.prompt_digest()
-        assert all(f"«{b[f'widgets.cycling.name_{a}']}» (show {a})" in d for a in told.sections()), d
+        assert all(f"«{b[f'widgets.cycling.name_{a}']}» (show view {a})" in d for a in told.sections()), d
+
+
+def test_every_named_page_has_one_address_with_its_key(cyc, monkeypatch):
+    """V2-961 H+I: a page the bundle names (`name_<key>`) is reached by ONE declared address with that key — `show`
+    view <key> — and no page is declared twice. Named «Ghost» but declared only as `recording` + part ghost, the model
+    called `show {view: ghost}` first and was refused two or three times a turn. Disarmed (a live page declared as a
+    part again): red."""
+    import json as _json
+    from i18n import runtime as rt
+    man = _json.loads(open(os.path.join(ROOT, "widgets", "cycling", "manifest.json"), encoding="utf-8").read())
+    types = man["actions"]["show"]["types"]
+    named = {k.split("name_", 1)[1] for k in _bundle("en") if k.startswith("widgets.cycling.name_") and k != "widgets.cycling.name_ph"}
+    assert named <= set(types["view"]), named - set(types["view"])
+    assert not set(told.PARTS["recording"]) & set(types["part"]), "a live page declared both as a view and as a part"
+    assert "recording" not in types["view"]                                        # the mode, never an address
+    _ride(cyc, monkeypatch)
+    for lang in ("en", "es"):
+        monkeypatch.setattr(rt, "active_code", lambda lang=lang: lang)
+        d = told.prompt_digest()
+        assert all(f"(show view {k})" in d for k in told.PARTS["recording"]), d
+        assert "part ghost" not in d and "(part " not in d, d

@@ -162,7 +162,7 @@ def inside_pick(db: dict, ref=None) -> tuple[dict | None, list]:
 
 def race(db: dict, ref=None) -> dict:
     """The ghost races the segment a call names — the one function behind the pill (`ghost_select`) and the Ghost
-    page's address (`show` part ghost + segment). Not inside it: refused with the numbered list, never dropped."""
+    page's address (`show` view ghost + segment). Not inside it: refused with the numbered list, never dropped."""
     cur = db.get("current")
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}

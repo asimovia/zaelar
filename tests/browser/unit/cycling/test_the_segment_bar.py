@@ -161,7 +161,7 @@ def test_the_ghost_page_on_a_segment_races_it_or_is_refused_never_dropped(cyc):
     from widgets.cycling import told
     _riding_inside(cyc)
     r = cyc.apply_action("show", {"part": "ghost", "segment": "Short kick"})
-    assert r["ok"] and r["view"] == "recording" and r["part"] == "ghost" and r["ghost"] == {"n": 3, "name": "Short kick"}
+    assert r["ok"] and r["view"] == "ghost" and r["part"] is None and r["ghost"] == {"n": 3, "name": "Short kick"}
     v = cyc.view_data()
     assert v["ghost_races"] == 1 and v["ui"].get("part") == "ghost"
     _, call = told.spec_call("show", {"part": "ghost", "segment": "Short kick"})

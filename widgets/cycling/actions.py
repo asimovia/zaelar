@@ -219,10 +219,11 @@ def view_of(db: dict, p: dict) -> str:
     """The screen a `show` call opens: the one it names, else the row it names, else — with a ride on — the live
     ride's page its `part` names, else Home. Its door and its end state (`told.spec_call`) read this one answer."""
     from .told import PARTS                                   # read at call time: told.py reads data, which reads us
-    live = db.get("status") == "running"
-    rec = live and str(p.get("part") or "").lower() in PARTS["recording"]    # a live page; ghost + segment: ON it
-    return str(p.get("view") or "").lower() or ("ride" if p.get("ride") else "recording" if rec
-                                                else "segment" if p.get("segment") else "menu")
+    live, view = db.get("status") == "running", str(p.get("view") or "").lower()
+    part = str(p.get("part") or "").lower()
+    if view == "recording" or not view and live and part in PARTS["recording"]:   # an old link: the live page it names
+        return part if part in PARTS["recording"] else "data"
+    return view or ("ride" if p.get("ride") else "segment" if p.get("segment") else "menu")
 
 
 def a_show(action: str, p: dict) -> dict:
@@ -233,10 +234,11 @@ def a_show(action: str, p: dict) -> dict:
         return {"ok": False, "error": f"unknown view '{view}'", "views": _d.views()}
     ride = seg = None
     raced = None
-    if view == "recording" and str(p.get("segment") or "").strip():    # the Ghost page ON a segment: honour or refuse
-        if str(p.get("part") or "").strip().lower() != "ghost":
+    live_page = view in PARTS["recording"]                   # a live page is its own view; the card keeps it as a part
+    if live_page and str(p.get("segment") or "").strip():    # the Ghost page ON a segment: honour or refuse
+        if view != "ghost":
             return {"ok": False, "error": "segment_on_a_live_page", "message": "a segment is an address of the Ghost "
-                    "page (part ghost: the ghost races it) or of its own page (view segment), not of this one"}
+                    "page (view ghost: the ghost races it) or of its own page (view segment), not of this one"}
         from . import segment_actions as SA
         raced = SA.race(db, p.get("segment"))
         if not raced.get("ok"):
@@ -246,17 +248,18 @@ def a_show(action: str, p: dict) -> dict:
         if not s:
             return {"ok": False, "error": view + "_not_found"}
         ride, seg = (s["id"], None) if view == "ride" else (None, s["id"])
-    part = str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period); it says its own
-    if db.get("status") != "running" and (view == "recording" or view == "menu" and part in PARTS["recording"]):
-        if part in PARTS["recording"]:                      # a live page with no ride: say so, not «no such page»
+    part = view if live_page else str(p.get("part") or "").strip().lower() or None   # a screen's own page (Stats: the period)
+    if db.get("status") != "running" and (live_page or view == "menu" and part in PARTS["recording"]):
+        if str(p.get("view") or "").lower() == "recording" and not p.get("part"):   # an old link to the mode: Home
+            view, live_page, part = "menu", False, None
+        else:                                               # a live page with no ride: say so, not «no such page»
             return {"ok": False, "error": "no_ride", "message": "no ride is being recorded: its live pages exist only during one"}
-        view = "menu"
-    if part and part not in PARTS.get(view, ()):
+    if part and not live_page and part not in PARTS.get(view, ()):
         return {"ok": False, "error": "unknown_part", "view": view, "parts": list(PARTS.get(view, ()))}
-    _ui(db, view, ride=ride, segment=seg, part=part)
+    _ui(db, "recording" if live_page else view, ride=ride, segment=seg, part=part)
     _d._save(db)
-    out = {"ok": True, "view": view, "ride": ride, "segment": seg, "part": part}
-    if view == "recording" and part == "ghost":           # the Ghost page answers with the one the ghost races
+    out = {"ok": True, "view": view, "ride": ride, "segment": seg, "part": None if live_page else part}
+    if view == "ghost":           # the Ghost page answers with the one the ghost races
         from . import segment_actions as SA
         out["ghost"] = SA.racing(db) or "not inside a segment now"
     return out

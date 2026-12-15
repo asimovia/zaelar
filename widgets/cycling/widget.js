@@ -168,6 +168,8 @@ function reportShown(ctx, d, view, shown, part) {
   if (!ctx || typeof ctx.state !== "function") return;
   const cur = d.status === "running" ? d.current : null;
   const phase = !cur ? "idle" : Date.now() < cur.countdown_until_ms ? "countdown" : cur.paused ? "paused" : "running";
-  try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen: view in SCREENS ? view : "menu",
-    shown: String(shown || "").slice(0, 40), part: String(part || "").slice(0, 12) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
+  // A live page is reported as its own screen, the address `show` takes for it (one address per page).
+  const live = view === "recording", screen = live ? (part || "data") : view in SCREENS ? view : "menu";
+  try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen, shown: String(shown || "").slice(0, 40),
+    part: live ? "" : String(part || "").slice(0, 12) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
 }

@@ -138,7 +138,9 @@ def test_a_part_show_takes_is_one_its_screen_declares(rides):
                 "setup": listed("setup.js", "PARTS"), "recording": tuple(re.findall(r'^  \["(\w+)"', (js / "live.js").read_text(), re.M))}
     assert {v: tuple(p) for v, p in PARTS.items()} == declared
     man = json.loads((js.parent / "manifest.json").read_text())
-    assert set(man["actions"]["show"]["types"]["part"]) == {p for ps in declared.values() for p in ps}
+    # a live page is its own view (one address per page), never a part `show` declares
+    assert set(man["actions"]["show"]["types"]["part"]) == {p for v, ps in declared.items() if v != "recording" for p in ps}
+    assert set(declared["recording"]) <= set(man["actions"]["show"]["types"]["view"])
     assert field_types.unknown_value("cycling", "show", {"view": "stats", "part": "all_time"})[0] == "part"
     assert field_types.unknown_value("cycling", "show", {"view": "stats", "part": "all"}) is None
     r = rides.apply_action("show", {"view": "stats", "part": "ghost"})               # a part of another view
