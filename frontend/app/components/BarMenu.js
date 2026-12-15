@@ -1,73 +1,89 @@
-// BarMenu — the desktop bar's ☰: a short list that opens upward and carries every control the bar does not show on a
-// side (lib/bar-order.js: the declared quick switches first, then whatever the shell has that is not declared). The
-// controls are MOVED in, never rebuilt, so each keeps its handler and its live face; a row shows the control and the
-// name its own tooltip already says. A row SHOWS ONLY WHAT ITS CONTROL SHOWS: whatever hides a control (out of credit,
-// INI-089; a control with no use on this install) hides its row — one rule, read off the control, never a list here.
-// A click outside, Escape or the ☰ again closes it.
+// BarMenu — the desktop bar's ☰: THE ☰ both shells read (lib/menu-def.js), drawn as a short list that opens upward over
+// the bar. Same entries in the same order as the phone's ☰ page; each id opens the desk's own door (a panel where the
+// phone opens a page): Voice is Settings ▸ Voice, Connectors the settings' Connectors, Devices the computer's screen. Its
+// quick switches are the ones the dock does not show at this width (`Dock.dockShows`), and the desk-only layout
+// gestures over the widgets (`act`: hide · show · compact · fit) close the list. A click outside, Escape or ☰ closes it.
+import { h, raw } from "../core/dom.js?v=2";
+import { createSignal } from "../core/reactive.js?v=2";
+import * as store from "../core/store.js?v=2";
+import * as api from "../services/api.js?v=2";
 import { t } from "../core/i18n.js?v=1";
-import { MENU_ICON } from "../lib/icons.js?v=1";
+import { noCredit } from "../core/account-link.js?v=3";
+import { logOut, openAccount, topUpSection } from "../core/account-door.js?v=1";
+import { ROWS, FOOT, QUICK, LAYOUT, entries } from "../lib/menu-def.js?v=1";
+import { dockShows, cls } from "./Dock.js?v=1";
+import { presenceOn, togglePresence } from "../presence/state.js?v=1";
+import { lookCamera, setLookCamera } from "../presence/look-state.js?v=1";
+import { voiceLock, lockTitleKey } from "../services/voice-lock.js?v=1";
+import { pressLock } from "../services/voice-train.js?v=1";
+import { VersionLabel } from "../update/VersionLabel.js?v=1";
+import { MENU_ICON, ZAP_ICON, USER_ICON, FACE_ICON, GEAR_ICON, MIC_ICON, PLUG_ICON, DESKTOP_ICON, MESSAGE_SQUARE_ICON,
+  LOG_OUT_ICON, CAMERA_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
 
 export const BAR_MENU_CSS = `
-  #wrail .wr-menu.on{color:var(--hb-accent,#9B7CFF);background:color-mix(in srgb,var(--hb-accent,#9B7CFF) 16%,transparent)}
-  .wr-pop{position:fixed;bottom:calc(var(--wrail-h,58px) + 6px);z-index:9003;display:none;flex-direction:column;gap:2px;
-    min-width:220px;max-width:340px;padding:6px;box-sizing:border-box;border-radius:var(--hb-r-m,10px);
-    background:var(--hb-sidebar,#0E1014);border:1px solid var(--hb-line,rgba(255,255,255,.10));
+  .wr-pop{position:fixed;bottom:calc(var(--wrail-h,58px) + 10px);z-index:9003;display:none;flex-direction:column;gap:1px;
+    width:300px;max-height:calc(100vh - var(--wrail-h,58px) - 40px);overflow:auto;padding:6px;box-sizing:border-box;
+    border-radius:var(--hb-r-m,10px);background:var(--hb-sidebar,#0E1014);border:1px solid var(--hb-line,rgba(255,255,255,.10));
     box-shadow:0 -6px 24px rgba(0,0,0,.35)}
   .wr-pop.open{display:flex}
-  .wr-pop .wr-prow{display:flex;align-items:center;gap:10px;padding:2px 12px 2px 0;border-radius:var(--hb-r-s,8px);cursor:pointer;
-    font:500 13px/1.2 var(--sans,system-ui);color:var(--hb-ink,#F2F4F7)}
-  .wr-pop .wr-prow:hover{background:var(--hb-hover,#242A34)}
-  .wr-pop .wr-prow button{width:40px;height:40px;flex:none;border:0;border-radius:var(--hb-r-s,8px);background:transparent;
-    color:var(--hb-muted,#A7AFBC);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-  .wr-pop .wr-prow button svg{width:20px;height:20px}
-  .wr-pop .wr-prow button.on{color:var(--hb-accent,#AE90FF)}
-  .wr-pop .wr-prow button:disabled{opacity:.35;cursor:default}
-  .wr-pop .wr-prow button[hidden],.wr-pop .wr-prow[hidden]{display:none}
+  .wr-pop hr{border:0;border-top:1px solid var(--hb-line,rgba(255,255,255,.10));margin:4px 6px} .wr-pop hr+hr{display:none}
+  .wr-prow{display:flex;align-items:center;gap:12px;min-height:40px;padding:4px 10px;border:0;border-radius:var(--hb-r-s,8px);
+    background:transparent;cursor:pointer;text-align:left;font:500 13px/1.25 var(--sans,system-ui);color:var(--hb-ink,#F2F4F7)}
+  .wr-prow:hover{background:var(--hb-hover,#242A34)}
+  .wr-prow>i{flex:none;display:flex;color:var(--hb-muted,#A7AFBC)} .wr-prow>i svg{width:20px;height:20px}
+  .wr-prow>span{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+  .wr-prow small{color:var(--hb-muted,#A7AFBC);font-weight:400}
+  .wr-prow.sw::after{content:"";flex:none;width:30px;height:18px;border-radius:9px;background:var(--hb-line-strong,#3a404a);
+    box-shadow:inset -12px 0 0 2px var(--hb-sidebar,#0E1014)}
+  .wr-prow.sw.on::after{background:var(--hb-accent,#AE90FF);box-shadow:inset 12px 0 0 2px var(--hb-sidebar,#0E1014)}
+  .wr-prow.sw.on>i{color:var(--hb-accent,#AE90FF)}
+  .wr-prow:disabled{opacity:.4;cursor:default}
+  .wr-pop .wr-ver{align-self:flex-start;margin:2px 10px 4px}
 `;
 
-/** `{ button, fill(controls) }` — the ☰ for the bar's left edge, and the door that puts the bar's leftovers in it. */
-export function BarMenu() {
-  const button = document.createElement("button"); button.className = "wr-menu"; button.innerHTML = MENU_ICON;
-  const pop = document.createElement("div"); pop.className = "wr-pop"; pop.setAttribute("role", "menu");
-  const label = (b) => b.getAttribute("aria-label") || b.title || "";
-  const shown = (b) => b.isConnected && getComputedStyle(b).display !== "none";
-  const paint = () => pop.querySelectorAll(".wr-prow").forEach((r) => {
-    const name = label(r.firstChild), off = !shown(r.firstChild);
-    if (r.lastChild.textContent !== name) r.lastChild.textContent = name;
-    if (r.hidden !== off) r.hidden = off; });   // written only on a change: the watch below must not wake itself
-  const setOpen = (on) => {
-    pop.classList.toggle("open", on); button.classList.toggle("on", on);
-    if (!on) return;
-    if (!pop.isConnected) document.body.append(pop);
-    paint(); pop.style.left = Math.max(8, button.getBoundingClientRect().left) + "px";
+/** `{ button, close }` — the ☰ for the bar's left edge. `act`: the desk's layout gestures by id, each `{ run, can }`. */
+const [menuOpen, setMenuOpen] = createSignal(false);   // the ☰ list is open: its rows follow what they read only then
+
+export function BarMenu(act = {}) {
+  let pop = null;
+  const setOpen = (on) => { pop.classList.toggle("open", on); setMenuOpen(on);
+    if (on) pop.style.left = Math.max(8, button.getBoundingClientRect().left) + "px"; };
+  const close = () => setOpen(false);
+  const config = (detail) => { document.dispatchEvent(new CustomEvent("hb:open-config", { detail })); };
+  const go = (fn) => () => { close(); fn(); };
+  const row = (icon, title, sub, onClick, sw) => h("button", { class: () => "wr-prow" + (sw ? " sw" + (sw() ? " on" : "") : ""), "data-id": "",
+    role: sw ? "menuitemcheckbox" : "menuitem", ...(sw ? { "aria-checked": () => String(sw()) } : {}), onClick },
+    h("i", { "aria-hidden": "true" }, raw(icon)), h("span", null, title, sub ? h("small", null, sub) : null));
+  const ROW = {
+    energy: () => row(ZAP_ICON, () => t("energy.label"), () => { const e = store.energy();
+      return e.known && e.balance != null ? String(Math.round(e.balance)) : "—"; }, go(() => openAccount(topUpSection()))),
+    account: () => row(USER_ICON, () => t("mobile.account"), () => t("mobile.account_sub"), go(() => store.setAccountOpen(true))),
+    face: () => row(FACE_ICON, () => t("presence.physical"), null, () => togglePresence("menu"), presenceOn),
+    settings: () => row(GEAR_ICON, () => t("mobile.settings"), () => t("mobile.settings_sub"), go(() => store.setConfigOpen(true))),
+    voice: () => row(MIC_ICON, () => t("mobile.voice"), () => store.voices()[store.voiceIdx()] || "",
+      go(() => { store.setConfigInitialSection("voice"); store.setConfigOpen(true); })),
+    connectors: () => row(PLUG_ICON, () => t("chat.tabConnectors"), () => t("mobile.connectors_sub"), go(() => config({ tab: "conectores" }))),
+    devices: () => row(DESKTOP_ICON, () => t("mobile.devices"), null, go(() => store.setDaemonSetupOpen(true))),
+    feedback: () => row(MESSAGE_SQUARE_ICON, () => t("feedback.title"), () => t("mobile.feedback_sub"), go(() => store.setFeedbackOpen(true))),
+    logout: () => row(LOG_OUT_ICON, () => t("mobile.logout"), null, () => { api.uiEvent("bar:logout", {}); logOut(); }),
+    cam: () => row(CAMERA_ICON, () => t("mobile.camera_switch"), null, () => setLookCamera(!lookCamera(), "menu"), lookCamera),
+    lock: () => row(VOICE_LOCK_ICON, () => t("mobile.voice_lock_switch"), () => t(lockTitleKey({ teaches: true })), () => pressLock("menu"), voiceLock),
+    cap: () => row(act.cap.icon, () => t(store.captionsOn() ? "orb.captions_hide" : "orb.captions_show"), null, act.cap.run, store.captionsOn),
   };
-  button.onclick = (e) => { e.stopPropagation(); setOpen(!pop.classList.contains("open")); };
-  // A row is the control and its name; a click on the name presses the control, and a press repaints the names
-  // (a switch's tooltip says its new state).
-  pop.addEventListener("click", (e) => {
-    const row = e.target.closest(".wr-prow"); if (!row) return;
-    e.stopPropagation();
-    if (!shown(row.firstChild)) return;   // a hidden control is never pressed through its row
-    if (e.target.closest("button") !== row.firstChild) row.firstChild.click();
-    setTimeout(paint, 0);
-  });
-  document.addEventListener("click", (e) => { if (!pop.contains(e.target)) setOpen(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
-  // What hides a control is a class on the page (the body's, out of credit) or on the control itself: repaint on both.
-  try { const mo = new MutationObserver(paint);
-        mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-        mo.observe(pop, { attributes: true, subtree: true, attributeFilter: ["hidden"] }); } catch (_) {}
-  const fill = (controls) => {
-    pop.replaceChildren(...controls.map((b) => {
-      const row = document.createElement("div"); row.className = "wr-prow"; row.setAttribute("role", "menuitem");
-      row.append(b, document.createElement("span"));
-      return row;
-    }));
-    button.hidden = !controls.length;
-    if (!pop.isConnected) document.body.append(pop);   // in the page from the first fill: its controls stay findable
-    paint();
-  };
-  const titles = () => { button.title = t("rail.menu"); button.setAttribute("aria-label", t("rail.menu")); };
-  titles(); setTimeout(titles, 800);   // the i18n bundle loads async
-  return { button, fill };
+  for (const id of LAYOUT) if (act[id]) ROW[id] = () => { const b = row(act[id].icon, () => t(act[id].title), null, go(act[id].run));
+    b.disabled = !act[id].can(); return b; };
+  const shown = (id) => entries([id], "desk", { cloud: id === "energy" ? !!store.energy().cloud : !!store.cloudProfile(),
+    free: noCredit(store.energy()), docked: dockShows }).length > 0;
+  const each = (ids) => ids.map((id) => () => { if (!shown(id) || !ROW[id]) return null; menuOpen();
+    const b = ROW[id](); b.dataset.id = id; return b; });
+  pop = h("div", { class: "wr-pop", role: "menu", onClick: (e) => e.stopPropagation() },
+    ...each(ROWS), ...each(FOOT), h("hr"), ...each(QUICK), h("hr"), ...each(LAYOUT), h("hr"),
+    VersionLabel({ cls: "wr-ver" }));   // the phone's order: its rows, its foot, the quick switches, then the desk's own; the build last
+  const button = h("button", { class: () => cls(menuOpen()) + " wr-menu", "aria-haspopup": "menu",
+    "aria-expanded": () => String(menuOpen()), "aria-label": () => t("rail.menu"), title: () => t("rail.menu"),
+    onClick: (e) => { e.stopPropagation(); setOpen(!pop.classList.contains("open")); } }, raw(MENU_ICON));
+  document.body.append(pop);
+  document.addEventListener("click", (e) => { if (!pop.contains(e.target) && e.target !== button) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  return { button, close };
 }

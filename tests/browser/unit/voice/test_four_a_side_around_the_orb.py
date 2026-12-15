@@ -45,7 +45,7 @@ DESK = """
 """
 
 _SIDES = """() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
-  [...s.querySelectorAll(':scope > button')].map(b => { const r = b.getBoundingClientRect();
+  [...s.querySelectorAll(':scope > button')].filter(b => b.getBoundingClientRect().width > 0).map(b => { const r = b.getBoundingClientRect();
     return {ctl: b.dataset.ctl || '', l: r.left, r: r.right, w: r.width, h: r.height}; }))"""
 _ROW = """(sel) => { const b = document.querySelector(sel);
   return b && {label: b.querySelector('small').textContent, checked: b.getAttribute('aria-checked')}; }"""
@@ -69,7 +69,8 @@ def _phone_checks(tab) -> dict:
             "camBtn": tab.evaluate("""() => { const b = document.querySelector('.zm-quick [data-ctl="cam"]');
               return {checked: b.getAttribute('aria-checked'), title: b.querySelector('b').textContent,
                       svg: b.querySelector('svg') ? 1 : 0}; }"""),
-            "inDock": tab.evaluate("() => !!document.querySelector('.zm-dock [data-ctl=\"cam\"]')")}
+            "inDock": tab.evaluate("() => { const b = document.querySelector('.zm-dock [data-ctl=\"cam\"]');"
+                                   " return !!b && b.getBoundingClientRect().width > 0; }")}   # a narrow dock hides it
 
 
 def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
@@ -78,7 +79,7 @@ def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
         g = _phone_checks(tab)
         left, right = g["sides"]
         assert [b["ctl"] for b in left] == ["", "", "bot"], f"☰ · chat (no id) · the wake word beside the mic: {left}"
-        assert [b["ctl"] for b in right] == ["", "uilock", "apps"], f"🔊 (no id) · the padlock · widgets: {right}"
+        assert [b["ctl"] for b in right] == ["spk", "uilock", "apps"], f"🔊 · the padlock · widgets: {right}"
         assert g["width"] <= 375, f"the dock overflows a 375 px phone: {g['width']}"
         for side in g["sides"]:
             assert all(b["l"] >= 0 and b["r"] <= 375 and b["h"] >= 48 and b["w"] >= 48 for b in side), side
@@ -112,7 +113,7 @@ def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
 
 def test_the_disarm_a_camera_button_wired_to_nothing_is_red():
     route = _served("frontend/mobile/app/shell/MenuSheet.js",
-                    lambda s: s.replace('onClick: () => setLookCamera(!lookCamera(), "menu")', "onClick: () => {}"))
+                    lambda s: s.replace('() => setLookCamera(!lookCamera(), "menu"), "cam"', '() => {}, "cam"'))
     with open_phone(PHONE, width=375, height=812, routes=[route]) as tab:
         tab.wait_for_timeout(300)
         g = _phone_checks(tab)
@@ -121,7 +122,7 @@ def test_the_disarm_a_camera_button_wired_to_nothing_is_red():
 
 def test_every_new_label_is_in_both_bundles():
     keys = set()
-    for rel in ("frontend/app/components/Orb.js", "frontend/mobile/app/shell/DockBar.js",
+    for rel in ("frontend/app/components/Orb.js", "frontend/app/components/Dock.js",
                 "frontend/mobile/app/shell/MenuSheet.js", "frontend/app/services/voice-lock.js"):
         keys |= set(re.findall(r'"(orb\.(?:camera|voice_lock)_[a-z]+)"', (ROOT / rel).read_text(encoding="utf-8")))
     assert len(keys) == 10, keys  # +2 voz a tope R3: «learn your voice», «learning your voice»; +2 4.704: «not trained», «train it»

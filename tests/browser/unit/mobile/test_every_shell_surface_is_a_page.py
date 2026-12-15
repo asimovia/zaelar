@@ -45,7 +45,7 @@ SETUP = """
          'voice', 'presence-page'].includes(s.id)) document.body.append(s.comp());
   window.__apps = await import('/frontend/mobile/app/shell/AppsPane.js?v=2');
   window.__conn = await import('/frontend/mobile/app/shell/ConnectorsSheet.js?v=1');
-  window.__consent = await import('/frontend/mobile/app/shell/ai-consent.js?v=1');
+  window.__consent = await import('/frontend/app/services/ai-consent.js?v=1');
   const store = window.__store;
   window.__pages = await import('/frontend/mobile/app/shell/pages.js?v=1');
   window.__pages.onePageAtATime();          // main.js's rule
@@ -194,7 +194,8 @@ def test_the_dock_is_three_a_side_over_the_full_width(phone):
         const vis = [...d.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0
           && getComputedStyle(b).visibility !== 'hidden');
         return {n: vis.length, sizes: vis.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }),
-                sides: [...d.querySelectorAll('.zm-side')].map(s => s.querySelectorAll('button').length),
+                sides: [...d.querySelectorAll('.zm-side')].map(s => [...s.querySelectorAll('button')]   // a narrow dock hides its wide-only switches
+                  .filter(b => b.getBoundingClientRect().width > 0).length),
                 apps: !!d.querySelector('[data-ctl="apps"]')}; }""")
     assert d["n"] == 7, d
     assert all(w >= 48 and h >= 48 for w, h in d["sizes"]), d

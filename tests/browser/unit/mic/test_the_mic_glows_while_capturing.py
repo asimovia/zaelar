@@ -13,7 +13,7 @@ from pathlib import Path
 
 FRONTEND = Path(__file__).resolve().parents[4] / "frontend"
 DESKTOP = FRONTEND / "app/styles.css"
-MOBILE = FRONTEND / "mobile/app/styles.css"
+MOBILE = FRONTEND / "app/core/dock.css"   # the one dock both shells draw (components/Dock.js)
 VISUALIZER = FRONTEND / "app/services/visualizer.js"
 
 
@@ -56,7 +56,7 @@ def test_mobile_glow_reaches_only_the_mic():
     css = MOBILE.read_text(encoding="utf-8")
     unscoped = [b for b in re.findall(r"(?<!\])\.zm-ic\.on\s*\{([^}]*)\}", css) if "filter" in b]
     assert not unscoped, f"a filter on every active dock icon, not just the mic: {unscoped}"
-    dock = (MOBILE.parent / "shell" / "DockBar.js").read_text(encoding="utf-8")
+    dock = (FRONTEND / "app/components/Dock.js").read_text(encoding="utf-8")
     assert '"data-ctl": "mic"' in dock, "the mic button must carry the marker the CSS is scoped to"
 
 

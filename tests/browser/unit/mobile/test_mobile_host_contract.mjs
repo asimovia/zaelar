@@ -36,11 +36,11 @@ const DECK = read("frontend", "mobile", "app", "shell", "Deck.js");
 const MOBILE_MAIN = read("frontend", "mobile", "app", "main.js");
 const MOBILE_HTML = read("frontend", "mobile", "index.html");
 const DESKTOP_HTML = read("frontend", "index.html");
-const MOBILE_CSS = read("frontend", "mobile", "app", "styles.css");
+const MOBILE_CSS = read("frontend", "mobile", "app", "styles.css") + read("frontend", "app", "core", "dock.css");   // the one dock's sheet
 const PALETTE = read("frontend", "app", "core", "palette.css");
 const SW = read("frontend", "mobile", "sw.js");
 const INGRESS = read("server", "ingress.py");
-const DOCKBAR = read("frontend", "mobile", "app", "shell", "DockBar.js");
+const DOCKBAR = read("frontend", "mobile", "app", "shell", "DockBar.js") + read("frontend", "app", "components", "Dock.js");   // the phone lends, the one dock draws
 const DECK_CSS = null; // (Deck.js is already read above as DECK)
 const ORB_JS = read("frontend", "app", "components", "Orb.js");
 
@@ -162,7 +162,7 @@ for (const path of ["/m", "/manifest.webmanifest", "/sw.js"]) {
 // ── THE DOCK: the MIC is the CENTRE (V2-956 T7, 2026-12-03; the orb was, 2026-08-18 → 2026-12-03) ──────────────────
 // Operator's design: the mic in the centre, three controls a side, no orb and no fixed ⏻ in the dock; the stop rises
 // over the mic after his mute, and with the agent stopped the centre is the ⏻.
-const zones = [...DOCKBAR.matchAll(/class:\s*"(zm-side|zm-centre)"/g)].map((m) => m[1]);
+const zones = [...DOCKBAR.matchAll(/class:\s*"(zm-side|zm-centre)[" ]/g)].map((m) => m[1]);
 check("the dock is side / centre / side, in that order",
   zones.join(",") === "zm-side,zm-centre,zm-side",
   `the dock's zones are [${zones}] — the orb must sit in a zm-centre BETWEEN two zm-side groups`);
@@ -254,7 +254,7 @@ check("the captions BAND is not mounted either",
 check("the dock carries no dashboards button", !/showDesk|const DESK\b/.test(DOCKBAR),
   "the deck is navigated by its pips and the swipe; a dashboards button came back");
 const SETTINGS = read("frontend", "mobile", "app", "shell", "SettingsSheet.js");
-const WAKE = read("frontend", "mobile", "app", "shell", "wake.js");
+const WAKE = read("frontend", "app", "services", "wake.js");
 check("the dock carries the apps and the speaker; Settings carries the wake word",
   /setAppsOpen\(v\)/.test(DOCKBAR) && /session\.openSpeakerHere\(/.test(DOCKBAR)
   && /wake\.toggle/.test(SETTINGS) && /attention_mode:\s*next/.test(WAKE),
@@ -267,7 +267,7 @@ check("feedback is a row of the ☰ page that opens its own page, and not a dock
   "the ☰ page must carry a feedback row opening FeedbackSheet (mounted from mobile-surfaces.js)");
 check("the menu does not embed the form", !/FeedbackForm/.test(MENUSHEET), "the form lives on its own page");
 check("the menu button is ☰ and the menu leads with the Energy, then the account, and ends with feedback, log out and the build",
-  /raw\(MENU\)/.test(DOCKBAR) && !/const CFG\b/.test(DOCKBAR)
+  /raw\(MENU(_ICON)?\)/.test(DOCKBAR) && !/const CFG\b/.test(DOCKBAR)
   && MENUSHEET.indexOf('"zm-energy"') > 0 && MENUSHEET.indexOf('"zm-energy"') < MENUSHEET.indexOf('t("mobile.account")')
   && MENUSHEET.indexOf('t("mobile.devices")') > 0
   && MENUSHEET.indexOf('t("mobile.devices")') < MENUSHEET.indexOf('t("feedback.title")')
@@ -280,9 +280,10 @@ check("the menu button is ☰ and the menu leads with the Energy, then the accou
 // writes refused it, the error was swallowed and the reload signed the person straight back in. The sign-out is a
 // same-origin POST now, and nothing in the menu may point it at another origin again.
 const ACCOUNT_LINK = read("frontend", "app", "core", "account-link.js");
+const DOOR = read("frontend", "app", "core", "account-door.js");   // the one log out both ☰ press
 check("log out posts to the agent's own origin, never another",
   /export const LOGOUT_PATH = "\/[^"]+"/.test(ACCOUNT_LINK) && !/new URL\([^)]*\)\.origin/.test(ACCOUNT_LINK.split("export function logoutLink")[1] || "")
-  && /fetch\(u, \{ method: "POST", credentials: "same-origin"/.test(MENUSHEET) && !/mode: "no-cors"/.test(MENUSHEET),
+  && /logOut\(\)/.test(MENUSHEET) && /fetch\(u, \{ method: "POST", credentials: "same-origin"/.test(DOOR) && !/mode: "no-cors"/.test(MENUSHEET + DOOR),
   "logoutLink must return a same-origin path and the menu must POST it same-origin (a cross-origin write is refused)");
 check("the Energy left is always on screen", /comp: EnergyLine,/.test(SURFACES),
   "the phone lost its Energy line along the top edge");

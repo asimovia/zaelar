@@ -27,7 +27,7 @@ def test_on_screen_means_not_minimized():
 
 def test_show_all_is_still_a_gesture_of_its_own():
     rail = (Path(__file__).resolve().parents[4] / "frontend/app/components/WidgetRail.js").read_text("utf-8")
-    assert "revealAll()" in rail
+    assert 'lay("revealAll")' in rail, "show all is its own row of the bar's ☰, beside hide all"
 
 
 def test_showing_a_card_he_put_away_brings_it_back_but_a_workers_show_does_not():

@@ -33,14 +33,13 @@
 import { t } from "../core/i18n.js?v=1";
 import { createEffect } from "../core/reactive.js?v=2";
 import * as store from "../core/store.js?v=2";
-import { chatOpen, setChatOpen, setChatTab, openChatFrom, agentState, screenState } from "../core/store.js?v=2";
-import * as power from "../services/power.js?v=1";
-import { APPS_ICON, CHAT_ICON, FACE_ICON, FACE_OFF_ICON, GEAR_ICON, USER_ICON } from "../lib/icons.js?v=1"; import { presenceOn, togglePresence } from "../presence/state.js?v=1";   // V2-928: the bar's swap is the face toggle
+import { chatOpen, setChatOpen, openChatFrom } from "../core/store.js?v=2";
+import { h, raw } from "../core/dom.js?v=2";
+import { APPS_ICON, CHAT_ICON } from "../lib/icons.js?v=2";
 import { ProcessCount } from "./ProcessCount.js?v=1";
 import { BarMenu, BAR_MENU_CSS } from "./BarMenu.js?v=1";
-import { barSides } from "../lib/bar-order.js?v=1";
-import { creditAction, noCredit, noticeKind } from "../core/account-link.js?v=3"; import { accountHref, spendTicket, topUpSection } from "../core/account-door.js?v=1";
-import { inNativeApp } from "../core/native.js?v=1";   // V2-870: no purchase path inside the app
+import { Dock, cls } from "./Dock.js?v=1";
+import { noCredit } from "../core/account-link.js?v=3";
 import * as api from "../services/api.js?v=2";
 
 function injectStyles(){
@@ -58,28 +57,26 @@ function injectStyles(){
      small: this is a clean dark interface, not glass. */
   #wrail{position:fixed;left:0;right:0;bottom:0;z-index:9002;display:none;box-sizing:border-box;
     flex-direction:row;align-items:center;gap:var(--sp-2,8px);padding:0 var(--sp-3,12px);
-    height:var(--wrail-h,58px);overflow:hidden;
+    height:var(--wrail-h,58px);overflow:visible;
     background:color-mix(in srgb,var(--hb-sidebar,#0E1014) 94%,transparent);
     border-top:1px solid var(--hb-line,rgba(255,255,255,.10));
     box-shadow:0 -1px 0 rgba(255,255,255,.02), 0 -6px 20px rgba(0,0,0,.28);
     backdrop-filter:blur(8px)}
   #wrail.on{display:flex}
-  /* V2-617 — orb-style silhouettes: big hit targets, thick strokes, no box until you hover (the orb lid's
-     own language). The operator's report on the old 30px/11px buttons: «no logro entender ninguno».
-     V2-692 — 44/21 → 40/20 so the controls still breathe inside the shorter band (9px of air above and
-     below). 40 is the floor a pointer target may sit at, so this is the last px the band can give back. */
-  #wrail button{width:40px;height:40px;flex:none;border-radius:var(--hb-r-m,10px);border:1px solid transparent;
-    cursor:pointer;background:transparent;color:var(--hb-muted,#A7AFBC);
-    display:flex;align-items:center;justify-content:center;
-    font:600 var(--fs-micro,0.75rem)/1 var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);
-    overflow:hidden;padding:0;box-sizing:border-box;
-    transition:background var(--hb-t-fast,120ms) ease,color var(--hb-t-fast,120ms) ease,
-               border-color var(--hb-t-fast,120ms) ease}
-  #wrail button svg{width:20px;height:20px;flex:none}
-  #wrail button:hover{background:var(--hb-hover,#242A34);color:var(--hb-ink,#F2F4F7)}
-  #wrail button:active{background:var(--hb-bubble,#1D222A)}
-  #wrail button:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px var(--hb-accent,#9B7CFF))}
-  #wrail button:disabled{opacity:.35;cursor:default;background:transparent}
+  /* THE ONE DOCK inside the bar (components/Dock.js, core/dock.css): the bar is its frame — position, band, ground —
+     and the dock fills it, the mic's disc rising over the bar's edge as on the phone. */
+  :root{--dock-h:var(--wrail-h,58px);--zm-safe-b:0px}
+  #wrail>.zm-dock{position:absolute;inset:0;height:auto;padding:0 var(--sp-3,12px);background:transparent;border:0;
+    -webkit-backdrop-filter:none;backdrop-filter:none;z-index:auto;gap:var(--sp-2,8px)}
+  #wrail .zm-side{gap:4px;min-width:0}
+  #wrail .zm-side .zm-ic{flex:0 0 44px;height:44px;width:44px;border-radius:var(--hb-r-m,10px);cursor:pointer}   /* on/off colours: the dock's one rule */
+  #wrail .zm-side .zm-ic:hover{background:var(--hb-hover,#242A34)}
+  #wrail .zm-right [data-bar="apps"]{margin-left:auto}
+  /* FREE (INI-089): the way back to credit centred between ☰ and the centre's ⏻ (operator, 2026-12-10), the chips kept. */
+  #wrail .zm-dock.zm-free .zm-left{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+  #wrail .zm-dock button:focus-visible{outline:none;box-shadow:var(--hb-focus-ring,0 0 0 2px var(--hb-accent,#9B7CFF))}
+  #wrail .wr-chip{display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;box-sizing:border-box;
+    font:600 var(--fs-micro,0.75rem)/1 var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif)}
   /* V2-666 — chips carry the widget's NAME, not just its initials (operator, 2026-09-11: "vídeo", "música",
      "archivos" have to fit, more or less, in five or six characters). Three fixed widths, same for every
      chip at a given level — refresh() PICKS the level from the space actually left between the chips'
@@ -140,55 +137,15 @@ function injectStyles(){
   #wrail .wr-chip.on::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;
     border-radius:2px 2px 0 0;background:var(--hb-accent,#AE90FF)}
   #wrail .wr-chip.on.min::after{display:none}
-  /* THE HALVES (2026-12-10): two equal flexible halves around the centre, so the mic sits at the true middle. Each half
-     is [edge] … [beside the mic]; the left half's middle holds the chips (and, out of credit, the way back to credit). */
-  #wrail .wr-half{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:2px}
-  #wrail .wr-edge,#wrail .wr-flank,#wrail .wr-centre{flex:none;display:flex;align-items:center;gap:2px}
-  #wrail .wr-rgap{flex:1 1 0}
   /* V2-822 — the process count is ProcessCount.js (.pcount, in core/shared-surfaces.css), riding the 💬 as on the
      phone: hidden at zero, a bare number beside the glyph. */
-  #wrail .wr-chat{width:auto;min-width:40px;gap:4px;padding:0 8px}
-  #wrail .wr-chat .pcount{display:none;gap:4px;color:var(--hb-ink,#F2F4F7)}
+  #wrail .wr-chat{flex:0 0 auto!important;width:auto!important;min-width:44px;gap:4px;padding:0 8px}
+  #wrail .wr-chat .pcount{position:static;display:none;gap:4px;color:var(--hb-ink,#F2F4F7);pointer-events:auto}   /* a tap on the number opens the processes */
   #wrail .wr-chat .pcount.on{display:inline-flex;align-items:center}
-  #wrail .wr-chat .pcount.pausing,#wrail .wr-chat .pcount.held{color:var(--hb-warn-ink,#e8b673)}
-  #wrail .wr-chat.on{color:var(--hb-accent,#AE90FF)}
-  /* chips flow LEFT→RIGHT and scroll among themselves */
+  /* chips flow LEFT→RIGHT and scroll among themselves, filling the left half between ☰ and 💬 */
   #wrail .wr-chips{display:flex;flex-direction:row;gap:6px;align-items:center;justify-content:flex-start;
     flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0 6px}
   #wrail .wr-chips::-webkit-scrollbar{display:none}
-  #wrail .wr-mid{flex:1 1 0;min-width:0;display:flex;align-items:center}
-  /* V2-823 — the apps launcher and the face say they are open the way every switch here does: accent ink on a wash. */
-  #wrail .wr-apps.on,.wr-swap.on{color:var(--hb-accent,#9B7CFF);background:color-mix(in srgb,var(--hb-accent,#9B7CFF) 16%,transparent)}
-  #wrail .orbic{width:40px;height:40px}
-  /* V2-792 §9: the same language as the phone — LILAC on/open, GREY off/closed. */
-  #wrail .orbic.on{color:var(--hb-accent,#AE90FF)}
-  #wrail .orbic.off,#wrail .orbic.wait{color:var(--hb-muted-2,#99A2AE)}   /* .wait: parked for the wake word (4.327) */
-  /* THE CENTRE: the mic (Orb.js hands it over while the eye is docked in the bar), and the ⏻ in its place while the
-     agent is off or out of credit (one tap rule, services/power.js centreTap). Both stay mounted, swapped by
-     visibility (V2-124's lesson, node 4.19). */
-  #wrail .wr-pwr{display:none;color:var(--hb-muted,#A7AFBC)}
-  #wrail .wr-pwr.off,#wrail .wr-pwr.free{display:flex}
-  #wrail .wr-pwr.free{color:var(--hb-accent,#AE90FF)}
-  #wrail .wr-pwr.off~[data-ctl="mic"]{display:none}
-  /* THE AGENT'S VOICE: the phone's bar on the top edge (visualizer.js writes --lv), only while the eye is in the bar. */
-  #wrail .wr-vbar{position:absolute;left:50%;top:0;width:min(60%,520px);height:2px;transform:translateX(-50%);pointer-events:none}
-  #wrail .wr-vbar i{position:absolute;top:0;height:2px;width:calc(46px + var(--lv,0) * (50% - 46px));border-radius:2px;
-    background:var(--hb-wave,var(--hb-muted-2,#99A2AE));transition:width .06s linear,background .2s}
-  #wrail .wr-vbar i.a{right:50%} #wrail .wr-vbar i.b{left:50%}
-  #wrail[data-st="speaking"] .wr-vbar i{background:var(--hb-wave,#ff8a2a);box-shadow:0 0 8px var(--hb-wave,rgba(255,138,42,.7))}
-  body:not(.hb-orb-bar) #wrail .wr-vbar,#wrail[data-st="off"] .wr-vbar{display:none}
-  /* FREE MODE (INI-089): out of credit the controls that think aloud leave the bar — the 💬 and its count, the mic,
-     speaker, captions, wake word and «only my voice» — the centre is the plain ⏻ (lit: the agent runs), and the way
-     back to credit arrives. The credit coming back undoes it, the body class being derived. */
-  body.hb-free #wrail .wr-chat,body.hb-free #wrail .wr-vbar,body.hb-free [data-ctl="mic"],body.hb-free [data-ctl="spk"],
-  body.hb-free [data-ctl="cap"],body.hb-free [data-ctl="bot"],body.hb-free [data-ctl="lock"]{display:none!important}
-  /* The way back to credit: centred between ☰ and ⏻ (operator, 2026-12-10) — free, the middle is a 3-column grid,
-     chips in the first, so no track sizes from content (the chip RO cannot feed itself). An outline lit on hover. */
-  body.hb-free #wrail .wr-mid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
-  #wrail .wr-topup{display:none;align-items:center;height:32px;padding:0 16px;border-radius:16px;white-space:nowrap;text-decoration:none;
-    font:600 13px/1 var(--sans,system-ui);color:var(--hb-ink,#F2F4F7);background:transparent;border:1px solid var(--hb-accent,#AE90FF);transition:background .18s,color .18s,box-shadow .18s}
-  #wrail .wr-topup:hover,#wrail .wr-topup:active,#wrail .wr-topup:focus-visible{background:var(--hb-accent-fill,#AE90FF);color:var(--canvas,#0B0D10);box-shadow:0 0 14px color-mix(in srgb,var(--hb-accent,#AE90FF) 55%,transparent);outline:none}
-  body.hb-free #wrail .wr-topup:not(.unknown){display:flex;grid-column:2}   /* V2-801: no top-up without a known empty account */
   ${BAR_MENU_CSS}
   `; document.head.appendChild(s);
 }
@@ -277,7 +234,6 @@ function refresh(el){
   el.classList.add("on");
   if(!d || !d.wins || d.wins.size===0){
     chips.innerHTML="";
-    for(const b of [el._hide,el._show]) if(b) b.disabled=true;
     announce(el); return;
   }
   const level=chipLevel(chips, d.wins.size);
@@ -308,118 +264,48 @@ function refresh(el){
     };
     chips.appendChild(b);
   });
-  // HIDE ALL and SHOW ALL are two buttons, not one toggle whose meaning flips (V2-552, his spec: «un botón que
-  // esconde todos los widgets… y luego tiene que haber otro botón para restaurarlos»). A single glyph that
-  // changes under you is a control you have to read before you can use it, and it cannot be aimed at from
-  // muscle memory. Each is disabled when it would do nothing, which says the same thing without moving.
-  const anyVisible=[...d.wins.keys()].some(id=>!d.isMinimized(id));
-  const anyHidden=[...d.wins.keys()].some(id=>d.isMinimized(id));
-  const hide=el._hide, show=el._show;
-  if(hide){ hide.disabled=!anyVisible; hide.title=t("rail.hideAll"); }
-  if(show){ show.disabled=!anyHidden;  show.title=t("rail.showAll"); }
   announce(el);
 }
 
 export function WidgetRail(){
   injectStyles();
   const el=document.createElement("div"); el.id="wrail";
-  // V2-617: the tools are SILHOUETTE icons (stroke currentColor, the orb lid's language) instead of the old
-  // 11px text glyphs the operator could not read. Same four gestures, same handlers — only the face changed.
-  const ICONS={
-    hide:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8 15h8"/></svg>',
-    show:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
-    comp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 12h16M12 4v16"/></svg>',
-    fit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M10 7h7v7"/></svg>',
+  // V2-617: the layout gestures are SILHOUETTE icons; since 2026-12-15 they are the ☰'s desk-only rows (lib/menu-def.js).
+  const svg=(d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const busy=(f)=>()=>{ const d=desk(); return !!(d && d.wins && [...d.wins.keys()].some(f(d))); };
+  const lay=(fn)=>()=>{ const d=desk(); if(d){ d[fn](); refresh(el); } };
+  const act={
+    // hide every card — never close: the chips stay, so each comes back · bring back what was hidden ·
+    // close the gaps KEEPING every card's size · shrink to fit: everything on screen at once (two gestures, V2-552)
+    hide:{ icon:svg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8 15h8"/>'), title:"rail.hideAll", run:lay("minimizeAll"), can:busy((d)=>(id)=>!d.isMinimized(id)) },
+    show:{ icon:svg('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'), title:"rail.showAll", run:lay("revealAll"), can:busy((d)=>(id)=>d.isMinimized(id)) },
+    compact:{ icon:svg('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 12h16M12 4v16"/>'), title:"rail.compact", run:lay("compact"), can:busy(()=>()=>true) },
+    fit:{ icon:svg('<path d="M7 17 17 7M10 7h7v7"/>'), title:"rail.fitAll", run:lay("arrange"), can:busy(()=>()=>true) },
+    cap:{ icon:svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/>'), run:()=>{ const v=store.toggleCaptions(); api.uiEvent("bar:captions",{ state:v?"on":"off" }); } },
   };
-  const mk=(cls,svg)=>{ const b=document.createElement("button"); b.className=cls; if(svg) b.innerHTML=svg; return b; };
-  const hide=mk("wr-hide",ICONS.hide);   // minimize every card — hide, never close: the chips stay, so each comes back
-  const show=mk("wr-show",ICONS.show);   // bring back everything that was hidden
-  const comp=mk("wr-compact",ICONS.comp);// close the gaps, KEEPING every card's size
-  const fitA=mk("wr-fitall",ICONS.fit);  // shrink to fit: everything on screen at once
-  const apps=mk("wr-apps",APPS_ICON);    // V2-823 — the apps window (a toggle: a second click closes it)
-  const swap=mk("wr-swap","");           // V2-928 — the agent's face, shown or hidden
-  const menu=BarMenu();
-  // The person and the setup, reachable from the bar as from the phone's ☰: the account on a hosted engine, Settings on
-  // a self-hosted one (the top bar's own split). The one that does not apply is hidden, and so is its row.
-  const acct=mk("wr-acct",USER_ICON), conf=mk("wr-conf",GEAR_ICON);
-  acct.onclick=(e)=>{ e.stopPropagation(); store.setAccountOpen(!store.accountOpen()); };
-  conf.onclick=(e)=>{ e.stopPropagation(); store.setConfigOpen(!store.configOpen()); };
-  createEffect(()=>{ const cloud=!!store.cloudProfile(); acct.hidden=!cloud; conf.hidden=cloud;
-                     acct.title=t("topbar.account.title"); conf.title=t("topbar.settings.title"); });
-  el._hide=hide; el._show=show;
+  const menu=BarMenu(act);
   // THE 💬 with the live count of running processes (V2-822: one component, one number on both shells). From the bar
   // the wall opens NESTED to the left (operator, 2026-10-04); a tap on the number goes to the processes (decision 4).
-  const chat=mk("wr-chat",CHAT_ICON); chat.append(ProcessCount({ as: "span" }));
-  chat.onclick=(e)=>{ e.stopPropagation(); if (e.target.closest(".pcount")) return openChatFrom("bar", "procesos");
-    if (chatOpen()) return setChatOpen(false);
-    openChatFrom("bar", store.liveProcessCount()>0 && store.chatTab()==="procesos" ? "procesos" : "chat"); };
-  createEffect(()=>{ const open=!!chatOpen(); chat.classList.toggle("on", open);
-                     chat.title=open?t("rail.hideChat"):t("rail.showChat"); });
-  // THE CENTRE's ⏻ face: off → a tap switches the agent on; free → lit, a tap switches it off (services/power.js).
-  const pwr=mk("wr-pwr",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>');
-  pwr.onclick=(e)=>{ e.stopPropagation(); power.centreTap("bar"); };
-  createEffect(()=>{ const s=screenState(); el.dataset.st=s;
-                     pwr.classList.toggle("off", s==="off"); pwr.classList.toggle("free", s==="free");
-                     pwr.title=t("orb.power_"+(s==="free"?"free":agentState())); });
-  const paintSwap=()=>{
-    const on=presenceOn();
-    swap.innerHTML=on?FACE_ICON:FACE_OFF_ICON;
-    swap.title=on?t("presence.hide"):t("presence.show");
-    swap.classList.toggle("on",on);
-  };
-  swap.onclick=(e)=>{ e.stopPropagation(); togglePresence("bar"); };
-  createEffect(paintSwap);
-  hide.onclick=()=>{ const d=desk(); if(d){ d.minimizeAll(); refresh(el); } };
-  show.onclick=()=>{ const d=desk(); if(d){ d.revealAll();  refresh(el); } };
-  // The two bulk layouts are DIFFERENT gestures and used to be one: `compact` closes the gaps and leaves every
-  // card the size the operator made it; `arrange` shrinks everything into equal cells so it all fits at once.
-  comp.onclick=()=>{ const d=desk(); if(d){ d.compact(); refresh(el); } };
-  fitA.onclick=()=>{ const d=desk(); if(d){ d.arrange(); refresh(el); } };
-  apps.onclick=(e)=>{ e.stopPropagation(); store.setAppsWindowOpen(!store.appsWindowOpen()); };
-  createEffect(()=>{ apps.classList.toggle("on", !!store.appsWindowOpen()); });
-  // FREE MODE (INI-089): the body class every shell rule above reads, and the way back to credit.
-  const topup=document.createElement("a"); topup.className="wr-topup"; topup.target="_blank"; topup.rel="noopener";
-  topup.onclick=()=>{ spendTicket(); api.uiEvent("energy:top_up", { where: "bar" }); };
-  createEffect(()=>{ document.body.classList.toggle("hb-free", noCredit(store.energy()));
-                     const href=noticeKind(store.energy())==="out" && accountHref(topUpSection());
-                     if (href) topup.href=href; else topup.removeAttribute("href");
-                     topup.textContent=t(inNativeApp() ? "energy.free.account" : "energy.free." + creditAction(store.energy()));
-                     topup.title=t("energy.free.label"); topup.classList.toggle("unknown", noticeKind(store.energy())!=="out"); });
-  // THE PLACES, and the seating: the bar's own controls plus whatever the eye lends it while docked here (Orb.js sends
-  // them on `hb:bar-seat`), placed by the ONE declared order (lib/bar-order.js). Controls are MOVED, never rebuilt.
-  const div=(cls)=>{ const d=document.createElement("div"); d.className=cls; return d; };
-  const edgeL=div("wr-edge wr-edge-l"), flankL=div("wr-flank wr-flank-l"), centre=div("wr-centre");
-  const flankR=div("wr-flank wr-flank-r"), edgeR=div("wr-edge wr-edge-r");
-  const chips=div("wr-chips"), mid=div("wr-mid"); mid.append(chips,topup);
-  const lhalf=div("wr-half wr-lhalf"), rhalf=div("wr-half wr-rhalf"); lhalf.append(edgeL,mid,flankL); rhalf.append(flankR,div("wr-rgap"),edgeR);
-  const vbar=document.createElement("span"); vbar.className="wr-vbar"; vbar.setAttribute("aria-hidden","true");
-  vbar.append(document.createElement("i"),document.createElement("i")); vbar.firstChild.className="a"; vbar.lastChild.className="b";
-  const own={ menu: menu.button, chat, apps, account: acct, settings: conf, face: swap, hide, show, compact: comp, fit: fitA };
-  let lent={};
-  const seat=()=>{
-    const all={ ...lent, ...own }, at=barSides(Object.keys(all)), pick=(id)=>{ all[id].dataset.bar=id; return all[id]; };
-    const L=at.left.map(pick), R=at.right.map(pick);
-    edgeL.replaceChildren(...L.slice(0,1)); flankL.replaceChildren(...L.slice(1));
-    flankR.replaceChildren(...R.slice(0,-1)); edgeR.replaceChildren(...R.slice(-1));
-    centre.replaceChildren(pwr, ...(at.centre ? [pick(at.centre)] : []));
-    menu.fill(at.menu.map(pick));
-    announce(el);
-  };
-  document.addEventListener("hb:bar-seat",(e)=>{ lent=(e.detail)||{}; seat(); });
-  seat();
-  el.append(lhalf,centre,rhalf,vbar);
+  const chat=h("button",{ class:()=>cls(chatOpen())+" zm-chat zm-thinks wr-chat",
+    "aria-label":()=>(chatOpen()?t("rail.hideChat"):t("rail.showChat")), title:()=>(chatOpen()?t("rail.hideChat"):t("rail.showChat")),
+    onClick:(e)=>{ e.stopPropagation(); if(e.target.closest(".pcount")) return openChatFrom("bar","procesos");
+      if(chatOpen()) return setChatOpen(false);
+      openChatFrom("bar", store.liveProcessCount()>0 && store.chatTab()==="procesos" ? "procesos" : "chat"); } },
+    raw(CHAT_ICON), ProcessCount({ as:"span" }));
+  const apps=h("button",{ class:()=>cls(store.appsWindowOpen())+" wr-apps", "data-ctl":"apps",
+    "aria-label":()=>t("rail.apps"), title:()=>t("rail.apps"),
+    onClick:(e)=>{ e.stopPropagation(); store.setAppsWindowOpen(!store.appsWindowOpen()); } }, raw(APPS_ICON));
+  // FREE MODE (INI-089): the body class the desk's other rules read; the dock draws its own free face.
+  createEffect(()=>document.body.classList.toggle("hb-free", noCredit(store.energy())));
+  // THE ONE DOCK (components/Dock.js), the phone's: the desk lends its ☰, its 💬, its ▦ and the chips of the open widgets
+  // beside the ☰. A wide bar also carries «only my voice» and the camera (lib/bar-order.js `wide`).
+  const chips=document.createElement("div"); chips.className="wr-chips";
+  el.append(Dock({ own:{ menu:menu.button, chat, apps }, slot:chips }));
   el.classList.add("on");   // V2-619: visible from birth — the bar never hides, widgets or none
   document.addEventListener("hb:canvas-changed",()=>refresh(el));
-  // V2-666 — the chip level has to track the space actually LEFT for chips, not just the widget count: a
-  // narrower window (or a docked chat column eating into the bar) can shrink that space with the canvas
-  // itself unchanged. `chips` is a 0-based flex item (a 1fr grid track when free): its width never grows from its
-  // content — safe to watch without the watch re-triggering itself.
+  // V2-666 — the chip level tracks the space actually LEFT for chips (flex:1 1 0, so its width never grows from content).
   try{ new ResizeObserver(()=>refresh(el)).observe(chips); }catch(_){ addEventListener("resize",()=>refresh(el)); }
-  // Tooltips read the i18n bundle, which loads async — repaint once shortly after mount so they land translated.
-  const titles=()=>{ comp.title=t("rail.compact"); fitA.title=t("rail.fitAll");
-                     hide.title=t("rail.hideAll"); show.title=t("rail.showAll");
-                     apps.title=t("rail.apps"); apps.setAttribute("aria-label", t("rail.apps")); };
-  setTimeout(()=>{ titles(); paintSwap(); refresh(el); }, 800);
-  titles();
+  setTimeout(()=>refresh(el), 800);   // tooltips read the i18n bundle, which loads async
+  refresh(el);
   return el;
 }

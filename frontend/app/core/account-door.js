@@ -14,7 +14,7 @@
 import { createSignal, createEffect } from "./reactive.js?v=2";
 import * as store from "./store.js?v=2";
 import { inNativeApp } from "./native.js?v=1";
-import { accountLink, parseTicket, ticketLink } from "./account-link.js?v=3";
+import { accountLink, logoutLink, parseTicket, ticketLink } from "./account-link.js?v=3";
 
 export const HANDOFF_PATH = "/__account/handoff";
 const SPARE_MS = 60_000;          // a ticket this close to its end is not handed out
@@ -69,4 +69,13 @@ export function openAccount(section = "") {
   if (!u) return;
   spendTicket();
   window.open(u, "_blank", "noopener");
+}
+
+/** Sign out of this device, from either shell's ☰: a same-origin POST the deployment's front door answers (it revokes
+ *  the session and clears its cookie), then the shell reloads and the front door asks to sign in again. Same origin on
+ *  purpose (a front door refuses cross-origin writes); its redirect is not followed — the reload is the one navigation. */
+export async function logOut() {
+  const u = logoutLink(store.accountUrl());
+  if (u) await fetch(u, { method: "POST", credentials: "same-origin", redirect: "manual" }).catch(() => {});
+  location.replace(location.pathname || "/");
 }

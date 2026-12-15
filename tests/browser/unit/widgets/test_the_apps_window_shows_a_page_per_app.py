@@ -125,11 +125,10 @@ def _fields(pg):
 
 def test_the_apps_icon_sits_in_the_desks_corner(desk):
     """The ▦ is the outermost of the bar's right side (lib/bar-order.js), so it sits on the bar's right edge."""
-    info = desk.evaluate("""() => { const edge = document.querySelector('#wrail .wr-edge-r');
-        const btns = [...edge.querySelectorAll('button')].map(b => b.className.split(' ')[0]);
-        const r = edge.querySelector('.wr-apps').getBoundingClientRect();
-        return {btns, right: r.right, vw: innerWidth, title: edge.querySelector('.wr-apps').title}; }""")
-    assert info["btns"] == ["wr-apps"], info
+    info = desk.evaluate("""() => { const side = document.querySelector('#wrail .zm-right'), a = side.querySelector('.wr-apps');
+        const r = a.getBoundingClientRect();
+        return {last: side.lastElementChild === a, right: r.right, vw: innerWidth, title: a.title}; }""")
+    assert info["last"], info
     assert info["vw"] - info["right"] < 40, f"the apps icon is not in the bottom-right corner: {info}"
     assert info["title"] == _ES["rail.apps"]
 

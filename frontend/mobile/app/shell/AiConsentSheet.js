@@ -5,7 +5,7 @@ import { h } from "../../../app/core/dom.js?v=2";
 import { createEffect } from "../../../app/core/reactive.js?v=2";
 import { t } from "../../../app/core/i18n.js?v=1";
 import * as store from "../../../app/core/store.js?v=2";
-import * as consent from "./ai-consent.js?v=1";
+import * as consent from "../../../app/services/ai-consent.js?v=1";
 import { Page } from "./Page.js?v=1";
 
 export function AiConsentSheet() {

@@ -17,7 +17,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
 APP = ROOT / "frontend" / "app"
-DOCK = ROOT / "frontend" / "mobile" / "app" / "shell" / "DockBar.js"
+DOCK = ROOT / "frontend" / "app" / "components" / "Dock.js"   # the one dock both shells mount
 SCRIPT = Path(__file__).with_name("test_the_mic_icon_mirrors_the_wire.mjs")
 
 

@@ -221,10 +221,11 @@ def run(url):
               by_wid.get(A) == "Alpha" and by_wid.get("beta") == "Beta" and by_wid.get("gamma") == "Gamma",
               json.dumps(by_wid))
 
-        # ── 2026-12-10: the bar's left half — ☰ at the edge, the chips, then 💬 (with the process count) beside the mic ──
-        left_order = pg.evaluate("""() => [...document.querySelectorAll('#wrail .wr-lhalf > *')].map(e => e.className)""")
-        check("the left half is ☰ at the edge, the chips, then 💬 · 🤖 beside the mic",
-              left_order == ["wr-edge wr-edge-l", "wr-mid", "wr-flank wr-flank-l"], json.dumps(left_order))
+        # ── 2026-12-15: the dock's left side — ☰ at the edge, the chips (the desk's slot), then 💬 · 🤖 beside the mic ──
+        left_order = pg.evaluate("""() => [...document.querySelectorAll('#wrail .zm-left > *')]
+          .filter(e => e.getBoundingClientRect().width > 0).map(e => e.dataset.bar || e.className.split(' ')[0])""")
+        check("the left side is ☰ at the edge, the chips, then 💬 · 🤖 beside the mic",
+              left_order[:4] == ["menu", "wr-chips", "chat", "bot"], json.dumps(left_order))
         proc_idle = pg.evaluate("""() => { const p = document.querySelector('#wrail .wr-chat .pcount');
           return { onClass: p.classList.contains('on'), visible: getComputedStyle(p).display !== 'none' }; }""")
         check("the process count is HIDDEN when nothing is running (not a permanent zero)",
@@ -273,17 +274,17 @@ def run(url):
         # The four controls are checked HERE, before anything clicks them: a missing button makes `.click()` on
         # null throw and the run dies with a traceback instead of a red check, which is a worse signal for the
         # same defect (measured while disarming this).
-        present = pg.evaluate("""() => [...document.querySelectorAll('.wr-pop .wr-prow > button')]
-            .map(b => b.className.split(' ')[0]).filter(c => ['wr-hide', 'wr-show', 'wr-compact', 'wr-fitall'].includes(c))""")
+        present = pg.evaluate("""() => [...document.querySelectorAll('.wr-pop .wr-prow')]
+            .map(b => b.dataset.id).filter(c => ['hide', 'show', 'compact', 'fit'].includes(c))""")   # the one ☰ (lib/menu-def.js)
         check("the four controls he asked for are there, in order (in the bar's ☰ since 2026-12-10)",
-              present[:4] == ["wr-hide", "wr-show", "wr-compact", "wr-fitall"], json.dumps(present))
-        if present[:4] != ["wr-hide", "wr-show", "wr-compact", "wr-fitall"]:
+              present[:4] == ["hide", "show", "compact", "fit"], json.dumps(present))
+        if present[:4] != ["hide", "show", "compact", "fit"]:
             check("rail controls usable for the bulk steps (skipping them)", False, json.dumps(present))
             b.close()
             print()
             print(f"{len(fails)} FAILED: {fails}")
             return 1
-        pg.evaluate("() => document.querySelector('.wr-hide').click()")
+        pg.evaluate("() => { if (!document.querySelector('.wr-pop.open')) document.querySelector('#wrail [data-bar=menu]').click(); document.querySelector('.wr-pop [data-id=hide]').click(); }")   # as he does: open the ☰, press the row
         pg.wait_for_timeout(250)
         rr = rects(pg)
         check("hide-all hides every card", not any(v["visible"] for v in rr.values()), json.dumps(rr))
@@ -291,20 +292,20 @@ def run(url):
         chips_after_hide = pg.evaluate("() => document.querySelectorAll('#wrail .wr-chip').length")
         check("hiding all KEEPS a chip per card (hidden is not closed)",
               chips_after_hide == 3, str(chips_after_hide))
-        pg.evaluate("() => document.querySelector('.wr-show').click()")
+        pg.evaluate("() => { if (!document.querySelector('.wr-pop.open')) document.querySelector('#wrail [data-bar=menu]').click(); document.querySelector('.wr-pop [data-id=show]').click(); }")   # as he does: open the ☰, press the row
         pg.wait_for_timeout(250)
         rr = rects(pg)
         check("show-all brings every card back", all(v["visible"] for v in rr.values()), json.dumps(rr))
         # Each control says whether it would do anything, instead of one glyph changing under the operator.
-        st = pg.evaluate("""() => ({hide: !!document.querySelector('.wr-hide').disabled,
-                                    show: !!document.querySelector('.wr-show').disabled})""")
+        st = pg.evaluate("""() => ({open: (document.querySelector('#wrail [data-bar=menu]').click(), true), hide: !!document.querySelector('.wr-pop [data-id=hide]').disabled,
+                                    show: !!document.querySelector('.wr-pop [data-id=show]').disabled})""")
         check("with everything visible, SHOW-ALL is the one disabled",
               st["show"] and not st["hide"], json.dumps(st))
 
         # ── arrange: a regular grid, ABOVE the bottom bar, clear of the chat, inside the canvas ─────────────
         # (V2-623: the system bar owns the BOTTOM edge now — the reserved band is vertical, not a left column.)
         pg.evaluate("() => window.__zaelarDesktop.minimize('beta')")   # arrange must REVEAL what is minimized
-        pg.evaluate("() => document.querySelector('.wr-fitall').click()")
+        pg.evaluate("() => { if (!document.querySelector('.wr-pop.open')) document.querySelector('#wrail [data-bar=menu]').click(); document.querySelector('.wr-pop [data-id=fit]').click(); }")   # as he does: open the ☰, press the row
         pg.wait_for_timeout(300)
         rr = rects(pg)
         bar_top = pg.evaluate("() => document.querySelector('#wrail').getBoundingClientRect().top")
@@ -451,8 +452,8 @@ def run(url):
         # están abiertos, y debajo es donde van los botones de control del frontend.»
         bar = pg.evaluate("""() => {
           const el = document.querySelector('#wrail'); if (!el) return null;
-          const chips = el.querySelector('.wr-chips'), tools = el.querySelector('.wr-rhalf');
-          const orb = el.querySelector('.wr-centre');
+          const chips = el.querySelector('.wr-chips'), tools = el.querySelector('.zm-right');
+          const orb = el.querySelector('.zm-centre');
           const r = n => { const b = n.getBoundingClientRect(); return {l: Math.round(b.left), r: Math.round(b.right)}; };
           return {
             chips: chips ? r(chips) : null, tools: tools ? r(tools) : null, orb: orb ? r(orb) : null,
@@ -475,7 +476,7 @@ def run(url):
         before = pg.evaluate("""() => { const c = [...document.querySelectorAll('.hb-win')]
             .find(x => x.dataset.wid === 'gamma'); const r = c.getBoundingClientRect();
           return {w: Math.round(r.width), h: Math.round(r.height)}; }""")
-        pg.evaluate("() => document.querySelector('.wr-compact').click()")
+        pg.evaluate("() => { if (!document.querySelector('.wr-pop.open')) document.querySelector('#wrail [data-bar=menu]').click(); document.querySelector('.wr-pop [data-id=compact]').click(); }")   # as he does: open the ☰, press the row
         pg.wait_for_timeout(400)
         after = pg.evaluate("""() => { const c = [...document.querySelectorAll('.hb-win')]
             .find(x => x.dataset.wid === 'gamma'); const r = c.getBoundingClientRect();
@@ -494,7 +495,7 @@ def run(url):
                   for v in rr.values()),
               json.dumps(rr))
         # …whereas ⤢ fit-on-screen is the one allowed to shrink it.
-        pg.evaluate("() => document.querySelector('.wr-fitall').click()")
+        pg.evaluate("() => { if (!document.querySelector('.wr-pop.open')) document.querySelector('#wrail [data-bar=menu]').click(); document.querySelector('.wr-pop [data-id=fit]').click(); }")   # as he does: open the ☰, press the row
         pg.wait_for_timeout(400)
         fitted = pg.evaluate("""() => { const c = [...document.querySelectorAll('.hb-win')]
             .find(x => x.dataset.wid === 'gamma'); const r = c.getBoundingClientRect();

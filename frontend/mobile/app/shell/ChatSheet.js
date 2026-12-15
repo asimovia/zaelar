@@ -16,7 +16,7 @@ import { DEVICE } from "../../../app/services/api.js?v=2";
 import { chatRefView } from "../../../app/components/ChatRef.js?v=1";
 import { renderMarkdownLite } from "../../../app/lib/markdown-lite.js?v=1";
 import { t } from "../../../app/core/i18n.js?v=1";
-import * as consent from "./ai-consent.js?v=1";
+import * as consent from "../../../app/services/ai-consent.js?v=1";
 import { Page } from "./Page.js?v=1";
 import { ProcessEntry } from "../../../app/components/ProcessEntry.js?v=1";
 

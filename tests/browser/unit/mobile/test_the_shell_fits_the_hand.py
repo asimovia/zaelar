@@ -194,7 +194,8 @@ def test_the_dock_is_44pt_tall_targets_apart_and_a_long_press_says_the_name(phon
     # V2-956 T7 (operator, 2026-12-03): THREE a side sharing the full width — each a third of its side (≥ 48pt) and 48pt
     # tall, touching but never overlapping (before: four a side, ≥32 wide, 4pt apart).
     g = phone.evaluate("""() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
-        [...s.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.height]; }))""")
+        [...s.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0)   // the wide-only switches hide here
+          .map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.height]; }))""")
     for side in g:
         assert len(side) == 3, g
         assert all(r - l >= 48 and h >= 48 for l, r, h in side), g
@@ -203,12 +204,17 @@ def test_the_dock_is_44pt_tall_targets_apart_and_a_long_press_says_the_name(phon
     before = phone.evaluate(chat_open)
     box = phone.evaluate("""() => { const b = document.querySelector('.zm-dock .zm-side button:nth-child(2)');
         const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, b.getAttribute('aria-label')]; }""")
-    phone.mouse.move(box[0], box[1])
-    phone.mouse.down()
+    # A FINGER, not a mouse: on the phone the long press says the name; the one dock gives a mouse the same name as
+    # its hover tooltip instead (`components/Dock.js`), so a mouse press here would test the desk, not the hand.
+    finger = """(t) => { const b = document.querySelector('.zm-dock .zm-side button:nth-child(2)');
+      const o = {bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: %s, clientY: %s};
+      if (t === 'down') b.dispatchEvent(new PointerEvent('pointerdown', o));
+      else { b.dispatchEvent(new PointerEvent('pointerup', o)); b.dispatchEvent(new MouseEvent('click', o)); } }""" % (box[0], box[1])
+    phone.evaluate(finger, "down")
     phone.wait_for_timeout(650)
-    tip = phone.evaluate("() => { const t = document.querySelector('.zm-tip'); return [t.classList.contains('show'), t.textContent]; }")
+    tip = phone.evaluate("() => { const t = document.querySelector('.zm-tip'); return t && [t.classList.contains('show'), t.textContent]; }")
     shot(phone, "pr3-dock-long-press")
-    phone.mouse.up()
+    phone.evaluate(finger, "up")   # the tap the press ends in, which the dock swallows
     phone.wait_for_timeout(100)
     assert tip == [True, box[2]], tip
     assert phone.evaluate(chat_open) == before, "the long press said the name and did not toggle the chat"
