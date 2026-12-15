@@ -27,7 +27,6 @@ from livekit.plugins import inworld as _inworld
 from ...core import langs as _langs
 from ...core.config import SETTINGS
 from .. import voices as _voices
-from ..voices import selected_voice
 from . import registry
 
 DEFAULT_MODEL = "inworld-tts-2"
@@ -49,7 +48,7 @@ def build():
     )
     # Voice: the operator's ⚙ pick (only if it is an Inworld voice of this language) > the variant's pinned
     # default. Without either, the plugin's own default is an English voice — never what a Spanish turn wants.
-    voice = selected_voice("inworld") or _voices.inworld_default_voice()
+    voice = _voices.current_voice("inworld")
     if voice:
         kwargs["voice"] = voice
     try:

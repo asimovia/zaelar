@@ -14,7 +14,6 @@ from livekit.plugins import elevenlabs as _eleven
 from ...core.config import SETTINGS
 from ...core import langs as _langs
 from .. import voices as _voices
-from ..voices import selected_voice
 from . import registry
 
 # INI-088, declared once by their owner: v4 Turbo; a 6-character sentence minimum (the stock 20 held a streamed answer
@@ -38,9 +37,7 @@ def build():
         encoding=ENCODING,
     )
     # Voice: the operator's ⚙ pick > the language's own default (V2-672) > env ELEVENLABS_VOICE_ID.
-    voice = (selected_voice("elevenlabs")
-             or _voices.elevenlabs_default_voice()
-             or SETTINGS.elevenlabs_voice_id)
+    voice = _voices.current_voice("elevenlabs") or SETTINGS.elevenlabs_voice_id
     if voice:
         kwargs["voice_id"] = voice
     # Language LOCK: without it the multilingual model drifts to another accent on short or ambiguous text.

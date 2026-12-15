@@ -1,64 +1,33 @@
-"""Voice catalog for the LiveKit engine.
+"""The agent's voices: which catalogue the configured TTS provider has, and which voice of it speaks.
 
-Ported from the old Pipecat ``voice/agent.py`` (``VOICES_BY_PROVIDER`` /
-``voices_for`` / ``tts_provider``) when Pipecat was retired. Consumed by:
-  * the ⚙ config panel (``config/settings.py``) to list/select voices,
-  * the HTTP voice API (``server/voice_api.py``) for /api/voices, /config, status,
-  * the TTS builders (``tts/cartesia.py``, ``tts/kokoro.py``) to honor the picked voice.
+ONE REGISTRY, provider -> catalogue module: `<provider>_voices.py` beside this file. Every module answers the same
+three questions for a language and a region: `for_language(lang)` (the rows a picker offers: `{voice, label, gender,
+lang, accent, native}`), `default_voice(lang, region)` (the voice when none was chosen) and `is_aligned(voice, lang,
+region)` (is a voice a sound choice for that language — the question a language change asks). Where a provider's
+list comes from is the module's own business (a table regenerated from the provider, a cache of its API, the local
+language catalogue), and so is its curation rule. A new provider adds its module; nothing else changes. A provider
+with no module has no catalogue to offer: an empty list, never another provider's.
 
-Provider-name reconciliation: the zaelar catalog historically keyed voices by
-``cartesia`` / ``kokoro`` / ``deepgram`` / ``elevenlabs``; the LiveKit engine names
-its TTS providers ``cartesia`` / ``kokoro_local``. We normalize ``kokoro_local`` ->
-``kokoro`` so either spelling resolves to the same list. Cartesia, Kokoro and
-ElevenLabs are buildable by the engine; the deepgram entry is kept for reference
-(no engine builder maps to it).
+The tables of Inworld and Cartesia are regenerated from the providers by one command
+(`scripts/refresh_voice_catalogues.py`) and read from disk; ElevenLabs reads its own cache of the
+provider's API (`elevenlabs_voices.py`, one fetch per process and language on a cold cache).
 
-Three shapes of catalog, and the difference is a property of the PROVIDER, not a
-style: Cartesia's voices are multilingual (one global list — the language param
-aligns them), Kokoro's are language-specific and come from ``core/langs.py``, and
-ElevenLabs' are fetched per language from its API (``elevenlabs_voices.py``). A
-picker must never be able to offer a wrong-language voice, so each list is built
-from whatever its provider actually knows about language.
-
-Selected voice: ``selected_voice(provider)`` returns the concrete voice id the
-operator picked (persisted as ``assistant_voice`` by ``config.settings``, read back
-through it, or the ``ASSISTANT_VOICE`` env) **only if it belongs to that provider's catalog** —
-this guards against cross-provider poisoning (a Cartesia UUID leaking into Kokoro,
-etc.). If it doesn't match, we return '' and the TTS builder keeps its own default.
-A change reaches the live session through ``live_tts.apply_voice`` (``config.settings.update``
-calls it), and any session built later reads it here.
+Selected voice: ``selected_voice(provider)`` returns the voice id the operator picked (``assistant_voice``,
+written and read through ``config.settings``, or the ``ASSISTANT_VOICE`` env) **only if it belongs to that
+provider's catalogue for the active language** — a voice of another provider or language never reaches a TTS;
+'' and the builder uses the default. ``current_voice()`` is the voice that speaks now. A change reaches the
+live session through ``live_tts.apply_voice`` (``config.settings.update`` calls it).
 """
 from __future__ import annotations
 
+import importlib
 import os
+from pathlib import Path
 
 from ..core import langs
 from ..core.config import SETTINGS
 
-# Voices GROUPED BY PROVIDER. The ⚙ picks the PROVIDER; the value below is the voice id
-# handed to the TTS plugin. Cartesia Sonic voices are MULTILINGUAL (one voice speaks any
-# catalog language — the language param aligns it), so they're a single global list.
-# Kokoro voices are LANGUAGE-SPECIFIC and come from the language catalog (core/langs.py)
-# per the ACTIVE language, so a voice can never be sent through the wrong-language pipeline.
-# deepgram/elevenlabs kept for reference (not buildable by the engine).
-VOICES_BY_PROVIDER = {
-    "cartesia": [
-        {"label": "Marcos", "voice": "13ff5deb-2591-42ad-a356-63a04e524411", "gender": "m"},
-        {"label": "Nuria",  "voice": "9d8c6b2e-0a23-4a15-ae1b-121d5b5af417", "gender": "f"},
-    ],
-    # "kokoro" is dynamic per language — see kokoro_voices() / voices_for().
-    "deepgram": [
-        {"label": "Selena (es+en)", "voice": "aura-2-selena-es", "gender": "f"},
-        {"label": "Javier (es+en)", "voice": "aura-2-javier-es", "gender": "m"},
-        {"label": "Diana (es+en)",  "voice": "aura-2-diana-es",  "gender": "f"},
-        {"label": "Carina (es+en)", "voice": "aura-2-carina-es", "gender": "f"},
-        {"label": "Aquila (es+en)", "voice": "aura-2-aquila-es", "gender": "m"},
-    ],
-    # "elevenlabs" is dynamic per language too — see elevenlabs_voices.py. It used to be ONE entry read
-    # from an env var, which is why every language got the same Castilian voice (V2-672).
-}
-
-# engine TTS provider name -> catalog key
+# engine TTS provider name -> catalogue key
 _ALIAS = {"kokoro_local": "kokoro"}
 
 
@@ -72,14 +41,17 @@ def tts_provider() -> str:
     return _catalog_key(SETTINGS.tts_provider) or "cartesia"
 
 
-def kokoro_voices(lang: str | None = None) -> list:
-    """Kokoro voices for a language (active language if None) — native, aligned voices only."""
-    return langs.kokoro_voices(lang)
+def _catalogue(provider: str | None):
+    """The catalogue module of `provider` (the active one if None): `<provider>_voices.py` beside this file. None for
+    a provider without one."""
+    key = _catalog_key(provider) if provider else tts_provider()
+    if not key.isidentifier() or not (Path(__file__).with_name(f"{key}_voices.py")).is_file():
+        return None
+    return importlib.import_module(f".{key}_voices", __package__)
 
 
-def kokoro_default_voice(lang: str | None = None) -> str:
-    """The reliable default Kokoro voice for a language (active language if None)."""
-    return langs.spec(lang).kokoro_default
+def _lang(lang: str | None) -> str:
+    return (lang or langs.current_code() or "").strip().lower()
 
 
 def picked_region() -> str:
@@ -96,73 +68,36 @@ def picked_region() -> str:
     return os.getenv("ZAELAR_LANGUAGE_REGION", "").strip().upper()
 
 
-def elevenlabs_voices(lang: str | None = None) -> list:
-    """ElevenLabs voices for a language (active language if None) — native ones first, multilingual last."""
-    from .elevenlabs_voices import for_language
-    return for_language(lang or langs.current_code())
-
-
-def elevenlabs_default_voice(lang: str | None = None, region: str | None = None) -> str:
-    """The voice ElevenLabs should speak this language with when the operator has not picked one.
-
-    `region` (V2-734) narrows it to an accent: «español de España» and «español latino» are the same
-    language, the same bundle and the same STT — and two voices a listener tells apart instantly. None
-    means "whatever the operator chose with their language"; '' explicitly means no preference.
-    """
-    from .elevenlabs_voices import default_voice
-    return default_voice(lang or langs.current_code(),
-                         picked_region() if region is None else region)
-
-
-def inworld_voices(lang: str | None = None) -> list:
-    """Inworld voices for a language (active language if None) — every one native to it (V2-774)."""
-    from .inworld_voices import for_language
-    return for_language(lang or langs.current_code())
-
-
-def inworld_default_voice(lang: str | None = None, region: str | None = None) -> str:
-    """The Inworld voice for this language/region when the operator has not picked one (V2-774)."""
-    from .inworld_voices import default_voice
-    return default_voice(lang or langs.current_code(), picked_region() if region is None else region)
-
-
-def cartesia_voices(lang: str | None = None) -> list:
-    """Cartesia voices native to a language (active language if None) — V2-775."""
-    from .cartesia_voices import for_language
-    return for_language(lang or langs.current_code())
-
-
-def cartesia_default_voice(lang: str | None = None, region: str | None = None) -> str:
-    """The Cartesia voice for this language/region when the operator has not picked one (V2-775). Before it,
-    one Castilian voice spoke every language and US English came out with a Spanish accent."""
-    from .cartesia_voices import default_voice
-    return default_voice(lang or langs.current_code(), picked_region() if region is None else region)
+def voices_for(provider: str | None = None, lang: str | None = None) -> list:
+    """The voices a picker offers for `provider` (the active one if None) in `lang` (the active one if None)."""
+    cat = _catalogue(provider)
+    return cat.for_language(_lang(lang)) if cat else []
 
 
 def default_voice_for(provider: str | None = None, lang: str | None = None,
                       region: str | None = None) -> str:
-    """The right voice for (provider, language, region) when nothing has been chosen — the seam the
-    language onboarding and the ⚙'s realignment both use, so neither has to know which providers are
-    per-language."""
-    p = _catalog_key(provider) if provider else tts_provider()
-    if p == "kokoro":
-        return kokoro_default_voice(lang)     # local voices have one accent each; a region cannot narrow it
-    if p == "elevenlabs":
-        return elevenlabs_default_voice(lang, region)
-    if p == "inworld":
-        return inworld_default_voice(lang, region)
-    if p == "cartesia":
-        return cartesia_default_voice(lang, region)
-    if p == "openai":
-        return openai_default_voice(lang)
-    return ""
+    """The right voice for (provider, language, region) when nothing has been chosen — the seam the language
+    onboarding, the ⚙'s realignment and every TTS builder use. `region` None means the one chosen with the
+    language; '' explicitly means no preference."""
+    cat = _catalogue(provider)
+    return cat.default_voice(_lang(lang), picked_region() if region is None else region) if cat else ""
+
+
+def voice_is_aligned(provider: str | None, voice: str, lang: str | None = None,
+                     region: str | None = None) -> bool:
+    """Is `voice` a sound choice for `lang` under `provider`? The question a LANGUAGE CHANGE has to ask — not
+    «is it in the list» (each module says why the two differ for it). A provider without a catalogue keeps
+    whatever is set."""
+    voice = (voice or "").strip()
+    if not voice:
+        return False
+    cat = _catalogue(provider)
+    return cat.is_aligned(voice, _lang(lang), picked_region() if region is None else region) if cat else True
 
 
 def openai_default_voice(lang: str | None = None) -> str:
-    """The OpenAI stand-in's voice: the GENDER of the voice he chose for the titular (V2-889 row 10)."""
-    av = _picked_voice()
-    gender = next((v.get("gender") for v in voices_for(tts_provider(), lang) if v.get("voice") == av), "")
-    return "ash" if gender == "m" else "coral"
+    """The stand-in builder's name for `default_voice_for("openai")` (`openai_voices.py` owns the rule)."""
+    return default_voice_for("openai", lang)
 
 
 def describe_voice(v: dict) -> str:
@@ -175,83 +110,6 @@ def describe_voice(v: dict) -> str:
         except Exception:  # noqa: BLE001
             pass
     return v.get("label") or ""
-
-
-def voice_is_aligned(provider: str | None, voice: str, lang: str | None = None,
-                     region: str | None = None) -> bool:
-    """Is `voice` a sound choice for `lang` under `provider`? The question a LANGUAGE CHANGE has to ask.
-
-    "Is it in the list" is NOT the same question, and using it was a real defect (V2-672): the ElevenLabs
-    list deliberately KEEPS multilingual voices as a fallback, so a Castilian voice is in the English list —
-    and a language switch would have looked at it, found it present, and left English speaking Spanish,
-    which is the very thing this work exists to fix. Kokoro's list contains natives only, so for it the two
-    questions happen to coincide, which is how one of them passed for the other.
-
-    A language with NO native voice (measured: Swahili returns zero from the Voice Library) has nothing
-    better to offer, so whatever is set stays — realigning there would swap one fallback for another and
-    throw away the operator's choice for nothing.
-    """
-    p = _catalog_key(provider) if provider else tts_provider()
-    voice = (voice or "").strip()
-    if not voice:
-        return False
-    if p == "kokoro":
-        return any(v["voice"] == voice for v in kokoro_voices(lang))
-    if p == "inworld":
-        from .inworld_voices import is_aligned
-        return is_aligned(voice, lang or langs.current_code(), picked_region() if region is None else region)
-    if p == "cartesia":
-        from .cartesia_voices import is_aligned as _cartesia_aligned
-        return _cartesia_aligned(voice, lang or langs.current_code(), picked_region() if region is None else region)
-    if p == "elevenlabs":
-        rows = elevenlabs_voices(lang)
-        natives = [v for v in rows if v.get("native")]
-        if not natives:
-            return True
-        if not any(v["voice"] == voice for v in natives):
-            return False
-        # V2-734 — and being native is not enough once a REGION has been chosen. «Español de España» and
-        # «español latino» are both native Spanish, so without this a switch between them would look
-        # aligned and change nothing — which is the same shape of defect as the one above, one level in.
-        wanted = _accents_for(region)
-        if not wanted:
-            return True
-        here = next((v for v in rows if v["voice"] == voice), {})
-        accent = (here.get("accent") or "").strip().lower()
-        # An accent we cannot read is not evidence of a wrong one: only a KNOWN, non-preferred accent
-        # loses the operator's voice.
-        if not accent or not any((v.get("accent") or "").strip().lower() in wanted for v in natives):
-            return True
-        return accent in wanted
-    return True                  # Cartesia: one multilingual voice speaks every catalog language
-
-
-def _accents_for(region: str | None) -> tuple[str, ...]:
-    """The accents a region prefers — asked of the ElevenLabs catalog, which is where the vocabulary is."""
-    reg = picked_region() if region is None else (region or "")
-    if not reg:
-        return ()
-    try:
-        from .elevenlabs_voices import accents_for
-        return accents_for(reg)
-    except Exception:  # noqa: BLE001
-        return ()
-
-
-def voices_for(provider: str | None = None, lang: str | None = None) -> list:
-    """Voice list for the given provider (engine or catalog name), or the active one.
-    For Kokoro (local) the list is the ACTIVE (or given) language's native voices, so the
-    picker can never offer a wrong-language voice. Falls back to Cartesia for unknowns."""
-    p = _catalog_key(provider) if provider else tts_provider()
-    if p == "kokoro":
-        return kokoro_voices(lang)
-    if p == "elevenlabs":
-        return elevenlabs_voices(lang)
-    if p == "inworld":
-        return inworld_voices(lang)
-    if p == "cartesia":
-        return cartesia_voices(lang) or VOICES_BY_PROVIDER["cartesia"]
-    return VOICES_BY_PROVIDER.get(p) or VOICES_BY_PROVIDER["cartesia"]
 
 
 def _persisted(key: str) -> str:
@@ -291,7 +149,5 @@ def selected_voice(provider: str | None = None) -> str:
     return ""
 
 
-__all__ = ["VOICES_BY_PROVIDER", "voices_for", "kokoro_voices", "kokoro_default_voice",
-           "elevenlabs_voices", "elevenlabs_default_voice",
-           "inworld_voices", "inworld_default_voice", "cartesia_voices", "cartesia_default_voice", "default_voice_for", "voice_is_aligned",
-           "tts_provider", "selected_voice", "current_voice", "describe_voice"]
+__all__ = ["voices_for", "default_voice_for", "voice_is_aligned", "tts_provider", "selected_voice", "current_voice",
+           "describe_voice", "picked_region"]

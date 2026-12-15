@@ -326,4 +326,25 @@ def _variant_name(code: str) -> str:
     return ""
 
 
-__all__ = ["for_language", "default_voice", "accents_for", "refresh", "pinned_voice", "describe"]
+def is_aligned(voice: str, lang: str, region: str = "") -> bool:
+    """Is `voice` right for (lang, region)? Not «is it in the list» (V2-672): this list KEEPS multilingual voices as
+    a fallback, so a Castilian voice is in the English list. A language with NO native voice (Swahili) keeps
+    whatever is set. Once a REGION is chosen (V2-734), being native is not enough: a known, non-preferred accent
+    loses; an accent we cannot read is not evidence of a wrong one."""
+    rows = for_language(lang)
+    natives = [v for v in rows if v.get("native")]
+    if not natives:
+        return True
+    if not any(v["voice"] == voice for v in natives):
+        return False
+    wanted = accents_for(region)
+    if not wanted:
+        return True
+    here = next((v for v in rows if v["voice"] == voice), {})
+    accent = (here.get("accent") or "").strip().lower()
+    if not accent or not any((v.get("accent") or "").strip().lower() in wanted for v in natives):
+        return True
+    return accent in wanted
+
+
+__all__ = ["for_language", "default_voice", "is_aligned", "accents_for", "refresh", "pinned_voice", "describe"]

@@ -25,7 +25,7 @@ from livekit.agents.tts import TTSCapabilities
 
 from ...core import accel, langs
 from ...core.config import SETTINGS
-from ..voices import kokoro_default_voice, selected_voice
+from .. import voices as _voices
 from . import registry
 
 logger = logging.getLogger("zaelar.tts")
@@ -37,7 +37,7 @@ _NUM_CHANNELS = 1
 def _voice() -> str:
     """The operator's ⚙-picked Kokoro voice IF valid for the active language; else the
     language's native default. Guarantees the voice is aligned with the language."""
-    return selected_voice("kokoro") or kokoro_default_voice()
+    return _voices.current_voice("kokoro")
 
 
 def _lang_code() -> str:

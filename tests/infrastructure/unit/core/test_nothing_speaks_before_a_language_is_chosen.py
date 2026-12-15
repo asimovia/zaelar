@@ -162,11 +162,12 @@ def test_no_castilian_voice_is_hardcoded_for_every_language():
 def test_the_tts_builder_asks_the_language_before_the_env_fallback():
     src = (ROOT / "voice" / "engine" / "speech" / "tts" / "elevenlabs.py").read_text(encoding="utf-8")
     code = "\n".join(ln.split("#")[0] for ln in src.splitlines())
-    i_sel = code.index("selected_voice(")
-    i_lang = code.index("elevenlabs_default_voice(")
+    i_cur = code.index('current_voice("elevenlabs")')
     i_env = code.index("SETTINGS.elevenlabs_voice_id")
-    assert i_sel < i_lang < i_env, (
-        "order matters: the operator's own choice, then the language's default, then the env override")
+    assert i_cur < i_env, "order matters: the voice for the language (chosen, else its default), then the env override"
+    vsrc = (ROOT / "voice" / "engine" / "speech" / "voices.py").read_text(encoding="utf-8")
+    assert "return selected_voice(provider) or default_voice_for(provider)" in vsrc, (
+        "current_voice is the operator's own choice, then the language's default")
 
 
 def test_the_language_realignment_covers_every_provider_not_only_kokoro(monkeypatch, tmp_path):
@@ -420,7 +421,6 @@ def test_being_in_the_list_is_not_the_same_question_as_being_right_for_the_langu
                  {"voice": "en1", "label": "Brian", "gender": "m", "lang": "en", "accent": "american"}],
         library=[], lang="en")
     from voice.engine.speech import voices as V
-    monkeypatch.setattr(V, "elevenlabs_voices", lambda lang=None: ev.for_language("en"))
     assert any(r["voice"] == "es1" for r in ev.for_language("en")), "the fallback must still be offered"
     assert V.voice_is_aligned("elevenlabs", "es1", "en") is False, "a Castilian voice is not right for English"
     assert V.voice_is_aligned("elevenlabs", "en1", "en") is True
@@ -432,7 +432,6 @@ def test_a_language_with_no_native_voice_keeps_whatever_is_set(monkeypatch):
         account=[{"voice": "en1", "label": "Brian", "gender": "m", "lang": "en", "accent": "american"}],
         library=[], lang="sw")
     from voice.engine.speech import voices as V
-    monkeypatch.setattr(V, "elevenlabs_voices", lambda lang=None: ev.for_language("sw"))
     assert V.voice_is_aligned("elevenlabs", "en1", "sw") is True, (
         "with nothing native to offer, swapping one fallback for another only loses a choice")
 
