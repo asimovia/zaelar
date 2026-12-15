@@ -133,7 +133,7 @@ not in this repository; the running engine never reads it (`context/data`). On a
   (`curl -s localhost:43917/api/tasks`).
 - The shared checkout: never `stash`, never switch its branch, never bring a remote version over the local tree.
   Work in a worktree. Commit with a pathspec (`git commit -- <paths>`), after `git diff --cached --name-only` is
-  empty, and push.
+  empty. Push only when the operator asks.
 - `main`: a branch lives for one PR and is deleted when it lands. Only the orchestrator merges, once the PR
   names its class and variant and has been read for patches. You open the PR; you do not merge it.
 - Tests: per commit, the tests of the files you touched, their disarm (a test counts once seen red) and the
@@ -152,7 +152,7 @@ not in this repository; the running engine never reads it (`context/data`). On a
 
 ## If your task touches… read
 
-Always loaded: the `context/…` notes (`meshkore.py base` prints the tree). The standing rules of the engine are
+Start with `meshkore.py base` for the pinned context; open other notes with `show` as needed. The standing rules of the engine are
 the `docs/criteria/…` notes, one per section (`docs/criteria/README` lists them): read the section of the area you
 touch, not all of it.
 
@@ -187,7 +187,8 @@ the doc `architecture/map` (project notes). Every module, one page:
 `voice/` the LiveKit voice process · `conversation/` the conversation and turn manager · `nucleo/` the brain:
 tasks, workers, events, pulse · `search/` one door to search · `rules/` one scoped table of standing rules ·
 `memory/` one SQLite · `bus/` events · `observability/` read-only views · `server/` FastAPI · `frontend/` ES
-modules, no build · `widgets/` manifest + data + view per folder · `connectors/` the outside world · `config/`
+modules, no build · `widgets/` manifest + data + view per folder · `connectors/` the outside world · `daemon/`
+local files · `i18n/` language packs · `library/` and `files/` file access · `update/` build channel · `config/`
 runtime settings written by the UI · `tests/`. A new top-level module is declared in
 the project's `cluster` config (`meshkore.py config get cluster`) first. `widgets/_user/<id>/` shadows a built-in: check which file runs.
 
