@@ -12,6 +12,7 @@ import { GEAR_ICON, BRAIN_ICON, CPU_ICON, DATABASE_ICON, MIC_ICON, SEARCH_ICON, 
 import { mountRules } from "./RulesSection.js?v=2";   // V2-806 — his rules and preferences, one table
 import { mountPermissions } from "./PermissionsSection.js?v=2";   // V2-875 — his permission switches
 import { mountPresence } from "../presence/PresenceSection.js?v=1";   // V2-928 — the agent's face
+import { VoicePicker } from "./VoicePicker.js?v=1";   // the agent's voice: ⚙ › Voice, the phone's Voice page too
 import * as push from "../services/push.js?v=1";
 import { t } from "../core/i18n.js?v=1";
 import * as themeSvc from "../services/theme.js?v=2";
@@ -162,11 +163,10 @@ export function ConfigPanel() {
     };
     wireModels();
     const rf = bodyEl.querySelector(".cf-refresh-apis"); if (rf) rf.onclick = () => refreshApis(rf);
-    const sc = bodyEl.querySelector(".cf-spotify"); if (sc) sc.onclick = () => connectSpotify(sc);
-    const sd = bodyEl.querySelector(".cf-spotify-dis"); if (sd) sd.onclick = () => disconnectSpotify(sd);
-    // The capture block is filled by the session engine, which owns the device list and the reconnect. Filling is
-    // ASYNC (`enumerateDevices`); a select nobody filled is a control that does nothing — its row goes, and the
-    // block goes when it is left empty (the legacy engine has no capture-mode picker).
+    const sc = bodyEl.querySelector(".cf-spotify"), sd = bodyEl.querySelector(".cf-spotify-dis"), vp = document.getElementById("cf_voice_picker");
+    if (sc) sc.onclick = () => connectSpotify(sc); if (sd) sd.onclick = () => disconnectSpotify(sd); if (vp) vp.replaceChildren(VoicePicker());
+    // The capture block is filled by the session engine (device list, reconnect), ASYNC (`enumerateDevices`): a select
+    // nobody filled is a control that does nothing — its row goes, and the block goes when it is left empty.
     const dev = bodyEl.querySelector("#cf_voice_device");
     if (dev) {
       const filled = session.mountMicPickers ? session.mountMicPickers() : Promise.resolve();

@@ -13,7 +13,6 @@
 // padlock), the same switch and the same press as the dock's was (voice-train.js).
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
-import * as session from "../../../app/services/session.js?v=3";
 import * as api from "../../../app/services/api.js?v=2";
 import { t } from "../../../app/core/i18n.js?v=1";
 import { logoutLink, noCredit } from "../../../app/core/account-link.js?v=3";
@@ -24,6 +23,7 @@ import { setConnectorsOpen } from "./ConnectorsSheet.js?v=1";
 import { setAccountOpen, openAccount } from "./AccountSheet.js?v=1";
 import { topUpSection, warmTicket } from "../../../app/core/account-door.js?v=1";
 import { setDevicesOpen, devicesSummaryKey } from "./DevicesSheet.js?v=1";
+import { setVoiceOpen } from "./VoiceSheet.js?v=1";
 import { Row } from "./menu-row.js?v=1";
 import { VersionLabel } from "../../../app/update/VersionLabel.js?v=1";
 import { presenceOn, togglePresence } from "../../../app/presence/state.js?v=1";
@@ -118,7 +118,7 @@ export function MenuSheet() {
       Row(GEAR_ICON, () => t("mobile.settings"), () => t("mobile.settings_sub"), go(store.setMobileSettingsOpen)),
       // The agent's voice: out of credit there is none to choose (INI-089, free mode), so the row leaves with it.
       () => noCredit(store.energy()) ? null : Row(MIC_ICON, () => t("mobile.voice"), () => store.voices()[store.voiceIdx()] || "",
-        () => { session.cycleVoice(); api.uiEvent("mobile:voice_cycle", {}); }),
+        () => { go(setVoiceOpen)(); api.uiEvent("mobile:voice_open", {}); }),
       // ── CONNECTORS (2026-11-16): the desktop chat wall's list, one tap deep.
       Row(PLUG_ICON, () => t("chat.tabConnectors"), () => t("mobile.connectors_sub"), go(setConnectorsOpen)),
 
@@ -132,7 +132,7 @@ export function MenuSheet() {
 
       // ── LOG OUT, last — cloud only (self-host has no sign-in to leave).
       () => store.cloudProfile()
-        ? Row(LOG_OUT_ICON, () => t("mobile.logout"), null, logOut)
+        ? Row(LOG_OUT_ICON, () => t("mobile.logout"), null, logOut, "action")
         : null,
     ),
     // ── QUICK ACCESS: the camera, the switch the face reads and the floating «● Camera» badge turns off — one signal.

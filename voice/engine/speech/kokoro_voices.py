@@ -5,6 +5,8 @@ natives only, a region cannot narrow it, and «aligned» and «in the list» are
 """
 from __future__ import annotations
 
+NAME = "Kokoro"   # how a picker names this provider
+
 from ..core import langs
 
 

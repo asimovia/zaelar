@@ -253,18 +253,10 @@ def effective() -> dict:
     stt_opts = [(_say(f"config.stt.{n}", _STT_LABELS.get(n, n)), n) for n in stt_available()]
     tts_opts = [(_say(f"config.tts.{n}", _TTS_LABELS.get(n, n)), n) for n in tts_available()]
 
-    # Voice knob: options = the CURRENT provider's voices; value = the voice that speaks now (the saved id, or the
-    # language's default). voices_by_provider lets the front repopulate the list when the provider dropdown
-    # changes — keyed by the ENGINE provider name so the dropdown value resolves directly.
-    from voice.engine.speech.voices import current_voice
-    prov = tts_provider()
-    vs = voices_for(prov)
-    cur_voice = current_voice(prov)
-    # A voice reads as «Eric · English (US) ♂», not «Eric»: which variant it is native to is the one thing the
-    # operator needs to choose well, and a bare name hid it (2026-09-25). Rows without a language (Kokoro,
-    # Cartesia) keep their own label, which already says it.
+    # The voice itself is not a knob: it is chosen in the picker (frontend VoicePicker.js, `GET /api/voices` rows).
+    # voices_by_provider lists each provider's voices, keyed by the ENGINE provider name, each read as
+    # «Eric · English (US) ♂»: which variant it is native to is what the operator needs to choose well.
     from voice.engine.speech.voices import describe_voice as _vlabel
-    voice_opts = [(_vlabel(v), v["voice"]) for v in vs]
     voices_by_provider = {n: [{"label": _vlabel(v), "value": v["voice"]} for v in voices_for(n)]
                           for n in tts_available()}
 
@@ -277,9 +269,6 @@ def effective() -> dict:
              "session", _say("config.knob.stt_note", "Server-side STT (LiveKit). Local Whisper = free and private.")),
         knob("tts_provider", _say("status.row.tts", "TTS · text→speech"), os.getenv("ZAELAR_TTS", SETTINGS.tts_provider), tts_opts,
              "session", _say("config.knob.tts_note", "Cartesia = cloud (multilingual); Kokoro = local and free.")),
-        knob("assistant_voice", _say("config.knob.voice_label", "Voice · within the provider"), cur_voice, voice_opts,
-             "session", _say("config.knob.voice_note", "pick the voice (the next thing it says uses it). "
-                                                      "With ElevenLabs and Kokoro the list shows voices NATIVE to your language first")),
         # V2-672 — the SAME catalog the first-run picker offers (`i18n/catalog.py`, 40 languages), not
         # `langs.supported()`. Those are two answers to one question and they disagreed: onboarding could
         # lock German and the ⚙ could not switch back to it, because `langs` only lists the languages we

@@ -325,20 +325,8 @@ export function sendText(text) {
   return true;
 }
 
-// ---- voice picker: the catalog of the current provider, and the next voice of it ----
+// ---- the voice catalog the menu's subtitle reads (the picker, components/VoicePicker.js, chooses) ----
 export async function loadVoices() { const d = await api.voices(); store.setVoices(d.voices || []); store.setVoiceIdx(d.current || 0); }
-function flashVoice() {
-  const v = store.voices(); if (!v.length) return;
-  store.setVoiceFlash({ text: t("voice.flash_voice_name", { voice: v[store.voiceIdx()] }), show: true });
-  clearTimeout(flashVoice._t); flashVoice._t = setTimeout(() => store.setVoiceFlash(f => ({ ...f, show: false })), 1800);
-}
-export async function cycleVoice() {   // the next voice, saved by its ID through the one writer (POST /api/settings)
-  const d = await api.voices(), ids = d.ids || [], next = (Math.max(0, ids.indexOf(d.voice)) + 1) % (ids.length || 1);
-  const r = ids.length ? await api.saveSettings({ assistant_voice: ids[next] }).catch(() => null) : null;
-  if (!r || !r.ok) return;   // the server re-points the live voice; it asks for a reconnect only when it could not
-  store.setVoices(d.voices || []); store.setVoiceIdx(next); flashVoice();
-  if (r.needs_reconnect && started) await reconnect();
-}
 
 // ---- speaker-gate controls (exposed on window.zaelar) ----
 export function setGate(on) {

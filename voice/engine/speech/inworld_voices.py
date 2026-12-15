@@ -27,6 +27,8 @@ es-ES, and two "neutral" ones it-IT), so for es-419 the catalog description deci
 """
 from __future__ import annotations
 
+NAME = "Inworld"   # how a picker names this provider
+
 import json
 from pathlib import Path
 
