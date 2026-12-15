@@ -23,7 +23,6 @@ const postJSON = (url, body, opts = {}) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...opts });
 
 // ---- voice / session config ----
-export const setVoiceConfig = (voice) => postJSON("/config", { voice }).catch(() => {});
 export const sendOffer = (sdp) => postJSON("/api/offer", { sdp: sdp.sdp, type: sdp.type });
 export const hangup = () => { try { fetch("/api/hangup", { method: "POST", keepalive: true }); } catch (_) {} };
 export const reset = () => fetch("/reset", { method: "POST" }).catch(() => {});

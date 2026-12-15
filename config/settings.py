@@ -134,18 +134,8 @@ def load_into_env():
     for k, env in ENV_KEYS.items():
         if d.get(k):
             os.environ[env] = str(d[k]); applied.append(k)
-    av = d.get("assistant_voice")
-    if av:   # restore the chosen voice as an INDEX into the current provider (the orb lever)
-        try:
-            from voice.engine.speech.voices import tts_provider, voices_for
-            from server import state as S
-            prov = tts_provider()
-            vs = voices_for(prov)
-            S.STATE["voice"] = next((i for i, v in enumerate(vs) if v["voice"] == av), 0)
-            # The concrete voice id itself is read back by the engine TTS builders via
-            # voice.engine.speech.voices.selected_voice() (from this same assistant_voice), so no env mirror.
-        except Exception as e:
-            logger.warning(f"settings: no pude restaurar el índice de voz ({e})")
+    if d.get("assistant_voice"):
+        # Read back by the TTS builders through voice.engine.speech.voices.selected_voice(), so no env mirror.
         applied.append("assistant_voice")
     if _apply_zone(user_zone()):
         applied.append("user_zone")
@@ -263,16 +253,13 @@ def effective() -> dict:
     stt_opts = [(_say(f"config.stt.{n}", _STT_LABELS.get(n, n)), n) for n in stt_available()]
     tts_opts = [(_say(f"config.tts.{n}", _TTS_LABELS.get(n, n)), n) for n in tts_available()]
 
-    # Voice knob: options = the CURRENT provider's voices; value = whichever is active (server.state index, the
-    # same one the orb cycles). voices_by_provider lets the front repopulate the list when the provider dropdown
+    # Voice knob: options = the CURRENT provider's voices; value = the voice that speaks now (the saved id, or the
+    # language's default). voices_by_provider lets the front repopulate the list when the provider dropdown
     # changes — keyed by the ENGINE provider name so the dropdown value resolves directly.
+    from voice.engine.speech.voices import current_voice
     prov = tts_provider()
     vs = voices_for(prov)
-    try:
-        from server import state as S
-        cur_idx = int(S.STATE.get("voice", 0)) % len(vs)
-    except Exception:
-        cur_idx = 0
+    cur_voice = current_voice(prov)
     # A voice reads as «Eric · English (US) ♂», not «Eric»: which variant it is native to is the one thing the
     # operator needs to choose well, and a bare name hid it (2026-09-25). Rows without a language (Kokoro,
     # Cartesia) keep their own label, which already says it.
@@ -290,8 +277,8 @@ def effective() -> dict:
              "session", _say("config.knob.stt_note", "Server-side STT (LiveKit). Local Whisper = free and private.")),
         knob("tts_provider", _say("status.row.tts", "TTS · text→speech"), os.getenv("ZAELAR_TTS", SETTINGS.tts_provider), tts_opts,
              "session", _say("config.knob.tts_note", "Cartesia = cloud (multilingual); Kokoro = local and free.")),
-        knob("assistant_voice", _say("config.knob.voice_label", "Voice · within the provider"), vs[cur_idx]["voice"] if vs else "", voice_opts,
-             "session", _say("config.knob.voice_note", "pick the voice (applied on reconnect; you can also cycle it by tapping the orb). "
+        knob("assistant_voice", _say("config.knob.voice_label", "Voice · within the provider"), cur_voice, voice_opts,
+             "session", _say("config.knob.voice_note", "pick the voice (the next thing it says uses it). "
                                                       "With ElevenLabs and Kokoro the list shows voices NATIVE to your language first")),
         # V2-672 — the SAME catalog the first-run picker offers (`i18n/catalog.py`, 40 languages), not
         # `langs.supported()`. Those are two answers to one question and they disagreed: onboarding could
@@ -442,6 +429,16 @@ def presence() -> dict:
     return _sanitize_presence(_read().get("presence"))
 
 
+def _live_voice(voice: str, lang: str) -> bool:
+    """Re-point the live TTS to `voice`; False when there is none or it cannot take it. Never raises."""
+    try:
+        from voice.engine.speech import live_tts
+        return live_tts.apply_voice(voice, lang or None)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"update: the new voice did not reach the live session ({e})")
+        return False
+
+
 def update(payload: dict) -> dict:
     """Validate + persist + apply. Returns {ok, applied, needs_reconnect, note}."""
     d = _read()
@@ -547,13 +544,6 @@ def update(payload: dict) -> dict:
             want = default_voice_for(prov, lang, region)
             if want and not voice_is_aligned(prov, str(d.get("assistant_voice") or ""), lang, region):
                 d["assistant_voice"] = want
-                try:
-                    from server import state as S
-                    vs = voices_for(prov, lang)
-                    S.STATE["voice"] = next(
-                        (i for i, v in enumerate(vs) if v["voice"] == d["assistant_voice"]), 0)
-                except Exception:
-                    pass
                 applied.append("assistant_voice(realineada al idioma)")
                 # V2-733 — AND SAY IT TO THE SESSION THAT IS SPEAKING. Writing the right voice here was
                 # never the missing part; the TTS is built once, at connect, so the realigned voice used
@@ -571,24 +561,19 @@ def update(payload: dict) -> dict:
         except Exception as e:
             logger.warning(f"update: no pude realinear la voz al idioma ({e})")
 
-    # Voice: resolve the picked voice id → INDEX within the provider that will be effective (payload's
-    # tts_provider wins, else the current one) and set it live in server.state — the orb lever. The persisted
-    # assistant_voice is what the engine TTS builders read back via voices.selected_voice() on reconnect.
+    # Voice: the picked voice ID is the one record (`voices.selected_voice()` reads it back, guarded against a
+    # voice of another provider or language). It is persisted below and then re-pointed on the live session.
     av = str(payload.get("assistant_voice", "")).strip()
     if av:
-        from voice.engine.speech.voices import tts_provider, voices_for
-        prov = str(payload.get("tts_provider", "")).strip().lower() or tts_provider()
-        vs = voices_for(prov)
-        idx = next((i for i, v in enumerate(vs) if v["voice"] == av), 0)
-        try:
-            from server import state as S
-            S.STATE["voice"] = idx
-        except Exception as e:
-            logger.warning(f"update: no pude fijar el índice de voz ({e})")
         d["assistant_voice"] = av
-        applied.append("assistant_voice"); needs_reconnect = True
+        applied.append("assistant_voice")
     if d:
         _write(d)
+    # V2-733 for an explicit pick: the session that is speaking takes the voice for its next turn. Only when the
+    # live TTS could not take it (no session, or a plugin that cannot be re-pointed) does it wait for a reconnect —
+    # and a voice of a provider changed in this same save is never handed to the old provider's live TTS.
+    if av and "tts_provider" not in applied and not _live_voice(av, str(d.get("stt_language") or "")):
+        needs_reconnect = True
     note = _say("config.knob.reconnect_note", "reload the voice session (Reconnect) to apply STT/TTS/voice/language") if needs_reconnect else _say("config.msg.no_changes", "no changes")
     return {"ok": bool(applied), "applied": applied, "needs_reconnect": needs_reconnect, "note": note}
 

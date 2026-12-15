@@ -117,7 +117,7 @@ export function MenuSheet() {
         h("span", { class: "zm-sw", "aria-hidden": "true" })),
       Row(GEAR_ICON, () => t("mobile.settings"), () => t("mobile.settings_sub"), go(store.setMobileSettingsOpen)),
       // The agent's voice: out of credit there is none to choose (INI-089, free mode), so the row leaves with it.
-      () => noCredit(store.energy()) ? null : Row(MIC_ICON, () => t("mobile.voice"), () => (store.voices()[store.voiceIdx()] || {}).label || "",
+      () => noCredit(store.energy()) ? null : Row(MIC_ICON, () => t("mobile.voice"), () => store.voices()[store.voiceIdx()] || "",
         () => { session.cycleVoice(); api.uiEvent("mobile:voice_cycle", {}); }),
       // ── CONNECTORS (2026-11-16): the desktop chat wall's list, one tap deep.
       Row(PLUG_ICON, () => t("chat.tabConnectors"), () => t("mobile.connectors_sub"), go(setConnectorsOpen)),

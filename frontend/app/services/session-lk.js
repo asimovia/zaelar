@@ -786,7 +786,6 @@ export async function start() {
     }, 60000);
   }
   try {
-    await api.setVoiceConfig(store.voiceIdx());
     // Local mic capture (for the analyser + to publish). The mode determines signal conditioning (see above).
     const mode = micMode();
     const ad = { ...captureConstraints(mode, navigator), channelCount: 1 };
@@ -1329,18 +1328,19 @@ function _publish(topic, body) {
   } catch (_) { return false; }
 }
 
-// ---- voice picker (tap the orb to cycle interlocutor; applies on reconnect) ----
+// ---- voice picker: the catalog of the current provider, and the next voice of it ----
 export async function loadVoices() { const d = await api.voices(); store.setVoices(d.voices || []); store.setVoiceIdx(d.current || 0); }
 function flashVoice() {
   const v = store.voices(); if (!v.length) return;
   store.setVoiceFlash({ text: "🗣 " + v[store.voiceIdx()], show: true });
   clearTimeout(flashVoice._t); flashVoice._t = setTimeout(() => store.setVoiceFlash(f => ({ ...f, show: false })), 1800);
 }
-export async function cycleVoice() {
-  if (!store.voices().length) await loadVoices(); if (!store.voices().length) return;
-  store.setVoiceIdx((store.voiceIdx() + 1) % store.voices().length); flashVoice();
-  await api.setVoiceConfig(store.voiceIdx());
-  if (started) { await reset(); start(); }
+export async function cycleVoice() {   // the next voice, saved by its ID through the one writer (POST /api/settings)
+  const d = await api.voices(), ids = d.ids || [], next = (Math.max(0, ids.indexOf(d.voice)) + 1) % (ids.length || 1);
+  const r = ids.length ? await api.saveSettings({ assistant_voice: ids[next] }).catch(() => null) : null;
+  if (!r || !r.ok) return;   // the server re-points the live voice; it asks for a reconnect only when it could not
+  store.setVoices(d.voices || []); store.setVoiceIdx(next); flashVoice();
+  if (r.needs_reconnect && started) await reconnect();
 }
 
 // ---- speaker-gate is server-side now: these are no-ops kept for interface compatibility ----

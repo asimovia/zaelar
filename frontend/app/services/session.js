@@ -180,7 +180,6 @@ export async function start() {
   starting = true; store.setStarting(true); store.setConnState(t("voice.conn_requesting"));
   audit.silent = false; store.setMicBlocked({ show: false, msg: "" });   // clear any prior mic-blocked state
   try {
-    await api.setVoiceConfig(store.voiceIdx());
     // CAPTURE AUDIO ALONE FIRST (decoupled from video): requesting audio+video together can bind the mic to the
     // CAMERA's input. Separate calls → audio uses the chosen (or default) input.
     //   ?aec=1 → echoCancellation only   ·   ?raw=1 → fully raw (headphones only)   ·   default = full interviewer config
@@ -326,18 +325,19 @@ export function sendText(text) {
   return true;
 }
 
-// ---- voice picker (tap the orb to cycle interlocutor; applies on reconnect) ----
+// ---- voice picker: the catalog of the current provider, and the next voice of it ----
 export async function loadVoices() { const d = await api.voices(); store.setVoices(d.voices || []); store.setVoiceIdx(d.current || 0); }
 function flashVoice() {
   const v = store.voices(); if (!v.length) return;
   store.setVoiceFlash({ text: t("voice.flash_voice_name", { voice: v[store.voiceIdx()] }), show: true });
   clearTimeout(flashVoice._t); flashVoice._t = setTimeout(() => store.setVoiceFlash(f => ({ ...f, show: false })), 1800);
 }
-export async function cycleVoice() {
-  if (!store.voices().length) await loadVoices(); if (!store.voices().length) return;
-  store.setVoiceIdx((store.voiceIdx() + 1) % store.voices().length); flashVoice();
-  await api.setVoiceConfig(store.voiceIdx());
-  if (started) { await reset(); start(); }
+export async function cycleVoice() {   // the next voice, saved by its ID through the one writer (POST /api/settings)
+  const d = await api.voices(), ids = d.ids || [], next = (Math.max(0, ids.indexOf(d.voice)) + 1) % (ids.length || 1);
+  const r = ids.length ? await api.saveSettings({ assistant_voice: ids[next] }).catch(() => null) : null;
+  if (!r || !r.ok) return;   // the server re-points the live voice; it asks for a reconnect only when it could not
+  store.setVoices(d.voices || []); store.setVoiceIdx(next); flashVoice();
+  if (r.needs_reconnect && started) await reconnect();
 }
 
 // ---- speaker-gate controls (exposed on window.zaelar) ----

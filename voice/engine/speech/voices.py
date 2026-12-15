@@ -21,21 +21,19 @@ picker must never be able to offer a wrong-language voice, so each list is built
 from whatever its provider actually knows about language.
 
 Selected voice: ``selected_voice(provider)`` returns the concrete voice id the
-operator picked in the ⚙ (persisted as ``assistant_voice`` in config/settings.json,
-or the ``ASSISTANT_VOICE`` env) **only if it belongs to that provider's catalog** —
+operator picked (persisted as ``assistant_voice`` by ``config.settings``, read back
+through it, or the ``ASSISTANT_VOICE`` env) **only if it belongs to that provider's catalog** —
 this guards against cross-provider poisoning (a Cartesia UUID leaking into Kokoro,
 etc.). If it doesn't match, we return '' and the TTS builder keeps its own default.
-Because the engine reads ``SETTINGS`` (frozen at import), a voice change applies on
-the next reconnect/restart.
+A change reaches the live session through ``live_tts.apply_voice`` (``config.settings.update``
+calls it), and any session built later reads it here.
 """
 from __future__ import annotations
 
-import json
 import os
 
 from ..core import langs
 from ..core.config import SETTINGS
-from ..core.env import ZAELAR_ROOT
 
 # Voices GROUPED BY PROVIDER. The ⚙ picks the PROVIDER; the value below is the voice id
 # handed to the TTS plugin. Cartesia Sonic voices are MULTILINGUAL (one voice speaks any
@@ -88,17 +86,13 @@ def picked_region() -> str:
     """The REGION the operator chose with their language — "ES", "419", "GB"… '' when they picked a plain
     language or an older install never had one (V2-734).
 
-    Read from `config/settings.json` the same way `_picked_voice()` reads the voice, and for the same
-    reason: the engine's frozen SETTINGS cannot see a value written after import, and this one is written
-    by the very act (locking a language) whose effect has to be visible immediately.
+    Read through `_persisted()` like the voice, and for the same reason: the engine's frozen SETTINGS cannot
+    see a value written after import, and this one is written by the very act (locking a language) whose
+    effect has to be visible immediately.
     """
-    try:
-        p = ZAELAR_ROOT / "config" / "settings.json"
-        r = json.loads(p.read_text(encoding="utf-8")).get("language_region")
-        if r:
-            return str(r).strip().upper()
-    except Exception:
-        pass
+    r = _persisted("language_region")
+    if r:
+        return str(r).strip().upper()
     return os.getenv("ZAELAR_LANGUAGE_REGION", "").strip().upper()
 
 
@@ -260,17 +254,27 @@ def voices_for(provider: str | None = None, lang: str | None = None) -> list:
     return VOICES_BY_PROVIDER.get(p) or VOICES_BY_PROVIDER["cartesia"]
 
 
-def _picked_voice() -> str:
-    """The operator's chosen voice id: config/settings.json ``assistant_voice`` (written by
-    the ⚙ panel), else the ``ASSISTANT_VOICE`` env. '' when nothing is set."""
+def _persisted(key: str) -> str:
+    """One persisted knob, read through its owner (`config.settings`), which resolves the per-install file under
+    the workspace. Reading `<repo>/config/settings.json` here was a second path to the same file: with
+    `ZAELAR_WORKSPACE` set the writer wrote one file and the TTS read another, so no choice reached the voice."""
     try:
-        p = ZAELAR_ROOT / "config" / "settings.json"
-        av = json.loads(p.read_text(encoding="utf-8")).get("assistant_voice")
-        if av:
-            return str(av).strip()
-    except Exception:
-        pass
-    return os.getenv("ASSISTANT_VOICE", "").strip()
+        from config import settings as _settings
+        return str(_settings.get(key) or "").strip()
+    except Exception:  # noqa: BLE001 — a voice must still build with no readable settings
+        return ""
+
+
+def _picked_voice() -> str:
+    """The operator's chosen voice id: the persisted ``assistant_voice`` (written by the ⚙ and the menus through
+    `config.settings.update`), else the ``ASSISTANT_VOICE`` env. '' when nothing is set."""
+    return _persisted("assistant_voice") or os.getenv("ASSISTANT_VOICE", "").strip()
+
+
+def current_voice(provider: str | None = None) -> str:
+    """The voice that speaks now: the picked one if it belongs to this provider and language, else the default.
+    What a picker marks as current — the same answer the TTS builder reaches."""
+    return selected_voice(provider) or default_voice_for(provider)
 
 
 def selected_voice(provider: str | None = None) -> str:
@@ -290,4 +294,4 @@ def selected_voice(provider: str | None = None) -> str:
 __all__ = ["VOICES_BY_PROVIDER", "voices_for", "kokoro_voices", "kokoro_default_voice",
            "elevenlabs_voices", "elevenlabs_default_voice",
            "inworld_voices", "inworld_default_voice", "cartesia_voices", "cartesia_default_voice", "default_voice_for", "voice_is_aligned",
-           "tts_provider", "selected_voice", "describe_voice"]
+           "tts_provider", "selected_voice", "current_voice", "describe_voice"]

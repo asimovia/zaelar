@@ -1,5 +1,5 @@
 """Minimal session state for the assistant (user name + language)."""
-STATE = {"user_name": "", "voice": 0}
+STATE = {"user_name": ""}
 
 
 def reset_session_state():
