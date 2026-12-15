@@ -85,7 +85,7 @@ export function MenuSheet() {
   // A hosted account: the balance says so itself (`energy.cloud`), the account rows by the profile.
   const shown = (id) => entries([id], "phone", { cloud: id === "energy" ? !!store.energy().cloud : !!store.cloudProfile(),
     free: noCredit(store.energy()), docked: dockShows }).length > 0;
-  const each = (ids) => ids.map((id) => () => (shown(id) ? row[id]() : null));
+  const each = (ids) => ids.map((id) => () => { if (!shown(id)) return null; const b = row[id](); b.dataset.id = id; return b; });
   return Page({ id: "menu", open: store.mobileMenuOpen, title: "zaelar", close },
     h("div", { class: "zm-rows" }, ...each(ROWS), ...each(FOOT)),
     h("div", { class: "zm-quick" }, h("p", { class: "zm-quick-h" }, () => t("mobile.quick_access")), ...each(QUICK)),

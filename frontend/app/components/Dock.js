@@ -78,10 +78,13 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
     if (knob) store.setAttentionMode(knob.value === "wakeword" ? "smart" : knob.value);
     if (cfg.assistant_name) store.setAssistantName(cfg.assistant_name);
   }).catch(() => {});
-  // A LONG PRESS says the control's name; the tap it ends in is swallowed. A control with its own hold opts out.
+  // A LONG PRESS says the control's name; the tap it ends in is swallowed. A control with its own hold opts out. A MOUSE
+  // has no long press: hovering shows the same name as the pointer's tooltip.
   let lp = 0, said = false;
   const tip = h("div", { class: "zm-tip", role: "status" });
-  const hold = (e) => { const b = e.target.closest && e.target.closest("button"); said = false; clearTimeout(lp);
+  const named = (e) => { const b = e.pointerType === "mouse" && e.target.closest && e.target.closest("button");
+    if (b) b.title = b.getAttribute("aria-label") || ""; };
+  const hold = (e) => { const b = e.pointerType !== "mouse" && e.target.closest && e.target.closest("button"); said = false; clearTimeout(lp);
     if (b && !b.dataset.hold) lp = setTimeout(() => { sayAt(tip, b, b.getAttribute("aria-label")); said = true; }, 450); };
   const let_go = () => { clearTimeout(lp); setTimeout(() => tip.classList.remove("show"), 900); };
   const mute = (by) => { mic.setMuted(true, by); offerStop(true); api.uiEvent("dock:mic", { state: "muted" }); };
@@ -131,7 +134,7 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
     requestAnimationFrame(fit);
   };
   return h("nav", { class: () => "zm-dock st-" + store.screenState() + (noCredit(store.energy()) ? " zm-free" : "")
-      + (dockWide() ? " zm-wide" : "") + extra(), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold,
+      + (dockWide() ? " zm-wide" : "") + extra(), "aria-label": () => t("mobile.dock_label"), onPointerdown: hold, onPointerover: named,
     onPointerup: let_go, onPointercancel: let_go, onContextmenu: (e) => { if (!e.target.closest("[data-ctl=spk]")) e.preventDefault(); },
     ref: watch },
     // ── LEFT of the mic: the ☰ at the edge, the shell's slot, then the rest towards the centre; FREE: the way back to

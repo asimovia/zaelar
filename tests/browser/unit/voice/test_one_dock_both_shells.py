@@ -63,8 +63,10 @@ def _read(setup, width, routes=(), menu="[data-bar=menu]"):
         out["flips"] = flips
         pg.click(f".zm-dock {menu}")
         pg.wait_for_timeout(200)
-        out["menu"] = pg.evaluate("""() => [...document.querySelectorAll('.wr-pop.open [data-id], .zm-quick [data-ctl]')]
-          .filter(e => e.getBoundingClientRect().width > 0).map(e => e.dataset.id || e.dataset.ctl)""")
+        out["menu"] = pg.evaluate("""() => [...document.querySelectorAll('.wr-pop.open [data-id], [data-page=menu] [data-id]')]
+          .filter(e => e.getBoundingClientRect().width > 0).map(e => e.dataset.id)""")
+        out["build_last"] = pg.evaluate("""() => { const p = document.querySelector('.wr-pop.open, [data-page=menu]');
+          const v = p && p.querySelector('.hb-ver'); return !!v && [...p.querySelectorAll('[data-id], .hb-ver')].pop() === v; }""")
         assert not pg._errors, pg._errors
         return out
 
@@ -107,9 +109,39 @@ def test_the_wide_desk_shows_the_switches_the_phone_keeps_in_its_menu():
     assert "cap" in desk["menu"] and "cap" not in phone["menu"], "captions are the desk's alone, declared once (menu-def ONLY)"
 
 
+def test_the_one_menu_is_in_the_phones_order_on_both_with_the_build_last():
+    phone, desk = _phone(), _desk()
+    both = [i for i in desk["menu"] if i in phone["menu"]]
+    assert both == [i for i in phone["menu"] if i in desk["menu"]] and len(both) >= 5, (phone["menu"], desk["menu"])
+    assert desk["menu"].index("feedback") < desk["menu"].index("hide"), f"the foot before the desk's own rows: {desk['menu']}"
+    assert phone["build_last"] and desk["build_last"], "the build is the last line of both"
+    assert "pwr" not in phone["menu"] + desk["menu"], "power is the dock's, never a row"
+
+
 def test_disarm_a_dock_without_its_on_colour_is_red():
     route = _served("frontend/app/core/dock.css", ".zm-ic.on { color: var(--hb-accent); }", "", "text/css")
     got = _desk(routes=[route])
     seen = got["states"] + [after for _, after in got["flips"].values()]   # the camera is on before or after its press
     assert any(s["on"] and s["look"] != "lilac" for s in seen), f"disarmed, an on control must stop looking on: {seen}"
 
+
+
+def test_a_mouse_reads_the_name_as_a_tooltip_and_its_press_says_nothing():
+    """The long press that names a control on a touch screen is the pointer's tooltip on a desk; a mouse held down on a
+    control never raises the touch tip. Disarm: the hover handler removed → no tooltip → red."""
+    def probe(routes=()):
+        with open_phone(DESK, width=1280, height=820, routes=routes) as pg:
+            pg.wait_for_function("() => !!document.querySelector('#wrail .zm-mic')", timeout=5000)
+            pg.hover("#wrail [data-bar=spk]")
+            title = pg.evaluate("() => { const b = document.querySelector('#wrail [data-bar=spk]');"
+                                " return [b.title, b.getAttribute('aria-label')]; }")
+            pg.mouse.down(); pg.wait_for_timeout(700)
+            tip = pg.evaluate("() => [...document.querySelectorAll('.zm-tip')].some(t => t.classList.contains('show'))")
+            pg.mouse.up()
+            return title, tip
+    (title, label), tip = probe()
+    assert title and title == label, (title, label)
+    assert not tip, "a mouse held down does not raise the touch tip"
+    route = _served("frontend/app/components/Dock.js", "onPointerover: named,", "")
+    (title, _), _ = probe([route])
+    assert not title, "disarmed, the hover names nothing"

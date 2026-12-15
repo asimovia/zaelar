@@ -16,6 +16,7 @@ import { presenceOn, togglePresence } from "../presence/state.js?v=1";
 import { lookCamera, setLookCamera } from "../presence/look-state.js?v=1";
 import { voiceLock, lockTitleKey } from "../services/voice-lock.js?v=1";
 import { pressLock } from "../services/voice-train.js?v=1";
+import { VersionLabel } from "../update/VersionLabel.js?v=1";
 import { MENU_ICON, ZAP_ICON, USER_ICON, FACE_ICON, GEAR_ICON, MIC_ICON, PLUG_ICON, DESKTOP_ICON, MESSAGE_SQUARE_ICON,
   LOG_OUT_ICON, CAMERA_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
 
@@ -37,6 +38,7 @@ export const BAR_MENU_CSS = `
   .wr-prow.sw.on::after{background:var(--hb-accent,#AE90FF);box-shadow:inset 12px 0 0 2px var(--hb-sidebar,#0E1014)}
   .wr-prow.sw.on>i{color:var(--hb-accent,#AE90FF)}
   .wr-prow:disabled{opacity:.4;cursor:default}
+  .wr-pop .wr-ver{align-self:flex-start;margin:2px 10px 4px}
 `;
 
 /** `{ button, close }` — the ☰ for the bar's left edge. `act`: the desk's layout gestures by id, each `{ run, can }`. */
@@ -75,7 +77,8 @@ export function BarMenu(act = {}) {
   const each = (ids) => ids.map((id) => () => { if (!shown(id) || !ROW[id]) return null; menuOpen();
     const b = ROW[id](); b.dataset.id = id; return b; });
   pop = h("div", { class: "wr-pop", role: "menu", onClick: (e) => e.stopPropagation() },
-    ...each(ROWS), h("hr"), ...each(QUICK), h("hr"), ...each(LAYOUT), h("hr"), ...each(FOOT));
+    ...each(ROWS), ...each(FOOT), h("hr"), ...each(QUICK), h("hr"), ...each(LAYOUT), h("hr"),
+    VersionLabel({ cls: "wr-ver" }));   // the phone's order: its rows, its foot, the quick switches, then the desk's own; the build last
   const button = h("button", { class: () => cls(menuOpen()) + " wr-menu", "aria-haspopup": "menu",
     "aria-expanded": () => String(menuOpen()), "aria-label": () => t("rail.menu"), title: () => t("rail.menu"),
     onClick: (e) => { e.stopPropagation(); setOpen(!pop.classList.contains("open")); } }, raw(MENU_ICON));
