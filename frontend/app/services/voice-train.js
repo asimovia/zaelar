@@ -2,11 +2,11 @@
 // of the ☰ page's quick access (MenuSheet.js, INI-090 S6.5; it was a dock button before the dock took the padlock);
 // the line over the dock (DockBar.js `.zm-micnote`) keeps saying each sentence to read and the outcome, since the dock
 // stays in sight under every page. The switch itself is `services/voice-lock.js`, the one both shells read.
-import * as store from "../../../app/core/store.js?v=2";
-import * as session from "../../../app/services/session.js?v=3";
-import { t } from "../../../app/core/i18n.js?v=1";
-import { createSignal } from "../../../app/core/reactive.js?v=2";
-import { voiceEnrolled, voiceTraining, pressVoiceLock } from "../../../app/services/voice-lock.js?v=1";
+import * as store from "../core/store.js?v=2";
+import * as session from "./session.js?v=3";
+import { t } from "../core/i18n.js?v=1";
+import { createSignal } from "../core/reactive.js?v=2";
+import { voiceEnrolled, voiceTraining, pressVoiceLock } from "./voice-lock.js?v=1";
 import * as consent from "./ai-consent.js?v=1";
 
 // «one moment» until the listener is ready, then the sentence to read with its step; after it, the outcome for a few

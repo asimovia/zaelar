@@ -50,11 +50,11 @@ if (!only || only === "teach") {
   finish({ ok: false, why: "stopped" });
   assert.equal(await q, "train_stopped"); assert.equal(V.voiceEnrolled(), false);
   // the ☰ quick switch wires it (INI-090 S6.5: it left the dock for the padlock) and the dock still draws its line
-  const TRAIN = read("frontend/mobile/app/shell/voice-train.js");
+  const TRAIN = read("frontend/app/services/voice-train.js");
   const MENU = read("frontend/mobile/app/shell/MenuSheet.js");
-  const DOCK = read("frontend/mobile/app/shell/DockBar.js");
+  const DOCK = read("frontend/app/components/Dock.js");   // the one dock both shells mount
   assert.ok(TRAIN.includes("return pressVoiceLock(by).then(sayLockResult);"), "the «only my voice» press teaches");
-  assert.ok(MENU.includes('onClick: () => pressLock("menu")'), "the ☰ quick switch presses it");
+  assert.ok(MENU.includes('() => pressLock("menu")'), "the ☰ quick switch presses it");
   assert.ok(MENU.includes("t(lockTitleKey({ teaches: true }))"), "and says what the press does now");
   assert.ok(DOCK.includes("store.micBlocked().show ? store.micBlocked().msg : lockNote()"), "the sentence to read shows over the dock");
   for (const lang of ["es", "en"]) {

@@ -115,10 +115,12 @@ def test_power_off_unlocks_and_a_stopped_agent_is_not_locked():
 
 
 def test_only_my_voice_lives_in_the_menu_not_in_the_dock():
+    """On a phone-wide dock «only my voice» is a ☰ quick switch; the dock keeps its button for a wide container, hidden
+    here (the one dock both shells mount, `components/Dock.js`)."""
     with open_phone(SETUP) as pg:
         pg.wait_for_timeout(200)
         got = pg.evaluate("""() => ({
-            dock: !!document.querySelector('.zm-dock [data-ctl=lock]'),
+            dock: (document.querySelector('.zm-dock [data-ctl=lock]') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width > 0,
             quick: [...document.querySelectorAll('.zm-quick [data-ctl]')].map(b => b.dataset.ctl),
             title: (document.querySelector('.zm-quick [data-ctl=lock] b') || {}).textContent })""")
         assert got["dock"] is False, "«only my voice» is still a dock button"

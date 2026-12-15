@@ -46,10 +46,10 @@ const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/
 const LK = strip(read("frontend", "app", "services", "session-lk.js"));
 const SESSION = strip(read("frontend", "app", "services", "session.js"));
 const MAIN = strip(read("frontend", "mobile", "app", "main.js"));
-const DOCK = strip(read("frontend", "mobile", "app", "shell", "DockBar.js"));
+const DOCK = strip(read("frontend", "mobile", "app", "shell", "DockBar.js") + read("frontend", "app", "components", "Dock.js"));
 const STORE = strip(read("frontend", "app", "core", "store.js"));
 const SETTINGS = strip(read("frontend", "mobile", "app", "shell", "SettingsSheet.js"));
-const CSS = read("frontend", "mobile", "app", "styles.css");
+const CSS = read("frontend", "mobile", "app", "styles.css") + read("frontend", "app", "core", "dock.css");
 
 // ── 1 · the unlock exists, and goes through the SDK ────────────────────────────────────────────────────────
 check("session-lk exports unlockAudio()", /export\s+async\s+function\s+unlockAudio\s*\(/.test(LK));

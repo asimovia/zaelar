@@ -39,7 +39,7 @@ PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="wi
   // The SAME ?v= the shell uses: a module imported with another query string is a second instance.
   import { mount } from "/static/app/core/dom.js?v=2";
   import * as store from "/static/app/core/store.js?v=2";
-  import * as consent from "/static/mobile/app/shell/ai-consent.js?v=1";
+  import * as consent from "/static/app/services/ai-consent.js?v=1";
   import { AiConsentSheet } from "/static/mobile/app/shell/AiConsentSheet.js?v=1";
   import { EnergyNotice } from "/static/app/components/EnergyNotice.js?v=1";
   import { MenuSheet } from "/static/mobile/app/shell/MenuSheet.js?v=2";

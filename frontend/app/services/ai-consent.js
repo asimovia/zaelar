@@ -5,8 +5,8 @@
 // key `ai_providers`, through the same `POST /api/config/v2` every setting uses) and read back from `/api/config`, so
 // one yes covers every device of this agent and survives a reinstall. Until the config has been read the answer is
 // unknown, and unknown counts as «not yet»: no voice before we know.
-import { createSignal } from "../../../app/core/reactive.js?v=2";
-import { inNativeApp } from "../../../app/core/native.js?v=1";
+import { createSignal } from "../core/reactive.js?v=2";
+import { inNativeApp } from "../core/native.js?v=1";
 
 const [accepted, setAccepted] = createSignal(false);
 export const [sheetOpen, setSheetOpen] = createSignal(false);
@@ -38,6 +38,6 @@ export async function decide(yes, post = _post) {
   if (!(r && r.ok)) return false;
   setAccepted(!!yes);
   if (yes) setSheetOpen(false);
-  import("../../../app/services/privacy.js?v=1").then((p) => p.refresh()).catch(() => {});   // location may report now
+  import("./privacy.js?v=1").then((p) => p.refresh()).catch(() => {});   // location may report now
   return true;
 }

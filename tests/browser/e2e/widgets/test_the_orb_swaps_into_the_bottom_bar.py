@@ -2,8 +2,8 @@
 
 V2-928 (operator, 2026-11-17): the big eye is HIDDEN, never deleted; the bar's face button shows/hides the agent's face
 (`#presence`), persisted across a reload. 2026-12-10 (operator): the bar mirrors the phone dock — the MIC at the centre
-(it replaced the orb), the controls in the ONE order both shells read (lib/bar-order.js: ☰ · 💬 · 🤖 | 🎤 | 🔊 · ▦), the
-rest in the bar's ☰; the ⏻ takes the centre only while the agent is stopped; the agent's voice is a thin bar on the top
+(it replaced the orb), the controls in the ONE order both shells read (lib/bar-order.js: ☰ · 💬 · 🤖 · «only my voice» | 🎤 | 🔊 · 📷 · ▦ —
+2026-12-15: ONE dock, `components/Dock.js`, mounted by both shells), the rest in the one ☰ (lib/menu-def.js); the ⏻ takes the centre only while the agent is stopped; the agent's voice is a thin bar on the top
 edge. The one canvas stays in the hidden eye (the 4.19 lesson: never re-created). Memory moved upstairs (V2-623).
 Every case here measures the rendered app: where things are, whether they show, and what a real click moves.
 """
@@ -34,26 +34,26 @@ uvicorn.run(app, host="127.0.0.1", port=%d, log_level="critical")
 _STATE = """() => {
   const orb = document.getElementById('orb');
   const wrap = document.getElementById('orbwrap');
-  const pwr = document.querySelector('#wrail .wr-pwr');
-  const swap = document.querySelector('.wr-swap');
+  const pwr = document.querySelector('#wrail .zm-pwr');
+  const swap = document.querySelector('.wr-pop [data-id="face"]');   // the ☰'s face row (lib/menu-def.js)
   const rail = document.querySelector('#wrail');
   const lid = [...document.querySelectorAll('.orbctl button')];
   const vis = el => { if (!el) return false; const r = el.getBoundingClientRect();
                       return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none'; };
-  const ids = (sel) => [...document.querySelectorAll(sel)].map(b => b.dataset.bar);
+  const ids = (sel) => [...document.querySelectorAll(sel)].filter(vis).map(b => b.dataset.bar);
   const rr = rail ? rail.getBoundingClientRect() : null;
-  const mic = document.querySelector('#wrail .wr-centre [data-ctl="mic"]');
+  const mic = document.querySelector('#wrail .zm-centre [data-ctl="mic"]');
   return {
     barMode: document.body.classList.contains('hb-orb-bar'),
     orbParent: orb && orb.parentElement ? (orb.parentElement.classList[0] || orb.parentElement.tagName) : null,
     orbVisible: vis(orb),
     eyeChromeShown: vis(document.querySelector('#orbwrap .orbctl')),
     activityShown: !!wrap && getComputedStyle(document.getElementById('activity')).display !== 'none',
-    left: ids('#wrail .wr-lhalf [data-bar]'), right: ids('#wrail .wr-rhalf [data-bar]'),
+    left: ids('#wrail .zm-left [data-bar]'), right: ids('#wrail .zm-right [data-bar]'),
     micShown: vis(mic), micOff: mic ? Math.abs(mic.getBoundingClientRect().left + mic.getBoundingClientRect().width / 2 - innerWidth / 2) : null,
-    pwrShown: vis(pwr), pwrTitle: pwr ? pwr.getAttribute('title') || '' : '',
-    vbar: !!document.querySelector('#wrail .wr-vbar'),
-    swapInMenu: !!swap && !!swap.closest('.wr-pop'), swapTitle: swap ? swap.getAttribute('title') || '' : '',
+    pwrShown: vis(pwr), pwrTitle: pwr ? pwr.getAttribute('aria-label') || '' : '',
+    vbar: !!document.querySelector('#wrail .zm-vbar'),
+    swapInMenu: !!swap && !!swap.closest('.wr-pop'), swapTitle: swap ? swap.querySelector('span').textContent : '',
     rail: rr ? {top: Math.round(rr.top), bottom: Math.round(rr.bottom),
                 left: Math.round(rr.left), w: Math.round(rr.width), h: Math.round(rr.height)} : null,
     lidTitles: lid.map(b => b.getAttribute('title') || ''),
@@ -62,13 +62,13 @@ _STATE = """() => {
     memOnLid: lid.some(b => ((b.getAttribute('title') || '').toLowerCase().includes('memor'))),
     memBtn: !!document.getElementById('memBtn'),
     face: !!document.querySelector('#presence canvas'),
-    swapOn: !!swap && swap.classList.contains('on'),
+    swapOn: !!swap && swap.getAttribute('aria-checked') === 'true',
     memBtnOn: !!(document.getElementById('memBtn') || {classList:{contains:()=>false}}).classList.contains('on'),
     // Stray TEXT nodes among the moved buttons. Element.append(null) does not throw — it prints the literal word
     // "null" (the 2026-09-09 operator screenshot: seven of them beside the orb), so any non-empty text directly
     // inside these containers is a rendering bug, never content.
     strayText: (() => {
-      const scopes = [document.querySelector('#orbwrap .orbctl'), ...document.querySelectorAll('#wrail .wr-edge, #wrail .wr-flank, #wrail .wr-centre'),
+      const scopes = [document.querySelector('#orbwrap .orbctl'), ...document.querySelectorAll('#wrail .zm-side, #wrail .zm-centre'),
                       ...document.querySelectorAll('.wr-pop .wr-prow')].filter(Boolean);
       let s = '';
       for (const sc of scopes) for (const n of sc.childNodes)
@@ -130,7 +130,7 @@ def measured(run):
         out["boot_and_swap_errors"] = list(errors)
 
         # The bar's swap hides the face (a REAL click on the rendered button)…
-        pg.evaluate("() => document.querySelector('.wr-swap').click()")
+        pg.evaluate("() => document.querySelector('.wr-pop [data-id=face]').click()")
         pg.wait_for_timeout(400)
         out["face_off"] = pg.evaluate(_STATE)
 
@@ -139,7 +139,7 @@ def measured(run):
         out["bar_reload"] = pg.evaluate(_STATE)
 
         # …and the same button brings the face back.
-        pg.evaluate("() => document.querySelector('.wr-swap').click()")
+        pg.evaluate("() => document.querySelector('.wr-pop [data-id=face]').click()")
         pg.wait_for_timeout(400)
         out["back"] = pg.evaluate(_STATE)
 
@@ -187,10 +187,10 @@ def test_the_face_button_hides_the_face(measured):
 
 
 def test_the_bar_mirrors_the_phone_dock(measured):
-    """2026-12-10 (operator): the phone's order around the mic — ☰ · 💬 · 🤖 | 🎤 | 🔊 · ▦ (the 🔒 screen lock is the
-    phone's alone); the ⏻ takes the centre exactly while the agent is STOPPED (V2-792 §9)."""
+    """2026-12-10/15 (operator): the phone's order around the mic — ☰ · 💬 · 🤖 · «only my voice» | 🎤 | 🔊 · 📷 · ▦, the
+    wide dock showing the two switches a phone keeps in its ☰ (the 🔒 screen lock is the phone's alone); the ⏻ takes the centre exactly while the agent is STOPPED (V2-792 §9)."""
     b = measured["bar"]
-    assert b["left"] == ["menu", "chat", "bot"] and b["right"] == ["spk", "apps"], f"the declared order: {b}"
+    assert b["left"] == ["menu", "chat", "bot", "lock"] and b["right"] == ["spk", "cam", "apps"], f"the declared order: {b}"
     assert not b["pwrShown"], f"not stopped → the mic, never the ⏻ face: {b}"
     off = measured["bar_off"]
     assert off["pwrShown"] and not off["micShown"], f"stopped → the ⏻ in the mic's place: {off}"

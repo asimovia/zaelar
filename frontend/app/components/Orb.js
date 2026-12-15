@@ -300,30 +300,9 @@ export function Orb() {
   // V2-623 — WHERE THE ORB LIVES: on the desk as the eye, or docked in the bottom bar (a body class hides the eye's
   // chrome; the #activity rail and the flash label stay: a transient notice must not die with the eye). The bar may
   // mount after us on a persisted "bar" boot, so the hand-over retries on a frame until the bar's centre exists.
-  // DOCKED IN THE BAR (2026-12-10, operator: the bar mirrors the phone dock): the eye hides and LENDS its controls to
-  // the bar, which seats them by the ONE declared order (lib/bar-order.js) — the mic at the centre, the rest a side or
-  // in its ☰ — through `hb:bar-seat`. The canvas stays in the hidden eye: the bar shows the agent's voice as the phone
-  // does, a thin bar on its top edge. The buttons are MOVED, never rebuilt, so every handler/signal binding travels.
-  // They may live in the document (after mount) or still inside the detached wrapEl (the very first effect run
-  // happens before mounting) — check both, and NEVER hand on a null: append(null) prints the literal text "null".
-  const byCtl = (c) => document.querySelector(`[data-ctl="${c}"]`) || wrapEl.querySelector(`[data-ctl="${c}"]`);
-  const ctls = (...ids) => ids.map(byCtl).filter(Boolean);
-  let _dockRaf = 0;
-  const applyOrbDock = () => {
-    const mode = store.orbDock();
-    document.body.classList.toggle("hb-orb-bar", mode === "bar");
-    cancelAnimationFrame(_dockRaf);
-    if (mode === "bar") {
-      if (!document.querySelector("#wrail .wr-centre")) { _dockRaf = requestAnimationFrame(applyOrbDock); return; }
-      const lent = Object.fromEntries(["mic", "spk", "cam", "cap", "bot", "lock", "pwr"].map((c) => [c, byCtl(c)]).filter(([, e]) => e));
-      document.dispatchEvent(new CustomEvent("hb:bar-seat", { detail: lent }));
-    } else {
-      const ctl = wrapEl.querySelector(".orbctl");
-      // append() re-inserts in canonical lid order — NINE slots since 2026-11-18 (four a side) and ⏻ keeps the apex.
-      if (ctl) ctl.append(...ctls("tobar", "mic", "spk", "cam", "pwr", "cap", "chat", "bot", "lock"));
-      document.dispatchEvent(new CustomEvent("hb:bar-seat", { detail: {} }));   // the bar keeps only its own
-    }
-  };
+  // DOCKED IN THE BAR: the eye hides; the bar is the one dock both shells mount (components/Dock.js, 2026-12-15), with
+  // its own mic, speaker and switches — the eye lends it nothing any more. Its lid keeps its controls for the eye.
+  const applyOrbDock = () => document.body.classList.toggle("hb-orb-bar", store.orbDock() === "bar");
   createEffect(applyOrbDock);
 
   // KEEP THE ORB IN THE SAME RELATIVE PLACE when a docked column changes the size of the visible area

@@ -194,7 +194,8 @@ def test_the_dock_is_44pt_tall_targets_apart_and_a_long_press_says_the_name(phon
     # V2-956 T7 (operator, 2026-12-03): THREE a side sharing the full width — each a third of its side (≥ 48pt) and 48pt
     # tall, touching but never overlapping (before: four a side, ≥32 wide, 4pt apart).
     g = phone.evaluate("""() => [...document.querySelectorAll('.zm-dock .zm-side')].map(s =>
-        [...s.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.height]; }))""")
+        [...s.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0)   // the wide-only switches hide here
+          .map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.height]; }))""")
     for side in g:
         assert len(side) == 3, g
         assert all(r - l >= 48 and h >= 48 for l, r, h in side), g

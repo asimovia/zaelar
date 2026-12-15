@@ -61,8 +61,8 @@ def test_the_session_takes_a_lost_track_again_and_says_when_no_agent_comes():
     assert session_wiring_problems(_code(APP / "services" / "session-lk.js")) == []
 
 
-@pytest.mark.parametrize("path", [APP / "components" / "Orb.js", MOBILE / "shell" / "DockBar.js"],
-                         ids=["desktop-orb", "mobile-dock"])
+@pytest.mark.parametrize("path", [APP / "components" / "Orb.js", APP / "components" / "Dock.js"],
+                         ids=["desktop-orb", "dock"])   # the one dock both shells mount
 def test_an_unusable_mic_is_red_slashed_and_its_tap_recovers(path):
     btn = _mic_button(_code(path))
     assert re.search(r'store\.micHealth\(\)\.ok \? "" : " problem"', btn), "the class must read the mic's health"
@@ -78,9 +78,9 @@ def test_an_unusable_mic_is_red_slashed_and_its_tap_recovers(path):
 
 
 def test_the_phone_says_why_in_words():
-    dock = _code(MOBILE / "shell" / "DockBar.js")
+    dock = _code(APP / "components" / "Dock.js")
     assert "store.micBlocked().show" in dock and "store.micBlocked().msg" in dock
-    css = (MOBILE / "styles.css").read_text(encoding="utf-8")
+    css = (APP / "core" / "dock.css").read_text(encoding="utf-8")
     assert re.search(r"\.zm-ic\.problem[^{]*\{[^}]*var\(--hb-risk\)", css)
     assert ".zm-micnote.show" in css
 

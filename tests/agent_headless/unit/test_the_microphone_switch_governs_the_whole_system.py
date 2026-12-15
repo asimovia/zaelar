@@ -260,6 +260,6 @@ def test_a_hand_on_the_mic_or_speaker_claims_the_voice_and_the_loser_stands_down
     assert js.count("_standDown(") >= 3, "both refusal paths (lost and held) turn this surface's mic and speaker off"
     assert ("const acq = claim ? await api.sessionSteal(SID, mic.muted(), micAec()) : "
             "await api.sessionAcquire(SID, mic.muted(), micAec());") in js
-    for f in ("app/components/Orb.js", "mobile/app/shell/DockBar.js"):
+    for f in ("app/components/Orb.js", "app/components/Dock.js"):
         assert "session.openMicHere(" in (root / f).read_text("utf-8"), f
     assert "session.claimOnNextStart()" in (root / "mobile/app/main.js").read_text("utf-8")

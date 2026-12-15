@@ -50,11 +50,11 @@ COLOURS = """(sel) => { const css = getComputedStyle(document.documentElement);
   return out; }"""
 
 DESK_READ = """() => { const vis = (e) => !!e && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
-  const bar = document.querySelector('#wrail .wr-vbar i');
+  const bar = document.querySelector('#wrail .zm-vbar i');
   const m = bar ? getComputedStyle(bar).backgroundColor.match(/\\d+/g) : null;
-  return { pwrFace: vis(document.querySelector('#wrail .wr-pwr')), micShown: vis(document.querySelector('#wrail .wr-centre [data-ctl="mic"]')),
+  return { pwrFace: vis(document.querySelector('#wrail .zm-pwr:not(.zm-hide)')), micShown: vis(document.querySelector('#wrail .zm-centre [data-ctl="mic"]:not(.zm-hide)')),
            pwrCtl: (document.querySelector('[data-ctl="pwr"]') || {}).className || '',
-           barWarm: m && vis(document.querySelector('#wrail .wr-vbar')) ? (+m[0]) - (+m[2]) : null }; }"""
+           barWarm: m && vis(document.querySelector('#wrail .zm-vbar')) ? (+m[0]) - (+m[2]) : null }; }"""
 
 PHONE_READ = """() => { const vis = (e) => !!e && !e.classList.contains('zm-hide') && getComputedStyle(e).display !== 'none';
   const bar = document.querySelector('.zm-dock .zm-vbar i');
@@ -92,8 +92,11 @@ def seen():
             ts.desk.evaluate(SET, STATES[name])
             if name == "secondary":   # a screen that gave the voice away closed its own mic (session-lk `_standDown`)
                 ts.desk.evaluate("async () => (await import('/static/app/core/store.js?v=2')).setMicMuted(true)")
-            out["tap"][("desk", name)] = ts.desk.evaluate(TAP, {"off": "#wrail .wr-pwr", "holder": '.wr-pop [data-ctl="pwr"]',
-                                                               "secondary": '#wrail .wr-centre [data-ctl="mic"]'}[name])
+            if name == "holder":   # the ONE dock: the desktop stops as the phone does — his mute raises the ⏻ over the mic
+                ts.desk.evaluate("""async () => { (await import('/static/app/core/store.js?v=2')).setMicWire(true);
+                    document.querySelector('#wrail .zm-mic').click(); await new Promise(r => setTimeout(r, 300)); }""")
+            out["tap"][("desk", name)] = ts.desk.evaluate(TAP, {"off": "#wrail .zm-pwr", "holder": "#wrail .zm-popoff.show",
+                                                               "secondary": "#wrail .zm-mic"}[name])
             ts.phone.evaluate(SET, STATES[name])
             if name == "holder":   # the phone's stop: his mute raises the ⏻ over the mic (V2-956 T7)
                 # The desktop's tap just stopped the ONE engine both screens share, and this screen heard it while SET
