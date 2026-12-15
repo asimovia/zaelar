@@ -66,7 +66,7 @@ def test_the_pages_switch_in_place_and_a_push_patches_the_same_nodes(cyc, phone_
     assert page.evaluate("() => { const n = (" + _NODES + ")(); return [n.box, n.speed === window.__speed, n.speedText]; }") == [True, True, "31"]
 
     _tap(page, ".cy-page", "Map")
-    assert _seen(page)["screen"] == "recording"
+    assert _seen(page)["screen"] == "map"                    # a live page reports itself: the address `show` takes
     page.wait_for_timeout(120)
     before = page.evaluate("() => { const n = (" + _NODES + ")(); window.__tiles = n.tileNodes; window.__svg = n.svg; return [n.box, n.tiles, n.dot]; }")
     assert before[0] is True and before[1] > 0, before

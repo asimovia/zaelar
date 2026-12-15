@@ -120,6 +120,7 @@
   open unassigned. The ghost's data (`segment_ghost`, `pr_paths`) moved from data.py to ghost.py and `thin` to
   engine.py, to keep data.py under its shape.
 - 2026-12-15 — A ride on no bike has an unknown class and ENTERS every same-kind comparison; no bike is deduced for its day. One filter, `bikes.same_class`, read by the ranking, the PR, the passes (`compared`), the ghost and a ride's page (V2-961 C: a segment ridden only without a bike read «PR –, 0» while its passes said 3).
+- 2026-12-15 — ONE address per page (V2-961 H+I): the live pages are views of their own, `show` view data|map|ghost, declared once (types, the `view` target, `report.screen`, the acts' `on`); the card keeps them as `recording` + part inside and reports the page itself. An old `recording` + part is taken silently, never declared. Named «Ghost» but declared only as a part, the model called `view: ghost` first and was refused.
 - 2026-12-06 — The ghost is an accessory of the recording: its steps on the sample path and in the view run through `ghost.aside` (a failure is logged and yields no rivals / no path; the batch, the distance and the track are kept). No rival to race — none of the kind in use, an unassigned bike, a segment nobody rode — is a normal state, never an error.
 - 2026-12-06 — The look is the source app's, screen by screen (structure, hierarchy, sizes), in this theme's tokens: each source colour maps to the token with the same role (`--cy-*` aliases on the root, `js/styles*.js`), never to its hex. Phone first; the wider faces are container queries on the card (`hbcyc`). The ride fills the height the card is given (root `min-height:100%`, flex panes, sticky actions): no viewport units, nothing fixed. The countdown and the save question are the only thing drawn while they are up. Kept from here, not in the source: heart rate in the ghost column, the strip outside a segment, bike-kind colours with their legend, the bike row, the age field.
 - The card's frame (V2-961 P0+P1a): the ROOT is the host's box and holds no control of its own — one frame with a
@@ -572,14 +573,14 @@
 - The names test reads the JS sources for the keys the strip, the live pages and the section titles use: a FOURTH
   reader added with another key is not seen by it (the bundle has no other key with an address's word except the
   week's «rides» count and the ride page's own «Segments» part, which name other things).
-- With no ride on, a live page (`show part map`) says no ride is being recorded (`no_ride`), not «no such page».
+- With no ride on, a live page (`show view map`) says no ride is being recorded (`no_ride`), not «no such page».
 - §12.3 measured (by text, ES and EN, the card in front, a ride recording): navigation ES 10/12, EN 9/12 — every miss
   is the core's shortcut answering «abre el mapa» / «open the map» by the Map widget's name with no model call
   (5 turns); without them 10/10 and 9/9, Ghost 3/3 in each. Pause ES 6/6, EN 5/6; resume ES 6/6, EN 5/6; lap ES 5/6
   («cierra esta vuelta y empieza otra» ran stop then start: L2), EN 5/6. The Ghost misses of the earlier pass were
   the harness: a miss left the Map widget in front of the next runs, so the cycling digest was not in their prompts.
   Not passed: Map by those words is the core's, lap by «vuelta» is L2's.
-- `ghost_select` chooses which segment the ghost races; it opens no page (the Ghost page is `show part ghost`).
+- `ghost_select` chooses which segment the ghost races; it opens no page (the Ghost page is `show view ghost`).
 - For L2 (noted, not built):
   - `stop` with nothing recorded saves a 0 km ride; with nothing recorded there is nothing to save — the end choice
     discards it and the result says the ride was not kept.

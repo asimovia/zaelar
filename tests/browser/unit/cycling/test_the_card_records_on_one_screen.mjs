@@ -63,7 +63,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick();
   assert.equal(s.calls.filter((c) => c[0] === "claim").length, 0, "a desktop never claims what it did not start");
   assert.equal(s.started, 0);
-  assert.deepEqual(s.states.at(-1), { phase: "running", recorder: "none", screen: "recording", shown: "", part: "" });
+  assert.deepEqual(s.states.at(-1), { phase: "running", recorder: "none", screen: "data", shown: "", part: "" });
 }
 
 // The phone app: the voice-started ride is claimed and read; saving it stops the sensors and opens the history.

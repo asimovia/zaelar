@@ -93,11 +93,11 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
     if action == "show":
         p.pop("ghost", None)                         # the end state's own key: filled here, never taken from a call
-    if action == "show" and not str(p.get("view") or "").strip():
+    if action == "show":                             # the screen its door opens: an old `recording` link names its page
         from . import actions as A
         p["view"] = A.view_of(D._load(), p)
-    if action == "show" and p.get("view") == "recording" and str(p.get("part") or "").lower() == "ghost" \
-            and str(p.get("segment") or "").strip():          # the Ghost page ON a segment: met only once it races it
+    if action == "show" and p.get("view") == "ghost" and str(p.get("segment") or "").strip():
+        # the Ghost page ON a segment: met only once it races it
         from . import segment_actions as SA
         seg, _ = SA.inside_pick(D._load(), p["segment"])
         p["ghost"] = seg["id"] if seg else "not inside"
@@ -145,21 +145,21 @@ def sections() -> list[str]:
     """The addresses `show` opens by view with a name of their own: a screen the card reports (`data.views`) that the
     bundle names (`name_<address>`) — a row's page and the live ride are reached another way."""
     from i18n import runtime as rt
-    return [v for v in D.views() if rt.text(f"widgets.cycling.name_{v}", "")]
+    return [v for v in D.views() if rt.text(f"widgets.cycling.name_{v}", "") and v not in PARTS["recording"]]
 
 
 def _pages_line(db: dict, live: bool) -> str:
     """Every turn, every address by its name (the bundle's, never a copy): the sections (`show` view) and, during a
     ride, the page on screen and the three live pages (`show` part)."""
-    out = "Its sections: " + ", ".join(f"«{name(k)}» (show {k})" for k in sections()) + "."
+    out = "Its sections: " + ", ".join(f"«{name(k)}» (show view {k})" for k in sections()) + "."
     if not live:
         return out
     view, part = _on_screen(db)
-    here = name(part if part in PARTS["recording"] else "data") if view == "recording" else \
-        name(view) if view in sections() else f"a {view}'s page"
-    pages = ", ".join(f"«{name(k)}» (part {k})" for k in PARTS["recording"])
-    return (f"{out} Page on screen: «{here}». The live ride's pages: {pages}. With the ride on, show with part alone "
-            f"opens that live page.")
+    if view == "recording":                          # a card of an older build reports the mode and its part
+        view = part if part in PARTS["recording"] else "data"
+    here = name(view) if view in sections() or view in PARTS["recording"] else f"a {view}'s page"
+    pages = ", ".join(f"«{name(k)}» (show view {k})" for k in PARTS["recording"])
+    return f"{out} Page on screen: «{here}». The live ride's pages: {pages}."
 
 
 def _label(key: str) -> str:
@@ -180,7 +180,7 @@ def _bar_line(v: dict) -> str:
                       for s in gh["inside"])
     sel = next((s for s in gh["inside"] if s["id"] == gh.get("selected")), None)
     return (f" The segment bar: {pills}; the ghost races «{sel['name']}» now" if sel else f" The segment bar: {pills}") \
-        + " (the Ghost page on one: show part ghost with its segment)."
+        + " (the Ghost page on one: show view ghost with its segment)."
 
 
 def _controls_line(v: dict) -> str:

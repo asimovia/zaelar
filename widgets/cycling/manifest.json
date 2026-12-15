@@ -22,7 +22,7 @@
         "rest": "none"
       },
       "screen": {
-        "type": "enum:menu|history|ride|segments|segment|editor|stats|setup|recording",
+        "type": "enum:menu|history|ride|segments|segment|editor|stats|setup|data|map|ghost",
         "follows": "view"
       },
       "shown": {
@@ -226,7 +226,7 @@
     },
     "show": {
       "direct": true,
-      "desc": "Open one of the widget's addresses (the digest says each one's name in his language): menu (this week and the last ride), history (the saved rides), ride (one ride's page), segments (his segments), segment (one segment's page), stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options); during a ride, recording with part data (its figures), map or ghost — part ghost with a segment is that page ON the segment: the ghost races it (one he is inside). With a ride on, every address may be opened, and part alone is the live ride's page. «Open the cycling widget» is show menu, never start.",
+      "desc": "Open one of the widget's addresses (the digest says each one's name in his language): menu (this week and the last ride), history (the saved rides), ride (one ride's page), segments (his segments), segment (one segment's page), stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options); during a ride, its three live pages: data (its figures), map and ghost — ghost with a segment is that page ON the segment: the ghost races it (one he is inside). With a ride on, every address may be opened. «Open the cycling widget» is show menu, never start.",
       "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time); for setup bikes, heart, zones or options.",
       "payload": {
         "view": "stats",
@@ -235,8 +235,8 @@
         "part": "year"
       },
       "types": {
-        "view": ["menu", "history", "ride", "segments", "segment", "stats", "setup", "recording"],
-        "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "data", "map", "ghost", "bikes", "heart", "zones", "options"]
+        "view": ["menu", "history", "ride", "segments", "segment", "stats", "setup", "data", "map", "ghost"],
+        "part": ["week", "month", "year", "all", "list", "new", "ranking", "trend", "figures", "charts", "splits", "segments", "bikes", "heart", "zones", "options"]
       },
       "ref": "ride",
       "done_when": {"all": [{"widget": "cycling", "field": "report.screen", "is": "{view}"},
@@ -459,14 +459,16 @@
     },
     "ghost_select": {
       "direct": true,
-      "desc": "During a ride, choose WHICH segment the ghost races among the ones he is inside now (they can overlap): by the segment's id (`segment`, as the bar's pills and `current.ghost.inside` give it; its name is the alias the card resolves to that id). The bar and the Ghost page show the one chosen. It does not open a page: the Ghost page is show part ghost.",
+      "desc": "During a ride, choose WHICH segment the ghost races among the ones he is inside now (they can overlap): by the segment's id (`segment`, as the bar's pills and `current.ghost.inside` give it; its name is the alias the card resolves to that id). The bar and the Ghost page show the one chosen. It does not open a page: the Ghost page is show view ghost.",
       "payload": {
         "segment": "the segment's id"
       },
       "ref": "segment",
       "done_when": {"widget": "cycling", "field": "ghost_races", "is": "{segment}"},
       "on": [
-        "recording"
+        "data",
+        "map",
+        "ghost"
       ]
     },
     "readiness": {
@@ -615,7 +617,9 @@
       },
       "on": [
         "setup",
-        "recording",
+        "data",
+        "map",
+        "ghost",
         "segment",
         "menu"
       ],
@@ -659,7 +663,10 @@
           "history",
           "segments",
           "stats",
-          "setup"
+          "setup",
+          "data",
+          "map",
+          "ghost"
         ],
         "via": "show",
         "args": {
@@ -840,8 +847,7 @@
       "ride_gpx"
     ],
     "card_only": [
-      "editor",
-      "recording"
+      "editor"
     ]
   }
 }
