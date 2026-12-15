@@ -57,9 +57,11 @@ def test_no_default_route_reaches_the_broker(monkeypatch):
         monkeypatch.delenv(var, raising=False)
 
     from nucleo.llm.model_spec import ModelSpec, _provider_label
+    from config import models as _table
     spec = ModelSpec(model="x")
-    assert spec.resolved_base_url() == "https://api.deepseek.com", spec.resolved_base_url()
-    assert spec.provider == "deepseek" and _provider_label("", None) == "deepseek"
+    assert spec.resolved_base_url() == _table.titular("voice_brain")["base_url"], spec.resolved_base_url()
+    assert not _bad(spec.resolved_base_url())
+    assert spec.provider == _provider_label("", None) == _table.titular("voice_brain")["provider"]
 
     from nucleo.memory_agent.processor import distill_config, llm_routes
     assert not _bad(distill_config._FALLBACK_URL), distill_config._FALLBACK_URL

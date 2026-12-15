@@ -158,7 +158,7 @@ from the settings panel. These are the defaults
 <!-- generated: tests/_architecture.py readme_models -->
 | Piece | Default | Stand-in | Key |
 |---|---|---|---|
-| **FlashBrain** — the voice and chat turn | `deepseek` · `deepseek-flash` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |
+| **FlashBrain** — the voice and chat turn | `inference_net` · `deepseek-v4.1-flash` | `deepseek` · `deepseek-flash` | `INFERENCE_NET_API_KEY` · `DEEPSEEK_API_KEY` |
 | **Brain Worker** — the one that browses and executes · lead, when its key is set | `claude_code` · `claude-opus-5-5` | — | `CLAUDE_SUBSCRIPTION_OAUTH_TOKEN` |
 | **Brain Worker** — the one that browses and executes | `claude_code` · `glm-5.4` | `claude_code` · `deepseek-v4-pro` | `Z_AI_API_KEY` · `DEEPSEEK_API_KEY` |
 | **Brief composer** — steers the worker's search | `deepseek` · `deepseek-v4-pro` | `openai` · `gpt-4.1-mini` | `DEEPSEEK_API_KEY` · `OPENAI_API_KEY` |

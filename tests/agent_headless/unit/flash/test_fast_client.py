@@ -60,16 +60,19 @@ def test_modelspec_local_vs_cloud():
     cloud = ModelSpec(model="deepseek-flash", api_key="k")
     assert not cloud.is_local()
     assert cloud.resolved_api_key() == "k"
-    assert cloud.resolved_base_url() == "https://api.deepseek.com", "no base URL = DeepSeek direct"
-    assert cloud.provider == "deepseek"
+    assert cloud.resolved_base_url() == __import__("nucleo.llm.model_spec", fromlist=["_"])._FALLBACK_BASE, "no base URL = the table's voice titular endpoint"
+    assert cloud.provider == "inference_net"
 
 
-def test_reasoning_effort_gemini_only():
+def test_reasoning_off_is_the_providers_own_field():
+    """Gemini takes `reasoning_effort` (on every call), DeepSeek its `thinking` field (when asked) —
+    the provider rows (`nucleo/energy/providers.py`)."""
     gem = ModelSpec(model="gemini-2.5-flash", base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
                     api_key="k")
-    assert gem.reasoning_effort() == "none"
+    assert gem.reasoning_off(asked=False) == {"reasoning_effort": "none"}
     ds = ModelSpec(model="deepseek-flash", base_url="https://api.deepseek.com", api_key="k")
-    assert ds.reasoning_effort() == ""
+    assert ds.reasoning_off(asked=False) == {}
+    assert ds.reasoning_off(asked=True) == {"thinking": {"type": "disabled"}}
 
 
 # ── text streaming ──────────────────────────────────────────────────────────────────────────────────────

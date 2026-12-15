@@ -47,9 +47,9 @@ def _attempt(url: str, model: str, key: str, disable_thinking: bool, *, system: 
         "max_tokens": max_tokens,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
-    # Only DeepSeek's direct endpoint honours this field, and only tasks benchmarked reasoning-OFF ask for it.
-    if disable_thinking and "deepseek" in model.lower() and "api.deepseek.com" in url.lower():
-        payload["thinking"] = {"type": "disabled"}
+    # Only tasks benchmarked reasoning-OFF ask for it; HOW is the endpoint's row (`nucleo/energy/providers.py`).
+    from nucleo.energy import providers
+    payload.update(providers.reasoning_off(url, asked=disable_thinking))
     # EGRESS (T304): with mediated egress neither the URL nor the key is the provider's; the `extra` headers name
     # the provider family, or a stand-in on another provider is sent to the wrong upstream.
     from nucleo.energy import egress as llm_egress

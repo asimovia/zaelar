@@ -115,7 +115,7 @@ def test_the_fast_layer_defaults_to_the_titular_ON_ITS_OWN_ENDPOINT():
     # already makes about pinning full lists). What the test is FOR is the endpoint/prefix pairing.
     from config import models as _tabla
     assert M._FALLBACK_MODEL == _tabla.titular("voice_brain")["model"]
-    assert M._FALLBACK_BASE == "https://api.deepseek.com"
+    assert M._FALLBACK_BASE == _tabla.titular("voice_brain")["base_url"]
     assert not M._FALLBACK_MODEL.startswith("deepseek/"), "ese prefijo es el catálogo del BROKER, no el nativo"
 
 

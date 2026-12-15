@@ -178,20 +178,13 @@ def _extra_body_for(spec: ModelSpec) -> dict[str, Any]:
     mid-request, and these fields do not travel. `thinking:disabled` is DeepSeek's; sending it to OpenAI is a
     400, so a relay that reused the titular's body would fail for a reason that has nothing to do with why the
     titular failed — and would look, from the outside, exactly like «the stand-in is broken too»."""
-    extra_body: dict[str, Any] = {}
-    r = spec.reasoning_effort()
-    if r:
-        extra_body["reasoning_effort"] = r
-    if "deepseek" in (spec.model or "").lower():
-        # VOZ = NO-RAZONADOR (invariante duro). DeepSeek V4 Flash PIENSA por defecto → en el A/B (2026-07-31)
-        # el modo thinking sobre-actuaba (abrió un widget en un turno de contradicción) y bajaba el routing
-        # (4/5→3/5 intel); el non-thinking iguala al titular anterior en inteligencia (5/5) con MENOS TTFT. Forzamos
-        # non-thinking en el path rápido — campo `thinking` (api-docs.deepseek.com, OpenAI/Anthropic-compat).
-        #
-        # DeepSeek's own endpoint OBEYS it — measured 2026-08-14 with the real voice prompt (13,488 chars, 23
-        # tools), 6 turns: TTFT p50 1.01 s, max 1.30 s, 0 reasoning tokens (read in
-        # `usage.completion_tokens_details.reasoning_tokens`). The voice titular is therefore `api.deepseek.com`.
-        extra_body.setdefault("thinking", {"type": "disabled"})
+    # VOZ = NO-RAZONADOR (invariante duro): the voice turn ALWAYS asks for reasoning off; HOW is the endpoint's row
+    # (`nucleo/energy/providers.py`), never the model's name — a DeepSeek model on a host that ignores `thinking` kept
+    # reasoning in silence. DeepSeek V4 Flash thinks by default; on the A/B (2026-07-31) thinking over-acted (opened a
+    # widget on a contradiction turn) and lowered routing (4/5→3/5); non-thinking matched the previous titular (5/5)
+    # with LESS TTFT. Measured 2026-08-14 on DeepSeek's own endpoint with the real voice prompt (13,488 chars, 23
+    # tools), 6 turns: TTFT p50 1.01 s, max 1.30 s, 0 reasoning tokens (`usage.completion_tokens_details`).
+    extra_body: dict[str, Any] = dict(spec.reasoning_off(asked=True))
     if spec.is_local():
         # Mantén el modelo local caliente durante toda la sesión (evita recargas de ~60s tras un hueco).
         extra_body["keep_alive"] = "30m"
@@ -319,14 +312,9 @@ class FastClient:
         if spec._is_zai():
             return await self._complete_zai(messages, spec, max_tokens, tools=tools, on_tool_call=on_tool_call,
                                             no_thinking=no_thinking)
-        extra_body: dict[str, Any] = {}
-        r = spec.reasoning_effort()
-        if r:
-            extra_body["reasoning_effort"] = r
-        if no_thinking and spec.takes_thinking_field():
-            # The caller wants the ANSWER, not the deliberation — see `no_thinking` in the docstring. Same field
-            # as the voice path below: DeepSeek's endpoint obeys it. OpenAI 400s on it (2026-10-22: every composer relay to gpt-4.1-mini failed).
-            extra_body.setdefault("thinking", {"type": "disabled"})
+        # `no_thinking`: the caller wants the ANSWER, not the deliberation (see the docstring). HOW is the endpoint's
+        # row (`providers.py`): OpenAI gets nothing (it 400s on `thinking`: 2026-10-22, every composer relay failed).
+        extra_body: dict[str, Any] = dict(spec.reasoning_off(asked=no_thinking))
         if spec.is_local():
             extra_body["keep_alive"] = "30m"
         call_kwargs: dict[str, Any] = dict(
@@ -815,4 +803,4 @@ class FastClient:
 
     def describe(self, spec: ModelSpec | None = None) -> str:
         spec = spec or spec_from_config()
-        return f"{spec.model} @ {spec.resolved_base_url()} (reasoning={spec.reasoning_effort() or 'default'})"
+        return f"{spec.model} @ {spec.resolved_base_url()} (reasoning_off={spec.reasoning_off() or 'none'})"

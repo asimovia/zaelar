@@ -86,6 +86,9 @@ _EXENTOS: dict[str, str] = {
         "lee el CATÁLOGO de voces (/v1/voices y /v1/shared-voices). ElevenLabs factura por CARACTER "
         "SINTETIZADO: estos dos endpoints son metadatos y no consumen cuota — lo que sí cuesta es "
         "/v1/text-to-speech, y ese lo mide el builder del TTS por el camino de siempre.",
+    "nucleo/energy/providers.py":
+        "la TABLA de proveedores (host, clave, familia, campo de razonamiento) que keys, egress y model_spec leen; "
+        "no abre ninguna conexión: quien llama —y quien mide— es el call site.",
     "nucleo/energy/egress.py":
         "mapa de ENRUTADO: nombra hosts de proveedor para saber a qué familia iba dirigida una "
         "llamada, pero no abre ninguna conexión. Quien llama —y quien mide— es el call site.",

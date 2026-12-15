@@ -20,7 +20,7 @@ _429 = "429 — [1310][Weekly Limit Exhausted. Your limit will reset at 2027-01-
 def cadena(monkeypatch):
     """The operator's REAL chain, in miniature: two tiers from one account and one from another."""
     tiers = [
-        {"name": "deepseek-directo", "base_url": "https://api.deepseek.com",
+        {"name": "voz-titular", "base_url": "https://api.deepseek.com",
          "model": "deepseek-v4-flash", "api_key": "SECRETO-DEEPSEEK", "plan": "titular"},
         {"name": "deepseek-directo-pro", "base_url": "https://api.deepseek.com",
          "model": "deepseek-v4-pro", "api_key": "SECRETO-DEEPSEEK", "plan": "relevo hermano"},
@@ -50,7 +50,7 @@ def test_una_CUOTA_agotada_NO_arrastra_a_nadie(cadena):
     reaches its weekly limit — and that limit says nothing about the model next to it.
     """
     pc.note_failure(_429, cadena[0], role=pc.ROLE_VOICE)
-    assert not pc._store.available("deepseek-directo")
+    assert not pc._store.available("voz-titular")
     assert pc._store.available("deepseek-directo-pro"), "una cuota del flash no agota la del pro"
 
 

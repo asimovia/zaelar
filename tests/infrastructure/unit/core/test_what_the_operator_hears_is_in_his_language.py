@@ -103,8 +103,8 @@ def test_the_dry_chain_speaks_his_language_and_shows_the_key_instead_of_saying_i
     """V2-244 renegotiated by the operator: the silenced rung is still NAMED aloud, the config key moves to
     the screen next to the button that acts on it."""
     from nucleo.llm import provider_chain as pc
-    line = _in("en", lambda: pc.dry_chain_line(["deepseek-directo"]))
-    assert "deepseek-directo" in line and "credit" in line.lower()
+    line = _in("en", lambda: pc.dry_chain_line(["voz-titular"]))
+    assert "voz-titular" in line and "credit" in line.lower()
     assert "fast.providers" not in line
     assert pc.dry_fault()["config_key"] == "fast.providers"
     assert pc.dry_alert_extra()["blocking"] is True

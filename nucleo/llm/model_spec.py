@@ -19,7 +19,7 @@ class ModelSpec:
     model: str
     base_url: str | None = None
     api_key: str | None = None
-    provider: str = "deepseek"    # 'ollama' (local) | 'deepseek' (cloud, direct) | …
+    provider: str = "inference_net"    # the default endpoint's label (`_FALLBACK_BASE`) | 'ollama' (local) | …
 
     def is_local(self) -> bool:
         """True when pointing to a local endpoint (Ollama) — no cloud, no per-token cost."""
@@ -50,13 +50,6 @@ class ModelSpec:
         from nucleo.energy.keys import key_for_endpoint
         return key_for_endpoint(self.resolved_base_url())
 
-    def _is_openai(self) -> bool:
-        return "api.openai.com" in self.resolved_base_url().lower()
-
-    def _is_gemini(self) -> bool:
-        u = self.resolved_base_url().lower()
-        return "googleapis" in u or "generativelanguage" in u
-
     def _is_zai(self) -> bool:
         """The coding-plan (Anthropic-compatible) endpoint ONLY. Z.ai's pay-per-use credits live at
         `/api/paas/v4`, which is OpenAI-compatible: matching it here would force it down `_complete_zai`'s
@@ -65,21 +58,12 @@ class ModelSpec:
         u = self.resolved_base_url().lower()
         return "api.z.ai" in u and "/paas/" not in u
 
-    def takes_thinking_field(self) -> bool:
-        """Whether the request may carry `thinking:{type:disabled}`. OpenAI rejects the unknown field with a 400,
-        and Gemini turns reasoning off through `reasoning_effort` instead."""
-        return not (self._is_openai() or self._is_gemini())
-
-    def reasoning_effort(self) -> str:
-        """``reasoning_effort='none'`` apaga el thinking en GEMINI (su extensión) y también en DEEPSEEK DIRECTO.
-
-        DeepSeek direct does NOT reject it (measured 2026-08-14: HTTP 200 and zero `reasoning_tokens`).
-
-        Aun así aquí se sigue devolviendo "" para DeepSeek, y a propósito: el camino que apaga el razonamiento es
-        `thinking:{"type":"disabled"}` (ver `stream`), que DeepSeek directo obedece, así que no hace falta un
-        segundo mecanismo que mantener sincronizado. `reasoning_effort:"minimal"` NO sirve — medido, sigue razonando.
-        """
-        return "none" if self._is_gemini() else ""
+    def reasoning_off(self, *, asked: bool = True) -> dict:
+        """The request fields that turn this endpoint's reasoning OFF — HOW is the provider's row
+        (`nucleo/energy/providers.py`: DeepSeek's `thinking`, Gemini's `reasoning_effort`, nothing for OpenAI, which
+        400s on an unknown field); WHETHER is the caller's (`asked`). A row may send them on every call (`always`)."""
+        from nucleo.energy import providers
+        return providers.reasoning_off(self.resolved_base_url(), asked=asked)
 
 
 
@@ -88,13 +72,13 @@ class ModelSpec:
 # §fast: "grok mis-rutea memoria→widget_data, causa conversaciones absurdas") — justo el peor caso posible para un
 # fallback de emergencia.
 #
-# 2026-08-19: es **DeepSeek V4 Pro DIRECTO**, el mismo titular que fija `config/v2.json`, por norma del operador.
+# It is the model table's voice titular (`voice_brain`), by the operator's rule.
 # Un fallback que apunta a otro modelo distinto del titular es un cambio de cerebro SILENCIOSO justo en el
 # momento en que la config no se puede leer: se nota en la calidad de las respuestas y en la factura, nunca en un
 # error. `_FALLBACK_BASE` va pegado al nombre: the model id only exists on that endpoint's catalog, so separating
 # them leaves a 400 waiting. It is also the default endpoint of a `ModelSpec` with no base URL.
-_FALLBACK_MODEL = "deepseek-flash"
-_FALLBACK_BASE = "https://api.deepseek.com"
+_FALLBACK_MODEL = "deepseek-v4.1-flash"
+_FALLBACK_BASE = "https://api.inference.net/v1"
 
 
 def _provider_label(stored: str, base: str | None) -> str:
@@ -106,19 +90,12 @@ def _provider_label(stored: str, base: str | None) -> str:
     s = (stored or "").strip().lower()
     if s == "ollama":
         return s
-    u = (base or "").lower()
-    for needle, name in (("api.deepseek.com", "deepseek"), ("api.openai.com", "openai"),
-                         ("mistral.ai", "mistral"), ("x.ai", "xai"), ("groq.com", "groq"),
-                         ("api.z.ai", "zai"), ("googleapis", "gemini"), ("generativelanguage", "gemini"),
-                         ("11434", "ollama"), ("localhost", "ollama"),
-                         ("127.0.0.1", "ollama")):
-        if needle in u:
-            return name
-    # No base URL stored: the spec resolves to the default endpoint (DeepSeek direct), so that is the label.
-    # A stored label for an unrecognized endpoint is kept as-is (it may be truthful).
-    if not u:
-        return "deepseek"
-    return s or "deepseek"
+    # No base URL stored: the spec resolves to the default endpoint, so that endpoint's row names it.
+    from nucleo.energy import providers
+    if not (base or "").strip():
+        return providers.label_for(_FALLBACK_BASE)
+    # The endpoint's row names it; a row that names nothing, or a host no row knows, keeps the stored label.
+    return providers.label_for(base) or s or providers.label_for(_FALLBACK_BASE)
 
 
 def spec_from_config() -> ModelSpec:
@@ -143,7 +120,7 @@ def spec_from_config() -> ModelSpec:
         )
     except Exception as e:  # noqa: BLE001
         logger.warning(f"fast spec_from_config fallback (usando defaults): {e}")
-        return ModelSpec(model=_FALLBACK_MODEL, base_url=_FALLBACK_BASE, provider="deepseek")
+        return ModelSpec(model=_FALLBACK_MODEL, base_url=_FALLBACK_BASE, provider=_provider_label("", _FALLBACK_BASE))
 
 
 def available(spec: ModelSpec | None = None) -> bool:
