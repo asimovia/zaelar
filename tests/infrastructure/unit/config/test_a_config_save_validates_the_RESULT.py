@@ -47,7 +47,8 @@ def test_a_provider_swapped_ALONE_is_refused(api):
     r = api.post("/api/config/v2", json={"section": "fast", "patch": {"provider": "ollama"}})
     assert r.status_code == 400, r.json()
     assert "not served by" in r.json()["error"]
-    assert _fast(api)["provider"] == "deepseek", "a refused save must change nothing"
+    from config import models as _table
+    assert _fast(api)["provider"] == _table.titular("voice_brain")["provider"], "a refused save must change nothing"
 
 
 def test_a_provider_swapped_WITH_its_model_and_endpoint_is_accepted(api):

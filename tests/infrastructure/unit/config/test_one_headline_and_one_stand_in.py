@@ -112,11 +112,11 @@ def test_the_voice_chain_actually_CARRIES_the_stand_in(monkeypatch):
     import os
     from config import credentials as C
     from nucleo.llm import provider_chain as pc
-    for env in ("DEEPSEEK_API_KEY", "OPENAI_API_KEY"):
+    for env in ("INFERENCE_NET_API_KEY", "DEEPSEEK_API_KEY"):
         monkeypatch.setenv(env, C.get(env) or "test-key-for-the-chain")
     names = [t.get("base_url") for t in pc.chain(pc.ROLE_VOICE)]
     assert len(names) >= 2, f"the voice chain has no stand-in: {names}"
-    assert any("openai" in (u or "") for u in names), \
+    assert any("api.deepseek.com" in (u or "") for u in names), \
         f"the stand-in the table declares never reached the chain: {names}"
 
 

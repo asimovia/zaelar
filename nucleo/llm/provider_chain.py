@@ -97,7 +97,7 @@ def table_chain() -> list[dict]:
     """The voice brain's ladder AS THE TABLE SHIPS IT (`config/models.default.json`), before any env override.
     The one reader of it: the product (`_known_chain`) and the lab's seed both call this, never their own list."""
     from config import models as _tabla
-    return _tabla.chain_for("voice_brain", names=("deepseek-directo", "relevo-nativo"))
+    return _tabla.chain_for("voice_brain", names=("voz-titular", "relevo-nativo"))
 
 
 # ── catálogo por defecto (SIN config explícita) — mismo orden/prioridad que `brain.py._resolve_endpoint` ────

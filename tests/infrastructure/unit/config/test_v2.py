@@ -24,7 +24,8 @@ def test_defaults(v2):
     fast = v2.get("fast")
     # OPERATOR RULE (2026-08-19, hard rule from CLAUDE.md): DeepSeek V4 DIRECT from its provider is the primary
     # option; the fallback is another provider called directly. There is no broker.
-    assert fast["provider"] == "deepseek"
+    from config import models as _table
+    assert fast["provider"] == _table.titular("voice_brain")["provider"]
     # And V4 **PRO**, not Flash, through the direct endpoint: the 3-round benchmark on node 2.13 (42 turns per arm,
     # 2026-08-15) measured exactly what the default comment required to promote it — “run it for 3 rounds and if it
     # holds up, switch to it.” Pro held up (41/42, the same as the broker), and direct Flash did NOT (38/42, it failed
@@ -37,7 +38,7 @@ def test_defaults(v2):
     # este test defiende es que el default SALE de la tabla, no cuál es el modelo de hoy.
     from config import models as _tabla
     assert fast["model"] == _tabla.titular("voice_brain")["model"]
-    assert fast["base_url"] == "https://api.deepseek.com", "the primary model goes DIRECT, not through the broker"
+    assert fast["base_url"] == _tabla.titular("voice_brain")["base_url"], "the titular on its own endpoint, never a broker"
     # The fallback chain remains EMPTY by default and the rule does not change that: empty = primary + AUTOMATIC chain
     # (in the cloud, direct → broker; in SELF-HOST, only the primary, because whoever self-hosts pays for their APIs and
     # must not be surprised by a provider they did not choose).

@@ -19,7 +19,7 @@ class ModelSpec:
     model: str
     base_url: str | None = None
     api_key: str | None = None
-    provider: str = "deepseek"    # 'ollama' (local) | 'deepseek' (cloud, direct) | …
+    provider: str = "inference_net"    # the default endpoint's label (`_FALLBACK_BASE`) | 'ollama' (local) | …
 
     def is_local(self) -> bool:
         """True when pointing to a local endpoint (Ollama) — no cloud, no per-token cost."""
@@ -72,13 +72,13 @@ class ModelSpec:
 # §fast: "grok mis-rutea memoria→widget_data, causa conversaciones absurdas") — justo el peor caso posible para un
 # fallback de emergencia.
 #
-# 2026-08-19: es **DeepSeek V4 Pro DIRECTO**, el mismo titular que fija `config/v2.json`, por norma del operador.
+# It is the model table's voice titular (`voice_brain`), by the operator's rule.
 # Un fallback que apunta a otro modelo distinto del titular es un cambio de cerebro SILENCIOSO justo en el
 # momento en que la config no se puede leer: se nota en la calidad de las respuestas y en la factura, nunca en un
 # error. `_FALLBACK_BASE` va pegado al nombre: the model id only exists on that endpoint's catalog, so separating
 # them leaves a 400 waiting. It is also the default endpoint of a `ModelSpec` with no base URL.
-_FALLBACK_MODEL = "deepseek-flash"
-_FALLBACK_BASE = "https://api.deepseek.com"
+_FALLBACK_MODEL = "deepseek-v4.1-flash"
+_FALLBACK_BASE = "https://api.inference.net/v1"
 
 
 def _provider_label(stored: str, base: str | None) -> str:
@@ -90,12 +90,12 @@ def _provider_label(stored: str, base: str | None) -> str:
     s = (stored or "").strip().lower()
     if s == "ollama":
         return s
-    # No base URL stored: the spec resolves to the default endpoint (DeepSeek direct), so that is the label.
-    if not (base or "").strip():
-        return "deepseek"
-    # The endpoint's row names it; a row that names nothing, or a host no row knows, keeps the stored label.
+    # No base URL stored: the spec resolves to the default endpoint, so that endpoint's row names it.
     from nucleo.energy import providers
-    return providers.label_for(base) or s or "deepseek"
+    if not (base or "").strip():
+        return providers.label_for(_FALLBACK_BASE)
+    # The endpoint's row names it; a row that names nothing, or a host no row knows, keeps the stored label.
+    return providers.label_for(base) or s or providers.label_for(_FALLBACK_BASE)
 
 
 def spec_from_config() -> ModelSpec:
@@ -120,7 +120,7 @@ def spec_from_config() -> ModelSpec:
         )
     except Exception as e:  # noqa: BLE001
         logger.warning(f"fast spec_from_config fallback (usando defaults): {e}")
-        return ModelSpec(model=_FALLBACK_MODEL, base_url=_FALLBACK_BASE, provider="deepseek")
+        return ModelSpec(model=_FALLBACK_MODEL, base_url=_FALLBACK_BASE, provider=_provider_label("", _FALLBACK_BASE))
 
 
 def available(spec: ModelSpec | None = None) -> bool:

@@ -13,12 +13,17 @@ _PROVIDER_CATALOG = {
         # an agent that does the wrong thing (the grok veto exists exactly for that), which is indistinguishable from
         # a bug. Therefore excluded: `xai`/grok (VETOED in the voice layer — it misroutes memory questions and sends
         # research to `web_search`, re-measured §9.1.b), direct `openai` and `mistral` (not benchmark-endorsed as
-        # the voice brain — OpenAI is the voice failover rung of the model table, never a pick), and `zai` (reasoner → violates voice=non-reasoner).
+        # the voice brain), and `zai` (reasoner → violates voice=non-reasoner).
         "providers": [
             # 2026-08-14 — DeepSeek DIRECT is the production default: its endpoint OBEYS `thinking:{"type":"disabled"}`.
             # Measured with the real voice prompt, 6 turns: TTFT p50 1.01s, worst case 1.30s, 0 reasoning tokens —
             # voice=non-reasoner is a hard invariant, not a preference.
-            {"id": "deepseek", "label": "DeepSeek (recommended)",
+            # 2026-12-15 — the model table's voice titular: DeepSeek's model on inference.net, which obeys
+            # `reasoning_effort: none` (0 reasoning tokens, measured); DeepSeek direct is its stand-in.
+            {"id": "inference_net", "label": "inference.net (recommended)",
+             "base_url": "https://api.inference.net/v1", "key_env": "INFERENCE_NET_API_KEY", "cloud": True,
+             "models": ["deepseek-v4.1-flash"]},
+            {"id": "deepseek", "label": "DeepSeek",
              "base_url": "https://api.deepseek.com", "key_env": "DEEPSEEK_API_KEY", "cloud": True,
              "models": ["deepseek-v4-flash", "deepseek-v4-pro"]},
             # Groq left this list on 2026-10-28: the one model it served here no longer exists (the models table's
@@ -29,7 +34,7 @@ _PROVIDER_CATALOG = {
         ],
         "closed_models": True,      # the UI renders a dropdown, not a text field
         # User-facing (shown under the section). Why these and only these: non-reasoners only (the voice turn must
-        # close fast); DeepSeek's direct endpoint is the default because it is the one that obeys `thinking:disabled`.
+        # close fast); each listed endpoint obeys its own reasoning-off field (`nucleo/energy/providers.py`).
         "note": "Fast models that answer without a reasoning pause, so spoken replies stay quick. "
                 "The provider sets the address: there is no URL to type.",
     },

@@ -11,7 +11,9 @@
     "  1. A titular, ONE stand-in, and AT MOST a third rung (reiterated 2026-09-10) — the optional `lead`. Never more than three",
     "     levels anywhere — a fourth cannot be reasoned about, configured or debugged; if you find one, trim it.",
     "  2. DeepSeek through its DIRECT provider is the titular of everything that is not the Brain Worker or a",
-    "     MEMORY service. The memory services (heart, REM, embeddings) run on OpenAI DIRECT as titular",
+    "     MEMORY service — EXCEPT the voice brain (operator, 2026-12-15): DeepSeek's model served by inference.net",
+    "     is its titular and DeepSeek direct its one stand-in, so the voice survives an outage of DeepSeek's API.",
+    "     The memory services (heart, REM, embeddings) run on OpenAI DIRECT as titular",
     "     (operator directive 2026-09-10 — supersedes the 2026-08-21 no-OpenAI removal, for memory only).",
     "  3. No broker anywhere: every rung calls its provider's own DIRECT endpoint.",
     "  4. Z.AI belongs to the Brain Worker ONLY, inside Claude Code. It is nobody else's failover (V2-496).",
@@ -30,19 +32,19 @@
     "voice_brain": {
       "label": "FlashBrain — the voice and chat turn",
       "titular": {
+        "provider": "inference_net",
+        "model": "deepseek-v4.1-flash",
+        "base_url": "https://api.inference.net/v1",
+        "key_env": "INFERENCE_NET_API_KEY"
+      },
+      "failover": {
         "provider": "deepseek",
         "model": "deepseek-flash",
         "base_url": "https://api.deepseek.com",
         "key_env": "DEEPSEEK_API_KEY"
       },
-      "failover": {
-        "provider": "openai",
-        "model": "gpt-4.1-mini",
-        "base_url": "https://api.openai.com/v1",
-        "key_env": "OPENAI_API_KEY"
-      },
-      "why": "V4.1-Flash, promoted by the operator 2026-09-22 — and it is a RETURN to Flash, which is where voice belongs: «la voz es algo que tiene que funcionar súper ágil». v4-pro took the seat on 2026-08-15 for routing (41/42 vs 38/42) and the price was reasoning latency. MEASURED 2026-09-22 against his own key: `deepseek-flash` SEES images (a red square → «Rojo», 1.77 s — the release's headline capability, live), while `deepseek-v4-pro` returned an EMPTY body in 7.47 s on the same call, spending a 400-token budget on reasoning. ⚠️ THE ID IS `deepseek-flash`: /models lists only that and `deepseek-v4-pro`, and `deepseek-v4.1-flash` answers 400 «The supported API model names are…». An announcement is not a model — measured twice now. ⚠️ OPEN RISK, stated plainly: the 2026-08-15 bench measured the OLD Flash failing `show widget` 3 of 3. 4.1 is a different model and has NOT been re-benched; the operator promoted it knowing that, and the re-bench is owed.",
-      "failover_why": "OpenAI `gpt-4.1-mini` — the ONE stand-in, chosen by the operator 2026-09-22 after every native candidate was probed against his real keys that day: xAI 403 (credits gone, confirming the 2026-08-30 retirement), Groq 403 (code 1010), Mistral 429 (free-tier rate limit), Gemini 2.5-flash 200/1.6 s but ANSWERED IN PORTUGUESE to a Spanish prompt on the first probe. `gpt-4.1-mini` answered 200 in 1.16 s in correct Spanish and its tool-calling is already proven in this engine. His standing preference: NATIVE providers, never a broker — «hay más posibilidades de que se caiga IML que que se caiga el proveedor original». ⚠️ TWO RULES GOVERN EVERY ROW BELOW. (1) A stand-in may never SHARE A PROVIDER with its titular — the old latency relay got this wrong, it also pointed at `api.deepseek.com`, so a DeepSeek outage took both rungs and the ladder was decorative. (2) OPENAI IS NEVER A TITULAR (operator, 2026-09-22): «OpenAI siempre tiene que ser failover; tenemos modelos baratos como titulares, los más potentes a nuestra disposición»."
+      "why": "DeepSeek V4.1 Flash served by inference.net (operator, 2026-12-15). The SAME model as the stand-in, on a different provider, so a DeepSeek API outage no longer takes the voice. MEASURED 2026-12-15: inference.net's /models lists `deepseek-v4.1-flash` (text and image in, tools); it IGNORES DeepSeek's `thinking` field and keeps reasoning, and with `reasoning_effort: none` answers with 0 reasoning tokens — the provider row (`nucleo/energy/providers.py`) sends that field, never the model's name. Voice = non-reasoner holds. Earlier history (V4.1-Flash promoted 2026-09-22, v4-pro before it) in the decisions log.",
+      "failover_why": "DeepSeek DIRECT, `deepseek-flash` — the ONE stand-in (operator, 2026-12-15), the voice titular until that day: its endpoint obeys `thinking: disabled` (0 reasoning tokens, measured 2026-08-14). A stand-in may serve the same MODEL; what it may never share is the PROVIDER, or one outage takes both rungs. OpenAI left the voice brain on 2026-12-15; elsewhere it stays a stand-in, never a titular (operator, 2026-09-22)."
     },
     "brain_worker": {
       "label": "Brain Worker — the one that browses and executes",

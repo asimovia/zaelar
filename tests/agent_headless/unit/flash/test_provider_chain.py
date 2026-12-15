@@ -31,7 +31,7 @@ def _clean(monkeypatch):
     # to DeepSeek (V2-497), an ENVIRONMENT key —the operator's or another suite's— bought a tier that these cases
     # assume is absent. They passed alone and failed in the full map, which is what a test that measures its
     # environment looks like.
-    for _var in ("Z_AI_API_KEY", "DEEPSEEK_API_KEY", "LLM_API_KEY", "LLM_BASE_URL", "OPENAI_API_KEY",
+    for _var in ("Z_AI_API_KEY", "DEEPSEEK_API_KEY", "INFERENCE_NET_API_KEY", "LLM_API_KEY", "LLM_BASE_URL", "OPENAI_API_KEY",
                  "XAI_API_KEY", "GROQ_API_KEY", "MOONSHOT_API_KEY",
                  "MESHKORE_MISSION_MODEL", "ASSISTANT_LLM_MODEL", "LLM_MODEL", "MESHKORE_MISSION_MODEL_ZAI"):
         monkeypatch.delenv(_var, raising=False)
@@ -65,12 +65,12 @@ def test_la_cadena_de_voz_NO_OFRECE_ZAI_por_norma(monkeypatch):
     credential."""
     _cfg(monkeypatch)
     monkeypatch.setenv("Z_AI_API_KEY", "k")
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k2")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k2")
     # 2026-09-03 — la cadena de voz se queda en UN escalón, y es el cruce de dos normas del operador, no un
     # descuido: sin otra credencial no hay relevo («DeepSeek y Z.AI, y poco más») y Z.AI sigue vetado aquí por LA NORMA QUE
     # ESTE TEST DEFIENDE. Juntas no dejan candidato para el relevo. Queda anotado como riesgo en la tabla
     # (`failover_why`) porque una caída de DeepSeek es hoy una caída total de la voz.
-    assert [t["name"] for t in pc.chain()] == ["deepseek-directo"]
+    assert [t["name"] for t in pc.chain()] == ["voz-titular"]
     assert not any("z.ai" in (t.get("base_url") or "") for t in pc.chain())
 
 
@@ -105,10 +105,10 @@ def test_operator_can_order_the_chain_by_hand(monkeypatch):
 # ── classify the failure: exhausted ≠ transient rate limit (same rule as the worker sibling) ─────────────
 def test_a_passing_rate_limit_does_not_burn_a_provider(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     assert pc.classify_failure(BARE_429) == "rate"
     assert pc.note_failure(BARE_429) is None            # retry it on its own; do not fail over
-    assert pc.pick()["name"] == "deepseek-directo"
+    assert pc.pick()["name"] == "voz-titular"
 
 
 def test_a_task_failure_is_not_a_provider_failure():
@@ -119,17 +119,17 @@ def test_a_task_failure_is_not_a_provider_failure():
 # ── failover ─────────────────────────────────────────────────────────────────────────────────────────────
 def test_exhaustion_hands_over_and_respects_the_providers_own_reset_date(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    assert pc.pick()["name"] == "deepseek-directo"
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    assert pc.pick()["name"] == "voz-titular"
 
-    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "https://api.deepseek.com"})
+    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "https://api.deepseek.com"})
     # SIN RELEVO (ver arriba) agotarse devuelve None. Que sea `None` y no una excepción es la mitad que importa:
     # el llamador tiene que poder DECIR que se quedó sin escalones en vez de morirse intentando usar uno.
     assert nxt is None, f"no hay segundo escalón que ofrecer, y devolvió {nxt!r}"
     # La fecha de reset del proveedor se respeta igual: cuando vuelva, vuelve solo.
     # (the fixture text is Z.ai's `[1310]`, whose stamp is their clock, UTC+8 — demo pass 2026-09-28)
     from datetime import datetime, timedelta, timezone
-    assert pc._store._cooldown["deepseek-directo"] == datetime.strptime(RESET_DATE, "%Y-%m-%d").replace(
+    assert pc._store._cooldown["voz-titular"] == datetime.strptime(RESET_DATE, "%Y-%m-%d").replace(
         tzinfo=timezone(timedelta(hours=8))).timestamp()
 
 
@@ -140,9 +140,9 @@ def test_without_a_reset_date_it_retries_in_a_while(monkeypatch):
     return on its own—, so this uses a genuine quota exhaustion. The test's intent does not change; the example
     was what had two meanings."""
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    pc.note_failure("quota exceeded", {"name": "deepseek-directo", "base_url": "x"})
-    assert time.time() < pc._store._cooldown["deepseek-directo"] <= time.time() + pc._DEFAULT_COOLDOWN_S + 1
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    pc.note_failure("quota exceeded", {"name": "voz-titular", "base_url": "x"})
+    assert time.time() < pc._store._cooldown["voz-titular"] <= time.time() + pc._DEFAULT_COOLDOWN_S + 1
 
 
 # ── V2-243: an exhausted BALANCE is not a quota ────────────────────────────────────────────────────────────────
@@ -161,9 +161,9 @@ def test_un_saldo_agotado_se_reintenta_MUCHO_mas_tarde(monkeypatch):
     that for an undated quota, but fits within a probationary period.
     """
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    pc.note_failure("API Error 402 Insufficient Balance", {"name": "deepseek-directo", "base_url": "x"})
-    until = pc._store._cooldown["deepseek-directo"]
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    pc.note_failure("API Error 402 Insufficient Balance", {"name": "voz-titular", "base_url": "x"})
+    until = pc._store._cooldown["voz-titular"]
     assert until > time.time(), "un saldo agotado tiene que castigar algo"
     assert until <= time.time() + pc._DEPLETED_COOLDOWN_S + 1
     assert pc._DEPLETED_COOLDOWN_S <= 30 * 60, \
@@ -174,14 +174,14 @@ def test_un_saldo_CON_fecha_de_reset_sigue_siendo_una_cuota(monkeypatch):
     """Sensitivity, and not theoretical: a flat-rate plan may say «insufficient credit … reset at …». If
     it announces when it returns, it returns on its own, and disabling it six hours too long loses the preferred tier."""
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     # The date is calculated, not written: with the literal "2026-08-30" this case worked until 23:33
     # on the 29th, after which the announced date was in the past, so the quarantine floor took over and the case
     # started measuring the opposite of what it says. A test with a date inside it contains a time bomb.
     _manana = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
     pc.note_failure(f"insufficient credit, quota will reset at {_manana}",
-                    {"name": "deepseek-directo", "base_url": "x"})
-    assert pc._store._cooldown["deepseek-directo"] == time.mktime(time.strptime(_manana, "%Y-%m-%d")), \
+                    {"name": "voz-titular", "base_url": "x"})
+    assert pc._store._cooldown["voz-titular"] == time.mktime(time.strptime(_manana, "%Y-%m-%d")), \
         "con fecha anunciada manda la fecha: es el camino de la CUOTA, no el del saldo"
 
 
@@ -191,8 +191,8 @@ def test_el_aviso_DICE_recargar_y_no_una_hora_que_no_significa_nada(monkeypatch)
     dichos = []
     monkeypatch.setattr(health_state, "record", lambda *a, **k: dichos.append(a), raising=False)
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    pc.note_failure("Insufficient Balance", {"name": "deepseek-directo", "base_url": "x"})
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    pc.note_failure("Insufficient Balance", {"name": "voz-titular", "base_url": "x"})
     detalle = " ".join(str(x) for a in dichos for x in a)
     assert "SIN SALDO" in detalle and "recargar" in detalle
     assert "sin cuota hasta" not in detalle
@@ -200,19 +200,19 @@ def test_el_aviso_DICE_recargar_y_no_una_hora_que_no_significa_nada(monkeypatch)
 
 def test_no_tier_left_returns_none(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     # One credential = one offered tier; once it is dried up, there is nobody left to ask.
-    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "https://api.deepseek.com"})
+    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "https://api.deepseek.com"})
     assert nxt is None
     assert pc.pick() is None
 
 
 def test_clear_lets_the_operator_resume_after_topping_up(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "x"})
-    pc.clear("deepseek-directo")
-    assert pc.pick()["name"] == "deepseek-directo"
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "x"})
+    pc.clear("voz-titular")
+    assert pc.pick()["name"] == "voz-titular"
 
 
 def test_spec_for_carries_model_and_credential(monkeypatch):
@@ -225,14 +225,14 @@ def test_spec_for_carries_model_and_credential(monkeypatch):
 # ── and make sure the PANEL knows ───────────────────────────────────────────────────────────────────────────
 def test_the_alerts_panel_surfaces_an_exhausted_cluster_provider(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     from config import balances
     assert not [a for a in balances.cluster_providers() if a["state"] == "error"]
 
-    pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "https://api.deepseek.com"})
+    pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "https://api.deepseek.com"})
     rows = balances.cluster_providers()
     bad = [r for r in rows if r["state"] == "error"]
-    assert bad and bad[0]["key"] == "cluster:deepseek-directo" and "cuota" in bad[0]["detail"]
+    assert bad and bad[0]["key"] == "cluster:voz-titular" and "cuota" in bad[0]["detail"]
     # Ya NO hay un segundo escalón que pueda salir «EN USO»: la cadena tiene uno solo (ver la norma cruzada
     # arriba). Lo que el panel tiene que seguir haciendo —y es lo que de verdad importa— es enseñar en ROJO al
     # agotado, porque sin relevo ese rojo ES la caída, no un aviso de que se cambió de proveedor.
@@ -241,8 +241,8 @@ def test_the_alerts_panel_surfaces_an_exhausted_cluster_provider(monkeypatch):
 
 def test_no_tier_left_is_its_own_loud_alert(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "x"})
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "x"})
     pc.note_failure("1113 Insufficient balance or no resource package",
                     {"name": "groq", "base_url": "https://api.groq.com/openai/v1"})
     from config import balances
@@ -261,25 +261,25 @@ def _cfg_fast(monkeypatch, providers=None):
 
 def test_voice_role_reads_the_fast_chain_not_cluster(monkeypatch):
     _cfg_fast(monkeypatch, providers=[
-        {"name": "deepseek-directo", "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]},
+        {"name": "voz-titular", "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]},
         {"name": "relevo-nativo", "base_url": "https://api.openai.com/v1", "env": ["OPENAI_API_KEY"]},
     ])
     monkeypatch.setenv("DEEPSEEK_API_KEY", "d")
     monkeypatch.setenv("OPENAI_API_KEY", "a")
-    assert [t["name"] for t in pc.chain(pc.ROLE_VOICE)] == ["deepseek-directo", "relevo-nativo"]
-    assert pc.pick(pc.ROLE_VOICE)["name"] == "deepseek-directo"
+    assert [t["name"] for t in pc.chain(pc.ROLE_VOICE)] == ["voz-titular", "relevo-nativo"]
+    assert pc.pick(pc.ROLE_VOICE)["name"] == "voz-titular"
 
 
 def test_a_hard_failure_on_voice_relays_to_the_next_fast_tier(monkeypatch):
     _cfg_fast(monkeypatch, providers=[
-        {"name": "deepseek-directo", "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]},
+        {"name": "voz-titular", "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]},
         {"name": "relevo-nativo", "base_url": "https://api.openai.com/v1", "env": ["OPENAI_API_KEY"]},
     ])
     monkeypatch.setenv("DEEPSEEK_API_KEY", "d")
     monkeypatch.setenv("OPENAI_API_KEY", "a")
-    assert pc.pick(pc.ROLE_VOICE)["name"] == "deepseek-directo"
+    assert pc.pick(pc.ROLE_VOICE)["name"] == "voz-titular"
 
-    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "https://api.deepseek.com"},
+    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "https://api.deepseek.com"},
                            role=pc.ROLE_VOICE)
     assert nxt["name"] == "relevo-nativo"
     assert pc.pick(pc.ROLE_VOICE)["name"] == "relevo-nativo"      # sticky: the next turn starts here
@@ -289,8 +289,8 @@ def test_note_failure_defaults_to_cluster_role_for_backward_compat(monkeypatch):
     """The original single caller (`connectors/meshkore/brain.py`) never passes `role` — it must keep hitting the
     cluster chain exactly as before."""
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "https://api.deepseek.com"})
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
+    nxt = pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "https://api.deepseek.com"})
     # Lo que este test defiende es el ENRUTADO por defecto al rol de cluster, no cuántos escalones haya: hoy la
     # cadena tiene uno, así que la respuesta correcta es None (sin relevo), y llegar hasta aquí ya prueba que
     # la llamada sin `role` fue a la cadena del cluster.
@@ -301,13 +301,13 @@ def test_a_voice_failure_does_not_burn_the_cluster_chain(monkeypatch):
     """The cooldown dict is shared by NAME (by design — same account, same outage), but a role mismatch on the
     HEALTH-STATE key/label must not happen: a voice failure records under "llm", never "cluster_brain"."""
     _cfg_fast(monkeypatch, providers=[
-        {"name": "deepseek-directo", "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]},
+        {"name": "voz-titular", "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]},
     ])
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "d")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "d")
     from voice import health_state
     health_state.clear("cluster_brain")
     health_state.clear("llm")
-    pc.note_failure(REAL_429_EXHAUSTED, {"name": "deepseek-directo", "base_url": "https://api.deepseek.com"},
+    pc.note_failure(REAL_429_EXHAUSTED, {"name": "voz-titular", "base_url": "https://api.deepseek.com"},
                      role=pc.ROLE_VOICE)
     assert health_state.get("llm") is not None
     assert health_state.get("cluster_brain") is None
@@ -322,7 +322,7 @@ def test_a_voice_failure_does_not_burn_the_cluster_chain(monkeypatch):
 
 def test_con_el_ultimo_escalon_seco_NO_queda_a_quien_preguntar(monkeypatch):
     _cfg(monkeypatch)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     assert pc.pick() is not None
     # The COMPLETE tier, as returned by `pick()` — including the real URL and `env`: V2-458 matching uses
     # the host + RESOLVED credential, and without that the sibling remains standing and the case measures something else.
@@ -330,7 +330,7 @@ def test_con_el_ultimo_escalon_seco_NO_queda_a_quien_preguntar(monkeypatch):
     # With ONE SINGLE failover (2026-08-30 rule), drying the chain takes two blows, not four — and that is half
     # the reason for the rule: a five-tier chain never became dry, so the turn could not tell the operator
     # «nobody is left; you fix this by topping up».
-    pc.note_failure("Insufficient Balance", {"name": "deepseek-directo",
+    pc.note_failure("Insufficient Balance", {"name": "voz-titular",
                                              "base_url": "https://api.deepseek.com", "env": ["DEEPSEEK_API_KEY"]})
     pc.note_failure("Insufficient Balance", {"name": "relevo-nativo",
                                              "base_url": "https://api.openai.com/v1", "env": ["OPENAI_API_KEY"]})
@@ -368,7 +368,7 @@ def test_en_self_host_la_cadena_de_voz_es_SOLO_el_titular(monkeypatch):
     """The rule exactly as written; without it, the rest of this block means nothing."""
     from nucleo.energy import account as cloud_account
     monkeypatch.setattr(cloud_account, "is_cloud_account", lambda: False, raising=False)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     assert all(t["name"] != "xai-fast" for t in pc._voice_chain())
 
 
@@ -385,10 +385,10 @@ def test_un_suplente_DECLARADO_SIN_credencial_se_puede_nombrar(monkeypatch):
     _sin_lista_explicita(monkeypatch)
     monkeypatch.setattr(pc._store, "_cooldown", {})
     monkeypatch.setattr(pc._store, "_loaded", True)
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     nombrados = pc.suppressed_relays()
     assert nombrados, "un suplente declarado y sin clave tiene que poder nombrarse"
-    assert any("OPENAI_API_KEY" in n for n in nombrados), \
+    assert any("DEEPSEEK_API_KEY" in n for n in nombrados), \
         f"y la frase tiene que NOMBRAR la clave que falta, o no dice qué hacer: {nombrados}"
 
 
@@ -397,7 +397,7 @@ def test_un_suplente_CON_su_credencial_no_se_nombra(monkeypatch):
     _sin_lista_explicita(monkeypatch)
     monkeypatch.setattr(pc._store, "_cooldown", {})
     monkeypatch.setattr(pc._store, "_loaded", True)
-    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
     assert pc.suppressed_relays() == []
 
 
@@ -408,7 +408,7 @@ def test_si_el_operador_YA_puso_su_lista_no_hay_nada_callado(monkeypatch):
     from nucleo.energy import account as cloud_account
     monkeypatch.setattr(cloud_account, "is_cloud_account", lambda: False, raising=False)
     monkeypatch.setattr(v2, "get", lambda k: {"providers": [{"name": "x"}]} if k == "fast" else {}, raising=False)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     assert pc.suppressed_relays() == []
 
 
@@ -430,8 +430,8 @@ def _dos_escalones(monkeypatch):
     monkeypatch.setattr(pc._store, "_loaded", True)
     monkeypatch.setattr(pc._store, "_save", lambda: None)
     monkeypatch.setattr(pc, "_slow_streak", {})
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
-    monkeypatch.setenv("OPENAI_API_KEY", "k")
 
 
 def test_UN_atasco_suelto_no_releva(monkeypatch):
@@ -464,7 +464,7 @@ def test_el_ULTIMO_escalon_atascado_no_se_castiga(monkeypatch):
     monkeypatch.setattr(pc._store, "_loaded", True)
     monkeypatch.setattr(pc._store, "_save", lambda: None)
     monkeypatch.setattr(pc, "_slow_streak", {})
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    monkeypatch.setenv("INFERENCE_NET_API_KEY", "k")
     pc.note_stall(role=pc.ROLE_VOICE)
     assert pc.note_stall(role=pc.ROLE_VOICE) is None
     assert pc._store._cooldown.get("xai", 0) == 0

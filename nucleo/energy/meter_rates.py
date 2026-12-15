@@ -20,6 +20,8 @@ _MODEL_RATES: dict[str, tuple[float, float]] = {
     "deepseek-v4-pro": (1.32, 3.96),
     # The earlier V4 Flash id, still named by some task routes; its own row, independent of the ones above.
     "deepseek-v4-flash": (0.14, 0.28),
+    # inference.net's pay-as-you-go page, read 2026-12-15: the voice brain titular's id there.
+    "deepseek-v4.1-flash": (0.103, 0.60),
     # Memory EMBEDDINGS (V2-501, 2026-08-30): output is a real zero; without a row, every insert and query
     # would bill at the catch-all (~100x over).
     "text-embedding-3-small": (0.02, 0.0),
@@ -69,6 +71,7 @@ _CACHED_READ_RATES_USD: dict[str, float] = {
     # DeepSeek, confirmed on its pricing page 2026-09-25, PEAK tier. The hit is ~50x cheaper than fresh input, so
     # the 25% fallback over-charged it ~12x — and the hit is what grows most in a long session.
     "deepseek-flash": 0.006,
+    "deepseek-v4.1-flash": 0.007,     # inference.net, cached input, read 2026-12-15
     "deepseek-v4-pro": 0.044,
 }
 _CACHED_READ_FALLBACK_FRACTION = 0.25      # of the input rate, when a model has no row

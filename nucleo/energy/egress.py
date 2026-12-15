@@ -176,6 +176,7 @@ _UPSTREAMS: tuple[tuple[str, str], ...] = (
     ("gemini", "https://generativelanguage.googleapis.com/v1beta"),
     ("xai", "https://api.x.ai/v1"),
     ("deepseek", "https://api.deepseek.com"),
+    ("inference_net", "https://api.inference.net/v1"),
     # Voice: the streaming sockets go through egress too (it opens its own socket to the provider with the key).
     ("deepgram", "https://api.deepgram.com/v1"),
     ("deepgram_flux", "https://api.deepgram.com/v2"),      # Flux (V2-863): the conversational ear lives on /v2

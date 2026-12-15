@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 THINKING_OFF = {"thinking": {"type": "disabled"}}     # DeepSeek's own API, Z.AI's: obeyed (measured 2026-08-14)
-EFFORT_NONE = {"reasoning_effort": "none"}            # Gemini's OpenAI-compatible extension
+EFFORT_NONE = {"reasoning_effort": "none"}            # Gemini's OpenAI-compatible extension; inference.net's
 
 
 @dataclass(frozen=True)
@@ -54,6 +54,9 @@ ROWS: tuple[Provider, ...] = (
              "GEMINI_API_KEY", "gemini", off=EFFORT_NONE, always=True),
     Provider(("moonshot",), "", "MOONSHOT_API_KEY"),
     Provider(("deepseek.com",), "deepseek", "DEEPSEEK_API_KEY", "deepseek", off=THINKING_OFF),
+    # Serves DeepSeek's open weights on its own OpenAI-compatible API. It IGNORES `thinking` (the model kept
+    # reasoning, measured 2026-12-15) and obeys `reasoning_effort: none` (0 reasoning tokens).
+    Provider(("inference.net",), "inference_net", "INFERENCE_NET_API_KEY", "inference_net", off=EFFORT_NONE),
     # Voice (2026-10-23), read by the voice builders through SETTINGS: listed for their keys, so a mediated
     # deployment's egress credential stands in for them too (`egress.stand_in_for_provider_keys`).
     Provider(("deepgram.com",), "", "DEEPGRAM_API_KEY"),

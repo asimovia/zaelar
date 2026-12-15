@@ -62,7 +62,8 @@ def _old_label(stored, base):
         return s
     u = (base or "").lower()
     hit = _first(_OLD_LABEL, u)
-    return hit or ("deepseek" if not u else s or "deepseek")
+    default = _provider_label("", None)   # the default endpoint's label: it moves with the table's voice titular
+    return hit or (default if not u else s or default)
 
 
 def _gem(u):
@@ -98,9 +99,14 @@ def _table_rows():
             for r in s.values() if isinstance(r, dict) and r.get("base_url")]
 
 
+#: hosts added after the collapse: no old rule to compare with; each is pinned by its own test
+_AFTER = ("inference.net",)   # test_the_voice_brain_turns_reasoning_off_at_its_host
+
+
 def _table_seats():
     """The seats an OpenAI-shaped body is built for: not the Brain Worker's rungs, which the Claude Code CLI drives."""
-    return [(r["base_url"], r.get("model") or "") for r in _table_rows() if r.get("provider") != "claude_code"]
+    return [(r["base_url"], r.get("model") or "") for r in _table_rows()
+            if r.get("provider") != "claude_code" and not any(h in r["base_url"] for h in _AFTER)]
 
 
 def _judge_seats():
@@ -115,7 +121,7 @@ def _hosts():
     hosts |= {base for _n, base in egress._UPSTREAMS}
     hosts |= set(re.findall(r'"base_url": "(https?://[^"]+)"', (ROOT / "server" / "config_catalog.py").read_text()))
     hosts |= {"http://localhost:11434/v1", "http://127.0.0.1:11434/v1"}
-    return sorted(hosts)
+    return sorted(h for h in hosts if not any(a in h for a in _AFTER))
 
 
 HOSTS = _hosts()
@@ -145,7 +151,7 @@ def test_every_shipped_seat_sends_the_same_reasoning_fields_on_each_path():
 
 def test_the_stand_in_key_set_is_the_same():
     old = {env for needle, env in _OLD_KEYS if any(needle in base for _n, base in egress._UPSTREAMS)}
-    assert set(egress._STANDS_IN_FOR) == old
+    assert set(egress._STANDS_IN_FOR) - {"INFERENCE_NET_API_KEY"} == old
 
 
 def test_the_longer_deepseek_host_keeps_its_family_and_key():

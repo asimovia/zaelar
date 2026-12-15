@@ -911,6 +911,8 @@ DOMAINS: list[dict] = [
         # vacia y el gateway caia a SU defecto, que ademas se habia quedado sin fondos. Nada salio en
         # rojo: la cabecera es opcional, asi que «ausente» es igual que «me da igual». El guarda ata la tabla
         # de reparto con lo que el egress sabe nombrar, que es justo lo que se habia separado.
+        {"id": "2.1936", "title": "The voice brain's titular is DeepSeek's model on inference.net (DeepSeek direct its one stand-in) and every path turns its reasoning off with the field THAT host obeys (`reasoning_effort: none`; it ignores `thinking`, measured 2026-12-15); its key, family, label, upstream and price; disarmed (seen red): the row's field set to DeepSeek's",
+            "ch": UNIT, "paths": ["tests/infrastructure/unit/core/test_the_voice_brain_turns_reasoning_off_at_its_host.py"]},
         {"id": "2.1935", "title": "ONE row per provider host (`nucleo/energy/providers.py`): key variable, egress family, label and the reasoning-off fields (field and value) read from it by keys, egress, model_spec and the three reasoning paths (voice turn, `complete`, the judges); every shipped host and seat resolves exactly as under the old tables (frozen in the test), a host with no row pinned; disarmed (seen red): a path deciding by the model's name",
             "ch": UNIT, "paths": ["tests/infrastructure/unit/core/test_one_row_per_provider.py"]},
         {"id": "2.46", "title": "Todo escalon que la tabla de reparto sirve, el egress sabe NOMBRARLO",

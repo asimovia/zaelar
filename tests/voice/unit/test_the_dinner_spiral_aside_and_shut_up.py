@@ -109,7 +109,7 @@ def test_a_stale_stored_label_loses_to_the_endpoint():
     assert _provider_label("xai", "https://api.deepseek.com") == "deepseek"
     assert _provider_label("", "https://api.deepseek.com") == "deepseek"
     assert _provider_label("ollama", None) == "ollama"          # ollama IS routing, not a label
-    assert _provider_label("xai", None) == "deepseek"           # no endpoint stored: the default endpoint decides
+    assert _provider_label("xai", None) == "inference_net"      # no endpoint stored: the default endpoint decides
     assert _provider_label("custom", "https://llm.example/v1") == "custom"   # unknown endpoint: the label may be true
 
 

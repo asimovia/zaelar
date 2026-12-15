@@ -1123,6 +1123,7 @@ _raise("widgets", 149)    # 2026-12-09 INI-090 S5 (node 13.271): a pick meets th
 _raise("search", 51)    # same: the video door's rows carry an ISO `published_on` read from the provider's own stamp (`published_on`, `duration_s`, `with_fields`) and a music candidate its year, album and length
 _raise("nucleo/circuit", 23)    # same: the pick's end state checks the condition on the row the card reports it acts on (`spec._picked`, `baseline.hits` `acted`)
 _raise("nucleo/energy", 76)    # a declared new mechanism: ONE row per provider host (`providers.py`), which three host tables and three reasoning rules (keys, egress, model_spec, the voice and judge paths) now read; the tables it replaced shrank in `nucleo/energy` and `nucleo/llm`
+_raise("nucleo/energy", 7)    # same mechanism: inference.net's provider row, its egress upstream and its price (the voice brain titular)
 
 
 def test_the_total_only_shrinks():

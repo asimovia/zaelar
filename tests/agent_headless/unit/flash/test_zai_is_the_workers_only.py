@@ -80,7 +80,7 @@ def test_el_catalogo_por_defecto_encabeza_con_DEEPSEEK_DIRECTO(monkeypatch):
     for var in ("MESHKORE_MISSION_MODEL", "ASSISTANT_LLM_MODEL", "LLM_MODEL", "LLM_API_KEY", "LLM_BASE_URL"):
         monkeypatch.delenv(var, raising=False)
     names = [t["name"] for t in PC._known_chain()]
-    assert names[0] == "deepseek-directo", f"el titular de voz no encabeza el catálogo: {names}"
+    assert names[0] == "voz-titular", f"el titular de voz no encabeza el catálogo: {names}"
     # 2026-09-03 (V2-560): la cadena se queda en UN escalón. Sin otra credencial no hay relevo y Z.AI
     # sigue vetado aquí por LA NORMA QUE ESTE FICHERO DEFIENDE, así que no queda candidato a relevo. Lo que este
     # test protege —que Z.AI no se cuele en la voz— vale igual, y ahora con más motivo: sin relevo, la tentación

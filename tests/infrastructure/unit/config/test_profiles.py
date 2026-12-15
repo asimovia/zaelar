@@ -22,7 +22,8 @@ def test_two_shipped_profiles():
     assert cloud["voice"]["tts_provider"] == "inworld"   # V2-774
     # V2-657: the canonical table's titular (DeepSeek direct) — the broker rationale went stale when the
     # cloud moved to the direct endpoint, and the stale profile kept resurrecting the label in v2.json.
-    assert cloud["v2"]["fast"]["provider"] == "deepseek"
+    from config import models as _table
+    assert cloud["v2"]["fast"]["provider"] == _table.titular("voice_brain")["provider"]
     assert cloud["engine_profile"] == "remote"          # the engine still uses 'remote'
 
 
@@ -72,7 +73,8 @@ def test_apply_writes_both_stores(tmp_path, monkeypatch):
 
     # switching to cloud re-coordinates everything
     profiles.apply("cloud")
-    assert v2.get("fast")["provider"] == "deepseek"   # V2-657: the canonical table's titular
+    from config import models as _table
+    assert v2.get("fast")["provider"] == _table.titular("voice_brain")["provider"]   # V2-657: the table's titular
     assert settings.get("tts_provider") == "inworld"   # V2-774
     assert settings.get("zaelar_profile") == "remote"
     assert profiles.active() == "cloud"
