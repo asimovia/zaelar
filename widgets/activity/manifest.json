@@ -1,6 +1,7 @@
 {
   "id": "activity",
   "icon": "icon.svg",
+  "data": {"durable": true, "why": "What is inside is NOT the output of a job: it is the operator's REAL record — the rides, runs, walks and drives recorded with their own phone and strap. A reset blanks derived surfaces because they can be made again; deleting this would be data loss, of the same order as deleting memory — and that only happens if the operator ticks its box in the reset dialog."},
   "screens": "shared",
   "state": {
     "order": {"status": "status"},
