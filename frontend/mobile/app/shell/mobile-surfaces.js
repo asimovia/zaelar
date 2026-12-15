@@ -28,6 +28,7 @@ import { ConnectorsSheet } from "./ConnectorsSheet.js?v=1";
 import { AccountSheet } from "./AccountSheet.js?v=1";
 import { DevicesSheet } from "./DevicesSheet.js?v=1";
 import { PresenceSheet } from "./PresenceSheet.js?v=1";
+import { VoiceSheet } from "./VoiceSheet.js?v=1";
 import { PresenceLayer } from "../../../app/presence/PresenceLayer.js?v=1";
 import { UiLockOverlay } from "./ui-lock.js?v=1";
 
@@ -52,6 +53,7 @@ export const MOBILE_SURFACES = [
   { id: "feedback", comp: FeedbackSheet,  target: "body", phase: "overlay", label: "Feedback page (a row of the ☰ page)", shared: false },
   { id: "connectors", comp: ConnectorsSheet, target: "body", phase: "overlay", label: "Connectors page (a row of the ☰ page; the desktop chat wall's list)", shared: false },
   { id: "presence-page", comp: PresenceSheet, target: "body", phase: "overlay", label: "Presence page (a row of Settings): the agent's face, chosen and tuned", shared: false },
+  { id: "voice",    comp: VoiceSheet,     target: "body", phase: "overlay", label: "Voice page (a row of the ☰ page): the agent's voice, chosen among the provider's voices in his language", shared: false },
   { id: "devices",  comp: DevicesSheet,   target: "body", phase: "overlay", label: "Devices page (a row of the ☰ page): this phone and his computer, read only", shared: false },
   { id: "account",  comp: AccountSheet,   target: "body", phase: "overlay", label: "My account page (a row of the ☰ page): account area · profile · plans · invoices · delete", shared: false },
   // ── V2-870 — inside the native app: the yes to the AI services, asked before the first turn ──

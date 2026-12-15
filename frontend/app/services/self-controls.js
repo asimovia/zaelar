@@ -116,9 +116,8 @@ const flash = (text) => {
   clearTimeout(flash._t); flash._t = setTimeout(() => store.setVoiceFlash(f => ({ ...f, show: false })), 4000);
 };
 
-/** «try another male / female voice»: a random OTHER voice of that gender from the catalog, saved exactly as the
- *  ⚙ dropdown saves it (`assistant_voice` through `POST /api/settings`), so it persists and the next thing it says
- *  uses it (a live session reconnects, as `ConfigPanel.saveVoice` does). */
+/** «try another male / female voice»: a random OTHER voice of that gender from the catalog, saved through the door
+ *  the picker takes (`voice-choice.chooseVoice`), so it persists and the next thing it says uses it. */
 export async function pickVoice(gender, rnd = Math.random) {
   const api = await import("./api.js?v=2");
   const d = await api.voices();
@@ -126,12 +125,7 @@ export async function pickVoice(gender, rnd = Math.random) {
   const pool = ids.map((_, i) => i).filter(i => genders[i] === gender && i !== d.current);
   const pick = pool.length ? pool[Math.floor(rnd() * pool.length)] : -1;
   if (pick < 0) { flash("🗣 " + (labels[d.current] || "")); return null; }
-  const r = await api.saveSettings({ assistant_voice: ids[pick] });
-  if (r && r.ok) {
-    flash("🗣 " + labels[pick]);
-    const session = await import("./session.js?v=3");
-    if (r.needs_reconnect) { try { await session.loadVoices(); } catch (_) {} if (session.isActive()) await session.reconnect(); }
-  }
+  if (await (await import("./voice-choice.js?v=1")).chooseVoice(ids[pick])) flash("🗣 " + labels[pick]);
   return ids[pick];
 }
 

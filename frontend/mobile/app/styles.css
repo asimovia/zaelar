@@ -322,6 +322,7 @@ html.zm-kbd[data-kbd="page"] .zm-page.open { top: var(--zm-vvt, 0px); bottom: au
 button.zm-page-btn:active { background: var(--hb-bubble); }
 .zm-page-b { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain; padding-bottom: 16px; }
+.zm-voice .zm-page-b { padding-bottom: 0; }   /* the Voice page: its «Use this voice» bar sits flush on the dock */
 
 /* ---------- CHAT page ---------- */
 .zm-msgs {

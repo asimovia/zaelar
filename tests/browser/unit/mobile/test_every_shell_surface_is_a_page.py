@@ -40,8 +40,9 @@ SETUP = """
   const { Deck } = await import('/frontend/mobile/app/shell/Deck.js?v=5');
   window.__deck = new Deck(stage);
   const { MOBILE_SURFACES } = await import('/frontend/mobile/app/shell/mobile-surfaces.js?v=4');
-  for (const id of ['dock', 'chat', 'menu', 'apps', 'settings', 'feedback', 'connectors', 'ai-consent'])
-    document.body.append(MOBILE_SURFACES.find(s => s.id === id).comp());
+  for (const s of MOBILE_SURFACES)
+    if (['dock', 'chat', 'menu', 'apps', 'settings', 'feedback', 'connectors', 'ai-consent', 'account', 'devices',
+         'voice', 'presence-page'].includes(s.id)) document.body.append(s.comp());
   window.__apps = await import('/frontend/mobile/app/shell/AppsPane.js?v=2');
   window.__conn = await import('/frontend/mobile/app/shell/ConnectorsSheet.js?v=1');
   window.__consent = await import('/frontend/mobile/app/shell/ai-consent.js?v=1');
@@ -129,6 +130,23 @@ def test_settings_replaces_the_menu_and_back_returns_to_it(phone):
     assert phone.evaluate("() => window.__pages.backFromPage()") is True
     phone.wait_for_timeout(100)
     assert _geom(phone, "menu")["open"] == ["menu"], "the platform's back from feedback returns to the ☰ page"
+
+
+@pytest.mark.parametrize("page", ["menu", "settings"])
+def test_every_row_with_a_chevron_opens_a_page(phone, page):
+    """A row that wears a chevron (›) is a door: a tap puts another page on the screen. The ☰ voice row wore one and
+    only stepped to the next voice in place, with nothing to see; an action (log out) wears none."""
+    _only(phone, page)
+    sel = f".zm-page[data-page='{page}'] .zm-row:has(.zm-row-c)"
+    n = phone.locator(sel).count()
+    assert n >= 1, f"the fixture lost its rows: {n}"
+    for i in range(n):
+        _only(phone, page)
+        label = phone.locator(sel).nth(i).locator("b").inner_text()
+        phone.locator(sel).nth(i).tap()
+        phone.wait_for_timeout(250)
+        opened = phone.evaluate("() => [...document.querySelectorAll('.zm-page.open')].map(e => e.dataset.page)")
+        assert len(opened) == 1 and opened != [page], f"{page} › «{label}» opened no page: {opened}"
 
 
 def test_feedback_is_a_row_of_the_menu_page_with_its_thumbs_inside(phone):

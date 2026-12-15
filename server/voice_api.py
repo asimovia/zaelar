@@ -61,13 +61,16 @@ async def set_user(payload: dict):
 @router.get("/api/voices")
 async def voices():
     """Voices of the CURRENT TTS provider for the active language, and the one that speaks now (`voice`, its id;
-    `current`, its row). A surface changes it by saving `assistant_voice` (`POST /api/settings`), never by index."""
-    from voice.engine.speech.voices import current_voice, tts_provider, voices_for
+    `current`, its row). A surface changes it by saving `assistant_voice` (`POST /api/settings`), never by index.
+    `rows` is what the picker draws: the name, where it is native to («Español (España)») and its gender."""
+    from voice.engine.speech.voices import current_voice, describe_voice, tts_provider, voices_for
     vs = voices_for()
     cur = current_voice()
     idx = next((i for i, v in enumerate(vs) if v["voice"] == cur), 0)
+    rows = [{"voice": v["voice"], "name": v["label"], "gender": v.get("gender", ""),
+             "where": describe_voice(v).removeprefix(v["label"]).strip(" ·♂♀")} for v in vs]
     return JSONResponse({"provider": tts_provider(), "voices": [v["label"] for v in vs], "current": idx, "voice": cur,
-                         "ids": [v["voice"] for v in vs], "genders": [v.get("gender", "") for v in vs]})
+                         "ids": [v["voice"] for v in vs], "genders": [v.get("gender", "") for v in vs], "rows": rows})
 
 
 @router.post("/api/test-voice")

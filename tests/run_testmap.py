@@ -5679,7 +5679,7 @@ DOMAINS: list[dict] = [
                                  ".zm-sheet anywhere; the dock is three 44px targets a side (≡ · chat · widgets | orb | mic · speaker · wake word, 2026-11-16); "
                                  "a card brought to the front closes every page over the deck (card-front.js; a background show never does); "
                                  "the ☰ is the person (account · settings · voice · connectors · feedback) and the chat the agent (Chat · Processes); "
-                                 "the Connectors page is a page of the menu; "
+                                 "the Connectors page is a page of the menu; every row with a chevron opens a page (an action, log out, wears none); "
                                  "the apps page is a 3-column grid where no two apps share an icon and a tap opens the app "
                                  "through hb:open-card; typing in the chat page lays it over the keyboard — RENDERED at 393×852",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_every_shell_surface_is_a_page.py"]},
@@ -5717,6 +5717,12 @@ DOMAINS: list[dict] = [
         # and account rows, quiet, live from the same `update/watch.js` signals as the desktop badge (4.103); the
         # phone mounts the update bar without the desktop's floating badge. Disarm: the line out of MenuSheet, or
         # the phone mounting the desktop badge, goes red.
+        # Disarmed 2026-12-15: the ☰ voice row stepped to the next voice in place → no voice page → red.
+        {"id": "4.861", "title": "The agent's voice is chosen on a page of its own: the ☰ voice row opens it (the desktop's "
+                                 "⚙ › Voice mounts the same `VoicePicker.js`), the current voice wears ✓, a gender filter, "
+                                 "«Use this voice» saves `assistant_voice` through the one writer, the ✓ moves and the bar "
+                                 "says so, and the bar stays above the dock — RENDERED at 393×852",
+            "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_voice_is_chosen_on_its_page.py"]},
         {"id": "4.568", "title": "The build number on the phone: the last line of the ☰ page, quiet and live, and "
                                  "without the desktop's floating badge",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_menu_shows_the_build_number.py"]},

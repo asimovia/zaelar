@@ -1,0 +1,49 @@
+// VoicePicker.js — the agent's voice, chosen among the voices the configured TTS provider offers in the active
+// language (`GET /api/voices`, its `rows`). ONE module for both shells: the phone's Voice page
+// (mobile/app/shell/VoiceSheet.js) and the desktop's ⚙ › Voice. A tap marks a voice; the sticky bar's «Use this
+// voice» saves it through the one door (services/voice-choice.js, the voice command's too), the ✓ moves to it and the
+// bar says the next thing it says uses it. Built afresh each time a surface opens, so it always reads the catalog.
+import { h, raw } from "../core/dom.js?v=2";
+import { createSignal } from "../core/reactive.js?v=2";
+import { t } from "../core/i18n.js?v=1";
+import * as api from "../services/api.js?v=2";
+import { chooseVoice } from "../services/voice-choice.js?v=1";
+
+const CHECK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const SEXES = [["", "voice.picker.all"], ["f", "voice.picker.female"], ["m", "voice.picker.male"]];
+
+export function VoicePicker() {
+  const [cat, setCat] = createSignal(null);                    // the /api/voices answer; null while it loads
+  const [sex, setSex] = createSignal("");
+  const [mark, setMark] = createSignal("");                    // the voice tapped (the current one until then)
+  const [said, setSaid] = createSignal({ k: "", name: "" });   // the bar's line: "", saving, done, failed
+  api.voices().then((d) => { setCat(d || {}); setMark((d || {}).voice || ""); });
+  const rows = () => (cat() || {}).rows || [];
+  const nameOf = (id) => (rows().find((r) => r.voice === id) || {}).name || "";
+  async function use() {
+    const id = mark(), name = nameOf(id);
+    setSaid({ k: "saving", name });
+    const ok = await chooseVoice(id);
+    if (ok) setCat((c) => ({ ...c, voice: id }));
+    setSaid({ k: ok ? "done" : "failed", name });
+  }
+  const row = (r) => h("button", {
+    class: () => "vp-row" + (mark() === r.voice ? " is-marked" : ""), role: "radio", "data-voice": r.voice,
+    "aria-checked": () => String(mark() === r.voice), onClick: () => { setMark(r.voice); setSaid({ k: "", name: "" }); } },
+    h("span", { class: "vp-dot", "aria-hidden": "true" }),
+    h("span", { class: "vp-t" }, h("b", null, r.name), r.where ? h("small", null, r.where) : null),
+    () => (cat() || {}).voice === r.voice ? h("span", { class: "vp-now" }, raw(CHECK), t("voice.picker.current")) : null);
+  return h("div", { class: "vp" },
+    h("p", { class: "vp-from" }, () => (cat() ? t("voice.picker.from", { n: rows().length }) : t("voice.picker.loading"))),
+    () => rows().some((r) => r.gender) ? h("div", { class: "hb-tabs vp-sex", role: "tablist" },
+      ...SEXES.map(([g, k]) => h("button", { class: () => "hb-tab" + (sex() === g ? " is-on" : ""), role: "tab",
+        "aria-selected": () => String(sex() === g), onClick: () => setSex(g) }, () => t(k)))) : null,
+    h("div", { class: "vp-list", role: "radiogroup" }, () => (cat() && !rows().length
+      ? h("p", { class: "vp-none" }, t("voice.picker.none"))
+      : rows().filter((r) => !sex() || r.gender === sex()).map(row))),
+    h("div", { class: "vp-bar" },
+      h("span", { class: () => "vp-said " + said().k, role: "status", "aria-live": "polite" },
+        () => (said().k ? t("voice.picker." + said().k, { name: said().name }) : "")),
+      h("button", { class: "hb-btn hb-btn--primary vp-use", onClick: use,
+        disabled: () => !mark() || mark() === (cat() || {}).voice || said().k === "saving" }, () => t("voice.picker.use"))));
+}

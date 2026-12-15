@@ -305,3 +305,30 @@
 .cl-b.on{color:var(--hb-accent);border-color:var(--hb-accent)}
 .cn-fam{font-size:var(--fs-micro);font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hb-muted-2);margin:10px 2px 2px}
 .cn-fam:first-child{margin-top:0}
+/* VoicePicker.js — the agent's voice, one module in both shells (the phone's Voice page, the desktop's ⚙ › Voice):
+   radio rows (name, where it is native to, ✓ on the one speaking), a gender filter, and a bar with «Use this voice»,
+   sticky at the foot of the scroller it sits in (on the phone the page's, which ends at the dock: never under it). */
+.vp{display:flex;flex-direction:column;min-height:100%}
+.vp-from{margin:14px 16px 8px;font-size:var(--fs-caption);color:var(--hb-muted)}
+.vp-sex{margin:0 8px;border-bottom:1px solid var(--hb-line)}
+.vp-list{flex:1 1 auto;display:flex;flex-direction:column;padding:4px 0}
+.vp-row{width:100%;min-height:56px;padding:10px 16px;display:flex;align-items:center;gap:12px;text-align:left;font:inherit;
+  color:var(--hb-ink);background:transparent;border:none;border-bottom:1px solid var(--hb-line-subtle);cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:background var(--hb-t-fast) ease}
+.vp-row:hover{background:var(--hb-hover)}
+.vp-row:focus-visible{outline:none;box-shadow:var(--hb-focus-ring)}
+.vp-row.is-marked{background:color-mix(in srgb,var(--hb-accent) 13%,transparent)}
+.vp-dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--hb-line-strong);box-sizing:border-box}
+.vp-row.is-marked .vp-dot{border-color:var(--hb-accent);background:radial-gradient(circle,var(--hb-accent) 0 4.5px,transparent 5px)}
+.vp-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vp-t b{font-weight:600;font-size:var(--fs-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp-t small{font-size:var(--fs-caption);color:var(--hb-muted)}
+.vp-now{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-micro);font-weight:700;color:var(--hb-ok)}
+.vp-none{margin:0;padding:24px 16px;color:var(--hb-muted)}
+.vp-bar{position:sticky;bottom:0;z-index:1;margin-top:auto;display:flex;align-items:center;gap:12px;padding:12px 16px;
+  border-top:1px solid var(--hb-line);background:var(--hb-bg-a);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.zm-vp,.zm-vp .vp{min-height:100%}
+.vp-said{flex:1 1 auto;min-width:0;font-size:var(--fs-caption);line-height:1.35;color:var(--hb-muted)}
+.vp-said.done{color:var(--hb-ok)}
+.vp-said.failed{color:var(--hb-risk)}
+.vp-use{flex:none;min-height:44px}

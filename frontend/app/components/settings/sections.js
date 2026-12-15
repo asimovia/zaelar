@@ -108,9 +108,11 @@ export function sec_voice(cfg, cloudProfile, lockedKeys) {
   const rows = knobs.map(k => row(k.label, free.has(k.key)
     ? `<input id="cfv_${k.key}" list="dlv_${k.key}" value="${esc(k.value)}"/><datalist id="dlv_${k.key}">${opt(k.options)}</datalist>`
     : `<select id="cfv_${k.key}">${opt(k.options, k.value)}</select>`, k.note ? esc(k.note) : "", "cfv_" + k.key)).join("");
-  // The capture block sits BELOW the bar: it applies at once, and Save is never a button under controls it does not save.
+  // The voice picker and the capture block sit BELOW the bar: each applies at once (the picker with its own button,
+  // components/VoicePicker.js, mounted into #cf_voice_picker), and Save is never a button under controls it does not save.
   return sec("voice", t("config.voice.title"), t("config.voice.sub"),
     group(rows, { note: cloudProfile ? t("config.voice.cloud_locked") : "" }), { form: true, after:
+    group('<div id="cf_voice_picker"></div>', { title: t("voice.picker.title") }) +
     group(row(t("config.voice.device"), `<select id="micsel"></select>`, esc(t("config.voice.device_hint")), "micsel") +
       row(t("config.voice.capture"), `<select id="micmode"></select>`, esc(t("config.voice.capture_hint")), "micmode"),
     { title: t("config.voice.device_title"), note: `${t("config.voice.device_sub")} ${t("config.voice.wakeword_privacy")}`, attrs: 'id="cf_voice_device" data-set-live' }) });
