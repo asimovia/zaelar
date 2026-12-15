@@ -604,7 +604,7 @@
     },
     "set_option": {
       "direct": true,
-      "desc": "Set one of his ride options: same_kind (compare him only with rides on the same kind of bike), auto_pause (a ride pauses itself while he stands still; read when a ride starts), ghost_auto (the live ride turns to the ghost page when he enters a segment).",
+      "desc": "Set one of his ride options: same_kind (compare him only with rides on the same kind of bike; a ride on no bike counts in every one), auto_pause (a ride pauses itself while he stands still; read when a ride starts), ghost_auto (the live ride turns to the ghost page when he enters a segment).",
       "payload": {
         "key": "auto_pause",
         "value": true

@@ -2,8 +2,8 @@
 
 Each ride carries its bike (`bike_id`), each bike its kind (`pedal` | `electric`). A ride starts on the bike in use;
 «today I'm on the electric» sets it (and the running ride's). With «compare me only with the same kind» on — the
-default — the ghost's rivals and the PR it races are the attempts ridden on that kind; an unassigned ride is nobody's
-rival then. A store written before bikes existed opens with every ride unassigned. Deleting a bike never deletes a
+default — the ghost's rivals and the PR it races are the attempts ridden on that kind, and a ride on no bike: its class
+is unknown, so it enters every comparison and no bike is deduced for its day (V2-961 C). A store written before bikes existed opens with every ride unassigned. Deleting a bike never deletes a
 ride: with rides and no answer it says how many, then they stay unassigned or move to another bike.
 """
 from __future__ import annotations
@@ -58,9 +58,9 @@ def test_the_ghost_races_only_the_same_kind_and_its_pr(cyc):
     db = cyc._load()
     assert BK.compare_kind(db) == "pedal"
     g = G.segment_ghost(db, 7, BK.compare_kind(db))
-    assert [r["time_sec"] for r in g["attempts"]] == [400]                     # not the electric 300, not the unassigned
-    assert g["attempts"][0]["is_pr"] == 1                                       # the pedal PR is the pedal best
-    assert BK.segments_for(db, "pedal")[0]["pr_time_sec"] == 400               # the live ghost judges the finish on it
+    assert [r["time_sec"] for r in g["attempts"]] == [380, 400]                # not the electric 300; the unknown class enters
+    assert g["attempts"][0]["is_pr"] == 1                                       # the PR is the best of that comparison
+    assert BK.segments_for(db, "pedal")[0]["pr_time_sec"] == 380               # the live ghost judges the finish on it
     cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     db = cyc._load()
     allg = G.segment_ghost(db, 7, BK.compare_kind(db))
@@ -114,10 +114,10 @@ def _ride_into_the_segment(cyc, seconds=40):
 def test_a_segment_with_no_rival_is_recorded_like_any_other(cyc, clock, rivals):
     pedal, ebike = _seed(cyc)
     db = cyc._load()
-    if rivals == "none_of_this_kind":           # he rides the electric one where only pedal rides have passed
-        db["attempts"] = [a for a in db["attempts"] if a["session_id"] != 2]
+    if rivals == "none_of_this_kind":           # he rides the pedal one where only the electric has passed
+        db["attempts"] = [a for a in db["attempts"] if a["session_id"] == 2]
         cyc._save(db)
-        cyc.apply_action("set_bike", {"bike": str(ebike["id"])})
+        cyc.apply_action("set_bike", {"bike": str(pedal["id"])})
     elif rivals == "unassigned_bike":           # no bike in use: nothing narrows the comparison
         cyc._save(db)
         cyc.apply_action("set_bike", {"unassigned": True})
@@ -179,7 +179,24 @@ def test_the_homes_segment_row_is_judged_as_its_page_judges_it(cyc):
                 {"pr_time_sec": det["pr"]["time_sec"], "last_time_sec": latest["time_sec"] if latest else None})
 
     home, page = page_row()
-    assert home == page == {"pr_time_sec": 390, "last_time_sec": 390}      # pedal: its own PR, no electric «+1:30»
+    assert home == page == {"pr_time_sec": 380, "last_time_sec": 390}      # pedal and the ride on no bike, no electric «+1:30»
     cyc.apply_action("set_option", {"key": "same_kind", "value": False})
     home, page = page_row()
     assert home == page == {"pr_time_sec": 300, "last_time_sec": 390}      # switched off: every attempt counts
+
+
+def test_a_ride_on_no_bike_is_compared_the_same_everywhere(cyc):
+    """One filter (`bikes.same_class`): with «only the same kind» on, the segment's count, its PR, its ranking, the ghost
+    and a ride's place read the same rides — the pedal one and the one on no bike, never the electric one. Before, the
+    unassigned ride was left out, and a segment whose rides had no bike read «PR –, 0» while its passes said 3."""
+    from widgets.cycling import ride_page, segment_page
+    _seed(cyc)
+    db = cyc._load()
+    c = BK.compared(db)[7]
+    ranked = [a["time_sec"] for a in BK.ranking(db, 7, c["kind"])]
+    rivals = [a["time_sec"] for a in G.segment_ghost(db, 7, c["kind"])["attempts"]]
+    assert c["kind"] == "pedal" and c["attempts"] == 2 and c["pr_time_sec"] == 380
+    assert ranked == rivals == [380, 400]
+    assert [r["time_sec"] for r in segment_page.detail(db, db["segments"][0])["ranking"]] == ranked
+    on_pedal = next(a for a in ride_page._attempts(db, db["sessions"][0], [], None) if a["segment_id"] == 7)
+    assert (on_pedal["position"], on_pedal["of"], on_pedal["pr_time_sec"]) == (2, 2, 380)
