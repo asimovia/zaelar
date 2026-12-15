@@ -52,12 +52,12 @@ _SHIPPED: dict[str, tuple[tuple[str, str, str], ...]] = {
     ),
 }
 
-# Every other language Inworld ships built-in voices for — the whole catalog, not a sample (measured
-# 2026-11-30: `GET /tts/v1/voices` → 434 voices, 21 languages, each voice tagged with exactly ONE language).
+# Every other language Inworld ships built-in voices for — the whole catalog, not a sample, regenerated from the
+# provider by `scripts/refresh_voice_catalogues.py` (its docstring states the rules; the JSON is stamped
+# with the date and the count it measured).
 # Before this only es/en were here, so an agent onboarded in Russian got an EMPTY voice picker and could not
-# change its voice. «Name/g» = voice name and gender (m/f; blank where the name does not tell). The catalog
-# carries no accent, so these rows have none and a region cannot narrow them. Order is the catalog's except
-# where a voice the catalog calls «conversational» is moved first, since the first row is the default. The
+# change its voice. «Name/g» = voice name and gender (m/f; blank where no earlier table knew it — the API does
+# not say). These rows carry no accent, so a region cannot narrow them; the first row is the default. The
 # rows are DATA, so they live in `inworld_voices.json` beside this file.
 _MORE = json.loads((Path(__file__).with_suffix(".json")).read_text(encoding="utf-8"))["voices"]
 _SHIPPED.update({lang: tuple((*w.split("/"), "") for w in row.split()) for lang, row in _MORE.items()})
