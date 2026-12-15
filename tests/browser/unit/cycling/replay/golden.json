@@ -2,13 +2,13 @@
  "off": {
   "attempts": [
    [
-    1,
+    "Replay climb",
     1,
     250,
     true
    ],
    [
-    1,
+    "Replay climb",
     2,
     300,
     false
@@ -69,13 +69,13 @@
  "on": {
   "attempts": [
    [
-    1,
+    "Replay climb",
     1,
     250,
     true
    ],
    [
-    1,
+    "Replay climb",
     2,
     300,
     false
