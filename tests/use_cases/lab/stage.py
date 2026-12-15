@@ -68,6 +68,7 @@ class LabState:
     answering: bool = False        # the port answers /api/status
     foreign: bool = False          # something answers on our port and it is NOT ours
     chain: str = ""                # the provider ladder this agent was seeded with
+    relay: str = ""                # the titulars it booted without a key for (`titular_keys_missing`)
     cleaned: bool = False          # its session was blanked at boot (canvas/processes; memory intact)
 
     @property
@@ -107,7 +108,8 @@ def status(profile: LabProfile) -> LabState:
     pid = meta.get("pid")
     st = LabState(profile=profile, running=_alive(pid), pid=pid,
                   voice=bool(meta.get("voice")), started_at=float(meta.get("started_at") or 0.0),
-                  chain=str(meta.get("chain") or ""), cleaned=bool(meta.get("cleaned")))
+                  chain=str(meta.get("chain") or ""), cleaned=bool(meta.get("cleaned")),
+                  relay=", ".join(meta.get("relay") or []))
     st.answering = _get(f"{st.base_url}/api/status") is not None
     # Something on our port that we did not start. Reported, never worked around: the operator opened
     # this URL expecting THIS agent, and answering them with someone else's engine is worse than an error.
@@ -462,7 +464,7 @@ def up(profile: LabProfile, *, voice: bool = True, fresh: bool = False,
     cleaned = clean_session(profile)
     _meta_path(profile).write_text(json.dumps({
         "pid": eng.process.pid, "port": profile.port, "voice": voice,
-        "started_at": time.time(), "workspace": str(ws), "seeded": seeded, "chain": chain,
+        "started_at": time.time(), "workspace": str(ws), "seeded": seeded, "chain": chain, "relay": list(eng.relay),
         "cleaned": bool(cleaned), "session": (cleaned or {}).get("session", ""),
     }, indent=2), encoding="utf-8")
     return eng, status(profile)

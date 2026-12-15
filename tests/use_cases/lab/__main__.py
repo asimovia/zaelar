@@ -42,6 +42,8 @@ def _report(st: stage.LabState) -> None:
     print(f"  ✅ {p.key}  {st.base_url}  {voice} · pid {st.pid} · {mins}   ({p.title})")
     if st.chain:
         print(f"       cadena: {st.chain}")
+    if st.relay:
+        print(f"     ⚠ RELAY: no key for the titular of {st.relay} — this does not measure the product")
     runs = stage.worker_runs(st)
     if runs:
         off = [r for r in runs if not r["lead"]]
