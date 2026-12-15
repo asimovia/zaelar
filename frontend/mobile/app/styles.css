@@ -323,6 +323,8 @@ button.zm-page-btn:active { background: var(--hb-bubble); }
 .zm-page-b { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain; padding-bottom: 16px; }
 .zm-voice .zm-page-b { padding-bottom: 0; overflow: hidden; display: flex; flex-direction: column; }   /* the Voice page: its list scrolls, its bar sits on the dock */
+.zm-presence .zm-page-b { padding-bottom: 0; }   /* the face's page: its «Customise» / «Save» bar sits flush on the dock */
+.zm-pz, .zm-pz > .pz-host { min-height: 100%; }
 
 /* ---------- CHAT page ---------- */
 .zm-msgs {

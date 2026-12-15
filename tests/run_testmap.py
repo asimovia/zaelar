@@ -5731,7 +5731,12 @@ DOMAINS: list[dict] = [
                                  "stage behind a see-through home and stops drawing under a card or a page; the ☰ «Physical "
                                  "presence» switch turns it off (no canvas) and on and names the face; Settings ▸ Presence is "
                                  "a page that fits the width (categories → strip of faces → face, «Customise» as a step) "
-                                 "whose back returns to Settings; the voice act opens the phone's page, never the desktop's",
+                                 "whose back returns to Settings; the voice act opens the phone's page, never the desktop's; "
+                                 "the ONE section is laid out by its container (a wide host gets the grid on a narrow screen), "
+                                 "its switches come after the face, «Customise» and Cancel/Save are bars above the dock, and "
+                                 "no native control shows (disarmed 2026-12-15: the viewport media rule → 2 red); customising keeps the face "
+                                 "in view while the knobs scroll, and the strip opens on the face worn, cut to show it scrolls "
+                                 "(both red on the code before)",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_the_phone_wears_the_face.py"]},
         {"id": "4.570", "title": "«Look at me» (V2-928 T10): the face turns to the person, on the device — fake detections turn "
                                  "the head and eyes left/right with them, jitter inside the dead band holds, a lost person hands "
