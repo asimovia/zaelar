@@ -18,7 +18,7 @@ import { HOME } from "./js/home.js";
 import { closeSheet } from "./js/sheet.js";
 import { frame, show, tabs } from "./js/kit.js";
 import { HISTORY } from "./js/history.js";
-import { TABS, ADDRESSES, address, keyOf, makeNav as makeAddresses } from "./js/nav.js";
+import { TABS, ADDRESSES, address, keyOf, tabOf, makeNav as makeAddresses } from "./js/nav.js";
 
 // The card's navigation (module state: it outlives the re-renders every data push causes). A screen change is ONE
 // transition, `go`, whoever asks for it: a tap here, the strip, or a view the brain pushed through `show` (ui.n moved).
@@ -97,7 +97,7 @@ function pill(fr, on, held) {
 }
 
 function strip(fr, recording) {
-  const tab = (ADDRESSES[NAV.at.view] || {}).tab;
+  const tab = tabOf(NAV);
   tabs(fr.strip, TABS.map((t) => ({ id: t.view, base: "cy-tab", flag: t.gear ? "cy-tab-gear" : "", ico: t.gear ? "⚙" : "",
     label: tt(t.key, null, t.fb) })), tab, (view) => N.nav.go(view, { fromStrip: true }));
   fr.strip.hidden = !!recording;

@@ -2749,7 +2749,7 @@
  "widgets.cycling.tps_rebuilt": "{n} reconstruidos",
  "widgets.cycling.moving": "TIEMPO MOVIM.",
  "widgets.cycling.elev_up": "DESNIVEL +",
- "widgets.cycling.splits": "Splits · cada km",
+ "widgets.cycling.splits": "Parciales · cada km",
  "widgets.cycling.split_km": "{n} km",
  "widgets.cycling.segs_in_ride": "Segmentos en esta ruta",
  "widgets.cycling.pr_badge": "🏆 PR",

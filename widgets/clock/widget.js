@@ -13,7 +13,7 @@ function injectStyles(){
                   color:var(--hb-ink,#0d1622);letter-spacing:-.01em;line-height:1;font-variant-numeric:tabular-nums}
   .hb-clock .time .sec{color:var(--hb-accent2,#16B8A6);font-size:54px;margin-left:4px}
   .hb-clock .dow{font-size:15px;color:var(--hb-muted,#5b6b82);letter-spacing:.02em}
-  .hb-clock .date{font-size:15px;color:var(--hb-muted,#3a4757);text-transform:capitalize;letter-spacing:.01em}
+  .hb-clock .date{font-size:15px;color:var(--hb-muted,#3a4757);letter-spacing:.01em}.hb-clock .date::first-letter{text-transform:uppercase}
   .hb-clock .tz{font-size:13px;color:var(--hb-muted,#9aa7b8);margin-top:2px}
   @media(max-width:480px){.hb-clock .time{font-size:64px}.hb-clock .time .sec{font-size:44px}}
   `; document.head.appendChild(s);
