@@ -65,6 +65,7 @@ starting a sandbox never touches an already-running engine.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import socket
@@ -80,6 +81,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2]
+_log = logging.getLogger(__name__)
 _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 
 
@@ -118,6 +120,7 @@ class SandboxEngine:
     log_path: Path
     process: subprocess.Popen
     widgets_before: frozenset = frozenset()
+    relay: tuple = ()          # the titulars it boots without a key for: `titular_keys_missing`
 
     def new_widget_dirs(self) -> list[str]:
         """Widget folders that appeared in the REAL `engine/widgets/` while the sandbox was up — see the
@@ -247,11 +250,15 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
     shut_owner_services(env)               # after the caller's own: a non-local address never survives
 
     (workspace / "memory" / "_data").mkdir(parents=True, exist_ok=True)
-    lend_credentials(workspace)
+    lent = lend_credentials(workspace)
+    relay = titular_keys_missing(env, lent)
 
     # NOT a `with`: the child inherits the descriptor, so closing the parent's copy right away is correct and
     # keeps the log writable for as long as the engine lives — including after this process is gone.
     log = log_path.open("ab")
+    if relay:                              # said where the round is read, never a silent stand-in
+        log.write(f"SANDBOX ON THE RELAY — no key for the titular of: {', '.join(relay)}\n".encode())
+        log.flush()
     try:
         process = subprocess.Popen([sys.executable, "-m", "server"], cwd=str(ENGINE), env=env,
                                    stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -259,7 +266,7 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
         log.close()
     eng = SandboxEngine(base_url=f"http://127.0.0.1:{port}", workspace=workspace,
                         log_path=log_path, process=process,
-                        widgets_before=frozenset(_widget_dirs()))
+                        widgets_before=frozenset(_widget_dirs()), relay=tuple(relay))
     if wait:
         _wait_ready(eng, boot_timeout)
     return eng
@@ -292,6 +299,35 @@ def lend_credentials(workspace: Path) -> Path | None:
     shutil.copyfile(OPERATOR_STORE, dest)
     dest.chmod(0o600)
     return dest
+
+
+def _store_names(path) -> set[str]:
+    """The variable names an env file sets with a value (`NAME=value`); never the values."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except (OSError, TypeError):
+        return set()
+    return {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln and ln.split("=", 1)[1].strip()
+            and not ln.lstrip().startswith("#")}
+
+
+def titular_keys_missing(env: dict, lent: Path | None) -> list[str]:
+    """Each service of the model table whose TITULAR's key (`key_env`) the sandbox will not have — not in its env,
+    not in the store it was lent, not in the engine's `.env` — as `service (KEY)`. A sandbox without the titular's
+    key answers on the stand-in: a round measured there is not the product, and nothing else would say so."""
+    try:
+        from config import models as table
+        services = list(table.services())
+    except Exception as e:  # noqa: BLE001 — the table unread: nothing to compare, said in the log
+        _log.warning(f"sandbox: the model table could not be read, titular keys unchecked: {e!r}")
+        return []
+    have = {k for k, v in env.items() if str(v).strip()} | _store_names(lent) | _store_names(ENGINE / ".env")
+    out = []
+    for name in services:
+        key = str((table.titular(name) or {}).get("key_env") or "")
+        if key and key not in have:
+            out.append(f"{name} ({key})")
+    return out
 
 
 #: Where a shut address points: the discard port on this machine — refused at once, nothing leaves.
