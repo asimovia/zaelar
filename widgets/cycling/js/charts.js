@@ -9,7 +9,7 @@ const NS = "http://www.w3.org/2000/svg", W = 1000, H = 100;
 const el = (tag, cls) => { const e = document.createElementNS(NS, tag); if (cls) e.setAttribute("class", cls); return e; };
 
 // rows: the series; ax: {x, y} its columns (distance, the figure drawn); label: its name; fmt(v): the value as read
-// (a dash when there is none). The line breaks where a row has no value: nothing is drawn across a hole.
+// (a row with no value shows nothing: a figure that does not exist is not painted). The line breaks where a row has no value: nothing is drawn across a hole.
 export function chart(host, rows, ax, { cls, label, fmt }) {
   const col = ax.y;
   const box = txt("div", "cy-chart " + (cls || "")), head = txt("div", "cy-chart-head");
@@ -40,7 +40,7 @@ export function chart(host, rows, ax, { cls, label, fmt }) {
     const cx = x(r).toFixed(1);
     rule.setAttribute("x1", cx); rule.setAttribute("x2", cx);
     dot.setAttribute("cx", cx); dot.setAttribute("cy", r[col] != null ? y(r[col]).toFixed(1) : -10);
-    val.textContent = fmt(r[col]);
+    val.textContent = r[col] == null ? "" : fmt(r[col]);
   };
   const band = (i, j) => {
     const a = rows[i], b = rows[j];

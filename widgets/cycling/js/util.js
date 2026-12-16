@@ -46,8 +46,6 @@ export function confirmBtn(cls, label, onConfirm, title) {
   return b;
 }
 
-export const dash = "–";
-
 export function fmtSec(sec) {
   const s0 = Math.max(0, Math.round(Number(sec) || 0));
   const h = Math.floor(s0 / 3600), m = Math.floor((s0 % 3600) / 60), s = s0 % 60;
@@ -60,7 +58,7 @@ export function fmtDelta(sec) {           // a segment delta: under a minute «3
   return Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0");
 }
 export function avgKmh(distM, timeSec) {  // over the segment's CANONICAL distance: a better time is a better mean
-  if (!distM || !timeSec) return dash;
+  if (!distM || !timeSec) return null;                  // nothing to divide: no figure, never a dash
   return ((distM / 1000) / (timeSec / 3600)).toFixed(1);
 }
 export function date(iso, opts) {

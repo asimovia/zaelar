@@ -5,7 +5,7 @@
 // makes them read again is ONE fact, `saved_rev`; a push that brings no new one patches nothing. Redrawing a segment
 // lands on «New segment» with the segment kept (`nav.local.redoSeg`): the list is not offered then.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, topbar } from "./util.js";
+import { tt, txt, btn, fmtSec, fmtKm, fmtDelta, date, topbar } from "./util.js";
 import { tabs } from "./kit.js";
 
 export const PARTS = ["list", "new"];
@@ -56,7 +56,7 @@ function patchSeg(n, s) {
   top.children[1].textContent = dl == null ? "" : dl <= 0 ? tt("pr_badge", null, "🏆 PR") : "+" + fmtDelta(dl);
   top.children[1].className = "cy-hseg-d" + (dl != null && dl <= 0 ? " is-pr" : "");
   sub.textContent = [fmtKm((s.distance_m || 0) / 1000) + " km", s.grade_pct != null ? s.grade_pct + " %" : "",
-    tt("pr_short", { t: s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash }, "PR {t}"),
+    s.pr_time_sec ? tt("pr_short", { t: fmtSec(s.pr_time_sec) }, "PR {t}") : "",
     tt("n_attempts", { n: s.attempts || 0 }, "{n} attempts")].filter(Boolean).join(" · ");
 }
 

@@ -5,7 +5,7 @@
 // while a newer read is out the editor keeps what it shows. Saving creates the segment, or redraws the one kept in
 // `nav.local.redoSeg`, and lands on its page's ranking (`segment_detail`): every earlier ride is ranked by the owner.
 
-import { tt, txt, btn, dash, fmtKm, topbar } from "./util.js";
+import { tt, txt, btn, fmtKm, topbar } from "./util.js";
 import { tileMap } from "./map.js";
 import { chart, scrub } from "./charts.js";
 
@@ -57,7 +57,7 @@ function draw(h, a) {
   if (h.body.hidden) return;
   h.prof.textContent = "";
   h.line = chart(h.prof, t.rows, { x: KM, y: ALT }, { cls: "cy-ch-elev", label: tt("m_elev", null, "Elevation"),
-    fmt: (v) => (v == null ? dash : Math.round(v) + " m") });
+    fmt: (v) => Math.round(v) + " m" });
   scrub(h.prof, t.rows, KM, (i) => place(h, a, t.rows[i][KM], i));
   paint(h, a);
 }
@@ -80,7 +80,7 @@ function paint(h, a) {
     m.b.className = "cy-mark " + (w === "start" ? "cy-mark-a" : "cy-mark-b") + (E[w] != null ? " is-done" : "") + (E.mode === w ? " is-on" : "");
     m.b.setAttribute("aria-pressed", E.mode === w ? "true" : "false");
     m.b.lastChild.textContent = E[w] != null ? "✓" : "";
-    m.km.textContent = E[w] != null ? tt("km_at", { km: fmtKm(E[w]) }, "km {km}") : dash;
+    m.km.textContent = E[w] != null ? tt("km_at", { km: fmtKm(E[w]) }, "km {km}") : "";
     m.row.hidden = E[w] == null;
   }
   const rows = t.rows, i0 = both ? rowAt(rows, lo) : null, i1 = both ? rowAt(rows, hi) : null;

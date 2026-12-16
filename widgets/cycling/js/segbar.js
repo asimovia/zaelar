@@ -66,6 +66,7 @@ export function patchBar(h, g, now, on) {
         const i = pills.map((s) => s.id !== g.selected).lastIndexOf(true);
         pills = pills.filter((_, k) => k !== i); more += 1; draw();
       }
+      if (cut()) h.sbPills.querySelector(".cy-segpill")?.classList.add("is-wrap");   // one left and still too long: it wraps
       h.sbKey = inside.map((s) => s.n + ":" + s.id + ":" + (s.id === g.selected)).join() + "@" + h.sbPills.clientWidth;
     });
   }

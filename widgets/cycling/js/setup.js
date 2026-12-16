@@ -4,7 +4,7 @@
 // from his hand and his voice. The heart-rate test reads the strap through the device door; that session belongs to
 // the module (`S.test`, ./ride.js), never to this screen's mount.
 
-import { tt, txt, btn, dash, topbar } from "./util.js";
+import { tt, txt, btn, topbar } from "./util.js";
 import { tabs } from "./kit.js";
 import { bikesPart, optionToggle } from "./bikes.js";
 import { testHeart, stopHeartTest, strapName } from "./ride.js";
@@ -39,7 +39,8 @@ export function zonePanel(body, ctx) {
   });
   return (d) => {
     const z = d.zone || {}, def = z.defaults || {};
-    sub.textContent = tt("zone_sub", { age: def.age || dash, max: def.hr_max || dash }, "Age {age} · HR max {max} bpm");
+    sub.hidden = !(def.age && def.hr_max);                // no age yet: the line waits for it, never a dash
+    sub.textContent = sub.hidden ? "" : tt("zone_sub", { age: def.age, max: def.hr_max }, "Age {age} · HR max {max} bpm");
     for (const [i, v] of [[min, z.min], [max, z.max], [age, def.age]]) if (document.activeElement !== i) i.value = v != null ? String(v) : "";
     for (const [k, p] of pills) p.className = "cy-pill" + (def[k] && def[k].min === z.min && def[k].max === z.max ? " is-on" : "");
   };

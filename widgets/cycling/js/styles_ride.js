@@ -5,14 +5,15 @@
 // compare toggle are shared with the pages that list attempts. The giant figures are capped by the card's width.
 
 export const RIDE_CSS = `
-  .hb-cycling .cy-state{flex:none;font-size:.9375rem;font-weight:600;color:var(--cy-muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-state{flex:none;font-size:.9375rem;font-weight:600;color:var(--cy-muted);text-align:center}
   .hb-cycling .cy-state.is-warn{color:var(--cy-warn);font-weight:800}
   .hb-cycling .cy-segbar{flex:none;display:flex;flex-direction:column;gap:var(--cy-1);background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1) var(--cy-2);cursor:pointer;min-width:0}
   .hb-cycling .cy-segbar[hidden]{display:none}
   .hb-cycling .cy-segrow{display:flex;align-items:center;gap:var(--cy-2);min-width:0}
   .hb-cycling .cy-segpills{display:flex;gap:var(--cy-1);flex:1 1 auto;min-width:0;overflow:hidden}
   .hb-cycling .cy-segpill{flex:none;max-width:100%;margin:0;padding:0 var(--cy-2);height:36px;border:0;border-radius:999px;background:transparent;
-    color:var(--cy-muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+    color:var(--cy-muted);font-weight:700;white-space:nowrap;cursor:pointer}
+  .hb-cycling .cy-segpill.is-wrap{white-space:normal;text-align:left}   /* the one left in the row: its name wraps, it is not cut */
   .hb-cycling .cy-segpill.is-on{background:var(--cy-violet);color:var(--cy-dark)}
   .hb-cycling .cy-segmore{flex:none;align-self:center;color:var(--cy-muted);font-weight:700;white-space:nowrap}
   .hb-cycling .cy-seggap{flex:none;font-size:1.375rem;font-weight:900;font-variant-numeric:tabular-nums}
@@ -21,7 +22,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-segprog > i{display:block;height:100%;background:var(--cy-violet)}
   .hb-cycling .is-dim{opacity:.4}
   .hb-cycling .cy-pages{display:flex;gap:var(--cy-1);flex:none;background:var(--cy-card2);border-radius:var(--cy-r);padding:var(--cy-1)}
-  .hb-cycling .cy-page{flex:1;margin:0;padding:var(--cy-2);height:56px;background:transparent;color:var(--cy-muted);border:0;border-radius:var(--cy-rm);
+  .hb-cycling .cy-page{flex:1 1 auto;min-width:0;margin:0;padding:var(--cy-2);height:56px;background:transparent;color:var(--cy-muted);border:0;border-radius:var(--cy-rm);
     display:flex;align-items:center;justify-content:center;gap:var(--cy-2);cursor:pointer;font-weight:700}
   .hb-cycling .cy-page.cy-page-home{flex:none;width:44px;padding:0} .hb-cycling .cy-page-tabs{display:contents}
   .hb-cycling .cy-page-ico{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;transition:background var(--cy-t)}
@@ -41,7 +42,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-ldata{display:grid;grid-template-rows:minmax(0,1fr);grid-auto-rows:auto;align-content:stretch;container:hbld / size}
   @container hbld (height < 360px){
     .hb-cycling .cy-ldata .cy-rgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
-    .hb-cycling .cy-ldata .cy-rstat .cy-lbl{font-size:.6875rem;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hb-cycling .cy-ldata .cy-rstat .cy-lbl{font-size:.6875rem;letter-spacing:.5px}
     .hb-cycling .cy-ldata .cy-rstat .cy-big,.hb-cycling .cy-ldata .cy-rstat .cy-big.is-long{font-size:min(1.375rem,5.4cqi)}
   }
   .hb-cycling .cy-ldata > [hidden]{display:none}
@@ -66,7 +67,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-hrz.cy-zone-above{border-color:color-mix(in srgb,var(--cy-risk) 50%,transparent);animation:cy-zone-warn 1.5s ease-in-out infinite}
   @keyframes cy-zone-warn{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--cy-risk) 20%,transparent)}}
   .hb-cycling .cy-hrz-head{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-2);margin-bottom:var(--cy-1);flex-wrap:nowrap;min-width:0}
-  .hb-cycling .cy-hrz-word{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb-cycling .cy-hrz-word{min-width:0}
   .hb-cycling .cy-hr-mini{display:inline-flex;align-items:baseline;gap:var(--cy-1);font-weight:700}
   .hb-cycling .cy-hr-ico{font-size:1.5rem;color:var(--cy-red);line-height:1;animation:cy-beat 1.2s ease-in-out infinite}
   .hb-cycling .cy-hr-num{font-size:2rem;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-2px;line-height:.85;color:var(--cy-red)}
@@ -90,7 +91,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-gd-val{font-size:min(1.875rem,5.2cqi);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1.05;margin-top:1px;white-space:nowrap}
 
   .hb-cycling .cy-ghead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--cy-2)}
-  .hb-cycling .cy-gname{font-size:1.375rem;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb-cycling .cy-gname{font-size:1.375rem;font-weight:800;min-width:0}
   .hb-cycling .cy-ggap{text-align:center;font-size:min(5.5rem,24cqi);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:1}
   .hb-cycling .cy-ggap.is-ahead{color:var(--cy-ok)} .hb-cycling .cy-ggap.is-behind{color:var(--cy-risk)}
   .hb-cycling .cy-gbar{position:relative;height:28px;border-radius:14px;background:color-mix(in srgb,var(--cy-ink) 7%,transparent)}
@@ -111,7 +112,7 @@ export const RIDE_CSS = `
   .hb-cycling .cy-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:var(--cy-2)}
   .hb-cycling .cy-actions[hidden]{display:none}
   .hb-cycling .cy-actions .cy-end{grid-column:1/-1}
-  .hb-cycling .cy-actions .cy-xl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-actions .cy-xl{min-width:0}
   @container hbcyc (width >= 481px){ .hb-cycling .cy-actions{grid-template-columns:1fr .7fr 1fr} .hb-cycling .cy-actions .cy-end{grid-column:auto} }
   .hb-cycling .cy-xl{width:100%;padding:0 var(--cy-3);border-radius:var(--cy-r);font-weight:800;font-size:1.25rem;letter-spacing:.4px;border:1px solid transparent;
     text-align:center;height:56px;cursor:pointer;color:var(--cy-dark);transition:transform var(--cy-t),filter var(--cy-t)}

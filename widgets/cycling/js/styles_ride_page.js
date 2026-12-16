@@ -3,11 +3,11 @@
 // one colour each; the strips (the figure picker, the page's parts) are tablists of plain buttons.
 
 export const RIDE_PAGE_CSS = `
-  .hb-cycling .cy-mchips,.hb-cycling .cy-ptabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--cy-1);
+  .hb-cycling .cy-mchips,.hb-cycling .cy-ptabs{display:flex;flex-wrap:wrap;gap:var(--cy-1);
     margin-top:var(--cy-2)}
-  .hb-cycling .cy-mchip,.hb-cycling .cy-ptab{height:36px;min-width:0;padding:0 var(--cy-2);border-radius:var(--cy-rs);background:var(--cy-card2);
+  .hb-cycling .cy-mchip,.hb-cycling .cy-ptab{flex:1 0 auto;height:36px;padding:0 var(--cy-2);border-radius:var(--cy-rs);background:var(--cy-card2);
     color:var(--cy-muted);border:1px solid var(--cy-line2);font:inherit;font-size:var(--fs-caption,.8125rem);font-weight:700;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    white-space:nowrap}
   .hb-cycling .cy-mchip.is-on,.hb-cycling .cy-ptab.is-on{background:var(--cy-accent);color:var(--cy-dark);border-color:transparent}
   .hb-cycling .cy-ptabs{margin:var(--cy-3) 0}
   .hb-cycling .cy-band{stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -33,7 +33,7 @@ export const RIDE_PAGE_CSS = `
   .hb-cycling .cy-sbars{display:flex;align-items:flex-end;gap:2px;height:64px;margin:var(--cy-2) 0}
   .hb-cycling .cy-sbar{flex:1 1 0;min-width:0;background:var(--cy-info);border-radius:2px 2px 0 0}
   .hb-cycling .cy-trim-line{font-weight:700;font-variant-numeric:tabular-nums;margin:var(--cy-2) 0}
-  .hb-cycling .cy-trim-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--cy-2)}
-  .hb-cycling .cy-trim-row>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-trim-row{display:flex;flex-wrap:wrap;gap:var(--cy-2)}
+  .hb-cycling .cy-trim-row>*{flex:1 0 auto;width:auto}   /* a button is never narrower than its word: the row goes on to a second line */
   @container hbcyc (width >= 481px){ .hb-cycling .cy-stats-4{grid-template-columns:repeat(4,minmax(0,1fr))} }
 `;
