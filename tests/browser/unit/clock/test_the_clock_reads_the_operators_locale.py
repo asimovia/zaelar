@@ -103,3 +103,14 @@ def test_an_unconfigured_lang_falls_back_to_english_rather_than_crashing(mounted
         "{action: () => Promise.resolve({ok:true}), close: () => {}})"   # no `lang` at all
     )
     assert _dow(page)   # rendered something, not blank/thrown
+
+
+def test_a_remote_hour_inside_the_devices_spring_gap(mounted):
+    page, _ = mounted
+    page.context.new_cdp_session(page).send("Emulation.setTimezoneOverride", {"timezoneId": "America/New_York"})
+    page.clock.set_fixed_time("2026-03-08T02:35:10Z")
+    page.evaluate("() => window.__mod.render(document.getElementById('w'), {tz:'UTC'}, {lang:'en'})")
+    assert page.locator(".time").text_content() == "02:35:10"
+    assert _dow(page) == "Sunday"
+    page.evaluate("() => window.__mod.destroy(document.getElementById('w'))")
+    assert not page.evaluate("() => document.getElementById('w')._clockTimer")
