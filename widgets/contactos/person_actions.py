@@ -53,8 +53,9 @@ def _a_split_contact(action, payload, q, db, contacts, now) -> dict:
     name = model.norm(payload.get("name") or payload.get("other"))
     into = [k for k, r in merged.items() if str((r or {}).get("into") or "") == ref]
     if name:                                         # among the rows folded into that person, the one so named
-        pool = into or list(merged)
-        oid = next((k for k in pool if model.norm(((merged[k] or {}).get("row") or {}).get("name")) == name), "")
+        pool = ([ref] if ref in merged else into) if ref else list(merged)
+        matches = [k for k in pool if model.norm(((merged[k] or {}).get("row") or {}).get("name")) == name]
+        oid = matches[0] if len(matches) == 1 else ""
     elif ref in merged:
         oid = ref
     else:
