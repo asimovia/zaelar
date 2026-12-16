@@ -101,7 +101,7 @@ export function render(root, data, ctx) {
   clearTimeout(root._ftsSay);                       // a paint invalidates what the previous one left armed
   if (root._ftsRO) { root._ftsRO.disconnect(); root._ftsRO = null; }
   const say = reporter(ctx, d, root);
-  if (!d.connected) {
+  if (!d.connected && !d.total && !d.items?.length && !d.active_filter?.query) {
     wrap.appendChild(connectPanel(d, act, ctx));
     say("", true);
     return;
@@ -171,13 +171,15 @@ function toolbar(d, act, ctx) {
   // `ctx.connect` opens Google's picker window INSIDE the click (one opened after an await is blocked in
   // silence) and watches the card for the batch landing.
   addBtn.onclick = async () => {
+    if (!d.connected) return ctx.openConnector("google-photos");
     addBtn.disabled = true;
     await ctx.connect("pick", {}, {family: "fotos", onDone: () => { addBtn.disabled = false; }});
     addBtn.disabled = false;
   };
   aux.appendChild(addBtn);
 
-  aux.appendChild(el("span", "fts-count", tt("count", {n: d.total || 0}, `${d.total || 0} fotos`))); tray.appendChild(aux);
+  const n = d.active_filter?.query ? d.items.length : d.total || 0;
+  aux.appendChild(el("span", "fts-count", tt("count", {n}, `${n} fotos`))); tray.appendChild(aux);
   bar.append(lead, tray); return hbBar(bar, { more: tt("more", null, "Más") });   // V2-882: the search leads, the rest steps aside
 }
 

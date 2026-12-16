@@ -90,6 +90,7 @@ def _sync_status(db: dict, svc) -> dict:
     db["connected"] = bool(st.get("connected"))
     db["app_configured"] = bool(st.get("app_configured"))
     db["session_pending"] = bool(st.get("session_pending"))
+    db["total"] = int(st.get("item_count", db.get("total")) or 0)
     return db
 
 
@@ -143,15 +144,17 @@ def ref_index() -> list[dict]:
 
 def prompt_digest() -> str:
     db = _load()
-    if not db.get("connected"):
+    q = str((db.get("active_filter") or {}).get("query") or "").strip()
+    if not (db.get("connected") or db.get("total") or db.get("items") or q):
         return "FOTOS: Google Photos no está conectado todavía."
     total = int(db.get("total") or 0)
-    if not total:
+    if not total and not q:
         return "FOTOS: sin ninguna foto importada todavía (usa pick para elegir una tanda)."
     years = db.get("years") or []
     by_year = ", ".join(f"{y['year']}: {y['count']}" for y in years[:6])
-    head = f"FOTOS: {total} importadas — {by_year}"
-    q = str((db.get("active_filter") or {}).get("query") or "").strip()
+    head = f"FOTOS: {total} importadas" if total else "FOTOS"
+    if by_year:
+        head += f" — {by_year}"
     items = db.get("items") or []
     if not q:
         return head

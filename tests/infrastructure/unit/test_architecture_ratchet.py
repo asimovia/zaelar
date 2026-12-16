@@ -2948,3 +2948,4 @@ _raise("widgets", 3)    # measured, V2-961 H+I: one address per page — the cyc
 _raise("widgets", 2)    # measured, V2-961: cycling `start` never answers ok for a clock it leaves off (a paused ride goes on, a held one keeps its choice)
 _raise("widgets", -4)  # Timer: preserve the deadline across reads and repeated starts
 _raise("widgets", 5)  # Activity: exclude unreliable fixes from the recorded track
+_raise("widgets", 3)  # Photos: keep indexed matches available offline

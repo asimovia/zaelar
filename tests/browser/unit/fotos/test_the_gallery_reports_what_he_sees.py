@@ -112,3 +112,15 @@ def test_a_search_then_a_page_reads_the_new_gallery_after_the_dust_settles(fotos
 def test_shown_follows_the_filter():
     man = json.loads((ENGINE / "widgets/fotos/manifest.json").read_text())
     assert man["state"]["report"]["shown"]["follows"] == "filter", "a new search would read the old count as confirmed"
+
+
+def test_local_hits_remain_visible_without_a_picker_connection(fotos, card_page):
+    data, on = fotos
+    a, b = PAIRS[0]
+    on(a, b)
+    store.save("fotos", {"connected": False, "items": ITEMS[:4], "active_filter": {"query": "winter"}})
+    mount(card_page, "fotos", {**data.view_data(), "_rev": state.stamp("fotos")}, a)
+    settle(card_page, "fotos")
+    assert card_page.locator(".fts-scroll").is_visible()
+    assert 'filter="winter", shown=4' in state_render.clause("fotos", dev=a)
+    assert "winter" in data.prompt_digest()

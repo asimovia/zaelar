@@ -206,3 +206,4 @@ JS_TOTAL_MAX += 120  # 2026-12-13 (V2-970 T2; +7 a capture said by its KIND on e
 JS_TOTAL_MAX += 66   # 2026-12-15 (4.861): the agent's voice chosen on a page, opening on the voice speaking now — ONE picker for both shells (`components/VoicePicker.js`), the phone's Voice page (`VoiceSheet.js`) and one door for the picker and the voice command (`services/voice-choice.js`), net of the in-place cycle removed from both sessions
 JS_TOTAL_MAX += 7    # 2026-12-15 (4.861): the picker's ▶ plays the marked voice's sample (`VoicePicker.listen`), net of the old provider-and-text `api.testVoice`
 JS_TOTAL_MAX -= 10  # Clock: format every field in the selected time zone
+JS_TOTAL_MAX += 2  # Photos: keep indexed matches available offline
