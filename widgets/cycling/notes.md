@@ -450,8 +450,6 @@
 - The live acts are OPEN (P7b: rule 1 failed twice, rule 2 once) until the §12 rework is measured.
 - A trim takes a bound outside the ride in silence («the first 3 minutes» was sent with `to_s: -1` and cut 181 s):
   a bound that is not inside the ride is to be refused (with §12.10, same file).
-- `ghost_select` and `reconstruct_gaps` have no readable end state: the agent says «I could not confirm» on most
-  turns (the ghost's goes with L3: the view carries the selected segment while riding).
 - Whether this widget owns a weather read (`readiness`) or reads the house's weather: a question for the operator,
   not a defect; until then `readiness` is the home's light, by hand.
 - For L2's measure: each run starts with nothing pending, and an EN install asks in EN (the discard question came
@@ -567,8 +565,8 @@
   («home») is refused naming them, never guessed. With a ride on, `part` alone opens that live page
   (`actions.view_of`, the one answer the door and the end state read: `told.spec_call` renders «the card shows it»
   over the screen the door opens).
-- Every turn the digest names the sections from the bundle (`show <view>`) and, during a ride, the page on screen
-  (what the card reports, else the last address it was sent to) and the three live pages (`show` part). The manifest
+- Every turn the digest names the sections from the bundle (`show <view>`) and the page on screen
+  (what the card reports, else the last address it was sent to) and, while riding, the three live pages (`show` view). The manifest
   keeps the ids and what each screen holds, never a copy of a name; the section screens' titles read the same
   `name_<address>` key. The segments he is inside, numbered, come with L3.
 - The names test reads the JS sources for the keys the strip, the live pages and the section titles use: a FOURTH
@@ -673,3 +671,25 @@
 - Open, the core's (V2-964): a «no» to the host's own discard question reaches the model, which ran `save` on it 4
   times in 12 (`resume` in others), though the held digest says a «no» there calls nothing. And a bare «stop» /
   «para» is taken by the core as stopping its own speech («Stopped», no act) before any widget hears it.
+
+## Voice and tool verification
+
+The manifest owns the arguments, public acts and internal calls. The address tests compare all handlers with the
+manifest, check the public protocol and render every public end state through the circuit. These are contract tests.
+They do not measure whether a spoken request reaches the intended act.
+
+- `show` checks the surface's `report.screen`, `report.row_id` and `report.part`. A detail page reports the id
+  from the rendered row and the selected tab, including its default. Both stay empty while the detail is missing.
+  `report.shown` keeps the human label for display only. A live page is a screen with an empty part. A segment on the ghost page
+  also requires the selected segment id, resolved by the same picker as `ghost_select`.
+- `start` accepts a zone preset or explicit bpm bounds. `pause`, `resume`, `lap` and `stop` read the recorder's
+  pause, running and held flags or lap count. `save` requires idle and the original recording id on the saved
+  ride page. A pending flush or empty recording cannot confirm it. `discard` requires idle, the menu and the
+  count left after removing the active row. An empty save and a discard leave identical persisted data.
+- `set_zone`, `set_option`, `set_bike`, `add_bike`, `edit_bike` and `delete_bike` read the corresponding change
+  in settings, bikes or rides. `readiness` reads the cached result.
+- `rename_ride`, `trim_ride`, `restore_ride`, `create_segment`, `redo_segment`, `rename_segment` and
+  `delete_segment` read the saved revision. Redrawing may change the source ride and name. `delete_ride`
+  reads the ride count. `recalc_segment` and `reconstruct_gaps` require their own completed work and a new count.
+- The screen owns `claim`, `samples`, `ride_detail`, `rides_page`, `segments_page`, `stats`, `segment_track`,
+  `segment_detail`, `ride_gpx` and `enrich`. Voice reaches these reads and sensor operations through the widget.

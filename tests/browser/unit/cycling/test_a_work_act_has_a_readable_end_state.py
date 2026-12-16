@@ -63,3 +63,39 @@ def test_a_rebuild_that_rebuilt_nothing_is_not_done(cyc):
     assert not r["ok"] and r["error"] == "route_failed" and r["gaps_found"] == 1 and r["failures"] == 1, r
     assert "road-routing" in r["why"]
     assert cyc.view_data()["work"]["n"] == before["work"]["n"] and not _met(cyc, "reconstruct_gaps", before)
+
+
+def test_only_the_requested_ride_ending_is_confirmed(cyc, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from tests.browser.unit.cycling.test_every_address_has_one_name_and_voice_reaches_it import _ride
+    for act in ("save", "discard"):
+        _ride(cyc, monkeypatch)
+        goals = {k: spec.render("cycling", k, {}) for k in ("save", "discard")}
+        assert cyc.apply_action("stop", {})["held"]
+        assert not any(verify.check(goal) for goal in goals.values())
+        assert cyc.apply_action(act, {})["ok"]
+        for key, goal in goals.items():
+            assert verify.check(goal) is (key == act), (key, goal, cyc.view_data()["ui"])
+
+
+def test_an_empty_recording_does_not_confirm_a_save(cyc):
+    from nucleo.circuit import spec, verify
+    assert cyc.apply_action("start", {})["ok"]
+    goal = spec.render("cycling", "save", {})
+    assert cyc.apply_action("save", {})["saved"] is False
+    assert verify.check(goal) is not True
+
+
+def test_a_save_waiting_for_the_recorder_is_still_pending(cyc, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from tests.browser.unit.cycling.test_every_address_has_one_name_and_voice_reaches_it import _ride
+    _ride(cyc, monkeypatch)
+    assert cyc.apply_action("claim", {"owner": "phone", "final_batch": True})["ok"]
+    goal = spec.render("cycling", "save", {})
+    assert cyc.apply_action("save", {})["pending"]
+    assert verify.check(goal) is False
+    assert "Save pending" in cyc.prompt_digest()
+    live = cyc.view_data()["current"]
+    reply = {"token": "phone", "ride": live["id"], "request": live["save_request"]}
+    assert cyc.apply_action("save", {"owner": reply})["saved"]
+    assert verify.check(goal) is True

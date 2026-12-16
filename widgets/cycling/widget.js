@@ -1,16 +1,13 @@
-// Cycling — bike rides with the phone's GPS and a heart-rate strap, the ghost rider, segments and their PRs (V2-901).
-// Ported from the person's previous app to work the same here. This file is the shell: one navigation transition,
-// the frame (a strip of tabs and the body every screen draws in, ./js/kit.js), every screen declared once, and the
-// pill back to a ride in flight; the screens are in ./js (the home in ./js/home.js). No network and no map library: data.py answers
-// everything through ctx.action, and the maps are OpenStreetMap tiles drawn as plain images.
+// Cycling shell: one navigation transition, the shared frame, and the pill back to a live ride.
+// Screens live in ./js. Reads use ctx.action and the maps draw OpenStreetMap tiles.
 
 import { setT, tt, txt, btn } from "./js/util.js";
 import { injectStyles } from "./js/styles.js";
-import { S, stopSensors, forgetRide, recorderOf, ensureSensors } from "./js/ride.js";
-import { LIVE, pageStrip } from "./js/live.js";
+import { S, stopSensors, forgetRide, recorderOf, recordRide } from "./js/ride.js";
+import { LIVE, pageStrip, pageOf } from "./js/live.js";
 import { RIDE } from "./js/ride_page.js";
 import { EDITOR } from "./js/segment_editor.js";
-import { SEGMENTS } from "./js/segments_list.js";
+import { SEGMENTS, PARTS as segmentParts } from "./js/segments_list.js";
 import { SEGMENT } from "./js/segment_page.js";
 import { STATS } from "./js/stats.js";
 import { SETUP } from "./js/setup.js";
@@ -20,9 +17,7 @@ import { frame, show, tabs } from "./js/kit.js";
 import { HISTORY } from "./js/history.js";
 import { TABS, ADDRESSES, address, keyOf, tabOf, makeNav as makeAddresses } from "./js/nav.js";
 
-// The card's navigation (module state: it outlives the re-renders every data push causes). A screen change is ONE
-// transition, `go`, whoever asks for it: a tap here, the strip, or a view the brain pushed through `show` (ui.n moved).
-// Where the card is lives in ./js/nav.js; the frame and the screens' mount/update in ./js/kit.js.
+// Navigation outlives data pushes. Taps and pushed addresses share the same transition.
 const NAV = makeAddresses();
 const N = { local: {}, cache: {}, seenN: null, running: false, shownKey: null, enriching: false, enrichCount: 0, last: null, nav: null, livePart: null };
 
@@ -124,10 +119,10 @@ export function render(el, data, ctx) {
   // leave it and come back by the pill. A ride that is over (here or elsewhere) stops what this screen read for it.
   if (running) {
     if (!N.running) NAV.go("recording");
-    S.ctx = ctx; ensureSensors(d.current, ctx, nav.repaint);
+    recordRide(d.current, ctx, nav.repaint);
   } else {
     if (S.session) stopSensors();
-    if (S.ride != null || S.kept) forgetRide();
+    if (S.viewRide != null || S.ride != null || S.kept) forgetRide();
     if (NAV.at.view === "recording") NAV.reset(address("menu"));
   }
   N.running = running;
@@ -148,7 +143,7 @@ export function render(el, data, ctx) {
   // A screen whose parts switch in place (the live ride, a ride's page) keeps its key whatever part is on.
   show(fr, scr.inPlace ? keyOf({ ...at, part: null }) : keyOf(at), scr, args);
   if (!running) enrich(d, ctx);
-  reportShown(ctx, d, at.view, args.shown, at.part);
+  reportShown(args);
 }
 
 // The town each ride started in and the temperature it was ridden in, filled one ride at a time.
@@ -162,14 +157,15 @@ function enrich(d, ctx) {
     .finally(() => { N.enriching = false; });
 }
 
-// V2-884 — what the card SHOWS, said through the host's one door after every paint: whether a ride runs and where it
-// is recorded, which screen is open and the ride or segment on it.
-function reportShown(ctx, d, view, shown, part) {
+// Report the painted page only after its screen has updated.
+function reportShown({ ctx, d, at: { view, part }, shown, rowId, visiblePart }) {
   if (!ctx || typeof ctx.state !== "function") return;
   const cur = d.status === "running" ? d.current : null;
   const phase = !cur ? "idle" : Date.now() < cur.countdown_until_ms ? "countdown" : cur.paused ? "paused" : "running";
   // A live page is reported as its own screen, the address `show` takes for it (one address per page).
-  const live = view === "recording", screen = live ? (part || "data") : view in SCREENS ? view : "menu";
+  const live = view === "recording", screen = live ? pageOf(part) : view in SCREENS ? view : "menu";
+  if (view === "stats" || view === "setup") visiblePart = shown;
+  if (view === "segments") visiblePart = segmentParts.includes(part) ? part : segmentParts[0];
   try { Promise.resolve(ctx.state({ phase, recorder: recorderOf(cur), screen, shown: String(shown || "").slice(0, 40),
-    part: live ? "" : String(part || "").slice(0, 12) }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
+    row_id: String(rowId ?? ""), part: visiblePart || "" }, { applied: true, of: d })).catch(() => {}); } catch (_) {}
 }

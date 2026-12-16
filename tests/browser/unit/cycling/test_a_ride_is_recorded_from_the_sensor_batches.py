@@ -194,3 +194,37 @@ def test_the_strap_chosen_on_the_recording_phone_is_said_in_three_states(cyc, cl
     cyc.apply_action("samples", {"owner": "phone", "samples": batch})
     clock[0] = cur["warmup_until_ms"] + 6000
     assert "heart rate 142 bpm" in told.prompt_digest()
+
+
+def test_voice_save_waits_for_the_recorders_last_batch_and_resume_cancels_it(cyc, clock):
+    owner = "s-phone"
+    cur = _start(cyc, owner)
+    assert cyc.apply_action("claim", {"owner": owner, "final_batch": True})["ok"]
+    clock[0] += 30000
+    reply = {"token": owner, "ride": cur["id"]}
+    for cancel in ("resume", "stop", None):
+        result = cyc.apply_action("save", {})
+        assert result["pending"] and not result["saved"]
+        live = cyc.view_data()["current"]
+        assert live["held"] is True and live["save_request"]
+        assert cyc._load()["current"]["held"] is True
+        if "request" in reply:
+            assert not cyc.apply_action("save", {"owner": reply})["ok"]
+        reply["request"] = live["save_request"]
+        if cancel:
+            assert cyc.apply_action(cancel, {})["ok"]
+            assert not cyc.view_data()["current"].get("save_request")
+            assert not cyc.apply_action("save", {"owner": reply})["ok"]
+    assert not cyc.apply_action("save", {"owner": dict(reply, token="other")})["ok"]
+    samples = ride_samples(cur["warmup_until_ms"] + 1000, 15)[0]
+    assert cyc.apply_action("samples", {"owner": owner, "samples": samples})["ok"]
+    assert cyc.apply_action("save", {"owner": reply})["saved"]
+    assert tracks.load(cur["id"])
+    following = _start(cyc, owner)
+    assert not cyc.apply_action("save", {"owner": reply})["ok"]
+    assert cyc.view_data()["current"]["id"] == following["id"]
+
+
+def test_a_screen_without_final_batch_support_still_saves_directly(cyc, clock):
+    _start(cyc, "flush-phone")
+    assert cyc.apply_action("save", {})["status"] == "idle"

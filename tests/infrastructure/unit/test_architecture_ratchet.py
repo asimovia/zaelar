@@ -2943,3 +2943,6 @@ _raise("widgets", 10)   # measured, V2-961: a cycling row's id is opaque — one
 _raise("widgets", 6)    # measured, V2-961 C: a ride on no bike has an unknown class and enters every same-kind comparison — one filter `cycling/bikes.same_class` read by the ranking, the PR, the passes, the ghost and a ride's page
 _raise("widgets", 3)    # measured, V2-961 H+I: one address per page — the cycling live pages are views of their own (`actions.view_of` takes an old `recording` link silently)
 _raise("widgets", 2)    # measured, V2-961: cycling `start` never answers ok for a clock it leaves off (a paused ride goes on, a held one keeps its choice)
+_raise("nucleo/conversation_host", 23)  # V2-961 T17: FRONT prioritizes local actions and shortcuts defer openings that also name a front view.
+_raise("widgets", 81)  # V2-961 T17: rows project declared IDs, cycling resolves row targets and waits for pending samples before saving.
+_TOTAL_MAX -= 46  # V2-961 T17: absorb existing headroom so the two package increases leave the product at its measured 211278 lines.

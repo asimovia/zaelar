@@ -143,3 +143,51 @@ def test_every_named_page_has_one_address_with_its_key(cyc, monkeypatch):
         d = told.prompt_digest()
         assert all(f"(show view {k})" in d for k in told.PARTS["recording"]), d
         assert "part ghost" not in d and "(part " not in d, d
+
+
+def test_show_needs_the_reported_row_and_part_even_on_the_right_screen(cyc, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from widgets import state_render
+    from tests.browser.unit.cycling.conftest import straight_track
+    from tests.browser.unit.cycling.test_segments_keep_their_prs import _saved
+    first = _saved(cyc, straight_track(80), "Monday")
+    second = _saved(cyc, straight_track(80), "Monday")
+    assert cyc.apply_action("create_segment", {"ride": first, "name": "Hill", "from_km": .3, "to_km": 1.5})["ok"]
+    hill = cyc._load()["segments"][0]["id"]
+    fields = {}
+    monkeypatch.setattr(state_render, "read", lambda *args: {"surfaces": [{"fields": fields}]})
+    for payload, view, row, part in (
+        ({"ride": "last", "part": "charts"}, "ride", first, "charts"),
+        ({"ride": second}, "ride", second, "figures"),
+        ({"segment": "Hill", "part": "trend"}, "segment", hill, "trend"),
+        ({"view": "stats", "part": "year"}, "stats", "", "year"),
+        ({"view": "setup"}, "setup", "", "bikes"),
+        ({"view": "segments", "part": "new"}, "segments", "", "new"),
+        ({"view": "history"}, "history", "", ""),
+    ):
+        goal = spec.render("cycling", "show", {**payload, "row_id": "wrong"})
+        fields.update(screen=view, shown="Monday" if view == "ride" else "Hill", row_id=str(row), part=part)
+        assert verify.check(goal) is True, goal
+        fields["row_id"] = str(first if row == second else second)
+        assert verify.check(goal) is False, goal
+        fields.update(row_id=str(row), part="wrong")
+        assert verify.check(goal) is False, goal
+
+
+def test_the_voice_protocol_covers_every_public_handler_and_only_those(cyc):
+    from widgets import validator, validator_protocol
+    assert validator.static_problem(os.path.join(ROOT, "widgets", "cycling"), "cycling") is None
+    with open(os.path.join(ROOT, "widgets", "cycling", "manifest.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    assert validator_protocol.problem(man) is None
+    acts, protocol = man["actions"], man["protocol"]
+    assert set(acts) == set(cyc.ACTIONS)
+    public = {k for k, v in acts.items() if not v.get("internal")}
+    assert public == {a["to"] for a in protocol["acts"].values()} | {t["via"] for t in protocol["targets"].values()}
+    from nucleo.circuit import spec
+    assert cyc.apply_action("start", {})["ok"]
+    for k in sorted(public):
+        assert acts[k]["desc"] and spec.render("cycling", k, acts[k]["payload"]), k
+    assert {"hr_zone_min", "hr_zone_max"} <= acts["start"]["payload"].keys()
+    assert {"ride", "name"} <= acts["redo_segment"]["payload"].keys()
+    assert set(acts["show"]["types"]["part"]) == {p for k, parts in told.PARTS.items() if k != "recording" for p in parts}

@@ -133,7 +133,11 @@ def resolve_ride(db: dict, ref) -> dict | None:
         return None
     if isinstance(ref, (int, float)) and not isinstance(ref, bool):
         return SG.get_session(db, int(ref))
-    r = str(ref).strip().lower()
+    raw = str(ref).strip()
+    match = SG.get_session(db, raw)
+    if match is not None:
+        return match
+    r = raw.lower()
     if r.isdigit():
         return SG.get_session(db, int(r))
     if r in ("last", "latest", "última", "ultima", "la última", "la ultima", "the last one", "last ride"):
@@ -208,6 +212,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
         "zone": {"min": zmin, "max": zmax}, "zone_status": E.hr_zone_status(hr, zmin, zmax),
         "has_location": cur.get("last_lat") is not None, "route": E.thin(cur.get("route") or [], LIVE_ROUTE_POINTS),
         "last": [cur["last_lat"], cur["last_lng"]] if cur.get("last_lat") is not None else None,
+        "save_request": cur.get("save_request"),
         "reconstructed": cur.get("reconstructed") or 0, "events": (cur.get("events") or [])[-5:],
         "bike_id": cur.get("bike_id"), "compare_kind": kind, "auto_paused": R.is_auto_paused(cur),
         "fix_age_s": R.fix_age_s(cur, now_ms), "idle_s": R.idle_s(cur, now_ms), "last_sample_ms": cur.get("last_t"),

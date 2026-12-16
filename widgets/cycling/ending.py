@@ -7,6 +7,7 @@ Every module-level name of `data` is read through the alias (`_d.<name>`), so a 
 from __future__ import annotations
 
 import logging
+from uuid import uuid4
 
 from . import segments as SG
 from . import recorder as R
@@ -24,13 +25,41 @@ def a_stop(action: str, p: dict) -> dict:
     cur = db.get("current")
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
+    already = bool(cur.get("held"))
+    _hold(cur)
+    _d._save(db)
+    return {"ok": True, "held": True, "paused": True, "choice": {"save": "save", "discard": "discard", "continue": "resume"}, "already": already}
+
+
+def _hold(cur):
     if R.is_paused(cur):
         R.claim_pause(cur)                              # an auto-pause becomes his: moving no longer ends it
     else:
         cur.setdefault("pauses", []).append([_now(), None])
-    already, cur["held"] = bool(cur.get("held")), True
+    cur["held"] = True
+    cur.pop("save_request", None)
+
+
+def _request_flush(db, cur):
+    """Only the current request can finish the hold, even if the same screen records the next ride."""
+    _hold(cur)
+    cur["save_request"] = uuid4().hex
+    _ui(db, "recording", ride=cur["id"])
     _d._save(db)
-    return {"ok": True, "held": True, "paused": True, "choice": {"save": "save", "discard": "discard", "continue": "resume"}, "already": already}
+    return {"ok": True, "pending": True, "held": True, "saved": False,
+            "note": "Waiting for the recording screen to send the last samples. The ride is not saved yet."}
+
+
+def _save_caller(cur, owner):
+    if not isinstance(owner, dict):
+        return str(owner or "")  # legacy screen token or a voice request
+    if owner.get("ride") != cur["id"]:
+        return None
+    token = owner.get("token") or ""
+    request = owner.get("request")
+    if request is not None and (request != cur.get("save_request") or token != cur.get("owner")):
+        return None
+    return token
 
 
 def a_save(action: str, p: dict) -> dict:
@@ -43,6 +72,11 @@ def a_save(action: str, p: dict) -> dict:
     cur = db.get("current")
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
+    caller = _save_caller(cur, p.get("owner"))
+    if caller is None:
+        return {"ok": False, "error": "save request expired"}
+    if cur.get("final_batch") and caller != cur.get("owner") and (not caller or R.idle_s(cur, _now()) <= R.UNFINISHED_S):
+        return _request_flush(db, cur)
     if not cur.get("distance_km") and not T.load(cur["id"]):   # holds NOTHING: no distance and no trackpoint on disk
         _drop_ride(db, cur["id"])
         db["current"], db["status"] = None, "idle"
@@ -50,7 +84,7 @@ def a_save(action: str, p: dict) -> dict:
         _d._save(db)
         return {"ok": True, "status": "idle", "saved": False, "not_kept": cur["id"],
                 "why": "NOT saved: nothing was recorded (no distance, no trackpoint, no heart rate), so there was nothing to keep"}
-    now = R.end_ms(cur, _now(), str(p.get("owner") or ""))   # a batch can carry later fixes; an unfinished ride ends at its data
+    now = R.end_ms(cur, _now(), caller)   # a batch can carry later fixes; an unfinished ride ends at its data
     if R.is_paused(cur):
         cur["pauses"][-1][1] = now
     sess = SG.get_session(db, cur["id"])

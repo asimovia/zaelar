@@ -88,20 +88,38 @@ def _after(got: dict) -> str:
 
 
 def spec_call(action: str, payload: dict) -> tuple[str, dict]:
-    """The call as the card will store it (`circuit.card_call`): a `show` with no view names the screen its door
-    opens, so its end state («the card shows it») is read over that screen, never left unrenderable."""
+    """Bind the end state to the recording, row or live segment resolved at the time of the order."""
+    from . import actions as A, segment_actions as SA
     p = dict(payload or {})
+    if action in ("save", "discard"):
+        db = D._load()
+        rid = (db.get("current") or {}).get("id")
+        if action == "save":
+            p["recording"] = rid
+        else:
+            p["remaining"] = sum(s["id"] != rid for s in db["sessions"]) if rid is not None else None
+    if action not in ("show", "ghost_select"):
+        return action, p
+    db = D._load()
     if action == "show":
-        p.pop("ghost", None)                         # the end state's own key: filled here, never taken from a call
-    if action == "show":                             # the screen its door opens: an old `recording` link names its page
-        from . import actions as A
-        p["view"] = A.view_of(D._load(), p)
-    if action == "show" and p.get("view") == "ghost" and str(p.get("segment") or "").strip():
-        # the Ghost page ON a segment: met only once it races it
-        from . import segment_actions as SA
-        seg, _ = SA.inside_pick(D._load(), p["segment"])
-        p["ghost"] = seg["id"] if seg else "not inside"
+        view = p["view"] = A.view_of(db, p)
+        part = str(p.get("part") or "").strip().lower() or PARTS.get(view, ("",))[0]
+        p["part"] = None if view in PARTS["recording"] else part
+        p["row_id"] = _row_id(db, p)
+        p.pop("ghost", None)
+    if action == "ghost_select" or (p["view"] == "ghost" and str(p.get("segment") or "").strip()):
+        seg, _ = SA.inside_pick(db, p.get("segment"))
+        p["segment" if action == "ghost_select" else "ghost"] = seg["id"] if seg else "not inside"
     return action, p
+
+
+def _row_id(db: dict, p: dict) -> str:
+    """Identify the rendered detail independently of its display label."""
+    view = p["view"]
+    if view not in ("ride", "segment"):
+        return ""
+    row = D.resolve_ride(db, p.get("ride") or "last") if view == "ride" else D.resolve_segment(db, p.get("segment"))
+    return str(row["id"]) if row else "unresolved"
 
 
 def would_refuse(action: str, payload: dict) -> dict | None:
@@ -150,16 +168,17 @@ def sections() -> list[str]:
 
 def _pages_line(db: dict, live: bool) -> str:
     """Every turn, every address by its name (the bundle's, never a copy): the sections (`show` view) and, during a
-    ride, the page on screen and the three live pages (`show` part)."""
+    ride, the page on screen and the three live pages (`show` view)."""
     out = "Its sections: " + ", ".join(f"«{name(k)}» (show view {k})" for k in sections()) + "."
-    if not live:
-        return out
     view, part = _on_screen(db)
     if view == "recording":                          # a card of an older build reports the mode and its part
         view = part if part in PARTS["recording"] else "data"
     here = name(view) if view in sections() or view in PARTS["recording"] else f"a {view}'s page"
+    out += f" Page on screen: «{here}»" + (f", part {part}" if part and view in PARTS else "") + "."
+    if not live:
+        return out
     pages = ", ".join(f"«{name(k)}» (show view {k})" for k in PARTS["recording"])
-    return f"{out} Page on screen: «{here}». The live ride's pages: {pages}."
+    return f"{out} The live ride's pages: {pages}."
 
 
 def _label(key: str) -> str:
@@ -228,7 +247,9 @@ def prompt_digest() -> str:
                 bits.append(f"inside {len(gh['inside'])} segment(s): {segs}")
             elif gh["approach"]:
                 bits.append(f"approaching segment «{v['ghost']['approach']['name']}»")
-            return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + _controls_line(v) + _bar_line(v) + " "
+            controls = (" Save pending: waiting for the recording screen's final samples."
+                        if v.get("save_request") else _controls_line(v))
+            return ("Cycling on screen: " + ", ".join(bits) + _bikes_line(db) + "." + controls + _bar_line(v) + " "
                     + _pages_line(db, True))
         done = [s for s in sorted(db.get("sessions") or [], key=lambda s: str(s.get("started_at")), reverse=True)
                 if s.get("status") == "done"]

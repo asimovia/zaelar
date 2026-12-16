@@ -41,12 +41,14 @@ def resolve(db: dict, ref=None, kind=None) -> dict | None:
     its kind when one bike has it. The kind is the model's reading of his words into a declared value, never a word
     list here."""
     bikes = db.get("bikes") or []
-    r = str(ref or "").strip().lower()
+    r = str(ref if ref is not None else "").strip()
     if r:                                   # a name was given: it is that bike or none, never one of a kind he did not name
         return next((b for b in bikes if str(b.get("id")) == r), None) or NM.pick(bikes, ref, lambda b: [b.get("name")], "bike")
     k = str(kind or "").strip().lower()
     of_kind = [b for b in bikes if b.get("kind") == k]
-    return of_kind[0] if len(of_kind) == 1 else None
+    if len(of_kind) > 1:
+        raise NM.Ambiguous("bike", k, [b["name"] for b in of_kind])
+    return of_kind[0] if of_kind else None
 
 
 def in_use(db: dict) -> dict | None:
@@ -207,6 +209,11 @@ def a_delete_bike(action: str, p: dict) -> dict:
     return {"ok": True, "deleted": b["name"], "rides": len(mine), "moved_to": to["name"] if to else None}
 
 
+def bike_not_found(db: dict) -> dict:
+    return {"ok": False, "error": "bike_not_found",
+            "bikes": [{"name": b.get("name"), "kind": b.get("kind")} for b in db.get("bikes") or []]}
+
+
 def a_set_bike(action: str, p: dict) -> dict:
     """The bike he rides: of a saved ride (`ride`), else the running one and the next ones. `bike` empty with
     `unassigned` true leaves the ride without one."""
@@ -215,8 +222,7 @@ def a_set_bike(action: str, p: dict) -> dict:
     clear = p.get("unassigned") in (True, "true", 1)
     b = None if clear else resolve(db, p.get("bike"), p.get("kind"))
     if not b and not clear:
-        return {"ok": False, "error": "bike_not_found", "bikes": [{"name": x.get("name"), "kind": x.get("kind")}
-                                                                 for x in db.get("bikes") or []]}
+        return bike_not_found(db)
     bid = b["id"] if b else None
     if p.get("ride"):
         s = _d.resolve_ride(db, p.get("ride"))

@@ -86,6 +86,7 @@ const SECTION = { ranking, trend };
 
 function part(h, a) {
   const p = PARTS.includes(a.part) ? a.part : PARTS[0];
+  a.visiblePart = p;
   tabs(h.parts, PARTS.map((id) => ({ id, base: "cy-ptab", label: LABEL[id]() })), p,
     (id) => a.nav.go("segment", { segment: h.det.segment.id, part: id, replace: true }));
   for (const k of PARTS) h.sec[k].hidden = k !== p;
@@ -128,6 +129,7 @@ export const SEGMENT = {
     else h.mapCard.hidden = (det.polyline || []).length < 2;
     header(h, det, a);
     part(h, a);
+    a.rowId = det.segment.id;
     a.shown = det.segment.name || "";
   },
   unmount(box) { box._h = null; box.textContent = ""; },

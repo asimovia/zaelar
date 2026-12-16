@@ -2771,6 +2771,8 @@
  "widgets.cycling.ev_gap_straight": "Hueco de GPS (no se pudo enrutar): +{km} km en línea recta",
  "widgets.cycling.calibrating": "Calibrando GPS",
  "widgets.cycling.dont_move": "No te muevas hasta que arranque",
+ "widgets.cycling.end_retry": "No se ha podido finalizar la ruta. Vuelve a intentarlo.",
+ "widgets.cycling.finishing": "Finalizando la ruta…",
  "widgets.cycling.save_q": "¿Quieres guardar la ruta?",
  "widgets.cycling.save": "GUARDAR",
  "widgets.cycling.discard": "DESCARTAR",

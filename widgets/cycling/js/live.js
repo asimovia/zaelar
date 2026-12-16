@@ -13,7 +13,7 @@ import { tt, txt, btn, fmtSec, fmtKm, fig, icon } from "./util.js";
 import { tileMap, project } from "./map.js";
 import * as G from "./ghost.js";
 import { tabs } from "./kit.js";
-import { S, stopSensors, forgetRide, recorderOf, eventText, savedNotice } from "./ride.js";
+import { S, finishRide, recorderOf, eventText, savedNotice } from "./ride.js";
 import { segBar, patchBar, outsideLine } from "./segbar.js";
 
 export const PAGES = [
@@ -120,11 +120,6 @@ function patch(h) {
     const fin = fresh.filter((e) => e.kind === "finish").pop();
     if (fin) h.result = { e: fin, until: now + RESULT_MS };
   }
-  // The held ride's choice is the STORE's (`held`), so every screen — the recorder, a viewer, the voice — shows the
-  // same one; once this screen has answered (`answered`, the ride's id) it stays down until the push says the hold
-  // is gone or the ride ended — a tick before that push never raises the three buttons again.
-  if (cur.held) { S.heldSeen = cur.id; if (!S.endPrompt && S.answered !== cur.id) S.endPrompt = "main"; }
-  else if (S.heldSeen === cur.id) { S.heldSeen = null; S.endPrompt = null; S.answered = null; }
   for (const [k, p] of Object.entries(h.pages)) show(p, k === page);
   h.pause.textContent = cur.paused ? tt("resume", null, "▶ RESUME") : tt("pause", null, "⏸ PAUSE");
   h.lapBtn.textContent = tt("lap", null, "LAP");
@@ -312,25 +307,27 @@ const askEnd = (h) => { S.endPrompt = "main"; tick(h); h.a.ctx.action("stop", {}
 // A silent ride has no face of its own (§12.5): the screen that owns it re-attaches by itself, any other one is a viewer
 // with the state line and the normal controls.
 function overlay(h, cur, now) {
-  const key = S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : "");
+  const key = S.ending === cur.id ? "ending" : S.retry && S.endPrompt === "main" ? "retry" : S.endPrompt || (now < cur.countdown_until_ms ? "countdown" : "");
   show(h.ov, !!key); show(h.acts, !key);
   h.box.className = "cy-screen cy-live" + (key ? " is-over" : "");
   if (key === "countdown" && h.cdNum) h.cdNum.textContent = String(Math.max(1, Math.ceil((cur.countdown_until_ms - now) / 1000)));
-  if (key === h.ovKey) return;
-  h.ovKey = key; h.ov.textContent = ""; h.cdNum = null;
+  if (key === h.ovKey && cur.id === h.ovRide) return;
+  h.ovRide = cur.id; h.ovKey = key; h.ov.textContent = ""; h.cdNum = null;
   const ctx = h.a.ctx, again = () => tick(h), box = txt("div", "cy-end-inner");
-  const end = async (act, notice) => { S.endPrompt = null; S.answered = cur.id; await stopSensors();
-    const r = await ctx.action(act, act === "save" ? { owner: S.owner } : {}); forgetRide(); S.notice = notice(r); };   // who saves it
-  if (key === "countdown") {
+  const end = (act, notice) => finishRide(cur, ctx, act, notice, h.a.nav.repaint);
+  if (key === "ending") {
+    box.appendChild(txt("div", "cy-end-q", tt("finishing", null, "Finishing ride…")));
+  } else if (key === "countdown") {
     h.ov.appendChild(txt("div", "cy-cd-lbl", tt("calibrating", null, "Calibrating GPS")));
     h.cdNum = txt("div", "cy-cd-num", String(Math.ceil((cur.countdown_until_ms - now) / 1000))); h.ov.appendChild(h.cdNum);
     h.ov.appendChild(txt("div", "cy-cd-hint", tt("dont_move", null, "Don't move until it starts")));
     box.appendChild(btn("cy-end-cancel", tt("cancel_ride", null, "Cancel"), () => end("discard", () => null)));
-  } else if (key === "main") {
+  } else if (key === "main" || key === "retry") {
+    if (key === "retry") box.appendChild(txt("div", "cy-end-sub", tt("end_retry", null, "Could not finish the ride. Try again.")));
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
     box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("save", savedNotice)));
     box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
-    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.endPrompt = null; S.answered = cur.id; again(); ctx.action("resume", {}); }));
+    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.retry = false; S.endPrompt = null; S.answered = cur.id; again(); ctx.action("resume", {}); }));
   } else if (key === "confirm") {
     box.appendChild(txt("div", "cy-end-q", tt("discard_q", null, "Are you sure you want to discard it?")));
     box.appendChild(txt("div", "cy-end-sub", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));
