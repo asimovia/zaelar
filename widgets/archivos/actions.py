@@ -74,6 +74,8 @@ def _a_set_provider(act: str, payload: dict) -> dict:
                        f"{', '.join(connected) or 'ninguno'}")
     db["provider"] = want
     db = _relist_cloud(db, svc, "")
+    if db.get("error"):
+        return _d._err(db["error"])
     _d._save(db)
     return {"ok": True, "provider": want, "count": len(db["entries"])}
 
@@ -97,7 +99,13 @@ def _nav(act: str, payload: dict) -> dict:
     db = _begin(act)          # a row is named by its id: «the third» or its name is `ref_index`'s alias (V2-965)
     mine = db.get("preferred_provider") or db.get("provider") or "local"   # his choice, even while it is unreachable
     # V2-880 — a call may NAME its place («búscalo en Drive»): served there this once, and his choice stays his.
-    pref = _d._text((payload or {}).get("provider"), 40).lower() or mine
+    visible = db.get("provider") or "local"
+    pref = _d._text((payload or {}).get("provider"), 40).lower() or (mine if act == "search_files" else visible)
+    if act == "refresh":
+        # Only an unfiltered root can return to a recovered preference.
+        pref = visible if db.get("query") or db.get("folder_id") else mine
+    if pref != visible:
+        db.update(query="", folder_id="", trail=[], entries=[], selected=None, next="")
     if pref == "local":
         db["provider"] = "local"
         if mine != "local":
@@ -106,7 +114,7 @@ def _nav(act: str, payload: dict) -> dict:
     svc = _d._svc()
     if svc is not None:
         db = _sync_status(db, svc)
-        if db.get("connected"):
+        if any(row.get("connected") and row["id"] == pref for row in db["providers"]):
             db["provider"] = pref
             db.pop("preferred_provider", None)        # his choice is reachable again: it is what the card shows
             if pref != mine:
@@ -115,10 +123,10 @@ def _nav(act: str, payload: dict) -> dict:
     db["provider"] = pref
     # The saved cloud provider is a PREFERENCE, never a gate: with no connector (or nothing connected) the library is
     # the next option, and the reply says so instead of stopping.
-    return _fall_back_to_local(db, act, payload)
+    return _fall_back_to_local(db, act, payload, mine)
 
 
-def _fall_back_to_local(db: dict, act: str, payload: dict) -> dict:
+def _fall_back_to_local(db: dict, act: str, payload: dict, mine: str) -> dict:
     was = str(db.get("provider") or "")
     db["provider"] = "local"
     # A cloud folder id means nothing on the library's shelves: land at the library's root instead of refusing.
@@ -127,7 +135,7 @@ def _fall_back_to_local(db: dict, act: str, payload: dict) -> dict:
     elif act in ("refresh", "clear_search", "go_up"):
         db["folder_id"] = ""
     # The card SHOWS the library, and his choice stays the cloud drive: the next move tries it again first.
-    db["preferred_provider"] = was
+    db["preferred_provider"] = mine
     res = _handle_local_nav(db, act, payload)
     if isinstance(res, dict):
         res["provider"] = "local"

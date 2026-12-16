@@ -228,3 +228,35 @@ def test_both_clients_emit_the_SAME_normalized_keys():
     g = set(gdrive._entry({"id": "1", "name": "n", "mimeType": "text/plain"}))
     o = set(onedrive._entry({"id": "1", "name": "n", "file": {"mimeType": "text/plain"}}))
     assert g == o == {"id", "name", "kind", "mime", "size", "modified", "web_url", "provider"}
+
+
+@pytest.mark.parametrize("operation", ["list_folder", "search", "item", "breadcrumb", "download", "reach"])
+def test_a_named_data_request_never_follows_a_fallback(connected, monkeypatch, operation):
+    from connectors.files import reach
+    connected("browse")
+    tokens = []
+
+    def token(pid):
+        tokens.append(pid)
+        if pid != "onedrive":
+            pytest.fail("the request reached a different provider")
+        return None
+
+    monkeypatch.setattr(service._oauth, "access_token", token)
+    assert service.active_provider("onedrive") == "gdrive"
+    if operation == "reach":
+        result = reach.earliest_readable(provider="onedrive")
+        assert result.provider == "onedrive" and result.detail
+    else:
+        args = {"folder_id": "folder"} if operation == "list_folder" else {}
+        positional = [] if args else ["private"]
+        result = getattr(service, operation)(*positional, provider="onedrive", **args)
+        assert not result["ok"] and result["provider"] == "onedrive"
+    assert tokens == ["onedrive"]
+
+
+def test_a_search_without_a_target_still_uses_the_active_drive(connected, monkeypatch):
+    connected("browse")
+    monkeypatch.setattr(gdrive, "search", lambda *args: {"entries": [{"id": "file"}]})
+    result = service.search("notes")
+    assert result["ok"] and result["provider"] == "gdrive" and result["entries"]

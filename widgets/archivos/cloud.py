@@ -27,18 +27,28 @@ def _sync_status(db: dict, svc) -> dict:
     return db
 
 
+def _failure(db: dict, res: dict) -> str:
+    """The drive connector may fall back to another account between status and a read."""
+    if not res.get("ok"):
+        return _d._text(res.get("error"), 300) or "The drive did not return a result."
+    if res.get("provider") and res["provider"] != db.get("provider"):
+        return "The selected drive is no longer available."
+    return ""
+
+
 def _relist_cloud(db: dict, svc, folder_id: str) -> dict:
     res = svc.list_folder(db.get("provider") or "", folder_id or "")
+    if error := _failure(db, res):
+        return {**db, "error": error}
     db["query"] = ""
-    db["error"] = "" if res.get("ok") else _d._text(res.get("error"), 300)
+    db["error"] = ""
     db["reason"] = _d._text(res.get("reason"), 300)
     db["entries"] = res.get("entries") or []
     db["next"] = res.get("next") or ""
     db["folder_id"] = folder_id or ""
-    if res.get("provider"):
-        db["provider"] = res["provider"]
+    db["selected"] = None
     crumb = svc.breadcrumb(folder_id or "", db.get("provider") or "")
-    db["trail"] = crumb.get("trail") or []
+    db["trail"] = [] if _failure(db, crumb) else crumb.get("trail") or []
     return db
 
 
@@ -48,37 +58,34 @@ def _handle_cloud_nav(db: dict, svc, act: str, payload: dict) -> dict:
         if not fid:
             return _d._err("dime QUÉ archivo abro: pásame su fileId (o su nombre)")
         res = svc.item(fid, db.get("provider") or "")
-        if not res.get("ok"):
-            return _d._err(res.get("error") or "no pude abrir ese archivo")
+        if error := _failure(db, res):
+            return _d._err(error)
         entry = res.get("entry") or {}
         db["selected"] = entry
         _d._save(db)
         return {"ok": True, "file": {k: entry.get(k) for k in
                                      ("id", "name", "kind", "mime", "size", "modified", "web_url")}}
 
+    if act == "refresh" and db.get("query"):
+        act, payload = "search_files", {"query": db["query"]}
     if act == "search_files":
         q = _d._text(payload.get("query") or payload.get("q"), 200)
         if not q:
             return _d._err("dime qué busco dentro de tus archivos")
         res = svc.search(q, db.get("provider") or "")
+        if error := _failure(db, res):
+            return _d._err(error)
         db["query"] = q
         db["folder_id"] = db.get("folder_id") or ""
         db["trail"] = []
         db["entries"] = res.get("entries") or []
         db["next"] = ""
         db["selected"] = None
-        db["error"] = "" if res.get("ok") else _d._text(res.get("error"), 300)
+        db["error"] = ""
         db["reason"] = _d._text(res.get("reason"), 300)
         _d._save(db)
-        if db["error"]:
-            return _d._err(db["error"])
         return {"ok": True, "query": q, "count": len(db["entries"]),
                 "reason": db.get("reason") or "", "matches": _d._matches(db["entries"])}
-
-    if act == "clear_search":
-        db = _relist_cloud(db, svc, db.get("folder_id") or "")
-        _d._save(db)
-        return {"ok": True, "count": len(db["entries"])}
 
     if act == "go_home":
         target = ""
@@ -92,18 +99,9 @@ def _handle_cloud_nav(db: dict, svc, act: str, payload: dict) -> dict:
         target = str(trail[-2]["id"]) if len(trail) >= 2 else ""
     else:                                                  # refresh
         target = db.get("folder_id") or ""
-        if db.get("query"):
-            res = svc.search(db["query"], db.get("provider") or "")
-            db["entries"] = res.get("entries") or []
-            db["error"] = "" if res.get("ok") else _d._text(res.get("error"), 300)
-            db["reason"] = _d._text(res.get("reason"), 300)
-            _d._save(db)
-            return {"ok": True, "query": db["query"], "count": len(db["entries"]),
-                    "matches": _d._matches(db["entries"])}
     db = _relist_cloud(db, svc, target)
-    db["selected"] = None
-    _d._save(db)
     if db.get("error"):
         return _d._err(db["error"])
+    _d._save(db)
     return {"ok": True, "folder_id": db["folder_id"], "count": len(db["entries"]),
             "where": _d._where(db), "reason": db.get("reason") or "", "entries": _d._matches(db["entries"])}
