@@ -478,6 +478,9 @@
       "desc": "Is now a good time to ride? Weather over the ride's usual length (rain, heat, UV, cold); legs and food are not judged yet.",
       "how": "lat/lng optional (else where his last ride started); force re-checks within the 30-minute cache.",
       "payload": {
+        "lat": "latitude in decimal degrees (number)",
+        "lng": "longitude in decimal degrees (number)",
+        "lon": "alias for lng when lng is absent",
         "force": false
       },
       "done_when": {
@@ -582,6 +585,7 @@
       "payload": {
         "bike": "",
         "kind": "electric",
+        "unassigned": false,
         "ride": ""
       },
       "types": {

@@ -191,3 +191,17 @@ def test_the_voice_protocol_covers_every_public_handler_and_only_those(cyc):
     assert {"hr_zone_min", "hr_zone_max"} <= acts["start"]["payload"].keys()
     assert {"ride", "name"} <= acts["redo_segment"]["payload"].keys()
     assert set(acts["show"]["types"]["part"]) == {p for k, parts in told.PARTS.items() if k != "recording" for p in parts}
+    assert protocol["acts"]["bike"]["to"] == "set_bike"
+    assert acts["set_bike"]["payload"]["unassigned"] is False
+    assert protocol["acts"]["readiness"]["to"] == "readiness"
+    assert {"lat", "lng", "lon", "force"} <= acts["readiness"]["payload"].keys()
+
+
+def test_readiness_uses_lon_only_when_lng_is_absent(cyc, monkeypatch):
+    from widgets.cycling import readiness
+
+    seen = []
+    monkeypatch.setattr(readiness, "compute", lambda db, lat, lng: seen.append((lat, lng)) or {})
+    for coords in ({"lon": -3.5}, {"lng": 0, "lon": -3.5}):
+        assert cyc.apply_action("readiness", {"force": True, "lat": 42.5, **coords})["ok"]
+    assert seen == [(42.5, -3.5), (42.5, 0)]
