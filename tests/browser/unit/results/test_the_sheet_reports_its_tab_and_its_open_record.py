@@ -170,3 +170,50 @@ def test_a_record_after_a_record_is_pending_on_its_second_key(sheet):
     assert state_render.read("results", dev=a)["surfaces"][0]["pending"] == []
     r.apply_action("detail", {"sheet": SHEET, "url": ROWS[1]["title"]})              # only the focus moves
     assert "selected=?ordered" in state_render.clause("results", dev=a), state_render.clause("results", dev=a)
+
+
+def test_sibling_listings_keep_their_own_selection_and_record(sheet, card_page):
+    r, on = sheet
+    on(*PAIRS[0])
+    rows = [{"title": "Room", "price": f"{n} EUR", "url": f"https://example.org/{n}"} for n in (10, 20)]
+    assert r.apply_action("present", {"sheet": SHEET, "choosable": True, "items": rows})["ok"]
+    pick = {"sheet": SHEET, "url": rows[1]["url"]}
+    assert r.apply_action("choose", pick)["ok"]
+    mount(card_page, "results", _route_data(SHEET), PAIRS[0][0], instance=INST)
+    chosen = card_page.locator(".hr-card.chosen")
+    assert chosen.count() == 1 and "20 EUR" in chosen.inner_text()
+    assert r.apply_action("detail", pick)["ok"]
+    push(card_page, _route_data(SHEET))
+    assert card_page.locator(".hr-dprice").inner_text() == "20 EUR"
+
+
+def test_two_offers_on_one_page_keep_the_second_tap_across_a_repaint(sheet, card_page):
+    r, on = sheet
+    on(*PAIRS[0])
+    page = "https://example.org/offers"
+    rows = [{"title": t, "price": f"{n} EUR", "url": page, "facts": [{"label": "Floor", "value": str(n)}]}
+            for n, t in enumerate(("Studio", "Loft"), 1)]
+    assert r.apply_action("present", {"choosable": True, "items": rows[:1]})["ok"]
+    assert r.apply_action("choose", {"url": page})["ok"]
+    assert r.apply_action("append", {"items": rows[1:]})["ok"]
+    mount(card_page, "results", r.view_data(), PAIRS[0][0], act=True)
+    assert card_page.locator(".hr-card").count() == 2
+    assert "Studio" in card_page.locator(".hr-card.chosen").inner_text()
+    ids = [row["id"] for row in r.ref_index("")]
+    assert len(set(ids)) == 2 and page not in ids
+    from widgets import rows as collections
+    listed = collections.plan("results", "list", {"collection": "items"})["rows"]
+    key = collections.spec("results", "items")["id"]
+    assert [row[key] for row in listed] == ids
+    assert [row["sourceUrl"] for row in listed] == [page, page]
+    click(card_page, ".hr-card:nth-child(2) .hr-txt")
+    assert r.view_data()["chosen"] == "Loft" and r.view_data()["chosenId"] == ids[1]
+    push(card_page, r.view_data())
+    assert "Loft" in card_page.locator(".hr-card.chosen").inner_text()
+    click(card_page, ".hr-card:nth-child(2) .hr-more")
+    assert card_page.locator(".hr-dt").inner_text() == "Loft"
+    push(card_page, r.view_data())
+    assert card_page.locator(".hr-dt").inner_text() == "Loft"
+    assert not r.apply_action("choose", {"url": page})["ok"]
+    assert r.apply_action("present", {"items": rows[:1]})["ok"]
+    assert not any(key in r.view_data() for key in ("chosen", "chosenId", "focus"))

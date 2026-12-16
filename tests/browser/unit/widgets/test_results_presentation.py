@@ -274,7 +274,7 @@ def test_digest_carries_the_hard_facts_so_followups_need_no_new_search():
         _plan("Plan B", facts={"Wifi": "De pago, 5€/día"}),
     ])
     dig = results.prompt_digest()
-    assert "#1" in dig and "#2" in dig, "the ordinal must be present: it is how the operator refers to each one"
+    assert "1. Plan A" in dig and "2. Plan B" in dig, "the ordinal must be present: it is how the operator refers to each one"
     assert "Sí, gratis" in dig and "De pago, 5€/día" in dig
     assert "Check-in: 15:00" in dig, "los datos de cada PIEZA también, no solo los del conjunto"
 
@@ -295,7 +295,7 @@ def test_digest_is_reached_through_the_generic_hook_not_a_special_case():
     any future widget that implements it appears without touching the bridge."""
     from widgets import refs
     _present(title="Propuestas", items=[_plan("Plan A")])
-    assert refs.prompt_digest("results").startswith("#1")
+    assert refs.prompt_digest("results").startswith("1. Plan A")
     assert refs.prompt_digest("agenda") == "" or isinstance(refs.prompt_digest("agenda"), str)
 
 
@@ -617,7 +617,7 @@ def test_the_head_never_squeezes_the_results_out_of_the_digest():
     head = results._digest_head(results.view_data())
     assert len(head) <= results._MAX_HEAD_CHARS
     dig = results.prompt_digest()
-    assert "#1 Resultado 0" in dig, "los resultados tienen que sobrevivir al recorte del encabezado"
+    assert "1. Resultado 0" in dig, "los resultados tienen que sobrevivir al recorte del encabezado"
 
 
 def test_when_the_head_is_squeezed_it_keeps_the_sources_and_drops_the_criteria():
@@ -745,3 +745,10 @@ def test_a_second_push_of_the_same_hunt_does_not_RESHUFFLE_the_list():
                                      "items": [{"title": "Una", "url": "https://a"},
                                                {"title": "Dos", "url": "https://b"}]})
     assert results.view_data().get("layout") == "tile"
+
+
+def test_the_first_spoken_position_is_the_featured_row_painted_first():
+    from widgets import refs
+    _present(items=[{"title": "Oak"}, {"title": "Pine", "primary": True}])
+    assert refs.resolve("results", "detail", "1", {}).payload["url"] == "Pine"
+    assert results.prompt_digest().startswith("1. Pine")

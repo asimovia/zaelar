@@ -63,6 +63,7 @@ def _save(data: dict, sheet: str = "") -> None:
     """Persist WITHOUT derived fields: `counts` is recalculated on read, and storing it would make it stale as soon as
     anything else changes (an old number on screen is worse than no number)."""
     d = dict(data)
+    d.pop("itemRefs", None)
     d.pop("counts", None)
     d.pop("progress", None)                  # derived from the live record: storing it would freeze a «Trabajando…»
     d.pop("browser", None)                   # derived too (V2-571): a stored capture would outlive its browser

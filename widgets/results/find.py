@@ -5,20 +5,35 @@ ordinal or a badge is the alias `ref_index` publishes and `refs.resolve` turns i
 Names tests patch on `data` (`view_data`, `sheets`) are read through it (`_d.<name>`), so the patch governs every
 call; `data` re-exports these names because `widgets/refs.py` looks the hooks up there.
 """
+import hashlib
 import re as _re
 
 from i18n import langs as _langs
 
 
 def row_id(it: dict) -> str:
-    """A row's stable id (`collections.items.id`): its url, or the title of a plan with no page — as the sheet dedupes."""
-    return str(it.get("url") or "").strip() or str(it.get("title") or "").strip()
+    """The published reference, distinct from the link when several offers share one page."""
+    return str(it.get("rowId") or it.get("url") or it.get("title") or "").strip()
+
+
+def identify(items: list[dict]) -> None:
+    """Qualify shared links by the same (title, url) key used to gather rows. Never rewrite a source link."""
+    from .pool import key
+    keys = {}
+    for it in items:
+        it.pop("rowId", None)
+        keys.setdefault(row_id(it), set()).add(key(it))
+    for it in items:
+        rid = row_id(it)
+        if len(keys[rid]) > 1:
+            it["rowId"] = "offer-" + hashlib.sha256(repr(key(it)).encode()).hexdigest()[:24]
 
 
 def by_id(items: list[dict], rid) -> dict | None:
-    """The row an act names by its stable id (CRIT-K74); a place or a title is `ref_index`'s alias for it."""
+    """Never infer which of several offers a bare shared address means."""
     want = str(rid or "").strip()
-    return next((it for it in items if want and row_id(it) == want), None) if want else None
+    hits = [it for it in items if want and row_id(it) == want]
+    return hits[0] if len(hits) == 1 else None
 
 
 def no_row() -> dict:
