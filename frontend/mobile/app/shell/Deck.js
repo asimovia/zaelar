@@ -313,8 +313,11 @@ export class Deck {
 
   async refreshData(id) {
     const w = this.cards.get(id); if (!w || !w._mod) return;
+    const read = w._read = (w._read || 0) + 1;
     try {
       const data = await fetch(`/widgets/${w.base}/data` + (w.q ? `?q=${encodeURIComponent(w.q)}` : ""), { cache: "no-store" }).then(r => r.json());
+      if (read < w._appliedRead || this.cards.get(id) !== w) return; // a newer response already won
+      w._appliedRead = read;
       const sig = JSON.stringify(data);
       if (sig === w._dataSig) return;                 // nothing changed → no re-render, no flicker
       w._dataSig = sig;
@@ -588,6 +591,7 @@ export class Deck {
       const rep = mountState(w, baseId, w.id, data);   // V2-884: same door as the desktop
       const ctx = {
         state: (patch, o) => rep.report(patch, o),
+        refresh: () => this.refreshData(w.id),
         action: async (name, payload) => {
           try {
             return await fetch(`/widgets/${baseId}/action`, { method: "POST", headers: { "Content-Type": "application/json" },

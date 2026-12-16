@@ -292,4 +292,30 @@ console.log("ok");
   assert.deepEqual(reply, { token: S.owner, ride: 22, request: cur.save_request });
 }
 
+// A voice save ends on the store's page even if the last notification never arrives.
+for (const pushed of [false, true]) {
+  const { S } = await import(join(ROOT, "widgets/cycling/js/ride.js"));
+  const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?finish=" + pushed);
+  const el = document.createElement("div"), s = screen(false), held = running(S.owner);
+  const id = pushed ? 43 : 42;
+  Object.assign(held.current, { id, paused: true, held: true, save_request: "finish-" + id });
+  let reply, reads = 0;
+  const action = s.ctx.action;
+  s.ctx.action = (name, p) => name === "save" ? new Promise(resolve => { reply = resolve; }) : action(name, p);
+  const paintSaved = () => m.render(el, { status: "idle", ui: { view: "ride", ride: id, n: 2 },
+    rides: [], segments: [] }, s.ctx);
+  s.ctx.refresh = () => { reads++; paintSaved(); };
+  m.render(el, held, s.ctx);
+  await tick();
+  m.render(el, held, s.ctx);
+  assert.equal(s.states.at(-1).phase, "paused");
+  if (pushed) paintSaved();
+  reply({ ok: true, saved: true, ride: id, status: "idle" });
+  await tick();
+  assert.equal(s.states.at(-1).phase, "idle");
+  assert.equal(s.states.at(-1).screen, "ride");
+  assert.ok(find(el, n => n.tag === "h3" && n.textContent === "Coast"));
+  assert.equal(reads, pushed ? 0 : 1);
+}
+
 process.exit(0);   // the card's 1 s clock and 5 s flush intervals would keep node alive

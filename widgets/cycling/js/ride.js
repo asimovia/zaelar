@@ -76,6 +76,8 @@ export async function finishRide(cur, ctx, act, notice, repaint, request = null)
     S.finished = cur.id;
     forgetRide();
     S.notice = notice(r);
+    // The action answered before the store push. Ask the host for the actual page once, even if the push is lost.
+    await ctx.refresh?.();
   } catch (error) {
     console.warn("cycling: could not finish ride", error);
   } finally {
