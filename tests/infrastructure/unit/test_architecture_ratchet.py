@@ -2952,3 +2952,4 @@ _raise("widgets", 3)  # Photos: keep indexed matches available offline
 _raise("widgets", 2)  # Agenda: retire superseded booking proposals
 _raise("widgets", -56)  # Contacts: scope named splits to their holder
 _raise("widgets", 6)  # Messaging: preserve draft and order identity through composition
+_raise("widgets", 5)  # Document: refuse oversized replacements before saving
