@@ -197,12 +197,8 @@ def _note(args: dict) -> ToolResult:
 
 
 def _say(args: dict) -> ToolResult:
-    """His words to what open tasks DO — one by its `#n` (or a question's key OPEN lists), several (`#3 #5`), or `all`
-    (every task waiting on a question): the same act with more than one destination, each handed over as he said them
-    by the one delivery door (R-3). `is` is the model's reading of his answer to a question ITS OWN mouth asked (an
-    inline row); a task a worker drives never takes it. Words that are not his yes to a one-step act of OURS close its
-    question as not confirmed and the act comes back (`not_done`): the model that drives it reads them (INI-042 E1).
-    Words a task's door refused come back with its open question and its answers."""
+    """Deliver his words unchanged to one open task, several numbers or all waiting questions.
+    Inline consent: a decline holds further acts, a change returns `not_done` for revision (INI-042 E1)."""
     import re
     from nucleo.switchboard import board
     asked = args.get("task")
@@ -214,6 +210,7 @@ def _say(args: dict) -> ToolResult:
         return got[0]
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
     out = {"tasks": [g.data.get("task") for g in ok], "delivered": bool(ok),
+           **({"declined": True} if any(g.data.get("declined") for g in got) else {}),
            **({"not_taken": [g.data for g in got if g not in ok]} if len(ok) < len(got) else {})}
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
 
@@ -252,7 +249,10 @@ def _say_one(which: str, args: dict) -> ToolResult:
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
     if ok and unsure:                    # the act it held comes back to the model that drives it: never its question
-        return ToolResult("ok", {**out, **acts_widget.ran(str(p.get("key") or ""), art, "no"), "note": UNCONFIRMED,
+        got = acts_widget.ran(str(p.get("key") or ""), art, "no")
+        # A change also closes the old question as "no". Only an answer declines it for this turn.
+        declined = got.get("answered") == "no" and args.get("reads") == act.ANSWERS
+        return ToolResult("ok", {**out, **got, **({"declined": True} if declined else {"note": UNCONFIRMED}),
                                  "not_done": {k: v for k, v in (art.get("retained") or {}).items()
                                               if k in ("widget", "action", "payload", "kind", "op") and v}})
     if ok and own:                       # what ran, said by the reply: no cover; no decision or asked again → its question
