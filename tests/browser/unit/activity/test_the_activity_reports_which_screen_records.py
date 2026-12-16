@@ -137,3 +137,14 @@ def test_a_session_that_starts_after_the_claim_landed_is_said_when_it_starts(act
     push(card_page, {**data.view_data(), "_rev": state.stamp("activity")})          # the claim lands, no session yet
     settle(card_page, "activity", 1500)
     assert state_render.clause("activity", dev=a).endswith(", recorder=here"), state_render.clause("activity", dev=a)
+
+
+def test_a_bad_fix_neither_adds_a_detour_nor_anchors_the_next_step(act):
+    data, _ = act
+    data.apply_action("start", {"kind": "walking"})
+    data.apply_action("claim", {"owner": "mobile"})
+    points = [{"kind": "location", "lat": lat, "lon": 0, "accuracy_m": accuracy, "seq": n}
+              for n, (lat, accuracy) in enumerate([(0, 3), (2, 200), (0.001, 4), (95, 4), (0.002, 2)])]
+    assert data.apply_action("samples", {"owner": "mobile", "samples": points})["ok"]
+    assert data.view_data()["distance_m"] == 222
+    assert data.apply_action("stop", {})["summary"]["distance_m"] == 222

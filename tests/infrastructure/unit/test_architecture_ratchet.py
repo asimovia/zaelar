@@ -2947,3 +2947,4 @@ _raise("widgets", 6)    # measured, V2-961 C: a ride on no bike has an unknown c
 _raise("widgets", 3)    # measured, V2-961 H+I: one address per page — the cycling live pages are views of their own (`actions.view_of` takes an old `recording` link silently)
 _raise("widgets", 2)    # measured, V2-961: cycling `start` never answers ok for a clock it leaves off (a paused ride goes on, a held one keeps its choice)
 _raise("widgets", -4)  # Timer: preserve the deadline across reads and repeated starts
+_raise("widgets", 5)  # Activity: exclude unreliable fixes from the recorded track
