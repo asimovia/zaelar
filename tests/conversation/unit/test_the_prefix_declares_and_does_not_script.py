@@ -97,3 +97,11 @@ def test_the_stop_wording_is_declared_data():
     assert d["stop_rule"] in orders
     told = {t["function"]["name"]: t["function"].get("description") for t in model.tools_for([])}
     assert {n: told[n] for n in d["stops"]} == d["stops"]
+
+
+def test_a_bare_stop_defers_to_the_front_activity_in_both_languages():
+    for native, name in (("español", "Spanish"), ("English", "English")):
+        text = prefix.build(CATALOG, native=native, name=name)
+        orders = next(line for line in text.splitlines() if line.startswith("ORDERS:"))
+        assert "bare stop: prefer the front activity's (stop: …) in SCREEN" in orders
+        assert "honor explicit pause, silence or target" in orders

@@ -914,7 +914,7 @@
   "COMPLETE",
   "LENGTH"
  ],
- "stop_rule": "a stop first, before any read, and only when his words ask to stop, pause, silence or cancel something, however short; handing you something is no stop; anything else the entry asks goes in this SAME answer, after it — a stop or a close of the screen alone ends the answer",
+ "stop_rule": "stop before reads only if asked to stop or cancel (handoffs don't count); bare stop: prefer the front activity's (stop: …) in SCREEN; honor explicit pause, silence or target; handle other requests next in this same answer; stop or screen close alone ends it",
  "stops": {
   "stop_voice": "he asks you to be quiet: your voice stops; reply only if he asked something besides stopping",
   "stop_media": "he asks to stop or pause what plays: it stops, no more",
