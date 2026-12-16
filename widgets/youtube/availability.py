@@ -55,28 +55,22 @@ def remember_blocked(db: dict, vid: str, title: str, code: str) -> None:
     db["blocked_videos"] = lst[-30:]
 
 
-def swap_to(db: dict, it: dict) -> None:
+def swap_to(db: dict, it: dict, *, position=None) -> None:
     """Make `it` the current video (the play_result field set, shared shape). Caller saves."""
     db["player_error"] = ""
     db["blocked_notice"] = {}
-    db["videoId"] = str(it.get("videoId") or "")
-    # V2-638 — a swap must carry the row's SOURCE, or a local/torrent replacement is handed to the YouTube
-    # embed (and a stale `src` from the previous row plays instead of it).
     from . import sources as _src
     _src.carry(db, it)
-    db["torrent_id"] = str(it.get("torrent_id") or "")
     db["url"] = it.get("url") or ("" if _src.is_stream(it)
                                   else "https://www.youtube.com/watch?v=" + db["videoId"])
     db["title"] = it.get("title") or db["url"]
     db["channel"] = it.get("channel") or ""
     db["published"] = it.get("published") or ""
     db["latest"] = False
-    # Identity is (source, id): two local rows both carry videoId "" , so matching on videoId alone would
-    # report the FIRST local item as the position of whichever local item is actually playing.
-    _key = "src" if _src.is_stream(it) else "videoId"
-    _want = str(it.get(_key) or "")
-    db["pos"] = next((j for j, x in enumerate(db.get("list") or [])
-                      if _want and str(x.get(_key) or "") == _want), -1)
+    if position is None:
+        from .helpers import _row_of
+        position = _row_of(db.get("list"), db["videoId"])
+    db["pos"] = position if position is not None else -1
     db["paused"] = False
     db["pick_explicit"] = False
     library.record_play(db, it)

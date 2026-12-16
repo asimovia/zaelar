@@ -8,6 +8,7 @@
 import time
 
 from .. import store
+from . import channels, sources
 from widgets.say import say
 
 WID = "youtube"
@@ -90,20 +91,20 @@ def record_play(db: dict, item: dict) -> None:
     """Called by data.py the moment a video actually starts. Deduped by moving an existing row to the front
     rather than appending a second one: "what have I been watching" wants distinct videos, and a replayed
     video is the SAME video watched again — its `played_at` moves, its row does not multiply."""
-    vid = str((item or {}).get("videoId") or "").strip()
+    from .lists import _video_row
+    item = _video_row(item or {})
+    vid = item.get("videoId")
     if not vid:
         return
     hist = db.setdefault("history", [])
     row = next((h for h in hist if h.get("videoId") == vid), None)
     if row is not None:
         hist.remove(row)
+        row.update({k: v for k, v in item.items() if v})
         row["played_at"] = int(time.time())
         row["plays"] = int(row.get("plays") or 1) + 1
     else:
-        row = {"videoId": vid, "title": str(item.get("title") or "")[:200],
-               "channel": str(item.get("channel") or "")[:120],
-               "url": item.get("url") or ("https://www.youtube.com/watch?v=" + vid),
-               "played_at": int(time.time()), "plays": 1, "quality": 0}
+        row = {**item, "played_at": int(time.time()), "plays": 1, "quality": 0}
     hist.insert(0, row)
     del hist[_HISTORY_MAX:]
 
@@ -112,16 +113,18 @@ def _follow_row(name: str, p: dict) -> dict:
     """A followed channel's row; a card row that already knows WHICH channel carries its id (V2-952)."""
     row = {"name": name, "added_at": int(time.time())}
     cid = str(p.get("channel_id") or "").strip()
-    if cid.startswith("UC") and len(cid) < 40:
+    if sources.is_stream({"source": cid}) or (cid.startswith("UC") and len(cid) < 40):
         row["id"] = cid
     return row
 
 
-def _find_channel(db: dict, name: str) -> "dict | None":
+def _find_channel(db: dict, name: str, cid=None) -> "dict | None":
     n = _norm(name)
     if not n:
         return None
-    chans = db.get("channels") or []
+    chans = channels.subscriptions(db)
+    if cid:
+        return next((c for c in chans if c.get("id") == cid), None)
     for c in chans:                                     # exact first, so «Ana» never removes «Ana María»
         if _norm(c.get("name")) == n:
             return c
@@ -152,9 +155,11 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         ch = str(p.get("channel") or p.get("name") or p.get("item") or "").strip()[:120]
         if not ch:
             return {"ok": False, "error": "no_channel", "message": say("youtube", "say_which_channel_follow", "Tell me which channel to follow.")}
-        if _find_channel(db, ch) is not None:
+        if ch == db.get("channel") and db.get("channel_id") and not p.get("channel_id"):
+            p = dict(p, channel_id=db["channel_id"])
+        if _find_channel(db, ch, p.get("channel_id")) is not None:
             return {"ok": True, "already": True, "channel": ch,
-                    "channels": [c.get("name") for c in db.get("channels") or []]}
+                    "channels": [c.get("name") for c in channels.subscriptions(db)]}
         # Following a channel he has blocked is a contradiction: the newer sentence wins, and the answer says the
         # older one was undone — a filter that disappears in silence is a filter he cannot trust.
         blocked = db.setdefault("blocked_channels", [])
@@ -162,31 +167,45 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         unblocked = [b for b in blocked if _norm(b) == n or n in _norm(b) or _norm(b) in n]
         for b in unblocked:
             blocked.remove(b)
-        db.setdefault("channels", []).append(_follow_row(ch, p))
+        row = _follow_row(ch, p)
+        hidden = db.get("hidden_subscriptions") or []
+        if row.get("id") in hidden:
+            hidden.remove(row["id"])
+        cache = {}
+        if sources.collection(row.get("id"), cache, int(time.time())):
+            channels._save_cache(row["id"], cache)
+            row.update(meta=cache["meta"], resolved_at=cache["refreshed_at"])
+        if not any(c["id"] == row.get("id") for c in channels.subscriptions(db)):
+            db.setdefault("channels", []).append(row)
         store.save(WID, db)
-        out = {"ok": True, "channel": ch, "channels": [c.get("name") for c in db["channels"]]}
+        out = {"ok": True, "channel": ch, "channels": [c.get("name") for c in channels.subscriptions(db)]}
         if unblocked:
             out["unblocked"] = unblocked
         return out
 
     if action == "unfollow_channel":
         ch = str(p.get("channel") or p.get("name") or p.get("item") or "").strip()
-        hit = _find_channel(db, ch)
+        hit = _find_channel(db, ch, p.get("channel_id"))
         if hit is None:
             return {"ok": False, "error": "not_followed", "channel": ch,
-                    "channels": [c.get("name") for c in db.get("channels") or []],
+                    "channels": [c.get("name") for c in channels.subscriptions(db)],
                     "message": say("youtube", "say_not_following", "I don't follow that channel.")}
-        db["channels"].remove(hit)
+        for row in hit.get("local", []):
+            db["channels"].remove(row)
+        if hit["account"]:
+            db.setdefault("hidden_subscriptions", []).append(hit["id"])
+        if hit["id"] == db.get("feed_channel"):
+            db["feed_channel"] = ""
         store.save(WID, db)
         return {"ok": True, "channel": hit.get("name"),
-                "channels": [c.get("name") for c in db["channels"]]}
+                "channels": [c.get("name") for c in channels.subscriptions(db)]}
 
     if action == "channel_videos":
         # The latest from a channel, WITHOUT an account: a date-sorted search kept to the hits that really match.
         from . import data
         ch = str(p.get("channel") or p.get("name") or p.get("item") or "").strip()
         if not ch:
-            names = [c.get("name") for c in db.get("channels") or []]
+            names = [c.get("name") for c in channels.subscriptions(db)]
             if len(names) != 1:
                 return {"ok": False, "error": "no_channel", "channels": names,
                         "message": "Dime de qué canal." if names else "Todavía no sigues ningún canal."}
@@ -198,6 +217,12 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
             n = max(1, min(int(p.get("count") or 6), 10))
         except (TypeError, ValueError):
             n = 6
+        if known and sources.is_stream({"source": known.get("id")}):
+            channels.apply("open_channel", {"channel": ch}, db)
+            channels.apply("refresh_channel", {}, db)
+            rows = channels.page(db)["items"][:n]
+            return {"ok": True, "channel": ch, "count": len(rows), "titles": [r["title"] for r in rows],
+                    "videos": _dated(rows), "shown": True}
         db["adding"] = ch                                # visible state while the network search runs
         store.save(WID, db)
         hits = data._search_many(ch + " últimos vídeos", n + 8, latest=True)
@@ -211,7 +236,6 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
                     "message": say("youtube", "say_no_recent", "I couldn't find recent videos from that channel.")}
         # V2-952 T4 — the answer is the channel's PAGE, never the queue: the queue holds only what he sends in.
         # The videos found ride the result (with their dates, V2-791); the page opens for him to see them.
-        from . import channels
         shown = channels.apply("open_channel", {"channel": ch, "tab": "videos"}, db) or {}
         store.save(WID, db)
         rows = mine[:n]

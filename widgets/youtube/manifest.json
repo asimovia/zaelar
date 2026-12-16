@@ -9,6 +9,7 @@
       "playing_id": {"type": "id", "follows": "video"},
       "muted": {"type": "bool", "follows": "muted", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
       "volume": {"type": "int:0-100", "follows": "volume", "adopt": "player_adopt", "settle_on": ["video", "cmd"]},
+      "results_hidden": {"type": "bool"},
       "screen": {"type": "enum:inicio|parati|historial|player|cola|subs|listas|channel|list", "rest": "inicio"},
       "title": {"type": "text:60", "follows": "title"}
     },
@@ -110,6 +111,7 @@
       "done_when": {"widget": "youtube", "collection": "list", "expect": "added"},
       "desc": "AÑADE A LA COLA un vídeo por su nombre («añade a la cola un vídeo de X», «pon después X» → query) o uno o varios enlaces (el texto con todos en 'url', o 'urls' como lista) — nunca reproduce solo",
       "payload": {
+        "videoId": "Optional stream ID from a video already in the widget",
         "url": "URL(s) de youtube.com/youtu.be — puede llevar VARIOS enlaces en el mismo texto (opcional); solo enlaces que él dio o que salieron de una búsqueda de esta tarjeta",
         "query": "nombre del vídeo a buscar (opcional)",
         "title": "título a mostrar (opcional)",
@@ -346,16 +348,16 @@
       "worker": false,
       "player": true,
       "direct": true,
-      "desc": "sube el volumen",
+      "desc": "Enable sound. Use the device buttons to raise the level.",
       "payload": {},
       "repeatable": true,
-      "done_when": {"widget": "youtube", "field": "report.volume", "expect": "changed"}
+      "done_when": {"widget": "youtube", "field": "report.muted", "is": "false"}
     },
     "volume_down": {
       "worker": false,
       "player": true,
       "direct": true,
-      "desc": "baja el volumen",
+      "desc": "The device controls the level. Use mute for silence.",
       "payload": {},
       "repeatable": true,
       "done_when": {"widget": "youtube", "field": "report.volume", "expect": "changed"}
@@ -364,7 +366,7 @@
       "worker": false,
       "player": true,
       "direct": true,
-      "desc": "pone el volumen a un nivel concreto (0-100)",
+      "desc": "Zero mutes, positive requests enable sound. Only the device controls the level.",
       "payload": {
         "level": "0-100"
       },
@@ -413,14 +415,15 @@
       "desc": "sigue un canal/autor (referencia NUESTRA, sin tocar ninguna cuenta); SIN canal = el autor del vídeo actual («sigue a este», «guarda el autor»)",
       "payload": {
         "channel": "nombre del canal",
-        "channel_id": "opcional: el id del canal (UC…) cuando la fila ya lo sabe"
+        "channel_id": "optional channel id from the row, including local and torrent collections"
       }
     },
     "unfollow_channel": {
       "done_when": {"any": [{"widget": "youtube", "field": "channels", "expect": "changed"}, {"widget": "youtube", "field": "channels", "expect": "absent"}]},
       "direct": true,
-      "desc": "deja de seguir un canal",
+      "desc": "Stop following in the widget. Imported subscriptions are hidden locally, without changing YouTube.",
       "payload": {
+        "channel_id": "Optional channel identity from the displayed row",
         "channel": "nombre del canal (o parte)"
       }
     },
@@ -443,6 +446,7 @@
       "desc": "ABRE la página de un canal (sus vídeos, directos, shorts y listas, navegable) y busca sus vídeos nuevos. «ábreme el canal de X», «enséñame lo de X»; sin nombre es el canal del vídeo del reproductor («abre este canal», «el canal de este vídeo»).",
       "payload": {
         "channel": "nombre del canal (opcional: sin él, el del vídeo que suena)",
+        "channel_id": "Optional channel identity from the displayed row",
         "tab": "videos | streams | shorts | playlists (opcional)"
       }
     },
@@ -526,7 +530,7 @@
       "internal": true,
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "desc": "(interno, la dispara el propio widget) trae la foto, suscriptores y nº de vídeos de los canales que sigue",
-      "payload": {"hl": "the card's language, for the channels' texts (optional)"}
+      "payload": {"force": "Refresh account subscriptions on manual refresh", "hl": "the card's language, for the channels' texts (optional)"}
     },
     "save_list": {
       "done_when": {"widget": "youtube", "field": "lists", "expect": "changed"},
@@ -797,6 +801,9 @@
       "next",
       "previous",
       "play_item",
+      "play_local",
+      "play_torrent",
+      "play_list",
       "ended",
       "play_result",
       "queue_search"

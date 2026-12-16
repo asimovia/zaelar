@@ -4,7 +4,7 @@
 // above z-index 5 — from the `hb-yt-saveto` event {videoId} any button of the card dispatches (`saveBtn`, the watch
 // page's action). A queue choice, a tap on the scrim or Escape closes it and gives the focus back to its opener.
 // Escape is heard on the card itself, so a card that goes away leaves no listener behind.
-import { el, svgEl, tt } from "./shared.js";
+import { el, queuePayload, svgEl, tt } from "./shared.js";
 import * as I from "/frontend/app/lib/icons.js";
 
 const call = (ctx, n, p) => (ctx && ctx.action ? ctx.action(n, p || {}) : null);
@@ -17,7 +17,7 @@ const holds = (data, id, vid) => {
 // «Next in the queue»: the queue's own `add` puts it at the end, then its `move` brings it right after the one
 // playing — no single action does both. A video already queued is moved the same way.
 async function addNext(ctx, data, vid){
-  const r = await call(ctx, "add", {url: "https://www.youtube.com/watch?v=" + encodeURIComponent(vid)});
+  const r = await call(ctx, "add", queuePayload(vid));
   const head = Number(data.pos != null ? data.pos : -1) + 2;              // 1-based slot after the current row
   if(r && r.position && Number(r.position) !== head) call(ctx, "move", {videoId: vid, to: String(head)});
 }
@@ -86,7 +86,7 @@ export function openSaveTo(root, ctx, vid, opener){
   sheet.append(
     opt("hb-yt-sheetq", I.QUEUE_ADD_ICON, tt("save_queue_next", null, "Cola · a continuación"), queue(() => addNext(ctx, data, vid))),
     opt("hb-yt-sheetq", I.QUEUE_ICON, tt("save_queue_end", null, "Cola · al final"),
-        queue(() => call(ctx, "add", {url: "https://www.youtube.com/watch?v=" + encodeURIComponent(vid)}))));
+        queue(() => call(ctx, "add", queuePayload(vid)))));
   sheet.querySelectorAll(".hb-yt-sheetq")[0].dataset.opt = "next";
   sheet.querySelectorAll(".hb-yt-sheetq")[1].dataset.opt = "end";
   const lists = el("div", "hb-yt-sheetlists");

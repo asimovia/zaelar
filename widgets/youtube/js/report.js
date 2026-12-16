@@ -52,7 +52,8 @@ export function afterRender(data, ctx, tab, hasVid){
   if(ctx !== P.state.ctx) Y.facts = [];   // a new mount: none of the old one's facts
   P.rendered(ctx, data && data._rev, hasVid,
              // `screen`: the tab shown, or a channel page open inside «subs»
-             Object.assign({screen: tab === "subs" && ((data && data.channel_page) || {}).id ? "channel" : (tab || "inicio")},
+             Object.assign(data.search_query ? {results_hidden: !!Y.fieldOff && Y.fieldOff === data.search_query} : {},
+                           {screen: tab === "subs" && ((data && data.channel_page) || {}).id ? "channel" : (tab || "inicio")},
                            hasVid ? {title: String(data.title || "").slice(0, 60)} : {}),
              hasVid ? null : ["title"]);
 }

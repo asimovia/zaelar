@@ -117,7 +117,7 @@ def test_without_a_search_home_is_his_channels_feed_and_the_rest_have_their_own_
                        feed_channels=[{"id": "UCmundodelavela0000000000", "name": "MUNDO DE LA VELA", "avatar": ""}],
                        lists_index=[{"id": "l1", "name": "tarde", "origin": "mine", "count": 2, "updated": 1, "thumb": ""}]))
     assert page.locator(".hb-yt-shelf").count() == 0
-    assert page.locator(".hb-yt-home .hb-yt-chpick").count() == 1 and page.locator(".hb-yt-home .hb-yt-switch").count() == 1
+    assert page.locator(".hb-yt-home .hb-yt-chpick").count() == 0 and page.locator(".hb-yt-home .hb-yt-switch").count() == 1
     _tab(page, "historial")
     assert _Q[0]["title"] in page.inner_text(".hb-yt-list")              # the queue's «Reproducidos» (V2-952 T7)
     _tab(page, "listas")

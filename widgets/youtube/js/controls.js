@@ -61,13 +61,14 @@ export function paintPlayer(E, data, ctx, id, PL){
   if(E.meta){
     // the channel row's words (watch.js builds it): the name, then «age · views» under it
     const ch = E.meta.querySelector(".hb-yt-mchan"), sub = E.meta.querySelector(".hb-yt-msub");
-    const age = data.published ? (data.latest ? tt("latest_date", {date: data.published}, "más reciente · {date}") : data.published) : "";
+    const date = data.published_on || (data.ts && !data.src ? new Date(data.ts * 1000).toLocaleDateString(Y.lang || undefined,
+      {day: "numeric", month: "short", year: "numeric"}) : data.published);
+    const age = date && data.latest ? tt("latest_date", {date}, "más reciente · {date}") : date;
     const views = data.views ? tt("n_views", {n: data.views}, "{n} visualizaciones") : "";
     if(ch) ch.textContent = data.channel || "";
-    if(sub) sub.textContent = [age, views].filter(Boolean).join(" · ");
-    E.meta.style.display = (data.channel || age) ? "" : "none";
+    if(sub) sub.textContent = [data.author !== data.channel && data.author, age, views, data.duration].filter(Boolean).join(" · ");
+    E.meta.style.display = (data.channel || sub?.textContent) ? "" : "none";
   }
-  const vol0 = Number(data.volume != null ? data.volume : 70);
   // INI-042 #53 — every face says what the PLAYER does (its own events, `Y.pstate`/`Y.pmuted`/`Y.pvol`), never what
   // was ordered: a phone that held the start back showed «pause», progress 0 and a live speaker over a silent,
   // still video. A tap acts on the player IN the gesture (a phone starts or sounds an embed only from a real touch)
@@ -77,8 +78,7 @@ export function paintPlayer(E, data, ctx, id, PL){
   const sound = () => { if(!halted(ctx)){ post(PL, "unMute", []); } };
   if(E.playBtn){
     // ONE toggle, like the music bar: face shows what a click will DO (not playing -> play triangle).
-    E.playBtn.textContent = "";
-    E.playBtn.appendChild(svgEl(on ? ICON_PAUSE : ICON_PLAY));
+    if(E.playBtn._state !== on){ E.playBtn._state = on; E.playBtn.replaceChildren(svgEl(on ? ICON_PAUSE : ICON_PLAY)); }
     name(E.playBtn, on ? tt("pause", null, "Pausa") : tt("play", null, "Play"));
     E.playBtn.classList.toggle("wait", Y.pstate === "buffering");
     E.playBtn.onclick = () => {
@@ -89,8 +89,7 @@ export function paintPlayer(E, data, ctx, id, PL){
   }
   if(E.muteBtn){
     // The speaker says the SOUND as YouTube's does: crossed while the player is silent, plain while it sounds.
-    E.muteBtn.textContent = "";
-    E.muteBtn.appendChild(svgEl(muted ? ICON_MUTED : ICON_VOL_UP));
+    if(E.muteBtn._state !== muted){ E.muteBtn._state = muted; E.muteBtn.replaceChildren(svgEl(muted ? ICON_MUTED : ICON_VOL_UP)); }
     name(E.muteBtn, muted ? tt("sound", null, "Sonido") : tt("mute", null, "Silencio"));
     E.muteBtn.classList.toggle("off", muted);
     E.muteBtn.onclick = () => {
@@ -105,7 +104,7 @@ export function paintPlayer(E, data, ctx, id, PL){
     Y.paintHint();
     E.unmuteHint.onclick = () => { sound(); act("unmute"); };
   }
-  if(E.vol) E.vol.textContent = muted ? "—" : ((Y.pvol != null ? Y.pvol : vol0) + "%");
+  if(E.vol) E.vol.textContent = muted || Y.pvol == null ? "—" : Y.pvol + "%";
   if(E.fsBtn){
     // a phone that cannot put an element in full screen (iPhone) keeps the embed's own button; our <video> has its own
     const box = PL && (PL.closest(".hb-yt-stage") || PL.parentNode), go = ownControls() && box && (box.requestFullscreen || box.webkitRequestFullscreen);

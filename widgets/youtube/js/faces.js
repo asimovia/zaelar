@@ -20,9 +20,10 @@ const go = (root, tab) => { if(root._hbYtSelectTab) root._hbYtSelectTab(tab); };
 export function driveRefresh(data, ctx, force){
   if(Y.feedBusy || !ctx || !ctx.action) return;
   if(!force && (!data.feed_stale || Date.now() - Y.feedAsked < 60000)) return;
-  if(!(data.channels || []).length && !(data.account_channels || []).length) return;
+  if(!(data.channels || []).length &&
+     !(data.platforms || []).some((p) => p.id === "youtube" && p.connected)) return;
   Y.feedBusy = true; Y.feedAsked = Date.now();
-  if(Y.repaintHome) Y.repaintHome();
+  if(force && Y.repaintHome) Y.repaintHome();
   let n = 0;
   const step = async () => {
     let r = null;
@@ -92,8 +93,8 @@ function dayFeed(home, root, data, ctx, rows, o){
     const more = el("div", "hb-yt-fmore");
     more.appendChild(skeleton(1));
     home.appendChild(more);
-    const grow = () => { Y.feedN[o.id] = shown.length + PAGE; if(Y.repaintHome) Y.repaintHome(); };
-    try{ const io = new IntersectionObserver((es) => { if(es.some((e) => e.isIntersecting)){ io.disconnect(); grow(); } }); io.observe(more); }
+    const grow = () => { if(!more.isConnected) return; Y.feedN[o.id] = shown.length + PAGE; if(Y.repaintHome) Y.repaintHome(); };
+    try{ const io = new IntersectionObserver((es) => { if(es.some((e) => e.isIntersecting)){ io.disconnect(); grow(); } }); io.observe(more); home._observer = io; }
     catch(_){ more.addEventListener("click", grow); }
   }
 }
@@ -132,28 +133,16 @@ export function paintSubsFeed(home, root, data, ctx){
     return;
   }
   const only = chans.some((c) => c.id === data.feed_channel) ? data.feed_channel : "";   // the store's (`filter_feed`)
-  const strip = el("div", "hb-yt-chstrip");
-  strip.dataset.hpan = "";
-  const pick = (id) => { Y.feedN.inicio = PAGE; act(ctx, "filter_feed", {channel_id: id}); };
-  const all = el("button", "hb-yt-chall" + (only ? "" : " on"), tt("all", null, "Todos"));
-  all.type = "button"; all.addEventListener("click", () => pick(""));
-  strip.appendChild(all);
-  chans.forEach((c) => {
-    const b = el("button", "hb-yt-chpick" + (only === c.id ? " on" : ""));
-    b.type = "button"; b.title = c.name;
-    b.append(avatar(c.avatar, c.name, true), el("span", "hb-yt-chpname", c.name));
-    b.addEventListener("click", () => pick(only === c.id ? "" : c.id));
-    strip.appendChild(b);
-  });
-  home.appendChild(strip);
   if(only){
     const c = chans.find((x) => x.id === only) || {};
     const h = el("div", "hb-yt-chfocus");
     h.appendChild(el("span", "hb-yt-chfname", c.name || ""));
     const open = el("button", "hb-yt-seeall", tt("see_channel", null, "Ver canal"));
     open.type = "button";
-    open.addEventListener("click", () => { go(root, "subs"); chAct(root, ctx, "open_channel", {channel: c.name}, "refresh"); });
-    h.appendChild(open);
+    open.addEventListener("click", () => { go(root, "subs"); chAct(root, ctx, "open_channel", {channel: c.name, channel_id: c.id}, "refresh"); });
+    const clear = el("button", "hb-yt-seeall", tt("all", null, "Todos"));
+    clear.onclick = () => act(ctx, "filter_feed", {channel_id: ""});
+    h.append(open, clear);
     home.appendChild(h);
   }
   home.appendChild(toolbar(root, data, ctx, true));
@@ -169,15 +158,17 @@ export function paintForYou(home, root, data, ctx){
   driveRefresh(data, ctx, false);
   homeChips(home, root);
   const rel = Array.isArray(data.related_channels) ? data.related_channels : [];
-  if(!rel.length){
+  if(!rel.length && !(data.related_feed || []).length){
     if(Y.feedBusy) home.appendChild(skeleton(3));
     else home.appendChild(emptyState(tt("foryou_empty", null, "Cuando sigas algunos canales, aquí verás vídeos de canales parecidos."), [
       {id: "home", label: tt("tab_home", null, "Inicio"), run: () => go(root, "inicio")}]));
     return;
   }
-  home.appendChild(el("h3", "hb-yt-shelft", tt("related_title", null, "Canales que quizá te gusten")));
+  const group = el("details", "hb-yt-suggestions");
+  group.open = !!Y.relatedOpen;
+  group.ontoggle = () => { if(group.isConnected) Y.relatedOpen = group.open; };
+  group.appendChild(el("summary", "hb-yt-shelft", tt("related_title", null, "Canales que quizá te gusten")));
   const strip = el("div", "hb-yt-relstrip");
-  strip.dataset.hpan = "";
   rel.forEach((c) => {
     const card = el("div", "hb-yt-relcard");
     const x = iconBtn("hb-yt-reldis", I.CLOSE_ICON, tt("not_interested", null, "No me interesa"), () => act(ctx, "dismiss_related", {id: c.id}));
@@ -191,7 +182,8 @@ export function paintForYou(home, root, data, ctx){
     card.appendChild(f);
     strip.appendChild(card);
   });
-  home.appendChild(strip);
+  group.appendChild(strip);
+  if(rel.length) home.appendChild(group);
   home.appendChild(toolbar(root, data, ctx, false));
   const rows = Array.isArray(data.related_feed) ? data.related_feed : [];
   const show = shownRows(data, rows);

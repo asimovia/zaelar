@@ -10,7 +10,7 @@ import { applyCmd, bindReporters } from "./js/player.js";
 import { buildFrame, canSwap, swapVideo } from "./js/frame.js";
 import { afterRender, playerReplaced, videoReplaced } from "./js/report.js";
 import { paintAccount } from "./js/conn.js";
-import { buildNav, paintNav } from "./js/nav.js";
+import { buildNav, paintNav, remember, restore } from "./js/nav.js";
 import { buildMini, paintMini } from "./js/mini.js";
 import { buildHome, paintHome } from "./js/home.js";
 import { renderSubs } from "./js/channel.js";
@@ -95,6 +95,7 @@ function buildCard(root, data, ctx, v){
 }
 
 export function render(root, data, ctx){
+  remember(root);
   Y.T = (ctx && typeof ctx.t === "function") ? ctx.t : null;
   Y.lang = String((ctx && ctx.lang) || document.documentElement.lang || "");
   injectStyles();
@@ -105,8 +106,7 @@ export function render(root, data, ctx){
   const st = root._hbYt || null;
   // V2-638 — a row can come from three places. `local`/`torrent` play through a plain <video src> (our own
   // library route, or the piece-aware torrent route while it still downloads); everything else is the embed.
-  // The rebuild key covers BOTH: two different local files both carry videoId "", so keying on the id alone
-  // would keep the first one mounted forever.
+  // Key native players by route so legacy snapshots without IDs also rebuild.
   const src = String(data.src || "");
   const isStream = !!src && (data.source === "local" || data.source === "torrent");
   const pkey = isStream ? ("s:" + src) : ("y:" + id);
@@ -164,22 +164,8 @@ export function render(root, data, ctx){
     root._hbYt.seq = seq;
   }
 
-  // V2-742 — «VUELVE AL CATÁLOGO», answered. It lives HERE, at the end of every render, and not up in
-  // the rebuild branch: that branch only runs when the VIDEO changes, so an order given while the same
-  // video keeps playing — which is the whole case, he is watching one and wants the list back — would
-  // never have been read. Measured: written there first, three of this card's tests went red.
-  //
-  // It runs LAST on purpose, after the auto-jump to the player that a video's arrival triggers. Placed
-  // before it, the jump would quietly undo every order he gives: a no-op that reports success.
-  //
-  // `selectTab` is the ONE transition (V2-626) and the card already exposes it, so this drives the same
-  // rail his click drives rather than a second way to navigate.
-  //
-  // V2-755 — and since the data layer now writes this rail for «ponme el sexto» too (a video SWAPPING
-  // is an arrival the transition above cannot see), the order is refused in ONE case: the player's face
-  // with nothing in it. `goto_tab` is stored, `Y.gotoSeq` is module-lived, so a reload replays the last
-  // order against a card whose video is gone — and an empty Reproductor is exactly the dead end V2-753
-  // spent an initiative getting him out of.
+  // Consume each navigation order once, after all panels have their content.
+  restore(root);
   const _goto = data.goto_tab;
   if(_goto && _goto.seq && _goto.seq !== Y.gotoSeq){
     Y.gotoSeq = _goto.seq;                       // consumed — a re-render must not fight his hands

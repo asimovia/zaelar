@@ -114,7 +114,7 @@ export const CSS_PANELS = `\
   .hb-yt-isub{font-size:11px;color:var(--hb-muted-2,#9aa7b8);text-align:center}
   .hb-yt-shnote{font-size:12px;color:var(--hb-muted,#5b6b82);line-height:1.45;border:1px solid
                 var(--hb-line,#eef1f6);border-radius:10px;padding:10px 12px;background:var(--hb-bg-soft,#fbfdff)}
-  .hb-yt-home{display:flex;flex-direction:column;gap:var(--sp-5,24px);min-width:0}
+  .hb-yt-home{display:flex;flex-direction:column;gap:var(--sp-3,12px);min-width:0}
   .hb-yt-tile{position:relative;display:flex;flex-direction:column;gap:5px;cursor:pointer;border-radius:10px;padding:4px;min-width:0}
   .hb-yt-tile:hover{background:var(--hb-bg-soft,#fbfdff)}
   .hb-yt-tile img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--hb-bg-soft,#0d1622)}

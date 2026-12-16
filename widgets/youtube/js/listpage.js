@@ -5,6 +5,7 @@
 // here — its name inline, its rows dragged by the grip or removed; an imported list is read-only and each row can only
 // be saved to one of his. The same page draws a channel's playlist, read-only (channel.js).
 import { Y } from "./state.js";
+import { unchanged } from "./watched.js";
 import { el, emptyState, iconBtn, svgEl, tt } from "./shared.js";
 import { mediaRow, dragRows } from "./row.js";
 import { ago } from "./watched.js";
@@ -161,6 +162,8 @@ export function paintListsFace(root, E, data, ctx, force){
   if(!box) return;
   const a = document.activeElement;
   if(!force && a && a.tagName === "INPUT" && box.contains(a)) return;
+  if(force) box._sig = null;
+  if(unchanged(box, data, [data.list_open, data.lists_index, Y.lsHidden, Y.lsNew, Y.lsRename])) return;
   box.textContent = "";
   onDestTap(root, "listas", () => {
     const L = (root._hbYtData || {}).list_open || {};

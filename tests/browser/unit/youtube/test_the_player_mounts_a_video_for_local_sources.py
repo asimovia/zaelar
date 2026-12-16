@@ -178,3 +178,11 @@ def test_a_src_from_a_foreign_origin_is_refused(_page):
     _mount(_page, _data(source="local", src="https://evil.example/movie.mp4", title="x"))
     assert _page.locator(".hb-yt-video").count() == 1      # the element is there…
     assert not _video_src(_page)                            # …and was never pointed at the foreign origin
+
+
+def test_zero_mutes_and_ended_identifies_the_stream(_page):
+    _mount(_page, _local(videoId="stream_A", muted=False))
+    _remount(_page, _local(videoId="stream_A", muted=True, volume=0, last_cmd="set_volume", cmd_seq=1))
+    assert _page.evaluate("() => document.querySelector('.hb-yt-video').muted")
+    _page.evaluate("() => document.querySelector('.hb-yt-video').dispatchEvent(new Event('ended'))")
+    assert ["ended", {"videoId": "stream_A"}] in _page.evaluate("() => window.__calls")

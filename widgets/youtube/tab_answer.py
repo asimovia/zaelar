@@ -9,7 +9,7 @@ lista». Turning to a face that lists the queue answers with the queue, as the c
 from __future__ import annotations
 
 from i18n import langs as _langs
-from . import playability as _plays
+from . import playability as _plays, channels
 
 #: The faces that render the queue.
 QUEUE_TABS = frozenset({"cola", "player"})
@@ -18,7 +18,7 @@ QUEUE_TABS = frozenset({"cola", "player"})
 def result(db: dict, tab: str) -> dict:
     """`{"queue": [...], "total": N}` for a face that shows the queue, {} for any other."""
     if tab == "subs":                                # the count the screen shows is the count the reply gives
-        names = [str(c.get("name") or "")[:80] for c in db.get("channels") or [] if isinstance(c, dict)]
+        names = [str(c.get("name") or "")[:80] for c in channels.subscriptions(db)]
         return {"channels_followed_in_widget": names, "total": len(names)}
     if tab not in QUEUE_TABS:
         return {}
@@ -48,6 +48,28 @@ def _queue_hint(db: dict, it: dict, playing: bool) -> str:
                                   estado) if p)
 
 
+def browsing(db, face):
+    """Match the visible collection and its filters before resolving spoken positions."""
+    from . import library, lists
+    if face == "historial":
+        return library.history_view(db)
+    if face == "listas":
+        return (lists.page(db) or {}).get("items") or []
+    if face == "channel":
+        return [lists._video_row(r) for r in channels.page(db).get("items", []) if r.get("kind") != "playlist"]
+    if face == "inicio" and db.get("search_results"):
+        return db["search_results"]
+    if face not in ("inicio", "feed", "parati"):
+        return []
+    related = face == "parati"
+    rows = db.get("related_feed" if related else "feed") or []
+    only = None if related else db.get("feed_channel")
+    hide = (db.get("prefs") or {}).get("hide_watched")
+    watch = db.get("watch") or {}
+    return [r for r in rows if (not only or r.get("channel_id") == only)
+            and not (hide and watch.get(r.get("videoId"), {}).get("w"))]
+
+
 def on_screen(db: dict, face: str) -> list:
     """The card's `ref_index` (V2-965, CRIT-K74): every video it shows, keyed by `videoId`, so `refs.resolve` turns «the
     third one», a title or «before the second» (`keys`) into the id every row act reads — no handler reads a place.
@@ -61,8 +83,12 @@ def on_screen(db: dict, face: str) -> list:
     playing = lst[pos].get("videoId") if 0 <= pos < len(lst) else None
     queue = [(it, _queue_hint(db, it, it.get("videoId") == playing)) for it in painted + lst]
     found = [(r, " · ".join(str(r.get(k) or "") for k in ("channel", "published") if r.get(k))) for r in band]
-    band_first = bool(band) and (face == "inicio" or not lst)
-    rows, on_face = (found + queue, len(band)) if band_first else (queue + found, len(painted))
+    visible = browsing(db, face)
+    if face in ("inicio", "feed", "parati", "historial", "channel", "listas"):
+        rows = [(r, _queue_hint(db, r, r.get("videoId") == playing)) for r in visible] + queue + found
+        on_face = len(visible)
+    else:
+        rows, on_face = (queue + found, len(painted)) if lst else (found, len(band))
     out, seen = [], set()
     for k, (it, hint) in enumerate(rows):
         vid = str(it.get("videoId") or "")

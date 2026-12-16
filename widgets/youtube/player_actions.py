@@ -12,6 +12,8 @@ def _a_play_item(action, p, db) -> dict:
     idx = _d._row_of(db.get("list") or [], vid)
     if idx is None and _d._row_of(db.get("search_results") or [], vid) is not None:
         return _a_play_result(action, {"videoId": vid}, db)
+    if idx is None and vid and _d.lists.known_video(db, vid):
+        return _d.apply_action("load", {"videoId": vid})
     if idx is None:
         return {"ok": False, "error": "item_not_found", "videoId": vid,
                 "message": say("youtube", "say_not_in_list", "I can't find that video in the list.")}
@@ -116,15 +118,14 @@ def _a_captions_off(action, p, db) -> dict:
 
 
 def _a_volume_up(action, p, db) -> dict:
-    db["volume"] = min(100, int(db.get("volume") or 70) + 15)
     db["muted"] = False
     _d._sound.kept_mute(db, False)
     return _d._bump(db, "volume_up")
 
 
 def _a_volume_down(action, p, db) -> dict:
-    db["volume"] = max(0, int(db.get("volume") or 70) - 15)
-    return _d._bump(db, "volume_down")
+    return {"ok": False, "error": "device_volume",
+            "message": say("youtube", "say_device_volume", "Use the device volume buttons to lower the level.")}
 
 
 def _a_set_volume(action, p, db) -> dict:
@@ -146,7 +147,8 @@ def _a_restart(action, p, db) -> dict:
 def _a_close(action, p, db) -> dict:
     # Empty the video → widget.js detects videoId="" and REBUILDS the card without <iframe>: the video REALLY
     # stops playing in the browser (not just data deletion), and the card moves to empty state.
-    db["videoId"] = ""
+    _d._sources.carry(db, {})
+    db["player_error"] = ""
     db["title"] = ""
     db["url"] = ""
     db["channel"] = ""

@@ -5,12 +5,12 @@
 // plays it NOW at the head, the trash takes it out. Played: what he played, by day; a tap plays it, the icon queues it,
 // «clear history» at the foot (two taps). Every row is the one row (row.js); the header never says «Lista».
 import { Y } from "./state.js";
-import { el, emptyState, svgEl, tt } from "./shared.js";
+import { unchanged } from "./watched.js";
+import { el, queuePayload, emptyState, svgEl, tt } from "./shared.js";
 import { mediaRow, dragRows } from "./row.js";
 import { byDay, stamp, watchOf } from "./watched.js";
 import { QUEUE_ADD_ICON, TRASH_ICON } from "/frontend/app/lib/icons.js";
 
-const watchUrl = (vid) => "https://www.youtube.com/watch?v=" + encodeURIComponent(vid || "");
 const call = (ctx, n, p) => (ctx && ctx.action ? ctx.action(n, p || {}) : null);
 
 // A control that acts only on its second tap within 4 s (what it removes cannot be undone).
@@ -106,7 +106,7 @@ function paintUpNext(root, box, data, ctx){
 }
 
 function paintPlayed(root, box, data, ctx){
-  const view = Array.isArray(data.history_view) && data.history_view.length ? data.history_view : data.history;
+  const view = data.history_query || data.history_view?.length ? data.history_view : data.history;
   const rows = (Array.isArray(view) ? view : []).filter((h) => h && h.videoId);
   if(!rows.length){
     box.appendChild(emptyState(tt("history_empty", null, "Aquí aparecerán los vídeos que veas."), [
@@ -119,7 +119,7 @@ function paintPlayed(root, box, data, ctx){
     g.rows.forEach((h) => box.appendChild(mediaRow(h, {w: watchOf(data, h.videoId),
       meta: [h.channel, stamp(h.played_at, wide)].filter(Boolean).join(" · "),
       play: () => { call(ctx, "load", {videoId: h.videoId, title: h.title || ""}); if(root._hbYtSelectTab) root._hbYtSelectTab("player"); },
-      act: {icon: QUEUE_ADD_ICON, label: tt("add_to_queue", null, "Añadir a la cola"), run: () => call(ctx, "add", {url: watchUrl(h.videoId)})}})));
+      act: {icon: QUEUE_ADD_ICON, label: tt("add_to_queue", null, "Añadir a la cola"), run: () => call(ctx, "add", queuePayload(h.videoId))}})));
   });
   const clr = el("button", "hb-btn hb-btn--sm hb-yt-hclear");
   clr.type = "button";
@@ -132,6 +132,8 @@ function paintPlayed(root, box, data, ctx){
 export function paintQueue(root, E, data, ctx){
   if(!E.listBox) return;
   Y.repaintQueue = () => paintQueue(root, root._hbYtEls || E, root._hbYtData || data, ctx);
+  if(unchanged(E.listBox, data, [Y.tab === "historial", data.history_query, data.history_view, data.history, data.pos, data.list,
+      data.title, data.channel, data.videoId, data.list_filter, data.autoplay, data.adding])) return;
   E.listBox.textContent = "";
   const played = Y.tab === "historial";
   const lst = Array.isArray(data.list) ? data.list : [];

@@ -43,14 +43,9 @@ def seed_fields() -> dict:
 
 def _subs(db: dict) -> list:
     """Every channel he follows, ours first: [{id, name}] with an id, no duplicates, none blocked."""
-    blocked = [str(b) for b in db.get("blocked_channels") or []]
-    out, seen = [], set()
-    for c in list(db.get("channels") or []) + list(db.get("account_channels") or []):
-        cid, name = str(c.get("id") or ""), str(c.get("name") or "")
-        if cid and cid not in seen and not _ch._fold(name) in {_ch._fold(b) for b in blocked}:
-            seen.add(cid)
-            out.append({"id": cid, "name": name})
-    return out
+    blocked = {_ch._fold(b) for b in db.get("blocked_channels") or []}
+    return [{"id": c["id"], "name": c.get("name") or ""} for c in _ch.subscriptions(db)
+            if c["id"] and _ch._fold(c.get("name")) not in blocked]
 
 
 def _items(cache: "dict | None") -> list:
@@ -95,11 +90,11 @@ def _related(db: dict, subs: list, caches: dict) -> list:
 
 # ── the refresh step ───────────────────────────────────────────────────────────────────────────────────────
 
-def _sync_account(db: dict, now: int) -> None:
+def _sync_account(db: dict, now: int, force=False) -> None:
     """The account's subscription LIST (which channels), when one is connected and the list is stale."""
-    if now - int(db.get("account_channels_at") or 0) < _ACCOUNT_S:
+    if not force and now - int(db.get("account_channels_at") or 0) < _ACCOUNT_S:
         return
-    if not any(r.get("connected") for r in db.get("platforms") or []):
+    if not any(r.get("id") == "youtube" and r.get("connected") for r in db.get("platforms") or []):
         return
     from . import account
     svc = account._svc()
@@ -114,6 +109,9 @@ def _sync_account(db: dict, now: int) -> None:
 
 def _refresh_one(cid: str, featured: bool, now: int) -> None:
     cache = _ch._load_cache(cid)
+    if _ch.sources.collection(cid, cache, now):
+        _ch._save_cache(cid, cache)
+        return
     _ch._fetch_section(cid, "videos", cache, now)
     _ch._apply_rss(cache, _f._rss(cid))
     cache["feed_at"] = cache["refreshed_at"] = now
@@ -142,7 +140,7 @@ def refresh(db: dict, force: bool = False) -> dict:
     `_STEP_S`, then the feeds rebuilt. `pending` says how many are still stale — the card asks again while > 0
     (counted AFTER the step: reading his channels' «Channels» tabs is what reveals the related ones)."""
     now = int(time.time())
-    _sync_account(db, now)
+    _sync_account(db, now, force=force)
     for c in _unresolved(db, now)[:2]:
         _ch._resolve(c)
     todo = _stale(db, now, 0 if force else _FRESH_S)[:_PER_STEP]
@@ -171,6 +169,9 @@ def _rows(chan: dict, cache: dict, now: int, keep: int = 0) -> list:
     for r in sorted(_items(cache), key=lambda r: -int(r.get("ts") or 0)):
         ts = int(r.get("ts") or 0)
         if not r.get("id") or r.get("live") or not ts or (now - ts > _WINDOW_S and len(out) >= keep):
+            continue
+        if _ch.sources.is_stream(r):
+            out.append(dict(r, channel_id=chan["id"], channel=chan["name"]))
             continue
         out.append({"videoId": r["id"], "title": r.get("title") or "", "channel": chan["name"] or
                     (cache.get("meta") or {}).get("title") or "", "channel_id": chan["id"], "ts": ts,
@@ -204,7 +205,8 @@ def rebuild(db: dict) -> None:
         rows = _rows(r, cache, now)
         rfeed += rows
         rcards.append(_chan_card(r, cache, max((x["ts"] for x in rows), default=0)))
-    db["related_feed"] = sorted([r for r in rfeed if r["videoId"] not in seen], key=lambda r: -r["ts"])[:_RELATED_MAX]
+    ordered = sorted(rfeed, key=lambda r: -r["ts"])
+    db["related_feed"] = [r for r in ordered if not (r["videoId"] in seen or seen.add(r["videoId"]))][:_RELATED_MAX]
     db["related_channels"] = rcards
 
 
@@ -260,6 +262,7 @@ def watch_for(db: dict, out: dict) -> dict:
     ids = {out.get("videoId")}
     for k in ("feed", "related_feed", "history", "list", "search_results", "suggested"):
         ids.update(r.get("videoId") for r in out.get(k) or [] if isinstance(r, dict))
+    ids.update(r.get("videoId") for r in (out.get("list_open") or {}).get("items") or [])
     ids.update(r.get("id") for r in (out.get("channel_page") or {}).get("items") or [])
     return {k: w[k] for k in ids if k and k in w}
 

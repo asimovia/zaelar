@@ -1,23 +1,7 @@
-"""Where a playable item COMES FROM (V2-638) — the player stops being YouTube-only.
+"""One video identity across the queue, collections, history and subscriptions.
 
-`data.py` has said since V2-632 that «`source` travels per row because the widget is provider-agnostic by
-design — today every row says "youtube", and a second source is a value, not a schema change». This module is
-that second source arriving, and a third: a file in the agent's own library, and a torrent still downloading.
-
-Three sources, one shape. Whatever the row, the player needs exactly two things: what to point at, and how.
-
-    youtube → {"source": "youtube", "videoId": "..."}      the IFrame embed (postMessage control)
-    local   → {"source": "local",   "src": "/api/library/stream?path=..."}   a plain <video>
-    torrent → {"source": "torrent", "src": "/api/torrent/stream/<id>"}       a plain <video>, still filling
-
-`local` and `torrent` differ only in WHICH route serves the bytes: a finished file goes through the library's
-`FileResponse` (Range for free), a live download through the piece-aware route, because the file on disk is
-still full of holes until it completes. Everything downstream treats them the same, which is why they share
-one `src` field instead of each inventing a way to be played.
-
-Extracted here rather than added to `data.py` because that file sits exactly on the 900-line newborn ceiling
-(the `availability.py` / `account.py` precedent): the shelf of video SOURCES was already the most
-source-shaped thing in it, so it moves and the per-item source logic joins it.
+YouTube rows retain their embed ID. Library and download rows keep their own
+stream route for playback and an opaque ID for all widget actions.
 """
 from __future__ import annotations
 from widgets.say import say
@@ -40,6 +24,77 @@ def source_of(it) -> str:
 def is_stream(it) -> bool:
     """Does this row play through a plain `<video src>` rather than the YouTube embed?"""
     return source_of(it) in (LOCAL, TORRENT)
+
+
+def identify(row: dict) -> dict:
+    """Keep provider ids intact. Stream ids are stable, opaque and outside the 11-character embed namespace."""
+    if row.get("src") and is_stream(row) and not stream_id(row.get("videoId")):
+        import hashlib
+        key = source_of(row) + "/" + row["src"]
+        row["videoId"] = "v_" + hashlib.sha256(key.encode()).hexdigest()[:18]
+        row["channel_id"] = source_of(row)
+    return row
+
+
+def normalize(db: dict) -> None:
+    identify(db)
+    for pool in [db.get("list"), db.get("history"), *(x.get("items") for x in db.get("lists") or [])]:
+        for row in pool or []:
+            identify(row)
+
+
+def stream_id(vid) -> bool:
+    return isinstance(vid, str) and len(vid) == 20 and vid.startswith("v_")
+
+
+def select(db, vid, play):
+    """Only stored rows can supply a stream URL."""
+    from .lists import known_video
+    row = known_video(db, vid)
+    if not row or not is_stream(row):
+        return {"ok": False, "error": "unknown_video"}
+    if not play:
+        return enqueue(db, row, False)
+    from . import data
+    data._swap_to(db, row)
+    data._sound.wants_sound(db)
+    data._goto(db, "player")
+    return data._bump(db, "load")
+
+
+def enqueue(db, row, play):
+    from . import data
+    rows = db.setdefault("list", [])
+    idx = data._row_of(rows, identify(row)["videoId"])
+    if idx is None:
+        idx = len(rows)
+        rows.append({**row, "added_at": int(data.time.time()),
+                     "added_seq": max((it.get("added_seq", 0) for it in rows), default=0) + 1})
+    if play:
+        return data._play_pos(db, idx, "play")
+    data.store.save(data.WID, db)
+    return {"ok": True, "position": idx + 1, "count": len(rows), "title": row.get("title")}
+
+
+def collection(cid, cache, now):
+    """Build the same video section as a channel, using only the source's own catalogue."""
+    if cid == LOCAL:
+        from library import index
+        rows = [dict(_file_row(r), ts=int(r["updated"])) for r in index.listing("video", playable_only=True)]
+    elif cid == TORRENT:
+        from connectors.torrent import service
+        rows = [item_from_torrent(r["id"], r.get("name")) for r in service.active()
+                if r.get("kind") == "video" and r.get("playable")]
+    else:
+        return False
+    old = cache.get("sections", {}).get("videos", {}).get("items", [])
+    dates = {r["id"]: r["ts"] for r in old}
+    for r in rows:
+        r["id"] = identify(r)["videoId"]
+        r.setdefault("ts", dates.get(r["id"], now))
+    cache.update(tabs=["videos"], meta={"videos": len(rows)}, refreshed_at=now, feed_at=now,
+                 sections={"videos": {"items": rows, "fetched_at": now}})
+    return True
 
 
 def connector_shelf(db: dict) -> list:
@@ -69,6 +124,13 @@ def connector_shelf(db: dict) -> list:
     return rows
 
 
+DETAILS = {"channel_id": None, "author": None, "published_on": None, "ts": None, "views": None, "duration": None}
+
+
+def details(row):
+    return {k: row[k] for k in DETAILS if row.get(k)}
+
+
 def carry(db: dict, it: dict) -> None:
     """Copy a row's SOURCE identity onto the db root, where the player reads it.
 
@@ -77,6 +139,10 @@ def carry(db: dict, it: dict) -> None:
     bytes, and a stale `source` is how a plain `<video>` gets asked to postMessage."""
     src_kind = source_of(it)
     db["source"] = src_kind
+    db["videoId"] = identify(it).get("videoId") or ""
+    db.update(DETAILS | details(it))
+    db["torrent_id"] = it.get("torrent_id") or ""
+    db["rel"] = it.get("rel") or ""
     db["src"] = str(it.get("src") or "") if src_kind in (LOCAL, TORRENT) else ""
 
 
@@ -86,6 +152,10 @@ def item_from_library(rel: str) -> dict:
     rec = index.entry_for(rel)
     if not rec or rec.get("kind") != "video" or not rec.get("playable"):
         return {}
+    return _file_row(rec)
+
+
+def _file_row(rec):
     return {"source": LOCAL, "videoId": "", "src": rec["url"], "title": rec["name"],
             "channel": "Biblioteca", "published": "", "url": rec["url"], "rel": rec["rel"]}
 
@@ -112,13 +182,7 @@ def play_local(db: dict, path: str) -> dict:
 
 
 def play_torrent(db: dict, query: str = "", magnet: str = "", keep: bool = False, id: str = "") -> dict:
-    """Action body: find (or take) a torrent and play its video while it downloads — or ADOPT one already
-    downloading/finished (`id`), the Descargas widget's own «▶» row button (its own `apply_action` never
-    reaches into this widget's store, per widgets/AGENTS.md's isolation rule — `nucleo/torrent_router.py` is
-    what hands the id over, the same layer `nucleo/docsheet.py` already uses for an analogous hand-off).
-
-    This is the video widget holding the torrent tool directly, which is what the operator asked for — the
-    player is where a film is watched, so the download that produces it belongs to the same surface."""
+    """Start a download or adopt one from the downloads widget by ID."""
     from connectors.torrent import service
     if not service.available():
         return {"ok": False, "error": service.unavailable_reason()}

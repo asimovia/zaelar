@@ -56,6 +56,12 @@ def test_a_drop_is_one_move_with_the_queues_own_places(phone):
     phone.mouse.move(x, y)
     phone.mouse.down()
     phone.mouse.move(x, y + h, steps=4)
+    phone.evaluate("""async () => {
+        const {render} = await import('/widgets/youtube/widget.js');
+        const root = document.querySelector('#w');
+        render(root, {...root._hbYtData, watch: {QQQQQQQQQQ2: {p: 40, d: 60}}}, window.__ctx);
+    }""")
+    assert phone.locator(".hb-yt-qnext .drag").count() == 1
     phone.mouse.move(x, y + 2 * h + 6, steps=4)
     phone.mouse.up()
     assert _calls(phone) == [["move", {"videoId": "QQQQQQQQQQ2", "to": "4"}]], "Clip 2 (queue row 2) lands two rows down"

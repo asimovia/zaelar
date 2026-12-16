@@ -11,6 +11,7 @@ import { decorate } from "./watched.js";
 // meta?: the line under the title, face?: the channel's avatar element}.
 export function feedItem(root, it, n, o){
   const item = el("div", "hb-yt-item");
+  item.dataset.video = it.videoId || "";
   item.tabIndex = 0;                                    // the row plays on Enter; «Save to…» is the one control inside it
   const pic = el("div", "hb-yt-ithumb");
   const img = document.createElement("img");
