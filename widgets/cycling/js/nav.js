@@ -19,7 +19,7 @@ export const ADDRESSES = {
   menu: { tab: "menu" },
   history: { tab: "history", parent: "menu" },
   ride: { tab: "history", parent: "history", needs: "ride" },
-  editor: { tab: "history", parent: "ride", needs: "ride" },
+  editor: { tab: "from", parent: "ride", needs: "ride" },   // reached from a ride or a segment: lives under that tab
   segments: { tab: "segments", parent: "menu" },
   segment: { tab: "segments", parent: "segments", needs: "segment" },
   stats: { tab: "stats", parent: "menu" },
@@ -34,6 +34,12 @@ export function address(view, p = {}) {
 }
 
 export const keyOf = (a) => [a.view, a.ride, a.segment, a.part].join(":");
+
+// The tab he is under: its address's, or for one reached from two sections («from») the tab he came from.
+export function tabOf(N) {
+  const own = (v) => (ADDRESSES[v] || {}).tab, came = [...N.stack].reverse().find((x) => own(x.view) && own(x.view) !== "from");
+  return own(N.at.view) !== "from" ? own(N.at.view) : came ? own(came.view) : own(ADDRESSES[N.at.view].parent);
+}
 
 // The navigation state outlives every re-render a data push causes (module state of the widget).
 export function makeNav() {

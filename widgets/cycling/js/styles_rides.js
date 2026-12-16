@@ -13,7 +13,7 @@ export const RIDES_CSS = `
   .hb-cycling .cy-rcount{font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .cy-rmonth{display:flex;justify-content:space-between;align-items:baseline;gap:var(--cy-2);flex-wrap:wrap;
     padding:var(--cy-3) var(--cy-1) var(--cy-1)}
-  .hb-cycling .cy-rmonth strong{text-transform:capitalize}
+  .hb-cycling .cy-rmonth strong{display:inline-block}.hb-cycling .cy-rmonth strong::first-letter{text-transform:uppercase}
   .hb-cycling .cy-rmonth span{font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .cy-rrow{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;margin-top:var(--cy-2);
     background:var(--cy-card);border:1px solid var(--cy-line2);border-radius:var(--cy-r)}
