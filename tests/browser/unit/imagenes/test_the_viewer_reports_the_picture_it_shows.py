@@ -61,7 +61,7 @@ def test_two_screens_each_its_picture_and_a_move_waits_for_each_ack(viewer, a, b
     assert _say(a, 1, shown=1, title=PICS[0]["title"], slideshow=False) == 200
     assert _say(b, 1, shown=3, title=PICS[2]["title"], slideshow=True) == 200
     assert state_render.clause("imagenes", dev=a).endswith(f': shown=1, title="{PICS[0]["title"]}"')
-    assert state_render.clause("imagenes", dev=b).endswith(f': shown=3, title="{PICS[2]["title"]}", slideshow')
+    assert state_render.clause("imagenes", dev=b).endswith(f': shown=3, title="{PICS[2]["title"]}", slideshow (stop: slideshow_stop)')
     assert data.apply_action("next", {}).get("ok") is not False
     for d in (a, b):
         assert "shown=?ordered" in state_render.clause("imagenes", dev=d), f"next read as shown on {d}"
@@ -99,7 +99,7 @@ def test_the_slideshow_is_what_this_screen_runs(viewer, card_page):
     db = data._load(); db.update(auto=True, every_s=30); store.save("imagenes", db)
     mount(card_page, "imagenes", {**data.view_data(), "_rev": state.stamp("imagenes")}, a)
     settle(card_page, "imagenes")
-    assert state_render.clause("imagenes", dev=a).endswith(", slideshow"), state_render.clause("imagenes", dev=a)
+    assert state_render.clause("imagenes", dev=a).endswith(", slideshow (stop: slideshow_stop)"), state_render.clause("imagenes", dev=a)
     card_page.evaluate("() => { window.__ctx.running = false; }")                    # the agent stopped
     push(card_page, {**data.view_data(), "_rev": state.stamp("imagenes")})
     settle(card_page, "imagenes")

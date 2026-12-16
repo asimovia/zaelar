@@ -46,7 +46,8 @@ def test_an_act_by_id_works_through_the_brains_door(viewer):
 
 def test_a_spoken_place_or_title_resolves_to_the_pictures_id(viewer):
     assert refs.resolve("imagenes", "select", "3", {}).payload == {"url": PICS[2]["url"]}
-    assert refs.resolve("imagenes", "select", "", {"url": "2"}).payload == {"url": PICS[1]["url"]}
+    assert not refs.resolve("imagenes", "select", "", {"url": "2"}).ok
+    assert refs.resolve_ids("imagenes", "select", {}, pos=2).payload["url"] == PICS[1]["url"]
     assert refs.resolve("imagenes", "wallpaper", "Lighthouse at dawn", {}).payload == {"url": PICS[0]["url"]}
 
 
@@ -54,3 +55,28 @@ def test_an_id_no_picture_has_is_refused(viewer):
     for rid in ("https://img.invalid/z.jpg", "2", "Empty beach"):
         got = viewer.apply_action("select", {"url": rid})
         assert got["ok"] is False and "En pantalla:" in got["error"], rid
+
+
+def test_replacing_a_slideshow_with_local_files_starts_still(viewer, monkeypatch):
+    assert viewer.apply_action("slideshow")["ok"]
+    monkeypatch.setattr(viewer, "_local_files", lambda: PICS[:1])
+    assert viewer.apply_action("local")["ok"]
+    assert viewer.view_data()["auto"] is False
+
+
+def test_a_clear_never_reuses_the_previous_set_identity(viewer):
+    first = viewer.view_data()["set_seq"]
+    viewer.apply_action("clear")
+    viewer.apply_action("show", {"items": PICS[::-1]})
+    assert viewer.view_data()["set_seq"] > first
+
+
+@pytest.mark.parametrize("incoming", [PICS, 3, [{"url": "invalid"}]])
+def test_an_append_without_a_new_picture_is_not_a_success(viewer, incoming):
+    before = viewer.view_data()
+    assert not viewer.apply_action("add", {"items": incoming})["ok"]
+    assert viewer.view_data() == before
+
+
+def test_a_direct_append_needs_its_items(viewer):
+    assert not viewer.apply_action("add", {})["ok"]
