@@ -147,3 +147,15 @@ def test_a_ride_with_heart_rate_and_no_distance_is_saved_with_its_track(cyc, mon
     s = next(x for x in _saved(cyc) if x["id"] == rid)
     tps = tracks.load(rid)
     assert s["moving_sec"] is None and len(tps) > 1 and any(p.get("heart_rate") for p in tps), s
+
+
+def test_start_on_a_ride_on_hold_never_answers_for_a_clock_it_leaves_off(cyc, monkeypatch):
+    now, rid = _riding(cyc, monkeypatch)
+    assert cyc.apply_action("pause", {})["paused"]
+    r = cyc.apply_action("start", {})                        # «continue the ride» sent as start: the one ride goes on
+    v = cyc.view_data()
+    assert r["ok"] and r["ride"] == rid and r["paused"] is False and (v["status"], v["paused"]) == ("running", False), r
+    assert not r.get("already") and cyc.apply_action("start", {})["already"] is True   # «already» only when nothing changed
+    assert cyc.apply_action("stop", {})["held"]
+    r = cyc.apply_action("start", {})                        # held: the choice is his, start neither picks it nor says ok
+    assert not r["ok"] and r["held"] and "resume" in r["error"] and cyc.view_data()["held"] is True, r
