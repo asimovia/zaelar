@@ -105,8 +105,8 @@ def test_a_slow_geocoder_gets_only_the_time_that_is_left(monkeypatch):
     assert seen == [], "no time left: no call is made"
     seen.clear()
     now[0] = 1000.0
-    mp._geocode("Anywhere")                                # no deadline: the plain cap, twice
-    assert seen == [2.5, 2.5]
+    mp._geocode("Anywhere")                                # no deadline: one cap per provider
+    assert seen == [2.5, 2.5, 2.5]
 
 
 def test_a_select_declares_which_key_names_the_row():
@@ -151,3 +151,64 @@ def test_one_text_that_may_be_several_places_is_sent_back_for_a_list():
     for txt in ("Griffith Observatory, Mount Baldy, The Getty", "the Getty and Mount Baldy"):
         r = M.apply_action("show", {"places": txt, "near": "Los Angeles"})
         assert r["ok"] is False and "LIST" in r["error"], txt
+
+
+def test_navigation_accepts_the_shared_pin_and_rejects_a_viewport(fake, monkeypatch):
+    fetched = []
+
+    def fetch(self, url, **kwargs):
+        fetched.append(url)
+        return {"status": 200, "url": url, "text": '<meta property="og:url" content="https://www.google.com/maps/place/Point/@3,4,11z/data=!3d11.1!4d22.2">'}
+
+    monkeypatch.setattr(mp._access.Access, "fetch", fetch)
+    result = mp.apply_action("navigate", {"destination": "https://maps.app.goo.gl/example"})
+    assert result["ok"] and not fake
+    guidance = mp.view_data()["guidance"]
+    assert guidance["lat"] == 11.1 and guidance["lon"] == 22.2
+    for bad in ["https://maps.app.goo.gl.example.org/path", "https://www.google.com/maps/@3,4,13z",
+                "https://maps.google.com/?q=99,181", "nan,12"]:
+        assert not mp.apply_action("navigate", {"destination": bad})["ok"]
+        assert mp.view_data()["guidance"] == guidance
+    assert len(fetched) == 1 and not fake
+    assert mp.apply_action("stop_navigation")["ok"]
+    assert not mp.view_data().get("guidance")
+
+
+def test_navigation_routes_only_the_current_target_without_saving_gps(fake, monkeypatch):
+    mp.apply_action("show", {"places": ["Runyon Canyon"]})
+    pin = mp.view_data()["places"][0]
+    assert mp.apply_action("navigate", {"placeId": pin["id"]})["ok"]
+    before = mp.view_data()
+    payload = {"origin": {"lat": 34.11, "lon": -118.32}, "trip": before["guidance"]["trip"]}
+    calls = []
+
+    def route(url, timeout=None):
+        calls.append(url)
+        return {"routes": [{"distance": 400, "duration": 120, "legs": [{"steps": [
+            {"name": "First", "maneuver": {"type": "depart"},
+             "geometry": {"coordinates": [[-118.32, 34.11], [-118.35, 34.112]]}},
+            {"name": "", "maneuver": {"type": "arrive"},
+             "geometry": {"coordinates": [[-118.35, 34.112]]}}]}]}]}
+
+    monkeypatch.setattr(mp, "_get", route)
+    result = mp.apply_action("directions", payload)
+    assert result["ok"] and result["steps"][1]["type"] == "arrive"
+    assert "-118.32,34.11;-118.35,34.112" in calls[0]
+    assert mp.view_data() == before
+    assert mp.apply_action("navigate", {"destination": "Griffith Observatory"})["ok"]
+    assert not mp.apply_action("directions", payload)["ok"] and len(calls) == 1
+    assert mp.apply_action("stop_navigation")["ok"]
+    assert mp.view_data()["places"] == [pin]
+
+
+def test_short_link_uses_the_declared_redirect_destination_and_never_geocodes_a_link(fake, monkeypatch):
+    landed = {"status": 200, "url": "https://www.google.com/maps/dir/?destination=15%2C17", "text": ""}
+    monkeypatch.setattr(mp._access.Access, "fetch", lambda *a, **k: landed)
+    request = {"destination": "https://maps.app.goo.gl/example"}
+    assert mp.apply_action("navigate", request)["ok"]
+    assert mp.view_data()["guidance"]["lat"] == 15
+    for target in ["https://maps.app.goo.gl/incomplete", "https://example.org/maps?q=1,2",
+                   "https://www.google.com/maps?q=https://example.org/"]:
+        landed["url"] = target
+        assert not mp.apply_action("navigate", request)["ok"]
+    assert not fake

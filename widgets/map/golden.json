@@ -1,7 +1,13 @@
 {
   "view_data_shape": {
+    "empty": "bool",
     "misses": "list",
+    "mode": "str",
+    "origin": "NoneType",
     "places": "list",
+    "providers": "list",
+    "providers_checked_at": "float",
+    "saved": "list",
     "selected": "int",
     "title": "str",
     "updated": "float"

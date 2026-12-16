@@ -232,7 +232,7 @@ class Access:
     def fetch(self, url: str, *, method: str = "GET", headers: dict | None = None, body: bytes | str | None = None,
               timeout: float = 6.0) -> dict:
         """The widget's ONE way to the network: `url` on a host it declared (`net:<host>`), redirects included.
-        Answers {"status", "text", "headers"}; an HTTP error is an answer with its status, an unreachable host raises.
+        Answers {"status", "text", "headers"} plus "url" after a redirect; an HTTP error is an answer with its status, an unreachable host raises.
         An answer longer than `budgets.FETCH_BYTES` is cut there and SAYS so: `"truncated": true`, and `"size"` when the
         host declared its length — a widget never takes the first part of a feed for all of it.
         It goes through `connectors/outcome.call`, so it is reported, counted and ended like every call of a widget."""
@@ -250,9 +250,13 @@ class Access:
                 raise Refused(f"widget '{self.widget_id}' does not declare «{NET}{host or u}» in its manifest's uses")
             return host
 
+        redirected = ""
+
         class _Declared(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                nonlocal redirected
                 host_of(newurl)
+                redirected = newurl
                 return super().redirect_request(req, fp, code, msg, hdrs, newurl)
 
         host = host_of(url)
@@ -262,6 +266,8 @@ class Access:
         def answer(status: int, hdrs, stream) -> dict:
             raw = stream.read(B.FETCH_BYTES + 1)
             out = {"status": status, "headers": dict(hdrs or {}), "text": raw[:B.FETCH_BYTES].decode("utf-8", "replace")}
+            if redirected:
+                out["url"] = redirected
             if len(raw) > B.FETCH_BYTES:
                 out["truncated"] = True
                 size = str(out["headers"].get("Content-Length") or out["headers"].get("content-length") or "")

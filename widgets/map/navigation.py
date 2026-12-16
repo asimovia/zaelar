@@ -1,0 +1,144 @@
+"""Resolve a single destination and return a driving route to the requesting screen."""
+
+import logging
+from html.parser import HTMLParser
+from itertools import pairwise
+from math import asin, ceil, cos, radians, sin, sqrt
+from urllib.parse import parse_qs, unquote_plus, urlsplit
+
+from .. import access
+
+logger = logging.getLogger(__name__)
+
+
+def coordinates(lat, lon):
+    lat, lon = float(lat), float(lon)
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("outside the map")
+    return lat, lon
+
+
+class _Links(HTMLParser):
+    """The sharing page's own destination, never a link found in its body."""
+
+    url = ""
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "link" and a.get("rel") == "canonical":
+            self.url = a.get("href")
+        elif tag == "meta" and a.get("property") == "og:url":
+            self.url = a.get("content")
+
+
+def link_target(raw, fetch):
+    url = urlsplit(raw)
+    if url.scheme != "https":
+        raise ValueError("expected an HTTPS map link")
+    if url.netloc in ("maps.app.goo.gl", "goo.gl"):
+        response = fetch(raw, timeout=3)
+        if response["status"] >= 400:
+            raise ValueError("no share page")
+        landed = urlsplit(response.get("url") or "")
+        if landed.netloc in ("", "maps.app.goo.gl", "goo.gl"):
+            links = _Links()
+            links.feed(response["text"])
+            landed = urlsplit(links.url or "")
+        url = landed
+    q = parse_qs(url.query)
+    if url.scheme != "https":
+        raise ValueError("no destination")
+    if url.netloc == "maps.apple.com":
+        pin = q.get("coordinate") if url.path.rstrip("/") == "/place" else None
+        return (q.get("destination") or q.get("daddr") or pin or q.get("q") or [""])[0]
+    if url.netloc == "www.openstreetmap.org" and url.path.rstrip("/") == "/directions":
+        return (q.get("route") or [""])[0].rpartition(";")[2]
+    if url.netloc not in ("www.google.com", "google.com", "maps.google.com"):
+        raise ValueError("unsupported map")
+    for key in ("destination", "daddr", "query", "q"):
+        if key in q:
+            return q[key][0]
+    # The @ coordinates position the camera. Only a pin names the destination.
+    path = unquote_plus(url.path)
+    if "!3d" in path and "!4d" in path:
+        lat, _, lon = path.rsplit("!3d", 1)[1].partition("!4d")
+        return lat + "," + lon.partition("!")[0].partition("/")[0]
+    return path.partition("/maps/place/")[2].partition("/")[0]
+
+
+def destination(raw, fetch, geocode, deadline):
+    name = str(raw or "").strip()
+    if "://" in name:
+        name = link_target(name, fetch).strip()
+    if not name or len(name) > 240 or "://" in name:
+        raise ValueError("missing destination")
+    pair = coordinate_pair(name)
+    if pair:
+        return {"name": name, "lat": pair[0], "lon": pair[1]}
+    return _address(name, geocode, deadline)
+
+
+def coordinate_pair(name):
+    """Distinguish a non-numeric address from a pair outside the world. The latter must not be geocoded."""
+    first, sep, last = name.partition(",")
+    if not sep or "," in last:
+        return None
+    try:
+        lat, lon = float(first), float(last)
+    except ValueError:
+        logger.debug("map: nonnumeric pair, resolving as an address")
+        return None
+    return coordinates(lat, lon)
+
+
+def _address(name, geocode, deadline):
+    hit = geocode(name, deadline)
+    if not hit:
+        raise ValueError("unknown place")
+    lat, lon = coordinates(hit["lat"], hit["lon"])
+    return {"name": hit.get("found") or name, "lat": lat, "lon": lon}
+
+
+_ARRIVAL_M = 20
+
+
+def _metres(point, other):
+    """Great-circle separation between GeoJSON positions, including across the date line."""
+    lon, lat = point
+    a, b = map(radians, coordinates(lat, lon))
+    lon, lat = other
+    c, d = map(radians, coordinates(lat, lon))
+    half_chord_sq = sin((a - c) / 2) ** 2 + cos(a) * cos(c) * sin((b - d) / 2) ** 2
+    return 2 * 6_371_000 * asin(min(1, sqrt(half_chord_sq)))
+
+
+def directions(origin, target, get):
+    lat, lon = coordinates(origin["lat"], origin["lon"])
+    path = f"{lon},{lat};{target['lon']},{target['lat']}"
+    data = get("https://router.project-osrm.org/route/v1/driving/" + path +
+               "?overview=false&steps=true&geometries=geojson", timeout=5)
+    route = data["routes"][0]
+    steps = []
+    for step in route["legs"][0]["steps"]:
+        turn = step["maneuver"]
+        points = step["geometry"]["coordinates"]
+        if not points:
+            raise ValueError("missing geometry")
+        steps.append({"name": step.get("name", ""), "type": turn["type"], "modifier": turn.get("modifier", ""),
+                      "exit": turn.get("exit"), "points": points})
+    if len(steps) < 2 or steps[-1]["type"] != "arrive":
+        raise ValueError("incomplete route")
+    # The screen follows the last nonzero segment. A separate arrival marker cannot extend it.
+    end = next((b for step in reversed(steps[:-1])
+                for b, a in pairwise(reversed(step["points"])) if a != b), None)
+    if not end or _metres(end, steps[-1]["points"][-1]) > _ARRIVAL_M:
+        raise ValueError("the arrival marker does not match the driving route")
+    result = {"ok": True, "steps": steps, "distance": route["distance"], "duration": route["duration"]}
+    # A building or plaza can lie beyond the last accessible road. Keep driving time and distance separate.
+    gap = _metres(end, (target["lon"], target["lat"]))
+    if gap > _ARRIVAL_M:
+        result["road_end_gap_m"] = ceil(gap)
+    return result
+
+
+INVALID = (OSError, ValueError, TypeError, KeyError, IndexError, access.Refused)

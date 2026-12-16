@@ -92,6 +92,7 @@ def _voice_strings(code: str):
 
 
 def _manifest_strings():
+    from widgets import access
     for f in sorted((ROOT / "widgets").glob("*/manifest.json")):
         if f.parent.name.startswith("_"):
             continue
@@ -106,6 +107,9 @@ def _manifest_strings():
                 for i, v in enumerate(o):
                     yield from walk(v, key)
             elif isinstance(o, str):
+                # Only a declared network capability is a host. The same key inside a payload can hold prose.
+                if key == "uses" and o.startswith(access.NET) and access._is_host(o[len(access.NET):]):
+                    return
                 yield path, key, o
 
         yield from walk(json.loads(f.read_text(encoding="utf-8")), "")
@@ -144,6 +148,17 @@ def _offenders(items):
 def test_no_spoken_or_prompted_string_calls_a_widget_an_app(code: str) -> None:
     bad = _offenders(_voice_strings(code))
     assert not bad, "voice.json strings that call a widget «app» (say «widget»):\n" + "\n".join(bad)
+
+
+def test_a_declared_host_is_not_prose_but_a_description_and_a_payload_are(tmp_path, monkeypatch):
+    folder = tmp_path / "widgets" / "sample"
+    folder.mkdir(parents=True)
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    manifest = {"uses": ["net:static.app.example.org"], "description": "Open the weather app",
+                "actions": {"show": {"payload": {"uses": "the app to show"}}}}
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    offenders = _offenders(_manifest_strings())
+    assert len(offenders) == 2 and "description" in offenders[0] and "actions.show.payload.uses" in offenders[1]
 
 
 def test_no_widget_declaration_calls_a_widget_an_app() -> None:

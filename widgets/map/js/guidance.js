@@ -1,0 +1,261 @@
+// The live track belongs to this screen. Only the fix used to ask for a route leaves it.
+import {glyph, routeLinks} from "./planner.js";
+
+const metres = 111320;
+function segment([x,y], [u,v], reference) {
+  const scale = metres * Math.cos(reference * Math.PI / 180);
+  const dx = (u-x)*scale, dy = (v-y)*metres;
+  return {x,y,scale,dx,dy,length:Math.hypot(dx,dy)};
+}
+
+// Accumulate distances backwards, so progress and distance to the next turn share one projection.
+function road(result) {
+  const segments = [];
+  let remaining = 0;
+  for(let i = result.steps.length-2; i >= 0; i--){
+    const line = result.steps[i].points, end = remaining;
+    for(let j = line.length-2; j >= 0; j--){
+      const s = segment(line[j], line[j+1], line[j][1]);
+      if(!s.length) continue;
+      segments.push({...s, remaining, end, next:result.steps[i+1]});
+      remaining += s.length;
+    }
+  }
+  return {segments:segments.reverse(), total:remaining, duration:result.duration, gap:result.road_end_gap_m,
+          path:result.steps.flatMap(step => step.points)};
+}
+
+function position(route, fix) {
+  let nearest = Infinity, at;
+  // At a crossing or on a retraced road a fix can project onto several legs. Prefer
+  // the next reachable stretch, allowing a little backtracking for GPS noise.
+  const prior = route.progress;
+  const noise = Math.max(6, fix.accuracy || 0);
+  for(const s of route.segments){
+    const x = (fix.lon-s.x)*s.scale, y = (fix.lat-s.y)*metres;
+    const t = Math.max(0, Math.min(1, (x*s.dx + y*s.dy)/(s.length*s.length)));
+    const distance = Math.hypot(x-t*s.dx, y-t*s.dy);
+    const left = s.remaining + (1-t)*s.length;
+    const backward = prior ? Math.max(0, left-prior.left-noise) : 0;
+    const score = distance + backward + (prior ? Math.abs(left-prior.left)*0.001 : 0);
+    if(score >= nearest) continue;
+    nearest = score;
+    at = {distance, left, turn:left-s.end, next:s.next};
+  }
+  return at;
+}
+
+const turns = {
+  "left": ["←", "left", "Turn left"],
+  "right": ["→", "right", "Turn right"],
+  "slight left": ["↖", "slight_left", "Bear left"],
+  "slight right": ["↗", "slight_right", "Bear right"],
+  "sharp left": ["↙", "sharp_left", "Turn sharply left"],
+  "sharp right": ["↘", "sharp_right", "Turn sharply right"],
+  "uturn": ["↶", "uturn", "Make a U-turn"],
+  "straight": ["↑", "straight", "Continue straight"],
+};
+function instruction(next, t){
+  if(next.type === "arrive") return ["⚑", t("destination", null, "Destination")];
+  const [arrow, key, fallback] = Object.hasOwn(turns,next.modifier) ? turns[next.modifier] : ["•","next","Next maneuver"];
+  const cue = next.exit ? t("exit", {n:next.exit}, "Exit {n}") : t(key, null, fallback);
+  return [next.exit ? "⟳" : arrow, [cue,next.name].filter(Boolean).join(" · ")];
+}
+function distance(m, lang){
+  return new Intl.NumberFormat(lang || "en", {style:"unit", unit:m >= 1000 ? "kilometer" : "meter",
+    maximumFractionDigits:m >= 1000 ? 1 : 0}).format(m >= 1000 ? m/1000 : m);
+}
+
+const paths = {
+  "→":"M6 21v-9q0-5 5-5h10m-5-5 5 5-5 5",
+  "←":"M18 21v-9q0-5-5-5H3m5-5-5 5 5 5",
+  "↑":"M12 21V3M5 10l7-7 7 7",
+  "↗":"M6 21v-6L18 3M10 3h8v8",
+  "↖":"M18 21v-6L6 3M14 3H6v8",
+  "↙":"M18 21V4L5 17m0-8v8h8",
+  "↘":"M6 21V4l13 13m0-8v8h-8",
+  "↶":"M19 21V9a7 7 0 0 0-14 0v8m-4-4 4 4 4-4",
+  "⟳":"M12 22v-5a7 7 0 1 1 7-7h4m-4-4 4 4-4 4",
+  "•":"M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14",
+  "⚑":"M5 22V3h14l-4 5 4 5H5"
+};
+
+function metric(parent,tag,label){
+  const item = document.createElement("div"), value = document.createElement(tag), caption = document.createElement("small");
+  caption.textContent = label;
+  item.append(value,caption);
+  parent.append(item);
+  return value;
+}
+
+export function follow(view, target, ctx, t, paint, report, stopped){
+  const panel = document.createElement("section"), line = document.createElement("strong");
+  panel.className = "mapguide";
+  line.setAttribute("role","status");
+  const detail = document.createElement("small");
+  const turn = document.createElement("div"), range = document.createElement("b"), sign = document.createElement("span");
+  turn.className = "mapmaneuver";
+  turn.append(sign,range,line);
+  const arrival = document.createElement("div");
+  arrival.className = "maparrival";
+  const eta = metric(arrival,"time",t("eta",null,"Arrival"));
+  const remaining = metric(arrival,"b",t("remaining",null,"Remaining"));
+  const length = metric(arrival,"b",t("distance",null,"Distance"));
+  const actions = document.createElement("div");
+  actions.className = "mapactions";
+  panel.append(turn,detail,actions,arrival);
+  view.before(panel);
+  const button = (label, action) => {
+    const b = document.createElement("button");
+    b.className = "hb-btn hb-btn--secondary"; b.type = "button"; b.textContent = label; b.onclick = action; actions.append(b);
+    return b;
+  };
+  let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0;
+  const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
+  const halt = () => {
+    generation++;
+    if(release) release();
+    release = null;
+    clearInterval(watcher);
+    pending = false;
+  };
+  const dispose = () => { closed = true; halt(); };
+  const show = (phase, title, summary = "", maneuver = "") => {
+    panel.dataset.phase = phase;
+    view.parentElement.dataset.phase = phase;
+    if(phase === "guiding") arrival.append(stop);
+    else actions.append(stop);
+    if(line.textContent !== title) line.textContent = title;
+    detail.textContent = [phase === "ready" ? "" : target.name, summary].filter(Boolean).join(" · ");
+    report(phase,maneuver);
+  };
+  const wait = (label) => {
+    halt();
+    show("unavailable",label);
+    resume.textContent = t("resume",null,"Resume");
+    resume.hidden = !driving;
+  };
+  const unavailable = () => wait(t("no_route",null,"Route unavailable"));
+  const fixNeeded = () => wait(t("gps",null,"Location unavailable"));
+  const locate = () => show("locating",t("locating",null,"Waiting for GPS"));
+  const update = async (fix) => {
+    if(!live()) return;
+    if(!fix || fix.error) return fixNeeded();
+    latest = fix;
+    if(fix.accuracy > 50) return locate();
+    if(pending) return;
+    const at = route && position(route,fix);
+    if(!at || at.distance > Math.max(45,(fix.accuracy || 0)*2)){
+      show("routing",t("routing",null,"Finding a route"));
+      paint(fix, []);
+      if(Date.now() - lastRequest < 12000) return;
+      lastRequest = Date.now();
+      pending = true;
+      const run = generation;
+      try{
+        const result = await ctx.action("directions", {trip:target.trip, origin:{lat:fix.lat,lon:fix.lon}});
+        if(run !== generation) return;
+        if(!live()) return fixNeeded();
+        pending = false;
+        if(!result || !result.ok) return unavailable();
+        route = road(result);
+        if(!route.total) return unavailable();
+        if(latest.accuracy > 50) return locate();
+        if(position(route,latest).distance > 100) return unavailable();
+        return update(latest);
+      }catch(error){ if(live() && run === generation) unavailable(); }
+      return;
+    }
+    // Anchor the noise allowance to the furthest fix. Small backwards steps must not accumulate.
+    if(!route.progress || at.left < route.progress.left) route.progress = at;
+    paint(fix, route.path);
+    if(at.left < 20 && at.distance < 20){
+      halt();
+      if(route.gap > 20){
+        return show("road_end",t("road_end",null,"End of car route"),
+          t("gap",{distance:distance(route.gap,ctx.lang)},"Destination {distance} away"));
+      }
+      return show("arrived",t("arrived",null,"Arrived"));
+    }
+    const minutes = Math.ceil(route.duration * at.left / route.total / 60);
+    const [arrow, maneuver] = instruction(at.next,t);
+    if(sign.dataset.arrow !== arrow){
+      sign.dataset.arrow = arrow;
+      sign.replaceChildren(glyph(paths[arrow]));
+    }
+    range.textContent = distance(at.turn, ctx.lang);
+    const arrivalTime = new Date(Date.now() + route.duration * at.left / route.total * 1000);
+    eta.dateTime = arrivalTime.toISOString();
+    eta.textContent = arrivalTime.toLocaleTimeString(ctx.lang, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    remaining.textContent = minutes < 60 ? minutes + " min" : Math.floor(minutes/60) + " h " + minutes%60;
+    length.textContent = distance(at.left,ctx.lang);
+    show("guiding",maneuver,"",maneuver);
+  };
+  async function start(){
+    halt();
+    resume.hidden = true;
+    lastRequest = 0;
+    locate();
+    const run = generation;
+    try{
+      const dev = await ctx.device();
+      if(run !== generation) return;
+      if(!live()) return fixNeeded();
+      watcher = setInterval(() => { if(!view.isConnected) dispose(); else if(!live()) fixNeeded(); }, 1000);
+      const stop = dev.watchLocation(fix => { if(run === generation) update(fix); });
+      if(run === generation) release = stop;
+      else stop();
+    }catch(error){ if(run === generation) fixNeeded(); }
+  }
+  const driving = !target.mode || target.mode === "driving";
+  const resume = button(t("start",null,"Start GPS"), start);
+  resume.hidden = !driving;
+  const stop = button(t("stop",null,"Stop"), async () => {
+    halt();
+    report("idle","");
+    const result = await ctx.action("stop_navigation", {trip:target.trip});
+    if(closed) return;
+    if(result?.ok) stopped();
+    else wait(t("stop_failed", null, "Unable to end trip"));
+  });
+  // A shared map may be open on several devices. Only the local tap starts a watcher.
+  const origin = target.origin?.name;
+  const summary = driving ? t("provider",null,"Your position will be shared with the routing service.") : t("external",null,"Open directions in a map service");
+  show("ready",target.name,
+    [origin ? t("links_from",{name:origin},"Links from {name}") : "",summary].filter(Boolean).join(" · "));
+  if(driving){
+    const options = document.createElement("details"), label = document.createElement("summary");
+    label.textContent = t("options",null,"Other options");
+    options.className = "mapoptions";
+    options.append(label);
+    const service = document.createElement("small");
+    service.textContent = t("routing_service",null,"Route calculation") + " · OSRM";
+    options.append(service);
+    routeLinks(options,target);
+    panel.append(options);
+  }else routeLinks(panel,target);
+  return dispose;
+}
+
+export function overlay(view, fix, path, pixel){
+  if(!fix) return;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns,"svg"), line = document.createElementNS(ns,"polyline");
+  svg.setAttribute("class","maptrack");
+  line.setAttribute("points", path.map(([lon,lat]) => pixel(lat,lon).join(",")).join(" "));
+  const dot = document.createElementNS(ns,"circle"), [x,y] = pixel(fix.lat, fix.lon);
+  dot.setAttribute("cx",x); dot.setAttribute("cy",y); dot.setAttribute("r",8);
+  const halo = line.cloneNode(false);
+  halo.setAttribute("class","maphalo");
+  const zone = dot.cloneNode(false);
+  zone.setAttribute("class","mapzone");
+  zone.setAttribute("r",22);
+  svg.append(halo,line,zone,dot);
+  if(Number.isFinite(fix.heading)){
+    const arrow = document.createElementNS(ns,"path");
+    arrow.setAttribute("d","M0 -23L-6 -13L0 -15L6 -13Z");
+    arrow.setAttribute("transform","translate("+x+" "+y+") rotate("+fix.heading+")");
+    svg.append(arrow);
+  }
+  view.append(svg);
+}

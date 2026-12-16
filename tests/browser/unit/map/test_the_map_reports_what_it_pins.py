@@ -108,3 +108,216 @@ def test_a_resized_card_says_the_zoom_it_refitted(mapa, card_page):
     settle(card_page, "map")
     z1 = state_render.read("map", dev=a)["surfaces"][0]["fields"]["zoom"]
     assert z1 < z0, f"a narrower card refits the zoom and the line kept {z0}: {z1}"
+
+
+@pytest.mark.parametrize("width,finish", [(340, "arrive"), (980, "stop")])
+def test_the_map_follows_a_fix_and_stops_watching_on_stop(card_page, width, finish):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:nav")
+    pg.evaluate("""width => {
+      window.fix = null; window.stopped = false;
+      window.__ctx.device = async () => ({ watchLocation(cb) {
+        window.fix = cb; return () => { window.stopped = true; };
+      }});
+      window.__ctx.action = async () => ({ok:true, distance:220, duration:60, steps:[
+        {type:'depart', name:'Road', points:[[1,2],[1,2.001]]},
+        {type:'turn', modifier:'right', name:'Park', points:[[1,2.001],[1.001,2.001]]},
+        {type:'arrive', name:'', points:[[1.001,2.001]]}
+      ]});
+      const w = document.getElementById('w');
+      w.style.width = width + 'px';
+      window.__mod.render(w, {places:[], guidance:{name:'Garden', lat:2.001, lon:1.001, trip:'a'}}, window.__ctx);
+    }""", width)
+    assert not pg.evaluate("() => !!window.fix"), "a shared screen must not turn its GPS on by itself"
+    pg.get_by_role("button", name="Start GPS").click(timeout=1500)
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2,lon:1,accuracy:4})")
+    pg.wait_for_selector(".mapguide:has-text('Turn right · Park')", timeout=2000)
+    assert pg.locator(".mapview svg polyline:not(.maphalo)").count() == 1
+    pg.evaluate("""() => {
+      window.originalFix = window.fix;
+      window.tiles = [...document.querySelectorAll(".maptile")];
+    }""")
+    pg.evaluate("() => window.fix({lat:2.00005,lon:1,accuracy:4})")
+    assert pg.evaluate("() => window.tiles.some(tile => tile.isConnected)"), "a GPS fix reloaded the tile grid"
+    for blue, ground in [("rgb(76, 154, 255)", "rgb(22, 25, 30)"), ("rgb(31, 94, 255)", "rgb(255, 255, 255)")]:
+        colors = pg.evaluate("""([blue,ground]) => {
+          const root = document.querySelector(".hb-map");
+          root.style.setProperty("--hb-c-blue",blue);
+          root.style.setProperty("--canvas",ground);
+          return [...root.querySelectorAll(".maptrack polyline")].map(line => getComputedStyle(line).stroke);
+        }""", [blue, ground])
+        assert colors == [ground, blue]
+
+    push(pg, {"_rev": 2, "places": [], "guidance": {"name": "Garden", "lat": 2.001, "lon": 1.001, "trip": "a"}})
+    assert pg.evaluate("() => !window.stopped && window.originalFix === window.fix")
+    assert "Park" in pg.locator(".mapguide").inner_text()
+    assert pg.locator(".mapview svg polyline:not(.maphalo)").count() == 1
+    if finish == "arrive":
+        pg.evaluate("() => window.fix({lat:2.001,lon:1.001,accuracy:4})")
+        pg.wait_for_selector(".mapguide:has-text('Arrived')", timeout=2000)
+    else:
+        pg.get_by_role("button", name="Stop").click(timeout=1500)
+        assert not pg.locator(".mapguide").count(), "a successful stop returns to the pins even before a push"
+    assert pg.evaluate("() => window.stopped")
+
+
+@pytest.mark.parametrize("return_leg", [[2.0002], [2.00097, 2.00094, 2.00091, 2.00088]])
+def test_guidance_keeps_progress_on_the_same_road_back(card_page, return_leg):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "desktop:nav")
+    pg.evaluate("""() => {
+      window.fix = null;
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async () => ({ok:true, distance:330, duration:60, steps:[
+        {type:'depart', name:'Road', points:[[1,2],[1,2.001]]},
+        {type:'turn', modifier:'uturn', name:'Return', points:[[1,2.001],[1,2]]},
+        {type:'turn', modifier:'left', name:'Station', points:[[1,2],[1.001,2]]},
+        {type:'arrive', name:'', points:[[1.001,2]]}
+      ]});
+      window.__mod.render(document.getElementById('w'),
+        {places:[], guidance:{name:'Garden', lat:2, lon:1.001, trip:'b'}}, window.__ctx);
+    }""")
+    pg.get_by_role("button", name="Start GPS").click(timeout=1500)
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2.0002,lon:1,accuracy:4})")
+    pg.wait_for_selector(".mapguide:has-text('Return')", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2.001,lon:1,accuracy:4})")
+    for lat in return_leg:
+        pg.evaluate("lat => window.fix({lat,lon:1,accuracy:4})", lat)
+    assert "Station" in pg.locator(".mapguide").inner_text()
+
+
+@pytest.mark.parametrize("gap", [0, 115])
+def test_voice_reads_the_current_turn_only_while_guiding(card_page, mapa, gap):
+    data, on = mapa
+    dev, other = PAIRS[0]
+    on(dev, other)
+    assert data.apply_action("navigate", {"destination": "2.001,1.001"})["ok"]
+    pg = card_page
+    mount(pg, "map", {**data.view_data(), "_rev": state.stamp("map")}, dev)
+    pg.evaluate("""gap => {
+      window.fix = null;
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async () => ({ok:true, road_end_gap_m:gap, distance:220, duration:60, steps:[
+        {type:'depart', name:'Road', points:[[1,2],[1,2.001]]},
+        {type:'roundabout', modifier:'right', exit:3, name:'Park', points:[[1,2.001],[1.001,2.001]]},
+        {type:'arrive', name:'', points:[[1.001,2.001]]}
+      ]});
+    }""", gap)
+    pg.get_by_role("button", name="Start GPS").click(timeout=1500)
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+
+    def fix(lat, lon, accuracy=4):
+        pg.evaluate("p => window.fix(p)", {"lat": lat, "lon": lon, "accuracy": accuracy})
+        pg.wait_for_timeout(250)
+        sent = posts(pg)
+        assert all(status == 200 for status in deliver("map", sent))
+        return state_render.read("map", dev=dev)["surfaces"][0]["fields"], sent
+
+    fields, _ = fix(2, 1)
+    assert fields["navigation"] == "guiding"
+    assert fields["maneuver"] == "Exit 3 · Park"
+    assert "Exit 3" in state_render.clause("map", dev=dev)
+    assert "2.001" not in str(fields)
+    _, sent = fix(2.00005, 1)
+    assert not any("maneuver" in item["patch"] for item in sent)
+    fields, _ = fix(2.00008, 1.003)
+    assert fields["navigation"] == "routing" and not fields["maneuver"]
+    fields, _ = fix(2.00008, 1, 100)
+    assert fields["navigation"] == "locating" and not fields["maneuver"]
+    fields, _ = fix(2.0002, 1)
+    assert fields["maneuver"] == "Exit 3 · Park"
+    fields, _ = fix(2.001, 1.001)
+    assert fields["navigation"] == ("road_end" if gap else "arrived") and not fields["maneuver"]
+    if gap:
+        assert "115" in pg.locator(".mapguide").inner_text()
+
+
+def test_saved_pin_aliases_device_and_safe_removal_are_shared_actions(card_page):
+    pg = card_page
+    data = {"places": [{**PLACES[0], "id": "p1"}], "selected": 1,
+            "saved": [{"placeId": "s1", "name": "Park", "aliases": ["Picnic"], "address": "Green Road"}],
+            "mode": "walking", "providers": [{"provider": "osrm", "status": "ok", "ms": 45}]}
+    mount(pg, "map", data, "mobile:test")
+    pg.evaluate("""() => {
+      document.querySelector('#w').style.width='330px';
+      window.acts = [];
+      window.__ctx.device = async () => ({location: async () => ({lat:2,lon:1})});
+      window.__ctx.action = async (n,p) => { window.acts.push([n,p]); return {ok:true}; };
+    }""")
+    pg.locator(".mapplanner > summary").click(timeout=1500)
+    assert "Picnic" in pg.locator(".mapsaved").inner_text()
+    assert pg.evaluate("() => document.querySelector('.mapdrawer').scrollWidth <= 330")
+    pg.locator(".mapsaved .mapvisit").click(timeout=1500)
+    assert pg.evaluate("() => window.acts.pop()") == ["navigate", {"placeId": "s1"}]
+    pg.locator(".mapsaved .mapremove summary").click(timeout=1500)
+    assert not pg.evaluate("() => window.acts")
+    pg.locator(".mapsaved .mapremove button").click(timeout=1500)
+    assert pg.evaluate("() => window.acts.pop()") == ["forget", {"placeId": "s1"}]
+    pg.locator(".maplearn summary").click(timeout=1500)
+    form = pg.locator(".maplearn form")
+    form.locator("[name=name]").fill("Lake")
+    form.locator("[name=aliases]").fill("North, South")
+    form.locator("[value=pin]").click(timeout=1500)
+    assert pg.evaluate("() => window.acts.pop()") == ["learn", {"name": "Lake", "aliases": ["North","South"], "placeId": "p1"}]
+    form.locator("[name=name]").fill("Here")
+    form.locator("[value=gps]").click(timeout=1500)
+    assert pg.evaluate("() => window.acts.pop()") == ["learn", {"name":"Here", "aliases":[], "point":{"lat":2, "lon":1}}]
+    pg.locator(".maporigin summary").click(timeout=1500)
+    pg.locator(".maporigin [value=gps]").click(timeout=1500)
+    assert pg.evaluate("() => window.acts.pop()")[0] == "set_origin"
+    pg.locator(".mapservice summary").click(timeout=1500)
+    assert "OSRM" in pg.locator(".mapservice").inner_text()
+
+
+def test_transfer_to_an_external_provider_is_explicit_and_never_uses_gps(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": [], "mode":"transit", "guidance":{"name":"Museum", "trip":"b",
+          "lat":2, "lon":1, "mode":"transit", "origin":{"name":"Station","lat":1,"lon":1},
+          "links":{"google":"https://www.google.com/maps/dir/?destination=Museum",
+                   "apple":"https://maps.apple.com.example.org/"}}}, "desktop:test")
+    assert not pg.get_by_role("button", name="Start GPS").count()
+    assert "Station" in pg.locator(".mapguide").inner_text()
+    assert "Museum" in pg.locator(".mapguide").inner_text()
+    assert pg.locator(".maplinks a").count() == 1
+    assert pg.locator(".maplinks a").get_attribute("rel") == "noopener noreferrer"
+
+
+def test_saved_alias_reaches_the_chosen_travel_mode_on_a_narrow_spanish_card(mapa, card_page):
+    data, on = mapa
+    dev, other = PAIRS[0]
+    on(dev, other)
+    assert data.apply_action("learn", {"name":"Park", "aliases":["Picnic"], "point":{"lat":2, "lon":1}})["ok"]
+    assert data.apply_action("set_origin", {"name":"Museum", "point":{"lat":3, "lon":2}})["ok"]
+    pg = card_page
+    mount(pg, "map", data.view_data(), dev, act=True)
+    pack = json.loads((ENGINE / "i18n/genesis/es/ui.json").read_text())
+    pg.evaluate("""pack => {
+        document.querySelector('#w').style.width='320px';
+        window.__ctx.t = (key, values) => Object.entries(values || {}).reduce(
+          (s,[k,v]) => s.replace('{'+k+'}',v),pack[key] || key);
+    }""", {k:v for k,v in pack.items() if k.startswith("widgets.map.")})
+    push(pg, data.view_data())
+    pg.locator(".maptools select").select_option("transit")
+    pg.wait_for_selector(".maptools select:enabled",timeout=1500)
+    assert data.view_data()["mode"] == "transit"
+    pg.locator(".mapnav input").fill("Picnic")
+    pg.locator(".mapnav button").click(timeout=1500)
+    pg.wait_for_selector(".mapnav:not([aria-busy])",timeout=1500)
+    trip = data.view_data()
+    assert trip["guidance"]["name"] == "Park"
+    push(pg, trip)
+    assert "Enlaces desde Museum" in pg.locator(".mapguide").inner_text()
+    assert pg.locator(".maplinks a").count() == 2
+    assert pg.locator(".mapguide").evaluate("el => el.scrollWidth <= 320")
+    assert pg.locator(".mapview").evaluate("el => el.clientHeight >= 350")
+
+
+@pytest.mark.parametrize("language,label", [("en","Map and navigation"), ("es","Mapa y navegación")])
+def test_the_map_keeps_its_spoken_aliases_in_both_languages(monkeypatch, language, label):
+    from widgets import registry
+    monkeypatch.setenv("ZAELAR_LANGUAGE", language)
+    item = registry.widget_identity(json.loads((ENGINE / "widgets/map/manifest.json").read_text()))
+    assert item["name"] == label
+    assert {"map", "mapa"}.issubset(item["aliases"])

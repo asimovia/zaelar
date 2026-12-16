@@ -2961,3 +2961,4 @@ _raise("widgets", 12)  # Markets: validate periods and quotes before replacing a
 _raise("widgets", 14)  # Music: resolve playlist actions to one named list
 _raise("widgets", -4)  # Results: align spoken positions and selection with the visible row
 _raise("widgets", 2)  # Search: respect explicit places and reject undeclared actions
+_raise("widgets", 433)  # Map: native road navigation and saved places

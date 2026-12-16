@@ -206,3 +206,20 @@ def test_the_language_seam_drops_the_cached_names():
         "a language change must drop the cached bundle, or every app keeps its old name"
     assert "_wreg.refresh_state()" in window, \
         "…and refresh the registry projection the prompt reads, for the same reason"
+
+
+@pytest.mark.parametrize("language,label,alias", [
+    ("es", "Mapa y navegación", "navegación por carretera"),
+    ("en", "Map and navigation", "road navigation"),
+])
+def test_navigation_ships_once_and_opens_from_the_catalog_and_voice(language, label, alias, tmp_path, monkeypatch):
+    monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
+    registry, runtime = _with_language(language)
+    naming = importlib.import_module("widgets.naming")
+    row, = [r for r in registry.registry() if r["id"] == "map"]
+    assert row["name"] == label and row["icon"] == "/widgets/map/icon.svg"
+    assert row["surface"] == "user" and row["origin"] == "builtin" and not row["forked"]
+    projected, = [r for r in registry.project_state() if r["id"] == "map"]
+    assert projected == {key: value for key, value in row.items() if key != "icon"}
+    for said in (label, alias, "mapa", "map"):
+        assert runtime.identify(said).get("match") == naming.resolve(said)[0] == "map"
