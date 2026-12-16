@@ -2956,3 +2956,4 @@ _raise("widgets", 5)  # Document: refuse oversized replacements before saving
 _raise("widgets", 6)  # Files: keep navigation tied to the selected drive
 _raise("connectors", 5)  # Files: keep navigation tied to the selected drive
 _raise("widgets", 2)  # Images: align append, replacement and playback state
+_raise("widgets", 9)  # Browser: report one page identity to the host and voice

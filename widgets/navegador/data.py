@@ -43,6 +43,17 @@ def _state(t: dict) -> list[str]:
     return out[-_STATE_LINES:]
 
 
+def _blank(view: dict) -> bool:
+    url = str(view.get("url") or "").strip()
+    return not url or url.startswith("about:blank") or view.get("mode") == "blank"
+
+
+def _page(view: dict, title: str) -> dict:
+    empty = _blank(view)
+    return {"empty": empty, "_host": {"host": "" if empty else domain(view.get("url"))[:40],
+                                     "title": "" if empty else str(view.get(title) or "").strip()[:40]}}
+
+
 def _task_view(t: dict) -> dict:
     """View for a TASK CARD: one task = one tab = one card.
 
@@ -53,7 +64,7 @@ def _task_view(t: dict) -> dict:
     a surface for it.
     """
     return {
-        "_host": {"host": domain(t.get("url"))[:40], "title": str(t.get("page_title") or "").strip()[:40]},
+        **_page(t, "page_title"),
         "kind": "task",
         # `title` drives the card's HEADER (`live_title` in the manifest): what is being searched for, not the
         # name of the piece. With several browsers open, all of them called «Navegador», the header identified
@@ -108,8 +119,7 @@ def view_data(q: str = "") -> dict:
         # a store written before a key existed still answers it: a key MISSING from the view reads «unverifiable»
         if str(db.get("error") or "").strip() and not db.get("failed"):   # an older store kept a page's failure in `error`
             db["failed"], db["error"] = db["error"], ""
-        return {**_SEED, **db, "empty": not str(db.get("url") or ""),     # V2-776 L2
-                "_host": {"host": domain(db.get("url"))[:40], "title": str(db.get("title") or "").strip()[:40]}}
+        return {**_SEED, **db, **_page(db, "title")}
     except Exception as e:
         return {**_SEED, "error": f"no data: {e}"}
 
@@ -154,9 +164,9 @@ def coach_context() -> str:
     return ("The 'navegador' widget is a web browser inside zaelar. The widget is the MONITOR of what this browser "
             "is doing right now; findings are shown in the 'results' sheet, never here. "
             "You can open any website (open), search the web with Bing "
-            "(search), or play YouTube (youtube); back/forward/reload and page scrolling are safe. To navigate "
+            "(search), go back or forward, reload and scroll. To navigate "
             "inside a website (click/type/submit forms), use click/type/press. The page appears as a live capture; "
-            "YouTube plays embedded.")
+            "Use map for GPS guidance even from a shared link, and youtube for video playback.")
 
 
 def card_face(instance: str = "") -> dict:
@@ -182,8 +192,7 @@ def card_face(instance: str = "") -> dict:
     url = str(view.get("url") or "").strip()
     # `about:blank` is a real URL that shows nothing — the state a freshly launched tab sits in, and exactly what
     # the second card held in the measured session. Treating it as content is how a blank card wins a question.
-    blank = (not url) or url.startswith("about:blank") or str(view.get("mode") or "") == "blank"
-    if blank:
+    if _blank(view):
         # A blank card has no page to be named after, and its stored title is the PIECE's name («Navegador»,
         # «Nuevo navegador») — which distinguishes nothing, the very failure this function exists to remove.
         # The resolver names a blank card as blank; that IS what the operator can see.
