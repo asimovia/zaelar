@@ -6,29 +6,29 @@ export const HOME_CSS = `
   .hb-cycling .cy-start{height:64px;font-size:1.125rem}
   .hb-cycling .cy-empty{text-align:center;color:var(--cy-muted)}
   .hb-cycling .cy-hchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--cy-2)}
-  .hb-cycling .cy-chip{height:56px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;
+  .hb-cycling .cy-chip{min-height:56px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;
     padding:var(--cy-2) var(--cy-3);border-radius:var(--cy-rm);background:var(--cy-card);border:1px solid var(--cy-line2);color:var(--cy-ink);
     cursor:pointer;text-align:left;font:inherit}
   .hb-cycling .cy-chip:hover{background:var(--cy-hover)}
   .hb-cycling .cy-chip-k{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--cy-muted)}
-  .hb-cycling .cy-chip-v{max-width:100%;font-size:var(--fs-caption,.8125rem);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-chip-v{max-width:100%;font-size:var(--fs-caption,.8125rem);font-weight:700}
   .hb-cycling .cy-chip.is-on{border-color:color-mix(in srgb,var(--cy-ok) 45%,transparent)}
   .hb-cycling .cy-chip.is-on .cy-chip-k::after{content:" ●";color:var(--cy-ok)}
   .hb-cycling .cy-chip.is-off .cy-chip-v{color:var(--cy-muted)}
-  .hb-cycling .cy-zline{height:52px;display:flex;align-items:center;gap:var(--cy-3);width:100%;padding:var(--cy-2) var(--cy-4);
+  .hb-cycling .cy-zline{min-height:52px;display:flex;align-items:center;gap:var(--cy-3);width:100%;padding:var(--cy-2) var(--cy-4);
     border-radius:var(--cy-r);background:var(--cy-card);border:1px solid var(--cy-line2);color:var(--cy-ink);cursor:pointer;text-align:left;font:inherit}
   .hb-cycling .cy-zline:hover{background:var(--cy-hover)}
-  .hb-cycling .cy-zline-v{flex:1;min-width:0;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-zline-v{flex:1 1 auto;font-weight:800;font-variant-numeric:tabular-nums}
   .hb-cycling .cy-hsec{display:flex;flex-direction:column;gap:var(--cy-2);min-width:0}
   .hb-cycling .cy-hsec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--cy-2);min-width:0}
   .hb-cycling .cy-lights{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:var(--cy-2)}
   .hb-cycling .cy-lt{display:flex;align-items:center;gap:var(--cy-2);padding:var(--cy-2) var(--cy-3);border-radius:var(--cy-rm);background:var(--cy-card);
     border:1px solid var(--cy-line2);min-width:0}
   .hb-cycling .cy-lt-t{display:flex;flex-direction:column;min-width:0}
-  .hb-cycling .cy-lt-v{font-size:var(--fs-caption,.8125rem);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-lt-v{font-size:var(--fs-caption,.8125rem);font-weight:700}
   .hb-cycling .cy-week{background:var(--cy-card);border:1px solid var(--cy-line2);border-radius:var(--cy-r);padding:var(--cy-3) var(--cy-4)}
-  .hb-cycling .cy-wfigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cy-2)}
-  .hb-cycling .cy-wfig{display:flex;flex-direction:column;min-width:0}
+  .hb-cycling .cy-wfigs{display:flex;flex-wrap:wrap;gap:var(--cy-2)}
+  .hb-cycling .cy-wfig{display:flex;flex-direction:column;flex:1 1 0;min-width:max-content}
   .hb-cycling .cy-wfig-n{font-size:1.375rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;white-space:nowrap}
   .hb-cycling .cy-bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--cy-1);height:64px;align-items:end}
   .hb-cycling .cy-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
@@ -37,7 +37,7 @@ export const HOME_CSS = `
   .hb-cycling .cy-bar-d{font-size:.75rem;color:var(--cy-muted)}
   .hb-cycling .cy-rowbtn.cy-card{background:var(--cy-card);border:1px solid var(--cy-line2);padding:var(--cy-3) var(--cy-4);min-height:48px;margin:0}
   .hb-cycling .cy-hseg{display:flex;align-items:baseline;gap:var(--cy-3)}
-  .hb-cycling .cy-hseg-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-cycling .cy-hseg-n{flex:1 1 auto}
   .hb-cycling .cy-hseg-pr{font-variant-numeric:tabular-nums;color:var(--cy-muted);font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .cy-hseg-d{font-variant-numeric:tabular-nums;font-weight:700;color:var(--cy-risk);font-size:var(--fs-caption,.8125rem)}
   .hb-cycling .cy-hseg-d.is-pr{color:var(--cy-gold)}

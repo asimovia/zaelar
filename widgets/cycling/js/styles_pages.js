@@ -27,7 +27,7 @@ export const PAGES_CSS = `
   .hb-cycling .cy-stat{min-width:0}
   .hb-cycling .cy-stat-val{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.1;margin-top:2px;white-space:nowrap}
   .hb-cycling .cy-stat.is-accent .cy-stat-val{color:var(--cy-accent)}
-  .hb-cycling .cy-split{display:grid;grid-template-columns:50px 70px minmax(0,1fr) auto auto;gap:var(--cy-2);align-items:center;padding:var(--cy-2) var(--cy-3);
+  .hb-cycling .cy-split{display:grid;grid-template-columns:auto auto minmax(max-content,1fr) auto auto;gap:var(--cy-2);align-items:center;padding:var(--cy-2) var(--cy-3);
     background:var(--cy-card2);border:1px solid var(--cy-line2);border-radius:var(--cy-rs);font-size:var(--fs-caption,.8125rem);font-variant-numeric:tabular-nums}
   .hb-cycling .cy-split-n{font-weight:700;color:var(--cy-muted);font-size:.75rem} .hb-cycling .cy-split-t{font-weight:800} .hb-cycling .cy-split-s{font-weight:600}
   .hb-cycling .cy-rseg{display:block;width:100%;padding:var(--cy-2) var(--cy-3);background:var(--cy-card2);border:1px solid var(--cy-line2);border-radius:var(--cy-rm)}
@@ -85,7 +85,7 @@ export const PAGES_CSS = `
   .hb-cycling .cy-nudge{padding:var(--cy-1) var(--cy-2);border-radius:var(--cy-rs);border:1px solid var(--cy-line);background:var(--cy-card);
     color:var(--cy-ink);font-size:.75rem;font-weight:700;min-height:32px;cursor:pointer}
   .hb-cycling .cy-nudge-km{font-weight:800;font-variant-numeric:tabular-nums;font-size:var(--fs-caption,.8125rem)}
-  .hb-cycling .cy-st-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cy-1)}
+  .hb-cycling .cy-st-figs{display:flex;flex-wrap:wrap;gap:var(--cy-1)} .hb-cycling .cy-st-figs>*{flex:1 1 0;min-width:max-content}
   .hb-cycling .cy-st-vs{grid-column:1/-1;text-align:right}
   .hb-cycling .cy-st-delta{font-size:.75rem}
   .hb-cycling .cy-st-kind{padding:var(--cy-1) 0}

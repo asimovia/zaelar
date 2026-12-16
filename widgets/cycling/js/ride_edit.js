@@ -17,7 +17,9 @@ export function trimBar(box, det, h, a) {
   const c = txt("div", "cy-card cy-trim"), line = txt("div", "cy-trim-line"), note = txt("div", "cy-note cy-left");
   c.appendChild(txt("h3", "cy-h3 cy-flush", tt("trim", null, "Trim the ride")));
   const show = () => {
-    line.textContent = tt("trim_from_to", { a: T.from == null ? "—" : fmtSec(T.from), b: T.to == null ? "—" : fmtSec(T.to) }, "Start {a} · End {b}");
+    line.textContent = T.from != null && T.to != null ? tt("trim_from_to", { a: fmtSec(T.from), b: fmtSec(T.to) }, "Start {a} · End {b}")   // only the ends he marked
+      : T.from != null ? tt("trim_from", { a: fmtSec(T.from) }, "Start {a}") : T.to != null ? tt("trim_to", { b: fmtSec(T.to) }, "End {b}")
+      : tt("trim_nothing", null, "Mark a start or an end first.");
     cut.disabled = T.from == null && T.to == null;
   };
   const here = () => (rows[h.i || 0] || [])[C.t];

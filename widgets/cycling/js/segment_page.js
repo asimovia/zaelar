@@ -6,7 +6,7 @@
 // read again on `saved_rev`; while a newer read is out the page keeps what it shows, and a push that brings none
 // patches nothing.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, avgKmh, date, titleBar, topbar } from "./util.js";
+import { tt, txt, btn, fmtSec, fmtKm, avgKmh, date, titleBar, topbar } from "./util.js";
 import { tileMap } from "./map.js";
 import { tabs } from "./kit.js";
 import { chart, scrub } from "./charts.js";
@@ -27,17 +27,19 @@ function header(h, det, a) {
 }
 
 // The figures, the PR's reference, the map and the acts: drawn once per read.
+const kmh = (distM, sec) => { const v = avgKmh(distM, sec); return v == null ? "" : v + " km/h"; };
+
 function top(h, det, a) {
   const s = det.segment, pr = det.pr || {};
   h.hero.textContent = "";
-  const cell = (n, l, acc) => { const c = txt("div", "cy-hero-cell"); c.appendChild(txt("div", "cy-hero-n" + (acc ? " is-accent" : ""), n));
+  const cell = (n, l, acc) => { if (n == null) return; const c = txt("div", "cy-hero-cell"); c.appendChild(txt("div", "cy-hero-n" + (acc ? " is-accent" : ""), n));
     c.appendChild(txt("div", "cy-hero-l", l)); h.hero.appendChild(c); };
-  cell(s.distance_m ? fmtKm(s.distance_m / 1000) : dash, tt("km", null, "km"));
-  cell(pr.time_sec ? fmtSec(pr.time_sec) : dash, tt("pr", null, "PR"), true);
-  cell(s.grade_pct != null ? s.grade_pct + " %" : dash, tt("grade", null, "grade"));
+  cell(s.distance_m ? fmtKm(s.distance_m / 1000) : null, tt("km", null, "km"));
+  cell(pr.time_sec ? fmtSec(pr.time_sec) : null, tt("pr", null, "PR"), true);
+  cell(s.grade_pct != null ? s.grade_pct + " %" : null, tt("grade", null, "grade"));
   cell(String(det.ranked || 0), tt("attempts", null, "attempts"));
   h.ref.textContent = pr.time_sec ? [tt("pr", null, "PR"), pr.kind ? kindLabel(pr.kind) : tt("every_bike", null, "every bike"),
-    date(pr.at, DAY), avgKmh(s.distance_m, pr.time_sec) + " km/h"].join(" · ") : tt("no_attempts", null, "No attempts recorded yet.");
+    date(pr.at, DAY), kmh(s.distance_m, pr.time_sec)].filter(Boolean).join(" · ") : tt("no_attempts", null, "No attempts recorded yet.");
   h.mapCard.hidden = (det.polyline || []).length < 2;
   if (!h.mapCard.hidden) tileMap(h.mapBox, { lines: [{ pts: det.polyline, cls: "cy-seg" }], fitTo: det.polyline,
     dots: [{ at: [s.start_lat, s.start_lng], cls: "cy-start" }, { at: [s.end_lat, s.end_lng], cls: "cy-fin" }] }, "seg:" + s.id + ":" + det.polyline.length);
@@ -53,7 +55,7 @@ function ranking(box, det, a) {
     if (x.place === 1) t.appendChild(txt("span", "cy-pr-badge", tt("pr_badge", null, "🏆 PR")));
     t.appendChild(txt("span", "cy-muted cy-att-d", date(x.started_at, { ...DAY, hour: "2-digit", minute: "2-digit" })));
     r.appendChild(t);
-    const bits = ["💨 " + avgKmh(s.distance_m, x.time_sec) + " km/h"];
+    const bits = [kmh(s.distance_m, x.time_sec)].filter(Boolean).map((v) => "💨 " + v);
     if (x.max_speed_kmh) bits.push("⚡ " + Number(x.max_speed_kmh).toFixed(1));
     if (x.avg_hr) bits.push("♥ " + x.avg_hr);
     if (x.temp_c != null) bits.push("🌡 " + Math.round(x.temp_c) + "°C");
@@ -74,7 +76,7 @@ function trend(box, det) {
   const c = txt("div", "cy-card"), read = txt("div", "cy-chart-km"), host = txt("div", "cy-charts");
   c.appendChild(read); c.appendChild(host); box.appendChild(c);
   const line = chart(host, rows, { x: "n", y: "time_sec" }, { cls: "cy-ch-trend", label: tt("your_times", null, "Your times"),
-    fmt: (v) => (v == null ? dash : fmtSec(v)) });
+    fmt: (v) => fmtSec(v) });
   const at = (i) => { const r = rows[i]; line.at(i); read.textContent = date(r.started_at, DAY) + " · " + tt("position", { n: r.place, of: det.ranked }, "#{n} of {of}"); };
   scrub(host, rows, "n", at);
   at(rows.length - 1);
@@ -95,7 +97,7 @@ export const SEGMENT = {
   mount(box, a) {
     const h = box._h = { sec: {}, drawn: {} };
     h.wait = txt("div", "cy-card cy-muted", tt("loading", null, "Loading…"));
-    h.gone = topbar(tt("back", null, "Back"), () => a.nav.back("segments"), dash);
+    h.gone = topbar(tt("back", null, "Back"), () => a.nav.back("segments"), "");
     h.head = txt("div");
     h.hero = txt("div", "cy-card cy-hero");
     h.ref = txt("div", "cy-subtitle cy-prref");

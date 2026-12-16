@@ -30,16 +30,18 @@ const BASE_CSS = `
   .hb-cycling .cy-nav{display:flex;gap:var(--cy-1);flex:none;min-width:0;padding:var(--cy-1);border-radius:var(--cy-r);
     background:var(--cy-card);border:1px solid var(--cy-line2)}
   .hb-cycling [hidden]{display:none !important}   /* ONE rule: a hidden node takes no room, whatever its own display */
-  .hb-cycling .cy-tab{flex:1 1 0;min-width:0;min-height:48px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  .hb-cycling .cy-tab{flex:1 1 auto;min-width:auto;min-height:48px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:2px;padding:var(--cy-1) var(--cy-2);background:transparent;border:0;border-radius:var(--cy-rm);color:var(--cy-muted);cursor:pointer;
     font-size:var(--fs-caption,.8125rem);font-weight:600;transition:background var(--cy-t),color var(--cy-t)}
   .hb-cycling .cy-tab:hover{background:var(--cy-hover)}
   .hb-cycling .cy-tab.is-on{background:color-mix(in srgb,var(--cy-accent) 18%,transparent);color:var(--cy-ink)}
-  .hb-cycling .cy-tab-lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb-cycling .cy-tab-lbl{white-space:nowrap}   /* a tab is as wide as its word (flex auto); a narrow card sets the words smaller */
+  @container hbcyc (width < 400px){ .hb-cycling .cy-tab{padding:var(--cy-1);font-size:.75rem} }
   .hb-cycling .cy-tab-ico:empty{display:none}
   .hb-cycling .cy-tab-gear{flex:0 0 auto;min-width:48px} .hb-cycling .cy-tab-gear .cy-tab-lbl{display:none}
   .hb-cycling .cy-tab-gear .cy-tab-ico{font-size:1.25rem}
   .hb-cycling *{box-sizing:border-box}
+  .hb-cycling{overflow-wrap:break-word}   /* ONE rule: a text that does not fit its slot goes on to the next line; nothing is cut with «…» */
   .hb-cycling button{font-family:inherit}
   .hb-cycling button:focus-visible,.hb-cycling input:focus-visible,.hb-cycling select:focus-visible{outline:none;box-shadow:var(--cy-ring)}
   .hb-cycling .cy-muted{font-size:var(--fs-caption,.8125rem);color:var(--cy-muted)}
@@ -55,9 +57,9 @@ const BASE_CSS = `
   .hb-cycling .cy-link.cy-sm{font-size:var(--fs-caption,.8125rem);font-weight:700;padding:var(--cy-1) var(--cy-2)}
   .hb-cycling .cy-link.cy-acc{color:var(--cy-accent)}
   .hb-cycling .cy-topbar{display:flex;align-items:center;gap:var(--cy-2);min-width:0}
-  .hb-cycling .cy-h2{margin:0;flex:1;min-width:0;font-size:1.375rem;font-weight:600;letter-spacing:-.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hb-cycling .cy-h2{margin:0;flex:1;min-width:0;font-size:1.375rem;font-weight:600;letter-spacing:-.3px}
   .hb-cycling .cy-title-wrap{display:flex;align-items:center;gap:var(--cy-1);flex:1;min-width:0}
-  .hb-cycling .cy-title{margin:0;font-size:1.0625rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .hb-cycling .cy-title{margin:0;font-size:1.0625rem;font-weight:700;min-width:0}
   .hb-cycling .cy-title-input{flex:1;min-width:0;padding:var(--cy-1) var(--cy-2);border-radius:var(--cy-rs);background:var(--cy-card2);
     border:1px solid var(--cy-line);color:var(--cy-ink);font-weight:700;font-size:1rem}
   .hb-cycling .cy-subtitle{font-size:var(--fs-caption,.8125rem);color:var(--cy-muted);margin:calc(-1*var(--cy-1)) var(--cy-1) 0}

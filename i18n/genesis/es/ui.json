@@ -2977,6 +2977,8 @@
  "widgets.cycling.trim_after_made": "Su reloj pasa de {had} a {will}: sus pausas nunca se guardaron, así que va de su inicio a su final. Sus cifras y tiempos de segmento se vuelven a calcular.",
  "widgets.cycling.trim": "Recortar la ruta",
  "widgets.cycling.trim_from_to": "Inicio {a} · Fin {b}",
+ "widgets.cycling.trim_from": "Inicio {a}",
+ "widgets.cycling.trim_to": "Fin {b}",
  "widgets.cycling.trim_start": "Empieza aquí",
  "widgets.cycling.trim_end": "Acaba aquí",
  "widgets.cycling.trim_cut": "Recortar",

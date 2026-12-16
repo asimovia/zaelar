@@ -4,7 +4,7 @@
 // «Ready to ride?» (a light with no data is hidden), this week (totals(period) of data.py), the last ride and the
 // segments he rides most. With no ride yet: one sentence and Start, nothing else.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, fmtDelta, date, light } from "./util.js";
+import { tt, txt, btn, fmtSec, fmtKm, fmtDelta, date, light } from "./util.js";
 import { S } from "./ride.js";
 import { bikePicker, marked } from "./bikes.js";
 import { openSheet, patchSheet } from "./sheet.js";
@@ -132,8 +132,9 @@ function update(box, a) {
   setChip(h.hr, "♥", strap || tt("hr_none", null, "no heart-rate strap"), strap ? true : false);
   const loc = H.dev && H.dev.sensors && H.dev.sensors.location;
   const g = H.gps === "probing" ? [tt("gps_searching", null, "searching"), null] : H.gps || (H.dev && !(loc && loc.available))
-    ? [tt("gps_off", null, "off"), false] : H.dev ? [tt("gps_ok", null, "ready"), true] : [dash, null];
-  setChip(h.gpsChip, tt("gps", null, "GPS"), g[0], g[1]);
+    ? [tt("gps_off", null, "off"), false] : H.dev ? [tt("gps_ok", null, "ready"), true] : null;      // not reported yet: no chip, never a dash
+  h.gpsChip.hidden = !g;
+  if (g) setChip(h.gpsChip, tt("gps", null, "GPS"), g[0], g[1]);
   h.zoneV.textContent = zoneLine(d.zone || {});
   ready(h, d, a.ctx);
   week(h, d.week);
@@ -144,14 +145,14 @@ function update(box, a) {
     h.lastT.textContent = (last.name || date(last.started_at, { weekday: "short", day: "numeric", month: "short" })) +
       (last.name ? " · " + date(last.started_at, { day: "numeric", month: "short" }) : "");
     h.lastS.textContent = [fmtKm(last.distance_km) + " km", fmtSec(last.moving_sec != null ? last.moving_sec : last.duration_sec),
-      (last.avg_speed_kmh ? Number(last.avg_speed_kmh).toFixed(1) : dash) + " km/h"].join(" · ");
+      last.avg_speed_kmh ? Number(last.avg_speed_kmh).toFixed(1) + " km/h" : ""].filter(Boolean).join(" · ");
   }
   const top = d.segments || [];                       // the three he rides most, as he is compared now (segment_page.top)
   h.segRows.forEach((r, i) => {
     const s = top[i]; r.hidden = !s; r._id = s ? s.id : null;
     if (!s) return;
     r.children[0].textContent = s.name || tt("segment", null, "Segment");
-    r.children[1].textContent = tt("pr_short", { t: s.pr_time_sec ? fmtSec(s.pr_time_sec) : dash }, "PR {t}");
+    r.children[1].textContent = s.pr_time_sec ? tt("pr_short", { t: fmtSec(s.pr_time_sec) }, "PR {t}") : "";
     const dl = s.last_delta_sec;
     r.children[2].textContent = dl == null ? "" : dl <= 0 ? tt("pr_badge", null, "🏆 PR") : "+" + fmtDelta(dl);
     r.children[2].className = "cy-hseg-d" + (dl != null && dl <= 0 ? " is-pr" : "");

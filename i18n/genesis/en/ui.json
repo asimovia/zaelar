@@ -2977,6 +2977,8 @@
  "widgets.cycling.trim_after_made": "Its clock goes from {had} to {will}: its pauses were never kept, so it runs from its start to its end. Its figures and segment times are worked out again.",
  "widgets.cycling.trim": "Trim the ride",
  "widgets.cycling.trim_from_to": "Start {a} · End {b}",
+ "widgets.cycling.trim_from": "Start {a}",
+ "widgets.cycling.trim_to": "End {b}",
  "widgets.cycling.trim_start": "Start here",
  "widgets.cycling.trim_end": "End here",
  "widgets.cycling.trim_cut": "Cut",

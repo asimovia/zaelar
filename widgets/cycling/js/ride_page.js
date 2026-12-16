@@ -5,7 +5,7 @@
 // values — it patches positions and text, nothing is drawn again. Its data is the `ride_detail` read (ride_page.py);
 // a new read (the saved rides moved: `saved_rev`) paints the sections again, a push that brings none patches nothing.
 
-import { tt, txt, btn, dash, fmtSec, fmtKm, date, rideTitle, titleBar, topbar, stat } from "./util.js";
+import { tt, txt, btn, fmtSec, fmtKm, date, rideTitle, titleBar, topbar, stat } from "./util.js";
 import { tileMap } from "./map.js";
 import { bikePicker } from "./bikes.js";
 import { tabs } from "./kit.js";
@@ -22,7 +22,7 @@ const METRICS = [{ id: "speed", col: "speed", key: "m_speed", fb: "Speed" }, { i
 export const colsOf = (det) => Object.fromEntries((det.cols || []).map((c, i) => [c, i]));
 const at = (C, r) => [r[C.lat], r[C.lng]];
 const BANDS = 5;
-const num = (v, d = 0) => (v == null ? dash : Number(v).toFixed(d));
+const num = (v, d = 0) => (v == null ? null : Number(v).toFixed(d));
 const card = (title) => { const c = txt("div", "cy-card"); if (title) c.appendChild(txt("h3", "cy-h3 cy-flush", title)); return c; };
 
 // The route in runs of one colour: each row takes the band of its value among the ride's own (quantiles), a row with
@@ -68,10 +68,10 @@ function figures(box, det, a) {
   const r = det.ride, st = det.stats || {}, c = card(), g = txt("div", "cy-stats cy-stats-4");
   const elapsed = r.started_at && r.ended_at ? Math.round((Date.parse(r.ended_at) - Date.parse(r.started_at)) / 1000) : null;
   [[fmtKm(r.distance_km || 0), tt("dist_km", null, "DIST. (km)")], [fmtSec(st.moving_time_sec || r.duration_sec || 0), tt("moving", null, "MOVING TIME")],
-    [elapsed != null ? fmtSec(elapsed) : dash, tt("elapsed", null, "ELAPSED")], [num(r.avg_speed_kmh, 1), tt("avg_kmh", null, "AVG (km/h)")],
-    [num(r.max_speed_kmh, 1), tt("max_kmh", null, "MAX (km/h)")], [r.elevation_gain_m != null ? r.elevation_gain_m + " m" : dash, tt("elev_up", null, "CLIMB +")],
-    [r.avg_hr ? String(r.avg_hr) : dash, tt("hr_avg", null, "♥ AVG")], [r.max_hr ? String(r.max_hr) : dash, tt("hr_max", null, "♥ MAX")]]
-    .forEach(([v, l]) => g.appendChild(stat(v, l)));
+    [elapsed != null ? fmtSec(elapsed) : null, tt("elapsed", null, "ELAPSED")], [num(r.avg_speed_kmh, 1), tt("avg_kmh", null, "AVG (km/h)")],
+    [num(r.max_speed_kmh, 1), tt("max_kmh", null, "MAX (km/h)")], [r.elevation_gain_m != null ? r.elevation_gain_m + " m" : null, tt("elev_up", null, "CLIMB +")],
+    [r.avg_hr ? String(r.avg_hr) : null, tt("hr_avg", null, "♥ AVG")], [r.max_hr ? String(r.max_hr) : null, tt("hr_max", null, "♥ MAX")]]
+    .forEach(([v, l]) => { if (v != null) g.appendChild(stat(v, l)); });   // a figure the ride has not got is left out
   c.appendChild(g);
   const bk = txt("div", "cy-bikerow");
   bk.setAttribute("data-strip", "1");
@@ -112,9 +112,9 @@ function charts(box, det, a, h) {
   const c = card(), host = txt("div", "cy-charts"), km = txt("div", "cy-chart-km");
   c.appendChild(km); c.appendChild(host); box.appendChild(c);
   const C = h.C, ax = (y) => ({ x: C.km, y });
-  const list = [chart(host, rows, ax(C.alt), { cls: "cy-ch-elev", label: tt("m_elev", null, "Elevation"), fmt: (v) => (v == null ? dash : Math.round(v) + " m") }),
-    chart(host, rows, ax(C.speed), { cls: "cy-ch-speed", label: tt("m_speed", null, "Speed"), fmt: (v) => (v == null ? dash : v.toFixed(1) + " km/h") }),
-    chart(host, rows, ax(C.hr), { cls: "cy-ch-hr", label: tt("m_hr", null, "Heart rate"), fmt: (v) => (v == null ? dash : "♥ " + v) })];
+  const list = [chart(host, rows, ax(C.alt), { cls: "cy-ch-elev", label: tt("m_elev", null, "Elevation"), fmt: (v) => Math.round(v) + " m" }),
+    chart(host, rows, ax(C.speed), { cls: "cy-ch-speed", label: tt("m_speed", null, "Speed"), fmt: (v) => v.toFixed(1) + " km/h" }),
+    chart(host, rows, ax(C.hr), { cls: "cy-ch-hr", label: tt("m_hr", null, "Heart rate"), fmt: (v) => "♥ " + v })];
   list.forEach((x, k) => { if (x.empty) host.children[k].hidden = true; });
   h.at = (i) => {
     h.i = i; const r = rows[i];
@@ -200,7 +200,7 @@ export const RIDE = {
     const h = box._h = { metric: "speed", sec: {}, drawn: {}, i: 0 };
     h.toast = txt("div", "cy-toast"); h.toast.setAttribute("role", "status"); box.appendChild(h.toast);   // a save lands here
     h.wait = txt("div", "cy-card cy-muted", tt("loading", null, "Loading…"));
-    h.gone = topbar(tt("back", null, "Back"), () => a.nav.back("history"), dash);
+    h.gone = topbar(tt("back", null, "Back"), () => a.nav.back("history"), "");
     h.head = txt("div", "cy-rp-head");
     h.mapCard = txt("div", "cy-card cy-mapcard");
     h.metricBar = txt("div", "cy-mchips"); h.metricBar.setAttribute("data-strip", "1");

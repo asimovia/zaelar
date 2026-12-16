@@ -6,7 +6,7 @@
 // read again is ONE fact, `saved_rev` (rides.rev): it moves when a saved ride changes, never on a recording's batch;
 // the ride being recorded takes its figures from the pushed state.
 
-import { tt, txt, btn, confirmBtn, dash, fmtSec, fmtKm, date, topbar, icon } from "./util.js";
+import { tt, txt, btn, confirmBtn, fmtSec, fmtKm, date, topbar, icon } from "./util.js";
 import { bikePicker } from "./bikes.js";
 import { openSheet, closeSheet } from "./sheet.js";
 
@@ -137,7 +137,7 @@ function patchRow(row, r) {
   const [title, sub] = open.children[1].children;
   title.textContent = r.name || date(r.started_at, { weekday: "short", day: "numeric", month: "short" });
   sub.textContent = [r.name ? date(r.started_at, { day: "numeric", month: "short" }) : "", r.locality || "",
-    fmtKm(r.distance_km) + " km", r.moving_sec != null ? fmtSec(r.moving_sec) : r.duration_sec ? fmtSec(r.duration_sec) : dash]
+    fmtKm(r.distance_km) + " km", r.moving_sec != null ? fmtSec(r.moving_sec) : r.duration_sec ? fmtSec(r.duration_sec) : ""]
     .filter(Boolean).join(" · ");
   const [kind, pr] = open.children[2].children;
   kind.textContent = ""; kind.title = r.kind ? tt("kind_" + r.kind, null, r.kind) : "";
