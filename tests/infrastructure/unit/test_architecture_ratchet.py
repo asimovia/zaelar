@@ -2951,3 +2951,4 @@ _raise("widgets", 5)  # Activity: exclude unreliable fixes from the recorded tra
 _raise("widgets", 3)  # Photos: keep indexed matches available offline
 _raise("widgets", 2)  # Agenda: retire superseded booking proposals
 _raise("widgets", -56)  # Contacts: scope named splits to their holder
+_raise("widgets", 6)  # Messaging: preserve draft and order identity through composition

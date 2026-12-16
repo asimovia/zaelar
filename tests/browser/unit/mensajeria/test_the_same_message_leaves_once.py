@@ -104,3 +104,17 @@ def test_the_manager_writes_no_message_and_is_offered_one_way_to_send():
     hints = {n.split("(")[0].strip(): n for n in front}
     assert "send_to" in hints["draft"] and "send_to" in hints["send_draft"] and "ONE task" in hints["send_to"], front
     assert actions.direct({**acts["draft"], "direct": True}, "draft", acts)
+
+
+@pytest.mark.parametrize("send", [False, True])
+def test_a_missing_draft_never_becomes_a_new_message(box, send):
+    result = box.apply_action("compose", {"key": "gone", "to": "Quinn", "channel": "telegram",
+                                          "text": TEXT, "send": send})
+    assert not result["ok"] and result["error"] == "no_draft"
+    assert not box.load_db().get("pending_send") and not box.load_db().get("drafts")
+
+
+def test_a_new_composition_keeps_the_order_reference_from_the_screen(box):
+    result = box.apply_action("compose", {"to": "Quinn", "channel": "telegram", "text": TEXT,
+                                          "send": True, "ref": "w_order"})
+    assert result["ok"] and box.load_db()["pending_send"][0]["ref"] == "w_order"
