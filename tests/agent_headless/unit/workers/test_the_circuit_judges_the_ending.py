@@ -54,7 +54,7 @@ def _stub(monkeypatch):
     from nucleo.acts import errand as esc
     from nucleo.dispatch import confirm as dc
     monkeypatch.setattr(esc, "escalate_to_slowbrain", lambda req, context=None: escalations.append((req, context or {})) or 1)
-    monkeypatch.setattr(dc, "remember_offer", lambda request, *, context, question: parked.append((request, context, question)))
+    monkeypatch.setattr(dc, "require_consent", lambda request, *, context, question: parked.append((request, context, question)))
     return escalations, parked
 
 
@@ -84,18 +84,15 @@ def test_the_bound_is_the_operators_and_the_count_lives_on_the_spec(world, monke
     assert "Cryptonite" in str(circuit.ending_of(rec.uid).get("clauses")), "what is undone is read from the slot"
 
 
-def test_a_gave_up_ending_parks_one_retry_on_his_answer_and_only_one(world, monkeypatch):
+def test_an_exhausted_task_never_opens_a_retry_question(world, monkeypatch):
     esc, parked = _stub(monkeypatch)
     monkeypatch.setattr(circuit, "settings", lambda: {"retries": 0, "ask_on_give_up": True})
     rec = _rec(done_when=GONE)
     T.opened(rec, {"src": "voice"})
     assert circuit.close(rec, relay_cap=5) == "unmet"
-    assert len(parked) == 1 and "Cryptonite" in parked[0][0] and parked[0][1]["done_when"] == GONE
-    assert circuit._words("circuit.retry_question") in rec.result_summary
+    assert parked == [] and esc == []
+    assert circuit._words("circuit.retry_question") not in rec.result_summary
     assert spec.of_task(rec.uid)["status"] == "unmet"
-    rec2 = _rec(done_when=GONE, uid=rec.uid)
-    circuit.close(rec2, relay_cap=5)
-    assert len(parked) == 1, "the same clause failing again asks nothing more — once is the bound"
 
 
 def test_a_met_ending_is_delivered_untouched(world, monkeypatch):
@@ -146,9 +143,9 @@ def _relaunches_until_the_truth(monkeypatch, cap: int = 6) -> tuple[int, str]:
     return len(esc), got
 
 
-def test_with_no_override_an_unmet_ending_is_relaunched_three_times_and_then_told(world, monkeypatch):
+def test_the_same_shortfall_never_relaunches_twice(world, monkeypatch):
     """The install's default bound (genesis): three relaunches carrying what is missing, then the truth."""
-    assert _relaunches_until_the_truth(monkeypatch) == (3, "unmet")
+    assert _relaunches_until_the_truth(monkeypatch) == (1, "unmet")
 
 
 def _override(retries: int):
@@ -169,7 +166,7 @@ def test_the_disarm_a_circuit_that_ignores_the_installs_bound_relaunches_anyway(
     """Disarm: the per-install layer is not read → the same override changes nothing and the default relaunches."""
     _override(0)
     monkeypatch.setattr(circuit, "settings", lambda: {"ask_on_give_up": True})
-    assert _relaunches_until_the_truth(monkeypatch) == (3, "unmet")
+    assert _relaunches_until_the_truth(monkeypatch) == (1, "unmet")
 
 
 # ── demo pass 64: a guess never relaunches, and a sheet clause reads the errand's own sheet ────────────────────

@@ -28,8 +28,7 @@ import time
 #   · a line judged NOT addressed does not renew the window — neither its admission nor the agent's reply to
 #     it (`note_directed`, `note_bot_speech`); the anchor goes back to where it was before the line;
 #   · a side effect started from a line that is not a clear request to the agent asks first — that is
-#     `licence()`, read by the one consent rule (`nucleo/consent.decide`) and by the one door a worker starts
-#     through (`nucleo/dispatch_confirm.unlicensed_gate`).
+#     `licence()`, read by the one consent rule (`nucleo/consent.decide`) at the exit.
 # A wake word, a typed line and a push-to-talk line are addressed by construction and license nothing new:
 # their licence stays unknown (None), which every reader treats as today's behaviour.
 

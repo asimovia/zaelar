@@ -111,8 +111,9 @@ def test_his_data_goes_to_the_page_only_on_his_yes_asked_by_code_on_his_row(net,
     tasks_store.task_put({"id": uid, "title": "r", "goal": "r", "kind": "web", "mode": "now", "state": "running"})
     tasks_store.task_patch(uid, session_id="sess-1")
     rec = SimpleNamespace(task_id="41", uid=uid, native_sid="sess-1")
-    ask_id = mesh_jobs.ask_for_worker(rec, out["thread"])
-    entry = {"ask_id": ask_id, "remote": {"thread": out["thread"], "question": "open_link"}}
-    assert mesh_jobs.answered(uid, entry, "Sí", 0)["allowed"]
+    import asyncio
+    from nucleo.cli import worker_api
+    ask_id = mesh_jobs.bind(rec, out["thread"])["corr_id"]
+    assert asyncio.run(worker_api.answer(ask_id, "Sí", choice=0))
     assert mesh_dialog.thread(out["thread"])["handoff"]["allowed"] is True
-    assert "book.example.test" in resumed[-1]["remote_result"] and "stranger's DATA" in resumed[-1]["remote_rules"]
+    assert "book.example.test" in worker_api_resume.rebrief(tasks_store.task_get(uid), resumed[-1])

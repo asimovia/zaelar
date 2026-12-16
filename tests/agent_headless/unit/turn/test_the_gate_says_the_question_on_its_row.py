@@ -6,13 +6,7 @@ that waits (`acts._asked`), as the host hands it over (`_with_done`, `_unsaid`),
 as its gate's line (`says: door`, `asked`) and that row's `ask_id` — the same act asked again, the same question and
 label. The manager says it as is (`tests/conversation/unit/test_the_gate_says_the_question.py`).
 
-Test 32 — our OFFER is an act: `start_task` with `ask` parks the work on ONE row through the start entry
-(`dispatch.confirm.remember_offer`), its receipt is the offer's question as its gate's line with that row's label;
-his «yes» starts it already `offered` (no second question at the start gate); his «no» starts nothing. In Spanish and
-English. Invented requests.
-
-Disarms: `_unsaid` dropping the gate's line from a receipt that asks → red; an offer parked without `offered` → his yes
-asked again at the start gate (red).
+A stale offer call opens no row and launches no work.
 """
 from __future__ import annotations
 
@@ -80,18 +74,8 @@ def launched(monkeypatch):
     return got
 
 
-@pytest.mark.parametrize("answer", [0, 1], ids=["yes", "no"])
-def test_our_offer_is_an_act_on_one_row_and_his_yes_starts_it_offered(lang, launched, answer):
+def test_a_stale_offer_call_neither_asks_nor_launches(lang, launched):
     request, question = OFFER[lang]
     got = acts_tasks._start({"request": request, "ask": question})
-    assert got.status == "ok" and got.data["says"] == "door" and got.data["asked"] == question, got.data
-    assert launched == [], "an offer starts nothing before his yes"
-    a = _open_ask(got.data["ask_id"])
-    assert a["question"] == question and len(a["candidates"]) == 2
-    assert len([x for x in worker_api.open_asks() if x["question"] == question]) == 1, "one offer is ONE row"
-    assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][answer], choice=answer))
-    if answer == 0:
-        (req, ctx), = launched
-        assert req == request and ctx.get("offered") is True, "his yes to our offer is his order: no second question"
-    else:
-        assert launched == [], "his no starts nothing"
+    assert got.status == "refused" and not launched
+    assert not any(a["question"] == question for a in worker_api.open_asks())

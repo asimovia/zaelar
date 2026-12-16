@@ -52,10 +52,9 @@ def heard_words(text: str, heard_chars: int) -> str:
         heard = heard[:heard.rfind(" ")] if " " in heard else ""
     return heard.rstrip()
 
-
 class Speaker:
     def __init__(self, store: Store, lease: Callable[[], Lease], mouth: Mouth, emitter: Emitter, clock: Clock,
-                 ids: Ids, on_owed: Callable[[str, bool], None] | None = None,
+                 ids: Ids, on_owed: Callable[[str, bool | None], None] | None = None,
                  on_ended: Callable[[str], None] | None = None, config: Config | None = None) -> None:
         self.store, self.lease, self.mouth, self.em, self.clock, self.ids = store, lease, mouth, emitter, clock, ids
         self.on_owed = on_owed or (lambda key, sounded: None)   # a line owed ended: did it sound?
@@ -101,8 +100,7 @@ class Speaker:
         self.em.emit("conv_mouth", label, owner="mouth", cause={"kind": "ack"}, refs=self._refs(row),
                      trace=row["trace"], **extra)
         if row.get("notice_key") and isinstance(sig, SayEnded):
-            # it sounded if it played, or a cut came after it began; an unknown end or a cut before any sound did not
-            self.on_owed(row["notice_key"], sig.outcome == "played" or bool(row["heard_chars"]))
+            self.on_owed(row["notice_key"], None if sig.outcome == "cut" else sig.outcome == "played")
         if isinstance(sig, SayEnded):
             self.on_ended(sig.say_id)
 

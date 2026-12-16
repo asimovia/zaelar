@@ -30,13 +30,6 @@ NEW = {"ask_id": "a-new", "task_id": "t-2", "question": "w_archive the three mai
 TOLD = {"a-old": NOW - 900, "a-new": NOW - 100}
 
 
-@pytest.fixture(autouse=True)
-def fresh():
-    ask_remind._rounds.clear()
-    yield
-    ask_remind._rounds.clear()
-
-
 def _told(table):
     return lambda ask_id: table.get(ask_id, 0.0)
 
@@ -48,7 +41,6 @@ def test_never_when_his_value_is_zero():
 def test_only_the_question_told_last_is_reminded():
     got = ask_remind.due([OLD, NEW], NOW, 90, True, _told(TOLD))
     assert got and got[0] is NEW and got[1] == 1, "the last told: C13's last told never goes back"
-    ask_remind._rounds.clear()
     assert ask_remind.due([OLD, NEW], NOW, 90, True, _told({"a-old": NOW - 900}))[0] is OLD, "one never told is not reminded"
     assert ask_remind.due([OLD, NEW], NOW, 90, True, _told({})) is None, "a restart knows nothing told: nothing"
 
@@ -60,18 +52,14 @@ def test_rounds_count_from_when_it_was_told_not_asked():
     assert ask_remind.due([OLD], NOW + 85, 90, True, _told(told))[1] == 1
 
 
-def test_rounds_double_and_a_new_tell_starts_them_over():
-    told = {"a-new": NOW}
-    seq = []
-    for t in range(0, 800, 5):
-        got = ask_remind.due([NEW], NOW + t, 90, True, _told(told))
-        if got:
-            seq.append(t)
-            ask_remind._rounds["a-new"].update(k=got[1], at=NOW + t)     # what `beat` writes after its own tell
-    assert seq == [90, 180, 360, 720], "90 s, then twice, then four times"
-    told["a-new"] = NOW + 1000                                         # told anew (the relay, the digest, his screen)
-    assert ask_remind.due([NEW], NOW + 1050, 90, True, _told(told)) is None
-    assert ask_remind.due([NEW], NOW + 1090, 90, True, _told(told))[1] == 1
+def test_rounds_survive_restart_double_stop_at_three_and_can_be_muted():
+    a = dict(NEW, told_at=NOW)
+    for k, elapsed in enumerate((90, 270, 630), 1):
+        assert ask_remind.due([a], NOW + elapsed - 1, 90, True, _told({})) is None
+        assert ask_remind.due([a], NOW + elapsed, 90, True, _told({}))[1] == k
+        a = dict(a, reminder={"round": k, "at": NOW + elapsed})
+    assert ask_remind.due([a], NOW + 9000, 90, True, _told({})) is None
+    assert ask_remind.due([dict(a, reminder={"enabled": False})], NOW + 9000, 90, True, _told({})) is None
 
 
 def test_with_every_interface_closed_nothing():

@@ -77,11 +77,9 @@ def test_a_refusal_that_declares_no_field_holds_nothing(rec, monkeypatch, refusa
 
 
 def test_a_question_to_a_network_agent_does_not_answer_the_hold(rec, monkeypatch):
-    from nucleo import mesh_jobs
-    monkeypatch.setattr(mesh_jobs, "ask_for_worker", lambda rec, thread: "")
     _card(monkeypatch, lambda a, p: {"ok": False, "error": "x", "missing": "name"} if a == "widget_data" else {"ok": True})
     _act(rec, "widget_data", {"widget_id": "contactos", "action": "create_group", "payload": {}})
-    _act(rec, "ask_user", {"question": "q", "remote": {"thread": "t"}})
+    assert not _act(rec, "ask_user", {"question": "q", "remote": {"thread": "t"}})["ok"]
     assert rec.missing_datum, "only his question answers it"
 
 

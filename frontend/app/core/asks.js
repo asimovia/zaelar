@@ -35,7 +35,6 @@ const _list = (...xs) => {
 /** The open question a task row carries, or null when the row is not waiting on his answer. */
 export function askOfRow(r) {
   if (!r || r.state !== "waiting" || r.waiting_for !== "user_answer" || !r.ask_id) return null;
-  if (r.ask_kind === "clarify") return null;      // V2-886 D1: a clarification is dialogue, said in the chat — no card
   const a = r.ask && typeof r.ask === "object" ? r.ask : {};
   return { task_id: _str(r.id), session: _str(r.session), ask_id: _str(r.ask_id), text: _textOf(r.ask),
            title: _str(r.title || r.goal), trace: _str(r.trace_id),
@@ -48,7 +47,6 @@ export function askOfRow(r) {
 export function onAsk(d) {
   const task_id = _str(d && d.task_id), ask_id = _str(d && d.ask_id);
   if (!task_id || !ask_id) return;
-  if (d.ask_kind === "clarify") return;               // V2-886 D1: only a question that asks his consent is a card
   setOpenAsks(xs => {
     const prev = xs.find(a => a.task_id === task_id);
     if (prev && prev.ask_id === ask_id) return xs;                 // the same question told twice
@@ -59,7 +57,7 @@ export function onAsk(d) {
     return [...xs.filter(a => a.task_id !== task_id), next];
   });
   const cur = openAsks().find(a => a.task_id === task_id);
-  if (!cur.title || !cur.session) refreshAsks(false);
+  if (cur && (!cur.title || !cur.session)) refreshAsks(false);
 }
 
 //: A task still his: an answered question's receipt stays on its entry while the row is in one of these.
@@ -78,7 +76,7 @@ export function onTaskState(d) {
  *  receipt; a superseded question is replaced by the `ask` that follows it. */
 export function onResolved(d) {
   const ask_id = _str(d && d.ask_id), outcome = _str(d && d.outcome);
-  if (!ask_id || (outcome !== "yes" && outcome !== "no")) return;
+  if (!ask_id || !outcome) return;
   setOpenAsks(xs => (xs.some(a => a.ask_id === ask_id && a.answered !== outcome)
     ? xs.map(a => (a.ask_id === ask_id ? { ...a, answered: outcome, busy: false, error: false } : a)) : xs));
 }
@@ -96,12 +94,15 @@ export function route(d) {
 /** Read the open questions from the rows. `replace`: the rows are the truth (a reload, a refused answer);
  *  otherwise only the titles of the questions already shown are filled in. */
 export async function refreshAsks(replace = true) {
+  const before = openAsks();
   let rows;
   try {
     const r = await fetch("/api/tasks?scope=live", { cache: "no-cache" });
+    if (!r.ok) return;
     const d = await r.json();
     rows = Array.isArray(d && d.tasks) ? d.tasks : [];
   } catch (_) { return; }
+  if (replace && before !== openAsks()) return;
   const fromRows = rows.map(askOfRow).filter(Boolean);
   setOpenAsks(xs => {
     if (!replace) return xs.map(a => {
@@ -134,7 +135,7 @@ const _patch = (task_id, ask_id, fields) =>
 /** His ✕ (V2-886 D7): close the question — his no to the task waiting on it. Resolves to the HTTP status. */
 export async function dismiss(task_id, ask_id) {
   const cur = openAsks().find(a => a.task_id === task_id && a.ask_id === ask_id);
-  if (!cur || cur.busy) return 0;
+  if (!cur || cur.answered || cur.busy) return 0;
   _patch(task_id, ask_id, { busy: true, error: false });
   let status = 0;
   try {
@@ -151,7 +152,7 @@ export async function dismiss(task_id, ask_id) {
 export async function answer(task_id, ask_id, text) {
   const body = _str(text).trim();
   const cur = openAsks().find(a => a.task_id === task_id && a.ask_id === ask_id);
-  if (!body || !cur || cur.busy || cur.sent) return 0;
+  if (!body || !cur || cur.answered || cur.busy || cur.sent) return 0;
   _patch(task_id, ask_id, { busy: true, error: false });
   let status = 0;
   try {
@@ -162,7 +163,7 @@ export async function answer(task_id, ask_id, text) {
     status = r.status;
   } catch (_) { status = 0; }
   if (status === 200) _patch(task_id, ask_id, { busy: false, sent: body });
-  else if (status === 409) await refreshAsks(true);              // answered elsewhere or expired: the row decides
+  else if (status === 409) { onResolved({ ask_id, outcome: "closed" }); await refreshAsks(true); }              // answered elsewhere or expired: the row decides
   else _patch(task_id, ask_id, { busy: false, error: true });
   return status;
 }

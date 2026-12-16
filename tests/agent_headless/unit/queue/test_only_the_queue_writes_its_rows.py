@@ -20,7 +20,7 @@ OWN = {"queue_insert", "queue_archive", "queue_patch"}
 #: who still calls the generic writers outside the queue — only drops (2026-11-21, step 2 of the orchestrator)
 WRITERS = frozenset({
     "nucleo/circuit/__init__.py", "nucleo/circuit/asker.py", "nucleo/circuit/ledger.py", "nucleo/circuit/waits.py",
-    "nucleo/events/stream.py", "nucleo/mesh_jobs.py", "nucleo/request/answered_task.py",
+    "nucleo/events/stream.py", "nucleo/request/answered_task.py",
     "nucleo/request/consent_ask.py", "nucleo/request/inline_ask.py",
     "nucleo/request/model.py", "nucleo/workers/prompts/playbook.py",
     "nucleo/workers/relay.py", "nucleo/workers/session_events.py", "nucleo/workers/session_finish.py",

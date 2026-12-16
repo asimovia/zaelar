@@ -122,10 +122,7 @@ def test_the_dispatch_door_sends_the_handoff(monkeypatch):
         seen["prompt"] = kw["prompt"]
         return {}
 
-    async def _no_gate(*a, **k):
-        return False
     monkeypatch.setattr(session_steps, "run_it_to_its_delivery", _deliver)
-    monkeypatch.setattr(confirm, "unlicensed_gate", _no_gate)
     monkeypatch.setattr(dispatch, "_task_row", lambda *a, **k: None)
     monkeypatch.setattr(dispatch, "sync_state", lambda *a, **k: None)
     task = dispatch.Task(id="d1", request="crea el grupo cena", kind="generic", trusted=True,

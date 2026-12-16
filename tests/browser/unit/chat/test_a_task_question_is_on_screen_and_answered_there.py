@@ -137,7 +137,7 @@ def open_wall(browser_and_port):
 
 
 def _lines(pg):
-    return pg.evaluate("""() => [...document.querySelectorAll('#chatwall .tq-wall .tq')].map(n => ({
+    return pg.evaluate("""() => [...document.querySelectorAll('#chatwall .cw-list .tq:not(.tq--done)')].map(n => ({
         task: n.dataset.task, ask: n.dataset.ask, source: n.dataset.source, text: n.innerText,
         opts: [...n.querySelectorAll('.tq-opt')].map(b => b.innerText), visible: n.offsetParent !== null }))""")
 
@@ -193,14 +193,14 @@ def test_answering_posts_the_task_and_its_ask_id(open_wall):
                            window.__route({kind: 'ask', task_id: 'T2', ask_id: 'B7', text: '¿Qué día?',
                                            title: 'Cita', options: ['Lunes', 'Martes']}); }""")
     _until_lines(pg, lambda xs: len(xs) == 2, "two lines")
-    pg.fill('.tq-wall .tq[data-task="T1"] .tq-input', "Cuatro")
-    pg.click('.tq-wall .tq[data-task="T1"] .tq-send')
+    pg.fill('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-input', "Cuatro")
+    pg.click('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-send')
     _until_posts(pg, eng, 1, "the answer POST")
     assert eng.posts[0] == ("T1", {"ask_id": "A1", "text": "Cuatro"})
     xs = _until_lines(pg, lambda xs: any("Cuatro" in x["text"] and not x["opts"] for x in xs if x["task"] == "T1"),
                       "the line saying it was answered")
     assert _ES["chat.askSent"].replace("{text}", "Cuatro") in [x for x in xs if x["task"] == "T1"][0]["text"]
-    pg.click('.tq-wall .tq[data-task="T2"] .tq-opt >> text=Martes')
+    pg.click('.cw-list .tq:not(.tq--done)[data-task="T2"] .tq-opt >> text=Martes')
     _until_posts(pg, eng, 2, "the quick answer POST")
     assert eng.posts[1] == ("T2", {"ask_id": "B7", "text": "Martes"}), "a quick answer names its own task and question"
     assert not pg._errors, pg._errors
@@ -215,15 +215,15 @@ def test_a_409_rereads_the_rows(open_wall):
     eng.rows = [_waiting("T1", "A2", "¿Y a qué hora?", "Mesa")]
     eng.answer_status = 409
     reads = eng.task_reads
-    pg.fill('.tq-wall .tq[data-task="T1"] .tq-input', "Cuatro")
-    pg.click('.tq-wall .tq[data-task="T1"] .tq-send')
+    pg.fill('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-input', "Cuatro")
+    pg.click('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-send')
     xs = _until_lines(pg, lambda xs: len(xs) == 1 and xs[0]["ask"] == "A2", "the line to follow the row")
     assert eng.task_reads > reads
     assert "¿Y a qué hora?" in xs[0]["text"] and "¿Cuántos?" not in xs[0]["text"]
     # …and a question the row no longer holds goes away on the next refusal.
     eng.rows = []
-    pg.fill('.tq-wall .tq[data-task="T1"] .tq-input', "A las nueve")
-    pg.click('.tq-wall .tq[data-task="T1"] .tq-send')
+    pg.fill('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-input', "A las nueve")
+    pg.click('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-send')
     _until_lines(pg, lambda xs: xs == [], "the closed question to leave the wall")
     assert not pg._errors, pg._errors
 
@@ -281,10 +281,8 @@ def _until_order(pg, pred, what):
     return until_sync(lambda: (lambda xs: (xs,) if pred(xs) else None)(pg.evaluate(_ORDER)), what, timeout_s=10)[0]
 
 
-def test_every_open_question_is_one_card_at_the_foot_with_its_close(open_wall):
-    """V2-886 D7 — every open question is ONE card of its own in the wall's block at the foot, under the conversation,
-    with its ✕; the conversation's lines move nothing (the engine is the wall's one writer and no line of it is a
-    question). When it closes, its card leaves; the others stay where they are."""
+def test_each_question_keeps_its_place_after_later_lines_and_closure(open_wall):
+    """The conversation owns both the question and its final status."""
     eng = _Engine()
     pg = open_wall(eng)
     pg.evaluate("""() => { window.__line('you', 'cierra todo'); window.__line('agent', 'Voy.'); }""")
@@ -295,12 +293,12 @@ def test_every_open_question_is_one_card_at_the_foot_with_its_close(open_wall):
     _until_lines(pg, lambda xs: [x["ask"] for x in xs] == ["Z1", "Z2"], "both questions at the foot")
     pg.evaluate("""() => { window.__line('you', 'pon música'); window.__line('agent', 'Suena.'); }""")
     order = _until_order(pg, lambda xs: 'Suena.' in xs, "the next turn on the wall")
-    assert order == ['cierra todo', 'Voy.', 'pon música', 'Suena.'], f"a question was drawn inside the conversation: {order}"
+    assert order == ['cierra todo', 'Voy.', 'tq:Z1', 'tq:Z2', 'pon música', 'Suena.'], f"a question lost its place in the conversation: {order}"
     assert [x["ask"] for x in _lines(pg)] == ["Z1", "Z2"]
     assert pg.evaluate("() => document.querySelectorAll('#chatwall .tq .tq-close').length") == 2
     pg.evaluate("() => window.__route({kind: 'task_state', task_id: 'T9', state: 'done', writer: 'settle'})")
     _until_lines(pg, lambda xs: [x["ask"] for x in xs] == ["Z2"], "the closed question's card to leave")
-    assert pg.evaluate(_ORDER) == ['cierra todo', 'Voy.', 'pon música', 'Suena.']
+    assert pg.evaluate(_ORDER) == ['cierra todo', 'Voy.', 'tq:Z1', 'tq:Z2', 'pon música', 'Suena.']
     assert not pg._errors, pg._errors
 
 
@@ -320,16 +318,16 @@ def test_a_yes_no_question_is_two_buttons_and_his_answer_closes_it_into_its_rece
     eng = _Engine([_waiting("T1", "A1", "¿Te creo el grupo?", "Crear grupo", ask_kind="consent",
                             ask_options=["Sí", "No"]),
                    _waiting("T2", "B1", "¿Qué le pongo de nombre?", "Otro grupo", ask_options=["Amigos"],
-                            ask_reply="text")])
+                            ask_reply="text", ask_kind="clarify")])
     pg = open_wall(eng)
     xs = _until_lines(pg, lambda xs: len(xs) == 2, "both questions on the wall")
     by = {x["task"]: x for x in xs}
     assert by["T1"]["opts"] == ["Sí", "No"]
-    assert pg.evaluate("() => document.querySelectorAll('.tq-wall .tq[data-task=\"T1\"] .tq-input').length") == 0, \
+    assert pg.evaluate("() => document.querySelectorAll('.cw-list .tq:not(.tq--done)[data-task=\"T1\"] .tq-input').length") == 0, \
         "a yes/no question grew a field to type in"
-    assert pg.evaluate("() => document.querySelectorAll('.tq-wall .tq[data-task=\"T2\"] .tq-input').length") == 1, \
+    assert pg.evaluate("() => document.querySelectorAll('.cw-list .tq:not(.tq--done)[data-task=\"T2\"] .tq-input').length") == 1, \
         "a question that declared it wants words lost its field"
-    pg.click('.tq-wall .tq[data-task="T1"] .tq-opt >> text=Sí')
+    pg.click('.cw-list .tq:not(.tq--done)[data-task="T1"] .tq-opt >> text=Sí')
     _until_posts(pg, eng, 1, "the button's answer")
     assert eng.posts[0] == ("T1", {"ask_id": "A1", "text": "Sí"})
     # The engine took it (button, typed line or voice — the same event) and the task runs again.
@@ -343,7 +341,7 @@ def test_a_yes_no_question_is_two_buttons_and_his_answer_closes_it_into_its_rece
     assert _ES["chat.askSaidYes"] in got and "¿Te creo el grupo?" not in got
     assert pg.evaluate("() => document.querySelectorAll('.cw-proc-row .tq--done .tq-opt, .cw-proc-row .tq--done .tq-input').length") == 0
     pg.evaluate("() => window.__route({kind: 'task_state', task_id: 'T1', state: 'done', writer: 'settle'})")
-    until_sync(lambda: pg.evaluate("() => !document.querySelector('.tq--done[data-task=\"T1\"]')"),
+    until_sync(lambda: pg.evaluate("() => !document.querySelector('.cw-proc-row .tq--done[data-task=\"T1\"]')"),
                "the receipt to leave with the ended task", timeout_s=10)
     boxes = _boxes(pg)
     assert ["put", "wall", "T1", "A1", ""] in boxes and ["close", "wall", "T1", "A1", ""] in boxes

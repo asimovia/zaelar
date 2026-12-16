@@ -45,6 +45,10 @@ def _emit(label: str, text: str, **extra) -> None:
         logger.debug(f"ask_trace: not emitted — {e!r}")
 
 
+def finished(uid: str, entry: dict, outcome: str) -> None:
+    _emit("question resolved", "", task_id=uid, ask_id=entry["ask_id"], outcome=outcome)
+
+
 def superseded(uid: str, old: dict | None, new: dict | None) -> bool:
     """A new question is about to replace `old` on row `uid`, still unanswered: say so. The screen retracts the old
     card when the new one arrives; an answer to the old id is refused by the answer door (it is no longer the row's).
@@ -102,6 +106,8 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
     took = await answer(corr_id, text, **kw)
     if took:
         keep_answer(e0, text, said)
+    if took and not said and e0.get("ask_id"):
+        finished(str(e0.get("uid") or ""), e0, "answered")
     if took and said in (YES, NO):
         resolved_soon(str(e0.get("uid") or ""), e0, said)
     if took and said == NO:              # what the request wrote where he reads it does not outlive his no

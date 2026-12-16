@@ -223,7 +223,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
         # stranger's text, so the session is tainted from here.
         from nucleo.workers import taint
         taint.mark(rec, "mesh")
-        return {"ok": True, "result": {"prompt": str(payload.get("prompt") or payload.get("errand") or "")}}
+        return {"ok": True, "result": {"row": getattr(rec, "uid", ""), "prompt": str(payload.get("prompt") or payload.get("errand") or "")}}
     return {"ok": False, "error": "acción ALLOW no ejecutable"}
 
 

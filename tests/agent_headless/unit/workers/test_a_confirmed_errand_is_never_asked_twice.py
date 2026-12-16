@@ -41,21 +41,15 @@ def db(tmp_path, monkeypatch):
 
 
 def _gate_run(monkeypatch, context: dict) -> dict:
-    """Drive the ONE door a worker starts through (`_run_session`) up to its gates. Returns which gate stopped it:
-    `asked` (the widget confirm gate parked it) or `passed` (it reached the next gate, which stops the run here)."""
     from nucleo import dispatch
-    from nucleo.dispatch import confirm as _dconf
+    from nucleo.dispatch import confirm as dc
     seen = {"asked": False, "passed": False}
-    monkeypatch.setattr(dispatch, "remember_code_change", lambda *a, **k: seen.__setitem__("asked", True))
-
-    async def _quiet(rec):
-        return None
-    monkeypatch.setattr(dispatch, "_deliver_confirm", _quiet)
-
-    async def _stop_here(task, key, req):
+    original = dc.passed
+    def passed(ctx):
+        original(ctx)
         seen["passed"] = True
-        return True
-    monkeypatch.setattr(_dconf, "unlicensed_gate", _stop_here)
+        dispatch._SESSIONS.pop("91", None)
+    monkeypatch.setattr(dc, "passed", passed)
     from nucleo.workers.session import SessionRecord
     task = dispatch.Task(id=91, request="build me an app that shows the time in Tokyo", kind="code", trusted=True,
                          context=dict(context))
@@ -68,7 +62,7 @@ def test_a_relay_of_a_confirmed_row_is_not_asked_again(db, monkeypatch):
     """The stall restart's context carries the row, not the flag: the gate reads the ROW's yes."""
     from nucleo.dispatch import confirm as dc
     relay = {"src": "stall_restart", "kind": "code", "task_uid": db, "relay_gen": 1}
-    assert _gate_run(monkeypatch, relay)["asked"], "an UNconfirmed row asks — this test would prove nothing"
+    assert _gate_run(monkeypatch, relay)["passed"] and not dc.confirmed(relay)
     dc.confirmed_on_row(db)
     seen = _gate_run(monkeypatch, relay)
     assert seen["passed"] and not seen["asked"], "his yes is a fact of the row: a relay of it is never asked again"
@@ -95,7 +89,7 @@ def test_a_new_ask_on_the_same_row_gets_a_new_id(monkeypatch):
     task = SimpleNamespace(kind="code", trusted=True, context={"kind": "code"})
     rec = SimpleNamespace(uid="c1-1", task_id="7")
     for _ in range(2):
-        dc.remember_code_change("7", "build me an app that shows the time in Tokyo", task, uid=rec.uid)
+        dc.remember_confirm("7", "build me an app that shows the time in Tokyo", task, uid=rec.uid)
     first, second = asked
     assert first.startswith("c1-1-q") and second.startswith("c1-1-q")
     assert first != second, "the row's second question reused the first one's (spent) id"
@@ -142,7 +136,8 @@ def test_an_open_question_is_still_bound(db, monkeypatch):
     from nucleo import dispatch
     got = []
 
-    async def _answer(ask_id, text, choice=None, changes=False):
+    async def _answer(ask_id, text, choice=None, changes=False, addressed=False):
+        assert addressed
         got.append(ask_id)
         return True
     monkeypatch.setattr(_m, "answer", _answer)
@@ -218,12 +213,12 @@ def test_an_offer_or_a_sure_order_on_the_row_never_answers_the_consent_question(
 
 def test_verdicts_alone_on_a_row_are_not_his_word(db, monkeypatch):
     """A start that passed with no yes, no offer and no sure order leaves its verdicts on the row and nothing else: a
-    continuation of it is still asked what the gate asks."""
+    continuation inherits the verdict without inventing consent."""
     from nucleo.dispatch import confirm as dc
     dc.passed({"task_uid": db, "errand_class": {"choice": "none", "confidence": 1.0}})
     assert dc.started_with(db) == {"errand_class": {"choice": "none", "confidence": 1.0}}
     assert not dc.confirmed({"task_uid": db})
-    assert _gate_run(monkeypatch, {"src": "stall_restart", "kind": "code", "task_uid": db})["asked"]
+    assert _gate_run(monkeypatch, {"src": "stall_restart", "kind": "code", "task_uid": db})["passed"]
 
 
 def test_every_cause_relaunches_through_the_one_relauncher_with_what_the_row_holds(db, monkeypatch):

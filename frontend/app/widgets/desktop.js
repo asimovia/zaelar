@@ -1042,7 +1042,7 @@ export class Desktop {
   // CONFIRM an irreversible action (delete) ON the card: bring the widget up so the user SEES which one, then
   // overlay a Sí/No. Host-level chrome — works for ANY widget without touching its widget.js. Buttons resolve via
   // POST /widgets/{id}/confirm; voice ("sí/no") resolves it backend-side, which fires confirm-cancel/delete here.
-  async showConfirm(rawId, {question="", action=""}={}){
+  async showConfirm(rawId, {question="", action="", ask_id=""}={}){
     const rid = await this._resolve(rawId);
     if(!this.wins.has(rid)) await this.show(rid);                 // surface it so it's clear WHAT is being deleted
     const w = this.wins.get(rid); if(!w) return;
@@ -1060,15 +1060,15 @@ export class Desktop {
     // intacto); cualquier otra data-op (connect_cluster, send, o lo que declare cualquier widget futuro) usa
     // un texto genérico correcto para TODAS, sin tener que enumerar cada acción posible.
     yes.textContent = action === "delete" ? tr("desktop.delete_btn") : tr("desktop.confirm_btn");
-    no.onclick=()=>this._resolveConfirm(rid,false);
-    yes.onclick=()=>this._resolveConfirm(rid,true);
+    no.onclick=()=>this._resolveConfirm(rid,false,ask_id);
+    yes.onclick=()=>this._resolveConfirm(rid,true,ask_id);
     row.append(no,yes); ov.append(msg,row);
     this._bringFront(w.card);
     requestAnimationFrame(()=>ov.classList.add("in"));
   }
-  _resolveConfirm(id, ok){
+  _resolveConfirm(id, ok, ask_id){
     this.hideConfirm(id);                                          // optimistic — the backend emits delete/cancel too
-    fetch(`/widgets/${id}/confirm`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ok})}).catch(()=>{});
+    fetch(`/widgets/${id}/confirm`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ok,ask_id})}).catch(()=>{});
   }
   hideConfirm(id){ const w=this.wins.get(id); if(!w)return; const ov=w.card.querySelector(".hb-confirm");
     if(ov){ ov.classList.remove("in"); setTimeout(()=>{if(ov.parentNode)ov.remove();},180); } }

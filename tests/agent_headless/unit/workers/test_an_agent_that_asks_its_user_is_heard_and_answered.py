@@ -65,7 +65,7 @@ def test_his_option_is_written_where_the_agent_said_and_nothing_else_is_taken():
     assert d.apply(BODY, q, None, "a las ocho")[2]                         # words never answer a question with options
     _b, job, _w = d.apply({}, d.questions_in(JOB_ASKS)[0], 0)
     assert job == {"id": "q1", "choice": "accept"}                         # the option's ID, never its value
-    assert d.apply({}, {"id": "input", "text": "?", "choices": []}, None, "cuatro")[2]   # no option: nothing is sent
+    assert d.apply({}, {"id": "input", "text": "?", "choices": []}, None, "cuatro")[1] == {"id": "input", "value": "cuatro"}
     body, _j, _w = d.apply({}, {"id": "input", "text": "?", "choices": [], "field": "party_size"}, None, "4")
     assert body == {"party_size": "4"}
 

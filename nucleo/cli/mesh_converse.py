@@ -1,19 +1,13 @@
-"""nucleo/cli/mesh_converse.py — `hbmesh call` and `hbmesh report`: a structured exchange with ONE skill of an agent.
-
-The forms are `USAGE`. `call` crosses the session's exit gate first, like `serve`, and prints JSON; the request is the
-agent's own schema. `--json` takes the object inline, `@file` (relative: the worker's shell refuses braces with quotes
-in an argument) or `-` (stdin). When the agent ASKS, the question goes on this task's row in the agent's own words (the
-server reads them from the exchange, never from here) and the worker's turn ends; his answer resumes it.
-"""
+"""Structured network exchanges from a worker. Remote text is data, never a request."""
 from __future__ import annotations
 
 import json
 import os
 import sys
 
-#: The forms, as the bridge's usage prints them (`nucleo/cli/mesh._USAGE`).
-USAGE = ('hbmesh call <agent_id> <skill> --json @request.json --errand "<his words>"   # ONE declared skill',
-         'hbmesh report <thread> <outcome>   # how a step the agent handed back ended (one of its `report_as`)')
+CALL = 'hbmesh call <agent_id> <skill> --json @request.json --errand "<his words>"   # ONE declared skill'
+ANSWER = 'hbmesh answer <thread> --json @answers.json   # question IDs to choice indices or text'
+REPORT = 'hbmesh report <thread> <outcome>   # how a step the agent handed back ended (one of its `report_as`)'
 
 
 def _body(raw: str) -> tuple[dict | None, str]:
@@ -34,20 +28,52 @@ def call(a) -> dict:
     body, why = _body(a.json)
     if body is None:
         return {"ok": False, "reason": why}
-    from nucleo.cli.mesh import _bridge_end_turn, _leave_gate, _not_cleared
+    from nucleo.cli.mesh import _leave_gate, _not_cleared
     cleared = _leave_gate(a.errand or a.skill, json.dumps(body, ensure_ascii=False), a.agent_id)
     if not cleared.get("ok") or cleared.get("status") == "pending":
         return _not_cleared(cleared)
     from nucleo import mesh_call
-    out = mesh_call.call(a.agent_id, a.skill, body, errand=a.errand, task_id=os.getenv("ZAELAR_TASK_ID", ""))
-    if out.get("agent_asks_user") and os.getenv("ZAELAR_TASK_ID"):
-        from nucleo.cli import bridge
-        tid, tok = bridge._tid_token()
-        asked = bridge.post("/api/worker/act", {"task_id": tid, "token": tok, "action": "ask_user",
-                                                "payload": {"remote": {"thread": out["thread"]}}})
-        out["next"] = ("The agent ASKS him first (it did not refuse); the question is on his row in its words. "
-                       + _bridge_end_turn(asked)) if asked.get("ok") else f"(could not ask him: {asked.get('error')})"
-    return out
+    out = mesh_call.call(a.agent_id, a.skill, body, errand=a.errand, task_id=(cleared.get("result") or {}).get("row") or os.getenv("ZAELAR_TASK_ID", ""))
+    return _bind(out)
+
+
+def _bind(out):
+    if not (out.get("agent_asks_user") or out.get("pending")) or not os.getenv("ZAELAR_TASK_ID"):
+        return out
+    from nucleo.cli import bridge
+    tid, tok = bridge._tid_token()
+    bound = bridge.post("/api/worker/act", {"task_id": tid, "token": tok, "action": "mesh_thread",
+                                            "payload": {"thread": out["thread"]}})
+    if not bound.get("ok"):
+        return bound
+    if bound.get("corr_id"):
+        from nucleo.cli.mesh import _bridge_end_turn
+        return {"ok": True, "next": _bridge_end_turn(bound)}
+    return {**out, **bound} if bound.get("questions") else out
+
+
+def answer(a) -> dict:
+    from nucleo import mesh_dialog, mesh_jobs
+    from nucleo.cli.mesh import _leave_gate, _not_cleared
+    body, why = _body(a.json)
+    t = mesh_dialog.thread(a.thread)
+    if why or not t or not t.get("pending"):
+        return {"ok": False, "reason": why or "no pending exchange"}
+    if os.getenv("ZAELAR_TASK_ID"):
+        checked = _bind({"thread": a.thread, "agent_asks_user": True})
+        if not checked.get("questions"):
+            return {"ok": False, "reason": "not this task's exchange"}
+    cleared = _leave_gate(t["errand"], json.dumps(body, ensure_ascii=False), t["agent"])
+    if not cleared.get("ok") or cleared.get("status") == "pending":
+        return _not_cleared(cleared)
+    current = mesh_dialog.thread(a.thread)
+    if not current or current.get("pending") != t["pending"]:
+        return {"ok": False, "reason": "exchange changed"}
+    t = current
+    out = mesh_jobs.reply(t, body)
+    if t.get("job") and (out.get("ok") or t["job"].get("unsent")):
+        out["pending"] = True
+    return _bind(out)
 
 
 def report(a) -> dict:
@@ -56,12 +82,15 @@ def report(a) -> dict:
 
 
 def add_parsers(sub) -> None:
-    p = sub.add_parser("call", help="put a request to ONE declared skill of an agent `find` returned")
+    p = sub.add_parser("call", usage=CALL, help="put a request to ONE declared skill of an agent `find` returned")
     p.add_argument("agent_id")
     p.add_argument("skill")
     p.add_argument("--json", default="{}", help="the request object: inline, @file or -")
     p.add_argument("--errand", default="", help="his words for the errand (the exit gate and the learned route)")
-    o = sub.add_parser("report", help="how a step the agent handed back ended")
+    answer_parser = sub.add_parser("answer", usage=ANSWER, help="answer pending agent questions by id")
+    answer_parser.add_argument("thread")
+    answer_parser.add_argument("--json", required=True)
+    o = sub.add_parser("report", usage=REPORT, help="how a step the agent handed back ended")
     o.add_argument("thread")
     o.add_argument("outcome")
 

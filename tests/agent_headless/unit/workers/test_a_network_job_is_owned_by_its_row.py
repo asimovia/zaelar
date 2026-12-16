@@ -1,21 +1,4 @@
-"""An agent's question reaches him ONE way (his row, bound by its ask id) and a JOB is owned by a row until it ends.
-
-`nucleo/mesh_jobs`, for any network agent:
-
-  · a question — asked at once by the skill a worker called, or minutes later by a job — goes on a row through THE
-    asker (`clarify`), with its declared options and `remote: {thread, question}`; the exchange keeps WHICH question it
-    waits on and refuses an answer to any other (audit P2-2); his option goes back by INDEX, words never answer a
-    question with options (P3), and only then are its values kept as his (P1-4/P2-1); the request is sent again whole
-    and the worker that asked is resumed with what came of it;
-  · a job (`202`) gets a row born from the worker's, waiting `remote_job`; its END is read FIRST and only from the
-    agent's own `final` (P1-2, P2-5); reached through the relay with the account's credential (the relay checks the job
-    is that account's) or directly with the job's own token (the real `_get`, only the socket replaced); its result is bounded leaf by leaf, so a long transcript never
-    drops the fact that a booking MAY exist (P2-3); with no session to tell, the row ends FAILED, not done; a job given
-    up is told as UNKNOWN; a row he ended releases a question it held (P2-7); a relayed job debits the lease once.
-
-Disarm: drop the `ask_id` check in `answered` → red; read questions before `final` in `_tick` → red; stop polling
-while a question is open → red.
-"""
+"""The pulse delivers network data. Only the worker answers it, on the same row."""
 from __future__ import annotations
 
 import asyncio
@@ -64,6 +47,7 @@ def world(tmp_path, monkeypatch):
          "via": mesh_call.DIRECT, "errand": "reserva en Casa", "task_id": "41", "body": {}, "order": "41"}
     mesh_dialog.save(t)
     mesh_jobs.opened(t, {"jobId": "j1", "poll": "/v1/jobs/j1", "jobToken": "jt"})
+    assert mesh_jobs.bind(SimpleNamespace(task_id="41", uid=parent), t["id"])["ok"]
     yield {"thread": t["id"], "polls": polls, "posts": posts, "charged": charged, "resumed": resumed,
            "ledger": ledger, "parent": parent}
     rules._reset_for_tests()
@@ -80,43 +64,26 @@ def _later():
 def test_the_job_gets_a_row_born_from_the_workers_that_waits_for_it(world):
     mesh_jobs.sweep(now=0)
     row = _row(world)
-    assert row["kind"] == "remote_job" and row["waiting_for"] == "remote_job" and row["session_id"] == "sess-1"
+    assert row["id"] == world["parent"] and row["waiting_for"] == "remote_job" and row["session_id"] == "sess-1"
 
 
-def test_its_question_is_bound_by_its_ask_id_and_his_option_goes_back_by_index(world):
-    world["polls"].append(Q_JOB)
-    mesh_jobs.sweep(now=_later())
+def test_questions_wake_the_same_row_once_and_require_a_complete_batch(world):
     from nucleo.circuit import asker
-    from nucleo.cli import worker_api
-    art = asker.artefact(_row(world)["id"])
-    assert asker.kind_of(art) == "clarify" and art["options"] == ["Sí, a las 21:30", "No"]
-    stale = {**art, "ask_id": "mt_old:j1:q1:1"}
-    assert not mesh_jobs.answered(art["uid"], stale, "Sí", 0)["ok"]           # a late answer to another round
-    assert not world["posts"]
-    assert asyncio.run(worker_api.answer(art["ask_id"], "vale, la de las nueve y media"))   # words: asked again
-    assert not world["posts"] and mesh_dialog.thread(world["thread"])["asking"] != art["ask_id"]
-    art2 = asker.artefact(_row(world)["id"])
-    assert asyncio.run(worker_api.answer(art2["ask_id"], "Sí, a las 21:30", choice=0))
-    url, body, bearer = world["posts"][-1]
-    assert url == f"{EP}/v1/jobs/j1/answers" and body == {"answers": [{"id": "q1", "choice": "accept"}]} and bearer == "jt"
-    assert _row(world)["waiting_for"] == "remote_job" and not world["resumed"]
-
-
-def test_the_same_question_asked_again_keeps_the_id_he_answers(world):
-    """2026-11-24 (audit of 9acdc71b5): the same question asked again on a row that still waits IS the open one —
-    `asker.ask` returns the open id. The exchange must wait on THAT id, or his answer to the question on screen is
-    refused as «not the question that exchange waits on». Disarm: `mesh_jobs.ask` keeping its own new id → red."""
-    world["polls"].append(Q_JOB)
+    from nucleo.cli.worker_api_resume import rebrief
+    data = {"questions": Q_JOB["result"]["questions"] + [{"id": "name", "text": "Which name?"}]}
+    world["polls"].extend([data, data])
     mesh_jobs.sweep(now=_later())
-    from nucleo.circuit import asker
-    from nucleo.cli import worker_api
-    row = _row(world)["id"]
-    first = asker.artefact(row)["ask_id"]
+    mesh_jobs.sweep(now=_later() + 600)
+    assert len(world["resumed"]) == 1 and not asker.artefact(world["parent"])
     t = mesh_dialog.thread(world["thread"])
-    assert mesh_jobs.ask(t, row) == first, "a repeat of the open question got an id of its own"
-    assert mesh_dialog.thread(world["thread"])["asking"] == first
-    assert asyncio.run(worker_api.answer(first, "Sí, a las 21:30", choice=0))
-    assert world["posts"] and world["posts"][-1][1] == {"answers": [{"id": "q1", "choice": "accept"}]}
+    assert "hbmesh answer " + t["id"] in rebrief(_row(world), {})
+    assert not mesh_jobs.reply(t, {"q1": 0})["ok"]
+    assert not mesh_jobs.reply(t, {"q1": 4, "name": "Wren"})["ok"]
+    assert not world["posts"]
+    assert mesh_jobs.reply(t, {"q1": 0, "name": "Wren"})["ok"]
+    assert world["posts"][-1][1] == {"answers": [{"id": "q1", "choice": "accept"}, {"id": "name", "value": "Wren"}]}
+    assert not mesh_jobs.reply(t, {"q1": 0, "name": "Wren"})["ok"]
+    assert len(world["posts"]) == 1
 
 
 def test_the_end_is_read_first_kept_whole_and_told_by_the_worker_that_started_it(world):
@@ -137,12 +104,12 @@ def test_a_job_that_does_not_say_it_ended_has_not_ended(world):
     assert not world["resumed"] and not mesh_dialog.thread(world["thread"])["job"].get("done")
 
 
-def test_without_a_session_to_tell_it_the_row_ends_failed_and_a_given_up_job_is_unknown(world, monkeypatch):
+def test_without_a_session_the_row_still_resumes_and_a_given_up_job_is_unknown(world, monkeypatch):
     t = mesh_dialog.thread(world["thread"])
     mesh_jobs.sweep(now=0)
     world["ledger"].store().task_patch(_row(world)["id"], session_id="")
     mesh_jobs._end(mesh_dialog.thread(world["thread"]), {"status": "CONFIRMED", "final": True})
-    assert _row(world)["state"] == "failed" and not world["resumed"]
+    assert world["resumed"][0][0] == world["parent"]
     from nucleo.cli import worker_api_resume
     brief = worker_api_resume.rebrief({}, {"remote_result": "{}", "remote_agent": t["agent"], "gave_up": True})
     assert "UNKNOWN" in brief and "MAY exist" in brief
@@ -160,7 +127,7 @@ def test_a_row_he_ended_releases_its_question_and_the_job_is_still_followed_to_i
     world["polls"].append({"status": "NO_AVAILABILITY", "final": True})
     mesh_jobs.sweep(now=_later() + 600)
     t = mesh_dialog.thread(world["thread"])
-    assert t["job"]["done"] and t["job"]["result"]["status"] == "NO_AVAILABILITY" and not world["resumed"]
+    assert t["job"]["done"] and t["job"]["result"]["status"] == "NO_AVAILABILITY" and len(world["resumed"]) == 1
 
 
 def test_an_open_question_does_not_stop_the_watch_and_a_final_retires_it(world):
@@ -179,8 +146,7 @@ def test_an_answer_that_never_reached_the_agent_is_sent_again(world, monkeypatch
     from nucleo import mesh_agents
     monkeypatch.setattr(mesh_agents, "_post", lambda url, body, timeout=0, bearer=None, headers=None:
                         world["posts"].append((url, body, bearer)) or (0, None))
-    art = __import__("nucleo.circuit.asker", fromlist=["x"]).artefact(_row(world)["id"])
-    assert not mesh_jobs.answered(art["uid"], art, "Sí", 0)["ok"]
+    assert not mesh_jobs.reply(mesh_dialog.thread(world["thread"]), {"q1": 0})["ok"]
     assert mesh_dialog.thread(world["thread"])["job"]["unsent"]
     monkeypatch.setattr(mesh_agents, "_post", lambda url, body, timeout=0, bearer=None, headers=None:
                         world["posts"].append((url, body, bearer)) or (202, {}))
@@ -227,18 +193,30 @@ def test_a_question_asked_at_once_goes_on_the_workers_row_and_his_option_resends
     mesh_dialog.save(t)
     from nucleo.cli import worker_api
     rec = SimpleNamespace(task_id="41", uid=world["parent"], native_sid="sess-1")
-    assert not mesh_jobs.ask_for_worker(SimpleNamespace(task_id="99", uid="x", native_sid=""), t["id"])  # not its task
-    ask_id = mesh_jobs.ask_for_worker(rec, t["id"])
-    assert ask_id and rec.parked and mesh_dialog.thread(t["id"])["asking"] == ask_id
+    assert not mesh_jobs.bind(SimpleNamespace(task_id="99", uid="x"), t["id"])["ok"]
+    assert mesh_jobs.bind(rec, t["id"])["questions"][0]["options"] == ["Cualquier mesa", "Terraza"]
     sent = []
     monkeypatch.setattr(mesh_call, "_send", lambda th: sent.append(dict(th["body"])) or (200, {"status": "CONFIRMED"}))
     from nucleo import routes
     monkeypatch.setattr(routes, "plan", lambda errand, locale=None: routes.store.Plan())
-    assert asyncio.run(worker_api.answer(ask_id, "Terraza", choice=1))
+    assert mesh_jobs.reply(mesh_dialog.thread(t["id"]), {"seating.any": 1})["ok"]
     assert sent == [{"date": "2026-11-27", "seating": {"must": ["terrace"]}}]
-    assert world["resumed"] and world["resumed"][-1][0] == world["parent"]
-    from nucleo import mesh_dialog as dlg
-    import rules
-    assert rules.value(rules.path(cls="errand.mesh_serve", channel="mesh"),
-                       "mesh.mandate:dining-agent/book/seating.any") == {"set": {"seating.must": ["terrace"]}}
-    assert dlg.thread(t["id"])["asking"] is None
+    assert not world["resumed"] and not mesh_dialog.thread(t["id"])["pending"]
+
+def test_the_credential_stays_with_the_poll_and_the_owner_survives_a_new_session(world):
+    t = {"agent": "venue", "skill": "book", "task_id": world["parent"], "body": {}, "endpoint": EP}
+    mesh_dialog.save(t)
+    out = mesh_call._outcome(t, 202, {"jobId": "other", "jobToken": "opaque"}, [])
+    assert "opaque" not in json.dumps(out)
+    assert mesh_jobs._url(mesh_dialog.thread(t["id"]))[1] == "opaque"
+    assert mesh_jobs.bind(SimpleNamespace(task_id="52", uid=world["parent"]), t["id"])["ok"]
+    assert not mesh_jobs.bind(SimpleNamespace(task_id="41", uid="another"), t["id"])["ok"]
+
+
+def test_a_stale_batch_cannot_repeat_a_post(world):
+    world["polls"].append(Q_JOB)
+    mesh_jobs.sweep(_later())
+    stale = mesh_dialog.thread(world["thread"])
+    assert mesh_jobs.reply(mesh_dialog.thread(world["thread"]), {"q1": 0})["ok"]
+    assert not mesh_jobs.reply(stale, {"q1": 0})["ok"]
+    assert len(world["posts"]) == 1

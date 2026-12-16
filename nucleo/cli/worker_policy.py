@@ -21,7 +21,7 @@ _DENY_TOOLS = {"authenticate_web", "login_done", "confirm_widget_delete", "set_s
 #: no ejecutable»), and no product prompt or bridge ever named a channel to push to. A worker's message leaves through
 #: `widget_data` on a messaging card, which crosses the message door (`nucleo/workers/exit_gate.py`); and no act of his
 #: writes into a cluster. Deleted rather than built: a second door for the same act is the parallel rail F0 measured.
-_KNOWN_ACTS = ("ask_user", "decide", "use_tool", "read_widget", "show_widget", "close_widget", "widget_data",
+_KNOWN_ACTS = ("mesh_thread", "ask_user", "decide", "use_tool", "read_widget", "show_widget", "close_widget", "widget_data",
                "schedule", "schedules", "unschedule", "schedule_form", "not_mine", "mesh_serve", "rules", "propose_rule",
                "file_put", "files", "verify", "state", "card", "widget_build")
 
@@ -107,7 +107,7 @@ def contract_closed(payload: dict) -> str | None:
 
 def classify_act(action: str, payload: dict, rec=None) -> str:
     a = (action or "").strip()
-    if a == "ask_user":
+    if a in ("ask_user", "mesh_thread"):
         return ALLOW
     if a in ("find_contact", "confirm_send"):
         # V2-931 — a send's two steps: a read of his contacts, and the run of the act HE answered (the engine finds

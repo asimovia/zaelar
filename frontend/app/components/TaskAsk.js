@@ -2,7 +2,7 @@
 // TaskAsk.js — the task's question on screen (V2-851 F1c).
 //
 // A question a task parked for him is drawn in TWO places, from ONE list (core/asks.js):
-//   · on the chat wall, as a line of its own under the conversation (`AskWall`), one per waiting task;
+//   · on the chat wall, as a line of its own in the conversation, one per waiting task;
 //   · on that task's entry in the processes panel (`AskSlot`, mounted by ProcessEntry), both shells.
 // Each line names the task it belongs to, so two waiting tasks are never one ambiguous question. He answers
 // with a button when the question declared its `options` (a consent question: its yes and its no, and nothing else),
@@ -50,7 +50,7 @@ function receiptNode(a, where) {
   return h("div", { class: "tq tq--" + where + " tq--done", "data-task": a.task_id, "data-ask": a.ask_id,
                     "data-source": "ask", "data-answered": a.answered, role: "status", "aria-label": t("chat.askOf", { title }) },
     h("div", { class: "tq-task" }, t("chat.askOf", { title })),
-    h("div", { class: "tq-receipt" }, t(a.answered === "yes" ? "chat.askSaidYes" : "chat.askSaidNo")));
+    h("div", { class: "tq-receipt" }, t(({ yes: "chat.askSaidYes", no: "chat.askSaidNo", answered: "chat.askAnswered", expired: "chat.askExpired", superseded: "chat.askReplaced" })[a.answered] || "chat.askClosed")));
 }
 
 function askNode(a, where) {
@@ -134,15 +134,30 @@ function _prune() {
   for (const [k, n] of _nodes) if (!live.has(n.dataset.ask) || !n.isConnected) _nodes.delete(k);
 }
 
-/** The chat wall's block of open questions, at its foot. Mounted once by ChatWall. */
-export function AskWall() {
+// Only the id is stored for a live question. A restored box needs a fresh row before accepting input.
+export function questionLine(data) {
+  const live = asks.openAsks().find(a => a.ask_id === data.ask_id);
+  return askNode(live || { ...data, answered: data.answered || "closed" }, "wall");
+}
+
+export function followQuestions(bridge) {
   asks.ensureAsks();
-  const box = h("div", { class: "tq-wall", "aria-live": "polite" });
+  let last = new Map();
   createEffect(() => {
-    paint(box, asks.unanswered(), "wall");    // an answered card leaves the wall: its receipt line is in the conversation
-    _prune();
+    const next = new Map(asks.openAsks().map(a => [a.ask_id, a]));
+    for (const [id, a] of new Map([...last, ...next])) {
+      const current = next.get(id);
+      if (current === last.get(id) && current) continue;
+      const data = { ask_id: id, task_id: a.task_id, title: a.title,
+                     answered: a.answered || (current ? "" : "closed") };
+      if (!last.has(id) || (!last.get(id).answered && (!current || a.answered))) {
+        report(last.has(id) ? "close" : "put", askNode(last.get(id) || a, "wall"), "wall");
+      }
+      bridge.write("asks", { op: "replace", id: "ask:" + id, role: "box", kind: "ask", data,
+                             text: a.text, at: a.since * 1000 });
+    }
+    last = next;
   });
-  return box;
 }
 
 // A slot is keyed by the row id or, under a live chip, by the process's session id — the question matches either.

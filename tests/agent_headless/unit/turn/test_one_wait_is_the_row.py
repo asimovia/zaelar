@@ -84,7 +84,7 @@ def _open(ask_id_of: str) -> dict:
 # ── 2.1681 · a parked offer survives ten minutes of a frozen clock and a restart ─────────────────────────────────
 
 def test_a_parked_offer_survives_a_suspension_and_a_restart(clean, monkeypatch):
-    dc.remember_offer("busca vuelos a Roma para el puente", context={"kind": "web"}, question="¿Te busco vuelos?")
+    dc.require_consent("busca vuelos a Roma para el puente", context={"kind": "web"}, question="¿Te busco vuelos?")
     consent_ask.ask_consent("meteo", "delete", {}, "¿Borro la app del tiempo?", kind="delete")
     offer, = dc.parked()
     key = offer["task_id"]
@@ -93,14 +93,13 @@ def test_a_parked_offer_survives_a_suspension_and_a_restart(clean, monkeypatch):
     woke = time.time() + 600                                     # the process was frozen ten minutes, then woke
     monkeypatch.setattr(time, "time", lambda: woke)
     assert _parked_of(key), "the wall clock expired a question that waits on its row"
-    assert dc.parked()[0].get("offered") is True
+    assert not dc.parked()[0].get("offered")
     assert consent_ask.open_for_widget("meteo") is not None
     a = _open(offer["ask_id"])
     assert a["candidates"] and len(a["candidates"]) == 2, "the row lost its declared answers"
     assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][0], choice=0))
     (req, ctx), = clean
-    # his yes to OUR offer relaunches it `offered` — from the row alone, as in the process that asked (V2-931)
-    assert req == "busca vuelos a Roma para el puente" and ctx["offered"] is True and not ctx.get("confirmed")
+    assert req == "busca vuelos a Roma para el puente" and ctx["confirmed"]
 
 
 # ── 2.1682 · a scheduled notice that asks is a waiting row the brief's binding sees ─────────────────────────────

@@ -121,7 +121,6 @@ def test_every_relaunch_carries_the_rows_playbook_whichever_it_is(playbook):
     assert "playbook" not in relay.baton(SessionRecord(task_id="1", goal="x", kind="web"), "context_handoff")
 
 
-def test_the_parked_retry_reads_the_playbook_through_the_same_reader():
-    import inspect
+def test_only_the_relay_can_retry():
     from nucleo import circuit
-    assert "playbook_kept" in inspect.getsource(circuit._park_retry)
+    assert not hasattr(circuit, "_park_retry")

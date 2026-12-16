@@ -1,19 +1,17 @@
-"""widgets/confirm_answer.py — the card's Yes/No button answers the question its act waits on (V2-857 phase 3).
-
-An irreversible data-op waits for his yes on the request's ROW (`nucleo/request/consent_ask`): the button answers THAT
-question — the same one the voice answers through the brief — choosing its declared yes or no, so one act runs per
-answer whoever answered first (`inline_ask.take`). None when no act of the card waits on a row: there is nothing to
-answer (C6: every card question — a data-op, a delete or restore, a cluster act — is a row or is not asked).
+"""Resolve only the named, currently open consent question of this widget.
+Both the widget and the cluster tab share the same answer path as voice.
 """
 from __future__ import annotations
 
 from fastapi.responses import JSONResponse
 
 
-async def answer_row(wid: str, ok: bool, emit_confirmed) -> JSONResponse | None:
+async def answer_row(wid: str, ok: bool, emit_confirmed, ask_id: str = "") -> JSONResponse | None:
     from nucleo.request import consent_ask
+    if not isinstance(ok, bool):
+        return JSONResponse({"ok": False}, status_code=400)
     a = consent_ask.open_for_widget(wid)
-    if a is None:
+    if not ask_id or not a or a.get("ask_id") != ask_id:
         return None
     from nucleo.cli import worker_api
     opts = a.get("options") or ["yes", "no"]

@@ -41,7 +41,7 @@ def test_a_worker_at_work_reads_running_not_pending(fresh_db, monkeypatch):
     assert seen["state"] == "running"
 
 
-def test_a_commission_stopped_at_the_widget_gate_leaves_one_row_waiting_on_its_question(fresh_db, monkeypatch):
+def test_a_commission_stopped_at_the_payment_gate_leaves_one_row_waiting_on_its_question(fresh_db, monkeypatch):
     """The gate asks, and since V2-857 P0-1 the row WAITS on that question (the yes relaunches on it, after a restart
     too): one row, `waiting`, with the question's `ask_id` — never a row that says it is running, and never a second
     one."""
@@ -51,12 +51,12 @@ def test_a_commission_stopped_at_the_widget_gate_leaves_one_row_waiting_on_its_q
         return None
     monkeypatch.setattr(dispatch, "_deliver_confirm", _quiet)
     asked = {}
-    real_remember = dispatch.remember_code_change
+    real_remember = dispatch.remember_confirm
 
     def _remember(*a, **k):
         asked["row_then"] = ts.tasks_where(states=ts.LIVE_STATES, visible_only=False)
         return real_remember(*a, **k)
-    monkeypatch.setattr(dispatch, "remember_code_change", _remember)
+    monkeypatch.setattr(dispatch, "remember_confirm", _remember)
 
     async def _go():
         bus.reset()
@@ -64,9 +64,9 @@ def test_a_commission_stopped_at_the_widget_gate_leaves_one_row_waiting_on_its_q
         stop = asyncio.Event()
         listener = asyncio.create_task(dispatch.run_listener(stop))
         await asyncio.sleep(0.05)
-        escalate.escalate_to_slowbrain("hazme un widget de contabilidad", context={"kind": "code"})
+        escalate.escalate_to_slowbrain("pay the bill", context={"errand_class": {"choice": "moves_money", "confidence": 1.0}})
         await until(lambda: True if "row_then" in asked and not dispatch._SESSIONS else None,
-                    "the widget gate to ask", timeout_s=5)
+                    "the payment gate to ask", timeout_s=5)
         await asyncio.sleep(0.05)
         stop.set()
         await asyncio.sleep(0.05)

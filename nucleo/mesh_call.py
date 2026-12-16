@@ -146,6 +146,8 @@ def exchange(t: dict) -> dict:
         if not questions:
             break
         body, still, used = dialog.prefill(t["agent"], t["skill"], questions, t["body"])
+        if used:
+            t["body"] = body
         if still or not used:
             questions = still
             break
@@ -171,6 +173,7 @@ def _send(t: dict) -> tuple[int, dict | None]:
 def _outcome(t: dict, status: int, data, questions: list[dict]) -> dict:
     from nucleo import mesh_handoff
     base = {"agent": t["agent"], "skill": t["skill"], "thread": t["id"], "status": status}
+    raw = data
     data = {k: v for k, v in data.items() if k not in ("jobToken", "token")} if isinstance(data, dict) else data
     t["closed"] = status != 0 and not (isinstance(data, dict) and (data.get("jobId") or data.get("job_id"))) \
         and status != 202 and not questions and mesh_handoff.of(data) is None
@@ -187,7 +190,7 @@ def _outcome(t: dict, status: int, data, questions: list[dict]) -> dict:
     # SAME job (measured contract: `200`, `duplicate: true`), which is that job, never a result.
     if isinstance(data, dict) and (status == 202 or (200 <= status < 300 and (data.get("jobId") or data.get("job_id")))):
         from nucleo import mesh_jobs
-        job = mesh_jobs.opened(t, data)
+        job = mesh_jobs.opened(t, raw)
         if job:
             return {**base, "ok": True, "pending": True, "job": job["id"], "thread": job["thread"], "next": _JOB_NEXT}
     if status == 409:
@@ -211,5 +214,4 @@ def _outcome(t: dict, status: int, data, questions: list[dict]) -> dict:
     return {**base, "ok": True, "data": data}
 
 
-_JOB_NEXT = ("The agent is working on it and finishes on its own (a job): its outcome and any question it raises reach "
-             "the operator by themselves. Tell him it is in progress — never that it is done — and end your turn.")
+_JOB_NEXT = ("End this turn. Your task resumes with questions or the outcome. Never claim completion yet.")

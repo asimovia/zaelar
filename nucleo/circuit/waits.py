@@ -32,11 +32,7 @@ REPLY = "reply"   # a message really went out and the OTHER PARTY has the next w
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
             quiet: bool = False, cls: str = "", deadline: float | None = None) -> bool:
-    """The task WAITS, and the row says so durably (V2-851 §3): `state=waiting`, what for, since when, until when, and
-    the question with its id when it waits for his answer — what a restart rehydrates instead of burying. The ask path
-    calls this (`cls`: the event type of the act its question holds, which the wait's period is read for); the pulse's
-    beat re-writes it for a worker parked on a question. While it waits for the same thing its clock and its deadline
-    are kept (a beat never restarts them); an ended row is never re-opened. True when the row waits now."""
+    """Preserve the wait clock for the same question. Never reopen an ended row."""
     uid, wf = str(task_id or "").strip(), str(waiting_for or "").strip()
     if not uid or not wf:
         return False
@@ -282,18 +278,20 @@ def again_if_cut(a: dict, art: dict, born: float | None) -> dict:
     return {**a, "ask_id": got or new, "question": q, "shown": True}
 
 
-def closed(uid: str) -> None:
+def closed(uid: str, outcome: str = "closed") -> None:
     """A row that ENDED (`task.ended`) closes the question still open on it: its record never says pending again."""
     from nucleo.circuit import asker
     art = asker.artefact(uid)
     if art.get("ask_id") and art.get("state") in (None, "pending"):
-        art["state"] = "closed"
+        from nucleo.circuit import ask_trace
+        art.update(state="closed", outcome=outcome)
         asker.keep(uid, art)
+        ask_trace.finished(uid, art, outcome)
 
 
 def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> None:
     """The one writer of a later row (V2-953 #6): born WAITING (`now`), else its clock, end, mode, due moved."""
     if not now:
-        return _store().task_patch(uid, schedule=schedule, lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"]) if f else _store().task_patch(uid, schedule=schedule)
+        return _store().task_patch(uid, schedule=schedule, **f)
     _store().task_put({"id": uid, "mode": "scheduled", "state": "waiting", "visible": True, "schedule": schedule, **f})
     _store().task_patch(uid, waiting_for="time", waiting_since=int(now))

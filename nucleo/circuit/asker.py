@@ -95,7 +95,7 @@ def said(uid: str, ask_id: str) -> None:
     entry — it sounds once, a restart never repeats it, and one nobody answered never stands in front of a later one."""
     entry = artefact(uid)
     if entry and str(entry.get("ask_id") or "") == str(ask_id or "") and not entry.get("said"):
-        keep(uid, {**entry, "said": True})
+        keep(uid, {**entry, "said": True, "told_at": time.time()})
 
 
 #: What a durable question IS (V2-886 D1): `consent` — an act waits for his yes (a card with ✕, the only kind drawn);
@@ -170,11 +170,9 @@ def emit_ask(*, task_id: str, ask_id: str, text: str, session: str = "", options
 def _on_bus(ev: dict) -> None:
     """The `worker.ask` and `task.ended` subscriber (a bus sink: synchronous, survives no `bus.reset`, so it is re-armed
     per ask and at the boot's re-show)."""
-    if not isinstance(ev, dict) or ev.get("topic") not in ("worker.ask", "task.ended"):
+    if not isinstance(ev, dict) or ev.get("topic") != "worker.ask":
         return
     p = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
-    if ev.get("topic") == "task.ended":            # a row that ended closes its open question (V2-950 E1)
-        return __import__("nucleo.circuit.waits", fromlist=["x"]).closed(str(p.get("task_id") or ""))
     emit_ask(task_id=p.get("task_id") or "", ask_id=p.get("ask_id") or p.get("corr_id") or "",
              text=p.get("question") or "", session=p.get("session") or "", options=p.get("options"),
              kind=str(p.get("kind") or KIND_CLARIFY), reply=str(p.get("reply") or ""))
@@ -253,11 +251,12 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()
     ask_id = str(entry.get("ask_id") or "")
+    entry.setdefault("reminder", {"enabled": True, "round": 0})
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))
     from nucleo.circuit import ask_trace          # ONE live question per act: the one before is superseded
-    ask_trace.superseded(uid, artefact(uid), entry)
+    ask_trace.superseded(uid, prev, entry)
     keep(uid, entry)
     if uid:
         try:

@@ -37,7 +37,6 @@ HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_r
 
 
 LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
-OFFER = "an offer of work is its call: start_task with ask (the question he answers), or reply without offering"
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
 QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
                  "if they are about something else, answer that and leave {n} open; never say done without the act")
@@ -212,11 +211,6 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         return True
     if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now):
         return True
-    if isinstance(cmd, commands.Reply) and cmd.offers and not last_try and not any(
-            isinstance(x.data, dict) and x.data.get("asked") for _, x in steps):   # offered in prose: handed back ONCE
-        _emit(conv, "command", r, command="offer_unasked")
-        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": OFFER})))
-        return False
     if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and ("started" in x.data or x.data.get("done") in ("started", "met")) for _, x in steps):
         _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act whose receipt says `started` or `met` is)
         if not last_try:

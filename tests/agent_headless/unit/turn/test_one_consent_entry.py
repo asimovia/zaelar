@@ -231,7 +231,7 @@ def test_every_caller_asks_through_the_entry(built_outside, lang, monkeypatch):
     assert acts_network._connect({"cluster_id": "c-arena", "vis": "public", "name": "arena"}).status == "ok"
     assert send_gate.gate("arena", None, "hello") == "held"
     assert asyncio.run(server_api.widget_restore_ask("clock")).status_code == 200
-    assert dc.remember_offer("find flights to Rome", context={"kind": "web"}, question="¿Busco vuelos?")
+    assert dc.require_consent("find flights to Rome", context={"kind": "web"}, question="¿Busco vuelos?")
     assert len(built_outside) >= 7, f"a caller asked nothing: {built_outside}"
     assert all(inside for inside, _q in built_outside), f"built outside the entry: {built_outside}"
 
@@ -242,3 +242,28 @@ def test_disarm_a_door_that_builds_its_own_consent_row_is_seen(built_outside, mo
     monkeypatch.setattr(inline_ask, "held", lambda *a, **k: real(*a, **{**k, "entry": True}))
     _door_asks_his_yes(monkeypatch, "es")
     assert [q for inside, q in built_outside if not inside], "test 13 cannot see a consent row the door builds itself"
+
+
+def test_only_the_worker_and_declared_gates_write_questions():
+    owners = {"nucleo/cli/worker_api_asks.py", "nucleo/circuit/waits.py", "nucleo/request/inline_ask.py",
+              "nucleo/events/task_event.py", "nucleo/pulse/notice_ask.py"}
+    writers = set()
+    for path, source in _product().items():
+        if "asker" not in source:
+            continue
+        tree = ast.parse(source)
+        aliases = {"asker"}
+        direct = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom):
+                aliases.update(a.asname or a.name for a in n.names if a.name == "asker")
+                if n.module == "nucleo.circuit.asker":
+                    direct.update(a.asname or a.name for a in n.names if a.name == "ask")
+        for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+            func = call.func
+            if ((isinstance(func, ast.Name) and func.id in direct) or
+                    (isinstance(func, ast.Attribute) and func.attr == "ask" and
+                     isinstance(func.value, ast.Name) and func.value.id in aliases)):
+                writers.add(path)
+    assert writers <= owners, writers - owners
+    assert "nucleo/cli/worker_api_asks.py" in writers

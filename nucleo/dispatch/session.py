@@ -66,26 +66,7 @@ async def _run_session(task: "Task") -> None:
                                                                               uid=uid))
         return
 
-    # THE GATE FOR TOUCHING A CARD OF HIS (V2-757): a card of his is not built or rewritten unless he said so, knowing he
-    # said it (f84f91ef: a design brief dictated to ANOTHER conversation started a worker rewriting his YouTube card). Here:
-    # the ONE door that starts a worker, `kind == "code"` decided by the brief's `errand_kind`. The dev worker (V2-076) is exempt.
-    from nucleo.request import kind as _ek_gate          # a SURE order starts unasked; doubt asks once
-    _said_yes = _confirmed or bool(task.context.get("offered")) or _dconf.ordered(task.context)   # …or its row's
-    if kind == "code" and not _said_yes and not _d._dev_worker_params(task.context) and not _ek_gate.sure_order(task.context):
-        rec = _d._SESSIONS.get(key)
-        _d.logger.info(f"dispatch: task {key} STOPPED by the widget confirm-gate: {req[:80]}")
-        if rec:
-            rec.status = "done"
-            rec.result_summary = _q = await _ek_gate.asked(req, task.context)
-            _sheet = _d.sheet_of(rec)
-            await _dconf.park(key, rec, lambda uid: _d.remember_code_change(key, req, task, sheet=_sheet, question=_q,
-                                                                                  uid=uid))
-        return
-
     _dconf.passed(task.context)          # what the start passed is a fact of the ROW from now on (V2-877 #2)
-    if await _dconf.unlicensed_gate(task, key, req):   # V2-812 T-03: a line that was not a request asks first
-        return
-
     rec = _d._SESSIONS.get(key)
     if rec is None:
         return

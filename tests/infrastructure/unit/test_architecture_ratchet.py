@@ -1128,6 +1128,9 @@ _raise("widgets", 73)    # 2026-12-15 V2-952: stable stream identities and subsc
 _raise("widgets", 95)    # 2026-12-15 V2-952: merge account subscriptions by ID and resolve spoken references in the visible collection.
 
 
+_TOTAL_MAX -= 360  # Retired independent question and retry paths.
+
+
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())
     assert total <= _TOTAL_MAX, f"the product grew to {total} lines (ceiling {_TOTAL_MAX}) — raise it only for a declared new mechanism, cause beside it (modularity §8), or split the code"

@@ -99,9 +99,9 @@ def test_two_readers_of_the_yes_start_it_once(gate):
 def test_the_gates_no_longer_forget_the_row():
     import inspect
     from nucleo.dispatch import session
-    src = inspect.getsource(session) + inspect.getsource(dc.unlicensed_gate)
-    # the three start gates park through ONE door (`confirm.park`), which puts the question on its row BEFORE it is said
-    assert '_task_row("withdrawn"' not in src and src.count("park(key, rec, lambda uid:") == 3
+    src = inspect.getsource(session)
+    # the rule-based start gate park through ONE door (`confirm.park`), which puts the question on its row BEFORE it is said
+    assert '_task_row("withdrawn"' not in src and src.count("park(key, rec, lambda uid:") == 1
     park = inspect.getsource(dc.park)
     assert park.index("remember(") < park.index("_deliver_confirm(rec)"), "said before it was on its row"
 

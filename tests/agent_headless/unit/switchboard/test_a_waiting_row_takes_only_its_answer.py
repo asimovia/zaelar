@@ -1,17 +1,16 @@
-"""Words to a row that waits on his answer reach it only as an answer, a change, or one of its declared answers
-(INI-083 N14).
-
-Measured: while a row waited on his answer, `task_say` handed it anything — «¿cómo va?» reached a free question as
-his answer. Now the manager gives ONE verdict on his words to a waiting row (`reads`: answers · changes · neither) and
-the delivery door (`switchboard.act.deliver`) takes them only with `answers` or `changes`, or when they ARE one of the
-question's declared answers (by identity). Neither, or no verdict (doubt): nothing reaches it and its question comes
-back to the model. A question with no declared options uses the same verdict. The row's state decides, never his
-words. ES and EN. Disarm: the gate in `deliver` removed → «how is it going?» is taken as his answer.
-"""
+"""Deliver addressed words to the owning worker. Only declared choices grant a held act."""
 from __future__ import annotations
+
+import asyncio
+import time
+from types import SimpleNamespace
 
 import pytest
 
+from memory import tasks_store as ts
+from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (
+    _held, _lang, door,
+)
 from nucleo.circuit import asker
 from nucleo.cli import worker_api
 from nucleo.conversation_host import acts_tasks, routing
@@ -47,13 +46,13 @@ def waiting(monkeypatch):
 
 @pytest.mark.parametrize("lang", sorted(FREE))
 @pytest.mark.parametrize("verdict", [{"reads": "neither"}, {}])          # neither, or no verdict (doubt)
-def test_words_that_do_not_answer_reach_nothing_and_its_question_comes_back(waiting, lang, verdict):
+def test_the_named_worker_receives_even_uncertain_words(waiting, lang, verdict):
     taken, ask = waiting
     say = ask(lang, FREE[lang])
     for words in NOT_AN_ANSWER[lang]:
         r = say(words, **verdict)
-        assert r.status == "failed" and r.data["asked"] == FREE[lang] and r.data["delivered"] is False, r.data
-    assert taken == [], "words that answer nothing reached the waiting row"
+        assert r.status == "ok" and r.data["delivered"]
+    assert taken == [("ask-1", words, False) for words in NOT_AN_ANSWER[lang]]
 
 
 @pytest.mark.parametrize("lang", sorted(FREE))
@@ -73,3 +72,54 @@ def test_one_of_its_declared_answers_is_taken_whatever_the_verdict(waiting, lang
     opts = ["la de las 9:30", "la de las 9:00"] if lang == "es" else ["the 9:30 one", "the 9:00 one"]
     say = ask(lang, FREE[lang], options=opts)                               # declared options, by identity
     assert say(opts[0], reads="neither").status == "ok" and taken[-1] == ("ask-1", opts[0], False)
+
+
+@pytest.mark.parametrize("lang,words", [("en", "I already answered"), ("es", "sí, sí, ya te lo dije")])
+def test_named_words_wake_the_worker_without_granting_consent(door, monkeypatch, lang, words):
+    _lang(monkeypatch, lang)
+    aid = _held("b0-1")
+    assert asyncio.run(worker_api.answer_task("b0-1", aid, words))
+    assert not asyncio.run(worker_api.answer_task("b0-1", aid, words))
+    assert not door.ran and len(door.resumed) == 1
+    entry = door.resumed[0][1]
+    assert entry["answer"] == words and entry["result"]["undecided"]
+
+
+def test_two_concurrent_picks_run_one_act(door, monkeypatch):
+    _lang(monkeypatch, "en")
+    aid = _held("b0-1")
+
+    async def slow(action, payload, rec):
+        await asyncio.sleep(0)
+        door.ran.append(payload)
+        return {"ok": True}
+
+    async def both():
+        return await asyncio.gather(*(worker_api.answer_task("b0-1", aid, "Yes") for _ in range(2)))
+
+    monkeypatch.setattr(worker_api, "_exec_allow", slow)
+    assert sorted(asyncio.run(both())) == [False, True]
+    assert len(door.ran) == len(door.resumed) == 1
+
+
+def test_third_identical_clarification_is_refused_but_new_details_can_be_asked(door):
+    uid = "b0-1"
+    ts.task_put({"id": uid, "goal": "Arrange a visit", "state": "running", "created_at": int(time.time())})
+    rec = SimpleNamespace(task_id="1", uid=uid)
+    for words in ("Tuesday", "Tuesday morning"):
+        aid = worker_api._register_ask(rec, "When?")
+        assert aid and asyncio.run(worker_api.answer_task(uid, aid, words))
+    assert not worker_api._register_ask(rec, "When?")
+    assert worker_api._register_ask(rec, "Where?")
+
+
+@pytest.mark.parametrize("state,why", [("done", ""), ("failed", ""), ("failed", "no_answer"),
+                                       ("cancelled", ""), ("cancelled", "ended_early")])
+def test_settle_retires_the_question_and_refuses_a_late_pick(door, state, why):
+    from nucleo import circuit
+    aid = _held("b0-1")
+    circuit.settle(row="b0-1", state=state, why=why)
+    art = asker.artefact("b0-1")
+    assert art["state"] == "closed" and art["outcome"] == ("expired" if why == "no_answer" else "closed")
+    assert not asyncio.run(worker_api.answer_task("b0-1", aid, "Yes"))
+    assert not door.ran and not door.resumed

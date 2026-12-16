@@ -1,6 +1,6 @@
 """nucleo/dispatch/confirm.py — the pending-confirmation gate for an IRREVERSIBLE task (V2-126).
 
-A start gate (money, irreversible, a card build, a line that was no clear request, our own offer) PARKS its errand on
+A financial start guard parks the request on
 a question. The question lives on the errand's ROW, through the one asker (`nucleo/circuit/asker`): the row waits
 (`waiting_for=user_answer`, its `ask_id`, its `deadline`) and its `ask` artefact retains what his yes relaunches
 (`retained.kind == "start"`, `retained.pending`: request, kind, context, sheet, what he added).
@@ -72,7 +72,7 @@ def _write(p: dict, **fields) -> None:
 
 def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
     """The parked errand's question on its ROW, through the one consent entry (`consent_ask.ask_consent`, V2-950 P1).
-    With no row yet (an offer, a gate reached outside a session) the asker opens one. The row WAITS on it and keeps
+    With no row yet (a gate reached outside a session) the asker opens one. The row WAITS on it and keeps
     what his yes relaunches (`retained.pending`); the turn already said it (`_deliver_confirm`), so the pulse never
     relays it again. Returns the `ask_id`, "" when no row could hold it (then nothing waits)."""
     import json
@@ -118,62 +118,11 @@ def remember_confirm(task_id: str, request: str, task: "Task", *, sheet: str = "
         "sheet": str(sheet or "")}, uid)
 
 
-def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str = "", question: str = "",
-                         uid: str = "") -> str:
-    """Park an errand that would BUILD OR REWRITE one of his cards, and keep the question (V2-757).
-
-    Same question on its row as the irreversible gate on purpose — it already solves everything hard here: the yes/no
-    is one of the row's two declared answers (the screen's pick, the manager's for its own question), `confirm_line()` tells the brain something is stopped so
-    it cannot narrate progress, and `resolve_confirm` relaunches through the SAME door with `confirmed` set. What
-    differs is the SENTENCE and what the brain is told about it: building a card is not a dangerous act, it is an
-    expensive and visible one, and calling it «irreversible» to his face would make him answer a different question.
-    """
-    from nucleo.request import kind as _ek
-    change = _ek.code_change((task.context or {}).get("errand_kind"))
-    return _ask(task_id, {
-        "request": request, "kind": (task.kind or "code"), "trusted": bool(task.trusted),
-        "context": dict(task.context or {}), "question": question or _ek.code_change_question(request, change),
-        "sheet": str(sheet or ""), "code_change": change or "modify"}, uid)
-
-
-def remember_offer(request: str, *, context: dict, question: str, offered: bool = True) -> str:
-    """Park an errand the turn OFFERED instead of starting (V2-655) — or, `offered=False`, one HE ordered whose class
-    asks before it starts (money): the same parking, asked in the turn that orders it; his yes then relaunches it
-    `confirmed`, where an offer's yes relaunches it `offered` and its start gate still asks.
-
-    Measured 2026-09-10: the model asked «shall I go over it and leave that wired?» and in the SAME second the errand
-    already existed, with a worker on its way. The question was decoration over a decision already taken, and he read
-    it literally: he answered, and expected his answer to decide something.
-
-    An offer has no errand row yet: it gets one through the asker (V2-878 §4), so it waits like every parked errand —
-    no wall clock, a restart keeps it, one of its declared answers decides it. Only the QUESTION differs: the model's own words,
-    not `danger.confirm_question`'s formula — he has to recognise what he answered."""
-    return _ask(f"offer:{int(time.time() * 1000)}", {
-        "request": request, "kind": str((context or {}).get("kind") or "generic"), "trusted": True,
-        "context": {k: v for k, v in dict(context or {}).items() if k != "asked"},
-        "question": question, "sheet": "", **({"offered": True} if offered else {})},
-        row_kind="offer" if offered else "")
-
-
-def remember_unlicensed(task_id: str, request: str, task: "Task", *, question: str, sheet: str = "",
-                        uid: str = "") -> str:
-    """Park an errand started from a line that was not a clear request to the agent, and keep the question
-    (V2-812 T-03). Same question on its row as the other gates — the yes/no, the brain's line («nothing started»)
-    and the relaunch with `confirmed` are all theirs; it is marked `offered` because what he is asked is whether HE
-    wants it, not whether it is safe."""
-    return _ask(task_id, {
-        "request": request, "kind": (task.kind or "generic"), "trusted": bool(task.trusted),
-        "context": dict(task.context or {}), "question": question, "sheet": str(sheet or ""),
-        "offered": True, "unlicensed": True}, uid)
-
-
-def unlicensed_question(request: str) -> str:
-    """The sentence he hears when an errand would start from a line that was not clearly his request to us —
-    in HIS language, like every gate's question (V2-682)."""
-    t = (request or "").strip()
-    short = (t[:120] + "…") if len(t) > 120 else t
-    from i18n import langs as _lg
-    return _lg.current_language().errand_unaddressed_confirm.format(what=short)
+def require_consent(request: str, *, context: dict, question: str) -> str:
+    """Only for a declared precondition whose effect cannot be bound at the exit."""
+    return _ask(f"consent:{time.time_ns()}", {
+        "request": request, "kind": str(context.get("kind") or "generic"), "trusted": True,
+        "context": dict(context), "question": question, "sheet": ""})
 
 
 async def park(key: str, rec, remember) -> None:
@@ -187,50 +136,6 @@ async def park(key: str, rec, remember) -> None:
     await _d._deliver_confirm(rec)
     _d._SESSIONS.pop(key, None)
     _d.sync_state()
-
-
-async def unlicensed_gate(task: "Task", key: str, req: str, *, wait_s: float = 2.5) -> bool:
-    """THE door a worker starts through asks the ONE consent rule whether the line behind it licensed it
-    (V2-812 T-03). True when the errand was parked on a question; False when it may run.
-
-    Measured in a car (session e52cd845): «Eso es.», said into an open window after a sentence that both stated
-    something and offered to resume a failed booking, resumed it — a 144 s worker on the restaurant's website.
-    The line was addressed; it was not a request. Every worker passes here — a commission from the model, a
-    backstop's errand, a resumed row — so the rule is not one each caller has to remember.
-
-    A confirmed relaunch is HIS yes to this very question: it licenses the line, so the worker's own later acts
-    (a commit click, a reply) read a licensed trace instead of asking again."""
-    from nucleo import consent
-    from nucleo import dispatch as _d
-    ctx = task.context or {}
-    trace = str(ctx.get("trace") or "")
-    if not trace or _d._dev_worker_params(ctx):     # the cluster dev worker brings its own authorisation
-        return False
-    if str(ctx.get("playbook") or "") == "message":  # a send asks ONCE, at its exit door, with the message written:
-        return False                                 # a second question at its start is the same act asked twice
-    try:
-        from voice import attention as _attn
-    except Exception as e:  # noqa: BLE001 — no voice layer: no line behind this errand, nothing to ask about
-        logger.debug(f"unlicensed_gate: no attention layer ({e!r}) — the errand runs")
-        return False
-    if bool(ctx.get("confirmed") or ctx.get("offered")):
-        _attn.grant_line(trace)
-        return False
-    lic = await _attn.wait_licence(trace, timeout_s=wait_s)
-    verdict = consent.decide(level="standard", policy_key="errand.start", licensed=lic)
-    if not verdict.get("unlicensed"):
-        return False
-    logger.info(f"dispatch: task {key} PARKED — its line was not a clear request: {req[:80]}")
-    rec = _d._SESSIONS.get(key)
-    question = unlicensed_question(req)
-    if rec:
-        rec.status = "done"
-        rec.result_summary = question
-        _sheet = _d.sheet_of(rec)
-        await park(key, rec, lambda uid: remember_unlicensed(key, req, task, question=question, sheet=_sheet, uid=uid))
-    else:
-        remember_unlicensed(key, req, task, question=question)
-    return True
 
 
 #: What a parked errand keeps of what he adds or changes while it waits: his last few sentences, each cut to a length
