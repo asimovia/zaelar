@@ -56,8 +56,10 @@ def zone_key(v) -> str:
 def a_start(action: str, p: dict) -> dict:
     db = _d._load()
     cur = db.get("current")
-    if db.get("status") == "running" and cur:
-        return {"ok": True, "already": True, "status": "running", "ride": cur["id"]}
+    if db.get("status") == "running" and cur:                    # one ride at a time: start never answers for a clock it leaves off
+        if cur.get("held"):
+            return {"ok": False, "error": "the ride is held: its choice is save, discard or continue (resume)", "held": True}
+        return {**(a_resume(action, p) if R.is_paused(cur) else {"already": True}), "ok": True, "status": "running", "ride": cur["id"]}
     z = _d.zones(db)
     zmin, zmax = _int_or_none(p.get("hr_zone_min")) or z["min"], _int_or_none(p.get("hr_zone_max")) or z["max"]
     preset = zone_key(p.get("zone"))
