@@ -66,3 +66,53 @@ def test_an_older_store_with_the_failure_in_error_is_read_as_failed(yahoo):
     mk.store.save(mk.WID, {**mk._seed(), "symbol": "AAPL", "error": "OSError: boom"})
     view = mk.view_data()
     assert view["error"] == "" and view["failed"] == "OSError: boom"
+
+
+@pytest.mark.parametrize("action,period", [("show", "whenever"), ("range", "unknown"), ("range", "")])
+def test_a_symbol_change_never_defaults_an_invalid_period(yahoo, action, period):
+    assert mk.apply_action("show", {"symbol": "AAPL", "range": "1mo"})["ok"]
+    before = mk.view_data()
+    res = mk.apply_action(action, {"symbol": "OTHER", "range": period})
+    assert not res["ok"] and res["field"] == "range"
+    assert mk.view_data() == before
+
+
+@pytest.mark.parametrize("closes", [[], [None, None], [float("nan"), float("inf")]])
+def test_a_quote_without_plottable_points_keeps_the_last_chart(yahoo, monkeypatch, closes):
+    assert mk.apply_action("show", {"symbol": "AAPL"})["ok"]
+    before = mk.view_data()
+    response = _chart()
+    response["chart"]["result"][0]["indicators"]["quote"][0]["close"] = closes
+    monkeypatch.setattr(mk, "_get", lambda url: response)
+    assert not mk.apply_action("refresh", {})["ok"]
+    after = mk.view_data()
+    assert after["failed"] and after["points"] == before["points"]
+    assert after["fetched_at"] == before["fetched_at"]
+
+
+@pytest.mark.parametrize("closes", [[], [None], ["bad"], [float("inf")], [float("nan")], "offline", "missing"])
+def test_an_unusable_quote_never_selects_another_ticker(yahoo, monkeypatch, closes):
+    assert mk.apply_action("show", {"symbol": "AAPL"})["ok"]
+    before = mk.view_data()
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        if "/search?" in url:
+            return {"quotes": [{"symbol": "OTHER", "quoteType": "EQUITY"}]}
+        if "/chart/OTHER?" in url:
+            return _chart("OTHER")
+        if closes == "offline":
+            raise TimeoutError
+        if closes == "missing":
+            return {"chart": {"result": None}}
+        response = _chart()
+        response["chart"]["result"][0]["indicators"]["quote"][0]["close"] = closes
+        return response
+
+    monkeypatch.setattr(mk, "_get", get)
+    assert not mk.apply_action("show", {"symbol": "AAPL"})["ok"]
+    assert len(calls) == 1
+    after = mk.view_data()
+    assert after["failed"] and after["symbol"] == "AAPL"
+    assert after["fetched_at"] == before["fetched_at"] and after["points"] == before["points"]

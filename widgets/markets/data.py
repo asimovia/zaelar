@@ -12,6 +12,7 @@ It shows prices and nothing else: no orders, no portfolio, no advice.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import urllib.parse
@@ -54,11 +55,15 @@ def _load() -> dict:
     return db
 
 
+class _UnknownSymbol(ValueError):
+    """Only an explicit provider verdict allows a ticker-shaped name to be looked up again."""
+
+
 def _get(url: str) -> dict:
     """GET JSON; a 429 on one Yahoo host is retried once on its twin (query1 ↔ query2)."""
     for u in (url, url.replace("//query1.", "//query2.") if "//query1." in url else url.replace("//query2.", "//query1.")):
         got = _access.of(WID).fetch(u, headers={"User-Agent": _UA, "Accept": "application/json"}, timeout=_TIMEOUT_S)
-        if got["status"] < 400:
+        if got["status"] < 400 or got["status"] == 404:
             return json.loads(got["text"])
         if got["status"] != 429:
             break
@@ -116,29 +121,37 @@ def _lookup(query: str) -> tuple[str, str]:
 def _chart(symbol: str, rng: str) -> dict:
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol, safe='^=-.')}?"
            + urllib.parse.urlencode({"range": rng, "interval": RANGES[rng], "includePrePost": "false"}))
-    res = ((_get(url).get("chart") or {}).get("result") or [None])[0]
+    chart = _get(url).get("chart") or {}
+    if (chart.get("error") or {}).get("code") == "Not Found":
+        raise _UnknownSymbol(symbol)
+    res = (chart.get("result") or [None])[0]
     if not res:
         raise ValueError("no data for that symbol")
     meta = res.get("meta") or {}
     ts = res.get("timestamp") or []
     closes = (((res.get("indicators") or {}).get("quote") or [{}])[0].get("close")) or []
     pts = [[int(t), round(float(c), 4)] for t, c in zip(ts, closes) if c is not None]
+    pts = [point for point in pts if math.isfinite(point[1])]
+    if not pts:
+        raise ValueError("no chart points for this period")
     if len(pts) > _MAX_POINTS:
         step = len(pts) / _MAX_POINTS
         pts = [pts[int(i * step)] for i in range(_MAX_POINTS)] + [pts[-1]]
     price = meta.get("regularMarketPrice")
-    price = float(price) if price is not None else (pts[-1][1] if pts else None)
+    price = float(price) if price is not None else pts[-1][1]
+    if not math.isfinite(price):
+        raise ValueError("invalid market price")
     # «today» compares with yesterday's close; any longer period with where the period started
-    base = meta.get("chartPreviousClose") if rng == "1d" else (pts[0][1] if pts else None)
+    base = meta.get("chartPreviousClose") if rng == "1d" else pts[0][1]
     if rng == "1d" and meta.get("previousClose") is not None:
         base = meta.get("previousClose")
-    change = round(price - float(base), 4) if (price is not None and base) else None
+    change = round(price - float(base), 4) if base and math.isfinite(float(base)) else None
     pct = round(change / float(base) * 100, 2) if (change is not None and base) else None
     return {"symbol": str(meta.get("symbol") or symbol), "currency": str(meta.get("currency") or ""),
             "exchange": str(meta.get("fullExchangeName") or meta.get("exchangeName") or ""),
             "name": str(meta.get("shortName") or meta.get("longName") or ""),
             "points": pts, "price": price, "change": change, "change_pct": pct,
-            "as_of": int(meta.get("regularMarketTime") or (pts[-1][0] if pts else 0))}
+            "as_of": int(meta.get("regularMarketTime") or pts[-1][0])}
 
 
 def _summary(db: dict) -> str:
@@ -194,6 +207,12 @@ def apply_action(action: str, payload: dict = None) -> dict:
     p = payload or {}
     db = _load()
     try:
+        rng = db.get("range") or "1d"
+        if action in ("show", "range"):
+            rng = _range_of(p.get("range"), "1d" if action == "show" and not p.get("range") else None)
+            if rng is None:
+                return {"ok": False, "field": "range",
+                        "error": f"which period? 'range' is one of {', '.join(RANGES)}"}
         _named = str(p.get("symbol") or "").strip()
         if action == "range" and _named and _named.upper() != str(db.get("symbol") or "").upper():
             action = "show"            # pass 120 M3: «and the nasdaq, over the year» is the Nasdaq, not Apple's year
@@ -206,30 +225,23 @@ def apply_action(action: str, payload: dict = None) -> dict:
             if not sym:
                 return {"ok": False, "error": f"I could not find a market symbol for «{query}» — try its ticker"}
             try:
-                return _fetch_into(db, sym, _range_of(p.get("range")), name)
-            except Exception:  # noqa: BLE001
+                return _fetch_into(db, sym, rng, name)
+            except _UnknownSymbol:
                 # A NAME that looks like a ticker («NASDAQ», «TESLA», «IBEX») was taken as one and has no
                 # chart under that spelling: look it up after all before giving up (V2-773 audit).
                 if name or not _TICKER.match(query.upper()):
                     raise
                 got = _get("https://query1.finance.yahoo.com/v1/finance/search?"
                            + urllib.parse.urlencode({"q": query, "quotesCount": 6, "newsCount": 0}))
-                alt = next((str(it["symbol"]) for it in (got.get("quotes") or [])
-                            if it.get("symbol") and str(it["symbol"]).upper() != sym), "")
-                if not alt:
+                alt = next((str(it["symbol"]) for it in (got.get("quotes") or []) if it.get("symbol")), "")
+                if not alt or alt.upper() == sym:
                     raise
-                return _fetch_into(db, alt, _range_of(p.get("range")),
+                return _fetch_into(db, alt, rng,
                                    next((str(it.get("shortname") or it.get("longname") or "")
                                          for it in got.get("quotes") or [] if it.get("symbol") == alt), ""))
         if action in ("range", "refresh"):
             if not db.get("symbol"):
                 return {"ok": False, "error": "there is no chart on screen yet — use 'show' with a symbol first"}
-            rng = _range_of(p.get("range"), None) if action == "range" else (db.get("range") or "1d")
-            if rng is None:
-                # V2-873: a period that names nothing is REFUSED, never drawn as «today» and said done — the refusal
-                # carries the declared shape back (`widgets/action_shape.on_refusal`) for the next call to use.
-                return {"ok": False, "field": "range",
-                        "error": f"which period? 'range' is one of {', '.join(RANGES)} — none was named"}
             return _fetch_into(db, db["symbol"], rng, db.get("name") or "")
         return {"ok": False, "error": f"unknown action '{action}' — markets has show, range, refresh"}
     except Exception as e:  # noqa: BLE001
