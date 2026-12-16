@@ -47,8 +47,8 @@ def _his_place() -> str:
 
 
 def _location_from(q: str) -> str:
-    m = re.search(r"\ben ([A-Za-zÁÉÍÓÚáéíóúñ .\-]{2,40})", q or "")
-    return (m.group(1).strip(" .?").title() if m else _his_place())
+    m = re.search(r"\b(?:en|in)\s+([^\W\d_][\w .’'\-]{0,59})", q or "", re.I)
+    return (m.group(1).strip(" .?") if m else _his_place())
 
 
 # ---------- weather sources (each returns lines for the on-screen card, in the UI language) ----------
@@ -148,7 +148,8 @@ def run(q: str = "") -> dict:
         # no default place, no spinner. A search lives only while somebody asked for one.
         return {"kind": "empty", "query": "", "location": "", "sources": [], "result": {}, "conclusion": "",
                 "at": time.strftime("%H:%M")}
-    is_weather = any(k in q.lower() for k in WEATHER_KW)
+    words = "".join(c if c.isalpha() else " " for c in q.casefold()).split()
+    is_weather = not set(WEATHER_KW).isdisjoint(words)
     out = _weather(q) if is_weather else _web_search(q)
     out.update({"query": q, "at": time.strftime("%H:%M")})
     return out
@@ -159,4 +160,5 @@ def view_data(q: str = ""):
 
 
 def apply_action(action: str, payload: dict | None = None):
-    return run((payload or {}).get("q", ""))
+    # A transient search is opened with a query. Its manifest declares no mutations.
+    return {"ok": False, "error": "unknown_action", "action": action}

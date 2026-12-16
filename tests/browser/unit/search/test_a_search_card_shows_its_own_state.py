@@ -107,3 +107,27 @@ def test_the_header_ends_when_the_sources_have_answered(page):
     v = _state(page)
     assert "done" in v["cls"] and not v["spinning"] and "Searching" not in v["text"], v
     assert "Found two." in v["text"], v
+
+
+@pytest.mark.parametrize("query,city", [("What's the weather in Lisbon?", "Lisbon"),
+                                        ("WEATHER IN São Paulo!", "São Paulo"),
+                                        ("Tiempo en A Coruña", "A Coruña")])
+def test_an_explicit_place_precedes_the_saved_place(monkeypatch, query, city):
+    d, calls = _no_network(monkeypatch)
+    monkeypatch.setattr(d, "_his_place", lambda: "Elsewhere")
+    assert d.view_data(query)["location"] == city
+    assert calls and all("Elsewhere" not in url for url in calls)
+
+
+@pytest.mark.parametrize("query", ["solar panels", "consoles", "calories"])
+def test_fragments_do_not_invoke_location_services(monkeypatch, query):
+    d, calls = _no_network(monkeypatch)
+    monkeypatch.setattr(d, "_his_place", lambda: pytest.fail("unexpected location read"))
+    d.view_data(query)
+    assert calls and all("duckduckgo" in url for url in calls)
+
+
+def test_an_undeclared_action_cannot_issue_a_query(monkeypatch):
+    d, calls = _no_network(monkeypatch)
+    assert d.apply_action("unknown", {"q": "books"})["ok"] is False
+    assert not calls

@@ -2960,3 +2960,4 @@ _raise("widgets", 9)  # Browser: report one page identity to the host and voice
 _raise("widgets", 12)  # Markets: validate periods and quotes before replacing a chart
 _raise("widgets", 14)  # Music: resolve playlist actions to one named list
 _raise("widgets", -4)  # Results: align spoken positions and selection with the visible row
+_raise("widgets", 2)  # Search: respect explicit places and reject undeclared actions
