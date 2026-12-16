@@ -1,4 +1,11 @@
-"""Dispatch never asks a second question about work accepted by the manager."""
+"""CRIT-C4 at its door (V2-851 F4): building or rewriting a card of his asks first at `dispatch._run_session`, the one
+door a worker is lit — whatever decides that the errand is card code.
+
+Written BEFORE `nucleo/request/kind.py` lost its regexes (the file that was the criterion's only support): the
+commission carries the brief's `errand_kind` verdict, so this holds with the old reader and the new one. The door
+parks the question and starts no worker; an errand that is not card code passes the gate. Disarm: drop the gate and
+a worker starts (`test_disarmed_the_door_lets_a_worker_start`).
+"""
 from __future__ import annotations
 
 import asyncio
@@ -46,10 +53,11 @@ def _run(req: str, verdict: str, monkeypatch) -> dict:
     """Run the door; `passed` is True when the errand went beyond the card gate (towards a worker)."""
     seen = {"passed": False}
 
-    def passed(ctx):
+    async def _beyond(task, key, req_):
         seen["passed"] = True
-        dispatch._SESSIONS.pop("c4", None)
-    monkeypatch.setattr(_dconf, "passed", passed)
+        return True                       # stop here: what lies beyond is not this test's
+
+    monkeypatch.setattr(_dconf, "unlicensed_gate", _beyond)
     task = dispatch.Task(id="c4", request=req, kind="generic", trusted=True,
                          context={"errand_kind": {"choice": verdict, "confidence": SURE},
                                   "errand_class": {"choice": "none", "confidence": SURE}})
@@ -61,8 +69,11 @@ def _run(req: str, verdict: str, monkeypatch) -> dict:
     return seen
 
 
-def test_rewriting_a_card_does_not_create_a_dispatch_question(monkeypatch):
-    assert _run(COMMISSION, "change_card", monkeypatch)["passed"] and not _only()
+def test_rewriting_a_card_of_his_parks_the_question_and_starts_no_worker(monkeypatch):
+    seen = _run(COMMISSION, "change_card", monkeypatch)
+    assert not seen["passed"], "a app of his was going to be rewritten without asking"
+    p = _only()
+    assert p and p["task_id"] == "c4" and p["code_change"] == "modify" and p["question"]
 
 
 def test_an_errand_that_is_not_card_code_passes_the_gate(monkeypatch):
@@ -75,10 +86,11 @@ def _run_read(req: str, monkeypatch, *, sure: bool) -> tuple[dict, list]:
     """The same door, with or without the fact that the conversation manager's build act carries (`kind.SURE`)."""
     seen, rows = {"passed": False}, []
 
-    def passed(ctx):
+    async def _beyond(task, key, req_):
         seen["passed"] = True
-        dispatch._SESSIONS.pop("c5", None)
-    monkeypatch.setattr(_dconf, "passed", passed)
+        return True
+
+    monkeypatch.setattr(_dconf, "unlicensed_gate", _beyond)
     monkeypatch.setattr(dispatch, "_task_row", lambda how, rec, **kw: rows.append((how, kw.get("state"))))
     task = dispatch.Task(id="c5", request=req, kind="generic", trusted=True,
                          context={"errand_kind": {"choice": "change_card", "confidence": SURE},
@@ -99,10 +111,11 @@ def test_a_sure_order_to_change_a_card_starts_with_no_question(monkeypatch):
     assert seen["passed"] and not _only() and rows == []
 
 
-def test_dispatch_does_not_rejudge_doubt(monkeypatch):
+def test_doubt_asks_once(monkeypatch):
     """Without that fact: ONE question, on its row, and no worker."""
     seen, rows = _run_read(COMMISSION, monkeypatch, sure=False)
-    assert seen["passed"] and not _only() and rows == []
+    p = _only()
+    assert not seen["passed"] and p and p["task_id"] == "c5" and p["code_change"] == "modify" and rows == []
     from nucleo.request import kind as _kind
     assert not _kind.sure_order({"sure_order": True, "errand_kind": {"choice": "generic", "confidence": SURE}}), \
         "a sure order that is not card work is not this gate's"

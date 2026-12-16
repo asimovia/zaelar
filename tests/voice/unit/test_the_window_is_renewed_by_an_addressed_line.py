@@ -93,18 +93,52 @@ def _admit(text: str, *, context: str, now: float, trace: str):
 # ── the one door a worker starts through ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("lang", ["es", "en"])
-@pytest.mark.parametrize("requested", [False, True])
-def test_the_manager_owns_admission(lang, requested, monkeypatch):
-    from nucleo.acts import errand
-    from nucleo.conversation_host import acts_tasks, routing
-    from nucleo.request import asked
-    from nucleo.dispatch import confirm
+def test_an_errand_from_an_assent_is_parked_on_a_question_in_his_language(lang, monkeypatch):
+    from i18n import langs
+    from nucleo import dispatch
+    from nucleo.dispatch import confirm as dispatch_confirm
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    attention_lines._LINES["T9"] = {"key": "T9", "text": "Eso es.", "at": 0.0, "anchor": 0.0, "recent": [],
+                              "reason": "active_window", "addressed": True, "request": False, "pending": False,
+                              "granted": False}
+    req = "Resume yesterday's restaurant booking for two"
+    task = dispatch.Task(id="77", request=req, context={"trace": "T9"})
+    parked = asyncio.run(dispatch_confirm.unlicensed_gate(task, "77", req, wait_s=0.0))
+    assert parked, "a worker started from a line that was not a request"
+    p = _parked_of("77")
+    assert p and p.get("unlicensed") and p.get("offered")
+    assert p["question"] == langs.spec(lang).errand_unaddressed_confirm.format(what=req)
+    assert langs.spec(lang).errand_unaddressed_confirm, f"no question in {lang}"
+    # His YES relaunches through the same door with `confirmed`: it runs, and the line is his from now on.
+    task2 = dispatch.Task(id="78", request=req, context={"trace": "T9", "confirmed": True})
+    assert not asyncio.run(dispatch_confirm.unlicensed_gate(task2, "78", req, wait_s=0.0))
+    assert attention.licence("T9") is True
+def test_an_errand_from_a_request_or_with_no_line_runs():
+    from nucleo import dispatch
+    from nucleo.dispatch import confirm as dispatch_confirm
+    attention_lines._LINES["T10"] = {"key": "T10", "text": "x", "at": 0.0, "anchor": 0.0, "recent": [],
+                               "reason": "always", "addressed": True, "request": True, "pending": False,
+                               "granted": False}
+    for ctx in ({"trace": "T10"}, {"trace": "unknown"}, {}):
+        task = dispatch.Task(id="79", request="find flights", context=ctx)
+        assert not asyncio.run(dispatch_confirm.unlicensed_gate(task, "79", "find flights", wait_s=0.0)), ctx
+    assert _parked_of("79") is None
 
-    req = LONE[lang][-1]
-    monkeypatch.setitem(routing._last, "said", req)
-    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED if requested else asked.NOT_REQUESTED)
-    started = []
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: started.append(req) or "77")
-    out = acts_tasks.run("start", {"request": req, "kind": "generic", "class": "none"})
-    assert out.status == ("ok" if requested else "refused")
-    assert started == ([req] if requested else []) and not confirm.parked()
+
+def test_the_worker_door_calls_the_gate(monkeypatch):
+    """Wiring: the gate exists for every worker only if `_run_session` — the one door — asks it. Run the door: a
+    trusted, harmless errand reaches the gate with its own key and words, and a parked line starts nothing."""
+    from nucleo import dispatch
+    from nucleo.dispatch import confirm as dispatch_confirm
+    from nucleo.dispatch import session as dispatch_session
+    asked = []
+
+    async def _gate(task, key, req, **kw):
+        asked.append((key, req))
+        return True                                   # parked: the door must stop here
+
+    monkeypatch.setattr(dispatch_confirm, "unlicensed_gate", _gate)
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    task = dispatch.Task(id="81", request="find flights to Lisbon", kind="research", context={})
+    asyncio.run(dispatch_session._run_session(task))
+    assert asked == [("81", "find flights to Lisbon")], asked

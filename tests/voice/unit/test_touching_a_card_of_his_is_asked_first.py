@@ -76,17 +76,32 @@ def _es(fn):
             "ZAELAR_LANGUAGE", prev)
 
 
-def test_dispatch_does_not_invent_a_card_question():
-    src = _vts.getsource(dispatch._run_session)
-    assert "remember_code_change" not in src and "asks_first" in src
+def test_the_gate_lives_where_EVERY_door_into_the_generator_passes():
+    """The wiring guard, and the reason the gate is not in the voice provider.
+
+    The generator is reached from six places — the voice turn, the text channel, the probe, V2-118's
+    create-widget backstop, the promise backstop, and a turn promoted from an injection. `_run_session`
+    is the only door that actually starts a worker, and `kind` is already classified by the time it
+    runs. Every assertion in this section passes with the gate deleted; this one does not."""
+    src = "\n".join(l for l in _vts.getsource(dispatch._run_session).splitlines()
+                    if not l.strip().startswith("#"))
+    assert 'kind == "code"' in src and "remember_code_change(key, req, task, sheet=" in src
+    # …and the exemption is read from THIS gate's own condition, not from anywhere else in the method:
+    # `_dev_worker_params` is also called further down to build the worker spec, and an anchor on the
+    # whole source was satisfied by that one with the exemption deleted (measured while disarming).
+    cond = src[src.index('if kind == "code"'):src.index("remember_code_change")]
+    assert "_dev_worker_params(task.context)" in cond, (
+        "the cluster dev-worker brings its own repo and its own authorisation — it is not his catalogue")
+    # …and it stands BEFORE anything is launched, like the irreversible gate it sits next to.
+    assert src.index("remember_code_change") < src.index("WorkerSpec(")
 
 
 def test_the_parked_errand_keeps_its_question_and_its_context():
-    dispatch.remember_confirm("7", THE_REAL_COMMISSION, _Task(context={"src": "voice"}))
+    dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task(context={"src": "voice"}))
     p = _only()
     assert p and p["task_id"] == "7"
-    from nucleo import danger
-    assert p["question"] == danger.confirm_question(THE_REAL_COMMISSION)
+    assert p["code_change"] == "modify"
+    assert p["question"] == errand_kind.code_change_question(THE_REAL_COMMISSION)
     assert p["context"]["src"] == "voice"
 
 
@@ -95,7 +110,7 @@ def test_a_yes_relaunches_the_SAME_errand_through_the_SAME_door(monkeypatch):
     from nucleo.acts import errand as esc
     monkeypatch.setattr(esc, "escalate_to_slowbrain",
                         lambda req, context=None: sent.append((req, dict(context or {}))) or 1)
-    dispatch.remember_confirm("7", THE_REAL_COMMISSION, _Task(context={"src": "voice"}))
+    dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task(context={"src": "voice"}))
     out = _answer(True)
     assert out["ok"] is True and len(sent) == 1
     req, ctx = sent[0]
@@ -111,7 +126,7 @@ def test_HIS_OWN_RETRACTION_drops_it(monkeypatch):
     sent: list = []
     from nucleo.acts import errand as esc
     monkeypatch.setattr(esc, "escalate_to_slowbrain", lambda req, context=None: sent.append(req) or 1)
-    dispatch.remember_confirm("7", THE_REAL_COMMISSION, _Task())
+    dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task())
     # V2-878 §4b: «Olvídate de eso, no va por ti» is the brief's pick (#1, the declared no) — the gate resolves it so
     assert _answer(False)["ok"] is False
     assert sent == [] and _only() is None
@@ -120,7 +135,7 @@ def test_HIS_OWN_RETRACTION_drops_it(monkeypatch):
 def test_a_silence_expires_into_never_started_not_into_a_new_card():
     import time
     from nucleo.circuit import ledger
-    dispatch.remember_confirm("7", THE_REAL_COMMISSION, _Task())
+    dispatch.remember_code_change("7", THE_REAL_COMMISSION, _Task())
     ledger.expired_waits(now=time.time() + ledger.answer_wait_s() + 1)    # his rule's wait ran out, on the row
     assert _only() is None
     assert _answer(True) is None          # a late «sí» builds nothing

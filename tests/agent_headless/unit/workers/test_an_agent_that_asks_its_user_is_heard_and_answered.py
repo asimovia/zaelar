@@ -95,3 +95,12 @@ def test_each_thread_is_its_own_row_so_two_writers_never_erase_each_other(db):
     assert d.thread(b)["job"]["id"] == "j-9" and {t["id"] for t in d.all_threads()} == {a, b}
     from memory import api as memory
     assert sorted(memory.kv_keys("mesh:thread:")) == sorted(f"mesh:thread:{x}" for x in (a, b))   # one row each
+
+
+def test_free_value_uses_the_declared_input_without_renumbering_picks():
+    q, = d.questions_in({"questions": [{"id": "time", "ask": "When?", "choices": [
+        {"label": "Other", "needsValue": "time", "set": {"when.at": None}},
+        {"label": "Keep", "id": "keep"}]}]})
+    assert d.apply({}, q, None, "15:20") == ({"when": {"at": "15:20"}}, None, "")
+    assert d.apply({}, q, 0)[1] == {"id": "time", "choice": "keep"}
+    assert d.apply({}, q, 1, "15:20")[2]

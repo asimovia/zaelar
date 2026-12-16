@@ -1,11 +1,4 @@
-"""nucleo/circuit/waits.py — a task that WAITS, durably, and the pulse's reads of the waits that are due (V2-851 §3).
-
-A row waits for his answer (`user_answer`, until `answer_wait_s` closes it), for its worker after a process died
-(`worker`, resumed by id after a pause), or for anything else its writer names. The row says what for, since when
-and until when, so a restart rehydrates the wait instead of burying it, and every change of what a row waits for
-re-marks the wake report (the next wake instant may move). Re-exported by `nucleo/circuit/ledger.py`, the one door
-callers use to the task rows.
-"""
+"""Durable waits and wake times. Only settle ends a task."""
 from __future__ import annotations
 
 import time
@@ -292,6 +285,11 @@ def closed(uid: str, outcome: str = "closed") -> None:
 def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> None:
     """The one writer of a later row (V2-953 #6): born WAITING (`now`), else its clock, end, mode, due moved."""
     if not now:
-        return _store().task_patch(uid, schedule=schedule, **f)
+        if not f:
+            return _store().task_patch(uid, schedule=schedule)
+        if "title" in f:
+            return _store().task_patch(uid, schedule=schedule, title=f["title"], goal=f["goal"],
+                                       lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"])
+        return _store().task_patch(uid, schedule=schedule, lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"])
     _store().task_put({"id": uid, "mode": "scheduled", "state": "waiting", "visible": True, "schedule": schedule, **f})
     _store().task_patch(uid, waiting_for="time", waiting_since=int(now))

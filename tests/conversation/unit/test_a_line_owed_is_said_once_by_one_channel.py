@@ -69,7 +69,7 @@ def test_an_interrupted_result_precedes_the_next_reminder(monkeypatch):
     from nucleo.pulse import notices
 
     monkeypatch.setattr(owed, "_handed", {"result"})
-    monkeypatch.setattr(owed, "_interrupted", set())
+    monkeypatch.setattr(owed, "_interrupted", {})
     monkeypatch.setattr(owed, "sounding", lambda: [])
     monkeypatch.setattr(owed, "_answered", lambda r: False)
     monkeypatch.setattr(notices, "by_key", lambda k: {"detail": {}})
@@ -78,7 +78,18 @@ def test_an_interrupted_result_precedes_the_next_reminder(monkeypatch):
         {"dedupe_key": "other", "body": "Another result"},
         {"dedupe_key": "result", "body": "Already booked"}])
     source = owed.NoticesOwed()
-    source.interrupted("result")
+    source.interrupted("result", "Already booked")
     assert source.next("").text == "Already booked"
     assert source.next("").text == "Another result"
     assert source.next("").text == "When?"
+
+
+def test_cut_notice_retries_only_the_unheard_suffix(store, monkeypatch):
+    h = Harness(store)
+    h.mouth.ack = None
+    retry = []
+    monkeypatch.setattr(h.owed, "interrupted", lambda key, rest: retry.append((key, rest)), raising=False)
+    h.owed.add("n1", "Booking confirmed for tomorrow morning")
+    h.pump()
+    h.conv.ack(SayEnded(h.mouth.orders[0].say_id, "cut", 31, h.clock.now_ms(), "d1"))
+    assert retry == [("n1", "morning")]

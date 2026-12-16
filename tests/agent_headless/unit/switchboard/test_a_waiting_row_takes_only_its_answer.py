@@ -123,3 +123,20 @@ def test_settle_retires_the_question_and_refuses_a_late_pick(door, state, why):
     assert art["state"] == "closed" and art["outcome"] == ("expired" if why == "no_answer" else "closed")
     assert not asyncio.run(worker_api.answer_task("b0-1", aid, "Yes"))
     assert not door.ran and not door.resumed
+
+
+def test_muting_only_the_selected_question_keeps_it_pending(door, monkeypatch):
+    uid = "b0-1"
+    aid = _held(uid)
+    _held("b0-2")
+    monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
+    from nucleo.switchboard import act
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: pytest.fail("muting delivered an answer"))
+    process = {"key": uid, "state": board.WAITING, "ask_id": aid, "question": "Proceed?"}
+    monkeypatch.setattr(board, "open_processes", lambda: [process])
+    result = acts_tasks._say_one(uid, {"mute_reminders": True})
+    assert result.data == {"muted": aid}
+    assert asker.artefact(uid)["reminder"]["enabled"] is False
+    assert asker.artefact(uid)["state"] == "pending"
+    assert asker.artefact("b0-2").get("reminder", {}).get("enabled", True)
+    assert not door.ran and not door.resumed

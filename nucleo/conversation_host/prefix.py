@@ -1,25 +1,10 @@
-"""The model's stable prefix for the conversation manager (V2-941, the F1 plan §4.7): who is who, the language, how it
-speaks (the language pack's `speech_style`: DNA, never a sentence here), what it may read (an act it carries out is a
-tool of its own, never listed as a read), what exists but is held, and the fields of its two orders — declared, never
-a script of how to behave (principles: «declare capabilities, never script behaviour»). Byte-identical between turns for the same names,
-language and catalogue, so the provider caches it; every line is one of `LINES`, and the whole stays under
-`MAX_TOKENS`.
-"""
+"""Stable, cacheable manager prefix. Language and catalogue own the data."""
 from __future__ import annotations
 
 from nucleo.conversation_host.declared import declared
 
 from conversation.ports import ToolSpec
 
-#: measured with names of 23 letters, never the short ones (the stop review's P-2); it grew with what the prefix must declare
-#: (history in git): the stops among the orders (650), STYLE and the narrower stop rule (750), `read_state` and `read_widget`'s
-#: actions (800), the turn's shape in STYLE (850), and on 2026-11-23 what a reply to him owes — never silent, a widget's act
-#: said done only on its receipt, a complaint is the act done whole, by voice only what he asked, a typed «do you hear me?» (979);
-#: on 2026-11-24 an entry that makes no sense is asked about, never answered with our last line again (R2: 1027);
-#: on 2026-11-25 an act is said by its receipt's `done`, a started one never redone (F-A: 1038); a waiting question
-#: recalled once (1052); `messaging.unsend` (1057); 11-26, `unverifiable` said unconfirmed, never done (1070, with a 23-letter name); a
-#: search's `answered: false` is pages, not a failure (A1: 1085); 12-01, two group acts held (1143); 12-02, the entry decides the reply's language (1191);
-#: 12-02, what else an entry asks goes in the same answer as its stop or close (measured in a sandbox: «stop the music and note down …» ran the second act 0 → 2 of 2); 12-04, STYLE: what he just said, dictated or had sent is not said back (1245)
 MAX_TOKENS = 1245
 
 #: the pack whose STYLE line the model reads: the prompt's own language, whatever the engine's. The engine's pack says the
@@ -74,8 +59,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   "said with its basis",
         "COMPLETE": "true: the person has finished this thought, whether or not you can answer it yet; false: they "
                     "seem to be mid-thought; later: true when your text says something will be done that you neither did "
-                    "nor started in this answer; offers: true when it offers him work he did not order — a remark "
-                    "orders nothing. Resolve doubt in conversation before starting work",
+                    "nor started here. Mark suggestions offers=true. On acceptance start_task once for that work before any reads. Resolve doubt first",
     }
     told = "; ".join(f"{ch}: {v}" for ch, v in sorted((budget or {}).items()))
     lines["LENGTH"] = f"{told}; longer only when asked" if told else "as the answer needs"

@@ -78,7 +78,7 @@ def _ask_handoff(t: dict, rec) -> str:
 
 def view(t: dict) -> dict:
     return {"ok": True, "thread": t["id"], "questions": [{"id": q["id"], "text": q["text"],
-            "options": [c["label"] for c in q["choices"]]} for q in t["pending"]],
+            "options": [c["label"] for c in q["choices"]], "input": q.get("input")} for q in t["pending"]],
             "next": "Use his instructions or ask him for missing details. Answer all with hbmesh answer "
                     + t["id"] + ' --json @answers.json (map IDs to zero-based indices or text).'}
 

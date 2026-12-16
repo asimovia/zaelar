@@ -9,7 +9,7 @@ from conversation.ports import OwedLine
 
 _voice = {"live": False}
 _handed: set[str] = set()
-_interrupted: set[str] = set()
+_interrupted: dict[str, str] = {}
 _lock = threading.Lock()
 
 
@@ -185,7 +185,7 @@ class NoticesOwed:
                 if playing and not (interrupts(r) and _may_stop(r)):
                     _hold(r, playing)
                     continue
-                text, asks = str(r.get("body") or ""), ""
+                text, asks = _interrupted.get(key) or str(r.get("body") or ""), ""
                 if interrupts(r) and (playing or _carry.get("ids")):
                     _pause(key, playing)
                     if kind_of(r) == "message" and key in _paused:
@@ -203,7 +203,7 @@ class NoticesOwed:
             return [OwedLine(r["dedupe_key"], r.get("body") or "") for r in store.claimed()
                     if r["dedupe_key"] not in _handed and str(r.get("body") or "").strip() and not _answered(r)]
 
-    def interrupted(self, key: str) -> None:
+    def interrupted(self, key: str, rest: str) -> None:
         """Keep the live claim until the next free voice turn. The ledger still owns its timeout."""
         from nucleo.pulse import notices
         row = notices.by_key(key)
@@ -212,12 +212,12 @@ class NoticesOwed:
             return
         with _lock:
             _handed.discard(key)
-            _interrupted.add(key)
+            _interrupted[key] = rest
 
     def settle(self, key: str) -> None:
         from nucleo.pulse import notice_claim
         notice_claim.spoken(key)
-        _interrupted.discard(key)
+        _interrupted.pop(key, None)
         with _lock:
             _handed.discard(key)
         from nucleo.conversation_host import look_now
@@ -228,7 +228,7 @@ class NoticesOwed:
 
     def release(self, key: str) -> None:
         from nucleo.pulse import notice_claim, notices
-        _interrupted.discard(key)
+        _interrupted.pop(key, None)
         if notice_claim.release(key) and _screen_open():   # its other way at once: the screen open shows it, told
             notices.drain_to_screen(key=key)
         with _lock:

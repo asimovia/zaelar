@@ -1,16 +1,4 @@
-"""The mouth: say, and know what was HEARD — and «unknown» when nobody acknowledged.
-
-`say` records the order (a `says` row: the line, its trace, heard: unknown) and hands it to the `Mouth` port, which
-has two verbs, say and stop. The acks come back as signals: `SayStarted`, and `SayEnded` (played · cut · cleared ·
-unknown) with how much was heard and where that comes from: `agent_estimate` (the voice process's count of what it
-spoke), `shown` (a text line painted on a screen the person is looking at), or `unknown`. A `speaker` on the end is an
-annotation only — the surface said its speaker was not «ok» over the line — and changes nothing that is read. Nothing is ever assumed
-heard: a line with no count is not in the conversation the model reads (never pronounced). A cut keeps what was heard,
-trimmed back to the last whole word that sounded (one number for every reader); cutting our voice never touches the record of an action.
-
-Every event of a line carries its trace: the root of the request it answers, or the key of the line owed it says. A
-stop carries the trace of the line it cuts.
-"""
+"""Record playback once. Only complete words count towards the next turn or a resumption."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -54,7 +42,7 @@ def heard_words(text: str, heard_chars: int) -> str:
 
 class Speaker:
     def __init__(self, store: Store, lease: Callable[[], Lease], mouth: Mouth, emitter: Emitter, clock: Clock,
-                 ids: Ids, on_owed: Callable[[str, bool | None], None] | None = None,
+                 ids: Ids, on_owed: Callable[[str, bool | str], None] | None = None,
                  on_ended: Callable[[str], None] | None = None, config: Config | None = None) -> None:
         self.store, self.lease, self.mouth, self.em, self.clock, self.ids = store, lease, mouth, emitter, clock, ids
         self.on_owed = on_owed or (lambda key, sounded: None)   # a line owed ended: did it sound?
@@ -100,7 +88,8 @@ class Speaker:
         self.em.emit("conv_mouth", label, owner="mouth", cause={"kind": "ack"}, refs=self._refs(row),
                      trace=row["trace"], **extra)
         if row.get("notice_key") and isinstance(sig, SayEnded):
-            self.on_owed(row["notice_key"], None if sig.outcome == "cut" else sig.outcome == "played")
+            rest = row["text"][row["heard_chars"] or 0:].strip()
+            self.on_owed(row["notice_key"], (rest or True) if sig.outcome == "cut" else sig.outcome == "played")
         if isinstance(sig, SayEnded):
             self.on_ended(sig.say_id)
 
@@ -131,7 +120,7 @@ class Speaker:
         that keeps rising (a fan, an echo) cannot make the same rest come back again and again."""
         with self.store.tx(self.lease()) as tx:
             rows = [r for _k, r in tx.scan(SAYS, states=("ended",)) if r["outcome"] == "cut" and not r.get("stopped")
-                    and not r.get("resumed") and not r.get("resumes") and r.get("endpoint") == endpoint
+                    and not r.get("notice_key") and not r.get("resumed") and not r.get("resumes") and r.get("endpoint") == endpoint
                     and now - r["ended_ms"] <= within_ms
                     and (r["heard_chars"] or 0) < len(r["text"])]
         return max(rows, key=lambda r: r["ended_ms"], default=None)
@@ -164,7 +153,7 @@ class Speaker:
                 tx.put(SAYS, r["say_id"], {**r, "stopped": True})
             cut = False
             for _k, r in tx.scan(SAYS, states=("ended",)):   # …and a line his voice had just cut: his stop wins over
-                if (r.get("outcome") == "cut" and not r.get("resumed") and not r.get("stopped")   # giving it back
+                if (r.get("outcome") == "cut" and not r.get("notice_key") and not r.get("resumed") and not r.get("stopped")   # giving it back
                         and self.clock.now_ms() - (r.get("ended_ms") or 0) <= self.cfg.resume_cut_within_ms):
                     tx.put(SAYS, r["say_id"], {**r, "stopped": True})
                     cut = True

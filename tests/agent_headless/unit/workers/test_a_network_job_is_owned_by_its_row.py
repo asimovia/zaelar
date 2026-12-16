@@ -47,7 +47,9 @@ def world(tmp_path, monkeypatch):
          "via": mesh_call.DIRECT, "errand": "reserva en Casa", "task_id": "41", "body": {}, "order": "41"}
     mesh_dialog.save(t)
     mesh_jobs.opened(t, {"jobId": "j1", "poll": "/v1/jobs/j1", "jobToken": "jt"})
-    assert mesh_jobs.bind(SimpleNamespace(task_id="41", uid=parent), t["id"])["ok"]
+    from nucleo.cli import worker_api
+    rec = SimpleNamespace(task_id="41", uid=parent)
+    assert asyncio.run(worker_api._one_act(rec, "mesh_thread", {"thread": t["id"]}))["ok"]
     yield {"thread": t["id"], "polls": polls, "posts": posts, "charged": charged, "resumed": resumed,
            "ledger": ledger, "parent": parent}
     rules._reset_for_tests()
@@ -61,7 +63,12 @@ def _later():
     return time.time() + 60
 
 
-def test_the_job_gets_a_row_born_from_the_workers_that_waits_for_it(world):
+def test_mesh_thread_is_durable_on_the_calling_workers_row(world):
+    assert world["ledger"].store().artifact_get(world["parent"], "mesh_thread") == {"id": world["thread"]}
+    assert _row(world)["id"] == world["parent"]
+
+
+def test_the_job_waits_on_the_workers_row(world):
     mesh_jobs.sweep(now=0)
     row = _row(world)
     assert row["id"] == world["parent"] and row["waiting_for"] == "remote_job" and row["session_id"] == "sess-1"

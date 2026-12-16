@@ -1,16 +1,4 @@
-"""nucleo/mesh_dialog.py — when an agent of the network ASKS its user something, and his answer goes back to it.
-
-Before this, an agent's `questions` matched none of the error keys and the worker heard «the agents did not answer».
-The CLASS, for any agent (none is named here):
-
-  · **Reading** by SHAPE: a `questions` list (id + text, top or under `result`) or an A2A task `input-required`; never
-    status words. An option that needs a value of his own is not offered: he answers by a declared option.
-  · **Answering** by the agent's contract: a choice's `set` (dotted paths) rewrites a copy of the request; a `field`
-    takes the value; else `{id, choice}` goes to the job that asked.
-  · **His standing answers**: the VALUES of an option HE picked on his row, kept as his rules row (personal, never the
-    genome) and applied only when the agent offers exactly those values again.
-  · **Threads**: one exchange, one row (`sys_kv mesh:thread:<id>`), bound by id.
-"""
+"""Read remote questions by shape. Preserve choice indices and bind answers to declared fields."""
 from __future__ import annotations
 
 import copy
@@ -46,9 +34,16 @@ def _question(q, i: int) -> dict | None:
         return None
     raw = q.get("choices") or []
     choices = [c for c in (_choice(c) for c in (raw if isinstance(raw, list) else [])) if c][:_MAX_CHOICES]
+    free = [c for c in raw if isinstance(c, dict) and c.get("needsValue")] if isinstance(raw, list) else []
     for n, c in enumerate(choices):
         c["n"] = n                                   # the index he picks is the index in what he was shown
     out = {"id": str(q.get("id") or q.get("field") or f"q{i + 1}").strip(), "text": text, "choices": choices}
+    if len(free) == 1:
+        fields = free[0].get("set") or {}
+        if isinstance(fields, dict) and list(fields.values()) == [None]:
+            out["input"] = next(iter(fields))
+        elif not fields and q.get("field"):
+            out["input"] = str(q["field"])
     if q.get("field"):
         out["field"] = str(q["field"])
     return out
@@ -85,9 +80,11 @@ def set_path(body: dict, dotted: str, value) -> None:
 
 
 def apply(body: dict, question: dict, n: int | None, words: str = "") -> tuple[dict | None, dict | None, str]:
-    """His answer to `question` → `(new_body, job_answer, why_not)`. A question with options takes ONLY an option (`n`);
-    one without options takes his words. A choice's `set` rewrites a copy of the request; a `field` takes the value
-    there; anything else is `{id, choice|value}` for the job that asked."""
+    """Accept an index or a single unambiguous declared input. Never infer a range from one value."""
+    if n is None and question.get("input") and words.strip():
+        out = copy.deepcopy(body or {})
+        set_path(out, question["input"], words.strip())
+        return out, None, ""
     choices = question.get("choices") or []
     choice = choices[n] if choices and n is not None and 0 <= n < len(choices) else None
     if choices and choice is None:

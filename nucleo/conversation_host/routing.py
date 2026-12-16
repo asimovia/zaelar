@@ -1,9 +1,4 @@
-"""The `Route` port (INI-078 F2 steps 3-4, R-3): NOTHING decides his words before the model but a verbatim shortcut
-(`shortcut.py`), which only hands the manager the declared call the model would make, and his EXACT answer to the
-consent question he was told last (`answered`, V2-950 P6): one of that row's two declared answers, whole — never a word
-table. The port keeps the batch in course (`said`); anything else is the model's — an open task by its #number
-(`task_say`).
-"""
+"""Keep one incoming batch. A reply can accept only the suggestion it directly follows."""
 from __future__ import annotations
 
 _last = dict(said="")     # a record of the batch in course, never a table
@@ -14,11 +9,22 @@ def said() -> str:
     return _last["said"]
 
 
+def take_suggestion() -> str:
+    return _last.pop("suggestion", "")
+
+
 class HostRoute:
     """The port before the model: it KEEPS his words of the batch and takes none (S4 — one decider: the model)."""
 
+    _suggestion = None
+
+    def suggest(self, account: str, run: str) -> None:
+        self._suggestion = (account, run)
+
     async def take(self, account: str, text: str) -> str | None:
-        _last["said"] = text
+        from nucleo.conversation_host import route
+        ref, self._suggestion = self._suggestion, None
+        _last.update(said=text, suggestion=route.suggestion(ref[1]) if ref and ref[0] == account else "")
         from nucleo.conversation_host import look_now
         look_now.heard_him()                  # a look-now question waits no more on its clock: the turn decides (INI-042 H5)
         import asyncio

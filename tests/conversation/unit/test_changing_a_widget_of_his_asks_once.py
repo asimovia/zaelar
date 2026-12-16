@@ -1,4 +1,12 @@
-"""Only a request starts work. The manager resolves doubt without an offer row."""
+"""A change to a widget of his he did not ask for asks him once; one he asked for does not (CRIT-C4, node 13.212).
+
+A widget is built or changed by a task (`start_task` of that kind). Whether he asked is read by the bounded reader of
+HIS words of this turn (`nucleo/request/asked.py`, pinned here; its quality is the real-model bench's): a change he did
+not ask for is never a sure order — it is parked as ONE offer on a row that already carries the widget it would build,
+and his yes starts it ONCE, past the one start gate (`dispatch._run_session`, `kind == code`). A widget he asked for is
+his sure order. Every widget of the catalog — shipped and his own — in Spanish and English. Disarm: the reader ignored,
+the call taken as his order again (`test_disarmed_a_change_is_a_sure_order_again`).
+"""
 from __future__ import annotations
 
 import asyncio
@@ -40,10 +48,11 @@ def _door(request: str, context: dict, monkeypatch, tid: str = "d10") -> bool:
     """Run the one door a worker starts through; True when the errand went beyond the card gate."""
     seen = {"passed": False}
 
-    def passed(ctx):
+    async def _beyond(task, key, req):
         seen["passed"] = True
-        dispatch._SESSIONS.pop(tid, None)
-    monkeypatch.setattr(_dconf, "passed", passed)
+        return True
+
+    monkeypatch.setattr(_dconf, "unlicensed_gate", _beyond)
     task = dispatch.Task(id=tid, request=request, kind="code", trusted=True, context=dict(context))
     dispatch._SESSIONS[tid] = SessionRecord(task_id=tid, goal=request[:200], kind="code")
     try:
@@ -61,7 +70,7 @@ def _asked_for(request: str, work: str, monkeypatch, verdict: str = asked.REQUES
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or "d10")
     offer = {"ask": "w_offer"} if offered else {}     # work he did not ask for is OUR offer, in the model's words
-    assert acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **offer, **named}).status == ("refused" if offered else "ok")
+    assert acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **offer, **named}).status == "ok"
     return born
 
 
@@ -71,11 +80,31 @@ def _ids() -> list[str]:
     return ids
 
 
+def _yes(ask_id: str) -> bool:
+    """His yes, the screen's pick (`#0`), through the one answer door."""
+    from nucleo.cli import worker_api
+    return bool(asyncio.run(worker_api.answer(ask_id, "", choice=0)))
+
+
 @pytest.mark.parametrize("lang", ["es", "en"])
-def test_no_offer_row_for_unrequested_work(lang, monkeypatch):
-    for wid in _ids():
-        assert not _asked_for(CHANGE[lang].format(w=wid), kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, offered=True, widget=wid)
-        assert not _dconf.parked()
+def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, monkeypatch):
+    for n, wid in enumerate(_ids()):
+        tid, request = f"d10-{lang}-{n}", CHANGE[lang].format(w=wid)
+        # the call names it: «fotos» names two widgets alike
+        assert _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, offered=True, widget=wid) == [], f"{wid}: rewritten unasked"
+        waiting = _dconf.parked()
+        assert len(waiting) == 1 and waiting[0]["question"], f"{wid}: not exactly one question"
+        assert waiting[0]["context"]["widget"] == wid and _dconf.building(wid) == waiting[0]["uid"], wid
+        relaunched = []
+        monkeypatch.setattr(errand, "escalate_to_slowbrain",
+                            lambda req, context=None: relaunched.append((req, context)) or tid)
+        assert _yes(waiting[0]["ask_id"]), f"{wid}: his yes was refused"
+        assert len(relaunched) == 1, f"{wid}: his yes started it {len(relaunched)} times"
+        assert not _yes(waiting[0]["ask_id"]) and len(relaunched) == 1, f"{wid}: a second yes started it again"
+        req, yes_ctx = relaunched[0]
+        assert kind.code_change(yes_ctx[kind.KEY]) == "modify" and yes_ctx["widget"] == wid, wid
+        assert _door(req, yes_ctx, monkeypatch, tid), f"{wid}: his yes did not start it"
+        assert not _dconf.parked(), f"{wid}: asked twice"
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])

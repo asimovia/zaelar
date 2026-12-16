@@ -1,17 +1,5 @@
-"""A remark commissions nothing; his order starts unasked (V2-950 urgent, test 33) — node 13.250.
-
-Measured on a sandbox and on the real model: a REMARK started work in 8 of 12 runs — «el temporizador se ve muy soso»
-rewrote his widget, «me da pereza buscar sitio para cenar en Lisboa» started a task to book a table. The door took the
-model's CALL as his order; and asked to declare it in the call, the model declared the remark itself an order.
-
-Now whether HE asked is read by a bounded reader (`nucleo/request/asked.py`): one call to the table's fast model, no
-conversation, no tools, made only when the model calls an act that starts work; it sees his literal words of this turn,
-the act's fixed description and the host's fields — never the model's text. Only `requested` starts work unasked;
-`not_requested`, `unclear` or no answer start nothing and hand the act back to the model (INI-080 change 4): no line
-of ours is said and nothing is parked — the model answers him in conversation, or offers it in its own words (`ask`),
-parked as ONE offer whose yes starts it with no second question. The verdict is pinned here (the reader's own quality is
-the real-model bench's). Over every kind and class of task and every widget, ES and EN; the reader never sees the
-model's request. Disarm: the order stamped by the call again; the door's fixed question back (seen red by hand).
+"""A remark commissions nothing. Only a reply to the last suggestion carries assistant context.
+Typed offers from older tool schemas wait on a row. New prose suggestions start nothing by themselves.
 """
 from __future__ import annotations
 
@@ -178,3 +166,61 @@ def test_a_question_about_his_ability_is_read_as_a_doubt_never_as_an_order():
         assert asked.read("¿Tienes posibilidades de reservarme un sitio para comer?", "start_task") == asked.UNCLEAR
     unclear = next(line for line in seen[0].splitlines() if line.startswith("- unclear"))
     assert "CAN" in unclear and "POSSIBLE" in unclear, "a question about the ability must read as a doubt"
+
+
+@pytest.mark.parametrize("lang,words", [("es", "sí"), ("es", "vale"), ("en", "yes"), ("en", "go ahead")])
+def test_live_accepting_the_last_suggestion(store, started, monkeypatch, lang, words):
+    """Use both configured models. Only the worker launch is a recorder."""
+    import os
+    if os.getenv("ZAELAR_TEST_ADMISSION_LIVE") != "1":
+        pytest.skip("explicit live conversation run only")
+    from nucleo.conversation_host import route
+    from nucleo.conversation_host.model import FastModel
+    from tests.conversation.benchmarks import flashbrain_bench as fb, turn_bench
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    monkeypatch.setattr(asked, "_ask", asked._model)
+    prior, offer = {
+        "es": ("Voy a Lisboa.", "¿Quieres que compare tres rutas en tren de Madrid a Lisboa para el viernes?"),
+        "en": ("I'm going to Lisbon.", "Shall I compare three train routes from Madrid to Lisbon for Friday?"),
+    }[lang]
+    monkeypatch.setattr(route, "_last_said", dict(route._last_said))
+    monkeypatch.setattr(routing, "_last", {})
+    from conversation.ports import Done
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    h = Harness(store, grace=False)
+    h.conv.route = host = routing.HostRoute()
+    h.model.default = lambda ids: [reply(offer, offers=True), Done()]
+    h.typed(prior, 0)
+    h.at(1000).pump()
+    h.settle()
+    line, = h.mouth.orders
+    route.ours(line.text, line.run_id)
+    asyncio.run(host.take(h.conv.account, words))
+    assert routing._last["suggestion"] == offer
+    monkeypatch.setattr(asked, "_before", lambda said: prior)
+    _, catalog, prefix = fb._catalog_and_prefix()
+    prompt = fb.parts_of({"conversation": [{"role": "user", "text": prior}, {"role": "assistant", "text": offer}],
+                          "input": words}, prefix)
+    calls = asyncio.run(turn_bench._first(FastModel(), prompt, catalog, "accept"))
+    assert isinstance(calls, list), calls
+    assert [name for name, _ in calls].count("start_task") == 1, [name for name, _ in calls]
+    result = acts_tasks._start(next(args for name, args in calls if name == "start_task"))
+    assert len(started) == 1 and not result.data.get("asked"), result.data
+
+
+def test_only_the_next_reply_to_the_delivered_suggestion_can_accept_it(monkeypatch):
+    from nucleo.conversation_host import route
+    monkeypatch.setattr(route, "_last_said", dict(route._last_said))
+    monkeypatch.setattr(routing, "_last", {})
+    host = routing.HostRoute()
+    for account, run, age, expected in [("other", "a", 0, ""), ("owner", "b", 0, ""),
+                                        ("owner", "a", 500, ""), ("owner", "a", 0, "Compare trains?")]:
+        host.suggest("owner", "a")
+        route.ours("Compare trains?", run)
+        route._last_said["at"] -= age
+        asyncio.run(host.take(account, "reply"))
+        assert routing.take_suggestion() == expected
+        assert not routing.take_suggestion()
+        asyncio.run(host.take("owner", "another"))
+        assert not routing.take_suggestion()

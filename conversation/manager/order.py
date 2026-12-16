@@ -278,6 +278,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             r.origin = RESTATED
         if r.acts_refused:                          # an act the gateway refused, then a reply: the judge reads this one
             _emit(conv, "command", r, command="act_refused_then_reply", tools=list(r.acts_refused))
+        if cmd.offers and (suggest := getattr(conv.route, "suggest", None)):
+            suggest(conv.account, r.run_id)
         if _park(conv, r, batch, cmd, cmd.text, _real(steps), now):    # half a thought is not answered: it waits
             return True
         await _publish(conv, r, batch, cmd.text, _real(steps))

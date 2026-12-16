@@ -54,7 +54,7 @@ def _start(args: dict) -> ToolResult:
     — nodes 13.161, 13.185"""
     from nucleo.acts import errand
     from nucleo.conversation_host import acts_amend, acts_life
-    if args.get("ask"):
+    if args.get("ask") and not (args.get("kind") and args.get("class")):
         return ToolResult("refused", {"reason": NOT_ASKED})
     if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
@@ -71,11 +71,17 @@ def _start(args: dict) -> ToolResult:
     from nucleo.conversation_host import routing
     from nucleo.request import asked, consent_ask, kind as _kind
     from nucleo.switchboard import board
+    if args.get("ask"):  # A typed offer from a previous tool schema still waits for an explicit answer.
+        q = str(args["ask"])
+        rewrite = ctx.get("widget") and _kind.code_change(ctx.get(_kind.KEY)) == "modify"
+        aid = confirm.remember_offer(request, context=ctx, question=q, offered=not rewrite)
+        return ToolResult("ok", {"asked": q, "ask_id": aid, "says": "door"}) if aid else ToolResult("failed", {})
     if consent_ask.declared_answer(routing.said()) and any(p.get("question") for p in board.open_processes()):
         # a bare yes or no while a task waits on a question is that task's answer (`task_say`), never an order
         return ToolResult("ok", {"no_task": True, "why": "his words this turn are an answer, not an order: hand them "
                                  "to the open task they answer (task_say); nothing new is started"})
-    if asked.read(routing.said(), "start_task") != asked.REQUESTED:
+    suggestion = routing.take_suggestion()
+    if asked.read(routing.said(), "start_task", **({"suggestion": suggestion, "request": request} if suggestion else {})) != asked.REQUESTED:
         return ToolResult("refused", {"reason": NOT_ASKED})
     # a class that asks before it starts (money: `errand.asks_first`) is asked HERE, as the line of this turn, tied to
     # its row — never «on it» now and a notice later that he may not hear (his first yes then found no question)
