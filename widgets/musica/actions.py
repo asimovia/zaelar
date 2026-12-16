@@ -62,7 +62,9 @@ def _a_add_to_playlist(action: str, p: dict) -> dict:
         tr = _d._current_track(db)
         if not tr:
             return {"ok": False, "error": "nothing_playing", "say": "widgets.musica.refusal_nothing_to_add"}
-    pl, created = _d._find_or_create_playlist(db, ref)      # V2-384: one call is all the model gets
+    pl, created = _d._find_or_create_playlist(db, ref)
+    if pl is None:
+        return _which_playlist(db, ref)
     dupe_key = _d._norm((tr.get("title") or "") + "|" + (tr.get("artist") or ""))
     tracks = pl.setdefault("tracks", [])
     if not any(_d._norm((t.get("title") or "") + "|" + (t.get("artist") or "")) == dupe_key for t in tracks):
@@ -87,6 +89,8 @@ def _a_add_tracks(action: str, p: dict) -> dict:
                 "message": _d.say("musica", "say_list_needs_songs", "You haven't given me any song for the list.")}
     db = _d._load_db()
     pl, created = _d._find_or_create_playlist(db, ref)
+    if pl is None:
+        return _which_playlist(db, ref)
     have = pl.setdefault("tracks", [])
     keys = {_d._norm((t.get("title") or "") + "|" + (t.get("artist") or "")) for t in have}
     added = 0
@@ -124,6 +128,8 @@ def _a_favorite_current(action: str, p: dict) -> dict:
     # target can be a NAMED list («save it in Curro») — found or created, same seam as add_to_playlist.
     fav_name = (p.get("playlist") or p.get("name") or "").strip() or "Favoritos"
     pl, _created = _d._find_or_create_playlist(db, fav_name)
+    if pl is None:
+        return _which_playlist(db, fav_name)
     tracks = pl.setdefault("tracks", [])
     key = _d._norm((cur.get("title") or "") + "|" + (cur.get("artist") or ""))
     if not any(_d._norm((t.get("title") or "") + "|" + (t.get("artist") or "")) == key for t in tracks):
@@ -203,11 +209,10 @@ def _a_play_playlist(action: str, p: dict) -> dict:
 # V2-795 — the list management a player has: rename, delete, reorder.
 def _a_rename_playlist(action: str, p: dict) -> dict:
     db = _d._load_db()
-    pl = _d._find_playlist(db, p.get("playlist") or p.get("id"))
+    pl = _d._find_playlist(db, p.get("playlist") or p.get("id"), exact_only=True)
     name = str(p.get("name") or p.get("to") or "").strip()
     if pl is None:
-        return {"ok": False, "error": "playlist_not_found", "playlist": p.get("playlist"),
-                "message": "Which list? " + _names_hint(db)}
+        return _which_playlist(db, p.get("playlist"))
     if not name:
         return {"ok": False, "error": "missing_name", "message": "What should the list be called?"}
     old = pl.get("name")
@@ -219,10 +224,9 @@ def _a_rename_playlist(action: str, p: dict) -> dict:
 
 def _a_delete_playlist(action: str, p: dict) -> dict:
     db = _d._load_db()
-    pl = _d._find_playlist(db, p.get("playlist") or p.get("id"))
+    pl = _d._find_playlist(db, p.get("playlist") or p.get("id"), exact_only=True)
     if pl is None:
-        return {"ok": False, "error": "playlist_not_found", "playlist": p.get("playlist"),
-                "message": "Which list? " + _names_hint(db)}
+        return _which_playlist(db, p.get("playlist"))
     db["playlists"] = [x for x in db["playlists"] if x is not pl]
     if (db.get("view") or {}).get("id") == pl["id"]:
         db["view"] = {"kind": "library", "id": ""}
@@ -245,6 +249,11 @@ def _a_move_track(action: str, p: dict) -> dict:
     db["view"] = {"kind": "playlist", "id": pl["id"]}
     _d._persist(db)
     return {"ok": True, "playlist": pl["id"], "track": t.get("title"), "position": to + 1}
+
+
+def _which_playlist(db: dict, ref) -> dict:
+    return {"ok": False, "error": "playlist_not_found", "playlist": ref,
+            "message": "Which list? " + _names_hint(db)}
 
 
 def _names_hint(db: dict) -> str:
@@ -272,9 +281,11 @@ def _a_open_view(action: str, p: dict) -> dict:
         player.refresh_spotify_queue()                     # a no-op unless the queue lives on Spotify
     db = _d._load_db()
     vid = str(p.get("id") or "").strip()
-    if kind == "playlist" and vid:
+    if kind == "playlist":
         pl = _d._find_playlist(db, vid)                        # name -> actual ID
-        vid = pl["id"] if pl else vid
+        if not pl:
+            return _which_playlist(db, vid)
+        vid = pl["id"]
     db["view"] = {"kind": kind, "id": vid}
     _d._persist(db)
     return {"ok": True, "view": db["view"]}

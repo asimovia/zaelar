@@ -180,13 +180,13 @@ def _uri_now(track: dict) -> str:
         return track.get("uri") or ""
 
 
-def _find_or_create_playlist(db: dict, name: str) -> "tuple[dict, bool]":
+def _find_or_create_playlist(db: dict, name: str) -> "tuple[dict | None, bool]":
     """Resolve a spoken list name to the real playlist, CREATING it when it does not exist (V2-384).
     The model gets ONE call: demanding create_playlist + add_to_playlist as two leaves nothing behind.
     Returns (playlist, created)."""
-    pl = _find_playlist(db, name)
-    if pl is not None:
-        return pl, False
+    matches = playlist_matches(db, name)
+    if matches:
+        return (matches[0] if len(matches) == 1 else None), False
     name = (str(name or "").strip() or "Nueva lista")
     used = {x.get("id") for x in db["playlists"]}
     pid = _ids.new_id("pls", used)                       # never its name (§18): a rename, two alike
@@ -201,7 +201,7 @@ from .now_playing import (  # noqa: E402,F401
     _NP_FRESH_S, _current_track_from_live, _fresh_now_playing, _live_fields, _now_playing, _np_last,
     _read_now_playing, _spotify_status, surface_acts, tick)
 from .tracks import (  # noqa: E402,F401
-    _ARTIST_TITLE_SEP, _YT_TAG_RE, _clean_yt_title, _closest_playlist, _find_playlist, _track_at, mint_track_ids, place,
+    _ARTIST_TITLE_SEP, _YT_TAG_RE, _clean_yt_title, _closest_playlist, _find_playlist, playlist_matches, _track_at, mint_track_ids, place,
     _split_artist_title, _track_from_payload, _track_from_resolved, _track_query, _yt_display)
 from .art import (  # noqa: E402,F401
     _ART_CACHE_CAP, _ART_MISS_COOLDOWN_S, _art_cache_key, _backfill_art, _enrich_art, _itunes_lookup)
@@ -296,5 +296,5 @@ def radius(action: str, payload: dict | None = None) -> int | None:
     if action != "delete_playlist":
         return None
     p = payload or {}
-    pl = _find_playlist(_load_db(), p.get("playlist") or p.get("id"))
+    pl = _find_playlist(_load_db(), p.get("playlist") or p.get("id"), exact_only=True)
     return 1 + len(pl.get("tracks") or []) if pl is not None else None

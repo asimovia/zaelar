@@ -83,24 +83,27 @@ def _track_from_payload(p: dict) -> "dict | None":
             "album": (p.get("album") or "").strip(), "art": "", "query": q, "uri": "", "videoId": ""}
 
 
-def _find_playlist(db: dict, ref) -> "dict | None":
-    """Resolves a reference (exact ID or natural-language name) to the actual list. Never invents one."""
-    ref = str(ref or "")
-    pls = db.get("playlists") or []
-    for pl in pls:                                    # exact ID
-        if pl.get("id") == ref:
-            return pl
-    nref = _d._norm(ref)
-    if not nref:
-        return None
-    for pl in pls:                                    # exact name
-        if _d._norm(pl.get("name")) == nref:
-            return pl
-    for pl in pls:                                    # contains / contained in
-        nn = _d._norm(pl.get("name"))
-        if nn and (nref in nn or nn in nref):
-            return pl
-    return None
+def playlist_matches(db: dict, ref, *, exact_only=False) -> list:
+    """Keep all ties at the strongest level. Only a stable ID distinguishes equal names."""
+    ref = str(ref or "").strip()
+    lists = db.get("playlists") or []
+    ids = [pl for pl in lists if pl.get("id") == ref]
+    if ids or not ref:
+        return ids
+    literal = [pl for pl in lists if str(pl.get("name") or "").strip().casefold() == ref.casefold()]
+    if literal or exact_only:
+        return literal
+    key = _d._norm(ref)
+    if not key:
+        return []
+    named = [(_d._norm(pl.get("name")), pl) for pl in lists]
+    exact = [pl for name, pl in named if name == key]
+    return exact or [pl for name, pl in named if name and (key in name or name in key)]
+
+
+def _find_playlist(db: dict, ref, *, exact_only=False) -> "dict | None":
+    matches = playlist_matches(db, ref, exact_only=exact_only)
+    return matches[0] if len(matches) == 1 else None
 
 
 def _closest_playlist(db: dict, ref) -> "dict | None":
@@ -109,7 +112,7 @@ def _closest_playlist(db: dict, ref) -> "dict | None":
     murkier stays a refusal that names what exists — never a guess between two plausible lists."""
     from difflib import SequenceMatcher
     nref = _d._norm(str(ref or "")).replace(" ", "")
-    if not nref:
+    if not nref or playlist_matches(db, ref):
         return None
     scored = []
     for pl in (db.get("playlists") or []):
