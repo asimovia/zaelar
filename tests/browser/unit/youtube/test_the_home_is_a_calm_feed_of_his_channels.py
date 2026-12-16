@@ -151,6 +151,7 @@ def test_the_hide_watched_preference_keeps_the_pending_and_the_half_watched(phon
 def test_for_you_offers_the_related_channel_and_its_uploads(phone):
     _mount(phone, _feed_data())
     phone.tap(".hb-yt-hchip[data-tab=parati]")              # Para ti is a chip inside Home (V2-952)
+    phone.tap(".hb-yt-suggestions summary")
     txt = phone.inner_text(".hb-yt-home")
     assert "Rel R" in txt and "Rel clip" in txt and "Clip 0" not in txt, txt
     phone.tap(".hb-yt-relfollow")
@@ -204,14 +205,117 @@ def test_a_wide_card_counts_calendar_days_under_its_week_head(_browser):
     assert got[0] == "Esta semana" and "2 days ago" in got[1], got
 
 
-def test_the_channel_strip_is_a_declared_act_and_the_store_keeps_the_channel(phone, db):
+def test_the_voice_filter_is_clearable_without_a_channel_wall(phone, db):
     hf.rebuild(db)
     assert hf.apply("filter_feed", {"channel_id": _B}, db)["feed_channel"] == _B
     assert hf.apply("filter_feed", {"channel_id": "UCnotfollowed000000000000"}, db)["feed_channel"] == "", "only his own"
     _mount(phone, _feed_data())
-    phone.tap(".hb-yt-chpick")
-    assert phone.evaluate("window.__calls")[-1] == ["filter_feed", {"channel_id": _A}]
+    assert phone.locator(".hb-yt-chpick").count() == 0
     _mount(phone, _feed_data(feed_channel=_A, feed=[dict(r, channel_id=_B) if r["title"] == "Clip 2" else r
                                                     for r in _feed_data()["feed"]]))
     titles = phone.eval_on_selector_all(".hb-yt-home .hb-yt-ititle", "els => els.map(e => e.textContent)")
     assert titles == ["Clip 0", "Clip 1"], titles
+
+
+def test_account_rows_merge_by_id_and_unfollow_survives_refresh(db, monkeypatch):
+    from widgets import store
+    db["account_channels"] = [{"id": _A, "name": "Alias"}, {"id": _R, "name": "Remote"}]
+    hf.rebuild(db)
+    store.save(yt.WID, db)
+    monkeypatch.setattr(_ch, "find", lambda _: pytest.fail("known channel"))
+    assert [c["id"] for c in yt.view_data()["channel_cards"]] == [_A, _B, _R]
+    assert yt.apply_action("open_channel", {"channel": "Remote", "channel_id": _R})["id"] == _R
+    for cid, name in [(_R, "Remote"), (_A, "Alba Ciencia")]:
+        assert yt.apply_action("unfollow_channel", {"channel": name, "channel_id": cid})["ok"]
+        saved = yt._load()
+        assert saved["account_channels"] == db["account_channels"]
+        assert cid not in [c["id"] for c in hf._subs(saved)]
+        assert yt.apply_action("follow_channel", {"channel": name, "channel_id": cid})["ok"]
+        assert [c["id"] for c in yt.view_data()["channel_cards"]].count(cid) == 1
+
+
+def test_playing_a_feed_row_keeps_details_across_queue_and_history(db, monkeypatch):
+    from widgets import store
+    item = _feed_data()["feed"][0]
+    db["feed"] = [item]
+    store.save(yt.WID, db)
+    monkeypatch.setattr(yt, "_oembed_title", lambda _: pytest.fail("known video"))
+    for action in ("load", "add"):
+        assert yt.apply_action(action, {"videoId": item["videoId"]})["ok"]
+    d = yt.view_data()
+    for row in (d, d["history"][0], d["list"][0]):
+        for key in ("channel_id", "views", "ts", "duration", "title", "channel"):
+            assert row[key] == item[key]
+
+
+def test_progress_reuses_rows_and_insertions_keep_the_visible_video(phone):
+    rows = [dict(_feed_data()["feed"][0], videoId="VID%08d" % i) for i in range(14)]
+    _mount(phone, _feed_data(feed=rows))
+    result = phone.evaluate("""async () => {
+        const {render} = await import('/widgets/youtube/widget.js');
+        const root = document.querySelector('#w'), body = root.querySelector('.hb-yt-body');
+        const d = root._hbYtData, item = () => root.querySelector('.hb-yt-home [data-video="VID00000005"]');
+        const row = item(), pic = row.querySelector('.hb-yt-ithumb');
+        body.scrollTop = row.offsetTop - body.offsetTop + 40;
+        const top = row.getBoundingClientRect().top;
+        render(root, {...d, watch: {VID00000005: {p: 40, d: 60}}}, window.__ctx);
+        const same = row === item(), width = pic.offsetWidth / row.offsetWidth;
+        render(root, {...d, feed: [{...d.feed[0], videoId: 'NEW00000000'}, ...d.feed]}, window.__ctx);
+        const after = item().getBoundingClientRect().top;
+        root._hbYtSelectTab('cola'); root._hbYtSelectTab('inicio');
+        return {same, width, top, after, back: item().getBoundingClientRect().top,
+                overflow: body.scrollWidth - body.clientWidth};
+    }""")
+    assert result["same"] and result["width"] > 0.99 and result["overflow"] == 0, result
+    assert abs(result["top"] - result["after"]) < 2 and abs(result["top"] - result["back"]) < 2, result
+
+
+@pytest.mark.parametrize("width", [320, 393, 430])
+def test_each_phone_destination_fits_and_the_player_names_the_channel(phone, width):
+    phone.set_viewport_size({"width": width, "height": 780})
+    d = _feed_data()
+    first = d["feed"][0]
+    d.update(first, author="Author", title="A complete title " * 7, list=d["feed"],
+             channel_cards=[{"id": _A, "name": "Alba Ciencia", "account": True, "tried": True}])
+    _mount(phone, d)
+    for tab in ("player", "inicio", "parati", "subs", "listas", "cola", "historial"):
+        phone.evaluate("t => document.querySelector('#w')._hbYtSelectTab(t)", tab)
+        if tab == "parati":
+            phone.tap(".hb-yt-suggestions summary")
+        overflow = phone.evaluate("""() => [...document.querySelectorAll('#w,.hb-yt-body,.hb-yt-nav,.hb-yt-mini,.hb-yt-relstrip,.hb-yt-tabs')]
+            .filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 1).map(n => [n.className,n.scrollWidth,n.clientWidth])""")
+        assert not overflow, (tab, overflow)
+        if tab == "player":
+            assert "Author" in phone.inner_text(".hb-yt-msub")
+            assert "1200" in phone.inner_text(".hb-yt-msub")
+            assert phone.locator(".hb-yt-follow.on").count() >= 1
+    phone.evaluate("document.querySelector('#w')._hbYtSelectTab('player')")
+    phone.tap(".hb-yt-meta")
+    assert ["open_channel", {"channel": "Alba Ciencia", "channel_id": _A, "hl": "en"}] in phone.evaluate("window.__calls")
+
+
+def test_voice_reads_the_same_subscription_count_and_visible_video_order(db):
+    from widgets.youtube import tab_answer
+    db["account_channels"] = [{"id": _A, "name": "Alias"}, {"id": _R, "name": "Remote"}]
+    assert tab_answer.result(db, "subs")["total"] == 3
+    d = _feed_data(prefs={"hide_watched": True}, search_results=[{"videoId": "SEARCH00001", "title": "Result"}])
+    refs = tab_answer.on_screen(d, "feed")
+    assert [r["label"] for r in refs if r.get("no")] == ["Clip 0", "Clip 2"]
+    assert tab_answer.on_screen(d, "parati")[0]["label"] == d["related_feed"][0]["title"]
+
+
+def test_manual_sync_reads_the_account_and_keeps_hidden_subscriptions_local(db, monkeypatch):
+    from types import SimpleNamespace
+    from widgets import store
+    from widgets.youtube import account
+    db.update(platforms=[{"id": "youtube", "connected": True}], channels=[], account_channels_at=_NOW)
+    store.save(yt.WID, db)
+    remote = {"ok": True, "channels": [{"channel_id": _A, "channel": "Alba Ciencia"}]}
+    monkeypatch.setattr(account, "_svc", lambda: SimpleNamespace(subscriptions=lambda provider: remote))
+    assert yt.apply_action("sync_channels", {"force": True})["ok"]
+    assert yt.view_data()["channel_cards"][0]["id"] == _A
+    assert yt.apply_action("unfollow_channel", {"channel": "Alba Ciencia"})["ok"]
+    assert yt.apply_action("sync_channels", {"force": True})["ok"]
+    view = yt.view_data()
+    assert not view["channel_cards"] and not view["feed"]
+    assert "hidden_subscriptions" not in view and "account_channels" not in view

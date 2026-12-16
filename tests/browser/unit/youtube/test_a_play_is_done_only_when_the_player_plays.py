@@ -142,7 +142,10 @@ def test_pause_mute_unmute_and_the_volume_are_done_when_the_player_says_so():
             ("mute", {}, {"muted": False}, {"muted": True}),
             ("unmute", {}, {"muted": True}, {"muted": False}),
             ("set_volume", {"level": 30}, {"volume": 70}, {"volume": 30}),
-            ("volume_up", {}, {"volume": 30}, {"volume": 45})):
+            ("volume_up", {}, {"muted": True}, {"muted": False})):
+        if act == "volume_up":
+            yt.apply_action("mute", {})
+            s.applied(muted=True)
         dw = _dw(act, payload)
         assert yt.apply_action(act, payload).get("ok"), act
         assert reported.awaiting(dw) == reported.PENDING, act
@@ -245,3 +248,13 @@ def test_disarm_a_pending_field_read_as_known_meets_on_the_old_player(monkeypatc
     real = reported.read
     monkeypatch.setattr(reported, "read", lambda c: (reported.KNOWN, False) if real(c)[0] == reported.PENDING else real(c))
     assert verify.check(dw) is True, "an unacked report would confirm an order it never applied"
+
+
+def test_device_steps_never_invent_levels():
+    yt.apply_action("set_volume", {"level": 0})
+    assert yt.view_data()["muted"]
+    assert yt.apply_action("volume_down", {})["error"] == "device_volume"
+    assert yt.view_data()["volume"] == 0
+    yt.apply_action("volume_up", {})
+    assert not yt.view_data()["muted"]
+    assert yt.view_data()["volume"] == 0

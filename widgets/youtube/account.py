@@ -9,6 +9,7 @@ import time
 
 from .. import store
 from widgets.say import say
+from . import channels
 
 WID = "youtube"
 
@@ -60,6 +61,10 @@ def _sync_platforms(db: dict) -> dict:
     db["platforms"] = rows
     # Disconnecting happens in the ⚙ Conectores section now, so the band a gone account no longer backs is
     # emptied here, on the next re-read, instead of by the card's old disconnect action.
+    if st.get("ok") and db.get("account_channels") and not any(r["connected"] and r["id"] == "youtube" for r in rows):
+        from . import home_feed
+        db.update(account_channels=[], account_channels_at=0)
+        home_feed.rebuild(db)
     if not any(r["connected"] for r in rows):
         db["suggested"], db["suggested_at"], db["suggested_channels"] = [], 0, 0
     return {"ok": bool(st.get("ok")), "platforms": rows}
@@ -103,7 +108,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         # Every figure NAMED: a bare `channels: 50` (the account read's cap) was said as his subscriptions (3df07e48).
         res = {"suggested_videos": len(items), "account_channels_read_for_suggestions": db["suggested_channels"],
                "account_subscriptions_total": r.get("subscriptions"),       # None = the provider did not say
-               "channels_followed_in_widget": len(db.get("channels") or [])}   # what the Subscriptions tab lists
+               "channels_followed_in_widget": len(channels.subscriptions(db))}   # what the Subscriptions tab lists
         out = {"ok": True, "n": len(items), "channels": db["suggested_channels"], "platform": platform, "result": res}
         if n_blocked:
             out["blocked_out"] = n_blocked

@@ -32,6 +32,39 @@ function destBtn(tid, go){
   return b;
 }
 
+// Viewport state belongs to this mount. Anchor a reading position to a video across feed insertions.
+export function remember(root){
+  const body = root._hbYtEls?.body;
+  if(!body || !body._page || !body.clientHeight) return;
+  const top = body.scrollTop, spot = {top};
+  if(top > 0 && ["inicio", "parati"].includes(Y.tab)){
+    const edge = body.getBoundingClientRect().top;
+    for(const row of body.querySelectorAll(".hb-yt-home [data-video]")){
+      const rect = row.getBoundingClientRect();
+      if(rect.bottom > edge){ spot.id = row.dataset.video; spot.offset = rect.top - edge; break; }
+    }
+  }
+  (root._positions ||= new Map()).set(body._page, spot);
+  if(root._positions.size > 32) root._positions.delete(root._positions.keys().next().value);
+}
+
+export function restore(root){
+  const body = root._hbYtEls?.body, d = root._hbYtData || {};
+  if(!body) return;
+  const pg = d.channel_page || {}, list = d.list_open || {};
+  const sub = Y.tab === "subs" && pg.id && !Y.chHidden ? [pg.id, pg.tab, pg.playlist?.id] :
+    Y.tab === "listas" && !Y.lsHidden ? list.id : Y.tab === "player" ? d.videoId :
+    Y.tab === "inicio" ? [d.feed_channel, Y.fieldOff ? "" : d.search_query] : "";
+  body._page = JSON.stringify([Y.tab, sub]);
+  const spot = root._positions?.get(body._page);
+  let top = spot?.top || 0;
+  if(spot?.id){
+    const row = body.querySelector('.hb-yt-home [data-video="' + CSS.escape(spot.id) + '"]');
+    if(row) top = body.scrollTop + row.getBoundingClientRect().top - body.getBoundingClientRect().top - spot.offset;
+  }
+  if(Math.abs(body.scrollTop - top) > 1) body.scrollTop = top;
+}
+
 export function buildNav(root, ctx){
   const nav = el("div", "hb-yt-nav");
   const tabsBox = el("div", "hb-yt-tabs hb-bar-lead");
@@ -39,6 +72,7 @@ export function buildNav(root, ctx){
   nav.appendChild(tabsBox);
   const tabBtns = {};
   const selectTab = (tid) => {
+    remember(root);
     if(tid !== Y.tab && Y.tab && Y.tab !== "player") Y.prev = Y.tab;   // where the watch page's ⌄ goes back to
     Y.tab = tid;
     Y.screen = null; Y.connErr = ""; Y.searching = false;  // choosing a tab is ONE transition (V2-626)
@@ -51,8 +85,7 @@ export function buildNav(root, ctx){
     const cb = root.querySelector(".hb-yt-plug"); if(cb) cb.classList.remove("on");
     root.classList.remove("hb-yt-connmode");
     const connBox = root._hbYtEls && root._hbYtEls.conn; if(connBox) connBox.textContent = "";
-    if(ctx && ctx.top) ctx.top();
-    const bd = root._hbYtEls && root._hbYtEls.body; if(bd) bd.scrollTop = 0;
+    restore(root);
     reportState({screen: tid});                            // V2-884 1a: the face he sees, the moment it changes
   };
   // The lit state has ONE painter: the destination that owns the face on screen wears .on; while the connectors

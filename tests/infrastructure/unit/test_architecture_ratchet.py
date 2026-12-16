@@ -1124,6 +1124,8 @@ _raise("search", 51)    # same: the video door's rows carry an ISO `published_on
 _raise("nucleo/circuit", 23)    # same: the pick's end state checks the condition on the row the card reports it acts on (`spec._picked`, `baseline.hits` `acted`)
 _raise("nucleo/energy", 76)    # a declared new mechanism: ONE row per provider host (`providers.py`), which three host tables and three reasoning rules (keys, egress, model_spec, the voice and judge paths) now read; the tables it replaced shrank in `nucleo/energy` and `nucleo/llm`
 _raise("nucleo/energy", 7)    # same mechanism: inference.net's provider row, its egress upstream and its price (the voice brain titular)
+_raise("widgets", 73)    # 2026-12-15 V2-952: stable stream identities and subscription adapters for library and download catalogues.
+_raise("widgets", 95)    # 2026-12-15 V2-952: merge account subscriptions by ID and resolve spoken references in the visible collection.
 
 
 def test_the_total_only_shrinks():

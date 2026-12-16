@@ -13,7 +13,7 @@ export const ICON_PREV = I.PREV_ICON, ICON_NEXT = I.NEXT_ICON, ICON_PLAY = I.PLA
   ICON_REPEAT = I.REPEAT_ICON, ICON_EYE = I.EYE_ICON, ICON_SAVE_TO = I.LIST_ADD_ICON, ICON_QUEUE_ADD = I.QUEUE_ADD_ICON,
   ICON_BAN = I.BAN_ICON;
 
-export function thumbUrl(vid){ return vid ? "https://i.ytimg.com/vi/" + encodeURIComponent(vid) + "/mqdefault.jpg" : ""; }
+export function thumbUrl(vid, shorts = false){ return vid && vid.length === 11 ? "https://i.ytimg.com/vi/" + encodeURIComponent(vid) + (shorts ? "/hqdefault.jpg" : "/mqdefault.jpg") : ""; }
 // Seconds as the player says them: 1:23, 12:45, 1:02:03.
 export function fmtTime(s){
   s = Math.max(0, Math.floor(Number(s) || 0));
@@ -99,4 +99,8 @@ export function tt(key, params, fb){
   let s = fb;
   if(params) for(const k in params) s = s.split("{"+k+"}").join(String(params[k]));
   return s;
+}
+
+export function queuePayload(videoId){
+  return videoId.length === 11 ? {url: "https://www.youtube.com/watch?v=" + encodeURIComponent(videoId)} : {videoId};
 }

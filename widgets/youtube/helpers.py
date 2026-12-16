@@ -11,8 +11,8 @@ import re
 import unicodedata
 import urllib.request
 from .. import store
-from . import account, channels, library     # channels: the followed channels as cards and pages
-from . import sources as _sources        # V2-638: where a playable row comes from (youtube | local | torrent)
+from . import account, channels     # channels: the followed channels as cards and pages
+
 from connectors import outcome as _outcome   # every provider call reports what happened (V2-833)
 
 WID = "youtube"   # the same constant as data.WID
@@ -285,27 +285,11 @@ def _play_pos(db: dict, i: int, cmd: str, *, watch: bool = True) -> dict:
     """Make list item i the CURRENT video and play it. The card fields (title/channel/published) become the
     item's own, so the on-screen verification (V2-057) keeps working when the list drives playback."""
     it = db["list"][i]
-    db["player_error"] = ""   # a DIFFERENT video: the old player error says nothing about it (V2-401)
-    db["blocked_notice"] = {}
-    db["pick_explicit"] = False           # V2-634: queue-driven playback is our side driving
-    db["videoId"] = it.get("videoId") or ""
-    _sources.carry(db, it)                # V2-638: source + src travel with the row, or a <video> gets a stale src
-    db["torrent_id"] = str(it.get("torrent_id") or "")
-    # A local/torrent row has no watch URL to fall back to — inventing one names a YouTube video that is not it.
-    db["url"] = it.get("url") or ("" if _sources.is_stream(it)
-                                  else "https://www.youtube.com/watch?v=" + db["videoId"])
-    db["title"] = it.get("title") or db["url"]
-    db["channel"] = it.get("channel") or ""
-    db["published"] = it.get("published") or ""
-    db["latest"] = False
-    db["pos"] = i
-    db["paused"] = False
-    library.record_play(db, it)                          # V2-604: we are the ones playing it, so the history is ours
+    from .availability import swap_to
+    swap_to(db, it, position=i)
     if watch:
         from . import sound as _sound
         _sound.wants_sound(db)                           # V2-791: a video he asked to watch is heard
-    library.apply_prefs(db, fresh=False)
-    if watch:
         _goto(db, "player")                              # V2-755: he asked to watch it, so show it
     r = _bump(db, cmd)
     r["position"] = i + 1

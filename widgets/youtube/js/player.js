@@ -29,7 +29,7 @@ export function armSoundUnlock(vol, near){
     Y.unlockArmed = false;
     card.removeEventListener("pointerdown", go, true);
     card.removeEventListener("keydown", go, true);
-    if(Y.plNow) post(Y.plNow, "unMute", []);   // never a level: the video plays at its own volume (operator 2026-11-28)
+    if(Y.plNow === near && !Y.keepSilent) post(Y.plNow, "unMute", []);   // never a level: the video plays at its own volume (operator 2026-11-28)
   };
   card.addEventListener("pointerdown", go, true);
   card.addEventListener("keydown", go, true);
@@ -42,6 +42,7 @@ if(typeof window !== "undefined" && !window.__hbYtWidgetBound){
     if(d.id !== "hb-youtube") return;
     // a message still queued by a player that was replaced is not the current player's (V2-884 1b)
     const cur = Y.plNow && Y.plNow.contentWindow;
+    if(Y.plNow && !cur) return;
     if(cur && ev.source && ev.source !== window && ev.source !== cur) return;
     // ONE embed across videos (frame.js `swapVideo`): until it delivers the video loaded into it, what it says is the
     // old video's (its `ended` too) and is dropped; its refusal is the new one's. Bounded: a word after SWAP_MS passes.
@@ -196,9 +197,7 @@ export function applyCmd(iframe, data, ctx){
   else if(c === "mute") post(iframe, "mute", []);
   // V2-791 — a voice order is no gesture: on a page that has had none, the block is REPORTED (holdSilent) rather
   // than the store left claiming a sound the player cannot have; the next gesture on the page completes it.
-  else if(c === "unmute" || c === "volume_up" || c === "volume_down" || c === "set_volume"){
-    if(data.muted || !holdSilent(iframe, data)) post(iframe, "unMute", []);   // sound on; its level is the device's
-  }
+  else if(c === "unmute" || c === "volume_up" || c === "set_volume") applySound(iframe, data);
   else if(c === "captions_on" || c === "captions_off"){ applyCaptions(iframe, data); }
   else if(c === "restart"){ post(iframe, "seekTo", [0, true]); start(iframe, "playVideo", [], data); }
   // A queue jump normally lands as a NEW videoId (loaded into the embed); when the target is the SAME video (a list
@@ -232,6 +231,8 @@ export function bindReporters(data, ctx, id, PL){
   // V2-884 — whether the player is silent is REPORTED (`reportState`, above) and «blocked» is the engine's fact; his
   // hand on the player's own control reaches the card through the state door's adoption (1b), never from here.
   // A blocked sound arms the gesture unlock.
+  Y.keepSilent = data.muted || halted(ctx);
+  if(Y.keepSilent) Y.soundOnStart = null;
   Y.plNow = PL;
   Y.armUnlock = () => { if(!data.muted && data.videoId && !halted(ctx)) armSoundUnlock(vol0, PL); };   // facts call it too
   if(Y.facts.indexOf("audio_blocked") >= 0) Y.armUnlock();

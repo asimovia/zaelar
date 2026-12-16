@@ -111,6 +111,8 @@ def not_from_the_door(vids, p, db) -> dict | None:
         return None
     from search import media as _media
     held = set(_row_ids(db))
+    if db.get("channel_view"):
+        held.update(r["id"] for r in channels.page(db).get("items", []) if r.get("id") and r.get("kind") != "playlist")
     foreign = [v for v in vids if v and not _media.from_the_door(v, held)]
     if not foreign:
         return None
@@ -166,6 +168,7 @@ def _load() -> dict:
         if k in db:
             continue
         db[k] = [] if isinstance(v, list) else ({} if isinstance(v, dict) else v)
+    _sources.normalize(db)
     lists.migrate(db)                                  # old snapshots {name, items, saved_at} become collections
     from . import prefs as _prefs
     return _prefs.overlay(db, library._ENFORCEABLE)   # his preferences are rows of the rules table (V2-806)
@@ -185,6 +188,8 @@ def view_data(q: str = "") -> dict:
     # Computed, never stored (a cache written before a restart is still a cache with an age): the card reads
     # this on mount to ask for ONE `sync_platforms` — the same `needs_refresh` shape archivos uses.
     out = dict(db)
+    out.pop("hidden_subscriptions", None)
+    out.pop("account_channels", None)
     age = int(time.time()) - int(db.get("platforms_at") or 0)
     out["platforms_stale"] = age > _PLATFORMS_FRESH_S or not db.get("platforms_at")
     # V2-603 F2 — is the ACCOUNT layer usable at all? While no OAuth client exists anywhere the card renders
@@ -198,18 +203,17 @@ def view_data(q: str = "") -> dict:
     out["connector_shelf"] = _sources.connector_shelf(db)
     # V2-638 — a download being watched while it fills; {} for every other source, so the card shows nothing.
     out["download"] = _sources.live_status(db)
-    # V2-755 — does this card HOLD anything? The errand harness asks every widget this and takes silence as
-    # «unverifiable»; this one never answered, so the goal born at «muéstrame el widget de vídeo» could never
-    # be met and the prompt carried «la hoja `youtube` sigue VACÍA» over six results and a playing video for
-    # three minutes (session 665e666a). Anything the operator can SEE counts: what is in the player, the
-    # numbered search band, and the queue — the three surfaces the card renders.
+    # The visible player, search results and queue determine emptiness.
     out["empty"] = not (db.get("videoId") or db.get("src") or db.get("search_results") or db.get("list"))
-    out["channel_cards"], out["channel_page"] = channels.cards(db), channels.page(db)
+    rows = channels.subscriptions(db)
+    out["channel_cards"], out["channel_page"] = channels.cards(db, rows), channels.page(db)
+    out["channels"] = [{k: v for k, v in c.items() if k != "local"} for c in rows]
     # V2-952 — the card asks for `refresh_feed` on mount when this is true; it gets only the watched rows it shows.
-    out["feed_stale"] = int(time.time()) - int(db.get("feed_at") or 0) > 30 * 60
-    out["watch"] = home_feed.watch_for(db, out)
+    out["feed_stale"] = int(time.time()) - int(db.get("feed_at") or 0) > 30 * 60 or (
+        not db.get("account_channels_at") and any(platform.get("id") == "youtube" and platform.get("connected") for platform in db.get("platforms") or []))
     out["autoplay"], out["lists_index"], out["list_open"] = library.autoplay(db), lists.index(db), lists.page(db)  # V2-952
     out["history_view"] = library.history_view(db) if db.get("history_query") else []   # [] = the whole `history`
+    out["watch"] = home_feed.watch_for(db, out)
     return out
 
 
@@ -227,11 +231,14 @@ def prompt_digest() -> str:
     # reply can say WHICH channel (video-blocked-channel-respected, 2026-10-10). Only while a video is loaded.
     if db.get("videoId") and str(db.get("channel") or "").strip():
         # V2-791 — and WHEN it was published: «is this today's?» is answered from here, never from the title
-        pub = str(db.get("published") or "").strip()
+        pub = str(db.get("published_on") or db.get("published") or "").strip()
+        if not pub and db.get("ts") and not db.get("src"):
+            pub = time.strftime("%Y-%m-%d", time.localtime(db["ts"]))
         # V2-884 1a: what is LOADED, never whether it plays or sounds — that is the app's reported state line
         lines.append(f"EN EL REPRODUCTOR: «{str(db.get('title') or '')[:70]}» — canal «{str(db['channel'])[:40]}»"
                      + (f" — publicado «{pub[:30]}»" if pub else ""))
-    res = db.get("search_results") or []
+    face = _face(db)
+    res = db.get("search_results") if face == "inicio" else []
     if not res:
         if lines and db.get("list"):          # a digest replaces the items line in the brief: keep the queue
             from widgets import result_refs as _rr
@@ -280,7 +287,10 @@ def _face(db: dict) -> str:
     try:
         from widgets import state_render
         got = state_render.read(WID)["surfaces"]
-        face = str(got[0]["fields"].get("screen") or "") if got else ""
+        fields = got[0]["fields"] if got else {}
+        face = str(fields.get("screen") or "")
+        if face == "inicio" and fields.get("results_hidden"):
+            return "feed"
     except Exception:  # noqa: BLE001
         face = ""
     return face or str((db.get("goto_tab") or {}).get("tab") or "inicio")
@@ -355,6 +365,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
         cur = str(db.get("channel") or "").strip()
         if cur:
             p = dict(p); p["channel"] = cur
+    if action in ("load", "add") and _sources.stream_id(p.get("videoId")):
+        return _sources.select(db, p["videoId"], action == "load")
     handler = ACTIONS.get(action) if isinstance(action, str) else None
     if handler is not None:
         return handler(action, p, db)

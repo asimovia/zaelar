@@ -21,6 +21,7 @@ export function resumeAt(w){ return w && !w.w && w.p > 15 && (!w.d || w.p < w.d 
 // The picture of a row wears what he watched of it: the red bar along its foot, and «Watched» once it is.
 export function decorate(item, pic, w){
   const f = fraction(w);
+  item._watch = f + ":" + isWatched(w);
   if(f >= 0.02){
     const bar = el("div", "hb-yt-wbar");
     const fill = el("div", "hb-yt-wfill");
@@ -107,4 +108,20 @@ export function byDay(rows, key, wide){
     out[out.length - 1].rows.push(r);
   });
   return out;
+}
+
+// Keep controls, image nodes and pointer capture alive through unrelated store updates.
+export function unchanged(box, data, parts){
+  const sig = JSON.stringify([Y.lang, ...parts]);
+  if(box._sig !== sig){ box._sig = sig; return false; }
+  for(const row of box.querySelectorAll("[data-video]")){
+    const w = watchOf(data, row.dataset.video), key = fraction(w) + ":" + isWatched(w);
+    if(key === row._watch) continue;
+    const pic = row.querySelector(".hb-yt-ithumb,.hb-yt-mrpic");
+    if(!pic) continue;
+    row.querySelectorAll(".hb-yt-wbar,.hb-yt-wbadge").forEach((el) => el.remove());
+    row.classList.remove("hb-yt-watched");
+    decorate(row, pic, w);
+  }
+  return true;
 }

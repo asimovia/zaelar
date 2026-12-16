@@ -2,7 +2,8 @@
 // Two levels only: the index and one channel's page; a channel's playlist opens as a read-only list page
 // (listpage.js). The Canales icon always goes back to the index — the top tabs are the way up, never a crumb chain.
 import { Y } from "./state.js";
-import { el, emptyState, iconBtn, tt } from "./shared.js";
+import { unchanged } from "./watched.js";
+import { el, emptyState, iconBtn, thumbUrl, tt } from "./shared.js";
 import { listPage, onDestTap } from "./listpage.js";
 import { saveBtn } from "./sheet.js";
 import * as I from "/frontend/app/lib/icons.js";
@@ -67,7 +68,7 @@ function followPill(root, ctx, name, id, on){
     e.stopPropagation();
     if(!ctx || !ctx.action) return;
     if(!on){ ctx.action("follow_channel", {channel: name, channel_id: id || ""}); return; }
-    ctx.action("unfollow_channel", {channel: name});
+    ctx.action("unfollow_channel", id ? {channel: name, channel_id: id} : {channel: name});
     Y.chUndo = {name, id: id || "", until: Date.now() + 8000};
     repaintSubs(root, ctx);
     setTimeout(() => repaintSubs(root, ctx), 8100);
@@ -102,9 +103,14 @@ function armIndex(root, ctx){
     chAct(root, ctx, "close_channel", {}, "");
   });
 }
-const openCh = (root, ctx, name) => { Y.chHidden = ""; chAct(root, ctx, "open_channel", {channel: name}, "refresh"); };
+const openCh = (root, ctx, c) => {
+  Y.chHidden = "";
+  chAct(root, ctx, "open_channel", c.id ? {channel: c.name, channel_id: c.id} : {channel: c.name}, "refresh");
+};
 
 export function renderSubs(box, root, data, ctx){
+  if(unchanged(box, data, [data.channel_cards || data.channels, data.channel_page, Y.chBusy, Y.chHidden,
+      Y.chUndo && Y.chUndo.until > Date.now() ? Y.chUndo : null])) return;
   box.textContent = "";
   armIndex(root, ctx);
   const pg = data.channel_page || {};
@@ -116,10 +122,10 @@ export function renderSubs(box, root, data, ctx){
     : (Array.isArray(data.channels) ? data.channels : []).filter((c) => c && c.name)
         .map((c) => ({name: String(c.name), tried: true}));
   const head = el("div", "hb-yt-sechead");
-  head.title = tt("subs_ours", null, "Solo en Zaelar — no te suscribe en YouTube");
+  head.title = tt("subs_ours", null, "Las acciones de seguimiento solo afectan a Zaelar");
   head.appendChild(el("span", "hb-yt-sect", tt("subs_yours_n", {n: cards.length}, "Tus suscripciones · {n}")));
   const rf = iconBtn("hb-yt-chrefresh", I.REFRESH_ICON, tt("ch_sync", null, "Actualizar los datos de los canales"),
-                     () => { Y.chSyncAsked = Date.now(); if(ctx && ctx.action) ctx.action("sync_channels", {hl: hl(ctx)}); });
+                     () => { Y.chSyncAsked = Date.now(); if(ctx && ctx.action) ctx.action("sync_channels", {hl: hl(ctx), force: true}); });
   head.appendChild(rf);
   box.appendChild(head);
   undoLine(box, root, ctx);
@@ -148,10 +154,10 @@ export function renderSubs(box, root, data, ctx){
     info.appendChild(el("div", "hb-yt-chname", c.name));
     const st = statsLine(c, ctx);
     info.appendChild(el("div", "hb-yt-chstats",
-      st || (c.tried ? tt("ch_no_facts", null, "Sin datos del canal") : tt("ch_loading", null, "Buscando datos del canal…"))));
+      c.account ? ["YouTube", st].filter(Boolean).join(" · ") : st || (c.tried ? tt("ch_no_facts", null, "Sin datos del canal") : tt("ch_loading", null, "Buscando datos del canal…"))));
     row.append(avatar(c.avatar, c.name), info, followPill(root, ctx, c.name, c.id, true));
-    row.addEventListener("click", () => openCh(root, ctx, c.name));
-    row.addEventListener("keydown", (e) => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openCh(root, ctx, c.name); } });
+    row.addEventListener("click", () => openCh(root, ctx, c));
+    row.addEventListener("keydown", (e) => { if(e.target === row && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); openCh(root, ctx, c); } });
     list.appendChild(row);
   });
   box.appendChild(list);
@@ -191,8 +197,9 @@ function tile(root, ctx, it, shorts){
   const th = el("div", "hb-yt-thumb");
   const img = document.createElement("img");
   img.loading = "lazy"; img.alt = "";
-  img.src = it.kind === "playlist" ? (it.thumb || "")
-    : "https://i.ytimg.com/vi/" + encodeURIComponent(it.id) + (shorts ? "/hqdefault.jpg" : "/mqdefault.jpg");
+  const url = it.kind === "playlist" ? (it.thumb || "")
+    : thumbUrl(it.id, shorts);
+  if(url) img.src = url;
   th.appendChild(img);
   const age = it.ts ? Date.now() / 1000 - Number(it.ts) : Infinity;
   if(it.live) th.appendChild(el("span", "hb-yt-flag live", tt("flag_live", null, "EN DIRECTO")));
@@ -251,7 +258,7 @@ export function renderChannelPage(box, root, pg, data, ctx){
   const sub = statsLine(m, ctx) || m.handle || "";
   if(sub) info.appendChild(el("div", "hb-yt-chhandle", sub));
   const cards = Array.isArray(data.channel_cards) ? data.channel_cards : [];
-  const followed = cards.some((c) => (c.id && c.id === pg.id) || c.name === pg.name);
+  const followed = cards.some((c) => c.id ? c.id === pg.id : c.name === pg.name);
   head.append(avatar(m.avatar, pg.name || m.title), info, followPill(root, ctx, pg.name || m.title, pg.id, followed));
   wrap.append(head, statusLine(root, pg, ctx));
   const tabs = el("div", "hb-yt-subtabs");

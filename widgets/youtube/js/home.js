@@ -6,6 +6,7 @@
 // the card's foot (mini.js), so Inicio never repeats it. Text + <img> elements only; the thumbs come from YouTube's
 // public CDN, never a fetch from our JS.
 import { Y } from "./state.js";
+import { unchanged } from "./watched.js";
 import { el, tt } from "./shared.js";
 import { feedItem, skeleton } from "./feed.js";
 import { paintForYou, paintSubsFeed } from "./faces.js";
@@ -37,6 +38,12 @@ function paintResults(home, root, data, ctx, res){
 
 export function paintHome(root, E, data, ctx){
   if(!E.home) return;
+  const related = Y.tab === "parati", rows = related ? data.related_feed : data.feed;
+  const hide = data.prefs?.hide_watched;
+  if(unchanged(E.home, data, [related, Y.feedN, Y.feedBusy, data.feed_stale, data.feed_at, data.feed_channel,
+      data.search_results, data.adding, putAway(data), data.feed_channels, data.related_channels, data.channel_cards,
+      data.channels, data.platforms, rows, hide, hide && (rows || []).map(r => !!watchOf(data, r.videoId)?.w)])) return;
+  E.home._observer?.disconnect();
   E.home.textContent = "";
   const res = Array.isArray(data.search_results) ? data.search_results : [];
   // A live search IS Inicio: its results come first and alone; the catalogue returns when the bar's ← clears it

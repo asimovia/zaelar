@@ -46,7 +46,7 @@ export const CSS_PHONE = `
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .hb-yt-rnum{margin-right:6px;font-size:var(--fs-micro,12.75px);font-weight:600;color:var(--hb-muted,#A9B1BD);
     font-variant-numeric:tabular-nums}
-  .hb-yt-imeta{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-yt-imeta{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);overflow-wrap:anywhere;line-height:1.35}
   .hb-yt-skel{cursor:default}
   .hb-yt-skel .hb-yt-ithumb,.hb-yt-iline{animation:hbytpulse 1.2s ease-in-out infinite alternate}
   .hb-yt-iline{height:12px;width:92%;border-radius:4px;background:var(--hb-bubble,#313740)}
@@ -60,7 +60,7 @@ export const CSS_PHONE = `
   }
   /* HOME's two feeds as chips at its top (faces.js): the selected one inverted, as the channel page's sections. */
   .hb-yt-hchips{display:flex;gap:6px;flex:0 0 auto}
-  .hb-yt-hchip{height:32px;padding:0 12px;border:0;border-radius:var(--hb-r-s,8px);background:var(--hb-bg-soft,#272D35);
+  .hb-yt-hchip{min-height:40px;padding:0 12px;border:0;border-radius:var(--hb-r-s,8px);background:var(--hb-bg-soft,#272D35);
     color:var(--hb-ink,#F2F4F7);font:inherit;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}
   .hb-yt-hchip:hover{background:var(--hb-hover,rgba(255,255,255,.06))}
   .hb-yt-hchip.on{background:var(--hb-ink,#F2F4F7);color:var(--hb-bg,#1F242B)}
@@ -86,8 +86,8 @@ export const CSS_PHONE = `
   .hb-yt-by{display:flex;align-items:center;gap:10px;min-width:0}
   .hb-yt-wface .hb-yt-av{width:32px;height:32px;font-size:14px}
   .hb-yt-wface[hidden]{display:none}
-  .hb-yt-mchan{font-size:var(--fs-ui,14px);font-weight:600;color:var(--hb-ink,#F2F4F7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hb-yt-msub{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hb-yt-mchan{font-size:var(--fs-ui,14px);font-weight:600;color:var(--hb-ink,#F2F4F7);overflow-wrap:anywhere;line-height:1.35}
+  .hb-yt-msub{font-size:var(--fs-micro,12.75px);color:var(--hb-muted,#A9B1BD);overflow-wrap:anywhere;line-height:1.35}
   .hb-yt-msub:empty{display:none}
   /* Seguir: a 32px pill drawn by ::before, so on the phone the 44px floor is the HIT area around it, never its size. */
   .hb-yt .hb-yt-follow{position:relative;isolation:isolate;flex:0 0 auto;height:32px;padding:0 14px;border:0;background:none;

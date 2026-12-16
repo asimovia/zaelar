@@ -18,6 +18,7 @@ export function mediaRow(it, o){
     g.appendChild(svgEl(GRIP_ICON));
     row.appendChild(g);
   }
+  row.dataset.video = it.videoId || "";
   const pic = el("button", "hb-yt-mrpic");
   pic.type = "button";
   pic.setAttribute("aria-label", tt("play_now", null, "Reproducir ahora"));
@@ -55,14 +56,26 @@ export function mediaRow(it, o){
 export function dragRows(box, onDrop){
   const rows = () => [...box.querySelectorAll(":scope > .hb-yt-mrow")].filter((r) => r.querySelector(".hb-yt-grip"));
   let d = null;
+  const delta = () => d.y - d.y0 + d.body.scrollTop - d.start;
+  const move = () => {
+    if(!d || !box.isConnected) return;
+    const edge = d.body.getBoundingClientRect();
+    const speed = Math.min(12, Math.max(0, d.y - edge.bottom + 44) / 3)
+                - Math.min(12, Math.max(0, edge.top + 44 - d.y) / 3);
+    if(speed) d.body.scrollTop += speed;
+    d.r.style.transform = "translateY(" + delta() + "px)";
+    d.frame = speed ? requestAnimationFrame(move) : 0;
+  };
   const end = (e, drop) => {
-    if(!d) return;
-    const {r, y0, from, h, n} = d;
+    if(!d || e.pointerId !== d.id) return;
+    const {r, from, centers, frame} = d;
+    cancelAnimationFrame(frame);
+    d.y = e.clientY;
+    const target = centers[from] + delta();
+    const to = centers.reduce((best, y, i) => Math.abs(y - target) < Math.abs(centers[best] - target) ? i : best, from);
     d = null;
     r.classList.remove("drag"); r.style.transform = "";
-    if(!drop) return;
-    const to = Math.max(0, Math.min(n - 1, from + Math.round((e.clientY - y0) / h)));
-    if(to !== from) onDrop(from, to);
+    if(drop && to !== from) onDrop(from, to);
   };
   box.addEventListener("pointerdown", (e) => {
     const g = e.target.closest && e.target.closest(".hb-yt-grip");
@@ -71,12 +84,19 @@ export function dragRows(box, onDrop){
     const from = all.indexOf(r);
     if(from < 0) return;
     e.preventDefault();
-    const gap = parseFloat(getComputedStyle(box).rowGap) || 0;
-    d = {r, y0: e.clientY, from, n: all.length, h: (r.offsetHeight || 70) + gap};
+    const body = box.closest(".hb-yt-body");
+    if(!body || d) return;
+    const centers = all.map(row => { const rect = row.getBoundingClientRect(); return rect.top + rect.height / 2; });
+    d = {r, id: e.pointerId, y0: e.clientY, y: e.clientY, from, centers, body, start: body.scrollTop};
     r.classList.add("drag");
     try{ g.setPointerCapture(e.pointerId); }catch(_){}
   });
-  box.addEventListener("pointermove", (e) => { if(d) d.r.style.transform = "translateY(" + (e.clientY - d.y0) + "px)"; });
+  box.addEventListener("pointermove", e => {
+    if(!d || d.id !== e.pointerId) return;
+    d.y = e.clientY;
+    if(!d.frame) d.frame = requestAnimationFrame(move);
+  });
+  box.addEventListener("lostpointercapture", e => end(e, false));
   box.addEventListener("pointerup", (e) => end(e, true));
   box.addEventListener("pointercancel", (e) => end(e, false));
 }

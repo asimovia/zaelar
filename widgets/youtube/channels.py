@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 
 from .. import store
+from . import sources
 
 from . import channel_fetch as _f   # fetching + parsing; read through the module so a patch governs
 from widgets.say import say
@@ -133,16 +134,39 @@ def _apply_rss(c: dict, exact: dict) -> None:
 
 # ── what the card reads ──────────────────────────────────────────────────────────────────────────────────
 
-def cards(db: dict) -> list:
+def subscriptions(db):
+    """One read model. Account rows stay provider-owned and omissions are local."""
+    local = db.get("channels") or []
+    hidden = set(db.get("hidden_subscriptions") or [])
+    remote = {c["id"]: c for c in db.get("account_channels") or [] if c.get("id") and c["id"] not in hidden}
+    names = {}
+    for c in [*local, *remote.values()]:
+        if c.get("id"):
+            names.setdefault(_fold(c.get("name")), set()).add(c["id"])
+    rows = {}
+    for i, c in enumerate([*local, *remote.values()]):
+        name = _fold(c.get("name"))
+        ids = names.get(name, set())
+        cid = c.get("id") or (next(iter(ids)) if len(ids) == 1 else "")
+        key = cid or ("name", name)
+        if key not in rows:
+            rows[key] = dict(c, id=cid, account=cid in remote)
+        if i < len(local):
+            rows[key].setdefault("local", []).append(c)
+    return list(rows.values())
+
+
+def cards(db: dict, rows=None) -> list:
     """The followed channels as cards: whatever we know of each (picture, subscribers, videos). A channel we
     have not resolved yet still gets its card — with its name, which is what he followed."""
     out = []
-    for ch in db.get("channels") or []:
-        m = ch.get("meta") or {}
+    feed = {c["id"]: c for c in db.get("feed_channels") or [] if c.get("id")}
+    for ch in subscriptions(db) if rows is None else rows:
+        m = ch.get("meta") or feed.get(ch["id"], {})
         out.append({"name": ch.get("name") or "", "id": ch.get("id") or "", "handle": m.get("handle") or "",
                     "avatar": m.get("avatar") or "", "subscribers": int(m.get("subscribers") or 0),
                     "videos": int(m.get("videos") or 0), "resolved": bool(ch.get("id")),
-                    "tried": bool(ch.get("resolved_at"))})
+                    "account": ch["account"], "tried": bool(ch.get("resolved_at") or ch["account"])})
     return out
 
 
@@ -166,7 +190,8 @@ def page(db: dict) -> dict:
     else:
         sec = (c.get("sections") or {}).get(tab) or {}
     items = sec.get("items") or []
-    out["items"] = items[:limit]
+    out["items"] = [dict(r, channel_id=r.get("channel_id") or cid, channel=r.get("channel") or out["name"])
+                    if not pl and tab != "playlists" else r for r in items[:limit]]
     out["total"] = len(items)
     out["has_more"] = len(items) > limit or bool(sec.get("cont"))
     out["loaded"] = "fetched_at" in sec
@@ -178,7 +203,7 @@ def page(db: dict) -> dict:
 
 def _followed(db: dict, name: str) -> "dict | None":
     n = _fold(name)
-    chans = db.get("channels") or []
+    chans = [(c.get("local") or [c])[0] if not c["account"] else c for c in subscriptions(db)]
     return (next((c for c in chans if _fold(c.get("name")) == n), None)
             or next((c for c in chans if n and n in _fold(c.get("name"))), None)
             or next((c for c in chans if c.get("id") and c.get("id") == name), None))
@@ -206,8 +231,36 @@ def _unfollowed(db: dict, name: str) -> dict:
     hit = find(name)
     if not hit.get("id"):
         return {"ok": False, "error": "not_found", "channel": name, "message": say("youtube", "say_channel_not_found", "I can't find that channel on YouTube."),
-                "channels": [c.get("name") for c in db.get("channels") or []]}
+                "channels": [c.get("name") for c in subscriptions(db)]}
     return {"name": hit.get("title") or name, "id": hit["id"], "meta": {k: hit[k] for k in ("handle", "avatar", "subscribers") if hit.get(k)}}
+
+
+def _open_channel(p, db):
+    name = str(p.get("channel") or p.get("name") or p.get("item") or db.get("channel") or "").strip()   # none named: the playing video's
+    cid = p.get("channel_id") or (db.get("channel_id") if name == db.get("channel") else "")
+    ch = next((c for c in subscriptions(db) if c["id"] == cid), None) if cid else _followed(db, name)
+    followed = ch is not None
+    if ch is None and cid:
+        ch = next((c for c in db.get("related_channels") or [] if c.get("id") == cid), None)
+    if ch is None and name == db.get("channel") and cid and cid == db.get("channel_id"):
+        ch = {"id": cid, "name": name}
+    if ch is None:
+        ch = _unfollowed(db, name)
+        if ch.get("error"):
+            return ch
+    if not ch.get("id") and not _resolve(ch):
+        store.save(WID, db)
+        return {"ok": False, "error": "not_found", "channel": ch.get("name"),
+                "message": say("youtube", "say_channel_not_found", "I can't find that channel on YouTube.")}
+    tab = str(p.get("tab") or "").strip().lower()
+    db["channel_view"] = {"id": ch["id"], "name": ch.get("name") or "",
+                          "tab": tab if tab in _f.TABS else "", "limit": _PAGE,
+                          "rev": int(time.time() * 1000), "new_ids": []}
+    db["goto_tab"] = {"tab": "subs", "seq": int(time.time() * 1000)}
+    store.save(WID, db)
+    # The card asks for `refresh_channel` right after this, with its loader up: opening is instant from
+    # the cache, and looking for what is new is a separate, visible step.
+    return {"ok": True, "channel": ch.get("name"), "id": ch["id"], "followed": followed}
 
 
 def apply(action: str, p: dict, db: dict) -> "dict | None":
@@ -216,6 +269,10 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         _f.set_lang(p.get("hl"))
 
     if action == "sync_channels":
+        if p.get("force") and any(r.get("connected") and r.get("id") == "youtube" for r in db.get("platforms") or []):
+            from . import home_feed
+            home_feed._sync_account(db, int(time.time()), force=True)
+            home_feed.rebuild(db)
         # Fired by the card for followed channels that have no card facts yet. Bounded: at most three per
         # call, and a channel tried in the last six hours is not tried again, so a name YouTube cannot
         # resolve never becomes a request on every repaint.
@@ -230,7 +287,8 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
             if ch.get("id"):
                 try:
                     cache = _load_cache(ch["id"])
-                    _fetch_section(ch["id"], "videos", cache, now)
+                    if not sources.collection(ch["id"], cache, now):
+                        _fetch_section(ch["id"], "videos", cache, now)
                     _save_cache(ch["id"], cache)
                     ch.setdefault("meta", {}).update(cache.get("meta") or {})
                     ch["resolved_at"] = now
@@ -241,26 +299,7 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         return {"ok": True, "synced": done, "pending": len(todo) - done}
 
     if action == "open_channel":
-        name = str(p.get("channel") or p.get("name") or p.get("item") or db.get("channel") or "").strip()   # none named: the playing video's
-        ch = _followed(db, name)
-        followed = ch is not None
-        if ch is None:
-            ch = _unfollowed(db, name)
-            if ch.get("error"):
-                return ch
-        if not ch.get("id") and not _resolve(ch):
-            store.save(WID, db)
-            return {"ok": False, "error": "not_found", "channel": ch.get("name"),
-                    "message": say("youtube", "say_channel_not_found", "I can't find that channel on YouTube.")}
-        tab = str(p.get("tab") or "").strip().lower()
-        db["channel_view"] = {"id": ch["id"], "name": ch.get("name") or "",
-                              "tab": tab if tab in _f.TABS else "", "limit": _PAGE,
-                              "rev": int(time.time() * 1000), "new_ids": []}
-        db["goto_tab"] = {"tab": "subs", "seq": int(time.time() * 1000)}
-        store.save(WID, db)
-        # The card asks for `refresh_channel` right after this, with its loader up: opening is instant from
-        # the cache, and looking for what is new is a separate, visible step.
-        return {"ok": True, "channel": ch.get("name"), "id": ch["id"], "followed": followed}
+        return _open_channel(p, db)
 
     if action == "close_channel":
         db["channel_view"] = {}
@@ -275,7 +314,11 @@ def apply(action: str, p: dict, db: dict) -> "dict | None":
         now = int(time.time())
         cache = _load_cache(cid)
         try:
-            if action == "channel_tab":
+            if sources.collection(cid, cache, now):
+                view["tab"] = "videos"
+                if action == "channel_more":
+                    view["limit"] = int(view.get("limit") or _PAGE) + _PAGE
+            elif action == "channel_tab":
                 tab = str(p.get("tab") or "").strip().lower()
                 if tab not in _f.TABS:
                     return {"ok": False, "error": "bad_tab", "tabs": list(_f.TABS)}

@@ -10,7 +10,7 @@
 // the sound toggle only while it plays muted (it autoplays muted) — with the progress on its top edge, hidden while he
 // types a search (the keyboard would float it mid-screen). It is a `data-strip`: the phone shell wraps any other row
 // of buttons, and that wrap is what stacked it into a fifth of the screen.
-import { ICON_PLAY, ICON_PAUSE, ICON_NEXT, ICON_VOL_UP, el, iconBtn, svgEl, halted, tt } from "./shared.js";
+import { ICON_PLAY, ICON_PAUSE, ICON_NEXT, ICON_VOL_UP, el, iconBtn, svgEl, halted, thumbUrl, tt } from "./shared.js";
 import { post, playingNow, mutedNow } from "./player.js";
 
 export function buildMini(root, ctx){
@@ -44,12 +44,13 @@ export function buildMini(root, ctx){
 export function paintMini(M, data, ctx, PL){
   if(!M || !M.bar) return;
   const vid = String(data.videoId || "");
-  const thumbSrc = vid ? "https://i.ytimg.com/vi/" + encodeURIComponent(vid) + "/mqdefault.jpg" : "";
+  const thumbSrc = thumbUrl(vid);
   if(M.thumb.getAttribute("src") !== thumbSrc){ if(thumbSrc) M.thumb.src = thumbSrc; else M.thumb.removeAttribute("src"); }
   M.title.textContent = data.title || "YouTube";
   M.chan.textContent = data.channel || "";
   const face = (b, markup, label) => {
-    b.textContent = ""; b.appendChild(svgEl(markup)); b.title = label; b.setAttribute("aria-label", label);
+    if(b._icon !== markup){ b._icon = markup; b.replaceChildren(svgEl(markup)); }
+    b.title = label; b.setAttribute("aria-label", label);
   };
   // INI-042 #53 — the player's own word, as on the watch page (controls.js): never what was ordered.
   const on = playingNow(), muted = mutedNow(data);

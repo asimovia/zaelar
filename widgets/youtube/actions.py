@@ -22,8 +22,7 @@ def _a_torrent(action, p, db) -> dict:
                                str(p.get("id") or "").strip()))
     if not r.get("ok"):
         return r
-    db["list"].append(r["item"])
-    return _d._play_pos(db, len(db["list"]) - 1, "play")
+    return _d._sources.enqueue(db, r["item"], True)
 
 
 def _a_load(action, p, db) -> dict:
@@ -36,7 +35,9 @@ def _a_load(action, p, db) -> dict:
     # pick:"ours" so re-loading through this branch never claims the operator's authorship.
     explicit = bool(vid) and str(p.get("pick") or "") != "ours"
     title = str(p.get("title") or "").strip()
-    channel, published, latest = "", "", False
+    item = _d.lists.known_video(db, vid) or {}
+    title = title or item.get("title")
+    channel, published, latest = item.get("channel", ""), item.get("published", ""), False
     if vid and not title:
         # Live, 2026-09-29: a bare `watch?v=` link played fine and the card's title was the URL itself. The
         # link names the video; the public oembed endpoint names it back (fail-open to the URL, as `add`).
@@ -64,6 +65,7 @@ def _a_load(action, p, db) -> dict:
             db["loading"], db["loading_query"] = False, ""
             _d.store.save(_d.WID, db)
             return r["refused"]
+        item = r
         vid = r["videoId"]
         latest = r["latest"]
         if vid and not title:
@@ -76,7 +78,7 @@ def _a_load(action, p, db) -> dict:
     db["player_error"] = ""   # fresh video, clean slate (V2-401)
     db["blocked_notice"] = {}
     db["pick_explicit"] = explicit
-    db["videoId"] = vid
+    _d._sources.carry(db, {**item, "videoId": vid})
     db["url"] = "https://www.youtube.com/watch?v=" + vid
     db["title"] = title or db["url"]
     db["channel"] = channel                          # V2-057: VERIFIABLE metadata in the card
@@ -86,7 +88,7 @@ def _a_load(action, p, db) -> dict:
     # queue that will start after this video ends (pos=-1 → ended plays list[0]).
     db["pos"] = next((i for i, it in enumerate(db.get("list") or []) if it.get("videoId") == vid), -1)
     db["paused"] = False
-    _d.library.record_play(db, {"videoId": vid, "title": db["title"], "channel": channel, "url": db["url"]})
+    _d.library.record_play(db, db)
     _d._sound.wants_sound(db)                           # V2-791: a video he asked to watch is heard
     _d.library.apply_prefs(db, fresh=not had_video)
     _d._goto(db, "player")                              # V2-755: he asked to watch it, so show it
@@ -123,7 +125,9 @@ def _a_add(action, p, db) -> dict:
         return {"ok": True, "added": added, "positions": positions, "count": len(lst)}
     vid = _d._extract_id(raw)
     title = str(p.get("title") or "").strip()
-    channel, published = "", ""
+    item = _d.lists.known_video(db, vid) or {}
+    title = title or item.get("title")
+    channel, published = item.get("channel", ""), item.get("published", "")
     if vid and not title:
         meta = _d._oembed_title(vid)                   # a pasted bare link still deserves a readable row
         title, channel = meta["title"], meta["channel"]
@@ -144,6 +148,7 @@ def _a_add(action, p, db) -> dict:
         if r.get("refused"):                         # no hit meets his condition: nothing is queued
             _d.store.save(_d.WID, db)
             return r["refused"]
+        item = r
         vid = r["videoId"]
         if vid and not title:
             title = r["title"]
@@ -163,7 +168,7 @@ def _a_add(action, p, db) -> dict:
     # `added_seq` is the insertion order: several adds can land in the same SECOND, so `added_at` alone
     # cannot restore it (measured: sort_list by=added left a same-second batch in its current order).
     seq = max((int(it.get("added_seq") or 0) for it in lst), default=0) + 1
-    lst.append({"videoId": vid, "title": title or ("youtu.be/" + vid), "channel": channel,
+    lst.append({**_d._sources.details(item), "videoId": vid, "title": title or ("youtu.be/" + vid), "channel": channel,
                 "published": published, "url": url, "added_at": int(_d.time.time()), "added_seq": seq})
     if db.get("videoId") and db.get("pos", -1) < 0:
         # current video was loaded outside the list; keep it that way (ended → list[0] still correct)
@@ -265,7 +270,7 @@ def _a_search(action, p, db) -> dict:
             return {"ok": False, "error": "all_blocked", "blocked_out": n_blocked,
                     "message": say("youtube", "say_all_blocked", "There were results, but all from channels you've blocked.")}
         return {"ok": False, "error": "no_video", "message": say("youtube", "say_no_videos_for_that", "I couldn't find videos of that.")}
-    db["search_results"] = [{"videoId": h["videoId"],
+    db["search_results"] = [{**_d._sources.details(h), "videoId": h["videoId"],
                              "title": h["title"] or ("youtu.be/" + h["videoId"]),
                              "channel": h["channel"], "published": h["published"],
                              "duration": h.get("duration") or "",
@@ -339,7 +344,7 @@ def _a_add_results(action, p, db) -> dict:
         if any(it.get("videoId") == h.get("videoId") for it in lst):
             continue
         seq = max((int(it.get("added_seq") or 0) for it in lst), default=0) + 1
-        lst.append({"videoId": h.get("videoId"), "title": h.get("title") or "",
+        lst.append({**_d._sources.details(h), "videoId": h.get("videoId"), "title": h.get("title") or "",
                     "channel": h.get("channel") or "", "published": h.get("published") or "",
                     "url": h.get("url") or "", "added_at": int(_d.time.time()), "added_seq": seq})
         added.append(h.get("title") or "")

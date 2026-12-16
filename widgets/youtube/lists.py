@@ -8,6 +8,7 @@ import secrets
 import time
 
 from .. import store
+from . import sources
 from widgets.say import say
 
 WID = "youtube"
@@ -20,14 +21,17 @@ def _norm(s) -> str:
 
 def _video_row(r: dict) -> dict:
     """A list row from any row the card holds (queue, band, feed, history, channel page), same shape as the queue's."""
+    if sources.is_stream(r):
+        return sources.identify({k: r[k] for k in tuple(sources.DETAILS) + ("source", "src", "rel", "torrent_id", "title", "channel",
+                                                   "published", "url") if k in r})
     vid = str(r.get("videoId") or (r.get("id") if r.get("kind") != "playlist" else "") or "")
-    return {"videoId": vid, "title": str(r.get("title") or ("youtu.be/" + vid))[:200],
+    return {**sources.details(r), "videoId": vid, "title": str(r.get("title") or ("youtu.be/" + vid))[:200],
             "channel": str(r.get("channel") or "")[:120], "published": str(r.get("published") or ""),
             "url": r.get("url") or ("https://www.youtube.com/watch?v=" + vid)}
 
 
 def _thumb(vid: str) -> str:
-    return ("https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg") if vid else ""
+    return ("https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg") if vid and not sources.stream_id(vid) else ""
 
 
 def migrate(db: dict) -> None:
@@ -85,14 +89,16 @@ def known_video(db: dict, vid: str) -> "dict | None":
     the history. A videoId nobody showed him is refused: a list is filled by identity, never by a search."""
     if not vid:
         return None
-    if db.get("videoId") == vid:
-        return _video_row(db)
     from . import channels
-    pools = [db.get("list"), db.get("search_results"), db.get("feed"), db.get("related_feed"), db.get("suggested"),
-             (channels.page(db) or {}).get("items"), db.get("history"), (page(db) or {}).get("items")]
-    for rows in pools:
+    pools = (db.get("feed"), db.get("related_feed"), db.get("search_results"), db.get("list"),
+             db.get("suggested"), [db], db.get("history"))
+    def candidates():
+        yield from pools
+        yield (page(db) or {}).get("items")
+        yield (channels.page(db) or {}).get("items")
+    for rows in candidates():
         for r in rows or []:
-            if isinstance(r, dict) and _video_row(r)["videoId"] == vid:
+            if isinstance(r, dict) and (r.get("videoId") or r.get("id")) == vid:
                 return _video_row(r)
     return None
 

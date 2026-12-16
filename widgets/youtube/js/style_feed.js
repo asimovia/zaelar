@@ -3,20 +3,6 @@
 // Phone first: one column of full-width pictures; a card 600px and wider lays the days out as a grid of cards.
 // Tokens only, so the light and the dark theme both read it.
 export const CSS_FEED = `
-  /* His channels: a sideways strip of faces, «Todos» first. */
-  .hb-yt-chstrip{display:flex;gap:var(--sp-3,12px);overflow-x:auto;scrollbar-width:none;padding:2px 2px var(--sp-1,4px);
-    margin:0 calc(-1 * var(--sp-1,4px));align-items:flex-start;flex:0 0 auto}
-  .hb-yt-chstrip::-webkit-scrollbar{display:none}
-  .hb-yt-chall{flex:0 0 auto;align-self:center;height:32px;padding:0 var(--sp-3,12px);border-radius:var(--hb-r-s,8px);
-    border:0;background:var(--hb-bg-soft,#272D35);color:var(--hb-ink,#F2F4F7);font:inherit;font-size:var(--fs-ui,14px);
-    font-weight:600;cursor:pointer;margin-top:12px}
-  .hb-yt-chall.on{background:var(--hb-ink,#F2F4F7);color:var(--hb-bg,#1F242B)}
-  .hb-yt-chpick{flex:0 0 auto;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;
-    padding:0;cursor:pointer;color:var(--hb-muted,#A9B1BD);font:inherit}
-  .hb-yt-chpick .hb-yt-av.lg{width:56px;height:56px;font-size:20px;box-sizing:border-box;border:2px solid transparent}
-  .hb-yt-chpick.on .hb-yt-av.lg{border-color:var(--hb-ink,#F2F4F7)}
-  .hb-yt-chpick.on{color:var(--hb-ink,#F2F4F7)}
-  .hb-yt-chpname{font-size:11.5px;line-height:1.2;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hb-yt-chfocus{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2,8px);flex:0 0 auto}
   .hb-yt-chfname{font-size:var(--fs-h3,16px);font-weight:700;color:var(--hb-ink,#F2F4F7);min-width:0;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
@@ -40,13 +26,13 @@ export const CSS_FEED = `
   .hb-yt-frefresh:hover{background:var(--hb-hover,rgba(255,255,255,.06));color:var(--hb-ink,#F2F4F7)}
   .hb-yt-frefresh:disabled{opacity:.4;cursor:default}
   .hb-yt-ftools .hb-yt-switch + .hb-yt-frefresh{margin-left:auto}
-  /* The days: a head that stays while its videos scroll under it. */
+  /* Section headings scroll with their videos. */
   .hb-yt-day{display:flex;flex-direction:column;gap:var(--sp-3,12px);min-width:0}
-  .hb-yt-dayh{position:sticky;top:0;z-index:2;margin:0 calc(-1 * var(--sp-3,12px));padding:var(--sp-2,8px) var(--sp-3,12px);
-    font-size:var(--fs-h3,16px);font-weight:700;color:var(--hb-ink,#F2F4F7);background:var(--hb-bg,#1F242B)}
-  .hb-yt-home > .hb-yt-day + .hb-yt-day{margin-top:calc(-1 * var(--sp-2,8px))}
+  .hb-yt-dayh{margin:0;padding:0;
+    font-size:var(--fs-h3,16px);font-weight:700;color:var(--hb-ink,#F2F4F7)}
+  .hb-yt-home > .hb-yt-day + .hb-yt-day{margin-top:var(--sp-2,8px)}
   /* The item with its channel's face — the app's own row: picture, then face · title / meta · ⋮. */
-  .hb-yt-item.hb-yt-hasav{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"thumb thumb thumb" "av text more"}
+  .hb-yt-item.hb-yt-hasav{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"thumb thumb thumb" "av text act"}
   .hb-yt-item.hb-yt-hasav > .hb-yt-av{grid-area:av;width:36px;height:36px;font-size:14px;margin-right:4px}
   .hb-yt-item.hb-yt-hasav .hb-yt-imeta{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
     line-height:1.35}
@@ -58,18 +44,16 @@ export const CSS_FEED = `
   .hb-yt-watched .hb-yt-ithumb img{opacity:.55}
   .hb-yt-watched .hb-yt-ititle{color:var(--hb-muted,#A9B1BD)}
   .hb-yt-fmore{min-height:40px}
-  /* Para ti: the related channels as cards that scroll sideways. */
-  .hb-yt-relstrip{display:flex;gap:var(--sp-3,12px);overflow-x:auto;scrollbar-width:none;padding-bottom:var(--sp-1,4px);flex:0 0 auto}
-  .hb-yt-relstrip::-webkit-scrollbar{display:none}
-  .hb-yt-relcard{position:relative;flex:0 0 auto;width:148px;box-sizing:border-box;display:flex;flex-direction:column;
-    align-items:center;gap:6px;padding:var(--sp-3,12px) var(--sp-2,8px);border-radius:var(--hb-r-m,10px);
-    background:var(--hb-bg-soft,#272D35);text-align:center}
-  .hb-yt-relcard .hb-yt-av.lg{width:64px;height:64px;font-size:22px}
+  .hb-yt-suggestions summary{cursor:pointer;line-height:44px;color:var(--hb-muted,#A9B1BD)}
+  .hb-yt-relstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+  .hb-yt-relcard{display:grid;grid-template-columns:40px minmax(0,1fr) auto 44px;align-items:center;gap:4px 8px;min-width:0}
+  .hb-yt-relcard .hb-yt-av.lg{width:40px;height:40px;grid-row:1/3;font-size:16px}
+  .hb-yt-relcard .hb-yt-relfollow{grid-column:3;grid-row:1/3;min-height:44px;padding:0 10px}
+  .hb-yt-relcard .hb-yt-reldis{position:static;grid-column:4;grid-row:1/3;width:44px;height:44px}
   .hb-yt-relname{font-size:var(--fs-ui,14px);font-weight:600;color:var(--hb-ink,#F2F4F7);max-width:100%;overflow:hidden;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;min-height:2.5em}
-  .hb-yt-relwhy{font-size:11.5px;color:var(--hb-muted,#A9B1BD);line-height:1.25;min-height:2.5em;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;min-height:0}
+  .hb-yt-relwhy{font-size:11.5px;color:var(--hb-muted,#A9B1BD);line-height:1.25;min-height:0;overflow:hidden;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .hb-yt-relfollow{width:100%;margin-top:auto}
   .hb-yt-reldis{position:absolute;top:2px;right:2px;width:32px;height:32px;border:0;border-radius:50%;background:none;
     padding:0;color:var(--hb-muted,#A9B1BD);cursor:pointer;display:flex;align-items:center;justify-content:center}
   .hb-yt-reldis svg{width:16px;height:16px}
@@ -79,7 +63,7 @@ export const CSS_FEED = `
   @container hbyt (width >= 600px){            /* a wide card: the days as a grid of cards, the app's desktop home */
     .hb-yt-dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--sp-5,24px) var(--sp-4,16px)}
     .hb-yt-dgrid .hb-yt-item,.hb-yt-dgrid .hb-yt-item.hb-yt-hasav{grid-template-columns:auto minmax(0,1fr) auto;
-      grid-template-areas:"thumb thumb thumb" "av text more";align-items:start}
+      grid-template-areas:"thumb thumb thumb" "av text act";align-items:start}
     .hb-yt-dayh{font-size:var(--fs-h2,18px)}
   }
   @container hbyt (max-width:519px){

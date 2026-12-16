@@ -6,9 +6,9 @@
 // player, no server action, exactly like the embed's own scrubber. While his finger drags it the bar shows the drag
 // (`Y.seekDrag`), never the clock the player keeps sending under it; and a stopped agent moves no player (V2-092).
 import { Y } from "./state.js";
-import { el, fmtTime, halted, tt, svgEl, ICON_CC, ICON_REPEAT, ICON_EYE, ICON_SAVE_TO, ICON_QUEUE_ADD, ICON_BAN }
+import { el, queuePayload, fmtTime, halted, tt, svgEl, ICON_CC, ICON_REPEAT, ICON_EYE, ICON_SAVE_TO, ICON_QUEUE_ADD, ICON_BAN }
   from "./shared.js";
-import { avatar } from "./channel.js";
+import { avatar, chAct } from "./channel.js";
 import { post } from "./player.js";
 import { mediaRow } from "./row.js";
 import { playNow } from "./queue.js";
@@ -78,7 +78,8 @@ export function buildInfo(){
   const by = el("div", "hb-yt-by");
   by.dataset.strip = "";                                // ONE row: the shell wraps no strip (phone)
   const face = el("span", "hb-yt-wface");
-  const meta = el("div", "hb-yt-meta");
+  const meta = el("button", "hb-yt-meta");
+  meta.type = "button";
   meta.append(el("span", "hb-yt-mchan", ""), el("span", "hb-yt-msub", ""));
   const follow = el("button", "hb-yt-follow");
   follow.type = "button";
@@ -117,7 +118,7 @@ export function buildChips(root, ctx){
     // V2-952 — «Mark as watched»: his word on it, at any point of the video (95 % played does the same by itself).
     watched: () => { const d = D(), w = (d.watch || {})[d.videoId]; act("mark_watched", {videoId: d.videoId || "", on: !(w && w.w)}); },
     saveto: () => saveTo(root, D().videoId),
-    queue: () => { const v = D().videoId; if(v) act("add", {url: "https://www.youtube.com/watch?v=" + encodeURIComponent(v)}); },
+    queue: () => { const v = D().videoId; if(v) act("add", queuePayload(v)); },
     block: () => act("block_channel", {}),
   };
   ACTS.forEach(([id, icon]) => {
@@ -141,15 +142,18 @@ function paintChips(row, data){
     b.setAttribute("aria-label", label); b.dataset.hbTip = label;
     b.classList.toggle("on", !!on[id]);
     if(id in on) b.setAttribute("aria-pressed", on[id] ? "true" : "false");
-    if(id === "saveto" || id === "queue") b.disabled = !data.videoId;   // a library file has no id to save or queue
+    if(id === "saveto" || id === "queue") b.disabled = !data.videoId;
   });
 }
 
 // The channel row: the face from what we know of the channel, the name, «age · views» and Seguir.
-function paintBy(E, data, ctx){
+function paintBy(root, E, data, ctx){
   const ch = String(data.channel || "");
-  const known = [].concat(data.channels || [], data.feed_channels || [], data.channel_cards || [])
-    .find((c) => c && (c.name === ch || (data.channel_id && c.id === data.channel_id))) || {};
+  const same = c => c && (data.channel_id && c.id ? c.id === data.channel_id : c.name === ch);
+  const known = [].concat(data.channel_cards || [], data.feed_channels || [], data.related_channels || [], data.channels || []).find(same) || {};
+  const identity = data.channel_id ? {channel: ch, channel_id: data.channel_id} : {channel: ch};
+  E.meta.disabled = !ch;
+  E.meta.onclick = () => { root._hbYtSelectTab("subs"); chAct(root, ctx, "open_channel", identity, "refresh"); };
   const face = E.follow && E.follow.parentNode.querySelector(".hb-yt-wface");
   if(face){
     const key = (known.avatar || "") + "|" + ch;
@@ -157,11 +161,11 @@ function paintBy(E, data, ctx){
     face.hidden = !ch;
   }
   if(!E.follow) return;
-  const on = (Array.isArray(data.channels) ? data.channels : []).some((c) => c && c.name === ch);
+  const on = (data.channel_cards || data.channels || []).some(same);
   E.follow.textContent = on ? tt("following", null, "Siguiendo") : tt("follow", null, "Seguir");
   E.follow.classList.toggle("on", on);
   E.follow.hidden = !ch;
-  E.follow.onclick = () => { if(ctx && ctx.action) ctx.action(on ? "unfollow_channel" : "follow_channel", {channel: ch}); };
+  E.follow.onclick = () => { if(ctx && ctx.action) ctx.action(on ? "unfollow_channel" : "follow_channel", identity); };
 }
 
 // «A continuación» with the autoplay switch: the preference the store keeps (on unless he turned it off).
@@ -193,7 +197,7 @@ function upRow(root, it, i, ctx, data){
 
 // Per render: the channel row, the actions' states, and what plays next (the queue after the current row).
 export function paintWatch(root, E, data, ctx){
-  paintBy(E, data, ctx);
+  paintBy(root, E, data, ctx);
   if(E.cc) paintChips(E.cc.parentNode, data);
   if(!E.upnext) return;
   const lst = Array.isArray(data.list) ? data.list : [];

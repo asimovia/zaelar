@@ -207,3 +207,6 @@ rides the new canvas `minimize` order (`desktop.shrink`).
 - Rejected: a background tick (the card drives the bounded refresh), a second action for hide-watched, a voice act for
   «mark as watched» (the operator asked for a tap; the offered-actions ratchet only shrinks).
 - Tests: node 4.702 (`test_the_home_is_a_calm_feed_of_his_channels.py`).
+
+- 2026-12-15 · V2-952. Device buttons own the level. Zero mutes, enabling sound never writes a player level. Library videos and playable downloads use stable IDs across subscriptions, queue, lists, history, resume and playback reports. Only a known row supplies a stream route.
+- 2026-12-15 · V2-952. Home leads with vertical videos. Channels merges local and imported follows by identity. Unfollowing hides an imported channel locally. Views and voice share video metadata and ordering. The mounted card retains per-view positions and updates progress without replacing draggable rows. Covered by the Home, phone and queue browser tests.

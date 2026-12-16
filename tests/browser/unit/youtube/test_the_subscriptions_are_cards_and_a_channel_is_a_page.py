@@ -150,13 +150,13 @@ def test_the_subscriptions_are_rows_with_face_counts_and_a_following_pill(_page)
 def test_the_pill_unfollows_with_an_undo_and_a_row_opens_the_channel(_page):
     _mount(_page, {"channel_cards": _CARDS, "channels": []})
     _page.locator(".hb-yt-crow").nth(0).locator(".hb-yt-follow").click()
-    assert _page.evaluate("window.__calls").count(["unfollow_channel", {"channel": "José Luis Cárpatos"}]) == 1
+    assert _page.evaluate("window.__calls").count(["unfollow_channel", {"channel": "José Luis Cárpatos", "channel_id": "UCx"}]) == 1
     assert "open_channel" not in _names(_page), "the pill's tap never opens the row"
     _page.locator(".hb-yt-undob").click()
     assert ["follow_channel", {"channel": "José Luis Cárpatos", "channel_id": "UCx"}] in _page.evaluate("window.__calls")
     assert _page.locator(".hb-yt-undo").count() == 0
     _page.locator(".hb-yt-crow").nth(0).click()
-    assert ["open_channel", {"channel": "José Luis Cárpatos", "hl": "es"}] in _page.evaluate("window.__calls")
+    assert ["open_channel", {"channel": "José Luis Cárpatos", "channel_id": "UCx", "hl": "es"}] in _page.evaluate("window.__calls")
 
 
 def test_the_canales_icon_shows_the_index_even_with_a_channel_page_stored(_page):

@@ -6,6 +6,7 @@
 // makes a new bar, and widget.js carries his words and the focus over to it (`carrySearch`).
 import { Y } from "./state.js";
 import { ICON_SEARCH, ICON_CLEAR, ICON_BACK, ICON_CLOCK, el, iconBtn, svgEl, tt } from "./shared.js";
+import { reportState } from "./report.js";
 import { fit } from "/frontend/app/lib/toolbar.js";
 
 const norm = (s) => String(s || "").trim().toLowerCase();
@@ -71,6 +72,7 @@ export function paintSearchMode(root){
     .forEach(([b, label]) => { b.title = label; b.setAttribute("aria-label", label); });
   const band = !Y.screen && Y.tab === "inicio" && !putAway(d) && ((d.search_results || []).length > 0 || !!d.adding);
   const typing = !!Y.searching && !Y.screen;
+  if(Y.tab === "inicio" && d.search_query) reportState({results_hidden: putAway(d)});
   if(document.activeElement !== S.inp && !typing) S.inp.value = String(d.adding || d.search_query || "");
   const q = norm(S.inp.value);
   const recents = (Array.isArray(d.recent_queries) ? d.recent_queries : []).filter((r) => !q || norm(r).includes(q));

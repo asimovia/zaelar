@@ -29,10 +29,6 @@ export const CSS_CARDS = `
   .hb-yt-seeall{flex:0 0 auto;border:0;background:none;color:var(--hb-accent,#AE90FF);font:inherit;font-size:var(--fs-caption,13.8px);
     font-weight:600;cursor:pointer;padding:4px 8px;border-radius:var(--hb-r-s,8px)}
   .hb-yt-seeall:hover{background:var(--hb-hover,rgba(255,255,255,.06))}
-  .hb-yt-shrow{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(160px,30%,230px);gap:var(--sp-3,12px);
-    overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px;scrollbar-width:thin}
-  .hb-yt-shrow > *{scroll-snap-align:start}
-  .hb-yt-shrow:has(> .hb-yt-chtile){grid-auto-columns:112px}
   .hb-yt-chtile{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;
     cursor:pointer;padding:var(--sp-2,8px) 4px;border-radius:var(--hb-r-m,10px);min-width:0}
   .hb-yt-chtile:hover{background:var(--hb-hover,rgba(255,255,255,.06))}

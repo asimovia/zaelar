@@ -15,21 +15,22 @@ const CSS_PLAYER = `
   .hb-scroll:has(> .hb-yt){overflow:hidden;padding:0}
   /* ONE INSET (V2-952 final design): the phone deck pads every card 12/12/40 (Deck.js, «.zm-scroll > *») and the body
      padded again inside it. The body owns the 16px side inset alone; only room above the deck's page pips stays. */
-  .zm-scroll > .hb-yt{padding:0 0 32px}
+  .zm-scroll > .hb-yt{padding:0}
   .hb-yt{font-family:var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);
          color:var(--hb-ink,#F2F4F7);width:100%;height:100%;min-height:0;box-sizing:border-box;
          display:flex;flex-direction:column}
   .hb-yt button,.hb-yt input{font-family:inherit}
-  .hb-yt-body{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--sp-3,12px);
+  .hb-yt-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;display:flex;flex-direction:column;gap:var(--sp-3,12px);
               padding:0 var(--sp-4,16px) var(--sp-4,16px);box-sizing:border-box}
   .hb-yt:not(.hb-yt-t-player) .hb-yt-body,.hb-yt.hb-yt-connmode .hb-yt-body{padding-top:var(--sp-3,12px)}
   /* THE WATCH INFO (V2-952): the title on two lines, then ONE row — the channel's face, its name over «age · views»,
      and Seguir as a 32px pill (the watch page's own shapes are in style_phone.js). */
   .hb-yt-tline{display:flex;flex-direction:column;gap:var(--sp-2,8px);min-width:0}
-  .hb-yt-title{font-size:var(--fs-title,17px);font-weight:700;color:var(--hb-ink,#0d1622);line-height:1.25;min-width:0;
-               overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .hb-yt-title{font-size:var(--fs-title,17px);font-weight:700;color:var(--hb-ink,#F2F4F7);line-height:1.25;min-width:0;
+               overflow-wrap:anywhere;}
+  .hb-yt-by .hb-yt-meta{border:0;background:none;text-align:left;padding:0;color:inherit;cursor:pointer;min-height:44px;justify-content:center}
   .hb-yt-meta{display:flex;flex-direction:column;flex:1 1 0;min-width:0;line-height:1.3}
-  .hb-yt-blockmsg{font-size:13px;line-height:1.4;color:var(--hb-ink,#0d1622);background:rgba(240,170,20,.10);
+  .hb-yt-blockmsg{font-size:13px;line-height:1.4;color:var(--hb-ink,#F2F4F7);background:rgba(240,170,20,.10);
     border:1px solid rgba(240,170,20,.30);border-left:3px solid #F0AA14;border-radius:8px;padding:7px 10px;margin:2px 0 4px}
   .hb-yt-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;
                background:#000;flex:0 0 auto}

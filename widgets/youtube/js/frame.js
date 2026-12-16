@@ -55,24 +55,27 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     video.playsInline = true;
     video.preload = "metadata";
     video.title = data.title || "";
+    video.muted = !!data.muted;
+    const at = resumeAt(watchOf(data, id));
+    if(at) video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, {once: true});
     // Our own routes only — never an arbitrary origin (the mensajeria boundary, V2-620).
     if(src.startsWith("/api/library/") || src.startsWith("/api/torrent/")) video.src = src;
     if(!data.paused && !halted(ctx)){ try{ video.play().catch(function(){}); }catch(_){} }
-    const c1 = ctx;
-    video.addEventListener("ended", function(){ try{ c1.action("ended"); }catch(_){} });
-    // V2-884 1b — our own <video> says the embed's fields (it has no video id): all once it can (`loadedmetadata`: a
-    // stream left paused speaks too, so its ack comes), then each change.
+    const listen = (event, fn) => video.addEventListener(event, () => { if(video === Y.plNow) fn(); });
+    listen("ended", () => { if(!halted(ctx)) ctx.action("ended", {videoId: id || src}); });
+    // Report identity even when metadata arrives while paused.
     const sound = () => ({muted: !!video.muted, volume: Math.round((video.volume || 0) * 100)});
     const said = () => heard({pstate: video.error ? "error" : video.ended ? "ended" : video.paused ? "paused"
                               : video.readyState < 3 ? "buffering" : "playing", pmuted: !!video.muted,
                               pvol: Math.round((video.volume || 0) * 100)});
-    video.addEventListener("loadedmetadata", () => reportState({playing: !video.paused && !video.ended, ...sound()}));
-    video.addEventListener("playing", () => reportState({playing: true}));
-    video.addEventListener("pause", () => reportState({playing: false}));
-    video.addEventListener("volumechange", () => reportState(sound()));
-    ["loadedmetadata", "playing", "pause", "waiting", "ended", "error", "volumechange"].forEach((ev) => video.addEventListener(ev, said));
+    listen("loadedmetadata", () => reportState({playing: !video.paused && !video.ended, ...(id ? {playing_id: id} : {}), ...sound()}));
+    listen("playing", () => reportState({playing: true, ...(id ? {playing_id: id} : {})}));
+    listen("error", () => reportState({playing: false}));
+    listen("pause", () => reportState({playing: false}));
+    listen("volumechange", () => reportState(sound()));
+    ["loadedmetadata", "playing", "pause", "waiting", "ended", "error", "volumechange"].forEach((ev) => listen(ev, said));
     const clock = () => { Y.tcur = video.currentTime || 0; Y.tdur = isFinite(video.duration) ? video.duration : 0; if(Y.onTime) Y.onTime(); };
-    ["timeupdate", "durationchange", "seeked"].forEach((ev) => video.addEventListener(ev, clock));
+    ["timeupdate", "durationchange", "seeked"].forEach((ev) => listen(ev, clock));
     frame.appendChild(video);
   } else if(id){
     iframe = document.createElement("iframe");
