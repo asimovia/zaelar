@@ -77,7 +77,7 @@ _CODES = {"1m": "1mo", "30d": "1mo", "1month": "1mo", "6m": "6mo", "3m": "3mo", 
 
 
 def _range_of(raw, default: "str | None" = "1d") -> "str | None":
-    """A period code from his words or a code; `default` when nothing names one (`show`'s «today»; None for `range`)."""
+    """A period code from words or a code, or `default` for an unrecognized period."""
     r = str(raw or "").strip().lower()
     if r in RANGES:
         return r
@@ -208,15 +208,16 @@ def apply_action(action: str, payload: dict = None) -> dict:
     db = _load()
     try:
         rng = db.get("range") or "1d"
+        symbol = str(p.get("symbol") or "").strip()
+        switch = action == "range" and symbol and symbol.upper() != str(db.get("symbol") or "").upper()
         if action in ("show", "range"):
-            rng = _range_of(p.get("range"), "1d" if action == "show" and not p.get("range") else None)
+            period = str(p["range"]).strip() if p.get("range") is not None else ""
+            default = rng if switch else "1d" if action == "show" else None
+            rng = _range_of(period, None) if period else default
             if rng is None:
                 return {"ok": False, "field": "range",
                         "error": f"which period? 'range' is one of {', '.join(RANGES)}"}
-        _named = str(p.get("symbol") or "").strip()
-        if action == "range" and _named and _named.upper() != str(db.get("symbol") or "").upper():
-            action = "show"            # pass 120 M3: «and the nasdaq, over the year» is the Nasdaq, not Apple's year
-        if action == "show":
+        if action == "show" or switch:
             query = str(p.get("symbol") or p.get("item") or p.get("query") or "").strip()
             if not query:
                 return {"ok": False, "error": "say WHICH stock, index or coin: 'show' needs 'symbol' "
@@ -233,12 +234,11 @@ def apply_action(action: str, payload: dict = None) -> dict:
                     raise
                 got = _get("https://query1.finance.yahoo.com/v1/finance/search?"
                            + urllib.parse.urlencode({"q": query, "quotesCount": 6, "newsCount": 0}))
-                alt = next((str(it["symbol"]) for it in (got.get("quotes") or []) if it.get("symbol")), "")
-                if not alt or alt.upper() == sym:
-                    raise
-                return _fetch_into(db, alt, rng,
-                                   next((str(it.get("shortname") or it.get("longname") or "")
-                                         for it in got.get("quotes") or [] if it.get("symbol") == alt), ""))
+                for quote in got.get("quotes") or []:
+                    alt = str(quote.get("symbol") or "").strip()
+                    if alt and alt.upper() != sym.upper():
+                        return _fetch_into(db, alt, rng, quote.get("shortname") or quote.get("longname") or "")
+                raise
         if action in ("range", "refresh"):
             if not db.get("symbol"):
                 return {"ok": False, "error": "there is no chart on screen yet — use 'show' with a symbol first"}

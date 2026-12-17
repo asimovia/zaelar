@@ -68,7 +68,7 @@ def test_an_older_store_with_the_failure_in_error_is_read_as_failed(yahoo):
     assert view["error"] == "" and view["failed"] == "OSError: boom"
 
 
-@pytest.mark.parametrize("action,period", [("show", "whenever"), ("range", "unknown"), ("range", "")])
+@pytest.mark.parametrize("action,period", [("show", "whenever"), ("range", "unknown")])
 def test_a_symbol_change_never_defaults_an_invalid_period(yahoo, action, period):
     assert mk.apply_action("show", {"symbol": "AAPL", "range": "1mo"})["ok"]
     before = mk.view_data()
@@ -116,3 +116,11 @@ def test_an_unusable_quote_never_selects_another_ticker(yahoo, monkeypatch, clos
     after = mk.view_data()
     assert after["failed"] and after["symbol"] == "AAPL"
     assert after["fetched_at"] == before["fetched_at"] and after["points"] == before["points"]
+
+
+@pytest.mark.parametrize("payload", [{}, {"range": ""}])
+def test_switching_symbol_keeps_the_visible_period(yahoo, monkeypatch, payload):
+    assert mk.apply_action("show", {"symbol": "AAPL", "range": "1mo"})["ok"]
+    monkeypatch.setattr(mk, "_get", lambda url: _chart("OTHER") if "/chart/OTHER?" in url and "range=1mo" in url else {})
+    result = mk.apply_action("range", {"symbol": "OTHER", **payload})
+    assert result["ok"] and result["symbol"] == "OTHER" and result["range"] == "1mo"
