@@ -1,6 +1,7 @@
 """Travel modes, handoffs and provider probes for the map."""
 
 from enum import Enum
+from threading import Lock
 from time import monotonic
 from urllib.parse import urlencode
 
@@ -79,7 +80,26 @@ def city(query, timeout, get):
     return _hit(row["latitude"], row["longitude"], row.get("name"))
 
 
-GEOCODERS = (("photon", photon), ("nominatim", nominatim), ("openmeteo", city))
+# Each geocoder with the least interval its service allows between two calls (0: none stated). The first hit wins,
+# so the one that ranks homonyms by prominence leads: a bare «Torre Eiffel» is the Paris tower there, while Photon's
+# first hit was a street of that name elsewhere (V2-976, 2026-12-17). A provider whose interval has not passed is
+# skipped, never waited for: a burst of places falls to the next one inside the action's deadline.
+GEOCODERS = (("nominatim", nominatim, 1.0), ("photon", photon, 0.0), ("openmeteo", city, 0.0))
+
+_LAST_CALL: dict[str, float] = {}
+_LAST_LOCK = Lock()
+
+
+def take_turn(provider, interval):
+    """True when `provider` may be called now, recording the call; False while its declared interval runs."""
+    if interval <= 0:
+        return True
+    with _LAST_LOCK:
+        now = monotonic()
+        if now - _LAST_CALL.get(provider, now - interval) < interval:
+            return False
+        _LAST_CALL[provider] = now
+        return True
 
 
 def _drive_probe(query, timeout, get):
@@ -93,7 +113,7 @@ def _drive_probe(query, timeout, get):
 def check_providers(get):
     """Exercise each live adapter independently within the action budget."""
     report = []
-    for provider, probe in (*GEOCODERS, ("osrm", _drive_probe)):
+    for provider, probe, *_ in (*GEOCODERS, ("osrm", _drive_probe)):
         started = monotonic()
         try:
             status = "ok" if probe("Berlin", 1.5, get) else "empty"

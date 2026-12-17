@@ -2,9 +2,9 @@
 
 Built for the operator's demo script (2026-09-26): «Find me three things I might enjoy doing this weekend» →
 «Show them on a map». The agent answered «I don't have a map widget». Places arrive by NAME and/or ADDRESS (what a
-search or a results sheet carries); this layer geocodes them — Photon first, Nominatim as the stand-in, both
-OpenStreetMap, no key — and stores coordinates. The network lives in `apply_action` only; `view_data` serves the
-cache. Stdlib only. The card draws the tiles itself as plain images (widgets/map/widget.js).
+search or a results sheet carries); this layer geocodes them — Nominatim first (it ranks homonyms by prominence),
+Photon as the stand-in, both OpenStreetMap, no key — and stores coordinates. The network lives in `apply_action`
+only; `view_data` serves the cache. Stdlib only. The card draws the tiles itself as plain images (widgets/map/widget.js).
 """
 from __future__ import annotations
 
@@ -51,10 +51,12 @@ def _geocode(query: str, deadline: float | None = None) -> dict | None:
     q = " ".join(str(query or "").split())[:200]
     if not q or "://" in q:
         return None
-    for provider, lookup in travel.GEOCODERS:
+    for provider, lookup, interval in travel.GEOCODERS:
         left = _TIMEOUT_S if deadline is None else min(_TIMEOUT_S, deadline - time.time())
         if left < _MIN_CALL_S:
             break
+        if not travel.take_turn(provider, interval):
+            continue
         try:
             if hit := lookup(q, left, _get):
                 return hit

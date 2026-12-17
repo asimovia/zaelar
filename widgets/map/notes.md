@@ -29,3 +29,8 @@
 - The route ends at the last accessible road point. If it is more than 20 metres from the requested destination,
   the screen reports road_end and the straight-line gap instead of claiming arrival. Time and distance estimates
   cover the road only. GPS fixes used by the planner travel as structured points outside scalar action summaries.
+- 2026-12-17 V2-976: Nominatim leads the geocoders because it ranks homonyms by prominence; a bare «Torre Eiffel»
+  had resolved through Photon to a street of that name elsewhere. Each geocoder declares its least interval between
+  calls (`travel.GEOCODERS`, Nominatim 1 s); one whose interval is running is skipped, never waited for, so a burst of
+  places falls to Photon inside the deadline. Open: homonyms of similar prominence («Plaza Mayor») need proximity,
+  which would send his area to a third party — not decided.
