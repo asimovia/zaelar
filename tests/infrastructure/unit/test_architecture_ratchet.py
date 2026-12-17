@@ -2962,3 +2962,4 @@ _raise("widgets", 24)  # 2026-12-17 V2-976-T13 Music: resolve playlist actions t
 _raise("widgets", 31)  # 2026-12-17 V2-976-T14 Results: align spoken positions and selection with the visible row
 _raise("widgets", 17)  # 2026-12-17 V2-976-T15 Search: respect explicit places and reject undeclared actions
 _raise("widgets", 456)  # 2026-12-17 V2-976-T16 Map: native road navigation and saved places (+450), final URL after redirects (+6)
+_raise("widgets", 21)  # 2026-12-17 V2-976 Map: geocoders declare their least interval, the prominence-ranked one leads

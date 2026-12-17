@@ -56,17 +56,23 @@ def test_add_keeps_and_select_takes_the_places_id(fake):
     assert not mp.apply_action("select", {"placeId": "2"})["ok"], "a number is no id: refs resolves it"
 
 
+@pytest.fixture(autouse=True)
+def _no_recent_calls(monkeypatch):
+    """Every case starts with no geocoder inside its declared interval."""
+    monkeypatch.setattr(mp.travel, "_LAST_CALL", {})
+
+
 def test_the_stand_in_geocoder_answers_when_the_first_fails(monkeypatch):
     seen = []
 
     def get(url, timeout=None):
         seen.append(url)
-        if "photon" in url:
+        if "nominatim" in url:
             raise OSError("down")
-        return [{"lat": "34.1", "lon": "-118.3", "display_name": "Griffith Observatory, LA"}]
+        return {"features": [{"geometry": {"coordinates": [-118.3, 34.1]}, "properties": {"city": "LA"}}]}
     monkeypatch.setattr(mp, "_get", get)
     hit = mp._geocode("Griffith Observatory, Los Angeles")
-    assert hit and hit["lat"] == 34.1 and [("photon" in u) for u in seen] == [True, False]
+    assert hit and hit["lat"] == 34.1 and [("nominatim" in u) for u in seen] == [True, False]
 
 
 def test_view_data_never_touches_the_network(monkeypatch, tmp_path):
@@ -99,12 +105,13 @@ def test_a_slow_geocoder_gets_only_the_time_that_is_left(monkeypatch):
         raise TimeoutError("slow")
     monkeypatch.setattr(mp, "_get", get)
     assert mp._geocode("Griffith Observatory", deadline=1003.0) is None
-    assert seen == [2.5, 0.5], "photon got the full cap, nominatim only the half second that was left"
+    assert seen == [2.5, 0.5], "the first got the full cap, the stand-in only the half second that was left"
     seen.clear()
     assert mp._geocode("Somewhere", deadline=1000.2) is None
     assert seen == [], "no time left: no call is made"
     seen.clear()
     now[0] = 1000.0
+    mp.travel._LAST_CALL.clear()
     mp._geocode("Anywhere")                                # no deadline: one cap per provider
     assert seen == [2.5, 2.5, 2.5]
 
