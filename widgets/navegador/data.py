@@ -164,9 +164,9 @@ def coach_context() -> str:
     return ("The 'navegador' widget is a web browser inside zaelar. The widget is the MONITOR of what this browser "
             "is doing right now; findings are shown in the 'results' sheet, never here. "
             "You can open any website (open), search the web with Bing "
-            "(search), go back or forward, reload and scroll. To navigate "
+            "(search), or play YouTube (youtube); back/forward/reload and page scrolling are safe. To navigate "
             "inside a website (click/type/submit forms), use click/type/press. The page appears as a live capture; "
-            "Use map for GPS guidance even from a shared link, and youtube for video playback.")
+            "YouTube plays embedded. Route directions to map even for shared map links.")
 
 
 def card_face(instance: str = "") -> dict:

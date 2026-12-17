@@ -2956,7 +2956,7 @@ _raise("widgets", 5)  # Document: refuse oversized replacements before saving
 _raise("widgets", 7)  # 2026-12-17 V2-976-T9 Files: keep navigation tied to the selected drive
 _raise("connectors", 5)  # 2026-12-17 V2-976-T9 Files: keep navigation tied to the selected drive
 _raise("widgets", 3)  # 2026-12-17 V2-976-T10 Images: align append, replacement and playback state
-_raise("widgets", 9)  # Browser: report one page identity to the host and voice
+_raise("widgets", 9)  # 2026-12-17 V2-976-T11 Browser: report one page identity to the host and voice
 _raise("widgets", 12)  # Markets: validate periods and quotes before replacing a chart
 _raise("widgets", 14)  # Music: resolve playlist actions to one named list
 _raise("widgets", -4)  # Results: align spoken positions and selection with the visible row
