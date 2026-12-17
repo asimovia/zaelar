@@ -75,11 +75,34 @@ def test_his_no_ends_the_row_and_runs_nothing(world):
 
 
 def test_the_cards_button_answers_the_same_question(world):
+    """The button names the question it answers (`ask_id`, sent by every surface: the chat wall, the phone, the card,
+    the clusters tab): a press with no id, or another question's, answers nothing (409) — a stale button never runs
+    the act a newer question holds. Disarm: `answer_row` takes the widget's open question without its id → red."""
     from fastapi.responses import JSONResponse
     from widgets import server_api
     row, ask_id = _ask(world, "en")
-    res: JSONResponse = asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
+    for stale in ({"ok": True}, {"ok": True, "ask_id": ask_id + "-old"}):
+        res: JSONResponse = asyncio.run(server_api.confirm_widget("agenda", stale))
+        assert res.status_code == 409 and world["dispatched"] == [], stale
+    res = asyncio.run(server_api.confirm_widget("agenda", {"ok": True, "ask_id": ask_id}))
     assert res.status_code == 200 and world["dispatched"] == [("agenda", "clear_all", {}, row)]
-    again: JSONResponse = asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
+    again: JSONResponse = asyncio.run(server_api.confirm_widget("agenda", {"ok": True, "ask_id": ask_id}))
     assert again.status_code == 409 and len(world["dispatched"]) == 1
 
+
+
+def test_every_surface_that_presses_the_button_names_its_question():
+    """Each client POST to a confirm door carries the question's `ask_id` (desktop wall, card overlay, phone, clusters).
+    Disarm: drop `ask_id` from any of those bodies → red (and the door answers that press 409)."""
+    import pathlib
+    import re
+    engine = pathlib.Path(__file__).resolve().parents[4]
+    posts = []
+    for js in (engine / "frontend").rglob("*.js"):
+        if "vendor" in js.parts:
+            continue
+        text = js.read_text(encoding="utf-8")
+        for m in re.finditer(r"fetch\(\s*[`\"'][^`\"']*/confirm[`\"']", text):
+            posts.append((js.relative_to(engine).as_posix(), text[m.start():m.start() + 260]))
+    assert len(posts) >= 4, posts
+    assert all("ask_id" in body for _f, body in posts), [f for f, body in posts if "ask_id" not in body]
