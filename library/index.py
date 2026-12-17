@@ -9,6 +9,7 @@ to keep in sync with one.
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 from urllib.parse import quote
 
@@ -98,7 +99,7 @@ def file_into_place(src_path, *, name: str = "") -> dict:
     try:
         src.replace(dest)
     except OSError as e:
-        return {"ok": False, "error": str(e)[:160]}
+        return {"ok": False, "error": str(e)[:160], "errno": e.errno}
     return {"ok": True, "rel": paths.rel_of(dest), "entry": entry_for(paths.rel_of(dest))}
 
 
@@ -135,9 +136,13 @@ def save_text(name: str, text: str, *, kind: str = "documents", replace: str = "
             dest = dest_dir / f"{stem} ({n}){ext}"
             n += 1
     try:
-        dest.write_text(body, encoding="utf-8")
+        with tempfile.TemporaryDirectory(dir=dest.parent) as directory:
+            tmp = os.path.join(directory, "document")
+            with open(tmp, "w", encoding="utf-8") as stream:
+                stream.write(body)
+            os.replace(tmp, dest)
     except OSError as e:
-        return {"ok": False, "error": str(e)[:160]}
+        return {"ok": False, "error": str(e)[:160], "errno": e.errno}
     rel = paths.rel_of(dest)
     return {"ok": True, "rel": rel, "path": str(dest), "entry": entry_for(rel)}
 

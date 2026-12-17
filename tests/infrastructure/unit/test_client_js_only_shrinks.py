@@ -210,3 +210,4 @@ JS_TOTAL_MAX += 2  # 2026-12-17 V2-976-T4 Photos: keep indexed matches available
 JS_TOTAL_MAX += 2  # 2026-12-17 V2-976-T10 Images: align append, replacement and playback state
 JS_TOTAL_MAX -= 1  # 2026-12-17 V2-976-T14 Results: align spoken positions and selection with the visible row
 JS_TOTAL_MAX += 692  # 2026-12-17 V2-976-T16 Map: native road navigation and saved places
+JS_TOTAL_MAX += 272   # 2026-12-17 V2-972: Stories editor, interview notes and chapter player (4.868).

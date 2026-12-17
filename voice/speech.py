@@ -125,3 +125,19 @@ def inline(text: str) -> str:
     out = _strip_markup(text, drop_code=False)
     out = _WS_RUN.sub(" ", out)
     return out
+
+
+# Lazy access for file synthesis. Text-only consumers never load the audio plugins.
+def voices_for(provider, lang):
+    from .engine.speech import voices
+    return voices.voices_for(provider, lang)
+
+
+def create_tts(provider, **options):
+    from .engine.speech.tts import registry
+    return registry.create(provider, **options)
+
+
+def point_tts(tts, voice, lang, provider):
+    from .engine.speech import live_tts
+    return live_tts.point(tts, voice, lang, provider)

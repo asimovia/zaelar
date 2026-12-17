@@ -1,0 +1,105 @@
+"""Background listening and export. A superseded operation cannot claim a newer draft."""
+from uuid import uuid4
+
+from .. import store
+from . import audio, data
+
+
+def _checkpoint(job, book, chapter, track=None, error=""):
+    with store.mutating(data.WIDGET_ID):
+        db = data._load()
+        if db["job"].get("id") != job["id"]:
+            return False
+        current = data._book(db, book["id"])
+        if current.get("revision") != book.get("revision"):
+            error = "Draft changed"
+        if error:
+            db["job"].update(status="error", error=error, code=error)
+        else:
+            current.setdefault("tracks", {})[chapter["id"]] = track
+            db["job"]["remaining"] -= 1
+            if not db["job"]["remaining"]:
+                db["job"]["status"] = "ready"
+        try:
+            data._save(db)
+        except OSError as exc:
+            data._failed_job[job["id"]] = data.storage_error(exc)
+            return False
+        return not error
+
+
+async def mix(job, book, rows):
+    """Checkpoint each chapter before paying for the next one."""
+    seat = job["provider"]
+    chapter = rows[0]
+    try:
+        roles = [line for c in book["chapters"] for line in c["lines"]]
+        cast = audio.cast_for(roles, book["lang"], book["cast"], book["music"], seat)
+        for chapter in rows:
+            title = book["title"] + " - " + chapter["title"]
+            track = await audio.render(chapter["lines"], book["lang"], cast, book["music"], title=title, seat=seat)
+            if not _checkpoint(job, book, chapter, track):
+                return
+    except Exception as exc:
+        # Never put provider payloads (which can include private prose) on the face.
+        error = data.storage_error(exc) if isinstance(exc, OSError) else type(exc).__name__
+        _checkpoint(job, book, chapter, error=error)
+
+
+def stop(db):
+    db["playing"] = False
+    if db["reading"].get("on"):
+        from nucleo.conversation_host import voice_mouth
+        db["reading"]["on"] = False
+        voice_mouth.stop()
+
+
+def read(db, rows, start):
+    if not rows or any(not row["lines"] for row in rows):
+        raise ValueError("Write each requested chapter before reading")
+    stop(db)
+    db["reading"] = dict(ids=[c["id"] for c in rows], at=0)
+    return resume(db, start)
+
+
+def resume(db, start):
+    from nucleo.conversation_host import voice_mouth
+    if not voice_mouth.live():
+        raise ValueError("No live voice. Use render_audio for a track.")
+    token = uuid4().hex
+    db["reading"].update(on=True, token=token)
+    start(_walk(token))
+    return dict(reading=db["reading"])
+
+
+def _step(token, outcome):
+    with store.mutating(data.WIDGET_ID):
+        db = data._load()
+        r = db["reading"]
+        if not r.get("on") or r["token"] != token:
+            return None
+        if outcome == "played":
+            r["at"] += 1
+        if outcome != "played" and outcome != "start":
+            r["on"] = False
+        book = data._book(db)
+        passages = [(c["id"], text) for c in book["chapters"] if c["id"] in r["ids"]
+                    for line in c["lines"] for text in audio._phrases(line["text"])]
+        text = None
+        if r["at"] >= len(passages):
+            db["reading"] = {}
+        elif r["on"]:
+            db["chapter_id"], text = passages[r["at"]]
+        store.save(data.WIDGET_ID, db)
+        return text
+
+
+async def _walk(token):
+    from nucleo.conversation_host import voice_mouth
+    outcome = "start"
+    while text := _step(token, outcome):
+        try:
+            outcome = await voice_mouth.passage(text)
+        except Exception:
+            _step(token, "failed")
+            raise

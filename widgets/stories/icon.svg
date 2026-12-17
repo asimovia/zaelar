@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+ <title>stories</title><desc>zaelar widget icon · category files</desc>
+ <rect width="48" height="48" rx="12" fill="#0B0B0F"/>
+ <rect x=".5" y=".5" width="47" height="47" rx="11.5" stroke="#FFFFFF" stroke-opacity=".1" stroke-width="1"/>
+ <path d="M24 16Q18 12 11 13V32Q18 31 24 35Q30 31 37 32V13Q30 12 24 16Z" fill="#AD75FF" stroke="#F5F5F7"/>
+ <path d="M24 17V32M16 20L19 21M16 25L19 26M29 21L32 20M29 26L32 25" stroke="#0B0B0F"/>
+</svg>
