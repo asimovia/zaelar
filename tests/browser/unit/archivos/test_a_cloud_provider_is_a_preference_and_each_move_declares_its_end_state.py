@@ -250,3 +250,21 @@ def test_refresh_keeps_a_query_on_its_own_provider(data, monkeypatch, visible):
     assert data.view_data()["provider"] == visible
     assert data.apply_action("search_files", {"query": "new"})["ok"]
     assert calls[-1] == ("new", "gdrive")
+
+
+@pytest.mark.parametrize("lang, missing, changed", [
+    ("en", "The drive did not return a result.", "The selected drive is no longer available."),
+    ("es", "La unidad no devolvió ningún resultado.", "La unidad seleccionada ya no está disponible."),
+])
+def test_drive_failures_follow_the_ui_language(monkeypatch, lang, missing, changed):
+    from widgets.archivos import cloud
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    db = {"provider": "gdrive"}
+    assert cloud._failure(db, {"ok": False}) == missing
+    assert cloud._failure(db, {"ok": True, "provider": "other"}) == changed
+
+
+def test_a_legacy_drive_without_a_catalog_reads_the_live_catalog(data, monkeypatch):
+    monkeypatch.setattr(data, "_svc", lambda: _Svc())
+    monkeypatch.setattr(data, "_load", lambda: {"provider": "gdrive"})
+    assert data.apply_action("refresh", {})["ok"]

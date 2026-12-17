@@ -1095,6 +1095,8 @@
  "widgets.archivos.my_drive": "My Drive",
  "widgets.archivos.n_files": "{n} files",
  "widgets.archivos.n_results": "{n} results",
+ "widgets.archivos.no_result": "The drive did not return a result.",
+ "widgets.archivos.drive_unavailable": "The selected drive is no longer available.",
  "widgets.archivos.name": "Files",
  "widgets.archivos.no": "No",
  "widgets.archivos.no_match_named": "Nothing here is called «{q}».",

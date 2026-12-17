@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import time
 
+from ..say import say
 from . import data as _d
 
 # ── cloud drives ───────────────────────────────────────────────────────────────────────────────────────────
@@ -30,9 +31,9 @@ def _sync_status(db: dict, svc) -> dict:
 def _failure(db: dict, res: dict) -> str:
     """The drive connector may fall back to another account between status and a read."""
     if not res.get("ok"):
-        return _d._text(res.get("error"), 300) or "The drive did not return a result."
+        return _d._text(res.get("error"), 300) or say("archivos", "no_result", "The drive did not return a result.")
     if res.get("provider") and res["provider"] != db.get("provider"):
-        return "The selected drive is no longer available."
+        return say("archivos", "drive_unavailable", "The selected drive is no longer available.")
     return ""
 
 

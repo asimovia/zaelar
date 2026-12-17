@@ -1095,6 +1095,8 @@
  "widgets.archivos.my_drive": "Mi unidad",
  "widgets.archivos.n_files": "{n} archivos",
  "widgets.archivos.n_results": "{n} resultados",
+ "widgets.archivos.no_result": "La unidad no devolvió ningún resultado.",
+ "widgets.archivos.drive_unavailable": "La unidad seleccionada ya no está disponible.",
  "widgets.archivos.name": "Archivos",
  "widgets.archivos.no": "No",
  "widgets.archivos.no_match_named": "No hay nada que se llame «{q}».",
