@@ -2960,5 +2960,5 @@ _raise("widgets", 9)  # 2026-12-17 V2-976-T11 Browser: report one page identity 
 _raise("widgets", 12)  # 2026-12-17 V2-976-T12 Markets: validate periods and quotes before replacing a chart
 _raise("widgets", 24)  # 2026-12-17 V2-976-T13 Music: resolve playlist actions to one named list
 _raise("widgets", 31)  # 2026-12-17 V2-976-T14 Results: align spoken positions and selection with the visible row
-_raise("widgets", 2)  # Search: respect explicit places and reject undeclared actions
+_raise("widgets", 17)  # 2026-12-17 V2-976-T15 Search: respect explicit places and reject undeclared actions
 _raise("widgets", 433)  # Map: native road navigation and saved places

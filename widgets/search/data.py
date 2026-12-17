@@ -47,8 +47,8 @@ def _his_place() -> str:
 
 
 def _location_from(q: str) -> str:
-    m = re.search(r"\b(?:en|in)\s+([^\W\d_][\w .’'\-]{0,59})", q or "", re.I)
-    return (m.group(1).strip(" .?") if m else _his_place())
+    m = re.search(r"\ben ([A-Za-zÁÉÍÓÚáéíóúñ .\-]{2,40})", q or "")
+    return (m.group(1).strip(" .?").title() if m else "")
 
 
 # ---------- weather sources (each returns lines for the on-screen card, in the UI language) ----------
@@ -89,9 +89,8 @@ def _conclusion(loc: str, w: dict) -> str:
               place=loc, temp=round(w["temp"]), desc=w["desc"], feels=round(w["feels"]), tip=tip)
 
 
-def _weather(q: str) -> dict:
+def _weather(loc: str) -> dict:
     """Consult BOTH weather sources (shown as parallel URL cards). Result/conclusion from the first that answers."""
-    loc = _location_from(q)
     if not loc:
         # No place in the words and none in his state: an honest question, never a fetch for somebody's town.
         return {"kind": "weather", "location": "", "sources": [], "result": None, "conclusion": "", "needs": "place"}
@@ -141,16 +140,32 @@ def _web_search(q: str, n: int = 3) -> dict:
     return {"kind": "web", "sources": sources, "result": {"query": q}, "conclusion": concl}
 
 
+def _request(q: str) -> tuple[str, str, str]:
+    """The host carries one string on desktop and mobile. A structured request owns its place and display text."""
+    if q.startswith("{"):
+        try:
+            request = json.loads(q)
+        except (ValueError, RecursionError):
+            return "empty", "", ""
+        kind, query, place = (request.get(key, "") for key in ("kind", "query", "place"))
+        if kind in ("weather", "web") and isinstance(query, str) and isinstance(place, str):
+            return kind, query.strip(), place.strip()[:60]
+        return "empty", "", ""
+    # Legacy text-only callers predate structured queries. Never parse the caption of a structured request.
+    words = "".join(c if c.isalpha() else " " for c in q.casefold()).split()
+    if not set(WEATHER_KW).isdisjoint(words):
+        return "weather", q, _location_from(q)
+    return "web", q, ""
+
+
 def run(q: str = "") -> dict:
-    q = (q or "").strip()
+    kind, q, place = _request((q or "").strip())
     if not q:
         # Opened from the catalog with no request (V2-877 #12): the card shows its EMPTY state — nothing is searched,
         # no default place, no spinner. A search lives only while somebody asked for one.
         return {"kind": "empty", "query": "", "location": "", "sources": [], "result": {}, "conclusion": "",
                 "at": time.strftime("%H:%M")}
-    words = "".join(c if c.isalpha() else " " for c in q.casefold()).split()
-    is_weather = not set(WEATHER_KW).isdisjoint(words)
-    out = _weather(q) if is_weather else _web_search(q)
+    out = _weather(place or _his_place()) if kind == "weather" else _web_search(q)
     out.update({"query": q, "at": time.strftime("%H:%M")})
     return out
 

@@ -15,6 +15,7 @@ Disarm: make `run("")` fall through to the weather branch again → red (a netwo
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import socket
 import subprocess
@@ -111,11 +112,15 @@ def test_the_header_ends_when_the_sources_have_answered(page):
 
 @pytest.mark.parametrize("query,city", [("What's the weather in Lisbon?", "Lisbon"),
                                         ("WEATHER IN São Paulo!", "São Paulo"),
+                                        ("Weather for Lisbon", "Lisbon"),
+                                        ("Weather in Lisbon tomorrow morning", "Lisbon"),
+                                        ("Météo à Lyon", "Lyon"),
                                         ("Tiempo en A Coruña", "A Coruña")])
 def test_an_explicit_place_precedes_the_saved_place(monkeypatch, query, city):
     d, calls = _no_network(monkeypatch)
     monkeypatch.setattr(d, "_his_place", lambda: "Elsewhere")
-    assert d.view_data(query)["location"] == city
+    out = d.view_data(json.dumps({"kind": "weather", "query": query, "place": city}))
+    assert out["location"] == city and out["query"] == query
     assert calls and all("Elsewhere" not in url for url in calls)
 
 
@@ -131,3 +136,42 @@ def test_an_undeclared_action_cannot_issue_a_query(monkeypatch):
     d, calls = _no_network(monkeypatch)
     assert d.apply_action("unknown", {"q": "books"})["ok"] is False
     assert not calls
+
+
+def test_a_web_request_never_reads_location_from_the_caption(monkeypatch):
+    d, calls = _no_network(monkeypatch)
+    monkeypatch.setattr(d, "_his_place", lambda: pytest.fail("unexpected location read"))
+    out = d.view_data(json.dumps({"kind": "web", "query": "weather stations"}))
+    assert out["kind"] == "web" and calls
+
+
+def test_the_card_renders_the_caption_without_the_request_envelope(page, monkeypatch):
+    d, calls = _no_network(monkeypatch)
+    out = d.view_data(json.dumps({"kind": "weather", "query": "Météo à Lyon", "place": "Lyon"}))
+    page.evaluate("(d) => window.__render(d)", out)
+    text = _state(page)["text"]
+    assert calls and "Météo à Lyon" in text and "kind" not in text
+
+
+def test_legacy_text_still_carries_its_place(monkeypatch):
+    d, calls = _no_network(monkeypatch)
+    assert d.view_data("tiempo en Madrid")["location"] == "Madrid"
+    assert calls
+
+
+def test_malformed_structured_requests_do_not_leak_into_web_search(monkeypatch):
+    d, calls = _no_network(monkeypatch)
+    for q in ('{"kind":', '{"kind":"weather","query":"today","place":42}'):
+        assert d.view_data(q)["kind"] == "empty"
+    assert not calls
+
+
+def test_the_widget_data_route_passes_the_explicit_place(monkeypatch):
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from widgets import server_api
+    _, calls = _no_network(monkeypatch)
+    q = json.dumps({"kind": "weather", "query": "Weather for Lisbon", "place": "Lisbon"})
+    with ThreadPoolExecutor(1) as pool:  # the module browser owns the event loop in this thread
+        out = json.loads(pool.submit(asyncio.run, server_api.widget_data("search", q=q)).result().body)
+    assert calls and out["location"] == "Lisbon" and out["query"] == "Weather for Lisbon"
