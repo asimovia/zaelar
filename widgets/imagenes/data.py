@@ -61,7 +61,7 @@ def _clean(it) -> dict:
 
 def _rows(raw) -> list:
     out, seen = [], set()
-    for it in (raw or []):
+    for it in raw if isinstance(raw, list) else ():
         r = _clean(it)
         if not r or r["url"] in seen:
             continue
@@ -192,8 +192,11 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return {"ok": True, "n": len(rows), "shown": rows[0].get("title") or rows[0].get("site") or ""}
 
     if a == "add":
-        rows = _rows(list(items) + list(p.get("items") or []))
+        rows = _rows(items + _rows(p.get("items")))
         added = len(rows) - len(items)
+        if not added:
+            error = _say.say("imagenes", "refusal_no_new", "No new picture fits in this set.")
+            return _refused("no_new", error, len(items))
         db["items"] = rows
         store.save(WIDGET_ID, _clamp(db))
         return {"ok": True, "added": added, "n": len(rows)}
@@ -202,7 +205,7 @@ def apply_action(action: str, payload: dict = None) -> dict:
         rows = _rows(_local_files())
         if not rows:
             return _refused("no_local", "no hay imágenes guardadas en este equipo", len(items))
-        db.update({"items": rows, "i": 0, "title": _say.say("imagenes", "saved_title", "Saved images"), "query": "", "source": "local",
+        db.update({"items": rows, "i": 0, "auto": False, "title": _say.say("imagenes", "saved_title", "Saved images"), "query": "", "source": "local",
                    "set_seq": int(db.get("set_seq") or 0) + 1})
         store.save(WIDGET_ID, _clamp(db))
         return {"ok": True, "n": len(rows), "source": "local"}
@@ -298,7 +301,7 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return {"ok": True, "auto": False, "was_running": was, "n": len(items)}
 
     if a == "clear":
-        store.save(WIDGET_ID, _seed())
+        store.save(WIDGET_ID, {**_seed(), "set_seq": db.get("set_seq", 0)})
         return {"ok": True, "n": 0}
 
     return {"ok": False, "error": f"acción desconocida: {action}"}

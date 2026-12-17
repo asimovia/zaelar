@@ -9,6 +9,7 @@
   "title": "Búsqueda / Tiempo",
   "description": "Widget transitorio: muestra en vivo qué fuentes consulta (cilindro giratorio), pasa a la siguiente si una falla, va mostrando resultados y llega a una conclusión; luego se desvanece. Primera capacidad: el tiempo.",
   "whenToUse": "When the user asks about the weather/temperature. BORDER with `results`: this is only the PROGRESS SIGN while a search runs (the sources being consulted, then it fades); results, proposals or the report are SHOWN in `results`, never here.",
+  "usage": "For a transient card pass q as a JSON string with kind (weather or web), query (display text) and place (the requested town only, without dates or other qualifiers). Omit place for local weather. Plain text q is for legacy callers.",
   "keywords": [
     "tiempo",
     "clima",

@@ -28,7 +28,7 @@ export function paintResults(panel, data, ctx, nav){
 
   const primary = all.filter(it => it && it.primary);
   const rest = all.filter(it => !it || !it.primary);
-  const choose = data.choosable ? { root: panel, ctx, chosenTitle: data.chosen } : null;
+  const choose = data.choosable ? { root: panel, ctx, picked: findFocused(items, data.chosenId || data.chosen) } : null;
   // ONE layout for the whole list, decided from ALL the items: choosing per card would put a photo column on
   // some rows and not on others, which is precisely the ragged look the grid exists to prevent.
   const lay = layoutFor(all, data.kind, data.layout);

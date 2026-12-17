@@ -24,7 +24,8 @@ _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
 
 #: today's count (2026-12-07; a collection's declared `id` is a declared key: the engine fills it on a group act);
 #: lower it when a manifest declares what its code reads, never raise it
-CEILINGS = {"activity": 2, "agenda": 31, "archivos": 6, "contactos": 9, "cycling": 19, "documento": 3, "map": 8,
+# 2026-12-17 V2-976-T16: the map declares its saved places and trip fields.
+CEILINGS = {"activity": 2, "agenda": 31, "archivos": 6, "contactos": 9, "cycling": 19, "documento": 3, "map": 5,
             "markets": 2, "mensajeria": 6, "musica": 6, "navegador": 7, "results": 8, "youtube": 4}
 
 

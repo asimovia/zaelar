@@ -55,6 +55,7 @@
   "collections": {
     "items": {
       "id": "url",
+      "key": "itemRefs",
       "label": "title",
       "from": "view",
       "ops": [
@@ -65,6 +66,7 @@
         "subtitle",
         "price",
         "url",
+        "sourceUrl",
         "badge",
         "score",
         "facts",
@@ -175,7 +177,7 @@
       "desc": "OPENS ONE result in full («open the best value option», «open the second one», «show me that one») — Abre el EXPEDIENTE completo de UN item: galería, valoración con su porqué, todos sus `facts`, la ficha a medida y cada pieza con su enlace y horarios. Nombra la fila por su id (`url`, el que dan las filas); «el segundo» o su título son el alias que la hoja publica y se resuelve a ese id.",
       "ref": {"key": "url"},
       "payload": {
-        "url": "el id de la fila (su `url`; la fila sin página propia, su título)"
+        "url": "el id `url` que devuelve rows.list (el enlace de origen se conserva en `sourceUrl`)"
       },
       "view": true,
       "done_when": {
@@ -189,7 +191,7 @@
           {
             "widget": "results",
             "field": "focus",
-            "expect": "changed",
+            "is": "{url}",
             "absent_is": ""
           }
         ]
@@ -338,12 +340,12 @@
       "desc": "Marca un item como elegido por el operador (requiere `choosable:true`): la fila que nombra su id (`url`, el que dan las filas; «el segundo» o su título se resuelven a ese id).",
       "ref": {"key": "url"},
       "payload": {
-        "url": "el id de la fila (su `url`; la fila sin página propia, su título)"
+        "url": "el id `url` que devuelve rows.list (el enlace de origen se conserva en `sourceUrl`)"
       },
       "done_when": {
         "widget": "results",
-        "field": "chosen",
-        "expect": "changed",
+        "field": "chosenId",
+        "is": "{url}",
         "absent_is": ""
       }
     },

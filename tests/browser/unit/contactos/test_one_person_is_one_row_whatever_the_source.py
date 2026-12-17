@@ -240,3 +240,16 @@ def test_a_rule_he_set_about_the_folded_row_is_a_rule_about_the_person(book):
     assert identity.unify(db)["merged"] == 1 and [c["id"] for c in _people(db)] == ["c1"]
     scopes = sorted(r["scope"] for r in rules.all_rows(include_defaults=False))
     assert scopes == ["subject:c1/messaging/whatsapp/send_new", "subject:c7"], scopes
+
+
+def test_a_split_never_uses_another_persons_fold(book):
+    db = book.load_db()
+    db["contacts"] += [
+        {"id": "c1", "kind": "person", "name": "First", "source": "google", "email": "first@example.org"},
+        {"id": "c2", "kind": "person", "name": "Alias", "source": "whatsapp"},
+        {"id": "c3", "kind": "person", "name": "Other", "source": "google"}]
+    db["next_id"] = 4
+    book.store.save(book.WIDGET_ID, db)
+    assert book.apply_action("merge_contacts", {"contactId": "c1", "with": "c2"})["ok"]
+    assert not book.apply_action("split_contact", {"contactId": "c3", "name": "Alias"})["ok"]
+    assert book.apply_action("split_contact", {"contactId": "c1", "name": "Alias"})["ok"]

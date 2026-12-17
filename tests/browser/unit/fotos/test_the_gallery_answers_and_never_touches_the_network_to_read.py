@@ -226,3 +226,11 @@ def test_the_card_does_no_network_calls_and_builds_its_dom_safely():
     assert not re.search(r"\.(inner|outer)HTML\s*=", js), "build DOM with textContent, never an HTML sink"
     assert "insertAdjacentHTML" not in js and "document.write" not in js
     assert "textContent" in raw or "img.alt" in raw
+
+
+def test_cold_search_reports_local_matches_even_after_disconnect(data, monkeypatch):
+    svc = _Svc(connected=False, items=[{"id": "p", "filename": "Hills.jpg"}])
+    monkeypatch.setattr(data, "_svc", lambda: svc)
+    assert data.apply_action("search", {"query": "hill"})["count"] == 1
+    assert "Hills.jpg" in data.prompt_digest()
+    assert data.view_data()["total"] == 1

@@ -19,38 +19,24 @@ function injectStyles(){
   `; document.head.appendChild(s);
 }
 
-function pad(n){ return String(n).padStart(2,"0"); }
+export function destroy(el){
+  clearInterval(el._clockTimer);
+  el._clockTimer = null;
+}
 
 // The zone the clock shows: a valid IANA id the engine sent for him, else the device's. Unreadable → none.
 function zoneOf(want){
   try{ if(want){ new Intl.DateTimeFormat("en", {timeZone: want}); return want; } }catch(_){}
   try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; }catch(_){ return ""; }
 }
-function zoneName(lang, want){
-  const zone = zoneOf(want);
-  try{
-    const part = new Intl.DateTimeFormat(lang || "en", {timeZone: zone || undefined, timeZoneName: "long"})
-      .formatToParts(new Date()).find(p => p.type === "timeZoneName");
-    return part ? part.value : zone;
-  }catch(_){ return zone; }
-}
-
 // V2-613: this is a SYSTEM widget, so day/month names follow the operator's language — but a hand-built
 // template of translated WORDS cannot also reorder "January 5, 2026" into "5 de enero de 2026" (English and
 // Spanish put the day and month in different places, and other languages differ further still). `Intl` already
 // solves the whole shape — order, connectors, capitalization — for any locale, from `ctx.lang` alone; no bundle
 // keys needed for this widget at all.
-function fmtDow(d, lang){
-  const s = new Intl.DateTimeFormat(lang || "en", {weekday:"long"}).format(d);
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-function fmtDate(d, lang){
-  return new Intl.DateTimeFormat(lang || "en", {day:"numeric", month:"long", year:"numeric"}).format(d);
-}
-
 export function render(el, data, ctx){
   injectStyles();
-  if(el._clockTimer){ clearInterval(el._clockTimer); el._clockTimer=null; }
+  destroy(el);
 
   el.className="hb-clock";
   el.textContent="";
@@ -63,19 +49,23 @@ export function render(el, data, ctx){
   const tz = document.createElement("div"); tz.className="tz";
   el.appendChild(time); el.appendChild(dow); el.appendChild(date); el.appendChild(tz);
 
-  const zone = zoneOf(data && data.tz);
+  const timeZone = zoneOf(data && data.tz) || undefined;
+  const local = options => new Intl.DateTimeFormat(ctx?.lang || "en", {timeZone, ...options});
+  const hours = new Intl.DateTimeFormat("en-GB", {timeZone, hourCycle:"h23", hour:"2-digit",
+                                                minute:"2-digit", second:"2-digit"});
+  const weekday = local({weekday:"long"});
+  const calendar = local({day:"numeric", month:"long", year:"numeric"});
+  const name = local({timeZoneName:"long"});
   function tick(){
-    const d = zone ? new Date(new Date().toLocaleString("en-US", {timeZone: zone})) : new Date();
-    const lang = ctx && ctx.lang;
-    hm.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    sec.textContent = `:${pad(d.getSeconds())}`;
-    dow.textContent = fmtDow(d, lang);
-    date.textContent = fmtDate(d, lang);
+    const d = new Date();
+    const [h,m,s] = hours.format(d).split(":");
+    hm.textContent = h + ":" + m;
+    sec.textContent = ":" + s;
+    const day = weekday.format(d);
+    dow.textContent = day.charAt(0).toUpperCase() + day.slice(1);
+    date.textContent = calendar.format(d);
+    tz.textContent = name.formatToParts(d).find(p => p.type === "timeZoneName")?.value || timeZone || "";
   }
-  // The zone is the SCREEN's own (the device he holds), said by its name in his language («Pacific Standard Time»)
-  // rather than the IANA id. A `data.tz` the engine knows for him wins over the device (V2-877 #12).
-  tz.textContent = zoneName(ctx && ctx.lang, data && data.tz);
-
   tick();
   el._clockTimer = setInterval(tick, 1000);
 }

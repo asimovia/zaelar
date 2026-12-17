@@ -119,9 +119,9 @@ def test_a_name_in_capitals_that_is_no_ticker_falls_back_to_the_search(monkeypat
     def get(url):
         calls.append(url)
         if "/search?" in url:
-            return {"quotes": [{"symbol": "^IXIC", "shortname": "NASDAQ Composite", "quoteType": "INDEX"}]}
+            return {"quotes": [{"symbol": "nasdaq"}, {"symbol": "^IXIC", "shortname": "NASDAQ Composite", "quoteType": "INDEX"}]}
         if "/chart/NASDAQ?" in url:
-            return {"chart": {"result": None}}
+            return {"chart": {"result": None, "error": {"code": "Not Found"}}}
         return _chart("^IXIC", name="NASDAQ Composite")
     monkeypatch.setattr(mk, "_get", get)
     monkeypatch.setattr(mk.store, "load", lambda wid, seed, **k: json.loads(json.dumps(_mem.get(wid, seed))))

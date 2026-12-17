@@ -3,6 +3,8 @@
 # set, and `apply_action()` persists it (store → SSE → the card re-fetches `view_data()`). Nothing pushed = an EMPTY
 # sheet, never invented data. Items may be bundles (`parts`), carry a dynamic record (`blocks`, closed vocabulary,
 # painted with textContent) and the four tabs plus `view`/`focus` live in the persisted payload, so voice moves them.
+import json
+from pathlib import Path
 import time as _tm
 import unicodedata as _ud
 
@@ -101,6 +103,9 @@ def _rejected_for_him(rows) -> list:
     return out
 
 
+_ROW_FIELDS = json.loads(Path(__file__).with_name("manifest.json").read_text())["collections"]["items"]["fields"]
+
+
 def view_data(q: str = "") -> dict:
     """The LAST result set pushed here. Nothing pushed → an empty sheet. `q` is the INSTANCE (`results::<q>`, V2-259)."""
     db = store.load(sheet_key(q), _empty())
@@ -108,7 +113,17 @@ def view_data(q: str = "") -> dict:
         db = _empty()
     data = dict(db)
     data.setdefault("title", default_title())
-    data["items"] = _clean_items(data.get("items"))
+    data["items"] = sorted(_clean_items(data.get("items")), key=lambda it: not it.get("primary"))
+    identify(data["items"])
+    # Older sheets stored the title. Resolve it before appending a namesake makes it ambiguous.
+    focus = data.get("focus")
+    if focus and not by_id(data["items"], focus):
+        legacy = [it for it in data["items"] if it["title"] == focus]
+        if len(legacy) == 1:
+            data["focus"] = row_id(legacy[0])
+    # The collection keeps its declared action key even when multiple offers share the source URL.
+    data["itemRefs"] = [dict({k: it[k] for k in _ROW_FIELDS if k in it}, url=row_id(it), sourceUrl=it.get("url", ""))
+                        for it in data["items"]]
     data["sources"] = _clean_sources(data.get("sources"))
     data["summary"] = _clean_summary(data.get("summary"))
     data["criteria"] = _clean_criteria(data.get("criteria"))
@@ -158,7 +173,7 @@ from widgets.results.lifecycle import (  # noqa: E402,F401 — re-export
 
 
 # `by_id`, `ref_index`, `prompt_digest` live in `find.py`; `widgets/refs.py` looks the two hooks up HERE by name.
-from .find import _find, _sheets_for_brain, by_id, prompt_digest, ref_index, row_id  # noqa: E402,F401 — re-export
+from .find import identify, _find, _sheets_for_brain, by_id, prompt_digest, ref_index, row_id  # noqa: E402,F401 — re-export
 
 # The prompt digest is pure functions over a sheet dict (`digest.py`, V2-287); re-exported for the surface tests.
 from . import digest as _digest                                                              # noqa: E402,F401

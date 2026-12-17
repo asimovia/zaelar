@@ -61,7 +61,12 @@ def _take(cur: dict, s: dict) -> None:
     if kind == "location" and isinstance(s.get("lat"), (int, float)) and isinstance(s.get("lon"), (int, float)):
         acc = s.get("accuracy_m")
         pt = [t, float(s["lat"]), float(s["lon"]), s.get("speed_mps")]
-        if cur["track"] and (acc is None or acc <= MAX_ACCURACY_M):
+        # A rejected fix cannot become the origin of the next distance or appear on the route.
+        if not (-90 <= pt[1] <= 90 and -180 <= pt[2] <= 180):
+            return
+        if acc is not None and not (isinstance(acc, (float, int)) and 0 <= acc <= MAX_ACCURACY_M):
+            return
+        if cur["track"]:
             step = _metres(cur["track"][-1], pt)
             if step >= MIN_STEP_M:
                 cur["distance_m"] += step

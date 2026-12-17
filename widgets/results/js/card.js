@@ -8,13 +8,8 @@ import { elem, tt } from "./shared.js";
 // ── column distribution: by REAL WIDTH — a per-layout MINIMUM and a column CAP, in pure CSS (`auto-fill` +
 // `minmax`), so it reflows by itself when the card is resized or maximised.
 export function gridStyle(items, cap, layout){
-  const rich = items.some(it => it && (
-    (it.parts && it.parts.length) ||
-    (it.blocks && it.blocks.length) ||
-    (it.facts && it.facts.length > 3) ||
-    (it.images && it.images.length) ||
-    (it.lines && it.lines.length > 4)
-  ));
+  const rich = items.some(it => it && (it.parts?.length || it.blocks?.length ||
+    it.facts?.length > 3 || it.images?.length || it.lines?.length > 4));
   const medium = !rich && items.some(it => it && ((it.lines && it.lines.length) || it.image || it.facts));
   // A PHOTO TEMPLATE'S FLOOR COMES FROM THE TEMPLATE, NOT FROM THE DATA (V2-703): the list card no longer draws the
   // facts the heuristic counts, so it only sizes `rows`.
@@ -36,7 +31,8 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
                     || (Array.isArray(it.images) && it.images.length)
                     || (Array.isArray(it.facts) && it.facts.length);
   // A composite card owns interactive children, so it can't be an <a>; its url goes to the footer (`sourceLink`).
-  const asLink = it.url && !hasDetail;
+  const asLink = it.url && !hasDetail && !choose;
+  const id = rowId(it);
   const card = document.createElement(asLink ? "a" : "div");
   // ONE template per layout (V2-797): in a photo layout every card has a plate, a monogram when the photo is missing.
   const lay = LAYOUTS.includes(layout) ? layout : "rows";
@@ -111,14 +107,14 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
     // NAVIGATE FIRST, PERSIST AFTER: the item is already on screen, so the record paints locally (like the tabs,
     // V2-538) and the `detail` post only stores it — waiting on the SSE push once left a dead-looking button.
     btn.addEventListener("click", async (e)=>{ e.preventDefault(); e.stopPropagation();
-      if(nav) nav("detail", it.title || "");
+      if(nav) nav("detail", id);
       btn.disabled=true;
-      const r = await ctx.action("detail", { url: it.url || it.title || "" });   // the row's stable id
+      const r = await ctx.action("detail", { url: id });   // the row's stable id
       btn.disabled=false;
       // A refused action SHOWS, but never un-navigates: the record is right, only storing the view failed.
       if(!r || r.ok===false){
         const why = (r && r.error) ? String(r.error) : tt("engine_silent", null, "el motor no respondió a la acción");
-        if(nav) nav("detail", it.title || "", why);
+        if(nav) nav("detail", id, why);
         else { btn.textContent = tt("see_detail_", null, "Ver detalle → ") + tt("open_failed", null, "no se pudo abrir");
                btn.classList.add("hr-more-err"); btn.title = why; }
       }
@@ -136,12 +132,13 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
   if(choose && !asLink){
     card.classList.add("choosable");
     const tagOf=()=>elem("span","hr-chosen-tag",tt("chosen", null, "✓ Elegido"));
-    if(choose.chosenTitle && it.title === choose.chosenTitle){ card.classList.add("chosen"); card.appendChild(tagOf()); }
-    card.addEventListener("click", async () => {
-      if(card.classList.contains("chosen")) return;
+    if(it === choose.picked){ card.classList.add("chosen"); card.appendChild(tagOf()); }
+    card.addEventListener("click", async (e) => {
+      if(e.target.closest("a,button") || card.classList.contains("chosen")) return;
+      const result = await choose.ctx.action("choose", {url: id});
+      if(!result || result.ok === false) return;
       choose.root.querySelectorAll(".hr-card.chosen").forEach(c => { c.classList.remove("chosen"); const t=c.querySelector(".hr-chosen-tag"); if(t)t.remove(); });
       card.classList.add("chosen"); card.appendChild(tagOf());
-      await choose.ctx.action("choose", { url: it.url || it.title || "" });
     });
   }
   return card;
@@ -205,10 +202,12 @@ export function renderDetail(panel, it, ctx, nav, warn){
   });
 }
 
+function rowId(it){ return it.rowId || it.url || it.title || ""; }
+
 export function findFocused(items, focus){
-  const f=String(focus||"").trim().toLowerCase();
-  if(!f) return null;
-  return items.find(it=>String(it&&it.title||"").trim().toLowerCase()===f)
-      || items.find(it=>String(it&&it.title||"").trim().toLowerCase().includes(f))
-      || null;
+  if(!focus) return null;
+  const row = items.find(it => rowId(it) === focus);
+  if(row) return row;
+  const legacy = items.filter(it => it.title === focus);
+  return legacy.length === 1 ? legacy[0] : null;
 }

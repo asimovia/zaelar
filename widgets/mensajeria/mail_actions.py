@@ -119,14 +119,20 @@ def _a_open_draft(action, payload) -> dict:
 # and a failed send leaves the draft open with his text instead of losing it.
 def _a_compose(action, payload) -> dict:
     db = _d.load_db()
-    if str(payload.get("key") or "") in (db.get("drafts") or {}):
+    ref = _d._outbound.ref_for(payload)
+    if payload.get("key"):
+        if _draft_key(db, payload) is None:
+            reason = _say("draft_gone", "That draft no longer exists.")
+            _mbx.note(db, "not_sent" if payload.get("send") else "not_saved", reason)
+            _d.store.save(_d.WIDGET_ID, db)
+            return {"ok": False, "error": "no_draft", "message": reason, **_d.view_data()}
         # A draft already on screen: what he left there is written, then sent (or kept) — one order.
         out = _edit(db, str(payload["key"]), payload)
         if not out.get("ok") or not out.get("key"):
             _mbx.note(db, "not_sent" if payload.get("send") else "not_saved", out.get("error") or "")
             _d.store.save(_d.WIDGET_ID, db)
             return {**out, "ok": False, **_d.view_data()}
-        return _finish(db, out["key"], bool(payload.get("send")), str(payload.get("ref") or ""))
+        return _finish(db, out["key"], bool(payload.get("send")), ref)
     to = str(payload.get("to") or payload.get("contact") or "").strip()
     out = _d._a_draft("draft", {"contact": to, "subject": str(payload.get("subject") or ""),
                                 "text": str(payload.get("text") or ""), "channel": payload.get("channel") or "email"})
@@ -135,7 +141,7 @@ def _a_compose(action, payload) -> dict:
         _mbx.note(db, "not_saved", out.get("message") or out.get("error") or "")
         _d.store.save(_d.WIDGET_ID, db)
         return {**out, **_d.view_data()}
-    return _finish(db, out["key"], bool(payload.get("send")))
+    return _finish(db, out["key"], bool(payload.get("send")), ref)
 
 
 def _finish(db: dict, key: str, send: bool, ref: str = "") -> dict:

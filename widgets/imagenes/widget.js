@@ -86,6 +86,8 @@ export function render(el, data, ctx){
   injectStyles();
   el.className="hb-imgv";
   el.textContent="";
+  el.onkeydown = null;
+  el.removeAttribute("tabindex");
   const d = data || {};
   const items = Array.isArray(d.items) ? d.items : [];
   const i = Math.max(0, Math.min(Number(d.i)||0, Math.max(0, items.length-1)));

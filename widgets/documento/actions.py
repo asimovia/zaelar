@@ -12,10 +12,16 @@ from . import data as _d
 from .blocks import _best_block, _blocks, lead
 
 
+def _full(db: dict) -> dict:
+    """Replace and append share one limit. A partial write would read like a finished document."""
+    return {"ok": False, "say": "widgets.documento.refusal_full", "chars": len(db.get("body") or ""),
+            "error": f"La hoja estaría demasiado llena. Acorta el texto a {_d.MAX_CHARS} caracteres en total."}
+
+
 def _a_show(action: str, p: dict) -> dict:
     db = _d._load()
     kind = _d._kind(p.get("kind"), "")
-    body = str(p.get("body") or p.get("content") or p.get("text") or "")[:_d.MAX_CHARS]
+    body = str(p.get("body") or p.get("content") or p.get("text") or "")
     src = p.get("src") or p.get("url") or p.get("file")
     if not kind:                                       # not told → infer from what actually arrived
         kind = "pdf" if (src and not body) else "markdown"
@@ -24,6 +30,8 @@ def _a_show(action: str, p: dict) -> dict:
         resolved, why = _d._resolve_src(src)
         if why:
             return {"ok": False, "error": why}
+    elif len(body) > _d.MAX_CHARS:
+        return _full(db)
     elif not body.strip():
         # An empty `show` must NOT blank a sheet being read. This card does not search: its caller writes the
         # text. `error` is for the model's correction pass; `say` is what the operator may hear.
@@ -69,10 +77,7 @@ def _a_append(action: str, p: dict) -> dict:
     old = str(db.get("body") or "")
     body = old + ("\n\n" if old else "") + add
     if len(body) > _d.MAX_CHARS:
-        # Refuse WHOLE rather than truncate: a silent cut reads like a finished document that simply stops.
-        return {"ok": False, "say": "widgets.documento.refusal_full", "error": f"la hoja ya está llena ({_d.MAX_CHARS} caracteres): no cabe lo que "
-                                      f"añades. Usa 'show' para reemplazarla por una versión más corta",
-                "chars": len(old)}
+        return _full(db)
     db["body"] = body
     if not db.get("title"):
         db["title"] = _d._text(p.get("title"), 120)

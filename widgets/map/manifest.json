@@ -1,14 +1,17 @@
 {
   "id": "map",
   "template": true,
-  "uses": ["net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:tile.openstreetmap.org"],
+  "fullscreen": "native",
+  "uses": ["engine:memory", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"places": "places", "selected": "selected"},
+    "order": {"trip": "guidance.trip", "places": "places", "selected": "selected"},
     "report": {
       "places": {"type": "int:0-99", "follows": "places", "rest": 0},
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
+      "navigation": {"type": "enum:idle|ready|locating|routing|guiding|arrived|road_end|unavailable", "follows": "trip", "rest": "idle"},
+      "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
       "zoom": {"type": "int:1-18"}
     }
   },
@@ -16,13 +19,17 @@
   "owner": "Zaelar",
   "created": "2026-09-26",
   "licence": "SUL-1.0",
-  "title": "Map",
-  "name": "Map",
-  "description": "A map with a few places pinned and numbered — the results of a search, the stops of a plan, the options of a trip — and the list beside it.",
-  "whenToUse": "When places should be SEEN on a map: «show them on a map», «where is it», «put the restaurants on a map», «map of the options». Pass the places by name and address or city; they are located here.",
+  "title": "Map and navigation",
+  "name": "Map and navigation",
+  "description": "Live driving guidance, saved places, travel links and numbered pins — the results of a search, the stops of a plan, the options of a trip — and the list beside it.",
+  "whenToUse": "Navigate to a destination, saved name or shared map URL («llévame a», «drive me to»). Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
   "keywords": [
     "map",
     "maps",
+    "navigation",
+    "navegación",
+    "directions by car",
+    "llévame",
     "on a map",
     "show on a map",
     "where is",
@@ -37,7 +44,13 @@
     "map",
     "the map",
     "mapa",
-    "el mapa"
+    "el mapa",
+    "navigation",
+    "road navigation",
+    "navegación",
+    "navegación por carretera",
+    "mapa y navegación",
+    "map and navigation"
   ],
   "entry": "widget.js",
   "size": {
@@ -48,11 +61,68 @@
     "w": 400,
     "h": 320
   },
-  "usage": "Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with 'item' (number on the map or name) highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
+  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. Use mode driving for GPS, then call fullscreen_widget with widget map and mode on. External links are available by default. For experimental foreground guidance without spoken turns, he must opt into OSRM and tap Start GPS on his device. Only report.navigation=guiding means guidance has started. road_end means the road ends before the destination. Read report.maneuver for the next turn on that screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only clears the map. stop_navigation returns to the pins. Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
   "collections": {
+    "saved": {"id": "placeId", "label": "name", "from": "view", "ops": ["list"]},
     "places": {"id": "placeId", "label": "name", "from": "view", "ops": ["list"]}
   },
   "actions": {
+    "learn": {
+      "direct": true, "effects": ["data.write"], "ref": {"key": "placeId", "optional": true},
+      "desc": "Save a named place on request. Provide a pin id, an address or exact coordinates. A saved id updates only that place.",
+      "payload": {"name": "Place name", "aliases": "Optional list of aliases", "placeId": "Pin or saved id", "address": "Address or map link", "point": "{lat, lon} from a device fix or exact coordinates"},
+      "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+    },
+    "forget": {
+      "confirm": true, "effects": ["data.write"], "ref": {"key": "placeId"},
+      "confirm_q": "¿Elimino «{item}» de tus lugares guardados junto con sus alias?",
+      "desc": "Forget a saved place by its saved id",
+      "payload": {"placeId": "One saved id"},
+      "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+    },
+    "resolve_place": {
+      "direct": true, "ref": {"key": "placeId", "optional": true},
+      "desc": "Look up a saved place and its coordinates offline by id, exact name or alias",
+      "payload": {"placeId": "Saved id", "name": "Alternatively, its name or alias"},
+      "done_when_unreadable": "Read-only lookup returns the matching place and coordinates without changing the map."
+    },
+    "set_origin": {
+      "direct": true, "ref": {"key": "placeId", "optional": true},
+      "desc": "Set or clear the starting point for external directions. Live guidance always uses device GPS.",
+      "payload": {"placeId": "Pin or saved id", "address": "Address or map link", "name": "Optional label", "point": "{lat, lon} from a device fix or exact coordinates", "clear": "True to reset to device location"},
+      "done_when": {"widget": "map", "field": "origin", "expect": "changed"}
+    },
+    "set_mode": {
+      "direct": true, "desc": "Change travel mode. Only driving supports live GPS.",
+      "payload": {"mode": "driving, walking, bicycling or transit"},
+      "done_when": {"widget": "map", "field": "mode", "is": "{mode}"}
+    },
+    "check_providers": {
+      "desc": "Check geocoding and routing providers using public sample points",
+      "payload": {},
+      "done_when": {"widget": "map", "field": "providers_checked_at", "expect": "changed"}
+    },
+    "navigate": {
+      "ref": {"key": "placeId", "optional": true},
+      "direct": true,
+      "desc": "Start live route guidance by car («take me to», «llévame a»), including shared map links. Show the map full screen.",
+      "payload": {"destination": "One saved name, address, lat,lon or original map URL", "placeId": "Alternatively, one pin or saved id", "mode": "Optional driving, walking, bicycling or transit"},
+      "view": true,
+      "effects": ["present.mount"],
+      "done_when": {"widget": "map", "field": "report.navigation", "is": "ready"}
+    },
+    "stop_navigation": {
+      "direct": true,
+      "desc": "Stop GPS guidance and return to the saved pins",
+      "payload": {"trip": "Optional current trip id"},
+      "view": true,
+      "done_when": {"widget": "map", "field": "report.navigation", "is": "idle"}
+    },
+    "directions": {
+      "internal": true,
+      "desc": "Calculate directions by car from the screen's GPS fix for the current trip",
+      "payload": {"origin": "{lat, lon}", "trip": "Trip id", "provider": "Routing provider explicitly selected on this device for this trip (osrm), disabled by default"}
+    },
     "show": {
       "direct": true,
       "desc": "PUTS PLACES ON A MAP («show them on a map», «where are those three»): the sheet's rows, or places he named, numbered on the map",
@@ -122,7 +192,7 @@
     "clear": {
       "done_when": {"widget": "map", "field": "report.places", "is": "0"},
       "direct": true,
-      "desc": "empties the map",
+      "desc": "Clear pins and stop navigation without deleting saved places",
       "hint": "empties the map; the widget stays open",
       "payload": {}
     }
@@ -130,6 +200,7 @@
   "security": "standard",
   "protocol": {
     "collections": {
+      "saved": {"home": "zaelar", "named_by": ["id", "name", "alias"]},
       "places": {
         "home": "zaelar",
         "named_by": [
@@ -155,7 +226,13 @@
         }
       }
     },
+    "internal": ["directions"],
     "acts": {
+      "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
+      "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},
+      "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers"}},
+      "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
+      "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
       "show": {
         "class": "read",
         "by": "as",

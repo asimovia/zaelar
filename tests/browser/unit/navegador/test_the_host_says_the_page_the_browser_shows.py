@@ -173,3 +173,12 @@ def test_a_page_title_is_capped_and_stored_only_through_the_masking_door(nav, mo
     ev = {"family": "widget", "kind": "state", "extra": {"id": "navegador", "changed": {"title": title[:40]}}}
     line = persist.line(ev)
     assert line and "Nadia Ferrer" not in line and "1.250" not in line, line
+
+
+@pytest.mark.parametrize("blank", [{"url": "about:blank#new"}, {"mode": "blank"}, {"url": "   "}])
+def test_a_blank_tab_never_reports_a_previous_page(nav, blank):
+    data, _ = nav
+    store.save("navegador", {**data._SEED, **PAGE, **blank})
+    view = data.view_data()
+    assert view["empty"] and data.card_face()["blank"]
+    assert view["_host"] == {"host": "", "title": ""}

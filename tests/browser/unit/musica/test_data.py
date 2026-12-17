@@ -188,3 +188,54 @@ def test_a_songs_split_artist_never_outlives_it():
     assert vd["title"] == "Second Song" and vd["artist"] == "", vd
     store.save("musica", {"yt": {"videoId": "VID00000003", "title": "Third Song", "artist": "Leftover", "cmd_seq": 3}})
     assert md.view_data()["yt"]["artist"] == "", "an artist left in an old store belongs to an older song"
+
+
+@pytest.mark.parametrize("names", [("Morning mix", "Night mix"), ("Mix", "Mix")])
+def test_shared_playlist_words_cannot_target_a_list(names):
+    ids = [md.apply_action("create_playlist", {"name": name})["playlist"] for name in names]
+    before = md._load_db()
+    for action, payload in (("rename_playlist", {"playlist": "Mix", "name": "Changed"}),
+                            ("delete_playlist", {"playlist": "Mix"}),
+                            ("open_view", {"kind": "playlist", "id": "Mix"}),
+                            ("add_to_playlist", {"playlist": "Mix", "title": "Tune"})):
+        assert not md.apply_action(action, payload)["ok"], action
+        assert md._load_db() == before
+    assert md.apply_action("open_view", {"kind": "playlist", "id": ids[0]})["view"]["id"] == ids[0]
+
+
+@pytest.mark.parametrize("pid", ["", "missing"])
+def test_a_missing_playlist_keeps_the_current_view(pid):
+    current = md.apply_action("open_view", {"kind": "collection", "id": "top"})["view"]
+    assert not md.apply_action("open_view", {"kind": "playlist", "id": pid})["ok"]
+    assert md.view_data()["view"] == current
+
+
+def test_a_partial_title_is_not_permission_to_delete_a_different_list():
+    pid = md.apply_action("create_playlist", {"name": "Night"})["playlist"]
+    assert not md.apply_action("delete_playlist", {"playlist": "Night train"})["ok"]
+    assert md.apply_action("delete_playlist", {"playlist": pid})["ok"]
+
+
+def test_a_non_latin_playlist_is_opened_by_its_full_name():
+    pid = md.apply_action("create_playlist", {"name": "音楽"})["playlist"]
+    assert md.apply_action("open_view", {"kind": "playlist", "id": "音楽"})["view"]["id"] == pid
+
+
+def test_spoken_playlist_names_work_for_rename_and_delete_including_radius():
+    pid = md.apply_action("create_playlist", {"name": "Rock clásico"})["playlist"]
+    renamed = md.apply_action("rename_playlist", {"playlist": "ROCK clasico", "name": "Jazz-suéco"})
+    assert renamed["ok"] and renamed["playlist"] == pid
+    target = {"playlist": "jazz sueco"}
+    assert md.radius("delete_playlist", target) == 1
+    assert md.apply_action("delete_playlist", target)["ok"]
+
+
+def test_a_spoken_name_collision_requires_the_playlist_id_even_for_a_literal_match():
+    for name in ("Rock clásico", "Rock clasico"):
+        md.apply_action("create_playlist", {"name": name})
+    before = md._load_db()
+    target = {"playlist": "rock clasico"}
+    assert md.radius("delete_playlist", target) is None
+    assert not md.apply_action("delete_playlist", target)["ok"]
+    assert not md.apply_action("rename_playlist", {**target, "name": "Jazz"})["ok"]
+    assert md._load_db() == before

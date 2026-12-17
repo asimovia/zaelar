@@ -108,3 +108,19 @@ def test_a_voice_pause_or_cancel_lands_on_the_card(timer, card_page):
     settle(card_page, "timer")
     assert state_render.clause("timer", dev=a).endswith(': label="pasta"') or \
         state_render.clause("timer", dev=a).endswith(": at rest"), state_render.clause("timer", dev=a)
+
+
+def test_refresh_is_read_only_and_an_extra_start_preserves_the_deadline(timer, monkeypatch):
+    data, _ = timer
+    now = data._load()["started_at"]
+    monkeypatch.setattr(data, "time", type("Clock", (), {"time": lambda: now + 1.8}))
+    writes = []
+    save = data._save
+    monkeypatch.setattr(data, "_save", lambda db: (writes.append(db), save(db)))
+    assert data.view_data()["remaining"] == 299
+    assert not writes
+    assert data.apply_action("start", {})["ok"]
+    now += 298.3
+    view = data.view_data()
+    assert view["finished"] and not view["running"] and not view["remaining"]
+    assert not writes

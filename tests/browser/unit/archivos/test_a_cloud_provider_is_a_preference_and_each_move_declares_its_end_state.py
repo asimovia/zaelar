@@ -196,3 +196,75 @@ def test_the_fallback_keeps_his_saved_cloud_choice(data, monkeypatch):
     monkeypatch.setattr(_d, "_svc", lambda: _Svc(connected=True))
     out = data.apply_action("refresh", {})
     assert out.get("fallback_from") is None and _d._load().get("provider") == "gdrive", out
+
+
+def test_another_connected_drive_cannot_serve_the_requested_drive(data, monkeypatch):
+    svc = _Svc(connected=False)
+    monkeypatch.setattr(svc, "status", lambda: {
+        "connected": ["other"], "providers": [{"id": "other", "connected": True}]})
+    _saved_cloud_then_disconnected(data, monkeypatch, svc)
+    out = data.apply_action("search_files", {"query": "notes"})
+    assert out["provider"] == "local" and out["fallback_from"] == "gdrive"
+    assert not data.view_data()["entries"]
+
+
+def test_a_failed_provider_switch_preserves_the_visible_library(data, monkeypatch):
+    svc = _Svc()
+    monkeypatch.setattr(data, "_svc", lambda: svc)
+    monkeypatch.setattr(svc, "list_folder", lambda *args: {"ok": False, "error": "unavailable"})
+    data.apply_action("set_provider", {"provider": "local"})
+    before = data.view_data()
+    res = data.apply_action("set_provider", {"provider": "gdrive"})
+    assert not res["ok"] and res["error"] == "unavailable"
+    assert data.view_data() == before
+
+
+def test_a_drive_change_during_refresh_never_replaces_search_results(data, monkeypatch):
+    svc = _Svc()
+    _saved_cloud_then_disconnected(data, monkeypatch, svc)
+    assert data.apply_action("search_files", {"query": "notes"})["ok"]
+    before = data.view_data()
+    monkeypatch.setattr(svc, "search", lambda *args: {"ok": True, "provider": "other", "entries": []})
+    assert not data.apply_action("refresh", {})["ok"]
+    assert data.view_data() == before
+
+
+@pytest.mark.parametrize("visible", ["local", "other"])
+def test_refresh_keeps_a_query_on_its_own_provider(data, monkeypatch, visible):
+    svc = _Svc()
+    _saved_cloud_then_disconnected(data, monkeypatch, svc)
+    monkeypatch.setattr(svc, "status", lambda: {
+        "connected": ["gdrive", "other"],
+        "providers": [{"id": drive, "connected": True} for drive in ("gdrive", "other")]})
+    calls = []
+
+    def search(query, provider):
+        calls.append((query, provider))
+        return {"ok": True, "provider": provider, "entries": []}
+
+    monkeypatch.setattr(svc, "search", search)
+    assert data.apply_action("search_files", {"query": "private", "provider": visible})["ok"]
+    calls.clear()
+    assert data.apply_action("refresh", {})["ok"]
+    assert calls == ([] if visible == "local" else [("private", visible)])
+    assert data.view_data()["provider"] == visible
+    assert data.apply_action("search_files", {"query": "new"})["ok"]
+    assert calls[-1] == ("new", "gdrive")
+
+
+@pytest.mark.parametrize("lang, missing, changed", [
+    ("en", "The drive did not return a result.", "The selected drive is no longer available."),
+    ("es", "La unidad no devolvió ningún resultado.", "La unidad seleccionada ya no está disponible."),
+])
+def test_drive_failures_follow_the_ui_language(monkeypatch, lang, missing, changed):
+    from widgets.archivos import cloud
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    db = {"provider": "gdrive"}
+    assert cloud._failure(db, {"ok": False}) == missing
+    assert cloud._failure(db, {"ok": True, "provider": "other"}) == changed
+
+
+def test_a_legacy_drive_without_a_catalog_reads_the_live_catalog(data, monkeypatch):
+    monkeypatch.setattr(data, "_svc", lambda: _Svc())
+    monkeypatch.setattr(data, "_load", lambda: {"provider": "gdrive"})
+    assert data.apply_action("refresh", {})["ok"]

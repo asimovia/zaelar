@@ -305,3 +305,13 @@ def test_the_title_is_not_printed_twice_when_the_card_already_carries_it(page):
     assert page.locator(".hbd-title").count() == 0, "the app header already shows the title"
     _mount(page, _view(title="Tortilla", body="texto"), host_title=False)
     assert page.locator(".hbd-title").inner_text() == "Tortilla"
+
+
+@pytest.mark.parametrize("kind", ["markdown", "html"])
+def test_a_replacement_is_whole_or_the_previous_sheet_remains(data, kind):
+    body = "x" * data.MAX_CHARS
+    assert data.apply_action("show", {"kind": kind, "body": body})["ok"]
+    before = data.view_data()
+    res = data.apply_action("show", {"kind": kind, "body": body + "!"})
+    assert not res["ok"] and res["say"] == "widgets.documento.refusal_full"
+    assert data.view_data() == before

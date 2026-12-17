@@ -120,15 +120,20 @@ def _a_append(action, payload, sheet) -> dict:
     add, off = _gate.gate(data, add, payload, prior=data["items"])   # V2-782 T3.3: not a candidate, not a copy
     if add:
         data.pop("note", None)
-    seen = {(i.get("title"), i.get("url")) for i in data["items"]}
+    held = {k: _find.by_id(data["items"], data.get(k)) for k in ("chosenId", "focus")}
+    seen = {_pool.key(i) for i in data["items"]}
     for it in add:
-        key = (it.get("title"), it.get("url"))
+        key = _pool.key(it)
         if key not in seen:               # same title+url twice = the same finding, not a second result
             seen.add(key)
             data["items"].append(it)
         else:                             # …but the row sent again may carry what the worker verified on it
             _hard.merge_into(data["items"], it)
     data["items"] = data["items"][:_d._MAX_ITEMS]
+    _find.identify(data["items"])
+    for field, row in held.items():
+        if row:
+            data[field] = _find.row_id(row)
     data["pool"] = _pool.gathered(data.get("pool") or data["items"], data["items"])
     if payload.get("title"):
         data["title"] = _d._clip(payload["title"], "sheet_title")
@@ -158,7 +163,7 @@ def _a_choose(action, payload, sheet) -> dict:   # by the row's stable id (CRIT-
     data = _d.view_data(sheet)
     it = _find.by_id(data.get("items") or [], payload.get("url"))
     if not it: return _find.no_row()  # noqa: E701
-    data["chosen"] = it["title"]
+    data["chosen"], data["chosenId"] = it["title"], _find.row_id(it)
     _d._save(data, sheet)
     return {"ok": True, "chosen": it["title"]}
 
@@ -167,7 +172,7 @@ def _a_detail(action, payload, sheet) -> dict:
     data = _d.view_data(sheet)
     rid = payload.get("url")
     it = _find.by_id(data.get("items") or [], rid)
-    if not it and rid and not (payload.get("sheet") or payload.get("q")):
+    if not it and rid and not (payload.get("sheet") or payload.get("q") or any(i.get("url") == rid for i in data["items"])):
         # Demo pass 107, S3: the call named no sheet, the base had no such row and the errand's instance did.
         hits = [(s, f) for s in _d.sheets() if s != sheet
                 for f in [_find.by_id(_d.view_data(s).get("items") or [], rid)] if f]
@@ -176,7 +181,7 @@ def _a_detail(action, payload, sheet) -> dict:
             data = _d.view_data(sheet)
     if not it: return _find.no_row()  # noqa: E701
     data["view"] = "detail"
-    data["focus"] = it["title"]
+    data["focus"] = _find.row_id(it)
     data["tab"] = "results"                  # opening a record means returning to the list, not staying on sources
     _d._save(data, sheet)
     return {"ok": True, "detail": it["title"]}
@@ -318,7 +323,7 @@ def _a_progress(action, payload, sheet) -> dict:
     for st in upd.pop("steps", []):
         if not steps or steps[-1] != st:     # the same repeated milestone is not progress
             steps.append(st)
-    cur.update(upd)
+    cur.update(upd)  # Replace lists except the accumulating fields below.
     if steps:
         cur["steps"] = steps[-_d._MAX_STEPS:]
     data["summary"] = cur
@@ -352,12 +357,7 @@ def _a_criteria(action, payload, sheet) -> dict:
         # remains complete in the CRITERIA tab, which is where it belongs.
         data["title"] = _d._clip(upd.get("goal") or _d.default_title(), "sheet_title") or _d.default_title()
         cur = {}
-    cur.update(upd)
-    for k in _d._CRIT_LISTS:                    # lists are REPLACED except `changes`, which accumulates
-        if k == "changes":
-            continue
-        if k in upd:
-            cur[k] = upd[k]
+    cur.update(upd)  # Replace lists except the accumulating fields below.
     for k, cap in (("changes", _d._MAX_CRIT), ("excluded", 12)):   # both accumulate: a later one adds, never replaces
         if k not in upd:
             continue

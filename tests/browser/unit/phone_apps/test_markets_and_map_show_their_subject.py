@@ -73,7 +73,7 @@ def test_the_empty_map_draws_its_base_map_with_the_request_over_it():
         m = _map(pg, {"places": [], "empty": True})
         assert m["tiles"] > 0, "no base map: a sentence over black"
         assert m["h"] >= 0.5 * m["sh"], f"the map takes the page: {m}"
-        assert "show them on a map" in m["note"], m
+        assert "destination" in m["note"] and "voice" in m["note"], m
         assert m["hpan"], "the map owns its one-finger pan; the deck still pages from the edge"
         assert len(m["ctl"]) == 2 and all(w >= 44 and h >= 44 and inside for w, h, inside in m["ctl"]), m
         zoomed = _map(pg, {"places": [], "empty": True, "area": {"lat": 37.77, "lon": -122.42}})

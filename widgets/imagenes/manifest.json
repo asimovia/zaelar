@@ -78,6 +78,7 @@
       }
     },
     "add": {
+      "fills": ["items"],
       "done_when": {"widget": "imagenes", "collection": "items", "expect": "present"},
       "direct": true,
       "desc": "añade más fotos a las que ya están, sin perderlas",

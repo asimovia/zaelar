@@ -8,18 +8,18 @@ cache. Stdlib only. The card draws the tiles itself as plain images (widgets/map
 """
 from __future__ import annotations
 
-from loguru import logger
-
 import hashlib
+import logging
 import json
 import re
 import time
 import urllib.parse
 
 from .. import store
-from . import sheet as _sheet
+from . import navigation, places, travel, sheet as _sheet
 from .. import access as _access            # the network: only the hosts the manifest declares, reported
 
+logger = logging.getLogger(__name__)
 WID = "map"
 _UA = "zaelar-personal-agent/1.0 (+https://zaelar.com)"
 _TIMEOUT_S = 2.5           # a whole action must fit the widget pool's 8 s
@@ -31,7 +31,8 @@ def _seed() -> dict:
 
 
 def _load() -> dict:
-    return store.load(WID, _seed())
+    return {**_seed(), "mode": "driving", "origin": None, "saved": [], "providers": [],
+            "providers_checked_at": 0.0, **store.load(WID, {})}
 
 
 _MIN_CALL_S = 0.4          # below this there is no point asking: the answer cannot arrive in time
@@ -45,43 +46,27 @@ def _get(url: str, timeout: float = _TIMEOUT_S):
 
 
 def _geocode(query: str, deadline: float | None = None) -> dict | None:
-    """(lat, lon, label) for a place said by name/address. None when neither service knows it — or when the
-    `deadline` leaves no time to ask: each call is capped at what is LEFT, so three slow places cannot add up
-    to four services × 2.5 s past the widget pool's 8 s (V2-773 audit; the deadline used to be read only
-    between places, and one place started with a second to spare could run ten)."""
+    """Cap every provider at the remaining budget. A check only between places let one place
+    started with a second to spare run ten, exceeding the pool's eight seconds (V2-773)."""
     q = " ".join(str(query or "").split())[:200]
-    if not q:
+    if not q or "://" in q:
         return None
-
-    def _left() -> float:
-        return _TIMEOUT_S if deadline is None else min(_TIMEOUT_S, deadline - time.time())
-    try:
-        if _left() < _MIN_CALL_S:
-            return None
-        got = _get("https://photon.komoot.io/api/?" + urllib.parse.urlencode({"q": q, "limit": 1}), _left())
-        f = (got.get("features") or [None])[0]
-        if f:
-            lon, lat = f["geometry"]["coordinates"][:2]
-            p = f.get("properties") or {}
-            parts = [p.get("street"), p.get("city") or p.get("locality"), p.get("state")]
-            return {"lat": float(lat), "lon": float(lon), "found": ", ".join(x for x in parts if x)}
-    except Exception:  # noqa: BLE001 — fall through to the stand-in
-        pass
-    try:
-        if _left() < _MIN_CALL_S:
-            return None
-        got = _get("https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(
-            {"q": q, "format": "json", "limit": 1}), _left())
-        if got:
-            return {"lat": float(got[0]["lat"]), "lon": float(got[0]["lon"]),
-                    "found": str(got[0].get("display_name") or "")[:120]}
-    except Exception:  # noqa: BLE001
-        pass
+    for provider, lookup in travel.GEOCODERS:
+        left = _TIMEOUT_S if deadline is None else min(_TIMEOUT_S, deadline - time.time())
+        if left < _MIN_CALL_S:
+            break
+        try:
+            if hit := lookup(q, left, _get):
+                return hit
+        except navigation.INVALID + (AttributeError, OverflowError) as exc:
+            logger.debug(f"map: {provider} unavailable ({type(exc).__name__})")
     return None
 
 
 def place_id(p: dict) -> str:
-    """A place's stable id (`collections.places.id`, CRIT-K74): a digest of its name and address, never its number."""
+    """A saved pin follows its source through edits. Temporary pins retain their original identity."""
+    if p.get("savedId"):
+        return "pl-" + p["savedId"]
     key = f"{p.get('name') or ''}|{p.get('address') or ''}".strip().lower()
     return "pl-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
 
@@ -97,11 +82,11 @@ def _clean(raw) -> dict | None:
         return None
     out = {"name": name or addr, "address": addr, "note": str(raw.get("note") or raw.get("why") or "").strip()[:160],
            "url": str(raw.get("url") or raw.get("link") or "").strip()[:500]}
-    try:
-        if raw.get("lat") is not None and raw.get("lon", raw.get("lng")) is not None:
-            out["lat"], out["lon"] = float(raw["lat"]), float(raw.get("lon", raw.get("lng")))
-    except (TypeError, ValueError):
-        pass
+    if any(k in raw for k in ("lat", "lng", "lon")):
+        try:
+            out["lat"], out["lon"] = navigation.coordinates(raw.get("lat"), raw.get("lon", raw.get("lng")))
+        except navigation.INVALID + (OverflowError,):
+            return None
     return out
 
 
@@ -153,6 +138,12 @@ def _locate(places: list, near: str, deadline: float) -> tuple[list, list]:
             return p
         if time.time() > deadline:
             return None
+        try:
+            pair = navigation.coordinate_pair(p.get("address") or p["name"])
+        except ValueError:
+            return None
+        if pair:
+            return {**p, "lat": pair[0], "lon": pair[1]}
         hit = _first_hit(_queries(p, near), deadline)
         if not hit:
             return None
@@ -181,8 +172,8 @@ def _his_area() -> dict | None:
 def view_data(q: str = "") -> dict:
     try:
         db = _load()
-        empty = not (db.get("places") or [])
-        return {**{k: db.get(k) for k in _seed()}, "places": [{**x, "id": place_id(x)} for x in db.get("places") or []], "empty": empty,   # V2-776 L2
+        empty = not (db.get("places") or db.get("guidance"))
+        return {**db, "places": places.pins(db, place_id), "empty": empty,
                 **({"area": _his_area()} if empty else {})}
     except Exception as e:  # noqa: BLE001 — never raise from the hot path
         return {**_seed(), "error": str(e)[:160]}
@@ -191,6 +182,10 @@ def view_data(q: str = "") -> dict:
 def prompt_digest() -> str:
     try:
         db = _load()
+        if db.get("guidance"):
+            g = db["guidance"]
+            how = "Check report.navigation for GPS progress" if db["mode"] == "driving" else "External directions only"
+            return f"{db['mode']} to {g['name']}. {how}."
         ps = db.get("places") or []
         if not ps:
             return ""
@@ -205,9 +200,11 @@ def ref_index() -> list:
     """Voice-referenceable rows — «the second one», «the observatory» — in the shape `widgets/refs` reads
     (V2-773 demo, W2): the pins in their numbered order, keyed by the place's id, the number on the map as `no`."""
     try:
-        return [{"id": place_id(p), "label": str(p.get("name", "")), "field": "placeId", "no": i + 1,
-                 "hint": str(p.get("address") or "")}
-                for i, p in enumerate(_load().get("places") or [])]
+        db = _load()
+        pins = [{"id": place_id(p), "label": p["name"], "field": "placeId", "no": i + 1,
+                 "hint": p.get("address") or ""} for i, p in enumerate(db["places"])]
+        return pins + [{"id": p["placeId"], "label": p["name"], "field": "placeId",
+                        "also": p["aliases"], "hint": "saved place"} for p in db["saved"]]
     except Exception:  # noqa: BLE001
         return []
 
@@ -250,6 +247,34 @@ def apply_action(action: str, payload: dict = None) -> dict:
     p = payload or {}
     db = _load()
     deadline = time.time() + 6.5
+    def locate(value):
+        return navigation.destination(value, _access.of(WID).fetch, _geocode, deadline)
+
+    try:
+        receipt = places.change(action, db, p, place_id, locate, _get, _stamp)
+    except places.Refusal as exc:
+        return {"ok": False, "error": str(exc)}
+    except navigation.INVALID + (OverflowError,):
+        return {"ok": False, "error": "unknown_place"}
+    if receipt is not None:
+        if action != "resolve_place":
+            store.save(WID, db)
+        return {"ok": True, **receipt}
+    if action == "directions":
+        target = db.get("guidance")
+        if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
+            return {"ok": False, "error": "No matching trip"}
+        try:
+            return navigation.directions(p.get("origin"), target, _get, p.get("provider"))
+        except navigation.INVALID:
+            return {"ok": False, "error": "No driving route available"}
+    if action == "stop_navigation":
+        if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
+            return {"ok": False, "error": "Trip changed"}
+        db.pop("guidance", None)
+        db["updated"] = _stamp(db.get("updated"))
+        store.save(WID, db)
+        return {"ok": True}
     if action in ("show", "add"):
         raw = p.get("places")
         if isinstance(raw, str) and ("," in raw or re.search(r"\s(and|y|&)\s", raw, re.I)):
@@ -279,6 +304,10 @@ def apply_action(action: str, payload: dict = None) -> dict:
                                               "(the address can be just the city: «Griffith Observatory, Los Angeles»), "
                                               "or 'rows' for places on the results sheet"}
             incoming, refused = _sheet.judge_free(incoming, sheet)
+            for row in incoming:
+                if not row.get("address") and "lat" not in row:
+                    if held := places.named(db["saved"], row["name"]):
+                        row.update(places.saved_pin(held))
             if not incoming:
                 return _sheet.refusal(sheet, refused)
             extra = {"refused": refused} if refused else {}
@@ -302,6 +331,15 @@ def apply_action(action: str, payload: dict = None) -> dict:
     if action == "select":
         ps = db.get("places") or []
         want = str(p.get("placeId") or "").strip()      # its id; a number or name is `ref_index`'s alias for it
+        saved = next((r for r in db["saved"] if r["placeId"] == want), None)
+        if saved:
+            pin = places.saved_pin(saved)
+            want = place_id(pin)
+            if not any(place_id(row) == want for row in ps):
+                if len(ps) >= _MAX_PLACES:
+                    return {"ok": False, "error": "pin_limit"}
+                db["places"] = ps = ps + [pin]
+                db["updated"] = _stamp(db["updated"])
         idx = next((i + 1 for i, x in enumerate(ps) if want and place_id(x) == want), None)
         if idx is None:
             return {"ok": False, "error": "which one? pass its placeId (the map's places give it)",
@@ -312,6 +350,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return {"ok": True, "selected": idx, "name": sel["name"], "address": sel.get("address", ""),
                 "url": sel.get("url", "")}
     if action == "clear":
-        store.save(WID, _seed())
+        db.update(_seed())
+        db.pop("guidance", None)
+        store.save(WID, db)
         return {"ok": True}
-    return {"ok": False, "error": f"unknown action '{action}' — map has show, add, select, clear"}
+    return {"ok": False, "error": f"unknown action '{action}'"}

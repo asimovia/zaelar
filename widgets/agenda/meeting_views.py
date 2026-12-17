@@ -151,7 +151,8 @@ def _a_find_free(action, payload, db, _extra) -> dict:
     db["view"] = {"sel": _day if not _until else "month", "n": int((db.get("view") or {}).get("n", 0)) + 1,
                   "at": _tm.time()}
     _got = (_free.find_span(db, _day, _d._resolve_date(_until), payload) if _until
-            else _free.remember(db, _free.find(db, _day, payload), payload))
+            else _free.find(db, _day, payload))
+    _free.remember(db, _got, payload)
     _d.store.save(_d.WIDGET_ID, db)
     return _got
 

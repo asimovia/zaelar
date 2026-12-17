@@ -2,6 +2,7 @@
 # clean-up of an upload title, and the resolution of a spoken list or track reference (`data.py` re-exports all).
 import re
 import uuid
+import unicodedata
 
 
 # Track / list model.
@@ -83,24 +84,36 @@ def _track_from_payload(p: dict) -> "dict | None":
             "album": (p.get("album") or "").strip(), "art": "", "query": q, "uri": "", "videoId": ""}
 
 
-def _find_playlist(db: dict, ref) -> "dict | None":
-    """Resolves a reference (exact ID or natural-language name) to the actual list. Never invents one."""
-    ref = str(ref or "")
-    pls = db.get("playlists") or []
-    for pl in pls:                                    # exact ID
-        if pl.get("id") == ref:
-            return pl
-    nref = _d._norm(ref)
-    if not nref:
-        return None
-    for pl in pls:                                    # exact name
-        if _d._norm(pl.get("name")) == nref:
-            return pl
-    for pl in pls:                                    # contains / contained in
-        nn = _d._norm(pl.get("name"))
-        if nn and (nref in nn or nn in nref):
-            return pl
-    return None
+def _spoken_name(name) -> str:
+    """Fold accents and word separators without dropping non-Latin letters from a destructive target."""
+    chars = unicodedata.normalize("NFD", str(name or "").casefold())
+    words = "".join(" " if unicodedata.category(c).startswith("P") else c for c in chars if not unicodedata.combining(c))
+    return " ".join(words.split())
+
+
+def playlist_matches(db: dict, ref, *, exact_only=False) -> list:
+    """Changes require a unique full spoken name or stable ID, even if a literal spelling wins on reads."""
+    ref = str(ref or "").strip()
+    lists = db.get("playlists") or []
+    ids = [pl for pl in lists if pl.get("id") == ref]
+    if ids or not ref:
+        return ids
+    literal = [pl for pl in lists if str(pl.get("name") or "").strip().casefold() == ref.casefold()]
+    if literal and not exact_only:
+        return literal
+    key = _spoken_name(ref)
+    if not key:
+        return literal
+    named = [(_spoken_name(pl.get("name")), pl) for pl in lists]
+    exact = [pl for name, pl in named if name == key]
+    if exact_only:
+        return exact
+    return exact or [pl for name, pl in named if name and (key in name or name in key)]
+
+
+def _find_playlist(db: dict, ref, *, exact_only=False) -> "dict | None":
+    matches = playlist_matches(db, ref, exact_only=exact_only)
+    return matches[0] if len(matches) == 1 else None
 
 
 def _closest_playlist(db: dict, ref) -> "dict | None":
@@ -109,7 +122,7 @@ def _closest_playlist(db: dict, ref) -> "dict | None":
     murkier stays a refusal that names what exists — never a guess between two plausible lists."""
     from difflib import SequenceMatcher
     nref = _d._norm(str(ref or "")).replace(" ", "")
-    if not nref:
+    if not nref or playlist_matches(db, ref):
         return None
     scored = []
     for pl in (db.get("playlists") or []):

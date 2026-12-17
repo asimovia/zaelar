@@ -121,3 +121,12 @@ def test_a_stretch_asked_by_its_length_searches_the_stretch(ag):
     assert (got.get("from"), got.get("until")) == ("2026-12-20", "2027-01-04"), got
     got = ag.apply_action("find_free", {"date": "2026-11-02", "duration_min": 4320})
     assert (got.get("from"), got.get("until")) == ("2026-11-02", "2026-11-04"), "three days asked, three searched"
+
+
+@pytest.mark.parametrize("bounds", [{"from": "15:00", "to": "16:00"}, {"until": "2026-10-09"}])
+def test_a_search_without_a_single_fit_retires_the_previous_proposal(ag, bounds):
+    day = {"date": "2026-10-06"}
+    assert ag.apply_action("find_free", day)["free"]
+    assert ag.load_db().get("proposed")
+    assert ag.apply_action("find_free", {**day, **bounds})["ok"]
+    assert not ag.load_db().get("proposed")

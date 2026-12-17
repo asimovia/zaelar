@@ -63,6 +63,11 @@ def active_provider(preferred: str = "") -> str:
     return st["active"]
 
 
+def data_provider(provider: str = "") -> str:
+    """Bind data to its named drive. Only an unscoped read may choose a connected drive."""
+    return (provider or "").strip().lower() or active_provider()
+
+
 def _prepared(provider_id: str) -> tuple[object, str, str, str]:
     """(client, token, api_base, error). One place resolves provider → client → token, so every entry point
     reports the same three failures with the same words."""
@@ -94,7 +99,7 @@ def _browsable(provider_id: str) -> tuple[bool, str]:
 def list_folder(provider: str = "", folder_id: str = "", page: str = "") -> dict:
     """{ok, provider, entries, next, reason}. `reason` is set when the call SUCCEEDED and the result is still
     empty for a knowable cause — the distinction the widget needs to avoid lying about an empty drive."""
-    pid = active_provider(provider)
+    pid = data_provider(provider)
     if not pid:
         return {"ok": False, "error": "no hay ningún servicio de archivos conectado"}
     cli, tok, base, err = _prepared(pid)
@@ -118,7 +123,7 @@ def search(query: str, provider: str = "") -> dict:
     q = " ".join(str(query or "").split())
     if not q:
         return {"ok": False, "error": "dime qué busco"}
-    pid = active_provider(provider)
+    pid = data_provider(provider)
     if not pid:
         return {"ok": False, "error": "no hay ningún servicio de archivos conectado"}
     cli, tok, base, err = _prepared(pid)
@@ -137,7 +142,7 @@ def search(query: str, provider: str = "") -> dict:
 
 def item(file_id: str, provider: str = "") -> dict:
     """One entry plus `parents`. Used for the breadcrumb and for opening a file's detail."""
-    pid = active_provider(provider)
+    pid = data_provider(provider)
     cli, tok, base, err = _prepared(pid)
     if err:
         return {"ok": False, "provider": pid, "error": err}
@@ -151,7 +156,7 @@ def breadcrumb(folder_id: str, provider: str = "", max_depth: int = 12) -> dict:
     """The chain root → … → this folder, as [{id, name}]. Walks `parents` upward, bounded: a cycle or a very
     deep tree must cost a truncated trail, never a hung voice turn. Best-effort by design — a breadcrumb that
     cannot be built is a cosmetic loss, so it degrades to the folder itself."""
-    pid = active_provider(provider)
+    pid = data_provider(provider)
     fid = (folder_id or "").strip()
     if not fid or fid in ("root", ""):
         return {"ok": True, "provider": pid, "trail": []}
@@ -181,7 +186,7 @@ def download(file_id: str, provider: str = "", mime: str = "", max_bytes: int = 
     from a voice turn to hand a document to another widget, and an unbounded read of somebody's drive is how a
     single misheard word costs a gigabyte of memory."""
     import httpx
-    pid = active_provider(provider)
+    pid = data_provider(provider)
     cli, tok, base, err = _prepared(pid)
     if err:
         return {"ok": False, "provider": pid, "error": err}

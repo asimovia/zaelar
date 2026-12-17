@@ -70,15 +70,11 @@ def view_data(q: str = "") -> dict:
     try:
         db = _load()
         remaining = _compute_remaining(db)
-        # If running, update persisted remaining so we're consistent
-        if db.get("running") and remaining != db.get("remaining"):
-            db["remaining"] = remaining
-            _save(db)
         return {
             "remaining": remaining,
             "target_seconds": db.get("target_seconds", 0),
             "label": db.get("label", ""),
-            "running": db.get("running", False),
+            "running": remaining > 0 and db.get("running", False),
             "finished": remaining <= 0 and db.get("target_seconds", 0) > 0,
         }
     except Exception as e:
@@ -113,7 +109,7 @@ def apply_action(action: str, payload: dict) -> dict:
 
         elif action == "start":
             remaining = _compute_remaining(db)
-            if remaining > 0:
+            if remaining > 0 and not db["running"]:
                 db["running"] = True
                 db["started_at"] = time.time() - (db["target_seconds"] - remaining)
                 db["paused_at"] = 0

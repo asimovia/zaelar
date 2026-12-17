@@ -78,6 +78,9 @@ def test_fetch_reaches_a_declared_host_and_no_other_not_even_by_a_redirect(catal
         def __init__(self, handler): self.handler = handler()
         def open(self, req, timeout):
             opened.append((req.full_url, req.get_method(), timeout))
+            if req.full_url.endswith("/short"):
+                for path in ("step", "pin"):
+                    req = self.handler.redirect_request(req, None, 302, "Found", {}, "https://api.example.org/" + path)
             if req.full_url.endswith("/moved"):
                 self.handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example.org/x")
             return _Answer()
@@ -92,6 +95,7 @@ def test_fetch_reaches_a_declared_host_and_no_other_not_even_by_a_redirect(catal
         with pytest.raises(access.Refused, match="does not declare"):
             door.fetch(url)
     assert len(opened) == 2                                # the undeclared host and the file were never opened
+    assert door.fetch("https://api.example.org/short")["url"] == "https://api.example.org/pin"
 
 
 def test_a_draft_names_the_hosts_its_screen_loads_from(tmp_path):

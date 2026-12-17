@@ -104,6 +104,7 @@ def remember(db: dict, res: dict, payload: dict) -> dict:
     """Keep the first slot found, so «ok book it» books THAT (demo pass 109, C3: it lived only in the reply, the
     reply went wrong, and the booking invented 11:45 beside a 15:00 the card knew about). Returns `res`."""
     import time as _t
+    db.pop("proposed", None)  # Only the latest search can supply a booking.
     first = ((res or {}).get("free") or [{}])[0].get("first_fit") or ""
     if "-" in first:
         a, b = first.split("-", 1)

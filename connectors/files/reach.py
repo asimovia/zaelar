@@ -14,7 +14,7 @@ def earliest_readable(provider: str = "", *, prepared=None) -> Reach:
     """`prepared` = (client, token, api_base, error), as `connectors.files.service._prepared` returns it; a test
     passes its own, the product resolves the connected provider."""
     from connectors.files import service as _svc
-    pid = _svc.active_provider(provider) if prepared is None else (provider or "")
+    pid = _svc.data_provider(provider) if prepared is None else (provider or "")
     cli, tok, api_base, err = prepared if prepared is not None else _svc._prepared(pid)
     if err or cli is None:
         return Reach(family="cloud_files", provider=pid, source=SOURCE, detail=err or "not_connected")
