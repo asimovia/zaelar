@@ -2950,7 +2950,7 @@ _raise("widgets", -4)  # Timer: preserve the deadline across reads and repeated 
 _raise("widgets", 5)  # Activity: exclude unreliable fixes from the recorded track
 _raise("widgets", 3)  # Photos: keep indexed matches available offline
 _raise("widgets", 2)  # Agenda: retire superseded booking proposals
-_raise("widgets", -56)  # Contacts: scope named splits to their holder
+_raise("widgets", 5)  # 2026-12-17 V2-976-T6 Contacts: scope named splits to their holder
 _raise("widgets", 6)  # Messaging: preserve draft and order identity through composition
 _raise("widgets", 5)  # Document: refuse oversized replacements before saving
 _raise("widgets", 6)  # Files: keep navigation tied to the selected drive
