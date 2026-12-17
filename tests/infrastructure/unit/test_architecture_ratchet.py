@@ -2946,13 +2946,13 @@ _raise("widgets", 10)   # measured, V2-961: a cycling row's id is opaque — one
 _raise("widgets", 6)    # measured, V2-961 C: a ride on no bike has an unknown class and enters every same-kind comparison — one filter `cycling/bikes.same_class` read by the ranking, the PR, the passes, the ghost and a ride's page
 _raise("widgets", 3)    # measured, V2-961 H+I: one address per page — the cycling live pages are views of their own (`actions.view_of` takes an old `recording` link silently)
 _raise("widgets", 2)    # measured, V2-961: cycling `start` never answers ok for a clock it leaves off (a paused ride goes on, a held one keeps its choice)
-_raise("widgets", -4)  # Timer: preserve the deadline across reads and repeated starts
-_raise("widgets", 5)  # Activity: exclude unreliable fixes from the recorded track
-_raise("widgets", 3)  # Photos: keep indexed matches available offline
-_raise("widgets", 2)  # Agenda: retire superseded booking proposals
+_raise("widgets", -4)  # 2026-12-17 V2-976-T2 Timer: preserve the deadline across reads and repeated starts
+_raise("widgets", 5)  # 2026-12-17 V2-976-T3 Activity: exclude unreliable fixes from the recorded track
+_raise("widgets", 3)  # 2026-12-17 V2-976-T4 Photos: keep indexed matches available offline
+_raise("widgets", 2)  # 2026-12-17 V2-976-T5 Agenda: retire superseded booking proposals
 _raise("widgets", 5)  # 2026-12-17 V2-976-T6 Contacts: scope named splits to their holder
-_raise("widgets", 6)  # Messaging: preserve draft and order identity through composition
-_raise("widgets", 5)  # Document: refuse oversized replacements before saving
+_raise("widgets", 6)  # 2026-12-17 V2-976-T7 Messaging: preserve draft and order identity through composition
+_raise("widgets", 5)  # 2026-12-17 V2-976-T8 Document: refuse oversized replacements before saving
 _raise("widgets", 7)  # 2026-12-17 V2-976-T9 Files: keep navigation tied to the selected drive
 _raise("connectors", 5)  # 2026-12-17 V2-976-T9 Files: keep navigation tied to the selected drive
 _raise("widgets", 3)  # 2026-12-17 V2-976-T10 Images: align append, replacement and playback state
@@ -2961,4 +2961,4 @@ _raise("widgets", 12)  # 2026-12-17 V2-976-T12 Markets: validate periods and quo
 _raise("widgets", 24)  # 2026-12-17 V2-976-T13 Music: resolve playlist actions to one named list
 _raise("widgets", 31)  # 2026-12-17 V2-976-T14 Results: align spoken positions and selection with the visible row
 _raise("widgets", 17)  # 2026-12-17 V2-976-T15 Search: respect explicit places and reject undeclared actions
-_raise("widgets", 433)  # Map: native road navigation and saved places
+_raise("widgets", 456)  # 2026-12-17 V2-976-T16 Map: native road navigation and saved places (+450), final URL after redirects (+6)

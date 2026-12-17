@@ -1,4 +1,11 @@
-"""Pins, saved destinations and routes on one map. Network requests only run inside actions."""
+"""Map widget — a handful of places, pinned and numbered, on one map.
+
+Built for the operator's demo script (2026-09-26): «Find me three things I might enjoy doing this weekend» →
+«Show them on a map». The agent answered «I don't have a map widget». Places arrive by NAME and/or ADDRESS (what a
+search or a results sheet carries); this layer geocodes them — Photon first, Nominatim as the stand-in, both
+OpenStreetMap, no key — and stores coordinates. The network lives in `apply_action` only; `view_data` serves the
+cache. Stdlib only. The card draws the tiles itself as plain images (widgets/map/widget.js).
+"""
 from __future__ import annotations
 
 import hashlib
@@ -39,7 +46,8 @@ def _get(url: str, timeout: float = _TIMEOUT_S):
 
 
 def _geocode(query: str, deadline: float | None = None) -> dict | None:
-    """Each provider gets only the time left in this action."""
+    """Cap every provider at the remaining budget. A check only between places let one place
+    started with a second to spare run ten, exceeding the pool's eight seconds (V2-773)."""
     q = " ".join(str(query or "").split())[:200]
     if not q or "://" in q:
         return None
@@ -257,7 +265,7 @@ def apply_action(action: str, payload: dict = None) -> dict:
         if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
             return {"ok": False, "error": "No matching trip"}
         try:
-            return navigation.directions(p.get("origin"), target, _get)
+            return navigation.directions(p.get("origin"), target, _get, p.get("provider"))
         except navigation.INVALID:
             return {"ok": False, "error": "No driving route available"}
     if action == "stop_navigation":
@@ -309,7 +317,6 @@ def apply_action(action: str, payload: dict = None) -> dict:
             return {"ok": False, "error": f"I could not find any of those on the map ({', '.join(missed)}) — "
                                           "send an address or the city with each name"}
         base = [] if action == "show" else list(db.get("places") or [])
-        db.pop("guidance", None)
         db["places"] = (base + placed)[:_MAX_PLACES]
         if action == "show":
             db["title"] = str(p.get("title") or p.get("query") or "").strip()[:80]
@@ -337,7 +344,6 @@ def apply_action(action: str, payload: dict = None) -> dict:
         if idx is None:
             return {"ok": False, "error": "which one? pass its placeId (the map's places give it)",
                     "places": _numbered(db)}
-        db.pop("guidance", None)
         db["selected"] = idx
         store.save(WID, db)
         sel = ps[idx - 1]

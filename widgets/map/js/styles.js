@@ -57,6 +57,8 @@ export function injectStyles(){
   .hb-map .mapguide:not([data-phase=guiding]) .mapmaneuver :is(span,b){display:none}
   .hb-map .mapoptions summary{padding:10px 0;min-height:44px;color:var(--muted);font-size:.875rem}
   .hb-map .mapguide>small{display:block;color:var(--muted);margin:5px 0 12px}
+  .hb-map .mapguide label:not([hidden]){display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:8px;font-size:.88rem}
+  .hb-map .mapguide button:disabled{opacity:.5}
   .hb-map .mapguide button,.hb-map .mapgo{border:none;border-radius:14px;min-height:44px;
           background:var(--hb-bg-soft,#272D35);color:var(--ink);padding:0 14px;font:600 .96rem var(--sans,system-ui)}
   .hb-map .mapactions button:first-child,.hb-map .mapgo{background:var(--blue);color:var(--ground);flex:1}
@@ -100,6 +102,9 @@ export function injectStyles(){
   .hb-map.mapshort .mapctl button{border-radius:12px;margin:0}
   .hb-map.mapshort .mapnote{font-size:.79rem;max-height:29%;overflow:auto}
   .hb-map.mapshort .mapguide:not([data-phase=guiding]){display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 12px}
+  .hb-map.mapshort .mapguide[data-phase=ready]:has(label){display:grid;grid-template-columns:1fr 1fr}
+  .hb-map.mapshort .mapguide[data-phase=ready] label{grid-row:1/3;grid-column:2;margin:0}
+  .hb-map.mapshort .mapguide[data-phase=ready] .mapoptions[open]{grid-column:1/-1}
   .hb-map.mapshort .mapguide>small{margin:0;flex-basis:100%}
   .hb-map.mapshort .mapactions{flex:1}
   .hb-map.mapshort .mapoptions[open]{flex-basis:100%}

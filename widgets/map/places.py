@@ -62,7 +62,7 @@ def _point(p, rows, locate):
 def _learn(db, p, current, locate):
     saved = db["saved"]
     point = _point(p, saved + current, locate)
-    old = point if point.get("placeId") and point in saved else None
+    old = next((row for row in saved if row["placeId"] == point.get("placeId")), None)
     if old and ("point" in p or p.get("address")):
         point = _point({**p, "placeId": None}, [], locate)
     name = str(p.get("name") or (old or point).get("name") or "").strip()[:120]
@@ -77,11 +77,11 @@ def _learn(db, p, current, locate):
     entry = {"name": name, "aliases": list(dict.fromkeys(labels)), "address": point.get("address") or "",
              "lat": point["lat"], "lon": point["lon"]}
     for other in saved:
-        if other != old and _names(other) & _names(entry):
+        if other is not old and _names(other) & _names(entry):
             raise Refusal("name_taken")
     if old:
         entry["placeId"] = old["placeId"]
-        saved[saved.index(old)] = entry
+        old.update(entry)
         for pin in db["places"]:
             if pin.get("savedId") == entry["placeId"]:
                 pin.update(saved_pin(entry))
@@ -95,7 +95,7 @@ def _route(db, target):
     plan = travel.plan(target, db["mode"], db["origin"])
     db["guidance"] = {**{k: target[k] for k in ("name", "lat", "lon")}, **plan, "trip": str(db["updated"])}
     return {"destination": target["name"], "mode": db["mode"], "links": plan["links"],
-            "status": "ready — tap Start GPS on this device" if db["mode"] == "driving" else "external directions"}
+            "status": "ready — opt into a routing provider and tap Start GPS on this device" if db["mode"] == "driving" else "external directions"}
 
 
 def change(action, db, p, identify, locate, get, stamp):

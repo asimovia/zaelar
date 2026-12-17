@@ -1,5 +1,7 @@
 # map — notes
 
+- 2026-09-26 · Built for the operator's demo script («Find me three things I might enjoy doing this weekend» →
+  «Show them on a map»); before it the agent said «I don't have a map widget».
 - The built-in map uses the shared widget store. Each workspace keeps its own saved places, travel preferences,
   pins and latest provider report. The temporary pins and the saved collection both expose `placeId`.
   Clearing the map resets the pins and trip. Saved names and aliases remain available offline until forgotten.
@@ -19,11 +21,11 @@
   refused with what the sheet holds, nothing painted. `fills: [rows, places]` lets the one funnel
   (`widgets/empty_act.py`) judge a call that carries only modifiers (`title`, `near`) as filling nothing.
 - Navigation by car accepts an existing pin id, an address, coordinates or a shared map link. A link's camera
-  centre is never a pin. The canvas owns full screen. Navigation opens on the destination and waits for Start GPS
+  centre is never a pin. The canvas owns full screen. Navigation opens on the destination and requires a per-trip routing provider opt-in and Start GPS
   on the device that should guide. The shared store holds the destination and trip id alongside the previous pins.
   Only the requesting screen follows the live position. It sends a fix through the widget action for OSRM routing
   at departure or off route. Progress between requests is computed on the screen. Arrival, stop, hiding the map
-  and leaving the card release the watcher. A new trip rejects requests for the previous one.
+  and leaving the card release the watcher. Returning to the same visible trip resumes its local watcher automatically. A new trip rejects requests for the previous one.
 - The route ends at the last accessible road point. If it is more than 20 metres from the requested destination,
   the screen reports road_end and the straight-line gap instead of claiming arrival. Time and distance estimates
   cover the road only. GPS fixes used by the planner travel as structured points outside scalar action summaries.

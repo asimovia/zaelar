@@ -129,7 +129,10 @@ def test_the_map_follows_a_fix_and_stops_watching_on_stop(card_page, width, fini
       window.__mod.render(w, {places:[], guidance:{name:'Garden', lat:2.001, lon:1.001, trip:'a'}}, window.__ctx);
     }""", width)
     assert not pg.evaluate("() => !!window.fix"), "a shared screen must not turn its GPS on by itself"
-    pg.get_by_role("button", name="Start GPS").click(timeout=1500)
+    start = pg.get_by_role("button", name="Start GPS")
+    assert start.is_disabled()
+    pg.locator(".mapguide input[type=checkbox]").check(timeout=1500)
+    start.click(timeout=1500)
     pg.wait_for_function("() => !!window.fix", timeout=2000)
     pg.evaluate("() => window.fix({lat:2,lon:1,accuracy:4})")
     pg.wait_for_selector(".mapguide:has-text('Turn right · Park')", timeout=2000)
@@ -153,6 +156,16 @@ def test_the_map_follows_a_fix_and_stops_watching_on_stop(card_page, width, fini
     assert pg.evaluate("() => !window.stopped && window.originalFix === window.fix")
     assert "Park" in pg.locator(".mapguide").inner_text()
     assert pg.locator(".mapview svg polyline:not(.maphalo)").count() == 1
+    pg.evaluate("() => document.querySelector('.mapview').style.display = 'none'")
+    pg.wait_for_function("() => window.stopped", timeout=2500)
+    pg.evaluate("""() => {
+      window.stopped = false;
+      window.__ctx.action = async action => ({ok:action !== 'directions'});
+      document.querySelector('.mapview').style.display = '';
+    }""")
+    pg.wait_for_function("() => window.originalFix !== window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2.00005,lon:1,accuracy:4})")
+    assert "Park" in pg.locator(".mapguide").inner_text()
     if finish == "arrive":
         pg.evaluate("() => window.fix({lat:2.001,lon:1.001,accuracy:4})")
         pg.wait_for_selector(".mapguide:has-text('Arrived')", timeout=2000)
@@ -178,7 +191,10 @@ def test_guidance_keeps_progress_on_the_same_road_back(card_page, return_leg):
       window.__mod.render(document.getElementById('w'),
         {places:[], guidance:{name:'Garden', lat:2, lon:1.001, trip:'b'}}, window.__ctx);
     }""")
-    pg.get_by_role("button", name="Start GPS").click(timeout=1500)
+    start = pg.get_by_role("button", name="Start GPS")
+    assert start.is_disabled()
+    pg.locator(".mapguide input[type=checkbox]").check(timeout=1500)
+    start.click(timeout=1500)
     pg.wait_for_function("() => !!window.fix", timeout=2000)
     pg.evaluate("() => window.fix({lat:2.0002,lon:1,accuracy:4})")
     pg.wait_for_selector(".mapguide:has-text('Return')", timeout=2000)
@@ -205,7 +221,10 @@ def test_voice_reads_the_current_turn_only_while_guiding(card_page, mapa, gap):
         {type:'arrive', name:'', points:[[1.001,2.001]]}
       ]});
     }""", gap)
-    pg.get_by_role("button", name="Start GPS").click(timeout=1500)
+    start = pg.get_by_role("button", name="Start GPS")
+    assert start.is_disabled()
+    pg.locator(".mapguide input[type=checkbox]").check(timeout=1500)
+    start.click(timeout=1500)
     pg.wait_for_function("() => !!window.fix", timeout=2000)
 
     def fix(lat, lon, accuracy=4):

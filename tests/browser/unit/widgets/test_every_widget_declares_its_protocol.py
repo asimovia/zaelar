@@ -33,6 +33,7 @@ _NO_PASS = {"clock", "search"}
 _OFFERED = {"activity": 2, "cycling": 26, "agenda": 34, "archivos": 22, "clock": 0, "contactos": 24, "documento": 6, "fotos": 6,
             "imagenes": 11, "map": 12, "markets": 3, "mensajeria": 40, "musica": 33, "navegador": 12, "results": 14,
             "search": 0, "timer": 4, "youtube": 54}
+# 2026-12-17 V2-976-T16: the map declares its saved places and trip fields.
 # map 6 → 12: saving, forgetting and resolving places operate independently of temporary pins.
 # Travel options change mode or origin without picking another destination. Diagnostics probe public points.
 # map 4 → 6: driving guidance has a start and a stop. Neither selecting a pin nor clearing the list

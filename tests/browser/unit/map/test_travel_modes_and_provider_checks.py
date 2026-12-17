@@ -111,7 +111,7 @@ def _directions(road_end, marker):
         steps = [{"maneuver": {"type": turn}, "geometry": {"coordinates": points}} for turn, points in lines]
         return {"routes": [{"distance": 900, "duration": 120, "legs": [{"steps": steps}]}]}
 
-    return travel.navigation.directions({"lat": 51.02, "lon": 4}, {"lat": 51, "lon": 4}, get)
+    return travel.navigation.directions({"lat": 51.02, "lon": 4}, {"lat": 51, "lon": 4}, get, "osrm")
 
 
 @pytest.mark.parametrize("road_end,marker", [
@@ -139,5 +139,5 @@ def test_a_nearby_road_across_the_date_line_can_reach_the_pin():
                  {"maneuver": {"type": "arrive"}, "geometry": {"coordinates": [end]}}]
         return {"routes": [{"distance": 900, "duration": 120, "legs": [{"steps": steps}]}]}
 
-    result = travel.navigation.directions({"lat": 0, "lon": 179.99}, {"lat": 0, "lon": -179.99995}, get)
+    result = travel.navigation.directions({"lat": 0, "lon": 179.99}, {"lat": 0, "lon": -179.99995}, get, "osrm")
     assert result["ok"] and "road_end_gap_m" not in result

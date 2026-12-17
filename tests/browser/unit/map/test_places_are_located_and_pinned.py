@@ -191,6 +191,10 @@ def test_navigation_routes_only_the_current_target_without_saving_gps(fake, monk
              "geometry": {"coordinates": [[-118.35, 34.112]]}}]}]}]}
 
     monkeypatch.setattr(mp, "_get", route)
+    for provider in (None, "other"):
+        assert not mp.apply_action("directions", dict(payload, provider=provider))["ok"]
+        assert not calls
+    payload["provider"] = "osrm"
     result = mp.apply_action("directions", payload)
     assert result["ok"] and result["steps"][1]["type"] == "arrive"
     assert "-118.32,34.11;-118.35,34.112" in calls[0]
@@ -212,3 +216,22 @@ def test_short_link_uses_the_declared_redirect_destination_and_never_geocodes_a_
         landed["url"] = target
         assert not mp.apply_action("navigate", request)["ok"]
     assert not fake
+
+
+def test_saved_id_survives_numeric_conversion(fake):
+    result = mp.apply_action("learn", {"name": "Lake", "point": {"lat": 23, "lon": -2}})
+    pid = result["place"]["placeId"]
+    _mem["map"]["saved"][0]["lat"] = "23"
+    assert mp.apply_action("learn", {"placeId": pid, "aliases": ["Water"]})["ok"]
+    row, = mp.view_data()["saved"]
+    assert row["placeId"] == pid and row["aliases"] == ["Water"] and row["lat"] == 23
+
+
+def test_pin_changes_do_not_end_a_trip(fake):
+    assert mp.apply_action("navigate", {"destination": "2,3"})["ok"]
+    trip = mp.view_data()["guidance"]
+    for action, name in (("show", "Arena"), ("add", "Griffith Observatory")):
+        assert mp.apply_action(action, {"places": [name]})["ok"]
+        assert mp.view_data()["guidance"] == trip
+    assert mp.apply_action("select", {"placeId": mp.view_data()["places"][1]["placeId"]})["ok"]
+    assert mp.view_data()["guidance"] == trip

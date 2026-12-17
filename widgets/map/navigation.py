@@ -45,16 +45,23 @@ def link_target(raw, fetch):
             links.feed(response["text"])
             landed = urlsplit(links.url or "")
         url = landed
-    q = parse_qs(url.query)
-    if url.scheme != "https":
-        raise ValueError("no destination")
-    if url.netloc == "maps.apple.com":
-        pin = q.get("coordinate") if url.path.rstrip("/") == "/place" else None
-        return (q.get("destination") or q.get("daddr") or pin or q.get("q") or [""])[0]
-    if url.netloc == "www.openstreetmap.org" and url.path.rstrip("/") == "/directions":
-        return (q.get("route") or [""])[0].rpartition(";")[2]
-    if url.netloc not in ("www.google.com", "google.com", "maps.google.com"):
+    if url.scheme != "https" or url.netloc not in LINK_TARGETS:
         raise ValueError("unsupported map")
+    return LINK_TARGETS[url.netloc](url, parse_qs(url.query))
+
+
+def _apple(url, q):
+    pin = q.get("coordinate") if url.path.rstrip("/") == "/place" else None
+    return (q.get("destination") or q.get("daddr") or pin or q.get("q") or [""])[0]
+
+
+def _osm(url, q):
+    if url.path.rstrip("/") != "/directions":
+        raise ValueError("expected directions")
+    return (q.get("route") or [""])[0].rpartition(";")[2]
+
+
+def _google(url, q):
     for key in ("destination", "daddr", "query", "q"):
         if key in q:
             return q[key][0]
@@ -64,6 +71,12 @@ def link_target(raw, fetch):
         lat, _, lon = path.rsplit("!3d", 1)[1].partition("!4d")
         return lat + "," + lon.partition("!")[0].partition("/")[0]
     return path.partition("/maps/place/")[2].partition("/")[0]
+
+
+# Each adapter owns its accepted hosts, including aliases used by shared links.
+ADAPTERS = ((_apple, ("maps.apple.com",)), (_osm, ("www.openstreetmap.org",)),
+            (_google, ("www.google.com", "google.com", "maps.google.com")))
+LINK_TARGETS = {host: read for read, hosts in ADAPTERS for host in hosts}
 
 
 def destination(raw, fetch, geocode, deadline):
@@ -112,10 +125,14 @@ def _metres(point, other):
     return 2 * 6_371_000 * asin(min(1, sqrt(half_chord_sq)))
 
 
-def directions(origin, target, get):
+ROUTERS = {"osrm": "https://router.project-osrm.org/route/v1/driving/"}
+
+
+def directions(origin, target, get, provider):
+    endpoint = ROUTERS[provider]
     lat, lon = coordinates(origin["lat"], origin["lon"])
     path = f"{lon},{lat};{target['lon']},{target['lat']}"
-    data = get("https://router.project-osrm.org/route/v1/driving/" + path +
+    data = get(endpoint + path +
                "?overview=false&steps=true&geometries=geojson", timeout=5)
     route = data["routes"][0]
     steps = []

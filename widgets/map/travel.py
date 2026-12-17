@@ -87,7 +87,7 @@ def _drive_probe(query, timeout, get):
     def bounded(url, **kwargs):
         return get(url, timeout=timeout)
 
-    return navigation.directions({"lat": 52.5163, "lon": 13.3777}, {"lat": 52.52, "lon": 13.405}, bounded)
+    return navigation.directions({"lat": 52.5163, "lon": 13.3777}, {"lat": 52.52, "lon": 13.405}, bounded, "osrm")
 
 
 def check_providers(get):

@@ -119,6 +119,15 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     clearInterval(watcher);
     pending = false;
   };
+  // Keep the route and the local opt-in only while this same trip remains mounted.
+  const pause = () => {
+    halt();
+    locate();
+    watcher = setInterval(() => {
+      if(!view.isConnected) dispose();
+      else if(live()) start();
+    }, 500);
+  };
   const dispose = () => { closed = true; halt(); };
   const show = (phase, title, summary = "", maneuver = "") => {
     panel.dataset.phase = phase;
@@ -153,9 +162,9 @@ export function follow(view, target, ctx, t, paint, report, stopped){
       pending = true;
       const run = generation;
       try{
-        const result = await ctx.action("directions", {trip:target.trip, origin:{lat:fix.lat,lon:fix.lon}});
+        const result = await ctx.action("directions", {trip:target.trip, provider:choice.value, origin:{lat:fix.lat,lon:fix.lon}});
         if(run !== generation) return;
-        if(!live()) return fixNeeded();
+        if(!live()) return pause();
         pending = false;
         if(!result || !result.ok) return unavailable();
         route = road(result);
@@ -163,7 +172,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
         if(latest.accuracy > 50) return locate();
         if(position(route,latest).distance > 100) return unavailable();
         return update(latest);
-      }catch(error){ if(live() && run === generation) unavailable(); }
+      }catch(error){ if(run === generation) live() ? unavailable() : pause(); }
       return;
     }
     // Anchor the noise allowance to the furthest fix. Small backwards steps must not accumulate.
@@ -187,12 +196,15 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     const arrivalTime = new Date(Date.now() + route.duration * at.left / route.total * 1000);
     eta.dateTime = arrivalTime.toISOString();
     eta.textContent = arrivalTime.toLocaleTimeString(ctx.lang, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-    remaining.textContent = minutes < 60 ? minutes + " min" : Math.floor(minutes/60) + " h " + minutes%60;
+    remaining.textContent = minutes < 60 ? t("minutes",{n:minutes},"{n} min")
+      : t("hours",{hours:Math.floor(minutes/60),minutes:minutes%60},"{hours} h {minutes} min");
     length.textContent = distance(at.left,ctx.lang);
     show("guiding",maneuver,"",maneuver);
   };
   async function start(){
     halt();
+    if(!choice.checked) return;
+    consent.hidden = true;
     resume.hidden = true;
     lastRequest = 0;
     locate();
@@ -200,8 +212,8 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     try{
       const dev = await ctx.device();
       if(run !== generation) return;
-      if(!live()) return fixNeeded();
-      watcher = setInterval(() => { if(!view.isConnected) dispose(); else if(!live()) fixNeeded(); }, 1000);
+      if(!live()) return pause();
+      watcher = setInterval(() => { if(!view.isConnected) dispose(); else if(!live()) pause(); }, 1000);
       const stop = dev.watchLocation(fix => { if(run === generation) update(fix); });
       if(run === generation) release = stop;
       else stop();
@@ -210,6 +222,16 @@ export function follow(view, target, ctx, t, paint, report, stopped){
   const driving = !target.mode || target.mode === "driving";
   const resume = button(t("start",null,"Start GPS"), start);
   resume.hidden = !driving;
+  const consent = document.createElement("label"), choice = document.createElement("input");
+  if(driving){
+    choice.type = "checkbox";
+    choice.value = "osrm";
+    choice.autocomplete = "off";
+    consent.append(choice,t("allow",null,"Share GPS and destination with the public OSRM demo for this trip"));
+    actions.before(consent);
+    resume.disabled = true;
+    choice.onchange = () => { resume.disabled = !choice.checked; };
+  }
   const stop = button(t("stop",null,"Stop"), async () => {
     halt();
     report("idle","");
@@ -220,7 +242,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
   });
   // A shared map may be open on several devices. Only the local tap starts a watcher.
   const origin = target.origin?.name;
-  const summary = driving ? t("provider",null,"Your position will be shared with the routing service.") : t("external",null,"Open directions in a map service");
+  const summary = driving ? t("provider",null,"Experimental. Keep the map visible. No spoken turns.") : t("external",null,"Open directions in a map service");
   show("ready",target.name,
     [origin ? t("links_from",{name:origin},"Links from {name}") : "",summary].filter(Boolean).join(" · "));
   if(driving){
