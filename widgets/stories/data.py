@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import threading
 from uuid import uuid4
 
@@ -11,11 +12,15 @@ from . import listening
 
 WIDGET_ID = "stories"
 _SESSION = uuid4().hex
+_failed_job = {}
 
 
 def _load():
     db = store.load(WIDGET_ID, dict(books=[], book_id="", chapter_id="", playing=False,
                                    seq=0, rev=0, job={}, reading={}, saved_rel=""), version=1)
+    if db["job"].get("id") in _failed_job:
+        code = _failed_job[db["job"]["id"]]
+        db["job"].update(status="error", error=code, code=code)
     if db.get("session") != _SESSION:
         db.update(session=_SESSION, playing=False, reading={})
         if db["job"].get("status") == "rendering":
@@ -74,6 +79,9 @@ def _select(db, book, chapter=""):
     if db["book_id"] != book["id"]:
         listening.stop(db)
         db.update(reading={}, saved_rel="")
+    if book.get("scope") != chapter:
+        db["playing"] = False
+        book["scope"] = chapter
     db.update(book_id=book["id"], chapter_id=chapter)
     return dict(book_id=book["id"], chapter_id=chapter, progress=writing.progress(book),
                 plan=writing.PROFILES[book["profile"]])
@@ -99,8 +107,7 @@ def _a_write_chapter(db, p):
         raise ValueError("Use a chapter_id from this book")
     chapter = writing.update(book, chapter=key, **p)
     if p.get("lines") or p.get("title"):
-        for key in ("", chapter["id"]):
-            book.get("tracks", {}).pop(key, None)
+        book.get("tracks", {}).pop(chapter["id"], None)
         book["revision"] = uuid4().hex
         listening.stop(db)
         db.update(reading={}, saved_rel="")
@@ -112,7 +119,9 @@ def _a_inspect(db, p):
     rows = _chapters(book, p.get("chapter_id"))
     start = max(0, int(p.get("offset", 0)))
     chapter = rows[0] if rows else {}
-    return dict(job=db["job"], track=_track(book), brief=book["brief"], progress=writing.progress(book), chapter_id=chapter.get("id"),
+    tracks = book.get("tracks", {})
+    return dict(job=db["job"], track=tracks.get(chapter.get("id"), {}), tracks=tracks,
+                brief=book["brief"], progress=writing.progress(book), chapter_id=chapter.get("id"),
                 notes=chapter.get("notes", []), lines=chapter.get("lines", [])[start:start+12],
                 total_lines=len(chapter.get("lines", [])), options=audio.options(book["lang"]))
 
@@ -128,6 +137,8 @@ def _a_export_text(db, p):
         parts.append("## " + c["title"])
         parts.extend(line["text"] for line in c["lines"])
     result = index.save_text(book["title"] + ".md", "\n\n".join(parts))
+    if result.get("errno") == errno.ENOSPC:
+        raise OSError(errno.ENOSPC, "out_of_space")
     if result["ok"]:
         db["saved_rel"] = result["rel"]
     return result
@@ -141,8 +152,9 @@ def _a_configure_audio(db, p):
         raise ValueError("Use a role to voice mapping from options.voices")
     if music != "" and music not in opts["music"]:
         raise ValueError("Choose from options.music")
-    listening.stop(db)
-    book.update(cast=cast, music=music, tracks={}, revision=uuid4().hex)
+    if (cast, music) != (book["cast"], book["music"]):
+        listening.stop(db)
+        book.update(cast=cast, music=music, tracks={}, revision=uuid4().hex)
     return _select(db, book, db["chapter_id"] if db["book_id"] == book["id"] else "")
 
 
@@ -160,16 +172,20 @@ def _a_render_audio(db, p):
     rows = _chapters(book, p.get("chapter_id"))
     if not rows or any(not c["lines"] for c in rows):
         raise ValueError("Write each selected chapter before rendering")
-    scope = rows[0]["id"] if p.get("chapter_id") else ""
+    opts = audio.options(book["lang"])
+    if opts["error"]:
+        return dict(ok=False, error=opts["error"], code=opts["error"], provider=opts["provider"])
     listening.stop(db)
-    _select(db, book, scope or rows[0]["id"])
-    book["scope"] = scope
-    job = dict(id=uuid4().hex, book_id=book["id"], chapter_id=scope, status="rendering")
-    if _track(book):
-        job["status"] = "ready"
-    else:
-        _start(listening.mix(job, book, rows))
+    _select(db, book, rows[0]["id"])
+    seat = opts["provider"]
+    pending = [row for row in rows if book.get("tracks", {}).get(row["id"], {}).get("credits", {}).get("speech") != seat]
+    job = dict(id=uuid4().hex, book_id=book["id"], provider=seat, chapters=[c["id"] for c in rows],
+               remaining=len(pending), status="rendering" if pending else "ready")
     db["job"] = job
+    if pending:
+        _save(db)
+        _failed_job.clear()
+        _start(listening.mix(job, book, pending))
     return dict(job=job, track=_track(book))
 
 
@@ -213,14 +229,26 @@ def _a_ended(db, p):
 ACTIONS = {name[3:]: fn for name, fn in list(globals().items()) if name.startswith("_a_")}
 
 
+def _save(db):
+    db["rev"] += 1
+    store.save(WIDGET_ID, db)
+
+
+def storage_error(exc):
+    return "out_of_space" if exc.errno == errno.ENOSPC else "storage_error"
+
+
 def apply_action(action, payload=None):
     with store.mutating(WIDGET_ID):
         try:
             db = _load()
-            result = ACTIONS[action](db, dict(payload or {}))
-            if action != "inspect" and result.get("ok", True):
-                db["rev"] += 1
-                store.save(WIDGET_ID, db)
+            from .. import runtime
+            fields = runtime.get(WIDGET_ID)["actions"][action]["payload"]
+            result = ACTIONS[action](db, {k: v for k, v in (payload or {}).items() if k in fields})
+            if action != "inspect" and result.get("ok", True) and not result.get("job", {}).get("remaining"):
+                _save(db)
             return {"ok": True, **result}
+        except OSError as exc:
+            return dict(ok=False, code=storage_error(exc), error=storage_error(exc))
         except (KeyError, ValueError, TypeError) as exc:
             return {"ok": False, "error": str(exc)}

@@ -71,7 +71,9 @@ def test_discovery_and_memory_use_the_real_catalog(stories):
     from widgets import runtime, refs, contract
     from nucleo.memory_agent import records
     assert runtime.get("stories")["origin"] == "builtin"
-    bid = stories.apply_action("create", {"title": "The lake", "brief": "private"})["book_id"]
+    result = stories.apply_action("create", {"title": "The lake", "brief": "private"})
+    assert result["ok"], result
+    bid = result["book_id"]
     assert records.declared_with_ids("stories")[0][-1] == "book_id"
     entries = records._entries("stories", "books", records.declared_with_ids("stories")[0][2])
     assert [(e["id"], e["text"]) for e in entries] == [(bid, "The lake · story")]
@@ -144,3 +146,91 @@ def test_render_cannot_claim_a_new_revision_or_survive_restart_as_busy(stories, 
     monkeypatch.setattr(stories, "_SESSION", "new")
     assert stories.view_data()["job"]["status"] == "error"
     assert stories.view_data()["progress"]["words"] == 2
+
+
+def test_book_render_checkpoints_and_reuses_each_chapter(stories, monkeypatch):
+    jobs, spoken = [], []
+    monkeypatch.setattr(stories, "_start", jobs.append)
+    async def render(lines, *args, **kwargs):
+        spoken.append(lines[0]["text"])
+        return dict(rel=str(len(spoken)), src="/audio", credits={"speech": stories.audio.provider()})
+    monkeypatch.setattr(stories.audio, "render", render)
+    act = stories.apply_action
+    bid = act("create", {"title": "Seasons"})["book_id"]
+    for title in ("Spring", "Fall"):
+        cid = act("write_chapter", dict(book_id=bid, title=title, lines=[dict(text=title)]))["chapter_id"]
+    for expected in (["Spring", "Fall"], ["Spring", "Fall", "Autumn"]):
+        assert act("render_audio", dict(book_id=bid))["ok"]
+        asyncio.run(jobs.pop())
+        assert spoken == expected
+        assert len(stories.view_data()["book"]["tracks"]) == 2
+        assert act("render_audio", dict(book_id=bid))["job"]["status"] == "ready"
+        assert not jobs
+        assert act("write_chapter", dict(book_id=bid, chapter_id=cid, replace=True,
+                                         lines=[dict(text="Autumn")]))["ok"]
+
+
+def test_storage_full_preserves_previous_manuscript(stories, monkeypatch, tmp_path):
+    import errno
+    from widgets import store
+    act = stories.apply_action
+    bid = act("create", {"title": "Safe"})["book_id"]
+    def full(*args):
+        raise OSError(errno.ENOSPC, "disk full")
+    monkeypatch.setattr(store.os, "replace", full)
+    result = act("write_chapter", dict(book_id=bid, title="New", lines=[dict(text="Unwritten")]))
+    assert not result["ok"] and result["code"] == "out_of_space"
+    assert not list(tmp_path.glob("*.tmp"))
+    assert stories.view_data()["book"]["chapters"] == []
+
+
+def test_missing_catalog_is_reported_before_synthesis(stories, monkeypatch):
+    monkeypatch.setenv("ZAELAR_TTS", "absent")
+    act = stories.apply_action
+    bid = act("create", {"title": "No voice"})["book_id"]
+    assert stories.view_data()["options"]["error"] == "no_voice_catalog"
+    assert act("write_chapter", dict(book_id=bid, lines=[dict(text="Draft")]))["ok"]
+    assert act("render_audio", dict(book_id=bid))["code"] == "no_voice_catalog"
+
+
+def test_hand_actions_accept_host_metadata_and_use_session_language(stories, monkeypatch):
+    from i18n import langs
+    from widgets.server_api import widget_action
+    monkeypatch.setattr(langs, "current_code", lambda: "es")
+
+    async def by_hand(action, **payload):
+        response = await widget_action("stories", dict(action=action, payload=payload))
+        result = json.loads(response.body)
+        assert result["ok"], result
+        return result
+
+    bid = asyncio.run(by_hand("create", title="Sunrise"))["book_id"]
+    asyncio.run(by_hand("write_chapter", book_id=bid, lines=[dict(text="Daybreak")]))
+    assert stories.view_data()["book"]["lang"] == "es"
+
+
+def test_full_disk_during_document_export_and_audio_checkpoint(stories, monkeypatch, tmp_path):
+    import errno
+    from library import paths
+    from widgets import store
+
+    monkeypatch.setattr(paths, "root", lambda: tmp_path / "library")
+    act = stories.apply_action
+    bid = act("create", {"title": "Safe"})["book_id"]
+    assert act("write_chapter", dict(book_id=bid, lines=[dict(text="Original")]))["ok"]
+    def full(*args):
+        raise OSError(errno.ENOSPC, "full")
+    with monkeypatch.context() as patch:
+        patch.setattr(store.os, "replace", full)
+        assert act("export_text", dict(book_id=bid))["code"] == "out_of_space"
+        assert not any(p.is_file() for p in paths.root().rglob("*"))
+    jobs = []
+    monkeypatch.setattr(stories, "_start", jobs.append)
+    async def render(*args, **kwargs):
+        return {"rel": "complete.wav", "src": "/audio"}
+    monkeypatch.setattr(stories.audio, "render", render)
+    assert act("render_audio", dict(book_id=bid))["ok"]
+    monkeypatch.setattr(store, "save", full)
+    asyncio.run(jobs.pop())
+    assert act("inspect", dict(book_id=bid))["job"]["code"] == "out_of_space"
+    assert stories.view_data()["progress"]["words"] == 1

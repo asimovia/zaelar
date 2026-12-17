@@ -1299,6 +1299,8 @@
  "widgets.stories.resume": "Reanudar",
  "widgets.stories.pause": "Pausar",
  "widgets.stories.download": "Descargar audio",
+ "widgets.stories.no_voice_catalog": "No hay voces disponibles para este idioma y proveedor.",
+ "widgets.stories.out_of_space": "No queda espacio en disco. Libera espacio y vuelve a intentarlo.",
  "widgets.stories.failed": "Vuelve a intentarlo.",
  "widgets.stories.blocked": "Pulsa reproducir para escuchar.",
  "widgets.stories.start": "Cuéntale al agente cómo quieres empezar el libro.",

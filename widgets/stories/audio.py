@@ -1,33 +1,50 @@
-"""Render a script to a library WAV without changing the live session's voice."""
+"""Render a script to a library track without changing the live session's voice."""
 from __future__ import annotations
 
-import asyncio
+import errno
+import shutil
+import subprocess
 import tempfile
 import wave
+from contextlib import contextmanager
 from pathlib import Path
 
 from library import index, paths
 from nucleo.energy import meter_report
 from voice import speech
 
-_PROVIDER = "inworld"
+
+from . import PRESETS
+
 # Original, procedurally generated motifs. MIDI pitches, one note per beat.
-_SCORES = {"lullaby": (0.8, (60, 67, 69, 64, 62, 65, 64, 60)),
-           "journey": (0.55, (57, 64, 69, 72, 67, 64, 62, 59, 60, 64, 67, 71))}
-_EFFECTS = ("chime", "knock", "rain")
+_SCORES = PRESETS["scores"]
+_EFFECTS = PRESETS["effects"]
 
 
 def _language(lang):
     return lang.lower().partition("-")[0]
 
 
-def options(lang):
-    rows = speech.voices_for(_PROVIDER, _language(lang))
-    return {"voices": [v["voice"] for v in rows], "music": list(_SCORES), "effects": list(_EFFECTS)}
+def provider():
+    """The boot settings overlay and profile take precedence over the shared TTS seat."""
+    from config import doctor, models, profiles
+    config = doctor.current_config()
+    if config.get("tts"):
+        return config["tts"]
+    if config["profile"] == "local":
+        return profiles.get(config["profile"])["voice"]["tts_provider"]
+    return models.titular("tts")["provider"]
 
 
-def cast_for(lines, lang, cast, music):
-    available = options(lang)["voices"]
+def options(lang, seat=None):
+    seat = seat or provider()
+    rows = speech.voices_for(seat, _language(lang))
+    return {"provider": seat, "error": "" if rows else "no_voice_catalog",
+            "voices": [v["voice"] for v in rows], "music": list(_SCORES), "effects": list(_EFFECTS)}
+
+
+def cast_for(lines, lang, cast, music, seat=None):
+    available = options(lang, seat)["voices"]
     assigned = dict(cast or {})
     if not available or any(v not in available for v in assigned.values()):
         raise ValueError("voice")
@@ -82,9 +99,8 @@ def _sound(rate, name):
 class _Mix:
     """One loop plus one line effect in memory, even for book-length recordings."""
 
-    def __init__(self, wav, rate, music):
-        self.wav, self.rate = wav, rate
-        wav.setparams((1, 2, rate, 0, "NONE", ""))
+    def __init__(self, write, rate, music):
+        self.output, self.rate, self.frames = write, rate, 0
         self.bed = _sound(rate, music) if music else None
         self.effect = None
 
@@ -96,64 +112,93 @@ class _Mix:
         import numpy as np
         samples = np.frombuffer(data, dtype="<i2").astype(float)
         if self.bed is not None:
-            start = self.wav.tell()
+            start = self.frames
             bed = self.bed[(start + np.arange(len(samples))) % len(self.bed)]
             samples += bed * (0.42 if speaking else 1)
         if self.effect is not None:
             n = min(len(samples), len(self.effect))
             samples[:n] += self.effect[:n]
             self.effect = self.effect[n:] if n < len(self.effect) else None
-        self.wav.writeframesraw(samples.clip(-32768, 32767).astype("<i2").tobytes())
+        self.frames += len(samples)
+        self.output(samples.clip(-32768, 32767).astype("<i2").tobytes())
 
     def pause(self):
         tail = len(self.effect) if self.effect is not None else 0
         self.write(bytes(2 * max(self.rate // 5, tail)), speaking=False)
 
 
-async def _record(tts, mix, lines, lang, assigned):
+async def _record(tts, mix, lines, lang, assigned, seat):
     for line in lines:
         voice = assigned[line.get("speaker") or "narrator"]
-        if not speech.point_tts(tts, voice, _language(lang), _PROVIDER):
+        if not speech.point_tts(tts, voice, _language(lang), seat):
             raise RuntimeError("voice")
         if line.get("effect"):
             mix.cue(line["effect"])
         for text in _phrases(line["text"].strip()):
-            before = mix.wav.tell()
-            async with asyncio.timeout(120), tts.synthesize(text) as stream:
+            before = mix.frames
+            async with tts.synthesize(text) as stream:
                 async for event in stream:
                     frame = event.frame
                     if frame.sample_rate != mix.rate or frame.num_channels != 1:
                         raise RuntimeError("audio_format")
                     mix.write(frame.data)
-            if mix.wav.tell() == before:
+            if mix.frames == before:
                 raise RuntimeError("empty_speech")
-            meter_report.report_tts_usage(characters=len(text), provider=_PROVIDER)
+            meter_report.report_tts_usage(characters=len(text), provider=seat)
         mix.pause()
 
 
-async def render(lines, lang, cast, music, title="Story"):
+@contextmanager
+def _output(path, rate, encoder):
+    if not encoder:
+        with wave.open(str(path), "wb") as wav:
+            wav.setparams((1, 2, rate, 0, "NONE", ""))
+            yield wav.writeframesraw
+        return
+    command = [encoder, "-nostdin", "-v", "error", "-xerror", "-f", "s16le", "-ar", str(rate),
+               "-ac", "1", "-i", "pipe:0", "-f", "mp3", str(path)]
+    with tempfile.TemporaryFile() as errors:
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors) as process:
+            try:
+                yield process.stdin.write
+            finally:
+                try:
+                    process.stdin.close()
+                finally:
+                    if process.wait():
+                        errors.seek(0)
+                        if b"No space left on device" in errors.read():
+                            raise OSError(errno.ENOSPC, "out_of_space")
+                        raise RuntimeError("encoding")
+
+
+async def render(lines, lang, cast, music, title="Story", seat=None):
     """Publish only a complete file. Failed or cancelled renders leave no partial track."""
     import aiohttp
 
     lines = [dict(row, text=speech.sanitize(row["text"], drop_metadata=False)) for row in lines]
-    assigned = cast_for(lines, lang, cast, music)
+    seat = seat or provider()
+    assigned = cast_for(lines, lang, cast, music, seat)
+    encoder = shutil.which("ffmpeg")
     stem = "".join(c for c in title if c.isalnum() or c in " _-")[:48].strip() or "Story"
     with tempfile.TemporaryDirectory(dir=paths.downloads_dir(), prefix=".story-") as directory:
         path = Path(directory) / "track.part"
         async with aiohttp.ClientSession() as session:
-            tts = speech.create_tts(_PROVIDER, http_session=session)
+            tts = speech.create_tts(seat, http_session=session)
             try:
-                with wave.open(str(path), "wb") as wav:
-                    mix = _Mix(wav, tts.sample_rate, music)
-                    await _record(tts, mix, lines, lang, assigned)
-                    seconds = wav.tell() / mix.rate
+                with _output(path, tts.sample_rate, encoder) as write:
+                    mix = _Mix(write, tts.sample_rate, music)
+                    await _record(tts, mix, lines, lang, assigned, seat)
+                    seconds = mix.frames / mix.rate
             finally:
                 await tts.aclose()
-        result = index.file_into_place(path, name=stem + ".wav")
+        result = index.file_into_place(path, name=stem + (".mp3" if encoder else ".wav"))
         if not result["ok"]:
+            if result.get("errno") == errno.ENOSPC:
+                raise OSError(errno.ENOSPC, "out_of_space")
             raise RuntimeError("library")
     rel = result["rel"]
     return {"rel": rel, "src": index.stream_url(rel), "download": index.download_url(rel),
             "seconds": seconds, "cast": assigned,
-            "credits": {"speech": _PROVIDER, "music": music, "source": "synthesized",
+            "credits": {"speech": seat, "music": music, "source": "synthesized",
                         "effects": sorted({row["effect"] for row in lines if row.get("effect")})}}

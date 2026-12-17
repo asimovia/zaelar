@@ -89,7 +89,7 @@ function creator(parent, {book, profiles}, {tt, send, lang}) {
     "child", id => { minutes.value = profiles[id].minutes; });
   const minutes = field(form, tt("minutes"), profiles.child?.minutes || "");
   minutes.type = "number";
-  minutes.min = "1";
+  minutes.step = "any";
   const brief = field(form, tt("brief"), "", "textarea");
   submit(form, tt("create"), () => send("create", {
     title: title.value, profile: profile.value, brief: brief.value, lang,
@@ -130,6 +130,7 @@ function editor(parent, book, chapter, options, {tt, send}) {
 
 function studio(parent, {book, options, job, track, playing}, chapter, {send, tt}, ui) {
   const id = {book_id: book.id};
+  if (options.error) add(parent, "small", tt(options.error));
   const form = folded(parent, "audio", tt("audio"));
   const music = choose(form, tt("music"), [["", tt("none")], ...options.music.map(k => [k, tt(k)])], book.music || "");
   const roles = new Set(book.chapters.flatMap(c => c.lines.map(l => l.speaker || "narrator")));
@@ -139,11 +140,11 @@ function studio(parent, {book, options, job, track, playing}, chapter, {send, tt
     cast: Object.fromEntries(cast.filter(([, input]) => input.value).map(([role, input]) => [role, input.value]))}));
   const controls = add(parent, "div", null, "hb-st-grid");
   if (job?.status === "rendering") add(controls, "small", tt("rendering")).setAttribute("role", "status");
-  else {
+  else if (!options.error) {
     if (chapter?.lines.length) button(controls, tt("render"), () => send("render_audio", {...id, chapter_id: chapter.id}));
     if (roles.size && book.chapters.every(c => c.lines.length)) button(controls, tt("all"), () => send("render_audio", id));
   }
-  if (job?.error) add(parent, "small", job.error);
+  if (job?.error) add(parent, "small", job.code === "out_of_space" ? tt(job.code) : tt("failed"));
   if (!track?.src) return;
   const recorded = book.chapters.find(c => c.id === book.scope);
   add(parent, "small", recorded?.title || book.title);
@@ -218,7 +219,7 @@ export function render(root, data, ctx) {
     error.textContent = "";
     try {
       const result = await ctx.action(action, payload);
-      if (!result || result.ok === false) error.textContent = result?.error || tt("failed");
+      if (!result || result.ok === false) error.textContent = result?.code ? tt(result.code) : result?.error || tt("failed");
     } catch { error.textContent = tt("failed"); }
   }
   if (!data?.profiles) return;
@@ -227,7 +228,7 @@ export function render(root, data, ctx) {
   const chapter = book?.chapters.find(c => c.id === data.chapter_id) || book?.chapters[0];
   const report = applied => ctx.state?.({book_id: book?.id || "", chapter_id: chapter?.id || "",
     playing: !!ui.audible}, {applied});
-  const snapshot = JSON.stringify([ctx.lang, data.books, book, data.chapter_id, data.job, data.track, data.playing, data.saved_rel, data.reading?.on]);
+  const snapshot = JSON.stringify([ctx.lang, data.books, book, data.chapter_id, data.options, data.job, data.track, data.playing, data.saved_rel, data.reading?.on]);
   if (snapshot !== ui.snapshot) {
     // A render can finish while a passage is being typed. Preserve the active
     // forms only when they still refer to the very same manuscript revision.

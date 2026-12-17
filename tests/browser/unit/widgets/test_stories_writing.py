@@ -10,16 +10,17 @@ def prose(n):
     return [{"text": " ".join(f"word{i}" for i in range(n)), "speaker": "Guide"}]
 
 
-def test_short_draft_survives_but_is_not_a_complete_story():
+def test_short_draft_is_flagged_but_the_author_can_finish_it():
     book = writing.create("Kite", "child")
     chapter = writing.update(book, title="Flight", lines=prose(100))
-    with pytest.raises(ValueError, match="words"):
-        writing.update(book, final=True)
     state = writing.progress(book)
     assert state["target_words"] == 1320
     assert state["remaining_words"] == 1220
     assert state["next_chapter"] == chapter["id"]
     assert not state["complete"]
+    assert state["guidance"] == "below_estimate"
+    writing.update(book, final=True)
+    assert writing.progress(book)["complete"]
     writing.update(book, chapter=1, lines=prose(1220), final=True)
     assert writing.progress(book)["complete"]
     writing.update(book, chapter=chapter["id"], replace=True, lines=prose(20))
@@ -67,7 +68,15 @@ def test_invalid_edits_are_atomic():
     book = writing.create("Island", outline=["Dawn"])
     before = json.dumps(book)
     for edit in (dict(chapter=0), dict(chapter="unknown"), dict(chapter=1, lines=[{}]),
-                 dict(chapter=1, lines=prose(20), final=True), dict(chapter=1, replace=True)):
+                 dict(chapter=1, question="Why?", lines=prose(20), final=True), dict(chapter=1, replace=True)):
         with pytest.raises(ValueError):
             writing.update(book, **edit)
         assert json.dumps(book) == before
+
+
+def test_templates_accept_fractional_minutes_and_any_number_of_short_chapters():
+    book = writing.create("Moments", "novel", minutes=0.25, outline=["Scene"] * 40)
+    for n in range(1, 41):
+        writing.update(book, chapter=n, lines=prose(1))
+    writing.update(book, final=True)
+    assert writing.progress(book)["complete"] and book["minutes"] == 0.25

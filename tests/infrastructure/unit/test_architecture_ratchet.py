@@ -2963,5 +2963,6 @@ _raise("widgets", 31)  # 2026-12-17 V2-976-T14 Results: align spoken positions a
 _raise("widgets", 17)  # 2026-12-17 V2-976-T15 Search: respect explicit places and reject undeclared actions
 _raise("widgets", 456)  # 2026-12-17 V2-976-T16 Map: native road navigation and saved places (+450), final URL after redirects (+6)
 _raise("widgets", 21)  # 2026-12-17 V2-976 Map: geocoders declare their least interval, the prominence-ranked one leads
-_raise("widgets", 623)   # V2-972: native manuscript, guided interviews, reading and WAV mixing (4.868).
-_raise("voice", 16)   # V2-972: expose the existing voice catalogue and synthesis factories to file producers.
+_raise("widgets", 704)  # 2026-12-17 V2-972: manuscript, per-chapter audio and atomic widget snapshots (4.868).
+_raise("voice", 16)  # 2026-12-17 V2-972: expose the existing voice catalogue and synthesis factories to file producers.
+_raise("library", 5)  # 2026-12-17 V2-972: atomic text exports and structured write failures.

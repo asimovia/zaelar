@@ -12,6 +12,7 @@ import os
 import time
 import shutil
 import threading
+from pathlib import Path
 
 from nucleo import workspace as _workspace
 
@@ -162,6 +163,17 @@ def _stamp(widget_id: str) -> dict:
         __import__("loguru").logger.debug(f"store: no revision stamp for {widget_id}: {e!r}")
         return {}
 
+
+def _publish(path, body):
+    """Publish complete state and history files, even when a write runs out of space."""
+    tmp = Path(str(path) + ".tmp")
+    try:
+        tmp.write_text(body, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def save(widget_id: str, data: dict) -> dict:
     p = _path(widget_id)
     # CHANGE-GATED: a connector's poll loop (e.g. messaging, _POLL=1s) re-saves the SAME content constantly. Writing
@@ -177,10 +189,7 @@ def save(widget_id: str, data: dict) -> dict:
             return data                                  # unchanged → skip write + skip emit (kills the poll flood)
         _snapshot(widget_id, p)                      # V2-705: what is about to be overwritten survives
         _state_seed(widget_id, p)                    # V2-884: what its declared order keys WERE
-        tmp = p + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(body)
-        os.replace(tmp, p)   # atomic: readers never see a half-written file
+        _publish(p, body)
         _last_hash[widget_id] = h
         _rev[canvas_id(widget_id)] = _rev.get(canvas_id(widget_id), 0) + 1
     __import__("nucleo.done_ops", fromlist=["x"]).touched(canvas_id(widget_id))   # his turn's change, by its trace
@@ -227,8 +236,7 @@ def _snapshot(widget_id: str, path: str) -> None:
         os.makedirs(d, exist_ok=True)
         # Readable stamp + a nanosecond tail: two saves inside one millisecond are two snapshots, not one.
         stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime()) + f"-{time.time_ns() % 1_000_000_000:09d}"
-        with open(path, "rb") as src, open(os.path.join(d, stamp + ".json"), "wb") as dst:
-            dst.write(src.read())
+        _publish(os.path.join(d, stamp + ".json"), Path(path).read_text(encoding="utf-8"))
         for old in sorted(os.listdir(d))[:-HISTORY_KEEP]:
             try:
                 os.remove(os.path.join(d, old))

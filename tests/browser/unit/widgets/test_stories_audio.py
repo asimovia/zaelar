@@ -43,6 +43,8 @@ class Speech:
 @pytest.fixture
 def studio(tmp_path, monkeypatch):
     synth, usage = Speech(), []
+    monkeypatch.setattr(audio.shutil, "which", lambda name: None)
+    monkeypatch.setenv("ZAELAR_TTS", "inworld")
     monkeypatch.setattr(paths, "root", lambda: tmp_path)
     monkeypatch.setattr(registry, "create", lambda name, http_session: synth)
     monkeypatch.setattr(meter_report, "report_tts_usage", lambda **kw: usage.append(kw))
@@ -111,3 +113,15 @@ def test_installed_inworld_plugin_accepts_the_cast_without_sending_prose(monkeyp
             finally:
                 await plugin.aclose()
     asyncio.run(open_plugin())
+
+
+def test_configured_seat_owns_catalog_synthesis_and_meter(studio, monkeypatch):
+    from voice import speech
+    monkeypatch.setenv("ZAELAR_TTS", "cartesia")
+    synth, usage = studio
+    voices = audio.options("es")["voices"]
+    assert voices and voices == [v["voice"] for v in speech.voices_for("cartesia", "es")]
+    track = asyncio.run(audio.render([dict(text="Sea")], "es", {}, ""))
+    assert synth.calls == [(voices[0], "es", "Sea")]
+    assert track["credits"]["speech"] == "cartesia"
+    assert usage == [dict(characters=3, provider="cartesia")]

@@ -5,29 +5,45 @@ from .. import store
 from . import audio, data
 
 
-async def mix(job, book, rows):
-    lines = [line for c in rows for line in c["lines"]]
-    title = book["title"] + (" - " + rows[0]["title"] if job["chapter_id"] else "")
-    try:
-        roles = [line for c in book["chapters"] for line in c["lines"]]
-        cast = audio.cast_for(roles, book["lang"], book["cast"], book["music"])
-        track = await audio.render(lines, book["lang"], cast, book["music"], title=title)
-    except Exception as exc:
-        # Never put provider payloads (which can include private prose) on the face.
-        track, error = None, type(exc).__name__
+def _checkpoint(job, book, chapter, track=None, error=""):
     with store.mutating(data.WIDGET_ID):
         db = data._load()
         if db["job"].get("id") != job["id"]:
-            return
+            return False
         current = data._book(db, book["id"])
-        if not track:
-            db["job"].update(status="error", error=error)
-        elif current.get("revision") != book.get("revision"):
-            db["job"].update(status="error", error="Draft changed")
+        if current.get("revision") != book.get("revision"):
+            error = "Draft changed"
+        if error:
+            db["job"].update(status="error", error=error, code=error)
         else:
-            current.setdefault("tracks", {})[job["chapter_id"]] = track
-            db["job"].update(status="ready")
-        store.save(data.WIDGET_ID, db)
+            current.setdefault("tracks", {})[chapter["id"]] = track
+            db["job"]["remaining"] -= 1
+            if not db["job"]["remaining"]:
+                db["job"]["status"] = "ready"
+        try:
+            data._save(db)
+        except OSError as exc:
+            data._failed_job[job["id"]] = data.storage_error(exc)
+            return False
+        return not error
+
+
+async def mix(job, book, rows):
+    """Checkpoint each chapter before paying for the next one."""
+    seat = job["provider"]
+    chapter = rows[0]
+    try:
+        roles = [line for c in book["chapters"] for line in c["lines"]]
+        cast = audio.cast_for(roles, book["lang"], book["cast"], book["music"], seat)
+        for chapter in rows:
+            title = book["title"] + " - " + chapter["title"]
+            track = await audio.render(chapter["lines"], book["lang"], cast, book["music"], title=title, seat=seat)
+            if not _checkpoint(job, book, chapter, track):
+                return
+    except Exception as exc:
+        # Never put provider payloads (which can include private prose) on the face.
+        error = data.storage_error(exc) if isinstance(exc, OSError) else type(exc).__name__
+        _checkpoint(job, book, chapter, error=error)
 
 
 def stop(db):

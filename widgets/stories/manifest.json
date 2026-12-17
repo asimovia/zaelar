@@ -28,7 +28,9 @@
   "uses": [
     "engine:library",
     "engine:voice",
-    "engine:nucleo"
+    "engine:nucleo",
+    "engine:config",
+    "engine:i18n"
   ],
   "description": "Write and revisit books, interview the author, read aloud or produce a voiced soundtrack.",
   "keywords": [
@@ -49,8 +51,8 @@
     "autobiography"
   ],
   "whenToUse": "Write, continue, edit, narrate or produce a story, bedtime tale, novel, essay, memoir or audiobook. Interview the author and revisit saved chapters, including from a closed widget. For a one-off report use documento.",
-  "usage": "Delegate composition and interviews to the worker. Use open_book and inspect to resume by stable id. read speaks one chapter or the whole text live. render_audio creates a file, then play from the screen or by direct voice control. Never claim a draft is complete until progress.complete.",
-  "worker_guide": "Read stories first. Use the widget CLI with relative JSON files (Write then python -m nucleo.cli.widget data stories ACTION @part.json). Show stories early. Continue by book_id, never rewrite from recall. Use inspect for a specific chapter. Resolve ambiguous titles with the author. For a new work choose the closest profile and write a title, brief (ideas, audience, tone, constraints), lang and an outline in the requested language. Respect explicit duration and chapter count. Read the profile guide and progress returned by create. For a longer duration plan more scenes.\nFor fiction and essays write the actual complete work autonomously, chapter by chapter. Use write_chapter with the planned chapter_id, append manageable batches of lines and maintain a continuity summary. Review inspect with offset for earlier text. Match target_words, develop gaps, revise repetition and verify a satisfying ending. Save drafts before a separate write_chapter with final=true. Evaluate against the original request, not just length.\nFor memoir use the profile interview guide. Save each answer as notes, draft only supported memories, preserve uncertainties and store the next question. On return inspect next_chapter, briefly recap what is strong and what is missing, ask one specific question through the worker and resume on the answer. Never fill gaps from imagination.\nFor audio assign stable speaker names and optional effect on each line. Use options from inspect. Announce total duration for a full book. Render once then check job.status and track before reporting success. A pending render is not a file. For immediate reading use read and do not speak over playback.",
+  "usage": "Delegate composition and interviews to the worker. Use open_book and inspect to resume by stable id. read speaks one chapter or the whole text live. render_audio creates chapter tracks, then play from the screen or by direct voice control. Never claim a draft is complete until progress.complete.",
+  "worker_guide": "Read stories and show the widget early. Use relative JSON files and python -m nucleo.cli.widget data stories ACTION @part.json. Continue by book_id and chapter_id. Resolve ambiguous titles with the author. Inspect prior chapters with offset. Resume with a brief recap and the next open question or thin section.\nCreate a title, brief (ideas, audience, tone, constraints), lang and outline in the requested language. Profile duration and chapter count are suggestions. Honor any explicit length or structure. If unspecified, develop the full work near the profile target. Use write_chapter to append manageable batches of lines and maintain continuity summaries. Review gaps, repetition, pacing and closure. Save drafts before a separate final=true call. Judge completion against the request.\nchild — Choose an age-appropriate voice and a tangible wish. Build three escalating attempts, a refrain listeners can join, a choice and a reassuring resolution.\nstory — Open in a scene, complicate the central desire, then pay off the opening. Use dialogue and sensory details. Resolve the main question.\nnovel — Plan acts, cast, motivations and turning points. Write linked scenes in batches. Track timeline, promises and changes of viewpoint in summaries. Resolve each arc and review continuity across the complete draft.\nessay — Frame a question and thesis, develop evidence with concrete examples, test the strongest objection and synthesize. Flag unsupported claims and never invent citations.\nmemoir — Interview, one focused question at a time. Ask which memories to feature or omit. Offer origins, childhood, adolescence, career, relationships, maturity and later life as optional starting points. Capture each answer as notes before drafting in the author's voice. Never invent life events, dates or quotations. On return recap the last scene, identify one gap and invite a specific memory of a place, person, decision or consequence. Save the next question. Clear it when resolved or skipped. Stop at a question when a fact is missing.\nUse inspect for voice options. Keep character names consistent. Assign effects to individual lines. Read live with read. For downloads render_audio creates one track per chapter. Wait for the matching ready job, inspect the tracks and report out_of_space or no_voice_catalog explicitly.",
   "state": {
     "order": {
       "book": "book_id",
@@ -202,7 +204,7 @@
         "profile": "child | story | novel | essay | memoir",
         "lang": "Language code",
         "brief": "Ideas and constraints",
-        "minutes": "Optional positive integer reading duration",
+        "minutes": "Optional positive reading time in minutes, including fractions",
         "outline": "Ordered list of chapter titles"
       },
       "view": true,
@@ -293,7 +295,7 @@
       }
     },
     "render_audio": {
-      "desc": "Start a library WAV mix. Wait for job.status ready before delivery.",
+      "desc": "Produce one track per requested chapter, reusing unchanged audio. Wait for job.status ready.",
       "payload": {
         "book_id": "Stable book id",
         "chapter_id": "Optional chapter id or one-based number, omit for the entire book"
@@ -393,6 +395,72 @@
       "payload": {
         "seq": "Playback sequence"
       }
+    }
+  },
+  "presets": {
+    "writing": {
+      "child": {
+        "minutes": 12,
+        "wpm": 110,
+        "chapters": 1
+      },
+      "story": {
+        "minutes": 20,
+        "wpm": 135,
+        "chapters": 3
+      },
+      "novel": {
+        "minutes": 420,
+        "wpm": 145,
+        "chapters": 24
+      },
+      "essay": {
+        "minutes": 30,
+        "wpm": 140,
+        "chapters": 4
+      },
+      "memoir": {
+        "minutes": 300,
+        "wpm": 130,
+        "chapters": 12
+      }
+    },
+    "effects": [
+      "chime",
+      "knock",
+      "rain"
+    ],
+    "scores": {
+      "lullaby": [
+        0.8,
+        [
+          60,
+          67,
+          69,
+          64,
+          62,
+          65,
+          64,
+          60
+        ]
+      ],
+      "journey": [
+        0.55,
+        [
+          57,
+          64,
+          69,
+          72,
+          67,
+          64,
+          62,
+          59,
+          60,
+          64,
+          67,
+          71
+        ]
+      ]
     }
   }
 }
