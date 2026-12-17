@@ -1,4 +1,10 @@
-"""Result sheet actions registered by data.ACTIONS."""
+"""What each result-sheet action does, one function per action; `data.ACTIONS` maps the names to them (V2-778 F1-12,
+2026-10-01).
+
+Moved out of `widgets/results/data.py`'s `apply_action` if-chain with no behaviour change: each body is the branch
+it was, and every module-level name of `data` it reads is read through it (`_d.<name>`), so a patch on `data`
+still governs every call.
+"""
 from __future__ import annotations
 
 from nucleo.errands import first_rows_notice as _first_rows
@@ -15,7 +21,11 @@ from . import pool as _pool, live as _live, spec_call as _spec_call
 
 
 def _file_pages(data: dict, pages: list[dict]) -> dict:
-    """Report source pages separately from candidates, and state which criteria lack evidence."""
+    """V2-782 — pages leave the list for the Sources tab, and the reply SAYS which and why (see `search.candidacy`).
+
+    Every door into the sheet ends here, so the rule that a ranking article is a SOURCE and not a candidate is applied
+    once, for the worker's own `present`, the browser's `append`, a web search's leads and a network agent's rows alike.
+    A criterion no row can show is said missing in the same reply, so the worker's report says what it did NOT find."""
     extra: dict = {}
     if pages:
         _d._merge_sections(data, {"sources": _cand.as_sources(pages)})
@@ -42,7 +52,9 @@ def _merge_notes(off: dict, extra: dict) -> dict:
 def _a_present(action, payload, sheet) -> dict:
     issues = _d._audit(payload)
     prev = _d.view_data(sheet)
-    # An omitted list reopens the sheet. An explicit empty list clears it.
+    # A `present` that carries NO `items` key re-shows the rows already there (demo pass 132, S1: «show me» was
+    # repaired into `present {tab: results}` and the four monitors were replaced by nothing — S3 then had no row
+    # to open). An explicit `items: []` is still a search that found nothing, and still empties the sheet.
     if "items" not in payload and prev.get("items"):
         payload = {"items": prev["items"], "title": prev.get("title"), "subtitle": prev.get("subtitle"), **payload}
     items, pages = _cand.split(_d._clean_items(payload.get("items")))
@@ -59,7 +71,9 @@ def _a_present(action, payload, sheet) -> dict:
     _gate.keep_asked(data, prev, payload)
     items, off = _gate.gate(data, items, payload)      # V2-782 T3.3: another category is not a candidate
     data["items"] = items
-    # A shortlist keeps the other candidates in the pool for follow-up requests.
+    # V2-835 T2 — the list is a SELECTION from what the hunt gathered, never the whole of it: «the 3 best» narrows the
+    # list and the other candidates stay in `pool` (search-buy-used-car ES: a final `present` of 3 picks wiped the 35
+    # rows that «now give me 10» needed). An explicit `items: []` is still a search that found nothing: it empties both.
     emptied = isinstance(payload.get("items"), list) and not payload["items"]
     data["pool"] = [] if emptied else _pool.gathered(prev.get("pool") or prev.get("items"), items)
     if prev.get("tab") in _d._TABS:
@@ -74,7 +88,8 @@ def _a_present(action, payload, sheet) -> dict:
         data["layout"] = lay
     elif prev.get("layout") in _d._LAYOUTS:
         data["layout"] = prev["layout"]    # nor does it re-shuffle a list the operator is already reading
-    # The layout treats the requested number of columns as a cap.
+    # `columns` is preserved as a CAP (the surface decides distribution from content shape, see
+    # widget.js::columnsFor), never as an order — a guessed 2 left 3 rich cards with one orphan.
     cols = payload.get("columns")
     if isinstance(cols, int) and 1 <= cols <= 3:
         data["columns"] = cols
@@ -82,7 +97,8 @@ def _a_present(action, payload, sheet) -> dict:
         data["choosable"] = True
     if not items:
         data["note"] = _d._clip(payload.get("note") or _d.note_text("note_none", "No results."), "sheet_subtitle")
-    # Other tabs survive an incremental delivery.
+    # A `present` may also deliver the other sections (delivering everything at once is one less round trip for
+    # the worker). They are MERGED over existing data, not blindly replaced.
     _d._merge_sections(data, payload)
     extra = _file_pages(data, pages)
     _d._save(data, sheet)
@@ -202,7 +218,9 @@ def _a_scroll(action, payload, sheet) -> dict:
 
 # ── THE OTHER THREE TABS ─────────────────────────────────────────────────────────────────────────────────
 def _a_layout(action, payload, sheet) -> dict:
-    # Change layout without resending the items.
+    # «Compare them visually» over a sheet already on screen (demo run, 2026-09-26): the model promised to put
+    # them side by side and had no way to — the template could only arrive with `present`, which re-sends
+    # every item. This re-shapes what is there; the surface still owns the geometry (presentation.py rule 1).
     lay = _spec_call.layout_named(str(payload.get("layout") or payload.get("view") or "")).strip().lower()
     if lay not in _d._LAYOUTS:
         return {"ok": False, "error": "layout needs one of: tile (side by side, with photos) · row (a dense "
@@ -268,7 +286,10 @@ def _a_sources(action, payload, sheet) -> dict:
 
 
 def _a_rejected(action, payload, sheet) -> dict:
-    # Keep one rejection per URL or title.
+    # WHAT WAS LOOKED AT AND LEFT OUT, with its reason. Reported as it goes, like `sources`, because a
+    # rejection is decided at the moment of rejecting and reconstructing fifty of them at the end is how
+    # they stopped being reported at all. Additive and deduped on url-or-title: the same candidate seen
+    # on two portals is one rejection, not two.
     add = _d._clean_rejected(payload.get("rejected") if payload.get("rejected") is not None else payload)
     if not add:
         return {"ok": False, "error": "rejected needs {title, why} per discarded candidate"}
@@ -281,7 +302,9 @@ def _a_rejected(action, payload, sheet) -> dict:
             seen.add(key)
             cur.append(r)
     data["rejected"] = cur[:_d._MAX_REJECTED]
-    # Derive the rejected count from the rows in hand.
+    # The COUNT and the ROWS are the same fact seen twice, so the count follows the rows rather than
+    # waiting for a separate `progress` the worker may never send. It only ever goes up to the number of
+    # rows we actually hold: a summary that claims 50 over a list of 3 is the discrepancy this replaces.
     summ = dict(data.get("summary") or {})
     if int(summ.get("discarded") or 0) < len(data["rejected"]):
         summ["discarded"] = len(data["rejected"])
@@ -300,7 +323,7 @@ def _a_progress(action, payload, sheet) -> dict:
     for st in upd.pop("steps", []):
         if not steps or steps[-1] != st:     # the same repeated milestone is not progress
             steps.append(st)
-    cur.update(upd)
+    cur.update(upd)  # Replace lists except the accumulating fields below.
     if steps:
         cur["steps"] = steps[-_d._MAX_STEPS:]
     data["summary"] = cur
@@ -314,21 +337,27 @@ def _a_criteria(action, payload, sheet) -> dict:
         return {"ok": False, "error": "criteria needs a goal and/or hard/soft/assumed/quality_bar/changes lists"}
     data = _d.view_data(sheet)
     cur = dict(data.get("criteria") or {})
-    # A changed goal starts a new search on the shared sheet.
+    # Is this ANOTHER investigation? The objective is the task signature: if it changes, what is on screen belongs
+    # to the previous search and misleads (the operator already got a stale sheet once). ROUND 2 keeps the
+    # objective, so "keep searching" does not delete anything. `reset:false` disables this for fine corrections.
     new_goal = (upd.get("goal") or "").strip().lower()
     old_goal = (cur.get("goal") or "").strip().lower()
     fresh = bool(new_goal and old_goal and new_goal != old_goal)
-    # A named sheet belongs to one errand even when the goal is reworded.
+    # …but only on the shared sheet. A NAMED sheet belongs to one errand (V2-276: `sheet_id_for(task_id)`), so a
+    # goal that changes there is the same errand re-worded — wiping its delivered rows for a paraphrase was the
+    # audit's P1-2 (V2-783). Another investigation gets another sheet; an explicit `reset` still wins.
     if fresh and sheet and data.get("items"):
         fresh = False
     if payload.get("reset") is not None:
         fresh = bool(payload.get("reset"))
     if fresh:
         data = _d._empty()
-        # The criteria tab keeps the full goal.
+        # CLIPPED: the brief `goal` is a self-contained paragraph ("...and report each consulted source's state"),
+        # not a headline. Placed raw as the sheet title, it took five lines before showing anything. The full text
+        # remains complete in the CRITERIA tab, which is where it belongs.
         data["title"] = _d._clip(upd.get("goal") or _d.default_title(), "sheet_title") or _d.default_title()
         cur = {}
-    cur.update(upd)
+    cur.update(upd)  # Replace lists except the accumulating fields below.
     for k, cap in (("changes", _d._MAX_CRIT), ("excluded", 12)):   # both accumulate: a later one adds, never replaces
         if k not in upd:
             continue

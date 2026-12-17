@@ -752,3 +752,13 @@ def test_the_first_spoken_position_is_the_featured_row_painted_first():
     _present(items=[{"title": "Oak"}, {"title": "Pine", "primary": True}])
     assert refs.resolve("results", "detail", "1", {}).payload["url"] == "Pine"
     assert results.prompt_digest().startswith("1. Pine")
+    assert [(ref["no"], ref["id"]) for ref in results.ref_index()] == [(1, "Pine"), (2, "Oak")]
+
+
+def test_an_old_title_focus_survives_appending_a_namesake():
+    row = {"title": "Oak", "url": "https://example.org/oak"}
+    results.store.save(results.sheet_key(""), {"items": [row], "view": "detail", "focus": row["title"]})
+    second = {"title": "Oak", "url": "https://example.org/other"}
+    assert results.apply_action("append", {"items": [second]})["ok"]
+    data = results.view_data()
+    assert len(data["items"]) == 2 and data["focus"] == row["url"]

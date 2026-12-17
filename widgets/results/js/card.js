@@ -1,4 +1,5 @@
 // results widget — one card (`makeCard`), its column grid, and one item's full record (`renderDetail`).
+// Moved verbatim out of widget.js (refactor2710-12); widget.js stays the entry exporting `render`.
 
 import { factsTable, renderBlocks, scoreBlock, scoreTag } from "./blocks.js";
 import { LAYOUTS, expandable, favicon, hostOf, isWide, itemKind, metaChips, photo, photoPlate, sourceLink } from "./parts.js";

@@ -115,6 +115,12 @@ def view_data(q: str = "") -> dict:
     data.setdefault("title", default_title())
     data["items"] = sorted(_clean_items(data.get("items")), key=lambda it: not it.get("primary"))
     identify(data["items"])
+    # Older sheets stored the title. Resolve it before appending a namesake makes it ambiguous.
+    focus = data.get("focus")
+    if focus and not by_id(data["items"], focus):
+        legacy = [it for it in data["items"] if it["title"] == focus]
+        if len(legacy) == 1:
+            data["focus"] = row_id(legacy[0])
     # The collection keeps its declared action key even when multiple offers share the source URL.
     data["itemRefs"] = [dict({k: it[k] for k in _ROW_FIELDS if k in it}, url=row_id(it), sourceUrl=it.get("url", ""))
                         for it in data["items"]]
