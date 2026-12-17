@@ -45,7 +45,7 @@ def test_our_note_in_his_turn_parks_nothing(bus):
 
 def test_re_asking_a_parked_errand_does_not_park_another_one(bus):
     from types import SimpleNamespace
-    dc.remember_code_change("7", GAME, SimpleNamespace(kind="code", trusted=True, context={}), question="¿La hago?")
+    dc.remember_confirm("7", GAME, SimpleNamespace(kind="code", trusted=True, context={}))
     reply = ("Hecho: al informe le quito los híbridos. Y lo otro: el juego de plataformas hay que construirlo de cero. "
              "¿Quieres que te lo monte?")
     tid = esc.escalate_to_slowbrain(HIS, context={"src": "probe", "asked": reply})
@@ -53,7 +53,7 @@ def test_re_asking_a_parked_errand_does_not_park_another_one(bus):
     assert [p["task_id"] for p in dc.parked()] == ["7"], "the game stays the one waiting on him"
 
 
-def test_an_offer_of_this_very_errand_is_still_parked(bus):
+def test_spoken_prose_does_not_override_an_authorized_launch(bus):
     tid = esc.escalate_to_slowbrain("buscar vuelos a Roma",
                                     context={"src": "probe", "asked": "¿Quieres que te busque vuelos a Roma?"})
-    assert tid == 0 and bus == ["escalate.offered"]
+    assert tid and bus == ["escalate.requested"]

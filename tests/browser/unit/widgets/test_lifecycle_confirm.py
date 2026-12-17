@@ -9,7 +9,7 @@ from widgets import lifecycle
 def _answer(wid: str, ok: bool) -> bool:
     """The card's button answers its row (`confirm_answer.answer_row`): the one door every answer crosses."""
     from widgets import confirm_answer
-    return asyncio.run(confirm_answer.answer_row(wid, ok, lambda *_a: None)) is not None
+    return asyncio.run(confirm_answer.answer_row(wid, ok, lambda *_a: None, (consent_ask.open_for_widget(wid) or {}).get("ask_id"))) is not None
 
 
 def _retained(wid: str) -> dict:
@@ -22,6 +22,10 @@ def test_confirm_request_pending_answer(monkeypatch):
     monkeypatch.setattr(lifecycle, "delete_widget", lambda wid, by="": asyncio.sleep(0, {"ok": ran.append(wid) or True}))
     assert consent_ask.ask_consent("meteo", "delete", {}, "¿Borro el tiempo?", kind="delete")[1]
     assert _retained("meteo")["kind"] == "delete"
+    from widgets import confirm_answer
+    for stale in ("", "previous"):
+        assert asyncio.run(confirm_answer.answer_row("meteo", True, lambda *_: None, stale)) is None
+        assert ran == []
     assert _answer("meteo", True) and ran == ["meteo"]
     assert consent_ask.open_for_widget("meteo") is None             # answered → no longer pending
     assert not _answer("meteo", True) and ran == ["meteo"]         # there is nothing to answer twice

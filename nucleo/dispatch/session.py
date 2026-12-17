@@ -1,10 +1,4 @@
-"""One Brain Worker SESSION, from its gate to its delivery (V2-778 F1, 2026-10-01).
-
-Moved out of `nucleo/dispatch.py` (1,586 lines), where `_run_session` was 387 lines of a file over its ceiling. The
-code is the SAME; every name it read from the dispatcher (its registry, the pool, the prompt composers, the resume
-helpers…) is read through the module (`_d.<name>`), so a patch on `nucleo.dispatch` still governs it, and
-`dispatch._run_session` stays as a delegate — the escalation listener and the tests call it by that name.
-"""
+"""One worker SESSION from its gate to its delivery, through the shared consent gates and pool: the ONE door that starts a worker, so no caller has a gate to remember (V2-778, V2-126, V2-757)."""
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +14,7 @@ if TYPE_CHECKING:
 
 
 async def _run_session(task: "Task") -> None:
-    """Crea and conduce UNA session bajo the pool. Never lanza (corre como task suelta)."""
+    """Run one session under the pool. Never raises (it runs as a loose task): a failure settles its row instead of leaving it open."""
     from nucleo import danger
     from nucleo.acts import errand as escalate
 
@@ -57,21 +51,19 @@ async def _run_session(task: "Task") -> None:
         if rec:
             rec.status = "done"
             rec.result_summary = danger.confirm_question(req, cls=_cls)
-            # The question is REMEMBERED (V2-126): the gate used to speak it and drop the record, nobody ever set
-            # `context["confirmed"]`, so a yes had nothing to return to and the next turn narrated work that did
-            # not exist (`cancel-subscription-before-charge`, `pay-known-bill`). …and with its SHEET, already on
-            # screen, so the yes returns to it (V2-508). On its ROW before it is said (`confirm.park`).
+            # Retain the row and sheet BEFORE speaking: a yes with no record had nothing to return to, and the next turn narrated work that did not exist (V2-126, V2-508).
             _sheet = _d.sheet_of(rec)
             await _dconf.park(key, rec, lambda uid: _d.remember_confirm(key, req, task, sheet=_sheet, cls=_cls,
                                                                               uid=uid))
         return
 
-    # THE GATE FOR TOUCHING A CARD OF HIS (V2-757): a card of his is not built or rewritten unless he said so, knowing he
-    # said it (f84f91ef: a design brief dictated to ANOTHER conversation started a worker rewriting his YouTube card). Here:
-    # the ONE door that starts a worker, `kind == "code"` decided by the brief's `errand_kind`. The dev worker (V2-076) is exempt.
-    from nucleo.request import kind as _ek_gate          # a SURE order starts unasked; doubt asks once
+    from nucleo.request import kind as _ek_gate
     _said_yes = _confirmed or bool(task.context.get("offered")) or _dconf.ordered(task.context)   # …or its row's
-    if kind == "code" and not _said_yes and not _d._dev_worker_params(task.context) and not _ek_gate.sure_order(task.context):
+    if task.context.get("widget") and _ek_gate.code_change(task.context.get(_ek_gate.KEY)) == "modify":
+        _allowed = _confirmed  # rewriting a widget of his needs his express yes even on a sure order (V2-757; operator, 2026-12-16): never our offer, never the sureness of his order
+    else:
+        _allowed = _said_yes or _ek_gate.sure_order(task.context)
+    if kind == "code" and not _allowed and not _d._dev_worker_params(task.context):
         rec = _d._SESSIONS.get(key)
         _d.logger.info(f"dispatch: task {key} STOPPED by the widget confirm-gate: {req[:80]}")
         if rec:

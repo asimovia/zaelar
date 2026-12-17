@@ -1,18 +1,4 @@
-"""What the ONE decider did with each batch of his words — the `route` record (INI-078 segregation S1).
-
-The model of the conversation decides, in its run, whether his words are conversation (A), a new task (B), words to a
-task already open (C) or a change to the queue (D). Every batch it decides leaves ONE `route` event in the turn's flow
-with what it saw and what it chose, so an auditor marks it right or wrong on his real sessions
-(`python -m nucleo.audit.route --session <id>`):
-
-  · `his_text` and `our_last` — what he said, and our last line before it;
-  · `open` — the open-tasks block exactly as the model read it;
-  · `class` — derived from the acts, through the declared table (`declared.json › route_class`): no task act is A;
-  · `acts` — each act with its arguments and how it ended (`failed:<reason>` when its door said why; an act the
-    gateway refused before any door, `refused:<reason>`); `model` and `ms`.
-
-Collected from the conversation's own telemetry and the host's ports, in the conversation's thread; never raises.
-"""
+"""One `route` record per batch the ONE decider read (the batch, our line before it, the open tasks, the declared acts), so an auditor can mark it right or wrong; a suggestion is a line of ITS run, never a flag."""
 from __future__ import annotations
 
 import threading
@@ -34,7 +20,7 @@ _last_said = {"text": "", "at": 0.0, "shown": "", "again": False, "seen": "", "c
 
 def reset() -> None:   # tests: process state that must not cross from one test to the next
     with _lock:
-        _last_said.update(text="", at=0.0, shown="", again=False, seen="", carrier="")
+        _last_said.update(run="", text="", at=0.0, shown="", again=False, seen="", carrier="")
         _runs.clear()
 
 
@@ -68,11 +54,20 @@ def acted(name: str, args: dict, status: str, data=None) -> None:
                                    "status": f"{status}:{why}" if why else str(status or "")})
 
 
-def ours(text: str) -> None:
+def suggestion(run: str) -> str:
+    """A model flag alone is insufficient. Its run must have produced the latest line."""
+    from nucleo.request.asked import BEFORE_S
+    with _lock:
+        if run and _last_said.get("run") == run and time.time() - _last_said["at"] < BEFORE_S:
+            return _last_said["text"]
+        return ""
+
+
+def ours(text: str, run: str = "") -> None:
     """Our line, as it is said: the next batch's `our_last`."""
     with _lock:
         again = bool(_last_said["carrier"]) and _last_said["carrier"] == _last_said["seen"]
-        _last_said.update(text=str(text or "")[:HIS_TEXT], at=time.time(), shown="", again=again)
+        _last_said.update(run=run, text=str(text or "")[:HIS_TEXT], at=time.time(), shown="", again=again)
 
 
 def asked_once() -> tuple[str, float]:

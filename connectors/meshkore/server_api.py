@@ -125,8 +125,8 @@ async def confirm(body: dict, _=Depends(_guard)):
     V2-805) — on its ROW, the same one the voice answers (`confirm_answer.answer_row`): the act runs once through
     `dispatch_tag`, whoever answered. No question waiting: 409, and no socket opens without his explicit «yes»."""
     from widgets import confirm_answer as _ca
-    ok = bool((body or {}).get("ok"))
-    if (r := await _ca.answer_row(send_gate.NATIVE_CLUSTERS, ok, lambda *_a: None)) is not None:
+    ok = (body or {}).get("ok")
+    if (r := await _ca.answer_row(send_gate.NATIVE_CLUSTERS, ok, lambda *_a: None, str((body or {}).get("ask_id") or ""))) is not None:
         return r
     return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
 

@@ -106,3 +106,14 @@ def report(thread_id: str, outcome: str) -> dict:
     from nucleo import mesh_agents
     status, _data = mesh_agents._post(t["endpoint"].rstrip("/") + rep["path"], body)
     return {"ok": True, "thread": thread_id, "recorded": True, "sent": 200 <= status < 300}
+
+
+def decided(uid: str, aid: str, said: str) -> None:
+    from nucleo import mesh_dialog
+    from nucleo.circuit import ledger
+    link = ledger.store().artifact_get(uid, "mesh_thread") or {}
+    t = mesh_dialog.thread(link.get("id"))
+    if t and t.get("row") == uid and t.get("asking") == aid:
+        t["handoff"]["allowed"] = said == "yes"
+        t.update(asking=None, pending=[])
+        mesh_dialog.save(t)

@@ -1,32 +1,5 @@
-"""nucleo/cli/mesh.py — `hbmesh`: the bridge a Brain Worker uses to ask the mesh BEFORE opening a browser.
-
-    python -m nucleo.cli.mesh find "hotel en Madrid esta noche 2 personas"
-    python -m nucleo.cli.mesh serve "hotel en Madrid" --prompt "hotel in Madrid check-in 2026-09-10 \\
-                                                                check-out 2026-09-11 for 2 guests"
-
-`find` only asks WHO could do it (cheap, ~1 s). `serve` finds and asks in one go, preferring the agent that
-already served this kind of errand. Both print JSON on stdout and never fail hard: no mesh, no agent, or an
-agent that will not answer all come back as `{"ok": false, "reason": …}`, and the worker carries on with the
-browser exactly as it does today.
-
-Sibling of `cli.nav` (`hbweb`) and deliberately its OPPOSITE in cost: a browser errand is minutes of driving a
-real Chromium through defences built to stop it — measured, an entire run spent on Booking's anti-bot
-challenge — while this is one HTTP round-trip. So the order in the worker's method is: ask the mesh, and only
-open a browser when nobody answers.
-
-**Ask in the operator's own words, in their own language.** The Oracle runs its own NL parse on the errand
-and does it well: «entradas de teatro en Madrid» returns `ticketlumen`, free, with ten real events. (That
-only holds because `mesh_agents.find` sends the text in the `prompt` field — sent as `query` it degrades to a
-keyword match against an English catalogue and Spanish finds nobody, which is why this doc once said the
-opposite.) What comes back is still CHECKED, because the mapping is loose at the edges: an English restaurant
-query answers with a hotel agent.
-
-**Dates are the caller's job.** Pass absolute ISO dates in `--prompt`, never «esta noche»: measured live, an
-agent asked in relative terms resolved check-in to the previous year and returned nothing, and the same
-request with explicit dates returned ten real offers.
-
-Free agents only (enforced in `nucleo/mesh_agents.py`, not here and not in a prompt). An agent that charges
-comes back as `{"ok": false, "reason": "«X» cobra por esto"}` and is never paid.
+"""Worker bridge for network discovery and service calls. Send the original request in its language,
+with absolute dates. Check the returned skill before using it. Continue an open exchange by thread id.
 """
 from __future__ import annotations
 
@@ -35,12 +8,12 @@ import json
 import os
 import sys
 
-
-from nucleo.cli import mesh_converse as _converse  # noqa: E402 — the forms of `call` and `reply` live with them
+from nucleo.cli import mesh_converse as _converse
 
 _USAGE = ['hbmesh find "<errand>"                       # who can serve it, with each agent\'s skills (asks nobody)',
           'hbmesh serve "<errand>" [--prompt "…"] [--field k=v] [--agent <agent_id>]   # find AND ask; '
-          '--agent asks THAT one of the agents `find` returned first', *_converse.USAGE]
+          '--agent asks THAT one of the agents `find` returned first',
+          _converse.CALL, _converse.ANSWER, _converse.REPORT]
 _HINT = ("the errand is ONE quoted argument, and nothing but the flags shown follows it (no bare words after the "
          "errand). Copy a form above.")
 
@@ -92,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "reason": f"la red no está disponible: {e}"}, ensure_ascii=False))
         return 0
 
-    if a.cmd in ("call", "report"):
+    if a.cmd in ("call", "answer", "report"):
         from nucleo import untrusted as _u
         res = getattr(_converse, a.cmd)(a)
         rules = res.pop("next", None)                 # OUR rules ride outside the fence that marks the stranger's data

@@ -72,24 +72,6 @@ def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id:
             from nucleo.acts.errand_refusals import refuse_engine
             refuse_engine(req, protected_core.refusal(req))
             return 0
-    # A QUESTION IS NOT THEATRE (V2-655): a turn that ASKED permission aloud has no order yet — it is parked.
-    asked = strip_system_notes(str(ctx0.get("asked") or ""))    # our own notes' «¿La hago?» is nobody's offer
-    if asked and not (ctx0.get("confirmed") or ctx0.get("offered")):
-        from nucleo.acts import clarifying as _clar
-        if _clar.asks_permission(asked) and ctx0.get("derived"):
-            # The model called nothing and the reply asked him: a request derived from his words waits for his yes.
-            _emit_bus("escalate.held", {"request": req, "asked": asked[:200], "ts": time.time()})
-            logger.info(f"escalate: NOT started — derived from his words while the reply asks him: {req[:70]}")
-            return 0
-        if _clar.asks_permission(asked) and not _reasks_a_parked_errand(asked, req):
-            try:
-                from nucleo.dispatch import confirm as _dc
-                _dc.remember_offer(req, context=ctx0, question=asked.strip()[:200])
-            except Exception:  # noqa: BLE001
-                logger.warning("escalate: no pude aparcar el ofrecimiento; NO lo lanzo por las bravas")
-            _emit_bus("escalate.offered", {"request": req, "asked": asked[:200], "ts": time.time()})
-            logger.info(f"escalate: APARCADA — el turno pidió permiso: {req[:70]}")
-            return 0
     # A STOPPED AGENT OPENS NOTHING (V2-852 T21), read HERE, at the one portal, before any id or row exists: the
     # listener's own check came after the turn had said «I'm on it». The refusal is this door's outcome, said once.
     from nucleo import runstate
@@ -131,23 +113,6 @@ def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id:
     _own.errand_born(tid, req, ctx)   # V2-844 F0: a launch of its turn; a fragment for a goal?
     _emit_bus("escalate.requested", {"id": tid, "request": req, "context": ctx, "ts": time.time()})
     return tid
-
-
-def _reasks_a_parked_errand(asked: str, req: str) -> bool:
-    """Is the permission question in the reply the one an errand ALREADY PARKED is waiting on — so it offers that
-    errand, not `req`? (three-tasks-at-once ES, 2026-10-11 02:04: «…Y lo otro: el juego de plataformas… ¿Te lo
-    monto?» re-asked the parked game; parking the turn's other errand under it hid the game behind a second,
-    newer «offer», and his «Sí, móntalo» was judged against the wrong question.) The yardstick is the one every
-    door reads, `named_errand.named`, over the parked errands alone."""
-    try:
-        from nucleo.errands import named as _ne
-        from nucleo.matching import same_errand
-        parked = [e for e in _ne.known() if e["parked"]]
-        hits = _ne.named(asked, parked) if parked else []
-        return any(not same_errand(req, e["request"]) for e in hits)
-    except Exception as e:  # noqa: BLE001 — the safe side is today's rule: park it
-        logger.debug(f"escalate: parked errands unreadable — {type(e).__name__}: {e}")
-        return False
 
 
 def finish(tid: int, summary: str = "") -> None:

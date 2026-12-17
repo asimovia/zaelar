@@ -142,4 +142,3 @@ def test_the_worker_door_calls_the_gate(monkeypatch):
     task = dispatch.Task(id="81", request="find flights to Lisbon", kind="research", context={})
     asyncio.run(dispatch_session._run_session(task))
     assert asked == [("81", "find flights to Lisbon")], asked
-

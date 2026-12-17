@@ -158,13 +158,13 @@ export function routeEvent(desktop, d) {
       else if (d.label === "restore" && d.id) store.setWidgetConfirm(null);       // restore executed (V2-518 audit event; the paired "delete" closes the card)
       // V2-086: the RESERVED id "clusters" is not a card but the NATIVE tab — its Yes/No is rendered there
       // (connecting to a network is not a canvas action, and that widget no longer exists).
-      else if (d.label === "confirm" && d.id === "clusters") { store.setClusterConfirm({ question: d.question }); store.setChatTab("clusters"); store.setChatOpen(true); }
+      else if (d.label === "confirm" && d.id === "clusters") { store.setClusterConfirm({ question: d.question, ask_id: d.ask_id }); store.setChatTab("clusters"); store.setChatOpen(true); }
       else if (d.label === "confirm-cancel" && d.id === "clusters") store.setClusterConfirm(null);
       else if (d.label === "confirm" && d.id) {                                   // irreversible action (delete/restore/data)
         // ONE place (V2-800, the operator: «la confirmación se pide UNA vez, en UN sitio»): the question lives in
         // the conversation (V2-518, house norm: no popups), answerable there or by voice. The card overlay that
         // also painted it was a second surface for the same pending row — he answered one and saw the other.
-        store.setWidgetConfirm({ id: d.id, question: d.question || "", action: d.action || "" });
+        store.setWidgetConfirm({ id: d.id, ask_id: d.ask_id, question: d.question || "", action: d.action || "" });
         store.setChatTab("chat"); store.setChatOpen(true);
       }
       else if (d.label === "confirm-cancel" && d.id) { desktop.hideConfirm(d.id); store.setWidgetConfirm(null); }   // resolved/cancelled elsewhere (voice/timeout)

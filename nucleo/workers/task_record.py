@@ -47,7 +47,8 @@ def said(uid: str, text: str, source: str = "operator") -> None:
     try:
         ts = _store()
         rows = list(ts.artifact_get(uid, SAID_SLOT) or [])
-        rows.append({"at": time.time(), "text": str(text).strip(), "source": source, "delivered": False})
+        rows.append({"at": time.time(), "text": str(text).strip(), "source": source, "delivered": False,
+                     "waiting": bool((ts.task_get(uid) or {}).get("waiting_for"))})
         ts.artifact_put(uid, SAID_SLOT, rows[-SAID_KEPT:])
     except Exception as e:  # noqa: BLE001 — the line still reaches the worker through RAM
         _note("his line", e)
@@ -64,10 +65,10 @@ def take(uid: str, served: list[dict], *, now: float | None = None) -> list[dict
         texts = {str(s.get("text") or "") for s in served}
         cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
         extra = [{"text": r["text"], "source": r.get("source", "operator")} for r in rows
-                 if not r.get("delivered") and str(r.get("text") or "") not in texts and float(r.get("at") or 0) >= cut]
+                 if not r.get("delivered") and str(r.get("text") or "") not in texts and (r.get("waiting") or float(r.get("at") or 0) >= cut)]
         if any(not r.get("delivered") for r in rows):     # an old line is marked EXPIRED, never «delivered»
             ts.artifact_put(uid, SAID_SLOT, [r if r.get("delivered") else
-                                             {**r, "delivered": True, **({} if float(r.get("at") or 0) >= cut
+                                             {**r, "delivered": True, **({} if (r.get("waiting") or float(r.get("at") or 0) >= cut)
                                                                          else {"expired": True})} for r in rows])
         return extra
     except Exception as e:  # noqa: BLE001
@@ -82,7 +83,7 @@ def waiting_his(uid: str, *, now: float | None = None) -> float:
         cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
         return max([float(r.get("at") or 0) for r in _store().artifact_get(uid, SAID_SLOT) or []
                     if r.get("source", "operator") == "operator" and not r.get("delivered")
-                    and float(r.get("at") or 0) >= cut] or [0.0])
+                    and (r.get("waiting") or float(r.get("at") or 0) >= cut)] or [0.0])
     except Exception as e:  # noqa: BLE001
         _note("his waiting lines", e)
         return 0.0

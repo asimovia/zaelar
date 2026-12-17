@@ -336,18 +336,18 @@ export const fetchClusters = async () => {
 // thread per the house norm: no popups — a question renders IN the conversation with Yes/No, answerable
 // there or by voice. Fed by the same SSE "confirm"/"confirm-cancel" events that paint the card overlay.
 export const [widgetConfirm, setWidgetConfirm] = createSignal(null);     // {id, question, action} | null
-export const widgetConfirmResolve = async (ok) => {
-  const c = widgetConfirm(); setWidgetConfirm(null);
+export const widgetConfirmResolve = async (ok, c = widgetConfirm()) => {
+  setWidgetConfirm(null);
   if (!c) return;
   try { await fetch(`/widgets/${c.id}/confirm`, { method: "POST", headers: { "Content-Type": "application/json" },
-                                                  body: JSON.stringify({ ok: !!ok }) }); } catch (_) {}
+                                                  body: JSON.stringify({ ok: !!ok, ask_id: c?.ask_id }) }); } catch (_) {}
 };
 
 export const [clusterConfirm, setClusterConfirm] = createSignal(null);   // {question} | null
-export const clusterConfirmResolve = async (ok) => {
+export const clusterConfirmResolve = async (ok, c = clusterConfirm()) => {
   setClusterConfirm(null);
   try { await fetch("/api/meshkore/confirm", { method: "POST", headers: { "Content-Type": "application/json" },
-                                               body: JSON.stringify({ ok: !!ok }) }); } catch (_) {}
+                                               body: JSON.stringify({ ok: !!ok, ask_id: c?.ask_id }) }); } catch (_) {}
   await fetchClusters();
 };
 export const clusterConnect = async (name) => {

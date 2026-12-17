@@ -1,12 +1,4 @@
-"""The `Owed` port of a switched session (V2-941, v3.1 §1.7, B6): what the engine owes the person lives in ONE ledger,
-`notices` (`nucleo/pulse/notices.py`, its claim in `notice_claim.py`). While a session of the manager holds the voice, `notify` paints a line and
-CLAIMS it for the voice — no push, no `shown` — and this port hands each claimed line to the manager once, which says
-it as it is when it is free and nobody speaks. Said: `spoken`. Not: back to `owed`, for its other ways (the retry, a
-push, the next screen). A claim past its deadline goes back by itself (the retry pulse). One consumer at a time.
-
-`voice_live()` is the door `notify` asks; the voice session of the manager sets it (B8). Until then nothing is
-claimed, and a notice goes its usual ways.
-"""
+"""The conversation manager claims one notice at a time. Interrupted results keep their claim."""
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +9,7 @@ from conversation.ports import OwedLine
 
 _voice = {"live": False}
 _handed: set[str] = set()
+_interrupted: dict[str, str] = {}
 _lock = threading.Lock()
 
 
@@ -29,9 +22,6 @@ def set_voice_live(live: bool) -> None:
 
 
 def _answered(r: dict) -> bool:
-    """A claimed line no longer his to hear is closed, never said (`notice_ask.moot`): a QUESTION he already answered, or
-    a line whose asserted fact no longer stands — read just before it would sound, since either can change between
-    the claim and the manager's free moment."""
     from nucleo.pulse import notice_ask, notices
     return notice_ask.moot(notices._row(r))
 
@@ -172,8 +162,7 @@ def _screen_open() -> bool:
 
 class NoticesOwed:
     def next(self, account: str) -> OwedLine | None:
-        """The next line owed for the voice — none while something sounds (INI-042 H5: while music, a video or a
-        reading plays, the agent says nothing of its own; his own words are answered as ever, they never come here)."""
+        """Return the next audible claim, interrupted results before courtesy lines."""
         from memory.api import notices as store
         from nucleo.conversation_host import look_now
         if look_now._after_turn:
@@ -186,6 +175,9 @@ class NoticesOwed:
             return None
         playing = sounding()
         with _lock:
+            from nucleo.pulse import notices
+            lines.sort(key=lambda r: (r["dedupe_key"] not in _interrupted,
+                                      bool(notices._row(r)["detail"].get("ephemeral"))))
             for r in lines:
                 key = r["dedupe_key"]
                 if key in _handed:
@@ -193,7 +185,7 @@ class NoticesOwed:
                 if playing and not (interrupts(r) and _may_stop(r)):
                     _hold(r, playing)
                     continue
-                text, asks = str(r.get("body") or ""), ""
+                text, asks = _interrupted.get(key) or str(r.get("body") or ""), ""
                 if interrupts(r) and (playing or _carry.get("ids")):
                     _pause(key, playing)
                     if kind_of(r) == "message" and key in _paused:
@@ -211,9 +203,21 @@ class NoticesOwed:
             return [OwedLine(r["dedupe_key"], r.get("body") or "") for r in store.claimed()
                     if r["dedupe_key"] not in _handed and str(r.get("body") or "").strip() and not _answered(r)]
 
+    def interrupted(self, key: str, rest: str) -> None:
+        """Keep the live claim until the next free voice turn. The ledger still owns its timeout."""
+        from nucleo.pulse import notices
+        row = notices.by_key(key)
+        if not row or (row.get("detail") or {}).get("ephemeral"):
+            self.release(key)
+            return
+        with _lock:
+            _handed.discard(key)
+            _interrupted[key] = rest
+
     def settle(self, key: str) -> None:
         from nucleo.pulse import notice_claim
         notice_claim.spoken(key)
+        _interrupted.pop(key, None)
         with _lock:
             _handed.discard(key)
         from nucleo.conversation_host import look_now
@@ -224,6 +228,7 @@ class NoticesOwed:
 
     def release(self, key: str) -> None:
         from nucleo.pulse import notice_claim, notices
+        _interrupted.pop(key, None)
         if notice_claim.release(key) and _screen_open():   # its other way at once: the screen open shows it, told
             notices.drain_to_screen(key=key)
         with _lock:

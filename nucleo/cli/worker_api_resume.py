@@ -1,11 +1,4 @@
-"""nucleo/cli/worker_api_resume.py — an answer resumes THE session that asked, by id, re-briefed from its row.
-
-V2-851 §3 (truth = row, session = cache). The worker's process ended after `ask`; its row keeps `session_id` (the
-harness's resumable id) and `cwd` (a harness resumes by id but does not keep its working directory, §15e). An
-answer relaunches that session — `--resume <session_id>` in the stored cwd — continuing the SAME row (`task_uid`, as
-a relay does), and its first message is the re-brief built here from the row: where it was, what it waited for, the
-question and his answer. The same path serves after a restart: nothing of it lives in RAM.
-"""
+"""Resume a worker from the durable task row."""
 from __future__ import annotations
 
 from loguru import logger
@@ -54,6 +47,12 @@ def rebrief(row: dict, entry: dict) -> str:
     title = str(row.get("title") or row.get("goal") or "").strip()[:160]
     lines = [f"[RESUME · task «{title}»] You are resuming THIS task where it stopped. Its row is the truth.",
              f"Step it was at: {str(row.get('phase') or '').strip()[:160] or 'unknown'}."]
+    from nucleo import mesh_dialog
+    from nucleo.circuit import asker
+    uid = str(row.get("id") or "")
+    lines.extend(f"Already answered: {a['question'][:400]} — {a['answer'][:600]}" for a in asker.answered(uid).values())
+    if mesh_dialog.brief(uid, lines) and not entry.get("question"):
+        return "\n".join(lines)
     if entry.get("remote_result") is not None:      # an exchange with a network agent moved on (`nucleo/mesh_jobs`)
         lines += [f"Your exchange with the network agent «{entry.get('remote_agent')}» (skill {entry.get('remote_skill')}) "
                   + ("went SILENT and was given up: its outcome is UNKNOWN and it MAY exist — say exactly that."
@@ -69,14 +68,19 @@ def rebrief(row: dict, entry: dict) -> str:
     elif str(row.get("waiting_for") or "") == "worker" or not entry:
         lines.append("Your process stopped before finishing. What you produced so far is on the task. "
                      + (standing_answer(str(row.get("id") or "")) or "Nothing was asked or answered."))
+    elif entry.get("aside"):             # his words for the task that answered nothing (`switchboard/act._aside`)
+        lines += [f"Your question «{str(entry.get('question') or row.get('ask') or '').strip()[:600]}» is still open: he has NOT answered it and nothing was approved.",
+                  f"He said to this task meanwhile: «{str(entry['aside'])[:600]}». Answer what those words ask about the task, then put your question again, unchanged, if you still need it."]
     else:
         lines += [f"It waited for: {str(row.get('waiting_for') or 'user_answer')}.",
                   f"Your question: «{str(entry.get('question') or row.get('ask') or '').strip()[:600]}»",
                   f"His answer: «{str(entry.get('answer') or '').strip()[:600]}»"]
-    act = (entry.get("retained") or {}).get("action")
+    act = (entry.get("retained") or {}).get("action") if not entry.get("aside") else None   # an aside decided nothing
     if act:
         res = entry.get("result")
-        if isinstance(res, dict) and res.get("changes"):
+        if isinstance(res, dict) and res.get("undecided"):
+            lines.append("The act did NOT run. Read his words in context. No approval was granted.")
+        elif isinstance(res, dict) and res.get("changes"):
             lines.append(f"The act you asked to confirm ({act}) did NOT run: his answer CHANGES it. Redo it with his "
                          "change (he is asked again).")
         elif res is not None and not entry.get("declined"):

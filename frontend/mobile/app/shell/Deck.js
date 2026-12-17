@@ -348,7 +348,7 @@ export class Deck {
     this._paint();
   }
 
-  showConfirm(id, { question = "" } = {}) {
+  showConfirm(id, { question = "", ask_id = "" } = {}) {
     const w = this.cards.get(id); if (!w) return;
     this.hideConfirm(id);
     const ov = document.createElement("div"); ov.className = "zm-confirm";
@@ -356,8 +356,8 @@ export class Deck {
     const row = document.createElement("div");
     const yes = document.createElement("button"); yes.className = "zm-yes"; yes.textContent = tr("common.yes");
     const no = document.createElement("button"); no.className = "zm-no"; no.textContent = tr("common.no");
-    yes.onclick = () => { this.hideConfirm(id); this._confirmReply(w.base, true); };
-    no.onclick = () => { this.hideConfirm(id); this._confirmReply(w.base, false); };
+    yes.onclick = () => { this.hideConfirm(id); this._confirmReply(w.base, true, ask_id); };
+    no.onclick = () => { this.hideConfirm(id); this._confirmReply(w.base, false, ask_id); };
     row.append(yes, no); ov.append(p, row); w.card.appendChild(ov); w._confirm = ov;
     this._goTo(this.order.indexOf(id), 0);            // a question the operator cannot see is not a question
   }
@@ -676,13 +676,10 @@ export class Deck {
     w.titleEl.textContent = String(live || (reg && reg.name) || (meta && (meta.name || meta.title)) || w.base);
   }
 
-  // The card's Yes/No resolves the PENDING confirmation server-side. Body is `{ok}` and nothing else — the server
-  // already knows which action is pending (widgets/confirm.py); sending our own `action` here is how the desktop's
-  // equivalent once consumed a confirmation without executing it.
-  _confirmReply(baseId, ok) {
+  _confirmReply(baseId, ok, ask_id) {
     try {
       fetch(`/widgets/${baseId}/confirm`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ok }) });
+        body: JSON.stringify({ ok, ask_id }) });
     } catch (_) {}
   }
 

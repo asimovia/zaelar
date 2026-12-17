@@ -1,15 +1,4 @@
-"""nucleo/cli/worker_api_asks.py — a worker's question is DURABLE: the row waits, the act it retains is an artefact.
-
-V2-851 §3/§3a. A worker asks through the bridge → `_register_ask` writes the row (`state=waiting`,
-`waiting_for=user_answer`, `ask_id`, `ask`) and the question with its retained act to the task's artefact slot
-`ask`, then emits `worker.ask`; the bus sink below turns it into the observer's `ask` event (the question on screen).
-The worker's process ends after asking; an answer resumes THAT task's session (`nucleo/cli/worker_api_resume`).
-
-The RAM registry (`worker_api._ACTS`) is only a cache of the live session's questions; the truth is the row and its
-artefact, so a restart loses nothing. Which waiting task an utterance answers is never decided here: a screen answer
-carries its `ask_id`, a spoken one is routed by the switchboard (`nucleo/switchboard`); the answering
-lives in `nucleo/cli/worker_api_answer`.
-"""
+"""A worker's question is DURABLE: it lives on the row and its artefact, so a restart loses nothing and the worker's process may end after asking. The registry only caches live sessions."""
 from __future__ import annotations
 
 import time
@@ -52,12 +41,17 @@ def _held_undecided(uid: str) -> dict:
 
 
 def _register_ask(rec, question: str, action: str = "ask_user", retained: dict | None = None,
-                  options: list | None = None, remote: dict | None = None, ask_id: str = "",
+                  options: list | None = None, ask_id: str = "",
                   act_for: dict | None = None, decides: str = "") -> str:
     """Record a question (ask_user or an act's CONFIRM, §v3·K): the row WAITS, the retained act is an artefact, and
     `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id. A
     question holds only the act it was asked for: a question of the worker's own holds none, whatever its row's
     question before it held — a yes to «shall I use the work number?» never runs a send asked about earlier."""
+    from nucleo.circuit import asker
+    if not retained and not act_for and not decides and getattr(rec, "uid", ""):
+        repeats = sum(a["question"].strip() == question.strip() for a in asker.answered(rec.uid).values())
+        if repeats >= 2:
+            return ""
     _m._prune()
     corr = ask_id or _m._new_corr(rec.task_id, action)
     uid = str(getattr(rec, "uid", "") or "")
@@ -66,7 +60,6 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
              "question": question, "state": "pending", "answer": "", "result": None,
              "retained": retained or {},
              "options": opts, "session": str(getattr(rec, "native_sid", "") or ""), "created": time.time(),
-             **({"remote": remote, "kind": "clarify"} if remote else {}),   # a network agent asks (`mesh_jobs`)
              **({"for": dict(act_for), "kind": "consent"} if act_for else {}),   # it asks for ONE act: his yes grants it
              **({"decides": decides} if decides else {})}   # the requirement his declared yes or no decides (INI-083 F1)
     _m._ACTS[corr] = entry
@@ -77,7 +70,6 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
         rec.parked = True              # the session ends after asking; `_finish` parks it instead of closing
     except Exception as e:  # noqa: BLE001
         _note(e)
-    from nucleo.circuit import asker
     got = asker.ask(uid, entry, bus_id=str(rec.task_id))
     if got and got != corr:            # the same question again: the open one stands, and its id is the answer's
         _m._ACTS.pop(corr, None)
@@ -104,6 +96,7 @@ def open_asks() -> list[dict]:
                     "question": str(r.get("ask") or ""), "title": str(r.get("title") or r.get("goal") or ""),
                     "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""),
                     # an inline door's ASK_WHICH: the candidates his answer is one of (V2-851 §3a)
+                    "told_at": art.get("told_at"), "reminder": art.get("reminder") or {},
                     "candidates": [str(c) for c in (art.get("candidates") or [])], "said": bool(art.get("said"))})
     return out
 

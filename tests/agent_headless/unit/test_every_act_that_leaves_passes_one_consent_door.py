@@ -223,7 +223,10 @@ def test_a_yes_resolves_the_same_cluster_row_whatever_channel_it_came_from(chann
         assert asyncio.run(worker_api.answer_task(a["task_id"], a["ask_id"], a["options"][0]))
     else:
         from connectors.meshkore import server_api
-        asyncio.run(server_api.confirm({"ok": True}))
+        for stale in ("", "old"):
+            assert asyncio.run(server_api.confirm({"ok": True, "ask_id": stale})).status_code == 409
+            assert not m.sent
+        assert asyncio.run(server_api.confirm({"ok": True, "ask_id": a["ask_id"]})).status_code == 200
     assert m.sent == [("arena", None, "held line")], "his yes sends exactly the held row, past the door it passed"
     assert _held_cluster_question()[0] is None, "the answered question is closed: a second yes sends nothing"
 

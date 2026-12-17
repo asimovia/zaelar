@@ -1,13 +1,4 @@
-"""nucleo/mesh_jobs.py — the agent's questions on HIS row, and a network agent's JOB owned by a row until it ends.
-
-ONE way an agent's question reaches him — asked at once, from a job, or before his data goes to a page handed back:
-THE asker on a task row (`clarify`), one at a time, its declared options; the exchange remembers WHICH question it waits
-on (`asking` = its `ask_id`) and refuses any other. His option goes back by INDEX, with no model; only then are its
-values kept as his (`mesh_dialog.remember`). A JOB (`202`) is the pulse's: a row born from the worker's, polled with
-back-off (slower, never stopped, while a question is open), ended ONLY by the agent's own `final`; the worker that
-started it is resumed with the result, bounded leaf by leaf. A row he ended releases its question and the job is still
-followed to its end, so a relay can settle it. A relayed job only debits the local lease here, once, when born.
-"""
+"""Poll network jobs on the initiating row. Questions are data for its worker."""
 from __future__ import annotations
 
 import json
@@ -36,6 +27,7 @@ def opened(t: dict, data: dict) -> dict | None:
     if not jid:
         return None
     same = next((x for x in dialog.all_threads() if str((x.get("job") or {}).get("id") or "") == jid
+                 and x.get("agent") == t.get("agent") and x.get("task_id") == t.get("task_id")
                  and not x["job"].get("done") and x["id"] != t.get("id")), None)
     if same:
         return {"id": jid, "thread": same["id"]}
@@ -51,94 +43,89 @@ def opened(t: dict, data: dict) -> dict | None:
 
 
 # ── his row: the one way a question reaches him ──────────────────────────────────────────────────────────────
-def ask(t: dict, uid: str, rec=None) -> str:
-    """Put the exchange's next pending question on row `uid` through THE asker — through the live worker's own record
-    when there is one (its session parks and is resumed with what comes of his answer). Returns the ask id."""
-    q = (t.get("pending") or [])[0]
-    ask_id = f"{t['id']}:{q['id']}:{max(int(time.time() * 1000), int(str(t.get('asking') or '0').rsplit(':', 1)[-1]) + 1)}"
-    t.update(row=uid, asking=ask_id)
-    dialog.save(t)
-    opts, remote = [c["label"] for c in q["choices"]], {"thread": t["id"], "question": q["id"]}
-    if rec is not None:
-        from nucleo.cli.worker_api_asks import _register_ask
-        got = _register_ask(rec, q["text"], options=opts, remote=remote, ask_id=ask_id)
-    else:
-        from nucleo.circuit import asker, ledger
-        session = str((ledger.store().task_get(uid) or {}).get("session_id") or "")
-        got = asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "", "action": "ask_user",
-                              "kind": "clarify", "question": q["text"], "options": opts, "remote": remote,
-                              "session": session})
-    if got and got != ask_id:          # the same question asked again IS the open one: his answer names that id
-        t["asking"] = got
+def bind(rec, tid: str) -> dict:
+    """Bind the subprocess exchange to the authenticated worker's stable row, once."""
+    t = dialog.thread(tid)
+    if not t or not rec.uid or (t.get("row") != rec.uid if t.get("row") else str(t.get("task_id")) not in (rec.uid, str(rec.task_id))):
+        return {"ok": False, "error": "foreign exchange"}
+    from nucleo.circuit import ledger
+    from nucleo.workers import taint
+    taint.mark(rec, "mesh_thread")
+    if not t.get("row"):
+        t["row"] = rec.uid
         dialog.save(t)
-    return got or ask_id
-
-
-def ask_for_worker(rec, thread_id: str) -> str:
-    """The first question of an exchange a worker's call opened — only an exchange of THIS task with one pending."""
-    t = dialog.thread(thread_id)
-    if not t or str(t.get("task_id")) != str(getattr(rec, "task_id", "")) or not t.get("pending"):
-        return ""
-    return ask(t, str(getattr(rec, "uid", "") or ""), rec)
-
-
-def answered(uid: str, entry: dict, text: str, choice: int | None) -> dict:
-    """His answer to the question the exchange waits on (from `worker_api_answer.answer`, off the loop's thread)."""
-    remote = entry.get("remote") or {}
-    t = dialog.thread(remote.get("thread") or "")
-    q = next((q for q in (t or {}).get("pending") or [] if q["id"] == remote.get("question")), None)
-    if not t or q is None or t.get("asking") != entry.get("ask_id"):
-        return {"ok": False, "reason": "this is not the question that exchange waits on"}
-    if q.get("consent"):                               # may his details go to the page the agent handed back?
-        if choice is None:
-            ask(t, uid)
-            return {"ok": False, "asked_again": True}
-        t["handoff"]["allowed"], t["pending"], t["asking"] = choice == 0, [], None
-        dialog.save(t)
-        from nucleo import mesh_handoff
-        _tell(t, {"handed_back": t["handoff"].get("view"), "allowed": choice == 0, "your_order": t.get("body")},
-              rules=mesh_handoff.NEXT)
-        return {"ok": True, "allowed": choice == 0}
-    body, job_answer, why = dialog.apply(t.get("body") or {}, q, choice)
-    if why:                                            # not one of its options: asked again, nothing sent
-        ask(t, uid)
-        return {"ok": False, "reason": why, "asked_again": True}
-    t["pending"], t["asking"] = [x for x in t["pending"] if x["id"] != q["id"]], None
-    dialog.remember(t["agent"], t["skill"], q, choice)          # HIS option, bound by the row's ask id
-    if t.get("job"):
-        t["job"]["answers"] = (t["job"].get("answers") or []) + [job_answer]
-    elif body is not None:
-        t["body"] = body
-    if t["pending"]:
-        ask(t, uid)
-        return {"ok": True, "asked_next": True}
-    if t.get("job"):
-        return _post_answers(t)
-    from nucleo import mesh_call
-    out = mesh_call.exchange(t)
+    ledger.store().artifact_put(rec.uid, "mesh_thread", {"id": tid})
+    if t.get("pending") and t["pending"][0].get("consent"):
+        aid = _ask_handoff(t, rec)
+        return {"ok": True, "status": "pending", "corr_id": aid}
     if t.get("pending"):
-        ask(t, uid)
-    elif t.get("job"):                                 # it became a job: the row waits for it, the pulse follows it
-        from nucleo.circuit import ledger
-        ledger.waiting(uid, WAIT)
-    else:
-        _tell(t, out)
-    return out
+        return view(t)
+    if t.get("job") and not t["job"].get("done"):
+        if not ledger.waiting(rec.uid, WAIT):
+            return {"ok": False, "error": "closed task"}
+        rec.waiting_on, rec.parked = WAIT, True
+    return {"ok": True}
+
+
+def _ask_handoff(t: dict, rec) -> str:
+    """Only the local rule for sharing data with a site can ask for consent."""
+    from nucleo.cli.worker_api_asks import _register_ask
+    q = t["pending"][0]
+    t["asking"] = _register_ask(rec, q["text"], options=[c["label"] for c in q["choices"]], decides="mesh_handoff")
+    dialog.save(t)
+    return t["asking"]
+
+
+def view(t: dict) -> dict:
+    return {"ok": True, "thread": t["id"], "questions": [{"id": q["id"], "text": q["text"],
+            "options": [c["label"] for c in q["choices"]], "input": q.get("input")} for q in t["pending"]],
+            "next": "Use his instructions or ask him for missing details. Answer all with hbmesh answer "
+                    + t["id"] + ' --json @answers.json (map IDs to zero-based indices or text).'}
+
+
+def reply(t: dict, answers: dict) -> dict:
+    """Validate the entire set before changing anything. A model's choice never becomes a standing rule."""
+    current = dialog.thread(t["id"])
+    if not current or current.get("updated") != t.get("updated") or _row_ended(t.get("row")):
+        return {"ok": False, "reason": "stale exchange"}
+    pending = t.get("pending") or []
+    if not pending or len(answers) != len(pending) or set(answers) != {q["id"] for q in pending}:
+        return {"ok": False, "reason": "answer each current question once"}
+    body, batch = t["body"], []
+    for q in pending:
+        val = answers[q["id"]]
+        n = val if type(val) is int else None
+        updated, item, why = dialog.apply(body, q, n, val if isinstance(val, str) else "")
+        if why or q.get("consent"):
+            return {"ok": False, "reason": why or "consent is not a worker choice"}
+        if t.get("job"):
+            batch.append(item or {"id": q["id"], "value": val})
+        elif updated is None:
+            return {"ok": False, "reason": "no declared request field"}
+        else:
+            body = updated
+    t.update(body=body, pending=[], asking=None)
+    if t.get("job"):
+        t["job"]["answers"] = batch
+        out = _post_answers(t)
+        if not out["ok"] and not t["job"].get("unsent"):
+            t.update(pending=pending, asking=True)
+            dialog.save(t)
+        return out
+    from nucleo import mesh_call
+    return mesh_call.exchange(t)
 
 
 def _post_answers(t: dict, cancel: bool = False) -> dict:
     from nucleo import mesh_agents
-    from nucleo.circuit import ledger
     url, bearer = _url(t, "/answers")
     body = {"cancel": True} if cancel else {"answers": t["job"].get("answers") or []}
     status, _data = mesh_agents._post(url, body, timeout=_TIMEOUT_S, bearer=bearer or None)
-    if status == 0 and not cancel:                     # never reached it: kept, sent again at the next beat
-        t["job"]["unsent"] = True
+    if not cancel and not 200 <= status < 300:                     # never reached it: kept, sent again at the next beat
+        t["job"]["unsent"] = status == 0
     else:
         t["job"].update(answers=[], unsent=False)
     t["job"]["next_at"] = time.time() + POLL_FIRST_S
-    if t.get("row") and not cancel:
-        ledger.waiting(t["row"], WAIT)
     dialog.save(t)
     return {"ok": 200 <= status < 300, "thread": t["id"], "status": status}
 
@@ -160,24 +147,30 @@ def sweep(now: float | None = None) -> int:
 def _tick(t: dict, now: float) -> int:
     job = t["job"]
     if not t.get("row"):
-        t["row"] = _open_row(t)
+        return 0
     if not job.get("orphan") and _row_ended(t.get("row") or ""):   # he ended it: release what it held, keep following
         if t.get("asking"):
             _post_answers(t, cancel=True)
         job["orphan"], t["asking"], t["pending"] = True, None, []
-    if job.get("unsent"):
-        _post_answers(t)
-    if now < float(job.get("next_at") or 0):
         dialog.save(t)
+    if job.get("unsent") and not job.get("orphan") and now >= float(job.get("next_at") or 0):
+        _post_answers(t)
+        return 1
+    if now < float(job.get("next_at") or 0):
         return 0
     data = _get(t)
+    if (dialog.thread(t["id"]) or {}).get("updated") != t["updated"]:
+        return 0
     if isinstance(data, dict) and data.get("final") is True:     # the END first; any question still open is history
         return _end(t, data)
     if now - float(job.get("since") or now) > GIVE_UP_S:
         return _end(t, {}, gave_up=True)
     if not t.get("asking") and not job.get("orphan") and (questions := dialog.questions_in(data)):
         t["pending"], job["answers"] = questions, []
-        ask(t, t["row"])
+        t["asking"] = True
+        job["next_at"] = now + POLL_EVERY_S
+        dialog.save(t)
+        _tell(t, {"questions": view(t)["questions"]}, rules=view(t)["next"])
         return 1
     job["polls"] = int(job.get("polls") or 0) + 1
     job["next_at"] = now + (POLL_MAX_S if t.get("asking") else min(POLL_MAX_S, POLL_EVERY_S * (1 + job["polls"] // 4)))
@@ -208,20 +201,6 @@ def _get(t: dict) -> dict | None:
     return mesh_agents._get(url, timeout=_TIMEOUT_S, bearer=bearer or None)
 
 
-def _open_row(t: dict) -> str:
-    """A row for the job, born from the worker's row (same session, cwd, trace, sheet), waiting for the job."""
-    from nucleo.circuit import asker, ledger
-    parent = (ledger.store().task_get(ledger.task_uid(t["task_id"])) if t.get("task_id") else None) or {}
-    uid = asker.open_row(str(t.get("errand") or parent.get("goal") or f"{t['agent']} · {t['skill']}"), kind=WAIT,
-                         surface=str(parent.get("surface") or ""), origin=str(parent.get("origin") or "voz"))
-    if uid:
-        ledger.store().task_patch(uid, session_id=str(parent.get("session_id") or ""), cwd=str(parent.get("cwd") or ""),
-                                  trace_id=str(parent.get("trace_id") or ""), sheet=str(parent.get("sheet") or ""))
-        ledger.waiting(uid, WAIT)
-    return uid
-
-
-# ── the end ──────────────────────────────────────────────────────────────────────────────────────────────────
 def _clip(v):
     """A stranger's answer bounded LEAF by leaf — never cut as text, which drops the facts at its tail."""
     if isinstance(v, str):
@@ -240,9 +219,12 @@ def _end(t: dict, data: dict, *, gave_up: bool = False) -> int:
     if mesh_handoff.of(data) is not None:              # a job that ends by handing the step back keeps its guard
         mesh_handoff.keep(t, data)
         t["closed"] = False
-        if not t["job"].get("orphan") and (q := mesh_handoff.open_question(t["handoff"]["view"])):
+        if q := mesh_handoff.open_question(t["handoff"]["view"]):
             t["pending"] = [q]
-            ask(t, t["row"])
+            dialog.save(t)
+            if not t["job"].get("orphan"):
+                from nucleo.cli.worker_api_asks import _record_for
+                _ask_handoff(t, _record_for({"uid": t["row"], "task_id": t["row"]}))
             return 1
     dialog.save(t)
     if not t["job"].get("orphan"):
@@ -260,11 +242,11 @@ def _tell(t: dict, data, *, gave_up: bool = False, rules: str = "") -> None:
     result = untrusted.inline(json.dumps(_clip(data or {}), ensure_ascii=False, default=str))
     entry = {"remote_result": result, "remote_agent": t["agent"], "remote_skill": t["skill"], "gave_up": gave_up,
              "remote_rules": rules}
-    if row.get("session_id"):
+    if row and row.get("waiting_for") == WAIT:
         from nucleo.cli import worker_api_resume as _res
         ledger.resumed(uid)
         if _res.resume_soon(uid, entry, src="remote_job"):
             return
-    if uid:
+    if uid and row.get("waiting_for") == WAIT:
         from nucleo import circuit
         circuit.settle(row=uid, state="failed", why="not_told", outcome=str(result))

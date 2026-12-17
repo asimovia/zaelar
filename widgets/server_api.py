@@ -621,8 +621,8 @@ async def confirm_widget(wid: str, payload: dict):
     knew one class consumed the pending data-op and ran nothing — every class now runs from the row.)"""
     from . import confirm_answer
     wid = _safe(wid)
-    ok = bool((payload or {}).get("ok"))
-    if (r := await confirm_answer.answer_row(wid, ok, _emit_confirmed)) is not None:
+    ok = (payload or {}).get("ok")
+    if (r := await confirm_answer.answer_row(wid, ok, _emit_confirmed, str((payload or {}).get("ask_id") or ""))) is not None:
         return r
     return JSONResponse({"ok": False, "error": "no hay confirmación pendiente"}, status_code=409)
 

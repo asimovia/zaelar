@@ -8,6 +8,7 @@
 import { h, raw } from "../../../app/core/dom.js?v=2";
 import { createEffect, createSignal } from "../../../app/core/reactive.js?v=2";
 import * as store from "../../../app/core/store.js?v=2";
+import { followQuestions, questionLine } from "../../../app/components/TaskAsk.js?v=2";
 import { submitChat } from "../../../app/components/ChatWall.js?v=5";
 import { createWallBridge } from "../../../app/services/wall-bridge.js?v=1";
 import { createWallStorage, CAP } from "../../../app/services/wall-storage.js?v=1";
@@ -70,9 +71,9 @@ export function ChatSheet() {
   );
 
   // The wall's lines, in the phone's bubbles. The agent speaks markdown (lists, bold, code); the person does not.
-  createWallBridge({
+  const bridge = createWallBridge({
     mount: listEl, device: DEVICE, input: false, cap: CAP, storage: createWallStorage(),
-    renderers: { ref: (data) => chatRefView(data, "zm-msg") },   // V2-862: the same box the desktop wall draws
+    renderers: { ask: questionLine, ref: (data) => chatRefView(data, "zm-msg") },   // V2-862: the same box the desktop wall draws
     classes: (l) => (l.role === "box" ? ""
       : "zm-msg " + (l.role === "note" ? (l.kind === "record" || l.kind === "peer" ? l.kind : "sys") : l.role)),
     format: (l, said) => (l.role === "agent" && l.state === "final" && said === l.text
@@ -80,6 +81,7 @@ export function ChatSheet() {
     send: (text, id) => session.sendText(text, id),
   });
 
+  followQuestions(bridge);
   // Opening the chat lands on the newest line; a new line follows him down unless he scrolled up to read.
   const down = () => { if (listEl && stick) requestAnimationFrame(() => { listEl.scrollTop = listEl.scrollHeight; }); };
   createEffect(() => { if (store.chatOpen()) { stick = true; down(); } });

@@ -25,7 +25,7 @@ import { CLOSE_ICON, PAPERCLIP_ICON, MESSAGE_SQUARE_ICON, ACTIVITY_ICON, CLOCK_I
 import { renderMarkdownLite } from "../lib/markdown-lite.js?v=1";
 import { t } from "../core/i18n.js?v=1";
 import { mountProcesos } from "../services/procesos-bridge.js?v=1";
-import { AskWall } from "./TaskAsk.js?v=2";
+import { followQuestions, questionLine } from "./TaskAsk.js?v=2";
 import { chatRefView } from "./ChatRef.js?v=1";
 import * as a2a from "./A2AView.js?v=1";
 import { onCardFront } from "../widgets/card-front.js?v=1";
@@ -338,15 +338,14 @@ export function ChatWall() {
     // WIDGET confirmation (V2-518) — house rule: no popups; a pending question (delete /
     // restore / irreversible data operation) is shown IN the conversation with Yes/No, and answered here or by voice.
     // Mirror of the cluster gate below; same backend record (widgets/confirm.py), one at a time.
-    () => (store.widgetConfirm()
+    () => ((c) => (c
       ? h("div", { class: "cl-confirm cw-wconfirm" },
-          h("div", { class: "cl-q" }, store.widgetConfirm().question || t("chat.widgetConfirmQ")),
+          h("div", { class: "cl-q" }, c.question || t("chat.widgetConfirmQ")),
           h("div", { class: "cl-cbtns" },
-            h("button", { class: "cl-b on", onClick: () => store.widgetConfirmResolve(true) }, () => t("chat.yes")),
-            h("button", { class: "cl-b", onClick: () => store.widgetConfirmResolve(false) }, () => t("chat.no")),
+            h("button", { class: "cl-b on", onClick: () => store.widgetConfirmResolve(true, c) }, () => t("chat.yes")),
+            h("button", { class: "cl-b", onClick: () => store.widgetConfirmResolve(false, c) }, () => t("chat.no")),
           ))
-      : null),
-    AskWall(),   // V2-851 — the open question of each waiting task, bound to its task and answerable here
+      : null))(store.widgetConfirm()),
     // PROCESOS (V2-728 · renamed V2-744) — one tab, four sub-tabs. The old «Procesos» and «Crons» were the same object seen
     // twice: a commission the brain is carrying out, and a commission with a clock on it.
     tasksHost,
@@ -616,11 +615,12 @@ export function ChatWall() {
   const bridge = createWallBridge({
     mount: listEl, device: api.DEVICE, input: false, cap: WALL_CAP, storage: wallStore,
     labels: { cut: "…", get earlier() { const at = wallStore.at(); return at ? t("chat.earlierAt", { when: ago(at / 1000) }) : t("chat.earlier"); } },
-    renderers: { ref: (data) => chatRefView(data), a2a: (data) => a2a.a2aChatView(data) },
+    renderers: { ask: questionLine, ref: (data) => chatRefView(data), a2a: (data) => a2a.a2aChatView(data) },
     format: lineBody, classes: lineClasses,
     send: (text, id) => session.sendText(text, id),
   });
 
+  followQuestions(bridge);
   // Opening the wall (or coming back to its Chat tab) lands on the latest message: a list filled while the wall was
   // hidden has no height to scroll, so the pin happens when the list becomes VISIBLE, after layout.
   function pinToLatest() { if (listEl) listEl.scrollTop = listEl.scrollHeight; }

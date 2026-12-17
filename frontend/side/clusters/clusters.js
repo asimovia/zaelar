@@ -22,9 +22,9 @@ export function mount(host, b) {
   let gate = null;
   host.classList.add("side-clusters"); host.append(list);
   const stop = b.watch(() => {
-    const g = gateView(b.confirm(), t), rows = b.clusters() || []; if (gate) gate.remove();
+    const shown = b.confirm(), g = gateView(shown, t), rows = b.clusters() || []; if (gate) gate.remove();
     gate = g && host.insertBefore(el("div", "cl-confirm", el("div", "cl-q", g.question), el("div", "cl-cbtns",   // resolve(true): this button only
-      btn("cl-b on", t("chat.yesConnect"), () => b.resolve(true)), btn("cl-b", t("chat.no"), () => b.resolve(false)))), list);
+      btn("cl-b on", t("chat.yesConnect"), () => b.resolve(true, shown)), btn("cl-b", t("chat.no"), () => b.resolve(false, shown)))), list);
     list.replaceChildren(...(rows.length ? rows.map((c) => row(rowView(c, t))) : [el("div", "cw-empty", t("chat.clustersEmpty"))]));
   });
   return { show: () => b.refresh(), hide: () => {},   // show asks for the list, later changes come through `watch`; nothing to pause

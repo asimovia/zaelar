@@ -1,14 +1,4 @@
-"""nucleo/cli/worker_api.py — REQUEST/RESPONSE blueprint for Brain Workers (V2-038, §v2·B + §v3·I/J/K).
-
-A worker subprocess talks to the live server over HTTP to request what only the host can do: `ask_user` (ask the
-operator and WAIT), `use_tool` (a FILTERED FlashBrain tool, §v3·J — web_search today), `read_widget`/`show_widget`/
-`close_widget` and `widget_data` (an act that leaves crosses the message door, `nucleo/workers/exit_gate.py`).
-
-ONE endpoint, ALLOW/CONFIRM/DENY policy evaluated HERE (not in the worker prompt), CONFIRM = an auto-generated
-`ask_user` (§v3·K), per-task token auth (§v2·D), and every response carries the pending
-FlashBrain injections (piggyback, §v3·H). Execution lives in `worker_api_exec`, the ask registry's logic in
-`worker_api_asks`; both are re-exported here.
-"""
+"""Per-task authenticated worker bridge. Apply policy before acting, return pending injections on success."""
 from __future__ import annotations
 
 import secrets
@@ -123,16 +113,16 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     if action == "confirm_send":    # V2-931: the worker read his answer as a yes to ITS retained send
         from nucleo.cli import worker_api_answer as _ans
         return await _ans.confirm_retained(rec)
+    if action == "mesh_thread":
+        from nucleo import mesh_jobs
+        return mesh_jobs.bind(rec, str(payload.get("thread") or ""))
     if action == "ask_user":
+        if "remote" in (payload or {}):
+            return {"ok": False, "error": "Use hbmesh answer for network questions."}
         q = (payload or {}).get("question") or (payload or {}).get("text") or ""
-        if not str(q).strip() and not isinstance((payload or {}).get("remote"), dict):
+        if not str(q).strip():
             return {"ok": False, "error": "an empty question asks nothing: write the question"}   # no ask, no park
         opts = (payload or {}).get("options")
-        if isinstance((payload or {}).get("remote"), dict):     # an exchange with a network agent: its text, not ours
-            from nucleo import mesh_jobs
-            corr = mesh_jobs.ask_for_worker(rec, str(payload["remote"].get("thread") or ""))
-            return {"ok": bool(corr), "status": "pending", "corr_id": corr} if corr else {"ok": False,
-                    "error": "no open exchange of this task asks anything"}
         act_for = None
         if (kind := str((payload or {}).get("for") or "").strip()):   # the act this question asks him for
             from widgets.navegador import click_gate
@@ -145,6 +135,8 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
             opts = __import__("nucleo.request.consent_ask", fromlist=["x"]).yes_no()
         corr = _register_ask(rec, str(q), options=opts if isinstance(opts, list) else None, act_for=act_for,
                              decides=decides)
+        if not corr:
+            return {"ok": False, "error": "Repeated question. Use the recorded answers or report what remains unresolved."}
         missing_datum.clear(rec)                   # asked HIM, and the ask is on the row: the hold is answered
         return {"ok": True, "status": "pending", "corr_id": corr}
 

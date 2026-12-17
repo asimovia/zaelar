@@ -5,7 +5,7 @@ he heard — «the clearing is under way» said instead of the question, a quest
 receipt of a question is its gate's own line (`says: door`, `asked`, `ask_id`): the manager publishes THAT question,
 as is, with its row's label (`SayOrder.asks`: what the mouth notes as the last question he was told), and the run ends
 — the model words nothing about an act that waits. The same when a question is handed back still open (`task_say`).
-And an offer the model only wrote (`reply(offers=true)`, its own reading) is handed back ONCE: an offer is an act.
+A conversational suggestion starts no work and requires no second model turn.
 
 Over every action a manifest declares `confirm` or `fans_out`, the question from its own manifest.
 
@@ -85,12 +85,12 @@ def test_a_question_handed_back_still_open_is_said_by_its_gate(store):
 
 
 @pytest.mark.parametrize("lang", sorted(TEXT))
-def test_an_offer_only_written_is_handed_back_once(store, lang):
+def test_an_offer_stays_in_conversation(store, lang):
     h = Harness(store, grace=False)
     h.model.default = lambda ids: [reply("w9", offers=True), Done()]
     h.typed(TEXT[lang], 0)
     h.at(1000).pump()
     h.settle()
-    told = [res.data.get("reason") for c, res in h.model.calls[-1].prompt.steps if c.call_id == "orders"]
-    assert len(told) == 1 and "start_task" in told[0], told
-    assert [o.text for o in h.mouth.orders] == ["w9"], "handed back once, then said: never a loop"
+    assert len(h.model.calls) == 1
+    assert [o.text for o in h.mouth.orders] == ["w9"]
+    assert not h.mouth.orders[0].asks

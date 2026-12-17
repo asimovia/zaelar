@@ -1,11 +1,4 @@
-"""nucleo/circuit/waits.py — a task that WAITS, durably, and the pulse's reads of the waits that are due (V2-851 §3).
-
-A row waits for his answer (`user_answer`, until `answer_wait_s` closes it), for its worker after a process died
-(`worker`, resumed by id after a pause), or for anything else its writer names. The row says what for, since when
-and until when, so a restart rehydrates the wait instead of burying it, and every change of what a row waits for
-re-marks the wake report (the next wake instant may move). Re-exported by `nucleo/circuit/ledger.py`, the one door
-callers use to the task rows.
-"""
+"""Durable waits and wake times: the row says what for, since when and until when, so a restart rehydrates a wait instead of burying it. Nothing here ends a task: only `circuit.settle` does, closing its question."""
 from __future__ import annotations
 
 import time
@@ -32,11 +25,7 @@ REPLY = "reply"   # a message really went out and the OTHER PARTY has the next w
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
             quiet: bool = False, cls: str = "", deadline: float | None = None) -> bool:
-    """The task WAITS, and the row says so durably (V2-851 §3): `state=waiting`, what for, since when, until when, and
-    the question with its id when it waits for his answer — what a restart rehydrates instead of burying. The ask path
-    calls this (`cls`: the event type of the act its question holds, which the wait's period is read for); the pulse's
-    beat re-writes it for a worker parked on a question. While it waits for the same thing its clock and its deadline
-    are kept (a beat never restarts them); an ended row is never re-opened. True when the row waits now."""
+    """The row WAITS, durably. The same question keeps its clock and deadline (a beat never restarts them) and an ended row is never reopened: a late beat must not resurrect it."""
     uid, wf = str(task_id or "").strip(), str(waiting_for or "").strip()
     if not uid or not wf:
         return False
@@ -282,18 +271,25 @@ def again_if_cut(a: dict, art: dict, born: float | None) -> dict:
     return {**a, "ask_id": got or new, "question": q, "shown": True}
 
 
-def closed(uid: str) -> None:
+def closed(uid: str, outcome: str = "closed") -> None:
     """A row that ENDED (`task.ended`) closes the question still open on it: its record never says pending again."""
     from nucleo.circuit import asker
     art = asker.artefact(uid)
     if art.get("ask_id") and art.get("state") in (None, "pending"):
-        art["state"] = "closed"
+        from nucleo.circuit import ask_trace
+        art.update(state="closed", outcome=outcome)
         asker.keep(uid, art)
+        ask_trace.finished(uid, art, outcome)
 
 
 def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> None:
     """The one writer of a later row (V2-953 #6): born WAITING (`now`), else its clock, end, mode, due moved."""
     if not now:
-        return _store().task_patch(uid, schedule=schedule, lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"]) if f else _store().task_patch(uid, schedule=schedule)
+        if not f:
+            return _store().task_patch(uid, schedule=schedule)
+        if "title" in f:
+            return _store().task_patch(uid, schedule=schedule, title=f["title"], goal=f["goal"],
+                                       lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"])
+        return _store().task_patch(uid, schedule=schedule, lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"])
     _store().task_put({"id": uid, "mode": "scheduled", "state": "waiting", "visible": True, "schedule": schedule, **f})
     _store().task_patch(uid, waiting_for="time", waiting_since=int(now))

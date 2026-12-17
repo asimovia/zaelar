@@ -483,11 +483,14 @@ class Conversation:
                          refs={"say": "", "run": f"owed:{line.key}", "req": line.key}, trace=line.task_id or line.key,
                          outcome="unknown", notice_key=line.key)
 
-    def _owed_ended(self, key: str, sounded: bool) -> None:
+    def _owed_ended(self, key: str, sounded: bool | str) -> None:
         """The line owed ended: said, its ledger marks it spoken; it never sounded, it goes back for its other ways."""
         if self.owed is None:
             return
-        if sounded:
+        if isinstance(sounded, str):
+            retry = getattr(self.owed, "interrupted", None)
+            retry(key, sounded) if retry else self.owed.release(key)
+        elif sounded:
             self.owed.settle(key)
         else:
             self.owed.release(key)

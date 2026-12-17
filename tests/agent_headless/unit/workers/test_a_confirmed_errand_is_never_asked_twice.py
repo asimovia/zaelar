@@ -142,7 +142,8 @@ def test_an_open_question_is_still_bound(db, monkeypatch):
     from nucleo import dispatch
     got = []
 
-    async def _answer(ask_id, text, choice=None, changes=False):
+    async def _answer(ask_id, text, choice=None, changes=False, addressed=False):
+        assert addressed
         got.append(ask_id)
         return True
     monkeypatch.setattr(_m, "answer", _answer)
@@ -269,3 +270,10 @@ def test_an_answer_resumes_its_row_with_the_verdicts_it_started_with(db):
     dc.passed({**_SURE, "task_uid": db})
     ctx = context_for(ts.task_get(db), {"answer": "yes"})
     assert ctx["errand_kind"]["choice"] == "build_card" and ctx["task_uid"] == db
+
+
+def test_a_resolved_rewrite_needs_express_confirmation_even_on_a_sure_order(db, monkeypatch):
+    ctx = {"widget": "clock", "kind": "code", "sure_order": True, "task_uid": db,
+           "errand_kind": {"choice": "change_card", "confidence": 1.0}}
+    assert _gate_run(monkeypatch, ctx)["asked"]
+    assert _gate_run(monkeypatch, {**ctx, "confirmed": True})["passed"]

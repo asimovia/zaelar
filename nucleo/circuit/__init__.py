@@ -258,6 +258,8 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
     from nucleo.circuit import progress as _progress   # the row's last move, beside its ending's own event
     _progress.changed(uid, "settle", row, harness=True)
     if moved:
+        from nucleo.circuit import waits
+        waits.closed(uid, "expired" if why == "no_answer" else "closed")
         _state_event(uid, state, trace)
     if v is not None:
         _verdict.emit(v, text=said, trace=trace, uid=uid, row_kind=str(row.get("kind") or ""))
@@ -630,7 +632,7 @@ def _close(rec, relay_cap: int) -> str:
     told, said = __import__("nucleo.workers.spoken_delivery", fromlist=["x"]).result(str(getattr(rec, "uid", "") or ""), verdict, rec.result_summary)
     rec.result_summary = said if told and verdict != "unmet" else rec.result_summary   # N9: its receipt's sentence, first
     if verdict == "unmet":
-        if tries_left(rec, tries):
+        if missing.strip() and missing.strip() != (entry or {}).get("last_gap") and tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
             rec.goal_retried = True
             try:
@@ -643,6 +645,7 @@ def _close(rec, relay_cap: int) -> str:
                 rec.handoff = f"objetivo sin cumplir → retomada ({missing[:80]})"
                 verdict = "started"                # a relaunch is a new start (tries ≥ 1)
                 if entry is not None:
+                    entry["last_gap"] = missing.strip()
                     entry["tries"] = tries + 1
                     _spec.persist(entry["task_id"], entry)
                 logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{retries()}) · {missing}")
@@ -657,15 +660,8 @@ def _close(rec, relay_cap: int) -> str:
             rec.ok = False
             rec.result_summary = " ".join(x for x in (_words("circuit.gave_up"), told or rec.result_summary.strip()) if x)
             verdict = "unmet"                      # no tries left: what was «gave_up» (tries_left = 0)
-            # …and ONE question, once (the operator, 2026-09-29: «acabar de definir mejor la request… después de
-            # cada iteración»): the relaunch is PARKED on his answer through the confirm-gate's own register, so
-            # his «sí» — with whatever he adds — is what launches it, and silence lets it expire.
             if entry is not None:
                 entry["tries_left"] = 0
-                if bool(settings().get("ask_on_give_up", True)) and not entry.get("asked"):
-                    if _park_retry(rec, missing):
-                        entry["asked"] = True
-                        rec.result_summary += " " + _words("circuit.retry_question")
     rec.verdict = verdict
     _emit(rec, verdict, missing=missing, tries=tries)
     _v = _verdict.of(verdict)   # EVERY ending closes its entry, or the pulse re-reads it for its TTL (T-19 R6)
@@ -677,23 +673,6 @@ def _close(rec, relay_cap: int) -> str:
     return verdict
 
 
-
-
-def _park_retry(rec, missing: str) -> bool:
-    try:
-        from nucleo.dispatch import confirm as _dc
-        _dc.remember_offer(
-            relaunch_brief(rec.goal, missing),
-            context={"src": "goal_unmet", "kind": rec.kind, "trace": rec.trace_id,
-                     **__import__("nucleo.workers.relay", fromlist=["x"]).playbook_kept(rec),
-                     "sheet": str(getattr(rec, "sheet", "") or ""), "surface": str(getattr(rec, "surface", "") or ""),
-                     "done_when": dict(rec.done_when), "depth": int(rec.depth or 0),
-                     "task_uid": str(getattr(rec, "uid", "") or "")},
-            question=f"{_words('circuit.gave_up')} {_words('circuit.retry_question')}")
-        return True
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"circuit: could not park the retry: {e}")
-        return False
 
 
 # ── the mouth ──────────────────────────────────────────────────────────────────────────────────────────────

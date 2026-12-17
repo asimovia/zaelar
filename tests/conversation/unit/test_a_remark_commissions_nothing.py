@@ -1,17 +1,6 @@
-"""A remark commissions nothing; his order starts unasked (V2-950 urgent, test 33) — node 13.250.
-
-Measured on a sandbox and on the real model: a REMARK started work in 8 of 12 runs — «el temporizador se ve muy soso»
-rewrote his widget, «me da pereza buscar sitio para cenar en Lisboa» started a task to book a table. The door took the
-model's CALL as his order; and asked to declare it in the call, the model declared the remark itself an order.
-
-Now whether HE asked is read by a bounded reader (`nucleo/request/asked.py`): one call to the table's fast model, no
-conversation, no tools, made only when the model calls an act that starts work; it sees his literal words of this turn,
-the act's fixed description and the host's fields — never the model's text. Only `requested` starts work unasked;
-`not_requested`, `unclear` or no answer start nothing and hand the act back to the model (INI-080 change 4): no line
-of ours is said and nothing is parked — the model answers him in conversation, or offers it in its own words (`ask`),
-parked as ONE offer whose yes starts it with no second question. The verdict is pinned here (the reader's own quality is
-the real-model bench's). Over every kind and class of task and every widget, ES and EN; the reader never sees the
-model's request. Disarm: the order stamped by the call again; the door's fixed question back (seen red by hand).
+"""A remark commissions nothing. Only a reply to the last suggestion carries assistant context.
+There is no start question (INI-098 N2): an offer of ours is a sentence, never a parked row, and it starts nothing by
+itself; his reply to it is read with it (`asked.read(suggestion=…)`).
 """
 from __future__ import annotations
 
@@ -60,7 +49,7 @@ def _offers() -> list[dict]:
 @pytest.mark.parametrize("lang", sorted(SAID))
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("cls", CLASSES)
-def test_a_task_he_did_not_ask_for_goes_back_to_the_model_and_its_own_offer_is_asked_once(started, monkeypatch, lang,
+def test_a_task_he_did_not_ask_for_goes_back_to_the_model_and_its_own_offer_parks_nothing(started, monkeypatch, lang,
                                                                                           kind, cls):
     from nucleo.cli import worker_api
     _say(monkeypatch, lang)
@@ -73,13 +62,10 @@ def test_a_task_he_did_not_ask_for_goes_back_to_the_model_and_its_own_offer_is_a
     assert started == [] and _offers() == [], "work started or parked with no order of his"
     _reader(monkeypatch, asked.NOT_REQUESTED)
     got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls,
-                             "ask": "w_shall I look for a place?"})          # the model's own offer, in its words
-    assert got.status == "ok" and got.data["asked"] == "w_shall I look for a place?", got.data
-    offers = _offers()
-    assert len(offers) == 1 and offers[0]["question"] == "w_shall I look for a place?"
-    a = next(x for x in worker_api.open_asks() if x["ask_id"] == offers[0]["ask_id"])
-    assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][0], choice=0))       # his yes to the offer
-    assert len(started) == 1 and started[0].get("offered") is True, "his yes starts it, with no second question"
+                             "ask": "w_shall I look for a place?"})   # a stale offer field: no start question (N2)
+    assert got.status == "refused" and "asked" not in got.data, got.data
+    assert started == [] and _offers() == [], "the model's own offer parked a row or started work"
+    assert not [x for x in worker_api.open_asks() if x["question"] == "w_shall I look for a place?"]
 
 
 @pytest.mark.parametrize("lang", sorted(SAID))
@@ -178,3 +164,123 @@ def test_a_question_about_his_ability_is_read_as_a_doubt_never_as_an_order():
         assert asked.read("¿Tienes posibilidades de reservarme un sitio para comer?", "start_task") == asked.UNCLEAR
     unclear = next(line for line in seen[0].splitlines() if line.startswith("- unclear"))
     assert "CAN" in unclear and "POSSIBLE" in unclear, "a question about the ability must read as a doubt"
+
+
+# ── a reply to our suggestion: its acceptance starts THAT suggestion, by identity (INI-098 A5) ───────────────────────
+OFFERED = {"es": ("¿Quieres que compare tres rutas en tren de Madrid a Lisboa para el viernes?", "sí"),
+           "en": ("Shall I compare three train routes from Madrid to Lisbon for Friday?", "go ahead")}
+
+
+@pytest.fixture
+def launched(monkeypatch):
+    got: list = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain",
+                        lambda req, context=None, **k: got.append((req, dict(context or {}))) or 7)
+    return got
+
+
+def _replying_to(monkeypatch, lang: str, verdicts: dict) -> list:
+    """His reply of this turn follows our suggestion; the reader's verdict pinned per work it is read against."""
+    offer, words = OFFERED[lang]
+    monkeypatch.setattr(routing, "_last", {"said": words, "suggestion": offer})
+    seen: list = []
+    monkeypatch.setattr(asked, "_ask", lambda system, user: seen.append(user) or verdicts[offer in user])
+    return seen
+
+
+@pytest.mark.parametrize("lang", sorted(OFFERED))
+@pytest.mark.parametrize("other", ["w_book a hotel in Porto", "w_buy the tickets now", "w_SECRET another errand"])
+def test_an_acceptance_starts_the_suggestion_itself_never_another_work_the_call_names(launched, monkeypatch, lang, other):
+    """Measured with the real reader: a «yes» to our suggestion, with ANOTHER proposed task in the call, was read as
+    his request 3 of 12 times — and that other task started. Nothing compares two texts now: what an acceptance starts
+    IS the suggestion. Disarm: start the call's `request` on an acceptance again → the other work starts → red."""
+    offer, _words = OFFERED[lang]
+    seen = _replying_to(monkeypatch, lang, {True: asked.REQUESTED, False: asked.NOT_REQUESTED})
+    got = acts_tasks._start({"request": other, "kind": "web", "class": "none"})
+    assert got.status == "ok", got.data
+    (req, ctx), = launched
+    assert req == offer and other not in req, "work he was never offered started on his yes"
+    assert len(seen) == 1 and offer in seen[0] and other not in seen[0], "the reader saw the call's own text"
+    assert routing.take_suggestion() == "", "the suggestion can be accepted twice"
+
+
+@pytest.mark.parametrize("lang", sorted(OFFERED))
+def test_a_reply_that_does_not_accept_is_judged_by_his_words_alone(launched, monkeypatch, lang):
+    """No acceptance: the call is a start like any other — his words alone decide, and the suggestion is spent.
+    Disarm: an unaccepted suggestion still stands in for his order → the first call starts → red."""
+    offer, _words = OFFERED[lang]
+    seen = _replying_to(monkeypatch, lang, {True: asked.NOT_REQUESTED, False: asked.NOT_REQUESTED})
+    got = acts_tasks._start({"request": "w_compare the trains", "kind": "web", "class": "none"})
+    assert got.status == "refused" and launched == [] and len(seen) == 2, (got.data, seen)
+    monkeypatch.setitem(routing._last, "suggestion", offer)          # his own order in the same breath: «no, book a hotel»
+    seen = _replying_to(monkeypatch, lang, {True: asked.NOT_REQUESTED, False: asked.REQUESTED})
+    got = acts_tasks._start({"request": "w_book a hotel", "kind": "web", "class": "none"})
+    assert got.status == "ok" and [r for r, _c in launched] == ["w_book a hotel"], "his own order is the call's task"
+
+
+@pytest.mark.parametrize("lang", sorted(OFFERED))
+def test_an_accepted_suggestion_that_moves_money_still_asks_first(launched, monkeypatch, lang):
+    """His yes to our suggestion is his order, never his yes to the question a money class asks before it starts."""
+    offer, _words = OFFERED[lang]
+    _replying_to(monkeypatch, lang, {True: asked.REQUESTED, False: asked.NOT_REQUESTED})
+    got = acts_tasks._start({"request": "w_pay", "kind": "web", "class": "moves_money"})
+    if errand.asks_first("moves_money", confirmed=False, verdict={"choice": "moves_money", "confidence": 1.0}):
+        assert launched == [] and got.data.get("says") == "door" and got.data.get("asked"), got.data
+
+
+@pytest.mark.parametrize("lang,words", [("es", "sí"), ("es", "vale"), ("en", "yes"), ("en", "go ahead")])
+def test_live_accepting_the_last_suggestion(store, started, monkeypatch, lang, words):
+    """Use both configured models. Only the worker launch is a recorder."""
+    import os
+    if os.getenv("ZAELAR_TEST_ADMISSION_LIVE") != "1":
+        pytest.skip("explicit live conversation run only")
+    from nucleo.conversation_host import route
+    from nucleo.conversation_host.model import FastModel
+    from tests.conversation.benchmarks import flashbrain_bench as fb, turn_bench
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    monkeypatch.setattr(asked, "_ask", asked._model)
+    prior, offer = {
+        "es": ("Voy a Lisboa.", "¿Quieres que compare tres rutas en tren de Madrid a Lisboa para el viernes?"),
+        "en": ("I'm going to Lisbon.", "Shall I compare three train routes from Madrid to Lisbon for Friday?"),
+    }[lang]
+    monkeypatch.setattr(route, "_last_said", dict(route._last_said))
+    monkeypatch.setattr(routing, "_last", {})
+    from conversation.ports import Done
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    h = Harness(store, grace=False)
+    h.conv.route = host = routing.HostRoute()
+    h.model.default = lambda ids: [reply(offer, offers=True), Done()]
+    h.typed(prior, 0)
+    h.at(1000).pump()
+    h.settle()
+    line, = h.mouth.orders
+    route.ours(line.text, line.run_id)
+    asyncio.run(host.take(h.conv.account, words))
+    assert routing._last["suggestion"] == offer
+    monkeypatch.setattr(asked, "_before", lambda said: prior)
+    _, catalog, prefix = fb._catalog_and_prefix()
+    prompt = fb.parts_of({"conversation": [{"role": "user", "text": prior}, {"role": "assistant", "text": offer}],
+                          "input": words}, prefix)
+    calls = asyncio.run(turn_bench._first(FastModel(), prompt, catalog, "accept"))
+    assert isinstance(calls, list), calls
+    assert [name for name, _ in calls].count("start_task") == 1, [name for name, _ in calls]
+    result = acts_tasks._start(next(args for name, args in calls if name == "start_task"))
+    assert len(started) == 1 and not result.data.get("asked"), result.data
+
+
+def test_only_the_next_reply_to_the_delivered_suggestion_can_accept_it(monkeypatch):
+    from nucleo.conversation_host import route
+    monkeypatch.setattr(route, "_last_said", dict(route._last_said))
+    monkeypatch.setattr(routing, "_last", {})
+    host = routing.HostRoute()
+    for account, run, age, expected in [("other", "a", 0, ""), ("owner", "b", 0, ""),
+                                        ("owner", "a", 500, ""), ("owner", "a", 0, "Compare trains?")]:
+        host.suggest("owner", "a")
+        route.ours("Compare trains?", run)
+        route._last_said["at"] -= age
+        asyncio.run(host.take(account, "reply"))
+        assert routing.take_suggestion() == expected
+        assert not routing.take_suggestion()
+        asyncio.run(host.take("owner", "another"))
+        assert not routing.take_suggestion()

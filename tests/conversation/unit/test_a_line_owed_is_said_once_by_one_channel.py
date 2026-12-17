@@ -61,3 +61,35 @@ def test_a_claim_past_its_deadline_goes_back(store):
     h.owed.add("n1", "w5", now=0)
     h.owed.rows["n1"]["out"] = True                          # handed to a consumer that never answered
     assert h.owed.expire(999) == [] and h.owed.expire(1000) == ["n1"] and h.owed.rows["n1"]["state"] == "owed"
+
+
+def test_an_interrupted_result_precedes_the_next_reminder(monkeypatch):
+    from memory.api import notices as ledger
+    from nucleo.conversation_host import owed
+    from nucleo.pulse import notices
+
+    monkeypatch.setattr(owed, "_handed", {"result"})
+    monkeypatch.setattr(owed, "_interrupted", {})
+    monkeypatch.setattr(owed, "sounding", lambda: [])
+    monkeypatch.setattr(owed, "_answered", lambda r: False)
+    monkeypatch.setattr(notices, "by_key", lambda k: {"detail": {}})
+    monkeypatch.setattr(ledger, "claimed", lambda: [
+        {"dedupe_key": "reminder", "body": "When?", "detail": '{"ephemeral":true}'},
+        {"dedupe_key": "other", "body": "Another result"},
+        {"dedupe_key": "result", "body": "Already booked"}])
+    source = owed.NoticesOwed()
+    source.interrupted("result", "Already booked")
+    assert source.next("").text == "Already booked"
+    assert source.next("").text == "Another result"
+    assert source.next("").text == "When?"
+
+
+def test_cut_notice_retries_only_the_unheard_suffix(store, monkeypatch):
+    h = Harness(store)
+    h.mouth.ack = None
+    retry = []
+    monkeypatch.setattr(h.owed, "interrupted", lambda key, rest: retry.append((key, rest)), raising=False)
+    h.owed.add("n1", "Booking confirmed for tomorrow morning")
+    h.pump()
+    h.conv.ack(SayEnded(h.mouth.orders[0].say_id, "cut", 31, h.clock.now_ms(), "d1"))
+    assert retry == [("n1", "morning")]

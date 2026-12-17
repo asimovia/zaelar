@@ -89,6 +89,8 @@ async def confirm_retained(rec) -> dict:
     from nucleo.workers.exit_risk import his_own_words      # the exit door's one reader: words recorded as his
     if not (retained.get("action") and e.get("state") == "answered" and his_own_words(uid, str(e.get("answer") or ""))):
         return {"ok": False, "error": "no answered confirmation of this task waits: ask with the send act first"}
+    if isinstance(res, dict) and (res.get("changes") or res.get("undecided")):
+        return {"ok": False, "error": "No approval for the retained act. Recheck the request through the exit gate."}
     if e.get("declined"):
         return {"ok": False, "error": "he said no to this act: it is not sent — end saying so"}
     if isinstance(res, dict) and (res.get("ok") or e.get("confirmed")):

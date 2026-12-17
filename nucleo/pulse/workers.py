@@ -37,10 +37,8 @@ async def lives_over(now: float, line, generic: str = "", orphan=None) -> list[d
                 if said:
                     await notices.notify("zaelar", said, key=f"task:{row['id']}:orphaned", kind="info")
             continue
-        why = str((row.get("progress") or {}).get(queue.ON_EXPIRY) or "")
-        if why:
-            task_event.told(f"The time for «{goal}» is over: {why}. What does he want to do?",
-                            task_id=str(row["id"]), ask=True, ok=False)
+        if why := str((row.get("progress") or {}).get(queue.ON_EXPIRY) or ""):   # its owner's line, said once: the row is closed, so no question opens
+            task_event.told(f"The time for «{goal}» is over: {why}.", task_id=str(row["id"]), ok=False, key=f"task:{row['id']}:expired")
         else:
             await notices.notify("zaelar", line(goal), key=f"task:{row['id']}:expired", kind="info")
     return out
@@ -67,8 +65,6 @@ class WorkersPulse:
         try:
             from nucleo.circuit import ledger as _tasks
             from nucleo.pulse import notices
-            from nucleo.request import clarify_end   # V2-886 D1: a clarify closes with its conversation, silently
-            clarify_end.expired(now)
             for row in _tasks.expired_waits(now):
                 goal = _errand_title.provisional(row.get("title") or row.get("goal") or self._lang().generic_task, 48)
                 key = ("task_pause_expired" if __import__("nucleo.workers.ended", fromlist=["x"]).paused(row) else
@@ -280,6 +276,4 @@ def relay_line(say, question: str, goal: str = "", alone: bool | None = None) ->
     # amputated is worse than a slightly longer one.
     plain = say("worker_ask_named" if goal else "worker_ask_generic",
                 goal=_errand_title.provisional(goal, 48), question=question)
-    from nucleo import wording        # worded for him: which of the things he asked for this question is about (V2-933)
-    return wording.word(wording.ASKS.format(question=question), about=goal, examples=(plain,), fallback=plain)
-
+    return plain

@@ -267,8 +267,7 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
     _ts().artifact_put(uid, _l.SLOT, {**art, "when": spec, "display": sch.get("display") or spec, "runs": runs,
                                       **({SAY: what} if what else {})})
     waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives) or None, mode=mode,
-                 due_at=int(sch.get("next_run") or 0))
-    _ts().task_patch(uid, title=what[:120], goal=what) if what else None     # its name is its words (`opened`)
+                 due_at=int(sch.get("next_run") or 0), **({"title": what[:120], "goal": what} if what else {}))
     got = receipt(uid)
     ok = got["clock"] == "ringing" and got["state"] in ("waiting", "running")
     _l._event("✏️ a scheduled task changed", f"{got.get('task')} · {got.get('cadence') or ''}", uid, ok=ok,

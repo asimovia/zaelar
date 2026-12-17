@@ -1128,6 +1128,9 @@ _raise("widgets", 73)    # 2026-12-15 V2-952: stable stream identities and subsc
 _raise("widgets", 95)    # 2026-12-15 V2-952: merge account subscriptions by ID and resolve spoken references in the visible collection.
 
 
+_TOTAL_MAX -= 360  # Retired independent question and retry paths.
+
+
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())
     assert total <= _TOTAL_MAX, f"the product grew to {total} lines (ceiling {_TOTAL_MAX}) — raise it only for a declared new mechanism, cause beside it (modularity §8), or split the code"
@@ -2096,8 +2099,8 @@ _PACKAGE_CEILINGS["widgets"] += 50
 _PACKAGE_CEILINGS["nucleo/workers"] += 1
 _TOTAL_MAX += 52    # measured
 # 2026-12-04 INI-042 E15 — an errand whose class asks before it starts is asked in the turn that orders it: the start
-# door decides before launching (`acts_tasks._start` with `errand.asks_first`, parked through `confirm.remember_offer`
-# `offered=False`), and a yes that started the errand is said as the fixed acknowledgement (`acts_widget.ran`, `routing.answered`).
+# door decides before launching (`acts_tasks._start` with `errand.asks_first`, parked through `confirm.require_consent`),
+# and a yes that started the errand is said as the fixed acknowledgement (`acts_widget.ran`, `routing.answered`).
 _PACKAGE_CEILINGS["nucleo/conversation_host"] += 12
 _PACKAGE_CEILINGS["nucleo/dispatch"] += 3
 _TOTAL_MAX += 15    # measured

@@ -1,17 +1,4 @@
-"""The `Mouth` port of a switched session (V2-941, B5 and B9; plan v3.2 C2/C4). Its rows are the old turn's:
-
-  · a line SHOWN (no voice session of the manager, or the text channel) is the `transcript` row, role assistant, at
-    once and whole, and is acknowledged as shown;
-  · a line SAID (`voice_mouth.speak`) is announced as owed (`brain` reply, its trace) BEFORE its voice can start, so
-    the wall paints it when its voice starts — the line's trace is adopted at `SayStarted`, so the voice's
-    `bot_speech` carries it — and its `transcript` row is written when it ENDS, with what sounded (cut to
-    `heard_chars`). Its acks come from the voice. A line whose voice died before it started never claims it sounded:
-    a reply is written whole, marked `sounded: false`; a notice writes nothing and goes back to its retry;
-  · a NOTICE (a line owed through the notices ledger: `notice_key`) keeps its 🔔 card, painted when its voice starts
-    (`notice_claim.paint`), as `notify` paints every notice, and its row when it has sounded.
-
-`stop` cuts our voice now.
-"""
+"""The switched session's `Mouth`: text is shown at once; voice writes only what SOUNDED (a line whose voice died never claims it was heard); an undelivered notice returns to its ledger to be retried."""
 from __future__ import annotations
 
 import re
@@ -54,7 +41,7 @@ class WallMouth:
         if self._said is not None:
             self._said(order.request_id, order.text)
         if not cover:
-            __import__("nucleo.conversation_host.route", fromlist=["x"]).ours(order.text)   # S1: the next batch's last line
+            __import__("nucleo.conversation_host.route", fromlist=["x"]).ours(order.text, getattr(order, "run_id", ""))   # S1: the next batch's last line
         voiced = "voice" in order.channels and self.voice is not None
         if voiced and not notice:                       # owed BEFORE its voice can start it
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
