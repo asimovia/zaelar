@@ -219,3 +219,23 @@ def test_a_partial_title_is_not_permission_to_delete_a_different_list():
 def test_a_non_latin_playlist_is_opened_by_its_full_name():
     pid = md.apply_action("create_playlist", {"name": "音楽"})["playlist"]
     assert md.apply_action("open_view", {"kind": "playlist", "id": "音楽"})["view"]["id"] == pid
+
+
+def test_spoken_playlist_names_work_for_rename_and_delete_including_radius():
+    pid = md.apply_action("create_playlist", {"name": "Rock clásico"})["playlist"]
+    renamed = md.apply_action("rename_playlist", {"playlist": "ROCK clasico", "name": "Jazz-suéco"})
+    assert renamed["ok"] and renamed["playlist"] == pid
+    target = {"playlist": "jazz sueco"}
+    assert md.radius("delete_playlist", target) == 1
+    assert md.apply_action("delete_playlist", target)["ok"]
+
+
+def test_a_spoken_name_collision_requires_the_playlist_id_even_for_a_literal_match():
+    for name in ("Rock clásico", "Rock clasico"):
+        md.apply_action("create_playlist", {"name": name})
+    before = md._load_db()
+    target = {"playlist": "rock clasico"}
+    assert md.radius("delete_playlist", target) is None
+    assert not md.apply_action("delete_playlist", target)["ok"]
+    assert not md.apply_action("rename_playlist", {**target, "name": "Jazz"})["ok"]
+    assert md._load_db() == before

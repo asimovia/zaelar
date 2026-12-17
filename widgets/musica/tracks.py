@@ -2,6 +2,7 @@
 # clean-up of an upload title, and the resolution of a spoken list or track reference (`data.py` re-exports all).
 import re
 import uuid
+import unicodedata
 
 
 # Track / list model.
@@ -83,21 +84,30 @@ def _track_from_payload(p: dict) -> "dict | None":
             "album": (p.get("album") or "").strip(), "art": "", "query": q, "uri": "", "videoId": ""}
 
 
+def _spoken_name(name) -> str:
+    """Fold accents and word separators without dropping non-Latin letters from a destructive target."""
+    chars = unicodedata.normalize("NFD", str(name or "").casefold())
+    words = "".join(" " if unicodedata.category(c).startswith("P") else c for c in chars if not unicodedata.combining(c))
+    return " ".join(words.split())
+
+
 def playlist_matches(db: dict, ref, *, exact_only=False) -> list:
-    """Keep all ties at the strongest level. Only a stable ID distinguishes equal names."""
+    """Changes require a unique full spoken name or stable ID, even if a literal spelling wins on reads."""
     ref = str(ref or "").strip()
     lists = db.get("playlists") or []
     ids = [pl for pl in lists if pl.get("id") == ref]
     if ids or not ref:
         return ids
     literal = [pl for pl in lists if str(pl.get("name") or "").strip().casefold() == ref.casefold()]
-    if literal or exact_only:
+    if literal and not exact_only:
         return literal
-    key = _d._norm(ref)
+    key = _spoken_name(ref)
     if not key:
-        return []
-    named = [(_d._norm(pl.get("name")), pl) for pl in lists]
+        return literal
+    named = [(_spoken_name(pl.get("name")), pl) for pl in lists]
     exact = [pl for name, pl in named if name == key]
+    if exact_only:
+        return exact
     return exact or [pl for name, pl in named if name and (key in name or name in key)]
 
 
