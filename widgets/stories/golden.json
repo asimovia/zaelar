@@ -1,0 +1,19 @@
+{
+  "view_data_shape": {
+    "books": "list",
+    "profiles": "dict",
+    "book": "dict",
+    "chapters": "list",
+    "progress": "dict",
+    "track": "dict",
+    "options": "dict",
+    "book_id": "str",
+    "chapter_id": "str",
+    "job": "dict",
+    "playing": "bool",
+    "reading": "dict",
+    "seq": "int",
+    "rev": "int",
+    "saved_rel": "str"
+  }
+}

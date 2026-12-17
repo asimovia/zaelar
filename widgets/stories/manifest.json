@@ -1,0 +1,398 @@
+{
+  "id": "stories",
+  "title": "Historias",
+  "name": "Historias",
+  "aliases": [
+    "Historias",
+    "Stories",
+    "mis libros",
+    "my books"
+  ],
+  "origin": "builtin",
+  "icon": "icon.svg",
+  "screens": "single",
+  "entry": "widget.js",
+  "version": "1.0.0",
+  "owner": "Zaelar",
+  "licence": "SUL-1.0",
+  "security": "standard",
+  "size": {
+    "w": 740,
+    "h": 680
+  },
+  "min": {
+    "w": 340,
+    "h": 400
+  },
+  "fullscreen": "native",
+  "uses": [
+    "engine:library",
+    "engine:voice",
+    "engine:nucleo"
+  ],
+  "description": "Write and revisit books, interview the author, read aloud or produce a voiced soundtrack.",
+  "keywords": [
+    "historias",
+    "cuento",
+    "cuentos",
+    "novela",
+    "autobiografía",
+    "ensayo",
+    "audiolibro",
+    "mi libro",
+    "story",
+    "stories",
+    "novel",
+    "memoir",
+    "essay",
+    "audiobook",
+    "autobiography"
+  ],
+  "whenToUse": "Write, continue, edit, narrate or produce a story, bedtime tale, novel, essay, memoir or audiobook. Interview the author and revisit saved chapters, including from a closed widget. For a one-off report use documento.",
+  "usage": "Delegate composition and interviews to the worker. Use open_book and inspect to resume by stable id. read speaks one chapter or the whole text live. render_audio creates a file, then play from the screen or by direct voice control. Never claim a draft is complete until progress.complete.",
+  "worker_guide": "Read stories first. Use the widget CLI with relative JSON files (Write then python -m nucleo.cli.widget data stories ACTION @part.json). Show stories early. Continue by book_id, never rewrite from recall. Use inspect for a specific chapter. Resolve ambiguous titles with the author. For a new work choose the closest profile and write a title, brief (ideas, audience, tone, constraints), lang and an outline in the requested language. Respect explicit duration and chapter count. Read the profile guide and progress returned by create. For a longer duration plan more scenes.\nFor fiction and essays write the actual complete work autonomously, chapter by chapter. Use write_chapter with the planned chapter_id, append manageable batches of lines and maintain a continuity summary. Review inspect with offset for earlier text. Match target_words, develop gaps, revise repetition and verify a satisfying ending. Save drafts before a separate write_chapter with final=true. Evaluate against the original request, not just length.\nFor memoir use the profile interview guide. Save each answer as notes, draft only supported memories, preserve uncertainties and store the next question. On return inspect next_chapter, briefly recap what is strong and what is missing, ask one specific question through the worker and resume on the answer. Never fill gaps from imagination.\nFor audio assign stable speaker names and optional effect on each line. Use options from inspect. Announce total duration for a full book. Render once then check job.status and track before reporting success. A pending render is not a file. For immediate reading use read and do not speak over playback.",
+  "state": {
+    "order": {
+      "book": "book_id",
+      "chapter": "chapter_id",
+      "sound": "playing",
+      "seq": "seq"
+    },
+    "report": {
+      "book_id": {
+        "type": "id",
+        "follows": "book"
+      },
+      "chapter_id": {
+        "type": "id",
+        "follows": [
+          "book",
+          "chapter"
+        ]
+      },
+      "playing": {
+        "type": "bool",
+        "follows": [
+          "sound",
+          "seq"
+        ],
+        "stop": {
+          "act": "pause",
+          "when": true
+        }
+      }
+    }
+  },
+  "runtime": {
+    "output": "audio",
+    "produce": [
+      "read",
+      "play",
+      "resume"
+    ],
+    "suspend": "pause",
+    "resume": "resume",
+    "active_when": [
+      {
+        "reading.on": true
+      },
+      {
+        "playing": true
+      }
+    ]
+  },
+  "collections": {
+    "books": {
+      "id": "book_id",
+      "label": "title",
+      "from": "view",
+      "ops": [
+        "list"
+      ],
+      "record": {
+        "kind": "book",
+        "text": [
+          "title",
+          "profile"
+        ]
+      }
+    },
+    "chapters": {
+      "id": "chapter_id",
+      "label": "title",
+      "from": "view",
+      "ops": [
+        "list"
+      ]
+    }
+  },
+  "protocol": {
+    "collections": {
+      "books": {
+        "home": "zaelar",
+        "named_by": [
+          "name"
+        ]
+      },
+      "chapters": {
+        "home": "zaelar",
+        "named_by": [
+          "name"
+        ]
+      }
+    },
+    "targets": {},
+    "acts": {
+      "create": {
+        "class": "add",
+        "to": "create",
+        "collection": "books"
+      },
+      "open_book": {
+        "class": "control",
+        "to": "open_book"
+      },
+      "inspect": {
+        "class": "read",
+        "to": "inspect"
+      },
+      "write_chapter": {
+        "class": "edit",
+        "to": "write_chapter",
+        "collection": "books"
+      },
+      "configure_audio": {
+        "class": "set",
+        "to": "configure_audio"
+      },
+      "render_audio": {
+        "class": "control",
+        "to": "render_audio"
+      },
+      "export_text": {
+        "class": "control",
+        "to": "export_text"
+      },
+      "read": {
+        "class": "control",
+        "to": "read"
+      },
+      "play": {
+        "class": "control",
+        "to": "play"
+      },
+      "pause": {
+        "class": "control",
+        "to": "pause"
+      },
+      "resume": {
+        "class": "control",
+        "to": "resume"
+      }
+    },
+    "internal": [
+      "ended"
+    ]
+  },
+  "actions": {
+    "create": {
+      "desc": "Start a book and return its writing plan",
+      "payload": {
+        "title": "Working title",
+        "profile": "child | story | novel | essay | memoir",
+        "lang": "Language code",
+        "brief": "Ideas and constraints",
+        "minutes": "Optional positive integer reading duration",
+        "outline": "Ordered list of chapter titles"
+      },
+      "view": true,
+      "done_when": {
+        "widget": "stories",
+        "field": "rev",
+        "expect": "changed"
+      },
+      "types": {
+        "outline": "list"
+      }
+    },
+    "open_book": {
+      "desc": "Reopen at a specified chapter or next gap",
+      "payload": {
+        "book_id": "Stable book id",
+        "chapter_id": "Chapter id (defaults to next gap)"
+      },
+      "view": true,
+      "direct": true,
+      "done_when": {
+        "widget": "stories",
+        "field": "rev",
+        "expect": "changed"
+      },
+      "ref": {
+        "key": "book_id",
+        "optional": true
+      }
+    },
+    "inspect": {
+      "desc": "Review a saved chapter, source notes, progress and available voices",
+      "payload": {
+        "book_id": "Stable book id",
+        "chapter_id": "Chapter id (defaults to first chapter)",
+        "offset": "First line index, default 0. Returns up to 12 lines."
+      },
+      "done_when_unreadable": "A read returns the requested private passage directly without modifying the screen.",
+      "ref": {
+        "key": "book_id",
+        "optional": true
+      }
+    },
+    "write_chapter": {
+      "desc": "Save a draft, interview response or revision. Validate the entire manuscript separately with final=true.",
+      "payload": {
+        "book_id": "Stable book id",
+        "title": "Chapter title",
+        "lines": "List of {text, speaker?, effect?}",
+        "replace": "True replaces chapter lines, default append",
+        "notes": "One source memory to append",
+        "summary": "Continuity summary",
+        "question": "Next interview prompt, empty to clear",
+        "final": "Validate completion",
+        "chapter_id": "Stable chapter id. Omit to add a chapter."
+      },
+      "view": true,
+      "done_when": {
+        "widget": "stories",
+        "field": "rev",
+        "expect": "changed"
+      },
+      "ref": {
+        "key": "book_id",
+        "optional": false
+      },
+      "types": {
+        "lines": "list",
+        "replace": "bool",
+        "final": "bool"
+      }
+    },
+    "configure_audio": {
+      "desc": "Choose character voices and background",
+      "payload": {
+        "book_id": "Stable book id",
+        "cast": "Role to voice id mapping",
+        "music": "Score id or empty string"
+      },
+      "done_when": {
+        "widget": "stories",
+        "field": "rev",
+        "expect": "changed"
+      },
+      "ref": {
+        "key": "book_id",
+        "optional": false
+      }
+    },
+    "render_audio": {
+      "desc": "Start a library WAV mix. Wait for job.status ready before delivery.",
+      "payload": {
+        "book_id": "Stable book id",
+        "chapter_id": "Optional chapter id or one-based number, omit for the entire book"
+      },
+      "view": true,
+      "done_when": {
+        "widget": "stories",
+        "field": "job",
+        "expect": "changed"
+      },
+      "ref": {
+        "key": "book_id",
+        "optional": false
+      }
+    },
+    "export_text": {
+      "desc": "Save the prose to the documents library as Markdown",
+      "payload": {
+        "book_id": "Stable book id",
+        "chapter_id": "Optional chapter id or one-based number, omit for the entire book"
+      },
+      "done_when": {
+        "widget": "stories",
+        "field": "saved_rel",
+        "expect": "changed"
+      },
+      "ref": {
+        "key": "book_id",
+        "optional": true
+      }
+    },
+    "read": {
+      "desc": "Read live from the first line through the end of the selected scope",
+      "payload": {
+        "book_id": "Stable book id",
+        "chapter_id": "Optional chapter id or one-based number, omit for the entire book"
+      },
+      "direct": true,
+      "done_when": {
+        "widget": "stories",
+        "field": "reading",
+        "expect": "changed"
+      },
+      "ref": {
+        "key": "book_id",
+        "optional": true
+      }
+    },
+    "play": {
+      "desc": "Play narration or the latest rendered track",
+      "payload": {},
+      "direct": true,
+      "player": true,
+      "worker": false,
+      "done_when": {
+        "widget": "stories",
+        "field": "report.playing",
+        "is": true
+      }
+    },
+    "pause": {
+      "desc": "Pause narration or the latest rendered track",
+      "payload": {},
+      "direct": true,
+      "player": true,
+      "worker": false,
+      "done_when": {
+        "widget": "stories",
+        "field": "playing",
+        "is": false
+      }
+    },
+    "resume": {
+      "desc": "Resume narration or the latest rendered track",
+      "payload": {},
+      "direct": true,
+      "player": true,
+      "worker": false,
+      "done_when": {
+        "any": [
+          {
+            "widget": "stories",
+            "field": "report.playing",
+            "is": true
+          },
+          {
+            "widget": "stories",
+            "field": "reading.on",
+            "is": true
+          }
+        ]
+      }
+    },
+    "ended": {
+      "internal": true,
+      "desc": "Playback ended",
+      "payload": {
+        "seq": "Playback sequence"
+      }
+    }
+  }
+}
