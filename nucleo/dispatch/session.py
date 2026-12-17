@@ -1,4 +1,4 @@
-"""Start a worker through the shared consent gates and pool."""
+"""One worker SESSION from its gate to its delivery, through the shared consent gates and pool: the ONE door that starts a worker, so no caller has a gate to remember (V2-778, V2-126, V2-757)."""
 from __future__ import annotations
 
 import asyncio
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 async def _run_session(task: "Task") -> None:
-    """Run one session under the pool and settle its row on failure."""
+    """Run one session under the pool. Never raises (it runs as a loose task): a failure settles its row instead of leaving it open."""
     from nucleo import danger
     from nucleo.acts import errand as escalate
 
@@ -51,7 +51,7 @@ async def _run_session(task: "Task") -> None:
         if rec:
             rec.status = "done"
             rec.result_summary = danger.confirm_question(req, cls=_cls)
-            # Retain the row and sheet before speaking so an immediate answer has a destination.
+            # Retain the row and sheet BEFORE speaking: a yes with no record had nothing to return to, and the next turn narrated work that did not exist (V2-126, V2-508).
             _sheet = _d.sheet_of(rec)
             await _dconf.park(key, rec, lambda uid: _d.remember_confirm(key, req, task, sheet=_sheet, cls=_cls,
                                                                               uid=uid))
@@ -60,7 +60,7 @@ async def _run_session(task: "Task") -> None:
     from nucleo.request import kind as _ek_gate
     _said_yes = _confirmed or bool(task.context.get("offered")) or _dconf.ordered(task.context)   # …or its row's
     if task.context.get("widget") and _ek_gate.code_change(task.context.get(_ek_gate.KEY)) == "modify":
-        _allowed = _confirmed  # A resolved rewrite needs express consent even for a confident order.
+        _allowed = _confirmed  # rewriting a widget of his needs his express yes even on a sure order (V2-757; operator, 2026-12-16): never our offer, never the sureness of his order
     else:
         _allowed = _said_yes or _ek_gate.sure_order(task.context)
     if kind == "code" and not _allowed and not _d._dev_worker_params(task.context):

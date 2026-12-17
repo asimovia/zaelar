@@ -1,13 +1,13 @@
 """His words that continue a live row reach THAT row, by the identity the model names — never a second row (INI-090 S2).
 
 Class: his words that continue a live row had no door that carried the row's identity. A restatement, an insistence or
-a change of an open task could only become a new row (`start_task`); a change said to our parked START offer was refused
+a change of an open task could only become a new row (`start_task`); a change said to a parked START was refused
 by the answer door (`undecided`), so the old row stayed beside the new one and its question was said again. Measured on
 a cloud session: three workers for one order, and the same question asked after he had answered it.
 
 Now the model names the row: `start_task{amends: #n or a question key from OPEN}` hands his words to that row by its
 existing doors (a running worker's next words, a queued row's note, a waiting question's answer door), and opens
-nothing; an ended row answers how it ended and names `reopen_task`; an unknown id gives OPEN back. A parked START offer
+nothing; an ended row answers how it ended and names `reopen_task`; an unknown id gives OPEN back. A parked START
 takes words that change it (`task_say{reads: changes}`, or `amends`) as its new order ON ITS OWN ROW: its start is
 judged again by the start door's class (`errand.asks_first`) — it starts, or asks ONCE with the new wording — and the
 old question is closed as superseded, never said again. Without `amends`, `start_task` opens a new row as before:
@@ -82,13 +82,16 @@ def _lang(monkeypatch, lang: str) -> None:
 
 
 def _offer(monkeypatch, lang: str, i: int) -> tuple[str, str, str]:
-    """Our START offer, parked on its row: (row key, ask_id, his words that change it)."""
+    """A START parked on its question, on its row: (row key, ask_id, his words that change it). It is parked through
+    the one start parking there is (`confirm.require_consent`; INI-098 N2 retired the offer) — what parked it is not
+    under test, only that his change to a parked start lands on its row."""
+    from nucleo.dispatch import confirm
     request, question, change = OFFERS[lang][i]
     _said(monkeypatch, request)
-    got = acts_tasks._start({"request": request, "ask": question})
-    assert got.status == "ok" and got.data["ask_id"], got.data
-    key = next(a["task_id"] for a in worker_api.open_asks() if a["ask_id"] == got.data["ask_id"])
-    return key, got.data["ask_id"], change
+    ask_id = confirm.require_consent(request, context={"kind": "web", "origin": "conversation"}, question=question)
+    assert ask_id
+    key = next(a["task_id"] for a in worker_api.open_asks() if a["ask_id"] == ask_id)
+    return key, ask_id, change
 
 
 def _asks_on(key: str) -> list[str]:

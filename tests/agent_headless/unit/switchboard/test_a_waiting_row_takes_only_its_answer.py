@@ -113,6 +113,43 @@ def test_third_identical_clarification_is_refused_but_new_details_can_be_asked(d
     assert worker_api._register_ask(rec, "Where?")
 
 
+@pytest.mark.parametrize("lang", sorted(NOT_AN_ANSWER))
+def test_progress_words_reach_the_worker_and_never_spend_its_question(door, lang):
+    """`reads: neither` («how is it going?») wakes its worker with the words, ASIDE: the question stays open, nothing is
+    filed as answered, and the worker that puts it again gets the SAME id — two of them never exhaust it; only the same
+    question answered twice does (N5). Disarm: the aside taken as its answer → filed, and the bound refuses the
+    worker's question once the two real answers come → red."""
+    from nucleo.switchboard import act
+    uid = "b0-1"
+    ts.task_put({"id": uid, "goal": "Arrange a visit", "state": "running", "created_at": int(time.time())})
+    rec = SimpleNamespace(task_id="1", uid=uid)
+    aid = worker_api._register_ask(rec, "When?")
+    for words in NOT_AN_ANSWER[lang]:
+        assert worker_api._register_ask(rec, "When?") == aid, "the question that stood came back with a new id"
+        assert act.deliver({"key": uid, "state": board.WAITING, "ask_id": aid}, words, reads=act.NEITHER)
+        assert door.resumed[-1][0] == uid and not door.resumed[-1][1]["answer"], "taken as his answer"
+        assert asker.artefact(uid)["state"] == "pending" and not asker.answered(uid), "his words spent the question"
+    for words in ("Tuesday", "Tuesday morning"):
+        aid = worker_api._register_ask(rec, "When?")
+        assert aid and asyncio.run(worker_api.answer_task(uid, aid, words))
+    assert not worker_api._register_ask(rec, "When?"), "the same question, answered twice, asked a third time"
+    assert not door.ran
+
+
+def test_the_managers_neither_is_handed_aside_and_only_it(monkeypatch):
+    """Only `reads: neither` with no proven answer goes aside; an answer, a change or a proven yes goes to the answer
+    door. Disarm: the aside dropped from `switchboard/act.deliver` → a progress question reaches the answer door → red."""
+    from nucleo.switchboard import act
+    aside, door_ = [], []
+    monkeypatch.setattr(act, "_aside", lambda a, t: aside.append(t) or True)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, **k: door_.append(t) or True)
+    p = {"key": "r-1", "state": board.WAITING, "ask_id": "ask-1"}
+    for n, reads in enumerate((act.NEITHER, act.ANSWERS, act.CHANGES, "")):
+        assert act.deliver(p, f"w{n}", reads=reads)
+    assert act.deliver(p, "yes", reads=act.NEITHER, proven="yes")       # a proven yes is an answer, whatever the read
+    assert aside == ["w0"] and door_ == ["w1", "w2", "w3", "yes"]
+
+
 @pytest.mark.parametrize("state,why", [("done", ""), ("failed", ""), ("failed", "no_answer"),
                                        ("cancelled", ""), ("cancelled", "ended_early")])
 def test_settle_retires_the_question_and_refuses_a_late_pick(door, state, why):
@@ -121,6 +158,19 @@ def test_settle_retires_the_question_and_refuses_a_late_pick(door, state, why):
     circuit.settle(row="b0-1", state=state, why=why)
     art = asker.artefact("b0-1")
     assert art["state"] == "closed" and art["outcome"] == ("expired" if why == "no_answer" else "closed")
+    assert not asyncio.run(worker_api.answer_task("b0-1", aid, "Yes"))
+    assert not door.ran and not door.resumed
+
+
+@pytest.mark.parametrize("state", ["failed", "cancelled"])
+def test_a_commission_that_ended_before_its_worker_started_retires_its_question(door, state):
+    """The early exits of the start door (`ledger.ended_early`: provider chain asleep, cancelled in the pool queue)
+    end the row through `settle` like every ending. Disarm: `waits.closed` out of `circuit._settle_row` → the
+    question stays pending on an ended row and a late pick is taken → red (this test and the one above)."""
+    from nucleo.circuit import ledger
+    aid = _held("b0-1")
+    ledger.ended_early(SimpleNamespace(uid="b0-1", result_summary=""), state=state)
+    assert ts.task_get("b0-1")["state"] == state and asker.artefact("b0-1")["state"] == "closed"
     assert not asyncio.run(worker_api.answer_task("b0-1", aid, "Yes"))
     assert not door.ran and not door.resumed
 

@@ -1,4 +1,4 @@
-"""Show text immediately. Voice writes only what sounded. Undelivered notices return to their ledger."""
+"""The switched session's `Mouth`: text is shown at once; voice writes only what SOUNDED (a line whose voice died never claims it was heard); an undelivered notice returns to its ledger to be retried."""
 from __future__ import annotations
 
 import re

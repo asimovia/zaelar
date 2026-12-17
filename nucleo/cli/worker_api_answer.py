@@ -1,4 +1,4 @@
-"""One claim per durable question. Only a declared answer can run a retained act."""
+"""THE answer door: one claim per durable question, and only one of its declared answers can run a retained act. A reading of his words is never a grant for what the question holds."""
 from __future__ import annotations
 
 import concurrent.futures
@@ -73,7 +73,7 @@ def _entry(corr_id: str) -> dict | None:
 
 
 def refusal(corr_id: str, text: str | None = None, choice: int | None = None, changes: bool = False, addressed: bool = False) -> str:
-    """Reject stale or spent questions and unaddressed consent probes."""
+    """Why the answer door would NOT take these words, "" when it would: a stale or spent question and an unaddressed consent probe are refused, so a late or overheard yes authorizes nothing."""
     e = _entry(corr_id)
     if e is None:
         return CLOSED
@@ -81,12 +81,14 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None, ch
         return ANSWERED
     try:
         from nucleo.circuit import asker, ledger
+        from nucleo.request import consent_ask as _consent
         row = ledger.store().task_get(str(e.get("uid") or "")) or {}
         if row.get("waiting_for") == ledger.USER_ANSWER and row.get("deadline") and time.time() > float(row["deadline"]):
             return EXPIRED
         if row and (row.get("ask_id") != corr_id or row.get("state") != "waiting"):
             return CLOSED
-        if choice is not None and (type(choice) is not int or not 0 <= choice < len(e.get("options") or [])):
+        declared = e.get("options") or (_consent.yes_no() if (e.get("retained") or {}).get("action") or e.get("decides") or e.get("inline") else [])   # a held act: its yes, its no
+        if choice is not None and (type(choice) is not int or not 0 <= choice < len(declared)):
             return UNDECIDED
         holds = e.get("inline") and asker.kind_of(e) == asker.KIND_CONSENT and not (
             changes and (e.get("retained") or {}).get("kind") == "start")
@@ -206,7 +208,7 @@ async def answer_task(uid: str, ask_id: str, text: str) -> bool:
 
 @_consequence.door("worker.answer", neutral=False)
 def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0, changes: bool = False) -> bool:
-    """Queue an addressed reply on the sessions loop after checking the row."""
+    """Queue an addressed reply on the sessions loop after reading the row as the answer door will (`refusal`): words it would refuse are never reported bound, a spent question is said so (V2-877)."""
     why = refusal(ask_id, text, choice, changes, addressed=True)
     if why:
         _refused(ask_id, why)

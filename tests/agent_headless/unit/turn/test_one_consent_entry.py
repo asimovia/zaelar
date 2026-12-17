@@ -232,7 +232,10 @@ def test_every_caller_asks_through_the_entry(built_outside, lang, monkeypatch):
     assert send_gate.gate("arena", None, "hello") == "held"
     assert asyncio.run(server_api.widget_restore_ask("clock")).status_code == 200
     assert dc.require_consent("find flights to Rome", context={"kind": "web"}, question="¿Busco vuelos?")
-    assert dc.remember_offer("find a train", context={"kind": "web"}, question="Find a train?")
+    from nucleo import dispatch
+    rewrite = dispatch.Task(id="t-cc", request="make the timer nicer", kind="code", trusted=True,
+                            context={"widget": "timer"})
+    assert dc.remember_code_change("t-cc", "make the timer nicer", rewrite, question="¿Cambio el temporizador?")
     assert len(built_outside) >= 8, f"a caller asked nothing: {built_outside}"
     assert all(inside for inside, _q in built_outside), f"built outside the entry: {built_outside}"
 

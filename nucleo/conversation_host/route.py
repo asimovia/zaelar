@@ -1,4 +1,4 @@
-"""Record each routing decision with the batch, preceding line, open tasks and declared acts."""
+"""One `route` record per batch the ONE decider read (the batch, our line before it, the open tasks, the declared acts), so an auditor can mark it right or wrong; a suggestion is a line of ITS run, never a flag."""
 from __future__ import annotations
 
 import threading

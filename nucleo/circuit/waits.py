@@ -1,4 +1,4 @@
-"""Durable waits and wake times. Only settle ends a task."""
+"""Durable waits and wake times: the row says what for, since when and until when, so a restart rehydrates a wait instead of burying it. Nothing here ends a task: only `circuit.settle` does, closing its question."""
 from __future__ import annotations
 
 import time
@@ -25,7 +25,7 @@ REPLY = "reply"   # a message really went out and the OTHER PARTY has the next w
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
             quiet: bool = False, cls: str = "", deadline: float | None = None) -> bool:
-    """Preserve the wait clock for the same question. Never reopen an ended row."""
+    """The row WAITS, durably. The same question keeps its clock and deadline (a beat never restarts them) and an ended row is never reopened: a late beat must not resurrect it."""
     uid, wf = str(task_id or "").strip(), str(waiting_for or "").strip()
     if not uid or not wf:
         return False

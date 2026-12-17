@@ -1,4 +1,4 @@
-"""Start questions retain the request and its context on the task row. Only a declared answer relaunches it."""
+"""Start questions live on the task ROW with what his yes relaunches (no registry, no clock here: a restart loses nothing). A start parks only where a RULE asks: no question out of doubt (INI-098 N2)."""
 from __future__ import annotations
 
 import logging
@@ -56,9 +56,9 @@ def _write(p: dict, **fields) -> None:
     p.update(fields)
 
 
-def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
+def _ask(task_id: str, p: dict, uid: str = "") -> str:
     """The parked errand's question on its ROW, through the one consent entry (`consent_ask.ask_consent`, V2-950 P1).
-    With no row yet (an offer, a gate reached outside a session) the asker opens one. The row WAITS on it and keeps
+    With no row yet (a start asked in its turn, a gate reached outside a session) the asker opens one. The row WAITS on it and keeps
     what his yes relaunches (`retained.pending`); the turn already said it (`_deliver_confirm`), so the pulse never
     relays it again. Returns the `ask_id`, "" when no row could hold it (then nothing waits)."""
     import json
@@ -66,7 +66,7 @@ def _ask(task_id: str, p: dict, uid: str = "", *, row_kind: str = "") -> str:
         from nucleo.circuit import asker
         from nucleo.request import consent_ask
         ctx = p.get("context") or {}
-        uid = uid or asker.open_row(str(p.get("request") or ""), kind=row_kind or str(p.get("kind") or "generic"),
+        uid = uid or asker.open_row(str(p.get("request") or ""), kind=str(p.get("kind") or "generic"),
                                     surface=str(ctx.get("surface") or ""))
         keep = json.loads(json.dumps({k: v for k, v in p.items() if k != "question"}, default=str))
         _row, ask_id = consent_ask.ask_consent("", START, {}, str(p.get("question") or ""), row=uid,
@@ -106,7 +106,7 @@ def remember_confirm(task_id: str, request: str, task: "Task", *, sheet: str = "
 
 def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str = "", question: str = "",
                          uid: str = "") -> str:
-    """Keep the widget and question on the same row so a rewrite needs one explicit decision."""
+    """Building or rewriting a card of his is expensive and visible, not dangerous: its own sentence on the SAME row as its widget, so a rewrite takes one express decision and is never asked twice (V2-757)."""
     from nucleo.request import kind as _ek
     change = _ek.code_change((task.context or {}).get("errand_kind"))
     return _ask(task_id, {
@@ -115,23 +115,15 @@ def remember_code_change(task_id: str, request: str, task: "Task", *, sheet: str
         "sheet": str(sheet or ""), "code_change": change or "modify"}, uid)
 
 
-def remember_offer(request: str, *, context: dict, question: str, offered: bool = True) -> str:
-    """An explicit offer waits on its own row. Acceptance never waives the task's start gate."""
-    return _ask(f"offer:{time.time_ns()}", {
-        "request": request, "kind": str((context or {}).get("kind") or "generic"), "trusted": True,
-        "context": {k: v for k, v in dict(context or {}).items() if k != "asked"},
-        "question": question, "sheet": "", **({"offered": True} if offered else {})},
-        row_kind="offer" if offered else "")
-
-
 def require_consent(request: str, *, context: dict, question: str) -> str:
-    """A money order needs consent before work, even after acceptance of a suggestion."""
-    return remember_offer(request, context=context, question=question, offered=False)
+    """An order HE gave whose class asks first (money) is asked in the turn that orders it, on a row of its own; accepting a suggestion of ours never stands in for it. There is no other start question (N2)."""
+    return _ask(f"start:{time.time_ns()}", {"request": request, "kind": str((context or {}).get("kind") or "generic"), "trusted": True, "question": question, "sheet": "",
+                                             "context": {k: v for k, v in dict(context or {}).items() if k != "asked"}})
 
 
 def remember_unlicensed(task_id: str, request: str, task: "Task", *, question: str, sheet: str = "",
                         uid: str = "") -> str:
-    """An unlicensed trace may ask about intent. Its answer cannot authorize payment."""
+    """A launch from a line that was no clear request asks whether HE wants it (`offered`: intent, not safety; V2-812 T-03). Its answer cannot authorize payment."""
     return _ask(task_id, {
         "request": request, "kind": (task.kind or "generic"), "trusted": bool(task.trusted),
         "context": dict(task.context or {}), "question": question, "sheet": str(sheet or ""),
@@ -161,7 +153,7 @@ async def park(key: str, rec, remember) -> None:
 
 
 async def unlicensed_gate(task: "Task", key: str, req: str, *, wait_s: float = 2.5) -> bool:
-    """Only legacy launches need a trace check. A confirmed relaunch licenses its own trace."""
+    """Only launches the manager did not admit are checked against the line behind them (V2-812: a remark once resumed a booking). A confirmed relaunch licenses its own trace: never asked twice."""
     from nucleo import consent
     from nucleo import dispatch as _d
     ctx = task.context or {}

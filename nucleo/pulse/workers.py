@@ -37,7 +37,10 @@ async def lives_over(now: float, line, generic: str = "", orphan=None) -> list[d
                 if said:
                     await notices.notify("zaelar", said, key=f"task:{row['id']}:orphaned", kind="info")
             continue
-        await notices.notify("zaelar", line(goal), key=f"task:{row['id']}:expired", kind="info")
+        if why := str((row.get("progress") or {}).get(queue.ON_EXPIRY) or ""):   # its owner's line, said once: the row is closed, so no question opens
+            task_event.told(f"The time for «{goal}» is over: {why}.", task_id=str(row["id"]), ok=False, key=f"task:{row['id']}:expired")
+        else:
+            await notices.notify("zaelar", line(goal), key=f"task:{row['id']}:expired", kind="info")
     return out
 
 

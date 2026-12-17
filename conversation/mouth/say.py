@@ -1,4 +1,4 @@
-"""Record playback once. Only complete words count towards the next turn or a resumption."""
+"""The mouth says a line and knows what was HEARD: nothing is assumed heard, and a cut keeps only the whole words that sounded, so the next turn or a resumed notice never builds on words he did not hear."""
 from __future__ import annotations
 
 from dataclasses import dataclass

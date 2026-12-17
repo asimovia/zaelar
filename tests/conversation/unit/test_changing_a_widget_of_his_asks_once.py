@@ -1,11 +1,13 @@
-"""A change to a widget of his he did not ask for asks him once; one he asked for does not (CRIT-C4, node 13.212).
+"""Changing a widget of his asks him once, at the start door; a remark changes nothing (CRIT-C4, node 13.212).
 
 A widget is built or changed by a task (`start_task` of that kind). Whether he asked is read by the bounded reader of
 HIS words of this turn (`nucleo/request/asked.py`, pinned here; its quality is the real-model bench's): a change he did
-not ask for is never a sure order — it is parked as ONE offer on a row that already carries the widget it would build,
-and his yes starts it ONCE, past the one start gate (`dispatch._run_session`, `kind == code`). A widget he asked for is
-his sure order. Every widget of the catalog — shipped and his own — in Spanish and English. Disarm: the reader ignored,
-the call taken as his order again (`test_disarmed_a_change_is_a_sure_order_again`).
+not ask for starts nothing and parks nothing (INI-098 N2: there is no start question). One he ordered is his sure
+order, and still a widget of his is not rewritten without his express yes (operator, 2026-12-16): the one door a
+worker starts through (`dispatch._run_session`, `kind == code`) parks it on ONE question on a row that carries the
+widget, and his yes starts it ONCE. A new widget he asked for starts unasked. Every widget of the catalog — shipped and
+his own — in Spanish and English. Disarms: the reader ignored (`test_disarmed_a_change_is_a_sure_order_again`); the
+rewrite gate opened for a sure order (`test_a_change_he_ordered_asks_once_at_the_start_door…`).
 """
 from __future__ import annotations
 
@@ -62,15 +64,17 @@ def _door(request: str, context: dict, monkeypatch, tid: str = "d10") -> bool:
     return seen["passed"]
 
 
-def _asked_for(request: str, work: str, monkeypatch, verdict: str = asked.REQUESTED, offered: bool = False, **named) -> list[dict]:
+def _asked_for(request: str, work: str, monkeypatch, verdict: str = asked.REQUESTED, offered: bool = False,
+               status: str = "ok", **named) -> list[dict]:
     """`start_task` of widget work with his words of this turn = the request, the reader's verdict pinned: the contexts
     it started with ([] when it only asked)."""
     monkeypatch.setitem(routing._last, "said", request)
     monkeypatch.setattr(asked, "_ask", lambda system, user: verdict)
     born = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or "d10")
-    offer = {"ask": "w_offer"} if offered else {}     # work he did not ask for is OUR offer, in the model's words
-    assert acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **offer, **named}).status == "ok"
+    offer = {"ask": "w_offer"} if offered else {}     # the model's own offer: a stale field, never a start question
+    got = acts_tasks.run("start", {"request": request, "kind": work, "class": "none", **offer, **named})
+    assert got.status == status, got.data
     return born
 
 
@@ -87,11 +91,28 @@ def _yes(ask_id: str) -> bool:
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
-def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, monkeypatch):
+def test_a_change_he_did_not_ask_for_starts_nothing_and_parks_nothing(lang, monkeypatch):
+    """There is no start question (INI-098 N2): a remark about a widget of his, even with the model's own offer
+    attached (a stale `ask` field), opens no row and starts no worker. Disarm: the reader ignored → red (below)."""
+    for wid in _ids():
+        request = CHANGE[lang].format(w=wid)
+        assert _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, offered=True, widget=wid,
+                          status="refused") == [], f"{wid}: rewritten unasked"
+        assert not _dconf.parked(), f"{wid}: a question parked for a change he did not ask for"
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_change_he_ordered_asks_once_at_the_start_door_and_his_yes_starts_it_once(lang, monkeypatch):
+    """Changing a widget of his needs his express yes even when the order is sure (operator, 2026-12-16): the one
+    door a worker starts through parks it on ONE question, on a row that carries the widget, and his yes starts it
+    ONCE. Disarm: `_allowed = _confirmed` → `True` in `dispatch/session.py` → the sure order rewrites it unasked → red."""
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word_soon", lambda *a, fallback="", **k: asyncio.sleep(0, fallback))
     for n, wid in enumerate(_ids()):
         tid, request = f"d10-{lang}-{n}", CHANGE[lang].format(w=wid)
-        # the call names it: «fotos» names two widgets alike
-        assert _asked_for(request, kind.CHANGE, monkeypatch, asked.NOT_REQUESTED, offered=True, widget=wid) == [], f"{wid}: rewritten unasked"
+        ctx, = _asked_for(request, kind.CHANGE, monkeypatch, widget=wid)
+        assert kind.sure_order(ctx) and kind.code_change(ctx[kind.KEY]) == "modify", f"{wid}: not his sure order"
+        assert not _door(request, ctx, monkeypatch, tid), f"{wid}: rewritten without his yes"
         waiting = _dconf.parked()
         assert len(waiting) == 1 and waiting[0]["question"], f"{wid}: not exactly one question"
         assert waiting[0]["context"]["widget"] == wid and _dconf.building(wid) == waiting[0]["uid"], wid
@@ -102,7 +123,7 @@ def test_a_change_he_did_not_ask_for_asks_once_and_his_yes_starts_it_once(lang, 
         assert len(relaunched) == 1, f"{wid}: his yes started it {len(relaunched)} times"
         assert not _yes(waiting[0]["ask_id"]) and len(relaunched) == 1, f"{wid}: a second yes started it again"
         req, yes_ctx = relaunched[0]
-        assert kind.code_change(yes_ctx[kind.KEY]) == "modify" and yes_ctx["widget"] == wid, wid
+        assert yes_ctx.get("confirmed") is True and yes_ctx["widget"] == wid, wid
         assert _door(req, yes_ctx, monkeypatch, tid), f"{wid}: his yes did not start it"
         assert not _dconf.parked(), f"{wid}: asked twice"
 

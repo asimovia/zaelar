@@ -24,11 +24,25 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
         changes = reads == CHANGES
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
-        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
+        aside = reads == NEITHER and not proven and _aside(p["ask_id"], text)    # no answer: its worker reads them, its question stands
+        return aside or bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
     return False
+
+
+def _aside(ask_id: str, text: str) -> bool:
+    """Words for a waiting task that answer nothing reach the worker that owns it; its question stays unanswered and unfiled, so they grant nothing and never count toward the bound on asking it again."""
+    from nucleo.circuit import ledger
+    from nucleo.cli import worker_api_answer as _a, worker_api_resume as _res
+    uid = str((e := _a._entry(ask_id) or {}).get("uid") or "")
+    if not uid or not text.strip() or e.get("inline") or (e.get("retained") or {}).get("kind") == "start" or _a.refusal(ask_id, None, None, False, addressed=True):
+        return False                           # a question of ours or a start question has no worker: the answer door reads them
+    e["aside"] = text.strip()[:600]
+    _a._keep(uid, e)                           # still pending: only an answered question is filed
+    ledger.resumed(uid)
+    return bool(_res.resume_soon(uid, {**e, "answer": ""}))
 
 
 def _absorbed(p: dict, text: str) -> bool:

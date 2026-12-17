@@ -1,4 +1,4 @@
-"""Worker questions live on the row. The registry only caches live sessions."""
+"""A worker's question is DURABLE: it lives on the row and its artefact, so a restart loses nothing and the worker's process may end after asking. The registry only caches live sessions."""
 from __future__ import annotations
 
 import time

@@ -3,7 +3,12 @@
 it waits on the row the same way, but it is DIALOGUE, said in the conversation, never a card).
 
 Operator, 2026-11-11: «if it asks "play what?", that is not a card — it is part of the dialogue». The `ask` event
-carries the kind, the board's waiting rows carry it after a reload, and the screen draws only `consent`."""
+carries the kind, and the board's waiting rows carry it after a reload.
+
+Operator, 2026-12-16 (INI-098 N1): a question always belongs to its task, and its box appears IN the conversation
+where it was asked and scrolls up with it — of either kind. The kind still decides what the box offers: a consent
+question its declared answers as buttons (and nothing else); a clarification a line to answer in his words. No box of
+a waiting task is dropped from the screen by its kind."""
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -41,6 +46,14 @@ def test_the_ask_event_and_the_board_carry_the_kind(monkeypatch):
     assert '"ask_kind": _asker.kind_of(' in src
 
 
-def test_the_screen_draws_only_a_question_of_consent():
-    js = (ENGINE / "frontend/app/core/asks.js").read_text(encoding="utf-8")
-    assert 'if (d.ask_kind === "clarify") return;' in js and 'if (r.ask_kind === "clarify") return null;' in js
+def test_every_question_of_a_task_is_a_box_in_the_conversation_and_its_kind_decides_what_it_offers():
+    """Disarm: drop the clarifications from `asks.js` again (`ask_kind === "clarify"` → return) → red; draw buttons
+    for a question without declared answers, or a free line under a yes/no → red."""
+    asks = (ENGINE / "frontend/app/core/asks.js").read_text(encoding="utf-8")
+    assert "ask_kind" not in asks, "a question of a waiting task is dropped from the screen by its kind"
+    for shell in ("frontend/app/components/ChatWall.js", "frontend/mobile/app/shell/ChatSheet.js"):
+        src = (ENGINE / shell).read_text(encoding="utf-8")
+        assert "ask: questionLine" in src and "followQuestions(bridge)" in src, f"{shell}: no box in the conversation"
+    box = (ENGINE / "frontend/app/components/TaskAsk.js").read_text(encoding="utf-8")
+    assert "if (a.options.length) {" in box, "buttons only for the answers a question declared"
+    assert 'if (a.options.length && a.reply !== "text") {' in box, "a yes/no question gets no free line"

@@ -6,7 +6,8 @@ that waits (`acts._asked`), as the host hands it over (`_with_done`, `_unsaid`),
 as its gate's line (`says: door`, `asked`) and that row's `ask_id` — the same act asked again, the same question and
 label. The manager says it as is (`tests/conversation/unit/test_the_gate_says_the_question.py`).
 
-An incomplete offer opens no row. A typed legacy offer requires the answer on its own row.
+There is no start question (INI-098 N2): `ask` is no field of `start_task`, and a call that still carries one parks
+no question and starts nothing on its own — his words decide, like any start.
 """
 from __future__ import annotations
 
@@ -74,25 +75,29 @@ def launched(monkeypatch):
     return got
 
 
-def test_a_stale_offer_call_neither_asks_nor_launches(lang, launched):
+@pytest.mark.parametrize("typed", [{}, {"kind": "generic", "class": "none"}], ids=["bare", "typed"])
+def test_a_stale_offer_field_parks_no_question_and_starts_nothing(lang, launched, monkeypatch, typed):
+    """Disarm: the typed-offer branch back in `acts_tasks._start` (an `ask` parked through `confirm`) → an open ask
+    with our question → red."""
+    from nucleo.request import asked
+    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.NOT_REQUESTED)     # a remark of his: no order
     request, question = OFFER[lang]
-    got = acts_tasks._start({"request": request, "ask": question})
-    assert got.status == "refused" and not launched
-    assert not any(a["question"] == question for a in worker_api.open_asks())
+    got = acts_tasks._start({"request": request, "ask": question, **typed})
+    assert got.status == "refused" and not launched, got.data
+    assert not any(a["question"] == question for a in worker_api.open_asks()), "our question parked on a row"
 
 
-@pytest.mark.parametrize("answer", [0, 1], ids=["yes", "no"])
-def test_our_offer_is_an_act_on_one_row_and_his_yes_starts_it_offered(lang, launched, answer):
-    request, question = OFFER[lang]
-    got = acts_tasks._start({"request": request, "ask": question, "kind": "generic", "class": "none"})
-    assert got.status == "ok" and got.data["says"] == "door" and got.data["asked"] == question, got.data
-    assert launched == [], "an offer starts nothing before his yes"
-    a = _open_ask(got.data["ask_id"])
-    assert a["question"] == question and len(a["candidates"]) == 2
-    assert len([x for x in worker_api.open_asks() if x["question"] == question]) == 1, "one offer is ONE row"
-    assert asyncio.run(worker_api.answer(a["ask_id"], a["candidates"][answer], choice=answer))
-    if answer == 0:
-        (req, ctx), = launched
-        assert req == request and ctx.get("offered") is True, "his yes to our offer is his order: no second question"
-    else:
-        assert launched == [], "his no starts nothing"
+def test_the_start_call_declares_no_offer_field():
+    spec = json.loads((ENGINE / "nucleo/conversation_host/declared.json").read_text("utf-8"))
+    start = next(v for k, v in _walk(spec) if k == "start_task")
+    assert "ask" not in (start.get("schema") or {}).get("properties", {}), "the offer field is declared again"
+
+
+def _walk(node):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield k, v
+            yield from _walk(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _walk(v)

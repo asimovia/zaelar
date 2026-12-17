@@ -247,6 +247,7 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
         except Exception as e:  # noqa: BLE001
             _note(e)
         return str(prev["ask_id"])
+    entry.update({"ask_id": str(prev["ask_id"])} if uid and prev.get("aside") and same_question(prev, entry) else {})   # words in between were no answer: it stands, same id
     if kind_of(entry) == KIND_CONSENT and not [o for o in (entry.get("options") or []) if str(o or "").strip()]:
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()

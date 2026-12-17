@@ -1,4 +1,4 @@
-"""Keep one incoming batch. A reply can accept only the suggestion it directly follows."""
+"""Keep ONE incoming batch: nothing decides his words before the model. A reply can accept only the suggestion it directly follows, taken once, so a later batch or another run of ours carries none."""
 from __future__ import annotations
 
 _last = dict(said="")     # a record of the batch in course, never a table

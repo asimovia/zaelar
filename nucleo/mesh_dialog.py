@@ -1,4 +1,4 @@
-"""Read remote questions by shape. Preserve choice indices and bind answers to declared fields."""
+"""A network agent's question, read by SHAPE (never status words; no agent is named here): options keep the agent's own indices and his answer is bound to the ONE declared field, so no value is inferred."""
 from __future__ import annotations
 
 import copy
@@ -80,7 +80,7 @@ def set_path(body: dict, dotted: str, value) -> None:
 
 
 def apply(body: dict, question: dict, n: int | None, words: str = "") -> tuple[dict | None, dict | None, str]:
-    """Accept an index or a single unambiguous declared input. Never infer a range from one value."""
+    """His answer → `(new_body, job_answer, why_not)`: an option's index, or his words for the single declared input. Never a range inferred from one value: the agent would act on what he did not say."""
     if n is None and question.get("input") and words.strip():
         out = copy.deepcopy(body or {})
         set_path(out, question["input"], words.strip())

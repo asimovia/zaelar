@@ -1,4 +1,4 @@
-"""Stable, cacheable manager prefix. Language and catalogue own the data."""
+"""The manager's stable prefix: capabilities DECLARED, never a script of behaviour, byte-identical between turns so the provider caches it. Language and catalogue own the data: no sentence lives here."""
 from __future__ import annotations
 
 from nucleo.conversation_host.declared import declared

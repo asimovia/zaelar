@@ -68,11 +68,14 @@ def rebrief(row: dict, entry: dict) -> str:
     elif str(row.get("waiting_for") or "") == "worker" or not entry:
         lines.append("Your process stopped before finishing. What you produced so far is on the task. "
                      + (standing_answer(str(row.get("id") or "")) or "Nothing was asked or answered."))
+    elif entry.get("aside"):             # his words for the task that answered nothing (`switchboard/act._aside`)
+        lines += [f"Your question «{str(entry.get('question') or row.get('ask') or '').strip()[:600]}» is still open: he has NOT answered it and nothing was approved.",
+                  f"He said to this task meanwhile: «{str(entry['aside'])[:600]}». Answer what those words ask about the task, then put your question again, unchanged, if you still need it."]
     else:
         lines += [f"It waited for: {str(row.get('waiting_for') or 'user_answer')}.",
                   f"Your question: «{str(entry.get('question') or row.get('ask') or '').strip()[:600]}»",
                   f"His answer: «{str(entry.get('answer') or '').strip()[:600]}»"]
-    act = (entry.get("retained") or {}).get("action")
+    act = (entry.get("retained") or {}).get("action") if not entry.get("aside") else None   # an aside decided nothing
     if act:
         res = entry.get("result")
         if isinstance(res, dict) and res.get("undecided"):
