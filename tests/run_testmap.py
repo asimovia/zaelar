@@ -1967,7 +1967,6 @@ DOMAINS: list[dict] = [
             # 1b: the door runs a widget made for the user in the widget host (`widgets/host.py`), never here.
             "tests/browser/unit/widgets/test_a_users_widget_runs_in_the_widget_host.py",
             "tests/browser/unit/widgets/test_a_widget_reaches_only_what_its_manifest_declares.py",
-            "tests/browser/unit/widgets/test_the_trace_omits_location_fields.py",
             # What the stack cannot do and what it may cost are said by their owner: the `widget` family text reads
             # the budgets off `widgets/check/budgets.py`; a cut `access.fetch` says `truncated` (INI-083).
             "tests/browser/unit/widgets/test_a_widgets_fit_and_limits_are_said.py",
