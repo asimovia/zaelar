@@ -207,6 +207,6 @@ JS_TOTAL_MAX += 66   # 2026-12-15 (4.861): the agent's voice chosen on a page, o
 JS_TOTAL_MAX += 7    # 2026-12-15 (4.861): the picker's ▶ plays the marked voice's sample (`VoicePicker.listen`), net of the old provider-and-text `api.testVoice`
 JS_TOTAL_MAX -= 10  # Clock: format every field in the selected time zone
 JS_TOTAL_MAX += 2  # Photos: keep indexed matches available offline
-JS_TOTAL_MAX += 2  # Images: align append, replacement and playback state
+JS_TOTAL_MAX += 2  # 2026-12-17 V2-976-T10 Images: align append, replacement and playback state
 JS_TOTAL_MAX -= 2  # Results: align spoken positions and selection with the visible row
 JS_TOTAL_MAX += 665  # Map: native road navigation and saved places

@@ -1279,6 +1279,7 @@
  "widgets.fotos.waiting_picker": "Esperando a que termines de elegir en el selector de Google…",
  "widgets.imagenes.dead": "Esta imagen ya no carga desde su origen. Prueba con la siguiente.",
  "widgets.imagenes.empty": "Sin imágenes. Pide una foto y aparecerá aquí.",
+ "widgets.imagenes.refusal_no_new": "No se pudo añadir ninguna imagen nueva a este conjunto.",
  "widgets.imagenes.name": "Imágenes",
  "widgets.imagenes.next": "Siguiente",
  "widgets.imagenes.prev": "Anterior",

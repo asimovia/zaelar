@@ -195,7 +195,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
         rows = _rows(items + _rows(p.get("items")))
         added = len(rows) - len(items)
         if not added:
-            return _refused("none", "No new picture fits in this set.", len(items))
+            error = _say.say("imagenes", "refusal_no_new", "No new picture fits in this set.")
+            return _refused("no_new", error, len(items))
         db["items"] = rows
         store.save(WIDGET_ID, _clamp(db))
         return {"ok": True, "added": added, "n": len(rows)}

@@ -80,3 +80,14 @@ def test_an_append_without_a_new_picture_is_not_a_success(viewer, incoming):
 
 def test_a_direct_append_needs_its_items(viewer):
     assert not viewer.apply_action("add", {})["ok"]
+
+
+@pytest.mark.parametrize("lang, message", [
+    ("en", "No new picture fits in this set."),
+    ("es", "No se pudo añadir ninguna imagen nueva a este conjunto."),
+])
+def test_an_empty_append_speaks_its_own_refusal(viewer, monkeypatch, lang, message):
+    monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
+    reply = viewer.apply_action("add", {"items": PICS})
+    assert reply["say"] == "widgets.imagenes.refusal_no_new"
+    assert reply["error"] == message

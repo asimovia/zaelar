@@ -1279,6 +1279,7 @@
  "widgets.fotos.waiting_picker": "Waiting for you to finish choosing in Google's picker…",
  "widgets.imagenes.dead": "This image no longer loads from its source. Try the next one.",
  "widgets.imagenes.empty": "No images yet. Ask for a photo and it will show up here.",
+ "widgets.imagenes.refusal_no_new": "No new picture fits in this set.",
  "widgets.imagenes.name": "Images",
  "widgets.imagenes.next": "Next",
  "widgets.imagenes.prev": "Previous",
