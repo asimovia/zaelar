@@ -4,14 +4,14 @@ from __future__ import annotations
 import asyncio
 import errno
 import threading
-from uuid import uuid4
+
+from nucleo import runtime_ids
 
 from .. import store
 from . import audio, writing
 from . import listening
 
 WIDGET_ID = "stories"
-_SESSION = uuid4().hex
 _failed_job = {}
 
 
@@ -21,8 +21,8 @@ def _load():
     if db["job"].get("id") in _failed_job:
         code = _failed_job[db["job"]["id"]]
         db["job"].update(status="error", error=code, code=code)
-    if db.get("session") != _SESSION:
-        db.update(session=_SESSION, playing=False, reading={})
+    if db.get("session") != runtime_ids.process_token():      # a new process: nothing is playing or being read
+        db.update(session=runtime_ids.process_token(), playing=False, reading={})
         if db["job"].get("status") == "rendering":
             db["job"] = dict(status="error", error="Interrupted")
     return db
@@ -88,7 +88,7 @@ def _select(db, book, chapter=""):
 
 
 def _a_create(db, p):
-    book = writing.create(**p)
+    book = writing.create(**p, taken={b["id"] for b in db["books"]})
     db["books"].append(book)
     return _select(db, book, writing.progress(book)["next_chapter"])
 
@@ -108,7 +108,7 @@ def _a_write_chapter(db, p):
     chapter = writing.update(book, chapter=key, **p)
     if p.get("lines") or p.get("title"):
         book.get("tracks", {}).pop(chapter["id"], None)
-        book["revision"] = uuid4().hex
+        book["revision"] = runtime_ids.request_token()
         listening.stop(db)
         db.update(reading={}, saved_rel="")
     return _select(db, book, chapter["id"])
@@ -154,7 +154,7 @@ def _a_configure_audio(db, p):
         raise ValueError("Choose from options.music")
     if (cast, music) != (book["cast"], book["music"]):
         listening.stop(db)
-        book.update(cast=cast, music=music, tracks={}, revision=uuid4().hex)
+        book.update(cast=cast, music=music, tracks={}, revision=runtime_ids.request_token())
     return _select(db, book, db["chapter_id"] if db["book_id"] == book["id"] else "")
 
 
@@ -179,7 +179,7 @@ def _a_render_audio(db, p):
     _select(db, book, rows[0]["id"])
     seat = opts["provider"]
     pending = [row for row in rows if book.get("tracks", {}).get(row["id"], {}).get("credits", {}).get("speech") != seat]
-    job = dict(id=uuid4().hex, book_id=book["id"], provider=seat, chapters=[c["id"] for c in rows],
+    job = dict(id=runtime_ids.request_token(), book_id=book["id"], provider=seat, chapters=[c["id"] for c in rows],
                remaining=len(pending), status="rendering" if pending else "ready")
     db["job"] = job
     if pending:

@@ -198,3 +198,22 @@ def test_device_points_are_nested_outside_the_action_digest_and_repeat_settings_
     for action, payload in (("set_mode", {"mode": "driving"}), ("set_origin", fix)):
         assert mp.apply_action(action, payload)["ok"]
         assert mp.view_data()["guidance"] == start
+
+
+def test_a_saved_place_is_minted_and_one_saved_before_the_standard_still_resolves():
+    """A saved place is a stored object he can change or remove: `new_id("plc")`. One saved in the old form
+    (`saved-<uuid hex>`) keeps its id byte for byte and every door still finds it by it."""
+    from nucleo import runtime_ids
+    old = "saved-3e4f5a6b7c8d49e0a1b2c3d4e5f60718"
+    db = mp._load()
+    db["saved"] = [{"placeId": old, "name": "Workshop", "aliases": ["The studio"], "address": "", "lat": 1.0, "lon": 2.0}]
+    store.save("map", db)
+    new = mp.apply_action("learn", {"name": "Pier", "point": {"lat": 3, "lon": 4}})["place"]["placeId"]
+    assert runtime_ids.kind_of(new) == "plc"
+    assert [r["placeId"] for r in mp.view_data()["saved"]] == [old, new]
+    assert refs.resolve("map", "navigate", "The studio", {}).payload["placeId"] == old
+    assert mp.apply_action("select", {"placeId": old})["ok"]
+    assert mp.apply_action("navigate", {"placeId": old})["ok"] and mp.view_data()["guidance"]["lat"] == 1.0
+    assert mp.apply_action("learn", {"placeId": old, "aliases": "Taller"})["place"]["placeId"] == old
+    assert mp.apply_action("forget", {"placeId": old})["ok"]
+    assert [r["placeId"] for r in mp.view_data()["saved"]] == [new]

@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import unicodedata
-import uuid
+
+from nucleo import runtime_ids
 
 from . import navigation, travel
 
@@ -86,7 +87,7 @@ def _learn(db, p, current, locate):
             if pin.get("savedId") == entry["placeId"]:
                 pin.update(saved_pin(entry))
     else:
-        entry["placeId"] = "saved-" + uuid.uuid4().hex
+        entry["placeId"] = runtime_ids.new_id("plc", {r.get("placeId") for r in saved})   # stored ones stay opaque
         saved.append(entry)
     return {"place": entry}
 
