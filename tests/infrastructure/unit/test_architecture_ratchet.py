@@ -2966,3 +2966,4 @@ _raise("widgets", 21)  # 2026-12-17 V2-976 Map: geocoders declare their least in
 _raise("widgets", 704)  # 2026-12-17 V2-972: manuscript, per-chapter audio and atomic widget snapshots (4.868).
 _raise("voice", 16)  # 2026-12-17 V2-972: expose the existing voice catalogue and synthesis factories to file producers.
 _raise("library", 5)  # 2026-12-17 V2-972: atomic text exports and structured write failures.
+_raise("bus", 6)  # 2026-12-18: the payload field of each events column declared once (`bus/log._FIELD`), read by the projection and the tagger; the correlation column takes only a string

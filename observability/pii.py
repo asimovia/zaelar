@@ -72,12 +72,12 @@ SHAPES = (
 _PUNCT = "\"'«»“”‘’()[]{}¿?¡!.,;:…"
 _ENDS = ".!?…\n"
 def _structural() -> frozenset:
-    """The fields that describe an event, never rewritten: the indexed columns the events table declares
-    (`bus/log._COLUMNS` — flow, session, family, kind, label, actor, model, version, piece). Read lazily: the
-    tagger runs on the writers' threads, after the bus log exists."""
+    """The fields that describe an event, never rewritten: the payload fields the events table's columns are projected
+    from (`bus/log.payload_fields` — flow, session, family, kind, label, actor, model, version, piece). Read lazily:
+    the tagger runs on the writers' threads, after the bus log exists."""
     try:
         from bus import log
-        return frozenset(c[0] for c in log._COLUMNS)
+        return log.payload_fields()
     except Exception:  # noqa: BLE001 — without the schema every string is treated as text (more tags, never fewer)
         return frozenset()
 

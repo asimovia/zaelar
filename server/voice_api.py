@@ -288,8 +288,8 @@ async def client_log(payload: dict):
     text = str(payload.get("text", ""))[:300]
     extra = {k: payload[k] for k in ("device", "muted", "enabled", "state", "rms", "raw", "dev", "verdict", "cos", "dur",
                                      "ms", "calib", "peak_rms", "start_floor", "ready_ms") if k in payload}
-    if "trace" in payload:
-        extra["trace"] = trace_row(payload["trace"])
+    if "trace" in payload:                    # the client's audio row, under its own field: `trace` is the flow's id
+        extra["audio"] = trace_row(payload["trace"])
     return JSONResponse(emit("client", label, text=text, extra=extra))
 
 
