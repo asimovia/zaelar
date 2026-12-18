@@ -125,17 +125,30 @@ def test_the_card_opens_on_his_search_and_keeps_the_numbered_candidates_with_the
     assert "play_result" in block
 
 
+def _picked(**named) -> dict:
+    """V2-965 (#745): `play_result` takes the row's stable id (`uri`). The caller picks it the way the model does: a
+    number the card prints goes through the one door as `pos`; «the one by irene» is the row whose hint is its owner."""
+    from widgets import refs
+    if "pos" in named:
+        got = refs.resolve_ids("musica", "play_result", {}, pos=named["pos"])
+        assert got.ok, got
+        return {"uri": got.payload["uri"]}
+    rows = [r for r in refs._ref_index("musica") if r.get("field") == "uri" and r.get("hint") == named["owner"]]
+    assert len(rows) == 1, rows
+    return {"uri": rows[0]["id"]}
+
+
 def test_not_this_one_picks_another_by_its_owner_and_it_plays_there(world):
     calls, _ = world
     from widgets.musica import browse
     from widgets.musica import data as _md
     browse.begin_search("Sueñacuentos")
     browse.after_play("Sueñacuentos", music.control("play", "Sueñacuentos", kind="list"))
-    out = browse.a_play_result("play_result", {"item": "irene"})
+    out = browse.a_play_result("play_result", _picked(owner="irene"))
     assert out["ok"] and out["position"] == 4 and out["owner"] == "irene", out
     assert calls["played"][-1] == {"context_uri": "spotify:playlist:pl2", "uris": None, "device_id": "mac-1"}
     assert _md._load_db()["browse"]["search"]["chosen"] == "spotify:playlist:pl2"
-    by_number = browse.a_play_result("play_result", {"item": 1})
+    by_number = browse.a_play_result("play_result", _picked(pos=1))
     assert by_number["ok"] and calls["played"][-1]["context_uri"] == "spotify:show:sh1"
 
 
@@ -145,16 +158,19 @@ def test_what_his_search_found_is_what_play_result_picks_from(world):
     calls, _ = world
     from widgets.musica import browse
     found = browse.a_search("search", {"query": "Sueñacuentos"})
-    out = browse.a_play_result("play_result", {"item": "irene"})
+    out = browse.a_play_result("play_result", _picked(owner="irene"))
     assert found["candidates"] and out["ok"] and out["owner"] == "irene", out
     assert calls["played"][-1]["context_uri"] == "spotify:playlist:pl2"
 
 
 def test_two_rows_carrying_his_words_are_asked_never_guessed(world):
     from widgets.musica import browse
+    from widgets import refs
     browse.after_play("Sueñacuentos", music.control("play", "Sueñacuentos", kind="list"))
-    out = browse.a_play_result("play_result", {"item": "sueñacuentos"})
-    assert not out["ok"] and out["error"] == "item_not_found" and len(out["options"]) == 5
+    asked = refs.resolve_ids("musica", "play_result", {"uri": "sueñacuentos"})     # the door, as the model calls
+    assert not asked.ok and asked.needs == "ambiguous" and len(asked.rows) == 2, asked   # both named «Sueñacuentos»
+    out = browse.a_play_result("play_result", {"uri": "sueñacuentos"})       # words never reach the act as an id
+    assert not out["ok"] and out["error"] == "item_not_found", out
 
 
 def test_an_episode_that_sounds_is_read_with_its_show(monkeypatch):

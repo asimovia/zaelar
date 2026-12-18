@@ -11,6 +11,8 @@ the language pack, not a Spanish literal in the browser intake.
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from i18n import langs
@@ -34,7 +36,8 @@ def test_a_keyed_place_is_a_labelled_fact_on_the_sheet_and_in_what_the_model_rea
     seen = digest.one({"items": items}).splitlines()
     assert not [ln for ln in seen if ln.strip() == "GB"], seen          # no bare value on its own line
     assert any(ln.strip() == "- Country: GB" for ln in seen), seen
-    assert any(ln.startswith("#1 ") and ln.endswith("— 144.71") for ln in seen), seen
+    assert any(re.match(r"^1\. Google Pixel 8 128GB — 144\.71$", ln) for ln in seen), seen   # the printed number (#775)
+    assert not [ln for ln in seen if ln.startswith("#")], ("no `#n` handle: a row is named by its id", seen)
 
 
 def test_another_shape_badge_and_subtitle_lend_labelled_facts_and_a_list_stays_text():

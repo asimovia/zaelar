@@ -64,6 +64,6 @@ def test_the_MEMORY_profile_says_where_to_start():
     database (only touched in a copy), the sandboxes with the turn's EVIDENCE, and the inherited backend trap."""
     body = _project.doc("dev-memory")
     for piece in ("zaelar-memory", "memory/_data/zaelar.db", "sandbox.db", "events",
-                  "ZAELAR_EMBED_BACKEND", "tests/run_testmap.py", "test_memory_owes_nucleo_nothing.py",
-                  "mem_processor.py", "python -m tests run memory"):
+                  "ZAELAR_EMBED_BACKEND", "test_memory_owes_nucleo_nothing.py",
+                  "mem_processor.py", "python -m tests run memory"):   # the one runner (2026-12-16), no second path
         assert piece in body, f"the profile does not say «{piece}», which it needs to start"

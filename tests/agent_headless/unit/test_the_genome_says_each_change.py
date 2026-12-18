@@ -4,7 +4,7 @@ V2-859 T567. The learned layer of the genome (playbook routes) used to change in
 mesh taught, a domain it found empty, a route forgotten — none of it left an event, so the
 session player could neither draw it nor show the before and after. Every write now emits ONE `gene` event with the
 row as it was and as it is; a write that changed nothing is silent, a row the operator pinned is never moved (and so
-never announced), and the event is stamped with the map piece that owns it.
+never announced), and the event is stamped with the module that emitted it (`piece_src`; the piece is the Master's reading).
 """
 from __future__ import annotations
 
@@ -69,7 +69,23 @@ def test_a_route_the_operator_pinned_is_never_moved_so_nothing_is_announced(gene
     assert genes == []
 
 
-def test_the_gene_event_is_stamped_with_the_genome_piece_that_owns_it():
-    assert pieces.piece_for("nucleo/routes/store.py", "gene") == "g_route"
-    assert pieces.piece_for("memory/routes_store.py") == "st_route"
-    assert pieces.piece_for("nucleo/genesis.json") == "g_factory"
+def test_the_gene_event_is_stamped_with_the_module_that_emitted_it(tmp_path, monkeypatch):
+    """#690 (V2-962): the engine only captures. It stamps WHERE an event comes from (`piece_src`, the emitting module);
+    the map that turns that path into its piece is the Master's, read when it reads the event. (The real `emit`: the
+    `genes` double would be the first engine frame on the stack.)"""
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    memdb.reset_db()
+    memdb.get_db()
+    try:
+        wf.learn("osteopathy", wf.store.CH_MESH, target="agent-7", evidence="served it", rank=10)
+        ev = [e for e in observer.debug_events("gene") if "osteopathy" in str(e.get("label") or "")]
+    finally:
+        memdb.reset_db()
+    assert ev and ev[-1].get("piece_src") == "nucleo/routes/store.py", ev[-1:]
+
+
+def test_disarm_a_source_given_by_hand_wins_over_the_stack():
+    """The stamp reads the stack only when no `src` is given (a module recording another one's traffic): the
+    test above sees the stack's answer, not a constant."""
+    assert pieces.stamp({}, src="memory/routes_store.py")["piece_src"] == "memory/routes_store.py"
+    assert pieces.stamp({})["piece_src"] == "tests/agent_headless/unit/test_the_genome_says_each_change.py"

@@ -51,9 +51,9 @@ def test_el_boton_Si_EJECUTA_la_data_op(agenda):
     """The exact bug from the session: pressing “Yes” while the agenda remained full."""
     from nucleo.request import consent_ask
     from widgets import server_api
-    consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
+    _, ask_id = consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
 
-    res = asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
+    res = asyncio.run(server_api.confirm_widget("agenda", {"ok": True, "ask_id": ask_id}))   # the button names its question
     assert json.loads(res.body)["ok"] is True, "el botón tiene que ejecutar, no devolver «acción no soportada»"
 
     db = agenda.load_db()
@@ -67,8 +67,8 @@ def test_un_Si_que_no_ejecuta_no_puede_QUEMAR_la_confirmacion(agenda):
     to resolve, so the model opened ANOTHER confirmation. Six times."""
     from nucleo.request import consent_ask
     from widgets import server_api
-    consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
-    asyncio.run(server_api.confirm_widget("agenda", {"ok": True}))
+    _, ask_id = consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
+    asyncio.run(server_api.confirm_widget("agenda", {"ok": True, "ask_id": ask_id}))
     # After a “Yes” that DOES execute, the confirmation is consumed — correct. The reverse must not happen:
     # consuming it without executing. This is checked through its effect, which is what the operator experiences.
     assert consent_ask.open_for_widget("agenda") is None, "una confirmación ya ejecutada no puede quedarse colgada"
@@ -78,10 +78,22 @@ def test_un_Si_que_no_ejecuta_no_puede_QUEMAR_la_confirmacion(agenda):
 def test_el_No_cancela_y_no_toca_nada(agenda):
     from nucleo.request import consent_ask
     from widgets import server_api
-    consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
-    res = asyncio.run(server_api.confirm_widget("agenda", {"ok": False}))
+    _, ask_id = consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
+    res = asyncio.run(server_api.confirm_widget("agenda", {"ok": False, "ask_id": ask_id}))
     assert json.loads(res.body)["cancelled"] is True
     assert agenda.load_db()["meetings"], "un «no» no puede vaciar nada"
+
+
+def test_disarm_a_yes_that_names_no_question_consumes_nothing(agenda):
+    """264372e80: the button answers only the question it names (`ask_id`). A yes without it, or with another
+    question's id, is 409: the question stays open for his next yes and nothing is emptied."""
+    from nucleo.request import consent_ask
+    from widgets import server_api
+    _, ask_id = consent_ask.ask_consent("agenda", "clear_all", {}, "¿Vacío la agenda entera?")
+    for named in ({"ok": True}, {"ok": True, "ask_id": ask_id + "-other"}):
+        assert asyncio.run(server_api.confirm_widget("agenda", named)).status_code == 409, named
+        assert (consent_ask.open_for_widget("agenda") or {}).get("ask_id") == ask_id, "the question was consumed"
+        assert agenda.load_db()["meetings"], "a yes that names no question emptied the agenda"
 
 
 def test_una_confirmacion_sin_accion_guardada_no_ejecuta_a_ciegas(agenda):

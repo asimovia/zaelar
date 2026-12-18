@@ -49,7 +49,11 @@ def test_the_act_is_scoped_to_the_screen_that_heard_him_and_runs_the_buttons_doo
 # ── his VOICE by voice (same door, same table): male · female · the catalog · the settings · the language ─────
 def test_the_screen_picks_a_random_other_voice_of_the_gender_and_saves_it_like_the_dropdown():
     body = (ENGINE / "frontend/app/services/self-controls.js").read_text(encoding="utf-8")
-    assert "saveSettings({ assistant_voice:" in body, "the dropdown's own persistence door"
+    # aae479764 (one picker for both shells): ONE save path, `voice-choice.chooseVoice`, which the screen goes through
+    assert "voice-choice.js" in body and ".chooseVoice(ids[pick])" in body, "the picker's own persistence door"
+    savers = sorted(str(p.relative_to(ENGINE)) for p in (ENGINE / "frontend").rglob("*.js")
+                    if "saveSettings({ assistant_voice:" in p.read_text(encoding="utf-8"))
+    assert savers == ["frontend/app/services/voice-choice.js"], ("the agent's voice is saved in one place", savers)
     assert 'genders[i] === gender && i !== d.current' in body, "another voice, of that gender"
     assert "rnd()" in body, "random"
     assert 'controls.language_locked' in body and "setConfigInitialSection(\"voice\")" in body

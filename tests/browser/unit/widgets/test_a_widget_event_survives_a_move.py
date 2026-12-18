@@ -25,7 +25,6 @@ FROZEN = {
     ('_emit', 'dismiss_overlay', 'cmp-accept'),
     ('_emit', 'dismiss_overlay', 'fallback'),
     ('_emit', 'dropped', None),
-    ('_emit', 'error', None),
     ('_emit', 'import_error', None),
     ('_emit', 'launched', None),
     ('_emit', 'nav_error', None),
@@ -34,11 +33,9 @@ FROZEN = {
     ('_emit', 'ready', 'navegador listo (Chromium se lanza al primer uso)'),
     ('_emit', 'remote_port', None),
     ('_emit', 'screenshot', None),
-    ('_emit', 'skip', None),
     ('_emit', 'start', None),
     ('_emit', 'stopped', None),
     ('_emit', 'tab_open', None),
-    ('_emit', 'tick', None),
     ('_emit', 'widget', 'action'),
     ('_emit', 'widget', 'action_refused'),
     ('_emit', 'widget', '🩹 payload con sinónimos → renombrado al manifiesto'),
@@ -86,6 +83,30 @@ def _calls() -> set:
 def test_no_frozen_widget_event_vanishes():
     missing = sorted(FROZEN - _calls(), key=str)
     assert not missing, f"an event stopped being emitted under widgets/: {missing}"
+
+
+#: retired on purpose by #762 (2026-12-11, the pulse is the one waker): a widget cycle's `tick` / `skip` / `error` left
+#: `widgets/background.py`; each run is now ONE `pulse · ran` record, outcome included, emitted by the pulse's dispatch
+#: point. A retirement leaves `FROZEN` in its own commit, and its successor is held here instead.
+RETIRED = {('_emit', 'error', None), ('_emit', 'skip', None), ('_emit', 'tick', None)}
+
+
+def test_a_retired_cycle_event_is_recorded_by_the_pulse_once(monkeypatch):
+    import asyncio
+    import inspect
+
+    from nucleo.pulse import ran, syncs
+    from voice import observer
+    from widgets import background
+    assert not RETIRED & FROZEN, "a retired event is still frozen"
+    assert "syncs.register(" in inspect.getsource(background), "a widget cycle is no longer a row of the pulse"
+    assert "ran.run(" in inspect.getsource(syncs), "a sync no longer runs through the pulse's one dispatch point"
+    seen = []
+    monkeypatch.setattr(observer, "emit", lambda kind, label, **kw: seen.append((kind, label, kw.get("extra"))))
+    for outcome in ("ok", "skipped", "over"):                   # what `_tick_once_paced` answers for a cycle
+        asyncio.run(ran.run("sync", "widget:clock", "cadence", lambda o=outcome: o))
+    assert [(k, lbl, (x or {}).get("outcome")) for k, lbl, x in seen] == \
+        [("pulse", "ran", "ok"), ("pulse", "ran", "skipped"), ("pulse", "ran", "over")], seen
 
 
 def test_disarm_a_dropped_event_is_named():

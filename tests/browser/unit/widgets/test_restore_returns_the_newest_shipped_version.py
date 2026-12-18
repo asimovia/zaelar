@@ -111,8 +111,10 @@ def test_the_yes_button_executes_a_restore_confirmation(lab):
     the pending and executes NOTHING. The restore class must execute from the card's Yes button."""
     from widgets import server_api
     fork = _fork_clock(lab)
-    consent_ask.ask_consent("clock", "restore", {}, "¿Vuelvo el widget a la versión de sistema?", kind="restore")
-    resp = asyncio.run(server_api.confirm_widget("clock", {"ok": True}))
+    _, ask_id = consent_ask.ask_consent("clock", "restore", {}, "¿Vuelvo el widget a la versión de sistema?", kind="restore")
+    unnamed = asyncio.run(server_api.confirm_widget("clock", {"ok": True}))     # 264372e80: a yes names its question
+    assert unnamed.status_code == 409 and os.path.isdir(fork), "a yes that names no question restored the fork"
+    resp = asyncio.run(server_api.confirm_widget("clock", {"ok": True, "ask_id": ask_id}))
     body = json.loads(bytes(resp.body))
     assert body["ok"] is True
     assert not os.path.isdir(fork)                              # the Yes actually restored

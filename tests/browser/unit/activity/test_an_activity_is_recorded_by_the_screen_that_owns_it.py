@@ -48,7 +48,8 @@ def test_a_batch_sent_twice_counts_once_and_jitter_is_not_distance():
     act.apply_action("samples", {"owner": "phone", "samples": batch})      # the retry after the locked screen
     v = act.view_data()
     assert v["distance_m"] == once and 95 <= once <= 105, once
-    assert len(v["route"]) == 4
+    # #809: a fix worse than `MAX_ACCURACY_M` is no point of the route either (never its line, never the next origin)
+    assert len(v["route"]) == 3 and [41.395, 2.17] not in v["route"], v["route"]
 
 
 def test_no_strap_is_no_reading_never_a_zero_and_a_strap_is_now():
