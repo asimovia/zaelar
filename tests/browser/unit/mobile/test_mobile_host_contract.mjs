@@ -218,8 +218,9 @@ check("the centre slot swaps its two faces by visibility, not by rebuilding",
 // that a glyph present in BOTH shells is the SAME drawing. So the pairing is derived from the dock itself: every
 // Orb.js glyph whose name the dock also declares is compared shape by shape. A hardcoded list would have gone red
 // for a deliberate removal — reporting a decision as a regression, which is how a guard gets deleted instead of
-// read. MIC_ICON is checked under the dock's own name for it (MIC_ON), the one rename this pairing needs.
-const GLYPH_PAIRS = [["MIC_ICON", "MIC_ON"], ["SPK_ON", "SPK_ON"], ["SPK_OFF", "SPK_OFF"],
+// read. The MICROPHONE has one owner since 2026-12-18 (#827): `lib/icons.js` draws it and both shells import it, so it
+// is checked below by import, not by shape.
+const GLYPH_PAIRS = [["SPK_ON", "SPK_ON"], ["SPK_OFF", "SPK_OFF"],
                      ["CAP_ICON", "CAP"], ["CHAT_ICON", "CHAT"], ["PWR_ICON", "PWR"],
                      ["BOT_ICON", "BOT"]];   // BOT: the wake word left the dock (V2-876 D-C); kept for the pairing rule
 let sharedGlyphs = 0;
@@ -233,6 +234,18 @@ for (const [orbName, dockName] of GLYPH_PAIRS) {
   const absent = shapes.filter((sh) => !DOCKBAR.includes(sh));
   check(`the mobile dock draws the same ${orbName} as the desktop`, absent.length === 0,
     `these shapes from Orb.js's ${orbName} are not in DockBar.js: ${absent.join(" | ")}`);
+}
+// The mic: one drawing in lib/icons.js, imported by the eye's lid and the dock; a shell drawing its own is the drift
+// #827 removed (the dock's copy had lost the slash's class).
+const ICONS_JS = read("frontend", "app", "lib", "icons.js");
+const MIC_BODY = '<rect x="9" y="3" width="6" height="11" rx="3"/>';
+check("lib/icons.js owns the mic glyphs", /export const MIC_OPEN_ICON\s*=/.test(ICONS_JS)
+  && /export const MIC_OFF_ICON\s*=[^\n]*class="mic-slash"/.test(ICONS_JS));
+for (const [shell, src] of [["Orb.js", ORB_JS], ["Dock.js", read("frontend", "app", "components", "Dock.js")]]) {
+  check(`${shell} draws the mic from lib/icons.js`,
+    /import\s*\{[^}]*\bMIC_OFF_ICON\b[^}]*\}\s*from\s*"\.\.\/lib\/icons\.js/.test(src)
+    && /import\s*\{[^}]*\bMIC_OPEN_ICON\b[^}]*\}\s*from\s*"\.\.\/lib\/icons\.js/.test(src) && !src.includes(MIC_BODY),
+    `${shell} must import MIC_OPEN_ICON and MIC_OFF_ICON and draw no mic of its own`);
 }
 // …and the pairing must actually be finding something. Renaming every dock constant would otherwise skip every
 // comparison and leave this whole block green while asserting nothing — the failure mode of a derived check.
