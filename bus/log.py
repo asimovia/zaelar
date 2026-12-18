@@ -76,26 +76,25 @@ def _connect() -> sqlite3.Connection:
 # a migration, and SQLite adds NULL columns without rewriting the file. Old rows keep NULL — correct and honest:
 # that data did not exist when they were recorded.
 _COLUMNS = (
-    ("corr_id", "TEXT"),      # CORRELATION ID = the complete flow from start to finish (voice/trace.py)
-    ("session_id", "TEXT"),   # operator work session (observability/identity.py)
-    ("user_id", "TEXT"),      # installation / account
+    ("corr_id", "TEXT", "trace"),   # CORRELATION ID = the complete flow from start to finish (voice/trace.py)
+    ("session_id", "TEXT", "sid"),  # operator work session (observability/identity.py)
+    ("user_id", "TEXT", "uid"),     # installation / account
     ("cat", "TEXT"),          # family: flash · worker · memory · widget · system · pulse
     ("kind", "TEXT"),         # specific type within the family
     ("label", "TEXT"),        # what happened, in one line
     ("span", "TEXT"),         # ACTOR within the flow: worker:5 · rail:music · web:t2
     ("ms", "REAL"),           # REAL operation duration, when the event carries it
     ("model", "TEXT"),        # model that served the turn/step
-    ("tokens_in", "INTEGER"),
-    ("tokens_out", "INTEGER"),
+    ("tokens_in", "INTEGER", "prompt_tokens"),
+    ("tokens_out", "INTEGER", "completion_tokens"),
     ("ver", "TEXT"),          # code version that generated it (V2-074)
     ("piece", "TEXT"),        # the piece the emitting module DECLARED (observability/pieces.py); NULL = none declared
-    ("src", "TEXT"),          # engine path of the module that emitted it; the reader (Master) maps it to a piece
+    ("src", "TEXT", "piece_src"),   # engine path of the module that emitted it; the reader (Master) maps it to a piece
 )
-# The payload field of each column whose name differs, declared ONCE: the tagger never rewrites these fields
-# (`observability/pii._structural`), so an id a reader finds in a column is stored again under the same key.
-_FIELD = {"corr_id": "trace", "session_id": "sid", "user_id": "uid", "tokens_in": "prompt_tokens",
-          "tokens_out": "completion_tokens", "src": "piece_src"}
-payload_fields = lambda: frozenset(_FIELD.get(c, c) for c, _ in _COLUMNS)   # noqa: E731 — `ms` has none (numbers)
+# A row is (column, SQL type[, payload field]): the third element, only where the payload names it differently, is
+# declared once with its column. The tagger never rewrites these fields (`observability/pii._structural`), so an id a
+# reader finds in a column is stored again under the same key. `ms` is read from several fields (`_MS_FIELDS`).
+payload_fields = lambda: frozenset((row[2:] or row[:1])[0] for row in _COLUMNS)   # noqa: E731
 
 
 def _migrate_columns(conn: sqlite3.Connection) -> None:
@@ -104,7 +103,7 @@ def _migrate_columns(conn: sqlite3.Connection) -> None:
         have = {r[1] for r in conn.execute("PRAGMA table_info(events)").fetchall()}
     except Exception:
         return
-    for name, decl in _COLUMNS:
+    for name, decl, *_ in _COLUMNS:
         if name in have:
             continue
         try:
