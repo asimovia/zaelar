@@ -23,6 +23,13 @@ const RETRY_MS = 5 * 60_000;      // a door that answered nothing is not asked a
 const [ticket, setTicket] = createSignal(null);
 let asking = false, quietUntil = 0, expiry = 0;
 
+// A wait armed from the SERVER's expiry is cut to the platform's longest timer (2^31-1 ms: a longer one fires AT ONCE,
+// and the ticket died on arrival), and `until` is read again when it fires.
+function expireWhenDue() {
+  const tk = ticket(), wait = tk ? tk.until - SPARE_MS - Date.now() : 0;
+  if (tk && wait <= 0) setTicket(null); else if (tk) expiry = setTimeout(expireWhenDue, Math.min(wait, 2 ** 31 - 1));
+}
+
 /** Ask the front door for a ticket. Quiet on any failure (no door: self-host, signed out, offline). */
 export function askTicket(fetchFn = globalThis.fetch) {
   if (asking || Date.now() < quietUntil || typeof fetchFn !== "function") return;
@@ -33,9 +40,7 @@ export function askTicket(fetchFn = globalThis.fetch) {
     .then((b) => {
       const tk = parseTicket(b);
       if (!tk) { quietUntil = Date.now() + RETRY_MS; return; }
-      setTicket(tk);
-      clearTimeout(expiry);
-      expiry = setTimeout(() => setTicket(null), Math.max(0, tk.until - SPARE_MS - Date.now()));
+      setTicket(tk); clearTimeout(expiry); expireWhenDue();
     })
     .catch(() => { quietUntil = Date.now() + RETRY_MS; })
     .finally(() => { asking = false; });
