@@ -240,7 +240,7 @@ def test_a_save_request_is_a_control_token_compared_with_its_owner_by_equality(c
     clock[0] += 30000
     assert cyc.apply_action("save", {})["pending"]
     minted = cyc._load()["current"]["save_request"]
-    assert minted.startswith(runtime_ids.boot_id() + "-") and runtime_ids.kind_of(minted) == ""
+    assert len(minted) == 32 and runtime_ids.kind_of(minted) == ""
     db = cyc._load()
     db["current"]["save_request"] = old = "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5"     # held by a screen before the change
     cyc._save(db)

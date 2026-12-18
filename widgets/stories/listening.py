@@ -66,7 +66,7 @@ def resume(db, start):
     from nucleo.conversation_host import voice_mouth
     if not voice_mouth.live():
         raise ValueError("No live voice. Use render_audio for a track.")
-    token = runtime_ids.request_token("stories.reading")
+    token = runtime_ids.request_token()
     db["reading"].update(on=True, token=token)
     start(_walk(token))
     return dict(reading=db["reading"])

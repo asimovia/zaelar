@@ -143,7 +143,7 @@ def test_render_cannot_claim_a_new_revision_or_survive_restart_as_busy(stories, 
     assert stories.view_data()["job"]["status"] == "error"
     assert act("render_audio", {"book_id": bid})["ok"]
     jobs.pop().close()
-    monkeypatch.setattr(stories.runtime_ids, "_BOOT", "new")      # a new process
+    monkeypatch.setattr(stories.runtime_ids, "_PROCESS", "new")      # a new process
     assert stories.view_data()["job"]["status"] == "error"
     assert stories.view_data()["progress"]["words"] == 2
 
@@ -253,7 +253,7 @@ def _old_desk(stories):
 
 
 def _new_process(stories, monkeypatch):
-    monkeypatch.setattr(stories.runtime_ids, "_BOOT", stories.runtime_ids.boot_id() + "x")
+    monkeypatch.setattr(stories.runtime_ids, "_PROCESS", stories.runtime_ids.process_token() + "x")
 
 
 def test_a_new_chapter_in_an_old_book_is_minted_and_the_old_one_still_resolves(stories, monkeypatch):
@@ -286,3 +286,42 @@ def test_a_new_book_beside_an_old_one_is_minted_and_the_old_book_still_opens(sto
     assert opened["ok"] and opened["book_id"] == OLD_BOOK and opened["chapter_id"] == OLD_CHAPTER
     assert stories.view_data()["track"] == {"rel": "old.wav", "src": "/old"}
     assert act("inspect", {"book_id": new["book_id"], "chapter_id": chapters[1]})["chapter_id"] == chapters[1]
+
+
+def _restart_with_the_same_stamp(stories, monkeypatch):
+    """A new process whose boot stamp happens to be the last one's, its counters back at zero: the case a short stamp
+    plus a counter could not tell from the process before."""
+    rt = stories.runtime_ids
+    monkeypatch.setattr(rt, "_BOOT", rt.boot_id())
+    monkeypatch.setattr(rt, "_seqs", {})
+    monkeypatch.setattr(rt, "_PROCESS", rt.secrets.token_hex(16))
+
+
+def test_a_restart_with_the_same_stamp_clears_the_session_and_refuses_the_stale_render(stories, monkeypatch):
+    rt = stories.runtime_ids
+    with monkeypatch.context() as m:                                  # the door itself: no token repeats across it
+        earlier = {rt.request_token() for _ in range(3)}
+        _restart_with_the_same_stamp(stories, m)
+        assert not earlier & {rt.request_token() for _ in range(3)}
+    act = stories.apply_action
+    bid = act("create", {"title": "Sea"})["book_id"]
+    cid = act("write_chapter", {"book_id": bid, "title": "Tide", "lines": [{"text": "Low"}]})["chapter_id"]
+    before = stories._load()["books"][0]["revision"]
+    jobs = []
+    monkeypatch.setattr(stories, "_start", jobs.append)
+    db = stories._load()
+    db.update(playing=True, reading={"ids": ["x"], "at": 0, "on": True, "token": "t"},
+              job={"id": "j", "status": "rendering"})
+    stories._save(db)
+    _restart_with_the_same_stamp(stories, monkeypatch)
+    view = stories.view_data()
+    assert view["playing"] is False and view["reading"] == {} and view["job"]["status"] == "error", view
+
+    async def render(*args, **kwargs):
+        return {"rel": "stale.wav", "src": "/stale"}
+    monkeypatch.setattr(stories.audio, "render", render)
+    assert act("render_audio", {"book_id": bid})["ok"]              # renders the draft saved before the restart
+    assert act("write_chapter", {"book_id": bid, "chapter_id": cid, "lines": [{"text": "High"}]})["ok"]
+    assert stories._load()["books"][0]["revision"] != before         # the first edit after it is a new revision
+    asyncio.run(jobs.pop())
+    v = stories.view_data(); assert not v["track"] and v["job"]["status"] == "error", (v["track"], v["job"])

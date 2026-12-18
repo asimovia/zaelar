@@ -4,7 +4,8 @@
     into any id that must not collide with a previous run's (`sheets.sheet_id_for` → `f"{boot_id()}-{task_id}"`).
   · `next_seq(name)` — a named, thread-safe, monotonic counter, per process by design: a counter born elsewhere
     as a module-level `_seq` is red in the architecture ratchet (`test_process_identity_has_ONE_owner`);
-    `request_token(name)` composes the stamp and a counter into a control token (one request, job or walk).
+    `request_token()` is a control token (one request, job or walk) and `process_token()` this process's, 128 random
+    bits each: a token that may be stored must never repeat after a restart, which a short stamp and a counter do.
   · `new_id(prefix)` / `kind_of(id)` — the one mint of an object id and the kind it names (T-conv-design-review
     §18, §20). Each owner registers its prefixes once (`ID_PREFIXES`) and its pre-standard forms as they are
     (any other key); node 7.231 holds a prefix to one owner and counts the mints made outside this door.
@@ -16,6 +17,7 @@ import threading
 import time
 
 _BOOT = secrets.token_hex(3)
+_PROCESS = secrets.token_hex(16)
 _IMPORTED_AT = time.time()
 _BOOT_WALL: float | None = None
 _lock = threading.Lock()
@@ -78,9 +80,14 @@ def errand_key(rec_or_id) -> str:
     return f"{boot_id()}-{tid}" if tid.isdigit() else tid
 
 
-def request_token(name: str) -> str:
+def request_token() -> str:
     """A CONTROL token (§20.3: one request's correlation, compared by equality; a stored object gets `new_id`)."""
-    return f"{boot_id()}-{next_seq(name)}"
+    return secrets.token_hex(16)
+
+
+def process_token() -> str:
+    """This process's token: stable for its lifetime, never the same in another (a state stamped with it is stale)."""
+    return _PROCESS
 
 
 #: The 8 characters after an id's prefix: lowercase and digits with no look-alikes (no 0/o, 1/l/i).

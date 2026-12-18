@@ -43,7 +43,7 @@ def _hold(cur):
 def _request_flush(db, cur):
     """Only the current request can finish the hold, even if the same screen records the next ride."""
     _hold(cur)
-    cur["save_request"] = runtime_ids.request_token("cycling.save")   # a control token: one request, never an object
+    cur["save_request"] = runtime_ids.request_token()   # a control token: one request, never an object
     _ui(db, "recording", ride=cur["id"])
     _d._save(db)
     return {"ok": True, "pending": True, "held": True, "saved": False,

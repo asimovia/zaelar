@@ -2970,5 +2970,5 @@ _raise("bus", 6)  # 2026-12-18: the payload field of each events column declared
 _raise("nucleo/conversation_host", 23)  # V2-961 T17: FRONT prioritizes local actions and shortcuts defer openings that also name a front view.
 _raise("widgets", 81)  # V2-961 T17: rows project declared IDs, cycling resolves row targets and waits for pending samples before saving.
 _TOTAL_MAX -= 3  # V2-961 T17: absorb the headroom left when merged onto main (2026-12-18), so the two package increases leave the product at its measured 212299 lines.
-_raise("nucleo (top)", 6)  # 2026-12-18: `runtime_ids.request_token`, the door of a control token (one request, job or walk), so no widget mints one with a random of its own (§20.3).
+_raise("nucleo (top)", 13)  # 2026-12-18: `runtime_ids.request_token` (a control token: one request, job or walk) and `process_token` (this process's), 128 random bits each, so no widget mints one of its own and none repeats after a restart (§20.3).
 _raise("widgets", 2)  # 2026-12-18: stories books and chapters, and map saved places, minted by `new_id` with the ids already stored as `taken`.
