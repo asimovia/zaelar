@@ -25,7 +25,6 @@ FROZEN = {
     ('_emit', 'dismiss_overlay', 'cmp-accept'),
     ('_emit', 'dismiss_overlay', 'fallback'),
     ('_emit', 'dropped', None),
-    ('_emit', 'error', None),
     ('_emit', 'import_error', None),
     ('_emit', 'launched', None),
     ('_emit', 'nav_error', None),
@@ -34,11 +33,9 @@ FROZEN = {
     ('_emit', 'ready', 'navegador listo (Chromium se lanza al primer uso)'),
     ('_emit', 'remote_port', None),
     ('_emit', 'screenshot', None),
-    ('_emit', 'skip', None),
     ('_emit', 'start', None),
     ('_emit', 'stopped', None),
     ('_emit', 'tab_open', None),
-    ('_emit', 'tick', None),
     ('_emit', 'widget', 'action'),
     ('_emit', 'widget', 'action_refused'),
     ('_emit', 'widget', '🩹 payload con sinónimos → renombrado al manifiesto'),
@@ -86,6 +83,49 @@ def _calls() -> set:
 def test_no_frozen_widget_event_vanishes():
     missing = sorted(FROZEN - _calls(), key=str)
     assert not missing, f"an event stopped being emitted under widgets/: {missing}"
+
+
+#: retired on purpose by #762 (2026-12-11, the pulse is the one waker): a widget cycle's `tick` / `skip` / `error` left
+#: `widgets/background.py`; each run is now ONE `pulse · ran` record, outcome included, emitted by the pulse's dispatch
+#: point. A retirement leaves `FROZEN` in its own commit, and its successor is held here instead.
+RETIRED = {('_emit', 'error', None), ('_emit', 'skip', None), ('_emit', 'tick', None)}
+
+
+def test_a_retired_cycle_event_is_recorded_by_the_pulse_once(monkeypatch):
+    """The retired `error` event is now the pulse's one record: a REAL failing cycle — a passive widget whose tick
+    raises, run through its row of the pulse — leaves exactly one `pulse · ran` naming the widget and the error."""
+    import asyncio
+
+    from nucleo import runstate
+    from nucleo.pulse import syncs
+    from voice import observer
+    from widgets import background as bg
+    from widgets import hooks
+    assert not RETIRED & FROZEN, "a retired event is still frozen"
+    seen = []
+    monkeypatch.setattr(observer, "emit", lambda kind, label, text="", role="", extra=None:
+                        seen.append((kind, label, extra or {})))
+    monkeypatch.setattr(bg.runtime, "catalog", lambda: [{"id": "w", "kind": "passive", "background": "5s"}])
+    monkeypatch.setattr(hooks, "has", lambda wid, name: True)
+    monkeypatch.setattr(bg, "_row_due", lambda period, kind, always: lambda now, last, started: True)
+    monkeypatch.setattr(runstate, "stopped", lambda: False)
+
+    def _boom(wid):
+        raise RuntimeError("the tick failed")
+    monkeypatch.setattr(bg, "_call_tick", _boom)
+    syncs.clear()
+
+    async def go():
+        bg.start()
+        assert syncs.beat(0.0) == 1, "the widget's row ran on the pulse"
+        await asyncio.sleep(0.1)
+        await bg.stop()
+    try:
+        asyncio.run(go())
+    finally:
+        syncs.clear()
+    recs = [(k, x.get("whom"), x.get("outcome")) for k, lbl, x in seen if lbl == "ran"]
+    assert recs == [("pulse", "widget:w", "error: RuntimeError")], seen
 
 
 def test_disarm_a_dropped_event_is_named():

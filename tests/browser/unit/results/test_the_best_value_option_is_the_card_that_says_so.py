@@ -30,7 +30,10 @@ def test_the_badge_he_names_finds_its_card():
 def test_titles_and_numbers_resolve_to_the_rows_id():
     assert refs.resolve("results", "detail", "LG 27US500-W Ultrafine", {}).payload["url"] == "https://shop.invalid/lg"
     assert refs.resolve("results", "detail", "3", {}).payload["url"] == "https://shop.invalid/ph"
-    assert refs.resolve("results", "detail", "", {"url": "2"}).payload["url"] == "https://shop.invalid/lg"
+    # #775 (identity S1): the printed number travels as `pos`; the same number left bare in the id key is not an id
+    assert refs.resolve_ids("results", "detail", {}, pos=2).payload["url"] == "https://shop.invalid/lg"
+    bare = refs.resolve_ids("results", "detail", {"url": "2"})
+    assert bare.ok is False and bare.needs == "untyped" and bare.payload["url"] == "2", bare
 
 
 def test_nothing_named_is_still_nothing():

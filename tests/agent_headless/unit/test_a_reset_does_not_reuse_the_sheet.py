@@ -62,10 +62,9 @@ out from under whoever is looking at it."""
 
 
 def test_la_docstring_ya_NO_afirma_que_produccion_no_rebobina():
-    """The false claim was why nobody looked here. It remains written down that it is not true."""
-    d = R.reset_seq.__doc__ or ""
-    # We check the CORRECTION, not the absence of the phrase: the new docstring CITES the old one to explain the
-    # failure, and a guard that confuses the explanation with the claim would force us to delete the why (the same trap
-    # as the `--start-at` message a few hours earlier).
-    assert "was FALSE" in d, "la docstring vuelve a afirmar, sin más, que producción no rebobina"
+    """The false claim («production never rewinds») was why nobody looked here. #774 rewrote the docstring without
+    the story; what it must still say is the CORRECTION: a rewind is not test-only, and who rewinds in production."""
+    d = " ".join((R.reset_seq.__doc__ or "").split())
+    assert "not test-only" in d, "la docstring vuelve a afirmar, sin más, que producción no rebobina"
     assert "reset_all" in d, "hay que decir QUIÉN rebobina en producción"
+    assert "boot_id()" in d and "unique" in d, "y por qué no reutiliza la hoja: el sello rueda con él"

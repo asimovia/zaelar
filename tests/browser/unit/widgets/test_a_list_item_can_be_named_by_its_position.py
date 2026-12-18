@@ -43,10 +43,17 @@ def test_las_tres_acciones_de_youtube_ya_tienen_campo(action):
 
 
 def test_una_accion_que_CREA_sigue_sin_tener_nada_que_resolver():
-    """`add` takes a url and `play` takes nothing: inventing a field for them would send every reference into a
-    payload key the widget does not read."""
-    assert refs.id_field_for_action("youtube", "add") is None
+    """An action that only CREATES (`add_meeting`, `add_task`) or takes nothing (`play`) has no item to resolve:
+    inventing a field for it would send every reference into a payload key the widget does not read."""
+    assert refs.id_field_for_action("agenda", "add_meeting") is None
+    assert refs.id_field_for_action("agenda", "add_task") is None
     assert refs.id_field_for_action("youtube", "play") is None
+
+
+def test_queueing_a_video_already_in_the_card_names_it_by_its_id():
+    """#805 (V2-952): the video `add` also takes a row of the card by `videoId` (it queues a video already there),
+    beside a url or a query — so a reference to a row resolves to that key; a url still needs none."""
+    assert refs.id_field_for_action("youtube", "add") == "videoId"
 
 
 def test_la_convencion_del_sufijo_sigue_valiendo_sin_declarar_nada():

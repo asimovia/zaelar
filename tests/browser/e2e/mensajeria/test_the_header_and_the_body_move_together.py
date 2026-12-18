@@ -22,10 +22,15 @@ _HTML = """<!doctype html><html><head><meta charset="utf-8"></head><body><div id
 _NOW = time.time()
 _ITEMS = [
     {"n": 1, "platform": "email", "from": "Ana", "subject": "Presupuesto", "body": "te paso el número",
-     "ts": _NOW - 600, "urgencia": "media", "dirigido_a_mi": True, "highlight": True, "chatId": "ana@x.com"},
+     "ts": _NOW - 600, "urgencia": "media", "dirigido_a_mi": True, "highlight": True, "chatId": "ana@x.com",
+     "messageId": "m-ana-1"},
     {"n": 2, "platform": "whatsapp", "from": "Luis", "body": "¿comemos?", "ts": _NOW - 900,
-     "urgencia": "media", "dirigido_a_mi": True, "highlight": True, "chatId": "34600"},
+     "urgencia": "media", "dirigido_a_mi": True, "highlight": True, "chatId": "34600",
+     "messageId": "m-luis-1"},
 ]
+#: #743 (V2-965 P1): a row is opened by its stable `messageId` (`list.js` `mailKey`), never by its place, which is reused;
+#: a fixture item without one cannot be opened, as a real one could not
+assert all(it.get("messageId") for it in _ITEMS)
 _BASE = {
     "platforms": {"whatsapp": {"status": "connected"}, "telegram": {"status": "connected"},
                   "email": {"status": "connected"}},
