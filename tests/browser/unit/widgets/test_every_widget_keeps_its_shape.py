@@ -15,8 +15,12 @@ ENGINE = Path(__file__).resolve().parents[4]
 WIDGETS = ENGINE / "widgets"
 PY_MAX, JS_MAX = 400, 600
 
-#: Over the shape today, owned by a later pass. Empty since refactor2710-99 split the last nine; only shrink.
-GRANDFATHERED: dict[str, int] = {}
+#: Over the shape today, at what was measured (a guide, not a cap: operator, 2026-12-18 — a number follows product that
+#: landed, with its date and cause; no code is split only to fit). Only shrink.
+GRANDFATHERED: dict[str, int] = {
+    "youtube/actions.py": 403,    # 2026-12-18 measured: #805 (V2-952, 3fa5da987) unified the video sources
+    "youtube/channels.py": 409,   # 2026-12-18 measured: #805 (V2-952, 3fa5da987) keeps the browsing state of a channel
+}
 #: widget → (Python lines, client lines), measured 2026-10-28; results lowered by V2-831 R9 and R9b (tightening paid
 #: for the door flattener and its labels). Lower it when a widget shrinks; never raise it.
 # 2026-11-08 (apps principles: a provider is a preference, each app declares a real end state and its next step on unmet, the source can be named — `on_unmet`, `here`, outbox, writes log, set_seq/rev/fetched_at): agenda +196/+0, archivos +54/+0, contactos +25/+0, documento +19/+0, fotos +60/+0, imagenes +6/+0, map +34/+0, markets +13/+0, mensajeria +123/+0, musica +20/+0, results +35/+0 (mensajeria +3 Python is another session's, measured on main).
@@ -66,6 +70,11 @@ CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 246)
 CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 109)
 # +17 js 2026-12-13 (#776, 57f8e614c): an ordered start begins muted and gets its sound when it plays.
 CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 17)
+# 2026-12-18 measured (operator: a guide, re-measured on landed product): youtube +119 py +64 js from #805 (V2-952,
+# 3fa5da987: one video source, the browsing state kept); map +23 py from #811 (d94d22c3c: the prominence-ranked geocoder
+# leads, each keeps its declared interval) and #819 (f1683f98c: ids through runtime_ids).
+CEILINGS["youtube"] = (CEILINGS["youtube"][0] + 119, CEILINGS["youtube"][1] + 64)
+CEILINGS["map"] = (CEILINGS["map"][0] + 23, CEILINGS["map"][1])
 
 def _lines(p: Path) -> int:
     return p.read_text(encoding="utf-8").count("\n") + 1
