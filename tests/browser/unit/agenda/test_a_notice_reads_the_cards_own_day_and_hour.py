@@ -164,11 +164,26 @@ def test_an_explicit_clock_wins_over_the_agendas(monkeypatch):
     assert notice.instant_of("tomorrow", "07:15", YEAR_END) == "2027-01-01 07:15"
 
 
-def test_disarmed_a_reader_on_the_wall_clock_misses_the_given_day(monkeypatch):
-    """The card's day readers on the wall's clock (as before): «tomorrow» is the wall's tomorrow, never the clock's."""
+def test_disarmed_a_reader_on_another_clock_misses_the_given_day(monkeypatch):
+    """The card's day reader on a clock of its own (a second fixed one, standing for the wall's): «tomorrow» is that
+    clock's tomorrow, never the one `instant_of` was given — whatever day the suite runs."""
     from widgets.agenda import when
-    real = when._read_date
-    monkeypatch.setattr(when, "_read_date", lambda raw, at="", now=None: real(raw, at))
-    far = dt.datetime(2031, 12, 31, 22, 0)
-    got = notice.instant_of("tomorrow", "07:15", far)
-    assert got != "2032-01-01 07:15" and got.startswith((dt.date.today() + dt.timedelta(days=1)).isoformat()), got
+    real, other = when._read_date, dt.datetime(2029, 3, 10, 12, 0)
+    monkeypatch.setattr(when, "_read_date", lambda raw, at="", now=None: real(raw, at, other))
+    got = notice.instant_of("tomorrow", "07:15", dt.datetime(2031, 12, 31, 22, 0))
+    assert got == "2029-03-11 07:15", got
+
+
+@pytest.mark.parametrize("now, day, want", [
+    (dt.datetime(2026, 10, 25, 0, 30), "tomorrow", "2026-10-26"),           # EU clocks go back: a 25-hour day
+    (dt.datetime(2026, 10, 24, 23, 30), "day after tomorrow", "2026-10-26"),
+    (dt.datetime(2027, 3, 27, 23, 30), "tomorrow", "2027-03-28"),           # EU clocks go forward: a 23-hour day
+    (dt.datetime(2027, 3, 28, 0, 30), "mañana", "2027-03-29"),
+    (dt.datetime(2027, 3, 27, 23, 30), "monday", "2027-03-29"),
+])
+def test_days_are_counted_on_the_calendar_across_a_change_of_hour(now, day, want):
+    """Days are calendar days, never 86 400 seconds: across a change of hour a day lasts 23 or 25, and a count in
+    seconds lands on the same day or skips one, depending on the zone the engine runs in."""
+    from widgets.agenda import when
+    assert when._read_date(day, "10:00", now) == want
+    assert notice.instant_of(day, "10:00", now) == f"{want} 10:00"
