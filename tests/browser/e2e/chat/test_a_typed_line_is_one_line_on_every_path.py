@@ -25,20 +25,6 @@ import pytest
 
 ENGINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
-
-def _wall_refusal_label() -> str:
-    """The label the wall reports a refused action under, read from its owner (`wall-bridge.js`), never retyped here.
-    Only THOSE refusals fail these tests: another piece of the page may log its own «refused» (the headless browser
-    denies the screen wake lock, `screen-awake.js`), and that says nothing about the wall."""
-    import re
-    src = open(os.path.join(ENGINE, "frontend", "app", "services", "wall-bridge.js"), encoding="utf-8").read()
-    m = re.search(r'const refused = \(r, c\) => clientLog\("([^"]+)"', src)
-    assert m, "wall-bridge.js no longer reports a refused action through one clientLog label"
-    return m.group(1)
-
-
-WALL_REFUSED = _wall_refusal_label()
-
 PREVIEW = '''
 import sys; sys.path.insert(0, %r)
 import uvicorn
@@ -60,7 +46,7 @@ ROUTE = """async (d) => { const sse = await import('/static/app/services/sse.js?
 
 
 @pytest.fixture(scope="module")
-def page():
+def page(wall_refused):
     pytest.importorskip("playwright.sync_api")
     from playwright.sync_api import sync_playwright
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
@@ -87,7 +73,7 @@ def page():
                                                 r.fulfill(status=200, content_type="application/json",
                                                           body='{"ok": true}')))
             pg.route("**/api/client-log", lambda r: ((refused.append(json.loads(r.request.post_data or "{}"))
-                                                      if json.loads(r.request.post_data or "{}").get("label") == WALL_REFUSED else None),
+                                                      if json.loads(r.request.post_data or "{}").get("label") == wall_refused else None),
                                                      r.fulfill(status=200, content_type="application/json", body="{}")))
             pg.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
             pg.wait_for_timeout(2500)
