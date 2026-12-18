@@ -194,9 +194,21 @@ def _told(key: str) -> None:
         if ask_id := ask_of(key):
             from nucleo.circuit import asked_last
             now = time.monotonic()
-            asked_last.ours(now, now, True, ask_id)
+            asked_last.ours(now, now, True, ask_id)   # endpoint "": a notice is painted on every screen
     except Exception as e:  # noqa: BLE001 — unnoted: his bare answer finds it not told, and it is asked again
         logger.debug(f"proactive: question not noted as told ({e!r})")
+
+
+def _still_asks(key: str) -> bool:
+    """Right before its voice: is the question this line voices (`ask:<ask_id>`, a reminder's round too) still open?
+    Answered by his button, cancelled or replaced while the line waited its turn, it is never said; its ledger then
+    closes it (`notice_ask.moot`). No question, or unreadable: yes, as before."""
+    try:
+        from nucleo.conversation_host.mouth import ask_of
+        from nucleo.pulse import notice_ask
+        return not (ask := ask_of(key)) or notice_ask.still_asked(ask)
+    except Exception as e:  # noqa: BLE001
+        return not logger.debug(f"proactive: open question unread ({e!r})")
 
 
 def paint(title: str, text: str, *, key: str = "", task_id: str = "") -> None:
@@ -300,6 +312,8 @@ async def notify(title: str, text: str, *, speak: bool = True, kind: str = "noti
                     _opening.note("addressed", spoken)
                 except Exception:  # noqa: BLE001
                     pass
+            if not _still_asks(key):                  # answered while it waited for quiet: never said (V2-979)
+                return False
             if not await _say_bounded(spoken):        # unconfirmed: logged there, and the queue moves on
                 return False
             said = True

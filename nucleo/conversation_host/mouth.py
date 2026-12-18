@@ -34,6 +34,10 @@ class WallMouth:
         self.ack_later: Callable = ack_later or (lambda sig: None)   # an ack from another thread, handed in order
 
     async def say(self, order) -> None:
+        if withdrawn(order):                            # what it says no longer stands: never said nor shown — it
+            if self.ack is not None:                    # ends unheard, and a notice's ledger closes it (`moot`)
+                self.ack(SayEnded(order.say_id, "cleared", None, self._clock.now_ms(), order.endpoint, "unknown"))
+            return
         from voice import observer
         extra = {"trace": trace_of(order), "conv_say": order.say_id, "conv": True}
         notice = bool(getattr(order, "notice_key", None))
@@ -110,11 +114,32 @@ def ask_of(notice_key) -> str:
     return re.sub(r":(r\d+(:\d+)?|back\d+)$", "", k)    # a reminder's round, a return digest: the same question told
 
 
+def withdrawn(order) -> bool:
+    """Right before a line sounds or is shown: has what it says stopped standing? A notice its ledger row reads moot
+    (`notice_ask.moot`: its question answered, cancelled, expired or replaced, its entry answered, its fact gone), or
+    a line that voices a question (its `asks`) no longer open. Identity only, never its words; a line with neither
+    is not read; unreadable: said, as before (V2-979 step 2)."""
+    key = str(getattr(order, "notice_key", "") or "")
+    ask = str(getattr(order, "asks", "") or "")
+    if not key and not ask:
+        return False
+    try:
+        from nucleo.pulse import notice_ask, notices
+        row = notices.by_key(key[len("owed:"):] if key.startswith("owed:") else key) if key else None
+        if row and row.get("state") in ("claimed", "owed") and notice_ask.moot(row):
+            return True                                 # its ledger closed it: never said again by any way
+        return bool(ask) and not notice_ask.still_asked(ask)
+    except Exception as e:  # noqa: BLE001 — unreadable: the line is said, as before
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: line not re-read ({e!r})")
+        return False
+
+
 def _ours(start: float, whole: bool, key: str = "", order=None) -> None:
     """A line of ours he heard (or read) ends now: noted, with its turn and the question it voices if any, for the yes
     it may be asked (`circuit/asked_last.ours`) — a line of another turn displaces a pending question, whatever it says."""
     try:
         from nucleo.circuit import asked_last
-        asked_last.ours(start, time.monotonic(), whole, getattr(order, "asks", "") or ask_of(key))
+        asked_last.ours(start, time.monotonic(), whole, getattr(order, "asks", "") or ask_of(key),
+                        endpoint=str(getattr(order, "endpoint", "") or ""))
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")

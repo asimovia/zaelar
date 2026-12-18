@@ -186,8 +186,8 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
             said = bool(await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)) and speak
         except Exception as e:  # noqa: BLE001
             logger.warning(f"notices: voice delivery failed: {e!r}")
-    if claim:
-        return notice_claim.claim_for_voice(row)
+    if claim or (not said and _ask.moot(row)):   # claimed — or it stopped standing while it waited to sound (V2-979)
+        return notice_claim.claim_for_voice(row) if claim else dict(id=row["id"], state=row["state"], channel="", duplicate=False)
     if said and someone_looking():
         _set(row["id"], state="spoken", channel="voice", delivered_at=_now())
         _observe(row, "spoken", "voice")
@@ -219,8 +219,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         return {"id": row["id"], "state": "shown", "channel": "screen", "duplicate": False}
     _owe(row)
     if stopped:
-        # Stopped and unreachable: nothing was said and no device took it. It still reaches the screen and the
-        # retry, but the event says so, because «the agent was off» is not «the agent forgot».
+        # Stopped and unreachable: still owed, and the event says so («the agent was off», not «it forgot»).
         _observe(row, "owed", "stopped")
     else:
         _observe(row, "owed", "")
