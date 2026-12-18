@@ -356,6 +356,9 @@ DOMAINS: list[dict] = [
             # V2-950 L1/L2: every producer (YouTube, Music) is split — the plays a worker delivers stay open,
             # its queue, screen, controls and card-filling searches are `"worker": false` (disarmed → red).
             "tests/agent_headless/unit/workers/test_the_generic_door_is_open_to_the_worker_it_was_built_for.py",
+            # Stories splits too: saving (`create`, `write_chapter`) never opens, `open_book` is his; a worker
+            # writing book B or a new chapter of A leaves A's selection, scope and sound as they were.
+            "tests/agent_headless/unit/workers/test_a_worker_writing_a_book_never_takes_his_screen.py",
             # V2-719 (2026-09-17, session 923f0adc): the worker composed the one correct `agenda.invite` for
             # ivan@example.com and the gate parked it on «¿Lo autorizas?» — `action_mode` reads the manifest
             # flag in the abstract, while the voice channel's `action_mode_now` answers FAST for the same

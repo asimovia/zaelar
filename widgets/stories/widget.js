@@ -94,7 +94,7 @@ function creator(parent, {book, profiles}, {tt, send, lang}) {
   submit(form, tt("create"), () => send("create", {
     title: title.value, profile: profile.value, brief: brief.value, lang,
     ...(minutes.value ? {minutes: Number(minutes.value)} : {})
-  }));
+  }, true));
 }
 
 function editor(parent, book, chapter, options, {tt, send}) {
@@ -124,7 +124,7 @@ function editor(parent, book, chapter, options, {tt, send}) {
       ...(notes ? {notes} : {}),
       ...(prose.length ? {lines: prose, replace: !!chapter} : {}),
       ...(chapter ? {chapter_id: chapter.id} : {})
-    });
+    }, true);
   });
 }
 
@@ -215,11 +215,12 @@ export function render(root, data, ctx) {
     const message = ctx.t?.(k);
     return message && message !== k ? message : key;
   };
-  async function send(action, payload = {}) {
+  async function send(action, payload = {}, open = false) {   // saving never opens: his hand opens what it saved
     error.textContent = "";
     try {
       const result = await ctx.action(action, payload);
       if (!result || result.ok === false) error.textContent = result?.code ? tt(result.code) : result?.error || tt("failed");
+      else if (open) await send("open_book", {book_id: result.book_id, chapter_id: result.chapter_id});
     } catch { error.textContent = tt("failed"); }
   }
   if (!data?.profiles) return;

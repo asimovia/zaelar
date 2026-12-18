@@ -99,11 +99,13 @@ def test_an_action_the_widget_declares_his_own_control_is_denied_to_a_worker():
 #: Since V2-965 a producer's DATA ops (its queue edits) are the worker's too (CRIT-K26): only his screen and his speaker
 #: stay his.
 PRODUCER_PLAYS = {"youtube": {"load", "queue_search", "play_result", "add", "add_results", "remove", "clear_list"},
-                  "musica": {"play", "play_result", "play_album", "play_playlist", "queue", "queue_clear"}}
+                  "musica": {"play", "play_result", "play_album", "play_playlist", "queue", "queue_clear"},
+                  "stories": {"create", "write_chapter", "inspect", "configure_audio", "export_text", "read"}}
 PRODUCER_HIS = {"youtube": {"search", "channel_videos", "show_history", "suggest", "play",
                             "pause", "next", "show_tab", "volume_up", "open_channel"},
                 "musica": {"search", "pause", "next", "seek", "set_volume", "open_view", "back",
-                           "shuffle", "take_over"}}
+                           "shuffle", "take_over"},
+                "stories": {"open_book", "render_audio", "play", "pause", "resume"}}
 
 
 def test_every_producer_is_split():

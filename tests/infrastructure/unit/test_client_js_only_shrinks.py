@@ -213,3 +213,4 @@ JS_TOTAL_MAX += 692  # 2026-12-17 V2-976-T16 Map: native road navigation and sav
 JS_TOTAL_MAX += 272   # 2026-12-17 V2-972: Stories editor, interview notes and chapter player (4.868).
 JS_TOTAL_MAX += 18  # V2-961 T17: cycling keeps unacknowledged samples per ride and shares the final flush with the timer (measured 54704 once merged onto main, 2026-12-18).
 JS_TOTAL_MAX += 3  # V2-961 T17: a terminal action can request the authoritative view on both hosts, net of headroom.
+JS_TOTAL_MAX += 1  # 2026-12-18: the stories screen opens what its hand saved (create and write_chapter save without opening).

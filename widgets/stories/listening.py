@@ -11,7 +11,8 @@ def _checkpoint(job, book, chapter, track=None, error=""):
         if db["job"].get("id") != job["id"]:
             return False
         current = data._book(db, book["id"])
-        if current.get("revision") != book.get("revision"):
+        now = next((c for c in current["chapters"] if c["id"] == chapter["id"]), {})
+        if current.get("revision") != book.get("revision") or now.get("revision") != chapter.get("revision"):
             error = "Draft changed"
         if error:
             db["job"].update(status="error", error=error, code=error)
