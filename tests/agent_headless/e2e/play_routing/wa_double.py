@@ -5,7 +5,8 @@ bridge already answering `/health` on `WA_BRIDGE_PORT` is reused, never spawned 
 sandbox pointed at this server on a free port reads WhatsApp as connected everywhere it reads it, while every
 `POST /send` is recorded here and goes nowhere. About a second after an accepted send, the double queues the
 outgoing echo the phone would produce (`direction: out` on `GET /messages`), the way the real bridge does in
-observe mode.
+observe mode. Its push stream (`GET /events`, which the connector listens to since #764) says `open` and then
+`messages` whenever something is queued.
 
 Guards: refuses the real bridge's default port, and `assert_isolated` checks the sandbox env before the first order.
 """
@@ -47,6 +48,8 @@ class Double:
         self.left: list[str] = []                # the groups he left through `/group/leave`
         self.deleted: list[str] = []             # the messages of ours deleted for everyone through `/delete`
         self._server = ThreadingHTTPServer(("127.0.0.1", self.port), self._handler())
+        self._server.daemon_threads = True       # an open `/events` stream never holds `stop`
+        self._stopped = threading.Event()
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
     def start(self) -> "Double":
@@ -54,6 +57,7 @@ class Double:
         return self
 
     def stop(self) -> None:
+        self._stopped.set()
         self._server.shutdown()
         self._server.server_close()
 
@@ -96,6 +100,8 @@ class Double:
 
             def do_GET(self):
                 path = urlparse(self.path).path
+                if path == "/events":                  # the bridge's push stream (#764): `open`, then what queued
+                    return self._events()
                 with double._lock:
                     double.calls.append({"m": "GET", "path": path, "t": time.time()})
                     if path == "/health":
@@ -116,6 +122,20 @@ class Double:
                     cid = path[len("/chat/"):]
                     return self._json({"name": cid.split("@")[0], "isGroup": cid.endswith("@g.us"), "participants": []})
                 return self._json({"error": "not found"}, 404)
+
+            def _events(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                try:
+                    self.wfile.write(b"data: open\n\n")
+                    while not double._stopped.wait(1.0):
+                        with double._lock:
+                            line = b"data: messages\n\n" if double._queue else b": quiet\n\n"
+                        self.wfile.write(line)
+                        self.wfile.flush()
+                except OSError:                         # the connector closed its end
+                    return
 
             def do_POST(self):
                 path = urlparse(self.path).path
