@@ -43,16 +43,15 @@ def refusal(action: str, payload: dict | None, now: _dt.datetime | None = None) 
     None. A day with no hour has passed when it is before today; with an hour, when that minute is behind now."""
     from widgets.contract import IN_THE_PAST
     from widgets.agenda import when
-    p = payload or {}
+    p, now = payload or {}, now or _clock()                  # ONE clock: the day his words name and «has it passed?»
     if action not in TO_COME or (TO_COME[action] and p.get("happened") in (True, "true")) or _series_ahead(p, now):
         return None
     coded = coded_day(p.get("date")) or coded_day(p.get("when"))   # a day field's form, before the door reduces it
     raw_hour = next((str(p[k]) for k in _HOUR_KEYS if str(p.get(k) or "").strip()), "") or (coded or ("", "", ""))[2]
     hour = when._resolve_time(raw_hour.strip()) if raw_hour.strip() else ""
-    day = coded[1] if coded else when._read_date(str(p.get("date") or ""), hour)
+    day = coded[1] if coded else when._read_date(str(p.get("date") or ""), hour, now)
     if not _weekday_of(day) or (hour and (int(hour[:2]) > 23 or int(hour[3:5]) > 59)):   # not an instant: not ours
         return None
-    now = now or _clock()
     at = _dt.datetime.combine(_dt.date.fromisoformat(day), _dt.time(*map(int, (hour or "23:59").split(":"))))
     if at > now:
         return None

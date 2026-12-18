@@ -135,3 +135,46 @@ def test_the_managers_door_refuses_a_past_instant_and_the_workers_reads_the_same
     assert not _stored("w_mgr")
     assert contract.would_refuse("agenda", "add_meeting", {"title": "w_mgr", "when": "wed 2026-12-09 09:00"})["error"] \
         == "in_the_past"
+
+
+# ── one clock: the day his words name and «has it passed?» are read on the same `now` ─────────────────────────────
+# Tested on `past.refusal` itself: at a model's door `field_types.model_form` refuses a word for a day BY FORMAT before
+# the agenda's hook runs, so the relative branch is reached by the card's own callers (the screen, a worker's payload).
+
+YEAR_END = dt.datetime(2026, 12, 31, 22, 0)
+
+
+@pytest.mark.parametrize("payload, resolved, nxt", [
+    ({"date": "today", "startTime": "21:00"}, "thu 2026-12-31 21:00", "thu 2027-01-07 21:00"),
+    ({"date": "hoy", "startTime": "21:00"}, "thu 2026-12-31 21:00", "thu 2027-01-07 21:00"),
+])
+def test_a_relative_day_already_gone_is_read_on_the_clock_given(payload, resolved, nxt):
+    from widgets.agenda import past
+    got = past.refusal("add_meeting", {"title": "w_x", **payload}, now=YEAR_END)
+    assert got and (got["resolved"], got["next"]) == (resolved, nxt), got
+
+
+@pytest.mark.parametrize("payload", [{"date": "tomorrow", "startTime": "07:15"}, {"date": "mañana"},
+                                     {"date": "today", "startTime": "23:30"}, {"date": "January 1", "startTime": "09:00"},
+                                     {"date": "thursday", "startTime": "21:00"}])    # 0c: today's hour gone → next week
+def test_a_relative_day_still_ahead_on_that_clock_passes(payload):
+    from widgets.agenda import past
+    assert past.refusal("add_meeting", {"title": "w_x", **payload}, now=YEAR_END) is None
+
+
+def test_with_no_clock_given_it_is_the_agendas_and_an_explicit_one_wins(monkeypatch):
+    from widgets.agenda import past
+    monkeypatch.setattr(past, "_clock", lambda: YEAR_END)
+    assert past.refusal("add_meeting", {"title": "w_x", "date": "today", "startTime": "21:00"})["resolved"] \
+        == "thu 2026-12-31 21:00"
+    early = dt.datetime(2026, 12, 31, 8, 0)                       # an explicit clock the same day, before 21:00
+    assert past.refusal("add_meeting", {"title": "w_x", "date": "today", "startTime": "21:00"}, now=early) is None
+
+
+def test_disarm_a_day_read_on_another_clock_misjudges_it(monkeypatch):
+    """The day reader on a second fixed clock (not the one `refusal` judges with): «today 21:00» read a year on is
+    ahead of YEAR_END, so the instant he named, already gone, passes."""
+    from widgets.agenda import past, when
+    real, other = when._read_date, dt.datetime(2027, 12, 31, 22, 0)
+    monkeypatch.setattr(when, "_read_date", lambda raw, at="", now=None: real(raw, at, other))
+    assert past.refusal("add_meeting", {"title": "w_x", "date": "today", "startTime": "21:00"}, now=YEAR_END) is None
