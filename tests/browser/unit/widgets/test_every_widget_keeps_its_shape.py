@@ -18,8 +18,8 @@ PY_MAX, JS_MAX = 400, 600
 #: Over the shape today, at what was measured (a guide, not a cap: operator, 2026-12-18 — a number follows product that
 #: landed, with its date and cause; no code is split only to fit). Only shrink.
 GRANDFATHERED: dict[str, int] = {
-    "youtube/actions.py": 403,    # 2026-12-18 measured: #805 (V2-952, 3fa5da987) unified the video sources
-    "youtube/channels.py": 409,   # 2026-12-18 measured: #805 (V2-952, 3fa5da987) keeps the browsing state of a channel
+    "youtube/actions.py": 403,    # 2026-12-18 measured: #805 (V2-952) unified the video sources
+    "youtube/channels.py": 409,   # 2026-12-18 measured: #805 (V2-952) keeps the browsing state of a channel
 }
 #: widget → (Python lines, client lines), measured 2026-10-28; results lowered by V2-831 R9 and R9b (tightening paid
 #: for the door flattener and its labels). Lower it when a widget shrinks; never raise it.
@@ -70,9 +70,10 @@ CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 246)
 CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 109)
 # +17 js 2026-12-13 (#776, 57f8e614c): an ordered start begins muted and gets its sound when it plays.
 CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 17)
-# 2026-12-18 measured (operator: a guide, re-measured on landed product): youtube +119 py +64 js from #805 (V2-952,
-# 3fa5da987: one video source, the browsing state kept); map +23 py from #811 (d94d22c3c: the prominence-ranked geocoder
-# leads, each keeps its declared interval) and #819 (f1683f98c: ids through runtime_ids).
+# 2026-12-18 measured (operator: a guide, re-measured on landed product). #805 (V2-952: one video source, the browsing
+# state kept) grew youtube by +168 py and +64 js; the guide had 49 py of headroom, so it moves by +119 py and +64 js to
+# what is measured (4197, 3626). map +23 py: #811 (+22, the prominence-ranked geocoder leads, each keeps its declared
+# interval) and #819 (+1, ids through runtime_ids).
 CEILINGS["youtube"] = (CEILINGS["youtube"][0] + 119, CEILINGS["youtube"][1] + 64)
 CEILINGS["map"] = (CEILINGS["map"][0] + 23, CEILINGS["map"][1])
 
