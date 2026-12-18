@@ -135,6 +135,7 @@ def instant_of(day: str, hour: str, now: _dt.datetime | None = None) -> str:
     instant that leaves is still AHEAD: «at 8» said at 15:00 names no day, and five minutes from now is not it."""
     if not (day or hour):
         return ""
+    now = now or past._clock()                                # ONE clock for the day it names and for «still ahead»
     whole = _instant(day) if len(day) > 10 else None          # the day slot carrying the whole instant
     if whole is not None and not hour:
         return whole.strftime("%Y-%m-%d %H:%M")
@@ -149,9 +150,9 @@ def instant_of(day: str, hour: str, now: _dt.datetime | None = None) -> str:
             hh = _when._resolve_time(str(h), DAY_HOUR)        # a bare number: the card's own rule for it
         else:
             hh = f"{(h % 12 + 12 if mer == 'p' else h % 12 if mer == 'a' else h):02d}:{mm or '00'}"
-    d = _when._read_date(day, hh) if day else _when._today()
+    d = _when._read_date(day, hh, now) if day else _when._today(now)
     at = _instant(f"{d} {hh}") if d else None
-    if at is None or (not (day and hour) and at <= (now or past._clock())):
+    if at is None or (not (day and hour) and at <= now):
         return ""
     return f"{d} {hh}"
 

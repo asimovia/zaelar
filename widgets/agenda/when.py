@@ -21,8 +21,8 @@ def _strip_accents(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", s or "") if not unicodedata.combining(c))
 
 
-def _today() -> str:
-    return _t.strftime("%Y-%m-%d")
+def _today(now=None) -> str:
+    return now.strftime("%Y-%m-%d") if now else _t.strftime("%Y-%m-%d")
 
 
 # Relative spoken date/time normalization (V2-026). English joined in V2-639: the engine is multilingual
@@ -67,35 +67,34 @@ def _resolve_date(raw: str, at: str = "") -> str:
     return _read_date(raw, at) or _today()
 
 
-def _read_date(raw: str, at: str = "") -> str:
+def _read_date(raw: str, at: str = "", now=None) -> str:
     """The day `raw` names as 'YYYY-MM-DD', or "" when it names none this reader knows — for a caller that must not
-    take today for an answer (a notice: `notice.in_the_cards_shape`)."""
-    import time as _t
+    take today for an answer (a notice: `notice.in_the_cards_shape`). `now` (a datetime) is the caller's clock; none
+    is the wall's. Days are counted on the calendar, never in seconds."""
+    import datetime as _dt
     s = (raw or "").strip().lower()
     if not s:
         return ""
     if len(s) >= 8 and s[:4].isdigit() and "-" in s:      # already comes as YYYY-MM-DD
         return s[:10]
     n = _TIME_OF_DAY.sub(" ", _strip_accents(s))
-    if (_named := _calendar_date(n)):
+    if (_named := _calendar_date(n, now)):
         return _named
-    today = _t.localtime()
-    base = _t.mktime(today)
-    day = 86400
+    t = now or _dt.datetime(*_t.localtime()[:6])
     # «hoy» is read before «mañana» and before a weekday: «hoy jueves» is today, and the morning of a day is an
     # hour of that day — «hoy por la mañana» and «el jueves por la mañana» resolved to TOMORROW until 2026-10-16
     # (audit V2-783 P1-1), in Spanish only, since «morning» is not «tomorrow».
     if "hoy" in n or "today" in n:
-        return _today()
+        return _today(now)
     if "pasado manana" in n or "day after tomorrow" in n:
-        return _t.strftime("%Y-%m-%d", _t.localtime(base + 2 * day))
+        return (t.date() + _dt.timedelta(days=2)).isoformat()
     if "manana" in n or "tomorrow" in n:
-        return _t.strftime("%Y-%m-%d", _t.localtime(base + day))
+        return (t.date() + _dt.timedelta(days=1)).isoformat()
     for name, wd in _WEEKDAYS.items():
         nn = _strip_accents(name)
         if nn in n:
-            delta = coming_offset(wd, today.tm_wday, at, _t.strftime("%H:%M", today))   # today is today (0c)
-            return _t.strftime("%Y-%m-%d", _t.localtime(base + delta * day))
+            delta = coming_offset(wd, t.weekday(), at, t.strftime("%H:%M"))   # today is today (0c)
+            return (t.date() + _dt.timedelta(days=delta)).isoformat()
     return ""
 
 
@@ -105,7 +104,7 @@ _MONTHS = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio":
            "september": 9, "october": 10, "november": 11, "december": 12}
 
 
-def _calendar_date(n: str) -> str:
+def _calendar_date(n: str, now=None) -> str:
     """«el 14 de octubre», «October 14th», «14/10» → the next such day (V2-770). Before this, any date said by
     its NAME fell through to TODAY: «pásame el dentista al 14 de octubre» moved it to the day it was said."""
     import datetime as _dt
@@ -119,7 +118,7 @@ def _calendar_date(n: str) -> str:
             return ""
         d = int(m.group(1))
         y = (re.search(r"\b(20\d{2})\b", n) or [None, None])[1]
-    t = _dt.date.today()
+    t = now.date() if now else _dt.date.today()
     year = (int(y) + (2000 if int(y) < 100 else 0)) if y else t.year
     try:
         day = _dt.date(year, mo, d)
