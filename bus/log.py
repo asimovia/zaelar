@@ -91,6 +91,11 @@ _COLUMNS = (
     ("piece", "TEXT"),        # the piece the emitting module DECLARED (observability/pieces.py); NULL = none declared
     ("src", "TEXT"),          # engine path of the module that emitted it; the reader (Master) maps it to a piece
 )
+# The payload field of each column whose name differs, declared ONCE: the tagger never rewrites these fields
+# (`observability/pii._structural`), so an id a reader finds in a column is stored again under the same key.
+_FIELD = {"corr_id": "trace", "session_id": "sid", "user_id": "uid", "tokens_in": "prompt_tokens",
+          "tokens_out": "completion_tokens", "src": "piece_src"}
+payload_fields = lambda: frozenset(_FIELD.get(c, c) for c, _ in _COLUMNS)   # noqa: E731 — `ms` has none (numbers)
 
 
 def _migrate_columns(conn: sqlite3.Connection) -> None:
@@ -139,7 +144,8 @@ def _columns_from(payload) -> tuple:
         v = payload.get(key)
         return int(v) if isinstance(v, (int, float)) else None
 
-    return (_s("trace", 64), _s("sid", 64), _s("uid", 64), _s("cat", 24), _s("kind", 40),
+    trace = _s("trace", 64) if isinstance(payload.get("trace"), str) else None   # a flow's id; any other shape is none
+    return (trace, _s("sid", 64), _s("uid", 64), _s("cat", 24), _s("kind", 40),
             _s("label", 200), _s("span", 64), ms, _s("model", 120),
             _i("prompt_tokens"), _i("completion_tokens"), _s("ver", 40), _s("piece", 40), _s("piece_src", 120))
 
