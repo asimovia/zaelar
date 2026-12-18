@@ -200,3 +200,34 @@ def test_a_ride_on_no_bike_is_compared_the_same_everywhere(cyc):
     assert [r["time_sec"] for r in segment_page.detail(db, db["segments"][0])["ranking"]] == ranked
     on_pedal = next(a for a in ride_page._attempts(db, db["sessions"][0], [], None) if a["segment_id"] == 7)
     assert (on_pedal["position"], on_pedal["of"], on_pedal["pr_time_sec"]) == (2, 2, 380)
+
+
+def test_start_requires_the_requested_bike_even_when_there_is_a_default(cyc):
+    _, ebike = _seed(cyc)
+    a = cyc.apply_action
+    before = cyc._load()
+    for request in ({"bike": "Unknown", "kind": "electric"}, {"kind": "cargo"}):
+        assert a("start", request)["error"] == "bike_not_found"
+        assert cyc._load() == before
+    assert a("start", {"kind": "electric"})["bike"]["id"] == ebike["id"]
+
+
+def test_a_kind_shared_by_two_bikes_asks_which_one_before_start_or_assignment(cyc):
+    _seed(cyc)
+    a = cyc.apply_action
+    a("add_bike", {"name": "Tourer", "kind": "pedal"})
+    before = cyc._load()
+    for act in ("start", "set_bike"):
+        result = a(act, {"kind": "pedal"})
+        assert result["error"] == "ambiguous"
+        assert set(result["candidates"]) == {"Tourer", "Road bike"}
+        assert cyc._load() == before
+
+
+def test_an_unknown_bike_cannot_resume_a_paused_ride(cyc):
+    _seed(cyc)
+    a = cyc.apply_action
+    assert a("start", {})["ok"] and a("pause", {})["ok"]
+    before = cyc._load()
+    assert a("start", {"bike": "Unknown"})["error"] == "bike_not_found"
+    assert cyc._load() == before

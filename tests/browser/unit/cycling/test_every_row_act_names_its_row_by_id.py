@@ -61,3 +61,15 @@ def test_a_ride_or_segment_said_by_its_name_resolves_to_its_id(rows):
 def test_an_id_no_row_has_is_refused(rows):
     assert rows.apply_action("delete_ride", {"ride": "99"}) == {"ok": False, "error": "ride_not_found"}
     assert len(rows._load()["sessions"]) == 2
+
+
+def test_the_declared_selector_reads_and_deletes_only_the_selected_ride(rows):
+    from widgets.server_api import brain_action
+
+    query = {"collection": "rides", "where": {"ride": ["7", "9"]}, "except": {"ride": 7}}
+    result = asyncio.run(brain_action("cycling", "rows.list", query))
+    assert result["ok"] and [r["ride"] for r in result["rows"]] == [9]
+    assert all("ride" not in r for r in rows._load()["sessions"])
+    deleted = asyncio.run(brain_action("cycling", "rows.delete", query))
+    assert deleted["ok"] and deleted["done"] == 1
+    assert [r["id"] for r in rows._load()["sessions"]] == [7]

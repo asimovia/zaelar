@@ -128,3 +128,18 @@ def test_the_core_index_knows_every_name_the_widget_takes(named, said, want):
     for r in rides:
         s = next(x for x in named._load()["sessions"] if str(x["id"]) == r["id"])
         assert set(named.ride_names(s)) - {None, ""} == {r["label"], *r["also"]}    # the one list, both readers
+
+
+@pytest.mark.parametrize("rid", ["rde_A9x", "007"])
+def test_a_ride_id_wins_even_over_another_rides_name(named, rid):
+    db = named._load()
+    first, second = db["sessions"][:2]
+    first["id"], second["name"] = rid, rid
+    assert named.resolve_ride(db, rid) is first
+
+
+def test_a_bike_id_keeps_its_case(named):
+    db = named._load()
+    first, second = db["bikes"][:2]
+    first["id"], second["id"] = "bik_A9x", "bik_a9x"
+    assert BK.resolve(db, first["id"]) is first

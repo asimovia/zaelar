@@ -2904,6 +2904,8 @@
  "widgets.cycling.ev_gap_straight": "GPS gap (no road found): +{km} km straight",
  "widgets.cycling.calibrating": "Calibrating GPS",
  "widgets.cycling.dont_move": "Don't move until it starts",
+ "widgets.cycling.end_retry": "Could not finish the ride. Try again.",
+ "widgets.cycling.finishing": "Finishing ride…",
  "widgets.cycling.save_q": "Save the ride?",
  "widgets.cycling.save": "SAVE",
  "widgets.cycling.discard": "DISCARD",

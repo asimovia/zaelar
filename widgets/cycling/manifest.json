@@ -14,7 +14,7 @@
         "type": "enum:idle|countdown|running|paused",
         "follows": "status",
         "rest": "idle",
-        "stop": {"act": "pause", "when": "running"}
+        "stop": {"act": "stop", "when": "running"}
       },
       "recorder": {
         "type": "enum:none|here|elsewhere",
@@ -25,6 +25,7 @@
         "type": "enum:menu|history|ride|segments|segment|editor|stats|setup|data|map|ghost",
         "follows": "view"
       },
+      "row_id": {"type": "text:40", "follows": "view", "rest": ""},
       "shown": {
         "type": "text:40",
         "follows": "view",
@@ -108,6 +109,8 @@
       "how": "zone is z1..z5 (z2 endurance, z3 tempo, z4 threshold) or hr_zone_min/hr_zone_max in bpm; default the zone he set. name is optional. bike names his bike, or kind (pedal|electric) when he names only its kind; with neither, the bike in use.",
       "payload": {
         "zone": "z2",
+        "hr_zone_min": 120,
+        "hr_zone_max": 140,
         "name": "morning loop",
         "bike": "",
         "kind": ""
@@ -141,11 +144,9 @@
       "direct": true,
       "desc": "Resume the paused ride; on the held ride's choice it is its «continue»: he says he goes on riding, the clock back on, the choice closed.",
       "payload": {},
-      "done_when": {
-        "widget": "cycling",
-        "field": "paused",
-        "is": "false"
-      }
+      "done_when": {"all": [{"widget": "cycling", "field": "status", "is": "running"},
+                            {"widget": "cycling", "field": "paused", "is": "false"},
+                            {"widget": "cycling", "field": "held", "is": "false"}]}
     },
     "lap": {
       "direct": true,
@@ -169,31 +170,28 @@
     },
     "save": {
       "direct": true,
-      "desc": "SAVE the ride being recorded, only when he asks to save it (ending it without asking that is stop) — held by stop or still running (asked to save it while riding, this is stop and save in one): it closes, is matched against his segments (times, PRs), and its page opens. A ride that recorded nothing at all is not kept (`saved: false`), and the answer says so and why.",
+      "desc": "SAVE the ride being recorded, only when he asks to save it (ending it without asking that is stop) — held by stop or still running (asked to save it while riding, this is stop and save in one): it closes, is matched against his segments (times, PRs), and its page opens. pending means the recording screen still owes its final samples. Only saved: true confirms a save. A ride that recorded nothing at all is not kept (`saved: false`), and the answer says so and why.",
       "payload": {},
-      "screen_only": ["owner"],
-      "done_when": {
-        "widget": "cycling",
-        "field": "status",
-        "is": "idle"
-      }
+      "done_when": {"all": [{"widget": "cycling", "field": "status", "is": "idle"},
+                            {"widget": "cycling", "field": "ui.ride", "is": "{recording}", "absent_is": ""}]},
+      "screen_only": ["owner", "recording"]
     },
     "discard": {
       "direct": true,
       "desc": "Throw away the ride being recorded without saving it: its track is deleted.",
       "payload": {},
       "confirm": true,
-      "done_when": {
-        "widget": "cycling",
-        "field": "status",
-        "is": "idle"
-      },
+      "done_when": {"all": [{"widget": "cycling", "field": "status", "is": "idle"},
+                            {"widget": "cycling", "field": "ui.view", "is": "menu"},
+                            {"widget": "cycling", "field": "rides_total", "is": "{remaining}"}]},
+      "screen_only": ["remaining"],
       "confirm_q": "Throw this ride away? Its recording is deleted for good."
     },
     "claim": {
       "desc": "The screen that reads the sensors claims the ride (sent by the widget itself).",
       "payload": {
-        "owner": "screen-token", "strap": "{name} of the strap chosen on this phone, or null"
+        "owner": "screen-token", "final_batch": "true if this screen flushes its samples before acknowledging a save request",
+        "strap": "{name} of the strap chosen on this phone, or null"
       },
       "internal": true
     },
@@ -227,7 +225,7 @@
     "show": {
       "direct": true,
       "desc": "Open one of the widget's addresses (the digest says each one's name in his language): menu (this week and the last ride), history (the saved rides), ride (one ride's page), segments (his segments), segment (one segment's page), stats (his totals by period — week, month, year or all time — against the one before, records, PRs set, weeks in a row), setup (his bikes, heart-rate strap, zones and ride options); during a ride, its three live pages: data (its figures), map and ghost — ghost with a segment is that page ON the segment: the ghost races it (one he is inside). With a ride on, every address may be opened. «Open the cycling widget» is show menu, never start.",
-      "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time); for setup bikes, heart, zones or options.",
+      "how": "ride names the ride (its name, town, date or «last»); segment names the segment; part is a screen's page: for stats the period — week, month, year or all (all time); for setup bikes, heart, zones or options; for ride figures, charts, splits or segments; for segments list or new; for segment ranking or trend.",
       "payload": {
         "view": "stats",
         "ride": "",
@@ -240,8 +238,10 @@
       },
       "ref": "ride",
       "done_when": {"all": [{"widget": "cycling", "field": "report.screen", "is": "{view}"},
+                            {"widget": "cycling", "field": "report.row_id", "is": "{row_id?}", "expect": "absent"},
+                            {"widget": "cycling", "field": "report.part", "is": "{part?}", "expect": "absent"},
                             {"widget": "cycling", "field": "ghost_races", "is": "{ghost?}"}]},
-      "screen_only": ["ghost"],
+      "screen_only": ["ghost", "row_id"],
       "effects": [
         "present.mount"
       ]
@@ -394,9 +394,11 @@
     "redo_segment": {
       "direct": true,
       "desc": "Redraw a segment between two kilometres of a ride; every earlier ride is ranked again on the new path, and the result says how many times and whether the PR changed.",
-      "how": "segment names it; from_km/to_km as in create_segment, the km of the ride it is drawn on (the one it was last drawn on unless ride names another).",
+      "how": "segment names it; from_km/to_km as in create_segment, the km of the ride it is drawn on (the one it was last drawn on unless ride names another). Optional name renames it.",
       "payload": {
         "segment": "The climb",
+        "ride": "",
+        "name": "",
         "from_km": 3.0,
         "to_km": 5.1
       },
@@ -476,6 +478,9 @@
       "desc": "Is now a good time to ride? Weather over the ride's usual length (rain, heat, UV, cold); legs and food are not judged yet.",
       "how": "lat/lng optional (else where his last ride started); force re-checks within the 30-minute cache.",
       "payload": {
+        "lat": "latitude in decimal degrees (number)",
+        "lng": "longitude in decimal degrees (number)",
+        "lon": "alias for lng when lng is absent",
         "force": false
       },
       "done_when": {
@@ -580,6 +585,7 @@
       "payload": {
         "bike": "",
         "kind": "electric",
+        "unassigned": false,
         "ride": ""
       },
       "types": {

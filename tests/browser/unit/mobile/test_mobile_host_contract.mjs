@@ -392,6 +392,20 @@ check("the mobile shell imports each module at ONE version", split.length === 0,
 // drift the next time either host's ctx literal gets refactored.
 check("the desktop host's ctx exposes t (translation lookup)", /\bt\s*:\s*tr\b/.test(DESKTOP));
 check("the mobile host's ctx exposes t (translation lookup)", /\bt\s*:\s*tr\b/.test(DECK));
+check("both hosts let a card request a fresh store view",
+  [DESKTOP, DECK].every(src => /refresh:\s*\(\)\s*=>\s*this\.refreshData\(/.test(src)));
+{
+  const pending = [], painted = [];
+  const method = DECK.match(/  async refreshData\(id\) \{[\s\S]*?\n  \}/)[0];
+  const host = Function("fetch", "refreshed", "return ({" + method + "})")(
+    () => new Promise(resolve => pending.push(data => resolve({ json: () => data }))), () => {});
+  host.cards = new Map([["card", { base: "card", _mod: { render: (_, d) => painted.push(d.n) } }]]);
+  host._applyTitle = host._paint = () => {};
+  const old = host.refreshData("card"), fresh = host.refreshData("card");
+  pending[1]({ n: 2 }); await fresh;
+  pending[0]({ n: 1 }); await old;
+  check("a late store read cannot undo a newer paint", painted.join() === "2");
+}
 check("both hosts source t from the shared i18n runtime, not a local reimplementation",
   /from\s+["'][^"']*core\/i18n\.js/.test(DESKTOP) && /from\s+["'][^"']*core\/i18n\.js/.test(DECK));
 

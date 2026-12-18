@@ -2967,3 +2967,6 @@ _raise("widgets", 704)  # 2026-12-17 V2-972: manuscript, per-chapter audio and a
 _raise("voice", 16)  # 2026-12-17 V2-972: expose the existing voice catalogue and synthesis factories to file producers.
 _raise("library", 5)  # 2026-12-17 V2-972: atomic text exports and structured write failures.
 _raise("bus", 6)  # 2026-12-18: the payload field of each events column declared once (`bus/log._FIELD`), read by the projection and the tagger; the correlation column takes only a string
+_raise("nucleo/conversation_host", 23)  # V2-961 T17: FRONT prioritizes local actions and shortcuts defer openings that also name a front view.
+_raise("widgets", 81)  # V2-961 T17: rows project declared IDs, cycling resolves row targets and waits for pending samples before saving.
+_TOTAL_MAX -= 3  # V2-961 T17: absorb the headroom left when merged onto main (2026-12-18), so the two package increases leave the product at its measured 212299 lines.

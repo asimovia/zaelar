@@ -41,6 +41,7 @@ function screen(native, sensors = ["location", "heart_rate", "altitude", "motion
     state: async (patch) => { states.push(patch); },
     action: async (name, p) => {
       calls.push([name, p]);
+      if (name === "segment_detail") return { ok: true, segment: { id: 8, name: "Hill" } };
       if (name === "ride_detail") return { ok: true, ride: { id: 3, name: "Coast", started_at: "2026-11-12T08:00:00Z", distance_km: 20, duration_sec: 3600 },
         route: [[41.4, 2.1, 10], [41.41, 2.1, 12]], hr: [], elevation: [], stats: null, splits: [], attempts: [], gaps: [], trackpoint_count: 2 };
       return { ok: true };
@@ -63,7 +64,46 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick();
   assert.equal(s.calls.filter((c) => c[0] === "claim").length, 0, "a desktop never claims what it did not start");
   assert.equal(s.started, 0);
-  assert.deepEqual(s.states.at(-1), { phase: "running", recorder: "none", screen: "data", shown: "", part: "" });
+  assert.deepEqual(s.states.at(-1), { phase: "running", recorder: "none", screen: "data", row_id: "", shown: "", part: "" });
+}
+
+// A viewer can miss idle. Even identical overlays must bind their controls to the new ride.
+{
+  const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?viewer");
+  const { S } = await import(join(ROOT, "widgets/cycling/js/ride.js"));
+  const s = screen(false), el = document.createElement("div");
+  const paint = (id, held) => {
+    const d = running("another");
+    Object.assign(d.current, { id, held });
+    m.render(el, d, s.ctx);
+  };
+  const button = (name) => find(el, (n) => n.classList.contains("cy-end-" + name));
+  paint(31, true);
+  button("discard").onclick();
+  paint(31, true);
+  assert.equal(S.endPrompt, "confirm");
+  paint(32, false);
+  assert.equal(S.endPrompt, null, "a new ride never inherits a discard confirmation");
+  paint(32, true);
+  paint(33, true);
+  button("continue").onclick();
+  assert.equal(S.answered, 33);
+  paint(33, true);
+  assert.equal(S.endPrompt, null);
+  paint(33, false);
+  paint(33, true);
+  let resolveSave;
+  s.ctx.action = () => new Promise((resolve) => { resolveSave = resolve; });
+  const saving = button("save").onclick();
+  await tick();
+  paint(34, false);
+  resolveSave({ ok: false });
+  await saving;
+  assert.equal(S.endPrompt, null, "a late failure belongs to the previous ride");
+  paint(34, true);
+  assert.ok(button("save"));
+  m.render(el, { status: "idle", ui: { view: "history", n: 2 }, rides: [], segments: [] }, s.ctx);
+  assert.equal(S.endPrompt, null);
 }
 
 // The phone app: the voice-started ride is claimed and read; saving it stops the sensors and opens the history.
@@ -132,6 +172,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?reattach");
   const s = screen(false), el = document.createElement("div");
   m.render(el, running(R.S.owner), s.ctx); await tick(); await tick(); await tick();
+  assert.equal(s.calls.find((c) => c[0] === "claim")[1].final_batch, true);
   assert.equal(s.started, 1, "the owner reads its sensors again by itself");
   assert.equal(s.calls.find((c) => c[0] === "claim")[1].owner, R.S.owner);
   assert.equal(s.calls.find((c) => c[0] === "claim")[1].strap, null, "no strap chosen on this screen: the claim says none");
@@ -149,7 +190,22 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   await tick(); await tick(); await tick();
   assert.deepEqual(s.calls.find((c) => c[0] === "ride_detail")[1], { ride: "3" });
   assert.ok(find(el, (n) => n.tag === "h3" && n.textContent === "Coast"), "the ride's page is painted");
-  assert.deepEqual(s.states.at(-1), { phase: "idle", recorder: "none", screen: "ride", shown: "Coast", part: "" });
+  assert.deepEqual(s.states.at(-1), { phase: "idle", recorder: "none", screen: "ride", shown: "Coast", row_id: "3", part: "figures" });
+  const switchTab = (index, part, row) => {
+    const tab = find(el, (n) => n.className === "cy-ptabs").children[index];
+    tab.onclick();
+    assert.equal(tab.attrs["aria-selected"], "true");
+    assert.equal(s.states.at(-1).part, part);
+    assert.equal(s.states.at(-1).row_id, row);
+  };
+  switchTab(2, "splits", "3");
+  m.render(el, { ...base, ui: { view: "segment", segment: 8, part: "trend", n: 6 } }, s.ctx);
+  assert.equal(s.states.at(-1).row_id, "");
+  assert.equal(s.states.at(-1).part, "");
+  await tick();
+  assert.equal(s.states.at(-1).part, "trend");
+  assert.equal(s.states.at(-1).shown, "Hill");
+  switchTab(0, "ranking", "8");
 }
 
 // The ghost's arithmetic: halfway through a 600 m segment after 60 s, a 100-s PR is 10 s ahead, a 140-s ride 10 s behind.
@@ -204,4 +260,62 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   R.forgetRide(); R.S.max = 0;
 }
 console.log("ok");
+// A final batch must arrive before save. Failed delivery and a rejected save both allow a retry.
+{
+  const { S, finishRide, recordRide } = await import(join(ROOT, "widgets/cycling/js/ride.js"));
+  const calls = [], cur = { id: 21, held: true, owner: S.owner, save_request: "pending-8", events: [] };
+  S.ride = cur.id; S.queue.push({ t: 1 });
+  const ctx = { action: async (name, p) => {
+    calls.push(name);
+    if (calls.length === 1) throw new Error("offline");
+    if (name === "save") assert.equal(p.owner.ride, cur.id);
+    return { ok: calls.length !== 3, saved: true };
+  } };
+  const retry = () => finishRide(cur, ctx, "save", () => null, () => {});
+  recordRide(cur, ctx, () => {});
+  await tick();
+  assert.deepEqual(calls, ["samples"]);
+  assert.equal(JSON.parse(localStorage.getItem("hb-cycling-queue")).samples.length, 1);
+  assert.ok(S.retry);
+  recordRide(cur, ctx, () => {});
+  assert.deepEqual(S.queue, [{ t: 1 }], "a repaint preserves the failed batch");
+  assert.ok(S.retry);
+  await retry();
+  assert.deepEqual(calls, ["samples", "samples", "save"]);
+  assert.equal(S.ride, cur.id); assert.ok(S.retry);
+  await retry();
+  assert.deepEqual(calls, ["samples", "samples", "save", "save"]);
+  assert.equal(S.ride, null);
+  let reply;
+  recordRide({ ...cur, id: 22 }, { action: async (_, p) => { reply = p.owner; return { ok: true }; } }, () => {});
+  await tick();
+  assert.deepEqual(reply, { token: S.owner, ride: 22, request: cur.save_request });
+}
+
+// A voice save ends on the store's page even if the last notification never arrives.
+for (const pushed of [false, true]) {
+  const { S } = await import(join(ROOT, "widgets/cycling/js/ride.js"));
+  const m = await import(join(ROOT, "widgets/cycling/widget.js") + "?finish=" + pushed);
+  const el = document.createElement("div"), s = screen(false), held = running(S.owner);
+  const id = pushed ? 43 : 42;
+  Object.assign(held.current, { id, paused: true, held: true, save_request: "finish-" + id });
+  let reply, reads = 0;
+  const action = s.ctx.action;
+  s.ctx.action = (name, p) => name === "save" ? new Promise(resolve => { reply = resolve; }) : action(name, p);
+  const paintSaved = () => m.render(el, { status: "idle", ui: { view: "ride", ride: id, n: 2 },
+    rides: [], segments: [] }, s.ctx);
+  s.ctx.refresh = () => { reads++; paintSaved(); };
+  m.render(el, held, s.ctx);
+  await tick();
+  m.render(el, held, s.ctx);
+  assert.equal(s.states.at(-1).phase, "paused");
+  if (pushed) paintSaved();
+  reply({ ok: true, saved: true, ride: id, status: "idle" });
+  await tick();
+  assert.equal(s.states.at(-1).phase, "idle");
+  assert.equal(s.states.at(-1).screen, "ride");
+  assert.ok(find(el, n => n.tag === "h3" && n.textContent === "Coast"));
+  assert.equal(reads, pushed ? 0 : 1);
+}
+
 process.exit(0);   // the card's 1 s clock and 5 s flush intervals would keep node alive

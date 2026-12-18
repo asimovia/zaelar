@@ -79,3 +79,22 @@ def test_a_new_voice_never_lifts_a_question_he_was_asked(monkeypatch):
     conv = NS(speaking_on=set(), state=None, _onsets={}, current=NS(actions_held=ASKED_WHICH, claimed=False))
     L.Conversation._onset(conv, NS(endpoint="d1", intervention_id="iv9", t_ms=0, successor=None))
     assert conv.current.actions_held == ASKED_WHICH
+
+
+def test_a_declined_confirmation_holds_substitutes_only_until_the_next_order(store):
+    h = Harness(store, grace=False)
+    h.tools.answers["agenda_add"] = ToolResult("ok", {"answered": "no", "done": "cancelled", "declined": True})
+    steps = iter([
+        [ToolCall("a", "agenda_add", {}), ToolCall("b", "delete_all", {"n": "w1"}), Done()],
+        [ToolCall("c", "search", {}), ToolCall("d", "delete_all", {"n": "w2"}), Done()],
+        [reply("w_cancelled"), Done()],
+        [ToolCall("e", "delete_all", {"n": "w3"}), Done()],
+    ])
+    h.model.default = lambda ids: next(steps, [reply("w_done"), Done()])
+    h.typed("w_reply", 0)
+    h.settle(3000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "search"]
+    assert [p["reason"] for _, lab, p in h.tel.events if lab == "refused"] == ["declined"] * 2
+    h.typed("w_new_order", 4000)
+    h.settle(3000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "search", "delete_all"]

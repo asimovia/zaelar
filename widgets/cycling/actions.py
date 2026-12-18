@@ -56,6 +56,10 @@ def zone_key(v) -> str:
 def a_start(action: str, p: dict) -> dict:
     db = _d._load()
     cur = db.get("current")
+    requested = any(p.get(key) not in (None, "") for key in ("bike", "kind"))
+    bike = BK.resolve(db, p.get("bike"), p.get("kind")) if requested else BK.in_use(db)
+    if requested and bike is None:
+        return BK.bike_not_found(db)
     if db.get("status") == "running" and cur:                    # one ride at a time: start never answers for a clock it leaves off
         if cur.get("held"):
             return {"ok": False, "error": "the ride is held: its choice is save, discard or continue (resume)", "held": True}
@@ -67,7 +71,6 @@ def a_start(action: str, p: dict) -> dict:
         if not isinstance(z["defaults"].get(preset), dict):
             return {"ok": False, "error": f"unknown zone '{p.get('zone')}'", "zones": ZONES}
         zmin, zmax = z["defaults"][preset]["min"] or None, z["defaults"][preset]["max"]
-    bike = BK.resolve(db, p.get("bike"), p.get("kind")) if (p.get("bike") or p.get("kind")) else BK.in_use(db)
     if bike:
         BK.pref(db)["current"] = bike["id"]                      # the bike he rides is the one in use from now on
     now = _now()
@@ -107,6 +110,7 @@ def a_resume(action: str, p: dict) -> dict:
     cur = db.get("current")
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
+    cur.pop("save_request", None)
     held = bool(cur.pop("held", None))
     if not R.is_paused(cur):
         _d._save(db)
@@ -154,7 +158,9 @@ def a_claim(action: str, p: dict) -> dict:
         return {"ok": False, "owned_by_another_screen": True}
     st = p.get("strap")                      # the strap chosen on the recording phone, or none (every claim says it)
     strap = {"name": str(st.get("name") or "")[:60]} if isinstance(st, dict) else None
-    if not cur.get("owner") or cur.get("strap") != strap:
+    final_batch = p.get("final_batch") is True
+    if not cur.get("owner") or cur.get("strap") != strap or cur.get("final_batch") != final_batch:
+        cur["final_batch"] = final_batch
         cur["owner"], cur["strap"] = owner, strap
         _d._save(db)
     return {"ok": True, "owner": owner, "countdown_until_ms": cur["countdown_until_ms"]}

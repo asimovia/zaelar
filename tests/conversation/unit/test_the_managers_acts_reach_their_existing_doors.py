@@ -202,3 +202,13 @@ def test_a_widgets_act_says_whether_the_widget_is_still_on_screen(widget_door, d
     doors["open"] = []
     got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
     assert got.data["on_screen"] is False
+
+
+def test_front_actions_have_priority_when_the_request_fits_live_work(monkeypatch):
+    from nucleo.conversation_host import memory_read
+    monkeypatch.setattr(memory_read, "front_card", lambda: NEW)
+    monkeypatch.setattr(memory_read, "widget_facts", lambda w: {
+        "actions": ["pause", "resume", "show"], "fields": "show: view", "holds": "recording"})
+    front = memory_read._front()
+    assert "pause, resume, show" in front
+    assert "views of the active widget" in front and "priority over an inactive widget" in front

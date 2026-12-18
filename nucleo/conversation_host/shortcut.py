@@ -17,6 +17,8 @@ check that fails, a door that does not answer `ok` — goes to the model unchang
 Two feeds, ONE table (`index`): the shipped rows, and the rows each account LEARNED from verdicts the model already
 made and a door already met (`shortcut_learn.py`, which only writes rows here). A shipped row wins. The learned rows
 live per account and language behind the memory's KV door (`store_key`).
+
+For openings, ready() yields to the model when the target also names a view of the front card.
 """
 from __future__ import annotations
 
@@ -172,11 +174,27 @@ def problem(tool: str, args: dict) -> str:
     return f"widget_action: {w}.{name} fills {missing}" if missing else ""
 
 
+def _front_view(widget: str) -> bool:
+    """An opening that also names a screen of the front card needs the model to resolve the target."""
+    from nucleo.conversation_host.memory_read import front_card
+    from widgets import runtime, state_decl, validator_protocol
+
+    front = front_card().split("::", 1)[0]
+    if not front or front == widget:
+        return False
+    manifest = runtime.get(front) or {}
+    field = validator_protocol.screen_field(manifest)
+    report = state_decl.report_fields(manifest.get("state"))
+    return bool(field) and widget in state_decl.type_of(report[field])[1]
+
+
 def ready(tool: str, args: dict, open_ids: list[str]) -> bool:
     """The screen it is for: the widget it acts on is open (opening one, the panel, the agent's controls and the canvas
     as a whole need none); a widget's act, by its friction NOW (his rule may hold it)."""
     w = str(args.get("widget") or "")
-    if tool in ("show_widget", "show_panel", "agent_controls", "arrange_canvas") or w == "all":
+    if tool == "show_widget":
+        return not _front_view(w)
+    if tool in ("show_panel", "agent_controls", "arrange_canvas") or w == "all":
         return True
     if not w:
         return bool(open_ids)                    # «put it in full screen»: the card in front, so one is open

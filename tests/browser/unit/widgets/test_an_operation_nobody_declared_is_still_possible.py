@@ -228,3 +228,21 @@ def test_the_worker_bridge_carries_the_refusals_ACTIONABLE_half(agenda):
         "widget_data", {"widget_id": "agenda", "action": "cancel_meeting", "payload": {}}, rec))
     assert contract_refusal["error"] == "selector_missing"
     assert "Dentist" in contract_refusal["detail"], "the menu the model is told to pick from has to travel"
+
+
+def test_declared_identity_is_a_read_projection_even_for_plain_store_writes(tmp_path, monkeypatch):
+    from widgets import store
+
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": "code", "ops": ["list", "patch", "delete"]}})
+    data = [{"id": 1}, {"id": 2, "code": "real"}, {"title": "anonymous"}]
+    monkeypatch.setattr(store, "load", lambda *args: {"items": data})
+    saved = []
+    monkeypatch.setattr(store, "save", lambda wid, db: saved.append(db["items"]))
+    assert rows.held("sample", "items") == [{"id": 1, "code": 1}, *data[1:]]
+    assert rows.select("sample", "items", {"code": 2}) == []
+    assert rows.select("sample", "items", {"code": "real"}) == [data[1]]
+    assert not saved and "code" not in data[0]
+    query = {"collection": "items", "where": {"code": "1"}, "set": {"title": "edited"}}
+    assert asyncio.run(rows.apply("sample", "patch", query))["done"] == 1
+    assert saved == [[{"id": 1, "title": "edited"}, *data[1:]]]

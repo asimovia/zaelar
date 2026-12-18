@@ -882,6 +882,7 @@ export class Desktop {
       const ctx={ action:async(name,payload)=>{ try{return await fetch(`/widgets/${baseId}/action`,{method:"POST",
           headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),...(q?{q}:{})}})}).then(r=>r.json());}catch(_){return null;} },
         state:(patch, o)=>rep.report(patch, o),
+        refresh:()=>this.refreshData(id),
         // V2-613 — a SYSTEM widget's own UI chrome (button labels, headers, empty states) can be translated the
         // same way the rest of the app is: `i18n/genesis/en/ui.json`+`es.json` under a `widgets.<id>.*` key, read
         // through this ONE synchronous, in-memory lookup — never a network call, never an import of frontend
