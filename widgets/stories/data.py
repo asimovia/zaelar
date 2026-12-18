@@ -83,14 +83,34 @@ def _select(db, book, chapter=""):
         db["playing"] = False
         book["scope"] = chapter
     db.update(book_id=book["id"], chapter_id=chapter)
+    return _saved(book, chapter)
+
+
+def _saved(book, chapter):
+    """What a write answers: the ids, the progress and the plan. Saving never opens: the screen is his (`open_book`)."""
     return dict(book_id=book["id"], chapter_id=chapter, progress=writing.progress(book),
                 plan=writing.PROFILES[book["profile"]])
+
+
+def _invalidate(db, book, chapter):
+    """An edit makes stale only what came from that chapter: its track and its render (its own revision), and the
+    live reading or the track of it on the open book. What sounds from another book or chapter goes on."""
+    book.get("tracks", {}).pop(chapter["id"], None)
+    chapter["revision"] = runtime_ids.request_token()
+    if db["book_id"] != book["id"]:
+        return
+    if db["reading"].get("chapter") == chapter["id"]:  # the chapter under the reading's cursor; another goes on
+        listening.stop(db)
+        db["reading"] = {}
+    elif book.get("scope") == chapter["id"]:
+        db["playing"] = False
+    db["saved_rel"] = ""
 
 
 def _a_create(db, p):
     book = writing.create(**p, taken={b["id"] for b in db["books"]})
     db["books"].append(book)
-    return _select(db, book, writing.progress(book)["next_chapter"])
+    return _saved(book, writing.progress(book)["next_chapter"])
 
 
 def _a_open_book(db, p):
@@ -107,11 +127,8 @@ def _a_write_chapter(db, p):
         raise ValueError("Use a chapter_id from this book")
     chapter = writing.update(book, chapter=key, **p)
     if p.get("lines") or p.get("title"):
-        book.get("tracks", {}).pop(chapter["id"], None)
-        book["revision"] = runtime_ids.request_token()
-        listening.stop(db)
-        db.update(reading={}, saved_rel="")
-    return _select(db, book, chapter["id"])
+        _invalidate(db, book, chapter)
+    return _saved(book, chapter["id"])
 
 
 def _a_inspect(db, p):
@@ -153,9 +170,10 @@ def _a_configure_audio(db, p):
     if music != "" and music not in opts["music"]:
         raise ValueError("Choose from options.music")
     if (cast, music) != (book["cast"], book["music"]):
-        listening.stop(db)
+        if db["book_id"] == book["id"]:
+            db["playing"] = False                       # its tracks are gone; a live reading is the voice's, not theirs
         book.update(cast=cast, music=music, tracks={}, revision=runtime_ids.request_token())
-    return _select(db, book, db["chapter_id"] if db["book_id"] == book["id"] else "")
+    return _saved(book, db["chapter_id"] if db["book_id"] == book["id"] else "")
 
 
 def _start(coro):
@@ -192,7 +210,8 @@ def _a_render_audio(db, p):
 def _a_read(db, p):
     book = _book(db, p.get("book_id"))
     rows = _chapters(book, p.get("chapter_id"))
-    _select(db, book, rows[0]["id"] if rows else "")
+    listening.check(rows)                               # a read that cannot start leaves what sounds alone
+    _select(db, book, rows[0]["id"])
     return listening.read(db, rows, _start)
 
 

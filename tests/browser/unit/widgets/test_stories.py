@@ -49,8 +49,7 @@ def test_audio_follows_the_selected_scope_and_edit_invalidates_it(stories, monke
     act = stories.apply_action
     bid = act("create", {"title": "Two"})["book_id"]
     for title in ("Dawn", "Dusk"):
-        assert act("write_chapter", {"book_id": bid, "title": title, "lines": [{"text": title}]})["ok"]
-    chapter = stories.view_data()["chapter_id"]
+        chapter = act("write_chapter", {"book_id": bid, "title": title, "lines": [{"text": title}]})["chapter_id"]
     jobs = []
     monkeypatch.setattr(stories, "_start", jobs.append)
     async def render(lines, *args, **kwargs):
@@ -96,8 +95,7 @@ def test_live_walk_resumes_at_interruption_and_respects_chapter_end(stories, mon
     act = stories.apply_action
     bid = act("create", {"title": "Night"})["book_id"]
     for title in ("Stars", "Moon"):
-        assert act("write_chapter", {"book_id": bid, "title": title, "lines": [{"text": title}]})["ok"]
-    last = stories.view_data()["chapter_id"]
+        last = act("write_chapter", {"book_id": bid, "title": title, "lines": [{"text": title}]})["chapter_id"]
     assert act("read", {"book_id": bid})["ok"]
     asyncio.run(jobs.pop())
     assert heard == ["Stars", "Moon"] and not stories.view_data()["reading"]["on"]
@@ -175,6 +173,7 @@ def test_storage_full_preserves_previous_manuscript(stories, monkeypatch, tmp_pa
     from widgets import store
     act = stories.apply_action
     bid = act("create", {"title": "Safe"})["book_id"]
+    assert act("open_book", {"book_id": bid})["ok"]                   # the hand opens what it made
     def full(*args):
         raise OSError(errno.ENOSPC, "disk full")
     monkeypatch.setattr(store.os, "replace", full)
@@ -188,6 +187,7 @@ def test_missing_catalog_is_reported_before_synthesis(stories, monkeypatch):
     monkeypatch.setenv("ZAELAR_TTS", "absent")
     act = stories.apply_action
     bid = act("create", {"title": "No voice"})["book_id"]
+    assert act("open_book", {"book_id": bid})["ok"]
     assert stories.view_data()["options"]["error"] == "no_voice_catalog"
     assert act("write_chapter", dict(book_id=bid, lines=[dict(text="Draft")]))["ok"]
     assert act("render_audio", dict(book_id=bid))["code"] == "no_voice_catalog"
@@ -206,6 +206,7 @@ def test_hand_actions_accept_host_metadata_and_use_session_language(stories, mon
 
     bid = asyncio.run(by_hand("create", title="Sunrise"))["book_id"]
     asyncio.run(by_hand("write_chapter", book_id=bid, lines=[dict(text="Daybreak")]))
+    asyncio.run(by_hand("open_book", book_id=bid))
     assert stories.view_data()["book"]["lang"] == "es"
 
 
@@ -306,7 +307,7 @@ def test_a_restart_with_the_same_stamp_clears_the_session_and_refuses_the_stale_
     act = stories.apply_action
     bid = act("create", {"title": "Sea"})["book_id"]
     cid = act("write_chapter", {"book_id": bid, "title": "Tide", "lines": [{"text": "Low"}]})["chapter_id"]
-    before = stories._load()["books"][0]["revision"]
+    before = stories._load()["books"][0]["chapters"][0]["revision"]
     jobs = []
     monkeypatch.setattr(stories, "_start", jobs.append)
     db = stories._load()
@@ -322,6 +323,6 @@ def test_a_restart_with_the_same_stamp_clears_the_session_and_refuses_the_stale_
     monkeypatch.setattr(stories.audio, "render", render)
     assert act("render_audio", {"book_id": bid})["ok"]              # renders the draft saved before the restart
     assert act("write_chapter", {"book_id": bid, "chapter_id": cid, "lines": [{"text": "High"}]})["ok"]
-    assert stories._load()["books"][0]["revision"] != before         # the first edit after it is a new revision
+    assert stories._load()["books"][0]["chapters"][0]["revision"] != before         # the first edit after it is a new revision
     asyncio.run(jobs.pop())
     v = stories.view_data(); assert not v["track"] and v["job"]["status"] == "error", (v["track"], v["job"])

@@ -13,7 +13,8 @@ def _view(book=None, chapter=None):
 def _capture(page):
     page.evaluate("""() => {
         window.calls = [];
-        window.__ctx.action = async (op,args) => { calls.push([op,args]); return {ok:true}; };
+        window.__ctx.action = async (op,args) => { calls.push([op,args]);
+            return {ok:true, book_id: args.book_id || "b-new", chapter_id: args.chapter_id || "c-new"}; };
     }""")
 
 
@@ -30,7 +31,8 @@ def test_selecting_a_template_supplies_a_duration_but_respects_the_override(card
     form.locator("textarea").fill("Moving abroad")
     form.locator("button[type=submit]").click()
     assert page.evaluate("calls") == [["create", dict(title="Crossing", profile="memoir", lang="es",
-                                                     minutes=120, brief="Moving abroad")]]
+                                                     minutes=120, brief="Moving abroad")],
+                                      ["open_book", dict(book_id="b-new", chapter_id="c-new")]]   # saving never opens: his hand does
 
 
 def test_chapter_identity_text_and_hand_edit_survive_the_small_screen(card_page):
@@ -56,7 +58,8 @@ def test_chapter_identity_text_and_hand_edit_survive_the_small_screen(card_page)
     push(page, dict(view, _rev=dict(epoch="test", rev=2)))
     editor.locator("button[type=submit]").click()
     assert page.evaluate("calls") == [["write_chapter", dict(book_id=book["id"], chapter_id=chapter["id"],
-        title="Away", replace=True, lines=[dict(text="Left at dawn.", speaker="Guest", effect="rain")])]]
+        title="Away", replace=True, lines=[dict(text="Left at dawn.", speaker="Guest", effect="rain")])],
+        ["open_book", dict(book_id=book["id"], chapter_id=chapter["id"])]]
     push(page, dict(view, chapter_id=book["chapters"][0]["id"], _rev=dict(epoch="test", rev=3)))
     assert article.locator("h3").inner_text() == "Home"
     assert posts(page)[-1]["patch"]["chapter_id"] == book["chapters"][0]["id"]
