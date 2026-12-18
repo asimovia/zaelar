@@ -28,15 +28,20 @@ def _piano_with_a_moved_day_and_a_moved_series():
     said("move_meeting", {"title": "Abril's piano lesson", "date": TUE.isoformat(), "newDate": wed})
     # The undated re-send used to move the SERIES and break the link; since a reference by title takes the row the
     # conversation is on (e7079a73) it lands on the detached day instead, so the broken link is set up directly.
+    # The series' first day goes to the THURSDAY: on the detached Wednesday at the same hour it would be the same
+    # appointment by `sweep.dup_key` (title, day, hour), and `with_copies` would take the day as a copy, never as a day
+    # of the series — the link this file is about would not be what removes it.
     from widgets import store
+    from widgets.agenda import sweep
     db = agenda.load_db()
     ser0 = next(m for m in db["meetings"] if isinstance(m.get("repeat"), dict))
-    ser0["date"] = wed
+    ser0["date"] = (TUE + dt.timedelta(days=2)).isoformat()
     store.save("agenda", db)
     rows = agenda.load_db()["meetings"]
     ser = next(m for m in rows if isinstance(m.get("repeat"), dict))
     one = next(m for m in rows if m.get("fromSeries"))
     assert one["fromSeries"] != ser["date"], "the scene needs the broken link it reproduces"
+    assert sweep.dup_key(one) != sweep.dup_key(ser), "the detached day must not be a copy of the series' row"
 
 
 def _piano_rows():
