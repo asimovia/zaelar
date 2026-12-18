@@ -158,7 +158,7 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
             # asking; moving it is `set_reminder`. Best-effort: a scheduler failure must
             # not lose the WRITE — but it is stored on the meeting, so the state never claims a notice
             # that does not exist.
-            _rday = _d.recur.next_occurrence(_new, _d._today()) or date
+            _rday = _d.reminders.upcoming(_new) or date     # the ONE answer to «which occurrence» (V2-872 F2)
             _jid, _at = _d._schedule_reminder(title, _rday, _new.get("startTime", ""))
             if _jid:
                 _new["reminder_id"], _new["remindAt"] = _jid, _at
@@ -318,12 +318,12 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
     if _rawnew and (m.get("repeat") or {}).get("freq") == "weekly":   # V2-769: a series moves every week
         m["repeat"]["days"] = [_d.series.weekday(new_date)]
     m["date"], m["startTime"], m["endTime"] = new_date, new_start, _end
-    m.pop("reminder_id", None); m.pop("remindAt", None); m.pop("remindAsked", None)
+    m.pop("reminder_id", None); m.pop("remindAt", None); m.pop("remindAsked", None); m.pop("remindFor", None)
     _d.gcal.patch_google(m, _mst)   # V2-679: a moved Google-origin meeting is rescheduled on Google too
-    _jid, _at = _d._schedule_reminder(m.get("title", "Cita"), _d.recur.next_occurrence(m, _d._today()) or new_date,
-                                   new_start)
+    _jid, _at = _d._schedule_reminder(m.get("title", "Cita"), _rday := _d.reminders.upcoming(m) or new_date, new_start)
     if _jid:
         m["reminder_id"], m["remindAt"] = _jid, _at
+    m.update({"remindFor": _rday} if isinstance(m.get("repeat"), dict) else {})
     _extra = {"stored": dict(m)}
     _extra.update(_mirror.mirror_offer(_mst) or _mirror.mirror_offer(_cst))   # not in Google yet: said
     _d.edit.touch(db, m)

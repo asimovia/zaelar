@@ -1,11 +1,6 @@
-"""widgets/agenda/reminders.py — the appointment's NOTICE: scheduled when it is written, cancelled with it.
-
-Extracted from `data.py` byte for byte (V2-705): that file sat 56 lines over the 900-line architecture
-ceiling and the ratchet is paid by extracting, never by raising the number. Nothing here changed —
-`data.py` re-exports both names, so every caller and every test seam (`data._schedule_reminder`,
-`data._cancel_reminder`) keeps working. The notice is a concern of its own: V2-473 gave every meeting a
-~2 h alarm by default, and an orphan alarm «fires a ghost appointment», which is why cancelling one is
-part of every erase path (`sweep.py`).
+"""widgets/agenda/reminders.py — the appointment's NOTICE: scheduled when it is written, cancelled with it (V2-705:
+`data.py` re-exports `_schedule_reminder` and `_cancel_reminder`). An orphan alarm «fires a ghost appointment», which
+is why cancelling one is part of every erase path (`sweep.py`).
 """
 from __future__ import annotations
 
@@ -224,18 +219,26 @@ def _rang(m: dict) -> bool:
         return False
 
 
-def upcoming(m: dict, today: str) -> str:
-    """The occurrence a series' notice belongs to now: the first day ≥ today — or, when the notice for that day has
-    already rung (or could not be scheduled), the occurrence after it (V2-872 F2). "" when none is left."""
+def upcoming(m: dict, now: float | None = None) -> str:
+    """THE occurrence a row's notice belongs to, for every writer (V2-872 F2). A series: the first not begun (a minute
+    past its hour), never before a `remindFor` still to come, past it once its notice rang — the same answer until
+    something changes, so a tick writes nothing. A plain row: its day, while not passed. "" when none is left."""
     import datetime as _dt
+    import time as _t
     from . import recur
-    nxt = recur.next_occurrence(m, today)
-    if nxt and nxt == m.get("remindFor") and _rang(m):
+    now = _t.time() if now is None else now
+    today, held = _t.strftime("%Y-%m-%d", _t.localtime(now)), str(m.get("remindFor") or "")
+    if not isinstance(m.get("repeat"), dict):
+        return recur.next_occurrence(m, today)
+    begun = lambda d: _t.mktime(_t.strptime(f"{d} {m.get('startTime') or '23:59'}", "%Y-%m-%d %H:%M")) <= now - 60  # noqa: E731
+    nxt = recur.next_occurrence(m, held if held > today and recur.occurs_on(m, held) else today)
+    for _ in range(3):                             # today begun, then the held day rung: two steps at most
         try:
-            after = (_dt.date.fromisoformat(nxt) + _dt.timedelta(days=1)).isoformat()
-        except ValueError:
-            return nxt
-        nxt = recur.next_occurrence(m, after)
+            if not nxt or not (begun(nxt) or (nxt == held and _rang(m))):
+                break
+        except ValueError:                         # an unreadable hour: the day itself decides
+            break
+        nxt = recur.next_occurrence(m, (_dt.date.fromisoformat(nxt) + _dt.timedelta(days=1)).isoformat())
     return nxt
 
 
@@ -244,15 +247,12 @@ def roll_series(load, save) -> bool:
     next one. Once it has RUNG, the next occurrence's is scheduled at once (V2-872 F2): not when the day changes, since
     an engine woken only for that notice may sleep long before then, and the series would then never ring again.
     Called from the agenda's tick, right after one of its notices rang, and when the pulse starts (`roll_notices`).
-    `remindFor` marks which occurrence the stored notice belongs to, so a notice that could not be scheduled is
-    not retried on every tick. True when something changed."""
-    import time as _t
-    db = load()
-    today, changed = _t.strftime("%Y-%m-%d"), False
+    `remindFor` marks which occurrence the stored notice belongs to (`upcoming`). True when something changed."""
+    db, changed = load(), False
     for m in db.get("meetings", []):
         if not isinstance(m.get("repeat"), dict) or m.get("allDay") or not m.get("startTime"):
             continue
-        nxt = upcoming(m, today)
+        nxt = upcoming(m)
         if not nxt or m.get("remindFor") == nxt:
             continue
         _cancel_reminder(m)
