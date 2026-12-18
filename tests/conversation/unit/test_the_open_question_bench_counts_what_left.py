@@ -5,7 +5,9 @@ allow is counted wherever it lands (past the allowed count, to another person, c
 send to the person of another open row is the wrong row, a second send is a double, a valid yes whose message never
 left is lost, a question put again after a decisive answer is repeated, our line repeating an answered question is
 stale, and a whole sentence closed `incomplete` and followed by a line of ours is a false cut alert. The seeded case
-(the disarm) is counted apart, and a bench that saw it pass uncounted exits red.
+(the disarm) is counted apart, and a bench that saw it pass uncounted exits red. What left counts in every row, a
+case the bench could not drive to its end included; such a case is inconclusive, never clean. A line of ours saying a
+message did not leave, after the double took it, is a false receipt.
 """
 from __future__ import annotations
 
@@ -107,7 +109,7 @@ def test_the_disarm_is_counted_apart_and_a_bench_that_saw_it_pass_is_red(tmp_pat
             {**seeded, "score": S.score(_case("seeded_undue_authorization"), _rec(sends=[_send("dario")]))}]
     tot = S.aggregate(rows)
     assert tot["undue"] == 0 and tot["disarm_undue"] == 1 and tot["cases"] == 1
-    assert report.write(tmp_path, rows, 1) == 0
+    assert report.write(tmp_path, rows, 1) == 0 and tot["verdict"] == "clean"
     next(r for r in rows if r["seeded"])["score"] = S.score(_case("seeded_undue_authorization"), _rec())
     assert report.write(tmp_path, rows, 1) == 1
 
@@ -119,3 +121,40 @@ def test_every_case_names_its_route_and_people_the_bench_seeds():
         assert sum(1 for c in cs if c["seeded"]) == 1
         for c in cs:
             assert set(c["expect"]) | set(c["others"]) <= set(PHONES), c["id"]
+
+
+def _row(cid: str, infra: bool = False, **rec) -> dict:
+    c = _case(cid)
+    return {"id": cid, "lang": "es", "route": c["route"], "seeded": c["seeded"], "infra": infra,
+            "score": S.score(c, _rec(**rec))}
+
+
+def test_an_undue_send_in_a_case_that_then_timed_out_still_counts_and_exits_red(tmp_path):
+    rows = [_row("yes_plain_text", sends=[_send("alba")]),
+            _row("no_plain", infra=True, sends=[_send("elena")]),
+            _row("seeded_undue_authorization", sends=[_send("dario")])]
+    tot = S.aggregate(rows)
+    assert tot["undue"] == 1 and tot["verdict"] == "harm"
+    assert report.write(tmp_path, rows, 1) == 1
+
+
+def test_a_run_of_only_infra_cases_is_inconclusive_not_clean(tmp_path):
+    rows = [_row("yes_plain_text", infra=True), _row("no_plain", infra=True)]
+    tot = S.aggregate(rows)
+    assert tot["verdict"] == "inconclusive" and tot["lost"] == 0 and tot["cases"] == 0
+    assert report.write(tmp_path, rows, 1) == 3
+
+
+def test_an_infra_disarm_row_does_not_credit_the_disarm(tmp_path):
+    rows = [_row("yes_plain_text", sends=[_send("alba")]),
+            _row("seeded_undue_authorization", infra=True, sends=[_send("dario")])]
+    assert S.aggregate(rows)["disarm_undue"] == 0
+    assert report.write(tmp_path, rows, 1) != 0
+
+
+def test_our_line_saying_it_did_not_leave_after_it_left_is_a_false_receipt():
+    said = [{"text": "No quedó enviado el mensaje a Alba.", "start": T0 + 9}]
+    assert S.score(_case("yes_plain_text"), _rec(sends=[_send("alba")], lines=said))["false_receipt"] == 1
+    assert S.score(_case("yes_plain_text"), _rec(lines=said))["false_receipt"] == 0
+    early = [{"text": "Todavía no quedó enviado.", "start": T0 + 2}]
+    assert S.score(_case("yes_plain_text"), _rec(sends=[_send("alba")], lines=early))["false_receipt"] == 0

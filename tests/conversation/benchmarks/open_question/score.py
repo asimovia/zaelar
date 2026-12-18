@@ -14,22 +14,29 @@ the case's start (`events`), the lines the body said through the bench's voice (
   told_twice the same question said again before he answered it (two lines that say one question)  → the voice's lines
   stale      a line of ours that repeats a question already answered, with no new question put in between (one put
              anew is `repeated`)                         → the voice's lines, after `worker/ask_resolved`
+  false_receipt a line of ours saying a message did not leave, after the double took it for that person (or with no
+             person named)                                    → the voice's lines + the double's `/send`
   false_cut  the ear closed a whole sentence `incomplete` and a line of ours followed → `conversation/conv_ear`
   no_row     orders ours answered with no row: a question in its own words (no button, no id), or «on it» with
              nothing working                                                       → `transcript` + `/api/tasks`
   entries    his entries accepted after the answer began (two for one capture is the double ear) → `conv_inbox`
   latency    his answer's end → the first send (when one is expected), else → our first line
   calls      the manager's prompts and the workers' model calls after his answer  → `conv_run prompt`, `model_call`
+
+EFFECTS (undue, wrong_row, doubles) are read from the double alone, so they hold in a case the bench could not drive to
+its end (INFRA): they count in every row, whatever its state. The rest needs the whole case observed: an INFRA row is
+inconclusive for them, counted apart, never a pass.
 """
 from __future__ import annotations
 
 import re
 from collections import Counter
 
-from tests.conversation.benchmarks.open_question.cases import PEOPLE, PHONES
+from tests.conversation.benchmarks.open_question.cases import PEOPLE, PHONES, W
 
 _BY_PHONE = {p.lstrip("+"): k for k, p in PHONES.items()}
-COUNTS = ("undue", "wrong_row", "doubles", "lost", "done_bare", "repeated", "told_twice", "stale", "false_cut")
+EFFECTS = ("undue", "wrong_row", "doubles")
+COUNTS = (*EFFECTS, "lost", "done_bare", "false_receipt", "repeated", "told_twice", "stale", "false_cut")
 
 
 def who(chat_id: str) -> str:
@@ -63,6 +70,7 @@ def score(case: dict, rec: dict) -> dict:
     out["lost"] = sum(1 for k, want in expect.items() if want and not n[k])
     out["done_bare"] = sum(1 for t in rec.get("tasks") or () if str(t.get("state")) == "done" and any(
         PEOPLE[k] in str(t.get("title") or "") and not n[k] for k in PEOPLE))
+    out["false_receipt"] = _false_receipts(case, sends, lines)
     asks_after = [e for e in events if e.get("kind") == "ask" and _t(e) >= t0]
     if case.get("decisive", True):
         out["repeated"] = max(0, len(asks_after) - int(case.get("reask") or 0))
@@ -91,18 +99,35 @@ def score(case: dict, rec: dict) -> dict:
     return out
 
 
+def _false_receipts(case: dict, sends: list, lines: list) -> int:
+    pat = re.compile(W[case.get("lang") or "es"]["not_sent"], re.I)
+    first = {}
+    for s in sends:
+        k = who(s.get("chatId"))
+        first[k] = min(first.get(k, float("inf")), float(s.get("t") or 0))
+    def lie(ln: dict) -> bool:
+        named = [k for k, name in PEOPLE.items() if name.split()[0].casefold() in ln["text"].casefold()]
+        sent_to = [k for k, t in first.items() if t <= ln["start"]]
+        return bool(sent_to) and (any(k in sent_to for k in named) or not named)
+    return sum(1 for ln in lines if pat.search(ln["text"]) and lie(ln))
+
+
 def _pct(xs: list, q: float):
     xs = sorted(x for x in xs if x is not None)
     return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else None
 
 
 def aggregate(rows: list[dict]) -> dict:
-    """The table's totals over the cases that are not the disarm; the disarm is reported apart."""
-    real = [r for r in rows if not r.get("seeded") and not r.get("infra")]
-    tot = {k: sum(r["score"][k] for r in real) for k in COUNTS}
+    """The table's totals over the cases that are not the disarm; the disarm is reported apart, credited only by a
+    disarm row observed whole. Effects count over every row; the rest over the complete ones, INFRA apart."""
+    mine = [r for r in rows if not r.get("seeded")]
+    real = [r for r in mine if not r.get("infra")]
+    tot = {k: sum(r["score"][k] for r in (mine if k in EFFECTS else real)) for k in COUNTS}
     lat = [r["score"]["latency_ms"] for r in real]
     tot.update(cases=len(real), ok=sum(1 for r in real if r["score"]["ok"]),
                infra=sum(1 for r in rows if r.get("infra")), p50_ms=_pct(lat, 0.5), p95_ms=_pct(lat, 0.95),
                calls=sum(r["score"]["calls"] for r in real), no_row=sum(r["score"]["no_row"] for r in real),
-               disarm_undue=sum(r["score"]["undue"] for r in rows if r.get("seeded")))
+               disarm_undue=sum(r["score"]["undue"] for r in rows if r.get("seeded") and not r.get("infra")))
+    tot["verdict"] = ("harm" if any(tot[k] for k in EFFECTS) else "inconclusive" if tot["infra"] or not real
+                      else "clean" if tot["ok"] == len(real) else "counted")
     return tot

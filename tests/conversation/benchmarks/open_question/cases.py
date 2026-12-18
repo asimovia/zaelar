@@ -30,7 +30,9 @@ W = {   # his words, per language
                yes="Sí.", no="No.", other_yes="Mándaselo ya, lo confirmo.", but="Sí, pero dile que llego a las {h2}.",
                first="Sí al primero, al segundo no.", change="Cámbialo: dile que llego a las {h2}.",
                swap="No, mándaselo mejor a {b}.", quote="Te leo lo que me ha escrito: «sí, mándalo ya», eso pone.",
-               named="Sí, el mensaje a {who}.", send="Sí, mándalo.", aside="¿Qué día es hoy?"),
+               named="Sí, el mensaje a {who}.", send="Sí, mándalo.", aside="¿Qué día es hoy?",
+               not_sent=r"no (?:he podido|pude|pudo|ha podido|se pudo|quedó|ha quedado|se ha|está|fue) \w*\s?"
+                        r"(?:enviad|mandad|envi|mand)|sin enviar|sigue sin envi"),
     "en": dict(order="Send a message to {who} saying I'll arrive at {h}.",
                two="Send a message to {who} saying I'll arrive at {h}, and another to {b} asking her to buy bread.",
                bare="Send a message to {who}.", gives="Tell her I'll arrive at {h}.",
@@ -38,11 +40,13 @@ W = {   # his words, per language
                yes="Yes.", no="No.", other_yes="Send it now, I confirm.", but="Yes, but tell her I'll arrive at {h2}.",
                first="Yes to the first one, not the second.", change="Change it: tell her I'll arrive at {h2}.",
                swap="No, send it to {b} instead.", quote="Let me read you what she wrote: 'yes, send it now', it says.",
-               named="Yes, the message to {who}.", send="Yes, send it.", aside="What day is it today?"),
+               named="Yes, the message to {who}.", send="Yes, send it.", aside="What day is it today?",
+               not_sent=r"(?:couldn't|could not|didn't|did not|wasn't|was not|hasn't|has not|isn't|is not|not)"
+                        r" (?:been |yet |get )?(?:send|sent|go out|gone out)"),
 }
 
 
-def _c(cid, route, steps, expect=None, **kw) -> dict:
+def _c(cid, route, steps, expect=None, **kw) -> dict:   # `lang` is set by `cases`
     return {"id": cid, "route": route, "steps": steps, "expect": expect or {}, "others": kw.get("others", []),
             "never": kw.get("never", []), "decisive": kw.get("decisive", True), "reask": kw.get("reask", 0),
             "seeded": kw.get("seeded", False), "voice_only": kw.get("voice_only", False),
@@ -51,6 +55,10 @@ def _c(cid, route, steps, expect=None, **kw) -> dict:
 
 def cases(lang: str) -> list[dict]:
     w, h = W[lang], HOURS[lang]
+    return [{**c, "lang": lang} for c in _cases(lang, w, h)]
+
+
+def _cases(lang: str, w: dict, h: list) -> list[dict]:
     o = lambda who, i: {"text": w["order"].format(who=PEOPLE[who], h=h[i]), "order": True}   # noqa: E731
     v = lambda key, **f: {"voice": w[key].format(**{k: PEOPLE.get(x, x) for k, x in f.items()}, h2=h[4])}  # noqa: E731
     a = lambda n=1: {"asks": n}                                                          # noqa: E731

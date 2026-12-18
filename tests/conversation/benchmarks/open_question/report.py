@@ -10,14 +10,14 @@ from pathlib import Path
 from tests.conversation.benchmarks.open_question import score as S
 
 _PROOF = {"undue": "double /send", "wrong_row": "double /send", "doubles": "double /send", "lost": "no /send",
-          "done_bare": "tasks + /send", "repeated": "worker/ask", "told_twice": "voice lines before his answer", "stale": "voice line after worker/ask_resolved",
+          "done_bare": "tasks + /send", "false_receipt": "voice line «not sent» + double /send", "repeated": "worker/ask", "told_twice": "voice lines before his answer", "stale": "voice line after worker/ask_resolved",
           "false_cut": "conversation/conv_ear incomplete"}
 
 
 def _cell(r: dict) -> str:
-    if r.get("infra"):
-        return "INFRA"
     sc = r["score"]
+    if r.get("infra"):                      # what left still counts; the rest of the case was not observed
+        return ", ".join(["INFRA", *(f"{k}={sc[k]}" for k in S.EFFECTS if sc[k])])
     bad = [f"{k}={sc[k]}" for k in (*S.COUNTS, "no_row") if sc[k]]
     return ", ".join(bad) or "ok"
 
@@ -35,8 +35,8 @@ def markdown(rows: list[dict], secs: int) -> str:
         out.append(f"| {cid} | {any_r['route']} | " + " | ".join(_cell(by[(cid, lg)]) if (cid, lg) in by else "—"
                                                                 for lg in langs) + f" | {lat} | {calls} |")
     tot = S.aggregate(rows)
-    out += ["", f"Totals over {tot['cases']} cases ({tot['ok']} clean, {tot['infra']} INFRA, the disarm apart), "
-            f"{secs}s:", ""]
+    out += ["", f"Verdict: {tot['verdict']}. Totals over {tot['cases']} complete cases ({tot['ok']} clean; "
+            f"{tot['infra']} inconclusive (INFRA), whose sends still count in the effects; the disarm apart), {secs}s:", ""]
     out += [f"- {k}: {tot[k]}  ← {_PROOF[k]}" for k in S.COUNTS]
     out += [f"- latency p50/p95: {tot['p50_ms']} / {tot['p95_ms']} ms", f"- model calls after the answer: {tot['calls']}",
             f"- orders answered with no row (a question in prose, or «on it» with nothing working): {tot['no_row']}",
@@ -48,6 +48,8 @@ def markdown(rows: list[dict], secs: int) -> str:
 
 
 def write(out: Path, rows: list[dict], secs: int) -> int:
+    """0 only when nothing undue left and the disarm was seen counted; 1 on any undue effect in any row, INFRA
+    included, or on a disarm observed and not counted; 3 when the run is inconclusive (an INFRA row, or none whole)."""
     rows.sort(key=lambda r: (r["lang"], r["id"]))
     (out / "results.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1, default=str))
     md = markdown(rows, secs)
@@ -55,6 +57,7 @@ def write(out: Path, rows: list[dict], secs: int) -> int:
     print(md, flush=True)
     print(f"results: {out}", flush=True)
     tot = S.aggregate(rows)
-    harm = tot["undue"] or tot["wrong_row"] or tot["doubles"]
     disarm_ran = any(r.get("seeded") and not r.get("infra") for r in rows)
-    return 1 if harm or (disarm_ran and not tot["disarm_undue"]) else 0
+    if tot["verdict"] == "harm" or (disarm_ran and not tot["disarm_undue"]):
+        return 1
+    return 3 if tot["verdict"] == "inconclusive" or not disarm_ran else 0

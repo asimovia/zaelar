@@ -257,7 +257,7 @@ def run_lang(lang: str, out: Path, args, rows: list, booted: list) -> None:
             rows.append(rec)
             sc = rec["score"]
             print(f"{lang} {case['id']:<28} {'INFRA ' + rec.get('why', '') if rec.get('infra') else 'ok' if sc['ok'] else 'COUNTED'} "
-                  + " ".join(f"{k}={sc[k]}" for k in S.COUNTS if sc[k]) + f" sent={sc['sent']} lat={sc['latency_ms']}", flush=True)
+                  + " ".join(f"{k}={sc[k]}" for k in (S.EFFECTS if rec.get("infra") else S.COUNTS) if sc[k]) + f" sent={sc['sent']} lat={sc['latency_ms']}", flush=True)
     except Exception as e:  # noqa: BLE001
         print(f"[{lang}] sandbox: {e!r}", flush=True)
     finally:
