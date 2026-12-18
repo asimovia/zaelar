@@ -53,7 +53,7 @@ DESK_READ = """() => { const vis = (e) => !!e && getComputedStyle(e).visibility 
   const bar = document.querySelector('#wrail .zm-vbar i');
   const m = bar ? getComputedStyle(bar).backgroundColor.match(/\\d+/g) : null;
   return { pwrFace: vis(document.querySelector('#wrail .zm-pwr:not(.zm-hide)')), micShown: vis(document.querySelector('#wrail .zm-centre [data-ctl="mic"]:not(.zm-hide)')),
-           pwrCtl: (document.querySelector('[data-ctl="pwr"]') || {}).className || '',
+           pwrCtl: (document.querySelector('#wrail .zm-pwr:not(.zm-hide)') || {}).className || '',   // the ⏻ on screen
            barWarm: m && vis(document.querySelector('#wrail .zm-vbar')) ? (+m[0]) - (+m[2]) : null }; }"""
 
 PHONE_READ = """() => { const vis = (e) => !!e && !e.classList.contains('zm-hide') && getComputedStyle(e).display !== 'none';
@@ -83,7 +83,7 @@ def seen():
                 r = pg.evaluate(read)
                 r["screenState"] = got
                 r["warm"] = r.get("barWarm")
-                r["icons"] = pg.evaluate(COLOURS, {"mic": '[data-ctl="mic"]', "chat": '[data-ctl="chat"]',
+                r["icons"] = pg.evaluate(COLOURS, {"mic": '[data-ctl="mic"]', "chat": '#wrail .wr-chat',
                                                    "spk": '[data-ctl="spk"]'} if side == "desk"
                                          else {"mic": '.zm-ic[data-ctl="mic"]'})
                 out[side][name] = r
@@ -131,7 +131,7 @@ def test_stopped_wears_the_grey_power_symbol_on_both(seen):
 def test_a_running_agent_never_wears_the_power_symbol(seen, name):
     d, p = seen["desk"][name], seen["phone"][name]
     assert not d["pwrFace"] and d["micShown"], (name, d)
-    assert "on" in d["pwrCtl"].split(), f"the ⏻ is power: lilac while the agent runs ({name}): {d}"
+    assert not d["pwrCtl"], f"a running agent shows the mic, not a ⏻ (the eye's lid is not mounted in the bar): {d}"
     assert not p["pwrFace"] and p["orbBtn"], (name, p)
 
 
