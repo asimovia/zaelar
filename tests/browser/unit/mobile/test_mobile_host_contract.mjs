@@ -238,13 +238,23 @@ for (const [orbName, dockName] of GLYPH_PAIRS) {
 // The mic: one drawing in lib/icons.js, imported by the eye's lid and the dock; a shell drawing its own is the drift
 // #827 removed (the dock's copy had lost the slash's class).
 const ICONS_JS = read("frontend", "app", "lib", "icons.js");
-const MIC_BODY = '<rect x="9" y="3" width="6" height="11" rx="3"/>';
-check("lib/icons.js owns the mic glyphs", /export const MIC_OPEN_ICON\s*=/.test(ICONS_JS)
-  && /export const MIC_OFF_ICON\s*=[^\n]*class="mic-slash"/.test(ICONS_JS));
+// The glyphs are READ from their exports (a template literal, on as many lines as it likes), and each drawn element is
+// compared as a set of attributes — order, spacing and line breaks are not the drawing, so they never hide a copy.
+const exported = (name) => (ICONS_JS.match(new RegExp(`export const ${name}\\s*=\\s*\`([^\`]*)\``)) || [])[1] || "";
+const shapes = (svg) => [...svg.matchAll(/<(rect|path|circle|line|polyline|polygon)\b([^>]*?)\/?>/g)].map(([, tag, attrs]) => {
+  const kv = [...attrs.matchAll(/([\w-]+)\s*=\s*"([^"]*)"/g)].map(([, k, v]) => [k, v.replace(/\s+/g, " ").trim()]);
+  return { cls: (kv.find(([k]) => k === "class") || [])[1] || "",
+           key: tag + JSON.stringify(kv.filter(([k]) => k !== "class").sort()) };
+});
+const MIC_OPEN = shapes(exported("MIC_OPEN_ICON")), MIC_OFF = shapes(exported("MIC_OFF_ICON"));
+check("lib/icons.js owns the mic glyphs", MIC_OPEN.length >= 2 && MIC_OFF.some((sh) => sh.cls === "mic-slash"),
+  "MIC_OPEN_ICON and MIC_OFF_ICON are exported, and the stopped one keeps the slash's class");
 for (const [shell, src] of [["Orb.js", ORB_JS], ["Dock.js", read("frontend", "app", "components", "Dock.js")]]) {
+  const own = new Set(shapes(src).map((sh) => sh.key));
+  const copied = MIC_OPEN.every((sh) => own.has(sh.key));      // every element of the mic, drawn again in the shell
   check(`${shell} draws the mic from lib/icons.js`,
     /import\s*\{[^}]*\bMIC_OFF_ICON\b[^}]*\}\s*from\s*"\.\.\/lib\/icons\.js/.test(src)
-    && /import\s*\{[^}]*\bMIC_OPEN_ICON\b[^}]*\}\s*from\s*"\.\.\/lib\/icons\.js/.test(src) && !src.includes(MIC_BODY),
+    && /import\s*\{[^}]*\bMIC_OPEN_ICON\b[^}]*\}\s*from\s*"\.\.\/lib\/icons\.js/.test(src) && !copied,
     `${shell} must import MIC_OPEN_ICON and MIC_OFF_ICON and draw no mic of its own`);
 }
 // …and the pairing must actually be finding something. Renaming every dock constant would otherwise skip every
