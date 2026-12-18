@@ -177,17 +177,19 @@ def _contrast(a: str, b: str) -> float:
 
 
 #: Each system panel opened through its own signal: is the bottom bar still what the eye meets on its band? Probed at
-#: three points along the bar (left, centre, right — the debug dock sits on the right).
+#: three points along the bar (left, centre, right). The debug panel left the
+#: engine with the local viewer (V2-962): it is no longer one of them.
 _PANELS = """async () => {
   const st = await import('/static/app/core/store.js?v=2');
   const rail = document.querySelector('#wrail');
   const r = rail && getComputedStyle(rail).display !== 'none' ? rail.getBoundingClientRect() : null;
   const seen = () => [0.1, 0.5, 0.9].every((f) => { const e = document.elementFromPoint(r.left + f * r.width, r.top + r.height / 2);
     return !!(e && e.closest('#wrail')); });
-  const open = { config: ['setConfigOpen', '.cfgfull'], memory: ['setMemOpen', '.memmap'], debug: ['setDebugOpen', '.dbgpanel'],
+  const open = { config: ['setConfigOpen', '.cfgfull'], memory: ['setMemOpen', '.memmap'],
                  apps: ['setAppsWindowOpen', '.appswin'] };
   const out = { rail: !!r };
   for (const [k, [fn, css]] of Object.entries(open)) {
+    if (typeof st[fn] !== 'function') { out[k] = { open: false, barSeen: false, missing: fn }; continue; }   // a panel that left is named
     st[fn](true); await new Promise((res) => setTimeout(res, 700));
     const e = document.querySelector(css);
     out[k] = { open: !!e && getComputedStyle(e).display !== 'none', barSeen: !!r && seen() };
@@ -397,6 +399,6 @@ def test_no_system_panel_covers_the_bottom_bar(measured):
     covered the bottom bar (the orb, the mic). Every system panel ends where `--sys-bottom` says: above the bar."""
     p = measured["panels"]
     assert p["rail"], f"the bottom bar is not on screen: {p}"
-    for k in ("config", "memory", "debug", "apps"):
+    for k in ("config", "memory", "apps"):
         assert p[k]["open"], f"the {k} panel did not open: {p}"
         assert p[k]["barSeen"], f"the {k} panel covers the bottom bar: {p}"

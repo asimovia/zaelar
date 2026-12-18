@@ -40,7 +40,12 @@ assert.equal(run({ ...env, room: { ...room, state: "reconnecting" } }), false, "
 assert.equal(run({ ...env, stream: { __silent: true, getAudioTracks: () => [track("x", 1)] } }), false, "a chat-only session declares no mic");
 assert.equal(sent.length, 0);
 // it is declared at the three moments: the mic published, a new capture adopted, a route change
-assert.ok(/publishTrack\(lt\) \}\);\s*_declareInput\(\);/.test(LK), "after the mic is published");
+{ // right after the mic is published: the next statements up to `_declareInput();` hold no `await` and no `return`
+  const after = LK.slice(LK.indexOf("publishTrack(lt) });"));
+  const gap = after.slice(0, after.indexOf("_declareInput();"));
+  assert.ok(LK.includes("publishTrack(lt) });") && after.includes("_declareInput();") && !/\bawait\b|\breturn\b/.test(gap),
+    "after the mic is published");
+}
 assert.ok(/mic\.readWire\(\);[^\n]*\n\s*_declareInput\(\);/.test(LK), "after a new capture is adopted");
 assert.ok(LK.includes("nb.onRouteChange((r) => { _nativeRoute = r; _declareInput(); });"), "on every route change the app reports");
 // a Bluetooth or car output declares no echo cancellation (our voice comes back through the room); any other keeps the track's

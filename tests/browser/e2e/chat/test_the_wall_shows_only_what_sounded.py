@@ -43,7 +43,7 @@ ROUTE = """async (d) => { const sse = await import('/static/app/services/sse.js?
 
 
 @pytest.fixture(scope="module")
-def page():
+def page(wall_refused):
     pytest.importorskip("playwright.sync_api")
     from playwright.sync_api import sync_playwright
     s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
@@ -70,7 +70,7 @@ def page():
                                                 r.fulfill(status=200, content_type="application/json",
                                                           body='{"ok": true}')))
             pg.route("**/api/client-log", lambda r: ((refused.append(json.loads(r.request.post_data or "{}"))
-                                                      if "refused" in (r.request.post_data or "") else None),
+                                                      if json.loads(r.request.post_data or "{}").get("label") == wall_refused else None),
                                                      r.fulfill(status=200, content_type="application/json", body="{}")))
             pg.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
             pg.wait_for_timeout(2500)

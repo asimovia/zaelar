@@ -22,6 +22,18 @@ from widgets.check import accept, budgets, child, data
 WID = "zztime"
 
 
+@pytest.fixture(autouse=True)
+def _the_network_comes_back(monkeypatch):
+    """`child.criteria` is the CHILD's body: its offline pass closes the network for the whole process
+    (`host_child.close_network`, a patch of `socket`). Run here, inside the test process, that patch would outlive
+    the test and every later test that opens a local server would wait for a connection that can never be made.
+    The patched attributes are put back when each test ends."""
+    import socket
+    for name in ("create_connection", "getaddrinfo"):
+        monkeypatch.setattr(socket, name, getattr(socket, name))
+    monkeypatch.setattr(socket.socket, "connect", socket.socket.connect)
+
+
 @pytest.mark.parametrize("slow", [0, 1, 2])
 def test_a_slow_criterion_is_unchecked_and_named_and_the_others_are_measured(tmp_path, monkeypatch, slow):
     crits = [{"criterion": f"c{n}", "check": {"action": f"a{n}"}} for n in range(3)]
