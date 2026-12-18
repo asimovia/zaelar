@@ -47,8 +47,9 @@ const BOT     = `<svg ${SW}><path d="M12 8V4H8"/><rect x="4" y="8" width="16" he
 if (!document.querySelector('link[href*="core/dock.css"]')) document.head.append(Object.assign(document.createElement("link"),
   { rel: "stylesheet", href: new URL("../core/dock.css?v=1", import.meta.url).href }));
 
-/** Lilac = on/live, grey = off/closed: the one language of every dock control. */
-export const cls = (on) => "zm-ic" + (on ? " on" : " off");
+export const cls = (on) => "zm-ic" + (on ? " on" : " off");   // lilac = on/live, grey = off/closed: one language for every dock control
+// A live mic or speaker over a PARKED tap (the wake word waits, nothing reaches the STT) is grey at full strength (V2-831 T-18).
+const parked = () => !!(session.tapParked && session.tapParked()), live = (on) => (on && parked() ? "zm-ic off wait" : cls(on));
 
 /** The dock is wide enough for the `BAR.wide` switches (a container width, measured, never the screen's). */
 export const WIDE_PX = 720;
@@ -70,7 +71,7 @@ const inCall = () => !store.mediaHeld() && _sounding() && externalOut() && store
 /** `own`: the shell's controls by bar id (menu, chat, apps, uilock…); `slot`: what the shell puts beside the ☰ (the
  *  desk's widget chips); `extra`: the shell's own classes on the dock (the phone's lock). */
 export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
-  const micOn = () => mic.iconOpen(!!(session.tapParked && session.tapParked()));   // the 🎤 mirrors the wire (2026-11-18)
+  const micOn = () => mic.iconOpen(parked());   // the 🎤 mirrors the wire (2026-11-18)
   api.getSettings().then((cfg) => {   // the wake-word state and the name, read once; SSE keeps them live afterwards
     const knob = (cfg.knobs || []).find((k) => k.key === "attention_mode");
     if (knob) store.setAttentionMode(knob.value === "wakeword" ? "smart" : knob.value);
@@ -98,7 +99,7 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
     // THE SPEAKER: lilac only while the agent's voice really comes out of THIS screen (V2-792 §9). Red = playback
     // failed: a tap recovers it inside the gesture, never mutes a speaker he cannot hear.
     spk: h("button", { ...volumeHands, "data-ctl": "spk",
-      class: () => cls(store.agentLive() && !store.botMuted()) + (store.spkHealth().ok ? "" : " problem") + " zm-thinks",
+      class: () => live(store.agentLive() && !store.botMuted()) + (store.spkHealth().ok ? "" : " problem") + " zm-thinks",
       "aria-label": () => (!store.spkHealth().ok ? t(problemTitleKey("spk", store.spkHealth().reason))
         : store.botMuted() ? t("orb.speaker_muted") : t("orb.speaker_unmuted")),
       onClick: () => {
@@ -164,7 +165,7 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
       h("button", {
         // RED and slashed with no usable microphone (a tap recovers it), never the grey of his own mute; the glyph, class
         // and tap read the WIRE (services/mic.js::iconOpen). Amber and crossed while media holds it (V2-956 B).
-        class: () => cls(store.agentLive() && micOn()) + " zm-mic pwr-" + store.agentState()
+        class: () => live(store.agentLive() && micOn()) + " zm-mic pwr-" + store.agentState()
           + (store.mediaHeld() ? " held" : store.micHealth().ok ? "" : " problem")
           + (inCall() ? " callq" : "") + (store.audioBlocked() ? " zm-blocked" : "")
           + (store.screenState() === "off" ? " zm-hide" : "") + " zm-thinks",
