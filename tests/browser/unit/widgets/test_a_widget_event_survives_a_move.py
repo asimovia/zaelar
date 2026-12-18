@@ -92,21 +92,40 @@ RETIRED = {('_emit', 'error', None), ('_emit', 'skip', None), ('_emit', 'tick', 
 
 
 def test_a_retired_cycle_event_is_recorded_by_the_pulse_once(monkeypatch):
+    """The retired `error` event is now the pulse's one record: a REAL failing cycle — a passive widget whose tick
+    raises, run through its row of the pulse — leaves exactly one `pulse · ran` naming the widget and the error."""
     import asyncio
-    import inspect
 
-    from nucleo.pulse import ran, syncs
+    from nucleo import runstate
+    from nucleo.pulse import syncs
     from voice import observer
-    from widgets import background
+    from widgets import background as bg
+    from widgets import hooks
     assert not RETIRED & FROZEN, "a retired event is still frozen"
-    assert "syncs.register(" in inspect.getsource(background), "a widget cycle is no longer a row of the pulse"
-    assert "ran.run(" in inspect.getsource(syncs), "a sync no longer runs through the pulse's one dispatch point"
     seen = []
-    monkeypatch.setattr(observer, "emit", lambda kind, label, **kw: seen.append((kind, label, kw.get("extra"))))
-    for outcome in ("ok", "skipped", "over"):                   # what `_tick_once_paced` answers for a cycle
-        asyncio.run(ran.run("sync", "widget:clock", "cadence", lambda o=outcome: o))
-    assert [(k, lbl, (x or {}).get("outcome")) for k, lbl, x in seen] == \
-        [("pulse", "ran", "ok"), ("pulse", "ran", "skipped"), ("pulse", "ran", "over")], seen
+    monkeypatch.setattr(observer, "emit", lambda kind, label, text="", role="", extra=None:
+                        seen.append((kind, label, extra or {})))
+    monkeypatch.setattr(bg.runtime, "catalog", lambda: [{"id": "w", "kind": "passive", "background": "5s"}])
+    monkeypatch.setattr(hooks, "has", lambda wid, name: True)
+    monkeypatch.setattr(bg, "_row_due", lambda period, kind, always: lambda now, last, started: True)
+    monkeypatch.setattr(runstate, "stopped", lambda: False)
+
+    def _boom(wid):
+        raise RuntimeError("the tick failed")
+    monkeypatch.setattr(bg, "_call_tick", _boom)
+    syncs.clear()
+
+    async def go():
+        bg.start()
+        assert syncs.beat(0.0) == 1, "the widget's row ran on the pulse"
+        await asyncio.sleep(0.1)
+        await bg.stop()
+    try:
+        asyncio.run(go())
+    finally:
+        syncs.clear()
+    recs = [(k, x.get("whom"), x.get("outcome")) for k, lbl, x in seen if lbl == "ran"]
+    assert recs == [("pulse", "widget:w", "error: RuntimeError")], seen
 
 
 def test_disarm_a_dropped_event_is_named():

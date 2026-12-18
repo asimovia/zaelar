@@ -77,8 +77,10 @@ def test_the_gene_event_is_stamped_with_the_module_that_emitted_it(tmp_path, mon
     memdb.reset_db()
     memdb.get_db()
     try:
+        before = {id(e) for e in observer.debug_events("gene")}
         wf.learn("osteopathy", wf.store.CH_MESH, target="agent-7", evidence="served it", rank=10)
-        ev = [e for e in observer.debug_events("gene") if "osteopathy" in str(e.get("label") or "")]
+        ev = [e for e in observer.debug_events("gene")               # only what this learn emitted
+              if id(e) not in before and "osteopathy" in str(e.get("label") or "")]
     finally:
         memdb.reset_db()
     assert ev and ev[-1].get("piece_src") == "nucleo/routes/store.py", ev[-1:]

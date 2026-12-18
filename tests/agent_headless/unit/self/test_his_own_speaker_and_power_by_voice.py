@@ -13,6 +13,7 @@ are the conversation manager's, pinned in `tests/conversation/`.)
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
@@ -50,9 +51,10 @@ def test_the_act_is_scoped_to_the_screen_that_heard_him_and_runs_the_buttons_doo
 def test_the_screen_picks_a_random_other_voice_of_the_gender_and_saves_it_like_the_dropdown():
     body = (ENGINE / "frontend/app/services/self-controls.js").read_text(encoding="utf-8")
     # aae479764 (one picker for both shells): ONE save path, `voice-choice.chooseVoice`, which the screen goes through
-    assert "voice-choice.js" in body and ".chooseVoice(ids[pick])" in body, "the picker's own persistence door"
+    assert "voice-choice.js" in body and re.search(r"\.chooseVoice\(\s*ids\[\s*pick\s*\]\s*\)", body), \
+        "the picker's own persistence door"
     savers = sorted(str(p.relative_to(ENGINE)) for p in (ENGINE / "frontend").rglob("*.js")
-                    if "saveSettings({ assistant_voice:" in p.read_text(encoding="utf-8"))
+                    if re.search(r"saveSettings\(\s*\{\s*assistant_voice\s*:", p.read_text(encoding="utf-8")))
     assert savers == ["frontend/app/services/voice-choice.js"], ("the agent's voice is saved in one place", savers)
     assert 'genders[i] === gender && i !== d.current' in body, "another voice, of that gender"
     assert "rnd()" in body, "random"
