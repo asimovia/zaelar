@@ -13,7 +13,8 @@ from pathlib import Path
 from tests import layers
 
 APP = Path(__file__).resolve().parents[4] / "frontend" / "app"
-CSS_FILES = [APP / "styles.css", APP / "core" / "shared-surfaces.css", APP / "core" / "components.css"]
+CSS_FILES = [APP / "styles.css", APP / "core" / "shared-surfaces.css", APP / "core" / "components.css",
+             APP / "core" / "dock.css"]
 WIDGET = (APP / "components" / "FeedbackWidget.js").read_text(encoding="utf-8")
 
 

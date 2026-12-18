@@ -10,7 +10,7 @@ from pathlib import Path
 
 LAYERS_CSS = Path(__file__).resolve().parents[1] / "frontend/app/core/shared-surfaces.css"
 _DECL = re.compile(r"--z-([a-z-]+):\s*(\d+)")
-_Z = re.compile(r"z-index:\s*(?:(\d+)|var\(--z-([a-z-]+)\))")
+_Z = re.compile(r"z-index\s*:\s*(?:(\d+)|var\(--z-([a-z-]+)\))")
 
 
 def declared() -> dict[str, int]:
@@ -28,3 +28,14 @@ def z_indexes(text: str) -> list[tuple[int, str | None]]:
         else:
             out.append((int(literal), None))
     return out
+
+
+def rule_z(css: str, selector: str) -> tuple[int, str | None]:
+    """The z-index of the rule whose selector list is exactly `selector` (spacing ignored) in `css`."""
+    flat = "".join(selector.split())
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        if "".join(sel.split()) == flat:
+            zs = z_indexes(body)
+            assert zs, f"{selector} declares no z-index"
+            return zs[0]
+    raise AssertionError(f"no rule {selector}")

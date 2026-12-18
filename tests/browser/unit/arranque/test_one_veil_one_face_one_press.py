@@ -192,10 +192,44 @@ def _z(src: str, selector: str) -> int:
     return layers.z_indexes(m.group(1))[0][0]
 
 
+#: The REAL rules of the layers over every surface, bottom to top: (layer, sheet, selector).
+SURFACES = (("veil", SHARED_CSS, ".zv.sleep,.zv.moved,.zv.connecting"),
+            ("lock-veil", FRONT / "app/core/dock.css", ".zm-uilock-veil"),
+            ("lock", FRONT / "app/core/dock.css", ".zm-dock.zm-locked"),
+            ("tip", FRONT / "app/core/dock.css", ".zm-tip"),
+            ("feedback", FRONT / "app/styles.css", ".fw-wrap"))
+
+
+def _stacking(served: dict | None = None) -> list[tuple[str, str, int, str | None]]:
+    """What each real rule paints at (`served`: a sheet's text in place of the file's, for a disarm)."""
+    served = served or {}
+    return [(layer, sel, *layers.rule_z(served.get(path) or path.read_text(encoding="utf-8"), sel))
+            for layer, path, sel in SURFACES]
+
+
+def _assert_stacks(rows):
+    for layer, sel, _z_, name in rows:
+        assert name == layer, f"{sel} must sit on its own declared layer --z-{layer}, not {name or 'a literal'}"
+    zs = [z for _, _, z, _ in rows]
+    assert all(a < b for a, b in zip(zs, zs[1:])), f"the real rules must stack strictly: {rows}"
+
+
 def test_the_layers_over_every_surface_are_declared_once_in_their_order():
     d = layers.declared()
-    assert tuple(d) == ABOVE, f"core/shared-surfaces.css declares {tuple(d)}"
-    assert all(a < b for a, b in zip(d.values(), list(d.values())[1:])), f"the declared order must stack: {d}"
+    assert tuple(d) == ABOVE == tuple(layer for layer, _, _ in SURFACES), f"core/shared-surfaces.css declares {tuple(d)}"
+    _assert_stacks(_stacking())
+
+
+@pytest.mark.parametrize("sel, to", [(".zm-uilock-veil", "z-index: 99999"),             # the lock under the veil
+                                     (".zm-dock.zm-locked", "z-index: var(--z-feedback)")])   # the locked dock ties feedback
+def test_disarm_a_real_rule_out_of_its_place_is_red_with_the_declaration_untouched(sel, to):
+    dock = FRONT / "app/core/dock.css"
+    src = dock.read_text(encoding="utf-8")
+    m = re.search(re.escape(sel) + r"\s*\{[^}]*?(z-index\s*:[^;}]+)", src)
+    assert m, "the rule this disarm moves is gone — update the disarm"
+    served = src[:m.start(1)] + to + src[m.end(1):]
+    with pytest.raises(AssertionError):
+        _assert_stacks(_stacking({dock: served}))
 
 
 def test_the_stopped_face_leaves_the_rail_and_the_orb_above_and_the_black_faces_cover_everything():
