@@ -3,11 +3,12 @@ the one it may answer, as of the moment it BEGAN.
 
 The mouth notes every line of ours that sounded or was shown (`conversation_host/mouth`): the question it voices (if
 any), the conversation, the endpoint it was addressed to ("" = every screen of the conversation: the out-of-turn door,
-a screen's drain), whether it was delivered whole, when it started and when it ended. The out-of-turn door notes a
+a screen's drain), whether it was delivered whole, when it started and when it ended — and, from the moment a voiced line STARTS until
+any end, its active interval (`sounding` → `over`). The out-of-turn door notes a
 QUESTION it shows the same way (`voice/proactive._told`, INI-083 #573). A question created on a row but never
 delivered was never told. The host notes when each entry of his BEGAN (`began`, the ear's onset of it) and binds that
 entry (`bound(iv)`) to the presentation it may answer: the newest line addressed to its endpoint that ended, WHOLE,
-before he began — a question — with no line of ours sounding over his onset. No delivery, a cut line, an overlap,
+before he began — a question — with no line of ours sounding over his onset (ended or still active). No delivery, a cut line, an overlap,
 another line in between, another conversation, or a restart (process state: nothing is known): NO binding, never a
 guessed one (V2-979 step 2). The binding is recorded, not yet read by any door.
 
@@ -25,6 +26,7 @@ _KEEP = 64
 _TOLD: list = []        # the presentations, the last `_KEEP`: {start, ask_id, ended, began, conv, endpoint, whole}
 _BEGAN = [0.0]          # when his latest entry began (wall seconds, the ear's onset)
 _BOUND: dict = {}       # entry (`iv`) → the presentation it may answer, or None (abstained); the last `_KEEP`
+_LIVE: dict = {}        # a line of ours sounding NOW, from its start to any end: say_id → {conv, endpoint, began}
 
 
 def _conv() -> str:
@@ -49,6 +51,24 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: s
     with _LOCK:
         _TOLD.append(p)
         del _TOLD[:-_KEEP]
+
+
+def sounding(key: str, *, endpoint: str = "") -> None:
+    """A line of ours began to sound now: its ACTIVE interval is open from its start, so an entry that begins while
+    it sounds is bound to nothing — not to the question before it — until `over` closes it at any end (played, cut,
+    cleared, unknown, an error, the mouth stopped)."""
+    live = {"conv": _conv(), "endpoint": str(endpoint or ""), "began": time.time()}
+    with _LOCK:
+        _LIVE[str(key or "")] = live
+        while len(_LIVE) > _KEEP:
+            _LIVE.pop(next(iter(_LIVE)))
+
+
+def over(key: str) -> None:
+    """The line `key` stopped sounding, however it ended: its active interval closes (what it delivered, if anything,
+    is noted by `ours`)."""
+    with _LOCK:
+        _LIVE.pop(str(key or ""), None)
 
 
 def told_at(ask_id: str) -> float:
@@ -78,6 +98,8 @@ def _bind(at: float, endpoint: str, conv: str) -> dict | None:
     seen = [t for t in _TOLD if t["conv"] == conv and t["endpoint"] in ("", endpoint)]   # what reached him there
     if any(t["began"] < at < t["ended"] for t in seen):
         return None                                     # he began while a line of ours was still being delivered
+    if any(v["conv"] == conv and v["endpoint"] in ("", endpoint) and v["began"] <= at for v in _LIVE.values()):
+        return None                                     # a line of ours is sounding over his onset, not yet ended
     before = [t for t in seen if t["ended"] <= at]
     p = max(before, key=lambda t: t["ended"], default=None)
     return {k: p[k] for k in ("ask_id", "conv", "endpoint", "ended")} if p and p["ask_id"] and p["whole"] else None
@@ -115,6 +137,7 @@ def reset() -> None:   # tests, and what a restart knows
     with _LOCK:
         _TOLD.clear()
         _BOUND.clear()
+        _LIVE.clear()
         _BEGAN[0] = 0.0
 
 

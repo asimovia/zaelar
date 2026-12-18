@@ -32,6 +32,7 @@ class WallMouth:
         self._clock, self._said = clock, said
         self.voice = voice                            # the voice half (`voice_mouth`), or None: shown only
         self.ack_later: Callable = ack_later or (lambda sig: None)   # an ack from another thread, handed in order
+        self._live: set = set()                       # our voiced lines now sounding (their active interval is open)
 
     async def say(self, order) -> None:
         if withdrawn(order):                            # what it says no longer stands: never said nor shown — it
@@ -49,8 +50,13 @@ class WallMouth:
         voiced = "voice" in order.channels and self.voice is not None
         if voiced and not notice:                       # owed BEFORE its voice can start it
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
-        if voiced and self.voice.speak(order, self._sounded(order)):
-            return                                      # its acks come from the voice: what sounded, or «unknown»
+        try:
+            if voiced and self.voice.speak(order, self._sounded(order)):
+                return                                  # its acks come from the voice: what sounded, or «unknown»
+        except Exception:
+            _over(self._live, order.say_id)             # a voice that failed sounds nothing over his words
+            raise
+        _over(self._live, order.say_id)                 # not voiced after all: no line of ours is sounding
         if cover:                                       # a cover is voice or nothing: never written on his screen
             if self.ack is not None:
                 self.ack(SayEnded(order.say_id, "unknown", None, self._clock.now_ms(), order.endpoint, "unknown"))
@@ -75,7 +81,10 @@ class WallMouth:
         def ack(sig) -> None:
             from nucleo.conversation_host import wall
             from voice import observer, trace
+            if isinstance(sig, SayEnded):
+                _over(self._live, order.say_id)         # every end closes it: played, cut, cleared, unknown
             if isinstance(sig, SayStarted):
+                _sounding(self._live, order)            # from its START an entry over it binds to nothing
                 started.append(sig.t_ms)
                 begun.append(time.monotonic())
                 wall.ours(order, "started")
@@ -104,6 +113,8 @@ class WallMouth:
     def stop(self, endpoint, *, reason: str) -> None:
         if self.voice is not None:
             self.voice.stop()
+        for say_id in list(self._live):                 # stopped: nothing of ours sounds any more
+            _over(self._live, say_id)
 
 
 def ask_of(notice_key) -> str:
@@ -143,3 +154,25 @@ def _ours(start: float, whole: bool, key: str = "", order=None) -> None:
                         endpoint=str(getattr(order, "endpoint", "") or ""))
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")
+
+
+def _sounding(live: set, order) -> None:
+    """Our voiced line STARTED: its active interval opens on its endpoint (`asked_last.sounding`)."""
+    live.add(order.say_id)
+    try:
+        from nucleo.circuit import asked_last
+        asked_last.sounding(order.say_id, endpoint=str(getattr(order, "endpoint", "") or ""))
+    except Exception as e:  # noqa: BLE001 — unnoted: the overlap of its ended record still holds
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: line start not noted ({e!r})")
+
+
+def _over(live: set, say_id) -> None:
+    """Our line stopped sounding, however it ended: its active interval closes (`asked_last.over`)."""
+    if say_id not in live:
+        return
+    live.discard(say_id)
+    try:
+        from nucleo.circuit import asked_last
+        asked_last.over(say_id)
+    except Exception as e:  # noqa: BLE001
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: line end not noted ({e!r})")

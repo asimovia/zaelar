@@ -2879,6 +2879,10 @@ _raise("nucleo/conversation_host", 37)
 _raise("nucleo/pulse", 23)
 _raise("voice", 14)
 _raise("nucleo/cli", 1)
+# V2-979 step 2, second reading, measured: a voiced line's ACTIVE interval opens at its start and closes at every end
+# (`asked_last.sounding`/`over`, the mouth's acks and its stop), so an entry begun over it is bound to nothing.
+_raise("nucleo/circuit", 23)
+_raise("nucleo/conversation_host", 33)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs
