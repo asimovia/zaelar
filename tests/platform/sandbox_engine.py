@@ -198,7 +198,7 @@ def _wait_ready(eng: SandboxEngine, timeout: float) -> None:
 
 def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
                  extra_env: dict | None = None, boot_timeout: float = 90.0,
-                 wait: bool = True) -> SandboxEngine:
+                 wait: bool = True, module: str = "server") -> SandboxEngine:
     """Boot an isolated engine and RETURN it, alive. The caller owns the teardown (`stop_engine`).
 
     Split out of `sandbox_engine()` (which is this plus a `finally`) so a caller can keep one running past
@@ -207,6 +207,8 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
 
     `wait=False` returns as soon as the process exists, for a caller that wants to print something and poll
     readiness itself (a 60-90s boot with no output reads as a hang).
+
+    `module`: what `python -m` runs — the server, or a bench's launcher that sets its doubles and then runs it.
     """
     workspace.mkdir(parents=True, exist_ok=True)
     logs = workspace / "logs"
@@ -260,7 +262,7 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
         log.write(f"SANDBOX ON THE RELAY — no key for the titular of: {', '.join(relay)}\n".encode())
         log.flush()
     try:
-        process = subprocess.Popen([sys.executable, "-m", "server"], cwd=str(ENGINE), env=env,
+        process = subprocess.Popen([sys.executable, "-m", module], cwd=str(ENGINE), env=env,
                                    stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     finally:
         log.close()
