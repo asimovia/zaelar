@@ -3,7 +3,8 @@
   · `boot_id()` — a short random stamp for this run, rolled whenever a counter is rewound (`reset_seq`). Compose it
     into any id that must not collide with a previous run's (`sheets.sheet_id_for` → `f"{boot_id()}-{task_id}"`).
   · `next_seq(name)` — a named, thread-safe, monotonic counter, per process by design: a counter born elsewhere
-    as a module-level `_seq` is red in the architecture ratchet (`test_process_identity_has_ONE_owner`).
+    as a module-level `_seq` is red in the architecture ratchet (`test_process_identity_has_ONE_owner`);
+    `request_token(name)` composes the stamp and a counter into a control token (one request, job or walk).
   · `new_id(prefix)` / `kind_of(id)` — the one mint of an object id and the kind it names (T-conv-design-review
     §18, §20). Each owner registers its prefixes once (`ID_PREFIXES`) and its pre-standard forms as they are
     (any other key); node 7.231 holds a prefix to one owner and counts the mints made outside this door.
@@ -75,6 +76,11 @@ def errand_key(rec_or_id) -> str:
     if not tid:
         return ""
     return f"{boot_id()}-{tid}" if tid.isdigit() else tid
+
+
+def request_token(name: str) -> str:
+    """A CONTROL token (§20.3: one request's correlation, compared by equality; a stored object gets `new_id`)."""
+    return f"{boot_id()}-{next_seq(name)}"
 
 
 #: The 8 characters after an id's prefix: lowercase and digits with no look-alikes (no 0/o, 1/l/i).

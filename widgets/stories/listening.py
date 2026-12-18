@@ -1,5 +1,5 @@
 """Background listening and export. A superseded operation cannot claim a newer draft."""
-from uuid import uuid4
+from nucleo import runtime_ids
 
 from .. import store
 from . import audio, data
@@ -66,7 +66,7 @@ def resume(db, start):
     from nucleo.conversation_host import voice_mouth
     if not voice_mouth.live():
         raise ValueError("No live voice. Use render_audio for a track.")
-    token = uuid4().hex
+    token = runtime_ids.request_token("stories.reading")
     db["reading"].update(on=True, token=token)
     start(_walk(token))
     return dict(reading=db["reading"])

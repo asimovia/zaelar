@@ -143,7 +143,7 @@ def test_render_cannot_claim_a_new_revision_or_survive_restart_as_busy(stories, 
     assert stories.view_data()["job"]["status"] == "error"
     assert act("render_audio", {"book_id": bid})["ok"]
     jobs.pop().close()
-    monkeypatch.setattr(stories, "_SESSION", "new")
+    monkeypatch.setattr(stories.runtime_ids, "_BOOT", "new")      # a new process
     assert stories.view_data()["job"]["status"] == "error"
     assert stories.view_data()["progress"]["words"] == 2
 
@@ -234,3 +234,55 @@ def test_full_disk_during_document_export_and_audio_checkpoint(stories, monkeypa
     asyncio.run(jobs.pop())
     assert act("inspect", dict(book_id=bid))["job"]["code"] == "out_of_space"
     assert stories.view_data()["progress"]["words"] == 1
+
+
+# The identity class (§20): a book and a chapter are stored objects, minted by `runtime_ids.new_id`; the ids a desk
+# already holds (uuid hex, the form before the standard) are opaque — kept byte for byte, read with no prefix asked.
+OLD_BOOK, OLD_CHAPTER = "9f0c2d1e4b5a46c8a1e2f3d4c5b6a7e8", "0a1b2c3d4e5f40718293a4b5c6d7e8f9"
+
+
+def _old_desk(stories):
+    db = stories._load()
+    db["books"] = [dict(id=OLD_BOOK, title="Old", profile="story", lang="en", brief="", minutes=5, cast={},
+                        music="", final=False, scope=OLD_CHAPTER, revision="5d41402abc4b2a76b9719d911017c592",
+                        tracks={OLD_CHAPTER: {"rel": "old.wav", "src": "/old"}},
+                        chapters=[dict(id=OLD_CHAPTER, title="One", lines=[{"text": "Once.", "speaker": "narrator"}],
+                                       notes=[], summary="", question="")])]
+    db.update(book_id=OLD_BOOK, chapter_id=OLD_CHAPTER)
+    stories._save(db)
+
+
+def _new_process(stories, monkeypatch):
+    monkeypatch.setattr(stories.runtime_ids, "_BOOT", stories.runtime_ids.boot_id() + "x")
+
+
+def test_a_new_chapter_in_an_old_book_is_minted_and_the_old_one_still_resolves(stories, monkeypatch):
+    from nucleo import runtime_ids
+    _old_desk(stories)
+    act = stories.apply_action
+    got = act("write_chapter", {"book_id": OLD_BOOK, "title": "Two", "lines": [{"text": "Twice."}]})
+    assert got["ok"] and runtime_ids.kind_of(got["chapter_id"]) == "chp", got
+    _new_process(stories, monkeypatch)
+    view = stories.view_data()
+    assert [c["chapter_id"] for c in view["chapters"]] == [OLD_CHAPTER, got["chapter_id"]]
+    old = act("inspect", {"book_id": OLD_BOOK, "chapter_id": OLD_CHAPTER})
+    assert old["ok"] and old["track"] == {"rel": "old.wav", "src": "/old"} and old["lines"][0]["text"] == "Once."
+    assert act("open_book", {"book_id": OLD_BOOK, "chapter_id": OLD_CHAPTER})["chapter_id"] == OLD_CHAPTER
+    assert stories.view_data()["track"] == {"rel": "old.wav", "src": "/old"}
+    assert act("inspect", {"book_id": OLD_BOOK, "chapter_id": "2"})["chapter_id"] == got["chapter_id"]
+
+
+def test_a_new_book_beside_an_old_one_is_minted_and_the_old_book_still_opens(stories, monkeypatch):
+    from nucleo import runtime_ids
+    _old_desk(stories)
+    act = stories.apply_action
+    new = act("create", {"title": "Fresh", "outline": ["A", "B"]})
+    assert new["ok"] and runtime_ids.kind_of(new["book_id"]) == "bok", new
+    chapters = [c["id"] for c in new["progress"]["chapters"]]
+    assert len(set(chapters)) == 2 and all(runtime_ids.kind_of(c) == "chp" for c in chapters)
+    _new_process(stories, monkeypatch)
+    assert [b["book_id"] for b in stories.view_data()["books"]] == [OLD_BOOK, new["book_id"]]
+    opened = act("open_book", {"book_id": OLD_BOOK})
+    assert opened["ok"] and opened["book_id"] == OLD_BOOK and opened["chapter_id"] == OLD_CHAPTER
+    assert stories.view_data()["track"] == {"rel": "old.wav", "src": "/old"}
+    assert act("inspect", {"book_id": new["book_id"], "chapter_id": chapters[1]})["chapter_id"] == chapters[1]

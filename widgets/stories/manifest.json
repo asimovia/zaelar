@@ -105,6 +105,8 @@
   },
   "collections": {
     "books": {
+      "prefix": "bok",
+      "legacy": "<uuid hex>",
       "id": "book_id",
       "label": "title",
       "from": "view",
@@ -120,6 +122,8 @@
       }
     },
     "chapters": {
+      "prefix": "chp",
+      "legacy": "<uuid hex>",
       "id": "chapter_id",
       "label": "title",
       "from": "view",

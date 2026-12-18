@@ -228,3 +228,25 @@ def test_voice_save_waits_for_the_recorders_last_batch_and_resume_cancels_it(cyc
 def test_a_screen_without_final_batch_support_still_saves_directly(cyc, clock):
     _start(cyc, "flush-phone")
     assert cyc.apply_action("save", {})["status"] == "idle"
+
+
+def test_a_save_request_is_a_control_token_compared_with_its_owner_by_equality(cyc, clock):
+    """The save request is one request's token (`runtime_ids.request_token`), never an object id: its holder compares
+    it by equality. A request held before the standard (uuid hex) is still the request that saves; any other is stale."""
+    from nucleo import runtime_ids
+    owner = "s-phone"
+    cur = _start(cyc, owner)
+    assert cyc.apply_action("claim", {"owner": owner, "final_batch": True})["ok"]
+    clock[0] += 30000
+    assert cyc.apply_action("save", {})["pending"]
+    minted = cyc._load()["current"]["save_request"]
+    assert minted.startswith(runtime_ids.boot_id() + "-") and runtime_ids.kind_of(minted) == ""
+    db = cyc._load()
+    db["current"]["save_request"] = old = "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5"     # held by a screen before the change
+    cyc._save(db)
+    reply = {"token": owner, "ride": cur["id"]}
+    for stale in (minted, "8c9d0e1f2a3b4c5d6e7f8091a2b3c4d6", ""):
+        assert not cyc.apply_action("save", {"owner": dict(reply, request=stale)})["ok"], stale
+    samples = ride_samples(cur["warmup_until_ms"] + 1000, 15)[0]
+    assert cyc.apply_action("samples", {"owner": owner, "samples": samples})["ok"]
+    assert cyc.apply_action("save", {"owner": dict(reply, request=old)})["saved"]

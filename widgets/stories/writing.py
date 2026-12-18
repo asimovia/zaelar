@@ -4,9 +4,8 @@ The worker writes and evaluates the manuscript. These estimates count only
 readable prose, never its outline, interview notes or stage directions.
 """
 from math import ceil, isfinite
-from uuid import uuid4
-
 from i18n import langs
+from nucleo import runtime_ids
 
 from . import PRESETS
 
@@ -19,12 +18,12 @@ def _text(value, field, *, optional=False):
     return value.strip()
 
 
-def _chapter(title):
-    return dict(id=uuid4().hex, title=_text(title, "title", optional=True), lines=[],
+def _chapter(title, taken):  # a stored object: the one mint; ids already stored stay opaque
+    return dict(id=runtime_ids.new_id("chp", taken), title=_text(title, "title", optional=True), lines=[],
                 notes=[], summary="", question="")
 
 
-def create(title, profile="story", lang=None, brief="", minutes=None, outline=None):
+def create(title, profile="story", lang=None, brief="", minutes=None, outline=None, *, taken=()):
     if not isinstance(profile, str) or profile not in PROFILES:
         raise ValueError("Choose a profile from " + ", ".join(PROFILES))
     if minutes is None:
@@ -35,10 +34,12 @@ def create(title, profile="story", lang=None, brief="", minutes=None, outline=No
         lang = langs.current_code()
     if outline is not None and not isinstance(outline, list):
         raise ValueError("outline must be a list of chapter titles")
-    return dict(id=uuid4().hex, title=_text(title, "title"), profile=profile,
+    chapters = []
+    for t in outline or []:
+        chapters.append(_chapter(_text(t, "outline"), {c["id"] for c in chapters}))
+    return dict(id=runtime_ids.new_id("bok", taken), title=_text(title, "title"), profile=profile,
                 lang=_text(lang, "lang"), brief=_text(brief, "brief", optional=True),
-                minutes=minutes, chapters=[_chapter(_text(t, "outline")) for t in outline or []],
-                cast={}, music="", final=False)
+                minutes=minutes, chapters=chapters, cast={}, music="", final=False)
 
 
 def _line(line):
@@ -71,7 +72,7 @@ def update(book, chapter=None, title=None, lines=None, replace=False, notes=None
             raise ValueError("Write at least one chapter")
         chapter = len(chapters)
     if chapter is None:
-        chapters.append(_chapter(title or ""))
+        chapters.append(_chapter(title or "", {c["id"] for c in chapters}))
         chapter = len(chapters)
     index = _index(chapters, chapter)
     row = chapters[index] = chapters[index].copy()
