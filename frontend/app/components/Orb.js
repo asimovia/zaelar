@@ -39,20 +39,13 @@ import { makeDraggable, resetDraggable } from "../lib/draggable.js?v=2";
 import { startEcg } from "../lib/ecg.js?v=2";
 import { t } from "../core/i18n.js?v=1";
 import { problemTitleKey } from "../services/device-health.js?v=1";
+import { MIC_OFF_ICON, MIC_OPEN_ICON } from "../lib/icons.js?v=2";   // one mic glyph, drawn by the lid and the dock alike
 import { VolumeSlider, volumeHands } from "./VolumeSlider.js?v=1";
 import { CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../presence/look-state.js?v=1";
 import { voiceLock, voiceEnrolled, lockWaits, toggleVoiceLock, explainVoiceLock, lockTitleKey } from "../services/voice-lock.js?v=1";
 
 // Inline SVGs (self-contained, currentColor). Mic + memory + speaker on/off + power + captions + chat + robot.
-const MIC_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
-// V2-648 — a STOPPED mic is CROSSED OUT, exactly like the speaker's own off face. Operator, 2026-09-10:
-// «cuando el micro está desactivado, aparte de que se quede en gris, quiero que se vea un icono de micro
-// tachado, porque si no se aprecia poco». Grey alone was carrying the whole message, and grey is what a
-// disabled control looks like anyway — the SHAPE has to say it, so it reads without comparing brightnesses.
-// The slash keeps its own class so a test can measure that it actually RENDERS (the 4.19 lesson) rather
-// than trusting that the right string was chosen.
-const MIC_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path class="mic-slash" d="m3.5 3.5 17 17"/></svg>`;
 // V2-623 — send the orb into the bottom system bar: an orb dropping onto a bar. The 🧠 memory icon that used
 // to sit on this lid moved to the TopBar the same pass (operator: «quita el icono de la memoria del orbe»).
 const TOBAR_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="m8 8 4 4 4-4"/><rect x="3" y="16" width="18" height="5" rx="2"/></svg>`;
@@ -149,7 +142,9 @@ export function Orb() {
     // V2-623: the 🧠 memory control moved to the TopBar; the LEFT CORNER slot is the swap that sends the orb
     // into the bottom bar («en una esquina de los iconos del orbe») — the slot count stays 7, so the arc's
     // nth-child geometry is untouched and ⏻ keeps the apex.
-    h("div", { class: "orbctl" },
+    // The lid is mounted only while the orb is the EYE. Docked in the bar, the dock (components/Dock.js) is the one set
+    // of controls: a hidden copy would still answer every [data-ctl] query, and every test that measures one.
+    (() => { const lid = h("div", { class: "orbctl" },
       h("button", { "data-ctl": "tobar",
         class: () => lidClass(false),
         title: () => t("orb.to_bar"),
@@ -191,7 +186,7 @@ export function Orb() {
           else mic.setMuted(false, "orb");
           api.uiEvent("orb:mic", { state: store.micMuted() ? "muted" : "unmuted" });
         },
-      }, () => raw(micOn() ? MIC_ICON : MIC_OFF)),   // closed or a fault with nothing sending: slashed (red on a fault)
+      }, () => raw(micOn() ? MIC_OPEN_ICON : MIC_OFF_ICON)),   // closed or a fault with nothing sending: slashed (red on a fault)
       h("button", { "data-ctl": "spk", ...volumeHands,
         class: () => devClass(!store.botMuted()) + (store.spkHealth().ok ? "" : " problem"),
         title: () => !store.spkHealth().ok ? t(problemTitleKey("spk", store.spkHealth().reason))
@@ -258,7 +253,8 @@ export function Orb() {
         title: () => t(lockTitleKey()),
         onClick: () => (voiceLock() || voiceEnrolled() ? toggleVoiceLock("orb") : explainVoiceLock("orb")),   // off always works; on untrained: say why
       }, raw(VOICE_LOCK_ICON)),
-    ),
+    );
+      return () => (store.orbDock() === "bar" ? null : lid); })(),
     // orb + its overlays in a RELATIVE box: the caption is ABSOLUTE, anchored above the orb (bottom:100%), so it
     // grows UPWARD as lines crawl in — the orb itself never moves, and the text stays centred on it.
     h("div", { class: "orbcore" },
@@ -282,7 +278,7 @@ export function Orb() {
                     ref: el => (orbEl = el), title: () => t("orb.drag") }),
       // V2-792 §9 — the voice is on ANOTHER screen: the grey orb wears the slashed mic, the phone's own look.
       h("div", { class: () => "orbsec" + (store.screenState() === "secondary" ? " show" : ""),
-                 title: () => t("orb.centre_secondary"), "aria-hidden": "true" }, raw(MIC_OFF)),
+                 title: () => t("orb.centre_secondary"), "aria-hidden": "true" }, raw(MIC_OFF_ICON)),
       h("div", { class: () => "micblock" + (store.micBlocked().show ? " show" : ""), ref: el => (micblockEl = el) }, h("span", { class: "ring" })),
       // "te estoy escuchando" ring (2026-09-09): lights up the instant the attention gate judges a turn
       // DIRECTED at zaelar (voice/attention.py via nucleo.py's `emit("ambient", "👂 dirigido a zaelar", …)`) —

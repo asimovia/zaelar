@@ -54,9 +54,9 @@ def test_the_session_publishes_already_closed_and_hands_over_its_probe():
 def test_every_mic_button_paints_the_wire(path):
     btn = _mic_button(_code(path))
     # the phone dock crosses it out while media holds the mic (V2-956 B): still the wire, never the switch
-    assert re.search(r"raw\(micOn\(\)( && !store\.mediaHeld\(\))? \? MIC_(ICON|ON) : MIC_OFF\)", btn), \
+    assert re.search(r"raw\(micOn\(\)( && !store\.mediaHeld\(\))? \? MIC_OPEN_ICON : MIC_OFF_ICON\)", btn), \
         "the glyph is the wire, not the switch"
-    assert "store.micMuted() ? MIC_OFF" not in btn and "store.micMuted() ? t(" not in btn
+    assert "store.micMuted() ? MIC_OFF_ICON" not in btn and "store.micMuted() ? t(" not in btn
     click = btn[btn.index("onClick"):]
     assert click.index("if (micOn())") < click.index("recoverMic"), "an open glyph closes first: off wins"
     assert "mic.toggle(" not in click, "a blind toggle flips the SWITCH, which a mismatch makes the opposite of the icon"
