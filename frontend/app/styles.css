@@ -1370,7 +1370,7 @@ canvas#orb.frozen{opacity:.32;filter:grayscale(1)}
    is the stacking context, so the panel rides with it.
    A test pins it (tests/browser/unit/feedback/test_the_feedback_button_is_never_hidden.py). ─────────── */
 /* V2-623: the bottom system bar owns the bottom edge — the launcher floats just above it. */
-.fw-wrap{position:fixed;right:20px;bottom:calc(16px + var(--wrail-h,58px));z-index:101000}
+.fw-wrap{position:fixed;right:20px;bottom:calc(16px + var(--wrail-h,58px));z-index:var(--z-feedback)}
 /* V2-619: the launcher wears the skin — the ACCENT, solid, like every interactive piece (the old
    accent→teal gradient was the last pre-V2-617 look on screen). */
 .fw-launcher{width:58px;height:58px;border-radius:50%;border:none;cursor:pointer;color:var(--canvas);

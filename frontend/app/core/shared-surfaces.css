@@ -154,18 +154,24 @@
 html[data-credit="low"]{--hb-wave:var(--hb-warn,#FFC21A)}
 html[data-credit="critical"],html[data-credit="out"]{--hb-wave:var(--hb-risk,#FF7384)}
 
+/* ---------- THE LAYERS ABOVE EVERY SURFACE, in order, declared once (both shells load this sheet first). Every other
+   z-index in the client stays under --z-veil; a new layer above it is a row here, never a number in its own rule.
+   veil: the black faces of the one veil · lock-veil: the screen lock's touch veil · lock: the locked dock over it ·
+   tip: the dock's long-press label · feedback: the feedback launcher, always reachable. ---------- */
+:root{--z-veil:100900;--z-lock-veil:100950;--z-lock:100951;--z-tip:100952;--z-feedback:101000}
+
 /* ---------- THE ONE VEIL (V2-881) — this screen cannot use the agent; one face at a time (components/Veil.js).
    Both shells mount it. Two heights, as each face had before it was one component:
    · `off` / `pausing` / `starting` (the agent is stopped or in transit) shade the desk at 9000: on the desktop it
      lives inside #desk, under the bottom rail (9002), the top bar (9001) and the orb (100000), which stay usable;
    · `sleep` / `moved` (the engine went to sleep, the voice is on another screen) are BLACK over the whole screen at
-     100900 — above every panel, the chat wall and a card in cinema; only the feedback button (101000) stays above.
+     --z-veil — above every panel, the chat wall and a card in cinema; only the layers declared over it stay above.
      #desk drops its containing block and rises for it, as it does for a card in cinema (styles.css, V2-759).
    Its text and buttons carry their own light colours: black/shaded in both themes. ---------- */
 .zv{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;padding:16px;
   box-sizing:border-box;background:rgba(6,8,14,.72);color:#f2f4ff}
 .zv.on{display:flex}
-.zv.sleep,.zv.moved,.zv.connecting{z-index:100900;background:#000}
+.zv.sleep,.zv.moved,.zv.connecting{z-index:var(--z-veil);background:#000}
 .zv.sleep,.zv.connecting{background:rgba(6,8,14,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .zv.sleep{cursor:pointer}
 .zv.sleep .zv-mark{display:none}
@@ -178,7 +184,7 @@ html[data-credit="critical"],html[data-credit="out"]{--hb-wave:var(--hb-risk,#FF
 @keyframes zv-z{0%{transform:translate(-10px,0);opacity:0}20%{opacity:.9}100%{transform:translate(24px,-70px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.zv-zs span{animation:none;opacity:.8}
 .zv-zs span:nth-child(1){transform:translate(-18px,-4px)}.zv-zs span:nth-child(2){transform:translate(2px,-26px)}.zv-zs span:nth-child(3){transform:translate(26px,-56px)}}
-body:has(.zv.on.sleep,.zv.on.moved,.zv.on.connecting) #desk{transform:none;z-index:100900}
+body:has(.zv.on.sleep,.zv.on.moved,.zv.on.connecting) #desk{transform:none;z-index:var(--z-veil)}
 .zv-box{width:min(420px,100%);text-align:center}
 /* STOPPED COVERS THE WHOLE WIDTH (operator, 2026-11-16: «el chat queda exento de ese overlay… el usuario puede seguir
    clicando»). The veil lives inside #desk, which ends where a docked chat begins, so the chat column kept its light and

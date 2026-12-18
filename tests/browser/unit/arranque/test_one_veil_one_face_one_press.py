@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from tests import layers
 from tests.waiting import until_sync
 
 ENGINE = Path(__file__).resolve().parents[4]
@@ -33,8 +34,8 @@ VEIL = FRONT / "app/components/Veil.js"
 SHARED_CSS = FRONT / "app/core/shared-surfaces.css"
 _EN = json.loads((ENGINE / "i18n/genesis/en/ui.json").read_text(encoding="utf-8"))
 POWER_DOOR = "await setPower(false, where);"
-#: `.fw-wrap` (styles.css): the one layer above the veil — test_the_feedback_button_is_never_hidden holds it on top.
-FEEDBACK_LAUNCHER = 101000
+#: The layers over every surface, in their stacking order — declared once in core/shared-surfaces.css (tests/layers.py).
+ABOVE = ("veil", "lock-veil", "lock", "tip", "feedback")
 
 STUBS = {
     "**/services/presence.js*": "export function reactivate() { (window.__doors ||= []).push('wake'); }",
@@ -186,9 +187,49 @@ for (const [args, want] of cases) { const got = veilFace(...args);
 
 
 def _z(src: str, selector: str) -> int:
-    m = re.search(re.escape(selector) + r"\{[^}]*?z-index:(\d+)", src)
+    m = re.search(re.escape(selector) + r"\{[^}]*?(z-index:[^;}]+)", src)
     assert m, f"no z-index for {selector}"
-    return int(m.group(1))
+    return layers.z_indexes(m.group(1))[0][0]
+
+
+#: The REAL rules of the layers over every surface, bottom to top: (layer, sheet, selector).
+SURFACES = (("veil", SHARED_CSS, ".zv.sleep,.zv.moved,.zv.connecting"),
+            ("lock-veil", FRONT / "app/core/dock.css", ".zm-uilock-veil"),
+            ("lock", FRONT / "app/core/dock.css", ".zm-dock.zm-locked"),
+            ("tip", FRONT / "app/core/dock.css", ".zm-tip"),
+            ("feedback", FRONT / "app/styles.css", ".fw-wrap"))
+
+
+def _stacking(served: dict | None = None) -> list[tuple[str, str, int, str | None]]:
+    """What each real rule paints at (`served`: a sheet's text in place of the file's, for a disarm)."""
+    served = served or {}
+    return [(layer, sel, *layers.rule_z(served.get(path) or path.read_text(encoding="utf-8"), sel))
+            for layer, path, sel in SURFACES]
+
+
+def _assert_stacks(rows):
+    for layer, sel, _z_, name in rows:
+        assert name == layer, f"{sel} must sit on its own declared layer --z-{layer}, not {name or 'a literal'}"
+    zs = [z for _, _, z, _ in rows]
+    assert all(a < b for a, b in zip(zs, zs[1:])), f"the real rules must stack strictly: {rows}"
+
+
+def test_the_layers_over_every_surface_are_declared_once_in_their_order():
+    d = layers.declared()
+    assert tuple(d) == ABOVE == tuple(layer for layer, _, _ in SURFACES), f"core/shared-surfaces.css declares {tuple(d)}"
+    _assert_stacks(_stacking())
+
+
+@pytest.mark.parametrize("sel, to", [(".zm-uilock-veil", "z-index: 99999"),             # the lock under the veil
+                                     (".zm-dock.zm-locked", "z-index: var(--z-feedback)")])   # the locked dock ties feedback
+def test_disarm_a_real_rule_out_of_its_place_is_red_with_the_declaration_untouched(sel, to):
+    dock = FRONT / "app/core/dock.css"
+    src = dock.read_text(encoding="utf-8")
+    m = re.search(re.escape(sel) + r"\s*\{[^}]*?(z-index\s*:[^;}]+)", src)
+    assert m, "the rule this disarm moves is gone — update the disarm"
+    served = src[:m.start(1)] + to + src[m.end(1):]
+    with pytest.raises(AssertionError):
+        _assert_stacks(_stacking({dock: served}))
 
 
 def test_the_stopped_face_leaves_the_rail_and_the_orb_above_and_the_black_faces_cover_everything():
@@ -197,15 +238,22 @@ def test_the_stopped_face_leaves_the_rail_and_the_orb_above_and_the_black_faces_
     shaded, black = _z(shared, ".zv"), _z(shared, ".zv.sleep,.zv.moved,.zv.connecting")
     stage = _z((FRONT / "app/widgets/desktop.js").read_text(encoding="utf-8"), ".hb-stage")
     rail = _z((FRONT / "app/components/WidgetRail.js").read_text(encoding="utf-8"), "#wrail")
+    assert black == layers.declared()["veil"], "the black faces are the declared veil layer"
     assert stage < shaded < rail < _z(css, ".orbwrap") and shaded < _z(css, ".trw")
-    assert "body:has(.zv.on.sleep,.zv.on.moved,.zv.on.connecting) #desk{transform:none;z-index:%d}" % black in shared, \
+    assert "body:has(.zv.on.sleep,.zv.on.moved,.zv.on.connecting) #desk{transform:none;z-index:var(--z-veil)}" in shared, \
         "a black face lifts #desk (where the veil lives on the desktop) above everything"
     for p in [*FRONT.joinpath("app").rglob("*.css"), *FRONT.joinpath("app").rglob("*.js"),
               *FRONT.joinpath("mobile").rglob("*.css"), *FRONT.joinpath("mobile").rglob("*.js")]:
-        for z in re.findall(r"z-index:\s*(\d+)", p.read_text(encoding="utf-8", errors="ignore")):
-            if int(z) == FEEDBACK_LAUNCHER or (p == SHARED_CSS and int(z) == black):
-                continue
-            assert int(z) < black, f"{p} has a layer at z-index {z}, above the black veil ({black})"
+        for z, name in layers.z_indexes(p.read_text(encoding="utf-8", errors="ignore")):
+            assert name or z < black, f"{p} has a layer at z-index {z}, above the black veil ({black}): declare it"
+
+
+def test_disarm_a_number_above_the_veil_outside_the_declaration_is_red():
+    black = layers.declared()["veil"]
+    dock = (FRONT / "app/core/dock.css").read_text(encoding="utf-8")
+    assert "z-index: var(--z-tip)" in dock, "the rule this disarm moves is gone — update the disarm"
+    served = dock.replace("z-index: var(--z-tip)", "z-index: 100952")   # the tip's number back in its own rule
+    assert [z for z, name in layers.z_indexes(served) if not name and z >= black], "the disarm stayed green"
 
 
 def test_both_shells_mount_the_one_veil_and_the_two_old_ones_are_gone():

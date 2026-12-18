@@ -10,8 +10,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests import layers
+
 APP = Path(__file__).resolve().parents[4] / "frontend" / "app"
-CSS_FILES = [APP / "styles.css", APP / "core" / "shared-surfaces.css", APP / "core" / "components.css"]
+CSS_FILES = [APP / "styles.css", APP / "core" / "shared-surfaces.css", APP / "core" / "components.css",
+             APP / "core" / "dock.css"]
 WIDGET = (APP / "components" / "FeedbackWidget.js").read_text(encoding="utf-8")
 
 
@@ -23,8 +26,8 @@ def _rules():
 
 
 def _z(body):
-    m = re.search(r"z-index:\s*(\d+)", body)
-    return int(m.group(1)) if m else None
+    zs = layers.z_indexes(body)   # a literal, or a layer declared in core/shared-surfaces.css
+    return zs[0][0] if zs else None
 
 
 def test_the_launcher_sits_above_every_other_layer_in_the_app():
@@ -32,9 +35,9 @@ def test_the_launcher_sits_above_every_other_layer_in_the_app():
     fw = [_z(b) for _, s, b in _rules() if s == ".fw-wrap" and _z(b) is not None]
     assert fw, ".fw-wrap declares its z-index"
     others = [(f, s, _z(b)) for f, s, b in _rules()
-              if _z(b) is not None and not re.search(r"\.fw-", s)]
+              if _z(b) is not None and not re.search(r"\.fw-", s) and s != ":root"]
     for js in APP.rglob("*.js"):
-        others += [(js.name, "injected", int(n)) for n in re.findall(r"z-index:\s*(\d+)", js.read_text(encoding="utf-8"))]
+        others += [(js.name, "injected", z) for z, _ in layers.z_indexes(js.read_text(encoding="utf-8"))]
     top = max(others, key=lambda x: x[2])
     assert min(fw) > top[2], f"the feedback launcher ({min(fw)}) is under {top[1]} in {top[0]} ({top[2]})"
 
