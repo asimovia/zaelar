@@ -160,7 +160,7 @@ def cartesia(today: str) -> tuple[dict, list[str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])   # no docstring under -OO
     ap.add_argument("--check", action="store_true", help="say what would change; write nothing")
     args = ap.parse_args(argv)
     today = _dt.date.today().isoformat()
