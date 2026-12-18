@@ -241,7 +241,7 @@ function harness(opts = {}) {
   assert.ok(lock.includes("return isProfile(p) ? p : null"), "only a profile of this model is loaded");
 
   const api = readFileSync(new URL("../../../../server/voice_api.py", import.meta.url), "utf8");
-  assert.ok(/"verdict", "cos", "dur", "ms", "calib", "peak_rms", "start_floor", "ready_ms"\) if k in payload/.test(api),
+  assert.ok(/"verdict",\s*"cos",\s*"dur",\s*"ms",\s*"calib",\s*"peak_rms",\s*"start_floor",\s*"ready_ms"\) if k in payload/.test(api),
     "the client-log route keeps the fields calibration and the level check read");
 }
 
