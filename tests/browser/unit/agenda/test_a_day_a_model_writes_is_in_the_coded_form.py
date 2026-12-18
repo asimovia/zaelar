@@ -11,6 +11,7 @@ today, and the next), and which of the two his words govern. The DAYS list reach
 from __future__ import annotations
 
 import asyncio
+import datetime as _dt
 import time
 
 import pytest
@@ -98,13 +99,43 @@ def test_the_days_list_and_its_form_reach_the_manager_and_the_worker_once():
         assert block.count(field_types.DAY_FORM) == 1 and f"{field_types.DAY_FORM}: {today}" in block, block
 
 
+#: the clock on an ordinary day and across a year's end, set where the agenda's neighbours set it: the agenda's own
+#: (`past._clock`, the one every «has it passed?» of the card reads) and the process's (`time.time`, the scheduler's).
+#: The instant he names is the next day at noon, so the case holds whatever day the suite runs.
+CLOCKS = [_dt.datetime(2026, 12, 10, 9, 0), _dt.datetime(2027, 6, 14, 18, 30), _dt.datetime(2026, 12, 31, 22, 0)]
+
+
+def _at(monkeypatch, now: _dt.datetime) -> None:
+    from widgets.agenda import past
+    monkeypatch.setattr(past, "_clock", lambda: now)
+    monkeypatch.setattr(time, "time", lambda: now.timestamp())
+
+
 #: a reminder's moment as a model writes it: `at` is its declared `when` (`contract._ALIASES`), checked as a day
+@pytest.mark.parametrize("now", CLOCKS, ids=lambda n: f"{n:%Y-%m-%d}")
 @pytest.mark.parametrize("key", ["when", "at"])
-def test_a_reminder_with_a_coded_instant_rings_then_through_the_real_door(ag, key):
-    res = asyncio.run(server_api.brain_action("agenda", "add_reminder",
-                                              {"title": "w_Recoger el coche", key: "fri 2026-12-11 12:00"}))
+def test_a_reminder_with_a_coded_instant_rings_then_through_the_real_door(ag, monkeypatch, key, now):
+    _at(monkeypatch, now)
+    day = now.date() + _dt.timedelta(days=1)
+    res = asyncio.run(server_api.brain_action("agenda", "add_reminder", {
+        "title": "w_Recoger el coche", key: f"{field_types.WEEKDAYS[day.weekday()]} {day:%Y-%m-%d} 12:00"}))
     assert res.get("ok") is not False and res.get("verdict") == "met", res
-    assert res.get("display") == "2026-12-11 12:00", res        # it rings at the instant he said, nothing asked
+    assert res.get("display") == f"{day:%Y-%m-%d} 12:00", res        # it rings at the instant he said, nothing asked
+
+
+def test_disarm_a_notice_that_reads_its_own_clock_finds_the_day_gone(ag, monkeypatch):
+    """The notice's bound asks the agenda's clock, never the wall's: a clock of its own (here, a year on) sees the
+    instant that the agenda's clock still has ahead as a day already gone."""
+    from types import SimpleNamespace
+
+    from widgets.agenda import notice
+    now = CLOCKS[0]
+    _at(monkeypatch, now)
+    monkeypatch.setattr(notice, "past", SimpleNamespace(_clock=lambda: now + _dt.timedelta(days=365)))
+    day = now.date() + _dt.timedelta(days=1)
+    res = asyncio.run(server_api.brain_action("agenda", "add_reminder", {
+        "title": "w_Recoger el coche", "when": f"{field_types.WEEKDAYS[day.weekday()]} {day:%Y-%m-%d} 12:00"}))
+    assert res.get("verdict") == "cannot" and res.get("error") == "that day is already gone", res
 
 
 @pytest.mark.parametrize("key", ["when", "at"])

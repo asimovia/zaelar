@@ -95,10 +95,14 @@ def test_its_receipt_is_met_when_the_agendas_row_is_there(agenda_rows):
 
 
 @pytest.mark.parametrize("when, day, hour", [("mañana 10:00", 1, "10:00"), (f"{FAR}T17:00:00", None, "17:00")])
-def test_a_when_owes_the_row_the_card_reads_it_as(when, day, hour, agenda_rows):
+def test_a_when_owes_the_row_the_card_reads_it_as(when, day, hour, agenda_rows, monkeypatch):
     """Measured on the sandbox: `{text, when: "mañana 10:00"}` landed (the card reads `when` as its day and hour,
-    `series.normalize`) and its receipt was `unverifiable`: the end state read `when` another way, so nothing was read."""
-    date = (dt.date.today() + dt.timedelta(days=day)).isoformat() if day else FAR
+    `series.normalize`) and its receipt was `unverifiable`: the end state read `when` another way, so nothing was read.
+    «mañana» is the day after the agenda's clock (`past._clock`), set here on a year's last evening."""
+    from widgets.agenda import past
+    now = dt.datetime(2026, 12, 31, 22, 0)
+    monkeypatch.setattr(past, "_clock", lambda: now)
+    date = (now.date() + dt.timedelta(days=day)).isoformat() if day else FAR
     agenda_rows.append({"id": "j7", "title": "call the plumber", "date": date, "startTime": hour})
     assert _receipt({"text": "call the plumber", "when": when}).get("done") == "met"
 

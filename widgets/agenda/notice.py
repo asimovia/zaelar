@@ -13,13 +13,13 @@ What it bounds, and only that:
   · an instant already gone TODAY rings soon (`SOON_S`); a day already gone schedules nothing (`cannot`);
   · it is a `say` row (INI-090 S1 F4) that tells him what he asked to be told, as a notice — never an order to the
     agent (V2-214: «I have to renew…» fired as «file this»), never his words wrapped in our instruction.
-No slot to place it → `asked`. Pure; `now` is injectable.
-"""
+No slot to place it → `asked`. Pure; `now` is injectable, else the agenda's one clock (`past._clock`), never the wall's."""
 from __future__ import annotations
 
 import datetime as _dt
-
 from loguru import logger
+
+from . import past
 
 #: How soon a notice rings when the instant he gave already passed today.
 SOON_S = 300
@@ -58,7 +58,7 @@ def bound(payload: dict, now: _dt.datetime | None = None) -> dict:
     """`{"verdict", "at", "why"}` — `met` with the instant to schedule (`YYYY-MM-DD HH:MM`), `asked` when a slot it
     needs is missing or would ring after the thing, `cannot` when the day is already gone."""
     p = payload if isinstance(payload, dict) else {}
-    now = now or _dt.datetime.now()
+    now = now or past._clock()
     thing = _instant(p.get("commitment_at"))
     at = _instant(p.get("notice_at"))
     if at is None and p.get("before"):
@@ -135,6 +135,7 @@ def instant_of(day: str, hour: str, now: _dt.datetime | None = None) -> str:
     instant that leaves is still AHEAD: «at 8» said at 15:00 names no day, and five minutes from now is not it."""
     if not (day or hour):
         return ""
+    now = now or past._clock()                                # ONE clock for the day it names and for «still ahead»
     whole = _instant(day) if len(day) > 10 else None          # the day slot carrying the whole instant
     if whole is not None and not hour:
         return whole.strftime("%Y-%m-%d %H:%M")
@@ -149,9 +150,9 @@ def instant_of(day: str, hour: str, now: _dt.datetime | None = None) -> str:
             hh = _when._resolve_time(str(h), DAY_HOUR)        # a bare number: the card's own rule for it
         else:
             hh = f"{(h % 12 + 12 if mer == 'p' else h % 12 if mer == 'a' else h):02d}:{mm or '00'}"
-    d = _when._read_date(day, hh) if day else _when._today()
+    d = _when._read_date(day, hh, now) if day else _when._today(now)
     at = _instant(f"{d} {hh}") if d else None
-    if at is None or (not (day and hour) and at <= (now or _dt.datetime.now())):
+    if at is None or (not (day and hour) and at <= now):
         return ""
     return f"{d} {hh}"
 

@@ -63,7 +63,9 @@ def test_the_row_says_his_words_never_our_instruction(monkeypatch, _scheduler_ne
     assert not any(h and said[0].casefold().startswith(h) for h in _heads())
 
 
-def test_the_door_bounds_a_one_off_and_leaves_a_cadence_alone():
+def test_the_door_bounds_a_one_off_and_leaves_a_cadence_alone(monkeypatch):
+    from widgets.agenda import past             # a test of the past rule sets the agenda's clock itself (conftest)
+    monkeypatch.setattr(past, "_clock", lambda: dt.datetime(2026, 12, 10, 9, 0))
     made = []
 
     def write(say, when, title=""):
