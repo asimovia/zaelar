@@ -29,22 +29,24 @@ from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_ye
 
 @pytest.fixture
 def two_processes(world, monkeypatch):
-    """Two answerers that share only the row: no in-process lock between them, and both read the question before
-    either decides — each waits at the door's refusal for the other, or for the other to have ended (only an answerer
-    that holds the claim reaches it)."""
+    """Two answerers that share only the row: no in-process lock between them. Each reads the question at the door
+    (`refusal`: «pending») and is held right AFTER that read, before anything is marked, until the other has read it too
+    or has ended — so without the claim both ALWAYS read «pending» and run, and with it the loser never reaches the door
+    and the winner goes on once the loser has ended. No clock decides who is first."""
     monkeypatch.setattr(ia, "take", lambda ask_id: True)
     cv, met = threading.Condition(), threading.local()
     world["at_door"], world["ended"] = 0, 0
     real = wa.refusal
 
     def _refusal(*a, **k):
+        why = real(*a, **k)
         if not getattr(met, "done", False):
             met.done = True
             with cv:
                 world["at_door"] += 1
                 cv.notify_all()
-                cv.wait_for(lambda: world["at_door"] >= 2 or world["ended"] >= 1, timeout=5)
-        return real(*a, **k)
+                assert cv.wait_for(lambda: world["at_door"] >= 2 or world["ended"] >= 1, timeout=60), "a thread hung"
+        return why
     monkeypatch.setattr(wa, "refusal", _refusal)
     world["cv"] = cv
     return world
@@ -66,7 +68,7 @@ def _at_once(world, *calls) -> list:
     for t in ts:
         t.start()
     for t in ts:
-        t.join(10)
+        t.join(120)
     return out
 
 
@@ -85,6 +87,7 @@ def _button_and_voice(world, lang):
 @pytest.mark.parametrize("lang", sorted(TURNS))
 def test_the_button_and_his_voice_at_once_run_one_act(two_processes, lang):
     row, ask_id, took = _button_and_voice(two_processes, lang)
+    assert two_processes["at_door"] == 1, "the loser reached the door: the claim did not stop it"
     assert len(two_processes["dispatched"]) == 1, two_processes["dispatched"]
     assert sorted(took) == [False, True], took
     refused = [x for k, lab, x in two_processes["events"] if x.get("why") == wa.ANSWERED and x.get("ask_id") == ask_id]
@@ -95,6 +98,7 @@ def test_the_button_and_his_voice_at_once_run_one_act(two_processes, lang):
 def test_disarm_without_the_claim_the_button_and_his_voice_run_it_twice(two_processes, monkeypatch):
     _no_claim(monkeypatch)
     _button_and_voice(two_processes, "en")
+    assert two_processes["at_door"] == 2, "the race was not held: both must read «pending»"
     assert len(two_processes["dispatched"]) == 2, "the race test cannot see two acts"
 
 
@@ -107,13 +111,13 @@ def _two_threads(world, lang):
 @pytest.mark.parametrize("lang", sorted(TURNS))
 def test_two_answers_on_two_threads_run_one_act(two_processes, lang):
     assert sorted(_two_threads(two_processes, lang)) == [False, True]
-    assert len(two_processes["dispatched"]) == 1
+    assert two_processes["at_door"] == 1 and len(two_processes["dispatched"]) == 1
 
 
 def test_disarm_two_threads_without_the_claim_run_it_twice(two_processes, monkeypatch):
     _no_claim(monkeypatch)
     _two_threads(two_processes, "es")
-    assert len(two_processes["dispatched"]) == 2
+    assert two_processes["at_door"] == 2 and len(two_processes["dispatched"]) == 2
 
 
 # ── a restart between the claim and the act ──────────────────────────────────────────────────────────────────────
@@ -306,7 +310,9 @@ def _soon_then_stages(world, monkeypatch, lang):
 
     async def _go():
         took = wa.answer_soon(ask_id, TURNS[lang][2], choice=0)
-        for _ in range(50):
+        for _ in range(10000):                    # until its act ran: counted in loop turns, never in seconds
+            if answer_claim.stage(ask_id) in (answer_claim.DONE, answer_claim.UNKNOWN) and world["dispatched"]:
+                break
             await asyncio.sleep(0)
         seen["after_it_ran"] = answer_claim.stage(ask_id)
         return took
