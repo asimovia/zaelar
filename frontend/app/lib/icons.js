@@ -9,6 +9,11 @@ const SF = 'viewBox="0 0 24 24" fill="currentColor" stroke="none"';
 
 // 🧠 memory — lived on the orb's upper lid until V2-623 moved the button to the TopBar (operator, 2026-09-08).
 export const MEM_ICON = `<svg ${S}><path d="M12 4.5a3 3 0 0 0-3 3 3 3 0 0 0-1.3 5.7A3 3 0 0 0 8 16.5a3 3 0 0 0 4 2.6"/><path d="M12 4.5a3 3 0 0 1 3 3 3 3 0 0 1 1.3 5.7A3 3 0 0 1 16 16.5a3 3 0 0 1-4 2.6"/><path d="M12 4.5v15"/></svg>`;
+// 🎤 the microphone, open and STOPPED — one glyph for every shell (the eye's lid and the dock drew a copy each, and the
+// dock's copy lost the slash's class, V2-648). A stopped mic is CROSSED OUT: grey alone reads as «disabled». The slash
+// keeps its class so a browser test can measure that it really renders (styles.css §.mic-slash).
+export const MIC_OPEN_ICON = `<svg ${S}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
+export const MIC_OFF_ICON = `<svg ${S}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path class="mic-slash" d="m3.5 3.5 17 17"/></svg>`;
 export const CLOSE_ICON = `<svg ${S}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 export const REFRESH_ICON = `<svg ${S}><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"/><path d="M3 21v-5h5"/></svg>`;
 export const TRASH_ICON = `<svg ${S}><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;

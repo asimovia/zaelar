@@ -25,7 +25,7 @@ import * as wake from "../services/wake.js?v=1";
 import { lockNote, pressLock } from "../services/voice-train.js?v=1";
 import { voiceLock, lockWaits, lockTitleKey } from "../services/voice-lock.js?v=1";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../presence/look-state.js?v=1";
-import { CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
+import { CAMERA_ICON, CAMERA_OFF_ICON, MIC_OFF_ICON, MIC_OPEN_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
 import { onSounding, soundingNow } from "../widgets/state-reporter.js?v=1";
 import { externalOut } from "../services/native-audio.js?v=1";
 import { createSignal } from "../core/reactive.js?v=2";
@@ -37,8 +37,6 @@ import { volumeHands } from "./VolumeSlider.js?v=1";   // a wheel or right click
 import { BAR, barSides } from "../lib/bar-order.js?v=2";
 
 const SW = `viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
-const MIC_ON  = `<svg ${SW}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
-const MIC_OFF = `<svg ${SW}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M4 4l16 16"/></svg>`;
 const SPK_ON  = `<svg ${SW}><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
 const SPK_OFF = `<svg ${SW}><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>`;
 const PWR     = `<svg ${SW}><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>`;
@@ -185,7 +183,7 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
           else mic.setMuted(false, "dock");
           api.uiEvent("dock:mic", { state: store.micMuted() ? "muted" : "unmuted" });
         },
-      }, () => raw(micOn() && !store.mediaHeld() ? MIC_ON : MIC_OFF), h("span", { class: "zm-callq", "aria-hidden": "true" }, raw(PHONE))),
+      }, () => raw(micOn() && !store.mediaHeld() ? MIC_OPEN_ICON : MIC_OFF_ICON), h("span", { class: "zm-callq", "aria-hidden": "true" }, raw(PHONE))),
       // What the mic's state means, in one line over the dock: held by media, in call quality, the red mic's reason, and
       // the voice training's sentence and its outcome.
       h("div", { class: () => "zm-micnote zm-thinks" + (store.mediaHeld() ? " held show" : inCall() ? " callq show"

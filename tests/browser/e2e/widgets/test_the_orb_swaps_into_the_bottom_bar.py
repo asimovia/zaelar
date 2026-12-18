@@ -57,8 +57,7 @@ _STATE = """() => {
     rail: rr ? {top: Math.round(rr.top), bottom: Math.round(rr.bottom),
                 left: Math.round(rr.left), w: Math.round(rr.width), h: Math.round(rr.height)} : null,
     lidTitles: lid.map(b => b.getAttribute('title') || ''),
-    nine: new Set([...document.querySelectorAll('[data-ctl]')].map(b => b.dataset.ctl)
-                  .filter(c => ['tobar', 'mic', 'spk', 'cam', 'pwr', 'cap', 'chat', 'bot', 'lock'].includes(c))).size,
+    lidMounted: !!document.querySelector('#orbwrap .orbctl'),
     memOnLid: lid.some(b => ((b.getAttribute('title') || '').toLowerCase().includes('memor'))),
     memBtn: !!document.getElementById('memBtn'),
     face: !!document.querySelector('#presence canvas'),
@@ -209,12 +208,12 @@ def test_the_face_button_brings_the_face_back(measured):
 
 
 def test_the_memory_control_moved_to_the_top_bar(measured):
-    """«quita el icono de la memoria del orbe. ponlo arriba a la derecha» — and the nine lid controls all survive (the
-    eye can come back whole: hidden, not deleted), wherever the bar seated them."""
+    """«quita el icono de la memoria del orbe. ponlo arriba a la derecha». In the bar the lid is not mounted at all: the
+    dock is the one set of controls, and a hidden copy would answer every [data-ctl] query in its place."""
     e = measured["eye"]
     assert e["memBtn"], "the TopBar must carry the memory button now"
     assert not e["memOnLid"], f"the lid must NOT carry a memory control any more: {e['lidTitles']}"
-    assert e["nine"] == 9, f"the nine controls must all survive: {e}"
+    assert not e["lidMounted"], f"in the bar the eye's lid is not mounted: {e}"
     assert measured["mem_after_click"]["memBtnOn"], "clicking the TopBar memory button must open the map"
 
 
