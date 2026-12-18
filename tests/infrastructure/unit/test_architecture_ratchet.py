@@ -2889,6 +2889,14 @@ _raise("nucleo/conversation_host", 33)
 _raise("nucleo/circuit", 5)
 _raise("nucleo/conversation_host", 20)
 _raise("voice", 23)
+# V2-979 step 5 (2.1982), measured: one durable claim of an answer on its row — `answer_claim` (accepted → started →
+# done, released or unknown at boot), the store's atomic slot moves (`artifact_move`/`drop`/`artifacts_named`), the
+# check right before the act runs (`worker_api_retained._moved`, `consent_ask.same_act`/`ask_again`).
+_raise("memory", 49)
+_raise("nucleo/circuit", 173)
+_raise("nucleo/cli", 50)
+_raise("nucleo/request", 25)
+_raise("server", 5)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs

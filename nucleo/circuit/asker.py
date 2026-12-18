@@ -257,6 +257,7 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))
     from nucleo.circuit import ask_trace          # ONE live question per act: the one before is superseded
+    entry["as_asked"] = dict(entry.get("retained") or {})   # what his answer may run (`answer_claim.stands`)
     ask_trace.superseded(uid, prev, entry)
     keep(uid, entry)
     if uid:

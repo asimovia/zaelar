@@ -7,11 +7,30 @@ from __future__ import annotations
 
 import time
 
-from nucleo.cli.worker_api_asks import _artefact, _keep, _note
+from nucleo.cli.worker_api_asks import _artefact, _keep, _note, _record_for
 
 
 def _asked_again(result) -> bool:
     return isinstance(result, dict) and result.get("outcome") == "asked_again" and bool(result.get("ask_id"))
+
+
+def _moved(uid: str, ask_id: str, e: dict) -> dict | None:
+    """Right before the act his answer holds runs: its reservation (`answer_claim.start`) — None, it runs — or why it
+    may not: the question is no longer the row's (cancelled, superseded, expired) → stale; the act is not the one it
+    asked → nothing runs and the same row asks again with the act as it is now (`consent_ask.ask_again`)."""
+    if not uid:
+        return None
+    from nucleo.circuit import answer_claim, asker
+    why = answer_claim.start(uid, ask_id, e.get("retained") or {})
+    if not why:
+        return None
+    if why == answer_claim.CHANGED:
+        from nucleo.request import consent_ask
+        art = asker.artefact(uid) or e
+        now = e if not consent_ask.same_act(art.get("as_asked") or {}, e.get("retained") or {}) else art
+        return consent_ask.ask_again(now, row=uid, rec=None if e.get("inline") else _record_for(e)) or \
+            {"ok": False, "changes": True}
+    return {"ok": False, "stale": why}
 
 
 async def _run_retained(e: dict, rec) -> dict:

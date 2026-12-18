@@ -17,8 +17,18 @@ import pytest
 def row(monkeypatch):
     from nucleo.circuit import ledger
     store = {}
+    def _move(uid, slot, frm, v):            # the store's atomic move of a slot (the answer's one claim)
+        if (store.get((uid, slot)) or {}).get("state", "") not in frm:
+            return False
+        store[(uid, slot)] = v
+        return True
+
+    def _drop(uid, slot, frm):
+        return (store.get((uid, slot)) or {}).get("state") in frm and bool(store.pop((uid, slot)))
     fake = SimpleNamespace(artifact_put=lambda uid, slot, v: store.__setitem__((uid, slot), v),
-                           artifact_get=lambda uid, slot: store.get((uid, slot)),
+                           artifact_get=lambda uid, slot: store.get((uid, slot)), artifact_move=_move,
+                           artifact_drop=_drop, artifacts_named=lambda p: [(u, s, v) for (u, s), v in store.items()
+                                                                           if s.startswith(p)],
                            task_get=lambda uid: None, DONE_STATES=("done", "failed", "cancelled"))   # no timed row
     monkeypatch.setattr(ledger, "store", lambda: fake)
     return store

@@ -575,3 +575,52 @@ def artifacts_of(task_id: str) -> dict:
     except Exception:  # noqa: BLE001
         return {}
     return out
+
+
+def artifact_move(task_id: str, slot: str, frm: tuple, payload) -> bool:
+    """Write slot `slot` ATOMICALLY only from one of the states `frm` (its payload's `state`; "" = no slot yet): True
+    for the one caller that moved it, False for every other. What a claim that must happen once is made of."""
+    tid, sl, frm = str(task_id or "").strip(), str(slot or "").strip(), tuple(frm)
+    if not tid or not sl:
+        return False
+    body, now = json.dumps(payload, ensure_ascii=False), int(time.time())
+    try:
+        with _db_mod.get_db().cursor() as cur:
+            moved = 0
+            if "" in frm:
+                cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
+                            "ON CONFLICT(task_id, slot) DO NOTHING", (tid, sl, body, now))
+                moved = cur.rowcount
+            olds = [s for s in frm if s]
+            if not moved and olds:
+                cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND "
+                            "json_extract(payload, '$.state') IN (%s)" % ",".join("?" for _ in olds),
+                            (body, now, tid, sl, *olds))
+                moved = cur.rowcount
+            return moved == 1
+    except Exception as e:  # noqa: BLE001 — not moved: the caller does not run (never twice is the safe side)
+        logger.warning(f"tasks_store: move of {task_id}/{slot} from {frm} failed: {e!r}")
+        return False
+
+
+def artifact_drop(task_id: str, slot: str, frm: tuple) -> bool:
+    """Delete slot `slot` only while its payload's `state` is one of `frm`. True when it was dropped."""
+    try:
+        with _db_mod.get_db().cursor() as cur:
+            cur.execute("DELETE FROM task_artifacts WHERE task_id=? AND slot=? AND json_extract(payload, '$.state') "
+                        "IN (%s)" % ",".join("?" for _ in frm), (str(task_id), str(slot), *frm))
+            return cur.rowcount == 1
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"tasks_store: drop of {task_id}/{slot} failed: {e!r}")
+        return False
+
+
+def artifacts_named(prefix: str) -> list[tuple[str, str, dict]]:
+    """(task, slot, payload) of every stored part whose slot starts with `prefix`, across tasks."""
+    try:
+        rows = _db_mod.get_db().query("SELECT task_id, slot, payload FROM task_artifacts WHERE substr(slot, 1, ?) = ?",
+                                      (len(prefix), str(prefix)))
+        return [(r["task_id"], r["slot"], json.loads(r["payload"])) for r in rows]
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"tasks_store: scan of {prefix} failed: {e!r}")
+        return []
