@@ -16,6 +16,8 @@ the engine reads it, and writes nothing.
 
 Every read runs in a thread: a slow store delays this run's state, never the loop. A reader that fails leaves its
 block out and says nothing else — the state goes without it this time.
+
+FRONT gives local actions priority when SCREEN supports that reading.
 """
 from __future__ import annotations
 
@@ -124,6 +126,9 @@ def _front() -> str:
         return ""
     f = widget_facts(wid)
     lines = [wid] + ([f"actions: {', '.join(f['actions'])}"] if f["actions"] else [])
+    if f["actions"]:
+        lines.append("For ambiguous requests, actions and views of the active widget here take priority over "
+                     "an inactive widget with a matching name. SCREEN shows what is running or paused.")
     lines += [f"fields: {f['fields']}"] if f["fields"] else []
     return "\n".join(lines + ([f"holds: {f['holds']}"] if f["holds"] else []))
 

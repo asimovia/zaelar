@@ -30,7 +30,7 @@ def test_the_model_is_offered_the_four_stops_and_a_call_is_an_order():
     from nucleo.conversation_host import prefix
     orders = next(line for line in prefix.build([], native="English", name="English").splitlines()
                   if line.startswith("ORDERS:"))
-    assert "a stop first, before any read" in orders                   # among the orders (the stop review's P-1)
+    assert "stop before reads only if asked to stop or cancel" in orders                   # among the orders (the stop review's P-1)
     for name in ("stop_voice", "stop_media", "stop_run", "stop_all"):
         assert offered[name]["parameters"] == {"type": "object", "properties": {}}
         assert offered[name]["description"] and name in orders

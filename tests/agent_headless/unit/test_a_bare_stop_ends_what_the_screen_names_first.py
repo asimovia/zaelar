@@ -1,14 +1,14 @@
 """A bare «para» / «stop» with a ride in front and music sounding (INI-090 S6.3b, CRIT-R25e).
 
-Declaring the ride's stop (`cycling.state.report.phase.stop = {act: pause, when: running}`) puts it in the one reading
+Declaring the ride's stop (`cycling.state.report.phase.stop = {act: stop, when: running}`) puts it in the one reading
 every stop takes. The model chooses the stop from SCREEN, never from his words: this pins what it is given and what
 each stop order ends.
   * SCREEN names the widget in FRONT first, right after its screen: the ride's line carries `phase=running (stop:
-    pause)` before the music's `playing (stop: pause)` — what the screen state names first is the ride in front;
-  * `stop_media` ends what SOUNDS (the music's declared suspension) and never pauses the ride: a ride is not media;
+    stop)` before the music's `playing (stop: pause)` — what the screen state names first is the ride in front;
+  * `stop_media` ends what SOUNDS (the music's declared suspension) and never stops the ride: a ride is not media;
   * `stop_all` ends both: the music by its suspension, the ride by its declared stop through the door a tap takes.
 The same with the music in front names the music first (variant: the front moves, the order follows).
-Disarmed (the ride's declared stop removed from the reading) → the ride is neither named with its stop nor paused.
+Disarmed (the ride's declared stop removed from the reading) → the ride is neither named with its stop nor stopped.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _report(app, **fields):
 
 def _both_running(front: str):
     show(DEV, ["cycling", "musica"], front=front)
-    _report("cycling", phase="running", recorder="here", screen="recording")
+    _report("cycling", phase="running", recorder="here", screen="data")
     _report("musica", playing=True, playing_id="vid00000001", muted=False, volume=80, title="Canción X")
 
 
@@ -56,7 +56,7 @@ def test_the_screen_state_names_the_front_widgets_stop_first(ride_and_music, fro
     from widgets import state_render
     _both_running(front)
     lines = state_render.screen().splitlines()
-    assert "phase=running (stop: pause)" in lines[_line(lines, "cycling")], lines
+    assert "phase=running (stop: stop)" in lines[_line(lines, "cycling")], lines
     assert "playing (stop: pause)" in lines[_line(lines, "musica")], lines
     other = "musica" if first == "cycling" else "cycling"
     assert _line(lines, first) == 1 and _line(lines, first) < _line(lines, other), \
@@ -84,13 +84,13 @@ def _run_stop(monkeypatch, scope):
     return done
 
 
-def test_stop_media_ends_the_music_and_never_pauses_the_ride(ride_and_music, monkeypatch):
+def test_stop_media_ends_the_music_and_never_stops_the_ride(ride_and_music, monkeypatch):
     _both_running("cycling")
     assert _run_stop(monkeypatch, "media") == ["musica:suspend"]
 
 
-def test_stop_all_ends_the_music_and_pauses_the_ride_by_its_declared_stop(ride_and_music, monkeypatch):
-    _both_running("cycling")
+@pytest.mark.parametrize("front", ["cycling", "musica"])
+def test_stop_all_ends_the_music_and_stops_the_ride_by_its_declared_stop(ride_and_music, monkeypatch, front):
+    _both_running(front)
     done = _run_stop(monkeypatch, "all")
-    assert "musica:suspend" in done and "cycling:pause" in done, done
-    assert "musica:pause" not in done, "a producer is the suspension's, never stopped twice"
+    assert sorted(done) == ["cycling:stop", "musica:suspend"]

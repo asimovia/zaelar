@@ -141,13 +141,22 @@ def test_the_screens_answer_door_is_untouched(real):
     assert ts.task_get(p["key"])["state"] == "waiting" and real == []
 
 
-def test_among_several_the_unconfirmed_one_is_named_never_covered(real, monkeypatch):
+@pytest.mark.parametrize("reads", ["answers", "changes"])
+def test_among_several_the_unconfirmed_one_is_named_never_covered(real, monkeypatch, reads):
     """«all»: a row closed unconfirmed is `not_taken` with its act, and the cover never speaks for it."""
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.switchboard import board
     a, b = _held(*HELD[0]), _held(*HELD[1])
     monkeypatch.setattr(board, "open_processes", lambda: [a, b])
     monkeypatch.setitem(routing._last, "said", "no, leave both")
-    r = acts_tasks._say({"task": "all"})
+    r = acts_tasks._say({"task": "all", "reads": reads})
+    assert bool(r.data.get("declined")) is (reads == "answers")
     assert real == [] and r.status == "failed" and "says" not in r.data, r.data
     assert [n["not_done"]["action"] for n in r.data["not_taken"]] == [HELD[0][1], HELD[1][1]]
+
+
+@pytest.mark.parametrize("reads,declined", [("answers", True), ("changes", False), ("neither", False)])
+def test_only_a_negative_answer_closes_the_turn_to_substitutes(real, monkeypatch, reads, declined):
+    result = _say_to(_held(*HELD[1]), "w_reply", monkeypatch, reads=reads)
+    assert real == [] and result.data["answered"] == "no"
+    assert bool(result.data.get("declined")) is declined

@@ -203,6 +203,11 @@ def matches(row: dict, where: dict | None) -> bool:
     return True
 
 
+def _identified(row: dict, field: str) -> dict:
+    """Expose the stored id under the collection selector without changing the source or masking a native field."""
+    return {**row, field: row["id"]} if field not in row and row.get("id") is not None else row
+
+
 def _rows(widget_id: str, collection: str) -> list[dict]:
     return held(widget_id, collection) or []
 
@@ -230,7 +235,8 @@ def held(widget_id: str, collection: str) -> list[dict] | None:
             rows = store.load(widget_id, {})                                     # unparsable → {}: no list
             for part in str(cspec.get("key") or coll).split("."):
                 rows = rows.get(part) if isinstance(rows, dict) else None
-        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
+        field = cspec.get("id") or "id"
+        return [_identified(r, field) for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
     except Exception:  # noqa: BLE001
         return None
 
@@ -259,7 +265,7 @@ def group(widget_id: str, collection: str, payload: dict | None, held_rows: list
 
     `ids` narrows what `where` took; the exclusions are applied last, so an id that is also excluded stays
     out — the exception always wins, because on a destructive call the safe reading of a contradiction is
-    the one that touches less."""
+    the one that touches less. Supplied rows have already been projected by the collection reader."""
     pl = payload if isinstance(payload, dict) else {}
     coll = str(pl.get("collection") or pl.get("coll") or "").strip()
     where = pl.get("where") if isinstance(pl.get("where"), dict) else {}
@@ -268,7 +274,8 @@ def group(widget_id: str, collection: str, payload: dict | None, held_rows: list
     ids = pl.get("ids") if isinstance(pl.get("ids"), (list, tuple)) else None
     idf = str(spec(widget_id, coll).get("id") or "id")
 
-    out = [r for r in (_rows(widget_id, coll) if held_rows is None else held_rows) if matches(r, where)]
+    source = _rows(widget_id, coll) if held_rows is None else held_rows
+    out = [r for r in source if matches(r, where)]
     if ids is not None:
         wanted = [str(i) for i in ids]
         out = [r for r in out if any(_one(r.get(idf), "=", w) or _one(r.get("id"), "=", w) for w in wanted)]
@@ -342,7 +349,7 @@ def plan(widget_id: str, op: str, payload: dict | None) -> dict:
         got, read = rows_range.ranged_rows(wid, coll, cspec, pl.get("where"), _today())
         if got is None and cspec.get("range"):        # a span that could not be read is never an empty one
             return _refuse("unread", f"«{coll}» could not be read now: nothing is known about it, never «none».")
-        held_rows = got if got is not None else _rows(wid, coll)
+        held_rows = [_identified(r, cspec.get("id") or "id") for r in got] if got is not None else _rows(wid, coll)
         nots = pl.get("not") if pl.get("not") is not None else pl.get("except")
         if (odd := rows_range.unknown_fields(cspec, held_rows, [pl.get("where"), *(nots if isinstance(nots, list) else [nots])])):
             return _refuse("unknown_field", f"«{coll}» has no field {', '.join(odd)}: a clause on it matches nothing, "
@@ -424,21 +431,20 @@ async def apply(widget_id: str, op: str, payload: dict | None, *, confirmed: boo
         # THE ROWS THE PLAN RESOLVED, never the expression re-read here (V2-720): re-filtering on `where`
         # alone dropped the exclusions and the id list, so the confirm question described one group and this
         # branch deleted a larger one.
-        doomed = p["rows"]
+        id_field = p.get("id_field") or "id"
         if op == "delete":
-            keep = [r for r in rows if r not in doomed]
+            keep = [r for r in rows if _identified(r, id_field) not in p["rows"]]
             done = len(rows) - len(keep)
             db[p["collection"]] = keep
         elif op == "patch":
             sets = pl.get("set") if isinstance(pl.get("set"), dict) else {}
             for r in rows:
-                if r in doomed:
+                if _identified(r, id_field) in p["rows"]:
                     r.update(sets)
                     done += 1
             db[p["collection"]] = rows
         else:                                   # put
             row = dict(pl.get("row") or {})
-            id_field = p.get("id_field") or "id"
             row.setdefault(id_field, f"r_{int(time.time() * 1000)}")
             rows = [r for r in rows if r.get(id_field) != row.get(id_field)] + [row]
             db[p["collection"]] = rows
@@ -491,7 +497,7 @@ def pick(widget_id: str, collection: str, where: dict | None, item=None, rows: l
     The condition is the model's half (the request, written in this grammar); the rows' fields are the owner's
     (declared in its manifest); this only compares the two. Pure: it writes nothing."""
     cspec = spec(widget_id, collection)
-    rows = rows if rows is not None else _rows(widget_id, collection)
+    rows = [_identified(r, cspec.get("id") or "id") for r in rows] if rows is not None else _rows(widget_id, collection)
     where = relabel(where if isinstance(where, dict) else {}, cspec)
     ok = [i for i, r in enumerate(rows) if matches(r, where)]
     ref = str(item if item is not None else "").strip()

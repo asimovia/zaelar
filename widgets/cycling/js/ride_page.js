@@ -186,6 +186,7 @@ function paint(h, det, a) {
 
 function part(h, a) {
   const p = PARTS.includes(a.part) ? a.part : PARTS[0];
+  a.visiblePart = p;
   tabs(h.parts, PARTS.map((id) => ({ id, base: "cy-ptab", label: PART_LABEL[id]() })), p,
     (id) => a.nav.go("ride", { ride: h.det.ride.id, part: id, replace: true }));
   for (const k of PARTS) h.sec[k].hidden = k !== p;
@@ -224,6 +225,7 @@ export const RIDE = {
     if (det !== h.det) paint(h, det, a);
     header(h, det, a);
     part(h, a);
+    a.rowId = det.ride.id;
     a.shown = det.ride.name || String(det.ride.started_at || "").slice(0, 10);
   },
   unmount(box) { box._h = null; box.textContent = ""; },

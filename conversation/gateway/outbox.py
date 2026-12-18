@@ -49,17 +49,15 @@ class Refused:
     reason: str      # unknown_tool · undeclared · held · person_speaking · asked_which · unsealed · no_authority · write_disabled …
 
 
-#: what a refusal's reason means for the model's next step, read beside the reason (a bare `unsealed` was repeated to
-#: the run's step cap); the rule that refuses is unchanged
+#: Explain a refusal to prevent retries up to the step cap.
 WHY = {"unsealed": "his newest entry was cut off before he finished it, so nothing is done on it yet: do not repeat "
                    "this act — wait for him to finish, or ask him to say the end again",
        "asked_which": "an act this answer made was refused asking him WHICH: nothing more is done until he answers — "
                       "read if you need to, then ask him; never pick another one yourself"}
 
-#: why a run's acts are held (`Running.actions_held`, None = not held): he is speaking — lifted when his voice ends —,
-#: or an act of this answer was refused asking him which (`ASKS` in its result) — held until his next words, which
-#: are another run.
-PERSON_SPEAKING, ASKED_WHICH = "person_speaking", "asked_which"
+#: Voice holds expire on silence. Questions and declined confirmations hold until the next run.
+PERSON_SPEAKING, ASKED_WHICH, DECLINED = "person_speaking", "asked_which", "declined"
+WHY[DECLINED] = "he declined the confirmation; no substitute act runs until his next order"
 #: a hold by his voice said for what it is: the bare reason was called again twice and then told him «the agenda refused»
 WHY[PERSON_SPEAKING] = ("HELD, not refused by the widget: he said something more while you were acting, and you have "
                         "not read it yet. Do not call this act again in this answer. Reply only what you did do, and "
@@ -122,7 +120,7 @@ class Gateway:
     def request(self, ctx: A.RunCtx, call: ToolCall, *, held: str | None = None) -> Decision:
         """One tool call of a run: a read passes; a local act is reserved (`Claimed`, or the reservation's refusal);
         an act that leaves is refused (`held`) — and every act while the run's acts are held, with the hold's reason
-        (`PERSON_SPEAKING`, `ASKED_WHICH`). The model's `on` is telemetry, never authority."""
+        (`PERSON_SPEAKING`, `ASKED_WHICH`, `DECLINED`). The model's `on` is telemetry, never authority."""
         spec = self.specs().get(call.name)
         hint = A.hint(spec, call.args)
         if spec is None:

@@ -209,3 +209,22 @@ def test_a_shortcut_close_of_a_running_countdown_goes_to_the_model(store, monkey
     h.at(1000).pump()
     cmds = [(p.get("command"), p.get("status")) for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
     assert ("shortcut_missed", "failed") in cmds and h.model.calls and applied == []
+
+
+@pytest.mark.parametrize("code,phrase", [("es", "abre el mapa"), ("en", "show me the map")])
+def test_opening_a_widget_can_also_name_a_view_in_front(monkeypatch, code, phrase):
+    from tests.on_screen import show
+    from widgets import runtime
+
+    cards = ["agenda", "w_new::one"]
+    emitted = _screen(monkeypatch, cards)
+    monkeypatch.setattr("i18n.langs.current_code", lambda: code)
+    get = runtime.get
+    manifest = {"state": {"report": {"screen": {"type": "enum:home|map|timer"}}}}
+    monkeypatch.setattr(runtime, "get", lambda w: manifest if w == "w_new" else get(w))
+    show("desktop:t", cards, full=cards[1])
+    assert shortcut.call(phrase) is None and not emitted
+    assert not shortcut.ready("show_widget", {"widget": "timer"}, cards)
+    assert shortcut.ready("show_widget", {"widget": "agenda"}, cards)
+    show("desktop:t", cards)
+    assert shortcut.call(phrase).args == {"widget": "map"}

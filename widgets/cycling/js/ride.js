@@ -1,14 +1,7 @@
-// Cycling — the ride being recorded. ONE screen reads the sensors (the one that claims the ride: the phone app, or
-// the screen where he tapped Start); every other screen shows the same figures from data.py. In the phone app the
-// reading goes on with the screen locked (ctx.device().activity()) and the missed samples arrive in one batch.
-// What he sees while it records is ./live.js: one screen, three pages.
-
+// Cycling: one screen records, including locked-phone batches. Every screen renders the same ride in live.js.
 import { tt, fmtSec } from "./util.js";
 
-// This screen's token, kept in the screen's own storage (localStorage): a new page or a new start of the phone app is
-// still the screen that owns its ride — it re-attaches by itself (`ensureSensors`: the owner needs no tap) and goes on
-// recording, never asked about it. Storage blocked: a token for this page only (the ride is then ended by Stop like
-// any other, from whichever screen).
+// Keep screen identity across reloads. Capabilities belong to each claim, independent of token age.
 function screenToken() {
   const k = "hb-cycling-owner";
   try { const t = localStorage.getItem(k); if (t) return t; } catch (_) { /* storage blocked */ }
@@ -17,8 +10,7 @@ function screenToken() {
   return t;
 }
 
-// The samples not yet taken by data.py (no coverage on the road, a reload): kept on this screen until they are,
-// the source's offline queue. Bounded like the native buffer; dropped when the ride they belong to is over.
+// Persist unsent samples by ride, bounded like the native buffer.
 const QKEY = "hb-cycling-queue", QMAX = 20000;
 function loadQueue() {
   try { const q = JSON.parse(localStorage.getItem(QKEY) || "null"); return q && Array.isArray(q.samples) ? q : null; } catch (_) { return null; }
@@ -35,10 +27,7 @@ const kept = loadQueue();
 export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, flushing: null, max: 0,
   tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, answered: null, seenEv: null, toast: null, notice: null };
 
-// The queue goes in pieces the engine takes WHOLE (its `batch_max`, said by the engine when a piece is too big), front
-// first; a piece leaves the queue only when the engine says it took it. A ride that is over, or recorded by another
-// screen, ends what this screen still held for it; anything else (no answer, an error) keeps the piece for the next
-// beat. One flush at a time: the 5-s beat and a stop never send the same samples twice.
+// Share one in-flight flush between timer and stop. Only acknowledged batches leave a live ride’s queue.
 export function flush() {
   if (!S.flushing) S.flushing = sendQueue().finally(() => { S.flushing = null; });
   return S.flushing;
@@ -57,17 +46,64 @@ async function sendQueue() {
   }
 }
 
+function restoreQueue(id) {
+  if (S.kept?.ride === id) S.queue.unshift(...S.kept.samples);
+  S.kept = null; S.ride = id;
+}
 export async function stopSensors() {
-  const s = S.session; S.session = null;
-  if (s && s.stop) await s.stop();
-  await flush();
   clearInterval(S.flush); S.flush = null;
+  keepQueue();
+  await S.session?.stop?.();
+  S.session = null;
+  keepQueue();
+  await flush();
 }
 
-// A test of the strap outside a ride (Setup): its own short session on the device door, held by this module (`S.test`),
-// stopped after 30 s, when he leaves Setup or when a ride starts. While a ride reads the strap there is no test.
-// A test is one turn of `S.testing`: a stop (he left Setup, a ride started) ends it at once, and a session that
-// arrives after its turn ended — or once a ride reads the strap — is stopped, never kept by nobody.
+// Button and remote requests share the same barrier. A failed save leaves the choice open for retry or resume.
+export async function finishRide(cur, ctx, act, notice, repaint, request = null) {
+  if (S.ending === cur.id || S.finished === cur.id) return;
+  let pending = false;
+  S.ending = cur.id; S.retry = false;
+  try {
+    if (S.starting) return;
+    if (S.kept?.ride === cur.id) restoreQueue(cur.id);
+    await stopSensors();
+    if (S.viewRide !== cur.id || (act === "save" && S.queue.length)) return;
+    const owner = { token: S.owner, ride: cur.id, request };
+    const r = await ctx.action(act, act === "save" ? { owner } : {});
+    if (S.viewRide !== cur.id || !r || !r.ok) return;
+    if (r.pending) { pending = true; return; }
+    S.finished = cur.id;
+    forgetRide();
+    S.notice = notice(r);
+    // The action answered before the store push. Ask the host for the actual page once, even if the push is lost.
+    await ctx.refresh?.();
+  } catch (error) {
+    console.warn("cycling: could not finish ride", error);
+  } finally {
+    if (S.ending === cur.id) S.ending = null;
+    if (S.viewRide === cur.id && !pending && S.finished !== cur.id) {
+      S.retry = true; S.endPrompt = "main"; S.answered = null;
+      repaint();
+    }
+  }
+}
+
+export function recordRide(cur, ctx, repaint) {
+  S.ctx = ctx;
+  // Every screen follows the store, even off the live page. A new ride can arrive without an idle push.
+  if (S.viewRide !== cur.id || (S.heldSeen && !cur.held)) resetChoice(cur.id);
+  S.heldSeen = !!cur.held;
+  if (cur.held && !S.endPrompt && S.answered !== cur.id) S.endPrompt = "main";
+  if (S.ending === cur.id || S.finished === cur.id) return;
+  const request = cur.held && cur.owner === S.owner && cur.save_request;
+  if (request && !S.starting && S.request !== request) {
+    S.request = request;
+    finishRide(cur, ctx, "save", savedNotice, repaint, request);
+  } else if (!cur.held || !S.retry) ensureSensors(cur, ctx, repaint);
+}
+
+// Setup tests the strap for 30 s. Stop late sessions if setup ended or recording began.
 export async function testHeart(ctx, onBpm, onFail) {
   if (S.session || S.starting) { onFail("busy"); return; }
   await stopHeartTest();
@@ -87,15 +123,20 @@ export async function stopHeartTest() {
   if (t && t.stop) await t.stop();
 }
 
-// The ride is over (saved or thrown away, here or elsewhere): what this screen still held for it goes too.
-export function forgetRide() { S.queue = []; S.ride = null; S.kept = null; S.want = null; keepQueue(); }
+function resetChoice(id) {
+  S.viewRide = id; S.heldSeen = false; S.retry = false; S.endPrompt = null; S.answered = null; S.request = null;
+}
 
-// Started ONLY for a ride he began: his tap here, or — in the phone app — his request (the app he carries).
-// The sensors start FIRST and the claim follows, as in Activity: a screen whose sensors fail never holds the ride,
-// so another screen (the phone) can still take it. A failure is not retried for the same ride.
-// The name the widget gave the strap this phone uses (the phone app keeps the strap itself: `saved_strap`).
+// The ride is over (saved or thrown away, here or elsewhere): what this screen still held for it goes too.
+export function forgetRide() {
+  resetChoice(null);
+  S.queue = []; S.ride = null; S.kept = null; S.want = null; keepQueue();
+}
+
+// The phone stores the strap, the widget stores its name.
 export const strapName = () => { try { return localStorage.getItem("hb-cycling-strap") || ""; } catch (_) { return ""; } };
 
+// Claim only after sensors start, leaving another screen free to record if they fail.
 export async function ensureSensors(cur, ctx, repaint) {
   S.max = cur.batch_max || S.max;                    // the engine's own piece size, said in the live row
   if (S.session || S.starting || S.failedFor === cur.id) return;
@@ -114,11 +155,11 @@ export async function ensureSensors(cur, ctx, repaint) {
     else if (S.want !== cur.id) { if (r.stop) await r.stop(); }          // the ride ended while the sensors were starting
     else {
       const hr = info.sensors && info.sensors.heart_rate;   // a strap chosen on this phone: the card looks for it
-      const c = await ctx.action("claim", { owner: S.owner, strap: hr && hr.available && hr.saved_strap ? { name: strapName() } : null });
+      const c = await ctx.action("claim", { owner: S.owner, final_batch: true, strap: hr && hr.available && hr.saved_strap ? { name: strapName() } : null });
       if (!c || !c.ok) { if (r.stop) await r.stop(); }                   // another screen took it first: it records
       else {
-        if (S.kept && S.kept.ride === cur.id) S.queue.unshift(...S.kept.samples);   // what a reload left unsent
-        S.kept = null; S.ride = cur.id; S.session = r; S.error = null; S.flush = setInterval(flush, 5000);
+        restoreQueue(cur.id);
+        S.session = r; S.error = null; S.flush = setInterval(flush, 5000);
       }
     }
     S.starting = false;
@@ -151,7 +192,6 @@ export function eventText(e) {
   }
 }
 
-// What the save did, as the source said it: the PRs and the segments the ride was matched on.
 // What a save says: saved (and its segments), its still ends cut in figures (§12.10, N4), or that nothing was kept.
 export function savedNotice(r) {
   if (!r || !r.ok) return null;
