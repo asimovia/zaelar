@@ -99,7 +99,7 @@ def _invalidate(db, book, chapter):
     chapter["revision"] = runtime_ids.request_token()
     if db["book_id"] != book["id"]:
         return
-    if chapter["id"] in db["reading"].get("ids", ()):
+    if db["reading"].get("chapter") == chapter["id"]:  # the chapter under the reading's cursor; another goes on
         listening.stop(db)
         db["reading"] = {}
     elif book.get("scope") == chapter["id"]:
@@ -210,7 +210,8 @@ def _a_render_audio(db, p):
 def _a_read(db, p):
     book = _book(db, p.get("book_id"))
     rows = _chapters(book, p.get("chapter_id"))
-    _select(db, book, rows[0]["id"] if rows else "")
+    listening.check(rows)                               # a read that cannot start leaves what sounds alone
+    _select(db, book, rows[0]["id"])
     return listening.read(db, rows, _start)
 
 

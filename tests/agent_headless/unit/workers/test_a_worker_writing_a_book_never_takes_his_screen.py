@@ -104,3 +104,64 @@ def test_a_worker_adds_a_chapter_to_the_book_that_sounds_and_only_that_chapter_i
     after = _his(desk)                     # editing the chapter that sounds stops it, and only it: no track, no walk
     assert after["book"] == before["book"] and after["chapter"] == before["chapter"] and after["scope"] == before["scope"]
     assert not after["playing"] and not after["reading"] and not after["track"]
+
+
+# ── a live reading of the whole book: its cursor is (chapter, position inside it), so an edit elsewhere moves nothing ──
+
+def _lines(*texts):
+    return [{"text": t} for t in texts]
+
+
+@pytest.fixture
+def reading(desk):
+    """Book A with two chapters written BEFORE `read(A)`; the walk is driven step by step (`listening._step`)."""
+    from widgets.stories import listening
+    two = desk.act("write_chapter", {"book_id": desk.a, "title": "Two", "lines": _lines("Two a.", "Two b.")})
+    assert desk.act("write_chapter", {"book_id": desk.a, "chapter_id": desk.ch, "replace": True,
+                                      "lines": _lines("One a.", "One b.")})["ok"]
+    assert desk.act("read", {"book_id": desk.a})["ok"]
+    token = desk.data._load()["reading"]["token"]
+    desk.stops.clear()
+    desk.two = two["chapter_id"]
+    desk.step = lambda outcome="played": listening._step(token, outcome)
+    return desk
+
+
+def test_a_editing_the_next_chapter_while_the_first_sounds_stops_nothing_and_reads_the_new_text(reading):
+    heard = [reading.step("start")]
+    _worker("write_chapter", {"book_id": reading.a, "chapter_id": reading.two, "replace": True,
+                              "lines": _lines("New a.", "New b.", "New c.")})
+    assert not reading.stops and reading.data.view_data()["reading"]["on"]
+    while (text := reading.step()) is not None:
+        heard.append(text)
+    assert heard == ["One a.", "One b.", "New a.", "New b.", "New c."], heard
+
+
+@pytest.mark.parametrize("first", [("Only.",), ("X.", "Y.", "Z.", "W.")])
+def test_b_editing_the_first_chapter_while_the_second_sounds_keeps_the_second_in_its_place(reading, first):
+    heard = [reading.step("start"), reading.step(), reading.step()]
+    assert heard == ["One a.", "One b.", "Two a."]
+    _worker("write_chapter", {"book_id": reading.a, "chapter_id": reading.ch, "replace": True, "lines": _lines(*first)})
+    assert not reading.stops and reading.data.view_data()["reading"]["on"]
+    while (text := reading.step()) is not None:
+        heard.append(text)
+    assert heard == ["One a.", "One b.", "Two a.", "Two b."], heard
+
+
+def test_c_editing_the_chapter_that_sounds_stops_the_reading(reading):
+    assert reading.step("start") == "One a."
+    _worker("write_chapter", {"book_id": reading.a, "chapter_id": reading.ch, "lines": _lines("More.")})
+    assert "voice" in reading.stops and not reading.data.view_data()["reading"]
+    assert reading.step() is None
+
+
+def test_a_read_that_cannot_start_leaves_what_sounds_alone(reading):
+    assert reading.step("start") == "One a."
+    empty = reading.act("create", {"title": "Book B"})["book_id"]
+    got = reading.act("read", {"book_id": empty})
+    assert got["ok"] is False and "Write" in got["error"], got
+    assert not reading.stops, reading.stops
+    v = reading.data.view_data()
+    assert v["book_id"] == reading.a and v["reading"]["on"] and reading.step() == "One b."
+    assert classify_act("widget_data", {"widget_id": "stories", "action": "read",
+                                        "payload": {"book_id": reading.a}}) == DENY      # reading aloud is his

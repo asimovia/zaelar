@@ -55,18 +55,28 @@ def stop(db):
         voice_mouth.stop()
 
 
-def read(db, rows, start):
+def check(rows):
+    """Whether these chapters can be read live NOW; raises before anything that sounds is touched."""
     if not rows or any(not row["lines"] for row in rows):
         raise ValueError("Write each requested chapter before reading")
+    _live()
+
+
+def _live():
+    from nucleo.conversation_host import voice_mouth
+    if not voice_mouth.live():
+        raise ValueError("No live voice. Use render_audio for a track.")
+
+
+def read(db, rows, start):
+    check(rows)
     stop(db)
-    db["reading"] = dict(ids=[c["id"] for c in rows], at=0)
+    db["reading"] = dict(ids=[c["id"] for c in rows], chapter=rows[0]["id"], at=0)
     return resume(db, start)
 
 
 def resume(db, start):
-    from nucleo.conversation_host import voice_mouth
-    if not voice_mouth.live():
-        raise ValueError("No live voice. Use render_audio for a track.")
+    _live()
     token = runtime_ids.request_token()
     db["reading"].update(on=True, token=token)
     start(_walk(token))
@@ -83,16 +93,28 @@ def _step(token, outcome):
             r["at"] += 1
         if outcome != "played" and outcome != "start":
             r["on"] = False
-        book = data._book(db)
-        passages = [(c["id"], text) for c in book["chapters"] if c["id"] in r["ids"]
-                    for line in c["lines"] for text in audio._phrases(line["text"])]
-        text = None
-        if r["at"] >= len(passages):
+        text = _passage(data._book(db), r)
+        if text is None:
             db["reading"] = {}
         elif r["on"]:
-            db["chapter_id"], text = passages[r["at"]]
+            db["chapter_id"] = r["chapter"]
         store.save(data.WIDGET_ID, db)
-        return text
+        return text if r.get("on") else None
+
+
+def _passage(book, r):
+    """The passage under the cursor — (its chapter, a position INSIDE it) — read from the text as it is now, so an
+    edit of another chapter neither repeats nor skips anything; past a chapter's end the cursor moves to the next."""
+    chapters = {c["id"]: c for c in book["chapters"]}
+    ids = [i for i in r["ids"] if i in chapters]
+    r.setdefault("chapter", ids[0] if ids else "")
+    while r["chapter"] in ids:
+        phrases = [t for line in chapters[r["chapter"]]["lines"] for t in audio._phrases(line["text"])]
+        if r["at"] < len(phrases):
+            return phrases[r["at"]]
+        nxt = ids.index(r["chapter"]) + 1
+        r["chapter"], r["at"] = (ids[nxt] if nxt < len(ids) else ""), 0
+    return None
 
 
 async def _walk(token):
