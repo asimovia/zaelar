@@ -545,25 +545,28 @@ def test_refusal_scope_lost_write_never_consumes_an_old_decision(world, monkeypa
     dispatch.assert_not_called()
 
 
-@pytest.mark.parametrize("where,ends", [
-    ({"name": "Odile Varga"}, True),
-    ({"name~": "Odile"}, False),
-    ({"name~": "ODILE VARGA"}, True),
-    ({"name": "Someone else"}, False),
-    ({"body~": "good night", "queued": "false"}, False),
-], ids=["sole", "contained", "sole-folded", "other-recipient", "reply"])
-def test_goal_before_dispatch_uses_the_declared_conditions(world, monkeypatch, where, ends):
+@pytest.mark.parametrize("clause,ends", [
+    ({"where": {"name": "Odile Varga"}}, True),
+    ({"where": {"name~": "Odile"}}, False),
+    ({"where": {"name~": "ODILE VARGA"}}, True),
+    ({"where": {"name": "Someone else"}}, False),
+    ({"where": {"body~": "good night", "queued": "false"}}, False),
+    ({"where": {"name": "Odile Varga"}, "with": {"body": "good morning"}}, False),
+    ({"where": {"name": "Odile Varga"}, "acted": "report.message_id"}, False),
+], ids=["sole", "contained", "sole-folded", "other-recipient", "reply", "different_body", "acted_row"])
+def test_goal_before_dispatch_uses_the_declared_conditions(world, monkeypatch, clause, ends):
     import asyncio
     from unittest.mock import Mock
     from nucleo.circuit import spec
     from nucleo.cli import worker_api, worker_api_resume
 
     rec = world.rec("born", "Deliver the message")
-    rec.done_when = {"widget": "mensajeria", "collection": "sent", "where": where}
+    rec.done_when = {"widget": "mensajeria", "collection": "sent", **clause}
     monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
     spec.born(rec)
     entry = spec.of_task(rec.uid)
     assert entry and not entry.get("action") and not entry.get("act")
+    assert entry["done_when"]["all"][0] == rec.done_when["all"][0] == {"widget": "mensajeria", "collection": "sent", **clause}
     resume = Mock()
     monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
     monkeypatch.setattr(worker_api, "_ACTS", {})

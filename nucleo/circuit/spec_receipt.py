@@ -69,8 +69,17 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
     effects = verify._clauses(rendered)[1]
 
     def covers(clause, effect):
-        if spec.target_of(clause) != spec.target_of(effect):
+        if verify.kind_of(clause) != "rows" or verify.kind_of(effect) != "rows":
             return False
+        # A refusal has no result row to verify. Require the declared effect to witness every
+        # extra constraint (including with, acted and count). Baseline ids are a snapshot only.
+        expected = clause.get("expect", "present")
+        declared_end = effect.get("expect", "present")
+        if expected != declared_end and (expected, declared_end) != ("present", "added"):
+            return False
+        for key, want in clause.items():
+            if key not in ("where", "baseline_ids", "expect") and (key not in effect or effect[key] != want):
+                return False
         declared = effect.get("where") or {}
         # A selector may name several alternative fields. Only positive values can witness a match.
         values = {field: value for key, value in declared.items() if rows.operator(key) in ("=", "~")
