@@ -149,7 +149,7 @@ async def send(body: SendBody, _=Depends(_guard)):
     # does (DURABLE journal + `cluster` event in the timeline/UI), marked `via:"rest"` to distinguish origin.
     try:
         from connectors.meshkore import journal
-        journal.record({"chan": "out", "action": "cluster.send", "via": "rest",
+        journal.record({"chan": "out", "action": "cluster.send", "via": "rest", "verdict": "written",
                         "extra": {"name": body.name, "data": {"to": body.to, "text": text}}})
     except Exception:
         pass

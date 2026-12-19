@@ -244,7 +244,7 @@ def test_bad_producers_and_a_broken_observer_do_not_hide_an_independent_event(mo
     resumed = []
     _wait("row")
     monkeypatch.setattr("nucleo.cli.worker_api_resume.resume_soon", lambda uid, e, **kw: resumed.append(e) or 1)
-    monkeypatch.setattr(events, "said", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("private")))
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("private")))
     for malformed in (None, {"fields": 4}, {**_mail(), "origin": "user.text"}, {**_mail(), "at": "bad"}):
         assert asyncio.run(pump.publish(malformed))["reason"] == "invalid"
     asyncio.run(pump.publish(_mail()))
@@ -358,7 +358,7 @@ def test_a_claim_can_be_the_row_itself(monkeypatch):
     ev = events.event(events.CRON_DUE, key="job", occurrence="due")
     r = {"as": "resume", "by": "later", "claim": {"id": "row-a", "waiting_for": "time"}}
     traces = []
-    monkeypatch.setattr(events, "said", lambda *a, **k: traces.append(k))
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: traces.append(k["extra"]))
     once.trace({**ev, "_id": once.key_of(ev)}, "route", "selected", r)
     assert once.destination(r)["task"] == traces[0]["task_id"] == "row-a"
     assert events_in.envelope(ev, r, once.key_of(ev), 5).refs.task_id == "row-a"
@@ -399,6 +399,9 @@ def test_the_event_trace_joins_the_task_without_copying_the_message(wired, monke
     _settle()
     payloads = [json.loads(e["payload"]) for e in flows.events(limit=50) if e["kind"] == "flow"]
     traced = [p for p in payloads if p.get("event_id") == once.key_of(ev)]
+    assert {p["piece_src"] for p in traced} == {"nucleo/events/once.py"}
+    assert all(p["cat"] == "events" and p["role"] == "system" for p in traced)
+    assert sum(p["stage"] == "result" for p in traced) == 1
     assert {p["stage"] for p in traced} >= {"accept", "route", "delivery", "result"}
     assert any(p["task_id"] == "row-a" and p["intervention_id"] == once.key_of(ev) for p in traced)
     assert any(p["result"] == "duplicate" for p in traced)
@@ -537,3 +540,83 @@ def test_a_restarted_inbox_retries_a_transient_pre_start_failure(tmp_path, monke
     row, = process.conv.inbox.rows()
     assert row["outcome"] == "told"
     process.store.close()
+
+
+@pytest.mark.parametrize("count", [0, 10, 100])
+def test_nothing_spends_only_the_receipt_and_pending_map(monkeypatch, count):
+    from contextlib import contextmanager
+    from nucleo.events import once
+    exclusive = memdb.exclusive
+    transactions, writes, times = [], [], []
+
+    @contextmanager
+    def measured(db):
+        with exclusive(db) as conn:
+            transactions.append(1)
+
+            class Meter:
+                def execute(self, sql, args):
+                    if sql.startswith("INSERT INTO sys_kv"):
+                        writes.append(len(args[1].encode()))
+                    return conn.execute(sql, args)
+
+            yield Meter()
+
+    def event(mid):
+        ev = dict(once.normalized(_mail(mid=mid)), at=123.0, text="x" * 1024)
+        assert once.first(ev)
+        return ev
+
+    for i in range(count):
+        event(f"pending-{i:03}")
+    pending = once.pending(strict=True)
+    route = {"as": flow_events.NOTHING}
+    samples = 50
+    for i in range(samples):
+        ev = event(f"current-{i:03}")
+        assert once.move(ev, ("new",), "routed", route)
+        with monkeypatch.context() as m:
+            m.setattr(memdb, "exclusive", measured)
+            start = time.perf_counter_ns()
+            assert pump.obey(ev, route, 123) == "done"
+            times.append((time.perf_counter_ns() - start) / 1000)
+        assert once.pending(strict=True) == pending
+        assert not once.first(ev)
+    times.sort()
+    print(f"pending={count} transactions={len(transactions) / samples} writes={len(writes) / samples} "
+          f"json_bytes={sum(writes) / samples} p50_us={times[24]} p95_us={times[47]}")
+    assert len(transactions) == samples and len(writes) == 2 * samples
+
+
+@pytest.mark.parametrize("state", ["routed", "ready"])
+def test_nothing_retries_a_cut_before_commit_without_starting_an_effect(monkeypatch, state):
+    from contextlib import contextmanager
+    from memory import api
+    from nucleo.events import once
+    ev, route = once.normalized(_mail()), {"as": flow_events.NOTHING}
+    assert once.first(ev)
+    assert once.move(ev, ("new",), state, route)
+    traced = []
+    monkeypatch.setattr("voice.observer.emit", lambda *args, extra, **kw: traced.append((extra["stage"], extra["result"])))
+    receipt = "events:spent:" + ev["_id"]
+    exclusive = memdb.exclusive
+
+    @contextmanager
+    def cut(db):
+        with exclusive(db) as conn:
+            yield conn
+            if conn.execute("SELECT value FROM sys_kv WHERE key=?", (receipt,)).fetchone():
+                raise OSError("cut before commit")
+
+    with monkeypatch.context() as m:
+        m.setattr(memdb, "exclusive", cut)
+        assert pump.obey(ev, route, 123) == "retry"
+    memdb.reset_db()
+    item, = once.pending(state, strict=True)
+    assert item["attempt"] == 0 and not api.kv_get(receipt, strict=True)
+    assert asyncio.run(pump._route(item["event"], 124, item)) == route
+    assert api.kv_get(receipt, strict=True) == "done"
+    assert pump.obey(ev, route, 125) == "nothing"
+    assert not once.pending(strict=True)
+    assert traced == [("delivery", "store_error"), ("retry", "matched"), ("delivery", "done"),
+                      ("result", "done"), ("delivery", "duplicate")]

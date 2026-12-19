@@ -427,3 +427,26 @@ def test_outbox_repeated_state_and_idle_pulses_do_not_write(world):
         assert traffic() == (4, 0)
     finally:
         db.set_trace_callback(None)
+
+
+@pytest.mark.parametrize("final", [True, False])
+def test_return_between_answer_and_rebind_waits_for_its_own_receipt(world, final):
+    from nucleo.cli.worker_api_resume import remote_state
+    rec = SimpleNamespace(uid=world["parent"], task_id="41")
+    tid = world["thread"]
+    next_question = dict(Q_JOB["result"]["questions"][0], id="q2")
+    world["polls"].extend([Q_JOB, {"final": True} if final else {"questions": [next_question]}])
+    mesh_jobs.sweep(_later())
+    previous = remote_state(rec.uid)["remote_id"]
+    assert mesh_jobs.reply(mesh_dialog.thread(tid), {"q1": 0})["ok"]
+    mesh_jobs.sweep(_later() + 600)
+    arrived = mesh_dialog.thread(tid)
+    assert arrived["notify"] and arrived["remote_id"] != previous
+    assert len(world["resumed"]) == 1
+    assert mesh_jobs.bind(rec, tid)["ok"] and _row(world)["waiting_for"] == mesh_jobs.WAIT
+    mesh_jobs.sweep(_later() + 601)
+    mesh_jobs.sweep(_later() + 602)
+    assert not mesh_dialog.thread(tid)["notify"]
+    assert remote_state(rec.uid)["remote_id"] == arrived["remote_id"]
+    assert len(world["resumed"]) == 2 and len(world["posts"]) == 1
+    assert world["resumed"][-1][1]["remote_id"] == arrived["remote_id"]

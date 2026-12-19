@@ -74,7 +74,7 @@ def last_exchange(cluster: str, peer: str) -> dict:
                         text = payload if isinstance(payload, str) else (payload or {}).get("text", "")
                         last_in_ts, last_in_text, last_in_to = ts, text or "", ev.get("to")
                 elif (ev.get("chan") == "out" and ev.get("action") == "cluster.send"
-                      and not ev.get("blocked") and ev.get("verdict", "written") == "written"):
+                      and not ev.get("blocked") and ev.get("verdict") == "written"):
                     extra = ev.get("extra") or {}
                     if extra.get("name") != cluster:
                         continue

@@ -1,15 +1,6 @@
-"""The pulse's EVENT beat: the one subscriber per source, the one router, the route obeyed (V2-851 F4, §7).
-
-Each beat drains the bus topics an event comes from (an inbound message — mail is its own stream —, a worker that
-ended, a worker that asked), turns each into an event (`nucleo/events.event`), asks `flow_events.route` and
-obeys: RESUME a row that waits for it (its session relaunched by id with the event as its re-brief) or hand it to
-the claimant that owns it (an errand bound to that conversation, `errands.watch`); STREAM it to the worker of the
-rules that subscribe to it; NOTHING leaves the source's own handling standing (the messaging triage, the delivery).
-A cron's due job is routed through the same door from `pulse/due` (`publish`). With the conversation manager on, the
-routed event enters it as an EVENT (`conversation_host/events_in`) and its door obeys the route there (`obey`); off, it
-is obeyed here. Every route is recorded once (`flow` event, literal label). Never raises: an event that cannot be routed
-is left to its source.
-"""
+"""Route bus messages, worker events and due jobs through one door (V2-851 F4, §7).
+The conversation manager or the pump obeys each stored route. RESUME wakes a task or calls its
+claimant, STREAM delivers to subscribers, and NOTHING leaves handling to the source."""
 from __future__ import annotations
 
 import asyncio
@@ -68,9 +59,8 @@ def _adapt(name, p):
 async def tick(now: float | None = None) -> int:
     """One beat: the stream's budget and held items, then every event that arrived. Returns how many were routed."""
     now = time.time() if now is None else now
-    from nucleo.events import stream
+    from nucleo.events import once, stream
     stream.supervise(now)
-    from nucleo.events import once
     for item in once.pending("new", "routed", "ready"):
         await _route(item["event"], now, item)
     stream.drain()
@@ -96,8 +86,7 @@ async def tick(now: float | None = None) -> int:
 async def publish(ev: dict, *, now: float | None = None) -> dict:
     """Route ONE event and obey the route. The entry for any source (`pulse/due` for a cron's job)."""
     now = time.time() if now is None else now
-    from nucleo.events import once
-    from nucleo.events import route as flow_events
+    from nucleo.events import once, route as flow_events
     try:
         ev = once.normalized(ev)
     except Exception:  # noqa: BLE001 — invalid input never poisons the next arrival
@@ -165,6 +154,13 @@ def obey(ev: dict, r: dict, now: float, *, admitted=False) -> str:
     from nucleo.events import once, route
     how = r.get("as")
     try:
+        if how == route.NOTHING and not r.get("reason"):
+            # No effect can start here. Retire the event and write its receipt in one transaction.
+            began = time.time()
+            if not once.move(ev, ("routed", "ready"), "done", r):
+                return _unclaimed(ev, r)
+            once.trace(ev, "result", "done", r, began=began)
+            return "done"
         if ev.get("_id") and not admitted and not once.move(ev, ("routed", "ready"), "ready", r):
             return _unclaimed(ev, r)
         if how == route.RESUME and once.destination(route.owner(ev) or {"as": route.NOTHING}) != once.destination(r):

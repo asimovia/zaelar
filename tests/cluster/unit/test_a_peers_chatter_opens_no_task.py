@@ -129,3 +129,23 @@ def test_outbox_only_a_written_send_answers_a_peer(br, monkeypatch, tmp_path):
         assert journal.last_exchange("commons", "peer")["last_out_ts"] is None
     asyncio.run(br._route_reply(_reply_to("peer"), cluster="commons", peer="peer"))
     assert journal.last_exchange("commons", "peer")["last_out_ts"]
+
+
+def test_legacy_send_without_verdict_is_not_a_reply_but_a_confirmed_rest_write_is(monkeypatch, tmp_path):
+    from connectors.meshkore import journal, server_api
+    from types import SimpleNamespace
+    from voice import observer
+    monkeypatch.setattr(journal, "LOG_FILE", tmp_path / "events")
+    monkeypatch.setattr(observer, "emit", lambda *a, **k: None)
+    journal.record({"chan": "out", "action": "cluster.send",
+                    "extra": {"name": "commons", "data": {"to": "peer", "text": "draft"}}})
+    assert journal.last_exchange("commons", "peer")["last_out_ts"] is None
+
+    async def send(name, to, text):
+        return bool(text)
+
+    monkeypatch.setattr(server_api.meshkore, "get_manager", lambda: SimpleNamespace(send=send))
+    for content in ("", "sent"):
+        body = server_api.SendBody(name="commons", to="peer", text=content)
+        asyncio.run(server_api.send(body))
+        assert bool(journal.last_exchange("commons", "peer")["last_out_ts"]) == bool(content)

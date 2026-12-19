@@ -414,3 +414,18 @@ def test_explicit_recall_reads_and_passes_the_whole_order_or_neither(monkeypatch
     assert acts_tasks._reopen({"task": tag}).data["reopened"]
     assert len(judged) == len(launched) == 1 and order in judged[0] and order in launched[0]
     assert ts.artifact_get(uid, task_record.SAID_SLOT)[-1]["text"] == order
+
+
+@pytest.mark.parametrize("meta, reason", [("{private", "JSONDecodeError"), ('["private"]', "TypeError"),
+                                         ("null", "TypeError")])
+def test_unreadable_task_metadata_only_excludes_its_own_line(monkeypatch, caplog, meta, reason):
+    import asyncio
+    from memory import api as memory
+    from nucleo.conversation_host import memory_read
+    lines = [{"kind": "task", "id": 4711}, {"kind": "task", "id": 2}]
+    monkeypatch.setattr(memory, "recall", lambda *a, **k: {"lines": lines})
+    monkeypatch.setattr(memory, "pill", lambda i: {"meta": meta if i == 4711 else "{}"})
+    with caplog.at_level("DEBUG", logger=memory_read.logger.name):
+        assert asyncio.run(memory_read.MemoryRead().recall("", "query", k=2)) == lines[1:]
+    assert [r.getMessage() for r in caplog.records if r.name == memory_read.logger.name] == [
+        f"Automatic recall skipped unreadable task metadata ({reason})"]

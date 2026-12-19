@@ -272,7 +272,7 @@ def _tell(t):
         duplicate = link.get("remote_id") == key
         if duplicate and link.get("evaluated"):
             return "evaluated"
-        if not waiting and not link.get("remote_id"):
+        if not waiting and not duplicate:  # A previous return cannot acknowledge this one.
             return "unbound"
         if duplicate and link.get("boot") == boot:
             return "receiving" if waiting else "stored"
