@@ -99,13 +99,14 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         return {"ok": False, "denied": True, "error": deny_reason(action, payload)}
 
     if action == "reviewed":
+        if "remote_id" in payload:
+            from nucleo.cli.worker_api_resume import review_remote
+            return review_remote(rec.uid, payload)
         from nucleo.workers import task_record
         return task_record.review(rec, payload or {})
     if action == "state":           # the brief's state block, fresh, and his screens as the manager reads them
-        from nucleo.circuit import ledger
-        from nucleo.workers import exit_review, state_now
-        uid = str(getattr(rec, "uid", "") or "")
-        return {"ok": True, "result": {**state_now.snapshot(uid), "order": exit_review.initial(ledger.get(uid) or {})}}
+        from nucleo.cli.worker_api_resume import worker_state
+        return worker_state(rec)
     from nucleo.workers import missing_datum
     if (_held := missing_datum.held(rec, action)):
         return {"ok": False, "denied": True, "error": _held}

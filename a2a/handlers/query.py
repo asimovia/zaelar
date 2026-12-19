@@ -23,6 +23,13 @@ def _return(agent, env, kind, body):
         wire = Envelope(kind, agent.me.did, env.frm, body, ts=int(agent.clock())).seal(agent.me)
         agent.state["return"] = {"cause": env.id, "wire": wire}
         agent._save()
+    if kind == "reply":
+        r = agent.rels.get(env.frm)
+        grant = agent.grants.allowed(r.contact_id, body["item"], "see")
+        if not grant.allowed:
+            _return(agent, env, "denied", {"qid": body["qid"], "item": body["item"], "reason": grant.reason})
+            agent.emit("denied", r=r, dir="out", ok=False, item=body["item"], reason=grant.reason)
+            return False
     try:
         agent.mailbox.post(env.frm, wire)
     except TransportError as exc:
@@ -51,7 +58,8 @@ def on_query(agent, env) -> None:
         return
     n, fields = _shape(data)
     try:
-        _return(agent, env, "reply", {"qid": qid, "item": item, "projection": proj, "data": data})
+        if _return(agent, env, "reply", {"qid": qid, "item": item, "projection": proj, "data": data}) is False:
+            return
     except EnvelopeError as exc:
         if exc.reason != "oversize":
             raise
@@ -63,7 +71,7 @@ def on_query(agent, env) -> None:
 
 def _current(agent, r, env):
     b = env.body
-    q = agent.state["answers"].get(str(b.get("qid", "")))
+    q = agent._query(str(b.get("qid", "")))
     if (q and q["status"] == "pending" and q.get("peer") == r.did and q.get("rel") == r.rel
             and q.get("cid") == r.contact_id and q["item"] == b.get("item") and agent.clock() < q["deadline"]
             and (env.kind == "denied" or b.get("projection") == q["projection"])):
@@ -73,7 +81,7 @@ def _current(agent, r, env):
 
 def _discard(agent, env):
     q = agent.state["answers"].get(str(env.body.get("qid", ""))) or {}
-    why = "expired" if agent.clock() >= q.get("deadline", float("inf")) else "replay"
+    why = "expired" if q.get("status") == "expired" else "replay"
     agent.emit("dropped", dir="in", ok=False, reason=why, envelope_kind=env.kind)
     return "dropped:" + why
 

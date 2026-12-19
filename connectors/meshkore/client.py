@@ -193,7 +193,7 @@ class MeshKoreClient:
         # Guard: never coerce an empty string to {} (that produced the empty `{}` broadcasts). Drop empties — the
         # manager already filters, this is defense-in-depth.
         if payload is None or payload == "" or payload == {}:
-            return
+            return False
         frame = {"payload": payload}
         if to and to != "*":
             frame["to"] = to
@@ -202,6 +202,7 @@ class MeshKoreClient:
             raise ValueError("MeshKore frame exceeds 64 KB limit")
         await self._ws.send(data)
         self.msgs_out += 1                                  # only after a REAL send (V2-086)
+        return True
 
     async def stop(self):
         self._closing = True

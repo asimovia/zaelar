@@ -29,7 +29,9 @@ def br(monkeypatch):
         def get(self, name): return None
         def names(self): return ["commons"]
         def clusters(self): return [{"name": "commons", "online": ["wanderer"]}]
-        async def send(self, name, to=None, text="", media=None): sent.append((name, to, text))
+        async def send(self, name, to=None, text="", media=None):
+            sent.append((name, to, text))
+            return True
 
     b = bridge.ClusterBridge(_Mgr(), brain=None)
     b._now = lambda: 0.0
@@ -93,3 +95,37 @@ def test_remote_receipt_cluster_return_has_a_fixed_peer_and_a_private_trace(br, 
     trace = [k["extra"] for _, k in rows if k.get("extra", {}).get("cause_id") == "opaque"]
     assert [r["verdict"] for r in trace] == ["prepare", "written"]
     assert len({r["operation_id"] for r in trace}) == 1 and all(r["ms"] >= 0 for r in trace)
+
+
+def test_outbox_peer_cannot_close_a_cluster_or_claim_an_empty_send(br, monkeypatch, tmp_path):
+    from connectors.meshkore import journal, capsule, bridge
+    from connectors.meshkore.manager import MeshKoreManager
+    rows, touched = [], []
+    monkeypatch.setattr(bridge, "_emit", lambda *a, **k: rows.append(k.get("extra", {})))
+    monkeypatch.setattr(journal, "LOG_FILE", tmp_path / "events")
+    monkeypatch.setattr(capsule, "patch", lambda *a, **k: touched.append(a))
+    br._engaged["commons"] = True
+    asyncio.run(br._route_reply("[[cluster.done:commons]]", cluster="commons", peer="first"))
+    assert br._engaged["commons"] and not touched
+    manager = MeshKoreManager()
+    manager._clients["commons"] = object()
+    assert asyncio.run(manager.send("commons", text=" ")) is False
+    async def ignored(*a, **k):
+        return None
+    monkeypatch.setattr(br._manager, "send", ignored)
+    assert asyncio.run(br._send({"name": "commons", "data": {"text": "test"}})) is None
+    assert all(e.get("verdict") != "written" for e in rows)
+
+
+
+def test_outbox_only_a_written_send_answers_a_peer(br, monkeypatch, tmp_path):
+    from connectors.meshkore import journal, capsule
+    monkeypatch.setattr(journal, "LOG_FILE", tmp_path / "events")
+    monkeypatch.setattr(capsule, "load", lambda *a: {})
+    monkeypatch.setattr(capsule, "patch", lambda *a, **k: None)
+    for verdict in ("attempt", "uncertain", "failed"):
+        journal.record({"chan": "out", "action": "cluster.send", "verdict": verdict,
+                        "extra": {"name": "commons", "data": {"to": "peer"}}})
+        assert journal.last_exchange("commons", "peer")["last_out_ts"] is None
+    asyncio.run(br._route_reply(_reply_to("peer"), cluster="commons", peer="peer"))
+    assert journal.last_exchange("commons", "peer")["last_out_ts"]

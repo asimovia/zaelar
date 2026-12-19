@@ -3125,3 +3125,10 @@ _raise("nucleo (top)", 169)  # Transactional thread ownership, recoverable worke
 _PACKAGE_CEILINGS["nucleo (top)"] -= 82  # Existing room.
 _raise("nucleo/request", 2)  # Distinguish cluster transport submission from an uncertain send.
 _PACKAGE_CEILINGS["nucleo/request"] -= 2  # Existing room.
+
+# Scoped remote returns (§8): the existing thread and task slot form the outbox and idempotent receiver.
+_raise("nucleo/cli", 30, moved_from="nucleo (top)")  # Rebuild the remote brief at the worker's resume door.
+_raise("nucleo/cli", 71)  # Render a single reference in state and recovery and acknowledge it on authenticated review.
+_raise("nucleo (top)", 68)  # Commit pending returns, scope receipt and wake recovery, distinguish pre-send refusals.
+_raise("a2a", 23)  # Retire unbound queries and revalidate the grant after projection and before transmission.
+_raise("connectors", 7)  # Explicit frame acceptance, peer scope and journal evidence of a write.

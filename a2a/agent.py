@@ -50,6 +50,9 @@ class A2AAgent:
         self._doc = JsonDoc(self.state_dir / "a2a_state.json",
                             {"inbox": [], "answers": {}, "proposed": {}, "never": [], "out_shares": {},
                              "in_shares": {}, "shared_with_me": {}, "published": []})
+        # Retire unbound requests together on upgrade. Never infer a grant from today's contacts.
+        if sum(self._expire(q) for q in self.state.get("answers", {}).values()):
+            self._save()
         self.empty_pulls: list[float] = []
         self._pull_lock = threading.Lock()                 # the cadence thread and a wake never pull at once
 
@@ -279,8 +282,20 @@ class A2AAgent:
         self._send(r, "query", {"qid": qid, "item": item, "projection": projection, "args": args or {}})
         return qid
 
-    def answer(self, qid: str) -> dict:
+    def _expire(self, q):
+        if q.get("status") != "pending" or (q.get("peer") and q.get("rel") and self.clock() < (q.get("deadline") or 0)):
+            return False
+        q.update(status="expired")
+        return True
+
+    def _query(self, qid):
         q = self.state["answers"].get(qid, {"status": "unknown"})
+        if self._expire(q):
+            self._save()
+        return q
+
+    def answer(self, qid: str) -> dict:
+        q = self._query(qid)
         return {k: v for k, v in q.items() if k not in ("peer", "rel", "deadline")}
 
     # ── live share ────────────────────────────────────────────────────────────────────────────────────────────

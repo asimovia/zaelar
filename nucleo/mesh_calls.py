@@ -70,6 +70,7 @@ def receipt(t, stage, verdict, began):
     try:
         from voice.observer import emit
         emit("mesh", "remote exchange", role="system", extra={
+            "remote_id": t.get("remote_id", ""), "attempt": t.get("attempt", 1) if stage != "poll" else 1 + t["job"]["polls"],
             "task_id": t.get("row") or "", "exchange_id": t["id"], "stage": stage, "verdict": verdict,
             "destination_id": hashlib.sha256(json.dumps([t["agent"], t["skill"], t["endpoint"]]).encode()).hexdigest()[:20],
             "ms": round(1000 * (time.monotonic() - began))})

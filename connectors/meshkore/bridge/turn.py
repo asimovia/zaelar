@@ -197,6 +197,8 @@ class _TurnMixin:
         spoken, _ = strip_tags(reply or "", collect, final=True)
         sent: list[str] = []
         for action, extra in actions:
+            if peer and action == "cluster.done":
+                continue
             if cluster and (extra.get("name") != cluster or
                             (peer and action == "cluster.send" and (extra.get("data") or {}).get("to") != peer)):
                 continue

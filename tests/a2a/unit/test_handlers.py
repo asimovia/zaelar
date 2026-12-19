@@ -145,3 +145,32 @@ def test_remote_receipt_invalid_frame_never_stalls_the_next_message(pair):
     a._send(a._rel_for("marta"), "live.offer", {"share_id": "invalid", "expires_at": "bad"})
     a.send("marta", "next")
     assert b.pull() == 2 and b.inbox()[-1]["text"] == "next"
+
+
+def test_outbox_grant_expires_during_projection(pair, clock):
+    def delayed():
+        clock.advance(11)
+        return {"name": "private"}
+    a, b = connected(*pair(profile=delayed))
+    b.grant("ana", "profile", ["see"], ttl_s=10)
+    a.pull()
+    q = a.ask("marta", "profile")
+    b.pull()
+    a.pull()
+    assert a.answer(q)["status"] == "denied"
+
+
+
+def test_outbox_legacy_queries_are_retired_without_inventing_a_grant(pair):
+    a, b = connected(*pair())
+    q = a.ask("marta", "profile")
+    for key in ("peer", "rel", "deadline"):
+        a.state["answers"][q].pop(key)
+    from a2a import A2AAgent
+    a._save()
+    a = A2AAgent(a.me, a.mailbox, state_dir=a.state_dir, clock=a.clock)
+    assert a.state["answers"][q]["status"] == "expired"
+    assert a.answer(q)["status"] == "expired"
+    b.pull()
+    a.pull()
+    assert a.answer(q)["status"] == "expired" and "data" not in a.answer(q)

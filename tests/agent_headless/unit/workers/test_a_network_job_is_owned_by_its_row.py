@@ -287,3 +287,143 @@ def test_remote_receipt_an_ack_does_not_reopen_the_answered_question(world):
     mesh_jobs.sweep(_later() + 600)
     assert not mesh_dialog.thread(world["thread"])["pending"]
     assert len(world["posts"]) == len(world["resumed"]) == 1
+
+
+def test_outbox_before_bind_survives_lost_ack_restart_and_duplicate_delivery(world, monkeypatch):
+    from nucleo import runtime_ids
+    from nucleo.cli import worker_api
+    from voice import observer
+    events = []
+    monkeypatch.setattr(observer, "emit", lambda *a, **k: events.append(k.get("extra", {})))
+    uid, tid = world["parent"], world["thread"]
+    rec = SimpleNamespace(uid=uid, task_id="41")
+    assert world["ledger"].resumed(uid)
+    t = mesh_dialog.thread(tid)
+    mesh_jobs._end(t, {"final": True, "value": "private-data"})
+    assert mesh_dialog.thread(tid)["notify"] and not world["resumed"]
+    assert not any(e.get("verdict") == "stored" for e in events)
+    assert mesh_jobs.bind(rec, tid)["ok"]
+    with monkeypatch.context() as mp:
+        save = mesh_dialog.save
+        def cut(t):
+            if not t.get("notify"):
+                raise OSError("ack lost")
+            return save(t)
+        mp.setattr(mesh_dialog, "save", cut)
+        mesh_jobs.sweep(_later())
+    assert mesh_dialog.thread(tid)["notify"]
+    assert len(world["resumed"]) == 1
+    mesh_jobs.sweep(_later())
+    assert len(world["resumed"]) == 1 and not mesh_dialog.thread(tid)["notify"]
+    memdb.reset_db()
+    monkeypatch.setattr(runtime_ids, "process_token", lambda: "next")
+    mesh_jobs.sweep(_later())
+    assert len(world["resumed"]) == 2
+    link = world["ledger"].store().artifact_read(uid, "mesh_thread")
+    assert "private-data" not in str(link)
+    from nucleo.cli import worker_api_resume
+    from nucleo.workers import state_now
+    monkeypatch.setattr(state_now, "snapshot", lambda uid: {})
+    def read():
+        return asyncio.run(worker_api._one_act(rec, "state", {}))["result"].get("remote")
+    first = read()
+    assert "private-data" in str(first) and read() == first
+    lines = []
+    worker_api_resume.remote_brief(uid, lines)
+    assert first["remote_id"] in str(lines)
+    def review(key):
+        return asyncio.run(worker_api._one_act(rec, "reviewed", {"remote_id": key, "decision": "evaluated"}))
+    assert not review("foreign")["ok"] and read() == first
+    assert review(first["remote_id"])["ok"] and not read() and review(first["remote_id"])["ok"]
+    assert "private-data" not in str(events)
+    trace = [e for e in events if e.get("remote_id") == first["remote_id"]]
+    assert {"save", "receive", "wake", "evaluate"} <= {e["stage"] for e in trace}
+    assert all(e["ms"] >= 0 and e["attempt"] >= 1 for e in trace)
+
+
+def test_outbox_superseded_return_releases_the_row(world):
+    from nucleo.workers import task_record
+    t = mesh_dialog.thread(world["thread"])
+    t["owner_version"] = [0, 0]
+    world["ledger"].store().artifact_put(t["row"], task_record.SAID_SLOT, [{"id": "i", "seq": 1, "plan": 1, "decision": "change"}])
+    mesh_jobs._end(t, {"final": True})
+    assert not mesh_dialog.thread(t["id"])["notify"] and not world["resumed"]
+    other = dict(t, id="", owner_version=[1, 1], closed=False)
+    mesh_dialog.save(other)
+    assert mesh_dialog.current(other, claim=True)
+
+
+@pytest.mark.parametrize("status", [408, 502, 0])
+def test_outbox_uncertain_answer_allows_a_different_question_only(world, monkeypatch, status):
+    from nucleo import mesh_agents
+    world["polls"].extend([Q_JOB, Q_JOB, {"questions": [dict(Q_JOB["result"]["questions"][0], id="q2")]}])
+    mesh_jobs.sweep(_later())
+    monkeypatch.setattr(mesh_agents, "_post", lambda *a, **k: world["posts"].append(1) or (status, {}))
+    assert mesh_jobs.reply(mesh_dialog.thread(world["thread"]), {"q1": 0})["uncertain"]
+    mesh_jobs.sweep(_later() + 600)
+    assert not mesh_dialog.thread(world["thread"])["pending"]
+    mesh_jobs.sweep(_later() + 1200)
+    assert mesh_dialog.thread(world["thread"])["pending"][0]["id"] == "q2" and len(world["posts"]) == 1
+
+
+
+def test_outbox_legacy_job_uses_original_clock_and_never_resends_uncertain_data(world):
+    from memory import api
+    t = mesh_dialog.thread(world["thread"])
+    t.pop("deadline")
+    t["job"].update(unsent=True, answers=[{"id": "q1", "choice": "accept"}])
+    with api.kv_edit(mesh_dialog._key(t["id"])) as values:
+        values[mesh_dialog._key(t["id"])] = t
+    assert mesh_dialog.current(t)
+    world["polls"].extend([Q_JOB, {"final": True}])
+    mesh_jobs.sweep(_later())
+    assert not world["posts"] and not mesh_dialog.thread(t["id"]).get("pending")
+    mesh_jobs.sweep(_later() + 600)
+    assert not world["posts"] and len(world["resumed"]) == 1
+    t["created"] = t["job"]["since"] = time.time() - mesh_jobs.GIVE_UP_S - 1
+    assert not mesh_dialog.current(t)
+
+
+def test_outbox_question_bind_shows_then_parks_for_the_next_return(world):
+    rec = SimpleNamespace(uid=world["parent"], task_id="41")
+    tid = world["thread"]
+    world["polls"].extend([Q_JOB, {"final": True}])
+    mesh_jobs.sweep(_later())
+    assert mesh_jobs.bind(rec, tid)["questions"][0]["id"] == "q1"
+    assert mesh_jobs.reply(mesh_dialog.thread(tid), {"q1": 0})["ok"]
+    assert mesh_jobs.bind(rec, tid)["ok"] and _row(world)["waiting_for"] == mesh_jobs.WAIT
+    mesh_jobs.sweep(_later() + 600)
+    assert len(world["resumed"]) == 2 and len(world["posts"]) == 1
+
+
+
+def test_outbox_repeated_state_and_idle_pulses_do_not_write(world):
+    from collections import Counter
+    from nucleo.cli import worker_api_resume
+    uid = world["parent"]
+    t = mesh_dialog.thread(world["thread"])
+    db, counts = memdb.get_db().conn, Counter()
+
+    def count(sql):
+        counts[sql.split()[0].upper()] += 1
+
+    def traffic():
+        result = counts["SELECT"], sum(counts[op] for op in ("INSERT", "UPDATE", "DELETE", "REPLACE"))
+        counts.clear()
+        return result
+
+    db.set_trace_callback(count)
+    try:
+        mesh_jobs._end(t, {"final": True})
+        assert traffic() == (9, 4)
+        mesh_jobs.sweep(_later())
+        assert traffic() == (2, 0)
+        ref = worker_api_resume.remote_state(uid)["remote_id"]
+        assert traffic() == (5, 0)
+        payload = {"remote_id": ref, "decision": "evaluated"}
+        assert worker_api_resume.review_remote(uid, payload)["ok"]
+        assert traffic() == (4, 1)
+        assert worker_api_resume.review_remote(uid, payload)["ok"]
+        assert traffic() == (4, 0)
+    finally:
+        db.set_trace_callback(None)

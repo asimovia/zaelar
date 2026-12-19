@@ -210,15 +210,17 @@ class _OutboundMixin:
         elif send_gate.gate(name, to, text, media, destination=destination) != "send":
             trace("held")
             return
-        if journal.record({"chan": "out", "action": "cluster.send", "operation_id": ref, "verdict": "attempt",
-                           "extra": {"name": name, "data": {"to": to}}}) is False:
-            trace("store_error")
-            return
         try:
-            await self._manager.send(name, to=to, text=text, media=media)
+            if await self._manager.send(name, to=to, text=text, media=media) is not True:
+                trace("unconfirmed")
+                return
         except Exception:
             trace("uncertain")
             return
+        # Catch-up reads this journal. Only an accepted write can count as a reply.
+        if journal.record({"chan": "out", "action": "cluster.send", "operation_id": ref, "verdict": "written",
+                           "extra": {"name": name, "data": {"to": to}}}) is False:
+            trace("store_error")
         trace("written")
         # A joint task opens on HIS act, never on our own answer to a peer (V2-852 T17). Measured in the first live
         # session on the task engine: the commons conversation concluded at 4:26, a peer's next tip re-engaged it
