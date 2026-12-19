@@ -75,7 +75,7 @@ class DuePulse:
 
     async def _dispatch(self, job: dict, name: str, prompt: str, fired_for, task: bool) -> str:
         """One due job: routed to what waits for it (a task, a rule), else its notice; its outcome for the record."""
-        if await self._routed(job, name, prompt):
+        if await self._routed({**job, "occurrence": fired_for}, name, prompt):
             return "routed"                       # a task waits for this job, or a rule subscribes to it (V2-851 F4)
         if task or not prompt:
             return "nothing"                      # a task's clock nobody claims says nothing: it is never a reminder
@@ -88,8 +88,9 @@ class DuePulse:
         try:
             from nucleo import events
             from nucleo.events import pump
-            r = await pump.publish(events.event(events.CRON_DUE, key=str(job.get("id") or ""), text=prompt, name=name))
-            return r.get("as") != "nothing"
+            r = await pump.publish(events.event(events.CRON_DUE, key=str(job.get("id") or ""), text=prompt, name=name,
+                                               occurrence=str(job.get("occurrence") or "")))
+            return r.get("as") != "nothing" or bool(r.get("again") or r.get("reason") in ("ambiguous", "unavailable"))
         except Exception as e:  # noqa: BLE001
             logger.debug(f"due: the job was not routed ({e!r}) — its own handling stands")
             return False

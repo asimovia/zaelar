@@ -4,7 +4,7 @@ The pump routes every event by the one router as before; with the manager on for
 the conversation as an EVENT envelope — its topic, source, text and declared fields, and the route's verdict, never
 his authority — and the host's `Events` door obeys the route by the pump's one body, saying what it did (`resumed`,
 `streamed`, `nothing`). With the manager off, the pump obeys it itself; a conversation that cannot open obeys it the
-old way. The route's full record stays with the host, by the event's id: a door with no record (a restart) does nothing.
+old way. Only the arrival ledger can restore a missing route. A completed delivery cannot start again.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from nucleo.conversation_host import entry, events_in
 
 def _ev():
     from nucleo import events
-    return events.event("connector.msg", key="w_chat", text="w_hello", platform="w_chat_app", chat="c1", message="m1")
+    return events.event("connector.msg", key="w_chat_app:c1", text="w_hello", platform="w_chat_app", chat="c1", message="m1")
 
 
 def test_with_the_manager_on_the_event_enters_as_an_event_and_its_door_obeys_the_route(monkeypatch):

@@ -450,7 +450,8 @@ class Conversation:
                 return runs
             self._run_task = asyncio.ensure_future(run.run_batch(self, batch))   # its own task: cancelling it is not
             try:                                                                # cancelling the pump
-                await self._run_task
+                if await self._run_task == "retry":
+                    return runs + 1  # yield to the next beat instead of spinning on a failed store
             finally:
                 self._run_task = None
             runs += 1
