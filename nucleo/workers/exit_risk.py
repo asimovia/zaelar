@@ -10,6 +10,32 @@ from __future__ import annotations
 from loguru import logger
 
 
+def leaves(wid: str, act: str) -> bool:
+    """Does this declared action leave the machine (`external.send`)? Unreadable → it leaves (it asks)."""
+    try:
+        from widgets import effects as _fx
+        return bool(_fx.carries(wid, act, _fx.EXTERNAL_SEND))
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"exit_gate: effects unread for {wid}:{act} ({e!r})")
+        return True
+
+
+def held_exit(uid: str) -> tuple[bool, str]:
+    """A prior waiver cannot supersede a retained exit. Only the answer door takes on_yes."""
+    from nucleo.circuit import asker
+    from nucleo.request.consent_ask import act_of
+    entry = asker.artefact(uid)
+    wid, act, _ = act_of(entry.get("retained") or {})
+    if not wid or not act or not leaves(wid, act):
+        return False, ""
+    if entry.get("declined"):
+        return True, "He declined the held act. Do not send it."
+    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+    if result.get("outcome") == "unknown":
+        return True, "The held act has no reliable receipt. Verify it without repeating it."
+    return not result.get("ok"), ""
+
+
 def klass(wid: str, act: str, inner: dict | None) -> str:
     """The act's declared EVENT TYPE with its channel (`messaging.create_group@whatsapp`): the manifest's class, refined
     by the card's own `consent_scope` for this call. "" when the act declares none."""

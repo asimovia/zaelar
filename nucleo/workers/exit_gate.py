@@ -18,7 +18,7 @@ from loguru import logger
 
 from nucleo.workers.exit_risk import (  # noqa: F401 — the door's readers
     CONFIRMED_BY, _done_already, _lanes_of, _taken_out, asks_by_itself, family, his_own_words, his_rule, klass,
-    own_question, ready_question, unnamed, card_ask)
+    own_question, ready_question, unnamed, card_ask, leaves, held_exit)
 
 
 @dataclass(frozen=True)
@@ -102,16 +102,6 @@ def _emit(label: str, text: str, extra: dict) -> None:
         logger.debug(f"exit_gate: event not emitted ({e!r})")
 
 
-def leaves(wid: str, act: str) -> bool:
-    """Does this declared action leave the machine (`external.send`)? Unreadable → it leaves (it asks)."""
-    try:
-        from widgets import effects as _fx
-        return bool(_fx.carries(wid, act, _fx.EXTERNAL_SEND))
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"exit_gate: effects unread for {wid}:{act} ({e!r})")
-        return True
-
-
 def under_mandate(rec, kind: str, channel: str = "", wid: str = "", act: str = "", inner: dict | None = None) -> bool:
     """Does the session's mandate cover this exit? `message` reads the errand rule itself (`mandate.covers`) AND that
     every recipient is the conversation it is bound to (`mandate.reaches`): any other person is asked, as without a
@@ -178,12 +168,16 @@ def gate(rec, payload: dict) -> Exit:
     if (named := _pbk.continues_as(rec, wid, act)):
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
-    mandated = under_mandate(rec, "message", channel, wid, act, inner)
+    uid = str(getattr(rec, "uid", "") or "")
+    held, refusal = held_exit(uid)
+    if refusal:
+        return Exit(out, refused=refusal)
+    mandated = not held and under_mandate(rec, "message", channel, wid, act, inner)
     from connectors import exit as door           # the one exit: an act by no declared lane never leaves
     lane = door.MANDATE if mandated else door.WORKER
     for road in (lane, *_lanes_of(wid, act)):       # every lane the act leaves by, asked BEFORE any question
-        if (held := door.check(f"{wid}:{act}", road, inner)):
-            return Exit(payload, refused=f"this act has no declared way out ({held}): nothing was sent and nothing "
+        if (blocked := door.check(f"{wid}:{act}", road, inner)):
+            return Exit(payload, refused=f"this act has no declared way out ({blocked}): nothing was sent and nothing "
                                          "will be. Tell him so in one line and end.")
     go = {**out, "payload": door.by(lane, out["payload"])}   # the act PASSES: its lane stamped by code, never asked
     if mandated:                # whom a mandate reaches is ITS reading of «he named them» (`mandate.reaches`, above)
@@ -194,9 +188,9 @@ def gate(rec, payload: dict) -> Exit:
     from nucleo.request.send_contact import deduced_among, shown    # a recipient only DEDUCED: nothing releases it
     guessed = ", ".join(deduced_among(rec, wid, act, inner, channel))
     from nucleo import consent                    # money is asked by the question that held THIS act, never cited
-    if cited and not guessed and not consent.always_asks(cls) and his_own_words(str(getattr(rec, "uid", "") or ""), cited):
+    if not held and cited and not guessed and not consent.always_asks(cls) and his_own_words(uid, cited):
         return Exit(go, released=True, why=f"his own words on this task: «{cited[:120]}»")
-    if not guessed and not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
+    if not held and not guessed and not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
         try:
             if consent.class_policy(cls) == "never":
                 return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")

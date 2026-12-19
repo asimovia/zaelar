@@ -311,3 +311,23 @@ def test_the_ref_the_caller_is_given_is_the_ref_of_the_order_the_owner_queues(wo
     md.store.save(md.WIDGET_ID, db)
     his_way = send_receipt.end_state("mensajeria", action, {"contact": "Odille Vargas", "name": "Tripp"})   # his spelling
     assert send_receipt.receipt("mensajeria", ref, his_way) == ("sent", ""), "its own row says it, whatever the name"
+
+
+@pytest.mark.parametrize("decision, verdict", [
+    ({"declined": True}, "refused"),
+    ({"result": {"ok": False, "undecided": True}}, "ask"),
+    ({"result": {"ok": False, "changes": True}}, "ask"),
+    ({"state": "pending"}, "ask"),
+    ({"result": {"ok": False, "outcome": "unknown"}}, "refused"),
+])
+def test_a_prior_waiver_cannot_override_a_later_hold(world, decision, verdict):
+    from nucleo.circuit import asker
+    rec = world.rec("held", "tell Odile good night")
+    waiver = "send without asking"
+    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    cited = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
+    assert exit_gate.leave(rec, "widget_data", cited).verdict == "released"
+    asker.keep(rec.uid, {"uid": rec.uid, "ask_id": "held-question", "state": "answered",
+                         "retained": {"action": "widget_data", "payload": SEND}, **decision})
+    assert exit_gate.leave(rec, "widget_data", cited).verdict == verdict
+    assert exit_gate.leave(rec, "widget_data", SEND).verdict == verdict

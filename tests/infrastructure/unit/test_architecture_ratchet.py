@@ -341,9 +341,6 @@ _PACKAGE_CEILINGS: dict[str, int] = {
 #: line, it leaves the list in the same commit.
 _NUCLEO_NEW_FILE_MAX = 300
 _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
-    "nucleo/workers/exit_gate.py",   # 2026-12-06 INI-084 E1 (the Advisor's N5 on #584): the one exit door reads how the
-                                     # task resolved each recipient — raised here with its cause, never dodged by
-                                     # two statements on one line
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
     "nucleo/dispatch/confirm.py",
@@ -3008,3 +3005,5 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at
 _raise("nucleo/conversation_host", 27)
 _raise("nucleo/circuit", 5)
 _raise("voice", 11)
+
+_raise("nucleo/workers", 13)  # The worker exit checks the retained decision before any waiver, mandate or default release.
