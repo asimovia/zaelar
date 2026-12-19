@@ -168,3 +168,21 @@ def test_an_inherited_sheet_with_nothing_found_is_not_wiped(rig):
     assert calls["escalate"] and calls["escalate"][0]["context"].get("sheet") == "results--heredada", \
         "the deep pass continues in the SAME box"
     assert out["delivered"] is False
+
+
+def test_listing_price_keeps_the_exact_amount_and_its_own_currency(monkeypatch):
+    import json
+    from decimal import Decimal
+    from i18n import langs
+
+    for code, sep in (("en", "."), ("es", ",")):
+        monkeypatch.setattr(langs, "current_code", lambda: code)
+        for value in ("12345678901234567890.0050", Decimal("12345678901234567890.0050")):
+            item = {"title": "Sample", "price": value, "currency": "USD"}
+            row = search_listing._to_row(item)
+            assert json.loads(json.dumps(row))["price"] == f"12345678901234567890{sep}0050 USD"
+            assert item["price"] == value
+        assert search_listing._fmt_price({"price": 1299.125}) == f"1299{sep}125"
+        assert search_listing._fmt_price({"price": 12345}) == "12345"
+        for invalid in (False, None, float("inf"), "NaN", "1,23"):
+            assert "price" not in search_listing._to_row({"title": "Sample", "price": invalid})

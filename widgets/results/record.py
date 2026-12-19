@@ -1,22 +1,13 @@
-#
-# record.py — how a FINDING is sanitised before it is allowed onto the sheet (V2-702).
-#
-# Extracted from `data.py` byte for byte to pay the architecture ratchet (1006 > 991 after V2-702 added `kind`).
-# The cut is where the file already had a seam: everything here turns ONE VALUE from a model's payload into
-# something the surface can paint — the rating, the photos, the lines, and the closed block vocabulary of a
-# dynamic record — and none of it knows anything about sheets, instances, tabs or actions. It is imported back
-# and re-exported by `data.py`, which IS the sheet's contract for everyone else, so no caller changed.
-#
-# The two rules the whole file exists to enforce, both older than this extraction:
-#
-#   · NOTHING ARBITRARY REACHES THE RENDERER. The payload comes from a worker that read the open web, so the
-#     schemas are CLOSED: an unknown block `kind` is dropped rather than degraded to text (a block the operator
-#     will not see beats one drawn where it should not be), and `widget.js` paints with textContent only.
-#   · EVERY SHAPE AN LLM PLAUSIBLY EMITS IS ACCEPTED. A score arrives as `8.7`, as "8,7/10" or as
-#     {value,max,label,why}; facts arrive as a dict, as pairs or as {label,value} objects. Refusing the shape
-#     instead of reading it is how a real finding becomes an empty card.
-#
+"""Sanitise individual findings for the sheet's closed schema (V2-702).
+
+The result widget re-exports these readers. They accept scalar or structured facts and scores from
+untrusted web results. Unknown block kinds are dropped and the renderer paints only textContent.
+"""
 from __future__ import annotations
+
+from decimal import Decimal
+
+from i18n import quantities
 
 # ── DYNAMIC RECORD: CLOSED block vocabulary ──────────────────────────────────────────────────────────────────
 # A different result type needs a different record, and the fixed schema forced everything that did not fit into
@@ -42,20 +33,23 @@ _FLAT_LEAVES = 4
 
 
 def flat(value) -> str:
-    """ONE VALUE → the text a slot paints (V2-831 R9). A network agent sends `rating: {value, count}` and
-    `location: {country}`; `str()` of those painted Python on the card. By SHAPE, never by field name: a scalar is its
-    text, a dict or a list lends its scalar leaves (two levels deep, distinct, at most four) joined by « · », and a
-    bool, None or an unknown object lends nothing — a slot that cannot be read is dropped, never repr'd."""
+    """Render a scalar or four distinct leaves up to two levels deep, never a container repr (V2-831 R9).
+    Untyped strings may be identifiers. Only numeric leaves have a quantity representation."""
     if isinstance(value, str):
         return value
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return "" if _num(value) is None else str(_num(value))
+    # These leaves can be stored again. Preserve scale and leave score rounding to scores.
+    if isinstance(value, float):
+        value = int(value) if value.is_integer() else Decimal(str(value))
+    if type(value) is int or (isinstance(value, Decimal) and value.is_finite()):
+        return quantities.canonical(value)
+    if not isinstance(value, (dict, list, tuple)):
+        return ""
     leaves: list[str] = []
 
     def walk(v, depth: int) -> None:
         seq = v.values() if isinstance(v, dict) else v if isinstance(v, (list, tuple)) else None
         if seq is None:
-            s = flat(v).strip() if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+            s = flat(v).strip()
             if s and s not in leaves and len(leaves) < _FLAT_LEAVES:
                 leaves.append(s)
         elif depth < 2:

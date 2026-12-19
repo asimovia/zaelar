@@ -202,3 +202,15 @@ def test_the_range_end_state_is_the_period_asked(fake_yahoo):
     assert verify.check(asked) is False, "the chart still shows today: unmet"
     apply_action("range", {"range": "1mo"})
     assert verify.check(asked) is True
+
+
+def test_only_the_market_summary_localises_approximate_numbers(monkeypatch):
+    from i18n import langs
+
+    chart = dict(mk._seed(), symbol="ABC", price=12345.6789, currency="USD", change_pct=-1.25)
+    monkeypatch.setattr(mk, "_load", lambda: chart)
+    for code, expected in (("en", "12345.68 USD, down 1.25%"), ("es", "12345,68 USD, down 1,25%")):
+        monkeypatch.setattr(langs, "current_code", lambda: code)
+        view = json.loads(json.dumps(mk.view_data()))
+        assert expected in view["summary"]
+        assert view["price"] == 12345.6789 and view["change_pct"] == -1.25

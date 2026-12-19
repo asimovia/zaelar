@@ -5,8 +5,11 @@
 from __future__ import annotations
 
 import time
+from decimal import Decimal
 
 from loguru import logger
+
+from i18n import langs, quantities
 
 #: The ladder's own deadline. Kept equal to `ListingQuery.min_needed`'s default horizon: ONE definition of «enough».
 _BUDGET_S = 10.0
@@ -19,7 +22,6 @@ def _note(what: str) -> None:
 def _country() -> str:
     """The engine's country, from the ENGINE's language — never a per-turn guess."""
     try:
-        from i18n import langs
         code = (langs.current_code() or "es").lower()
     except Exception as e:  # noqa: BLE001 — a search must never die because the language is unreadable
         _note(f"no language ({e!r})")
@@ -32,8 +34,15 @@ def _fmt_price(item: dict) -> str:
     price, cur = item.get("price"), (item.get("currency") or "").strip()
     if price is None:
         return ""
-    n = f"{price:,.0f}".replace(",", ".") if float(price) == int(price) else f"{price:,.2f}"
-    return f"{n} {cur}".strip() if cur else n
+    # Legacy JSON floats have no declared scale. Never send exact text through a float.
+    if isinstance(price, float):
+        price = int(price) if price.is_integer() else Decimal(str(price))
+    try:
+        n = quantities.display(price, langs.current_code())
+    except ValueError:
+        _note("invalid listing amount omitted")
+        return ""
+    return f"{n} {cur}" if cur else n
 
 
 def _to_row(item: dict) -> dict:
@@ -42,8 +51,8 @@ def _to_row(item: dict) -> dict:
     bits = [b for b in (item.get("location"), item.get("source")) if b]
     if bits:
         row["subtitle"] = " · ".join(str(b) for b in bits)
-    if _fmt_price(item):
-        row["price"] = _fmt_price(item)
+    if price := _fmt_price(item):
+        row["price"] = price
     for k in ("url", "image"):
         if str(item.get(k) or "").strip():
             row[k] = str(item[k]).strip()

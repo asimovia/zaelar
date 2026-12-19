@@ -70,3 +70,17 @@ def test_the_browser_door_and_the_item_door_flatten_by_shape():
     assert {"label": "Seller", "value": "Ana"} in cleaned["facts"]
     assert cleaned["lines"] == ["one", "two"]
     assert "badge" not in cleaned and {"key": "a", "label": "A", "value": "deep"} in cleaned["facts"]   # keyed → a fact that keeps its key (R9b, A7)
+
+
+def test_result_leaves_keep_precision_without_reinterpreting_text():
+    import json
+    from decimal import Decimal
+    from widgets.results import record
+
+    raw = {"amount": Decimal("1234.5600"), "currency": "EUR"}
+    assert record.flat(raw) == "1234.5600 · EUR"
+    assert record.flat(9007199254740993) == "9007199254740993"
+    assert record.flat("001.2300") == "001.2300"
+    assert record.flat([True, None, float("nan"), Decimal("Infinity")]) == ""
+    item = clean._clean_item({"title": "Sample", "price": 1234.56789})
+    assert json.loads(json.dumps(item))["price"] == "1234.56789"
