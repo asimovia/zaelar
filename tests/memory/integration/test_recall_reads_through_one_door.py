@@ -355,3 +355,44 @@ def test_a_json_prefix_does_not_consume_a_prose_entry():
     line = '[17] w_note 39'
     evidence, = tools_read._record_evidence("memory", line + '\n{"id":999,"value":1.234}')
     assert set(evidence.numbers) == {17, 39, 1.234}
+
+
+@pytest.mark.parametrize("op,amount", [("", 9.5), ("!=", 10), ("<", 10), ("<=", 9.5), (">", 9), (">=", 9.5)])
+def test_a_filter_requiring_a_unit_can_only_delete_a_comparable_row(monkeypatch, op, amount):
+    import asyncio
+    from copy import deepcopy
+    from widgets import rows, store
+
+    protected = [{"x": 9.5}, {"x": {"value": "9.50", "unit": "USD"}}, {"x": "9,50"},
+                 {"x": {"value": "9,50", "unit": "EUR"}}, {"x": None}, {}]
+    match = {"x": {"value": "9.50", "unit": "EUR"}}
+    state = {"items": protected + [match]}
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {}})
+    monkeypatch.setattr(store, "load", lambda *args: deepcopy(state))
+    monkeypatch.setattr(store, "save", lambda wid, db: state.update(db))
+    clause = {"x" + op: {"value": str(amount), "unit": "EUR"}}
+    payload = {"collection": "items", "where": clause}
+    assert rows.plan("sample", "delete", payload)["rows"] == [match]
+    result = asyncio.run(rows.apply("sample", "delete", payload))
+    assert result["done"] == 1 and state["items"] == protected
+
+
+def test_an_unknown_amount_cannot_widen_a_negative_or_excluded_selection(monkeypatch):
+    from widgets import rows
+
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {}})
+    eur = {"value": "1.234", "unit": "EUR"}
+    records = [{"x": x} for x in (eur, {"value": "2", "unit": "EUR"}, 1.234, "1.234", None)]
+    assert rows.group("w", "items", {"except": {"x": eur}}, records) == records[1:2]
+    assert rows.group("w", "items", {"except": {"x!=": eur}}, records) == records[:1]
+    assert not rows.matches({"x": eur}, {"x!=": ["1.234", 2]})
+    assert not rows.matches({"x": "1.234"}, {"x!=": 1234})
+    assert not rows.matches({"x": 1.234}, {"x!=": "1.234"})
+    assert not rows.matches({"x": 1.234}, {"x!=": eur})
+    assert not rows.matches({"x": "1.234"}, {"x!=": "1,234"})
+    assert not rows.matches({"x": "1.234"}, {"x!=": "1234"})
+    assert not rows.matches({"x": 9.5}, {"x!=": [eur, 10]})
+    assert rows.matches({"x": eur}, {"x!=": 2})
+    assert not rows.matches({}, {"x!=": 10})
+    assert not rows.matches({"x": "9,50"}, {"x!=": 9.5})
+    assert not rows.matches({"x": "9,50"}, {"x": 9.5})

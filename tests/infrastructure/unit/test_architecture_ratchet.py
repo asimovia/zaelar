@@ -3169,5 +3169,5 @@ _PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
 
 # Structured quantities (§8). Canonical fields keep scale until a lossless evidence projection.
 _raise("nucleo/conversation_host", 94)  # Read typed evidence across complete, possibly multiline records.
-_raise("widgets", 66)  # Preserve exact row keys through selection, dispatch and one write per planned row.
-_TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216129.
+_raise("widgets", 78)  # Keep unknown units outside selections and exact row keys through dispatch and writes.
+_TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216141.

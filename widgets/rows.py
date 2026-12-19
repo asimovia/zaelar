@@ -157,7 +157,7 @@ def _same_id(value, want) -> bool:
     return type(value) is type(want) and value is not None and value == want
 
 
-def _one(value, op: str, want, locale="", identity=False) -> bool:
+def _one(value, op: str, want, locale="", identity=False, unknown=False) -> bool:
     if isinstance(want, (list, tuple, set)):
         # A list is «any of these» — except under a NEGATIVE operator, where it is «none of these» (V2-720).
         # `any()` there answered True for every row (every value differs from at least one of three names),
@@ -165,35 +165,47 @@ def _one(value, op: str, want, locale="", identity=False) -> bool:
         # keepers included. A group expression that quietly means its own opposite on a delete is the shape
         # that cost Ivan's ten o'clock; the two readings must not share a code path.
         combine = all if op == "!=" else any
-        return combine(_one(value, op, w, locale, identity) for w in want)
+        return combine(_one(value, op, w, locale, identity, unknown) for w in want)
+    left_unit, right_unit = unit_of(value), unit_of(want)
+    # A required unit must be attested. Unknowns cannot select a row, even through != or an exclusion.
+    if right_unit and (identity or op == "~" or left_unit != right_unit):
+        return unknown
     if op == "~":
         # Explicit text search also applies to a human label used as the collection key.
         return bool(term := _fold(want)) and term in _fold(value)
-    left_unit, right_unit = unit_of(value), unit_of(want)
-    compatible = not left_unit or not right_unit or left_unit == right_unit
     if op in ("=", "!="):
         if identity:
             same = _same_id(value, want)
+        elif isinstance(value, bool) or isinstance(want, bool):
+            same = not left_unit and _fold(value) == _fold(want)
         elif left_unit or right_unit:
             left, right = quantity(value, locale), quantity(want)
-            same = compatible and left is not None and left == right
+            if left is None or right is None:
+                return unknown
+            same = left == right
         else:
-            same = _fold(value) == _fold(want)
+            # Preserve literal equality for untyped fields without treating ambiguous amounts as different.
+            a, b = _fold(value), _fold(want)
+            if (a or b) and _numeric_text(a) and _numeric_text(b):
+                left, right = quantity(value, locale), quantity(want)
+                if left is None or right is None or (left == right) != (a == b):
+                    return unknown
+            same = a == b
         return same if op == "=" else not same
     if identity:
         if not isinstance(value, str) or not isinstance(want, str):
             return False
         a, b = value, want
     else:
-        if not compatible or isinstance(value, bool) or isinstance(want, bool):
-            return False
+        if isinstance(value, bool) or isinstance(want, bool):
+            return unknown
         a, b = quantity(value, locale), quantity(want)
         if a is None or b is None:
             if a is not None or b is not None or isinstance(value, dict) or isinstance(want, dict):
-                return False
+                return unknown
             a, b = _fold(value), _fold(want)
             if not a or not b or _numeric_text(a) or _numeric_text(b):
-                return False  # An unresolved magnitude must never select a row by spelling.
+                return unknown
     if op == ">=":
         return a >= b
     if op == "<=":
@@ -239,7 +251,7 @@ def quantity(value, locale="") -> Decimal | None:
     return readings.pop() if len(readings) == 1 else None
 
 
-def matches(row: dict, where: dict | None, id_field="id") -> bool:
+def matches(row: dict, where: dict | None, id_field="id", *, unknown=False) -> bool:
     """Does this row satisfy every clause? An empty `where` matches everything — deliberately, because the
     callers that can act on «everything» are gated by RADIUS below, not by pretending they cannot say it."""
     if not isinstance(where, dict) or not where:
@@ -251,7 +263,7 @@ def matches(row: dict, where: dict | None, id_field="id") -> bool:
         # failed). Under a negative operator every field must differ, as with a list of values.
         typed = id_field != "value" and op != "~" and unit_of(row)
         hits = [_one(row if typed and f == "value" else row.get(f), op, want,
-                     row.get("source_locale", ""), f in ("id", id_field))
+                     row.get("source_locale", ""), f in ("id", id_field), unknown)
                 for f in field.split("|") if f]
         if not (all(hits) if op == "!=" else any(hits)):
             return False
@@ -300,7 +312,7 @@ def excluded(row: dict, nots, id_field="id") -> bool:
     """Does this row match ANY of the exclusion clauses? Each clause is a `where` of its own, so «everything
     today except the meeting with Ivan and the dentist» is two clauses, not one impossible one."""
     for clause in (nots if isinstance(nots, (list, tuple)) else [nots]):
-        if isinstance(clause, dict) and clause and matches(row, clause, id_field):
+        if isinstance(clause, dict) and clause and matches(row, clause, id_field, unknown=True):
             return True
     return False
 
