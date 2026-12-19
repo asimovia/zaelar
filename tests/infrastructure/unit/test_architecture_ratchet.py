@@ -3082,3 +3082,4 @@ _raise("nucleo/events", 6)  # Distinguish a failed handoff from a started effect
 _raise("memory", 3)  # Distinguish storage failures from missing events, waits and thread bindings during recovery.
 _raise("nucleo/conversation_host", 5)  # Return a failed restoration to the same manager request before dispatch.
 _raise("nucleo/events", 7)  # Retry failed reservations at manager priority, never an uncertain effect.
+_raise("nucleo/events", 6)  # Keep a failed live mandate check retryable before claiming a stream.

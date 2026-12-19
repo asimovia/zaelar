@@ -25,6 +25,7 @@ import time
 from loguru import logger
 
 from nucleo import events as _events
+from nucleo.events import once
 
 KIND, MODE = "stream", "recurring"
 #: Recycling, decided by developer (§11.3): a session carries at most this many events, then a fresh one.
@@ -115,10 +116,15 @@ def mandate_of(ev: dict, rules: list[dict]) -> dict:
 def _launch(stream: str, topic: str, ev: dict, rules: list[dict]) -> int:
     """ONE stream task: the item resumes the stream's worker session (`launch_session`), under what his rules GRANT."""
     from rules import subscriptions
-    live = subscriptions.rows(topic)
-    if not rules or any(rule not in live or not subscriptions.matches(rule, ev) for rule in rules):
+    try:
+        live = subscriptions.rows(topic)
+        if not rules or any(rule not in live or not subscriptions.matches(rule, ev) for rule in rules):
+            return 0
+        mandate = mandate_of(ev, rules)
+    except Exception:  # No claim or dispatch yet. Keep the event for a fresh authorization on drain.
+        once.trace(ev, "retry", "error", {"as": "stream"})
         return 0
-    return launch_session(stream, topic, ev, rules, mandate_of(ev, rules))
+    return launch_session(stream, topic, ev, rules, mandate)
 
 
 def launch_session(stream: str, topic: str, ev: dict, rules: list[dict], mandate: dict) -> int:
@@ -172,7 +178,7 @@ def drain() -> int:
     from nucleo import runstate
     if runstate.stopped():
         return 0
-    from nucleo.events import once, pump
+    from nucleo.events import pump
     n = 0
     for item in once.pending("held"):
         try:

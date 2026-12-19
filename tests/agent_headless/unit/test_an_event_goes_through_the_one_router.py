@@ -279,6 +279,45 @@ def test_the_connector_owns_the_key_not_the_message():
     assert not asyncio.run(pump.publish(actual)).get("again")
 
 
+@pytest.mark.parametrize("after", ["recover", "revoke", "uncertain"])
+def test_a_stream_retries_a_failed_rule_read_only_before_dispatch(monkeypatch, after):
+    import sqlite3
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import rules
+    from rules import subscriptions
+    from nucleo.conversation_host import entry, events_in
+    from nucleo.events import once
+
+    note = _subscribe()
+    envs = []
+    launch = Mock(return_value=4)
+    monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain", launch)
+    monkeypatch.setattr(events_in, "_on", lambda: True)
+    monkeypatch.setattr(entry, "_hand", lambda fn: fn(SimpleNamespace(give=envs.append)))
+    monkeypatch.setattr(events_in, "_GIVEN", {})
+    asyncio.run(pump.publish(_mail()))
+    with monkeypatch.context() as fault:
+        fault.setattr(subscriptions, "rows", Mock(side_effect=sqlite3.OperationalError("busy")))
+        assert asyncio.run(events_in.HostEvents().run("acct-test", envs[0])) == "held"
+    launch.assert_not_called()
+    assert len(once.pending("held")) == 1
+    assert stream.ready(_mail())
+    if after == "revoke":
+        rules.remove(note)
+    if after == "uncertain":
+        launch.side_effect = RuntimeError("dispatch receipt lost")
+    assert stream.drain() == int(after == "recover")
+    assert stream.rests("stream-mail", "done", "")
+    asyncio.run(pump.publish(_mail()))
+    assert len(envs) == 1 and stream.drain() == 0
+    if after == "revoke":
+        launch.assert_not_called()
+    else:
+        launch.assert_called_once()
+        assert launch.call_args.kwargs["context"]["event_id"] == envs[0].body.event_id
+
+
 def test_a_revoked_rule_cannot_travel_on_the_managers_cached_route(monkeypatch):
     from nucleo.conversation_host import entry, events_in
     from types import SimpleNamespace
