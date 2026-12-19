@@ -341,9 +341,7 @@ _PACKAGE_CEILINGS: dict[str, int] = {
 #: line, it leaves the list in the same commit.
 _NUCLEO_NEW_FILE_MAX = 300
 _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
-    "nucleo/workers/exit_gate.py",   # 2026-12-06 INI-084 E1 (the Advisor's N5 on #584): the one exit door reads how the
-                                     # task resolved each recipient — raised here with its cause, never dodged by
-                                     # two statements on one line
+    "nucleo/circuit/later.py",   # 304 LOC: the scheduling door distinguishes a refused clock from an uncertain write.
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
     "nucleo/dispatch/confirm.py",
@@ -3029,3 +3027,45 @@ _raise("nucleo/request", 31)  # the answering call hands its reservation to the 
 _raise("nucleo/acts", 7)  # dispatch reports the real outcome
 _raise("nucleo (top)", 7)  # live lock ownership
 _raise("nucleo/conversation_host", 9)  # acknowledge only the current reservation
+
+_raise("nucleo/workers", 13)  # The worker exit checks the retained decision before any waiver, mandate or default release.
+
+# Retained receipts: a refusal before dispatch is distinct from an effect that needs verification.
+_raise("nucleo/circuit", 4)  # The scheduling door classifies its own refusals and missing clock receipts.
+_raise("nucleo/cli", 2)  # Confirmation reads the receipt and the resumed worker sees the same outcome.
+_raise("nucleo/workers", 8)  # A voice preference can silence the notice of a verified success after memory is written.
+
+# A retained decision follows the declared act across questions, without copying its payload.
+_raise("nucleo/circuit", 28)  # File the decision with the answer and preserve legacy receipts before replacement.
+_raise("nucleo/request", 10)  # Reuse the consent question's declared fields for the act fingerprint.
+_raise("nucleo/workers", 3)  # Read matching decisions at the exit before accepting a waiver.
+_raise("nucleo/circuit", 3)  # An approval without a receipt is uncertain outside its own answer.
+_raise("nucleo/cli", 3)  # Carry the answering question's identity outside the widget payload.
+_raise("nucleo/circuit", 22)  # Match the refusal to the current goal and its receipt before skipping verification.
+_raise("nucleo/cli", 21)  # Verify the recorded decision and end only its own timed or sole goal.
+_raise("nucleo/request", 14)  # Fingerprint declared recipients and texts after applying shared fields.
+_raise("nucleo/workers", 1)  # Match overlapping fingerprints, including legacy single terms.
+_raise("nucleo/circuit", 33)  # Match pre-dispatch predicates and retry a missing answer before replacement.
+_raise("nucleo/cli", 5)  # Keep the refused identity and resume only on a durable decision.
+_raise("nucleo/request", 1)  # An implicit recipient is resolved by the widget.
+_raise("nucleo/workers", 1)  # Read the recorded veto even when its answer archive was lost.
+_raise("nucleo/circuit", 1)  # Match full selectors and publish a refusal after verifying its archive.
+_raise("nucleo/cli", 4)  # Only the same refusal may complete a partial write for this question.
+_raise("nucleo/circuit", 9)  # Preserve a goal unless the refused effect covers every row constraint.
+_raise("nucleo/circuit", 14)  # Share the row value reader and match complete content from declared composed slots.
+_raise("nucleo/circuit", 71)  # Reopen a withdrawn delivery on its own row, retiring only its question and old authority.
+_raise("nucleo/circuit", 2, moved_from="nucleo/workers")  # Read retained decisions beside the answer archive.
+_raise("nucleo/cli", 6)  # Restrict the resumed brief and standing authority to the new order.
+_raise("nucleo/conversation_host", 30)  # Separate numbered recovery from finds and filter automatic memory.
+_raise("nucleo/dispatch", 3)  # A previous launch's approval cannot license the new one.
+_raise("nucleo/errands", 7)  # Identify a withdrawn task without a display artifact.
+_raise("nucleo/queue", 2)  # Keep withdrawn sends off automatic lists and renew their card on the reopen transition.
+_raise("nucleo/request", 10)  # Bind the order reader to the archived task's number and goal.
+_raise("nucleo/circuit", 11)  # Keep all explicitly recovered question ids and pass the complete renewed order.
+_raise("nucleo/request", 1)  # Reject a recovery that exceeds the order reader's turn budget.
+
+# V2-979: integrate retained decisions with the generation's writer and reuse the answer door for inline calls.
+_raise("memory", 6)  # Guard the veto with the question move (+2), including four lines of shared slack used above.
+_raise("nucleo/circuit", 16)  # File scoped decisions, keep the veto on history failure and verify the holder.
+_raise("nucleo/cli", 25)  # Consume one reading and settle only the generation that owned the answer.
+_raise("nucleo/request", 21)  # Check the durable inline decision and read the matching generation's receipt.

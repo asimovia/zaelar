@@ -5,10 +5,62 @@ registry is read as `_m.<name>`.
 """
 from __future__ import annotations
 
+import time
+
 from nucleo.circuit import later, waits
 from nucleo.cli.worker_api_asks import _artefact, _keep, _note, _record_for
 
 _UNKNOWN = dict(ok=False, outcome="unknown", error="Outcome unknown. Verify the effect, do not send again.")
+
+
+def _declined(uid: str, retained: dict, *, source: dict | None = None) -> bool:
+    """Record on row `uid` that he said no to its retained act (V2-857): `circuit.close` reads it as the task's
+    decision, so the harness never relaunches a worker to do what he refused."""
+    if not uid:
+        return True
+    try:
+        from nucleo.circuit import DECLINED_SLOT, ask_trace, ledger, spec_receipt
+        inner = (retained.get("payload") or {}) if isinstance(retained.get("payload"), dict) else {}
+        from nucleo.request import consent_ask, send_receipt
+        from nucleo.workers.exit_risk import act_identity
+        wid, act, call = consent_ask.act_of(retained)
+        if not source and _artefact(uid).get("gen"):
+            return False  # a generation requires its own reservation
+        no = {
+            "ask_id": (source or {}).get("ask_id"), "act": act_identity(wid, act, call) if wid else "",
+            "action": str(act or inner.get("action") or retained.get("action")), "widget": wid,
+            "send": send_receipt.family_of(retained) == "send", "writes": str(inner.get("writes") or ""), "at": time.time()}
+        if no["send"]:
+            no["matches_goal"] = spec_receipt.matches_goal(uid, wid, act, call)
+        no.update(ask_trace.retained_decision({"declined": True, "retained": retained}))
+        if source:
+            from nucleo.circuit import answer_claim
+            if not answer_claim.record_veto(uid, source, no):
+                return False
+        else:
+            ledger.store().artifact_put(uid, DECLINED_SLOT, no)
+        if ledger.store().artifact_get(uid, DECLINED_SLOT) != no:
+            return False
+        from voice.observer import emit
+        emit("task", "🙅 he said no to the act — its goal is withdrawn, never retried", text=uid, role="system",
+             extra={"cat": "circuit", "task_id": uid, "action": str(retained.get("action") or "")})
+        return True
+    except Exception as ex:  # noqa: BLE001
+        _note(ex)
+        return False
+
+
+def _refused_goal(uid: str, retained: dict, e: dict) -> None:
+    """Only the timed act itself or a withdrawn goal ends its task on a refusal."""
+    from nucleo.circuit import ledger, spec
+    if later.is_timed(uid):
+        art = ledger.store().artifact_get(uid, later.SLOT) or {}
+        held = art.get("retained") or {}
+        e["refused_later"] = (art.get("does") == "goal" and retained["action"] == later.GOAL_RUN) or (
+            held.get("action") == retained["action"] and
+            later._without_lane(held.get("payload")) == later._without_lane(retained.get("payload")))
+    if e.get("refused_later") or spec.withdrawn(uid):
+        e["followed"] = e["refused_goal"] = True
 
 
 def _approve(uid: str, e: dict, by: str) -> bool:
@@ -23,7 +75,9 @@ def _approve(uid: str, e: dict, by: str) -> bool:
 
 def _receipt(uid: str, e: dict, by: str) -> bool:
     from nucleo.circuit import answer_claim as claim
-    uncertain = isinstance(e.get("result"), dict) and e["result"].get("outcome") == claim.UNKNOWN
+    dispatched = not e.get("inline") and e.get("decision") == "yes" and (e.get("retained") or {}).get("action")
+    result = receipt(e) if dispatched else e.get("result")
+    uncertain = isinstance(result, dict) and result.get("outcome") == claim.UNKNOWN
     state = claim.UNKNOWN if uncertain else claim.DONE
     if not _keep(uid, e, by=by, finish=state):
         return claim._store().archive_receipt(uid, claim.GENS_SLOT, by, state,
@@ -79,20 +133,23 @@ async def _run_held(e: dict, rec) -> dict:
     from nucleo.workers import taint as _taint
     _taint.cleared(rec)        # his yes: what the session read before is behind his confirmation (§4a)
     from nucleo.request import send_contact      # his yes named them: `said` by him on the task (INI-084 E1)
+    owner = {}
     if str(retained.get("action")) == "widget_data":
+        if e.get("state") == waits.APPROVED and e.get("ask_id"):
+            owner["answering"] = getattr(e, "by", "")
         send_contact.said(rec, retained.get("payload") or {})
     dispatched = False
     try:
         payload, refused = retained.get("payload") or {}, ""
         from nucleo.workers import exit_gate
-        if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload)) is not None:
+        if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload, **owner)) is not None:
             payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
             refused = _ex.refused or later.changed(e, _ex, payload)   # a task for later: only what he approved runs
         dispatched = not refused  # parking can already have written the clock
         _parked, payload = (None, payload) if refused else later.parks(rec, str(retained["action"]), payload,
                                                                        verdict="asked")
         if refused:
-            result = {"ok": False, "error": refused}
+            result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:
             result = _parked
         else:

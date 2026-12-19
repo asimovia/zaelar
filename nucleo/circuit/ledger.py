@@ -93,6 +93,12 @@ STARTING = "starting"
 CARD = "card"
 
 
+def renewed_asks(card: dict) -> set[str]:
+    """Only questions explicitly recovered on this row, including the former single id."""
+    ids = card.get("renewed_ask") or []
+    return {ids} if isinstance(ids, str) else set(ids)
+
+
 def card_of(ctx: dict | None, *, verb: str = "new", now: float | None = None) -> dict:
     """The card an errand is born with, from its commission's context: `said` (his whole sentence) or `heard`."""
     ctx = dict(ctx or {})
@@ -200,7 +206,16 @@ def opened(rec, ctx: dict | None = None) -> str:
         _sh, _tr = _sh or str(before.get("sheet") or ""), _tr or str(before.get("trace_id") or "")
         if before.get("owner"):          # a task of the queue: its state is its lane's — one archived is reopened
             if before.get("state") in _queue().ARCHIVED:
-                _queue().signal(inherited, "reopen", by="owner")
+                change = {}
+                if ctx.get("renewed_at"):
+                    from nucleo.circuit import asker, declined
+                    progress = before.get("progress") or {}
+                    aid = declined(inherited).get("ask_id") or asker.artefact(inherited).get("ask_id")
+                    current = {**(progress.get(CARD) or {}), "renewed_at": ctx["renewed_at"]}
+                    if aid:
+                        current["renewed_ask"] = sorted(renewed_asks(current) | {aid})
+                    change["progress"] = {**progress, CARD: current}
+                _queue().signal(inherited, "reopen", by="owner", **change)
             _queue().wrote(inherited, "progress", sheet=_sh)
         else:
             _ts.task_patch(inherited, state="running", kind=_kind, sheet=_sh, trace_id=_tr, finished_at=None,

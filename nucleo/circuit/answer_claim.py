@@ -63,10 +63,11 @@ def holder(c: dict) -> str:   # who holds claim `c`: "" for none, a released one
     return str((c.get("by") or {}).get("id") or "") if c.get("state") else ""
 
 
-def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, fields: dict | None = None) -> bool | None:
+def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, fields: dict | None = None,
+          archive: tuple | None = None) -> bool | None:
     """ONE compare-and-set of the question: its claim (and `fields`) over exactly the generation and revision read."""
     new = {**art, **(fields or {}), "claim": claim, "rev": int(art.get("rev") or 0) + 1}
-    moved = _store().artifact_move(str(uid), _slot(), new, expect=_expected(art),
+    moved = _store().artifact_move(str(uid), _slot(), new, expect=_expected(art), archive=archive,
                                    waits_on=(str(art.get("ask_id") or ""), time.time()) if waits else None)
     if moved:
         art.clear()
@@ -177,6 +178,18 @@ def open_question(uid: str, prev: dict, entry: dict) -> bool:
     return _store().artifact_move(uid, _slot(), entry, expect=_expected(prev) if prev else None, archive=archive)
 
 
+def record_veto(uid: str, entry: dict, no: dict) -> bool:
+    """A refusal survives a lost answer archive, but cannot be written against a replacement question."""
+    from nucleo.circuit import DECLINED_SLOT
+    art = _read(uid)
+    if any(entry.get(k) != art.get(k) for k in ("ask_id", "gen", "rev", "claim")):
+        return False
+    if not _move(uid, art, art["claim"], waits=True, archive=(DECLINED_SLOT, None, no)):
+        return False
+    entry["rev"] = art["rev"]
+    return True
+
+
 def _protected(entry: dict, cur: dict) -> bool:
     return (entry.get("state") != cur.get("state") and entry.get("state") != "closed"
             or any(entry.get(k) != cur.get(k) for k in ("answer", "result", "declined", "decision")))
@@ -194,23 +207,28 @@ def write(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool | No
     changes = {k: v for k, v in entry.items() if k not in ("claim", "rev", "as_asked") and cur.get(k) != v}
     if finish:
         c = {**c, "state": finish, "receipts": {**c["receipts"], finish: time.time()}}
-    moved = _move(uid, cur, c, waits=finish == DONE and STARTED not in c["receipts"], fields=changes)
+    refusal = finish == DONE and entry.get("declined") and entry.get("retained")
+    if refusal and not _file_answer(uid, entry):
+        return False  # keep the question pending and the independent veto in force
+    moved = _move(uid, cur, c, waits=bool(finish == DONE and STARTED not in c["receipts"]), fields=changes)
     if moved:
         entry.update(cur)
         if finish:
             _emit(finish, uid, cur)
-            if finish == DONE and cur.get("answer"):
+            if not refusal and (cur.get("answer") or cur.get("retained")):
                 _file_answer(uid, cur)
     return moved
 
 
-def _file_answer(uid: str, entry: dict) -> None:
-    from nucleo.circuit import asker
+def _file_answer(uid: str, entry: dict) -> bool:
+    from nucleo.circuit import asker, ask_trace
     filed = asker.answered(uid)
-    filed[entry["ask_id"]] = {"question": str(entry.get("question") or ""), "answer": str(entry["answer"]).strip(),
+    filed[entry["ask_id"]] = {"question": str(entry.get("question") or ""), "answer": str(entry.get("answer") or "").strip(),
                               "at": time.time(), "decides": str(entry.get("decides") or ""),
                               "declined": bool(entry.get("declined")), "changes": bool(entry.get("changes"))}
+    filed[entry["ask_id"]].update(ask_trace.retained_decision(entry))
     _store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
+    return asker.answered(uid).get(entry["ask_id"]) == filed[entry["ask_id"]]
 
 
 def reconcile() -> list[tuple[str, str, str]]:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from nucleo.request import base, note
 from nucleo.request.inline_ask import held
+from nucleo.request.inline_answer import ACTS
 
 
 def yes_no() -> list[str]:
@@ -87,31 +88,6 @@ def vouched_taken(ask_id: str, said: str) -> None:
     from voice.observer import emit
     emit("task", "👍 his yes, vouched by the model, decided its question", text=said[:160], role="system",
          extra={"cat": "conversation", "ask_id": ask_id, "past_our_line": not asked_last.last(ask_id)})
-
-
-async def _delete(ret: dict) -> dict:
-    from widgets import lifecycle
-    return await lifecycle.delete_widget(str(ret.get("widget") or ""), "flash")
-
-
-async def _restore(ret: dict) -> dict:
-    from widgets import lifecycle
-    return await lifecycle.restore_widget(str(ret.get("widget") or ""), "flash")
-
-
-async def _cluster(ret: dict) -> dict:
-    from connectors import meshkore
-    from connectors.meshkore import send_gate
-    tag = send_gate.confirmed_tag(ret.get("op") or {})
-    if tag is None:
-        return {"ok": False, "error": "not a cluster act"}
-    await meshkore.dispatch_tag(*tag)
-    return {"ok": True}
-
-
-#: The acts that are not a card's data-op but still wait for his yes on a ROW (V2-857 phase 3, «sí, tarea con fila»):
-#: deleting or restoring a card, connecting a cluster, a held cluster send — what his yes runs (`inline_ask.rerun`).
-ACTS = {f.__name__.lstrip("_"): f for f in (_delete, _restore, _cluster)}   # keyed by its door's own name
 
 
 def _own_row(wid: str, action: str, text: str) -> str:
@@ -242,12 +218,35 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: d
     a loose key the model adds is not another act; another selector value (another list, another message) is."""
     if (action and str(retained.get("action") or "") != action) or (op is not None and retained.get("op") != op):
         return False
-    if payload is None:
-        return True
+    return payload is None or _declared(wid, action, payload) == _declared(wid, action, retained.get("payload") or {})
+
+
+def _declared(wid: str, action: str, payload: dict) -> dict:
     from widgets import effects
     declared = (((effects._manifest(base(wid)).get("actions") or {}).get(action) or {}).get("payload") or {})
-    held = retained.get("payload") or {}
-    return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
+    return {k: _flat(payload.get(k)) for k in declared}
+
+
+def act_terms(wid: str, action: str, payload: dict) -> list[str]:
+    """Fingerprints for blocking repeats only. A declared list can repeat the action's own slots.
+    A slot that is itself a list (e.g. the members of a group) is still one value."""
+    from nucleo.circuit import ask_trace
+    from widgets import effects
+    spec = (effects._manifest(base(wid)).get("actions") or {}).get(action) or {}
+    slots = {role: s.get("key") for role, s in (spec.get("slots") or {}).items() if isinstance(s, dict)}
+    calls = [payload]
+    for key, kind in (spec.get("types") or {}).items():
+        if kind != "list" or key in slots.values() or not isinstance(payload.get(key), list):
+            continue
+        shared = {k: v for k, v in payload.items() if k != key}
+        for part in payload[key]:
+            if isinstance(part, dict):
+                call = {**shared, **part}
+                # The widget can resolve an implicit recipient. Compare every declared field either way.
+                if "recipient" in slots and slots.get("text") in call:
+                    calls.append(call)
+    return [ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
+                                             "payload": _declared(wid, action, call)}}) for call in calls]
 
 
 def same_act(asked: dict, now: dict) -> bool:

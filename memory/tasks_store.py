@@ -606,7 +606,7 @@ def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = Non
     `expect` ({json path: value; None = absent}), only while the stored payload still is what the
     caller observed. `waits_on` (ask_id, now): and only while the task row, in the SAME statement, still waits on that
     question within its deadline. `archive` (slot, key, value): in the same transaction, once moved, `value` is filed
-    under `key` of that other slot. True for the one caller that moved it, False for every other — and None when the
+    under `key` of that other slot (None replaces the slot). True for the one caller that moved it, False for every other — and None when the
     store failed: a failure is not a lost race."""
     tid, sl = str(task_id or "").strip(), str(slot or "").strip()
     if not tid or not sl:
@@ -628,10 +628,12 @@ def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = Non
                             (body, now, tid, sl, *args))
             moved = cur.rowcount == 1
             if moved and archive is not None:
-                got = cur.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?",
-                                  (tid, str(archive[0]))).fetchone()
-                kept = json.loads(got[0]) if got else {}
-                kept[str(archive[1])] = archive[2]
+                kept = archive[2]
+                if archive[1] is not None:
+                    got = cur.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?",
+                                      (tid, str(archive[0]))).fetchone()
+                    kept = json.loads(got[0]) if got else {}
+                    kept[str(archive[1])] = archive[2]
                 cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
                             "ON CONFLICT(task_id, slot) DO UPDATE SET payload=excluded.payload",
                             (tid, str(archive[0]), json.dumps(kept, ensure_ascii=False), now))

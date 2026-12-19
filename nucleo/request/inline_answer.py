@@ -12,6 +12,31 @@ from __future__ import annotations
 from nucleo.request import acts_of, base, note
 
 
+async def _delete(ret: dict) -> dict:
+    from widgets import lifecycle
+    return await lifecycle.delete_widget(str(ret.get("widget") or ""), "flash")
+
+
+async def _restore(ret: dict) -> dict:
+    from widgets import lifecycle
+    return await lifecycle.restore_widget(str(ret.get("widget") or ""), "flash")
+
+
+async def _cluster(ret: dict) -> dict:
+    from connectors import meshkore
+    from connectors.meshkore import send_gate
+    tag = send_gate.confirmed_tag(ret.get("op") or {})
+    if tag is None:
+        return {"ok": False, "error": "not a cluster act"}
+    await meshkore.dispatch_tag(*tag)
+    return {"ok": True}
+
+
+#: The acts that are not a card's data-op but still wait for his yes on a ROW (V2-857 phase 3, «sí, tarea con fila»):
+#: deleting or restoring a card, connecting a cluster, a held cluster send — what his yes runs (`inline_ask.rerun`).
+ACTS = {f.__name__.lstrip("_"): f for f in (_delete, _restore, _cluster)}   # keyed by its door's own name
+
+
 def bound(retained: dict, text: str, choice: int | None) -> dict | None:
     """The retained payload with his answer in its slot: the candidate the verdict chose, else his text (a fact, or
     the screen's option). None when there is nothing to bind."""
@@ -46,15 +71,17 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         from nucleo.dispatch import confirm as _dc
         return _dc.rerun_start(uid, entry, text, choice, by=by)
     from nucleo.request import consent_ask as _ca
+    if not by and (retained.get("kind") in _ca.ACTS or entry.get("consent") == "ask_consent"):
+        return await _direct(uid, entry, text, choice)
     if retained.get("kind") in _ca.ACTS:         # a card's delete/restore, a cluster connect or send (phase 3)
-        from nucleo.cli.worker_api_answer import decision
-        said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
+        said = entry.get("decision")
         if said is None:                         # not a decision: the question stays open, the row waits
             return {"ok": False, "row": uid, "unclear": True}
         if not inline_ask.take(uid, str(entry.get("ask_id") or ""), by=by):
-            return None
+            return {"ok": False, "row": uid, "unclear": True}
         yes = said == "yes"
-        _decided(uid, entry, said, by)
+        if not _decided(uid, entry, said, by):
+            return {"ok": False, "row": uid, "unclear": True}
         from nucleo import circuit
         if not yes:
             circuit.settle(row=uid, state="cancelled", by="him", why="not_confirmed")
@@ -79,12 +106,13 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         return {"ok": True, "worker": answered_task.start(uid, entry, text, choice, by=by), "row": uid}
     wid, action = str(retained.get("widget") or ""), str(retained.get("action") or "")
     if not inline_ask.take(uid, str(entry.get("ask_id") or entry.get("corr_id") or ""), by=by):
-        return None                              # this answer's act already ran (the model's own call took it)
+        return {"ok": False, "row": uid, "unclear": True} if by else None
     if entry.get("consent") == "ask_consent":
         # his answer is the candidate the screen chose — `#0` yes, `#1` no — or a reply that IS one of the two
-        from nucleo.cli.worker_api_answer import decision
-        yes = decision(str(entry.get("question") or ""), text, choice, entry.get("options")) == "yes"
-        _decided(uid, entry, "yes" if yes else "no", by)
+        said = entry.get("decision")
+        if not said or not _decided(uid, entry, said, by):
+            return {"ok": False, "row": uid, "unclear": True}
+        yes = said == "yes"
         payload = dict(retained.get("payload") or {}) if yes else None
         if payload is None:
             from nucleo import circuit
@@ -113,9 +141,28 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
                                               text=str(row.get("goal") or row.get("title") or ""))
 
 
-def _decided(uid: str, entry: dict, said: str, by: str = "") -> None:
+async def _direct(uid, entry, text, choice):
+    """A direct caller uses the same answer door and reads only its own generation's result."""
+    from nucleo.circuit import answer_claim, asker, ledger
+    from nucleo.cli import worker_api_answer as door
+    gen, aid = entry.get("gen"), entry["ask_id"]
+    current = asker.artefact(uid)
+    if not gen or current.get("gen") != gen or current.get("ask_id") != aid:
+        return None
+    if not await door.answer(aid, text, choice=choice):
+        return None
+    art = asker.artefact(uid)
+    if art.get("gen") != gen:
+        art = (ledger.store().artifact_get(uid, answer_claim.GENS_SLOT) or {}).get(gen, {})
+    return art.get("result")
+
+
+def _decided(uid: str, entry: dict, said: str, by: str = "") -> bool:
     """His ONE read answer, on its entry before anything runs (`decision`: yes | no): what the turn says reads it,
     never his words again (V2-950 P4). No field — the door took no decision, and the question is handed back."""
     from nucleo.circuit import asker
     entry["decision"] = said
-    asker.keep(uid, entry, by=by or getattr(entry, "by", ""))
+    if not asker.keep(uid, entry, by=by or getattr(entry, "by", "")):
+        return False
+    current = asker.artefact(uid)
+    return all(current.get(k) == entry.get(k) for k in ("ask_id", "gen", "rev", "decision"))

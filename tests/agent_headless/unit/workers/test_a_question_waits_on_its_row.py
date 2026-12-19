@@ -273,3 +273,75 @@ def test_a_failed_schedule_write_also_has_an_uncertain_effect(fresh, monkeypatch
     entry = {"retained": {"action": "sample", "payload": {later.RUN_AT: at}}}
     result = asyncio.run(worker_api_retained._run_held(entry, _rec()))
     assert result["outcome"] == "unknown"
+
+
+def test_resume_after_an_exit_veto_keeps_the_reason_without_claiming_dispatch(fresh, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from nucleo.workers import exit_gate
+
+    rec = _rec()
+    dispatch = AsyncMock()
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    veto = exit_gate.Exit({}, refused="recipient unavailable")
+    monkeypatch.setattr(exit_gate, "leave", lambda *args: veto)
+    ask_id = worker_api._register_ask(rec, "Continue?", action="sample", options=["Yes", "No"],
+                                      retained={"action": "sample", "payload": {}})
+    asyncio.run(worker_api.answer(ask_id, "Yes", choice=0, resume=False))
+    worker_api._ACTS.clear()
+    entry = asker.artefact(rec.uid)
+    brief = worker_api_resume.rebrief(ts.task_get(rec.uid), entry)
+    dispatch.assert_not_called()
+    assert " RAN;" not in brief and veto.refused in brief
+    assert entry["result"]["outcome"] == "not_run"
+
+
+def test_resume_after_run_at_expires_keeps_the_refusal_without_dispatch(fresh, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    from nucleo.circuit import later
+
+    rec = _rec()
+    dispatch, park = AsyncMock(), Mock()
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(later, "park", park)
+    at = time.strftime("%Y-%m-%dT%H:%M:00Z", time.gmtime(time.time() - 3600))
+    retained = {"action": "sample", "payload": {later.RUN_AT: at}}
+    ask_id = worker_api._register_ask(rec, "Continue?", action="sample", options=["Yes", "No"], retained=retained)
+    asyncio.run(worker_api.answer(ask_id, "Yes", choice=0, resume=False))
+    worker_api._ACTS.clear()
+    entry = asker.artefact(rec.uid)
+    brief = worker_api_resume.rebrief(ts.task_get(rec.uid), entry)
+    park.assert_not_called()
+    dispatch.assert_not_called()
+    assert at in entry["result"]["error"] and "(past)" in entry["result"]["error"]
+    assert " RAN;" not in brief and entry["result"]["error"] in brief
+    assert entry["result"]["outcome"] == "not_run"
+
+
+def test_resume_after_the_scheduler_refuses_the_clock_does_not_claim_dispatch(fresh, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    from nucleo import circuit
+    from nucleo.circuit import later
+    from nucleo.pulse import scheduler
+
+    rec = _rec()
+    dispatch = AsyncMock()
+    settle = Mock(wraps=circuit.settle)
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(circuit, "settle", settle)
+    monkeypatch.setattr(scheduler, "once", lambda *args, **kwargs: {"ok": False, "id": None, "error": "invalid schedule"})
+    at = time.strftime("%Y-%m-%dT%H:%M:00Z", time.gmtime(time.time() + 3600))
+    retained = {"action": "sample", "payload": {later.RUN_AT: at}}
+    ask_id = worker_api._register_ask(rec, "Continue?", action="sample", options=["Yes", "No"], retained=retained)
+    asyncio.run(worker_api.answer(ask_id, "Yes", choice=0, resume=False))
+    worker_api._ACTS.clear()
+    entry = asker.artefact(rec.uid)
+    brief = worker_api_resume.rebrief(ts.task_get(rec.uid), entry)
+    dispatch.assert_not_called()
+    settle.assert_called_once()
+    assert settle.call_args.kwargs["state"] == "failed"
+    assert settle.call_args.kwargs["why"] == "clock_not_written"
+    assert " RAN;" not in brief and entry["result"]["error"] in brief
+    assert entry["result"]["outcome"] == "not_run"

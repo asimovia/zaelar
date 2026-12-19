@@ -280,9 +280,22 @@ def test_replaced_wait_before_resume(row, monkeypatch):
 
     declined = []
     monkeypatch.setattr(wa, "_answered", race)
-    monkeypatch.setattr(wa, "_declined", lambda *a: declined.append(a))
+    original = wa._declined
+    before = []
+
+    def record(*args, **kwargs):
+        if asker.artefact(U)["ask_id"] != Q:
+            declined.append(args)
+        else:
+            before.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(wa, "_declined", record)
     asyncio.run(wa.answer(Q, "No", choice=1, resume=False))
+    assert len(before) == 1
     assert not declined and ledger.store().task_get(U)["state"] == "waiting"
+    assert asker.artefact(U)["ask_id"] == "q2" and not asker.artefact(U).get("declined")
+    assert asker.answered(U)[Q]["declined"]
 
 
 def test_no_stale_approval_after_reservation(row, monkeypatch):
@@ -375,3 +388,71 @@ def test_an_absorbed_answer_does_not_announce_the_opposite(row, monkeypatch, ans
     row["claim"] = {"state": "done", "receipts": {"started": 1}}
     monkeypatch.setattr(asker, "artefact", lambda uid: row)
     assert routing.answered(answer) == ""
+
+
+@pytest.mark.parametrize("kind", ["delete", "widget"])
+@pytest.mark.parametrize("choice", [0, 1])
+@pytest.mark.parametrize("race", ["lost", "replaced", "intact"])
+def test_inline_decision_must_land_on_its_generation(row, monkeypatch, kind, choice, race):
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import circuit
+    from nucleo.acts import data_ops
+    from nucleo.request import consent_ask
+
+    retained = {"widget": "agenda", "action": "sample", "payload": {}}
+    if kind == "delete":
+        retained["kind"] = kind
+    seed(U, dict(uid=U, ask_id=Q, question="Run?", options=["Yes", "No"], inline=True,
+                 consent="ask_consent", retained=retained))
+    run = AsyncMock(return_value={"ok": True})
+    monkeypatch.setitem(consent_ask.ACTS, "delete", run)
+    monkeypatch.setattr(data_ops, "dispatch_and_report", run)
+    settle, resume = Mock(), Mock()
+    monkeypatch.setattr(circuit, "settle", settle)
+    monkeypatch.setattr(ledger, "resumed", resume)
+    reads = Mock(wraps=wa.decision)
+    monkeypatch.setattr(wa, "decision", reads)
+    real, attempts = asker.keep, []
+
+    def store(uid, entry, **kw):
+        if entry.get("decision") and not kw.get("finish"):
+            attempts.append(entry["decision"])
+            if race == "lost":
+                return False
+            if race == "replaced":
+                q2()
+        return real(uid, entry, **kw)
+
+    monkeypatch.setattr(asker, "keep", store)
+    result = asyncio.run(wa.answer(Q, "", choice=choice))
+    assert attempts == [("yes", "no")[choice]]
+    if race != "intact":
+        run.assert_not_awaited()
+        settle.assert_not_called()
+        resume.assert_not_called()
+        assert not result and ledger.store().task_get(U)["state"] == "waiting"
+        assert asker.artefact(U)["ask_id"] == ("q2" if race == "replaced" else Q)
+    else:
+        assert result and A.stage(Q, U) == A.DONE
+        assert run.await_count == resume.call_count == int(choice == 0)
+        assert settle.call_count == int(choice == 1 or kind == "delete")
+    assert reads.call_count == 1
+
+
+def test_a_replaced_refusal_cannot_veto_the_next_generation(row, monkeypatch):
+    from nucleo import circuit
+    from nucleo.cli import worker_api_resume
+    from unittest.mock import Mock
+    resume = Mock()
+    monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+    real = wa._declined
+
+    def replace(*args, **kwargs):
+        q2()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(wa, "_declined", replace)
+    assert not asyncio.run(wa.answer(Q, "No", choice=1))
+    assert not circuit.declined(U) and not asker.answered(U)
+    assert asker.artefact(U)["ask_id"] == "q2" and ledger.store().task_get(U)["state"] == "waiting"
+    resume.assert_not_called()
