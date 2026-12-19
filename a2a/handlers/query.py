@@ -2,7 +2,8 @@
 the row logs field NAMES and counts, never values."""
 from __future__ import annotations
 
-from ..envelope import EnvelopeError
+from ..envelope import Envelope, EnvelopeError
+from ..transport.base import TransportError
 from ..items import UnknownItem
 
 
@@ -14,6 +15,23 @@ def _shape(data) -> tuple[int, list[str]]:
     return (0 if data is None else 1), []
 
 
+def _return(agent, env, kind, body):
+    """Retry a read reply under its original sealed id, only while the same grant still allows it."""
+    saved = agent.state.get("return") or {}
+    wire = saved.get("wire", {})
+    if saved.get("cause") != env.id or wire.get("kind") != kind or wire.get("to") != env.frm:
+        wire = Envelope(kind, agent.me.did, env.frm, body, ts=int(agent.clock())).seal(agent.me)
+        agent.state["return"] = {"cause": env.id, "wire": wire}
+        agent._save()
+    try:
+        agent.mailbox.post(env.frm, wire)
+    except TransportError as exc:
+        if exc.status != 413 or kind != "reply":
+            raise
+        raise EnvelopeError("oversize") from exc
+    agent.rels.touch_out(env.frm)
+
+
 def on_query(agent, env) -> None:
     r = agent.rels.get(env.frm)
     b = env.body
@@ -23,43 +41,62 @@ def on_query(agent, env) -> None:
     d = agent.grants.allowed(r.contact_id, item, "see")
     if not d.allowed:
         agent.emit("denied", r=r, dir="out", ok=False, item=item, reason=d.reason)
-        agent._send(r, "denied", {"qid": qid, "item": item, "reason": d.reason})
+        _return(agent, env, "denied", {"qid": qid, "item": item, "reason": d.reason})
         return
     try:
         data = agent.items.get(item).read(proj, args)
     except UnknownItem:
         agent.emit("denied", r=r, dir="out", ok=False, item=item, reason="unknown_item")
-        agent._send(r, "denied", {"qid": qid, "item": item, "reason": "unknown_item"})
+        _return(agent, env, "denied", {"qid": qid, "item": item, "reason": "unknown_item"})
         return
     n, fields = _shape(data)
-    if not agent._send(r, "reply", {"qid": qid, "item": item, "projection": proj, "data": data}):
-        agent._send(r, "denied", {"qid": qid, "item": item, "reason": "too_big"})
+    try:
+        _return(agent, env, "reply", {"qid": qid, "item": item, "projection": proj, "data": data})
+    except EnvelopeError as exc:
+        if exc.reason != "oversize":
+            raise
+        _return(agent, env, "denied", {"qid": qid, "item": item, "reason": "too_big"})
         agent.emit("denied", r=r, dir="out", ok=False, item=item, reason="too_big")
         return
     agent.emit("reply", r=r, dir="out", item=item, projection=proj, n=n, fields=fields)
 
 
-def on_reply(agent, env) -> None:
+def _current(agent, r, env):
+    b = env.body
+    q = agent.state["answers"].get(str(b.get("qid", "")))
+    if (q and q["status"] == "pending" and q.get("peer") == r.did and q.get("rel") == r.rel
+            and q.get("cid") == r.contact_id and q["item"] == b.get("item") and agent.clock() < q["deadline"]
+            and (env.kind == "denied" or b.get("projection") == q["projection"])):
+        return q
+    return None
+
+
+def _discard(agent, env):
+    q = agent.state["answers"].get(str(env.body.get("qid", ""))) or {}
+    why = "expired" if agent.clock() >= q.get("deadline", float("inf")) else "replay"
+    agent.emit("dropped", dir="in", ok=False, reason=why, envelope_kind=env.kind)
+    return "dropped:" + why
+
+
+def on_reply(agent, env):
     r = agent.rels.get(env.frm)
     b = env.body
-    qid = str(b.get("qid", ""))
-    q = agent.state["answers"].get(qid)
-    if not q or q.get("cid") != r.contact_id:
-        agent.emit("dropped", r=r, dir="in", ok=False, reason="replay", envelope_kind=env.kind)
-        return
+    q = _current(agent, r, env)
+    if not q:
+        return _discard(agent, env)
     q.update(status="answered", data=b.get("data"), projection=b.get("projection"))
     agent._save()
     n, fields = _shape(b.get("data"))
     agent.emit("reply", r=r, dir="in", item=q["item"], projection=str(b.get("projection", "")), n=n, fields=fields)
 
 
-def on_denied(agent, env) -> None:
+def on_denied(agent, env):
     r = agent.rels.get(env.frm)
-    qid = str(env.body.get("qid", ""))
-    q = agent.state["answers"].get(qid)
-    if q and q.get("cid") == r.contact_id:
-        q.update(status="denied", reason=str(env.body.get("reason", ""))[:32])
-        agent._save()
+    q = _current(agent, r, env)
+    if not q:
+        return _discard(agent, env)
+    q.update(status="denied", reason=str(env.body.get("reason", ""))[:32])
+    agent._save()
     agent.emit("denied", r=r, dir="in", ok=False, item=str(env.body.get("item", ""))[:64],
                reason=str(env.body.get("reason", ""))[:32])
 

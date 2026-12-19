@@ -33,7 +33,10 @@ def call(a) -> dict:
     if not cleared.get("ok") or cleared.get("status") == "pending":
         return _not_cleared(cleared)
     from nucleo import mesh_call
-    out = mesh_call.call(a.agent_id, a.skill, body, errand=a.errand, task_id=(cleared.get("result") or {}).get("row") or os.getenv("ZAELAR_TASK_ID", ""))
+    permit = cleared.get("result") or {}
+    if os.getenv("ZAELAR_TASK_ID") and (not permit.get("row") or permit.get("prompt") != json.dumps(body, ensure_ascii=False)):
+        return {"ok": False, "reason": "unbound request"}
+    out = mesh_call.call(a.agent_id, a.skill, body, errand=a.errand, task_id=permit.get("row", ""), version=permit.get("version"))
     return _bind(out)
 
 
@@ -67,18 +70,30 @@ def answer(a) -> dict:
     if not cleared.get("ok") or cleared.get("status") == "pending":
         return _not_cleared(cleared)
     current = mesh_dialog.thread(a.thread)
-    if not current or current.get("pending") != t["pending"]:
+    if ((cleared.get("result") or {}).get("prompt") != json.dumps(body, ensure_ascii=False)
+            or not current or current.get("pending") != t["pending"] or current.get("row") != (cleared.get("result") or {}).get("row")
+            or current.get("updated") != t["updated"]):
         return {"ok": False, "reason": "exchange changed"}
     t = current
     out = mesh_jobs.reply(t, body)
-    if t.get("job") and (out.get("ok") or t["job"].get("unsent")):
+    if t.get("job") and (out.get("ok") or out.get("uncertain") or t["job"].get("unsent")):
         out["pending"] = True
     return _bind(out)
 
 
 def report(a) -> dict:
-    from nucleo import mesh_handoff
-    return mesh_handoff.report(a.thread, a.outcome)
+    from nucleo import mesh_handoff, mesh_dialog
+    from nucleo.cli.mesh import _leave_gate, _not_cleared
+    t = mesh_dialog.thread(a.thread)
+    if not t or t.get("closed") or not t.get("handoff"):
+        return {"ok": False, "reason": "inactive exchange"}
+    cleared = _leave_gate(t["errand"], a.outcome, t["agent"])
+    if not cleared.get("ok") or cleared.get("status") == "pending":
+        return _not_cleared(cleared)
+    owner = (cleared.get("result") or {}).get("row")
+    if (cleared.get("result") or {}).get("prompt") != a.outcome or (os.getenv("ZAELAR_TASK_ID") and not owner):
+        return {"ok": False, "reason": "unbound worker"}
+    return mesh_handoff.report(a.thread, a.outcome, owner=owner)
 
 
 def add_parsers(sub) -> None:

@@ -164,6 +164,8 @@ class MeshKoreClient:
         except Exception:
             return
         # The MeshKore server tags frames with "kind" (message/ready/presence/ack/…); keep "type" as a fallback.
+        if not isinstance(m, dict):
+            return
         t = m.get("kind") or m.get("type")
         if t == "message":
             self.msgs_in += 1

@@ -14,7 +14,9 @@ from __future__ import annotations
 
 from loguru import logger
 
+import hashlib
 import json
+import time
 
 PROMPT_MAX = 300
 ANSWER_MAX = 600
@@ -60,3 +62,16 @@ def asked(agent: dict, prompt: str, fields: dict | None, out: dict, status: int,
              role="system", extra=extra)
     except Exception as e:  # noqa: BLE001
         logger.debug(f"mesh: ask not recorded ({e!r})")
+
+
+
+def receipt(t, stage, verdict, began):
+    """Same opaque exchange across the worker, the HTTP attempt and every later poll."""
+    try:
+        from voice.observer import emit
+        emit("mesh", "remote exchange", role="system", extra={
+            "task_id": t.get("row") or "", "exchange_id": t["id"], "stage": stage, "verdict": verdict,
+            "destination_id": hashlib.sha256(json.dumps([t["agent"], t["skill"], t["endpoint"]]).encode()).hexdigest()[:20],
+            "ms": round(1000 * (time.monotonic() - began))})
+    except Exception as exc:
+        logger.debug(f"mesh: trace unavailable ({type(exc).__name__})")

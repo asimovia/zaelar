@@ -108,3 +108,22 @@ def test_a_huge_peer_turn_the_providers_refuse_fails_out_loud(monkeypatch):
     assert calls == [len(huge), len(huge)], "whole, to the titular and once to the relay"
     src = __import__("inspect").getsource(bridge_turn)
     assert '_b._emit("error", f"cluster brain turn failed: {e}")' in src, "the failure is said on the cluster's wall"
+
+
+def test_remote_receipt_revoked_cluster_permission_and_repeated_callback(monkeypatch):
+    from connectors.meshkore import perms, store
+    from nucleo.acts import errand
+    active = {"workers": True}
+    born = []
+    monkeypatch.setattr(store, "get_perms", lambda name: dict(active))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: born.append(context) or 1)
+    ctx = perms.escalate_context("group", active)
+    callback = compose._on_tool_call(ctx)
+    active.clear()
+    callback("start_task", {"request": "private"})
+    assert not born
+    active["workers"] = True
+    callback = compose._on_tool_call(perms.escalate_context("group", active))
+    callback("start_task", {"request": "private"})
+    callback("start_task", {"request": "private"})
+    assert len(born) == 1 and not born[0]["trusted"]

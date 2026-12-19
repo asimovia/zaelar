@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 
 from loguru import logger
 
@@ -49,13 +50,28 @@ def tools(tool_names) -> list[dict]:
 
 
 def _on_tool_call(escalate_ctx):
+    scope = escalate_ctx if escalate_ctx is not None else {}
     def call(name: str, args: dict) -> None:
-        if name != "start_task":
+        if name != "start_task" or scope.get("_started") or scope.get("trusted") is not False:
             return
         request = str((args or {}).get("request") or "").strip()
         if request:
             from nucleo.acts import errand
-            errand.escalate_to_slowbrain(request, context=dict(escalate_ctx or {}))   # never the operator's trust
+            from . import perms, store
+            ctx = {k: v for k, v in scope.items() if not k.startswith("_")}
+            if cluster := ctx.get("cluster"):
+                active = store.get_perms(cluster)
+                if not perms.any_capability(active) or time.monotonic() >= scope.get("_until", float("inf")):
+                    return
+                current = perms.escalate_context(cluster, active)
+                if check := scope.get("_check"):
+                    if not check():
+                        return
+                    current = perms.gate_dev_by_objective(current, scope.get("_objective"))
+                if current != ctx:
+                    return
+            scope["_started"] = True
+            errand.escalate_to_slowbrain(request, context=ctx)
     return call
 
 
@@ -75,12 +91,16 @@ async def respond(text: str, *, tool_names=None, escalate_ctx=None, timeout: flo
     """One peer turn, relayed once to the next provider when the first fails by the provider's fault."""
     from nucleo.llm import provider_chain
     cap = timeout or float(os.getenv("MESHKORE_TIMEOUT", "120"))
+    if escalate_ctx:
+        escalate_ctx.setdefault("_until", time.monotonic() + cap)
     tier = provider_chain.pick()
     if not tier:
         raise RuntimeError("MeshKore: no cluster brain provider with a credential")
     try:
         return await asyncio.wait_for(_complete(text, tier, tool_names, escalate_ctx), timeout=cap)
     except Exception as e:  # noqa: BLE001 — classified; with a relay, THIS turn is tried again once
+        if (escalate_ctx or {}).get("_started"):
+            raise
         nxt = provider_chain.note_failure(str(e), tier=tier)
         if not nxt:
             raise

@@ -3114,3 +3114,14 @@ _raise("connectors", 8)  # Verify the reviewed first message files before creati
 _raise("memory", 4)  # Atomic event records and guarded task artifacts together measure 11861.
 _raise("nucleo/conversation_host", 4)  # Event routing and authenticated order provenance together measure 7255.
 _TOTAL_MAX -= 8  # Both mechanisms were already counted in the total, measured 215001.
+
+# Scoped remote exchanges (§8). Net growth 354 lines, total measured 215355.
+_raise("a2a", 81)  # Sealed response recovery, scope checks and per-envelope cursor receipts.
+_PACKAGE_CEILINGS["a2a"] -= 1  # Existing room.
+_raise("connectors", 82)  # Bind a cluster turn to its connection, return peer and live permission across a relay.
+_raise("memory", 2)  # Strict enumeration distinguishes an unavailable journal from an empty one.
+_raise("nucleo/cli", 18)  # Carry the authenticated row revision through the exchange and report gates.
+_raise("nucleo (top)", 169)  # Transactional thread ownership, recoverable worker wake and uncertain receipt handling.
+_PACKAGE_CEILINGS["nucleo (top)"] -= 82  # Existing room.
+_raise("nucleo/request", 2)  # Distinguish cluster transport submission from an uncertain send.
+_PACKAGE_CEILINGS["nucleo/request"] -= 2  # Existing room.

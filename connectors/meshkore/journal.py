@@ -31,8 +31,9 @@ def record(event: dict):
         line = json.dumps({"ts_ms": round(time.time() * 1000), **event}, ensure_ascii=False)
         with open(LOG_FILE, "a", encoding="utf-8") as f:
             f.write(store.redact(line) + "\n")
+        return True
     except Exception:
-        pass
+        return False
 
 
 def last_exchange(cluster: str, peer: str) -> dict:

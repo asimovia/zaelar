@@ -85,8 +85,13 @@ class Relationships:
 
     def set_cursor(self, seq: int) -> None:
         if seq > self.cursor:
+            prior = self.cursor
             self._doc.data["cursor"] = int(seq)
-            self._doc.save()
+            try:
+                self._doc.save()
+            except Exception:
+                self._doc.data["cursor"] = prior
+                raise
 
     def seen(self) -> set:
         return self._seen_set

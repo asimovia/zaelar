@@ -15,9 +15,10 @@ class _TurnMixin:
 
     # ── the brain turn (off the voice pipeline) ──────────────────────────────────────────────────────────────
     async def _brain_turn(self, cluster: str, event_text: str, peer: str | None = None,
-                          peer_text: str | None = None, origin: str = "cluster", kind: str = "general"):
+                          peer_text: str | None = None, origin: str = "cluster", kind: str = "general", cause=""):
         # ATTENTION: the one door. Nothing opens (no trace, no model call) for a frame this subscription does not
         # attend to — a public cluster's chatter, a peer arriving there. `kind` says what woke us (attention.py).
+        connection = self._manager.get(cluster)
         if not self._attends(cluster, kind):
             return "", []
         # TRACEABILITY (V2-044): a peer message is also a stimulus -> it starts with its trace. `origin` defaults
@@ -32,7 +33,7 @@ class _TurnMixin:
         trace_id = ""
         try:
             from voice import trace as _trace
-            trace_id = _trace.begin((peer_text or event_text or "")[:200], origin=origin)
+            trace_id = _trace.begin("cluster turn", origin=origin)
         except Exception:
             pass
         # CAPSULE (V2-069 "one mind"): the mind SITUATES itself in the relationship before replying — who the peer
@@ -100,17 +101,24 @@ class _TurnMixin:
                                               "dev-worker bloqueado hasta que se fije uno",
                                   extra={"cluster": cluster, "peer": peer})
             except Exception:
-                _tool_names = None
+                _tool_names = _escalate_ctx = None
+        if _escalate_ctx:
+            objective = cap.get("objective")
+            _escalate_ctx.update(_objective=objective, _check=lambda: self._manager.get(cluster) is connection
+                                 and self._attends(cluster, kind) and capsule.load(cluster, peer).get("objective") == objective)
         t0 = time.time()
         try:
             reply = await self._brain(framed, tool_names=_tool_names, escalate_ctx=_escalate_ctx)
         except Exception as e:
-            logger.warning(f"MeshKore brain turn failed: {e}")
-            _b._emit("error", f"cluster brain turn failed: {e}")
+            logger.warning(f"MeshKore brain turn failed ({type(e).__name__})")
+            _b._emit("error", "cluster turn failed", extra={"cause_id": cause, "verdict": "error"})
             _b._close_cluster_flow(trace_id)
             return "", []
         cluster_ms = round((time.time() - t0) * 1000)
-        spoken, sent = await self._route_reply(reply)
+        if self._manager.get(cluster) is not connection or not self._attends(cluster, kind):
+            _b._close_cluster_flow(trace_id)
+            return "", []
+        spoken, sent = await self._route_reply(reply, cluster=cluster, peer=peer, cause=cause)
         self._after_reply(cluster, peer, peer_text, spoken, sent, res_verdict)
         if spoken.strip():
             # INVARIANT: the cluster channel NEVER reaches the speaker. Anything the brain says here is agent-to-agent
@@ -118,8 +126,7 @@ class _TurnMixin:
             # cluster activity only if the brain deliberately turns it into a voice reply (a normal user turn) or a
             # proactive.notify — both of which pass through the voice/speech.py gate. Do NOT add a speak() call here.
             # redact in case the brain echoed a token/secret back into its operator-facing aside.
-            _b._emit("cluster", "🧠 zaelar", text=store.redact(spoken.strip()), role="assistant",
-                  extra={"cluster": cluster, "dir": "note", "cluster_ms": cluster_ms})
+            _b._emit("cluster", "cluster turn", extra={"cause_id": cause, "verdict": "composed", "ms": cluster_ms})
         _b._close_cluster_flow(trace_id)
         return spoken, sent
 
@@ -172,7 +179,7 @@ class _TurnMixin:
     # operator-only — reachable from the voice path and REST, never from an inbound peer message. Least privilege.
     _CLUSTER_TURN_ALLOWED = {"cluster.send", "cluster.done", "cluster.pact"}
 
-    async def _route_reply(self, reply: str) -> tuple[str, list[str]]:
+    async def _route_reply(self, reply: str, *, cluster="", peer=None, cause="") -> tuple[str, list[str]]:
         """Strip [[cluster.*]] tags out of the reply, dispatch the ALLOWED ones, and return (remaining_text,
         sent_texts) — `sent_texts` = the messages actually delivered to the cluster (post outbound-guard), used by
         the passive memory observation to record what zaelar said to the peer."""
@@ -190,6 +197,11 @@ class _TurnMixin:
         spoken, _ = strip_tags(reply or "", collect, final=True)
         sent: list[str] = []
         for action, extra in actions:
+            if cluster and (extra.get("name") != cluster or
+                            (peer and action == "cluster.send" and (extra.get("data") or {}).get("to") != peer)):
+                continue
+            extra.pop("confirmed", None)
+            extra["cause_id"] = cause
             out = await self.dispatch(action, extra, engages=False)   # our answer to a peer opens no task (T17)
             if out:
                 sent.append(out)

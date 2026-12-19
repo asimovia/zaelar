@@ -227,3 +227,63 @@ def test_a_stale_batch_cannot_repeat_a_post(world):
     assert mesh_jobs.reply(mesh_dialog.thread(world["thread"]), {"q1": 0})["ok"]
     assert not mesh_jobs.reply(stale, {"q1": 0})["ok"]
     assert len(world["posts"]) == 1
+
+
+def test_remote_receipt_uncertain_answer_is_polled_and_never_resent(world, monkeypatch):
+    from nucleo import mesh_agents
+    world["polls"].extend([Q_JOB, Q_JOB, {"final": True, "jobId": "foreign"}, {"final": True, "jobId": "j1"}])
+    mesh_jobs.sweep(now=_later())
+    monkeypatch.setattr(mesh_agents, "_post", lambda *a, **k: world["posts"].append(1) or (0, {"transport": "timeout"}))
+    assert not mesh_jobs.reply(mesh_dialog.thread(world["thread"]), {"q1": 0})["ok"]
+    for i in range(1, 4):
+        mesh_jobs.sweep(now=_later() + i * 600)
+        t = mesh_dialog.thread(world["thread"])
+        assert len(world["posts"]) == 1 and not t["pending"]
+        assert bool(t["job"].get("done")) == (i == 3)
+
+
+def test_remote_receipt_expired_answer_never_leaves(world):
+    world["polls"].append(Q_JOB)
+    mesh_jobs.sweep(now=_later())
+    t = mesh_dialog.thread(world["thread"])
+    t["deadline"] = time.time() - 1
+    mesh_dialog.save(t)
+    assert not mesh_jobs.reply(t, {"q1": 0})["ok"] and not world["posts"]
+
+
+def test_remote_receipt_cut_at_worker_start_recovers_once(world, monkeypatch):
+    from nucleo.cli import worker_api_resume
+    world["polls"].append({"final": True, "id": "foreign"})
+    mesh_jobs.sweep(_later())
+    assert not world["resumed"]
+    world["polls"].append({"final": True, "id": "j1", "result": {"value": 2}})
+    with monkeypatch.context() as mp:
+        mp.setattr(worker_api_resume, "resume_soon", lambda *a, **k: (_ for _ in ()).throw(OSError("offline")))
+        mesh_jobs.sweep(_later() + 600)
+    assert mesh_dialog.thread(world["thread"])["notify"]
+    mesh_jobs.sweep(_later() + 1200)
+    mesh_jobs.sweep(_later() + 1800)
+    assert len(world["resumed"]) == 1 and not mesh_dialog.thread(world["thread"])["notify"]
+
+
+@pytest.mark.parametrize("ended", [True, False])
+def test_remote_receipt_pending_question_is_rechecked_before_wake(world, monkeypatch, ended):
+    world["polls"].append(Q_JOB)
+    with monkeypatch.context() as mp:
+        mp.setattr(mesh_dialog, "_tell", lambda *a, **k: (_ for _ in ()).throw(OSError("offline")))
+        mesh_jobs.sweep(_later())
+    if ended:
+        world["ledger"].store().task_patch(world["parent"], state="cancelled")
+    mesh_jobs.sweep(_later() + mesh_jobs.GIVE_UP_S)
+    assert all("q1" not in v["remote_result"] for _, v, _ in world["resumed"])
+    assert not ended or not world["resumed"]
+    assert not mesh_dialog.thread(world["thread"])["pending"]
+
+
+def test_remote_receipt_an_ack_does_not_reopen_the_answered_question(world):
+    world["polls"].extend([Q_JOB, Q_JOB])
+    mesh_jobs.sweep(_later())
+    assert mesh_jobs.reply(mesh_dialog.thread(world["thread"]), {"q1": 0})["pending"]
+    mesh_jobs.sweep(_later() + 600)
+    assert not mesh_dialog.thread(world["thread"])["pending"]
+    assert len(world["posts"]) == len(world["resumed"]) == 1

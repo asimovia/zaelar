@@ -67,3 +67,81 @@ def test_an_outbound_text_the_scanner_blocks_never_leaves(pair, net, rows):
     assert a.send("marta", "my key is sk-123") is False
     assert len(net.boxes[b.me.did]) == before
     assert rows[-1]["op"] == "msg_blocked" and "sk-" not in str(rows[-1])
+
+
+def test_remote_receipt_a_cut_before_storage_or_after_commit_recovers_once(pair, monkeypatch, rows, net):
+    from a2a import A2AAgent
+    from a2a.transport.base import TransportError
+    a, b = connected(*pair())
+    before = b.rels.cursor
+    assert a.send("marta", "private-body")
+    with monkeypatch.context() as mp:
+        mp.setattr(b._doc, "save", lambda: (_ for _ in ()).throw(OSError("offline")))
+        assert b.pull() == 0 and b.rels.cursor == before
+    def restart():
+        return A2AAgent(b.me, b.mailbox, state_dir=b.state_dir, clock=b.clock)
+    b = restart()
+    with monkeypatch.context() as mp:
+        mp.setattr(b.rels, "set_cursor", lambda seq: (_ for _ in ()).throw(OSError("offline")))
+        assert b.pull() == 0
+    assert len(b.inbox()) == 1
+    b = restart()
+    with monkeypatch.context() as mp:
+        mp.setattr(b.mailbox, "ack", lambda seq: (_ for _ in ()).throw(TransportError(503)))
+        assert b.pull() == 1
+    b = restart()
+    assert b.pull() == 0 and len(b.inbox()) == 1 and net.acked[b.me.did] == b.rels.cursor
+    trace = [r for p in rows if p["op"] == "pull" for r in p["status"] if r["seq"] == b.rels.cursor and p["agent"] == b.me.did[8:16]]
+    assert len({r["trace"] for r in trace}) == 1 and "private-body" not in str(trace)
+
+
+def test_remote_receipt_return_matches_scope_and_only_once(pair, clock):
+    a, b = connected(*pair())
+    q = a.ask("marta", "profile")
+    def reply(item, value):
+        body = {"qid": q, "item": item, "projection": "default", "data": value}
+        wire = Envelope("reply", b.me.did, a.me.did, body, ts=int(clock())).seal(b.me)
+        dispatch(a, Mail(20, b.me.did, 0, wire))
+    reply("other", "foreign")
+    assert a.answer(q)["status"] == "pending"
+    reply("profile", "first")
+    reply("profile", "second")
+    assert a.answer(q)["data"] == "first"
+    q = a.ask("marta", "profile")
+    clock.advance(31 * 86400)
+    reply("profile", "late")
+    assert "data" not in a.answer(q)
+
+
+def test_remote_receipt_query_retries_the_same_envelope_and_rechecks_grants(pair, monkeypatch, clock, rows):
+    from a2a.transport.base import TransportError
+    a, b = connected(*pair(profile=lambda: {"name": "private"}))
+    b.grant("ana", "profile", ["see"], ttl_s=10)
+    a.pull()
+    sent = []
+    post = b.mailbox.post
+    def cut(to, wire):
+        sent.append((wire["kind"], wire["id"]))
+        raise TransportError(503)
+    monkeypatch.setattr(b.mailbox, "post", cut)
+    q = a.ask("marta", "profile")
+    assert b.pull() == b.pull() == 0
+    assert sent[0] == sent[1] and sent[0][0] == "reply"
+    clock.advance(11)
+    assert b.pull() == 0 and sent[-1][0] == "denied"
+    monkeypatch.setattr(b.mailbox, "post", post)
+    assert b.pull() == 1
+    a.pull()
+    assert a.answer(q)["status"] == "denied"
+    q = a.ask("marta", "profile")
+    clock.advance(31 * 86400)
+    b._send(b._rel_for("ana"), "reply", {"qid": q, "item": "profile", "projection": "default"})
+    a.pull()
+    assert any(r["verdict"] == "dropped:expired" and not r["ok"] for p in rows if p["op"] == "pull" for r in p["status"])
+
+
+def test_remote_receipt_invalid_frame_never_stalls_the_next_message(pair):
+    a, b = connected(*pair())
+    a._send(a._rel_for("marta"), "live.offer", {"share_id": "invalid", "expires_at": "bad"})
+    a.send("marta", "next")
+    assert b.pull() == 2 and b.inbox()[-1]["text"] == "next"
