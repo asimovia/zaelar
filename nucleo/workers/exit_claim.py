@@ -118,7 +118,7 @@ class Claim:
         call = exit_review._clock(self.payload, art) if art.get("origin_review") else self.payload
         origin = art.get("origin_review") or {}
         proof = origin.get("review") or self.review
-        ref = exit_review.exact(call) if proof or origin else ""
+        self.ref = exit_review.exact(call) if proof or origin else ""
         pin = stage == "start" and not self.scheduling
         expected = origin.get("effective") or proof.get("effective") or self.effective
         moved = False
@@ -126,7 +126,6 @@ class Claim:
             actual = exit_review.exact(call, effective=True, pin=pin)
             moved = any(value and value != actual for value in (expected, proof.get("effective"), self.effective))
             self.effective = actual
-        self.ref = ref
         with ledger.store().artifact_edit(self.uid, task_record.SAID_SLOT, SLOT, exit_review.SLOT, later.SLOT) as (row, slots):
             rows = slots.get(task_record.SAID_SLOT, [])
             self.line = task_record.latest(rows)
@@ -139,7 +138,7 @@ class Claim:
             if self.live and dispatch.get_record(self.rec.task_id) is not self.rec:
                 reason = "session"
             if not reason and stage != "question":
-                reason = exit_review.check(self, row, slots, ref)
+                reason = exit_review.check(self, row, slots, self.ref)
             effects = slots.get(SLOT, {})
             if stage in ("reserve", "question"):
                 if reason:

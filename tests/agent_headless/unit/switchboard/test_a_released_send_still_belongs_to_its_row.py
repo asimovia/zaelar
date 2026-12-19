@@ -1234,3 +1234,48 @@ def test_group_delivery_names_the_actual_chat_and_members(world, monkeypatch, ac
         assert result.get("outcome") == "not_run"
         card.store.save.assert_not_called()
         assert exit_review.exact(call, effective=True) != approved
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_only_a_proven_pre_queue_refusal_releases_the_worker_effect(world, monkeypatch, changed):
+    from nucleo.workers import exit_claim
+    from widgets import server_api
+    from widgets.mensajeria.actions import send
+
+    rec, call = _order(world, monkeypatch)
+    card = send._d
+    target = {"ok": True, "name": SEND["payload"]["contact"], "platform": "email", "to": "addr-a"}
+    queued = Mock(return_value={"ref": "sent"})
+    monkeypatch.setattr(card, "load_db", lambda: {})
+    monkeypatch.setattr(card._outbound, "resolve_target", lambda *a, **k: dict(target))
+    monkeypatch.setattr(card._outbound, "_directory", Mock(return_value=Mock(answered_id=Mock(return_value=None))))
+    monkeypatch.setattr(card.store, "save", Mock())
+    monkeypatch.setattr(send, "_queue", queued)
+    monkeypatch.setattr(send_receipt, "follow_soon", Mock())
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+
+    async def dispatch_card(wid, action, payload):
+        if delivery.await_count == 1 and changed:
+            target["to"] = "addr-b"
+        result = card.apply_action(action, payload)
+        if not changed:
+            assert result["ok"]
+            return {"ok": False, "error": "lost receipt", "outcome": "uncertain"}
+        return result
+
+    delivery = AsyncMock(side_effect=dispatch_card)
+    monkeypatch.setattr(server_api, "_dispatch", delivery)
+    assert _decide(rec, call, "waive")["ok"]
+    first = _bridge(rec, "widget_data", call)
+    assert not first["ok"] and delivery.await_count == 1, first
+    states = [r["state"] for r in ts.artifact_get(rec.uid, exit_claim.SLOT).values()]
+    if changed:
+        assert first["error"] == "delivery_changed" and first.get("outcome") == "not_run", first
+        assert not states and not queued.called
+    else:
+        assert first["error"] == "lost receipt" and states == ["uncertain"]
+    target["to"] = "addr-a"
+    retry = _bridge(rec, "widget_data", call)
+    assert retry["ok"] is changed, retry
+    assert delivery.await_count == 1 + int(changed)
+    queued.assert_called_once()

@@ -3109,3 +3109,8 @@ _raise("nucleo/cli", 4)  # Carry the approved time and late policy across the la
 _raise("nucleo/workers", 6)  # Refuse unreadable authorization and reserve the immediate effect with its clock.
 _raise("widgets", 53)  # Bind resolved membership, roles, chat and message identities through the final queue write.
 _raise("connectors", 8)  # Verify the reviewed first message files before creating a group on either platform.
+
+# Scoped event recovery and guarded worker exits consumed the same pre-merge headroom (§8).
+_raise("memory", 4)  # Atomic event records and guarded task artifacts together measure 11861.
+_raise("nucleo/conversation_host", 4)  # Event routing and authenticated order provenance together measure 7255.
+_TOTAL_MAX -= 8  # Both mechanisms were already counted in the total, measured 215001.
