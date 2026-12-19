@@ -3132,3 +3132,8 @@ _raise("nucleo/cli", 71)  # Render a single reference in state and recovery and 
 _raise("nucleo (top)", 68)  # Commit pending returns, scope receipt and wake recovery, distinguish pre-send refusals.
 _raise("a2a", 23)  # Retire unbound queries and revalidate the grant after projection and before transmission.
 _raise("connectors", 7)  # Explicit frame acceptance, peer scope and journal evidence of a write.
+
+# Remote wait recovery (§8): reclaim the active thread before settling an orphan or relaunching a queue lane.
+_raise("nucleo/circuit", 29)  # Restore the outstanding wait; release it only through the row's owner.
+_raise("nucleo/queue", 6)  # Filter the boot plan per task before dispatch.
+_PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.

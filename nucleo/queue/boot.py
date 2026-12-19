@@ -50,8 +50,8 @@ def at_boot(*, schedule: bool = True) -> dict:
         _per_row(plan, _q._store().queue_rows("send"), _old_send)   # the old message lane: a worker's task now (T2b)
         _per_row(plan, [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.RUNNING], _put_back)
         pending = [r for r in _q._store().queue_rows("worker") if r.get("state") == _q.PENDING]
-        plan["relaunched"] = [str(r["id"]) for r in pending]
-        if schedule and pending:
+        _per_row(plan, pending, _relaunch)
+        if schedule and plan["relaunched"]:
             _resume_when_listening(plan["relaunched"])
     except Exception as e:  # noqa: BLE001
         logger.warning(f"queue: the boot could not take the queue back ({e!r})")
@@ -59,6 +59,12 @@ def at_boot(*, schedule: bool = True) -> dict:
         logger.info(f"queue at boot: {len(plan['adopted'])} adopted, {len(plan['back'])} back, "
                     f"{len(plan['relaunched'])} relaunched")
     return plan
+
+
+def _relaunch(plan: dict, row: dict) -> None:
+    from nucleo.circuit import ledger
+    if not ledger.restore_remote_wait(row["id"]):
+        plan["relaunched"].append(row["id"])
 
 
 def _resume_when_listening(uids: list[str]) -> None:

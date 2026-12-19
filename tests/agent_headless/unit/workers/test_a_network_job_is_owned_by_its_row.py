@@ -491,3 +491,109 @@ def test_missing_bind_recovers_on_the_existing_pulse(world, monkeypatch, after_a
         assert mesh_dialog.thread(tid)["notify"]
     else:
         assert not remote_state(uid) and not mesh_dialog.thread(tid)["notify"]
+
+
+def _running_job(ledger, lane="worker", session=True):
+    from nucleo import queue
+    rec = SimpleNamespace(task_id="42", goal="test", status="running", title="test", surface="", sheet="",
+                          kind="web" if lane == "worker" else "dev")
+    uid = ledger.opened(rec, {"origin": "voz"})
+    store = ledger.store()
+    if lane == "worker":
+        assert store.task_get(uid)["owner"] == "worker" and queue.signal(uid, "start", by="pulse")
+    else:
+        assert not store.task_get(uid).get("owner")
+    if session and not queue.wrote(uid, "progress", session_id="session"):
+        store.task_patch(uid, session_id="session")
+    t = dict(agent="agent", endpoint=EP, skill="serve", task_id=uid, row=uid, owner_version=[0, 0], body={})
+    tid = mesh_dialog.save(t)
+    assert mesh_dialog.current(t, claim=True)
+    mesh_jobs.opened(t, {"jobId": "j2"})
+    return rec, tid
+
+
+@pytest.mark.parametrize("lane,session", [("worker", True), ("internal", True), ("internal", False)])
+@pytest.mark.parametrize("after_answer,ready", [(False, False), (False, True), (True, False), (True, True)])
+def test_remote_owner_recovery_precedes_orphan_settlement(world, monkeypatch, lane, session, after_answer, ready):
+    from nucleo import queue, runtime_ids
+    from nucleo.cli.worker_api_resume import remote_state
+    from nucleo.pulse.loop import OrchestratorLoop
+    from nucleo.queue import boot
+    ledger = world["ledger"]
+    rec, tid = _running_job(ledger, lane, session)
+    uid, store = rec.uid, ledger.store()
+    replies = []
+    monkeypatch.setattr(mesh_jobs, "_get", lambda th: replies.pop(0) if th["id"] == tid and replies else {})
+    if after_answer:
+        assert mesh_jobs.bind(rec, tid)["ok"]
+        replies.append(Q_JOB)
+        mesh_jobs.sweep(_later())
+        assert world["resumed"] and world["resumed"][-1][0] == uid
+        if lane == "worker":
+            assert queue.signal(uid, "start", by="pulse")
+        assert mesh_jobs.reply(mesh_dialog.thread(tid), {"q1": 0})["ok"]
+    if ready:
+        replies.append({"final": True})
+        mesh_jobs.sweep(_later() + 300)
+        assert mesh_dialog.thread(tid)["notify"]
+    assert store.task_get(uid)["state"] == "running"
+    memdb.reset_db()
+    monkeypatch.setattr(runtime_ids, "_BOOT", "ffffff" if not uid.startswith("ffffff") else "aaaaaa")
+    monkeypatch.setattr(runtime_ids, "process_token", lambda: "after-cut")
+    assert ledger.task_uid("42") != uid
+    relaunches = []
+    unrelated = queue.add("worker", "unrelated")
+    monkeypatch.setattr(boot, "_resume_when_listening", relaunches.extend)
+    plan = boot.at_boot()
+    assert plan["relaunched"] == relaunches == [unrelated]
+
+    async def quiet(*args, **kwargs):
+        return None
+
+    loop = OrchestratorLoop(deliver=quiet)
+    asyncio.run(loop._supervise_workers(_later() + 600))
+    if not ready:
+        assert store.task_get(uid)["waiting_for"] == mesh_jobs.WAIT
+        assert len(world["resumed"]) == int(after_answer)
+        replies.append({"final": True})
+        asyncio.run(loop._supervise_workers(_later() + 900))
+    assert len(world["resumed"]) == int(after_answer) + 1 and len(world["posts"]) == int(after_answer)
+    assert world["resumed"][-1][2] == "remote_job"
+    assert remote_state(uid)["remote_id"] == world["resumed"][-1][1]["remote_id"]
+    assert store.task_get(uid)["state"] == ("pending" if lane == "worker" else "running")
+
+
+def test_remote_owner_sweep_keeps_the_job_and_claims_only_its_wait(world, monkeypatch):
+    from nucleo import queue
+    from nucleo.queue import sweep
+    ledger = world["ledger"]
+    store = ledger.store()
+    rec, tid = _running_job(ledger)
+    uid = rec.uid
+    real = queue.rule
+    monkeypatch.setattr(queue, "rule", lambda k, d, now=None: True if k == sweep.ORPHANS_END else real(k, d, now))
+    monkeypatch.setattr(sweep, "_said", set())
+    assert not sweep.orphans(time.time() + 1000, set())
+    row = store.task_get(uid)
+    assert row["waiting_for"] == mesh_jobs.WAIT and not world["resumed"]
+    assert ledger.waiting(uid, "user_answer", ask_id="new")
+    assert not ledger.claim_wait(row, mesh_jobs.WAIT)
+    assert store.task_get(uid)["ask_id"] == "new"
+    mesh_jobs._end(mesh_dialog.thread(tid), {"final": True})
+    assert not world["resumed"] and store.task_get(uid)["waiting_for"] == "user_answer"
+
+
+def test_remote_owner_recovers_a_cut_after_the_queue_accepted_back(world, monkeypatch):
+    from nucleo.cli import worker_api_resume
+    ledger = world["ledger"]
+    rec, tid = _running_job(ledger)
+    uid = rec.uid
+    assert mesh_jobs.bind(rec, tid)["ok"]
+    with monkeypatch.context() as mp:
+        mp.setattr(worker_api_resume, "resume_soon", lambda *a, **k: 0)
+        with pytest.raises(RuntimeError, match="worker unavailable"):
+            mesh_jobs._end(mesh_dialog.thread(tid), {"final": True})
+    assert ledger.store().task_get(uid)["state"] == "pending" and mesh_dialog.thread(tid)["notify"]
+    mesh_jobs.sweep(_later())
+    mesh_jobs.sweep(_later() + 1)
+    assert len(world["resumed"]) == 1 and world["resumed"][0][0] == uid and not mesh_dialog.thread(tid)["notify"]

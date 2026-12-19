@@ -276,14 +276,14 @@ def _tell(t, *, recover=False):
             return "unbound"
         if duplicate and link.get("boot") == boot:
             return "receiving" if waiting else "stored"
-        wake = waiting or running
+        wake = waiting or running or (duplicate and row.get("owner") == "worker" and row.get("state") == "pending")
         t["attempt"] = 1 + (link.get("attempt", 0) if duplicate else 0)
         slots["mesh_thread"] = dict(id=t["id"], version=version, remote_id=key, boot=boot, attempt=t["attempt"])
     mesh_calls.receipt(t, "receive", "duplicate" if duplicate else "stored", began)
     if not wake or (not waiting and uid in unclosed_uids()):
         return "stored"
     try:
-        if waiting and not store.task_claim(uid, "waiting", "running", waiting_for=mesh_jobs.WAIT):
+        if waiting and not ledger.claim_wait(row, mesh_jobs.WAIT):
             raise RuntimeError("wait changed")
         if not current({**t, "owner_version": version}, expired_result=t["job"].get("done")):
             raise RuntimeError("exchange changed")
