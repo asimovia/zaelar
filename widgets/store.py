@@ -1,12 +1,6 @@
-#
-# Per-widget isolated store (HANDOFF §3.4 — "supplementary memory per widget", recommended for isolation and
-# scale). CODE (widgets/<id>/) and DATA (widgets/_data/<id>/) are deliberately separate directories: [[modify]]/
-# [[delete]]/regeneration rewrite the CODE folder — if data lived there too, an edit would wipe it. Each widget
-# gets its OWN data directory (widgets/_data/<id>/), not a shared blob and not a bare file: `state.json` is the
-# primary JSON (same load/save contract as before), and `data_dir(id)` hands out the directory itself for
-# anything beyond a flat JSON (media/, attachments, whatever an "app-like" widget needs) — still fully isolated
-# to that one widget's namespace. NO shared DB, NO coupling to the voice core.
-#
+"""Each widget keeps its own data outside the replaceable code folder. A state change is atomic,
+keeps the previous file in history and notifies the canvas only when the content changes.
+"""
 import json
 import os
 import time
@@ -17,10 +11,6 @@ from pathlib import Path
 from nucleo import workspace as _workspace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# `<workspace>/widgets/_data` — `<workspace>` is the repo root unless `ZAELAR_WORKSPACE` points at a
-# mounted volume (e.g. a container deployment). Unset (self-host, today's behavior) this is BYTE
-# IDENTICAL to the old `HERE/_data` (workspace.root() falls back to the engine repo root, and `HERE`
-# already lives one level inside it at `widgets/`).
 DATA_DIR = os.path.join(str(_workspace.root()), "widgets", "_data")
 os.makedirs(DATA_DIR, exist_ok=True)
 _lock = threading.Lock()
@@ -45,6 +35,7 @@ def mutating(widget_id: str):
 
 _last_hash: dict = {}   # widget_id -> hash of last-saved content, so an idempotent re-save neither rewrites nor emits
 _rev: dict[str, int] = {}
+_unreadable: set[str] = set()  # A failed schema read must also stop a caller saving a fallback seed.
 
 
 def _safe_id(widget_id: str) -> str:
@@ -105,29 +96,35 @@ def _path(widget_id: str) -> str:
 
 
 def load(widget_id: str, default: dict | None = None, *, version: int | None = None, migrate=None) -> dict:
-    """Load the widget's store. Optional LAZY VERSIONING: pass `version` (the schema this data.py expects) and
-    the store tracks it in a reserved `_v` field; when the file carries an older `_v`, `migrate(data, from_v)`
-    is called ON READ to upgrade it (return the migrated dict). No migration daemon, no upfront rewrite — a
-    widget's schema evolves the first time the new code reads old data. Backward compatible: without `version`
-    this behaves exactly as before."""
+    """Upgrade in memory only. A compatible versioned read reopens writes after a schema failure."""
     p = _path(widget_id)
-    data = None
-    with _lock:
-        if os.path.exists(p):
-            try:
-                data = json.load(open(p, encoding="utf-8"))
-            except Exception:
-                pass
-    if not isinstance(data, dict):
-        data = dict(default or {})
-    if version is not None:
-        have = int(data.get("_v") or 0)
+    try:
+        with _lock:
+            data = json.loads(Path(p).read_text(encoding="utf-8")) if os.path.exists(p) else dict(default or {})
+        if not isinstance(data, dict):
+            raise ValueError("Expected a stored record")
+        if version is None:
+            return data
+        have = data.get("_v", 0)
+        if type(have) is not int or have < 0:
+            raise ValueError("Invalid stored schema")
+        if have < version and p in _unreadable and not callable(migrate):
+            raise ValueError("Retry the failed migration before upgrading")
+        if have > version:
+            raise ValueError(f"Stored schema {have} is newer than {version}")
         if have < version and callable(migrate):
-            try:
-                data = migrate(data, have) or data
-            except Exception:
-                data = dict(default or {})              # a broken migration degrades to the seed, never raises
+            data = migrate(data, have)
+            if not isinstance(data, dict):
+                raise ValueError("Migration returned no record")
         data["_v"] = version
+    except Exception as exc:
+        if version is None:
+            return dict(default or {})
+        with _lock:
+            _unreadable.add(p)
+        raise ValueError(f"Cannot load widget schema {version}: {exc}") from exc
+    with _lock:
+        _unreadable.discard(p)
     return data
 
 
@@ -176,15 +173,13 @@ def _publish(path, body):
 
 def save(widget_id: str, data: dict) -> dict:
     p = _path(widget_id)
-    # CHANGE-GATED: a connector's poll loop (e.g. messaging, _POLL=1s) re-saves the SAME content constantly. Writing
-    # + emitting on every idempotent save floods the SSE observer (seen: 1495 `widget/data messaging` events in one
-    # session) → drowns the debug column and the canvas refresh. So serialize once, and if the content is byte-for-byte
-    # identical to what we last wrote, do NOTHING (no disk write, no SSE emit). Only a REAL change touches the canvas.
     __import__("widgets.mint", fromlist=["x"]).fill(widget_id, data)   # a minting collection's rows get their id
     body = json.dumps(data, ensure_ascii=False, indent=2)
     __import__("widgets.budget", fromlist=["x"]).state(widget_id, body)   # a late hook, or a state over its size: refused
     h = hash(body)
     with _lock:
+        if p in _unreadable:
+            raise ValueError("Read a compatible widget schema before saving")
         if _last_hash.get(widget_id) == h and os.path.exists(p):
             return data                                  # unchanged → skip write + skip emit (kills the poll flood)
         _snapshot(widget_id, p)                      # V2-705: what is about to be overwritten survives
@@ -311,4 +306,5 @@ def delete(widget_id: str) -> bool:
             except Exception:
                 pass
         _last_hash.pop(widget_id, None)
+        _unreadable.discard(os.path.join(d, "state.json"))
     return had

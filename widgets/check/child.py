@@ -58,11 +58,12 @@ def _skipped(spec) -> str:
 
 def _action(mod, wid: str, name: str, spec) -> dict:
     """Run one declared action with the payload its manifest shows, then read the end state it declares."""
-    from widgets import store
+    from widgets import contract, store
     payload = dict(spec.get("payload") or {}) if isinstance(spec, dict) and isinstance(spec.get("payload"), dict) else {}
     row = {"action": name}
     try:
         with store.mutating(wid):
+            payload = contract.action_payload(wid, name, payload)
             res, row["ms"] = _timed(lambda: mod.apply_action(name, payload))
     except Exception as e:  # noqa: BLE001
         return {**row, "problem": f"action `{name}` raised: {type(e).__name__}: {e}"}

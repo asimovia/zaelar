@@ -180,15 +180,17 @@ def apply_action(action, payload):
 def test_a_multilingual_action_keeps_its_typed_record_after_save_reload_and_edit(draft):
     path = draft / "manifest.json"
     manifest = json.loads(path.read_text())
-    manifest["actions"]["add"].update(payload=_VALUES, types={"paid": "bool", "count": "int"})
+    wire = dict(_VALUES, paid="false")
+    manifest["actions"]["add"].update(payload=wire, types={"paid": "bool", "count": "int"})
     path.write_text(json.dumps(manifest))
     source = draft / "data.py"
     source.write_text(_PERSIST)
     criterion = {"id": "roundtrip", "slice": 1, "criterion": "The stored record survives an edit",
-                 "check": {"action": "add", "payload": _VALUES, "field": "record", "is": _VALUES}}
+                 "check": {"action": "add", "payload": wire, "field": "record", "is": _VALUES}}
     (draft / "acceptance.json").write_text(json.dumps({"criteria": [criterion]}))
     report = check.run(str(draft))
     assert report["ok"], check.lines(report)
+    assert _by_name(report)["data"]["evidence"]["returned"]["action `add`"]["record"]["paid"] is False
     receipt = _by_name(report)["accept"]["evidence"]["returned"]
     assert json.dumps(next(iter(receipt.values()))["record"], sort_keys=True) == json.dumps(_VALUES, sort_keys=True)
     # An edit can keep the same apparent value while changing the JSON type, scale or spelling.

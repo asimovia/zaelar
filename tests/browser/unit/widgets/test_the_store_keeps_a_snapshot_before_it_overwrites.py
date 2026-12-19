@@ -71,3 +71,42 @@ def test_a_failed_snapshot_never_costs_the_write(store, monkeypatch):
     monkeypatch.setattr(store, "_history_dir", lambda wid: "/dev/null/impossible")
     assert store.save("agenda-snap", {"n": 2}) == {"n": 2}
     assert store.load("agenda-snap") == {"n": 2}
+
+
+@pytest.mark.parametrize("version", [1, 4])
+def test_an_unreadable_schema_cannot_be_overwritten_even_by_a_later_save(store, version):
+    from pathlib import Path
+    wid = "agenda-snap"
+    original = {"_v": version, "items": [{"code": "0007", "amount": "0.010"}]}
+    store.save(wid, original)
+    path = Path(store.data_dir(wid)) / "state.json"
+    before = path.read_bytes()
+    calls = []
+
+    def broken(db, old):
+        calls.append(old)
+        db["items"].clear()
+        raise RuntimeError("unavailable migration")
+
+    with pytest.raises(ValueError):
+        store.load(wid, {"items": []}, version=2, migrate=broken)
+    assert calls == ([1] if version == 1 else [])
+    assert store.load(wid) == original
+    with pytest.raises(ValueError):
+        store.load(wid, version=2)
+    for replacement in ({"items": []}, {"_v": 2, "items": []}):
+        with pytest.raises(ValueError):
+            store.save(wid, replacement)
+    assert path.read_bytes() == before and not store.history(wid)
+    recovered = store.load(wid, version=4, migrate=lambda db, old: {**db, "from": old})
+    recovered["note"] = "ماء"
+    store.save(wid, recovered)
+    assert store.load(wid) == {**recovered, "_v": 4, "items": original["items"]}
+    assert len(store.history(wid)) == 1
+
+
+def test_a_migration_must_return_a_record_before_the_version_advances(store):
+    store.save("agenda-snap", {"_v": 1, "id": "0007"})
+    with pytest.raises(ValueError):
+        store.load("agenda-snap", version=2, migrate=lambda db, old: None)
+    assert store.load("agenda-snap") == {"_v": 1, "id": "0007"}
