@@ -2897,6 +2897,12 @@ _raise("nucleo/circuit", 173)
 _raise("nucleo/cli", 50)
 _raise("nucleo/request", 25)
 _raise("server", 5)
+# V2-979 step 5, second reading, measured: every move of the claim is ONE compare-and-set on what its caller read
+# (`artifact_move`/`artifact_drop` with `expect`: its revision and its holder), a failed store is not a lost race
+# (`answer_claim.ERROR`, `claim` → None), the claim names its entry by id (`_entry_id`), the door settles its claim
+# in one place (`answer_claim.settle`).
+_raise("memory", 17)
+_raise("nucleo/circuit", 60)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs

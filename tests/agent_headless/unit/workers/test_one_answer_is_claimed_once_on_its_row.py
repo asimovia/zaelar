@@ -9,6 +9,12 @@ cancelled) and the act is the one asked (its terms, its count): else nothing run
 reconciles what a restart cut BEFORE anything runs: accepted is released, started is unknown — never run again blind.
 `answer_soon` returning True means accepted: how far it went is the claim's own receipt. Each with its disarm.
 
+Every move is a compare-and-set on what its caller read — the claim's revision and its holder: two callers that both
+read a DONE of an earlier generation cannot both take the new one (the second loses, even after the first finished);
+only the holder starts, ends or releases its claim. A row that is not there authorises nothing. A store that fails is
+no answer given: nothing runs and he is not told «already answered». The claim names its entry by its id, never by his
+words.
+
 The race is two PROCESSES: each has its own memory, so this process's once-per-answer lock (`inline_ask.take`) stands
 for nothing between them and is opened here; only the row is shared.
 """
@@ -75,7 +81,7 @@ def _at_once(world, *calls) -> list:
 def _no_claim(monkeypatch):
     """Disarm: the claim of the old door — every caller wins it."""
     monkeypatch.setattr(answer_claim, "claim", lambda uid, ask_id, **k: (True, {}))
-    monkeypatch.setattr(answer_claim, "start", lambda uid, ask_id, act=None: "")
+    monkeypatch.setattr(answer_claim, "start", lambda uid, ask_id, act=None, **k: "")
 
 
 def _button_and_voice(world, lang):
@@ -180,7 +186,7 @@ def test_a_claim_cut_while_its_act_ran_is_unknown_and_never_run_again(world, mon
 
 def test_disarm_a_cut_reservation_released_at_boot_leaves_his_act_open_to_a_blind_second_run(world, monkeypatch):
     row, ask_id = _started_then_cut(world, monkeypatch, "en")
-    monkeypatch.setattr(answer_claim, "unknown", lambda uid, a: answer_claim.release(uid, a, ran_nothing=True))
+    monkeypatch.setattr(answer_claim, "unknown", lambda uid, a, by: answer_claim.release(uid, a, by=by, ran_nothing=True))
     answer_claim.reconcile()
     assert answer_claim.stage(ask_id, row) == "", "the cut test cannot see a reservation released"
 
@@ -330,7 +336,126 @@ def test_answer_soon_true_is_accepted_never_done_until_its_act_ran(world, monkey
 
 
 def test_disarm_a_reservation_written_done_reads_done_before_its_act_ended(world, monkeypatch):
-    monkeypatch.setattr(answer_claim, "start", lambda uid, a, act=None: "" if answer_claim._to(
-        uid, a, (answer_claim.ACCEPTED,), answer_claim.DONE) else answer_claim.GONE)
+    monkeypatch.setattr(answer_claim, "start", lambda uid, a, act=None, by="": "" if answer_claim._to(
+        uid, a, (answer_claim.ACCEPTED,), answer_claim.DONE, answer_claim._MINE.get()) else answer_claim.GONE)
     _took, seen, _stages = _soon_then_stages(world, monkeypatch, "en")
     assert seen["while_it_runs"] == answer_claim.DONE, "the stage test cannot see «done» said too early"
+
+
+# ── one generation at a time, one holder, a store that fails ─────────────────────────────────────────────────────
+def _spent_earlier(world):
+    """A question whose id already carries a DONE claim of an EARLIER presentation (a reused id)."""
+    from nucleo.circuit import ledger
+    row, ask_id = _ask(world, "en")
+    ledger.store().artifact_put(row, answer_claim._slot(ask_id), {
+        "state": answer_claim.DONE, "asked": "an earlier question", "rev": 3,
+        "by": {"channel": "words", "entry": "", "id": "earlier"}})
+    return row, ask_id
+
+
+def _b_read_the_old_done_while_a_finished(world, monkeypatch):
+    """B reads the old DONE and is held right after that read; A takes the new generation, reserves it and ends it;
+    then B resumes with what it read. No clock: B waits on A's end."""
+    row, ask_id = _spent_earlier(world)
+    real, read, go, out = answer_claim.held, threading.Event(), threading.Event(), {}
+
+    def _held(uid, a):
+        got = real(uid, a)
+        if threading.current_thread().name == "B" and not read.is_set():
+            read.set()
+            assert go.wait(60), "A never ended"
+        return got
+    monkeypatch.setattr(answer_claim, "held", _held)
+    b = threading.Thread(name="B", target=lambda: out.update(b=answer_claim.claim(row, ask_id, channel="screen")))
+    b.start()
+    assert read.wait(60)
+    took, a = answer_claim.claim(row, ask_id, channel="words")
+    assert took and answer_claim.start(row, ask_id, by=answer_claim.holder(a)) == ""
+    assert answer_claim.done(row, ask_id, "approved", by=answer_claim.holder(a))
+    go.set()
+    b.join(60)
+    return row, ask_id, a, out["b"]
+
+
+def test_two_callers_that_read_the_old_generation_take_the_new_one_once(world, monkeypatch):
+    row, ask_id, a, (b_took, b_holder) = _b_read_the_old_done_while_a_finished(world, monkeypatch)
+    assert b_took is False, "B took the new generation over A's finished answer"
+    assert answer_claim.holder(b_holder) == answer_claim.holder(a)
+    now = answer_claim.held(row, ask_id)
+    assert now["state"] == answer_claim.DONE and answer_claim.holder(now) == answer_claim.holder(a)
+
+
+def test_disarm_a_move_that_compares_only_the_state_lets_b_overwrite_a(world, monkeypatch):
+    from memory import tasks_store
+    real = tasks_store.artifact_move
+    monkeypatch.setattr(tasks_store, "artifact_move", lambda t, sl, p, expect=None: real(
+        t, sl, p, expect=None if expect is None else {k: v for k, v in expect.items() if k != "$.rev"}))
+    _row, _ask_id, _a, (b_took, _b) = _b_read_the_old_done_while_a_finished(world, monkeypatch)
+    assert b_took is True, "the generation test cannot see B overwrite A's DONE"
+
+
+def test_only_its_holder_moves_or_releases_a_claim(world):
+    row, ask_id = _ask(world, "en")
+    _took, mine = answer_claim.claim(row, ask_id, channel="words")
+    me = answer_claim.holder(mine)
+    assert not answer_claim.release(row, ask_id, by="another")
+    assert not answer_claim.release(row, ask_id, by="another", ran_nothing=True)
+    assert answer_claim.start(row, ask_id, by="another") == answer_claim.GONE
+    assert not answer_claim.done(row, ask_id, by="another")
+    assert answer_claim.held(row, ask_id)["state"] == answer_claim.ACCEPTED, "another caller moved his claim"
+    assert answer_claim.start(row, ask_id, by=me) == ""
+    assert not answer_claim.unknown(row, ask_id, by="another") and not answer_claim.done(row, ask_id, by="another")
+    assert answer_claim.done(row, ask_id, by=me) and answer_claim.stage(ask_id, row) == answer_claim.DONE
+
+
+def test_a_row_that_is_not_there_authorises_nothing(world):
+    assert answer_claim.stands("no-such-row", "no-such-question") == answer_claim.GONE
+    assert answer_claim.start("no-such-row", "no-such-question", by="anyone") == answer_claim.GONE
+
+
+def _the_store_fails(monkeypatch, how):
+    from memory import tasks_store
+    if how == "raises":
+        real = tasks_store._db_mod.get_db
+
+        class _Db:
+            def __init__(self, db):
+                self._db = db
+
+            def cursor(self):
+                raise RuntimeError("database is locked")
+
+            def __getattr__(self, name):
+                return getattr(self._db, name)
+        monkeypatch.setattr(tasks_store._db_mod, "get_db", lambda: _Db(real()))
+    else:                                          # it «lost», and no holder can be read: not an answer given
+        monkeypatch.setattr(tasks_store, "artifact_move", lambda *a, **k: False)
+
+
+@pytest.mark.parametrize("how", ["raises", "lost_with_no_holder"])
+def test_a_store_that_fails_is_not_his_answer_already_given(world, monkeypatch, how):
+    _row, ask_id = _ask(world, "en")
+    with monkeypatch.context() as m:
+        _the_store_fails(m, how)
+        assert asyncio.run(worker_api.answer(ask_id, TURNS["en"][2], choice=0)) is False
+    whys = [x.get("why") for _k, _lab, x in world["events"] if x.get("ask_id") == ask_id and x.get("why")]
+    assert wa.UNRECORDED in whys and wa.ANSWERED not in whys, whys
+    assert world["dispatched"] == [], "an answer the store never took ran its act"
+    assert asyncio.run(worker_api.answer(ask_id, TURNS["en"][2], choice=0)) is True, "his question was lost"
+    assert len(world["dispatched"]) == 1
+
+
+def test_the_claim_names_its_entry_by_id_never_by_his_words(world):
+    from voice import trace
+    row, ask_id = _ask(world, "en")
+    yes = TURNS["en"][2]
+
+    async def _his_turn():
+        trace._ctx.set(("turn-7", ""))
+        return await worker_api.answer(ask_id, yes, choice=0)
+    assert asyncio.run(_his_turn()) is True
+    by = answer_claim.held(row, ask_id)["by"]
+    assert by["entry"] == "turn-7"
+    traced = [x for _k, _lab, x in world["events"] if x.get("cat") == "answer_claim"]
+    assert traced and not any(yes in str(x) for x in traced) and yes not in str(answer_claim.held(row, ask_id)), \
+        "his words reached the claim or its trace"

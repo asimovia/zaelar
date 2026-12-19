@@ -54,6 +54,7 @@ def says_yes(question: str, text: str, options=None) -> bool:
 #: Why an answer to a question is NOT taken (V2-877 #2) — the one reading the bind door and the answer door share, so
 #: the turn never says «passed on» for an answer the answer door refuses.
 CLOSED, ANSWERED, EXPIRED, UNDECIDED = "closed", "answered", "expired", "undecided"
+UNRECORDED = "unrecorded"   # the store could not take the answer: not answered, not lost — nothing ran
 
 
 def _entry(corr_id: str) -> dict | None:
@@ -113,11 +114,16 @@ async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | 
     reads «already answered» with its holder and never runs the act a second time. `by`: the channel that answers."""
     from nucleo.circuit import answer_claim, ask_trace
     uid = str((_entry(corr_id) or {}).get("uid") or "")
+    mine = ""
     if uid:
-        won, holder = answer_claim.claim(uid, corr_id, channel=by, entry=str(text or "")[:200])
+        won, holder = answer_claim.claim(uid, corr_id, channel=by)
+        if won is None:                        # the store failed: nothing taken, nothing lost, never «already given»
+            _refused(corr_id, UNRECORDED, say=False)
+            return False
         if not won:
             _refused(corr_id, ANSWERED, holder=holder.get("by"))
             return False
+        mine = answer_claim.holder(holder)
     else:                                      # a question with no row: this process's claim is all there is
         with _lock:
             if corr_id in _claimed:
@@ -132,15 +138,8 @@ async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | 
         if not uid:
             with _lock:
                 _claimed.discard(corr_id)
-        elif took is False:
-            answer_claim.release(uid, corr_id, ran_nothing=True)   # his words consumed nothing: open to its answer
-        elif answer_claim.stage(corr_id, uid) == answer_claim.ACCEPTED and (took is None or answer_claim.open_again(
-                uid, corr_id)):
-            answer_claim.release(uid, corr_id)     # nothing reserved, and the question waits again (or was cut)
-        elif took:
-            answer_claim.done(uid, corr_id, str((_entry(corr_id) or {}).get("state") or ""))
         else:
-            answer_claim.unknown(uid, corr_id)     # cut after its act was reserved: never run again blind
+            answer_claim.settle(uid, corr_id, mine, took, str((_entry(corr_id) or {}).get("state") or ""))
 
 
 async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False) -> bool:

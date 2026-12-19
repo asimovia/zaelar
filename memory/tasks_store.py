@@ -20,6 +20,7 @@ the turn that was merely trying to record what it had just been asked to do.
 from __future__ import annotations
 
 import json
+import re
 import time
 
 from loguru import logger
@@ -577,46 +578,62 @@ def artifacts_of(task_id: str) -> dict:
     return out
 
 
-def artifact_move(task_id: str, slot: str, frm: tuple, payload) -> bool:
-    """Write slot `slot` ATOMICALLY only from one of the states `frm` (its payload's `state`; "" = no slot yet): True
-    for the one caller that moved it, False for every other. What a claim that must happen once is made of."""
-    tid, sl, frm = str(task_id or "").strip(), str(slot or "").strip(), tuple(frm)
+_PATH = re.compile(r"^\$(\.[a-z_]+)+$")
+
+
+def _expected(expect: dict) -> tuple[str, list]:
+    """The WHERE of a compare-and-set on a slot's payload: every json path equals its value (a tuple: one of them)."""
+    where, args = [], []
+    for path, want in expect.items():
+        if not _PATH.match(str(path)):
+            raise ValueError(f"not a payload path: {path!r}")
+        vals = tuple(want) if isinstance(want, (tuple, list)) else (want,)
+        where.append("json_extract(payload, '%s') IN (%s)" % (path, ",".join("?" for _ in vals)))
+        args += list(vals)
+    return " AND ".join(where), args
+
+
+def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = None) -> bool | None:
+    """Write slot `slot` ATOMICALLY, as ONE compare-and-set: with no `expect`, only while there is no slot yet; with
+    `expect` ({json path: value or tuple of values}, e.g. its state, its revision, its holder), only while the stored
+    payload still is what the caller observed. True for the one caller that moved it, False for every other — and
+    None when the store failed: a failure is not a lost race."""
+    tid, sl = str(task_id or "").strip(), str(slot or "").strip()
     if not tid or not sl:
-        return False
+        return None
     body, now = json.dumps(payload, ensure_ascii=False), int(time.time())
     try:
         with _db_mod.get_db().cursor() as cur:
-            moved = 0
-            if "" in frm:
+            if expect is None:
                 cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
                             "ON CONFLICT(task_id, slot) DO NOTHING", (tid, sl, body, now))
-                moved = cur.rowcount
-            olds = [s for s in frm if s]
-            if not moved and olds:
-                cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND "
-                            "json_extract(payload, '$.state') IN (%s)" % ",".join("?" for _ in olds),
-                            (body, now, tid, sl, *olds))
-                moved = cur.rowcount
-            return moved == 1
-    except Exception as e:  # noqa: BLE001 — not moved: the caller does not run (never twice is the safe side)
-        logger.warning(f"tasks_store: move of {task_id}/{slot} from {frm} failed: {e!r}")
-        return False
+            else:
+                where, args = _expected(expect)
+                cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND " + where,
+                            (body, now, tid, sl, *args))
+            return cur.rowcount == 1
+    except Exception as e:  # noqa: BLE001 — not moved, and not lost either: the caller does not run
+        logger.warning(f"tasks_store: move of {task_id}/{slot} failed: {e!r}")
+        return None
 
 
-def artifact_drop(task_id: str, slot: str, frm: tuple) -> bool:
-    """Delete slot `slot` only while its payload's `state` is one of `frm`. True when it was dropped."""
+def artifact_drop(task_id: str, slot: str, expect: dict) -> bool | None:
+    """Delete slot `slot` only while its payload still is what the caller observed (`expect`, as `artifact_move`).
+    True when it was dropped, False when it was not that any more, None when the store failed."""
     try:
+        where, args = _expected(expect)
         with _db_mod.get_db().cursor() as cur:
-            cur.execute("DELETE FROM task_artifacts WHERE task_id=? AND slot=? AND json_extract(payload, '$.state') "
-                        "IN (%s)" % ",".join("?" for _ in frm), (str(task_id), str(slot), *frm))
+            cur.execute("DELETE FROM task_artifacts WHERE task_id=? AND slot=? AND " + where,
+                        (str(task_id), str(slot), *args))
             return cur.rowcount == 1
     except Exception as e:  # noqa: BLE001
         logger.warning(f"tasks_store: drop of {task_id}/{slot} failed: {e!r}")
-        return False
+        return None
 
 
 def artifacts_named(prefix: str) -> list[tuple[str, str, dict]]:
-    """(task, slot, payload) of every stored part whose slot starts with `prefix`, across tasks."""
+    """(task, slot, payload) of every stored part whose slot starts with `prefix`, across tasks. A scan by `substr`
+    decoded after: a known cost, read only at boot (`answer_claim.reconcile`) and by a rowless `stage`."""
     try:
         rows = _db_mod.get_db().query("SELECT task_id, slot, payload FROM task_artifacts WHERE substr(slot, 1, ?) = ?",
                                       (len(prefix), str(prefix)))

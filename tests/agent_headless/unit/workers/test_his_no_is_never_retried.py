@@ -17,14 +17,24 @@ import pytest
 def row(monkeypatch):
     from nucleo.circuit import ledger
     store = {}
-    def _move(uid, slot, frm, v):            # the store's atomic move of a slot (the answer's one claim)
-        if (store.get((uid, slot)) or {}).get("state", "") not in frm:
+    def _is(v, expect):                      # the store's compare-and-set: every json path still what was read
+        for path, want in expect.items():
+            got = v
+            for k in path[2:].split("."):
+                got = got.get(k) if isinstance(got, dict) else None
+            if got not in (tuple(want) if isinstance(want, (tuple, list)) else (want,)):
+                return False
+        return True
+
+    def _move(uid, slot, v, expect=None):    # the store's atomic move of a slot (the answer's one claim)
+        old = store.get((uid, slot))
+        if (old is not None) if expect is None else (old is None or not _is(old, expect)):
             return False
         store[(uid, slot)] = v
         return True
 
-    def _drop(uid, slot, frm):
-        return (store.get((uid, slot)) or {}).get("state") in frm and bool(store.pop((uid, slot)))
+    def _drop(uid, slot, expect):
+        return (uid, slot) in store and _is(store[(uid, slot)], expect) and bool(store.pop((uid, slot)))
     fake = SimpleNamespace(artifact_put=lambda uid, slot, v: store.__setitem__((uid, slot), v),
                            artifact_get=lambda uid, slot: store.get((uid, slot)), artifact_move=_move,
                            artifact_drop=_drop, artifacts_named=lambda p: [(u, s, v) for (u, s), v in store.items()
