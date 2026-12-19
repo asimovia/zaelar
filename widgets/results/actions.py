@@ -57,7 +57,10 @@ def _a_present(action, payload, sheet) -> dict:
     # to open). An explicit `items: []` is still a search that found nothing, and still empties the sheet.
     if "items" not in payload and prev.get("items"):
         payload = {"items": prev["items"], "title": prev.get("title"), "subtitle": prev.get("subtitle"), **payload}
-    items, pages = _cand.split(_d._clean_items(payload.get("items")))
+        rows = prev["items"]  # Already cleaned by the storage reader, including its trusted price facts.
+    else:
+        rows = _d._clean_items(payload.get("items"))
+    items, pages = _cand.split(rows)
     data = {
         "title": _d._clip(payload.get("title") or _d.default_title(), "sheet_title"),
         "subtitle": _d._clip(payload.get("subtitle"), "sheet_subtitle"),

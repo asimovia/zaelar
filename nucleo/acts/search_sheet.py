@@ -5,8 +5,13 @@
 from __future__ import annotations
 
 import time
+from decimal import Decimal
+from types import MappingProxyType
 
 from loguru import logger
+
+from i18n import langs, quantities
+from search.asked import quote
 
 #: The ladder's own deadline. Kept equal to `ListingQuery.min_needed`'s default horizon: ONE definition of «enough».
 _BUDGET_S = 10.0
@@ -19,7 +24,6 @@ def _note(what: str) -> None:
 def _country() -> str:
     """The engine's country, from the ENGINE's language — never a per-turn guess."""
     try:
-        from i18n import langs
         code = (langs.current_code() or "es").lower()
     except Exception as e:  # noqa: BLE001 — a search must never die because the language is unreadable
         _note(f"no language ({e!r})")
@@ -27,13 +31,30 @@ def _country() -> str:
     return "ES" if code == "es" else "US"
 
 
-def _fmt_price(item: dict) -> str:
-    """A price the sheet can PRINT, in the page's own currency: a silent conversion is what the boat case forbids."""
-    price, cur = item.get("price"), (item.get("currency") or "").strip()
+def _price_fields(item: dict) -> dict:
+    """Build the fact from the listing field, never from a provider's proposed fact or a display label."""
+    price = item.get("price")
     if price is None:
-        return ""
-    n = f"{price:,.0f}".replace(",", ".") if float(price) == int(price) else f"{price:,.2f}"
-    return f"{n} {cur}".strip() if cur else n
+        return {}
+    # The filter's float cannot recover either the original scale or a conflicting unit.
+    original = item.get("original_price")
+    if original not in (None, ""):
+        price, code = original, item.get("source_code")
+    else:
+        code = "canonical"
+        if isinstance(price, float):
+            price = int(price) if price.is_integer() else Decimal(str(price))
+        if isinstance(price, Decimal) and price.is_finite():
+            price = quantities.canonical(price)
+    amount = quote(price, code, item.get("original_currency") or item.get("currency"))
+    if not amount:
+        return {}
+    label = quantities.display(amount["value"], langs.current_code())
+    return {"price": f"{label} {amount['unit']}".strip(), "fact": {"metric": "price", **amount}}
+
+
+def _fmt_price(item: dict) -> str:
+    return _price_fields(item).get("price", "")
 
 
 def _to_row(item: dict) -> dict:
@@ -42,8 +63,7 @@ def _to_row(item: dict) -> dict:
     bits = [b for b in (item.get("location"), item.get("source")) if b]
     if bits:
         row["subtitle"] = " · ".join(str(b) for b in bits)
-    if _fmt_price(item):
-        row["price"] = _fmt_price(item)
+    row.update(_price_fields(item))
     for k in ("url", "image"):
         if str(item.get(k) or "").strip():
             row[k] = str(item[k]).strip()
@@ -96,7 +116,12 @@ def _write_sheet(sid: str, title: str, items: list, res: dict, *, inherited: boo
             sheet_mod.rename_task(title, sheet=sid)
         else:
             (sheet_mod.rename_task if inherited else sheet_mod.begin_task)(title, sheet=sid)   # inherited: its criteria stay
-            payload: dict = {"sheet": sid, "items": [_to_row(i) for i in items],
+            rows = [_to_row(i) for i in items]
+            # Only the in-process handoff carries the trusted marker. JSON remains ordinary data.
+            for row in rows:
+                if "fact" in row:
+                    row["fact"] = MappingProxyType(row["fact"])
+            payload: dict = {"sheet": sid, "items": rows,
                              "sources": _source_rows(res.get("sources") or []),
                              "criteria": {"objective": asked}, "asked": asked}
             if not items:

@@ -17,6 +17,7 @@ import re
 import time
 import urllib.parse
 
+from i18n import langs, quantities
 from .. import store
 from .. import access as _access            # the network: only the hosts the manifest declares, reported
 
@@ -161,9 +162,13 @@ def _summary(db: dict) -> str:
     p, cur, pct = db.get("price"), db.get("currency") or "", db.get("change_pct")
     period = {"1d": "today", "5d": "this week", "1mo": "over the last month", "3mo": "over three months",
               "6mo": "over six months", "1y": "over the last year", "5y": "over five years"}.get(db.get("range"), "")
-    move = "" if pct is None else f", {'up' if pct >= 0 else 'down'} {abs(pct):.2f}% {period}"
+    # The chart keeps its approximate numeric series. Only its summary uses display precision.
+    code = langs.current_code()
+    price = quantities.display(f"{p:.2f}", code) if p is not None else ""
+    change = quantities.display(f"{abs(pct):.2f}", code) if pct is not None else ""
+    move = "" if pct is None else f", {'up' if pct >= 0 else 'down'} {change}% {period}"
     when = time.strftime("%a %d %b %H:%M", time.localtime(db["as_of"])) if db.get("as_of") else ""
-    return f"{name} ({db['symbol']}) {p:,.2f} {cur}{move}" + (f" — last price {when}" if when else "") \
+    return f"{name} ({db['symbol']}) {price} {cur}{move}" + (f" — last price {when}" if when else "") \
         if p is not None else f"{name} ({db['symbol']}): no price"
 
 

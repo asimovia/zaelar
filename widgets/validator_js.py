@@ -116,9 +116,9 @@ def _scan_widget_js(js: str) -> str | None:
             return "widget.js assigns interpolated innerHTML/outerHTML (XSS: build DOM with textContent)"
     # Class-name collision with the app-wide stylesheet: scan only the widget's OWN injected <style> (template
     # literal bodies) so JS property-access chains (e.g. `document.body`) can never produce a false positive.
+    style_text = "\n".join(re.findall(r"`([^`]*)`", js, re.S))
     house = _house_global_classes()
     if house:
-        style_text = "\n".join(re.findall(r"`([^`]*)`", js, re.S))
         used = _all_css_classes(style_text)
         bad = sorted(c for c in used if c in house and not c.startswith(("hbk-", "hb-")))
         if bad:
@@ -133,10 +133,9 @@ def _scan_widget_js(js: str) -> str | None:
     # and rejecting it would push authors toward truncating data instead of letting it scroll in its own box.
     # Measured before choosing the threshold: all 14 system widgets pass at 390px, and none declares a min-width
     # over 360 (tests/browser/e2e/mobile/render_widgets_on_a_phone.py is the behavioural half of this rule).
-    style_text = "\n".join(re.findall(r"`([^`]*)`", js, re.S))
-    # CSS comments stripped before any width scan: a widget explaining IN A COMMENT what a fixed width used to
-    # be (exactly what this rule's own fix commits do, V2-615) must not trip the gate it is documenting.
+    # Comments and query conditions describe widths. Keep the opening brace and scan every declaration inside.
     style_text = re.sub(r"/\*.*?\*/", "", style_text, flags=re.S)
+    style_text = re.sub(r"@(?:media|container)\b[^@{};()]*\([^@{};]*\)\s*(?=\{)", "", style_text, flags=re.I)
     for m in re.finditer(r"min-width\s*:\s*(\d+(?:\.\d+)?)px", style_text, re.I):
         if float(m.group(1)) > _PHONE_SAFE_MIN_WIDTH_PX:
             return (f"widget.js declares min-width:{m.group(1)}px — wider than a phone app can hold "

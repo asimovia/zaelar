@@ -12,6 +12,7 @@ from i18n.quantities import CURRENCY_CODE, CURRENCY_MARK, CURRENCY_SYMBOL, bound
 from search import asked as _asked
 
 TOLERANCE = 0.03
+CEILING_SHARE = Decimal("0.05")
 _NUM = rf"(?P<n>{_asked.NUMBER_SPAN}(?:\s*(?:mil|k)\b)?)"
 _CUR = rf"(?:{CURRENCY_MARK}|(?:euros?|dolares|dollars|bucks|libras|pounds)\b)"
 _BOUND = (r"(?<![a-z])(?:por menos de|menos de|no mas de|no pase de|no supere|que no pase de|por debajo de|como mucho|"
@@ -99,40 +100,50 @@ def _row_amounts(price: str, ceiling: float) -> list[float]:
         if price[m.end():m.end() + 1] == "%":
             continue
         v = _asked.amount(m.group(0))
-        if v and v >= ceiling * 0.05:
+        if v and v >= ceiling * float(CEILING_SHARE):
             out.append(v)
     return out
 
 
-def why_off(row: dict, ceiling: dict | None) -> str:
-    """Why this row's price breaks the ceiling, or "" when it does not (or cannot be compared)."""
-    if not ceiling:
-        return ""
-    price = str(row.get("price") or "").strip()
-    if isinstance(fact := row.get("fact"), dict) and "value" in fact:
+def comparable_amount(row: dict, ceiling: dict | None, *, floor=False) -> Decimal | None:
+    """Use one currency and billing period check for both edges of a budget."""
+    original = _asked.norm(row.get("price"), keep_case=True)  # Extended ISO codes require their case.
+    price = original.lower()
+    unit = _unit(price)  # A fact's period is its observation date, not its billing interval.
+    fact = row.get("fact")
+    if floor and not isinstance(fact, dict):
+        # A low instalment or an incidental count cannot stand in for the whole offer.
+        fact = _asked.quote(_PER.split(price, 1)[0] if unit else price)
+    if isinstance(fact, dict) and "value" in fact:
         from i18n.quantities import canonical
         try:
             amount = Decimal(canonical(fact["value"]))
         except ValueError:
             logging.getLogger(__name__).debug("Ignoring malformed structured price in budget comparison")
-            return ""
-        cur, unit = fact.get("unit"), ""
-        if not cur and ceiling["currency"]:
-            return ""
+            return None
+        cur = fact.get("unit")
+    elif floor or not ceiling:
+        return None
     else:
-        cur, unit = _currency(price), _unit(_asked.norm(price))
-        amounts = _row_amounts(_asked.norm(price), ceiling["value"])
+        cur = _currency(original)
+        amounts = _row_amounts(price, ceiling["value"])
         if not amounts:
-            return ""
+            return None
         amount = Decimal(str(min(amounts)))
-    if cur is None or (cur and ceiling["currency"] and cur != ceiling["currency"]):
-        return ""
-    want = ceiling["unit"]
+    if cur is None or (ceiling and ceiling["currency"] and cur != ceiling["currency"]):
+        return None
+    want = ceiling["unit"] if ceiling else ""
     if want and (unit != want if unit else want == "night"):
+        return None
+    return amount if amount > 0 else None
+
+
+def why_off(row: dict, ceiling: dict | None) -> str:
+    """Why this row's price breaks the ceiling, or "" when it does not (or cannot be compared)."""
+    amount = comparable_amount(row, ceiling) if ceiling else None
+    if not amount or amount <= Decimal(str(ceiling["value"])) * (1 + Decimal(str(TOLERANCE))):
         return ""
-    if amount <= Decimal(str(ceiling["value"])) * (1 + Decimal(str(TOLERANCE))):
-        return ""
-    return f"priced {price[:40]}, above the {ceiling['value']:,.0f} ceiling he set"
+    return f"priced {str(row.get('price') or '').strip()[:40]}, above the {ceiling['value']:,.0f} ceiling he set"
 
 
 def split(on: list[dict], off: list[dict], asked: str = "", context=()):
