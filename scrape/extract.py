@@ -9,6 +9,8 @@ import json
 import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from i18n.quantities import CURRENCY_CODE, canonical
+
 # Keep the lexical scale of JSON numbers until the field map identifies the price.
 LISTING_JSON = json.JSONDecoder(parse_float=Decimal)
 
@@ -62,9 +64,9 @@ def parse_price(text, *, declared_field=False) -> tuple[float | None, str]:
         if sym in s:
             currency = code
             break
-    m = re.search(r"\b(EUR|USD|GBP|JPY|CHF|MXN|ARS|BRL)\b", s, re.I)
+    m = re.search(CURRENCY_CODE, s)
     if m:
-        currency = m.group(1).upper()
+        currency = m.group().upper()
     num = re.search(r"\d[\d.,\s ]*", s)
     if not num:
         return None, currency
@@ -89,7 +91,6 @@ def parse_price(text, *, declared_field=False) -> tuple[float | None, str]:
 
 def price_fields(raw, currency=None, *, declared_field=True) -> dict:
     """Only numeric tokens establish decimal notation. A declared string may be ambiguous."""
-    from i18n.quantities import canonical
     numeric = type(raw) in (int, Decimal)
     price, symbol = parse_price(raw, declared_field=declared_field)
     unit = str(currency or symbol).upper()

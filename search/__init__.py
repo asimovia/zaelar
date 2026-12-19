@@ -40,12 +40,13 @@ def rows_from_web(res: dict, origin: str = "web") -> list[dict]:
             continue
         # A preview can split a number or hide a competing quote. Decide before any display formatting.
         code = r.get("source_code") or res.get("source_code")
-        p = _candidacy.lone_amount(f"{title} · {snippet}", source_code=code)
+        currency = r.get("currency") or res.get("currency")
+        p = _candidacy.lone_amount(f"{title} · {snippet}", source_code=code, currency=currency)
         row = {"title": " ".join(title.split()), "subtitle": " ".join(snippet.split()), "source_index": index,
                "url": str(r.get("url") or "").strip(), "origin": origin}
         if p:
             row["price"] = p
-            if currency := r.get("currency") or res.get("currency"):
+            if currency:
                 row["currency"] = currency
             if code:
                 row["source_code"] = code

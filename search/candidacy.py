@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from i18n.quantities import CURRENCY_MARK, price_spans
 from search import asked, result as _result
 
 #: Path tokens of a page that LISTS or DISCUSSES things (an article, a ranking, a help page).
@@ -32,7 +33,7 @@ _RANKED = re.compile(r"^\s*(?:the\s+|los\s+|las\s+|el\s+|la\s+)?(?:best|mejores|
 #: ES, 2026-11-02): a portal's snippet «44. € 32.990 · 02/2019» numbers its listings; «44.» took the «€» that belongs
 #: to the price after it, the row was priced «44. €» and rejected as «below what a whole vehicle costs».
 # Capture the entire numeric span, even malformed grouping. Only asked.quote can validate it.
-_NUM, _UNIT = asked.NUMBER_SPAN, asked.PRICE_UNIT
+_NUM, _UNIT = asked.NUMBER_SPAN, CURRENCY_MARK
 _AMOUNT_RE = re.compile(rf"(?<![\w.,])[+−-]?(?:{_UNIT}\s*[+−-]?{_NUM}(?:\s*{_UNIT})?|{_NUM}\s*{_UNIT})(?!\w)", re.I)
 
 
@@ -51,14 +52,14 @@ def lone_phone(text: str) -> str:
 
 
 def has_amount(text: str) -> bool:
-    return bool(_AMOUNT_RE.search(str(text or "")))
+    return any(price_spans(_AMOUNT_RE, str(text or "")))
 
 
-def lone_amount(text: str, *, structured=False, source_code="") -> str:
+def lone_amount(text: str, *, structured=False, source_code="", currency="") -> str:
     """Only one unambiguous amount. A bare number requires a dedicated price field, never free text."""
     raw = str(text or "")
     if not structured:
-        hits = _AMOUNT_RE.finditer(raw)
+        hits = price_spans(_AMOUNT_RE, raw, currency)
         if not (m := next(hits, None)) or next(hits, None):
             return ""
         left, right = raw[:m.start()].rstrip(), raw[m.end():].lstrip()
@@ -67,7 +68,7 @@ def lone_amount(text: str, *, structured=False, source_code="") -> str:
     # Undeclared prose can contain long identifiers. A dedicated field or known convention is explicit.
     if not (structured or source_code) and sum(c.isdigit() for c in raw) > 15:
         return ""
-    return raw if asked.quote(raw, source_code) else ""
+    return raw if asked.quote(raw, source_code, currency) else ""
 
 
 def _digits(v) -> str:

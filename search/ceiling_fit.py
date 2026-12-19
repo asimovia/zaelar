@@ -8,21 +8,21 @@ from decimal import Decimal
 import logging
 import re
 
+from i18n.quantities import CURRENCY_CODE, CURRENCY_MARK, CURRENCY_SYMBOL, bound_marks, currency_unit
 from search import asked as _asked
 
 TOLERANCE = 0.03
 CEILING_SHARE = Decimal("0.05")
 _NUM = rf"(?P<n>{_asked.NUMBER_SPAN}(?:\s*(?:mil|k)\b)?)"
-_ISO = _asked.ISO.lower() + r"(?![a-z])"
-_CUR = rf"(?:{_ISO}(?:\s*[$€£])?|[$€£](?:\s*{_ISO})?|(?:euros?|dolares|dollars|bucks|libras|pounds)\b)"
+_CUR = rf"(?:{CURRENCY_MARK}|(?:euros?|dolares|dollars|bucks|libras|pounds)\b)"
 _BOUND = (r"(?<![a-z])(?:por menos de|menos de|no mas de|no pase de|no supere|que no pase de|por debajo de|como mucho|"
           r"como maximo|maximo(?: de)?|max\.?|tope de|presupuesto de|hasta|under|below|less than|up to|no more than|"
           r"at most|maximum(?: of)?|budget of|budget is|cap of|<|<=|≤)")
-_STATED = re.compile(rf"{_BOUND}\s*(?:de\s+)?(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?")
+_STATED = re.compile(rf"{_BOUND}\s*(?:de\s+)?(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?", re.I)
 _BETWEEN = re.compile(rf"\b(?:entre|between)\s+(?:{_CUR}\s?)?{_asked.NUMBER_SPAN}\s?(?:{_CUR})?\s+(?:y|and|-)\s+"
-                      rf"(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?")
+                      rf"(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?", re.I)
 _ABOVE = re.compile(rf"(?<![a-z])(?:por encima de|se pasan? de|pasan? de|superan?|above|over|more than|mas de|exceeds?)\s+"
-                    rf"(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?")
+                    rf"(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?", re.I)
 _REFUSED = re.compile(r"\bno (?:me )?(?:sirven?|valen?|interesan?)\b|demasiado caros?|\btoo (?:expensive|much)\b|"
                       r"out of (?:my )?budget|fuera de(?:l| mi)? presupuesto|don'?t work|\bno good\b|\bdescarta\w*|\bdiscard\w*")
 #: A bare number followed by a noun counts that noun («50.000 km», «27 pulgadas», «100 reviews»): not a price. Only
@@ -38,10 +38,10 @@ _UNITS = {"mes": "month", "month": "month", "mo": "month", "noche": "night", "ni
 
 def _currency(text: str, *, prose=False) -> str | None:
     # Many ISO codes are ordinary words. Only price fields and the marks adjoining a bound admit all codes.
-    codes = _asked.PRICE_UNIT.lower() + r"(?![a-z])" if prose else _ISO
-    tokens = re.findall(rf"[$€£]|(?<![a-z]){codes}|\b(?:euros?|libras|pounds|dolares|dollars|bucks)\b", text.lower())
-    return _asked.currency_unit(*(t if len(t) <= 3 else "EUR" if t.startswith("euro") else "GBP"
-                                  if t.startswith(("libra", "pound")) else "$" for t in tokens))
+    codes = _asked.PRICE_UNIT.lower() + r"(?![a-z])" if prose else CURRENCY_CODE
+    tokens = re.findall(rf"{CURRENCY_SYMBOL}|(?<![a-z]){codes}|\b(?:euros?|libras|pounds|dolares|dollars|bucks)\b", text, re.I)
+    return currency_unit(*(t if len(t) <= 3 else "EUR" if t.startswith("euro") else "GBP"
+                           if t.startswith(("libra", "pound")) else "$" for t in map(str.lower, tokens)))
 
 
 def _unit(text: str) -> str:
@@ -54,8 +54,8 @@ def _unit(text: str) -> str:
 
 def _read(m: re.Match, text: str) -> dict | None:
     """The ceiling one match states, or None when the number is not a price."""
-    cur = " ".join(filter(None, m.group("c1", "c2")))
-    tail = text[m.end():]
+    tail = text[m.end():].lower().lstrip()
+    cur = bound_marks(m["c1"], m["c2"], continues=tail[:1].isalpha() and not _PER.match(tail))
     if not cur and _QTY_AFTER.match(tail):
         return None
     value = _asked.amount(m.group("n"))
@@ -67,11 +67,11 @@ def _read(m: re.Match, text: str) -> dict | None:
 
 def _stated(text: str) -> dict | None:
     """The LAST ceiling `text` states, or None."""
-    t = _asked.norm(text)
+    t = _asked.norm(text, keep_case=True)
     found: list[tuple[int, dict]] = []
     for rx in (_STATED, _BETWEEN):
         found += [(m.start(), c) for m in rx.finditer(t) if (c := _read(m, t))]
-    if _REFUSED.search(t):
+    if _REFUSED.search(t.lower()):
         found += [(m.start(), c) for m in _ABOVE.finditer(t) if (c := _read(m, t))]
     if not found:
         return None

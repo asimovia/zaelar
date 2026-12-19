@@ -258,7 +258,7 @@ def _price(price, stamp, subtitle=None, source_code="", currency=""):
     """A structured price can lack a currency. Free text reaches here only through lone_amount."""
     from datetime import datetime, timezone
     from . import asked, candidacy
-    raw = price if price not in ("", None) else (candidacy.lone_amount(subtitle, source_code=source_code) if subtitle else "")
+    raw = price if price not in ("", None) else (candidacy.lone_amount(subtitle, source_code=source_code, currency=currency) if subtitle else "")
     if amount := asked.quote(raw, source_code, currency):
         return {"metric": "price", **amount,
                 "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}

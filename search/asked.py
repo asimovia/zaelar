@@ -6,21 +6,19 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from babel.numbers import get_currency_symbol, list_currencies
-
+from i18n.quantities import CODES
 from search.category_words import NOT_A_SUBJECT, NOT_A_SUBJECT_SIGLA
 from search.soft_zone import is_zone
 
 
-def norm(text) -> str:
+def norm(text, *, keep_case=False) -> str:
     """Lowercase, accent-free, single-spaced — the form every matcher of this family reads."""
-    s = unicodedata.normalize("NFKD", str(text or "").lower())
+    s = unicodedata.normalize("NFKD", str(text or ""))
+    s = s if keep_case else s.lower()
     return " ".join("".join(c for c in s if not unicodedata.combining(c)).split())
 
 
 NUMBER_SPAN = r"(?>\d(?:[\d.,\s]*\d)?)"  # Never backtrack to a prefix if the full number fails.
-CODES = list_currencies()
-ISO = "(?:" + "|".join(sorted(CODES)) + ")"
 PRICE_UNIT = r"(?:[$€£]|USD|EUR|GBP)"
 # One grouping separator, always in triples. A decimal separator must differ from it.
 _NUMBER = (r"(?P<whole>[1-9]\d{0,2}(?P<sep>[., \u00a0\u2009\u202f])\d{3}(?:(?P=sep)\d{3})*|\d+)"
@@ -32,51 +30,41 @@ def _amount_match(raw):
                         raw, re.I)
 
 
-def currency_unit(*marks):
-    """Combine the declared and printed units only when they agree. A symbol alone can be ambiguous."""
-    codes = {m.upper() for m in marks if m and m.upper() in CODES}
-    symbols = {m for m in marks if len(m) == 1 and unicodedata.category(m) == "Sc"}
-    if len(codes) > 1 or len(symbols) > 1:
-        return None
-    code, symbol = next(iter(codes), ""), next(iter(symbols), "")
-    if code and symbol and symbol not in get_currency_symbol(code, locale="en"):
-        return None
-    return code or {"€": "EUR", "£": "GBP"}.get(symbol, symbol)
-
-
 def quote(text, source_code="", currency=""):
     """Read the whole amount, keeping the source convention separate from the currency."""
     from i18n import quantities
     raw = str(text).strip()
     declared = str(currency or "").strip().upper()
-    code = raw[:3].upper() if raw[:3].upper() in CODES else raw[-3:].upper()
-    if code in CODES:
-        raw = (raw[3:] if raw.upper().startswith(code) else raw[:-3]).strip()
-    else:
-        code = ""
-    if (code or declared) and raw and unicodedata.category(raw[0]) == "Sc":
-        symbol, raw = raw[0], raw[1:].strip()
-    elif (code or declared) and raw and unicodedata.category(raw[-1]) == "Sc":
-        symbol, raw = raw[-1], raw[:-1].strip()
-    else:
-        symbol = ""
+    sign = raw[:1] if isinstance(source_code, str) and source_code and raw.startswith(("-", "−", "+")) else ""
+    raw = raw[len(sign):]
+    # Strip marks from either edge, preserving both for the consistency check.
+    code = symbol = ""
+    for _ in range(2):
+        if not code and raw[:3].upper() in CODES:
+            code, raw = raw[:3], raw[3:].strip()
+        elif not code and raw[-3:].upper() in CODES:
+            code, raw = raw[-3:], raw[:-3].strip()
+        elif not symbol and raw and unicodedata.category(raw[0]) == "Sc":
+            symbol, raw = raw[0], raw[1:].strip()
+        elif not symbol and raw and unicodedata.category(raw[-1]) == "Sc":
+            symbol, raw = raw[-1], raw[:-1].strip()
+        else:
+            break
     if source_code and isinstance(source_code, str):
-        m = re.fullmatch(rf"(?P<sign>[+−-]?)(?:(?P<unit>{PRICE_UNIT})\s*)?(?P<n>[+−-]?{NUMBER_SPAN})\s*(?(unit)|{PRICE_UNIT}?)", raw, re.I)
-        if not m:
+        number = sign + raw
+        if not re.fullmatch(rf"[+−-]?{NUMBER_SPAN}", number):
             return None
         try:
-            number = m["sign"] + m["n"]
             value = quantities.canonical(number if source_code == "canonical" else quantities.parse(number, source_code))
         except ValueError:
             return None
     else:
-        m = _amount_match(raw)
-        if not m or m["scale"] or any(c.isdigit() and not c.isascii() for c in raw):
+        m = re.fullmatch(_NUMBER, raw)
+        if not m or any(c.isdigit() and not c.isascii() for c in raw):
             return None
         whole = m["whole"].replace(m["sep"] or " ", "").lstrip("0") or "0"
         value = quantities.canonical(whole + ("." + m["fraction"] if m["fraction"] else ""))
-    unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
-    resolved = currency_unit(declared, code, symbol, unit)
+    resolved = quantities.currency_unit(declared, code, symbol)
     return {"unit": resolved, "value": value} if resolved is not None else None
 
 
