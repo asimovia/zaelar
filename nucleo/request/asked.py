@@ -38,6 +38,7 @@ ACCEPTANCE = (
     'not_requested or unclear.')
 #: how far back his previous sentence still belongs to this exchange
 BEFORE_S = 180.0
+TURN_CHARS = 600
 #: what each act that starts work does, said the same way every time: the reader never sees the model's own text
 WORK = {
     "reopen_task": "resume a previously stopped task and do its work now, beyond finding it or showing its history",
@@ -71,7 +72,7 @@ def read(words: str, act: str, *, suggestion: str = "", task: dict | None = None
     work = WORK[act]
     if act == "reopen_task":
         import re
-        if not task or not task.get("num"):
+        if not task or not task.get("num") or len(said) > TURN_CHARS:
             return UNCLEAR
         tag = f"#{task['num']}"
         if set(re.findall(r"#\d+", said)) - {tag}:
@@ -81,8 +82,8 @@ def read(words: str, act: str, *, suggestion: str = "", task: dict | None = None
     got = ""
     try:
         prior = "" if suggestion else _before(said)
-        got = _ask(ACCEPTANCE, f"THE OFFER: «{' '.join(suggestion.split())[:600]}»\nHIS REPLY: «{said[-600:]}»") if suggestion else _ask(
-            INSTRUCTION, (f"HIS PREVIOUS WORDS: «{prior[:300]}»\n" if prior else "") + f"HIS WORDS (this turn): «{said[-600:]}»\nTHE WORK: {work}")
+        got = _ask(ACCEPTANCE, f"THE OFFER: «{' '.join(suggestion.split())[:600]}»\nHIS REPLY: «{said[-TURN_CHARS:]}»") if suggestion else _ask(
+            INSTRUCTION, (f"HIS PREVIOUS WORDS: «{prior[:300]}»\n" if prior else "") + f"HIS WORDS (this turn): «{said[-TURN_CHARS:]}»\nTHE WORK: {work}")
     except Exception as e:  # noqa: BLE001 — a reader that fails decides nothing: nothing starts
         note(e)
     verdict = next((v for v in VERDICTS if v == got.strip().strip(".").lower()), UNCLEAR)

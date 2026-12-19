@@ -62,14 +62,14 @@ def retained_decision(entry: dict, answering: str = "") -> dict:
 def decisions(uid: str, answering: str):
     """New orders retire old decisions, never evidence of a possible or completed dispatch."""
     from nucleo.circuit import asker, declined, ledger
-    renewed = ledger.card(uid).get("renewed_ask")
+    renewed = ledger.renewed_asks(ledger.card(uid))
     entry = asker.artefact(uid)
     current = retained_decision(entry, answering)
-    if not renewed or entry.get("ask_id") != renewed or current.get("outcome") != "declined":
+    if entry.get("ask_id") not in renewed or current.get("outcome") != "declined":
         yield current
     yield declined(uid)  # independent record survives a lost answer archive
     for aid, answer in asker.answered(uid).items():
-        if aid != renewed or answer.get("outcome") != "declined":
+        if aid not in renewed or answer.get("outcome") != "declined":
             yield answer
 
 

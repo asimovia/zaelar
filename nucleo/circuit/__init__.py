@@ -577,7 +577,7 @@ def declined(uid: str) -> dict:
         if isinstance(got, dict):
             card = _ledger.card(uid)
             if got.get("ask_id"):
-                return {} if got["ask_id"] == card.get("renewed_ask") else got
+                return {} if got["ask_id"] in _ledger.renewed_asks(card) else got
             if float(got.get("at") or 0) >= float(card.get("renewed_at") or 0):
                 return got
         return {}

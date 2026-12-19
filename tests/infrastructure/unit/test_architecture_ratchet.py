@@ -3040,3 +3040,5 @@ _raise("nucleo/dispatch", 3)  # A previous launch's approval cannot license the 
 _raise("nucleo/errands", 7)  # Identify a withdrawn task without a display artifact.
 _raise("nucleo/queue", 2)  # Keep withdrawn sends off automatic lists and renew their card on the reopen transition.
 _raise("nucleo/request", 10)  # Bind the order reader to the archived task's number and goal.
+_raise("nucleo/circuit", 11)  # Keep all explicitly recovered question ids and pass the complete renewed order.
+_raise("nucleo/request", 1)  # Reject a recovery that exceeds the order reader's turn budget.

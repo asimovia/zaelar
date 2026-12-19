@@ -262,7 +262,8 @@ def test_explicit_recall_only_a_find_even_without_a_sheet(monkeypatch, legacy):
     assert ts.task_get(uid)["state"] == "cancelled"
 
 
-def test_explicit_recall_new_order_only_resets_authority_on_its_row(monkeypatch):
+@pytest.mark.parametrize("old_card", [False, True])
+def test_explicit_recall_new_order_only_resets_authority_on_its_row(monkeypatch, old_card):
     from nucleo.acts import errand
     from nucleo.circuit import ask_trace, asker, ledger
     from nucleo.conversation_host import routing
@@ -332,8 +333,19 @@ def test_explicit_recall_new_order_only_resets_authority_on_its_row(monkeypatch)
     assert leave(text="delivered").verdict == "refused"
     assert send_receipt.landed(uid, "mensajeria", "send_to", dict(body, text="delivered"))
     assert asker.answered(uid) == filed and ts.artifact_get(uid, circuit.DECLINED_SLOT)
+    if old_card:
+        ledger.card_written(uid, renewed_ask="first")  # a row saved by the single-id writer
     assert asker.keep(uid, dict(asker.artefact(uid), ask_id="second", answered_at=time.time()))
     assert exit_risk.held_exit(uid, "mensajeria", "send_to", body, "")[1]
+    from nucleo.cli.worker_api_answer import _declined
+    queue.signal(uid, "start", by="pulse")
+    assert _declined(uid, asker.artefact(uid)["retained"])
+    circuit.settle(row=uid, state="cancelled", by="him", why="said_no")
+    assert leave().verdict == "refused"
+    assert acts_tasks._reopen({"task": tag}).data["reopened"]
+    assert leave().verdict == "released"
+    assert all(leave(text=text).verdict == "refused" for text in ("declined", "done", "unknown", "delivered"))
+    assert set(asker.answered(uid)) == {*filed, "second"}
     confirm.confirmed_on_row(uid)
     assert confirm.confirmed({"task_uid": uid})
 
@@ -375,3 +387,23 @@ def test_explicit_recall_a_model_cannot_swap_his_task_number(monkeypatch):
     monkeypatch.setattr(asked, "_ask", lambda *a: asked.REQUESTED)
     assert acts_tasks._reopen({"task": wrong}).status == "failed"
     assert not ran and all(ts.task_get(uid)["state"] == "cancelled" for uid in (first, second))
+
+
+def test_explicit_recall_reads_and_passes_the_whole_order_or_neither(monkeypatch):
+    from nucleo.acts import errand
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    from nucleo.workers import task_record
+    uid, tag, _ = _refusal("w_harbour")
+    judged, launched = [], []
+    monkeypatch.setattr(asked, "_ask", lambda system, user: judged.append(user) or asked.REQUESTED)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context: launched.append(request) or 9)
+    order = "send " + "x" * 591 + " now"
+    assert len(order) == 600
+    monkeypatch.setitem(routing._last, "said", "cancel instead of " + order)
+    assert acts_tasks._reopen({"task": tag}).status == "failed"
+    assert not judged and not launched and not ts.artifact_get(uid, task_record.SAID_SLOT)
+    monkeypatch.setitem(routing._last, "said", order)
+    assert acts_tasks._reopen({"task": tag}).data["reopened"]
+    assert len(judged) == len(launched) == 1 and order in judged[0] and order in launched[0]
+    assert ts.artifact_get(uid, task_record.SAID_SLOT)[-1]["text"] == order

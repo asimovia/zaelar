@@ -87,7 +87,11 @@ def on_words(row: dict, words: str) -> int:
     """His words to a task archived a moment ago (OPEN lists it by #n, INI-078 #5): the SAME task, reopened on its row
     with what it kept, his words its feedback. The relaunched task id, or 0. Never raises."""
     try:
-        said = " ".join(str(words or "").split())[:600]
+        from nucleo.circuit import ending
+        said = " ".join(str(words or "").split())
+        withdrawn = ending.refused(row)
+        if not withdrawn:
+            said = said[:600]
         from nucleo.workers import brief as _brief
         brief = _brief.load(str(row["id"]))
         if brief is not None and said:              # its NEXT ROUND, by its row: his words are why (`brief.expand`)
@@ -95,8 +99,7 @@ def on_words(row: dict, words: str) -> int:
         from nucleo.cli.worker_api_asks import _held_undecided
         from nucleo.workers import task_record
         from nucleo.workers.prompts.catalog import words as _words
-        from nucleo.circuit import ending
-        renewed_at = time.time() if ending.refused(row) else 0
+        renewed_at = time.time() if withdrawn else 0
         task_record.said(str(row["id"]), said)      # his words to a task are on its row, whichever state it was in
         held = _held_undecided(str(row["id"]))      # what its question held and he never decided: that very call
         note = ("\n\n[HARNESS] He came back to this task, which had ended, and says: «" + said + "». Do what he asks "

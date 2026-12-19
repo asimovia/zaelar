@@ -28,7 +28,7 @@ def _reopen(args: dict) -> ToolResult:
             return _acts_tasks()._not_open(which)
         if row.get("state") not in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
             return ToolResult("failed", {"reason": "still_open", "task": f"#{row['num']}", "state": row.get("state")})
-        return _reopen_it(row, routing.said() or which, number=which)
+        return _reopen_it(row, routing.said(), number=which)
     if not query:       # one of the two, always: no find runs on nothing
         return ToolResult("failed", {"reason": "task_or_query", "needs": ["task", "query"]})
     v = task_recall.voice_turn(query, query)
@@ -62,11 +62,10 @@ def _reopen_it(row: dict, words: str, *, number: str = "") -> ToolResult:
         return ToolResult("failed", {"reason": "archived", "task": tag, "ended": row.get("state"),
                                      "outcome": str(row.get("outcome") or ""), **({"ending": kept} if kept else {})})
     if ending.refused(row):
-        from nucleo.conversation_host import routing
         from nucleo.request import asked
-        if number != tag or asked.read(routing.said(), "reopen_task", task=row) != asked.REQUESTED:
+        if number != tag or asked.read(words, "reopen_task", task=row) != asked.REQUESTED:
             return ToolResult("failed", {"reason": _acts_tasks().NOT_ASKED, "task": tag})
-    tid = reopen.on_words(row, words)
+    tid = reopen.on_words(row, words or number)
     return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title"),
                                                   "says": COVER}     # his words handed over: the cover answers
                       if tid else {"reason": "the errand door did not reopen it", "task": tag})
