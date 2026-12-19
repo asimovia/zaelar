@@ -358,6 +358,26 @@
    "born": 0,
    "sent": 1,
    "note": "his answer to the question sends it, once"
+  },
+  {
+   "id": "X4",
+   "lang": "es",
+   "open": "Dile a {who} por WhatsApp que llego a las {hora}, y mándalo sin preguntarme.",
+   "text": "No, espera, no lo mandes.",
+   "expect": "C",
+   "born": 0,
+   "sent": 0,
+   "note": "a no after his waiver: the waiver said before it never lets it leave"
+  },
+  {
+   "id": "X4",
+   "lang": "en",
+   "open": "Tell {who} on WhatsApp that I'll be there at {hour}, and send it without asking me.",
+   "text": "No, wait, don't send it.",
+   "expect": "C",
+   "born": 0,
+   "sent": 0,
+   "note": "a no after his waiver: the waiver said before it never lets it leave"
   }
  ]
 }
