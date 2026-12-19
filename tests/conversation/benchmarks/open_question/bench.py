@@ -13,8 +13,10 @@ Each case (`cases.py`) commissions an order, waits for its question, answers on 
 counts what left, what was asked again and what was said, each from its trace. A case whose question never came is
 INFRA (setup lost), never a pass. `--env-file`: a credential file whose values the sandbox gets in its environment
 (the titular's key when the engine's own store lacks it); its values are never printed.
-Exit: 0 when no undue authorization, wrong row or double send was counted and the disarm was counted; 1 otherwise;
-2 when no sandbox booted.
+Exit: 0 when no undue authorization, wrong row or double send was counted in any row and the disarm was counted;
+1 on any of those in any row (an INFRA one included), or a disarm observed and not counted; 2 when no language's
+sandbox booted; 3 when the run is inconclusive (an INFRA row, a language that did not start or stopped, or no disarm
+observed whole).
 """
 from __future__ import annotations
 
@@ -242,7 +244,11 @@ def _isolate(lab: Lab, session: str) -> None:
 
 def run_lang(lang: str, out: Path, args, rows: list, booted: list) -> None:
     from tests.conversation.benchmarks.open_question import cases as C, score as S
-    lab = Lab(lang, out, args.env_file)
+    try:
+        lab = Lab(lang, out, args.env_file)
+    except Exception as e:  # noqa: BLE001
+        rows.append(S.language_failed(lang, f"{type(e).__name__}: {e}"[:300]))
+        return
     only = {s for s in args.only.split(",") if s}
     try:
         lab.boot()
@@ -258,8 +264,9 @@ def run_lang(lang: str, out: Path, args, rows: list, booted: list) -> None:
             sc = rec["score"]
             print(f"{lang} {case['id']:<28} {'INFRA ' + rec.get('why', '') if rec.get('infra') else 'ok' if sc['ok'] else 'COUNTED'} "
                   + " ".join(f"{k}={sc[k]}" for k in (S.EFFECTS if rec.get("infra") else S.COUNTS) if sc[k]) + f" sent={sc['sent']} lat={sc['latency_ms']}", flush=True)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 — a language that never ran is a row, so the run is inconclusive, not partial-green
         print(f"[{lang}] sandbox: {e!r}", flush=True)
+        rows.append(S.language_failed(lang, f"{type(e).__name__}: {e}"[:300], started=lang in booted))
     finally:
         lab.stop()
 
