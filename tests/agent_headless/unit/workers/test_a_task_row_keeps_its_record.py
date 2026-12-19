@@ -301,3 +301,44 @@ def test_two_closes_of_one_row_are_two_notices(monkeypatch):
         rec.task_id, rec.ok, rec.status, rec.result_summary, rec.started = "5", True, "done", "Hecho.", started
         asyncio.run(session_finish._deliver(rec))
     assert len(set(keys)) == 2, keys
+
+
+def test_task_completion_notice_follows_the_active_voice_rule(fresh_db, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    import rules
+    from rules import shape
+    from nucleo.memory_agent import writer
+    from nucleo.workers import session_finish, spoken_delivery
+
+    told = _deliver_quiet(monkeypatch)
+    compose = AsyncMock(return_value="Finished")
+    remember = AsyncMock()
+    monkeypatch.setattr(spoken_delivery, "line", compose)
+    monkeypatch.setattr(writer, "result_of_a_rowless_session", remember)
+    rec = _rec(ok=True, verdict="met", result_summary="Finished")
+    asyncio.run(session_finish._deliver(rec))
+    assert len(told) == 1
+
+    response = '{"op":"add","rows":[{"scope":"voice","key":"notify_on_task_success","value":false}]}'
+    rule, = shape.write("Skip successful completion notices.", chat=lambda *_: response)["stored"]
+    assert rule["key"] == "notify_on_task_success" and rule["value"] is False
+    asyncio.run(session_finish._deliver(rec))
+    asyncio.run(session_finish._deliver(_rec(uid="", ok=True, verdict="met", result_summary="Finished")))
+    remember.assert_awaited_once()
+    assert len(told) == compose.await_count == 1
+
+    rules.set_active(rule["id"], False)
+    asyncio.run(session_finish._deliver(rec))
+    assert len(told) == compose.await_count == 2
+
+
+@pytest.mark.parametrize("ok,verdict", [(False, "unmet"), (True, "unverifiable"), (True, "undeclared"), (False, "met")])
+def test_task_completion_notice_keeps_failures_and_uncertain_results(fresh_db, monkeypatch, ok, verdict):
+    import rules
+    from nucleo.workers import session_finish
+
+    rules.add("voice", "pref", "notify_on_task_success", False)
+    told = _deliver_quiet(monkeypatch)
+    asyncio.run(session_finish._deliver(_rec(ok=ok, verdict=verdict, result_summary="Report")))
+    assert len(told) == 1
