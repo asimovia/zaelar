@@ -2869,6 +2869,26 @@ _raise("server", 16)          # measured: the return digest wired to `screens.on
 _raise("nucleo/conversation_host", 2)   # measured: a typed line marks its surface present; a reminder's round read off
 # 2026-12-11 T-pulse-tells-him, auditor fix: the digest is the last question it names told; reminders count from the tell
 _raise("nucleo/circuit", 7)   # measured: `asked_last.told_at`, the one owner of «told»
+# 2026-12-18 V2-979 step 2, measured: every delivered line is a PRESENTATION (conversation, endpoint, whole, start
+# and end) and each entry of his is bound to the one it may answer as of its onset, or to none (`asked_last.bound`);
+# the mouth re-reads a line's question and its ledger row right before it sounds (`mouth.withdrawn`), the ledger's one
+# check withdraws a line about an entry answered since (`notice_ask.entry_settled`, `turns.answered`), the old voice
+# path re-reads its question after waiting for quiet (`proactive._still_asks`).
+_raise("nucleo/circuit", 49)
+_raise("nucleo/conversation_host", 37)
+_raise("nucleo/pulse", 23)
+_raise("voice", 14)
+_raise("nucleo/cli", 1)
+# V2-979 step 2, second reading, measured: a voiced line's ACTIVE interval opens at its start and closes at every end
+# (`asked_last.sounding`/`over`, the mouth's acks and its stop), so an entry begun over it is bound to nothing.
+_raise("nucleo/circuit", 23)
+_raise("nucleo/conversation_host", 33)
+# V2-979 step 2, third reading, measured: a line is «sounding» from its hand-off to the voice (and a shown or painted
+# question from before it is written) and leaves it in the SAME step it is recorded (`asked_last.ours(key=)`); an end
+# whose outcome is unknown is never whole (`mouth._whole`); the out-of-turn door paints a question inside its interval.
+_raise("nucleo/circuit", 5)
+_raise("nucleo/conversation_host", 20)
+_raise("voice", 23)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs

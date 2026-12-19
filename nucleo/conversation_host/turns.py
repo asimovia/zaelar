@@ -43,6 +43,7 @@ _run_first: dict[str, str] = {}       # run → its turn (the oldest of its batc
 _run_steps: dict[str, list] = {}      # run → [real steps (reads and acts), tasks it opened] (R-1)
 _in_course: dict[str, str] = {"run": ""}   # the run in course: its acts run in its turn's trace (`current`)
 _event_trace: dict[str, str] = {}     # an event's run → the trace it opened with its origin (R-1)
+_answered: dict[str, str] = {}        # an intervention whose request was closed answered: its lines owed are moot
 #: a flow is the CONVERSATION's: its family on the viewer and the Master, never the `flow` kind's default (`worker`)
 CAT = "conversation"
 
@@ -92,8 +93,9 @@ def listen(kind: str, label: str, p: dict) -> None:
             _keep(_env_iv, str(refs.get("env") or ""), str(refs["iv"]))
         from nucleo import his_words                # his words are his from the moment his entry is accepted: a
         his_words.note(str(p.get("text") or ""))     # door inside his turn (the map, on his behalf, consent) reads them
-        from nucleo.circuit import asked_last        # when he BEGAN: a question that ended after it is not answered
-        asked_last.began((p.get("onset_ms") or 0) / 1000)
+        from nucleo.circuit import asked_last        # when he BEGAN: a question that ended after it is not answered;
+        asked_last.began((p.get("onset_ms") or 0) / 1000, iv=str(refs["iv"]),   # the entry bound to the one it may
+                         endpoint=str(refs.get("endpoint") or ""))              # answer from where he spoke
         if p.get("kind") == "user.text":             # a line he TYPED, known as such in THIS process: the voice's own
             from voice import attention              # stamp lives in its process (V2-891), and a typed yes was judged
             attention.note_typed(text=str(p.get("text") or ""))   # by his last spoken onset (2026-11-24)
@@ -139,7 +141,16 @@ def _discarded(trace_id: str, reason: str) -> None:
                                                   "discarded": reason or "discarded", "cat": CAT})
 
 
+def answered(iv: str) -> bool:
+    """Was the request of intervention `iv` closed answered in this process (`notice_ask.entry_settled`)?"""
+    with _lock:
+        return bool(iv) and str(iv) in _answered
+
+
 def _closed(label: str, iv: str, run: str) -> None:
+    if iv and label == CloseLabels.ANSWERED.value:
+        with _lock:
+            _keep(_answered, iv, label)
     tid = known(iv)
     if not tid:
         return
@@ -226,6 +237,7 @@ def _reset_for_tests() -> None:
     with _lock:
         _run_steps.clear()
         _event_trace.clear()
+        _answered.clear()
         _in_course["run"] = ""
         _corr.clear()
         _env_iv.clear()

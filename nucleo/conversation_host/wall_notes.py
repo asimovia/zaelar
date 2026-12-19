@@ -79,20 +79,21 @@ def _open_question(text) -> bool:
     return False
 
 
-def notice(text: str, key: str = "") -> None:
+def notice(text: str, key: str = "") -> bool:
     """A notice painted apart from the mouth: its 🔔 line, by its key (one per notice: the same key again is the same
     line). Not when it is the question of an open card, nor when the last line already says it."""
     text = str(text or "")
     if not text.strip() or _open_question(text):
-        return
+        return False
     last = wall.last_line()
     if last and last[0] == "agent":
         a, b = _bare(last[1]), _bare(text)
         if a and b and a.startswith(b):
-            return
+            return False
     lid = f"notice_{key}" if key else _line_id("a")
     wall._say("notice", {"op": "append", "id": lid, "role": "agent", "state": "final", "text": "🔔 " + text,
                          "data": {"trace": ""}, "at": _now_ms()})
+    return True
 
 
 def record(text: str) -> None:

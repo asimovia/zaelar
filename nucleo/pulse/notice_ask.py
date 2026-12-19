@@ -123,27 +123,51 @@ def bind_ask(key: str, ask_id: str) -> bool:
         return False
 
 
+def still_asked(ask_id: str) -> bool:
+    """Is question `ask_id` still open — not answered, cancelled, expired, nor replaced by a new question (which has its
+    own `ask_id`: the one asker keeps an id only for the same question)? Unreadable asks: yes, as before."""
+    try:
+        from nucleo.cli import worker_api_asks as _asks
+        return any(a.get("ask_id") == ask_id for a in _asks.pending_asks())
+    except Exception as e:  # noqa: BLE001
+        return not logger.debug(f"notices: open asks unreadable: {e!r}")
+
+
 def closed_answered(row: dict) -> bool:
     """A question notice whose ask is no longer open is closed `answered`: never pushed nor painted later. Unreadable
     asks: delivered, as before. (Moved from `notices.py` beside the rest of a notice's question.)"""
     ask = str((row.get("detail") or {}).get("ask_id") or "")
-    try:
-        from nucleo.cli import worker_api_asks as _asks
-        if not ask or any(a.get("ask_id") == ask for a in _asks.pending_asks()):
-            return False
-    except Exception as e:  # noqa: BLE001
-        return bool(logger.debug(f"notices: open asks unreadable: {e!r}"))
+    if not ask or still_asked(ask):
+        return False
     from nucleo.pulse import notices
     notices._set(row["id"], state="answered", next_try_at=None)
+    row.update(state="answered")
     notices._observe(row, "answered", "")
     return True
 
 
+def entry_settled(row: dict) -> bool:
+    """A line that tells him an entry of his failed (`conv:failed:r_<iv>`, its key names the entry) whose entry was
+    answered since (`turns.answered`) is closed `answered`: «I lost that» never sounds after the answer. Only with the
+    conversation's host loaded: switched off, no such line exists."""
+    import sys
+    turns = sys.modules.get("nucleo.conversation_host.turns")
+    key = str(row.get("dedupe_key") or "")
+    if turns is None or not key.startswith(turns.FAILED_LINE) or not turns.answered(turns.iv_of(key)):
+        return False
+    from nucleo.pulse import notices
+    notices._set(row["id"], state="answered", next_try_at=None)
+    row.update(state="answered")
+    notices._observe(row, "answered", "entry")
+    return True
+
+
 def moot(row: dict) -> bool:
-    """Is this notice no longer his to hear, read right before it would reach him (claimed for the voice, pushed,
-    painted)? A question he already answered (`closed_answered`) or a line whose asserted fact no longer stands
-    (`no_longer_so`). The ONE check of every door of the out-of-turn mouth after its first delivery."""
-    return closed_answered(row) or no_longer_so(row)
+    """Is this notice no longer his to hear, read right before it would reach him (its first delivery, claimed for the
+    voice, said by the mouth, pushed, painted)? A question he already answered (`closed_answered`), a line about an
+    entry since answered (`entry_settled`) or a line whose asserted fact no longer stands (`no_longer_so`). The ONE
+    check of every door of the out-of-turn mouth."""
+    return closed_answered(row) or entry_settled(row) or no_longer_so(row)
 
 
 def no_longer_so(row: dict) -> bool:

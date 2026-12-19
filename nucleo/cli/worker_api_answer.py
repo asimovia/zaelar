@@ -250,7 +250,8 @@ def _refused(ask_id: str, why: str, *, say: bool = True) -> None:
         line = str(getattr(_l.current_language(), "answer_already_given", "") or "")
         if not line:
             return
-        coro = notices.notify("zaelar", line, key=f"answer_refused:{ask_id}", kind="info", push_=False)
+        coro = notices.notify("zaelar", line, key=f"answer_refused:{ask_id}", kind="info", push_=False,
+                              ephemeral=True)   # about the answer he is giving now: worth nothing later, never owed
         loop = getattr(dispatch, "_LOOP", None)
         if loop is not None:
             asyncio.run_coroutine_threadsafe(coro, loop)

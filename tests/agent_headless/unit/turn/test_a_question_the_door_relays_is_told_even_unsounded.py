@@ -35,6 +35,7 @@ QUESTION = {"es": "Ya está escrito: tres correos a tu propia dirección. ¿Lo m
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    monkeypatch.setattr("nucleo.pulse.notice_ask.still_asked", lambda ask_id: True)   # its row waits on it (V2-979)
     asked_last.reset()
     wall._reset_for_tests()
     yield

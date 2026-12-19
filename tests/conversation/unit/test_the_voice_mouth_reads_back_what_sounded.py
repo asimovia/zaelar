@@ -351,3 +351,20 @@ def test_a_passage_never_begins_over_his_voice_nor_without_a_voice(live, monkeyp
     assert asyncio.run(voice_mouth.passage("w1 w2")) == "his_voice" and client.payloads == []
     monkeypatch.setitem(rs._M, "session", None)
     assert asyncio.run(voice_mouth.passage("w1 w2")) is None and not voice_mouth.live()
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+def test_the_producer_always_finishes_even_before_stream_or_on_cancellation(live, cancel):
+    class Broken(_Client):
+        def env_diff(self):
+            if not cancel:
+                raise RuntimeError("no environment")
+            return {}
+
+        async def say_stream(self, payload):
+            yield {"id": "sp"}
+            raise asyncio.CancelledError
+
+    live(Broken())
+    started, acks = _speak(_order())
+    assert started and [sig.outcome for sig in acks if isinstance(sig, SayEnded)] == ["unknown"]

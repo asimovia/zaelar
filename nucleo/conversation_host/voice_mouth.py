@@ -73,10 +73,10 @@ def speak(order, ack) -> bool:
 
     sounded: list[str] = []                     # what sounded of it, for the echo guard (its tail)
 
-    async def play() -> None:
-        payload["env"] = cl.env_diff()         # on the body's loop, the one that keeps what was sent
+    async def play() -> SayEnded | None:
         started, t0 = False, _now()
         try:
+            payload["env"] = cl.env_diff()
             async for line in cl.say_stream(payload):
                 if not started and "id" in line and not line.get("done"):
                     started = True
@@ -87,21 +87,21 @@ def speak(order, ack) -> bool:
                     n = int(line.get("spoken_chars") or 0)
                     from conversation.mouth.say import heard_words
                     sounded.append(heard_words(order.text, n))
-                    ack(SayEnded(order.say_id, "cut" if line.get("interrupted") else "played",
-                                 n, _now(), order.endpoint, "agent_estimate", speaker_note(t0)))
-                    return
+                    return SayEnded(order.say_id, "cut" if line.get("interrupted") else "played",
+                                    n, _now(), order.endpoint, "agent_estimate", speaker_note(t0))
         except Exception as e:  # noqa: BLE001 — a line whose end was never heard is «unknown», said, never «heard»
             from voice import observer
             observer.emit("alert", "a line of the manager's voice ended unheard", text=repr(e)[:200])
-        ack(SayEnded(order.say_id, "unknown", None, _now(), order.endpoint, "unknown"))
 
-    async def play_and_end() -> None:
+    def finished(future) -> None:
+        # The scheduled producer owns exactly one terminal, even if cancelled before its first instruction.
+        end = None if future.cancelled() or future.exception() else future.result()
         try:
-            await play()
+            ack(end or SayEnded(order.say_id, "unknown", None, _now(), order.endpoint, "unknown"))
         finally:
-            guards.ended(heard=sounded[0] if sounded else None)   # the echo window counts from our line's end
+            guards.ended(heard=sounded[0] if sounded else None)
 
-    asyncio.run_coroutine_threadsafe(play_and_end(), cl._loop)
+    asyncio.run_coroutine_threadsafe(play(), cl._loop).add_done_callback(finished)
     return True
 
 

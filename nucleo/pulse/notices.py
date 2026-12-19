@@ -186,8 +186,8 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
             said = bool(await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)) and speak
         except Exception as e:  # noqa: BLE001
             logger.warning(f"notices: voice delivery failed: {e!r}")
-    if claim:
-        return notice_claim.claim_for_voice(row)
+    if claim or (not said and _ask.moot(row)):   # claimed — or it stopped standing while it waited to sound (V2-979)
+        return notice_claim.claim_for_voice(row) if claim else dict(id=row["id"], state=row["state"], channel="", duplicate=False)
     if said and someone_looking():
         _set(row["id"], state="spoken", channel="voice", delivered_at=_now())
         _observe(row, "spoken", "voice")
@@ -219,8 +219,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         return {"id": row["id"], "state": "shown", "channel": "screen", "duplicate": False}
     _owe(row)
     if stopped:
-        # Stopped and unreachable: nothing was said and no device took it. It still reaches the screen and the
-        # retry, but the event says so, because «the agent was off» is not «the agent forgot».
+        # Stopped and unreachable: still owed, and the event says so («the agent was off», not «it forgot»).
         _observe(row, "owed", "stopped")
     else:
         _observe(row, "owed", "")
@@ -280,20 +279,21 @@ def drain_to_screen(dev: str = "", *, key: str = "") -> int:
     if not (rows := [r for r in rows if not _ask.moot(r)]):
         return 0
     try:
-        from voice import observer, proactive    # a question painted is told (`proactive._told`)
+        from voice import observer, proactive    # a question painted is told: its attempt opens before it (`_told`)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"notices: no observer to paint owed notices on: {e!r}")
         return 0
     for r in rows:
+        _tid, shown, _try = str((r.get("detail") or {}).get("task_id") or ""), False, proactive._told(r.get("dedupe_key") or "")
         try:
-            _tid = str((r.get("detail") or {}).get("task_id") or "")
             observer.emit("notify", ("🔔 " + (r.get("title") or "zaelar"))[:60], text=r.get("body") or "",
                           role="assistant", extra={"title": r.get("title") or "", "notice_id": r["id"], "late": True,
                                                    "key": r.get("dedupe_key") or "", **({"task_id": _tid} if _tid else {}),
                                                    **({"origin_dev": dev} if dev else {})})
+            shown = True
             __import__("nucleo.conversation_host.wall_notes", fromlist=["x"]).notice(r.get("body") or "", r.get("dedupe_key") or "")
-            proactive._told(r.get("dedupe_key") or "")
             _set(r["id"], state="shown", channel="screen", delivered_at=_now())
         except Exception as e:  # noqa: BLE001 — that one stays owed and is tried on the next screen
             logger.warning(f"notices: could not show notice {r.get('id')}: {e!r}")
+        proactive._shown(_try, shown)
     return len(rows)

@@ -17,6 +17,7 @@ import time
 from loguru import logger
 from nucleo import consequence as _consequence
 
+_VOICE_ATTEMPT: ContextVar = ContextVar("proactive_attempt", default=None)
 _speaker = None            # async callable(text) -> None, set by the live voice session (voice/engine entrypoint)
 _TURN_SPEAKER: ContextVar = ContextVar("turn_speaker", default=None)   # a typed turn's own mouth — see `speaker()`
 _ephemeral_speaker = None  # async callable(text) -> None — same TTS, but NEVER added to conversation history
@@ -125,18 +126,8 @@ def has_voice() -> bool:
 
 
 def speaker():
-    """The live session's OUT-OF-BAND speaker (`session.say`), or None if there is no session.
-
-    It exists for content with its own MEANING that must be spoken NOW and cannot wait for the model stream's phrase
-    aggregator — the completeness judge's clarification question (V2-102), the missing-fragment notice, or the
-    accumulator's "sigo aquí" (V2-096). Each call ADDS an item to the LiveKit conversation
-    (`session.say(..., add_to_chat_ctx=True)`, the default) — correct here: this IS something genuinely to say.
-
-    FlashBrain's neutral LEAD-IN no longer passes through here: since V2-529 (2026-08-31), it is audio within the
-    response utterance (`voice/engine/speech/filler_audio.py`).
-
-    A typed turn (`nucleo/cli/turn.py`) has no session to speak through: its out-of-band line IS its reply, so the
-    channel lends its own collector for the turn (`_TURN_SPEAKER`) and nothing reaches a live session."""
+    """Out-of-band speech enters the live history. A typed turn lends its collector instead.
+    The neutral lead-in uses filler_audio directly so LiveKit cannot queue it behind the reply."""
     lent = _TURN_SPEAKER.get()
     if lent is not None:
         return lent
@@ -146,57 +137,70 @@ def speaker():
 
 
 def ephemeral_speaker():
-    """The EPHEMERAL half of the same out-of-band channel: it sounds the same (`session.say`) but with
-    `add_to_chat_ctx=False`, so it NEVER enters LiveKit's conversation history or triggers
-    `conversation_item_added` — the order in which LiveKit chose to trigger that event caused the original bug
-    (V2-093, 2026-08-17): a filler spoken by normal `speaker()` («Déjame que mire…») ended up appearing AFTER an
-    already-resolved response («¡Hola! ¿Cómo va todo?»), because the order of `conversation_item_added` is not the
-    order in which each thing was decided. `None` if there is no live session.
-
-    Since V2-529 (2026-08-31), its ONLY historical consumer —the lead-in filler— stopped using `say` altogether
-    (LiveKit's scheduler authorized it BEHIND the response in progress, meaning always too late); the seam is
-    retained as a registered seam for future ephemeral utterances.
-
-    This does NOT mean the filler is invisible — it DOES belong in the chat wall and observability (it is a real
-    phrase the agent said); its visibility is simply pushed by the filler path itself (currently
-    `voice/engine/speech/filler_audio.py`, V2-529) EXPLICITLY (`kind="filler"`, synchronously, at the exact moment
-    it is decided — ALWAYS before any real response text exists), rather than delegated to the LiveKit mechanism
-    that caused the disorder. `speaker()` remains correct for any out-of-band utterance that CAN depend on LiveKit's
-    natural ordering because it does not compete with a response in progress (V2-102, V2-096, `notify()`)."""
+    """Session speech without a chat item. The caller owns wall visibility and ordering (V2-093)."""
     return _ephemeral_speaker
 
 
 def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> None:
-    """The UI half: the line on the screen, with its identity (`key` / `task_id`) for whoever reads the flow."""
+    """The UI half: the line on the screen, with its identity (`key` / `task_id`) for whoever reads the flow. A
+    question shown here is ONE presentation (`_told`): its attempt opens before it is painted, and closes whole only
+    when some channel took it."""
+    row, shown = (_told(key) if not conv else ""), False
     try:
         from voice.observer import emit
-        emit(kind, ("🔔 " + (title or "zaelar"))[:60], text=text, role="assistant",
-             extra={"title": title or "", **({"key": key} if key else {}), **({"task_id": task_id} if task_id else {}),
-                    **({"conv": True} if conv else {})})
+        event = emit(kind, ("🔔 " + (title or "zaelar"))[:60], text=text, role="assistant",
+                     extra={"title": title or "", **({"key": key} if key else {}),
+                            **({"task_id": task_id} if task_id else {}), **({"conv": True} if conv else {})})
+        shown = event is not None
     except Exception as e:
+        shown = None
         logger.warning(f"proactive notify (UI) failed: {e}")
     if kind == "notify" and not conv:     # its line on the chat wall (a `conv` one is the mouth's own line)
         try:
             from nucleo.conversation_host import wall_notes
-            wall_notes.notice(text, key)
-        except Exception as e:  # noqa: BLE001 — the card went; only its wall line failed
+            if wall_notes.notice(text, key):
+                shown = True
+        except Exception as e:  # noqa: BLE001
+            if not shown:
+                shown = None
             logger.warning(f"proactive notify (wall) failed: {e}")
-    if not conv:                          # a question shown out of band is told: noted as the mouth notes its own
-        _told(key)
+    _shown(row, shown)                    # a question shown out of band is told: noted as the mouth notes its own
 
 
-def _told(key: str) -> None:
-    """A QUESTION this door showed him (`ask:<ask_id>`) is the last one he was told, as if the mouth had said it
-    (`circuit/asked_last.ours`, INI-083 #573): his bare «no» in words then answers it, not only its button. A line
-    that asks nothing is not noted here (unchanged: only the mouth's lines displace a question)."""
+def _told(key: str) -> str:
+    """A QUESTION this door is about to show him (`ask:<ask_id>`): its attempt opens now, before it is painted, on
+    every screen (`circuit/asked_last`, INI-083 #573) — shown, his bare «no» in words then answers it, not only its
+    button. Its row's key, "" for a line that asks nothing (unchanged: only the mouth's lines displace a question)."""
     try:
         from nucleo.conversation_host.mouth import ask_of
         if ask_id := ask_of(key):
             from nucleo.circuit import asked_last
-            now = time.monotonic()
-            asked_last.ours(now, now, True, ask_id)
+            return asked_last.deliver(ask_id)    # endpoint "": every screen
     except Exception as e:  # noqa: BLE001 — unnoted: his bare answer finds it not told, and it is asked again
         logger.debug(f"proactive: question not noted as told ({e!r})")
+    return ""
+
+
+def _shown(row: str, shown: bool | None) -> None:
+    """Only confirmed delivery is whole. An exception leaves delivery uncertain."""
+    try:
+        from nucleo.circuit import asked_last
+        outcome = asked_last.UNKNOWN if shown is None else asked_last.WHOLE if shown else asked_last.NONE
+        row and asked_last.close(row, outcome)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"proactive: question not closed ({e!r})")
+
+
+def _still_asks(key: str) -> bool:
+    """Right before its voice: is the question this line voices (`ask:<ask_id>`, a reminder's round too) still open?
+    Answered by his button, cancelled or replaced while the line waited its turn, it is never said; its ledger then
+    closes it (`notice_ask.moot`). No question, or unreadable: yes, as before."""
+    try:
+        from nucleo.conversation_host.mouth import ask_of
+        from nucleo.pulse import notice_ask
+        return not (ask := ask_of(key)) or notice_ask.still_asked(ask)
+    except Exception as e:  # noqa: BLE001
+        return not logger.debug(f"proactive: open question unread ({e!r})")
 
 
 def paint(title: str, text: str, *, key: str = "", task_id: str = "") -> None:
@@ -219,21 +223,9 @@ def _to_conversation(spoken: str, notice: str) -> None:
 async def notify(title: str, text: str, *, speak: bool = True, kind: str = "notify",
                  key: str = "", opens_window: bool = True, carry: bool = True, about: str = "",
                  task_id: str = "") -> bool:
-    """The SPEAKING PRIMITIVE of the out-of-turn mouth: UI always, voice if a session is live. Never raises.
-
-    V2-851 F2 — nobody calls this for a task: a line outside a turn goes through `nucleo/pulse/notices.notify`, which
-    gives it its identity (`task_id` or a notice `key`, both carried on the line's event) and its ledger row.
-
-    `opens_window` (V2-655) — this delivery is ADDRESSED TO the operator, so his answer to it is directed by
-    construction and reaches the brain without him having to say the wake word again. Default True because
-    that is what a proactive delivery IS: an errand he asked for reporting back, a question we are asking
-    him, a correction of something he ordered. Pass False for an utterance that is genuinely not soliciting
-    anything from him. See `voice/attention.note_addressed_speech` for the session this cost.
-
-    Returns True only when the operator was actually SPOKEN to (demo pass 2026-09-28).
-
-    `carry` — kept for its callers; since V2-851 F5 no message rides the conversation when it cannot be said (the notes
-    mailbox went): it stays on screen and its notice is owed. `about`: kept for its callers."""
+    """Paint first, then queue speech if live. The ledger in pulse/notices owns identity and retry.
+    Unless opens_window is false, the answer needs no wake word. The return reports the speaker call,
+    while binding requires independent evidence of delivery. carry and about are legacy arguments."""
     lent = _TURN_SPEAKER.get()
     if lent is not None:                  # a typed turn: its own receipt is its reply, not a delivery to anyone
         if speak and (text or "").strip():
@@ -247,9 +239,7 @@ async def notify(title: str, text: str, *, speak: bool = True, kind: str = "noti
     if not text:
         return False
     _paint(kind, title, text, key=key, task_id=task_id)
-    # NO VOICE SESSION: the line stays on screen (painted above) and the out-of-turn door (`notices.notify`) owes it —
-    # it retries an owed notice when he is back. It used to ride the NEXT turn as a [SISTEMA] note for the brain to
-    # say (V2-220); that mailbox went in V2-851 F5 (one mouth, never a line glued onto another turn's reply).
+    # Without a voice the screen stands alone. The ledger retries the owed notice.
     if not (speak and _speaker is not None):
         return False
     # SPEECH GATE: the UI keeps the raw text (debug), but the SPEAKER only ever gets clean operator-facing prose.
@@ -258,10 +248,7 @@ async def notify(title: str, text: str, *, speak: bool = True, kind: str = "noti
     spoken = speech.sanitize(text)
     if not spoken:
         return False
-    # PREEMPTION + QUEUE (2026-08-31): the OPERATOR's voice takes precedence, and proactive messages
-    # go ONE AT A TIME and in arrival order — see the ticket queue below. Each message waits for its turn, and then
-    # waits for a silent opening; if the total allows no respite, the message is NOT lost: the UI already showed it
-    # above and the out-of-turn door owes it (the [SISTEMA] note it used to become went in V2-851 F5).
+    # Queueing and waiting for quiet share the same deadline.
     def _degrade(reason: str) -> None:
         logger.info(f"proactive: {reason} → not spoken; it stays on screen and its notice is owed")
 
@@ -300,18 +287,22 @@ async def notify(title: str, text: str, *, speak: bool = True, kind: str = "noti
                     _opening.note("addressed", spoken)
                 except Exception:  # noqa: BLE001
                     pass
-            if not await _say_bounded(spoken):        # unconfirmed: logged there, and the queue moves on
+            if not _still_asks(key):                  # answered while it waited for quiet: never said (V2-979)
                 return False
+            row = _told(key)
+            token = _VOICE_ATTEMPT.set([row] if row else None)
+            try:
+                if not await _say_bounded(spoken):
+                    return False
+            finally:
+                _VOICE_ATTEMPT.reset(token)
             said = True
             _to_conversation(spoken, key or task_id)
         finally:
             _last_spoke[0] = time.monotonic()
     except Exception as e:  # noqa: BLE001
         logger.warning(f"proactive notify (voice) failed: {e}")
-        # VISIBLE, not just logged (operator, 2026-08-31: “if you need more observability into voice handling, add
-        # it”). A delivery that died mid-say was a WARNING line in server.log and nothing anywhere the
-        # operator looks — today's cut («A coroutine object is required») sat there for an hour while the session
-        # timeline showed a normal-looking say. An error event lands in the session file and the flow viewer.
+        # Report failed speech on the session timeline as well as in the log.
         try:
             from voice.observer import emit as _emit_err
             _emit_err("error", "⚠️ entrega proactiva por VOZ falló a media locución", text=str(e)[:200],
@@ -333,18 +324,34 @@ def say_bound(text: str) -> float:
 
 
 async def _say_bounded(spoken: str) -> bool:
-    """True once the playout is confirmed. Past `say_bound` the say finishes on its own (shielded, never cut) and
+    """True when the speaker returns within budget. Past `say_bound` the say finishes on its own (shielded, never cut) and
     the delivery is reported UNCONFIRMED on the timeline. A voice that closed while the delivery waited its turn has
     no mouth: the delivery is not spoken — it stays on screen and its notice is owed — never a crash on `None`."""
+    attempt = _VOICE_ATTEMPT.get()
+
+    def ended(_future=None):
+        # A plain speaker offers no playback receipt. The remote producer can take ownership until its own end.
+        if attempt:
+            _shown(attempt.pop(), None)
+
     speak = _speaker
     if speak is None:
+        if attempt:
+            _shown(attempt.pop(), False)
         logger.info("proactive: the voice closed before the say → not spoken; it stays on screen and its notice is owed")
         return False
-    r = speak(spoken)
-    if not asyncio.iscoroutine(r):
-        return True
+    task = None
     try:
-        await asyncio.wait_for(asyncio.shield(asyncio.ensure_future(r)), timeout=say_bound(spoken))
+        r = speak(spoken)
+        if not asyncio.isfuture(r) and not asyncio.iscoroutine(r):
+            return True
+        task = asyncio.ensure_future(r)
+        task.add_done_callback(ended)
+    finally:
+        if task is None:
+            ended()
+    try:
+        await asyncio.wait_for(asyncio.shield(task), timeout=say_bound(spoken))
         return True
     except asyncio.TimeoutError:
         from voice.observer import emit
@@ -357,27 +364,8 @@ async def _say_bounded(spoken: str) -> bool:
 PROACTIVE_MAX_WAIT = float(os.getenv("PROACTIVE_MAX_WAIT", "45"))
 _BOT_GRACE_SECS = 1.2
 
-# ── ONE MESSAGE AT A TIME: the delivery queue (operator's spec, 2026-08-31) ─────────────────────────────────
-# “FlashBrain itself is responsible for communicating with the user … it needs a buffer: once it has explained one
-# thing, it sends another. If two tasks run at the same time and finish simultaneously, it will report one first and
-# then the second.”
-#
-# Until now NOTHING serialized concurrent notifies. Each one waited for quiet on its own, and two workers
-# finishing in the same instant both saw silence and both called `session.say` — whatever order and overlap came
-# out was LiveKit's internal scheduling, not a decision of ours. The V2-047 F7 instrumentation in
-# `voice/engine/pipeline/agent.py` had already named the fix (“the fix is to SERIALIZE: enqueue the say until the
-# live handle finishes”) and stayed telemetry-only. This is that queue.
-#
-# Strict ARRIVAL order, guaranteed by ticket — not by lock-acquisition luck. Cross-LOOP on purpose: notifies are
-# awaited from whatever loop their caller runs on (uvicorn workers, the orchestrator, the messaging connector),
-# so an `asyncio.Lock` — which binds to one loop — would be exactly the «attached to a different loop» class of
-# bug this file just got cured of. Plain threading primitives, entered via `asyncio.to_thread`, care about none
-# of that.
-#
-# A message NEVER dies in the queue: whoever cannot speak in time degrades to the same `[SISTEMA]` note as
-# always (the brain says it itself, in context, next turn) and ABANDONS its ticket, so the queue cannot wedge
-# behind a slot nobody will ever fill. And the busy re-check runs AFTER winning the turn — the silence that let
-# the previous message start says nothing about the moment this one gets to speak.
+# FIFO across event loops: take a ticket, wait in a thread, then check for quiet on winning the turn.
+# Abandon timed-out tickets so later deliveries can proceed. The unsaid notice remains owed.
 _QUEUE_MAX_WAIT = float(os.getenv("PROACTIVE_QUEUE_MAX_WAIT", "180"))   # cap on waiting for the turn itself
 _queue_cv = threading.Condition()
 _next_ticket = [0]      # next ticket to hand out
