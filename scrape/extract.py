@@ -9,6 +9,9 @@ import json
 import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+# Keep the lexical scale of JSON numbers until the field map identifies the price.
+LISTING_JSON = json.JSONDecoder(parse_float=Decimal)
+
 # schema.org types that ARE a listing. Anything else found in JSON-LD (BreadcrumbList, Organization,
 # WebSite…) is page furniture, not a result. `ItemList` is unpacked, not listed: its elements are.
 _LISTING_TYPES = frozenset({
@@ -84,11 +87,22 @@ def parse_price(text, *, declared_field=False) -> tuple[float | None, str]:
         return None, currency
 
 
+def price_fields(raw, currency=None, *, declared_field=True) -> dict:
+    """Only numeric tokens establish decimal notation. A declared string may be ambiguous."""
+    from i18n.quantities import canonical
+    numeric = type(raw) in (int, Decimal)
+    price, symbol = parse_price(raw, declared_field=declared_field)
+    unit = str(currency or symbol).upper()
+    return {"price": price, "currency": unit, "original_currency": unit,
+            "original_price": canonical(raw) if numeric else str(raw or ""),
+            **({"source_code": "canonical"} if numeric else {})}
+
+
 # ── JSON-LD ──────────────────────────────────────────────────────────────────────────────────────
 def _iter_jsonld_nodes(html: str):
     for block in _JSONLD_RE.findall(html or ""):
         try:
-            data = json.loads(block.strip(), parse_float=Decimal)
+            data = LISTING_JSON.decode(block.strip())
         except Exception:  # noqa: BLE001 — malformed JSON-LD is common; skip, never die
             continue
         stack = data if isinstance(data, list) else [data]
@@ -161,10 +175,6 @@ def _jsonld_item(node: dict, base_url: str) -> dict | None:
     price_raw = offer.get("price")
     if price_raw is None and isinstance(offer.get("priceSpecification"), (dict, list)):
         price_raw = (_first(offer["priceSpecification"]) or {}).get("price")
-    from i18n.quantities import canonical
-    numeric = type(price_raw) in (int, Decimal)
-    price, sym_currency = parse_price(price_raw, declared_field=True)
-    currency = str(offer.get("priceCurrency") or "").upper() or sym_currency
     url = _text_of(node.get("url") or offer.get("url") or node.get("@id"))
     image = _text_of(node.get("image"))
     attributes: dict = {}
@@ -180,10 +190,7 @@ def _jsonld_item(node: dict, base_url: str) -> dict | None:
     return {
         "title": title,
         "url": urljoin(base_url, url) if url else base_url,
-        "price": price, "currency": currency,
-        "original_price": canonical(price_raw) if numeric else str(price_raw or ""),
-        **({"source_code": "canonical"} if numeric else {}),
-        "original_currency": currency,
+        **price_fields(price_raw, offer.get("priceCurrency")),
         "image": urljoin(base_url, image) if image else "",
         "location": location,
         "published_at": _text_of(node.get("datePosted") or node.get("datePublished")),
@@ -207,14 +214,11 @@ def _opengraph_item(html: str, base_url: str) -> dict | None:
     # fallback must not invent a listing out of every homepage it reads.
     if not title or (not price_raw and "product" not in og_type):
         return None
-    price, sym_currency = parse_price(price_raw)
-    currency = (meta.get("product:price:currency") or meta.get("og:price:currency")
-                or sym_currency).upper()
+    currency = meta.get("product:price:currency") or meta.get("og:price:currency")
     return {
         "title": title,
         "url": urljoin(base_url, meta.get("og:url", "") or base_url),
-        "price": price, "currency": currency,
-        "original_price": price_raw, "original_currency": currency,
+        **price_fields(price_raw, currency),
         "image": meta.get("og:image", ""),
         "location": "", "published_at": "",
         "attributes": {},

@@ -82,7 +82,6 @@ def records(container_cards: list[_dom.Node], page_url: str) -> list[dict]:
         if not links:
             continue
         price_text = _priced(card)
-        price, currency = _extract.parse_price(price_text)
         img = card.first("img")
         image = (img.attrs.get("src") or img.attrs.get("data-src") or "") if img else ""
         title, link = _title_of(card, links)
@@ -92,8 +91,7 @@ def records(container_cards: list[_dom.Node], page_url: str) -> list[dict]:
             if t and t not in price_text and t not in title and any(ch.isdigit() for ch in t) and len(t) <= 40:
                 details.append(t)
         out.append({"title": " ".join(title.split()), "url": urljoin(page_url, link.attrs.get("href", "")),
-                    "price": price, "currency": currency, "original_price": price_text,
-                    "original_currency": currency,
+                    **_extract.price_fields(price_text, declared_field=False),
                     "image": urljoin(page_url, image) if image and not image.startswith("data:") else "",
                     "location": "", "published_at": "",
                     "attributes": {f"detail{i}": d for i, d in enumerate(dict.fromkeys(details))} if details else {},

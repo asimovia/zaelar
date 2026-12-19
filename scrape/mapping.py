@@ -74,7 +74,7 @@ def _sample(items: list[dict]) -> str:
         if isinstance(o, list):
             return [trim(v, depth + 1) for v in o[:2]]
         return o[:120] if isinstance(o, str) else o
-    return json.dumps([trim(it) for it in items[:2]], ensure_ascii=False)[:12000]
+    return json.dumps([trim(it) for it in items[:2]], ensure_ascii=False, default=str)[:12000]
 
 
 def _clean(answer) -> dict:

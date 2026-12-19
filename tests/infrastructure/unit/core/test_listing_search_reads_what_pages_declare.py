@@ -275,3 +275,54 @@ def test_json_price_tokens_are_distinct_from_ambiguous_strings(monkeypatch, tmp_
         stored, = data.view_data("sample")["items"]
         assert stored["fact"] == row["fact"]
         assert bool(ceiling_fit.why_off(stored, ceiling_fit.asked_ceiling("under 10 EUR"))) == (Decimal(expected) > 10)
+
+
+@pytest.mark.parametrize("reader", ["script", "escaped", "assignment", "model"])
+def test_listing_price_survives_the_winning_json_reader(monkeypatch, tmp_path, reader):
+    import json
+    import search
+    from scrape import hooks, mapping
+
+    tokens = ["1.2340", "1.234567890123456789", '"1.234"', '"1,234"', '"1.234,50"']
+    entries = ",".join('{"title":"Sample product %s","url":"/item/%s","price":%s,"currency":"EUR","stock":4}'
+                       % (i, i, token) for i, token in enumerate(tokens))
+    payload = '{"items":[' + entries + ']}'
+    script = {"script": f'<script type="application/json">{payload}</script>',
+              "escaped": f'<script>window.data = JSON.parse({json.dumps(payload)})</script>',
+              "assignment": f'<script>window.data = {payload};</script>'}
+    declared = ('<script type="application/ld+json">{"@type":"Product","name":"Other product",'
+                '"url":"/other","offers":{"price":9,"priceCurrency":"EUR"}}</script>')
+    html = '<p>Sample products</p>' if reader == "model" else declared + script[reader]
+    samples = []
+
+    def answer(system, sample):
+        samples.append(sample)
+        return payload if reader == "model" else json.dumps(
+            {"title": "title", "url": "url", "price": "price", "currency": "EUR"})
+
+    monkeypatch.setattr(mapping, "_store", lambda: tmp_path / "mappings.json")
+    monkeypatch.setattr(hooks, "model", answer)
+    monkeypatch.setattr(listing_search._bd, "token", lambda: "")
+    monkeypatch.setattr(listing_search, "_free_discover", lambda q: [{"url": "https://shop.example/catalog"}])
+    _pages(monkeypatch, lambda url, country: html)
+    result = search.find("sample products", route="listing")
+    shown = result.shown({}, 5000)["candidates"]
+    assert [row.get("fact", {}).get("value") for row in shown] == ["1.2340", "1.234567890123456789", None, None, "1234.50"]
+    assert all(row["fact"]["unit"] == "EUR" for row in shown if "fact" in row)
+    assert len(samples) == 1
+    if reader != "model":
+        assert "1.234567890123456789" in samples[0]
+
+
+@pytest.mark.parametrize("text,expected", [("1.234", None), ("1,234", None), ("1.234,50", 1234.50)])
+def test_opengraph_cannot_resolve_an_ambiguous_string_by_repetition(text, expected):
+    html = ('<script type="application/ld+json">{"@type":"Product","name":"Sample product",'
+            '"offers":{"price":"' + text + '","priceCurrency":"EUR"}}</script>'
+            '<meta property="og:title" content="Sample product">'
+            '<meta property="product:price:amount" content="' + text + '">'
+            '<meta property="product:price:currency" content="EUR">')
+    for source in (html, html[html.index("<meta"):]):
+        item, = listing_extract.extract_items(source, "https://shop.example/item")
+        assert item["original_price"] == text and item["price"] == expected
+        if expected is None:
+            assert item["extracted_from"] == "opengraph"
