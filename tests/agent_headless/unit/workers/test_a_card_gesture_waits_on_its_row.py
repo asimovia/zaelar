@@ -35,13 +35,13 @@ def doors(monkeypatch):
     monkeypatch.setattr(circuit, "settle", lambda **k: settled.append(k))
     monkeypatch.setattr(ledger, "resumed", lambda uid: None)
     monkeypatch.setattr(worker_api_answer, "_says_yes", lambda q, t: t.lower().startswith(("sí", "si", "yes", "vale")))
-    inline_ask._TAKEN.clear()
     return ran, settled
 
 
 def _entry(kind, wid="agenda", n=1):
-    return {"ask_id": f"r{n}-q", "question": "¿Seguro?", "inline": True,
-            "retained": {"widget": wid, "action": kind, "payload": {}, "kind": kind, "op": {}}}
+    from tests.agent_headless.unit.asked_row import seed
+    return seed(f"r{n}", {"ask_id": f"r{n}-q", "question": "¿Seguro?", "inline": True,
+                          "retained": {"widget": wid, "action": kind, "payload": {}, "kind": kind, "op": {}}})
 
 
 @pytest.mark.parametrize("kind", ["delete", "restore"])
