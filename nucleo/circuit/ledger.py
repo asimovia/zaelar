@@ -104,6 +104,8 @@ def card_of(ctx: dict | None, *, verb: str = "new", now: float | None = None) ->
     ctx = dict(ctx or {})
     out = {"heard": " ".join(str(ctx.get("said") or ctx.get("heard") or "").split())[:600],
            "verb": verb, "last_mention_ts": int(time.time() if now is None else now)}
+    if ctx.get("operator_iv") and out["heard"] and len(" ".join(str(ctx.get("said") or "").split())) <= 600:
+        out["operator_iv"] = ctx["operator_iv"]
     if ctx.get("part") is not None:
         out["part"] = int(ctx.get("part") or 0)
     return out
@@ -133,6 +135,7 @@ def card_written(uid: str, *, keep_heard: bool = True, **fields) -> None:
     new = {k: v for k, v in fields.items() if v is not None and v != ""}
     if keep_heard and old.get("heard"):
         new.pop("heard", None)
+        new.pop("operator_iv", None)
         new.pop("part", None)
     if all(old.get(k) == v for k, v in new.items()):
         return

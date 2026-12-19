@@ -52,8 +52,15 @@ def test_his_mid_task_line_is_on_the_row_and_outlives_a_restart(fresh_db, monkey
     assert control.take_pending_injects("5") == [], "delivered once"
 
 
+def _legacy_line(text):
+    """Pre-sequence artifacts have no acknowledgement protocol."""
+    import time
+    from nucleo.circuit import ledger
+    ledger.store().artifact_put("row-5", task_record.SAID_SLOT, [{"source": "operator", "text": text, "at": time.time()}])
+
+
 def test_a_line_served_from_ram_is_not_served_again_from_the_row(fresh_db):
-    task_record.said("row-5", "hola")
+    _legacy_line("hola")
     assert task_record.take("row-5", [{"text": "hola"}]) == []
     assert task_record.take("row-5", []) == []
 
@@ -113,8 +120,8 @@ def test_a_line_served_while_the_inject_yields_is_served_once(fresh_db, monkeypa
     seen = []
 
     class _Session:
-        async def inject(self, text):
-            rec.injects.append(Inject(text=text, ts=0.0))
+        async def inject(self, text, source="operator"):
+            rec.injects.append(Inject(text=text, ts=0.0, source=source))
             seen.extend(control.take_pending_injects("5"))     # a bridge call lands in the middle
     rec.session = _Session()
     monkeypatch.setattr(control._d, "_SESSIONS", {"5": rec}, raising=False)
@@ -127,7 +134,7 @@ def test_a_line_served_while_the_inject_yields_is_served_once(fresh_db, monkeypa
 
 def test_an_old_undelivered_line_is_not_handed_to_a_later_worker(fresh_db):
     import time
-    task_record.said("row-5", "lo de ayer")
+    _legacy_line("lo de ayer")
     assert task_record.take("row-5", [], now=time.time() + task_record.SAID_MAX_AGE_S + 1) == []
     assert task_record.take("row-5", []) == [], "marked, never served later"
 
@@ -254,7 +261,7 @@ def test_an_ending_whose_judge_raised_is_still_remembered(monkeypatch):
 def test_an_expired_line_is_marked_expired_not_delivered(fresh_db):
     import time
     from nucleo.circuit import ledger
-    task_record.said("row-5", "lo de ayer")
+    _legacy_line("lo de ayer")
     task_record.take("row-5", [], now=time.time() + task_record.SAID_MAX_AGE_S + 1)
     row = ledger.store().artifact_get("row-5", task_record.SAID_SLOT)[0]
     assert row["expired"] is True
@@ -342,3 +349,60 @@ def test_task_completion_notice_keeps_failures_and_uncertain_results(fresh_db, m
     told = _deliver_quiet(monkeypatch)
     asyncio.run(session_finish._deliver(_rec(ok=ok, verdict=verdict, result_summary="Report")))
     assert len(told) == 1
+
+
+def _live_session(rec):
+    from unittest.mock import AsyncMock
+    from nucleo.workers.session import WorkerSession
+    return WorkerSession(SimpleNamespace(send=AsyncMock()), SimpleNamespace(model=""), rec)
+
+
+@pytest.mark.parametrize("live", [True, False])
+@pytest.mark.parametrize("source", ["operator", "system"])
+def test_a_mid_task_line_keeps_its_author_in_both_queues(fresh_db, monkeypatch, live, source):
+    from nucleo.circuit import ledger
+    from nucleo.dispatch import control
+
+    rec = _rec()
+    rec.session = _live_session(rec) if live else None
+    monkeypatch.setattr(control._d, "_SESSIONS", {"5": rec})
+    monkeypatch.setattr(control._d._sheets, "recheck_rows", lambda *a, **k: None)
+    assert asyncio.run(control.to_row({"id": rec.uid}, "same line", his=source == "operator")) == ["5"]
+    assert ledger.store().artifact_get(rec.uid, task_record.SAID_SLOT)[0]["source"] == source
+    note, = control.take_pending_injects("5")
+    assert note["text"] == "same line" and note["source"] == source
+    if source == "operator":
+        assert control.take_pending_injects("5") == [note]
+        assert task_record.review(rec, {**note, "decision": "status"})["ok"]
+    assert control.take_pending_injects("5") == []
+
+
+@pytest.mark.parametrize("live", [True, False])
+def test_the_goal_and_search_relay_are_system_notes(monkeypatch, live):
+    from nucleo.circuit import spec
+    from nucleo.workers import session_events
+
+    rec = _rec()
+    session = _live_session(rec)
+    rec.session = session if live else None
+    monkeypatch.setattr(spec, "worker_line", lambda dw: "check the goal")
+
+    async def deliver():
+        await spec._tell_worker(rec, {}, wait_s=0)
+        if live:
+            session_events._relay_search(session)
+            await asyncio.sleep(0)
+
+    asyncio.run(deliver())
+    if not live:
+        session_events._relay_search(session)
+    assert [line.source for line in rec.injects] == ["system", "system"]
+
+
+@pytest.mark.parametrize("served", ["system", "operator"])
+def test_same_words_from_another_author_are_not_a_duplicate(fresh_db, served):
+    line = "check the goal"
+    _legacy_line(line)
+    extra = task_record.take("row-5", [{"text": line, "source": served}])
+    assert extra == ([{"text": line, "source": "operator"}] if served == "system" else [])
+    assert not task_record.take("row-5", [])

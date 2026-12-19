@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
 
 from nucleo.runtime_ids import next_seq as _next_seq
+from nucleo.workers import exit_claim
 
 router = APIRouter()
 
@@ -77,17 +78,19 @@ async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("",
 
     res = await _one_act(rec, action, payload)
     from nucleo.workers import task_files      # every act leaves its artefact on its task, at the door (§3 P1-2)
-    task_files.record(rec, action, payload, res)
+    task_files.record(rec, action, {} if action == "reviewed" else payload, res)
     task_files.said(rec, action, payload, res)
     # V2-886 fila 9: a note to the worker rides AFTER an answer that worked, never inside a failure — read in front of an
     # error it was taken as the answer («run report» for «read the widget»); unserved, it stays pending for the next.
-    res["injections"] = _piggyback(task_id) if res.get("ok") is not False and not res.get("denied") else []
+    deliver = res.get("ok") is not False and not res.get("denied") and _verify(task_id, token) is rec
+    res["injections"] = _piggyback(task_id) if deliver else []
     return JSONResponse(res)
 
 
 async def _one_act(rec, action: str, payload: dict) -> dict:
     """Policy → exit gate → ask, refuse or execute: the outcome of ONE act, before the door records it."""
     from nucleo.circuit import later               # a time written in the card's payload is the call's (V2-953 #6)
+    original = exit_claim.requested(action, payload or {})
     payload, _bad_time = later.lift(action, payload)
     if _bad_time:
         return _bad_time
@@ -95,13 +98,17 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     if pol == DENY:
         return {"ok": False, "denied": True, "error": deny_reason(action, payload)}
 
-    from nucleo.workers import missing_datum       # a datum only he gives: the one question, nothing else
+    if action == "reviewed":
+        from nucleo.workers import task_record
+        return task_record.review(rec, payload or {})
+    if action == "state":           # the brief's state block, fresh, and his screens as the manager reads them
+        from nucleo.circuit import ledger
+        from nucleo.workers import exit_review, state_now
+        uid = str(getattr(rec, "uid", "") or "")
+        return {"ok": True, "result": {**state_now.snapshot(uid), "order": exit_review.initial(ledger.get(uid) or {})}}
+    from nucleo.workers import missing_datum
     if (_held := missing_datum.held(rec, action)):
         return {"ok": False, "denied": True, "error": _held}
-
-    if action == "state":           # the brief's state block, fresh, and his screens as the manager reads them
-        from nucleo.workers import state_now
-        return {"ok": True, "result": state_now.snapshot(str(getattr(rec, "uid", "") or ""))}
     if action == "card":            # a widget's declared actions and fields, without its data
         from nucleo.workers import widget_card
         return widget_card.card(str((payload or {}).get("id") or (payload or {}).get("widget_id") or ""))
@@ -145,6 +152,8 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     # declared there) EVERY time — before any question, so checkpoint 1, the act's own refusal and his recipient hold
     # whichever question follows (V2-852); the retained act his yes runs crosses it again (`worker_api_answer.answer`).
     from nucleo.workers import exit_gate
+    expected = exit_claim.version(getattr(rec, "uid", ""))
+    from nucleo.request import send_receipt
     if (_ex := exit_gate.leave(rec, action, payload or {})) is not None:
         if _ex.refused:
             return {"ok": False, "error": _ex.refused, **_ex.asks}
@@ -153,19 +162,22 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
             pol = ALLOW                                 # his order over the row he saw is the yes (CRIT-C9)
     if _q_exit and _why != exit_gate.BEHALF:  # worded for his ear, never a fixed sentence (V2-933)
         from nucleo import wording
-        from nucleo.request import send_receipt
         _fact = wording.ready(send_receipt.family_of({"action": action, "payload": payload}))
         _plain = _q_exit
         _q_exit = await wording.word_soon(_fact.format(plain=_q_exit), examples=(_q_exit,), fallback=_q_exit)
         _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
     if pol == CONFIRM or _q_exit:             # ONE question: the exit door's, else the act's declared confirmation
+        if _ex is not None:
+            _, denied = exit_claim.reserve(rec, action, payload, expected, stage="question", original=original)
+            if denied:
+                return denied
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
         _card = None if _q_exit else exit_gate.card_ask(action, payload)   # the turn's own gate verdict (H5c)
         if _card and _card.get("refused"):     # no such row, nothing matches, or «which?»: nothing is asked
             return {"ok": False, "error": _card["refused"], **_card["asks"]}
         q = _q_exit or (_card or {}).get("question") or _confirm_question(action, payload, rec)
         from nucleo.request import consent_ask       # the one consent entry: its two answers DECLARED (C13, V2-950 P1)
-        _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec)
+        _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec, retained={"requested": original})
         return {"ok": True, "status": "pending", "corr_id": corr}
 
     from nucleo import network_rows_gate as _net     # a network agent's rows never open a sheet for a report
@@ -174,16 +186,51 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
     from nucleo import circuit as _deliv    # an errand opens only its deliverable (V2-822)
     if (_why := _deliv.refused(rec, action, payload)):
         return {"ok": False, "error": _why}
-    from nucleo.circuit import later               # cleared to run: now, or parked with its time (V2-953 #6)
-    _parked, payload = later.parks(rec, action, payload, verdict="released" if _released else "pass")
+    guarded = _ex is not None or action == "schedule" or (action != "widget_data" and (payload or {}).get(later.RUN_AT))
+    _parked, payload, claim = _prepare(rec, action, payload or {}, expected if guarded else None,
+                                       "released" if _released else "pass", original, getattr(_ex, "review", None))
     if _parked is not None:
         return _parked
     from nucleo.workers import taint as _taint      # a stranger's text this act renders marks THIS session (§4a)
     with _taint.during(rec, source=str((payload or {}).get("tool") or action)):
-        from nucleo.request import send_receipt    # a send his order released, or any act with its own outbox row:
         res = await send_receipt.run_followed(     # followed to its receipt like a yes (V2-965: an errand ends with it)
-            rec, action, payload or {}, lambda: _exec_allow(action, payload or {}, rec), released=bool(_released))
+            rec, action, payload or {}, lambda: _dispatch(action, payload or {}, rec, claim), released=bool(_released))
     return missing_datum.after(rec, action, payload or {}, res)
+
+
+def _prepare(rec, action, payload, expected, verdict, original="", review=None):
+    from nucleo.circuit import later
+    claim, denied = exit_claim.reserve(rec, action, payload, expected, original=original, review=review) if expected is not None else (None, None)
+    if denied:
+        return denied, payload, None
+    if not payload.get(later.RUN_AT):
+        return None, payload, claim
+    if claim and (denied := claim.check("start")):
+        return denied, payload, None
+    try:
+        result, payload = later.parks(rec, action, payload, verdict=verdict, origin=claim.origin() if claim else None)
+    except BaseException:
+        if claim:
+            claim.finish(None)
+        raise
+    if claim and result is None:  # the time became now; no clock was written
+        claim.finish({"outcome": "not_run"})
+        return _prepare(rec, action, payload, expected, verdict, original or claim.original, review)
+    if claim:
+        claim.finish(result)
+    return result, payload, None
+
+
+async def _dispatch(action, payload, rec, claim):
+    if claim and (denied := claim.check("start")):
+        return denied
+    result = None
+    try:
+        result = await _exec_allow(action, payload, rec)
+        return result
+    finally:
+        if claim:
+            claim.finish(result)
 
 
 @router.post("/api/worker/say")
@@ -191,7 +238,7 @@ async def worker_say(task_id: str = Body(..., embed=True), token: str = Body("",
                      text: str = Body("", embed=True)):
     """The worker SAYS something to the user (EXPLICIT say, §v2·E·Q3) — recounted by voice+UI with attribution. Piggyback."""
     rec = _verify(task_id, token)
-    inj = _piggyback(task_id)
+    inj = _piggyback(task_id) if rec is not None else []
     if rec is None:
         return JSONResponse({"ok": False, "error": "task/token no válido", "injections": inj}, status_code=403)
     msg = (text or "").strip()

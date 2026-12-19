@@ -204,3 +204,19 @@ def test_the_manifest_points_to_the_confirmation_step_instead_of_teaching_it():
     for act in ("send_to", "reply"):
         usage = effects._manifest("mensajeria")["actions"][act]["usage"]
         assert "confirm_step" in usage and "confirmed_by" not in usage
+
+
+@pytest.mark.parametrize("lang", ["es", "en"], indirect=True)
+def test_a_mid_task_instruction_reaches_each_trusted_method_once(lang):
+    """The common header reaches even a prepared send that skips the general playbook."""
+    header = catalog.words("header")
+    update = header.splitlines()[-1]
+    assert "cli.bridge say" in update and "run_at" in update
+    assert ("recibos" if lang == "es" else "receipts") in update
+    assert ("consentimiento" if lang == "es" else "consent") in update
+    for name in SAMPLES:
+        assert _compose(name, SAMPLES[name][lang])[1].count(update) == 1
+    ctx = {"send": {"widget": "mensajeria", "action": "send_to"}}
+    prompt = build._build_prompt("w_request", "", True, playbook=playbook.MESSAGE, task_context=ctx)
+    assert prompt.count(update) == 1
+    assert update not in build._build_prompt("w_request", "", False)

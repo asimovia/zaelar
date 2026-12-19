@@ -14,6 +14,10 @@ def errand_context(args: dict) -> dict:
     from nucleo.request import kind as _kind
     said = routing.said()
     ctx: dict = {"origin": "conversation", **({"heard": said, "said": said} if said else {})}
+    from conversation.manager.before_model import observation
+    turn = observation.get() or {}  # run_batch builds this only from the user's envelopes, never the tool args
+    if turn.get("iv") and said and said == turn.get("words"):
+        ctx["operator_iv"] = turn["iv"]
     if turns.run_in_course():     # its sibling calls of this run are other tasks, never a duplicate of this one
         ctx["run"] = turns.run_in_course()
     for arg, key in (("kind", _kind.KEY), ("class", "errand_class")):

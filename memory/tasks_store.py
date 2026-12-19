@@ -19,6 +19,7 @@ the turn that was merely trying to record what it had just been asked to do.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import re
 import time
@@ -546,6 +547,25 @@ def task_search(query: str, limit: int = 5) -> list[dict]:
 
 
 # ── artifacts ────────────────────────────────────────────────────────────────────────────────────────────
+@contextmanager
+def artifact_edit(task_id: str, *slots: str):
+    """Edit related artifacts against the locked task. Propagate failures, and never yield across I/O."""
+    with _db_mod.exclusive(_db_mod.get_db()) as conn:
+        row = conn.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        old = {}
+        for slot in slots:
+            raw = conn.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?", (task_id, slot)).fetchone()
+            old[slot] = raw[0] if raw else None
+        values = {slot: json.loads(body) for slot, body in old.items() if body is not None}
+        yield _row(row) if row else {}, values
+        for slot, value in values.items():
+            body = json.dumps(value, ensure_ascii=False)
+            if old[slot] != body:
+                conn.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
+                             "ON CONFLICT(task_id, slot) DO UPDATE SET payload=excluded.payload, created_at=excluded.created_at",
+                             (task_id, slot, body, int(time.time())))
+
+
 def artifact_put(task_id: str, slot: str, payload) -> None:
     """Store one part of a task's result. Replaces that slot; the others are untouched."""
     tid, sl = str(task_id or "").strip(), str(slot or "").strip()

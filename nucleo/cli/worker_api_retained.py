@@ -141,13 +141,17 @@ async def _run_held(e: dict, rec) -> dict:
     dispatched = False
     try:
         payload, refused = retained.get("payload") or {}, ""
-        from nucleo.workers import exit_gate
+        from nucleo.workers import exit_gate, exit_claim
+        expected, _ex = exit_claim.version(getattr(rec, "uid", "")), None
+        if e.get("ask_id"):
+            expected = (expected[0], e.get("plan", 0))
         if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload, **owner)) is not None:
             payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
-            refused = _ex.refused or later.changed(e, _ex, payload)   # a task for later: only what he approved runs
+            refused = _ex.refused or later.changed(e, _ex, payload)
         dispatched = not refused  # parking can already have written the clock
-        _parked, payload = (None, payload) if refused else later.parks(rec, str(retained["action"]), payload,
-                                                                       verdict="asked")
+        if not refused:
+            _parked, payload, claim = _m._prepare(rec, str(retained["action"]), payload, expected if _ex else None,
+                                                  "asked", e.get("requested", ""), getattr(_ex, "review", None))
         if refused:
             result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:
@@ -162,7 +166,7 @@ async def _run_held(e: dict, rec) -> dict:
             terms = send_receipt._terms(wid, act, inner) if sends else ""
             with _taint.during(rec, source=str(retained["action"])):
                 dispatched = True
-                result = await _m._exec_allow(retained["action"], payload, rec)
+                result = await _m._dispatch(retained["action"], payload, rec, claim)
             from nucleo.workers import missing_datum     # his yes ran it: the hold reads it as the bridge does
             result = missing_datum.after(rec, str(retained["action"]), payload, result)
             if sends and isinstance(result, dict) and result.get("ok"):

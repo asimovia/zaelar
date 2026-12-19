@@ -7,7 +7,7 @@ import asyncio
 from loguru import logger
 
 from nucleo import dispatch as _d
-from nucleo.workers import ended as _ended
+from nucleo.workers import ended as _ended, task_record
 
 
 def _schedule_auto_resume(rec, req: str, resume: dict) -> None:
@@ -42,27 +42,30 @@ async def inject(which: str, message: str, *, his: bool = False) -> list[str]:
     if row is not None:
         return await to_row(row, message, his=his)
     source = "operator" if his else "system"
-    done = []
+    done, written = [], {}
     for tid in _d.resolve_sessions(which):
-        r = _d._SESSIONS.get(tid)
-        if r and await _push(tid, r, message, source, write=True):
-            done.append(tid)
+        if r := _d._SESSIONS.get(tid):
+            uid = str(getattr(r, "uid", "") or "")
+            if uid not in written:
+                written[uid] = task_record.said(uid, message, source)
+            if await _push(tid, r, message, source, written[uid]):
+                done.append(tid)
     return done
 
 
-async def _push(tid, r, message: str, source: str, *, write: bool) -> bool:
+async def _push(tid, r, message: str, source: str, line) -> bool:
     """One session record takes the line: on its ROW first (the RAM queue may be served while we yield, and the row must
     know it then), then its process — or, still QUEUED (no process), pending on the record, piggybacked on the worker's
     first contact (§v3·H)."""
     try:
-        from nucleo.workers import task_record
-        if write:
-            task_record.said(str(getattr(r, "uid", "") or ""), message, source)
+        if source == "operator" and getattr(r, "uid", "") and not line:
+            return False
+        options = {"intervention": line} if line and line.get("id") else {}
         if r.session:
-            await r.session.inject(message)
+            await r.session.inject(message, source=source, **options)
         else:
             from nucleo.workers.session import Inject
-            r.injects.append(Inject(text=message, ts=_d.time.time(), source=source))
+            r.injects.append(Inject(text=message, ts=_d.time.time(), source=source, **options))
         _d._sheets.recheck_rows(getattr(r, "sheet", ""), message, relayed=True)   # V2-782 T3.3: our words, not his
         return True
     except Exception as e:  # noqa: BLE001
@@ -88,12 +91,13 @@ async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
     written: what it waits for resumes it. Our own note never relaunches a row. Returns the session ids that took them
     (`resumed` when it was brought back)."""
     from nucleo.queue import sweep
-    from nucleo.workers import task_record
     uid, source = str(row["id"]), "operator" if his else "system"
-    task_record.said(uid, message, source)
+    line = task_record.said(uid, message, source)
+    if his and not line:
+        return []
     keys = [k for k, r in list(_d._SESSIONS.items()) if str(getattr(r, "uid", "") or "") == uid]
     if keys:
-        return [k for k in keys if await _push(k, _d._SESSIONS[k], message, source, write=False)]
+        return [k for k in keys if await _push(k, _d._SESSIONS[k], message, source, line)]
     return ["resumed"] if his and sweep.bring_back(row, _d.unclosed_uids()) else []   # the one rule, at once
 
 
@@ -103,13 +107,7 @@ def take_pending_injects(tid) -> list[dict]:
     r = _d._SESSIONS.get(str(tid))
     if not r:
         return []
-    out = []
-    for inj in r.injects:
-        if inj.state == "pending":
-            inj.state = "delivered"
-            out.append({"text": inj.text, "source": getattr(inj, "source", "operator")})   # its author (V2-886 fila 9)
-    from nucleo.workers import task_record       # …and his lines that outlived the RAM queue (a restart, a resume)
-    return out + task_record.take(str(getattr(r, "uid", "") or ""), out)
+    return task_record.pending(r)
 
 
 # ── MATAR (with cortesia) ─────────────────────────────────────────────────────────────────────────────────
@@ -130,6 +128,7 @@ def cancel_session(tid, *, reason: str = "operator") -> bool:
             r.task.cancel()
         except Exception:
             pass
+    r.status = "cancelled"
     _d._SESSIONS.pop(key, None)
     try:
         from nucleo.cli import worker_api

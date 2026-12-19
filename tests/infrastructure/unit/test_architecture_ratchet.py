@@ -3070,3 +3070,12 @@ _raise("nucleo/circuit", 16)  # File scoped decisions, keep the veto on history 
 _raise("nucleo/cli", 25)  # Consume one reading and settle only the generation that owned the answer.
 _raise("nucleo/request", 21)  # Check the durable inline decision and read the matching generation's receipt.
 _raise("nucleo/circuit", 18)  # Bind both inline paths to the observed question across the first legacy claim.
+_raise("nucleo/cli", 20)  # Recheck stops and unread instructions before a confirmation, dispatch or scheduled exit.
+_raise("nucleo/workers", 1)  # Match queued lines by author as well as text.
+_raise("memory", 16)  # Edit related artifacts atomically against the task row.
+_raise("nucleo/cli", 40)  # Review updates on the authenticated bridge and guard dispatch, including retained calls.
+_raise("nucleo/workers", 310)  # Durable ordered inputs, scoped decisions and one start per effect, with correlated events.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 218  # Charge the measured total only for the part within existing package slack.
+_raise("nucleo/cli", 2)  # Expose the identity of the initial order through authenticated state.
+_raise("nucleo/workers", 237)  # Bind consent to one intervention and exact call, including the scheduled origin.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 7  # Initial order provenance and clock linkage use existing package slack.
