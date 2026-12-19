@@ -574,7 +574,13 @@ def declined(uid: str) -> dict:
     try:
         from nucleo.circuit import ledger as _ledger
         got = _ledger.store().artifact_get(str(uid or ""), DECLINED_SLOT) if uid else None
-        return got if isinstance(got, dict) else {}
+        if isinstance(got, dict):
+            card = _ledger.card(uid)
+            if got.get("ask_id"):
+                return {} if got["ask_id"] in _ledger.renewed_asks(card) else got
+            if float(got.get("at") or 0) >= float(card.get("renewed_at") or 0):
+                return got
+        return {}
     except Exception as e:  # noqa: BLE001
         logger.debug(f"circuit: declined unreadable — {e!r}")
         return {}

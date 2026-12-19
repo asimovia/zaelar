@@ -22,15 +22,10 @@ def leaves(wid: str, act: str) -> bool:
 
 def held_exit(uid: str, wid: str, act: str, inner: dict, answering: str) -> tuple[bool, str]:
     """Only this act's decisions outrank a waiver. The answer door alone runs a pending act on yes."""
-    from nucleo.circuit import ask_trace, asker, declined
+    from nucleo.circuit import ask_trace
     from nucleo.request.consent_ask import act_terms
-    current = ask_trace.retained_decision(asker.artefact(uid), answering)
-    answers = asker.answered(uid)
-    veto = declined(uid)  # the independent record survives a lost answer archive
-    if not current and not answers and not veto:
-        return False, ""
     terms = set(act_terms(wid, act, inner))
-    outcomes = {r["outcome"] for r in (current, veto, *answers.values()) if (prior := r.get("terms"))
+    outcomes = {r["outcome"] for r in ask_trace.decisions(uid, answering) if (prior := r.get("terms"))
                 and terms.intersection([prior] if isinstance(prior, str) else prior)}
     if "declined" in outcomes:
         return True, "He declined the held act. Do not send it."
@@ -100,8 +95,11 @@ def his_own_words(uid: str, phrase: str) -> bool:
         st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
         said = flat(phrase)
         row = (st.task_get(uid) or {}) if uid and said else {}
-        his = [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")] + [
+        card = (row.get("progress") or {}).get(ledger.CARD) or {}
+        cut = float(card.get("renewed_at") or 0)
+        his = ([] if cut else [card.get("heard")]) + [
             r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
+            if float(r.get("at") or 0) >= cut
         ] if row else []
         return any(f" {said} " in f" {flat(h)} " for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked

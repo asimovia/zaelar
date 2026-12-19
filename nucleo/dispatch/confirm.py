@@ -221,9 +221,12 @@ _KEPT = ("errand_kind", "errand_class")
 WIDGET = "widget"      # …and the widget a build's row builds: the datum its playbook, its folder and its end follow
 
 
-def _slot(uid: str) -> dict:
+def _slot(uid: str, renewed_at: float = 0) -> dict:
     from nucleo.circuit import ledger
     got = ledger.store().artifact_get(str(uid), CONFIRMED_SLOT) if uid else None
+    from nucleo.circuit import reopen
+    if isinstance(got, dict) and float(got.get("at") or 0) < max(renewed_at, reopen.renewed(uid)):
+        return {**got, "by": "", "at": None}
     return dict(got) if isinstance(got, dict) else {}
 
 
@@ -287,7 +290,7 @@ def _by(context: dict | None) -> str:
     """How the ROW this context continues passed its start: `yes`, `offer`, `order`, or "" (unread, or no row)."""
     uid = str((context or {}).get("task_uid") or "")
     try:
-        got = _slot(uid) if uid else {}
+        got = _slot(uid, float((context or {}).get("renewed_at") or 0)) if uid else {}
         return str(got.get("by", "yes")) if got else ""      # a row written before `by` existed held his yes
     except Exception as e:  # noqa: BLE001
         logger.debug(f"confirmed: row {uid} unreadable ({e!r}) — the gate asks")

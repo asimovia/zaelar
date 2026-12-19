@@ -59,6 +59,20 @@ def retained_decision(entry: dict, answering: str = "") -> dict:
     return {"terms": act_terms(wid, act, payload), "outcome": outcome}
 
 
+def decisions(uid: str, answering: str):
+    """New orders retire old decisions, never evidence of a possible or completed dispatch."""
+    from nucleo.circuit import asker, declined, ledger
+    renewed = ledger.renewed_asks(ledger.card(uid))
+    entry = asker.artefact(uid)
+    current = retained_decision(entry, answering)
+    if entry.get("ask_id") not in renewed or current.get("outcome") != "declined":
+        yield current
+    yield declined(uid)  # independent record survives a lost answer archive
+    for aid, answer in asker.answered(uid).items():
+        if aid not in renewed or answer.get("outcome") != "declined":
+            yield answer
+
+
 def _emit(label: str, text: str, **extra) -> None:
     try:
         from voice.observer import emit
@@ -193,6 +207,9 @@ def grant(uid: str, kind: str, ref: str) -> str:
             return NONE
         if rows[i].get("spent_at"):
             return SPENT
+        from nucleo.circuit import reopen
+        if rows[i].get("by") == YES and float(rows[i].get("at") or 0) < reopen.renewed(uid):
+            return NONE
         return {YES: GRANTED, NO: REFUSED}.get(str(rows[i].get("by") or ""), NONE)
     except Exception as e:  # noqa: BLE001 — unread: no grant, he is asked
         logger.debug(f"ask_trace: the grant on {uid} unread — {e!r}")
@@ -206,7 +223,8 @@ def spend(uid: str, kind: str, ref: str) -> bool:
         st = ledger.store()
         rows = list(st.artifact_get(uid, ANSWERS) or [])
         i = _last_for(rows, kind, ref)
-        if i < 0 or rows[i].get("spent_at"):
+        from nucleo.circuit import reopen
+        if i < 0 or rows[i].get("spent_at") or float(rows[i].get("at") or 0) < reopen.renewed(uid):
             return False
         rows[i] = {**rows[i], "spent_at": __import__("time").time()}
         st.artifact_put(uid, ANSWERS, rows)

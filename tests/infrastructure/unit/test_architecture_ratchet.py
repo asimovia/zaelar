@@ -3032,3 +3032,13 @@ _raise("nucleo/circuit", 1)  # Match full selectors and publish a refusal after 
 _raise("nucleo/cli", 4)  # Only the same refusal may complete a partial write for this question.
 _raise("nucleo/circuit", 9)  # Preserve a goal unless the refused effect covers every row constraint.
 _raise("nucleo/circuit", 14)  # Share the row value reader and match complete content from declared composed slots.
+_raise("nucleo/circuit", 71)  # Reopen a withdrawn delivery on its own row, retiring only its question and old authority.
+_raise("nucleo/circuit", 2, moved_from="nucleo/workers")  # Read retained decisions beside the answer archive.
+_raise("nucleo/cli", 6)  # Restrict the resumed brief and standing authority to the new order.
+_raise("nucleo/conversation_host", 30)  # Separate numbered recovery from finds and filter automatic memory.
+_raise("nucleo/dispatch", 3)  # A previous launch's approval cannot license the new one.
+_raise("nucleo/errands", 7)  # Identify a withdrawn task without a display artifact.
+_raise("nucleo/queue", 2)  # Keep withdrawn sends off automatic lists and renew their card on the reopen transition.
+_raise("nucleo/request", 10)  # Bind the order reader to the archived task's number and goal.
+_raise("nucleo/circuit", 11)  # Keep all explicitly recovered question ids and pass the complete renewed order.
+_raise("nucleo/request", 1)  # Reject a recovery that exceeds the order reader's turn budget.
