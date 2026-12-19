@@ -291,14 +291,14 @@ def _tell(text: str, errand: dict | None = None) -> None:
                     key=f"errand:{abs(hash(text)) % 10**10}")
 
 
-def last_for_thread(platform: str, chat_id) -> dict | None:
+def last_for_thread(platform: str, chat_id, *, strict=False) -> dict | None:
     """The errand this conversation belongs to OR most recently belonged to, whatever its state (V2-705).
 
     `for_thread` is the WAKE door and hides a finished errand on purpose. This is the CONTINUITY door: it
     answers «has anything been arranged in this conversation?», which is a different question and must not
     be answered by the same lookup — reading a closed errand as the owner is exactly how a message six
     weeks later would wake something that is over."""
-    return _parse(_store().thread_task(platform, chat_id))
+    return _parse(_store().thread_task(platform, chat_id, strict=strict))
 
 
 def commitment_ahead(row: dict | None, now: float | None = None) -> bool:
@@ -333,9 +333,9 @@ def sweep_bindings(now: float | None = None) -> int:
     return n
 
 
-def for_thread(platform: str, chat_id) -> dict | None:
+def for_thread(platform: str, chat_id, *, strict=False) -> dict | None:
     """The errand a conversation belongs to, or None. Runs per inbound message, so it is ONE indexed read."""
-    row = _parse(_store().thread_task(platform, chat_id))
+    row = last_for_thread(platform, chat_id, strict=strict)
     if row and row.get("state") in DONE:
         return None                      # a finished errand owns nothing, whatever the binding says
     return row

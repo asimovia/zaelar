@@ -156,9 +156,14 @@ class HostEvents:
         if not got:
             if env.body.event_id.startswith("ev_"):
                 return "nothing"
-            item = next((i for i in once.pending("routed") if i["event"]["_id"] == env.body.event_id), None)
-            if not item or not (r := pump.restore(item)):
-                return "nothing"
+            try:
+                pending = once.pending("routed", "ready", strict=True)
+                item = next((i for i in pending if i["event"]["_id"] == env.body.event_id), None)
+                if not item or not (r := pump.restore(item)):
+                    return "nothing"
+            except Exception:  # No dispatch yet. Keep the manager's original request and priority.
+                once.trace({"_id": env.body.event_id, "origin": env.body.origin}, "retry", "store_error")
+                return "retry"
             got = item["event"], r, time.time()
         ev, r, when = got
 

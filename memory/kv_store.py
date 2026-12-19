@@ -23,18 +23,15 @@ from . import db as _db  # noqa: F401  (asegura import del paquete; get_db perez
 # cada ronda redescubriendo un escalón ya muerto). Consecuencia para quien toque el schema: cambiar los
 # nombres de esas dos columnas NO le falla con ruido — su lectura es fail-open y silenciosa, así que dejaría
 # de acarrearlos y la única señal sería que sus tandas vuelven a ir lentas. Avisar antes de tocarlo.
-def kv_get(key: str, default=None):
-    """Lee un valor JSON de sys_kv por clave scopeada. Tolera BD vacía/JSON corrupto → default."""
+def kv_get(key: str, default=None, *, strict=False):
+    """Missing keys return the default. A strict reader must distinguish failure from absence."""
     import json
     try:
         row = _db.get_db().query_one("SELECT value FROM sys_kv WHERE key=?", (key,))
+        return default if row is None else json.loads(row["value"])
     except Exception:
-        return default
-    if row is None:
-        return default
-    try:
-        return json.loads(row["value"])
-    except Exception:
+        if strict:
+            raise
         return default
 
 

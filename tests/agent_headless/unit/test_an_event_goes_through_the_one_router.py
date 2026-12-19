@@ -444,3 +444,57 @@ def test_a_stream_keeps_its_current_question_until_the_topic_wait_returns(monkey
     ts.task_patch(uid, state="running", waiting_for="", ask_id="", ask="")
     stream.rests(uid, "done", "")
     assert stream.drain() == 1 and not stream.drain() and len(launched) == 1
+
+
+@pytest.mark.parametrize("cut", ["ledger", "destination", "restore", "start"])
+def test_a_restarted_inbox_retries_a_transient_pre_start_failure(tmp_path, monkeypatch, cut):
+    import sqlite3
+    from nucleo.conversation_host import entry, events_in
+    from nucleo.events import once
+    from tests.conversation.unit.test_a_crash_at_any_transition_recovers import Process, FakeClock, RecordingTools
+    path, clock, tools = tmp_path / "conversation.db", FakeClock(t0_ms=0), RecordingTools()
+    process = Process(path, clock, tools)
+    _wait("specific", _mail()["key"])
+    resumed = []
+    monkeypatch.setattr("nucleo.cli.worker_api_resume.resume_soon", lambda uid, e, **kw: resumed.append(uid) or 1)
+    monkeypatch.setattr(events_in, "_on", lambda: True)
+    monkeypatch.setattr(entry, "_hand", lambda fn: fn(process.conv))
+    monkeypatch.setattr(events_in, "_GIVEN", {})
+    monkeypatch.setattr(pump, "start", lambda: False)
+    asyncio.run(pump.publish(_mail()))
+    process.store.close()
+    events_in._GIVEN.clear()
+    memdb.reset_db()
+    process = Process(path, clock, tools)
+    process.conv.events = events_in.HostEvents()
+    db = memdb.get_db()
+    obj, name = {"ledger": (db, "query_one"), "destination": (db, "query"),
+                 "restore": (pump, "restore"), "start": (once, "move")}[cut]
+    real, failures = getattr(obj, name), []
+
+    def interrupted(*args, **kw):
+        if (cut == "ledger" and "sys_kv" in args[0] and args[1] == (once._pending(),)
+                or cut == "destination" and "FROM tasks WHERE state IN" in args[0]
+                or cut == "restore" or cut == "start" and args[2] == "started"):
+            failures.append(cut)
+            raise sqlite3.OperationalError("locked")
+        return real(*args, **kw)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(obj, name, interrupted)
+        process.pump()
+    assert failures == [cut] and not resumed
+    row, = process.conv.inbox.rows()
+    assert row["state"] == "queued" and not row["outcome"]
+    process.conv.inbox.voice_open("iv", 0, "d1")
+    asyncio.run(pump.tick())
+    process.pump()
+    assert not resumed
+    process.conv.inbox.voice_done("iv", clock.now_ms())
+    process.pump()
+    asyncio.run(pump.tick())
+    process.pump()
+    assert resumed == ["specific"] and not events_in._GIVEN and not once.pending()
+    row, = process.conv.inbox.rows()
+    assert row["outcome"] == "told"
+    process.store.close()

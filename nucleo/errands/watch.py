@@ -222,10 +222,10 @@ def claim(ev: dict) -> dict | None:
     platform, chat_id = f.get("platform"), f.get("chat")
     if not platform or not chat_id:
         return None
-    row = for_thread(platform, chat_id)
+    row = for_thread(platform, chat_id, strict=True)
     if row:
         return {"row": row}
-    last = last_for_thread(platform, chat_id)
+    last = last_for_thread(platform, chat_id, strict=True)
     return {"row": last, "reopen": True} if last and commitment_ahead(last, time.time()) else None
 
 

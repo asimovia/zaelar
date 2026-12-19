@@ -392,7 +392,7 @@ def thread_bind(platform: str, chat_id, task_id: str, contact_id: str = "", *, r
         return False
 
 
-def thread_task(platform: str, chat_id) -> dict | None:
+def thread_task(platform: str, chat_id, *, strict=False) -> dict | None:
     """The task this conversation belongs to, whatever its state, or None. ONE indexed lookup (it runs per message)."""
     try:
         rows = _db_mod.get_db().query(
@@ -400,6 +400,8 @@ def thread_task(platform: str, chat_id) -> dict | None:
             (str(platform), str(chat_id)))
         return _row(rows[0]) if rows else None
     except Exception as e:  # noqa: BLE001
+        if strict:
+            raise
         logger.debug(f"tasks_store: the task of {platform}:{chat_id} unread ({e!r})")
         return None
 
@@ -436,17 +438,19 @@ def task_by_num(num) -> dict | None:
         return None
 
 
-def task_get(task_id: str) -> dict | None:
+def task_get(task_id: str, *, strict=False) -> dict | None:
     try:
         rows = _db_mod.get_db().query("SELECT * FROM tasks WHERE id=?", (str(task_id),))
         return _row(rows[0]) if rows else None
     except Exception:  # noqa: BLE001
+        if strict:
+            raise
         return None
 
 
 def tasks_where(states: tuple = LIVE_STATES, *, modes: tuple = (), visible_only: bool = True,
                 limit: int = 100, newest_first: bool = False, exclude_kinds: tuple = (),
-                since: float | None = None, waiting_for: str = "") -> list[dict]:
+                since: float | None = None, waiting_for: str = "", strict=False) -> list[dict]:
     """Tasks matching a state (and optionally a mode). The defaults are what the «En curso» sub-tab asks for.
 
     `visible_only` is the admission gate the operator chose: the list shows HIS commissions, and the internal
@@ -477,6 +481,8 @@ def tasks_where(states: tuple = LIVE_STATES, *, modes: tuple = (), visible_only:
             (*args, int(limit)))
         return [_row(r) for r in rows]
     except Exception:  # noqa: BLE001
+        if strict:
+            raise
         return []
 
 

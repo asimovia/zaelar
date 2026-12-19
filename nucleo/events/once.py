@@ -103,12 +103,14 @@ def first(ev: dict) -> bool:
     return fresh
 
 
-def pending(*states):
+def pending(*states, strict=False):
     from memory import api
     try:
-        rows = api.kv_get(_pending())
+        rows = api.kv_get(_pending(), strict=True)
         return [r for r in (rows or {}).values() if not states or r["state"] in states]
     except Exception:  # noqa: BLE001 — leave all records in place while the store is unreadable
+        if strict:
+            raise
         trace({}, "retry", "store_error")
         return []
 

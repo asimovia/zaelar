@@ -32,7 +32,7 @@ def _waiting_row(ev: dict) -> dict | None:
     topic, key = str(ev.get("origin") or ""), str(ev.get("key") or "")
     for wait in ([events.waits_for(topic, key)] if key else []) + [events.waits_for(topic)]:
         rows = ledger.store().tasks_where(states=("waiting",), visible_only=False, waiting_for=wait,
-                                          exclude_kinds=("stream",), limit=2)
+                                          exclude_kinds=("stream",), limit=2, strict=True)
         if rows:
             return rows[0] if len(rows) == 1 else {}
     return None

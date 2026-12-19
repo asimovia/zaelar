@@ -126,8 +126,6 @@ async def _route(ev, now, item=None):
             r = restore(item)
             if not r:
                 return
-            if item["state"] == "ready":
-                return obey(ev, r, now, admitted=True)
         else:
             r = await asyncio.to_thread(route.route, ev)
             once.trace(ev, "route", r.get("reason", "selected"), r, began=began)
@@ -166,24 +164,21 @@ def obey(ev: dict, r: dict, now: float, *, admitted=False) -> str:
     """A positive dispatch id transfers recovery to the task. An uncertain launch is never repeated."""
     from nucleo.events import once, route
     how = r.get("as")
-    if ev.get("_id") and not admitted:
-        try:
-            if not once.move(ev, ("routed",), "ready", r):
-                return "retry" if any(i["event"] == ev for i in once.pending("routed")) else "nothing"
-        except Exception:  # no dispatch was attempted, keep the same manager request open
-            once.trace(ev, "delivery", "store_error", r)
-            return "retry"
-    if how == route.RESUME and once.destination(route.owner(ev) or {"as": route.NOTHING}) != once.destination(r):
-        once.trace(ev, "delivery", "changed", r)
-        return "nothing"
-    if how == route.STREAM:
-        from nucleo.events import stream
-        if not stream.ready(ev):
-            once.move(ev, ("ready",), "held", r)
-            return "held"
-    if not once.move(ev, ("ready", "held"), "started", r):
-        once.trace(ev, "delivery", "duplicate", r)
-        return "nothing"
+    try:
+        if ev.get("_id") and not admitted and not once.move(ev, ("routed", "ready"), "ready", r):
+            return _unclaimed(ev, r)
+        if how == route.RESUME and once.destination(route.owner(ev) or {"as": route.NOTHING}) != once.destination(r):
+            once.trace(ev, "delivery", "changed", r)
+            return "nothing"
+        if how == route.STREAM:
+            from nucleo.events import stream
+            if not stream.ready(ev):
+                return "held" if once.move(ev, ("ready", "held"), "held", r) else _unclaimed(ev, r)
+        if not once.move(ev, ("ready", "held"), "started", r):
+            return _unclaimed(ev, r)
+    except Exception:  # Never re-enter the manager's retry path after starting an effect.
+        once.trace(ev, "delivery", "store_error", r)
+        return "retry"
     began, state = time.time(), "done"
     try:
         if how == route.RESUME and r.get("by") == "row":
@@ -201,3 +196,11 @@ def obey(ev: dict, r: dict, now: float, *, admitted=False) -> str:
     once.move(ev, ("started",), state, r)
     once.trace(ev, "result", state, r, began=began)
     return state
+
+
+def _unclaimed(ev, route):
+    from nucleo.events import once
+    if any(i["event"] == ev for i in once.pending("routed", "ready", strict=True)):
+        return "retry"
+    once.trace(ev, "delivery", "duplicate", route)
+    return "nothing"

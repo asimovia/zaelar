@@ -3079,3 +3079,6 @@ _PACKAGE_CEILINGS["nucleo/events"] -= 163  # Charge the measured total within ex
 _raise("conversation", 6)  # Return a proven pre-start failure to the same inbox request and yield until the next beat.
 _raise("memory", 2)  # Persist the initial wait at birth and claim only the expected wait atomically.
 _raise("nucleo/events", 6)  # Distinguish a failed handoff from a started effect and respect the current stream wait.
+_raise("memory", 3)  # Distinguish storage failures from missing events, waits and thread bindings during recovery.
+_raise("nucleo/conversation_host", 5)  # Return a failed restoration to the same manager request before dispatch.
+_raise("nucleo/events", 7)  # Retry failed reservations at manager priority, never an uncertain effect.

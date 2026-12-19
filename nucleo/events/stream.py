@@ -53,14 +53,16 @@ def is_stream(row: dict | None) -> bool:
 def ensure_row(stream: str, topic: str) -> dict:
     """The stream's row, born here the first time. Waits for its topic between events."""
     ts, uid = _store(), uid_of(stream)
-    row = ts.task_get(uid)
+    row = ts.task_get(uid, strict=True)
     if row is None:
         now = int(time.time())
         ts.task_put({"id": uid, "title": stream, "goal": f"[{topic}] what his standing rules say to do when it arrives",
                      "kind": KIND, "mode": MODE, "state": "waiting", "visible": True, "origin": "event",
                      "created_at": now, "started_at": now, "waiting_for": _events.waits_for(topic),
                      "waiting_since": now, "progress": {"topic": topic}}, if_absent=True)
-        row = ts.task_get(uid) or {}
+        row = ts.task_get(uid, strict=True)
+        if not row:
+            raise RuntimeError("stream birth not verified")
         _events.said("task", "🌊 a stream is born for his rules", uid, task_id=uid, event="stream_born",
                      topic=topic)
     return row
