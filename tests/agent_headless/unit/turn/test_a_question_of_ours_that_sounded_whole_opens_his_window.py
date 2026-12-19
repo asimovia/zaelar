@@ -63,13 +63,19 @@ class _C:
 
 
 def _sound(m, v, say_id: str, ask_id: str, *, outcome: str = "played", endpoint: str = "holder",
-           started: bool = True) -> float:
-    """One line of ours through the host's mouth and its voice; returns when it ended (wall seconds)."""
+           started: bool = True, late: float = 0.0, before_close=None) -> float:
+    """One line of ours through the host's mouth and its voice, begun 10 s ago; its receipt says it ended `late` seconds
+    before the callback runs. Returns that end (wall seconds): what the window is measured from."""
     asyncio.run(m.say(SayOrder(say_id, "run1", "r_iv0", "¿Se lo mando?", frozenset({"voice"}), endpoint, asks=ask_id)))
+    for r in asked_last._ROWS:
+        r["start"] -= 10.0
     if started:
         v.acks[say_id](SayStarted(say_id, 1))
-    v.acks[say_id](SayEnded(say_id, outcome, None, 1, endpoint))
-    return time.time()
+    end = time.time() - late
+    if before_close:
+        before_close()
+    v.acks[say_id](SayEnded(say_id, outcome, None, int(end * 1000), endpoint))
+    return end
 
 
 def _mouth():
@@ -131,3 +137,32 @@ def test_which_question_it_answers_is_not_decided_here(room):
     v.acks["s2"](SayStarted("s2", 1))                    # Q2 sounding when he began
     asked_last.began(end + 0.8, iv="iv1", endpoint="holder")
     assert asked_last.bound("iv1") is None, "a yes over Q2 was bound to a question: that is step 7's to decide"
+
+
+def test_a_receipt_handed_on_late_measures_the_window_from_its_end_never_the_callback(room):
+    m, v = _mouth()
+    end = _sound(m, v, "s1", "q1", late=4.0)             # it ended at `end`; the callback ran 4 s later
+    assert guards.judge("Venga, dale.", now=end + 6.0, rose=end + 6.0) == "not_addressed", (
+        "the window was measured from the callback: 6 s after the question ended went in, past the 5 s ceiling")
+    assert guards.judge("Venga, dale.", now=end + 4.0, rose=end + 4.0) is None
+
+
+def test_a_row_expired_between_its_check_and_its_close_opens_nothing(room, monkeypatch):
+    from nucleo.conversation_host import wall
+
+    def writing_the_wall(order, event, *a, **kw):
+        if event == "ended":                             # after its `pending` check, before its `close`
+            for r in asked_last._ROWS:
+                r["deadline"] = 0.0                      # its 180 s backstop runs out while the wall is written
+    monkeypatch.setattr(wall, "ours", writing_the_wall)
+    m, v = _mouth()
+    end = _sound(m, v, "s1", "q1")
+    assert guards.judge("Venga, dale.", now=end + 0.8, rose=end + 0.8) == "not_addressed"
+
+
+def test_a_close_that_fails_opens_nothing(room, monkeypatch):
+    def broken(*a, **kw):
+        raise OSError("the register could not be written")
+    m, v = _mouth()
+    end = _sound(m, v, "s1", "q1", before_close=lambda: monkeypatch.setattr(asked_last, "close", broken))
+    assert guards.judge("Venga, dale.", now=end + 0.8, rose=end + 0.8) == "not_addressed"
