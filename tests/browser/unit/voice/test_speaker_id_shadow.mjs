@@ -255,7 +255,7 @@ function harness(opts = {}) {
   assert.equal(vl.labelUnderCalibration("unsure", null), "unsure", "no label: the classifier's own verdict");
   assert.equal(vl.labelUnderCalibration("enroll", "tv"), "enroll", "an enrolment segment stays one");
   assert.equal(vl.threshold(), null, "no threshold stored → null (not calibrated)");
-  assert.ok(vl.enrollAllowed(null) && vl.enrollAllowed("alone"), "his own session may learn his voice");
+  assert.ok(!vl.enrollAllowed(null) && vl.enrollAllowed("alone"), "only deliberate training or labelled solo calibration may enrol");
   assert.ok(!vl.enrollAllowed("tv") && !vl.enrollAllowed("both"), "a TV session never learns a voice");
 }
 
@@ -272,10 +272,10 @@ function harness(opts = {}) {
   store.set("zaelar_spk_threshold", "0.42");
   vl.forgetVoice();
   assert.equal(vl.threshold(), null, "and so does forgetting the voice");
-  const lock = readFileSync(new URL("../../../../frontend/app/services/voice-lock.js", import.meta.url), "utf8");
-  assert.ok(/export const lockWaits = \(\) => on\(\) && \(!enrolled\(\) \|\| !!calibLabel\(\)\)/.test(lock)
-    && lock.includes('calibLabel() ? CALIB_KEY[calibLabel()]'),
-    "under a calibration label the lock button waits and says what it does (tv: every voice ignored, his too)");
+  globalThis.location = { search: "?spk_calib=tv" };
+  vl.saveProfile(buildProfile([normalize(Float32Array.from([1, 0]))]));
+  assert.ok(vl.lockWaits());
+  assert.equal(vl.lockTitleKey(), "orb.voice_lock_calib_tv");
 }
 
 console.log("ok — speaker-id embedding (11 groups)");
