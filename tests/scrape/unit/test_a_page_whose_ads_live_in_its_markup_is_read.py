@@ -105,12 +105,13 @@ def test_the_models_items_pass_the_same_validator(monkeypatch):
 
 def test_markup_keeps_adjacent_currency_codes_even_across_elements():
     for label, raw in (("<span>$12.50</span><span>CAD</span>", "$12.50 CAD"), ("CAD <b>$12.50</b>", "CAD $12.50"),
-                       ("12.50 CAD", "12.50 CAD"), ("€100 all inclusive", "€100")):
+                       ("€100 all inclusive", "€100")):
         price = markup._priced(dom.parse(f"<div>{label}</div>"))
         assert price == raw
         assert scrape.extract.price_fields(price)["currency"] == ("EUR" if "€" in raw else "CAD")
 
 
 def test_an_uppercase_model_name_cannot_supply_a_markup_price():
-    assert not markup._priced(dom.parse("<div>AMD 7900 XTX</div>"))
+    for text in ("AMD 7900", "AMD 7900 · Graphics card", "AMD 7900 XTX"):
+        assert not markup._priced(dom.parse(f"<div>{text}</div>"))
     assert markup._priced(dom.parse("<div>AMD 7900 XTX for $99 CAD</div>")) == "$99 CAD"

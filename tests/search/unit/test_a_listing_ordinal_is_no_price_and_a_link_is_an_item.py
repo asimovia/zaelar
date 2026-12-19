@@ -148,7 +148,7 @@ def test_web_evidence_keeps_the_complete_currency_or_rejects_the_price(monkeypat
             read = _search({"query": "product"}, lambda *args, **kw: result)
             fact = read.data["candidates"][0].get("fact")
             fallback = _price("", 0, raw, currency=declared)
-            if declared == "USD":
+            if declared == "USD" or (not declared and "$" not in raw):
                 assert "price" not in rows[0] and not fact and not fallback, raw
                 assert all(e.metric != "price" for e in read.evidence)
             else:
@@ -167,7 +167,8 @@ def test_web_evidence_keeps_the_complete_currency_or_rejects_the_price(monkeypat
 def test_an_uppercase_identifier_is_not_a_web_price():
     from search.result import SearchResult, candidate_from_row, _price
 
-    for title in ("AMD 7900 XTX", "Camera PEN 250", "TRY 200 samples"):
+    for title in ("AMD 7900", "AMD 7900 · Graphics card", "AMD 7900 XTX", "Camera PEN 250", "TRY 200 samples",
+                  "7900 AMD", "AMD 7900.00"):
         rows = rows_from_web({"results": [{"title": title}]})
         result = SearchResult("product", candidates=[candidate_from_row(rows[0], origin="web")], web_rows=rows)
         assert "price" not in rows[0] and "fact" not in result.shown({}, 5000)["candidates"][0]
@@ -175,6 +176,12 @@ def test_an_uppercase_identifier_is_not_a_web_price():
         assert not _price("", 0, title)
         rows = rows_from_web({"results": [{"title": title, "snippet": "$12.50 CAD"}]})
         assert rows[0]["price"] == "$12.50 CAD"
+    assert _price("12.50 CAD", 0)["unit"] == "CAD"
+    for raw in ("€100 CAD", "€100 CAD including tax", "€100 CAD INCLUDING TAX"):
+        assert not candidacy.lone_amount(raw)
+        assert not _price("", 0, raw, currency="EUR")
+        assert not _price(raw, 0, currency="EUR")
+    assert not candidacy.lone_amount("EUR 100 CAD")
     assert _price("7900 AMD", 0)["unit"] == "AMD"
     assert _price("", 0, "Offer CAD 100 today", currency="CAD")["unit"] == "CAD"
     assert not _price("", 0, "Offer CAD 100 today", currency="USD")

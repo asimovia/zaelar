@@ -53,17 +53,15 @@ def _unit(text: str) -> str:
 
 def _read(m: re.Match, text: str) -> dict | None:
     """The ceiling one match states, or None when the number is not a price."""
-    rest = text[m.end():]
-    tail = rest.lower()
-    unit = _unit(tail)
-    cur = bound_marks(m["c1"], m["c2"], "" if unit else rest)
+    tail = text[m.end():].lower().lstrip()
+    cur = bound_marks(m["c1"], m["c2"], continues=tail[:1].isalpha() and not _PER.match(tail))
     if not cur and _QTY_AFTER.match(tail):
         return None
     value = _asked.amount(m.group("n"))
     if not value or (not cur and value < 100):
         return None
     currency = _currency(cur)
-    return {"value": value, "currency": currency, "unit": unit} if currency is not None else None
+    return {"value": value, "currency": currency, "unit": _unit(tail)} if currency is not None else None
 
 
 def _stated(text: str) -> dict | None:

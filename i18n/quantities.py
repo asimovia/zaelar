@@ -14,25 +14,24 @@ BASIC_CODE = r"(?i:USD|EUR|GBP)"
 CURRENCY_CODE = r"(?<![a-zA-Z])(?:" + BASIC_CODE + "|(?-i:" + "|".join(sorted(CODES)) + r"))(?![a-zA-Z])"
 _SYMBOLS = {c for label in Locale.parse("en").currency_symbols.values() for c in label if unicodedata.category(c) == "Sc"}
 CURRENCY_SYMBOL = "[" + "".join(sorted(_SYMBOLS)) + "]"
+PRICE_MARK = re.compile(rf"{CURRENCY_SYMBOL}|(?<![a-zA-Z]){BASIC_CODE}(?![a-zA-Z])")
 CURRENCY_MARK = rf"(?:{CURRENCY_CODE}(?:\s*{CURRENCY_SYMBOL})?|{CURRENCY_SYMBOL}(?:\s*{CURRENCY_CODE})?)"
 SPACES = "\u2009\u202f\u00a0"
 _CURRENCY = {"EUR": "€", "USD": "$", "GBP": "£", "JPY": "¥"}
 
 
 def price_spans(pattern, text, currency=""):
-    """An extended code in prose needs independent support or a field containing only the quote."""
+    """Only monetary context can support an extended code in prose. Preserve every mark for validation."""
+    declared = str(currency or "").strip().upper() in CODES
     for match in pattern.finditer(text):
-        left, right = text[:match.start()].rstrip(), text[match.end():].lstrip()
-        isolated = (not left or left.endswith("·")) and (not right or right.startswith("·"))
-        if isolated or currency or re.search(CURRENCY_SYMBOL + "|" + BASIC_CODE, match.group()):
+        if declared or PRICE_MARK.search(match.group()):
             yield match
 
 
-def bound_marks(before, after, continuation):
-    """A trailing uppercase phrase is not a second unit for an already denominated bound."""
-    following = continuation.split(maxsplit=1)
-    if (before in _SYMBOLS and currency_unit(before) != before and after in CODES
-            and not re.fullmatch(BASIC_CODE, after) and following and following[0].isupper()):
+def bound_marks(before, after, *, continues):
+    """Only a continuing phrase can leave an extended suffix unsupported after a definite symbol."""
+    if (continues and before in _SYMBOLS and currency_unit(before) != before and after in CODES
+            and not re.fullmatch(BASIC_CODE, after)):
         return before
     return " ".join(filter(None, (before, after)))
 

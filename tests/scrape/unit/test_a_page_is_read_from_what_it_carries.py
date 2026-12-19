@@ -171,7 +171,8 @@ def test_a_title_no_single_field_holds_is_composed_from_the_kept_paths():
 
 
 def test_a_currency_code_alone_cannot_displace_the_price_in_embedded_state():
-    items = [{"unit": "CAD", "label": "Sample item", "link": "/product/123", "amount": "$12.50 CAD"}]
+    items = [{"unit": "CAD", "model": "AMD 7900", "label": "Sample item", "link": "/product/123",
+              "amount": "$12.50 CAD"}]
     fields = state.shape_map(items)
     assert fields["price"] == "amount"
     row, = state.records(items, fields, "https://shop.example/")

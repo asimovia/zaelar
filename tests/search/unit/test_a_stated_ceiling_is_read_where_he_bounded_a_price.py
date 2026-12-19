@@ -75,8 +75,12 @@ def test_extended_currency_codes_in_prose_require_explicit_case():
 
 
 def test_a_phrase_after_a_bound_does_not_override_its_currency_symbol():
-    for text in ("under €100 ALL INCLUSIVE", "under €100 TRY AGAIN"):
-        assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "EUR", "unit": ""}
-    for text in ("under €100 CAD", "under €100 CAD per night", "under $100 EUR", "under EUR 100 CAD"):
+    for suffix in ("ALL INCLUSIVE", "CAD INCLUDING TAX", "CAD including tax", "TRY AGAIN"):
+        for period, unit in (("", ""), (" PER NIGHT", "night")):
+            text = f"under €100 {suffix}{period}"
+            assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "EUR", "unit": unit}
+    for text in ("under €100 CAD", "under €100 CAD per night", "under €100 CAD PER NIGHT", "under €100 CAD.",
+                 "under €100 CAD, including tax", "under €100 CAD/night", "under $100 EUR", "under EUR 100 CAD",
+                 "under AUD 100 CAD", "under €100 USD", "under EUR 100 CAD INCLUDING TAX"):
         assert ceiling_fit.asked_ceiling(text) is None
     assert ceiling_fit.asked_ceiling("under $100 CAD PER NIGHT")["currency"] == "CAD"
