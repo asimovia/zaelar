@@ -84,8 +84,8 @@ def task_put(row: dict, *, if_absent: bool = False) -> None:
     try:
         _db_mod.get_db().execute(
             "INSERT INTO tasks (id, title, goal, kind, mode, state, visible, origin, schedule, surface, "
-            "sheet, trace_id, parent_id, outcome, created_at, started_at, due_at, finished_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "sheet, trace_id, parent_id, outcome, created_at, started_at, due_at, finished_at, waiting_for, waiting_since, progress) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
             + ("ON CONFLICT(id) DO NOTHING" if if_absent else   # a birth never overwrites a row that moved on
                "ON CONFLICT(id) DO UPDATE SET title=excluded.title, goal=excluded.goal, kind=excluded.kind, "
                # an ENDED row is not rewound by an upsert (a mirror re-written each beat): its ending has one writer,
@@ -109,7 +109,8 @@ def task_put(row: dict, *, if_absent: bool = False) -> None:
              str(row.get("outcome") or ""), int(row.get("created_at") or now),
              int(row.get("started_at") or 0) or None,
              int(row.get("due_at") or 0) or None,
-             int(row.get("finished_at") or 0) or None))
+             int(row.get("finished_at") or 0) or None, str(row.get("waiting_for") or ""), row.get("waiting_since"),
+             json.dumps(row["progress"], ensure_ascii=False) if row.get("progress") else ""))
     except Exception:  # noqa: BLE001
         return
     _reindex(tid, str(row.get("title") or ""), str(row.get("goal") or ""))
@@ -121,13 +122,14 @@ def task_patch(task_id: str, **fields) -> bool | None:
     return _patch(task_id, fields, queued=False)
 
 
-def task_claim(task_id: str, frm: str, to: str) -> bool:
+def task_claim(task_id: str, frm: str, to: str, *, waiting_for: str = "") -> bool:
     """Move a task from state `frm` to `to` ATOMICALLY: True for the one caller that moved it, False for every other
     (a second firing of the same clock finds it taken). Never a task of the queue: its one writer is the queue."""
     try:
         with _db_mod.get_db().cursor() as cur:
-            cur.execute("UPDATE tasks SET state=? WHERE id=? AND state=? AND (owner IS NULL OR owner='')",
-                        (str(to), str(task_id or ""), str(frm)))
+            clear = ", waiting_for='', waiting_since=NULL" if waiting_for else ""
+            cur.execute(f"UPDATE tasks SET state=?{clear} WHERE id=? AND state=? AND (owner IS NULL OR owner='') "
+                        "AND (?='' OR waiting_for=?)", (str(to), str(task_id or ""), str(frm), waiting_for, waiting_for))
             return cur.rowcount == 1
     except Exception as e:  # noqa: BLE001 — not claimed: the caller does not run (never twice is the safe side)
         logger.warning(f"tasks_store: claim of {task_id} {frm}→{to} failed: {e!r}")

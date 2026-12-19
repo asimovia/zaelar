@@ -365,3 +365,82 @@ def test_the_event_trace_joins_the_task_without_copying_the_message(wired, monke
     assert any(p["result"] == "duplicate" for p in traced)
     assert all(p["duration_ms"] >= 0 and p["age_ms"] >= 0 for p in traced)
     assert not any(word in json.dumps(traced) for word in (ADDR, "private-mid", "Invoice", "ACME", "91.10"))
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_a_failed_ready_write_keeps_the_same_event_behind_his_voice(tmp_path, monkeypatch, restart):
+    from nucleo.conversation_host import entry, events_in
+    from nucleo.events import once
+    from tests.conversation.unit.test_a_crash_at_any_transition_recovers import Process, FakeClock, RecordingTools, ACCT
+    path, clock, tools = tmp_path / "conversation.db", FakeClock(t0_ms=0), RecordingTools()
+    process = Process(path, clock, tools)
+    process.conv.events = events_in.HostEvents()
+    _wait("specific", _mail()["key"])
+    resumed = []
+    monkeypatch.setattr("nucleo.cli.worker_api_resume.resume_soon", lambda uid, e, **kw: resumed.append(uid) or 1)
+    monkeypatch.setattr(events_in, "_on", lambda: True)
+    monkeypatch.setattr(entry, "_hand", lambda fn: fn(process.conv))
+    monkeypatch.setattr(events_in, "_GIVEN", {})
+    monkeypatch.setattr(pump, "start", lambda: False)
+    real = once.move
+
+    def fail(ev, before, state, route=None):
+        if state == "ready":
+            raise OSError("write failed")
+        return real(ev, before, state, route)
+
+    monkeypatch.setattr(once, "move", fail)
+    asyncio.run(pump.publish(_mail()))
+    process.pump()
+    assert not resumed and once.pending("routed")
+    if restart:
+        process.store.close()
+        events_in._GIVEN.clear()
+        memdb.reset_db()
+        process = Process(path, clock, tools)
+        process.conv.events = events_in.HostEvents()
+    monkeypatch.setattr(once, "move", real)
+    process.conv.inbox.voice_open("iv", 0, "d1")
+    asyncio.run(pump.tick())
+    process.pump()
+    assert not resumed
+    process.conv.inbox.voice_done("iv", clock.now_ms())
+    process.pump()
+    asyncio.run(pump.tick())
+    process.pump()
+    assert resumed == ["specific"] and not events_in._GIVEN and not once.pending()
+    row, = process.conv.inbox.rows()
+    assert row["outcome"] == "told"
+    process.store.close()
+
+
+@pytest.mark.parametrize("race", [False, True])
+def test_a_stream_keeps_its_current_question_until_the_topic_wait_returns(monkeypatch, race):
+    from nucleo.events import once
+    _subscribe()
+    launched = []
+    monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain", lambda text, context: launched.append(context) or 4)
+    uid = stream.ensure_row("mail", events.MAIL_IN)["id"]
+    ts = ledger.store()
+
+    def ask():
+        ledger.waiting(uid, "user_answer", "question", "Approve?", quiet=True)
+
+    if race:
+        real = ts.task_claim
+
+        def claim(*args, **kwargs):
+            ask()
+            return real(*args, **kwargs)
+        monkeypatch.setattr(ts, "task_claim", claim)
+    else:
+        ask()
+    asyncio.run(pump.publish(_mail()))
+    if race:
+        monkeypatch.setattr(ts, "task_claim", real)
+    row = ts.task_get(uid)
+    assert not launched and row["waiting_for"] == "user_answer" and row["ask_id"] == "question"
+    assert not stream.ready(_mail()) and not stream.drain() and len(once.pending("held")) == 1
+    ts.task_patch(uid, state="running", waiting_for="", ask_id="", ask="")
+    stream.rests(uid, "done", "")
+    assert stream.drain() == 1 and not stream.drain() and len(launched) == 1

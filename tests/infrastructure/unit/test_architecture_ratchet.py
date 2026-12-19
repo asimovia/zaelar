@@ -3076,3 +3076,6 @@ _raise("nucleo/cli", 5)  # Deliver an external event to the waiting task as data
 _raise("nucleo/conversation_host", 42)  # Rebind inbox events after restart and correlate each selected destination.
 _raise("nucleo/events", 205)  # Durable producer receipts, exact wait selection, retry and live rule validation.
 _PACKAGE_CEILINGS["nucleo/events"] -= 163  # Charge the measured total within existing package slack.
+_raise("conversation", 6)  # Return a proven pre-start failure to the same inbox request and yield until the next beat.
+_raise("memory", 2)  # Persist the initial wait at birth and claim only the expected wait atomically.
+_raise("nucleo/events", 6)  # Distinguish a failed handoff from a started effect and respect the current stream wait.

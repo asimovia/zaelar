@@ -167,7 +167,7 @@ class HostEvents:
         result = await _on_engine_loop(obey())
         if result == "unknown":
             raise RuntimeError("event outcome unknown")
-        if result in ("nothing", "held"):
+        if result in ("nothing", "held", "retry"):
             return result
         return DONE.get(str(r.get("as") or ""), "nothing")
 

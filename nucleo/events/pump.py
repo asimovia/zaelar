@@ -127,7 +127,7 @@ async def _route(ev, now, item=None):
             if not r:
                 return
             if item["state"] == "ready":
-                return obey(ev, r, now)
+                return obey(ev, r, now, admitted=True)
         else:
             r = await asyncio.to_thread(route.route, ev)
             once.trace(ev, "route", r.get("reason", "selected"), r, began=began)
@@ -162,12 +162,17 @@ def restore(item):
     return r
 
 
-def obey(ev: dict, r: dict, now: float) -> str:
+def obey(ev: dict, r: dict, now: float, *, admitted=False) -> str:
     """A positive dispatch id transfers recovery to the task. An uncertain launch is never repeated."""
     from nucleo.events import once, route
     how = r.get("as")
-    if ev.get("_id"):
-        once.move(ev, ("routed",), "ready", r)
+    if ev.get("_id") and not admitted:
+        try:
+            if not once.move(ev, ("routed",), "ready", r):
+                return "retry" if any(i["event"] == ev for i in once.pending("routed")) else "nothing"
+        except Exception:  # no dispatch was attempted, keep the same manager request open
+            once.trace(ev, "delivery", "store_error", r)
+            return "retry"
     if how == route.RESUME and once.destination(route.owner(ev) or {"as": route.NOTHING}) != once.destination(r):
         once.trace(ev, "delivery", "changed", r)
         return "nothing"

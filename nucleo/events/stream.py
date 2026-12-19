@@ -58,8 +58,8 @@ def ensure_row(stream: str, topic: str) -> dict:
         now = int(time.time())
         ts.task_put({"id": uid, "title": stream, "goal": f"[{topic}] what his standing rules say to do when it arrives",
                      "kind": KIND, "mode": MODE, "state": "waiting", "visible": True, "origin": "event",
-                     "created_at": now, "started_at": now}, if_absent=True)
-        ts.task_patch(uid, waiting_for=_events.waits_for(topic), waiting_since=now)
+                     "created_at": now, "started_at": now, "waiting_for": _events.waits_for(topic),
+                     "waiting_since": now, "progress": {"topic": topic}}, if_absent=True)
         row = ts.task_get(uid) or {}
         _events.said("task", "🌊 a stream is born for his rules", uid, task_id=uid, event="stream_born",
                      topic=topic)
@@ -81,14 +81,14 @@ def rests(uid: str, state: str, outcome: str) -> bool:
     return True
 
 
-def _busy(row: dict) -> bool:
-    return str(row.get("state") or "") in ("running", "pending")
+def _resting(row, topic):
+    return is_stream(row) and row.get("state") == "waiting" and row.get("waiting_for") == _events.waits_for(topic)
 
 
 def ready(ev):
     from nucleo import runstate
     topic = ev["origin"]
-    return not runstate.stopped() and not _busy(ensure_row(name_of(topic), topic))
+    return not runstate.stopped() and _resting(ensure_row(name_of(topic), topic), topic)
 
 
 def deliver(ev: dict, rules: list[dict]) -> int:
@@ -124,6 +124,8 @@ def launch_session(stream: str, topic: str, ev: dict, rules: list[dict], mandate
     `RECYCLE_EVENTS`), the mandate riding in its context. Returns the dispatch id."""
     ts, uid = _store(), uid_of(stream)
     row = ts.task_get(uid) or {}
+    if not _resting(row, topic):
+        return 0
     prog = dict(row.get("progress") or {})
     n = int(prog.get("events") or 0)
     recycle = n >= RECYCLE_EVENTS
@@ -144,10 +146,9 @@ def launch_session(stream: str, topic: str, ev: dict, rules: list[dict], mandate
     if row.get("outcome"):
         lines.append(f"Last item's outcome: {str(row['outcome'])[:200]}")
     text = "\n".join(lines)
-    if not ts.task_claim(uid, "waiting", "running"):
+    if not ts.task_claim(uid, "waiting", "running", waiting_for=_events.waits_for(topic)):
         return 0
-    ts.task_patch(uid, waiting_for="", waiting_since=None,
-                  progress={**prog, "topic": topic, "events": 1 if recycle else n + 1, "event_at": int(time.time())},
+    ts.task_patch(uid, progress={**prog, "topic": topic, "events": 1 if recycle else n + 1, "event_at": int(time.time())},
                   **({"session_id": ""} if recycle else {}))
     ctx = {"src": "stream", "origin": "event", "task_uid": uid, "kind": KIND, "stream": stream, "confirmed": True,
            "event_id": ev.get("_id"),
@@ -174,7 +175,7 @@ def drain() -> int:
     for item in once.pending("held"):
         try:
             if ready(item["event"]) and (route := pump.restore(item)):
-                n += pump.obey(item["event"], route, time.time()) == "done"
+                n += pump.obey(item["event"], route, time.time(), admitted=True) == "done"
         except Exception:  # noqa: BLE001 — isolate one item without removing it
             once.trace(item["event"], "retry", "error")
     return n
