@@ -1169,3 +1169,68 @@ def test_a_confirmed_clock_becoming_immediate_keeps_its_delivery(world, monkeypa
         assert result["ok"] and "run_at" not in send.await_args.args[1] and "if_late" not in send.await_args.args[1]
         effect, = ts.artifact_get(rec.uid, exit_claim.SLOT).values()
         assert set(exit_claim._keys("widget_data", call, stamp)[1]) <= set(effect["keys"])
+
+
+@pytest.mark.parametrize("action, change", [
+    ("create_group", "number"), ("create_group", "stable"), ("create_group", "before_yes"),
+    ("add_to_group", "number"),
+    ("remove_from_group", "chat"), ("edit_group", "number"), ("edit_group", "chat"),
+    ("leave_group", "chat"), ("unsend", "message"),
+])
+def test_group_delivery_names_the_actual_chat_and_members(world, monkeypatch, action, change, tmp_path):
+    from nucleo.circuit import asker
+    from nucleo.workers import exit_review
+    from widgets.mensajeria import data as card
+    from widgets import directory
+
+    person = {"ok": True, "name": "Member", "to": "111", "chatId": "", "contactId": "member"}
+    chats = {"first": {"kind": "group", "name": "Team"}}
+    messages = [{"id": "m1", "dir": "out", "body": "Hello"}]
+    db = {"chat_index": {"whatsapp": {"rows": chats}}, "active_chat": {"platform": "whatsapp", "chatId": "first"},
+          "threads": {"whatsapp|first": {"msgs": messages}}}
+    monkeypatch.setattr(card, "load_db", lambda: db)
+    monkeypatch.setattr(card, "view_data", lambda: {})
+    monkeypatch.setattr(directory, "_contacts", lambda: [])
+    monkeypatch.setattr(card.store, "data_dir", lambda *a: str(tmp_path))
+    monkeypatch.setattr(card._outbound, "resolve_target", lambda *a, **k: dict(person))
+    monkeypatch.setattr(card._outbound.lane, "passes", Mock(return_value="asked"))
+    monkeypatch.setattr(card.store, "save", Mock())
+    member = {"members": ["Member"]}
+    (tmp_path / "up_file").write_bytes(b"approved")
+    payload = {"create_group": {"name": "Team", "platform": "whatsapp", **member},
+               "edit_group": {"group": "Team", "roles": [{"member": "Member", "role": "admin"}]},
+               "leave_group": {"groups": ["Team"]}, "unsend": {"text": "Hello"}}.get(action, {"group": "Team", **member})
+    if change == "stable":
+        payload["files"] = ["up_file"]
+    call = {**SEND, "action": action, "payload": payload}
+    approved = exit_review.exact(call, effective=True)
+    rec, _ = _order(world, monkeypatch, "group", "Team with Member on WhatsApp")
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    monkeypatch.setattr(send_receipt, "follow_soon", Mock())
+
+    async def execute(verb, request, record):
+        if change == "number":
+            person["to"] = "222"
+        elif change == "chat":
+            chats["second"] = chats.pop("first")
+        elif change == "message":
+            messages.append({**messages[0], "id": "m2"})
+        return card.apply_action(request["action"], request["payload"])
+
+    ran = AsyncMock(side_effect=execute)
+    monkeypatch.setattr(worker_api, "_exec_allow", ran)
+    assert _decide(rec, call, "ask")["ok"]
+    ask = _bridge(rec, "widget_data", call)
+    assert ask["status"] == "pending", ask
+    if change == "before_yes":
+        person["to"] = "222"
+    asyncio.run(worker_api.answer(ask["corr_id"], "Yes", choice=0, resume=False))
+    result = asker.artefact(rec.uid)["result"]
+    assert ran.await_count == int(change != "before_yes")
+    if change == "stable":
+        order, = db["pending_group"]
+        assert result["ok"] and order["members"][0]["to"] == "111" and order["_file_ref"]
+    else:
+        assert result.get("outcome") == "not_run"
+        card.store.save.assert_not_called()
+        assert exit_review.exact(call, effective=True) != approved

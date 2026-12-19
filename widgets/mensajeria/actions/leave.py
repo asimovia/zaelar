@@ -147,8 +147,9 @@ def shown(payload: dict) -> dict:
 
 def _a_leave_group(action, payload) -> dict:
     db = _d.load_db()
+    from .replies import fingerprint, mismatch
     found, no = resolve(db, dict(payload or {}))
-    if no:
+    if no or (no := mismatch(payload, fingerprint, found)):
         return no
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     lane = _d._outbound.lane.passes("group_leave", "", {"ref": ref})   # held → nothing is queued

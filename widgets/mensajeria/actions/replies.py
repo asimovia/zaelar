@@ -155,9 +155,6 @@ def file_proof(payload):
 
 def delivery(parts, paths):
     """Fingerprint exactly what will be queued, including file names and bytes. Never put these values in a trace."""
-    import hashlib
-    import json
-    from connectors.messaging.store.media import attachment_ref
     items = []
     for target, part in parts:
         if not target.get("platform") or not (target.get("to") or target.get("chatId")):
@@ -165,11 +162,23 @@ def delivery(parts, paths):
         address = {k: target.get(k) for k in ("platform", "to", "chatId", "contactId", "senderId", "messageId", "msgid")}
         body = part if isinstance(part, dict) else {"text": part, "subject": target.get("subject")}
         items.append((address, body.get("text"), body.get("subject"), body.get("cc"), body.get("first"), body.get("draft")))
+    return fingerprint(items, paths)
+
+
+def fingerprint(items, paths=()):
+    """Bind the resolved order before adding volatile receipt and lane fields."""
+    import hashlib
+    import json
+    from connectors.messaging.store.media import attachment_ref
     return {"order": hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest(),
             "files": attachment_ref(paths) if paths else ""}
 
 
 def changed(payload, parts, paths):
-    if "_delivery" in payload and payload["_delivery"] != delivery(parts, paths):
+    return mismatch(payload, delivery, parts, paths)
+
+
+def mismatch(payload, proof, *args):
+    if "_delivery" in payload and payload["_delivery"] != proof(*args):
         return {"ok": False, "error": "delivery_changed", "outcome": "not_run"}
     return None

@@ -3094,3 +3094,5 @@ _raise("nucleo/circuit", 9)  # Read every generation strictly while retaining th
 _PACKAGE_CEILINGS["nucleo/circuit"] -= 9  # The existing package allowance covers the guarded history read.
 _raise("nucleo/cli", 4)  # Carry the approved time and late policy across the last-minute handoff.
 _raise("nucleo/workers", 6)  # Refuse unreadable authorization and reserve the immediate effect with its clock.
+_raise("widgets", 53)  # Bind resolved membership, roles, chat and message identities through the final queue write.
+_raise("connectors", 8)  # Verify the reviewed first message files before creating a group on either platform.

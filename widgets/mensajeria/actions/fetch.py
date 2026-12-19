@@ -192,8 +192,9 @@ def _a_unsend(action, payload) -> dict:
     """Delete for everyone a message WE sent: the order goes to its connector (`msg.trash`), and its outbox row is
     its receipt — sent when the connector says it is gone, failed with the platform's own reason."""
     db = _d.load_db()
+    from .replies import fingerprint, mismatch
     m, no = unsent(db, payload)
-    if no:
+    if no or (no := mismatch(payload, fingerprint, m)):
         return no
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     lane = _d._outbound.lane.passes("unsend", "", {"ref": ref, "platform": m["platform"]})   # held → nothing is queued

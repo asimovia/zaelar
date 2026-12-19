@@ -6,6 +6,7 @@ Every module-level name of `data` is read through it (`_d.<name>`), so a patch o
 from __future__ import annotations
 
 from .. import data as _d
+from .replies import fingerprint, mismatch
 from ..words import say as _say
 
 
@@ -78,7 +79,7 @@ def _resolve_members(platform: str, members: list, payload: dict) -> tuple[list[
     return resolved, problems
 
 
-def _a_create_group(action, payload) -> dict:
+def creation(payload) -> dict:
     raw = str(payload.get("platform") or payload.get("channel") or "").strip().lower()
     platform = _d._PLAT_ALIASES.get(raw, raw)
     name = str(payload.get("name") or payload.get("title") or "").strip()
@@ -94,10 +95,21 @@ def _a_create_group(action, payload) -> dict:
     from .. import groups as _model
     if (over := _model.over_limit(platform, len(resolved) + 1)):        # he is one of them
         return over
+    return {"platform": platform, "name": name, "members": resolved, "text": str(payload.get("text") or "").strip(),
+            "attachments": _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))}
+
+
+def _a_create_group(action, payload) -> dict:
+    order = creation(payload)
+    if order.get("ok") is False:
+        return order
+    if no := mismatch(payload, fingerprint, order, order["attachments"]):
+        return no
+    if files := (payload.get("_delivery") or {}).get("files"):
+        order["_file_ref"] = files
+    platform, name, resolved = order["platform"], order["name"], order["members"]
     db = _d.load_db()
-    files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
-    order = {"platform": platform, "ref": _d._outbound.ref_for(payload) or _d._outbound.new_ref(), "name": name, "members": resolved,
-             "text": str(payload.get("text") or "").strip(), "attachments": files}
+    order["ref"] = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     order["lane"] = _d._outbound.lane.passes("group", "", order)      # held → nothing is queued
     from widgets.messages import sent as _sent    # the order's receipt: its outbox row, settled by the connector (V2-919 M3)
     _sent.outbox_open(db, order["ref"], {"platform": platform, "name": name}, order["text"], kind="group")
@@ -148,7 +160,7 @@ def _a_group_members(action, payload) -> dict:
     """Add people to one of his groups, or remove them (as its administrator): the same order as creating one — the
     group's own queue and lane, one outbox row, the group's chat row echoed with the order's `ref` as its receipt."""
     group, resolved, no = _members_target(payload)
-    if no:
+    if no or (no := mismatch(payload, fingerprint, (group, resolved))):
         return no
     db = _d.load_db()
     from .. import group_edit, groups as _model

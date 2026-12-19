@@ -203,39 +203,68 @@ def _draft_part(db, draft, text):
 
 def bound(action: str, payload: dict, *, review=False) -> dict:
     """Bind the call to its current mail or, for a reviewed exit, to the complete delivery."""
-    if review and action in ("send_to", "forward", "reply", "send_draft"):
-        db = _d.load_db()
-        if action == "send_draft":
-            if _card_send_of(payload):
-                from .. import card_send
-                target, refused = card_send.check(db, payload)
-                if refused:
-                    raise ValueError("unresolved conversation")
-                part, paths = card_send.part_of(db, target, payload)
-                names = payload.get("files")
-            else:
-                _, draft, text, paths, refused = draft_named(db, payload)
-                if refused:
-                    raise ValueError("unresolved draft")
-                part, names = _draft_part(db, draft, text), draft.get("files")
-            if len(paths) != len(names or []):
-                raise ValueError("unresolved attachment")
-            parts = [part]
-        elif action == "reply":
-            parts, refused = reply_parts(db, payload)
-            paths = []
-        else:
-            call = _forward_call(payload) if action == "forward" else payload
-            parts, refused = send_parts(call)
-            if not refused:
-                paths, refused = attachments(db, call, review=True)
-        if refused or not parts:
-            raise ValueError("unresolved delivery")
-        return {**payload, "_delivery": delivery(parts, paths)}
     if action == "trash":
         from .fetch import bound_mail
         return bound_mail(dict(payload or {}))
-    return dict(payload or {})
+    if not review:
+        return dict(payload or {})
+    if action in ("send_to", "forward", "reply", "send_draft"):
+        return {**payload, "_delivery": _send_delivery(action, payload)}
+    from .. import group_edit
+    from . import fetch, groups, leave, replies
+    members, paths = None, ()
+    if action == "create_group":
+        order = groups.creation(payload)
+        if order.get("ok") is False or len(order["attachments"]) != len(payload.get("files") or []):
+            raise ValueError("unresolved group")
+        targets, members, paths, no = order, order["members"], order["attachments"], None
+    elif action in ("add_to_group", "remove_from_group", "edit_group"):
+        resolve = group_edit.target if action == "edit_group" else groups._members_target
+        group, changes, no = resolve(payload)
+        targets = (group, changes)
+        members = changes.get("roles") if action == "edit_group" else changes
+    elif action == "leave_group":
+        targets, no = leave.resolve(_d.load_db(), payload)
+    elif action == "unsend":
+        targets, no = fetch.unsent(_d.load_db(), payload)
+    else:
+        return dict(payload or {})
+    if no or not targets:
+        raise ValueError("unresolved destination")
+    if members is not None and (not members or any(not (m.get("to") or m.get("chatId")) for m in members)):
+        raise ValueError("unresolved member")
+    return {**payload, "_delivery": replies.fingerprint(targets, paths)}
+
+
+def _send_delivery(action, payload):
+    db = _d.load_db()
+    if action == "send_draft":
+        if _card_send_of(payload):
+            from .. import card_send
+            target, refused = card_send.check(db, payload)
+            if refused:
+                raise ValueError("unresolved conversation")
+            part, paths = card_send.part_of(db, target, payload)
+            names = payload.get("files")
+        else:
+            _, draft, text, paths, refused = draft_named(db, payload)
+            if refused:
+                raise ValueError("unresolved draft")
+            part, names = _draft_part(db, draft, text), draft.get("files")
+        if len(paths) != len(names or []):
+            raise ValueError("unresolved attachment")
+        parts = [part]
+    elif action == "reply":
+        parts, refused = reply_parts(db, payload)
+        paths = []
+    else:
+        call = _forward_call(payload) if action == "forward" else payload
+        parts, refused = send_parts(call)
+        if not refused:
+            paths, refused = attachments(db, call, review=True)
+    if refused or not parts:
+        raise ValueError("unresolved delivery")
+    return delivery(parts, paths)
 
 
 def _sent_to(p: dict) -> dict:
