@@ -141,22 +141,32 @@ def test_which_question_it_answers_is_not_decided_here(room):
 
 def test_a_receipt_handed_on_late_measures_the_window_from_its_end_never_the_callback(room):
     m, v = _mouth()
-    end = _sound(m, v, "s1", "q1", late=4.0)             # it ended at `end`; the callback ran 4 s later
+    end = _sound(m, v, "s1", "q1", late=4.0)             # `t_ms` = t; the callback runs at t + 4
+    assert attention.mode() == "smart"
     assert guards.judge("Venga, dale.", now=end + 6.0, rose=end + 6.0) == "not_addressed", (
         "the window was measured from the callback: 6 s after the question ended went in, past the 5 s ceiling")
+
+
+def test_a_receipt_handed_on_late_still_opens_the_window_from_its_end(room):
+    m, v = _mouth()
+    end = _sound(m, v, "s1", "q1", late=4.0)
     assert guards.judge("Venga, dale.", now=end + 4.0, rose=end + 4.0) is None
 
 
 def test_a_row_expired_between_its_check_and_its_close_opens_nothing(room, monkeypatch):
+    import types
     from nucleo.conversation_host import wall
 
     def writing_the_wall(order, event, *a, **kw):
-        if event == "ended":                             # after its `pending` check, before its `close`
-            for r in asked_last._ROWS:
-                r["deadline"] = 0.0                      # its 180 s backstop runs out while the wall is written
+        if event == "ended":                             # after its `pending` check, before its `close`: the
+            mono = asked_last.time.monotonic             # monotonic clock runs past the row's 180 s backstop
+            monkeypatch.setattr(asked_last, "time", types.SimpleNamespace(
+                time=time.time, monotonic=lambda: mono() + asked_last._MAX_OPEN_S + 1))
     monkeypatch.setattr(wall, "ours", writing_the_wall)
     m, v = _mouth()
     end = _sound(m, v, "s1", "q1")
+    assert [r["outcome"] for r in asked_last._ROWS] == [asked_last.UNKNOWN], "an expired row was closed whole"
+    assert not attention.window_open(now=end + 0.8), "an expired row opened the window"
     assert guards.judge("Venga, dale.", now=end + 0.8, rose=end + 0.8) == "not_addressed"
 
 
