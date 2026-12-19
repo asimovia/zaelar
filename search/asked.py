@@ -28,10 +28,22 @@ def _amount_match(raw):
                         raw, re.I)
 
 
-def quote(text, source_code=""):
+def quote(text, source_code="", currency=""):
     """Read one complete price. Undeclared sources retain the conservative grouping grammar."""
     from i18n import quantities
     raw = str(text).strip()
+    code = str(currency or "").strip().upper()
+    if len(code) == 3 and code.isascii() and code.isalpha():
+        if raw.upper().startswith(code):
+            raw = raw[3:].strip()
+        elif raw.upper().endswith(code):
+            raw = raw[:-3].strip()
+        if raw and unicodedata.category(raw[0]) == "Sc":
+            raw = raw[1:].strip()
+        elif raw and unicodedata.category(raw[-1]) == "Sc":
+            raw = raw[:-1].strip()
+    else:
+        code = ""
     if source_code and isinstance(source_code, str):
         m = re.fullmatch(rf"(?P<sign>[+−-]?)(?:(?P<unit>{PRICE_UNIT})\s*)?(?P<n>[+−-]?{NUMBER_SPAN})\s*(?(unit)|{PRICE_UNIT}?)", raw, re.I)
         if not m:
@@ -48,7 +60,7 @@ def quote(text, source_code=""):
         whole = m["whole"].replace(m["sep"] or " ", "").lstrip("0") or "0"
         value = quantities.canonical(whole + ("." + m["fraction"] if m["fraction"] else ""))
     unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
-    return {"unit": {"€": "EUR", "£": "GBP"}.get(unit, unit), "value": value}
+    return {"unit": code or {"€": "EUR", "£": "GBP"}.get(unit, unit), "value": value}
 
 
 def amount(text, *, quote=False) -> float | None:

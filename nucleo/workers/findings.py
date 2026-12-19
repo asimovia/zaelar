@@ -250,7 +250,7 @@ def hand_search_rows(rec, res: dict, web_rows=None) -> int:
             fact = row.get("fact")
             if index not in frozen and "price" in row:
                 from search.asked import quote
-                fact = quote(row["price"], lead.get("source_code"))
+                fact = quote(lead["price"], lead.get("source_code"), lead.get("currency"))
             if fact:
                 row["fact"] = MappingProxyType(fact)
                 row.pop("price", None)

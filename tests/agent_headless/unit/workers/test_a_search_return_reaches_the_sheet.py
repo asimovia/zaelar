@@ -214,3 +214,16 @@ def test_a_third_party_cannot_supply_a_frozen_price(door):
     item, = sheet.view_data(rec.sheet)["items"]
     assert item["price"] == "12 EUR"
     assert "evidence_id" not in item.get("fact", {})
+
+
+def test_web_currency_is_independent_of_a_shared_symbol():
+    from search import result, rows_from_web
+    data = {"results": [{"title": "Sample product", "snippet": "$12.50", "currency": "CAD",
+                         "url": "https://shop.example/item"}]}
+    rows = rows_from_web(data)
+    offer = result.SearchResult("q", candidates=[result.candidate_from_row(rows[0])], web_rows=rows)
+    row, = offer.shown({}, 5000)["candidates"]
+    assert row["fact"]["unit"] == "CAD"
+    findings.hand_search_rows(_Rec(), data)
+    item, = sheet.view_data("hoja-k")["items"]
+    assert item["fact"] == {"unit": "CAD", "value": "12.50"}

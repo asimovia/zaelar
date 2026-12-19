@@ -58,11 +58,12 @@ def _skipped(spec) -> str:
 
 def _action(mod, wid: str, name: str, spec) -> dict:
     """Run one declared action with the payload its manifest shows, then read the end state it declares."""
-    from widgets import store
+    from widgets import contract, store
     payload = dict(spec.get("payload") or {}) if isinstance(spec, dict) and isinstance(spec.get("payload"), dict) else {}
     row = {"action": name}
     try:
         with store.mutating(wid):
+            payload = contract.action_payload(wid, name, payload)
             res, row["ms"] = _timed(lambda: mod.apply_action(name, payload))
     except Exception as e:  # noqa: BLE001
         return {**row, "problem": f"action `{name}` raised: {type(e).__name__}: {e}"}
@@ -183,8 +184,12 @@ def _criterion(mod, wid: str, check: dict) -> dict:
     if "field" not in check:
         return {"status": "met", "evidence": f"action `{check.get('action')}` answered ok", **ran}
     clause = {"widget": wid, **{k: check[k] for k in ("field", "is", "has", "expect", "absent_is") if k in check}}
-    held = verify.check(clause)
     now = truth.widget_field(wid, str(check["field"]))
+    # Scalar checks fold human text. A stored record must distinguish false from zero and keep spelling and scale.
+    if isinstance(check.get("is"), (dict, list)):
+        held = json.dumps(now, sort_keys=True, allow_nan=False) == json.dumps(check["is"], sort_keys=True, allow_nan=False)
+    else:
+        held = verify.check(clause)
     return {"status": "unchecked" if held is None else ("met" if held else "unmet"),
             "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}", **ran}
 

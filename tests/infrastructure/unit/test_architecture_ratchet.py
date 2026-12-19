@@ -3166,3 +3166,8 @@ _raise("connectors", 7)  # Explicit frame acceptance, peer scope and journal evi
 _raise("nucleo/circuit", 29)  # Restore the outstanding wait; release it only through the row's owner.
 _raise("nucleo/queue", 6)  # Filter the boot plan per task before dispatch.
 _PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
+
+# Structured quantities (§8). Canonical fields keep scale until a lossless evidence projection.
+_raise("nucleo/conversation_host", 94)  # Read typed evidence across complete, possibly multiline records.
+_raise("widgets", 78)  # Keep unknown units outside selections and exact row keys through dispatch and writes.
+_TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216141.

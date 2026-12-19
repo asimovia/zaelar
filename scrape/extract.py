@@ -42,7 +42,7 @@ _META_RE_REV = re.compile(
     r"<meta[^>]+content\s*=\s*[\"']([^\"']*)[\"'][^>]*?"
     r"(?:property|name)\s*=\s*[\"']((?:og|product|twitter)[:.][^\"']+)[\"']", re.I)
 
-_CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY"}
+_CURRENCY_SYMBOLS = {"€": "EUR", "$": "$", "£": "GBP", "¥": "JPY"}
 _TRACKING_PARAMS = re.compile(r"^(utm_|fbclid|gclid|mc_|ref$|ref_)")
 
 
@@ -172,9 +172,8 @@ def _jsonld_item(node: dict, base_url: str) -> dict | None:
     if not title:
         return None
     # `lowPrice` is deliberately NOT a price fallback: it is the bottom of a range, i.e. the aggregate tell.
-    price_raw = offer.get("price")
-    if price_raw is None and isinstance(offer.get("priceSpecification"), (dict, list)):
-        price_raw = (_first(offer["priceSpecification"]) or {}).get("price")
+    spec = _first(offer.get("priceSpecification"))
+    pricing = spec if offer.get("price") is None and isinstance(spec, dict) else offer
     url = _text_of(node.get("url") or offer.get("url") or node.get("@id"))
     image = _text_of(node.get("image"))
     attributes: dict = {}
@@ -190,7 +189,7 @@ def _jsonld_item(node: dict, base_url: str) -> dict | None:
     return {
         "title": title,
         "url": urljoin(base_url, url) if url else base_url,
-        **price_fields(price_raw, offer.get("priceCurrency")),
+        **price_fields(pricing.get("price"), pricing.get("priceCurrency") or offer.get("priceCurrency")),
         "image": urljoin(base_url, image) if image else "",
         "location": location,
         "published_at": _text_of(node.get("datePosted") or node.get("datePublished")),

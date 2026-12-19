@@ -40,9 +40,9 @@ def _currency(text: str) -> str:
         return "EUR"
     if "£" in t or re.search(r"\b(?:gbp|libras|pounds)\b", t):
         return "GBP"
-    if "$" in t or re.search(r"\b(?:usd|dolares|dollars|bucks)\b", t):
-        return "USD"
-    return ""
+    if match := re.search(r"\b(?:usd|dolares|dollars|bucks)\b", t):
+        return "USD" if match[0] == "usd" else "$"
+    return "$" if "$" in t else ""
 
 
 def _unit(text: str) -> str:
@@ -55,7 +55,7 @@ def _unit(text: str) -> str:
 
 def _read(m: re.Match, text: str) -> dict | None:
     """The ceiling one match states, or None when the number is not a price."""
-    cur = m.group("c1") or m.group("c2") or ""
+    cur = " ".join(filter(None, m.group("c1", "c2")))
     tail = text[m.end():]
     if not cur and _QTY_AFTER.match(tail):
         return None
@@ -117,7 +117,9 @@ def why_off(row: dict, ceiling: dict | None) -> str:
         except ValueError:
             logging.getLogger(__name__).debug("Ignoring malformed structured price in budget comparison")
             return ""
-        cur, unit = _currency(fact.get("unit")) or fact.get("unit"), ""
+        cur, unit = fact.get("unit"), ""
+        if not cur and ceiling["currency"]:
+            return ""
     else:
         cur, unit = _currency(price), _unit(_asked.norm(price))
         amounts = _row_amounts(_asked.norm(price), ceiling["value"])

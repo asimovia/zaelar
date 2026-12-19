@@ -294,6 +294,12 @@ def _unstring_lists(declared: dict, pl: dict) -> dict:
     return out
 
 
+def action_payload(wid: str, action: str, payload: dict | None) -> dict:
+    """The live and draft doors resolve aliases before converting declared types."""
+    from . import field_types
+    return field_types.coerce(wid, action, fold_aliases(wid, action, payload))
+
+
 def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
     """The same call with the model's synonyms renamed to the keys the manifest declares — and a declared list
     that arrived as JSON text, decoded (`_unstring_lists`). Never raises, never invents a field, never overwrites

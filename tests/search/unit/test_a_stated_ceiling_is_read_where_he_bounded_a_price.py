@@ -13,12 +13,13 @@ from search import ceiling_fit
 
 @pytest.mark.parametrize("text,value,currency,unit", [
     ("Búscame un MacBook Pro M5 por menos de 1.800 euros, nuevo o reacondicionado.", 1800, "EUR", ""),
-    ("Find me an apartment to rent in Austin, two bedrooms, under $1,900 a month, pets allowed.", 1900, "USD", "month"),
-    ("Find me a used car, diesel or hybrid, under 60k miles and under $14,000", 14000, "USD", ""),
+    ("Find me an apartment to rent in Austin, two bedrooms, under $1,900 a month, pets allowed.", 1900, "$", "month"),
+    ("Find me a used car, diesel or hybrid, under 60k miles and under $14,000", 14000, "$", ""),
     ("un coche que no pase de 12 mil euros", 12000, "EUR", ""),
     ("algo entre 1.500 y 1.800 €", 1800, "EUR", ""),
-    ("a hotel under $300 a night", 300, "USD", "night"),
-    ("no more than 2,500 dollars", 2500, "USD", ""),
+    ("a hotel under $300 a night", 300, "$", "night"),
+    ("no more than 2,500 dollars", 2500, "$", ""),
+    ("under $10 USD", 10, "USD", ""),
     ("max 500€", 500, "EUR", ""),
     ("Busco un piso en Madrid, hasta 1.200 al mes", 1200, "", "month"),
     ("Perdona, pero esos están por encima de 1.800, no me sirven.", 1800, "", ""),

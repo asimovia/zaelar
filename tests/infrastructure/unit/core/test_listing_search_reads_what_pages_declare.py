@@ -94,7 +94,7 @@ def test_opengraph_does_not_invent_a_listing_out_of_an_article():
 @pytest.mark.parametrize("text,price,currency", [
     ("299.000 €", 299000.0, "EUR"),
     ("1.795,50 €", 1795.5, "EUR"),
-    ("$1,795.50", 1795.5, "USD"),
+    ("$1,795.50", 1795.5, "$"),
     ("38 900 EUR", 38900.0, "EUR"),
     ("285000", 285000.0, ""),
     ("precio a consultar", None, ""),
@@ -326,3 +326,45 @@ def test_opengraph_cannot_resolve_an_ambiguous_string_by_repetition(text, expect
         assert item["original_price"] == text and item["price"] == expected
         if expected is None:
             assert item["extracted_from"] == "opengraph"
+
+
+@pytest.mark.parametrize("token,declared,unit,spoken", [
+    ('"$12.50"', "CAD", "CAD", "12.50 CAD"),
+    ('"$12.50"', "AUD", "AUD", "12.50 AUD"),
+    ('"$12.50"', "USD", "USD", "12.50 dollars"),
+    ('"$12.50"', "", "$", "12.50 dollars"),
+    ('12.50', "CHF", "CHF", "12.50 CHF"),
+    ('12.50', "", "", "12.50"),
+    ('"12.50 CAD"', "CAD", "CAD", "12.50 CAD"),
+    ('"₹12.50"', "INR", "INR", "12.50 INR"),
+])
+def test_declared_currency_survives_search_evidence_voice_and_budget(monkeypatch, token, declared, unit, spoken):
+    import search
+    from conversation.manager.claims import Claim, mismatch
+    from nucleo.conversation_host.tools_read import _search
+    from nucleo.conversation_host.words import PackWords
+    from search import ceiling_fit
+    from widgets.results import clean
+
+    html = ('<script type="application/ld+json">{"@type":"Product","name":"Sample product","url":"/item",'
+            '"offers":{"price":' + token + ',"priceCurrency":"' + declared + '"}}</script>')
+    monkeypatch.setattr(listing_search._bd, "token", lambda: "")
+    monkeypatch.setattr(listing_search, "_free_discover", lambda q: [{"url": "https://shop.example/catalog"}])
+    monkeypatch.setattr("i18n.langs.current_code", lambda: "en")
+    monkeypatch.setattr("observability.evidence.exchange", lambda *a, **k: None)
+    _pages(monkeypatch, lambda url, country: html)
+    result = search.find("sample product", route="listing")
+    read = _search({"query": "product"}, lambda *args, **kw: result)
+    row, = read.data["candidates"]
+    evidence, = read.evidence
+    fact = row["fact"]
+    assert fact["value"] == evidence.value == "12.50"
+    assert fact["unit"] == evidence.unit == unit
+    assert not mismatch(Claim.from_args(fact), evidence)
+    if unit != "USD":
+        assert mismatch(Claim.from_args({**fact, "unit": "USD"}), evidence) == "unit"
+    assert PackWords().price(evidence.value, evidence.unit, "") == spoken
+    item = clean._clean_item(row, stored=True)
+    assert item["price"] == ("12.50 " + unit).strip()
+    assert bool(ceiling_fit.why_off(item, ceiling_fit.asked_ceiling("under 10 USD"))) == (unit == "USD")
+    assert ceiling_fit.why_off(item, {"value": 10, "currency": unit, "unit": ""})

@@ -53,3 +53,5 @@ manifest declares `size` 520×600 (clamped to the canvas). The strip is `width:0
 widens a card that is still sizing itself; it scrolls with a visible bar, the mouse wheel moves it sideways, it
 can be dragged (a drag is not a click), and the current photo's thumbnail scrolls into view. Node 4.213.
 ⚠️ No backticks inside the injected `<style>` template: one in a comment killed the whole module (caught by 4.213).
+
+- Clearing the displayed set keeps its schema version so the reset remains a normal save.

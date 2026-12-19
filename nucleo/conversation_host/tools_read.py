@@ -120,6 +120,41 @@ def _search(args: dict, find: Callable, history=None) -> ToolResult:
                  count=len(data.get("candidates", [])), candidate=data.get("selected", ""))
 
 
+def _structured_evidence(source, data, id_field="id", prose=""):
+    from nucleo.conversation_host.figures import structured, evidence_numbers
+    fields = structured(data, id_field, prose)
+    for key in ("numbers", "percents"):
+        fields[key] = tuple(evidence_numbers(fields[key]))
+    return (Evidence(f"ev_{uuid.uuid4().hex[:12]}", source, **fields),)
+
+
+def _record_evidence(source, text):
+    """Recall joins his entries with newlines. Decode only complete JSON containers, leaving prose intact."""
+    if not isinstance(text, str):
+        return _structured_evidence(source, text)
+
+    decoder = json.JSONDecoder(parse_float=Decimal)
+    records, prose, start = [], [], 0
+    body = text + "\n"  # The final entry has the same boundary as every other entry.
+    while start < len(text):
+        end = body.index("\n", start)
+        line = body[start:end]
+        if line.lstrip().startswith(("{", "[")):
+            # One JSON record can span lines. Never consume a JSON prefix of prose.
+            try:
+                record, stop = decoder.raw_decode(body, start + len(line) - len(line.lstrip()))
+            except ValueError:
+                stop = None
+            if stop is not None and not body[stop:body.index("\n", stop)].strip():
+                records.append(record)
+                start = body.index("\n", stop) + 1
+                continue
+        prose.append(line)
+        start = end + 1
+    return (_structured_evidence(source, records, prose="\n".join(prose)) if records
+            else _text_evidence(source, text))
+
+
 def _widget(args: dict) -> ToolResult:
     """The widget its argument names — the catalogue id, else by the names and aliases each manifest declares
     (`widget_read.resolve`) — answering the question, else what it holds."""
@@ -134,7 +169,10 @@ def _widget(args: dict) -> ToolResult:
         from widgets import rows
         got = rows.plan(wid, "list", query)            # the widget's one query door: a read, it writes nothing
         data = {"widget": wid, **{k: v for k, v in got.items() if k not in ("ok", "op", "confirm")}}
-        return ToolResult("ok" if got.get("ok") else "failed", data, _text_evidence(f"widget:{wid}", data))
+        identity = rows.spec(wid, got.get("collection")).get("id") or "id"
+        values = [got.get(k) for k in ("rows", "n", "more")]
+        return ToolResult("ok" if got.get("ok") else "failed", data,
+                          _structured_evidence(f"widget:{wid}", values, identity))
     from nucleo.conversation_host.memory_read import widget_facts
     facts = widget_facts(wid, every_screen=True)      # every action, grouped by the screen it is offered on
     text = widget_read.lookup(wid, q) or facts["holds"]
@@ -143,7 +181,7 @@ def _widget(args: dict) -> ToolResult:
     return ToolResult("ok" if text or facts["actions"] else "failed",
                       {"widget": wid, "text": text or "nothing readable", "actions": facts["actions"],
                        "fields": facts["fields"], **({"queries": queries} if queries else {})},
-                      _text_evidence(f"widget:{wid}", text or ""))
+                      _record_evidence(f"widget:{wid}", text or ""))
 
 
 def _query(raw) -> dict | None:
@@ -183,7 +221,7 @@ def _recall(args: dict) -> ToolResult:
                                 "owned")
             if got.get(k)}   # who/on: whose every line is, and what a cut left out, as data
     return ToolResult("ok", {"lines": lines, **said} if lines else {"lines": [], "found": "nothing", **said},
-                      _text_evidence("memory", got["his"]) if got["his"] else ())
+                      _record_evidence("memory", got["his"]) if got["his"] else ())
 
 
 def _ms(when, *, end: bool = False) -> int:

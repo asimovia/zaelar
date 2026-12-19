@@ -1,29 +1,7 @@
-"""search/ — the SEARCH SERVICE: one door in, one result shape out (V2-782).
-
-    from search import find
-    res = find("fontanero urgente en Madrid, el mejor valorado")      # → SearchResult
-    res.route, res.provider, res.candidates, res.pages, res.unshown, res.needs
-
-What lives here and nowhere else:
-  · `route.py`      — WHICH module serves a request (fact · listing · local service · images · browser · worker)
-  · `criteria.py`   — what the request says about HOW MANY and WHICH data fields
-  · `candidacy.py`  — a candidate vs the PAGE that lists candidates; the criterion no row can show
-  · `result.py`     — the one shape every door returns, and the sheet rows it becomes
-  · `web.py`        — the fact/lead chain, one table per mode (`_ANSWER_ORDER`, `_RESULTS_ORDER`) with its measurements
-  · `listing.py` + `extract.py` — the listing ladder (SERP → HTTP + JSON-LD → unlocker) and its pure extractor
-  · `browser.py`    — the warm Chromium (Google, and the image indexes); `images.py` — the pure image parsers
-  · `providers/`    — every external index declared once: keys (names), kind, host, paid
-  · `health.py`     — one minimal real call per provider: live · missing · exhausted · blocked · down
-  · `media.py`      — the MEDIA door, apart from `find()`: what can be PLAYED that his words name (V2-860)
-  · `api.py`        — the HTTP face (`/api/search/find`, `/api/search/health`, `/api/search/route`)
-
-The direction is one-way: the turn (`nucleo/flash`), the workers and the sheet call this package; this package
-never imports them. The seams it needs from its host are callables in `hooks.py`, set at boot. Standalone, with
-no hooks set, everything here still works — that is what makes it a service and not a corner of the brain.
-
-`find()` is BLOCKING (network): callers on an event loop use `asyncio.to_thread`. It never raises: a collapsed
-chain is a `SearchResult` with `failure`, and a module the service cannot run itself (a browser session, a
-brain worker) comes back as `needs`, for the caller to commission.
+"""One search service for the turn, workers and sheet. `find` is blocking, so async callers use a thread.
+Each route returns a SearchResult with candidates, pages, sources and unmet criteria. Failure is data.
+Search keeps host dependencies behind hooks. Price evidence uses the original amount, convention
+and currency independently of the label shown by a particular reader.
 """
 from __future__ import annotations
 
@@ -67,6 +45,8 @@ def rows_from_web(res: dict, origin: str = "web") -> list[dict]:
                "url": str(r.get("url") or "").strip(), "origin": origin}
         if p:
             row["price"] = p
+            if currency := r.get("currency") or res.get("currency"):
+                row["currency"] = currency
             if code:
                 row["source_code"] = code
         if tel := _candidacy.lone_phone(title) or _candidacy.lone_phone(snippet):
@@ -97,17 +77,6 @@ def _web_search(request: str, k: int, out: SearchResult, mode: str) -> None:
                               note=str((out.failure or {}).get("detail") or "")[:160]))
 
 
-def _format_price(item: dict) -> str:
-    """The listing extractor keeps the original field even when its filter uses a float."""
-    from .asked import quote
-    price = item.get("original_price") or item.get("price")
-    if price is None or item.get("price") is None:
-        return ""
-    currency = item.get("original_currency") or item.get("currency") or ""
-    amount = quote(price, item.get("source_code"))
-    return str(price) if amount and amount["unit"] else f"{price} {currency}".strip()
-
-
 def _listing(request: str, k: int, out: SearchResult, *, price_max, price_min, condition, countries, deadline_s,
              market: str = "") -> None:
     from . import listing as _listing
@@ -119,7 +88,8 @@ def _listing(request: str, k: int, out: SearchResult, *, price_max, price_min, c
     for it in res.get("items") or []:
         attrs = it.get("attributes") or {}
         rows.append({"title": it.get("title", ""), "url": it.get("url", ""), "image": it.get("image", ""),
-                     "price": _format_price(it), "source_code": it.get("source_code", ""),
+                     "price": (it.get("original_price") or it["price"]) if it.get("price") is not None else "",
+                     "currency": it.get("original_currency") or it.get("currency"), "source_code": it.get("source_code", ""),
                      "subtitle": " · ".join(str(b) for b in (it.get("location"), it.get("source")) if b),
                      "facts": [{"label": str(a), "value": str(v)} for a, v in list(attrs.items())[:6] if str(v).strip()],
                      "origin": "listing"})

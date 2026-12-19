@@ -29,7 +29,7 @@ _MAX = 60
 
 
 def _seed() -> dict:
-    return {"title": "", "query": "", "source": "", "items": [], "i": 0, "set_seq": 0}
+    return {"_v": DB_VERSION, "title": "", "query": "", "source": "", "items": [], "i": 0, "set_seq": 0}
 
 
 def _load() -> dict:

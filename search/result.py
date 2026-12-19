@@ -51,6 +51,12 @@ class Candidate:
     facts: list = field(default_factory=list)
     source_code: str = ""
     source_index: int | None = None
+    currency: str = ""
+
+    def price_label(self):
+        if self.currency and self.price and self.currency not in str(self.price).upper():
+            return f"{self.price} {self.currency}"
+        return self.price
 
     def preview(self):
         limit = {"web": 160, "local": 160, "images": 120}.get(self.origin)
@@ -62,7 +68,9 @@ class Candidate:
         V2-240 — so the sheet contract does not change and `candidacy` can still read them back."""
         lab = _labels()
         row: dict = {"title": str(self.title or "").strip()[:300]}
-        row.update({k: v for k in ("price", "url", "image") if (v := _kept(getattr(self, k)))})
+        row.update({k: v for k in ("url", "image") if (v := _kept(getattr(self, k)))})
+        if price := _kept(self.price_label()):
+            row["price"] = price
         if subtitle := _kept(self.preview()):
             row["subtitle"] = subtitle
         facts: list[dict] = []
@@ -160,7 +168,7 @@ class SearchResult:
                 row["source_index"] = candidate.source_index
             if candidate.subtitle != candidate.preview():
                 row["subtitle_clipped"] = True
-            if fact := _price(candidate.price, stamp, None if web else candidate.subtitle, candidate.source_code):
+            if fact := _price(candidate.price, stamp, None if web else candidate.subtitle, candidate.source_code, candidate.currency):
                 row.pop("price", None)
                 row["fact"] = {**fact, "entity": row["title"], "evidence_id": row["evidence_id"],
                                "candidate_id": ref, "set_id": sid}
@@ -179,6 +187,8 @@ class SearchResult:
         for c, row in zip(self.candidates, d["candidates"]):
             row.pop("source_code", None)
             row.pop("source_index", None)
+            row.pop("currency", None)
+            row["price"] = c.price_label()
             row["subtitle"] = c.preview()
         d.update(ok=self.ok(), n=len(self.candidates))
         return d
@@ -231,7 +241,7 @@ def candidate_from_row(row: dict, origin: str = "") -> Candidate:
                      subtitle=str(row.get("subtitle") or "").strip(), price=str(row["price"] if row.get("price") is not None else "").strip(),
                      rating=rating, phone=phone, availability=avail, image=str(row.get("image") or "").strip(),
                      origin=found_origin, facts=keep, source_code=row.get("source_code", ""),
-                     source_index=row.get("source_index"))
+                     source_index=row.get("source_index"), currency=str(row.get("currency") or "").strip().upper())
 
 
 def _origin_code(value: str) -> str:
@@ -244,12 +254,12 @@ def _origin_code(value: str) -> str:
     return ""
 
 
-def _price(price, stamp, subtitle=None, source_code=""):
+def _price(price, stamp, subtitle=None, source_code="", currency=""):
     """A structured price can lack a currency. Free text reaches here only through lone_amount."""
     from datetime import datetime, timezone
     from . import asked, candidacy
     raw = price if price not in ("", None) else (candidacy.lone_amount(subtitle, source_code=source_code) if subtitle else "")
-    if amount := asked.quote(raw, source_code):
+    if amount := asked.quote(raw, source_code, currency):
         return {"metric": "price", **amount,
                 "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
 
