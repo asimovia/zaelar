@@ -1,5 +1,6 @@
 """Exact quantities cross boundaries as ungrouped text. Only the source and renderer own a locale."""
 from decimal import Decimal
+import re
 import unicodedata
 
 from babel import Locale
@@ -9,12 +10,31 @@ from i18n import langs
 
 # In prose only the traditional codes ignore case. Extended codes can also be ordinary words.
 CODES = list_currencies()
-CURRENCY_CODE = r"(?<![a-zA-Z])(?:(?i:USD|EUR|GBP)|(?-i:" + "|".join(sorted(CODES)) + r"))(?![a-zA-Z])"
+BASIC_CODE = r"(?i:USD|EUR|GBP)"
+CURRENCY_CODE = r"(?<![a-zA-Z])(?:" + BASIC_CODE + "|(?-i:" + "|".join(sorted(CODES)) + r"))(?![a-zA-Z])"
 _SYMBOLS = {c for label in Locale.parse("en").currency_symbols.values() for c in label if unicodedata.category(c) == "Sc"}
 CURRENCY_SYMBOL = "[" + "".join(sorted(_SYMBOLS)) + "]"
 CURRENCY_MARK = rf"(?:{CURRENCY_CODE}(?:\s*{CURRENCY_SYMBOL})?|{CURRENCY_SYMBOL}(?:\s*{CURRENCY_CODE})?)"
 SPACES = "\u2009\u202f\u00a0"
 _CURRENCY = {"EUR": "€", "USD": "$", "GBP": "£", "JPY": "¥"}
+
+
+def price_spans(pattern, text, currency=""):
+    """An extended code in prose needs independent support or a field containing only the quote."""
+    for match in pattern.finditer(text):
+        left, right = text[:match.start()].rstrip(), text[match.end():].lstrip()
+        isolated = (not left or left.endswith("·")) and (not right or right.startswith("·"))
+        if isolated or currency or re.search(CURRENCY_SYMBOL + "|" + BASIC_CODE, match.group()):
+            yield match
+
+
+def bound_marks(before, after, continuation):
+    """A trailing uppercase phrase is not a second unit for an already denominated bound."""
+    following = continuation.split(maxsplit=1)
+    if (before in _SYMBOLS and currency_unit(before) != before and after in CODES
+            and not re.fullmatch(BASIC_CODE, after) and following and following[0].isupper()):
+        return before
+    return " ".join(filter(None, (before, after)))
 
 
 def currency_unit(*marks):

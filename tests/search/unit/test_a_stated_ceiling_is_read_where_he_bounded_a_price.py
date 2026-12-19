@@ -72,3 +72,11 @@ def test_extended_currency_codes_in_prose_require_explicit_case():
                        ("under ₹100 INR", "INR"), ("under 100 ALL", "ALL"), ("Under TRY 100", "TRY"), ("under $100 pen", "$")):
         assert ceiling_fit.asked_ceiling(text)["currency"] == unit
     assert ceiling_fit.asked_ceiling("under 100 pen") is None
+
+
+def test_a_phrase_after_a_bound_does_not_override_its_currency_symbol():
+    for text in ("under €100 ALL INCLUSIVE", "under €100 TRY AGAIN"):
+        assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "EUR", "unit": ""}
+    for text in ("under €100 CAD", "under €100 CAD per night", "under $100 EUR", "under EUR 100 CAD"):
+        assert ceiling_fit.asked_ceiling(text) is None
+    assert ceiling_fit.asked_ceiling("under $100 CAD PER NIGHT")["currency"] == "CAD"

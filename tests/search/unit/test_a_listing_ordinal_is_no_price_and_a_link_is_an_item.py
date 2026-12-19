@@ -162,3 +162,21 @@ def test_web_evidence_keeps_the_complete_currency_or_rejects_the_price(monkeypat
     assert candidacy.lone_amount("₹12.50 INR") == "₹12.50 INR"
     assert not candidacy.lone_amount("₹12.50 CAD")
     assert _price("", 0, "-$12.50 CAD", source_code="en")["value"] == "-12.50"
+
+
+def test_an_uppercase_identifier_is_not_a_web_price():
+    from search.result import SearchResult, candidate_from_row, _price
+
+    for title in ("AMD 7900 XTX", "Camera PEN 250", "TRY 200 samples"):
+        rows = rows_from_web({"results": [{"title": title}]})
+        result = SearchResult("product", candidates=[candidate_from_row(rows[0], origin="web")], web_rows=rows)
+        assert "price" not in rows[0] and "fact" not in result.shown({}, 5000)["candidates"][0]
+        assert not candidacy.has_amount(title)
+        assert not _price("", 0, title)
+        rows = rows_from_web({"results": [{"title": title, "snippet": "$12.50 CAD"}]})
+        assert rows[0]["price"] == "$12.50 CAD"
+    assert _price("7900 AMD", 0)["unit"] == "AMD"
+    assert _price("", 0, "Offer CAD 100 today", currency="CAD")["unit"] == "CAD"
+    assert not _price("", 0, "Offer CAD 100 today", currency="USD")
+    assert candidacy.lone_amount("Offer CAD $100 today") == "CAD $100"
+    assert not candidacy.lone_amount("Offer CAD €100 today")

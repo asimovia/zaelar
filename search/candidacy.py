@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from i18n.quantities import CURRENCY_MARK
+from i18n.quantities import CURRENCY_MARK, price_spans
 from search import asked, result as _result
 
 #: Path tokens of a page that LISTS or DISCUSSES things (an article, a ranking, a help page).
@@ -52,14 +52,14 @@ def lone_phone(text: str) -> str:
 
 
 def has_amount(text: str) -> bool:
-    return bool(_AMOUNT_RE.search(str(text or "")))
+    return any(price_spans(_AMOUNT_RE, str(text or "")))
 
 
 def lone_amount(text: str, *, structured=False, source_code="", currency="") -> str:
     """Only one unambiguous amount. A bare number requires a dedicated price field, never free text."""
     raw = str(text or "")
     if not structured:
-        hits = _AMOUNT_RE.finditer(raw)
+        hits = price_spans(_AMOUNT_RE, raw, currency)
         if not (m := next(hits, None)) or next(hits, None):
             return ""
         left, right = raw[:m.start()].rstrip(), raw[m.end():].lstrip()

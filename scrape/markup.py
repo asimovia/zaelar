@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin
 
-from i18n.quantities import CURRENCY_MARK as _MARK
+from i18n.quantities import CURRENCY_MARK as _MARK, price_spans
 from scrape import dom as _dom, extract as _extract, state as _state, validate as _validate
 
 _MIN_CARDS = 4
@@ -32,7 +32,7 @@ def _priced(n: _dom.Node) -> str:
         t = e.all_text()
         if not t or len(t) > 60:
             continue
-        m = _AMOUNT.search(t)
+        m = next(price_spans(_AMOUNT, t), None)
         if not m or not all(_extract.parse_price(m.group())):
             continue
         # A smaller child may omit the currency code printed in its sibling.
