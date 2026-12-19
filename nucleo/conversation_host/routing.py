@@ -1,6 +1,8 @@
 """Keep ONE incoming batch: nothing decides his words before the model. A reply can accept only the suggestion it directly follows, taken once, so a later batch or another run of ours carries none."""
 from __future__ import annotations
 
+import logging
+
 _last = dict(said="")     # a record of the batch in course, never a table
 
 
@@ -56,8 +58,7 @@ def answered(text: str) -> str | None:
     `task_say` gets — on our own one-step question, the receipt of what it did (P4); on a worker's held act (any consent
     question, `asker.kind_of`), his no as nothing done, his yes as the act under way (`acted_running`: never «done»
     before the act's receipt, never a cover picked by likeness to his words), its receipt saying how it ends. None — no such question, other
-    words, or the door did not take them — and the model answers, as always (V2-950 P6: a bare «yes» the model
-    re-routed into the act asked the same question four times)."""
+    words, or the door did not take them — and the model answers as always (V2-950 P6)."""
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
     from nucleo.switchboard import act
@@ -67,6 +68,10 @@ def answered(text: str) -> str | None:
         inline = bool(entry.get("inline"))
         if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S if inline else 0):
             return None
+        from conversation.manager.before_model import observation
+        if state := observation.get():
+            from nucleo.conversation_host.acts_tasks import trace_answer
+            trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
         from nucleo.conversation_host import acts_widget, cover   # its own one-step act: what it did, as task_say says it
@@ -92,3 +97,12 @@ def _heard_last() -> dict | None:
         if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and asked_last.last(p["ask_id"]):
             return p
     return None
+
+
+def binding(state):
+    try:
+        from nucleo.circuit import asked_last
+        return (asked_last.bound(state["iv"]) or {}).get("ask_id")
+    except Exception as exc:  # noqa: BLE001 — shadow cannot change a literal delivery
+        logging.getLogger(__name__).debug("binding unavailable: %s", type(exc).__name__)
+        return None

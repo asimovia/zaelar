@@ -3008,3 +3008,14 @@ _raise("bus", -1)  # 2026-12-18: the payload field of each events column is the 
 # V2-979 T3 (13.4, 13.5): per-run review of a coverage alert before sealing, including the silent-order repair.
 _raise("conversation", 61)  # measured: alert, review, stable replay trigger and seal
 _raise("nucleo/conversation_host", 10)  # host +11, using one spare total line: alert-scoped schemas and recording without routing
+# V2-979 T4: observe bound answers, typed readings and asynchronous vetoes without changing delivery.
+_raise("conversation", 19)  # Run and call observation scopes.
+_raise("nucleo/conversation_host", 92)  # Host +102, using ten spare total lines.
+_PACKAGE_CEILINGS["conversation"] -= 16  # Retire prior slack at the measured 9001.
+_PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at the measured 7138.
+# V2-979 step 6 (2.1983), measured: a question of ours that sounded whole on his voice opens his window at its end —
+# `mouth._addressed` armed only by the close that won `whole` (`asked_last.close` returns its end), at the voice
+# receipt's own end (`mouth._receipt_end`), through the pulse's own arm (`attention.note_addressed_speech(ended=)`).
+_raise("nucleo/conversation_host", 27)
+_raise("nucleo/circuit", 5)
+_raise("voice", 11)

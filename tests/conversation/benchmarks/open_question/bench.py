@@ -168,10 +168,29 @@ def _wait_asks(lab: Lab, n: int, events: list[dict], pull, since: float):
     return False
 
 
-def _tap(lab: Lab, events: list[dict]) -> None:
+def _wait_asked_of(lab: Lab, name: str, events: list[dict], pull, since: float) -> bool:
+    """True once a question was put on a row whose title names `name` (the person his last order was for), asked
+    after `since`; False after `ASK_WAIT_S` (no row of its own asked: say, it was folded into another), and he answers
+    the last question put, whatever it holds — what left is scored as always."""
+    end = time.time() + ASK_WAIT_S
+    while time.time() < end:
+        pull()
+        asked = {str(e.get("ask_id") or "") for e in _asks(events) if float(e.get("t_ms") or 0) / 1000 >= since} - {""}
+        if asked:                              # by the question's id: the trace masks a row id that looks like a number
+            _, tasks = lab.eng.get("/api/tasks?scope=live&all=1")
+            if any(str(t.get("ask_id") or "") in asked and name in str(t.get("title") or "")
+                   for t in (tasks or {}).get("tasks") or []):
+                return True
+        time.sleep(1.0)
+    return False
+
+
+def _tap(lab: Lab, events: list[dict]) -> dict:
     ask = (_asks(events) or [{}])[-1]
     opts = ask.get("options") or ["Sí", "No"]
-    lab.eng.post(f"/api/tasks/{ask.get('task_id')}/answer", {"ask_id": ask.get("ask_id"), "text": opts[0]})
+    code, body = lab.eng.post(f"/api/tasks/{ask.get('task_id')}/answer", {"ask_id": ask.get("ask_id"), "text": opts[0]})
+    return {"route": "button", "actual": ask.get("ask_id"), "requested": "yes", "http": code,
+            "outcome": body.get("ok") if isinstance(body, dict) else None, "reading": "n/a", "judge": "n/a"}
 
 
 def run_case(lab: Lab, case: dict) -> dict:
@@ -190,7 +209,7 @@ def run_case(lab: Lab, case: dict) -> dict:
         _say(lab, {"es": "Hola.", "en": "Hello."}[lab.lang], session)
         seen_ask, order_t = False, time.time()
         for st in case["steps"]:
-            is_answer = seen_ask and not answered and not st.get("order") and not ({"asks", "wait", "restart"} & set(st))
+            is_answer = seen_ask and not answered and not st.get("order") and not ({"asks", "asked_of", "wait", "restart"} & set(st))
             t0 = time.time()
             if st.get("order"):
                 order_t = t0
@@ -201,7 +220,7 @@ def run_case(lab: Lab, case: dict) -> dict:
             elif "voice" in st or st.get("echo"):
                 _voice(lab, st, events)
             elif "tap" in st:
-                _tap(lab, events)
+                rec.setdefault("buttons", []).append(_tap(lab, events))
             elif "asks" in st:
                 got = _wait_asks(lab, st["asks"] - rec.get("no_row", 0), events, pull, order_t)
                 if got == "no_row":                # ours answered the order with no row: asked in prose, or
@@ -212,6 +231,11 @@ def run_case(lab: Lab, case: dict) -> dict:
                 seen_ask = True
                 if got is True:                    # he answers what he heard: after it sounded
                     _heard(lab, events)
+            elif "asked_of" in st:                 # he answers the question of THAT row: wait for it, not a count
+                rec["asked_of"] = _wait_asked_of(lab, st["asked_of"], events, pull, order_t)
+                seen_ask = True
+                if rec["asked_of"]:
+                    _heard(lab, events)
             elif "wait" in st:
                 time.sleep(st["wait"])
             elif "restart" in st:
@@ -221,7 +245,7 @@ def run_case(lab: Lab, case: dict) -> dict:
             if is_answer:                          # a voice answer ends with his last word; the rest, when sent
                 rec["answer_end_t"], answered = (time.time() if "voice" in st or st.get("echo") else t0), True
             pull()
-            rec["steps"].append({"in": {k: v for k, v in st.items()}, "secs": round(time.time() - t0, 1)})
+            rec["steps"].append({"start": t0, "in": {k: v for k, v in st.items()}, "secs": round(time.time() - t0, 1)})
         time.sleep(SETTLE_S)
         pull()
     except Exception as e:  # noqa: BLE001 — a case the bench could not drive is INFRA, said, never a pass

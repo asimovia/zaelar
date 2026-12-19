@@ -11,11 +11,15 @@ The client's own retry and relay act only BEFORE anything was emitted (a blip, o
 so nothing said is said twice; once it gives up, the run says the failure and the proof counts it. A cut MID-BODY the
 client does not re-send (its voice path may have spoken); here nothing leaves before the stream ends but text, so a
 transport cut with no text yielded is re-sent whole, `RESENDS` times, and `Done` says it (`resent`).
+
+The shadow reading stays outside the gateway and the replay record.
 """
 from __future__ import annotations
 
+import asyncio
 import itertools
 import json
+import time
 from typing import Any, AsyncIterator
 
 from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, TextDelta, ToolCall, ToolResult,
@@ -68,6 +72,9 @@ def _measured(args: dict) -> dict:
 
 
 def _fn(name: str, schema: dict, about: str = "") -> dict:
+    if name == "task_say":  # The cached tool prefix is identical for every question.
+        schema = {**schema, "properties": {**schema.get("properties", {}), "reading": declared()["answer_reading"]},
+                  "required": [*schema.get("required", ()), "reading"]}
     fn = {"name": name, "parameters": schema or {"type": "object", "properties": {}}}
     if about:
         fn["description"] = about
@@ -148,6 +155,53 @@ def max_tokens(channel: str) -> int | None:
 ORDER_ROOM = 512
 
 
+def _question(ask_id):
+    """The artefact is a proxy for the presentation. Never substitute the task the model selected."""
+    from nucleo.circuit import asker
+    from nucleo.cli.worker_api_asks import open_asks
+    for row in open_asks():
+        if row["ask_id"] == ask_id:
+            art = asker.artefact(row["task_id"])
+            if art.get("ask_id") == ask_id:
+                held = art.get("retained") or {}
+                act = art.get("event") or held.get("kind") or held.get("action")
+                return art.get("question") or "", act if held and asker.kind_of(art) == asker.KIND_CONSENT else None
+    return "", None
+
+
+async def _veto(client, spec, question, words, act):
+    start = time.monotonic()
+    messages = [{"role": "system", "content": declared()["answer_veto"]},
+                {"role": "user", "content": json.dumps(dict(question=question, words=words, act=act))}]
+    try:
+        answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=8, no_thinking=True), 8)
+        verdict = answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
+    except Exception:  # noqa: BLE001 — no verdict on timeout or provider failure
+        verdict = "unknown"
+    return verdict, round((time.monotonic() - start) * 1000)
+
+
+_judges = set()
+
+
+def _observe(state, bound, reading, judge):
+    from nucleo.conversation_host.acts_tasks import trace_answer
+
+    def receipt(status, rows, cut):
+        def report(task=None):
+            verdict, ms = "n/a", None
+            if task:
+                verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
+            for actual, outcome in rows or [(None, status)]:
+                trace_answer(state, "task_say", bound, actual, outcome, reading=reading, judge=verdict,
+                             judge_ms=ms, cut=cut, presented="artefact", status=status)
+        if judge:
+            judge.add_done_callback(report)
+        else:
+            report()
+    return receipt
+
+
 class FastModel:
     """`client` is the engine's `FastClient` (or a double with its `stream`); `spec()` the routing table's voice
     model, read per call."""
@@ -169,6 +223,9 @@ class FastModel:
 
     async def stream(self, prompt: PromptParts, tools: list[ToolSpec], *, run_id: str,
                      model_id: str) -> AsyncIterator[Any]:
+        from conversation.manager.before_model import observation
+        from nucleo.conversation_host import routing
+        state = observation.get()
         calls: list[tuple[str, dict]] = []
         metrics: dict = {}
         for attempt in range(1 + RESENDS):
@@ -178,7 +235,6 @@ class FastModel:
             try:
                 client, spec = self._parts()
                 if model_id != RELAY and _hangs():
-                    import asyncio
                     await asyncio.sleep(3600)       # cut by the run's own deadline, never by this
                 if model_id == RELAY:               # the run's deadline passed on the titular: its stand-in, or none
                     from nucleo.llm.fast_client import relay_spec_for
@@ -221,4 +277,20 @@ class FastModel:
                     args = _presentation.present(run_id, args, snapshot.name())
                 yield Command(name, _measured(args if isinstance(args, dict) else {}))
             else:
-                yield ToolCall(f"{run_id}:c{next(self._ids)}", name, args if isinstance(args, dict) else {})
+                call_id = f"{run_id}:c{next(self._ids)}"
+                args = dict(args) if isinstance(args, dict) else {}
+                if name == "task_say":
+                    value = args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
+                    if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
+                        reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
+                        bound, judge = routing.binding(state), None
+                        try:
+                            question, act = await asyncio.to_thread(_question, bound) if bound else ("", None)
+                        except Exception:  # noqa: BLE001 — missing evidence cannot block the live route
+                            question, act = "", None
+                        if act and question:
+                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act))
+                            _judges.add(judge)
+                            judge.add_done_callback(_judges.discard)
+                        state["calls"][call_id] = _observe(state, bound, reading, judge)
+                yield ToolCall(call_id, name, args)

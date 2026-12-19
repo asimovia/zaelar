@@ -8,6 +8,7 @@ message 26.0k — every family written out whatever the task. After: hotel ≈16
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -32,7 +33,15 @@ def lang(request, monkeypatch):
     monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[code])
     for mod in (context, build, web):
         monkeypatch.setattr(mod, "_recent_conversation_block", lambda *a, **k: "")
+    from nucleo.pulse import scheduler            # the engine's one clock (V2-250), on its LONGEST weekday: the
+    monkeypatch.setattr(scheduler, "time", _Wednesday, raising=False)   # brief names today, so the ceiling is its worst day
     return code
+
+
+class _Wednesday:
+    @staticmethod
+    def time() -> float:
+        return time.mktime((2026, 12, 16, 10, 0, 0, 0, 0, -1))
 
 
 def _research_brief():
