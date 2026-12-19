@@ -3168,6 +3168,6 @@ _raise("nucleo/queue", 6)  # Filter the boot plan per task before dispatch.
 _PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
 
 # Structured quantities (§8). Canonical fields keep scale until a lossless evidence projection.
-_raise("nucleo/conversation_host", 90)  # Read typed evidence before rendering rows or recalled records.
-_raise("widgets", 49)  # Compare canonical quantities and preserve exact row keys in both selectors.
-_TOTAL_MAX -= 95  # Existing headroom consumed. Measured total 216070.
+_raise("nucleo/conversation_host", 94)  # Read typed evidence across complete, possibly multiline records.
+_raise("widgets", 66)  # Preserve exact row keys through selection, dispatch and one write per planned row.
+_TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216129.

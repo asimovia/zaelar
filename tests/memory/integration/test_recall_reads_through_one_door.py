@@ -298,3 +298,60 @@ def test_quantity_equality_respects_units_scale_and_boolean_types():
     assert matches({"value": False}, {"value!=": 0})
     assert not matches({"value": "0", "unit": "m"}, {"value": False})
     assert matches({"value": "0", "unit": "m"}, {"value!=": False})
+
+
+@pytest.mark.parametrize("op", ["patch", "delete", "put"])
+@pytest.mark.parametrize("field", ["id", "key"])
+def test_writing_a_planned_zero_never_changes_a_boolean_key(monkeypatch, op, field):
+    import asyncio
+    from copy import deepcopy
+    from widgets import rows, store
+
+    state = {"items": [{field: False}, {field: 0}]}
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": field}})
+    monkeypatch.setattr(store, "load", lambda *args: deepcopy(state))
+    monkeypatch.setattr(store, "save", lambda wid, db: state.update(db))
+    payload = {"collection": "items", "ids": [0], "set": {"x": 1}, "row": {field: 0, "x": 1}}
+    assert rows.plan("sample", op, payload)["n"] == 1
+    result = asyncio.run(rows.apply("sample", op, payload))
+    assert result["done"] == 1
+    assert len(state["items"]) == (1 if op == "delete" else 2)
+    assert state["items"][0][field] is False and "x" not in state["items"][0]
+    if op != "delete":
+        assert type(state["items"][1][field]) is int and state["items"][1]["x"] == 1
+
+
+@pytest.mark.parametrize("key", [0, False, ""])
+def test_dispatch_preserves_the_planned_selector_even_when_falsy(monkeypatch, key):
+    import asyncio
+    from widgets import rows, server_api, store
+
+    calls = []
+
+    async def dispatch(wid, action, payload):
+        calls.append(payload)
+
+    monkeypatch.setattr(server_api, "dispatch_raw", dispatch)
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": "key", "via": {"delete": "remove"}}})
+    monkeypatch.setattr(store, "load", lambda *a: {"items": [{"key": key, "id": "other", "title": "fallback"}]})
+    result = asyncio.run(rows.apply("sample", "delete", {"collection": "items", "ids": [key]}))
+    assert result["done"] == 1 and calls[0]["key"] is key
+
+
+def test_recall_keeps_multiline_containers_whole_among_other_entries(monkeypatch):
+    import json
+    from nucleo.conversation_host import tools_read
+
+    records = ["w_note 42", json.dumps({"id": 789, "value": 1.234}, indent=2),
+               json.dumps([{"id": 765, "value": "9.50", "unit": "EUR"}], indent=2), "w_other 19"]
+    monkeypatch.setattr(memapi, "recall", lambda *a, **kw: {"lines": [], "his": "\n".join(records), "ours": "91"})
+    evidence, = tools_read._recall({"query": "w_note"}).evidence
+    assert set(evidence.numbers) == {42, 1.234, 9.5, 19}
+
+
+def test_a_json_prefix_does_not_consume_a_prose_entry():
+    from nucleo.conversation_host import tools_read
+
+    line = '[17] w_note 39'
+    evidence, = tools_read._record_evidence("memory", line + '\n{"id":999,"value":1.234}')
+    assert set(evidence.numbers) == {17, 39, 1.234}

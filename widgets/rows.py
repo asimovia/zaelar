@@ -52,8 +52,10 @@ destructive call is the one that touches less.
 """
 from __future__ import annotations
 
+import json
 import time
 import unicodedata
+from collections import Counter
 from decimal import Decimal
 
 from i18n import langs, quantities
@@ -150,6 +152,11 @@ def operator(key: str) -> str:
     return _split(key)[1]
 
 
+def _same_id(value, want) -> bool:
+    # Even trimming an opaque selector can make one deletion select two rows.
+    return type(value) is type(want) and value is not None and value == want
+
+
 def _one(value, op: str, want, locale="", identity=False) -> bool:
     if isinstance(want, (list, tuple, set)):
         # A list is «any of these» — except under a NEGATIVE operator, where it is «none of these» (V2-720).
@@ -166,8 +173,7 @@ def _one(value, op: str, want, locale="", identity=False) -> bool:
     compatible = not left_unit or not right_unit or left_unit == right_unit
     if op in ("=", "!="):
         if identity:
-            # Even trimming an opaque selector can make one deletion select two rows.
-            same = type(value) is type(want) and value is not None and value == want
+            same = _same_id(value, want)
         elif left_unit or right_unit:
             left, right = quantity(value, locale), quantity(want)
             same = compatible and left is not None and left == right
@@ -409,7 +415,7 @@ def plan(widget_id: str, op: str, payload: dict | None) -> dict:
     rows = group(wid, coll, {**pl, "collection": coll})
     if op == "put":
         return {"ok": True, "op": op, "collection": coll, "n": 1, "rows": [], "confirm": False,
-                "via": (cspec.get("via") or {}).get("put", "")}
+                "id_field": str(cspec.get("id") or "id"), "via": (cspec.get("via") or {}).get("put", "")}
 
     # patch / delete act on what MATCHED, so nothing matching is a misunderstanding, never a silent no-op.
     if not rows:
@@ -462,8 +468,8 @@ async def apply(widget_id: str, op: str, payload: dict | None, *, confirmed: boo
             if op == "put":
                 call = dict(row)
             else:
-                sel = row.get(id_field) or row.get("id") or row.get("title") or row.get("name")
-                call[id_field] = sel
+                call[id_field] = next((row[k] for k in (id_field, "id", "title", "name")
+                                       if row.get(k) is not None), None)
                 if id_field != "title" and row.get("title"):
                     call.setdefault("title", row["title"])
             res = await dispatch_raw(wid, via, call)
@@ -481,21 +487,32 @@ async def apply(widget_id: str, op: str, payload: dict | None, *, confirmed: boo
         # alone dropped the exclusions and the id list, so the confirm question described one group and this
         # branch deleted a larger one.
         id_field = p.get("id_field") or "id"
+        # Python equates False with 0 even inside dictionaries. Match each planned JSON row once.
+        planned = Counter(json.dumps(r, sort_keys=True) for r in p["rows"])
+
+        def selected(row):
+            key = json.dumps(_identified(row, id_field), sort_keys=True)
+            if not planned[key]:
+                return False
+            planned[key] -= 1
+            return True
+
         if op == "delete":
-            keep = [r for r in rows if _identified(r, id_field) not in p["rows"]]
+            keep = [r for r in rows if not selected(r)]
             done = len(rows) - len(keep)
             db[p["collection"]] = keep
         elif op == "patch":
             sets = pl.get("set") if isinstance(pl.get("set"), dict) else {}
             for r in rows:
-                if _identified(r, id_field) in p["rows"]:
+                if selected(r):
                     r.update(sets)
                     done += 1
             db[p["collection"]] = rows
         else:                                   # put
             row = dict(pl.get("row") or {})
+            row = _identified(row, id_field)
             row.setdefault(id_field, f"r_{int(time.time() * 1000)}")
-            rows = [r for r in rows if r.get(id_field) != row.get(id_field)] + [row]
+            rows = [r for r in rows if not _same_id(r.get(id_field, r.get("id")), row[id_field])] + [row]
             db[p["collection"]] = rows
             done = 1
         store.save(wid, db)

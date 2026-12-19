@@ -146,20 +146,24 @@ def _record_evidence(source, text):
     if not isinstance(text, str):
         return _structured_evidence(source, text)
 
-    def container(line):
+    decoder = json.JSONDecoder(parse_float=Decimal)
+    records, prose, start = [], [], 0
+    body = text + "\n"  # The final entry has the same boundary as every other entry.
+    while start < len(text):
+        end = body.index("\n", start)
+        line = body[start:end]
         if line.lstrip().startswith(("{", "[")):
+            # One JSON record can span lines. Never consume a JSON prefix of prose.
             try:
-                return json.loads(line, parse_float=Decimal)
+                record, stop = decoder.raw_decode(body, start + len(line) - len(line.lstrip()))
             except ValueError:
-                return line  # A literal bracket in prose does not declare a record.
-        return line
-
-    if not isinstance(record := container(text), str):
-        return _structured_evidence(source, record)
-    records, prose = [], []
-    for line in text.splitlines():
-        record = container(line)
-        (prose if isinstance(record, str) else records).append(record)
+                stop = None
+            if stop is not None and not body[stop:body.index("\n", stop)].strip():
+                records.append(record)
+                start = body.index("\n", stop) + 1
+                continue
+        prose.append(line)
+        start = end + 1
     return (_structured_evidence(source, records, prose="\n".join(prose)) if records
             else _text_evidence(source, text))
 
