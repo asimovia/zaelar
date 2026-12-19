@@ -258,7 +258,8 @@ def act_terms(wid: str, action: str, payload: dict) -> list[str]:
         for part in payload[key]:
             if isinstance(part, dict):
                 call = {**shared, **part}
-                if slots.get("recipient") in call and slots.get("text") in call:
+                # The widget can resolve an implicit recipient. Compare every declared field either way.
+                if "recipient" in slots and slots.get("text") in call:
                     calls.append(call)
     return [ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
                                              "payload": _declared(wid, action, call)}}) for call in calls]

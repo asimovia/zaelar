@@ -3024,3 +3024,7 @@ _raise("nucleo/circuit", 22)  # Match the refusal to the current goal and its re
 _raise("nucleo/cli", 21)  # Verify the recorded decision and end only its own timed or sole goal.
 _raise("nucleo/request", 14)  # Fingerprint declared recipients and texts after applying shared fields.
 _raise("nucleo/workers", 1)  # Match overlapping fingerprints, including legacy single terms.
+_raise("nucleo/circuit", 33)  # Match pre-dispatch predicates and retry a missing answer before replacement.
+_raise("nucleo/cli", 5)  # Keep the refused identity and resume only on a durable decision.
+_raise("nucleo/request", 1)  # An implicit recipient is resolved by the widget.
+_raise("nucleo/workers", 1)  # Read the recorded veto even when its answer archive was lost.

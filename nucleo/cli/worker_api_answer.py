@@ -34,8 +34,7 @@ def _declined(uid: str, retained: dict) -> bool:
     if not uid:
         return True
     try:
-        from nucleo.circuit import DECLINED_SLOT
-        from nucleo.circuit import ledger
+        from nucleo.circuit import DECLINED_SLOT, ask_trace, ledger, spec_receipt
         inner = (retained.get("payload") or {}) if isinstance(retained.get("payload"), dict) else {}
         from nucleo.request import consent_ask, send_receipt
         from nucleo.workers.exit_risk import act_identity
@@ -44,6 +43,9 @@ def _declined(uid: str, retained: dict) -> bool:
             "act": act_identity(wid, act, call) if wid else "",
             "action": str(act or inner.get("action") or retained.get("action")), "widget": wid,
             "send": send_receipt.family_of(retained) == "send", "writes": str(inner.get("writes") or ""), "at": time.time()}
+        if no["send"]:
+            no["matches_goal"] = spec_receipt.matches_goal(uid, wid, act, call)
+        no.update(ask_trace.retained_decision({"declined": True, "retained": retained}))
         ledger.store().artifact_put(uid, DECLINED_SLOT, no)
         if ledger.store().artifact_get(uid, DECLINED_SLOT) != no:
             return False
@@ -192,7 +194,9 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
             return True                                # the same row waits on its new question (P5): nothing resumes
     if corr_id in _m._ACTS:
         _m._ACTS[corr_id] = e
-    _keep(uid, e)
+    filed = _keep(uid, e)
+    if uid and retained.get("action") and e.get("declined") and not filed:
+        return False  # the veto stands, but no worker may run on a partial answer
     if uid:                                    # `ledger.resumed` owns the row's end of the wait (V2-851 F1a)
         from nucleo.circuit import ledger
         ledger.resumed(uid, followed=bool(e.get("followed")))

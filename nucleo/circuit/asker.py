@@ -43,13 +43,13 @@ def artefact(uid: str) -> dict:
         return {}
 
 
-def keep(uid: str, entry: dict) -> None:
+def keep(uid: str, entry: dict) -> bool | None:
     """The row's question as it stands; one he ANSWERED is also filed on the row's record (`answered`), which a later
     question never overwrites."""
     if not uid:
         return
     try:
-        from nucleo.circuit import ledger
+        from nucleo.circuit import ask_trace, ledger
         ledger.store().artifact_put(uid, ASK_SLOT, entry)
         aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
         if entry.get("state") == "answered" and aid and (said_ or entry.get("retained")):
@@ -57,9 +57,9 @@ def keep(uid: str, entry: dict) -> None:
             filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
                           "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined")),
                           "changes": bool(entry.get("changes"))}     # the door took his words as a CHANGE (N6-b)
-            from nucleo.circuit import ask_trace
             filed[aid].update(ask_trace.retained_decision(entry))
             ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
+            return answered(uid).get(aid) == filed[aid]
     except Exception as e:  # noqa: BLE001
         _note(e)
 

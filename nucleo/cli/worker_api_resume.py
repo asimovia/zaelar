@@ -93,6 +93,7 @@ def rebrief(row: dict, entry: dict) -> str:
                             "the task still owes, then verify against his request (checkpoint 8)." if entry.get("receipt") else ""))
         else:
             lines.append(f"The act you asked to confirm did NOT run: he said no to THAT act — {declined_act(entry)}. "
+                         "His no is scoped to that act; nothing else the task does is refused by it. "
                          "Do not retry or automatically substitute another act. Follow your playbook for the remaining "
                          "goal and verify it against his request.")
     lines.append("Confirm the state through the bridge before acting, then continue from that step.")

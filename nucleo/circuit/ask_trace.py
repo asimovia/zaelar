@@ -81,7 +81,9 @@ def superseded(uid: str, old: dict | None, new: dict | None) -> bool:
         # An older answer still has its call here, for the last time before its question is replaced.
         from nucleo.circuit import asker, ledger
         filed = asker.answered(uid)
-        if a in filed and "terms" not in filed[a] and (decision := retained_decision(old)):
+        if a not in filed:
+            asker.keep(uid, old)  # retry a lost archive before the live question changes
+        elif "terms" not in filed[a] and (decision := retained_decision(old)):
             filed[a].update(decision)
             ledger.store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
     if not (uid and a and a != b and old.get("state") in (None, "pending")):

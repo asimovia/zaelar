@@ -443,7 +443,7 @@ def test_an_approved_exit_without_a_receipt_cannot_be_taken_again(world):
 
 
 @pytest.mark.parametrize("extra", [[], [{"contact": "Someone else", "text": "Good morning"}]])
-@pytest.mark.parametrize("shared", ["", "text", "contact"])
+@pytest.mark.parametrize("shared", ["", "text", "contact", "to_self"])
 def test_batch_retained_exit_cannot_hide_a_declined_part(world, extra, shared, monkeypatch):
     from widgets.mensajeria.actions import replies
     from nucleo.circuit import asker
@@ -451,15 +451,16 @@ def test_batch_retained_exit_cannot_hide_a_declined_part(world, extra, shared, m
     waiver = "send without asking"
     rec = world.rec("batch", waiver)
     ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
-    first = dict(SEND["payload"])
+    send = {**SEND, "payload": {"to_self": True, "text": "good night"}} if shared == "to_self" else SEND
+    first = dict(send["payload"])
     defaults = {shared: first.pop(shared)} if shared else {}
     batch = {**SEND, "payload": {**defaults, "sends": [first, *extra], "confirmed_by": waiver}}
     monkeypatch.setattr(replies._d._outbound, "resolve_target", lambda p: {"ok": True})
     parts, error = replies.send_parts(batch["payload"])
-    assert not error and parts[0][1] == {**SEND["payload"], "confirmed_by": waiver}
+    assert not error and parts[0][1] == {**send["payload"], "confirmed_by": waiver}
     assert exit_gate.leave(rec, "widget_data", batch).verdict == "released"
     asker.keep(rec.uid, {"ask_id": "one", "state": "answered", "answer": "No", "declined": True,
-                         "retained": {"action": "widget_data", "payload": SEND}})
+                         "retained": {"action": "widget_data", "payload": send}})
     assert exit_gate.leave(rec, "widget_data", batch).verdict == "refused"
 
 
@@ -540,5 +541,62 @@ def test_refusal_scope_lost_write_never_consumes_an_old_decision(world, monkeypa
     monkeypatch.setattr(ts, "artifact_put", lambda uid, slot, v: None if slot == circuit.DECLINED_SLOT else put(uid, slot, v))
     assert not asyncio.run(worker_api.answer(ask, "No", choice=1))
     assert ts.task_get(rec.uid)["state"] == "waiting"
+    resume.assert_not_called()
+    dispatch.assert_not_called()
+
+
+@pytest.mark.parametrize("where,ends", [
+    ({"name": "Odile Varga"}, True),
+    ({"name": "Someone else"}, False),
+    ({"body~": "good night", "queued": "false"}, False),
+], ids=["sole", "other-recipient", "reply"])
+def test_goal_before_dispatch_uses_the_declared_conditions(world, monkeypatch, where, ends):
+    import asyncio
+    from unittest.mock import Mock
+    from nucleo.circuit import spec
+    from nucleo.cli import worker_api, worker_api_resume
+
+    rec = world.rec("born", "Deliver the message")
+    rec.done_when = {"widget": "mensajeria", "collection": "sent", "where": where}
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    spec.born(rec)
+    entry = spec.of_task(rec.uid)
+    assert entry and not entry.get("action") and not entry.get("act")
+    resume = Mock()
+    monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    ask = worker_api._register_ask(rec, "Send?", retained={"action": "widget_data", "payload": SEND})
+    assert asyncio.run(worker_api.answer(ask, "No", choice=1))
+    assert (ts.task_get(rec.uid)["state"] == "cancelled") is ends
+    assert resume.call_count == int(not ends)
+    assert spec.withdrawn(rec.uid) is ends
+
+
+def test_refusal_history_loss_stops_resume_and_preserves_the_veto(world, monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import circuit
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api, worker_api_resume
+
+    waiver = "send without asking"
+    rec = world.rec("partial", waiver)
+    ts.task_patch(rec.uid, playbook="errand", progress={"card": {"heard": waiver}})
+    resume, dispatch = Mock(), AsyncMock()
+    monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    ask = worker_api._register_ask(rec, "Send?", retained={"action": "widget_data", "payload": SEND})
+    put = ts.artifact_put
+    monkeypatch.setattr(ts, "artifact_put", lambda uid, slot, v: None if slot == asker.ANSWERED_SLOT else put(uid, slot, v))
+    asyncio.run(worker_api.answer(ask, "", choice=1))
+    assert circuit.declined(rec.uid) and not asker.answered(rec.uid)
+    asker.ask(rec.uid, {"ask_id": "next", "question": "Which list?", "state": "pending"})
+    assert asker.artefact(rec.uid)["ask_id"] == "next"
+    cited = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
+    assert exit_gate.leave(rec, "widget_data", cited).verdict == "refused"
+    other = {**cited, "payload": {**cited["payload"], "text": "good morning"}}
+    assert exit_gate.leave(rec, "widget_data", other).verdict == "released"
+    assert ts.task_get(rec.uid)["state"] not in ts.DONE_STATES
     resume.assert_not_called()
     dispatch.assert_not_called()

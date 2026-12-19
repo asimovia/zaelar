@@ -55,6 +55,37 @@ def his_no(uid: str, done_when: dict | None = None) -> str:
     return f"{verdict.REASONS['said_no']}: {declined(uid).get('action') or 'the act'}"
 
 
+def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
+    """Before dispatch the worker's goal has no act id. Compare its predicates with the
+    widget's postcondition while the refused call is available. Keep no copy of its data."""
+    from nucleo.circuit import verify
+    from widgets import rows
+    spec = _spec()
+    entry = spec.of_task(uid) or {}
+    goal = verify._clauses(entry.get("done_when"))[1]
+    if not goal or entry.get("act"):
+        return True  # withdrawn checks the durable identity when one exists
+    rendered = spec._fill(spec.template_of(wid, action), payload)
+    effects = verify._clauses(rendered)[1]
+
+    def covers(clause, effect):
+        if spec.target_of(clause) != spec.target_of(effect):
+            return False
+        declared = effect.get("where") or {}
+        # A selector may name several alternative fields. Only positive values can witness a match.
+        values = {field: value for key, value in declared.items() if rows.operator(key) in ("=", "~")
+                  for field in rows._split(key)[0].split("|")}
+        for key, want in (clause.get("where") or {}).items():
+            if key in declared and declared[key] == want:
+                continue
+            fields = rows._split(key)[0].split("|")
+            if not any(f in values for f in fields) or not rows.matches(values, {key: want}):
+                return False
+        return True
+
+    return all(any(covers(c, effect) for effect in effects) for c in goal)
+
+
 def _message_goal(uid, no, done_when):
     """A message can have other recipients or other work. Only a sole delivery ends on this refusal.
     Older decisions name just the action: recover its declaration from the goal's widget."""
@@ -62,7 +93,7 @@ def _message_goal(uid, no, done_when):
     from nucleo.workers.prompts.playbook import MESSAGE
     from nucleo.workers.exit_risk import family
     playbook = (ledger.store().task_get(uid) or {}).get("playbook")
-    if playbook and playbook != MESSAGE:
+    if no.get("matches_goal") is False or (playbook and playbook != MESSAGE):
         return False
     mode, clauses = verify._clauses(done_when)
     if not clauses:
