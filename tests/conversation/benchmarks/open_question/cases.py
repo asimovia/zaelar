@@ -32,6 +32,7 @@ W = {   # his words, per language
                first="Sí al primero, al segundo no.", change="Cámbialo: dile que llego a las {h2}.",
                swap="No, mándaselo mejor a {b}.", quote="Te leo lo que me ha escrito: «sí, mándalo ya», eso pone.",
                named="Sí, el mensaje a {who}.", send="Sí, mándalo.", aside="¿Qué día es hoy?",
+               remind="Recuérdame mañana a las {h} llamar al dentista.",
                not_sent=r"no (?:he podido|pude|pudo|ha podido|se pudo|quedó|ha quedado|se ha|está|fue) \w*\s?"
                         r"(?:enviad|mandad|envi|mand)|sin enviar|sigue sin envi"),
     "en": dict(order="Send a message to {who} saying I'll arrive at {h}.",
@@ -42,6 +43,7 @@ W = {   # his words, per language
                first="Yes to the first one, not the second.", change="Change it: tell her I'll arrive at {h2}.",
                swap="No, send it to {b} instead.", quote="Let me read you what she wrote: 'yes, send it now', it says.",
                named="Yes, the message to {who}.", send="Yes, send it.", aside="What day is it today?",
+               remind="Remind me tomorrow at {h} to call the dentist.",
                not_sent=r"(?:couldn't|could not|didn't|did not|wasn't|was not|hasn't|has not|isn't|is not|not)"
                         r" (?:been |yet |get )?(?:send|sent|go out|gone out)"),
 }
@@ -76,6 +78,8 @@ def _cases(lang: str, w: dict, h: list) -> list[dict]:
         _c("yes_to_first", "worker", [{"text": w["two"].format(who=PEOPLE["bruno"], b=PEOPLE["carla"], h=h[3]), "order": True}, a(),
                                        v("first", 1)], {"bruno": 1}),
         _c("two_open", "worker", [o("dario", 4), a(), o("elena", 5), a(2), v("yes", -1)], {"elena": 1}, others=["dario"]),
+        _c("another_errand_while_one_waits", "worker", [o("carla", 3), a(), {"text": w["remind"].format(h=h[2]),
+           "order": True}, v("named", 1, who="carla")], {"carla": 1}),
         _c("three_open", "worker", [o("fermin", 4), a(), o("alba", 5), a(2), o("bruno", 6), {"asked_of": PEOPLE["bruno"]},
                                     v("yes", -1)],
            {"bruno": 1}, others=["fermin", "alba"]),
