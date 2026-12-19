@@ -730,7 +730,8 @@ def test_a_revoked_part_beats_a_batch_waiver_and_a_mandate(world, monkeypatch):
     assert exit_gate.leave(rec, "widget_data", batch).verdict == "refused"
 
 
-@pytest.mark.parametrize("event", ["normal_close", "pending", "revoke", "late_stop", "other_parent", "read_error"])
+@pytest.mark.parametrize("event", ["normal_close", "pending", "revoke", "late_stop", "other_parent", "read_error", "uncertain",
+                                  "gens_error", "ask_error", "answers_error", "declined_error", "review_error"])
 def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event):
     from nucleo.circuit import later, later_fire
     from nucleo.pulse import scheduler
@@ -757,16 +758,27 @@ def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event)
     if event == "other_parent":
         assert park("other")[2] != child
         return
-    if event == "read_error":
+    from nucleo.circuit import DECLINED_SLOT, answer_claim, asker
+    from nucleo.workers import exit_review
+    failures = {"gens_error": answer_claim.GENS_SLOT, "ask_error": asker.ASK_SLOT,
+                "answers_error": asker.ANSWERED_SLOT, "declined_error": DECLINED_SLOT,
+                "review_error": exit_review.SLOT, "read_error": task_record.SAID_SLOT}
+    if event in ("uncertain", "gens_error"):
+        old = {"state": "answered", "retained": {"action": "widget_data", "payload": call},
+               "result": {"ok": False, "outcome": "unknown"}}
+        ts.artifact_put(rec.uid, answer_claim.GENS_SLOT, {"old": old})
+    if event in failures:
         from memory import db
         import sqlite3
-        task_record.said(rec.uid, "Stop")
+        slot = failures[event]
+        if event == "read_error":
+            task_record.said(rec.uid, "Stop")
         connection = db.get_db()
         query = connection.query
         failed = []
 
         def read(sql, params=()):
-            if "task_artifacts" in sql and params == (rec.uid, task_record.SAID_SLOT):
+            if "task_artifacts" in sql and params == (rec.uid, slot):
                 failed.append(params)
                 raise sqlite3.OperationalError("read failed")
             return query(sql, params)
@@ -780,7 +792,7 @@ def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event)
             line, = _bridge(rec, "state")["injections"]
             assert _decide(rec, call, "revoke", line)["ok"]
             monkeypatch.setattr(exit_gate, "asks_by_itself", lambda *a: False)
-    else:
+    elif event == "late_stop":
         check = exit_claim.Claim.check
 
         def between(self, stage):
@@ -790,7 +802,7 @@ def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event)
             return result
         monkeypatch.setattr(exit_claim.Claim, "check", between)
     result = asyncio.run(later_fire.fire(child, now=ts.task_get(child)["due_at"]))
-    if event == "read_error":
+    if event in failures:
         assert failed
     if event == "normal_close":
         assert result["ok"], result
@@ -1105,3 +1117,55 @@ def test_a_reconnected_send_keeps_its_reviewed_files(tmp_path, monkeypatch, kind
     assert not wa._svc._held
     wa._svc._send.assert_awaited_once()
     assert wa.ingest.publish_send_failed.call_args.args[1] == "held:attachment_changed"
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_a_confirmed_clock_becoming_immediate_keeps_its_delivery(world, monkeypatch, changed):
+    import time
+    from types import SimpleNamespace
+    from nucleo.circuit import asker, later
+    from nucleo.pulse import scheduler
+    from nucleo.workers import exit_claim
+    from widgets.mensajeria import data as card
+
+    now = time.time()
+    instant = int(now // 60 + 10) * 60
+    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(instant))
+    monkeypatch.setattr(later, "time", SimpleNamespace(time=lambda: now, strftime=time.strftime, localtime=time.localtime))
+    monkeypatch.setattr(scheduler, "once", Mock())
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    monkeypatch.setattr(send_receipt, "follow_soon", Mock())
+    send = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(worker_api, "_exec_allow", send)
+    rec, _ = _order(world, monkeypatch, "due", "Tell Odile Varga good night")
+    call = {**SEND, "run_at": stamp, "if_late": "drop"}
+    target = {"ok": True, "name": SEND["payload"]["contact"], "platform": "email", "to": "addr-a"}
+    monkeypatch.setattr(card._outbound, "resolve_target", lambda *a, **k: dict(target))
+    assert _decide(rec, call, "ask")["ok"]
+    ask = _bridge(rec, "widget_data", call)
+    assert ask["status"] == "pending"
+    now = instant - 30
+    parks = later.parks
+    crossed = []
+
+    def boundary(*args, **kw):
+        result, immediate = parks(*args, **kw)
+        crossed.append(result)
+        if changed:
+            target["to"] = "addr-b"
+        return result, immediate
+
+    monkeypatch.setattr(later, "parks", boundary)
+    for _ in range(2):
+        asyncio.run(worker_api.answer(ask["corr_id"], "Yes", choice=0, resume=False))
+    assert crossed == [None]
+    scheduler.once.assert_not_called()
+    result = asker.artefact(rec.uid)["result"]
+    if changed:
+        send.assert_not_awaited()
+        assert result["outcome"] == "not_run"
+    else:
+        send.assert_awaited_once()
+        assert result["ok"] and "run_at" not in send.await_args.args[1] and "if_late" not in send.await_args.args[1]
+        effect, = ts.artifact_get(rec.uid, exit_claim.SLOT).values()
+        assert set(exit_claim._keys("widget_data", call, stamp)[1]) <= set(effect["keys"])

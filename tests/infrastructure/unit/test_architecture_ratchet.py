@@ -3090,3 +3090,7 @@ _raise("connectors", 67)  # Verify private per-file copies at consumption, inclu
 _raise("nucleo/cli", 8)  # Recheck delivery after wording and carry it through the retained answer.
 _raise("nucleo/workers", 7)  # Check the effective call at confirmation, reservation and scheduled dispatch.
 _raise("widgets", 47)  # Bind the selected draft revision and the actual outbound recipients, content and files.
+_raise("nucleo/circuit", 9)  # Read every generation strictly while retaining the same renewal boundary.
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 9  # The existing package allowance covers the guarded history read.
+_raise("nucleo/cli", 4)  # Carry the approved time and late policy across the last-minute handoff.
+_raise("nucleo/workers", 6)  # Refuse unreadable authorization and reserve the immediate effect with its clock.

@@ -100,7 +100,7 @@ def his_own_words(uid: str, phrase: str) -> bool:
         card = (row.get("progress") or {}).get(ledger.CARD) or {}
         cut = float(card.get("renewed_at") or 0)
         his = ([] if cut else [card.get("heard")]) + [
-            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
+            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_read(uid, slot) or [])
             if r.get("source", "operator") == "operator" and float(r.get("at") or 0) >= cut
         ] if row else []
         return any(quoted(h, phrase) for h in his)

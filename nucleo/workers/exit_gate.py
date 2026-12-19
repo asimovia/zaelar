@@ -165,10 +165,13 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
     uid = str(getattr(rec, "uid", "") or "")
-    held, refusal = held_exit(uid, wid, act, inner, answering)
-    if refusal:
-        return Exit(out, refused=refusal)
-    review = exit_review.find(uid, out, cited)
+    try:
+        held, refusal = held_exit(uid, wid, act, inner, answering)
+        if refusal:
+            return Exit(out, refused=refusal)
+        review = exit_review.find(uid, out, cited)
+    except Exception:  # No permission to repeat an effect while its receipts are unreadable.
+        return Exit(out, refused="Could not verify previous decisions. Nothing ran.")
     if review.get("decision") == "revoke":
         return Exit(out, refused="Permission withdrawn for this act.", review=review)
     mandated = not held and review.get("decision") != "ask" and under_mandate(rec, "message", channel, wid, act, inner)

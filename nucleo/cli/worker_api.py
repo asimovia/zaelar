@@ -221,7 +221,11 @@ def _prepare(rec, action, payload, expected, verdict, original="", review=None):
         raise
     if claim and result is None:  # the time became now; no clock was written
         claim.finish({"outcome": "not_run"})
-        return _prepare(rec, action, payload, expected, verdict, original or claim.original, review)
+        # The provider sees no clock. Its reservation still checks the exact time and late policy he approved.
+        timed = {**payload, **{k: claim.payload[k] for k in (later.RUN_AT, later.IF_LATE) if k in claim.payload}}
+        immediate, denied = exit_claim.reserve(rec, action, timed, expected, original=claim.original,
+                                               review={**claim.review, "held_effective": claim.effective}, immediate=True)
+        return denied, payload, immediate
     if claim:
         claim.finish(result)
     return result, payload, None

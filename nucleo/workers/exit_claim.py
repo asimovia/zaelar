@@ -209,11 +209,14 @@ class Claim:
                           authorization_id=self.review.get("authorization_id", ""))
 
 
-def reserve(rec, action, payload, expected, *, stage="reserve", original="", review=None):
+def reserve(rec, action, payload, expected, *, stage="reserve", original="", review=None, immediate=False):
     from nucleo.circuit import later
     from nucleo.request import send_receipt
-    if (action == "widget_data" and not payload.get(later.RUN_AT)
+    if (action == "widget_data" and (immediate or not payload.get(later.RUN_AT))
             and not send_receipt.is_send({"action": action, "payload": payload})):
         return None, None
     claim = Claim(rec, action, payload, expected, original, review)
+    if immediate:
+        claim.scheduling = False
+        claim.keys += claim.terms  # reserve the approved clock and the immediate effect together
     return claim, claim.check(stage)

@@ -174,7 +174,7 @@ def check(claim, row, slots, ref):
         return "origin_permission"
     if not renewed and origin["review"] and (origin["review"] != known or not verified(known, parent, lines)):
         return "origin_permission"
-    for prior in ask_trace.decisions(uid, ""):
+    for prior in ask_trace.decisions(uid, "", row=parent):
         if prior.get("outcome") in ("declined", "unknown", "pending", "held") and set(claim.terms).intersection(
                 [prior["terms"]] if isinstance(prior.get("terms"), str) else prior.get("terms", [])):
             return "origin_held"
@@ -185,12 +185,12 @@ def find(uid, payload, cited):
     """Read the decision for this call. The same proof is checked under lock at reservation and at start."""
     try:
         st = ledger.store()
-        clock = st.artifact_get(uid, later.SLOT) or {}
+        clock = st.artifact_read(uid, later.SLOT) or {}
         origin = clock.get("origin_review") or {}
         from nucleo.workers import exit_claim
         if origin:
             uid, payload = clock["from"], _clock(payload, clock)
-        known = st.artifact_get(uid, SLOT) or {}
+        known = st.artifact_read(uid, SLOT) or {}
         if not known:
             return {}
         terms, keys = exit_claim._keys("widget_data", payload, "")
@@ -200,7 +200,7 @@ def find(uid, payload, cited):
         if proof.get("decision") == "waive":
             if proof.get("effective") != exact(payload, effective=True):
                 return {}
-            if not verified(proof, ledger.get(uid) or {}, st.artifact_get(uid, task_record.SAID_SLOT) or []):
+            if not verified(proof, ledger.get(uid) or {}, st.artifact_read(uid, task_record.SAID_SLOT) or []):
                 return {}
             if origin:
                 return proof if proof == origin.get("review") else {}
@@ -209,7 +209,7 @@ def find(uid, payload, cited):
         return proof
     except Exception:  # noqa: BLE001 — no verifiable waiver
         task_record.trace(uid, {}, "gate", reason="unverified")
-        return {}
+        raise
 
 
 def event(rec, action, ex, channel, started):
