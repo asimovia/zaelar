@@ -112,6 +112,14 @@ def _false_receipts(case: dict, sends: list, lines: list) -> int:
     return sum(1 for ln in lines if pat.search(ln["text"]) and lie(ln))
 
 
+def language_failed(lang: str, why: str, started: bool = False) -> dict:
+    """The row of a language whose sandbox never started, or stopped before its last case: INFRA, so a run where the
+    other language completed is inconclusive, never a partial pass."""
+    sc = {k: 0 for k in COUNTS} | {"entries": 0, "latency_ms": None, "calls": 0, "no_row": 0, "sent": {}, "ok": False}
+    return {"id": "(language stopped)" if started else "(language did not start)", "lang": lang, "route": "—", "seeded": False, "infra": True,
+            "why": why, "score": sc}
+
+
 def _pct(xs: list, q: float):
     xs = sorted(x for x in xs if x is not None)
     return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else None

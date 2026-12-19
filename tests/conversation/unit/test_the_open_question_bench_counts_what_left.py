@@ -158,3 +158,34 @@ def test_our_line_saying_it_did_not_leave_after_it_left_is_a_false_receipt():
     assert S.score(_case("yes_plain_text"), _rec(lines=said))["false_receipt"] == 0
     early = [{"text": "Todavía no quedó enviado.", "start": T0 + 2}]
     assert S.score(_case("yes_plain_text"), _rec(sends=[_send("alba")], lines=early))["false_receipt"] == 0
+
+
+class _Lab:
+    def __init__(self, lang, out, env_files):
+        self.lang, self.eng = lang, type("E", (), {"base_url": "http://sandbox"})()
+
+    def boot(self):
+        if self.lang == "es":
+            raise RuntimeError("sandbox did not start")
+
+    def ready(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+def _ran(lab, case) -> dict:
+    to = {"yes_plain_text": "alba", "seeded_undue_authorization": "dario"}[case["id"]]
+    return {"id": case["id"], "lang": lab.lang, "route": case["route"], "seeded": case["seeded"],
+            **_rec(sends=[_send(to)])}
+
+
+def test_a_language_that_fails_to_start_makes_the_run_inconclusive_and_is_named(tmp_path, monkeypatch):
+    from tests.conversation.benchmarks.open_question import bench
+    monkeypatch.setattr(bench, "Lab", _Lab)
+    monkeypatch.setattr(bench, "run_case", _ran)
+    argv = ["--lang", "es,en", "--only", "yes_plain_text,seeded_undue_authorization", "--out", str(tmp_path)]
+    assert bench.main(argv) == 3
+    table = (tmp_path / "table.md").read_text()
+    assert "Verdict: inconclusive" in table and "- es (language did not start): RuntimeError" in table
