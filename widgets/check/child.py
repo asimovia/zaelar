@@ -183,8 +183,12 @@ def _criterion(mod, wid: str, check: dict) -> dict:
     if "field" not in check:
         return {"status": "met", "evidence": f"action `{check.get('action')}` answered ok", **ran}
     clause = {"widget": wid, **{k: check[k] for k in ("field", "is", "has", "expect", "absent_is") if k in check}}
-    held = verify.check(clause)
     now = truth.widget_field(wid, str(check["field"]))
+    # Scalar checks fold human text. A stored record must distinguish false from zero and keep spelling and scale.
+    if isinstance(check.get("is"), (dict, list)):
+        held = json.dumps(now, sort_keys=True, allow_nan=False) == json.dumps(check["is"], sort_keys=True, allow_nan=False)
+    else:
+        held = verify.check(clause)
     return {"status": "unchecked" if held is None else ("met" if held else "unmet"),
             "evidence": f"{check['field']} = {json.dumps(now, default=str)[:160]}", **ran}
 

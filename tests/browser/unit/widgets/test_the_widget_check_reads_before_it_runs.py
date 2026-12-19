@@ -122,3 +122,88 @@ def test_a_criterions_action_shows_what_it_returned_whatever_the_check_reads_aft
                                                                  **ends_on}}]}))
     said = "\n".join(check.lines(check.run(str(draft))))
     assert '→ criterion «a note can be added» returned {"ok": true}' in said, said
+
+
+@pytest.mark.parametrize("change", [{"payload": ["amount"]}, {"types": {"text": "float"}},
+                                    {"types": {"text": []}}, {"types": {"text": ["a", False]}}])
+def test_the_static_door_refuses_an_unreadable_action_contract(draft, change):
+    path = draft / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["actions"]["add"].update(change)
+    path.write_text(json.dumps(manifest))
+    report = check.run(str(draft), upto=0)
+    assert not report["ok"] and "add" in "\n".join(check.lines(report))
+
+
+_VALUES = {"id": "００7-٠١", "code": "00007", "text": "ماء e\u0301 水", "original": "−1\u202f299,990",
+           "source": "es", "amount": "-1299.990", "currency": "EUR", "rate": "0.025", "rateUnit": "%",
+           "length": "0.010", "unit": "m", "count": 0, "score": 1.25, "paid": False, "optional": None,
+           "day": "2026-10-25", "at": "2026-10-25T02:30:00+02:00", "zone": "Europe/Madrid"}
+_PERSIST = '''
+from widgets import store
+
+WID = "zznotas"
+
+
+def _migrate(db, old):
+    if old < 2:
+        db.setdefault("record", db["original"])
+    return db
+
+
+def view_data(q=""):
+    db = store.load(WID, {})
+    if not db:
+        return {"count": 0}
+    db = store.load(WID, version=2, migrate=_migrate)
+    return {"count": 1, "record": db["record"]}
+
+
+def _a_add(payload):
+    store.save(WID, {"_v": 1, "original": payload})
+    migrated = store.load(WID, version=2, migrate=_migrate)
+    assert migrated == store.load(WID, version=2, migrate=_migrate)
+    assert store.load(WID) == {"_v": 1, "original": payload}
+    store.save(WID, migrated)
+    assert store.load(WID) == {"_v": 2, "record": migrated["record"], "original": payload}
+    return {"ok": True, "record": migrated["record"]}
+
+
+ACTIONS = {"add": _a_add}
+
+
+def apply_action(action, payload):
+    return ACTIONS[action](payload)
+'''
+
+
+def test_a_multilingual_action_keeps_its_typed_record_after_save_reload_and_edit(draft):
+    path = draft / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["actions"]["add"].update(payload=_VALUES, types={"paid": "bool", "count": "int"})
+    path.write_text(json.dumps(manifest))
+    source = draft / "data.py"
+    source.write_text(_PERSIST)
+    criterion = {"id": "roundtrip", "slice": 1, "criterion": "The stored record survives an edit",
+                 "check": {"action": "add", "payload": _VALUES, "field": "record", "is": _VALUES}}
+    (draft / "acceptance.json").write_text(json.dumps({"criteria": [criterion]}))
+    report = check.run(str(draft))
+    assert report["ok"], check.lines(report)
+    receipt = _by_name(report)["accept"]["evidence"]["returned"]
+    assert json.dumps(next(iter(receipt.values()))["record"], sort_keys=True) == json.dumps(_VALUES, sort_keys=True)
+    # An edit can keep the same apparent value while changing the JSON type, scale or spelling.
+    source.write_text(_PERSIST.replace('db.setdefault("record", db["original"])',
+                                       'db["record"] = dict(db["original"], paid=0)'))
+    edited = check.run(str(draft))
+    assert _by_name(edited)["accept"]["status"] == "fail", check.lines(edited)
+
+
+def test_the_type_check_accepts_native_action_declarations():
+    from pathlib import Path
+    from widgets import field_types, paths
+
+    manifests = list(Path(paths.BUILTIN_ROOT).glob("*/manifest.json"))
+    assert manifests
+    for path in manifests:
+        actions = json.loads(path.read_text(encoding="utf-8")).get("actions", {})
+        assert field_types.problem(actions) is None, path.parent.name

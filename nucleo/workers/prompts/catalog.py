@@ -182,13 +182,16 @@ FAMILIES = tuple(_FULL)
 
 @_family("widget")          # registered AFTER the headlines' list: only the `widget` playbook names it, no brief pays it
 def _widget() -> str:
-    """BUILDING a widget: the contract's path, the closed stack, the templates and the budgets the check applies."""
-    import os
+    """Stream just the data section on demand. Keep the path to the full contract in the guide."""
+    from itertools import takewhile
+    from pathlib import Path
     from widgets import install, paths
     from widgets.check import budgets as b
-    return words("family_text.widget").format(
-        contract=os.path.join(paths.BUILTIN_ROOT, "AGENTS.md"), templates=", ".join(install.templates()),
-        **budgets_named(b))
+    contract = Path(paths.BUILTIN_ROOT) / "AGENTS.md"
+    guide = words("family_text.widget").format(contract=contract, templates=", ".join(install.templates()), **budgets_named(b))
+    with contract.open(encoding="utf-8") as lines:
+        heading = next(line for line in lines if line.startswith("## Data contract "))
+        return guide + "\n\n" + heading + "".join(takewhile(lambda line: not line.startswith("## "), lines))
 
 
 def budgets_named(b) -> dict:
