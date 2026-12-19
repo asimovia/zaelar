@@ -77,10 +77,10 @@ def has_amount(text: str) -> bool:
     return bool(_AMOUNT_RE.search(str(text or "")))
 
 
-def lone_amount(text: str) -> str:
-    """The ONE amount `text` names, or "" when it names none — or several: picking one of «was $399 now $279»
-    would be inventing a datum with the shape of an observation (V2-471)."""
-    hits = [h.strip() for h in _AMOUNT_RE.findall(str(text or ""))]
+def lone_amount(text: str, *, structured=False) -> str:
+    """Only one unambiguous amount. A bare number requires a dedicated price field, never free text."""
+    raw = str(text or "")
+    hits = [raw] if structured and re.fullmatch(_NUM, raw) else _AMOUNT_RE.findall(raw)
     return hits[0][:20] if len(hits) == 1 else ""
 
 

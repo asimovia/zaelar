@@ -28,8 +28,13 @@ from nucleo.workers import web_search_bridge as bridge
 def rows(monkeypatch):
     out: list[dict] = []
     import voice.observer as obs
-    monkeypatch.setattr(obs, "emit", lambda kind, label, text="", role="", extra=None: out.append(
-        {"kind": kind, "label": label, "text": text, **(extra or {})}))
+    from observability import pieces
+
+    def capture(kind, label, text="", role="", extra=None, src=None):
+        out.append({"kind": kind, "src": src or pieces.emitter(), "label": label, "text": text, **(extra or {})})
+
+    monkeypatch.setitem(pieces._code_cache, capture.__code__, "")  # The observer double is a relay too.
+    monkeypatch.setattr(obs, "emit", capture)
     bridge.forget()
     yield out
     bridge.forget()
@@ -48,10 +53,31 @@ def test_a_worker_search_leaves_its_evidence(rows, monkeypatch):
     out = asyncio.run(bridge.run({"tool": "web_search", "args": {"query": "monitor 27"}}, rec))
     assert out["ok"] is True
     (r,) = [x for x in rows if x["kind"] == "search"]
+    assert r["src"] == "nucleo/workers/web_search_bridge.py"
     assert (r["origin"], r["destination"], r["result"]) == ("search", "worker", "ok")
     assert r["event_id"] and r["n"] == 1 and isinstance(r["ms"], int)
     assert not r["text"] and not any(x in str(r) for x in ("monitor 27", "shop.example", "189 EUR", "Monitor A"))
     assert out["result"]["results"][0]["url"] == "https://shop.example/a"
+
+
+def test_worker_errors_leave_one_private_trace_per_call(rows, monkeypatch):
+    from nucleo import untrusted
+    from nucleo.workers import findings
+    from search.result import SearchResult
+
+    def broken(_):
+        raise ValueError("private result")
+
+    monkeypatch.setattr("search.find", lambda *a, **k: SearchResult(query="private query"))
+    monkeypatch.setattr(findings, "hand_web_finding", lambda *a, **k: None)
+    monkeypatch.setattr(findings, "hand_search_rows", lambda *a, **k: None)
+    monkeypatch.setattr(untrusted, "fence_tree", broken)
+    rec = types.SimpleNamespace(uid="task", task_id="task", goal="")
+    assert not asyncio.run(bridge.run({"args": {"q": "private query"}}, rec))["ok"]
+    assert not asyncio.run(bridge.read({"url": "private url"}, rec))["ok"]
+    assert [(r["kind"], r["result"]) for r in rows] == [("search", "error"), ("search", "invalid")]
+    assert all(r["src"] == "nucleo/workers/web_search_bridge.py" for r in rows)
+    assert "private" not in repr(rows)
 
 
 def test_an_oracle_search_and_an_agent_errand_are_one_row_each(rows, monkeypatch):

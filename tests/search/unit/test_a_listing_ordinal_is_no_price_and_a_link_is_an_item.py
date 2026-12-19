@@ -55,3 +55,13 @@ def test_the_measured_snippet_prices_the_row_with_its_real_amount():
                         "snippet": "847 ofertas para Mercedes-Benz GLC 220 4matic ; 44. € 32.990 · 02/2019",
                         "url": "https://www.autoscout24.es/lst/mercedes-benz/glc-220"}]}
     assert _rows_from_web(res)[0]["price"] == "€ 32.990"
+
+
+def test_only_the_price_field_can_supply_a_number_without_currency():
+    from search.result import _price
+
+    for amount in ("1.299,99", "1,299.99"):
+        assert not candidacy.lone_amount(amount)
+        assert _price("", 0, subtitle=amount) is None
+        assert _price(amount, 0) == dict(metric="price", value=1299.99, unit="", period="1970-01-01")
+    assert _price("1299 / 1499", 0) is None

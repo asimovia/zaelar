@@ -3,6 +3,7 @@
 # sends, older history, chat-list and mailbox pages, the media sweep, and the triage batch.
 #
 from loguru import logger
+from widgets.messages import rowid
 
 from connectors.messaging import config as msgcfg
 from connectors.messaging import ingest, notify
@@ -54,6 +55,9 @@ class _Apply:
             ev = ev if isinstance(ev, dict) else {}
             reason = str(ev.get("reason") or "")
             logger.warning(f"mensajeria: a {ev.get('platform')} send did not leave ({ev.get('ref')}): {reason[:120]}")
+            if ev.get("disposed"):
+                _f._settle(ev.get("ref"), False, reason, part=rowid.key(ev))
+                continue
             if ev.get("ref"):
                 _f._settle(ev.get("ref"), False, reason)
             if ev.get("code") == ingest.NO_RIGHTS and ev.get("platform") and ev.get("chatId") is not None:
@@ -154,7 +158,7 @@ class _Apply:
                 continue
             if ev.get("disposed"):       # mails moved out of his inbox (`archive`/`trash` of N): parts of ONE order
                 if ev.get("ref"):
-                    _f._settle_parts(ev["ref"], [f"{platform}|{c}" for c in ids])
+                    _f._settle(ev["ref"], True, part=rowid.key({**ev, "chatId": ids[0]}))
                 continue
             if ev.get("messageId"):      # ONE message of ours deleted for everyone (`unsend`): the chat stays
                 msgstore.drop_message(platform, ids[0], ev["messageId"])
@@ -164,7 +168,7 @@ class _Apply:
             msgstore.drop_chats(platform, ids)
             logger.info(f"mensajeria: {len(ids)} {platform} chat(s) gone from his account ({ev.get('ref')})")
             if ev.get("ref"):
-                _f._settle_gone(ev["ref"], platform, ids)
+                _f._settle(ev["ref"], True, gone=(platform, ids))
 
     def _apply_mailbox(self) -> None:
         """A mail folder page, or one message read whole, for the email section (mailbox.py)."""

@@ -135,7 +135,7 @@ def test_reply_three_and_archive_the_worker_resumes_archives_and_ends_it_itself(
         assert errand_end.session_closed(uid) is True, "a close with the archive still out is not judged"
         d2 = data.load_db()
         ref = next(r["ref"] for r in d2["outbox"] if r.get("kind") == "archive")
-        sent.outbox_settle(d2, ref, True, part=f"email|{MAIL}")
+        sent.outbox_settle(d2, ref, True, part=f"email|{MAIL}|4471")
         wstore.save("mensajeria", d2)
         await until(lambda: len(resumed) == 2, "the archive's receipt went back to the worker")
         assert resumed[1] == (uid, "receipt", "sent", False) and settled == [] and said == [], (resumed, settled)

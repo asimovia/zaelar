@@ -244,12 +244,11 @@ def _price(price, stamp, subtitle=None):
     from datetime import datetime, timezone
     from . import asked, candidacy
     raw = str(price or candidacy.lone_amount(subtitle)).strip()
-    bare = raw[:1].isdecimal() and raw[-1:].isdecimal() and raw.replace(",", ".").replace(".", "", 1).isdecimal()
-    if not raw or len(raw) > 20 or (not bare and candidacy.lone_amount(raw) != raw):
+    if not raw or candidacy.lone_amount(raw, structured=True) != raw or (value := asked.amount(raw)) is None:
         return None
     unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
     return {"metric": "price", "unit": {"€": "EUR", "£": "GBP"}.get(unit, unit),
-            "value": asked.amount(raw), "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
+            "value": value, "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
 
 
 def detail(history, ref):

@@ -76,19 +76,23 @@ def message_ref(account, platform, chat, mid):
     return opaque((account or "", platform, str(chat), str(mid))) if mid else ""
 
 
-def exchange(origin, destination, verdict, began, *identity, task="", parent=(), channel="search", count=0, candidate=""):
+def exchange(origin, destination, verdict, began, *identity, task="", parent=(), channel="search", count=0, candidate="", publish=None):
     """Correlate a handoff without exposing provider ids, addresses, text or error details."""
     import logging
     import time
     try:
         from voice.observer import emit
         from nucleo.runtime_ids import request_token
-        emit(channel, "evidence exchange", role="system", extra={
+        data = {
             "origin": origin, "destination": destination, "n": count, "result": verdict,
             "event_id": (identity[0] if channel == "search" and not candidate and isinstance(identity[0], str)
                          else request_token()),
             "candidate_id": candidate, "cause_id": identity[0] if candidate else (opaque(parent) if parent else ""),
             "task_id": task,
-            "ms": max(0, round((time.monotonic() - began) * 1000))})
+            "ms": max(0, round((time.monotonic() - began) * 1000))}
+        if publish:
+            publish(data)
+        else:
+            emit(channel, "evidence exchange", role="system", extra=data)
     except Exception:  # noqa: BLE001 — instrumentation cannot change delivery
         logging.getLogger(__name__).debug("exchange trace unavailable")

@@ -201,14 +201,14 @@ async def _drain_disposals(mb) -> None:
             _tell_the_voice(f"[SISTEMA] No se pudo {label} el correo en el buzón real ({why}). "
                             "Avísale al operador.")
         from connectors.messaging import group_leave
-        for ref in dict.fromkeys(str(k.get("ref") or "") for k in keys if k.get("ref")):
-            mine = [(i, k) for i, k in enumerate(keys) if str(k.get("ref") or "") == ref]
-            done = [str(k.get("chatId") or "") for i, k in mine if i not in lost]
-            if done:                     # the parts that left are crossed off first: a failure then says k of N
-                group_leave.publish_chats_gone(_svc.PLATFORM, done, ref, disposed=verb)
-            for i, key in mine:
-                if i in lost:
-                    ingest.publish_send_failed({**key, "platform": _svc.PLATFORM, "ref": ref}, lost[i])
+        for i, key in enumerate(keys):
+            if not (ref := key.get("ref")):
+                continue
+            if i in lost:
+                ingest.publish_send_failed({**key, "platform": _svc.PLATFORM, "disposed": verb}, lost[i])
+            else:
+                group_leave.publish_chats_gone(_svc.PLATFORM, [key.get("chatId")], ref, disposed=verb,
+                                               message_id=key.get("messageId"), account_id=key.get("accountId"))
 
 
 from connectors.email import service as _svc  # noqa: E402 — the facade: this module reads its inboxes back

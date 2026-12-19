@@ -7,6 +7,7 @@ postcondition `send_to` declares — could not be attested. This flattens both i
 from __future__ import annotations
 
 import time
+from . import rowid
 
 _MAX = 60
 
@@ -113,18 +114,32 @@ def outbox_settle(db: dict, ref, ok: bool, reason: str = "", *, retried: bool = 
     nor a failure reported twice into two — save the connector's own retry of a send that failed on the link
     (`retried`, V2-854 F4): that echo IS the message leaving, so its failed row becomes sent. `reached` ({id, name})
     is the person the receipt's chat belongs to when that is NOT the person of the order: the row is then `other`,
-    her id kept beside his. An order of N parts (`outbox_parts`) is crossed off one `part` (`platform|chatId`) per
-    receipt and is sent only when all N are; one failure fails the whole row, saying how many had left. True when a row
-    changed."""
+    her id kept beside his. A mail batch waits for one verdict per message, even after a failure.
+    Other sends still fail on the first refusal. True when a row changed."""
     movable, moved = ("queued", "failed") if (retried and ok) else ("queued",), False
     for r in db.get("outbox") or []:      # the order's row, and every order that was not queued because it was this one
-        if ok and isinstance(r, dict) and r.get("ref") == str(ref or "") and r.get("parts") and r.get("state") == "queued":
-            return outbox_part_done(db, ref, [part])       # ONE part of an order of N left: crossed off, not the row
         if isinstance(r, dict) and str(ref or "") in (r.get("ref"), r.get("same_as")) and r.get("state") in movable:
+            mail = r.get("kind") in ("archive", "trash")
+            if mail and not all(rowid.split(part)):
+                field = "pending_" + r["kind"]
+                db[field] = [k for k in db.get(field) or [] if k.get("ref") != ref]
+                r.update(state="unconfirmed", settled=time.time(), reason="message identity unavailable")
+                return True
+            if r.get("parts") and r.get("state") == "queued" and (ok or mail):
+                # Separate queues can deliver failures first. A duplicate cannot consume another mail in the chat.
+                left = r["waiting"]
+                if not left or (mail and part not in left):
+                    return False
+                left.remove(part if part in left else left[0])
+                r["done"] += int(ok)
+                if not ok:
+                    r["reason"] = str(reason or "failed")[:300]
+                if left:
+                    return True
+                ok, reason = r["done"] == r["parts"], r.get("reason", "")
             r["state"] = (OTHER if reached else "sent") if ok else "failed"
             r["reason"] = str(reason or "")[:300]      # on a success, how it left (a reply outside its thread)
             if r.get("parts") and not ok:      # the receipt says how many of the N had left before it failed
-                r["done"] = int(r["parts"]) - len(r.get("waiting") or [])
                 r["reason"] = f"{r['done']}/{int(r['parts'])} · {r['reason'] or 'failed'}"
             if ok and reached:
                 r.update(reached=str(reached.get("id") or ""), reachedName=str(reached.get("name") or ""))
@@ -145,38 +160,37 @@ def outbox_same(db: dict, ref: str, first: str, target: dict, text: str) -> None
             r.update(same_as=first, state=str(one.get("state") or "sent"), reason=str(one.get("reason") or ""))
 
 
-def outbox_wait(db: dict, ref: str, keys: list[str]) -> None:
-    """An order that is done only when SEVERAL chats are gone (`leave_group`): the `platform|chatId` keys its row
-    waits on. Its connectors' echoes cross them off (`outbox_gone`)."""
+def outbox_wait(db: dict, ref: str, keys: list[str], **details) -> None:
+    """The keys still awaiting a receipt for this order."""
     for r in db.get("outbox") or []:
         if isinstance(r, dict) and r.get("ref") == str(ref):
-            r["waiting"] = [str(k) for k in keys]
+            r.update(waiting=list(map(str, keys)), **details)
 
 
 def outbox_parts(db: dict, ref: str, keys: list[str], names: list[str] | None = None) -> None:
     """ONE order made of N parts (V2-965: a batch of replies, the archive of N mails): its ONE row waits on each part's
-    `platform|chatId` key — a key once per part, the same chat may hold several — and is `sent` only when all N are."""
-    for r in db.get("outbox") or []:
-        if isinstance(r, dict) and r.get("ref") == str(ref):
-            r.update(waiting=[str(k) for k in keys], parts=len(keys), done=0,
-                     **({"names": [str(n) for n in names]} if names else {}))
+    chat key for sends or full message key for mail disposal. Only N successes make the row sent."""
+    outbox_wait(db, ref, keys, parts=len(keys), done=0, **({"names": list(map(str, names))} if names else {}))
 
 
-def outbox_part_done(db: dict, ref, keys) -> bool:
-    """The platform says these parts of the order `ref` are done: each key crosses off ONE part it names (the first
-    part left when it names none); the row settles sent with the last. True when the row changed."""
-    for r in db.get("outbox") or []:
-        if isinstance(r, dict) and r.get("ref") == str(ref or "") and r.get("state") == "queued" and r.get("parts"):
-            left = list(r.get("waiting") or [])
-            for k in keys or [""]:
-                if left:
-                    left.remove(k if k in left else left[0])
-            changed = left != list(r.get("waiting") or [])
-            r["waiting"], r["done"] = left, int(r["parts"]) - len(left)
-            if not left:
-                r["state"], r["reason"], r["settled"] = "sent", "", time.time()
-            return changed
-    return False
+def upgrade_disposals(db):
+    """Only a complete, undrained queue can identify a legacy chat-only wait list. Never recreate orders."""
+    changed = False
+    for row in db.get("outbox") or []:
+        kind, waiting = row.get("kind"), row.get("waiting") or []
+        if kind not in ("archive", "trash") or row.get("state") != "queued" or not row.get("parts"):
+            continue
+        if waiting and all(all(rowid.split(k)) for k in waiting):
+            continue
+        pending = [k for k in db.get("pending_" + kind) or [] if k.get("ref") == row["ref"]]
+        keys = [rowid.key(k) for k in pending if k.get("accountId") and k.get("messageId")]
+        if (len(set(keys)) == len(pending) == row["parts"] and not row.get("done")
+                and waiting == [f"{k.get('platform')}|{k.get('chatId')}" for k in pending]):
+            row["waiting"] = keys
+        else:
+            outbox_settle(db, row["ref"], False)
+        changed = True
+    return changed
 
 
 def outbox_gone(db: dict, ref, platform: str, chat_ids) -> bool:

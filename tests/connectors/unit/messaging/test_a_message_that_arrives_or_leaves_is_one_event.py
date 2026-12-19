@@ -18,7 +18,7 @@ def rows(monkeypatch):
     import voice.observer as obs
 
     def fake_emit(kind, label, text="", role="", extra=None, piece=None, src=None):
-        out.append({"kind": kind, "label": label, "text": text, "role": role, **(extra or {}),
+        out.append({"kind": kind, "src": src, "label": label, "text": text, "role": role, **(extra or {}),
                     **({"piece": piece} if piece else {})})
     monkeypatch.setattr(obs, "emit", fake_emit)
     yield out
@@ -33,6 +33,7 @@ def test_an_inbound_message_is_one_row_with_sender_subject_and_a_bounded_excerpt
     assert len(rows) == 1
     r = rows[0]
     assert (r["kind"], r["label"], r["platform"], r["op"]) == ("connector", "📨 email", "email", "inbound")
+    assert r["src"] == "connectors/email/service/inbound.py"
     assert r["message_id"] and r["thread_id"] and r["event_id"]
     assert r["attachments"] == 1 and r["group"] is False
     assert not r["text"] and not any(v in str(r) for v in ("Ana", "example.org", "Factura", "Hola", "never-here"))

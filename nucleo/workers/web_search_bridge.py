@@ -52,6 +52,14 @@ def forget(task_id=None) -> None:
             _spent.pop(str(task_id), None)
 
 
+def exchange(*args, **kwargs):
+    from observability import evidence
+    def publish(data):
+        from voice.observer import emit
+        emit("search", "evidence exchange", role="system", extra=data)
+    evidence.exchange(*args, **kwargs, publish=publish)
+
+
 async def run(payload: dict, rec) -> dict:
     """The search the worker asked for, its rows handed to the conversation and the sheet. Never raises."""
     # V2-644 — the query key is forgiving, but an EMPTY query refuses loudly. Measured 2026-09-09: a worker
@@ -60,7 +68,6 @@ async def run(payload: dict, rec) -> dict:
     # module; the real fault was the payload shape, which only an error naming the key could have said.
     args = payload.get("args") or {}
     from conversation.config import Config
-    from observability.evidence import exchange
     from search.result import detail
     from nucleo import untrusted as _u
     began, uid = time.monotonic(), getattr(rec, "uid", "")
@@ -68,14 +75,10 @@ async def run(payload: dict, rec) -> dict:
     if "candidate_id" in args:
         row = detail(history, args["candidate_id"])
         exchange("search", "worker", row["state"], began, row.get("set_id") or began, task=uid, candidate=row.get("selected", ""))
-        if not row["candidates"]:
-            return {"ok": False, "error": row["state"]}
-        return {"ok": True, "result": _u.fence_tree(row)}
-    q = ""
-    for key in ("query", "q", "text", "search", "consulta"):
-        q = str(args.get(key) or payload.get(key) or "").strip()
-        if q:
-            break
+        return ({"ok": True, "result": _u.fence_tree(row)} if row["candidates"]
+                else {"ok": False, "error": row["state"]})
+    values = (str(args.get(k) or payload.get(k) or "").strip() for k in ("query", "q", "text", "search", "consulta"))
+    q = next(filter(None, values), "")
     if not q:
         exchange("worker", "search", "invalid", began, began, task=uid)
         return {"ok": False, "error": "falta `query`: la búsqueda va en "
@@ -88,7 +91,6 @@ async def run(payload: dict, rec) -> dict:
         # V2-782 — through the SERVICE (route, candidates vs pages, what no row shows); `raw` = the chain's dict.
         from search import find as _find
         from nucleo.picture_errand import search_route as _route_of   # a picture errand searches IMAGES
-        _t0 = time.monotonic()
         _sr = await asyncio.to_thread(_find, str(q), route=_route_of(rec), proposal="web_search",
                                       k=int((args.get("k") or payload.get("k") or 6)), market=market_words(rec))
         res = dict(_sr.raw or {"query": q, "answer": "", "results": [], "source": "none"})
@@ -96,15 +98,12 @@ async def run(payload: dict, rec) -> dict:
         res.update({"route": _sr.route, "pages": [{"title": p.title, "url": p.url,
                     "why": p.why} for p in _sr.pages], "unshown": list(_sr.unshown),
                     **({"failure": _sr.failure} if _sr.failure and not res.get("failure") else {})})
-        exchange("search", "worker", res["state"], _t0, res["set_id"], task=uid,
-                 count=len(res["candidates"] or res.get("results") or []))
         # V2-236: and what the search brings goes INTO THE CONVERSATION immediately, not when the worker delivers
         # it — which failed to happen in 5 of 8 measured sessions. Same remedy V2-223 gave to what the browser
         # extracts through the other gate: this is OUR search, lent to the worker.
         try:
             from nucleo.workers import findings
-            findings.hand_web_finding(getattr(rec, "task_id", ""), findings.render_search(res),
-                                      getattr(rec, "goal", ""))
+            findings.hand_web_finding(getattr(rec, "task_id", ""), findings.render_search(res), getattr(rec, "goal", ""))
             # V2-320 — …and INTO THE SHEET, where the operator looks. A worker that solves by searching (without
             # a browser) ALWAYS left the sheet empty: the return only had a path to the note. Same gate as
             # the browser (V2-257) and the same rows carried by the note.
@@ -113,7 +112,10 @@ async def run(payload: dict, rec) -> dict:
             __import__("logging").getLogger("zaelar.worker").warning("web_search rows not handed on", exc_info=True)
         # V2-846 F6 (audit N3) — what the web said is a third party's text: fenced before the worker reads it, as
         # `mesh` and `scrape` do. The sheet and the conversation took their rows above, unfenced, as data.
-        return {"ok": res["state"] != "error", "result": _u.fence_tree(res)}
+        result = _u.fence_tree(res)
+        exchange("search", "worker", res["state"], began, res["set_id"], task=uid,
+                 count=len(res["candidates"] or res.get("results") or []))
+        return {"ok": res["state"] != "error", "result": result}
     except Exception:  # noqa: BLE001
         exchange("search", "worker", "error", began, began, task=uid)
         return {"ok": False, "error": "search_failed"}
@@ -142,9 +144,7 @@ _MAX_RECORDS = 40
 
 async def read(payload: dict, rec) -> dict:
     """The page the worker asked to read: its records, or its readable text when it has none. Never raises."""
-    args = payload.get("args") or {}
-    from observability.evidence import exchange
-    _t0 = time.monotonic()
+    args, _t0 = payload.get("args") or {}, time.monotonic()
     url = str(args.get("url") or payload.get("url") or "").strip()
     if not url.startswith(("http://", "https://")):
         exchange("worker", "page", "invalid", _t0, _t0, task=getattr(rec, "uid", ""))
@@ -159,9 +159,9 @@ async def read(payload: dict, rec) -> dict:
         if not out["records"] and res.html:
             from scrape import markup
             out["text"] = markup.readable(res.html, url, limit=8000)
-        ok = res.ok() or bool(out.get("text"))
+        ok, result = res.ok() or bool(out.get("text")), _u.fence_tree(out)
         exchange("page", "worker", "ok" if ok else "empty", _t0, _t0, task=getattr(rec, "uid", ""))
-        return {"ok": ok, "result": _u.fence_tree(out)}
+        return {"ok": ok, "result": result}
     except Exception as e:  # noqa: BLE001 — a read that broke is said to the worker, never raised into it
         exchange("page", "worker", "error", _t0, _t0, task=getattr(rec, "uid", ""))
         return {"ok": False, "error": f"scrape falló: {type(e).__name__}: {str(e)[:160]}"}

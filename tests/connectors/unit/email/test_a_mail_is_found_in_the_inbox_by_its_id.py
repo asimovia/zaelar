@@ -103,7 +103,7 @@ def test_an_order_with_one_unread_mail_fails_saying_how_many_left(monkeypatch):
     monkeypatch.setattr(svc, "_archive_inbox", _Inbox())
     monkeypatch.setattr(svc, "_trash_inbox", None)
     monkeypatch.setattr(orders, "_tell_the_voice", lambda *a, **k: None)
-    monkeypatch.setattr(group_leave, "publish_chats_gone", lambda plat, chats, ref, disposed="": gone.append((chats, ref)))
+    monkeypatch.setattr(group_leave, "publish_chats_gone", lambda plat, chats, ref, **kw: gone.append((chats, ref)))
     monkeypatch.setattr(ingest, "publish_send_failed", lambda d, why: failed.append((d["ref"], why)))
     asyncio.run(orders._drain_disposals(_Mb()))
     assert moved == ["41"] and gone == [(["a@x.invalid"], "r1")], (moved, gone)

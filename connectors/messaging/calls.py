@@ -8,6 +8,11 @@ from loguru import logger
 from observability.evidence import message_ref, opaque
 
 
+def _inbound_src(platform) -> str:
+    """An arrival belongs to the platform service that received it."""
+    return f"connectors/{platform}/service/inbound.py"
+
+
 def _record(platform, op, m, ok, began, *, ms=None, files=0, error=None):
     try:
         from voice.observer import emit
@@ -36,10 +41,12 @@ def _record(platform, op, m, ok, began, *, ms=None, files=0, error=None):
             data["error"] = ("unavailable" if isinstance(error, ConnectionRefusedError)
                              or getattr(error, "status", None) == 503 else
                              "timeout" if isinstance(error, TimeoutError) else "failed")
-        label = f"📤 {platform} · {op} · {'✅' if ok else '⚠️'}" if outgoing else f"📨 {platform}"
-        emit("connector" if outgoing or op == "inbound" else "flow", label if outgoing or op == "inbound"
-             else "message exchange", role="system", extra=data,
-             src=f"connectors/{platform}/service/inbound.py" if op == "inbound" else None)
+        if op == "inbound":
+            emit("connector", f"📨 {platform}", role="system", extra=data, src=_inbound_src(platform))
+        elif outgoing:
+            emit("connector", f"📤 {platform} · {op} · {'✅' if ok else '⚠️'}", role="system", extra=data)
+        else:
+            emit("flow", "message exchange", role="system", extra=data)
     except Exception:  # noqa: BLE001 — telemetry never participates in delivery
         logger.debug("message trace unavailable")
 

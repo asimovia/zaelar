@@ -46,6 +46,7 @@ def trace(ev, stage, result, route=None, *, began=None, attempt=0):
     """Only locally generated opaque references and bounded labels cross the observer boundary."""
     try:
         from nucleo.events import stream
+        from voice.observer import emit
         r, now = route or {}, time.time()
         task = row_of(r).get("id")
         if r.get("as") == "stream":
@@ -54,12 +55,13 @@ def trace(ev, stage, result, route=None, *, began=None, attempt=0):
         fields = ev.get("fields") or {}
         link = message_ref(fields.get("connector_account"), fields.get("platform"),
                            fields.get("chat"), fields.get("message"))
-        ref = ev.get("_id", "")
-        events.said("flow", "event delivery", "", event_id=ref, message_id=link, intervention_id=ref, stage=stage, result=result,
-                    task_id=task or "", wait_ref=_ref(row_of(r).get("waiting_for")) if row_of(r).get("waiting_for") else "",
-                    channel=ev["origin"] if ev.get("origin") in vocabulary.names() else "unknown",
-                    destination=r.get("as", ""), attempt=attempt, age_ms=max(0, round((now - ev.get("at", now)) * 1000)),
-                    duration_ms=max(0, round((now - (began or now)) * 1000)))
+        ref, wait = ev.get("_id", ""), row_of(r).get("waiting_for")
+        emit("flow", "event delivery", role="system", text="", extra={
+            "cat": "events", "event_id": ref, "message_id": link, "intervention_id": ref, "stage": stage, "result": result,
+            "task_id": task or "", "wait_ref": _ref(wait) if wait else "",
+            "channel": ev["origin"] if ev.get("origin") in vocabulary.names() else "unknown",
+            "destination": r.get("as", ""), "attempt": attempt, "age_ms": max(0, round((now - ev.get("at", now)) * 1000)),
+            "duration_ms": max(0, round((now - (began or now)) * 1000))})
     except Exception as exc:  # noqa: BLE001 — instrumentation cannot change delivery
         logger.debug(f"event trace unavailable ({type(exc).__name__})")
 
