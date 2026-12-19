@@ -194,3 +194,82 @@ def test_his_no_reaches_the_worker_as_the_identity_of_the_act_it_refused(refused
     ident = refused["payload"].get("url") or refused["payload"].get("id")
     assert ident in rb and "did NOT run" in rb and "scoped to that act" in rb, rb
     assert other not in rb
+
+
+@pytest.mark.parametrize("failure", ["dispatch", "record", "refused", "none"])
+def test_confirm_send_reads_the_receipt_without_dispatching_again(fresh, monkeypatch, failure):
+    from nucleo.workers import exit_risk, task_files
+
+    rec = _rec()
+    calls = []
+
+    def lost(*args):
+        raise OSError("receipt unavailable")
+
+    async def dispatch(*args):
+        calls.append(args[0])
+        if failure == "dispatch":
+            lost()
+        return {"ok": failure != "refused", "result": "sample"}
+
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(exit_risk, "his_own_words", lambda *args: True)
+    if failure == "record":
+        monkeypatch.setattr(task_files, "record", lost)
+    ask_id = worker_api._register_ask(rec, "Continue?", action="sample", options=["Yes", "No"],
+                                      retained={"action": "sample", "payload": {}})
+    asyncio.run(worker_api.answer(ask_id, "Yes", choice=0, resume=False))
+    entry = asker.artefact(rec.uid)
+    worker_api._ACTS.clear()
+    from nucleo.cli import worker_api_retained
+    for _ in range(2):
+        receipt = asyncio.run(worker_api_retained.confirm_retained(rec))
+        assert calls == ["sample"]
+        assert receipt == entry["result"]
+    if failure in ("dispatch", "record"):
+        assert not receipt["ok"] and receipt["outcome"] == "unknown"
+        brief = worker_api_resume.rebrief(ts.task_get(rec.uid), entry)
+        assert "do not send" in brief and " RAN;" not in brief
+    else:
+        assert receipt["ok"] == (failure == "none")
+
+
+@pytest.mark.parametrize("flag", ["undecided", "changes"])
+def test_confirm_send_without_approval_returns_to_the_question(fresh, monkeypatch, flag):
+    from nucleo.cli import worker_api_retained
+    entry = {"state": "answered", "answer": "Maybe", "retained": {"action": "sample"}, "result": {flag: True}}
+    monkeypatch.setattr(worker_api_retained, "_artefact", lambda uid: entry)
+    monkeypatch.setattr("nucleo.workers.exit_risk.his_own_words", lambda *args: True)
+    result = asyncio.run(worker_api_retained.confirm_retained(_rec()))
+    assert not result["ok"] and result["outcome"] == "ask_again"
+
+
+@pytest.mark.parametrize("state,result,outcome", [
+    ("approved", None, "unknown"),
+    ("answered", {"ok": False, "error": "not run"}, "unknown"),
+    ("answered", {"ok": False, "outcome": "not_run", "error": "not run"}, "not_run"),
+])
+def test_an_unavailable_receipt_never_claims_the_act_ran(fresh, monkeypatch, state, result, outcome):
+    from nucleo.cli import worker_api_retained
+    rec = _rec()
+    entry = {"state": state, "retained": {"action": "sample"}, "result": result}
+    monkeypatch.setattr(worker_api_retained, "_artefact", lambda uid: entry)
+    receipt = asyncio.run(worker_api_retained.confirm_retained(rec))
+    assert receipt["outcome"] == outcome
+    brief = worker_api_resume.rebrief(ts.task_get(rec.uid), entry)
+    assert " RAN;" not in brief and "he said no" not in brief
+    assert receipt["error"] in brief
+
+
+def test_a_failed_schedule_write_also_has_an_uncertain_effect(fresh, monkeypatch):
+    from nucleo.circuit import later
+    from nucleo.cli import worker_api_retained
+
+    def park(*args, **kwargs):
+        raise OSError("schedule receipt unavailable")
+
+    monkeypatch.setattr(later, "park", park)
+    at = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 3600))
+    entry = {"retained": {"action": "sample", "payload": {later.RUN_AT: at}}}
+    result = asyncio.run(worker_api_retained._run_held(entry, _rec()))
+    assert result["outcome"] == "unknown"
