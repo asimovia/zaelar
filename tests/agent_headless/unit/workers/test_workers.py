@@ -43,7 +43,8 @@ def test_act_policy():
 
 
 def test_ask_answer_cycle():
-    _seed(**{"5": {"goal": "moto", "kind": "web"}})
+    from tests.agent_headless.unit.asked_row import fresh
+    _seed(**{"5": {"goal": "moto", "kind": "web", "uid": fresh("w-5")}})   # a worker is born on its row
     corr = worker_api._register_ask(dispatch._SESSIONS["5"], "¿enduro o cross?")
     assert dispatch._SESSIONS["5"].waiting_on == "user"
     assert worker_api.has_pending_ask()

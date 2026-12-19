@@ -2887,6 +2887,17 @@ _raise("nucleo/conversation_host", 33)
 _raise("nucleo/circuit", 5)
 _raise("nucleo/conversation_host", 20)
 _raise("voice", 23)
+# V2-979 step 5 (2.1982), measured: his answer is a state of its own question — `answer_claim` over the question's
+# artefact (`gen` minted when asked, `rev` grows on every write, `claim` accepted → started → done | unknown, released),
+# ONE compare-and-set of the store (`artifact_move` with `expect`, the row's wait in the same statement, a replaced
+# generation filed in the same transaction; `artifacts_in` read at boot), `asker.keep` as its one writer (only the
+# holder marks it answered), the check right before the act runs (`worker_api_retained._moved`,
+# `consent_ask.same_act`/`ask_again`), the boot's reconcile under the one-engine lock; `inline_ask._TAKEN` went.
+_raise("memory", 62)
+_raise("nucleo/circuit", 239)
+_raise("nucleo/cli", 43)
+_raise("nucleo/request", 16)
+_raise("server", 5)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs
@@ -3006,6 +3017,16 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at
 _raise("nucleo/conversation_host", 27)
 _raise("nucleo/circuit", 5)
 _raise("voice", 11)
+# V2-979 step 5 (2.1987): a receipt and its wait share the exact source generation and revision, including queued
+# waits. The dispatching call owns its reservation explicitly. A replaced act settles in the archive, even on boot.
+_raise("memory", 23)  # row guards and archived receipts, using four spare lines
+_raise("nucleo/circuit", 27)  # guarded question creation, transitions and archival recovery
+_raise("nucleo/cli", 30)  # receipt before resuming, durable question instead of the session cache
+_raise("nucleo/queue", 3)  # queue writer carries the wait guard
+_raise("nucleo/request", 31)  # the answering call hands its reservation to the dispatcher
+_raise("nucleo/acts", 7)  # dispatch reports the real outcome
+_raise("nucleo (top)", 7)  # live lock ownership
+_raise("nucleo/conversation_host", 9)  # acknowledge only the current reservation
 
 _raise("nucleo/workers", 13)  # The worker exit checks the retained decision before any waiver, mandate or default release.
 
@@ -3042,3 +3063,10 @@ _raise("nucleo/queue", 2)  # Keep withdrawn sends off automatic lists and renew 
 _raise("nucleo/request", 10)  # Bind the order reader to the archived task's number and goal.
 _raise("nucleo/circuit", 11)  # Keep all explicitly recovered question ids and pass the complete renewed order.
 _raise("nucleo/request", 1)  # Reject a recovery that exceeds the order reader's turn budget.
+
+# V2-979: integrate retained decisions with the generation's writer and reuse the answer door for inline calls.
+_raise("memory", 6)  # Guard the veto with the question move (+2), including four lines of shared slack used above.
+_raise("nucleo/circuit", 16)  # File scoped decisions, keep the veto on history failure and verify the holder.
+_raise("nucleo/cli", 25)  # Consume one reading and settle only the generation that owned the answer.
+_raise("nucleo/request", 21)  # Check the durable inline decision and read the matching generation's receipt.
+_raise("nucleo/circuit", 18)  # Bind both inline paths to the observed question across the first legacy claim.

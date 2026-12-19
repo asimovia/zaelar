@@ -17,6 +17,8 @@ import time
 from loguru import logger
 from nucleo.circuit import ask_trace, ledger
 
+from nucleo import runtime_ids
+
 #: The task artefact slot that holds the open question and the act it retains.
 ASK_SLOT = "ask"
 #: The task artefact slot that keeps every question of the row he answered, by its `ask_id` (INI-083 N6).
@@ -43,29 +45,14 @@ def artefact(uid: str) -> dict:
         return {}
 
 
-def keep(uid: str, entry: dict) -> bool | None:
-    """The row's question as it stands; one he ANSWERED is also filed on the row's record (`answered`), which a later
-    question never overwrites."""
+def keep(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool:
+    """The row's question as it stands (`answer_claim.write`); one he ANSWERED is also filed on the row's record
+    (`answered`), which a later question never overwrites."""
     if not uid:
         return
     try:
-        refusal = entry.get("state") == "answered" and entry.get("declined") and entry.get("retained")
-        if not refusal:
-            ledger.store().artifact_put(uid, ASK_SLOT, entry)
-        aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
-        if entry.get("state") == "answered" and aid and (said_ or entry.get("retained")):
-            filed = answered(uid)
-            filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
-                          "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined")),
-                          "changes": bool(entry.get("changes"))}     # the door took his words as a CHANGE (N6-b)
-            filed[aid].update(ask_trace.retained_decision(entry))
-            ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
-            if answered(uid).get(aid) != filed[aid]:
-                return False
-            if refusal:
-                ledger.store().artifact_put(uid, ASK_SLOT, entry)
-                return artefact(uid) == entry
-            return True
+        from nucleo.circuit import answer_claim
+        return bool(answer_claim.write(uid, entry, by=by, finish=finish))
     except Exception as e:  # noqa: BLE001
         _note(e)
 
@@ -236,11 +223,13 @@ def same_question(old: dict | None, new: dict | None) -> bool:
             and str(old.get("action") or "") == str(new.get("action") or ""))
 
 
-def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
+def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None) -> str:
     """Record the question `entry` ({ask_id, question, retained, options, session, …}) on row `uid`: the artefact
     keeps it, the row waits for his answer, and the question goes on screen. Returns its `ask_id` — the one already
     open when `entry` asks the same thing again (`same_question`): nothing new is kept, said or drawn."""
     prev = artefact(uid)
+    if source and source != (prev.get("gen"), prev.get("rev")):
+        return ""
     if uid and same_question(prev, entry) and row_waits(uid, str(prev.get("ask_id") or "")):
         try:
             from voice import observer
@@ -250,7 +239,8 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
         except Exception as e:  # noqa: BLE001
             _note(e)
         return str(prev["ask_id"])
-    entry.update({"ask_id": str(prev["ask_id"])} if uid and prev.get("aside") and same_question(prev, entry) else {})   # words in between were no answer: it stands, same id
+    entry.update({"ask_id": str(prev["ask_id"]), "gen": prev.get("gen")} if uid and prev.get("aside") and same_question(prev, entry) else {"gen": runtime_ids.request_token()},
+                 as_asked=dict(entry.get("retained") or {}))   # words in between were no answer: it stands, same id and generation; else a new one. `as_asked`: what his answer may run (`answer_claim.start`)
     if kind_of(entry) == KIND_CONSENT and not [o for o in (entry.get("options") or []) if str(o or "").strip()]:
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()
@@ -259,11 +249,15 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))
-    ask_trace.superseded(uid, prev, entry)  # ONE live question per act: the one before is superseded
-    keep(uid, entry)
+    from nucleo.circuit import answer_claim
+    if uid and not answer_claim.open_question(uid, prev, entry):
+        return ""
+    ask_trace.superseded(uid, prev, entry)
     if uid:
         try:
-            ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""), cls=entry["event"])
+            if ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""), cls=entry["event"],
+                              source=(ASK_SLOT, "", entry["gen"], entry["rev"])) is False:
+                return ""
         except Exception as e:  # noqa: BLE001
             _note(e)
     _subscribe()

@@ -48,7 +48,10 @@ def retained_decision(entry: dict, answering: str = "") -> dict:
         return {}
     from nucleo.circuit import waits
     # Only the answer door itself can cross while its dispatch has no receipt.
-    owner = entry.get("state") == waits.APPROVED and answering and answering == entry.get("ask_id")
+    from nucleo.circuit import answer_claim
+    claim = entry.get("claim") or {}
+    owner = (entry.get("state") == waits.APPROVED and claim.get("state") == answer_claim.STARTED
+             and answering and answering == answer_claim.holder(claim))
     outcome = "pending"
     if entry.get("declined"):
         outcome = "declined"
@@ -61,13 +64,15 @@ def retained_decision(entry: dict, answering: str = "") -> dict:
 
 def decisions(uid: str, answering: str):
     """New orders retire old decisions, never evidence of a possible or completed dispatch."""
-    from nucleo.circuit import asker, declined, ledger
+    from nucleo.circuit import answer_claim, asker, declined, ledger
     renewed = ledger.renewed_asks(ledger.card(uid))
     entry = asker.artefact(uid)
     current = retained_decision(entry, answering)
     if entry.get("ask_id") not in renewed or current.get("outcome") != "declined":
         yield current
     yield declined(uid)  # independent record survives a lost answer archive
+    for prior in (ledger.store().artifact_get(uid, answer_claim.GENS_SLOT) or {}).values():
+        yield retained_decision(prior)
     for aid, answer in asker.answered(uid).items():
         if aid not in renewed or answer.get("outcome") != "declined":
             yield answer
@@ -91,15 +96,6 @@ def superseded(uid: str, old: dict | None, new: dict | None) -> bool:
     True when one was superseded."""
     old, new = old or {}, new or {}
     a, b = str(old.get("ask_id") or ""), str(new.get("ask_id") or "")
-    if uid and a and a != b and old.get("state") == "answered" and old.get("retained"):
-        # An older answer still has its call here, for the last time before its question is replaced.
-        from nucleo.circuit import asker, ledger
-        filed = asker.answered(uid)
-        if a not in filed:
-            asker.keep(uid, old)  # retry a lost archive before the live question changes
-        elif "terms" not in filed[a] and (decision := retained_decision(old)):
-            filed[a].update(decision)
-            ledger.store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
     if not (uid and a and a != b and old.get("state") in (None, "pending")):
         return False
     _emit("↩ question superseded — its terms changed" if terms_of(old) != terms_of(new) else "↩ question superseded",
@@ -148,6 +144,8 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
     e0 = dict(entry or {})
     said = decision(str(e0.get("question") or ""), text, kw.get("choice"), e0.get("options"), corr_id) \
         if e0 and asker.kind_of(e0) == asker.KIND_CONSENT else None
+    if e0.get("inline") and asker.kind_of(e0) == asker.KIND_CONSENT:
+        kw["reading"] = (e0.get("gen"), said)
     took = await answer(corr_id, text, **kw)
     if took:
         keep_answer(e0, text, said)

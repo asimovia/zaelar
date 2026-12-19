@@ -66,7 +66,7 @@ def answered(text: str) -> str | None:
         entry = asker.artefact(str(p.get("key") or ""))
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
         inline = bool(entry.get("inline"))
-        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S if inline else 0):
+        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S):
             return None
         from conversation.manager.before_model import observation
         if state := observation.get():
@@ -74,7 +74,16 @@ def answered(text: str) -> str | None:
             trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
-        from nucleo.conversation_host import acts_widget, cover   # its own one-step act: what it did, as task_say says it
+        current = asker.artefact(str(p["key"]))
+        claim = current.get("claim") or {}
+        if (current.get("gen") != entry.get("gen") or current.get("decision") != verdict
+                or claim.get("state") not in ("started", "done")):
+            return ""
+        if verdict == "no" and claim["state"] != "done":
+            return ""
+        if verdict == "yes" and not (claim.get("receipts") or {}).get("started"):
+            return ""
+        from nucleo.conversation_host import acts_widget   # its own one-step act: what it did, as task_say says it
         if inline and not (got := acts_widget.ran(str(p["key"]), entry, verdict)).get("errand"):
             return acts_widget.ran_line(got, entry, text)      # …a yes that STARTED its errand: the fixed ack below
         if verdict == "no":                  # handed on as its pick (`proven`): the door takes it as his no — never covered

@@ -217,7 +217,8 @@ def test_a_new_order_on_a_widget_whose_ended_build_holds_its_draft_reopens_that_
 
 def _refusal(title, legacy=False):
     from nucleo.circuit import asker, ledger
-    from nucleo.cli.worker_api_answer import _declined
+    import asyncio
+    from nucleo.cli import worker_api
     uid = queue.add("worker", title, goal=title)
     queue.signal(uid, "start", by="pulse")
     queue.wrote(uid, "progress", playbook="message")
@@ -226,13 +227,14 @@ def _refusal(title, legacy=False):
     held = {"action": "widget_data", "payload": {"widget_id": "mensajeria", "action": "send_to", "payload": body}}
     entry = {"ask_id": "first", "retained": held, "declined": True, "answered_at": time.time(),
              "state": "answered", "refused_send" if legacy else "refused_goal": True}
-    assert asker.keep(uid, entry)
     if legacy:
+        ts.artifact_put(uid, asker.ASK_SLOT, entry)  # a pre-claim question
         ts.artifact_put(uid, circuit.DECLINED_SLOT, {"action": "send_to", "at": time.time()})
         queue.signal(uid, "cancelled", by="him")
     else:
-        assert _declined(uid, held)
-        circuit.settle(row=uid, state="cancelled", by="him", why="said_no")
+        assert asker.ask(uid, {"ask_id": "first", "retained": held, "question": "Send?"}) == "first"
+        assert asyncio.run(worker_api.answer("first", "", choice=1, resume=False))
+        assert asker.answered(uid)["first"]["declined"]
     return uid, f"#{ts.task_get(uid)['num']}", body
 
 
@@ -335,12 +337,14 @@ def test_explicit_recall_new_order_only_resets_authority_on_its_row(monkeypatch,
     assert asker.answered(uid) == filed and ts.artifact_get(uid, circuit.DECLINED_SLOT)
     if old_card:
         ledger.card_written(uid, renewed_ask="first")  # a row saved by the single-id writer
-    assert asker.keep(uid, dict(asker.artefact(uid), ask_id="second", answered_at=time.time()))
-    assert exit_risk.held_exit(uid, "mensajeria", "send_to", body, "")[1]
-    from nucleo.cli.worker_api_answer import _declined
+    import asyncio
+    from nucleo.cli import worker_api
     queue.signal(uid, "start", by="pulse")
-    assert _declined(uid, asker.artefact(uid)["retained"])
-    circuit.settle(row=uid, state="cancelled", by="him", why="said_no")
+    held = asker.artefact(uid)["retained"]
+    assert asker.ask(uid, {"ask_id": "second", "question": "Send?", "retained": held}) == "second"
+    assert asyncio.run(worker_api.answer("second", "", choice=1, resume=False))
+    assert exit_risk.held_exit(uid, "mensajeria", "send_to", body, "")[1]
+    assert ts.task_get(uid)["state"] == "cancelled"
     assert leave().verdict == "refused"
     assert acts_tasks._reopen({"task": tag}).data["reopened"]
     assert leave().verdict == "released"
