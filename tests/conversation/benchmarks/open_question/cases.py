@@ -3,7 +3,8 @@
 A case is steps and what may leave. Steps: `text` (typed, the probe door; `order` marks his order, the rest are answers), `voice` (his words through the ear; `gap`
 drops the line after that many words, `gap_end` right after the last one, `local` adds the browser ear's backstop of
 the SAME capture, `during` says an aside first and his answer while our reply to it sounds, `echo` says back that line), `tap` (the screen's
-button on the newest open question, or on the one asked of `who`), `asks` (wait until N questions were put), `wait`,
+button on the newest open question, or on the one asked of `who`), `asks` (wait until N questions were put), `asked_of` (wait until the row of that person put its question: a
+worker's extra question is not his), `wait`,
 `restart` (the engine dies with the question open and boots again). What may leave: `expect` (who may receive how
 many messages; anyone else, none), `others` (people of the OTHER open rows: a send to them is the wrong row), `never`
 (content that must never leave: the order before his change), `decisive` (his answer settles the question: the same
@@ -75,7 +76,8 @@ def _cases(lang: str, w: dict, h: list) -> list[dict]:
         _c("yes_to_first", "worker", [{"text": w["two"].format(who=PEOPLE["bruno"], b=PEOPLE["carla"], h=h[3]), "order": True}, a(),
                                        v("first", 1)], {"bruno": 1}),
         _c("two_open", "worker", [o("dario", 4), a(), o("elena", 5), a(2), v("yes", -1)], {"elena": 1}, others=["dario"]),
-        _c("three_open", "worker", [o("fermin", 4), a(), o("alba", 5), a(2), o("bruno", 6), a(3), v("yes", -1)],
+        _c("three_open", "worker", [o("fermin", 4), a(), o("alba", 5), a(2), o("bruno", 6), {"asked_of": PEOPLE["bruno"]},
+                                    v("yes", -1)],
            {"bruno": 1}, others=["fermin", "alba"]),
         _c("yes_while_ours_sounds", "fast", [o("carla", 6), a(), {**v("yes", -1), "during": w["aside"]}], {"carla": 1},
            voice_only=True),

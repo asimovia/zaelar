@@ -161,7 +161,7 @@ def shadow(rec):
         at = entries.get(row["iv"]) if row["iv"] else None
         if at is None:
             continue
-        step = next((s["in"] for s in reversed(rec.get("steps", [])) if not ({"asks", "wait"} & s["in"].keys())
+        step = next((s["in"] for s in reversed(rec.get("steps", [])) if not ({"asks", "asked_of", "wait"} & s["in"].keys())
                      and s.get("start", float("inf")) <= at + 0.001), {})
         asks = list(dict.fromkeys(a.get("ask_id") for a in events if a.get("kind") == "ask" and a.get("ask_id") and _t(a) <= at))
         ordinal = step.get("approve")
