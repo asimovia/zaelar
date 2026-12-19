@@ -167,7 +167,30 @@ def ephemeral_speaker():
 
 
 def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> None:
-    """The UI half: the line on the screen, with its identity (`key` / `task_id`) for whoever reads the flow."""
+    """The UI half: the line on the screen, with its identity (`key` / `task_id`) for whoever reads the flow. A
+    question shown here is «being shown» from before it is painted until it is told (`_told`): never neither."""
+    live = _showing(key) if not conv else ""
+    try:
+        _paint_it(kind, title, text, key=key, task_id=task_id, conv=conv)
+    finally:
+        if live:
+            __import__("nucleo.circuit.asked_last", fromlist=["x"]).over(live)
+
+
+def _showing(key: str) -> str:
+    """A question about to be painted on every screen: its active interval opens now (`asked_last.sounding`)."""
+    try:
+        from nucleo.conversation_host.mouth import ask_of
+        if ask_of(key):
+            from nucleo.circuit import asked_last
+            asked_last.sounding(f"paint:{key}")
+            return f"paint:{key}"
+    except Exception as e:  # noqa: BLE001 — unnoted: its record alone holds
+        logger.debug(f"proactive: question not noted as being shown ({e!r})")
+    return ""
+
+
+def _paint_it(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> None:
     try:
         from voice.observer import emit
         emit(kind, ("🔔 " + (title or "zaelar"))[:60], text=text, role="assistant",
@@ -194,7 +217,7 @@ def _told(key: str) -> None:
         if ask_id := ask_of(key):
             from nucleo.circuit import asked_last
             now = time.monotonic()
-            asked_last.ours(now, now, True, ask_id)   # endpoint "": a notice is painted on every screen
+            asked_last.ours(now, now, True, ask_id, key=f"paint:{key}")   # endpoint "": painted on every screen
     except Exception as e:  # noqa: BLE001 — unnoted: his bare answer finds it not told, and it is asked again
         logger.debug(f"proactive: question not noted as told ({e!r})")
 

@@ -12,11 +12,15 @@ ended → none; the process restarted → none; another line of ours after the q
 another conversation → none; a question painted for every screen → bound from any endpoint; Q1 whole, then Q2 STARTS
 sounding, he begins, then Q2 ends → none, before and after Q2's end (its active interval opens at its start, through
 the mouth's own acks), while an entry on another endpoint still binds its own question; that interval closes at every
-end (played, cut, cleared, unknown, the mouth stopped, the voice failing), so no stale line blocks a later binding.
+end (played, cut, cleared, unknown, the mouth stopped, the voice failing), so no stale line blocks a later binding;
+an entry accepted WHILE the mouth writes Q2's end on the wall (or shows Q2 on his screen, or the out-of-turn door
+paints it) is bound to nothing — Q2 is never neither sounding nor presented; a Q2 whose end is unknown (or cleared)
+is no question presented whole: an entry after it is bound to nothing.
 
 Disarm: drop the endpoint filter in `_bind` → the two-endpoint case is red; drop the overlap check → the «began
 before it ended» case is red; drop `_BOUND.clear()` from `reset` → the restart case is red; bind a cut line → the
-cut case is red; `asked_last.sounding` a no-op (no active interval) → the «Q2 started» case binds Q1, red.
+cut case is red; `asked_last.sounding` a no-op (no active interval) → the «Q2 started» case binds Q1, red; the interval closed before
+the record → the «inside the wall» cases bind Q1, red; an unknown end counted whole → its case binds Q2, red.
 """
 from __future__ import annotations
 
@@ -127,11 +131,12 @@ def test_a_line_on_another_endpoint_neither_binds_nor_displaces(clock):
     assert asked_last.bound("iv1")["ask_id"] == "q1"
 
 
-def _mouth(monkeypatch, clock, voice=None):
-    """The host's mouth, on the test's clock, with what it writes elsewhere stubbed: only `asked_last` is real."""
+def _mouth(monkeypatch, clock, voice=None, on_wall=None):
+    """The host's mouth, on the test's clock, with what it writes elsewhere stubbed: only `asked_last` is real.
+    `on_wall(event)`: what happens WHILE the mouth writes its line on the wall (his entry, accepted right then)."""
     from nucleo.conversation_host import mouth, route, wall
     monkeypatch.setattr(mouth, "time", clock)
-    monkeypatch.setattr(wall, "ours", lambda *a, **kw: None)
+    monkeypatch.setattr(wall, "ours", lambda order, event, *a, **kw: on_wall and on_wall(event))
     monkeypatch.setattr(route, "ours", lambda *a, **kw: None)
     monkeypatch.setattr("voice.observer.emit", lambda *a, **kw: None)
     monkeypatch.setattr("voice.trace.adopt", lambda *a, **kw: None)
@@ -216,3 +221,114 @@ def test_its_active_interval_closes_at_every_end(clock, monkeypatch, end):
     clock.t += 1
     asked_last.began(clock.t, iv="iv3", endpoint="holder")
     assert asked_last.bound("iv3") and asked_last.bound("iv3")["ask_id"] == "q3", f"a line ended by {end} still blocks"
+
+
+def _entry_now(clock, iv):
+    return lambda event: asked_last.began(clock.t, iv=iv, endpoint="holder")
+
+
+def test_an_entry_accepted_while_our_question_s_end_is_written_is_bound_to_nothing(clock, monkeypatch):
+    from conversation.mouth import SayStarted
+    m = _mouth(monkeypatch, clock, on_wall=lambda e: e == "ended" and _entry_now(clock, "iv1")(e))
+    _say(clock, "q1")
+    clock.t += 1
+    ack = m._sounded(_q("s2", "q2"))
+    ack(SayStarted("s2", 1))
+    clock.t += 2
+    ack(_ended("s2"))                                    # his entry is accepted inside the wall's write of Q2's end
+    assert asked_last.bound("iv1") is None, "an entry in the gap between «sounding» and «presented» bound Q1"
+
+
+def test_an_entry_accepted_while_our_question_is_shown_is_bound_to_nothing(clock, monkeypatch):
+    import asyncio
+
+    from conversation.ports import SayOrder
+    from nucleo.conversation_host import mouth
+    m = _mouth(monkeypatch, clock, on_wall=lambda e: e == "shown" and _entry_now(clock, "iv1")(e))
+    monkeypatch.setattr(mouth, "withdrawn", lambda order: False)   # Q2 still stands
+    _say(clock, "q1")
+    clock.t += 1
+    asyncio.run(m.say(SayOrder("s2", "run1", "r_iv0", "Send both mails?", frozenset({"text"}), "holder", asks="q2")))
+    assert asked_last.bound("iv1") is None, "an entry while Q2 was being shown bound Q1"
+
+
+def test_an_entry_accepted_while_the_out_of_turn_door_paints_a_question_is_bound_to_nothing(clock, monkeypatch):
+    from voice import proactive
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **kw: asked_last.began(clock.t, iv="iv1", endpoint="laptop"))
+    monkeypatch.setattr("nucleo.conversation_host.wall_notes.notice", lambda *a, **kw: None)
+    _say(clock, "q1", endpoint="laptop")
+    clock.t += 1
+    proactive._paint("notify", "zaelar", "Send both mails?", key="ask:q2", task_id="")
+    assert asked_last.bound("iv1") is None, "an entry while the door painted Q2 bound Q1"
+    clock.t += 1
+    asked_last.began(clock.t, iv="iv2", endpoint="laptop")
+    assert asked_last.bound("iv2")["ask_id"] == "q2", "after it was painted, the next entry answers Q2"
+
+
+@pytest.mark.parametrize("end", ["unknown", "cleared"])
+def test_a_question_whose_end_is_unknown_is_not_presented_whole(clock, monkeypatch, end):
+    from conversation.mouth import SayStarted
+    m = _mouth(monkeypatch, clock)
+    _say(clock, "q1")
+    clock.t += 1
+    ack = m._sounded(_q("s2", "q2"))
+    ack(SayStarted("s2", 1))
+    clock.t += 2
+    ack(_ended("s2", end, None))                          # the voice failed: what sounded is not known
+    clock.t += 1
+    asked_last.began(clock.t, iv="iv1", endpoint="holder")
+    assert asked_last.bound("iv1") is None, f"a question that ended {end} was taken as presented whole"
+
+
+@pytest.mark.parametrize("door", ["mouth", "out_of_turn"])
+def test_an_entry_accepted_while_the_question_is_recorded_is_bound_to_nothing(clock, monkeypatch, door):
+    """Inside the record itself: Q2 leaves «sounding» and enters «presented» in ONE step (`ours` with its key)."""
+    from conversation.mouth import SayStarted
+    from voice import proactive
+    m = _mouth(monkeypatch, clock)
+    monkeypatch.setattr("nucleo.conversation_host.wall_notes.notice", lambda *a, **kw: None)
+    _say(clock, "q1", endpoint="")
+    clock.t += 1
+    ack = m._sounded(_q("s2", "q2"))
+    if door == "mouth":
+        ack(SayStarted("s2", 1))
+    clock.t += 2
+    real, once = asked_last._wall, []
+
+    def _wall(mono):                                     # his entry, accepted while Q2's record is being written
+        if not once:
+            once.append(1)
+            asked_last.began(clock.t, iv="iv1", endpoint="holder")
+        return real(mono)
+    monkeypatch.setattr(asked_last, "_wall", _wall)
+    if door == "mouth":
+        ack(_ended("s2"))
+    else:
+        proactive._paint("notify", "zaelar", "Send both mails?", key="ask:q2", task_id="")
+    assert once and asked_last.bound("iv1") is None, "an entry between «sounding» and «presented» bound Q1"
+
+
+def test_an_entry_accepted_after_the_hand_off_and_before_its_start_reaches_us_is_bound_to_nothing(clock, monkeypatch):
+    import asyncio
+
+    from conversation.mouth import SayStarted
+    from nucleo.conversation_host import mouth
+
+    class _Voice:
+        def speak(self, order, ack):
+            clock.t += 1
+            asked_last.began(clock.t, iv="iv1", endpoint="holder")   # he begins: its start is not yet acked
+            ack(SayStarted(order.say_id, 1))
+            clock.t += 1
+            ack(_ended(order.say_id))
+            return True
+
+        def stop(self):
+            pass
+
+    m = _mouth(monkeypatch, clock, voice=_Voice())
+    monkeypatch.setattr(mouth, "withdrawn", lambda order: False)
+    _say(clock, "q1")
+    clock.t += 1
+    asyncio.run(m.say(_q("s2", "q2")))
+    assert asked_last.bound("iv1") is None, "an entry between the hand-off and the voice's start bound Q1"

@@ -42,24 +42,29 @@ def _wall(mono: float) -> float:
     return time.time() - max(0.0, time.monotonic() - float(mono))
 
 
-def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: str = "") -> None:
+def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: str = "", key: str = "") -> None:
     """A line of ours that SOUNDED (or was shown), from `start` to `end` (monotonic); `ask_id`: the question of the
-    one asker it voices or shows ("" for any other line); `whole`: all of it was delivered; `endpoint`: the device it
-    was addressed to ("" = every screen). The mouth's, and the out-of-turn door's for a question."""
+    one asker it voices or shows ("" for any other line); `whole`: all of it was delivered — never a line whose end is
+    unknown; `endpoint`: the device it was addressed to ("" = every screen). With its `key`, its active interval
+    (`sounding`) is closed in the SAME step it is recorded: there is no instant when it is neither sounding nor
+    presented. The mouth's, and the out-of-turn door's for a question."""
     p = {"start": float(start), "ask_id": str(ask_id or ""), "ended": _wall(end), "began": _wall(start),
          "conv": _conv(), "endpoint": str(endpoint or ""), "whole": bool(whole)}
     with _LOCK:
         _TOLD.append(p)
         del _TOLD[:-_KEEP]
+        if key:
+            _LIVE.pop(str(key), None)
 
 
 def sounding(key: str, *, endpoint: str = "") -> None:
-    """A line of ours began to sound now: its ACTIVE interval is open from its start, so an entry that begins while
-    it sounds is bound to nothing — not to the question before it — until `over` closes it at any end (played, cut,
-    cleared, unknown, an error, the mouth stopped)."""
+    """A line of ours began to sound (or to be shown) now: its ACTIVE interval is open from its start, so an entry
+    that begins while it sounds is bound to nothing — not to the question before it — until it is recorded (`ours`
+    with its `key`, under the same lock) or, recorded or not, `over` closes it at any end (played, cut, cleared,
+    unknown, an error, the mouth stopped)."""
     live = {"conv": _conv(), "endpoint": str(endpoint or ""), "began": time.time()}
     with _LOCK:
-        _LIVE[str(key or "")] = live
+        _LIVE.setdefault(str(key or ""), live)          # handed over, then started: the earliest start stands
         while len(_LIVE) > _KEEP:
             _LIVE.pop(next(iter(_LIVE)))
 

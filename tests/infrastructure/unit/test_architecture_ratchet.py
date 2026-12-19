@@ -2883,6 +2883,12 @@ _raise("nucleo/cli", 1)
 # (`asked_last.sounding`/`over`, the mouth's acks and its stop), so an entry begun over it is bound to nothing.
 _raise("nucleo/circuit", 23)
 _raise("nucleo/conversation_host", 33)
+# V2-979 step 2, third reading, measured: a line is «sounding» from its hand-off to the voice (and a shown or painted
+# question from before it is written) and leaves it in the SAME step it is recorded (`asked_last.ours(key=)`); an end
+# whose outcome is unknown is never whole (`mouth._whole`); the out-of-turn door paints a question inside its interval.
+_raise("nucleo/circuit", 5)
+_raise("nucleo/conversation_host", 20)
+_raise("voice", 23)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs
