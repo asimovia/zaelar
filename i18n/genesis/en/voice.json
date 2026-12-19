@@ -12,6 +12,7 @@
  "listening": "Go on, I'm listening.",
  "stopped": "Stopped.",
  "stop_keyterms": ["shut up", "be quiet", "stop listening"],
+ "number_format": {"group": ",", "decimal": ".", "symbols": {"€": ["euro", "euros"], "$": ["dollar", "dollars"], "£": ["pound", "pounds"], "¥": ["yen", "yen"], "%": ["percent", "percent"]}},
  "duration_units": [["h", "hr", "hrs", "hour", "hours"], ["min", "mins", "minute", "minutes"], ["s", "sec", "secs", "second", "seconds"]],
  "agenda_no_data": "I haven't put the appointment in: I'm not sure about the title, the day or the time.",
  "agenda_no_title": "I haven't put it in because I don't know what it's for. What should I call it?",
