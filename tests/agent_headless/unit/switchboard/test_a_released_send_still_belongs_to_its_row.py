@@ -730,7 +730,7 @@ def test_a_revoked_part_beats_a_batch_waiver_and_a_mandate(world, monkeypatch):
     assert exit_gate.leave(rec, "widget_data", batch).verdict == "refused"
 
 
-@pytest.mark.parametrize("event", ["normal_close", "pending", "revoke", "late_stop", "other_parent"])
+@pytest.mark.parametrize("event", ["normal_close", "pending", "revoke", "late_stop", "other_parent", "read_error"])
 def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event):
     from nucleo.circuit import later, later_fire
     from nucleo.pulse import scheduler
@@ -757,7 +757,22 @@ def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event)
     if event == "other_parent":
         assert park("other")[2] != child
         return
-    if event == "normal_close":
+    if event == "read_error":
+        from memory import db
+        import sqlite3
+        task_record.said(rec.uid, "Stop")
+        connection = db.get_db()
+        query = connection.query
+        failed = []
+
+        def read(sql, params=()):
+            if "task_artifacts" in sql and params == (rec.uid, task_record.SAID_SLOT):
+                failed.append(params)
+                raise sqlite3.OperationalError("read failed")
+            return query(sql, params)
+
+        monkeypatch.setattr(connection, "query", read)
+    elif event == "normal_close":
         ts.task_patch(rec.uid, state="done")
     elif event in ("pending", "revoke"):
         task_record.said(rec.uid, "change")
@@ -775,6 +790,8 @@ def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event)
             return result
         monkeypatch.setattr(exit_claim.Claim, "check", between)
     result = asyncio.run(later_fire.fire(child, now=ts.task_get(child)["due_at"]))
+    if event == "read_error":
+        assert failed
     if event == "normal_close":
         assert result["ok"], result
         send.assert_awaited_once()
@@ -785,7 +802,7 @@ def test_a_timed_waiver_stays_with_its_origin_at_fire(world, monkeypatch, event)
         assert not result["ok"]
 
 
-@pytest.mark.parametrize("later_ask", [False, True])
+@pytest.mark.parametrize("later_ask", [False, True, "revoke", "change", "ask"])
 def test_a_clock_distinguishes_the_answered_review_from_a_new_ask(world, monkeypatch, later_ask):
     from nucleo.circuit import asker, later, later_fire
     from nucleo.pulse import scheduler
@@ -817,6 +834,97 @@ def test_a_clock_distinguishes_the_answered_review_from_a_new_ask(world, monkeyp
     if later_ask:
         send.assert_not_awaited()
         assert result["needs_you"]
+        if later_ask is not True:
+            task_record.said(rec.uid, "A new instruction")
+            line, = _bridge(rec, "state")["injections"]
+            if later_ask == "change":
+                assert _bridge(rec, "reviewed", {**line, "decision": "change", "scope": "task"})["ok"]
+            else:
+                assert _decide(rec, call, later_ask, line)["ok"]
+        aid = result["ask_id"]
+        asyncio.run(worker_api.answer(aid, "Yes", choice=0, resume=False))
+        asyncio.run(worker_api.answer(aid, "Yes", choice=0, resume=False))
+        if later_ask is True:
+            assert send.await_count == 1, asker.artefact(child).get("result")
+        else:
+            send.assert_not_awaited()
     else:
         assert result["ok"], result
         send.assert_awaited_once()
+
+
+@pytest.mark.parametrize("change", ["target", "open", "bytes", "late_target", "late_open", "stable", "unresolved", "queue_stable", "queue_changed"])
+def test_a_release_binds_the_effective_delivery_at_the_owner(world, monkeypatch, tmp_path, change):
+    from widgets.mensajeria.actions import send
+    from widgets.mensajeria import forward_files
+    card = send._d
+    rec, call = _order(world, monkeypatch)
+    db = {"active_chat": {"platform": "email", "chatId": "thread-a"}}
+    target = {"ok": True, "name": SEND["payload"]["contact"], "platform": "email", "chatId": "same", "to": "addr-a"}
+    monkeypatch.setattr(card, "load_db", lambda: {**db})
+    monkeypatch.setattr(card._outbound, "resolve_target", lambda *a, **k: dict(target))
+    monkeypatch.setattr(card.store, "save", Mock())
+    monkeypatch.setattr(card.store, "data_dir", lambda *a: str(tmp_path))
+    monkeypatch.setattr(card._outbound, "_directory", Mock(return_value=Mock(answered_id=Mock(return_value=None))))
+    monkeypatch.setattr(forward_files, "_message_ref", lambda db, ref: {
+        **db["active_chat"], "messageId": "m", "media": [{"name": db["active_chat"]["chatId"]}]})
+    for name in ("thread-a", "thread-b"):
+        (tmp_path / name).write_bytes(name.encode())
+    call["payload"]["attach_from"] = {}
+    if change == "unresolved":
+        target.update(ok=False)
+        assert not _decide(rec, call, "waive")["ok"]
+        return
+    queued = Mock(return_value={"ref": "sent"})
+    if change.startswith("queue_"):
+        from connectors import exit as door
+        from connectors.messaging import ingest
+        from voice import observer
+        db["pending_send"] = []
+        monkeypatch.setattr(observer, "emit", Mock())
+        monkeypatch.setattr(door, "_publish", Mock())
+        monkeypatch.setattr(ingest, "publish_send_failed", Mock())
+    else:
+        monkeypatch.setattr(send, "_queue", queued)
+    assert _decide(rec, call, "waive")["ok"]
+    assert exit_gate.leave(rec, "widget_data", call).released
+
+    def mutate():
+        if change.endswith("target"):
+            target["to"] = "addr-b"
+        elif change.endswith("open"):
+            db["active_chat"]["chatId"] = "thread-b"
+        elif change == "bytes":
+            (tmp_path / "thread-a").write_bytes(b"edited")
+
+    async def execute(action, payload, record):
+        if change.startswith("late_"):
+            mutate()
+        return card.apply_action("send_to", payload["payload"])
+
+    monkeypatch.setattr(worker_api, "_exec_allow", execute)
+    monkeypatch.setattr(send_receipt, "follow_soon", Mock())
+    if not change.startswith("late_"):
+        mutate()
+    result = _bridge(rec, "widget_data", call)
+    if change.startswith("queue_"):
+        order, = db["pending_send"]
+        if change == "queue_changed":
+            (tmp_path / "thread-a").write_bytes(b"edited")
+            assert not door.leave(door.SEND, order)
+            door._publish.assert_not_called()
+            ingest.publish_send_failed.assert_called_once()
+        else:
+            assert door.leave(door.SEND, order)
+            door._publish.assert_called_once()
+            assert "_file_ref" not in door._publish.call_args.args[1]
+        from widgets.payload_digest import _payload_digest
+        assert order["_file_ref"] not in repr(observer.emit.call_args_list)
+        assert "_delivery" not in _payload_digest({"_delivery": {"files": order["_file_ref"]}})
+    elif change == "stable":
+        queued.assert_called_once()
+        assert queued.call_args.args[1]["to"] == "addr-a"
+        assert queued.call_args.args[4] == [str(tmp_path / "thread-a")]
+    else:
+        queued.assert_not_called()
+        assert not result.get("ok") or result.get("status") == "pending"

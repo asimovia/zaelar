@@ -150,8 +150,11 @@ async def _run_held(e: dict, rec) -> dict:
             refused = _ex.refused or later.changed(e, _ex, payload)
         dispatched = not refused  # parking can already have written the clock
         if not refused:
+            review = getattr(_ex, "review", None)
+            if owner.get("answering") and e.get("origin_ask"):
+                review = {**(review or {}), "answered": e["origin_ask"]}
             _parked, payload, claim = _m._prepare(rec, str(retained["action"]), payload, expected if _ex else None,
-                                                  "asked", e.get("requested", ""), getattr(_ex, "review", None))
+                                                  "asked", e.get("requested", ""), review)
         if refused:
             result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:

@@ -3079,3 +3079,10 @@ _PACKAGE_CEILINGS["nucleo/workers"] -= 218  # Charge the measured total only for
 _raise("nucleo/cli", 2)  # Expose the identity of the initial order through authenticated state.
 _raise("nucleo/workers", 237)  # Bind consent to one intervention and exact call, including the scheduled origin.
 _PACKAGE_CEILINGS["nucleo/workers"] -= 7  # Initial order provenance and clock linkage use existing package slack.
+_raise("memory", 2)  # Distinguish missing evidence from unreadable evidence during a guarded exit.
+_raise("nucleo/cli", 6)  # Carry the exact origin question through its owner's answer.
+_raise("nucleo/workers", 37)  # Verify the bound delivery and current parent review before starting.
+_raise("widgets", 51)  # Resolve the reviewed delivery at its owner and carry checked file identity through the queue.
+_PACKAGE_CEILINGS["widgets"] -= 5  # Existing package slack consumed by the binding.
+_raise("connectors", 21)  # Recheck the approved file bytes before publishing the order.
+_PACKAGE_CEILINGS["connectors"] -= 6  # Existing package slack consumed by the file check.

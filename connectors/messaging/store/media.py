@@ -31,6 +31,20 @@ def sendable(paths) -> list[str]:
     return out
 
 
+def attachment_ref(paths):
+    """Private queue evidence for the exact sendable files. Missing or substituted files cannot match."""
+    import hashlib
+    import json
+    resolved = sendable(paths)
+    if not resolved or len(resolved) != len(paths):
+        raise ValueError("unavailable attachment")
+    files = []
+    for path in resolved:
+        with open(path, "rb") as stream:
+            files.append((path, hashlib.file_digest(stream, "sha256").hexdigest()))
+    return hashlib.sha256(json.dumps(files).encode()).hexdigest()
+
+
 _KIND_BY_EXT = {"jpg": "image", "jpeg": "image", "png": "image", "webp": "image", "gif": "image", "heic": "image",
                 "mp4": "video", "mov": "video", "mkv": "video", "webm": "video",
                 "ogg": "ptt", "opus": "ptt", "mp3": "audio", "m4a": "audio", "wav": "audio", "aac": "audio"}

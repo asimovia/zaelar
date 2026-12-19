@@ -113,14 +113,20 @@ class Claim:
 
     def _move(self, stage):
         from nucleo.circuit import later
-        art = ledger.store().artifact_get(self.uid, later.SLOT) or {}
+        art = ledger.store().artifact_read(self.uid, later.SLOT) or {}
         call = exit_review._clock(self.payload, art) if art.get("origin_review") else self.payload
-        ref = exit_review.exact(call) if self.review or art.get("origin_review") else ""
+        proof = (art.get("origin_review") or {}).get("review") or self.review
+        ref = exit_review.exact(call) if proof or art.get("origin_review") else ""
+        pin = stage == "start" and not self.scheduling
+        moved = proof.get("decision") == "waive" and proof.get("effective") != exit_review.exact(call, effective=True, pin=pin)
+        self.ref = ref
         with ledger.store().artifact_edit(self.uid, task_record.SAID_SLOT, SLOT, exit_review.SLOT, later.SLOT) as (row, slots):
             rows = slots.get(task_record.SAID_SLOT, [])
             self.line = task_record.latest(rows)
             from nucleo import dispatch
             reason = _blocked(self.rec, row, self.line, self.expected, self.scheduling, self.terms + self.keys)
+            if moved:
+                reason = "permission"
             if task_record.waiting_in(rows, time.time()):
                 reason = "pending"
             if self.live and dispatch.get_record(self.rec.task_id) is not self.rec:
@@ -155,7 +161,7 @@ class Claim:
 
     def origin(self):
         return {"plan": self.expected[1], "seq": self.expected[0], "keys": self.keys,
-                "review": self.review, "effect_id": self.effect, "ref": exit_review.exact(self.payload)}
+                "review": self.review, "effect_id": self.effect, "ref": self.ref or exit_review.exact(self.payload)}
 
     def check(self, stage):
         try:

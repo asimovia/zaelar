@@ -65,6 +65,9 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
     if retained:
         from nucleo.workers import exit_claim
         entry["plan"] = exit_claim.version(uid)[1]
+        from nucleo.workers import exit_review
+        if proof := exit_review.clock_question(uid):
+            entry["origin_ask"] = proof
         if requested:
             entry["requested"] = requested
     got = asker.ask(uid, entry, bus_id=str(rec.task_id), **({"source": source} if source else {}))

@@ -62,7 +62,7 @@ def new_ref() -> str:
 
 def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: str = "",
             ref: str = "", attachments: list | None = None, not_before: float = 0.0,
-            scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
+            file_ref: str = "", scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
     """Put ONE send in the store's outbound queue. The owner flushes it to the bus, exactly as it does with a
     reply — this function never touches the network and never publishes."""
     from . import lane as _lane
@@ -89,6 +89,8 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         order["objective"] = objective
     if playbook:
         order["playbook"] = playbook            # the task's named playbook, stamped by the exit door (V2-859 T562)
+    if file_ref:
+        order["_file_ref"] = file_ref
     if attachments:
         order["attachments"] = [str(a) for a in attachments]
     if not_before:

@@ -49,6 +49,13 @@ def world(tmp_path, monkeypatch):
     consent._reset_for_tests()
     monkeypatch.setattr(playbook, "checkpoint_one", lambda rec: "")
     monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
+    from widgets.mensajeria.actions import replies
+
+    def target(p, **kw):
+        who = p.get("contact") or "self"
+        return {"ok": True, "name": who, "platform": p.get("platform") or "whatsapp", "to": who, "chatId": who}
+
+    monkeypatch.setattr(replies._d._outbound, "resolve_target", target)
     untrusted.reset()
     his_words.reset()
 
@@ -488,7 +495,6 @@ def test_batch_retained_exit_cannot_hide_a_declined_part(world, extra, shared, m
     first = dict(send["payload"])
     defaults = {shared: first.pop(shared)} if shared else {}
     batch = {**SEND, "payload": {**defaults, "sends": [first, *extra], "confirmed_by": waiver}}
-    monkeypatch.setattr(replies._d._outbound, "resolve_target", lambda p: {"ok": True})
     parts, error = replies.send_parts(batch["payload"])
     assert not error and parts[0][1] == {**send["payload"], "confirmed_by": waiver}
     assert review_call(rec, batch)["ok"]

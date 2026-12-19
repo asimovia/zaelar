@@ -24,13 +24,25 @@ def initial(row):
     return {"id": _digest(task=row["id"], order=text, iv=card["operator_iv"], born=row.get("created_at")), "seq": 0, "plan": 0}
 
 
-def exact(payload):
+def exact(payload, *, effective=False, pin=False):
     """Preserve every argument and the widget's resolved values, including the complete ordered batch."""
     from nucleo import on_his_behalf
     from widgets import contract
     wid, name, inner = on_his_behalf._resolve(payload)
     call = contract.fold_aliases(wid, name, {k: v for k, v in inner.items()
                                            if k not in (exit_risk.CONFIRMED_BY, "_lane", "playbook")})
+    if effective:
+        from widgets import hooks
+        try:
+            bound = hooks.call(wid, "bound", name, call, review=True, strict=True, wait=hooks.PASSING_S)
+            if bound is not hooks.NONE:
+                if not isinstance(bound, dict) or bound.get("ok") is False:
+                    raise ValueError("unresolved call")
+                call = bound
+                if pin:
+                    inner.update(call)
+        except Exception as exc:
+            raise ValueError("unverified delivery") from exc
     return _digest(widget=wid, action=name, call=call, resolved=exit_risk._card_values(wid, name, call),
                    channel=exit_risk.klass(wid, name, call), at=payload.get(later.RUN_AT, ""),
                    late=later.if_late(payload.get(later.IF_LATE)))
@@ -46,7 +58,8 @@ def prepare(update, scope):
         return {}
     _, _, inner = consent_ask.act_of(act)
     quote = str(inner.get(exit_risk.CONFIRMED_BY) or "").strip()
-    return {"ref": exact(call), "quote": quote, "decision": update["decision"], "scope": scope}
+    return {"ref": exact(call), "effective": exact(call, effective=True) if update["decision"] == "waive" else "",
+            "quote": quote, "decision": update["decision"], "scope": scope}
 
 
 def record(row, slots, rows, line, update, prepared):
@@ -70,6 +83,8 @@ def record(row, slots, rows, line, update, prepared):
     key = prepared["ref"]
     proof = dict(id=line["id"], seq=line["seq"], plan=plan, decision=prepared["decision"],
                  scope=prepared["scope"], citation=_digest(quote=quote), ref=key)
+    if prepared["effective"]:
+        proof["effective"] = prepared["effective"]
     proof["source"] = _digest(uid=row["id"], text=text, at=line.get("at"))
     proof["authorization_id"] = _digest(proof=proof)
     old = known.get(key)
@@ -110,6 +125,18 @@ def _clock(payload, art):
     return {**payload, later.RUN_AT: art["display"], later.IF_LATE: art.get(later.IF_LATE)}
 
 
+def clock_question(uid):
+    """Bind the new question to the exact review requesting it. A later review needs its own answer."""
+    st = ledger.store()
+    clock = st.artifact_get(uid, later.SLOT) or {}
+    origin = clock.get("origin_review")
+    if origin:
+        known = (st.artifact_get(clock["from"], SLOT) or {}).get(origin["ref"], {})
+        if known.get("decision") == "ask":
+            return known["authorization_id"]
+    return ""
+
+
 def check(claim, row, slots, ref):
     """Inside the locked transition. A timed child owns execution, while its parent owns the order and veto."""
     from nucleo.workers import ended
@@ -130,7 +157,7 @@ def check(claim, row, slots, ref):
     if ref != origin["ref"]:
         return "origin_changed"
     st = ledger.store()
-    lines = st.artifact_get(uid, task_record.SAID_SLOT) or []
+    lines = st.artifact_read(uid, task_record.SAID_SLOT) or []
     latest = task_record.latest(lines)
     if task_record.waiting_in(lines, time.time()):
         return "origin_pending"
@@ -138,12 +165,14 @@ def check(claim, row, slots, ref):
         intent = latest.get("intents", {}).get(key, {})
         if intent.get("plan", 0) > origin["plan"] or intent.get("decision") in ("wait", "stop"):
             return "origin_changed"
-    reviews = st.artifact_get(uid, SLOT) or {}
+    reviews = st.artifact_read(uid, SLOT) or {}
     known = reviews.get(ref) or {}
-    satisfied = art.get("approved") == "asked" and known == origin["review"] and known.get("seq", 0) <= origin["seq"]
+    renewed = (known.get("decision") == "ask" and known.get("authorization_id")
+               and known["authorization_id"] == claim.review.get("answered") and verified(known, parent, lines))
+    satisfied = renewed or art.get("approved") == "asked" and known == origin["review"] and known.get("seq", 0) <= origin["seq"]
     if _veto(reviews, claim.terms + origin["keys"]) or (known.get("decision") in ("ask", "invalidated") and not satisfied):
         return "origin_permission"
-    if origin["review"] and (origin["review"] != known or not verified(known, parent, lines)):
+    if not renewed and origin["review"] and (origin["review"] != known or not verified(known, parent, lines)):
         return "origin_permission"
     for prior in ask_trace.decisions(uid, ""):
         if prior.get("outcome") in ("declined", "unknown", "pending", "held") and set(claim.terms).intersection(
@@ -169,6 +198,8 @@ def find(uid, payload, cited):
             return veto
         proof = known.get(exact(payload)) or {}
         if proof.get("decision") == "waive":
+            if proof.get("effective") != exact(payload, effective=True):
+                return {}
             if not verified(proof, ledger.get(uid) or {}, st.artifact_get(uid, task_record.SAID_SLOT) or []):
                 return {}
             if origin:

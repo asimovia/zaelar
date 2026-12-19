@@ -581,14 +581,16 @@ def artifact_put(task_id: str, slot: str, payload) -> None:
         pass
 
 
+def artifact_read(task_id: str, slot: str):
+    """Missing is a valid result. A failed read or invalid record must stop a guarded transition."""
+    rows = _db_mod.get_db().query(
+        "SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?", (str(task_id), str(slot)))
+    return json.loads(rows[0]["payload"]) if rows else None
+
+
 def artifact_get(task_id: str, slot: str):
     try:
-        rows = _db_mod.get_db().query(
-            "SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?", (str(task_id), str(slot)))
-        if not rows:
-            return None
-        raw = rows[0]["payload"]
-        return json.loads(raw)
+        return artifact_read(task_id, slot)
     except Exception:  # noqa: BLE001
         return None
 
