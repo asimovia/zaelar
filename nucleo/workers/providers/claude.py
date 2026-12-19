@@ -138,16 +138,17 @@ class ClaudeCodeSession(WorkerBackend):
 
     start = _cst.start
 
-    async def send(self, text: str) -> None:
+    async def send(self, text: str) -> str:
         """Inyecta un turno por stdin (vía SECUNDARIA; la principal es piggyback en bridges, §v2·A)."""
         p = self._proc
         if p is None or p.stdin is None or self._stdin_closed or not self.alive:
-            return
+            return "closed"
         try:
             p.stdin.write(_user_msg(text))
             await p.stdin.drain()
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"worker[{self._task_id}]: send() falló: {e}")
+            return "written"
+        except Exception:  # noqa: BLE001 — the bridge still has the pending update
+            return "failed"
 
     async def events(self):
         while True:

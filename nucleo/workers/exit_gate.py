@@ -12,7 +12,10 @@ rule for the type, his own words on the row, else the act goes back to the worke
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field, replace
+
+from nucleo.workers import exit_review
 
 from loguru import logger
 
@@ -29,7 +32,8 @@ class Exit:
     released: bool = False  # his order over a held row he has seen is the yes (CRIT-C9): no consent question
     event: str = ""         # the EVENT TYPE this exit is (`messaging.send_new@whatsapp`, `errand.mesh_serve@mesh`)
     subject: str = ""       # the contact id the act reaches, when it reaches exactly one person (V2-857 phase 2)
-    slots: dict = field(default_factory=dict)   # {declared slot: its source} — recorded on the exit's event
+    slots: dict = field(default_factory=dict)
+    review: dict = field(default_factory=dict)
     why: str = ""           # what released it, for the record («harmless by its declared type»)
     on_yes: dict = field(default_factory=dict)  # asked: the call as his yes to that question runs it, lane stamped
     asks: dict = field(default_factory=dict)    # refused because what it acts on cannot be named: «which?» (P5b)
@@ -58,14 +62,12 @@ def leave(rec, action: str, payload: dict | None, *, answering: str = "") -> Exi
     spec = next((s for s in EXITS if s.action == str(action or "")), None)
     if spec is None:
         return None
+    started = time.monotonic()
     p = dict(payload or {})
     ex = globals()[spec.body](rec, p, answering=answering)
     event, subject, who, channel = _event_of(spec, ex.payload if ex.payload else p)
     ex = replace(ex, event=event, subject=subject)
-    _emit(f"🚪 exit door: {ex.verdict}", f"{event or action} → {', '.join(who) or channel or '?'}"[:200],
-          {"id": str(getattr(rec, "task_id", "")), "exit": action, "event": event, "channel": channel,
-           "subject": subject, "who": who[:3], "verdict": ex.verdict, "slots": dict(ex.slots),
-           "why": (ex.refused or ex.question or ex.why or ("his order over the row" if ex.released else ""))[:160]})
+    exit_review.event(rec, action, ex, channel, started)
     return ex
 
 
@@ -120,8 +122,6 @@ def taint_question(rec, kind: str, action: str, target: str, channel: str = "") 
     from nucleo.workers import taint
     if not taint.tainted(rec) or under_mandate(rec, kind, channel):
         return ""
-    _emit("🛑 sale fuera tras leer texto de terceros — se le pregunta", f"{action} → {target}",
-          {"id": str(getattr(rec, "task_id", "")), "exit": kind, "action": action, "target": target[:120]})
     try:
         from i18n import langs as _lg
         return _lg.current_language().worker_confirm_tainted.format(action=action, target=target or "?")
@@ -133,8 +133,8 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
     """The exit door for one `widget_data` call of a worker (V2-931). A call that does not leave passes untouched.
 
     Whether he is asked follows ONE order (the worker's confirmation step): HIS rule for the type and channel
-    (`allow` runs it, `never` refuses, `ask` asks); a sentence of his the call cites (`confirmed_by`) that the engine
-    recorded as his on this row — checked with no model, kept on the door's event; else the RISK the act's event type
+    (`allow` runs it, `never` refuses, `ask` asks); an explicit review of this call and its cited order;
+    else the RISK the act's event type
     declares, never its name (none of these releases a recipient the task only deduced, INI-084 E1): a type declared
     harmless (a group created with people he named) runs on his order, said once; a message — his words reaching a
     person — and any act of no declared type needs his confirmation: ONE question, the act's own («the message is ready
@@ -152,13 +152,9 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
         inner, payload = read, {**payload, "payload": read}   # the door's own field off; synonyms as the act reads them
     if (no := _contract.would_refuse(wid, act, inner)):
         why = str(no.get("message") or no.get("error") or "refused") + (f" — {no['detail']}" if no.get("detail") else "")
-        _emit("🚫 the act would refuse this call — nothing is asked", f"{wid}:{act} · {why}"[:200],
-              {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}", "error": str(no.get("error") or "")})
         return Exit(payload, refused=f"{wid}:{act} would be refused ({no.get('error') or 'refused'}): {why}")
     from nucleo.request import send_receipt as _sr     # this request already took this very act to its receipt
     if _sr.landed(str(getattr(rec, "uid", "") or ""), wid, act, inner):
-        _emit("✅ the act already landed for this request — not asked, not run again", f"{wid}:{act}"[:200],
-              {"id": str(getattr(rec, "task_id", "")), "exit": f"{wid}:{act}"})
         return Exit(payload, refused=f"{wid}:{act} is ALREADY DONE for this request: it ran and the service confirmed "
                                      "it. Do not repeat it and do not ask him about it — end now.")
     if (already := _taken_out(rec, wid, act, inner)):   # this act was taken out already: never twice (CRIT-T2e)
@@ -169,10 +165,16 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
     uid = str(getattr(rec, "uid", "") or "")
-    held, refusal = held_exit(uid, wid, act, inner, answering)
-    if refusal:
-        return Exit(out, refused=refusal)
-    mandated = not held and under_mandate(rec, "message", channel, wid, act, inner)
+    try:
+        held, refusal = held_exit(uid, wid, act, inner, answering)
+        if refusal:
+            return Exit(out, refused=refusal)
+        review = exit_review.find(uid, out, cited)
+    except Exception:  # No permission to repeat an effect while its receipts are unreadable.
+        return Exit(out, refused="Could not verify previous decisions. Nothing ran.")
+    if review.get("decision") == "revoke":
+        return Exit(out, refused="Permission withdrawn for this act.", review=review)
+    mandated = not held and review.get("decision") != "ask" and under_mandate(rec, "message", channel, wid, act, inner)
     from connectors import exit as door           # the one exit: an act by no declared lane never leaves
     lane = door.MANDATE if mandated else door.WORKER
     for road in (lane, *_lanes_of(wid, act)):       # every lane the act leaves by, asked BEFORE any question
@@ -188,9 +190,10 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
     from nucleo.request.send_contact import deduced_among, shown    # a recipient only DEDUCED: nothing releases it
     guessed = ", ".join(deduced_among(rec, wid, act, inner, channel))
     from nucleo import consent                    # money is asked by the question that held THIS act, never cited
-    if not held and cited and not guessed and not consent.always_asks(cls) and his_own_words(uid, cited):
-        return Exit(go, released=True, why=f"his own words on this task: «{cited[:120]}»")
-    if not held and not guessed and not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
+    eligible = not held and not guessed and not consent.always_asks(cls)
+    if eligible and not his_rule(cls) and review.get("decision") == "waive":
+        return Exit(go, released=True, why="reviewed waiver", review=review)
+    if eligible and review.get("decision") != "ask" and not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
         try:
             if consent.class_policy(cls) == "never":
                 return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
@@ -202,7 +205,7 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
     q = ready_question(wid, act, __import__("nucleo.circuit.later", fromlist=["x"]).timed(inner, out), cls)   # with the call's time (V2-953 #6); None: what it acts on cannot be named — «which?» (D-b)
     q = shown(rec, wid, act, inner, channel, q)     # led by whom a deduction took his word to be (INI-084 E2)
-    return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go, why=guessed and f"{guessed}: deduced")
+    return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go, review=review, why=guessed and f"{guessed}: deduced")
 
 
 #: why an exit asks when no rule of the act's type does: it reaches, in his name, somebody he never named

@@ -64,8 +64,7 @@ def ended_task(sheet: str, data: dict | None = None) -> dict:
         return {}
 
 
-def _relaunch(row: dict, note: str, src: str, lines: list[str], *,
-              sheet: str = "", brief: bool = False, renewed_at: float = 0) -> int:
+def _relaunch(row: dict, note: str, src: str, lines: list[str], *, step: str, brief: bool, renewed_at: float) -> int:
     """The SAME task relaunched as a continuation of its row (`task_uid`): its brief reused, `note` its new words; a
     task of the queue archived a moment ago is reopened by the ledger's continuation door. The new task id, or 0."""
     uid = str(row["id"])
@@ -75,9 +74,9 @@ def _relaunch(row: dict, note: str, src: str, lines: list[str], *,
     if renewed_at:
         ctx.update(renewed_at=renewed_at, origin="conversation", said=lines[0])
     tid = _esc.escalate_to_slowbrain(
-        str(row.get("goal") or row.get("title") or "") + note,
+        str(row.get("goal") or row.get("title") or "") + note + step,
         context={**ctx, "kind": str(row.get("kind") or "research"), "trace": str(row.get("trace_id") or ""),
-                 "sheet": str(row.get("sheet") or sheet or ""), **({"resume": {"brief_task": uid}} if brief else {})})
+                 "confirm_step_in_note": bool(step), **({"resume": {"brief_task": uid}} if brief else {})})
     _event("🔁 reopen: the finished task is reopened" if tid else "🧾 reopen: the relaunch was refused", uid, lines,
            tid=tid)
     return int(tid or 0)
@@ -87,7 +86,7 @@ def on_words(row: dict, words: str) -> int:
     """His words to a task archived a moment ago (OPEN lists it by #n, INI-078 #5): the SAME task, reopened on its row
     with what it kept, his words its feedback. The relaunched task id, or 0. Never raises."""
     try:
-        from nucleo.circuit import ending
+        from nucleo.circuit import asker, ending
         said = " ".join(str(words or "").split())
         withdrawn = ending.refused(row)
         if not withdrawn:
@@ -105,17 +104,16 @@ def on_words(row: dict, words: str) -> int:
         note = ("\n\n[HARNESS] He came back to this task, which had ended, and says: «" + said + "». Do what he asks "
                 "on what it already has — its sheet, its rows, its sources: what is done stays done."
                 + (" The act it was about to do, held for his confirmation and never decided — that call, as it was: "
-                   + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] + ". "
-                   + _words("confirm_step") if held else ""))     # the one wording of the confirmation step
+                   + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] + "." if held else ""))
         if renewed_at:
-            from nucleo.circuit import asker
             from nucleo.cli.worker_api_resume import declined_act
             last = asker.artefact(str(row["id"]))
             if last.get("declined") and last.get("retained"):
                 note += " The previously declined act, for reference only: " + declined_act(last)
             note += (" Previous instructions and answers are history only. Use his new order, check existing receipts "
-                     "and apply current consent before acting. " + _words("confirm_step"))
-        return _relaunch(row, note, "words_reopen", [said], renewed_at=renewed_at, brief=brief is not None)
+                     "and apply current consent before acting.")
+        step = " " + _words("confirm_step") if held or renewed_at else ""
+        return _relaunch(row, note, "words_reopen", [said], step=step, brief=brief is not None, renewed_at=renewed_at)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reopen: his words not handed to the finished task: {type(e).__name__}: {e}")
         return 0

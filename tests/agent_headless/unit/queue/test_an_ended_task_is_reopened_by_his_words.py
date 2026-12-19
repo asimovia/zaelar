@@ -121,6 +121,9 @@ def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_word
     formula = words("confirm_step")
     assert "confirmed_by" in formula and formula in seen["request"] and formula in step, \
         "the note names the confirmation step, in the one wording the worker's method has"
+    from nucleo.workers.prompts import build
+    prompt = build._build_prompt(seen["request"], "", True, playbook="message", task_context=seen["context"])
+    assert prompt.count(formula) == 1
     assert seen["context"]["playbook"] == "message" and seen["context"]["task_uid"] == tid
     assert "Quinn Ferrer" in seen["request"] and "w_on my way" in seen["request"] and "send_to" in seen["request"]
     assert [x["text"] for x in ts.artifact_get(tid, task_record.SAID_SLOT)] == ["ok, I confirm it, send it"]

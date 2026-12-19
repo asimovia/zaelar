@@ -65,6 +65,15 @@ def check(db: dict, payload: dict) -> tuple[dict | None, dict | None]:
     return target, None
 
 
+def part_of(db, target, payload):
+    from . import person
+    from .actions.replies import draft_part
+    first = person.first_send(db, target)
+    files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
+    cc = [str(a) for a in (target.get("recipients") or []) if str(a).strip()] if payload.get("reply_all") else []
+    return draft_part(first or target, str(payload.get("text") or ""), cc, bool(first)), files
+
+
 def send(payload: dict) -> dict:
     """Queue the card's send and open its outbox row; a refusal settles the row at once, with the reason. It leaves now:
     a send for later is a task for later (V2-953 #6) that runs this at its time."""
@@ -80,16 +89,18 @@ def send(payload: dict) -> dict:
         _d.store.save(_d.WIDGET_ID, db)
         logger.info(f"app send {ref} refused: {refusal['error']}")
         return refusal
-    text = str(payload.get("text") or "")
-    files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
-    reply_all = bool(payload.get("reply_all"))
-    cc = [str(a) for a in (target.get("recipients") or []) if str(a).strip()] if reply_all else []
-    from . import person
+    from .actions.replies import changed, file_proof
+    (dest, part), files = part_of(db, target, payload)
+    text = part["text"]
+    if refusal := changed(payload, [(dest, part)], files):
+        _sent.outbox_settle(db, ref, False, refusal["error"])
+        _d.store.save(_d.WIDGET_ID, db)
+        return refusal
     try:
-        if (first := person.first_send(db, target)):      # a conversation opened empty: a first message to that person
-            _d._outbound.enqueue(db, first, text, ref=ref, attachments=files, typed=True)
+        if part["first"]:
+            _d._outbound.enqueue(db, dest, text, ref=ref, attachments=files, typed=True, **file_proof(payload))
         else:
-            _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=True)
+            _d._outbound.enqueue_reply(db, target, text, cc=part["cc"], attachments=files, ref=ref, typed=True, **file_proof(payload))
     except _d._outbound.Held as held:       # held at the exit: the row is settled with the reason, his text stays
         refusal = _d._outbound.lane.refusal(held.why, held.fact)
         _sent.outbox_settle(db, ref, False, refusal["message"])

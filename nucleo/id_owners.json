@@ -17,6 +17,7 @@
   "nucleo.errands",
   "nucleo.mesh_dialog",
   "nucleo.queue",
+  "nucleo.workers.task_record",
   "rules",
   "widgets.cycling.segments",
   "widgets.rows",

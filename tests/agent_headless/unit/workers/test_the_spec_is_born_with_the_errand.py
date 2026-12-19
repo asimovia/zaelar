@@ -35,7 +35,8 @@ class _Session:
     def __init__(self):
         self.heard: list[str] = []
 
-    async def inject(self, line: str):
+    async def inject(self, line: str, source="operator"):
+        assert source == "system"
         self.heard.append(line)
 
 

@@ -98,8 +98,8 @@ class WorkerBackend(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def send(self, text: str) -> None:
-        """Inyecta una instrucción/turno nuevo (↓). NB: en motores de turno largo, stdin se encola hasta que el
+    async def send(self, text: str) -> str:
+        """Return written, closed, failed or unsupported. This says nothing about review. NB: en motores de turno largo, stdin se encola hasta que el
         turno cierra — por eso la vía PRINCIPAL de inyección es el piggyback en bridges (dispatch), y esto es la
         vía secundaria (§REVISIÓN v2·A)."""
         raise NotImplementedError

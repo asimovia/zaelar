@@ -138,27 +138,32 @@ class WorkerSession(SessionNotes):
     _finish = _sfin._finish
 
     # ── injection (↓) ───────────────────────────────────────────────────────────────────────────────────────
-    async def inject(self, text: str, source: str = "operator") -> None:
+    async def inject(self, text: str, source: str = "operator", *, intervention=None) -> None:
         """Queues an instruction for the worker (§v3·H). PRIMARY delivery = piggyback (worker_api serves it on the
         bridge's next contact); SECONDARY = backend stdin (conversational engines)."""
         text = (text or "").strip()
         if not text:
             return
-        self._rec.injects.append(Inject(text=text, ts=time.time(), source=source))
+        from nucleo.workers import task_record
+        if source == "operator" and not intervention and getattr(self._rec, "uid", ""):
+            intervention = task_record.said(self._rec.uid, text)
+        self._rec.injects.append(Inject(text=text, ts=time.time(), source=source, intervention=intervention))
+        if source == "operator" and getattr(self._rec, "uid", "") and not intervention:
+            return  # the bridge retries registration from RAM, never send an anonymous duplicate
+        if intervention:
+            task_record.trace(self._rec.uid, intervention, "attempt", "stdin")
+            text = task_record.instruction(intervention)
         try:
-            await self._b.send(text)     # secondary path; if the backend queues until the turn ends, nothing happens
+            state = await self._b.send(text)
         except Exception:
-            pass
+            state = "failed"
+        if intervention:
+            stage = state if state in ("written", "closed", "failed", "unsupported") else "unknown"
+            task_record.trace(self._rec.uid, intervention, stage, "stdin", reason="transport")
 
     def take_pending_injects(self) -> list[dict]:
-        """Returns pending injections and marks them `delivered` (idempotent, no double delivery). Called by
-        worker_api when responding to a bridge (piggyback)."""
-        out = []
-        for inj in self._rec.injects:
-            if inj.state == "pending":
-                inj.state = "delivered"
-                out.append({"text": inj.text, "source": getattr(inj, "source", "operator")})
-        return out
+        from nucleo.workers import task_record
+        return task_record.pending(self._rec)
 
     # ── courteous shutdown ─────────────────────────────────────────────────────────────────────────────────
     async def stop(self, *, grace: float = 3.0, reason: str = "operator") -> None:

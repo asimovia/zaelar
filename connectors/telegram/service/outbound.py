@@ -5,6 +5,7 @@
 from loguru import logger
 
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import sending
 from connectors.telegram import service as _svc
 
 
@@ -41,7 +42,10 @@ async def _drain_replies() -> None:
             # Telegram does NOT run its URL auto-detection over. The operator measured it on the Meet
             # link: «sale el embedding conforme ha reconocido el link pero no es clicable». Our text is
             # prose a model wrote for a human, never markup; an underscore in it is an underscore.
-            sent = await _svc._send(chat_id, text, files, reply_to=reply_to)
+            with sending(r) as checked:
+                if checked is None:
+                    continue
+                sent = await _svc._send(chat_id, text, checked, reply_to=reply_to)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: fallo al enviar a {chat_id}: {e}")
             # V2-819 — the card that sent it hears it too: its row keeps his text and says why.
@@ -87,7 +91,10 @@ async def _drain_sends() -> None:
             # Telethon to resolve. Sending to the wrong peer because «600111222» was read as a user id is
             # exactly the mistake this door cannot make.
             peer = int(r["chatId"]) if str(r.get("chatId") or "").strip().lstrip("-").isdigit() else to
-            sent = await _svc._send(peer, text, files)   # parse_mode=None: see the reply drain
+            with sending(r) as checked:
+                if checked is None:
+                    continue
+                sent = await _svc._send(peer, text, checked)   # parse_mode=None: see the reply drain
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: fallo al escribir a {to}: {e}")
             ingest.publish_send_failed(r, str(e), _code_of(e))

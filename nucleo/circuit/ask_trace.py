@@ -62,18 +62,25 @@ def retained_decision(entry: dict, answering: str = "") -> dict:
     return {"terms": act_terms(wid, act, payload), "outcome": outcome}
 
 
-def decisions(uid: str, answering: str):
+def decisions(uid: str, answering: str, *, row=None):
     """New orders retire old decisions, never evidence of a possible or completed dispatch."""
-    from nucleo.circuit import answer_claim, asker, declined, ledger
-    renewed = ledger.renewed_asks(ledger.card(uid))
-    entry = asker.artefact(uid)
+    from nucleo.circuit import DECLINED_SLOT, active_decline, answer_claim, asker, ledger
+    if not uid:
+        return
+    row = ledger.get(uid) if row is None else row
+    if row is None:
+        raise ValueError("unverified task")
+    card = (row.get("progress") or {}).get(ledger.CARD) or {}
+    renewed = ledger.renewed_asks(card)
+    read = ledger.store().artifact_read
+    entry = read(uid, asker.ASK_SLOT) or {}
     current = retained_decision(entry, answering)
     if entry.get("ask_id") not in renewed or current.get("outcome") != "declined":
         yield current
-    yield declined(uid)  # independent record survives a lost answer archive
-    for prior in (ledger.store().artifact_get(uid, answer_claim.GENS_SLOT) or {}).values():
+    yield active_decline(read(uid, DECLINED_SLOT) or {}, card)
+    for prior in (read(uid, answer_claim.GENS_SLOT) or {}).values():
         yield retained_decision(prior)
-    for aid, answer in asker.answered(uid).items():
+    for aid, answer in (read(uid, asker.ANSWERED_SLOT) or {}).items():
         if aid not in renewed or answer.get("outcome") != "declined":
             yield answer
 

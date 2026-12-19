@@ -169,7 +169,9 @@ def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
     and the order is NOT requeued: one honest «no pude» beats a message retried forever at somebody. `code`: the
     declared reason, when the connector knows what the refusal means (`NO_RIGHTS`)."""
     try:
-        bus.emit_sync(TOPIC_SEND_FAILED, {**dict(order or {}), "reason": str(reason or "")[:300],
+        order = dict(order or {})
+        order.pop("_file_ref", None)
+        bus.emit_sync(TOPIC_SEND_FAILED, {**order, "reason": str(reason or "")[:300],
                                           **({"code": str(code)} if code else {})})
     except Exception:
         pass

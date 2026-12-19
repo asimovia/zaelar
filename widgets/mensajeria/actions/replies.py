@@ -122,3 +122,63 @@ def replies_shown(payload: dict) -> dict:
     if refused is not None or not parts:
         return {}
     return shown([(who_of(db, t), _d._outbound.label(str(t.get("platform") or "")), x) for t, x in parts])
+
+
+def attachments(db, payload, *, review=False):
+    """The same files for the whole order, resolved before any part enters the queue."""
+    paths = []
+    if "attach_from" in payload:
+        ref = payload.get("attach_from")
+        ref = ref if isinstance(ref, dict) else ({"messageId": ref} if str(ref or "").strip() else {})
+        paths = _d._forward_files.attachments_of(db, ref)
+        if not paths:
+            return [], {"ok": False, "error": "no_attachment",
+                        "message": _say("no_attachments", "That message has no attachments I can send — open it or tell me which one.")}
+    if payload.get("files"):
+        local = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload["files"])
+        if review and len(local) != len(payload["files"]):
+            raise ValueError("unresolved attachment")
+        paths += [p for p in local if p not in paths]
+    return paths, None
+
+
+def draft_part(target, text, cc, first, draft=None):
+    """Include the selected draft revision and the actual reply recipients."""
+    return target, {"text": text, "subject": target.get("subject"), "cc": cc, "first": first,
+                    "draft": ((draft or {}).get("key"), (draft or {}).get("at"))}
+
+
+def file_proof(payload):
+    files = (payload.get("_delivery") or {}).get("files")
+    return {"file_ref": files} if files else {}
+
+
+def delivery(parts, paths):
+    """Fingerprint exactly what will be queued, including file names and bytes. Never put these values in a trace."""
+    items = []
+    for target, part in parts:
+        if not target.get("platform") or not (target.get("to") or target.get("chatId")):
+            raise ValueError("unresolved destination")
+        address = {k: target.get(k) for k in ("platform", "to", "chatId", "contactId", "senderId", "messageId", "msgid")}
+        body = part if isinstance(part, dict) else {"text": part, "subject": target.get("subject")}
+        items.append((address, body.get("text"), body.get("subject"), body.get("cc"), body.get("first"), body.get("draft")))
+    return fingerprint(items, paths)
+
+
+def fingerprint(items, paths=()):
+    """Bind the resolved order before adding volatile receipt and lane fields."""
+    import hashlib
+    import json
+    from connectors.messaging.store.media import attachment_ref
+    return {"order": hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest(),
+            "files": attachment_ref(paths) if paths else ""}
+
+
+def changed(payload, parts, paths):
+    return mismatch(payload, delivery, parts, paths)
+
+
+def mismatch(payload, proof, *args):
+    if "_delivery" in payload and payload["_delivery"] != proof(*args):
+        return {"ok": False, "error": "delivery_changed", "outcome": "not_run"}
+    return None

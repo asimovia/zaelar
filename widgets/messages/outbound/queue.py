@@ -11,7 +11,7 @@ import time
 
 def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
                   attachments: list | None = None, not_before: float = 0.0, ref: str = "", lane: str = "",
-                  typed: bool = False) -> dict | None:
+                  typed: bool = False, file_ref: str = "") -> dict | None:
     """The one place a reply/draft is queued for the connector to send. `messageId` (set on ingestion), never
     `n`, is the "real item" signal: only the synthetic thread identity (`resolve_reply_target`, platform + chatId
     alone) lacks it, and it has no pending item to remove. The order that already carried it, when it is not queued
@@ -35,6 +35,7 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
         "cc": [str(a) for a in (cc or []) if str(a).strip()],
         # Local paths inside the widget's data dir (media.local_paths): photos, voice notes, documents.
         "attachments": [str(a) for a in (attachments or []) if str(a).strip()],
+        **({"_file_ref": file_ref} if file_ref else {}),
         # V2-800 — a reply he asked to send LATER waits in the queue until then (`take_pending_reply`).
         **({"not_before": float(not_before), "at": time.time(), "scheduled": True} if not_before else {}),
         # V2-819 — the card's send names itself, so the connector's echo or failure settles ITS outbox row.
@@ -62,7 +63,7 @@ def new_ref() -> str:
 
 def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: str = "",
             ref: str = "", attachments: list | None = None, not_before: float = 0.0,
-            scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
+            file_ref: str = "", scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
     """Put ONE send in the store's outbound queue. The owner flushes it to the bus, exactly as it does with a
     reply — this function never touches the network and never publishes."""
     from . import lane as _lane
@@ -89,6 +90,8 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         order["objective"] = objective
     if playbook:
         order["playbook"] = playbook            # the task's named playbook, stamped by the exit door (V2-859 T562)
+    if file_ref:
+        order["_file_ref"] = file_ref
     if attachments:
         order["attachments"] = [str(a) for a in attachments]
     if not_before:

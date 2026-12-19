@@ -9,6 +9,7 @@ import aiohttp
 from loguru import logger
 
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import sending
 from connectors.whatsapp import client
 from connectors.whatsapp import service as _svc
 
@@ -170,7 +171,10 @@ async def _reply_one(r: dict) -> bool:
     if not chat_id or not (text or files):
         return False
     try:
-        res = await _svc._send(chat_id, text, files, reply_to=r.get("messageId") or None)
+        with sending(r) as checked:
+            if checked is None:
+                return False
+            res = await _svc._send(chat_id, text, checked, reply_to=r.get("messageId") or None)
     except Exception as e:  # noqa: BLE001
         # V2-819 — and the card that sent it hears it too: its row keeps his text and says why.
         await _failed(r, chat_id, e, "reply")
@@ -234,7 +238,10 @@ async def _send_one(r: dict) -> bool:
     if not chat_id or not (text or files):
         return False
     try:
-        res = await _svc._send(chat_id, text, files)
+        with sending(r) as checked:
+            if checked is None:
+                return False
+            res = await _svc._send(chat_id, text, checked)
     except Exception as e:  # noqa: BLE001
         await _failed(r, chat_id, e, "send")
         return False
