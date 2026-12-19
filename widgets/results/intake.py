@@ -1,15 +1,9 @@
-"""widgets/results/intake.py — THE ONE DOOR through which a browser finding enters the results sheet (V2-257).
-
-Three callers (`act_api._hand_over`, the browser's own task loop — gone since —, `dispatch._finalize_web`) used to write only the browser
-CARD while a `kind:"web"` errand opened an empty sheet. Decisions with an obvious wrong alternative:
-  · **`append`, never `present`** — several browsers can work one errand; the sheet ACCUMULATES (dedup by title+url).
-  · **The SOURCE travels with the finding**, for every route, including the two with no model in them.
-  · **`tel` becomes a FACT** — the item schema has no phone field, and on a service errand it RESOLVES the errand.
-Fail-soft: a finding that cannot reach the sheet never takes down the extraction; it returns how many rows landed.
-"""
+"""Append browser and worker findings to the errand's sheet. The source and any frozen
+price fact travel with the item. A phone becomes a labelled fact. Delivery failure returns zero."""
 from __future__ import annotations
 
 import logging
+from types import MappingProxyType
 
 from i18n import langs as _langs
 from widgets.results.record import flat
@@ -34,6 +28,8 @@ def _to_item(row: dict) -> dict | None:
         v = v if isinstance(v, (dict, list)) else flat(v).strip()
         if v:
             item[dst] = v
+    if isinstance(row.get("fact"), MappingProxyType):
+        item["fact"] = row["fact"]
     tel = flat(row.get("tel")).strip()
     _facts = [f for f in (row.get("facts") or []) if isinstance(f, dict)]
     if tel:

@@ -61,11 +61,14 @@ def rows_from_web(res: dict, origin: str = "web") -> list[dict]:
         if not title.strip():
             continue
         # A preview can split a number or hide a competing quote. Decide before any display formatting.
-        p = _candidacy.lone_amount(f"{title} · {snippet}")
+        code = r.get("source_code") or res.get("source_code")
+        p = _candidacy.lone_amount(f"{title} · {snippet}", source_code=code)
         row = {"title": " ".join(title.split()), "subtitle": " ".join(snippet.split()), "source_index": index,
                "url": str(r.get("url") or "").strip(), "origin": origin}
         if p:
             row["price"] = p
+            if code:
+                row["source_code"] = code
         if tel := _candidacy.lone_phone(title) or _candidacy.lone_phone(snippet):
             row["phone"] = tel
         rows.append(row)
@@ -94,15 +97,15 @@ def _web_search(request: str, k: int, out: SearchResult, mode: str) -> None:
                               note=str((out.failure or {}).get("detail") or "")[:160]))
 
 
-def _format_price(price, currency: str) -> str:
+def _format_price(item: dict) -> str:
+    """The listing extractor keeps the original field even when its filter uses a float."""
+    from .asked import quote
+    price = item.get("original_price") or item.get("price")
     if price is None:
         return ""
-    try:
-        f = float(price)
-    except (TypeError, ValueError):
-        return str(price)
-    n = f"{f:,.0f}".replace(",", ".") if f == int(f) else f"{f:,.2f}"
-    return f"{n} {currency}".strip() if currency else n
+    currency = item.get("original_currency") or item.get("currency") or ""
+    amount = quote(price, item.get("source_code"))
+    return str(price) if amount and amount["unit"] else f"{price} {currency}".strip()
 
 
 def _listing(request: str, k: int, out: SearchResult, *, price_max, price_min, condition, countries, deadline_s,
@@ -116,7 +119,7 @@ def _listing(request: str, k: int, out: SearchResult, *, price_max, price_min, c
     for it in res.get("items") or []:
         attrs = it.get("attributes") or {}
         rows.append({"title": it.get("title", ""), "url": it.get("url", ""), "image": it.get("image", ""),
-                     "price": _format_price(it.get("price"), str(it.get("currency") or "")),
+                     "price": _format_price(it), "source_code": it.get("source_code", ""),
                      "subtitle": " · ".join(str(b) for b in (it.get("location"), it.get("source")) if b),
                      "facts": [{"label": str(a), "value": str(v)} for a, v in list(attrs.items())[:6] if str(v).strip()],
                      "origin": "listing"})

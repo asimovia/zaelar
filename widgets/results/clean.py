@@ -1,8 +1,6 @@
-"""widgets/results/clean.py — how a pushed payload becomes the sheet's closed schema: the fields an item,
-a part, a source, a rejected row, the summary and the criteria may carry, their caps, and the word-boundary clip.
-`data` re-exports every name (`data._clean_item`, `data._MAX_ITEMS`).
-"""
+"""Closed sheet schema, storage limits and rendering of structured prices."""
 import logging
+from types import MappingProxyType
 import unicodedata as _ud
 from html.parser import HTMLParser
 
@@ -18,8 +16,6 @@ _ITEM_FIELDS = ("title", "subtitle", "price", "badge", "url", "image", "primary"
                 "parts", "images", "facts", "score", "blocks", "full_title", "meta", "kind",
                 "source")      # V2-868 D4: where a row without its own url was found (a name on the Sources tab)
 
-#: WHAT KIND OF THING a result is — content, not layout. On the payload's root it names the list; on an item (V2-831)
-#: it picks that card's template (`offer` · `video` · `link`, `js/parts.js::itemKind`). Absent, the shape decides.
 _KINDS = ("product", "place", "media", "photo", "document", "link", "plan", "offer", "video")
 #: `full_title` — the title as the listing wrote it, kept when the slot clips it: the card paints `title`,
 #: a reader of the row reads both, so what the clip cut is not lost to later turns.
@@ -168,7 +164,7 @@ def _clean_parts(raw) -> list[dict]:
     return [p for p in map(_clean_part, raw) if p][:_MAX_PARTS] if isinstance(raw, (list, tuple)) else []
 
 
-def _clean_item(raw: dict) -> dict | None:
+def _clean_item(raw: dict, *, stored=False) -> dict | None:
     if not isinstance(raw, dict):
         return None
     it: dict = {}
@@ -195,21 +191,29 @@ def _clean_item(raw: dict) -> dict | None:
                 it.setdefault("full_title", _plain(v)[:1000])
         else:
             it[k] = flat(v)[:300]
+    # JSON inputs cannot supply a trusted price. Only the storage reader reloads plain dictionaries.
+    if isinstance(fact := raw.get("fact"), dict if stored else MappingProxyType) and isinstance(fact.get("unit"), str):
+        from i18n import langs, quantities
+        try:
+            label = quantities.display(fact.get("value"), langs.current_code())
+        except ValueError:
+            logging.getLogger(__name__).debug("results: invalid price fact")
+        else:
+            keys = ("value", "unit", "metric", "period", "entity", "evidence_id", "candidate_id", "set_id")
+            it["fact"] = {k: fact[k] for k in keys if isinstance(fact.get(k), (str, int))}
+            it["price"] = f"{label} {fact['unit']}".strip()
     for k in (k for k in _UNLABELLED_SLOTS if isinstance(raw.get(k), dict)):
         it[k], it["facts"] = "", ((it.get("facts") or []) + labelled(raw[k]))[:_MAX_FACTS]
     it = {k: v for k, v in it.items() if v not in ("", [], None)}   # nothing to read leaves no empty slot (R9)
     return it if it.get("title") else None       # a card with no title is not a result, it is noise
 
 
-def _clean_items(raw) -> list[dict]:
-    """THE DOOR every item crosses (present, append, every read). V2-831: a row with no name is not a result — the
-    price lines a scraper lifted under one offer (`6,69 € /mes - Ahorra un 25%`) fold into the named row before
-    them as facts, and with no named row before them they are dropped; a row with a link or a picture of its own is
-    kept whatever its title leads with (audit A8). An empty item never gets this far."""
+def _clean_items(raw, *, stored=False) -> list[dict]:
+    """Fold nameless price options into the preceding item. A link or image identifies a separate item."""
     if not isinstance(raw, (list, tuple)):
         return []
     out: list[dict] = []
-    for it in filter(None, map(_clean_item, raw)):
+    for it in filter(None, (_clean_item(row, stored=stored) for row in raw)):
         label, rest, named = _split(it)
         if named or _its_own(it):
             out.append(it)

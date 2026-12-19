@@ -1,15 +1,5 @@
-"""search/asked.py — what a request SAYS a candidate must be: its subject, its size, its resolution, its ceiling,
-and what a correction ruled out (V2-782 T3.3).
-
-Measured 2026-10-11, the shortlist family:
-  · find-concert-tickets ES — «entradas para un concierto de Rosalía en Madrid»: «El Cascanueces» and «DJ
-    Symphonic» were named as candidates. The request NAMED its subject; no row said it.
-  · cheapest-monitor EN — a 24" non-4K monitor delivered as the pick for a 27" 4K ask: a hard spec a row CONTRADICTS.
-  · search-buy-used-car ES — «nada de maquetas de trenes ni recambios»: what a correction excludes.
-
-A grammar of the request's own SHAPE (capitalised names, numerals with a unit, negations), in ES and EN — never a
-verb table that decides intent. Each reader returns "" / None / empty when the request does not say it, and a
-silent reader filters nothing: a row is rejected only for contradicting what WAS said.
+"""Read request bounds, hard criteria and exact prices. Only the request may use multipliers.
+A missing criterion rejects nothing. The source of a price may declare its number convention.
 """
 from __future__ import annotations
 
@@ -33,10 +23,36 @@ _NUMBER = (r"(?P<whole>[1-9]\d{0,2}(?P<sep>[., \u00a0\u2009\u202f])\d{3}(?:(?P=s
            r"(?:(?!(?P=sep))[.,](?P<fraction>\d{1,2}))?")
 
 
+def _amount_match(raw):
+    return re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
+                        raw, re.I)
+
+
+def quote(text, source_code=""):
+    """Read one complete price. Undeclared sources retain the conservative grouping grammar."""
+    from i18n import quantities
+    raw = str(text).strip()
+    if source_code and isinstance(source_code, str):
+        m = re.fullmatch(rf"(?P<sign>[+−-]?)(?:(?P<unit>{PRICE_UNIT})\s*)?(?P<n>[+−-]?{NUMBER_SPAN})\s*(?(unit)|{PRICE_UNIT}?)", raw, re.I)
+        if not m:
+            return None
+        try:
+            value = quantities.canonical(quantities.parse(m["sign"] + m["n"], source_code))
+        except ValueError:
+            return None
+    else:
+        m = _amount_match(raw)
+        if not m or m["scale"] or any(c.isdigit() and not c.isascii() for c in raw):
+            return None
+        whole = m["whole"].replace(m["sep"] or " ", "").lstrip("0") or "0"
+        value = quantities.canonical(whole + ("." + m["fraction"] if m["fraction"] else ""))
+    unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
+    return {"unit": {"€": "EUR", "£": "GBP"}.get(unit, unit), "value": value}
+
+
 def amount(text, *, quote=False) -> float | None:
     """Parse the complete number. Multipliers belong to request bounds, never quoted prices."""
-    m = re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
-                     str(text).strip(), re.I)
+    m = _amount_match(str(text).strip())
     if not m or (quote and m["scale"]):
         return None
     number = m["whole"].replace(m["sep"] or " ", "") + "." + (m["fraction"] or "")

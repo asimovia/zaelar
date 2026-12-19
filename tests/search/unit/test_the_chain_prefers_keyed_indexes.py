@@ -133,7 +133,7 @@ def test_http_quotes_reach_evidence_before_any_preview(no_keys, monkeypatch, pro
     result = search.find("monitor", route="inline_fact")
     assert result.provider == provider
     data = result.shown({}, 1000)
-    assert [r.get("fact", {}).get("value") for r in data["candidates"]] == [1299.99, None, 1299.99, None]
+    assert [r.get("fact", {}).get("value") for r in data["candidates"]] == ["1299.99", None, "1299.99", None]
     read = tools_read._search({"query": "monitor"}, lambda *a, **k: result)
-    assert [e.value for e in read.evidence] == [1299.99, 1299.99]
+    assert [e.value for e in read.evidence] == ["1299.99", "1299.99"]
     assert all(not e.numbers for e in read.evidence)
