@@ -51,7 +51,7 @@ async def _run_held(e: dict, rec) -> dict:
         _parked, payload = (None, payload) if refused else later.parks(rec, str(retained["action"]), payload,
                                                                        verdict="asked")
         if refused:
-            result = {"ok": False, "error": refused}
+            result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:
             result = _parked
         else:
