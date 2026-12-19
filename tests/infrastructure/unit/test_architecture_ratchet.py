@@ -341,6 +341,7 @@ _PACKAGE_CEILINGS: dict[str, int] = {
 #: line, it leaves the list in the same commit.
 _NUCLEO_NEW_FILE_MAX = 300
 _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
+    "nucleo/circuit/later.py",   # 304 LOC: the scheduling door distinguishes a refused clock from an uncertain write.
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
     "nucleo/dispatch/confirm.py",
@@ -3007,3 +3008,13 @@ _raise("nucleo/circuit", 5)
 _raise("voice", 11)
 
 _raise("nucleo/workers", 13)  # The worker exit checks the retained decision before any waiver, mandate or default release.
+
+# Retained receipts: a refusal before dispatch is distinct from an effect that needs verification.
+_raise("nucleo/circuit", 4)  # The scheduling door classifies its own refusals and missing clock receipts.
+_raise("nucleo/cli", 2)  # Confirmation reads the receipt and the resumed worker sees the same outcome.
+_raise("nucleo/workers", 8)  # A voice preference can silence the notice of a verified success after memory is written.
+
+# A retained decision follows the declared act across questions, without copying its payload.
+_raise("nucleo/circuit", 28)  # File the decision with the answer and preserve legacy receipts before replacement.
+_raise("nucleo/request", 10)  # Reuse the consent question's declared fields for the act fingerprint.
+_raise("nucleo/workers", 3)  # Read matching decisions at the exit before accepting a waiver.

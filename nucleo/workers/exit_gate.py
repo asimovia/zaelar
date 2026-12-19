@@ -169,7 +169,7 @@ def gate(rec, payload: dict) -> Exit:
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
     uid = str(getattr(rec, "uid", "") or "")
-    held, refusal = held_exit(uid)
+    held, refusal = held_exit(uid, wid, act, inner)
     if refusal:
         return Exit(out, refused=refusal)
     mandated = not held and under_mandate(rec, "message", channel, wid, act, inner)

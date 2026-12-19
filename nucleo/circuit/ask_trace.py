@@ -37,6 +37,25 @@ def terms_of(entry: dict | None) -> str:
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
 
 
+def retained_decision(entry: dict) -> dict:
+    """Only the act's fingerprint and disposition survive replacement of a worker's question."""
+    from nucleo.request.consent_ask import act_of, act_terms
+    retained = entry.get("retained") or {}
+    if not retained:
+        return {}
+    wid, act, payload = act_of(retained)
+    if not wid or not act:
+        return {}
+    outcome = "pending"
+    if entry.get("declined"):
+        outcome = "declined"
+    elif entry.get("state") == "answered":
+        from nucleo.cli.worker_api_retained import receipt
+        result = receipt(entry)
+        outcome = "done" if result.get("ok") else "unknown" if result.get("outcome") == "unknown" else "held"
+    return {"terms": act_terms(wid, act, payload), "outcome": outcome}
+
+
 def _emit(label: str, text: str, **extra) -> None:
     try:
         from voice.observer import emit
@@ -55,6 +74,13 @@ def superseded(uid: str, old: dict | None, new: dict | None) -> bool:
     True when one was superseded."""
     old, new = old or {}, new or {}
     a, b = str(old.get("ask_id") or ""), str(new.get("ask_id") or "")
+    if uid and a and a != b and old.get("state") == "answered" and old.get("retained"):
+        # An older answer still has its call here, for the last time before its question is replaced.
+        from nucleo.circuit import asker, ledger
+        filed = asker.answered(uid)
+        if a in filed and "terms" not in filed[a] and (decision := retained_decision(old)):
+            filed[a].update(decision)
+            ledger.store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
     if not (uid and a and a != b and old.get("state") in (None, "pending")):
         return False
     _emit("↩ question superseded — its terms changed" if terms_of(old) != terms_of(new) else "↩ question superseded",

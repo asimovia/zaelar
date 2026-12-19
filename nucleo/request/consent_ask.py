@@ -234,10 +234,20 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: d
         return False
     if payload is None:
         return True
+    return _declared(wid, action, payload) == _declared(wid, action, retained.get("payload") or {})
+
+
+def _declared(wid: str, action: str, payload: dict) -> dict:
     from widgets import effects
     declared = (((effects._manifest(base(wid)).get("actions") or {}).get(action) or {}).get("payload") or {})
-    held = retained.get("payload") or {}
-    return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
+    return {k: _flat(payload.get(k)) for k in declared}
+
+
+def act_terms(wid: str, action: str, payload: dict) -> str:
+    """The same identity as a repeated consent question, without keeping a second copy of its payload."""
+    from nucleo.circuit import ask_trace
+    return ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
+                                            "payload": _declared(wid, action, payload)}})
 
 
 def destination(wid: str, action: str, payload: dict | None) -> str:

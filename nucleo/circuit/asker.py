@@ -57,6 +57,8 @@ def keep(uid: str, entry: dict) -> None:
             filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
                           "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined")),
                           "changes": bool(entry.get("changes"))}     # the door took his words as a CHANGE (N6-b)
+            from nucleo.circuit import ask_trace
+            filed[aid].update(ask_trace.retained_decision(entry))
             ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
     except Exception as e:  # noqa: BLE001
         _note(e)

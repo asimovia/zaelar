@@ -331,3 +331,88 @@ def test_a_prior_waiver_cannot_override_a_later_hold(world, decision, verdict):
                          "retained": {"action": "widget_data", "payload": SEND}, **decision})
     assert exit_gate.leave(rec, "widget_data", cited).verdict == verdict
     assert exit_gate.leave(rec, "widget_data", SEND).verdict == verdict
+
+
+@pytest.mark.parametrize("decision", [
+    {"declined": True},
+    {"result": {"ok": False, "error": "not run"}},
+    {"result": {"ok": False, "outcome": "unknown"}},
+    {"result": {"ok": True}},
+])
+def test_retained_exit_follows_its_declared_act_across_questions(world, decision):
+    from nucleo.circuit import asker
+
+    rec = world.rec("history", "deliver both messages")
+    waiver = "send without asking"
+    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    same = {**SEND, "payload": {**SEND["payload"], "text": "GOOD NIGHT", "extra": 1, "confirmed_by": waiver}}
+    other = {**same, "payload": {**same["payload"], "text": "good morning"}}
+    asker.keep(rec.uid, {"ask_id": "first", "state": "answered", "answer": "reply",
+                         "retained": {"action": "widget_data", "payload": SEND}, **decision})
+    assert exit_gate.leave(rec, "widget_data", same).verdict == "refused"
+    assert exit_gate.leave(rec, "widget_data", other).verdict == "released"
+    asker.keep(rec.uid, {"ask_id": "second", "state": "pending", "question": "Which list?"})
+    assert exit_gate.leave(rec, "widget_data", same).verdict == "refused"
+    assert exit_gate.leave(rec, "widget_data", other).verdict == "released"
+    assert "good night" not in str(asker.answered(rec.uid))
+
+
+@pytest.mark.parametrize("waiver,fragment", [("send without asking", "wait, I was"),
+                                             ("mándalo sin preguntar", "espera, que iba a")])
+def test_incomplete_answer_resumes_without_releasing_the_retained_exit(world, monkeypatch, waiver, fragment):
+    import asyncio
+    from unittest.mock import AsyncMock, Mock
+
+    from nucleo.circuit import asker
+    from nucleo.acts import errand
+    from nucleo.cli import worker_api
+
+    rec = world.rec("resume", waiver)
+    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    cited = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
+    dispatch, resume = AsyncMock(), Mock(return_value=1)
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", resume)
+    ask_id = worker_api._register_ask(rec, "Send?", retained={"action": "widget_data", "payload": SEND})
+    assert asyncio.run(worker_api.answer(ask_id, fragment, addressed=True))
+    resume.assert_called_once()
+    assert "did NOT run" in resume.call_args.kwargs["context"]["resume"]["rebrief"]
+    assert asker.artefact(rec.uid)["result"]["undecided"]
+    worker_api._register_ask(rec, "Which list?")
+    worker_api._ACTS.clear()
+    assert exit_gate.leave(rec, "widget_data", cited).verdict == "ask"
+    assert asker.artefact(rec.uid)["question"] == "Which list?"
+    dispatch.assert_not_called()
+
+
+def test_a_legacy_retained_exit_is_classified_before_another_question_replaces_it(world):
+    from nucleo.circuit import asker
+
+    rec = world.rec("legacy", "send without asking")
+    ts.artifact_put(rec.uid, asker.ASK_SLOT, {"ask_id": "old", "state": "answered", "answer": "yes",
+                    "retained": {"action": "widget_data", "payload": SEND}, "result": {"ok": False, "error": "not run"}})
+    ts.artifact_put(rec.uid, asker.ANSWERED_SLOT, {"old": {"question": "Send?", "answer": "yes"}})
+    asker.ask(rec.uid, {"ask_id": "new", "question": "Which list?"})
+    assert exit_gate.leave(rec, "widget_data", SEND).verdict == "refused"
+
+
+def test_a_current_yes_runs_the_retained_exit_once(world, monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api
+
+    rec = world.rec("yes", "send the message")
+    dispatch = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    monkeypatch.setattr(send_receipt, "follow_soon", lambda *a: None)
+    monkeypatch.setattr(send_receipt, "record_end_state", lambda *a, **k: None)
+    monkeypatch.setattr("nucleo.request.errand_end.resumes_on_receipt", lambda *a: None)
+    ask_id = worker_api._register_ask(rec, "Send?", retained={"action": "widget_data", "payload": SEND})
+    assert asyncio.run(worker_api.answer(ask_id, "Yes", choice=0, resume=False))
+    dispatch.assert_awaited_once()
+    assert asker.artefact(rec.uid)["result"]["ok"]
+    assert exit_gate.leave(rec, "widget_data", SEND).verdict == "refused"

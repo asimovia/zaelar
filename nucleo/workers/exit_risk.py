@@ -20,20 +20,23 @@ def leaves(wid: str, act: str) -> bool:
         return True
 
 
-def held_exit(uid: str) -> tuple[bool, str]:
-    """A prior waiver cannot supersede a retained exit. Only the answer door takes on_yes."""
-    from nucleo.circuit import asker
-    from nucleo.request.consent_ask import act_of
-    entry = asker.artefact(uid)
-    wid, act, _ = act_of(entry.get("retained") or {})
-    if not wid or not act or not leaves(wid, act):
+def held_exit(uid: str, wid: str, act: str, inner: dict) -> tuple[bool, str]:
+    """Only this act's decisions outrank a waiver. The answer door alone runs a pending act on yes."""
+    from nucleo.circuit import ask_trace, asker
+    from nucleo.request.consent_ask import act_terms
+    current = ask_trace.retained_decision(asker.artefact(uid))
+    answers = asker.answered(uid)
+    if not current and not answers:
         return False, ""
-    if entry.get("declined"):
+    terms = act_terms(wid, act, inner)
+    outcomes = {r["outcome"] for r in (current, *answers.values()) if r.get("terms") == terms}
+    if "declined" in outcomes:
         return True, "He declined the held act. Do not send it."
-    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
-    if result.get("outcome") == "unknown":
+    if "unknown" in outcomes:
         return True, "The held act has no reliable receipt. Verify it without repeating it."
-    return not result.get("ok"), ""
+    if "done" in outcomes:
+        return True, "The held act already ran. Do not repeat it."
+    return bool(outcomes), ""
 
 
 def klass(wid: str, act: str, inner: dict | None) -> str:
