@@ -54,6 +54,7 @@ def says_yes(question: str, text: str, options=None) -> bool:
 #: Why an answer to a question is NOT taken (V2-877 #2) — the one reading the bind door and the answer door share, so
 #: the turn never says «passed on» for an answer the answer door refuses.
 CLOSED, ANSWERED, EXPIRED, UNDECIDED = "closed", "answered", "expired", "undecided"
+ELSEWHERE = "not_the_one_his_words_answer"   # his entry is bound to another question (`asked_last.elsewhere`)
 
 
 def _entry(corr_id: str) -> dict | None:
@@ -79,6 +80,8 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None, ch
         return CLOSED
     if e.get("state") not in (None, "pending"):
         return ANSWERED
+    if bound_elsewhere(corr_id, e):
+        return ELSEWHERE
     try:
         from nucleo.circuit import asker, ledger
         from nucleo.request import consent_ask as _consent
@@ -104,6 +107,20 @@ def refusal(corr_id: str, text: str | None = None, choice: int | None = None, ch
         _note(ex)
         return CLOSED
     return ""
+
+
+def bound_elsewhere(corr_id: str, e: dict) -> str:
+    """The question the entry of THIS run (`observation`'s `iv`) is bound to, when it is not `corr_id`: whatever
+    reading carries his words — a yes, a change, a datum — they are not this question's. "" outside a run (a tap
+    names its card's own question), when `bound` abstains, or when it cannot be read: only a veto is added here."""
+    try:
+        from conversation.manager.before_model import observation
+        from nucleo.circuit import asked_last
+        iv = str((observation.get() or {}).get("iv") or "")
+        return asked_last.elsewhere(corr_id, iv, gen=str(e.get("gen") or "")) if iv else ""
+    except Exception as ex:  # noqa: BLE001 — unread: the door reads as it did
+        _note(ex)
+        return ""
 
 
 async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False) -> bool:

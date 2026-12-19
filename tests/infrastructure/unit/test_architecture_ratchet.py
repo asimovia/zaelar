@@ -3008,3 +3008,9 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at
 _raise("nucleo/conversation_host", 27)
 _raise("nucleo/circuit", 5)
 _raise("voice", 11)
+# V2-979 step 7 PR A (2.1984), measured: an entry bound to one question never answers another — the presentation
+# keeps its generation and `asked_last.elsewhere` reads the binding; the answer door refuses at `refusal` and the
+# switchboard's `act.deliver` (nothing taken, handed on or absorbed); an abstention never vetoes.
+_raise("nucleo/circuit", 7)
+_raise("nucleo/cli", 15)
+_raise("nucleo/switchboard", 3)

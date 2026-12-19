@@ -23,6 +23,10 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
     if p["state"] == _board.WAITING and p.get("ask_id"):
         changes = reads == CHANGES
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
+        from nucleo.cli import worker_api_answer as _a
+        if _a.bound_elsewhere(p["ask_id"], _a._entry(p["ask_id"]) or {}):
+            _a._refused(p["ask_id"], _a.ELSEWHERE, say=False)
+            return False                       # his entry answers another question: nothing taken, nothing absorbed
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
         aside = reads == NEITHER and not proven and _aside(p["ask_id"], text)    # no answer: its worker reads them, its question stands
         return aside or bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)

@@ -49,9 +49,11 @@ def pending(key: str) -> bool:
         return any(r["key"] == key and r["end"] is None for r in _ROWS)
 
 
-def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
-    """Open before the first effect. Each attempt gets its own key and wall-clock interval."""
+def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None, gen: str = "") -> str:
+    """Open before the first effect. Each attempt gets its own key and wall-clock interval, and the generation of
+    the question it presents (`gen`, "" when its producer declares none)."""
     row = {"deadline": time.monotonic() + _MAX_OPEN_S, "key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""),
+           "gen": str(gen or ""),
            "conv": _conv(), "endpoint": str(endpoint or ""),
            "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
@@ -112,7 +114,8 @@ def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> d
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
-        return dict(ask_id=winner["ask_id"], conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
+        return dict(ask_id=winner["ask_id"], gen=winner.get("gen", ""), conv=conv, endpoint=winner["endpoint"],
+                    ended=winner["end"])
     return None
 
 
@@ -125,6 +128,15 @@ def bound(iv: str) -> dict | None:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
         return _bind(_ROWS, **e, horizon=horizon)
+
+
+def elsewhere(ask_id: str, iv: str, gen: str = "") -> str:
+    """The question entry `iv` is bound to when it is NOT `ask_id` (or is, in another generation than `gen`): that
+    entry cannot answer `ask_id`. "" when it is bound to it, or `bound` abstains: an abstention never vetoes."""
+    b = bound(iv) if ask_id and iv else None
+    if not b:
+        return ""
+    return b["ask_id"] if b["ask_id"] != ask_id or (gen and b["gen"] and b["gen"] != gen) else ""
 
 
 def _told(ask_id: str = "") -> list:
