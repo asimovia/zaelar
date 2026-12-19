@@ -43,7 +43,7 @@ _TAG_RE = re.compile(r"<[^>]+>")
 
 
 def _seed() -> dict:
-    return {"kind": "markdown", "title": "", "subtitle": "", "body": "", "src": "", "source": "", "updated": 0,
+    return {"_v": DB_VERSION, "kind": "markdown", "title": "", "subtitle": "", "body": "", "src": "", "source": "", "updated": 0,
             # A REPORT errand binds this sheet to its task: `task` the live errand, `task_title` its name, `process`
             # the history persisted once it closed; while alive the narrative is DERIVED per read (V2-644).
             "task": "", "task_title": "", "process": []}
