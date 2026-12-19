@@ -255,3 +255,53 @@ def test_the_first_switch_press_requires_guided_setup_and_keeps_the_microphone_c
         assert tab.evaluate("() => window.__consent.sheetOpen() && window.__store.micMuted()")
         assert _click(tab, ".cf-vid-back")["step"] is None
         assert not tab._errors, tab._errors
+
+
+def test_solo_reconnect_cannot_enroll_the_next_voice_after_forgetting():
+    with open_phone(SETUP.replace(json.dumps(OLD), "null"), width=1280, height=800) as tab:
+        tab.evaluate("""async () => {
+            history.replaceState(null, '', '?spk_calib=alone');
+            const { SpeakerID } = await import('/frontend/app/lib/speaker-id.js?v=2');
+            window.__session = async () => {
+                const speaker = new SpeakerID(() => null, () => 16000, {
+                    minEnroll: 2, embed: async () => new Float32Array([0, 1]),
+                    isEnrollable: () => __lock.enrollAllowed(),
+                    onState: s => { if (s.enrolled) __lock.saveProfile(speaker.profiles.operator); },
+                });
+                for (let i = 0; i < 2; i++) await speaker._judge(new Float32Array(16000), 16000);
+                return speaker.enrolled();
+            };
+        }""")
+        assert tab.evaluate("() => __session()"), "a labelled solo session can still learn"
+        tab.evaluate("() => __lock.forgetVoice()")
+        assert not tab.evaluate("() => __session()"), "reconnecting is not permission to learn again"
+        assert not tab.evaluate("() => __lock.loadProfile()")
+        _click(tab, ".cf-vid-train")
+        _click(tab, ".cf-vid-start")
+        assert tab.evaluate("() => __lock.enrollAllowed() && !__lock.enrollAllowed('tv') && !__lock.enrollAllowed('both')")
+        tab.evaluate("() => __finish({ ok: true, profile: %s })" % json.dumps(NEW))
+        assert not tab.evaluate("() => __lock.loadProfile()")
+        assert _click(tab, ".cf-vid-save")["profile"]["vec"] == NEW["vec"]
+        assert not tab._errors, tab._errors
+
+
+def test_another_tab_forgets_the_session_and_switch_without_changing_preference():
+    with open_phone(SETUP, width=1280, height=800) as tab:
+        tab.evaluate("""() => {
+            __lock.setVoiceLock(true);
+            window.__forgot = 0;
+            __lock.useForget(() => window.__forgot++);
+            __lock.useTransport((topic, state) => { window.__last = state; });
+        }""")
+        assert tab.evaluate("() => __lock.voiceLock()")
+        other = tab.context.new_page()
+        other.route("**/api/**", lambda route: route.fulfill(json={}))
+        other.goto(tab.url)
+        other.evaluate("async () => (await import('/frontend/app/services/voice-lock.js?v=1')).forgetVoice()")
+        tab.wait_for_function("() => !__lock.voiceEnrolled()", timeout=2000)
+        assert tab.evaluate("() => [__forgot, __lock.voiceLearnedAt(), __last]") == [
+            1, 0, {"on": False, "enrolled": False}]
+        p = tab.evaluate(_PAGE)
+        assert not p["lock"] and p["stored"] == "1" and p["status"] == ES["orb.voice_lock_unenrolled"]
+        assert "is-on" not in p["card"] and p["buttons"] == [ES["config.voiceid.train_btn"]]
+        assert not tab._errors, tab._errors

@@ -7,6 +7,7 @@ import { isProfile } from "../lib/speaker-id.js?v=2";
 
 const KEY = "hb_voice_lock";
 const PROFILE_KEY = "zaelar_spk_profile";
+const FORGOTTEN_KEY = "zaelar_spk_forgotten";  // a solo calibration URL cannot undo an explicit deletion
 
 const _get = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 const _set = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
@@ -71,6 +72,7 @@ export function keepTrained() {
   const p = pending(); if (!p) return false;
   setPending(null);
   saveProfile({ ...p.profile, learned_at: Date.now() });
+  if (enrolled()) _set(FORGOTTEN_KEY, "0");
   import("./api.js?v=2").then((api) => api.uiEvent("voice:train:saved", {})).catch(() => {});
   return true;
 }
@@ -87,13 +89,21 @@ export function discardTrained() {
 // waits for another deliberate training. A later microphone session cannot enroll a bystander.
 let _forget = null;
 export function useForget(fn) { _forget = fn; }
-export function forgetVoice() {
+function _dropVoice() {
   cancelTraining(); setPending(null);
-  try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
-  _forgetThreshold();
   setEnrolledRaw(false); setLearnedAt(0);
   if (_forget) { try { _forget(); } catch (_) {} }
   sync();
+}
+// Storage events reach the other tabs only. Drop the live fingerprint there without repeating the deletion.
+globalThis.addEventListener?.("storage", (e) => {
+  if (e.storageArea === localStorage && (e.key === PROFILE_KEY || e.key === null) && e.newValue === null) _dropVoice();
+});
+export function forgetVoice() {
+  _set(FORGOTTEN_KEY, "1");
+  try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
+  _forgetThreshold();
+  _dropVoice();
   import("./api.js?v=2").then((api) => api.uiEvent("voice:forget", {})).catch(() => {});
 }
 
@@ -130,7 +140,9 @@ export function threshold() {
 const CALIB = ["alone", "tv", "both"];
 export function calibLabel() { const v = _param("spk_calib"); return CALIB.includes(v) ? v : null; }
 /** Only a session of HIS voice may learn it: under `tv` or `both` the first segments would enrol the TV. */
-export const enrollAllowed = (calib = calibLabel()) => calib === "alone" || (!calib && !!training());
+export const enrollAllowed = (calib = calibLabel()) => training()
+  ? !calib || calib === "alone"
+  : calib === "alone" && _get(FORGOTTEN_KEY) !== "1";
 /** An enabled preference has no ordinary verdict before calibration. */
 export const lockWaits = () => voiceLock() && (!!calibLabel() || threshold() == null);
 export function labelUnderCalibration(label, calib = calibLabel()) {
