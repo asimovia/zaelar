@@ -247,22 +247,22 @@ def _ended(account: str, since_ms: int) -> list[dict]:
                    for r in queue.recent(since=since_ms / 1000)), key=lambda e: e["at"])
 
 
-
-
 def _automatic(line: dict) -> bool:
-    """Old queue pills still exist for explicit reads. Keep withdrawn work out of automatic recall."""
     if line.get("kind") != "task":
         return True
     import json
     from memory import api as memory
     from nucleo.circuit import ending, ledger
     try:
-        meta = json.loads((memory.pill(line["id"]) or {}).get("meta") or "{}")
+        meta = json.loads((memory.pill(line["id"]) or {}).get("meta", "{}"))
+        if not isinstance(meta, dict):
+            raise TypeError("Expected task metadata object")
         row = ledger.get(meta["task_id"]) if meta.get("task_id") else {}
         if row and meta.get("state") == "cancelled" and ledger.card(row["id"]).get("renewed_at"):
             return False
         return not ending.refused(row or {})
-    except (TypeError, ValueError, KeyError):
+    except (TypeError, ValueError, KeyError) as exc:
+        logger.debug("Automatic recall skipped unreadable task metadata (%s)", type(exc).__name__)
         return False
 
 
