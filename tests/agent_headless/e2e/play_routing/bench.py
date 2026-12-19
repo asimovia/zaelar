@@ -16,6 +16,8 @@ A case may declare `exit` instead: the order's task is followed to its worker's 
 whether it asked him (`ask`) or let the act go with no question (`released`) — a dictated message asks; «…and send
 it without asking me» does not. `sent` on a case counts what the double accepted after the measured turn.
 
+`sent: 0` waits the whole window and a send in it is the miss (a «no» after his waiver, X4).
+
 A case may declare `open`: an order said first, whose task must be WAITING on its question before the measured turn
 (a send held at its worker's exit door). A pass whose setup never reached that question is `INFRA`, not a miss —
 `UNASKED` when its worker sent without asking (the exit door released it): counted apart, it is a finding of its own.
@@ -154,8 +156,10 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             if a.get("name") == "widget_action" else "") for r in routes for a in r.get("acts") or []]
         row["born"] = len(_tasks(eng) - before)
         if "sent" in case and double is not None:     # his go-ahead: the message leaves, once
-            end = time.time() + 60
-            while time.time() < end and len(double.sends_since(sent0)) < int(case["sent"]):
+            end = time.time() + 60                    # `sent: 0` watches the whole window: a late send is the miss
+            while time.time() < end and (len(double.sends_since(sent0)) < int(case["sent"]) or not int(case["sent"])):
+                if not int(case["sent"]) and double.sends_since(sent0):
+                    break
                 time.sleep(0.5)
             time.sleep(3)
         row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
