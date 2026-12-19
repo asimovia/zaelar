@@ -6,8 +6,7 @@ from the real DockBar and MenuSheet (375 px, the narrowest phone we fit), with t
 switch and voice-lock module:
   · each phone side carries three buttons, none overflows 375 px, none overlaps its neighbour, all ≥ 48 px wide/tall;
   · the camera switch IS the presence camera switch (`hb_presence_look`), both ways, and says its state;
-  · «Stick to my voice» is ON by default, toggles, persists (`hb_voice_lock`), and says «nothing is filtered» until a
-    voice is enrolled.
+  · The lock opens setup until enrolled, remembers the preference and reports missing calibration.
 The desktop bar seats the same order (lib/bar-order.js): `test_the_bar_is_one_declared_order.py`, which reuses `DESK`.
 Disarm: a camera button wired to nothing, served in place of the real module, turns its check red.
 """
@@ -28,6 +27,9 @@ PHONE = """
   document.body.append(DockBar());
   const { MenuSheet } = await import('/frontend/mobile/app/shell/MenuSheet.js?v=2');
   document.body.append(MenuSheet());
+  const { VoiceSheet } = await import('/frontend/mobile/app/shell/VoiceSheet.js?v=1');
+  document.body.append(VoiceSheet());
+  window.__store.setMicMuted(true);
   window.__look = await import('/frontend/app/presence/look-state.js?v=1');
   window.__lock = await import('/frontend/app/services/voice-lock.js?v=1');
 """
@@ -91,19 +93,20 @@ def test_the_phone_dock_is_three_a_side_over_the_full_width_and_fits_375():
         tab.evaluate("() => window.__look.setLookCamera(true, 'badge')")   # another door (Settings, the badge) moves it
         tab.wait_for_timeout(50)
         assert tab.evaluate("() => document.querySelector('.zm-quick [data-ctl=\"cam\"]').getAttribute('aria-checked')") == "true"
-        # «Stick to my voice» (a ☰ quick switch since INI-090 S6.5): ON by default (2026-11-21), saying «learn your
-        # voice» until one is enrolled; the tap teaches it (voz a tope R3) — with no session here the training cannot
-        # start, and the switch stays on
+        # Without a profile the quick switch opens the shared wizard without starting the mic.
         sel = ".zm-quick [data-ctl='lock']"
         lock = lambda: tab.evaluate(_ROW, sel)   # noqa: E731
-        assert lock() == {"label": ES["orb.voice_lock_learn"], "checked": "true"}, lock()
+        assert lock() == {"label": ES["orb.voice_lock_unenrolled"], "checked": "false"}, lock()
         tab.evaluate("(s) => document.querySelector(s).click()", sel)
         tab.wait_for_timeout(50)
-        assert tab.evaluate("() => window.__lock.voiceLock()") is True
-        assert lock() == {"label": ES["orb.voice_lock_learn"], "checked": "true"}, lock()
+        assert tab.evaluate("() => window.__lock.voiceLock()") is False
+        assert tab.evaluate("() => window.__store.micMuted()")
+        assert tab.locator(".zm-voice.open .cf-vid-train").count() == 1
+        tab.locator(".zm-voice .zm-page-x").click()
+        assert lock() == {"label": ES["orb.voice_lock_unenrolled"], "checked": "false"}, lock()
         tab.evaluate("() => window.__lock.saveProfile({kind: 'campplus-voxceleb-int8', vec: [0.1, 0.2]})")
         tab.wait_for_timeout(50)
-        assert lock() == {"label": ES["orb.voice_lock_on"], "checked": "true"}, lock()
+        assert lock() == {"label": ES["orb.voice_lock_uncalibrated"], "checked": "true"}, lock()
         tab.evaluate("(s) => document.querySelector(s).click()", sel)
         tab.wait_for_timeout(50)
         assert tab.evaluate("() => [window.__lock.voiceLock(), localStorage.getItem('hb_voice_lock')]") == [False, "0"]
@@ -125,7 +128,7 @@ def test_every_new_label_is_in_both_bundles():
     for rel in ("frontend/app/components/Orb.js", "frontend/app/components/Dock.js",
                 "frontend/mobile/app/shell/MenuSheet.js", "frontend/app/services/voice-lock.js"):
         keys |= set(re.findall(r'"(orb\.(?:camera|voice_lock)_[a-z]+)"', (ROOT / rel).read_text(encoding="utf-8")))
-    assert len(keys) == 10, keys  # +2 voz a tope R3: «learn your voice», «learning your voice»; +2 4.704: «not trained», «train it»
+    assert {"orb.voice_lock_unenrolled", "orb.voice_lock_uncalibrated", "orb.voice_lock_on", "orb.voice_lock_off"} <= keys
     for lang in ("es", "en"):
         missing = sorted(k for k in keys if not PACK[lang].get(k))
         assert not missing, (lang, missing)

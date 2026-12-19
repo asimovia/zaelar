@@ -67,7 +67,7 @@ export function BarMenu(act = {}) {
     feedback: () => row(MESSAGE_SQUARE_ICON, () => t("feedback.title"), () => t("mobile.feedback_sub"), go(() => store.setFeedbackOpen(true))),
     logout: () => row(LOG_OUT_ICON, () => t("mobile.logout"), null, () => { api.uiEvent("bar:logout", {}); logOut(); }),
     cam: () => row(CAMERA_ICON, () => t("mobile.camera_switch"), null, () => setLookCamera(!lookCamera(), "menu"), lookCamera),
-    lock: () => row(VOICE_LOCK_ICON, () => t("mobile.voice_lock_switch"), () => t(lockTitleKey({ teaches: true })), () => pressLock("menu"), voiceLock),
+    lock: () => row(VOICE_LOCK_ICON, () => t("mobile.voice_lock_switch"), () => t(lockTitleKey()), go(() => pressLock("menu")), voiceLock),
     cap: () => row(act.cap.icon, () => t(store.captionsOn() ? "orb.captions_hide" : "orb.captions_show"), null, act.cap.run, store.captionsOn),
   };
   for (const id of LAYOUT) if (act[id]) ROW[id] = () => { const b = row(act[id].icon, () => t(act[id].title), null, go(act[id].run));
