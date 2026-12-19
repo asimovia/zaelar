@@ -58,7 +58,7 @@ def his_no(uid: str, done_when: dict | None = None) -> str:
 def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
     """Before dispatch the worker's goal has no act id. Compare its predicates with the
     widget's postcondition while the refused call is available. Keep no copy of its data."""
-    from nucleo.circuit import verify
+    from nucleo.circuit import baseline, verify
     from widgets import rows
     spec = _spec()
     entry = spec.of_task(uid) or {}
@@ -67,6 +67,10 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
         return True  # withdrawn checks the durable identity when one exists
     rendered = spec._fill(spec.template_of(wid, action), payload)
     effects = verify._clauses(rendered)[1]
+    declaration = (spec._manifest(wid).get("actions") or {}).get(action) or {}
+    # Only composed slots carry content. A recipient or channel cannot witness the message.
+    content = {rows._fold(payload[slot["key"]]) for slot in (declaration.get("slots") or {}).values()
+               if isinstance(slot, dict) and slot.get("from") == "composed" and slot.get("key") in payload}
 
     def covers(clause, effect):
         if verify.kind_of(clause) != "rows" or verify.kind_of(effect) != "rows":
@@ -77,8 +81,12 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
         declared_end = effect.get("expect", "present")
         if expected != declared_end and (expected, declared_end) != ("present", "added"):
             return False
+        if not isinstance(clause.get("with", {}), dict):
+            return False
+        if not baseline.stated_values(clause).issubset(content | baseline.stated_values(effect)):
+            return False
         for key, want in clause.items():
-            if key not in ("where", "baseline_ids", "expect") and (key not in effect or effect[key] != want):
+            if key not in ("where", "with", "baseline_ids", "expect") and (key not in effect or effect[key] != want):
                 return False
         declared = effect.get("where") or {}
         # A selector may name several alternative fields. Only positive values can witness a match.

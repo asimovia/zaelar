@@ -551,9 +551,15 @@ def test_refusal_scope_lost_write_never_consumes_an_old_decision(world, monkeypa
     ({"where": {"name~": "ODILE VARGA"}}, True),
     ({"where": {"name": "Someone else"}}, False),
     ({"where": {"body~": "good night", "queued": "false"}}, False),
+    ({"where": {"name": "Odile Varga"}, "with": {"body": "good night"}}, True),
+    ({"where": {"name": "Odile Varga"}, "with": {"message": "GOOD NIGHT"}}, True),
     ({"where": {"name": "Odile Varga"}, "with": {"body": "good morning"}}, False),
+    ({"where": {"name": "Odile Varga"}, "with": {"body": "night"}}, False),
+    ({"where": {"name": "Odile Varga"}, "with": {"body": "Odile Varga"}}, False),
+    ({"where": {"name": "Odile Varga"}, "with": {"body": "good night"}, "acted": "report.message_id"}, False),
     ({"where": {"name": "Odile Varga"}, "acted": "report.message_id"}, False),
-], ids=["sole", "contained", "sole-folded", "other-recipient", "reply", "different_body", "acted_row"])
+], ids=["sole", "contained", "sole-folded", "other-recipient", "reply", "same_body", "body_alias",
+        "different_body", "partial_body", "recipient_as_body", "body_and_acted", "acted_row"])
 def test_goal_before_dispatch_uses_the_declared_conditions(world, monkeypatch, clause, ends):
     import asyncio
     from unittest.mock import Mock
