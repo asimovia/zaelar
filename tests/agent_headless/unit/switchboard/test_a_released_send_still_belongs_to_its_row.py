@@ -928,3 +928,180 @@ def test_a_release_binds_the_effective_delivery_at_the_owner(world, monkeypatch,
     else:
         queued.assert_not_called()
         assert not result.get("ok") or result.get("status") == "pending"
+
+
+@pytest.mark.parametrize("change", ["target", "open", "plain", "wording", "timed_target", "timed_open", "timed_same",
+                                    "draft_target", "draft_text", "draft_file", "draft_same", "draft_late", "draft_date", "timed_draft_file", "timed_draft_same"])
+def test_his_yes_only_starts_the_approved_delivery(world, monkeypatch, tmp_path, change):
+    from nucleo.circuit import asker, later, later_fire
+    from nucleo.pulse import scheduler
+    from widgets.mensajeria import data as card, forward_files
+    rec, _ = _order(world, monkeypatch, "asked", "Tell Odile Varga good night")
+    monkeypatch.setattr(scheduler, "once", Mock(return_value={"ok": True, "id": 8}))
+    monkeypatch.setattr(later, "tell_card", Mock())
+    monkeypatch.setattr(later_fire, "_push", Mock())
+    monkeypatch.setattr(send_receipt, "follow_soon", Mock())
+    monkeypatch.setattr("nucleo.request.errand_end.no_session", Mock())
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    target = {"ok": True, "name": SEND["payload"]["contact"], "platform": "email", "chatId": "c", "to": "addr-a", "new": True}
+    draft = {"key": "d", "target": target, "text": "good night", "files": ["up_a"]}
+    db = {"draft": draft, "active_chat": {"chatId": "up_a"}}
+    for name in ("up_a", "up_b"):
+        (tmp_path / name).write_bytes(name.encode())
+    monkeypatch.setattr(card, "load_db", lambda: dict(db))
+    monkeypatch.setattr(card.store, "save", Mock())
+    monkeypatch.setattr(card.store, "data_dir", lambda *a: str(tmp_path))
+    monkeypatch.setattr(card._outbound, "resolve_target", lambda *a, **k: dict(target))
+    monkeypatch.setattr(forward_files, "_message_ref", lambda db, ref: {"media": [{"name": db["active_chat"]["chatId"]}]})
+    queued = Mock(return_value={"ref": "sent"})
+    monkeypatch.setattr(card._outbound, "enqueue", queued)
+    monkeypatch.setattr(card._outbound, "_directory", Mock(return_value=Mock(answered_id=Mock(return_value=None))))
+
+    async def execute(action, payload, record):
+        if change == "draft_late":
+            draft["text"] = "edited"
+        return card.apply_action(payload["action"], payload["payload"])
+
+    ran = AsyncMock(side_effect=execute)
+    monkeypatch.setattr(worker_api, "_exec_allow", ran)
+    call = {**SEND, "payload": {**SEND["payload"], "attach_from": {}}}
+    if "draft" in change:
+        call = {**SEND, "action": "send_draft", "payload": {}}
+    if change.startswith("timed"):
+        call = later.lift("widget_data", {**call, "run_at": "2h"})[0]
+    if change == "wording":
+        async def word(*args, **kw):
+            target["to"] = "addr-b"
+            return kw["fallback"]
+        monkeypatch.setattr(wording, "word_soon", word)
+    elif change != "plain":
+        assert _decide(rec, call, "ask")["ok"]
+    ask = _bridge(rec, "widget_data", call)
+    if change == "wording":
+        assert ask.get("outcome") == "not_run"
+        ran.assert_not_awaited()
+        return
+    assert ask["status"] == "pending", ask
+
+    def mutate():
+        if change.endswith("target") or change == "plain":
+            target["to"] = "addr-b"
+        if change.endswith("open"):
+            db["active_chat"]["chatId"] = "up_b"
+        if change == "draft_text":
+            draft["text"] = "edited"
+        if change == "draft_date":
+            draft["at"] = 10
+        if change.endswith("draft_file"):
+            (tmp_path / "up_a").write_bytes(b"edited")
+
+    if not change.startswith("timed"):
+        mutate()
+    asyncio.run(worker_api.answer(ask["corr_id"], "Yes", choice=0, resume=False))
+    if change.startswith("timed"):
+        child = asker.artefact(rec.uid)["result"]["result"]["task"]
+        mutate()
+        fired = asyncio.run(later_fire.fire(child, now=ts.task_get(child)["due_at"]))
+        if change.endswith("same"):
+            assert fired.get("ok"), fired
+    if not change.endswith("same") and change != "draft_late":
+        ran.assert_not_awaited()
+    if change.endswith("same"):
+        ran.assert_awaited_once()
+        queued.assert_called_once()
+        assert queued.call_args.kwargs["file_ref"]
+    else:
+        queued.assert_not_called()
+        assert db["draft"] is draft
+
+
+@pytest.mark.parametrize("lane", ["send", "reply"])
+@pytest.mark.parametrize("changed", [True, False])
+def test_mail_consumers_read_the_approved_bytes_only(tmp_path, monkeypatch, lane, changed):
+    from pathlib import Path
+    from connectors import exit as door
+    from connectors.email.service import orders
+    from connectors.messaging.store.media import attachment_ref
+    from widgets import store
+    monkeypatch.setattr(store, "data_dir", lambda *a: str(tmp_path))
+    monkeypatch.setattr(orders.config, "signature_lines", lambda: [])
+    monkeypatch.setattr(orders.ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(orders.ingest, "publish_msg_out", Mock())
+    monkeypatch.setattr(orders.ingest, "publish_send_failed", Mock())
+    monkeypatch.setattr(orders.ingest.bus, "emit_sync", Mock())
+    path = tmp_path / "up_original"
+    path.write_bytes(b"approved")
+    files = [str(path)]
+    ref = attachment_ref(files)
+    order = {"platform": "email", "to": "addr-a", "lane": door.WORKER, "ref": "order",
+             "text": "body", "attachments": files, "_file_ref": ref}
+    assert door.leave(door.SEND if lane == "send" else door.REPLY, order)
+    topic = orders.ingest.TOPIC_SEND if lane == "send" else orders.ingest.TOPIC_REPLY
+    published, = [c.args[1] for c in orders.ingest.bus.emit_sync.call_args_list if c.args[0] == topic]
+    assert ref not in json.dumps(published)
+    if changed:
+        path.write_bytes(b"changed")
+    inbox, mb, seen = Mock(), Mock(), []
+    inbox.drain.return_value = [published]
+    monkeypatch.setattr(orders._svc, "_" + lane + "_inbox", inbox)
+
+    def consume(*args, **kw):
+        file = Path((kw.get("attachments") or args[-1])[0])
+        path.write_bytes(b"swapped during consumption")
+        seen.append((file, file.read_bytes()))
+        return True, ""
+
+    mb.send_message = mb.send_reply = consume
+    asyncio.run((orders._drain_sends if lane == "send" else orders._drain_replies)(mb))
+    if changed:
+        assert not seen
+        orders.ingest.publish_send_failed.assert_called_once()
+    else:
+        assert len(seen) == 1 and seen[0][1] == b"approved"
+        assert not seen[0][0].exists() and path.exists()
+
+
+def test_private_copies_keep_equal_basenames_separate(tmp_path, monkeypatch):
+    from pathlib import Path
+    from connectors.messaging.store import media
+    files = []
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        path = tmp_path / name / "same.txt"
+        path.write_text(name)
+        files.append(str(path))
+    # Supply two already validated roots. The current media directory is flat.
+    monkeypatch.setattr(media, "sendable", list)
+    with media.sending({"attachments": media.Reviewed(files, media.attachment_ref(files))}) as paths:
+        copies = list(map(Path, paths))
+        assert [p.name for p in copies] == ["same.txt", "same.txt"]
+        assert [p.read_text() for p in copies] == ["a", "b"]
+    assert all(not p.exists() for p in copies)
+
+
+@pytest.mark.parametrize("kind", ["reply", "send"])
+def test_a_reconnected_send_keeps_its_reviewed_files(tmp_path, monkeypatch, kind):
+    from connectors.messaging.store import media
+    from connectors.whatsapp.service import outbound as wa
+    from widgets import store
+    monkeypatch.setattr(store, "data_dir", lambda *a: str(tmp_path))
+    path = tmp_path / "up_a"
+    path.write_bytes(b"approved")
+    files = [str(path)]
+    order = {"chatId": "c", "ref": "r", "text": "body", "attachments": media.Reviewed(files, media.attachment_ref(files))}
+    monkeypatch.setattr(wa._svc, "_held", [])
+    monkeypatch.setattr(wa._svc, "_note", Mock())
+    monkeypatch.setattr(wa._svc, "hold_row", Mock())
+    monkeypatch.setattr(wa, "_left", Mock(return_value=False))
+    monkeypatch.setattr(wa, "cause_of", lambda e: (True, "link"))
+    monkeypatch.setattr(wa.ingest, "publish_send_failed", Mock())
+    monkeypatch.setattr(wa._svc, "_send", AsyncMock(side_effect=OSError("offline")))
+    asyncio.run((wa._reply_one if kind == "reply" else wa._send_one)(order))
+    held, = wa._svc._held
+    assert isinstance(held["order"]["attachments"], media.Reviewed)
+    path.write_bytes(b"new")
+    held["at"] -= wa.SETTLE_S + 2
+    asyncio.run(wa.retry_held(held["at"] + 1))
+    assert not wa._svc._held
+    wa._svc._send.assert_awaited_once()
+    assert wa.ingest.publish_send_failed.call_args.args[1] == "held:attachment_changed"

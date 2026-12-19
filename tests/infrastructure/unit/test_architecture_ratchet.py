@@ -3086,3 +3086,7 @@ _raise("widgets", 51)  # Resolve the reviewed delivery at its owner and carry ch
 _PACKAGE_CEILINGS["widgets"] -= 5  # Existing package slack consumed by the binding.
 _raise("connectors", 21)  # Recheck the approved file bytes before publishing the order.
 _PACKAGE_CEILINGS["connectors"] -= 6  # Existing package slack consumed by the file check.
+_raise("connectors", 67)  # Verify private per-file copies at consumption, including reconnects, and clean them up.
+_raise("nucleo/cli", 8)  # Recheck delivery after wording and carry it through the retained answer.
+_raise("nucleo/workers", 7)  # Check the effective call at confirmation, reservation and scheduled dispatch.
+_raise("widgets", 47)  # Bind the selected draft revision and the actual outbound recipients, content and files.

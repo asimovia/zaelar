@@ -124,9 +124,9 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             payload = {**payload, "payload": confirm_gate.bound(w, a, inner)} if w and isinstance(payload, dict) else payload
             n = _count_of({"action": action, "payload": payload})     # the count its question says, kept (P5)
             return str(getattr(rec, "uid", "") or ""), worker_api._register_ask(
-                rec, question, action=action, options=yes_no(), **({"source": source} if source else {}),
-                **({"requested": retained["requested"]} if (retained or {}).get("requested") else {}),
-                retained={"action": action, "payload": payload, **({"n": n} if n is not None else {})})
+                rec, question, action=action, options=yes_no(), source=source, requested=(retained or {}).get("requested", ""),
+                retained={"action": action, "payload": payload, **({"n": n} if n is not None else {}),
+                          **({"effective": retained["effective"]} if (retained or {}).get("effective") else {})})
         if not kind:
             from widgets import confirm_gate, contract
             payload = confirm_gate.bound(base(wid), action, contract.fold_aliases(base(wid), action, dict(payload or {})))

@@ -142,6 +142,17 @@ def attachments(db, payload, *, review=False):
     return paths, None
 
 
+def draft_part(target, text, cc, first, draft=None):
+    """Include the selected draft revision and the actual reply recipients."""
+    return target, {"text": text, "subject": target.get("subject"), "cc": cc, "first": first,
+                    "draft": ((draft or {}).get("key"), (draft or {}).get("at"))}
+
+
+def file_proof(payload):
+    files = (payload.get("_delivery") or {}).get("files")
+    return {"file_ref": files} if files else {}
+
+
 def delivery(parts, paths):
     """Fingerprint exactly what will be queued, including file names and bytes. Never put these values in a trace."""
     import hashlib
@@ -153,7 +164,7 @@ def delivery(parts, paths):
             raise ValueError("unresolved destination")
         address = {k: target.get(k) for k in ("platform", "to", "chatId", "contactId", "senderId", "messageId", "msgid")}
         body = part if isinstance(part, dict) else {"text": part, "subject": target.get("subject")}
-        items.append((address, body.get("text"), body.get("subject"), body.get("cc")))
+        items.append((address, body.get("text"), body.get("subject"), body.get("cc"), body.get("first"), body.get("draft")))
     return {"order": hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest(),
             "files": attachment_ref(paths) if paths else ""}
 

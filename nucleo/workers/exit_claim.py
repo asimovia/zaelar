@@ -103,7 +103,8 @@ class Claim:
 
         self.rec, self.uid, self.expected = rec, str(getattr(rec, "uid", "") or ""), expected
         self.live = bool(getattr(rec, "_token", "")) or dispatch.get_record(getattr(rec, "task_id", "")) is rec
-        self.payload, self.action, self.review = payload, action, review or {}
+        self.payload, self.action, self.review = payload, action, dict(review or {})
+        self.effective = self.review.pop("held_effective", "")
         self.original = original or requested(action, payload)
         self.terms, self.keys = _keys(action, payload, original)
         self.scheduling = bool(payload.get(later.RUN_AT)) or action == "schedule"
@@ -115,10 +116,16 @@ class Claim:
         from nucleo.circuit import later
         art = ledger.store().artifact_read(self.uid, later.SLOT) or {}
         call = exit_review._clock(self.payload, art) if art.get("origin_review") else self.payload
-        proof = (art.get("origin_review") or {}).get("review") or self.review
-        ref = exit_review.exact(call) if proof or art.get("origin_review") else ""
+        origin = art.get("origin_review") or {}
+        proof = origin.get("review") or self.review
+        ref = exit_review.exact(call) if proof or origin else ""
         pin = stage == "start" and not self.scheduling
-        moved = proof.get("decision") == "waive" and proof.get("effective") != exit_review.exact(call, effective=True, pin=pin)
+        expected = origin.get("effective") or proof.get("effective") or self.effective
+        moved = False
+        if self.action == "widget_data" and (expected or stage == "question" or self.scheduling):
+            actual = exit_review.exact(call, effective=True, pin=pin)
+            moved = any(value and value != actual for value in (expected, proof.get("effective"), self.effective))
+            self.effective = actual
         self.ref = ref
         with ledger.store().artifact_edit(self.uid, task_record.SAID_SLOT, SLOT, exit_review.SLOT, later.SLOT) as (row, slots):
             rows = slots.get(task_record.SAID_SLOT, [])
@@ -160,7 +167,7 @@ class Claim:
             return reason
 
     def origin(self):
-        return {"plan": self.expected[1], "seq": self.expected[0], "keys": self.keys,
+        return {"plan": self.expected[1], "seq": self.expected[0], "keys": self.keys, "effective": self.effective,
                 "review": self.review, "effect_id": self.effect, "ref": self.ref or exit_review.exact(self.payload)}
 
     def check(self, stage):

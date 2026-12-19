@@ -58,7 +58,7 @@ def prepare(update, scope):
         return {}
     _, _, inner = consent_ask.act_of(act)
     quote = str(inner.get(exit_risk.CONFIRMED_BY) or "").strip()
-    return {"ref": exact(call), "effective": exact(call, effective=True) if update["decision"] == "waive" else "",
+    return {"ref": exact(call), "effective": exact(call, effective=True) if update["decision"] in ("ask", "waive") else "",
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 

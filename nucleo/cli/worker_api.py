@@ -160,16 +160,22 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
         payload, _q_exit, _released, _why = _ex.payload, _ex.question, _ex.released, _ex.why
         if _released and pol == CONFIRM:
             pol = ALLOW                                 # his order over the row he saw is the yes (CRIT-C9)
-    if _q_exit and _why != exit_gate.BEHALF:  # worded for his ear, never a fixed sentence (V2-933)
-        from nucleo import wording
-        _fact = wording.ready(send_receipt.family_of({"action": action, "payload": payload}))
-        _plain = _q_exit
-        _q_exit = await wording.word_soon(_fact.format(plain=_q_exit), examples=(_q_exit,), fallback=_q_exit)
-        _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
     if pol == CONFIRM or _q_exit:             # ONE question: the exit door's, else the act's declared confirmation
+        held, claim = {"requested": original}, None
         if _ex is not None:
-            _, denied = exit_claim.reserve(rec, action, payload, expected, stage="question", original=original)
+            claim, denied = exit_claim.reserve(rec, action, payload, expected, stage="question", original=original,
+                                                review=getattr(_ex, "review", None))
             if denied:
+                return denied
+            if claim and claim.effective:
+                held["effective"] = claim.effective
+        if _q_exit and _why != exit_gate.BEHALF:  # worded for his ear, never a fixed sentence (V2-933)
+            from nucleo import wording
+            _fact = wording.ready(send_receipt.family_of({"action": action, "payload": payload}))
+            _plain = _q_exit
+            _q_exit = await wording.word_soon(_fact.format(plain=_q_exit), examples=(_q_exit,), fallback=_q_exit)
+            _q_exit = _plain if not wording.keeps_quoted(_plain, _q_exit) else _q_exit   # a message's text is read as is
+            if claim and (denied := claim.check("question")):
                 return denied
         # §v3·K: an irreversible act becomes an auto-generated ask_user with the RETAINED action.
         _card = None if _q_exit else exit_gate.card_ask(action, payload)   # the turn's own gate verdict (H5c)
@@ -177,7 +183,7 @@ async def _one_act(rec, action: str, payload: dict) -> dict:
             return {"ok": False, "error": _card["refused"], **_card["asks"]}
         q = _q_exit or (_card or {}).get("question") or _confirm_question(action, payload, rec)
         from nucleo.request import consent_ask       # the one consent entry: its two answers DECLARED (C13, V2-950 P1)
-        _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec, retained={"requested": original})
+        _row, corr = consent_ask.ask_consent("", action, payload, q, rec=rec, retained=held)
         return {"ok": True, "status": "pending", "corr_id": corr}
 
     from nucleo import network_rows_gate as _net     # a network agent's rows never open a sheet for a report

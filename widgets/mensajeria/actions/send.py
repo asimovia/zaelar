@@ -7,7 +7,7 @@ from __future__ import annotations
 from .. import data as _d
 from widgets.contract import ORDER_REF
 from ..words import say as _say
-from .replies import (attachments, changed, delivery, _NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
+from .replies import (attachments, changed, delivery, draft_part, file_proof, _NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
                       reply_parts, replies_shown, send_parts, sends_shown, who_of)
 
 
@@ -193,11 +193,35 @@ def confirm_values(action: str, payload: dict) -> dict:
     return {}
 
 
+def _draft_part(db, draft, text):
+    stored = draft.get("target") or {}
+    if stored.get("new"):
+        return draft_part(stored, text, [], True, draft)
+    target = _d._outbound.resolve_reply_target(db, stored.get("messageId")) or stored
+    return draft_part(target, text, _d._drafts.cc_for(draft), False, draft)
+
+
 def bound(action: str, payload: dict, *, review=False) -> dict:
     """Bind the call to its current mail or, for a reviewed exit, to the complete delivery."""
-    if review and action in ("send_to", "forward", "reply"):
+    if review and action in ("send_to", "forward", "reply", "send_draft"):
         db = _d.load_db()
-        if action == "reply":
+        if action == "send_draft":
+            if _card_send_of(payload):
+                from .. import card_send
+                target, refused = card_send.check(db, payload)
+                if refused:
+                    raise ValueError("unresolved conversation")
+                part, paths = card_send.part_of(db, target, payload)
+                names = payload.get("files")
+            else:
+                _, draft, text, paths, refused = draft_named(db, payload)
+                if refused:
+                    raise ValueError("unresolved draft")
+                part, names = _draft_part(db, draft, text), draft.get("files")
+            if len(paths) != len(names or []):
+                raise ValueError("unresolved attachment")
+            parts = [part]
+        elif action == "reply":
             parts, refused = reply_parts(db, payload)
             paths = []
         else:
@@ -237,21 +261,21 @@ def _a_send_draft(action, payload, typed: bool = False) -> dict:
     key, draft, text, files, refused = draft_named(db, payload)
     if refused:
         return refused
+    target, part = _draft_part(db, draft, text)
+    if refused := changed(payload, [(target, part)], files):
+        return refused
     stored = draft.get("target") or {}
-    # Re-resolve against the LIVE item so a stale identity is not blindly replied to; the stored platform/chatId
-    # are the fallback, enough to send with no pending item left.
     ref = _d._outbound.ref_for(payload)
     try:
         if stored.get("new"):
             order = _d._outbound.enqueue(db, stored, text, subject=str(stored.get("subject") or ""), ref=ref,
-                                         attachments=files, typed=typed)      # the draft screen's own button: his to repeat
+                                         attachments=files, typed=typed, **file_proof(payload))      # the draft screen's own button: his to repeat
             _d._drafts.forget(db, draft.get("key") or key)
             _d.store.save(_d.WIDGET_ID, db)
             return {"ok": True, "to": stored.get("name") or stored.get("to"), "text": text, "ref": order.get("ref"),
                     "attachments": len(files), **({"already_sent": True} if order.get("already_sent") else {})}
-        target = _d._outbound.resolve_reply_target(db, stored.get("messageId")) or stored
-        cc = _d._drafts.cc_for(draft)
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed)
+        cc = part["cc"]
+        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed, **file_proof(payload))
     except _d._outbound.Held as held:          # held at the exit: nothing left, the draft stays with his text
         return _held(db, ref, stored, text, held.why, held.fact)
     _d._drafts.forget(db, draft.get("key") or key)
@@ -317,7 +341,7 @@ def _queue(db: dict, t: dict, part: dict, payload: dict, atts: list, ref: str, *
     return _d._outbound.enqueue(db, t, part.get("text"), subject=str(part.get("subject") or ""), attachments=atts,
                                 objective=str(payload.get("objective") or ""), playbook=str(payload.get("playbook") or ""),
                                 not_before=not_before, ref=ref,
-                                **({"file_ref": payload["_delivery"]["files"]} if atts and "_delivery" in payload else {}))
+                                **file_proof(payload))
 
 
 def _send_many(db: dict, payload: dict, parts: list, atts: list) -> dict:
