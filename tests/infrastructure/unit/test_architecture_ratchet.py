@@ -3166,3 +3166,8 @@ _raise("connectors", 7)  # Explicit frame acceptance, peer scope and journal evi
 _raise("nucleo/circuit", 29)  # Restore the outstanding wait; release it only through the row's owner.
 _raise("nucleo/queue", 6)  # Filter the boot plan per task before dispatch.
 _PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
+
+# Structured quantities (§8). Canonical fields keep scale until a lossless evidence projection.
+_raise("nucleo/conversation_host", 90)  # Read typed evidence before rendering rows or recalled records.
+_raise("widgets", 49)  # Compare canonical quantities and preserve exact row keys in both selectors.
+_TOTAL_MAX -= 95  # Existing headroom consumed. Measured total 216070.

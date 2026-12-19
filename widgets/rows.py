@@ -36,7 +36,7 @@ where it belongs:
 Closed in OPERATORS, open in CONTENT — the same split as the harness's verifiers. A key may carry a
 suffix: `title~` contains (`name|chatId~` — in any of those fields), `date>=` / `date<=` / `date>` / `date<` compare as strings (ISO dates sort
 correctly), `status!` is not-equal, a bare key is equality, and a list value means «any of these». String
-comparison folds case and accents, because the operator says «cryptonite» about a row spelled «Cryptonite».
+comparison folds case and accents for human text. Row identities retain their exact type and spelling.
 Nothing here parses natural language: that is the model's half, and it has the schema to do it with.
 
 ## Saying «all of these EXCEPT those» (V2-720)
@@ -54,6 +54,10 @@ from __future__ import annotations
 
 import time
 import unicodedata
+from decimal import Decimal
+
+from i18n import langs, quantities
+
 ID_PREFIXES = {"r_": "legacy: a widget row put with no id"}  # its ids' kinds (runtime_ids)
 
 #: A read never returns an unbounded store (the agenda answered `read_widget` with 59 955 bytes once, and
@@ -146,24 +150,44 @@ def operator(key: str) -> str:
     return _split(key)[1]
 
 
-def _one(value, op: str, want) -> bool:
+def _one(value, op: str, want, locale="", identity=False) -> bool:
     if isinstance(want, (list, tuple, set)):
         # A list is «any of these» — except under a NEGATIVE operator, where it is «none of these» (V2-720).
         # `any()` there answered True for every row (every value differs from at least one of three names),
         # so `{"title!": [a, b, c]}` — «delete the day except those three» — selected the whole day, the three
         # keepers included. A group expression that quietly means its own opposite on a delete is the shape
         # that cost Ivan's ten o'clock; the two readings must not share a code path.
-        return all(_one(value, op, w) for w in want) if op == "!=" else any(_one(value, op, w) for w in want)
-    if op in (">=", "<=", ">", "<") and (n := _numbers(value, want)) is not None:
-        a, b = n                    # 90 < 600 as numbers: as strings «90» sorts after «600» (INI-090 S5)
-    else:
-        a, b = _fold(value), _fold(want)
-    if op == "=":
-        return a == b
-    if op == "!=":
-        return a != b
+        combine = all if op == "!=" else any
+        return combine(_one(value, op, w, locale, identity) for w in want)
     if op == "~":
-        return bool(b) and b in a
+        # Explicit text search also applies to a human label used as the collection key.
+        return bool(term := _fold(want)) and term in _fold(value)
+    left_unit, right_unit = unit_of(value), unit_of(want)
+    compatible = not left_unit or not right_unit or left_unit == right_unit
+    if op in ("=", "!="):
+        if identity:
+            # Even trimming an opaque selector can make one deletion select two rows.
+            same = type(value) is type(want) and value is not None and value == want
+        elif left_unit or right_unit:
+            left, right = quantity(value, locale), quantity(want)
+            same = compatible and left is not None and left == right
+        else:
+            same = _fold(value) == _fold(want)
+        return same if op == "=" else not same
+    if identity:
+        if not isinstance(value, str) or not isinstance(want, str):
+            return False
+        a, b = value, want
+    else:
+        if not compatible or isinstance(value, bool) or isinstance(want, bool):
+            return False
+        a, b = quantity(value, locale), quantity(want)
+        if a is None or b is None:
+            if a is not None or b is not None or isinstance(value, dict) or isinstance(want, dict):
+                return False
+            a, b = _fold(value), _fold(want)
+            if not a or not b or _numeric_text(a) or _numeric_text(b):
+                return False  # An unresolved magnitude must never select a row by spelling.
     if op == ">=":
         return a >= b
     if op == "<=":
@@ -173,21 +197,43 @@ def _one(value, op: str, want) -> bool:
     return a < b
 
 
-def _number(v) -> float | None:
-    """`v` as a number when it IS one (a number, or digits with a sign or a point), else None."""
-    if isinstance(v, bool) or v is None:
+def _numeric_text(text: str) -> bool:
+    return all(c.isdigit() or c in "+−-., " + quantities.SPACES for c in text) and text.count("-") <= 1
+
+
+def unit_of(record) -> str:
+    """A unit declares the value field canonical even if the source displays a different separator."""
+    unit = record.get("unit") if isinstance(record, dict) and "value" in record else None
+    return unit.strip() if isinstance(unit, str) else ""
+
+
+def quantity(value, locale="") -> Decimal | None:
+    """JSON numbers already have a scale. For text require a source or agreement across valid readings."""
+    if unit_of(value):
+        value = value["value"]
+        if isinstance(value, str):
+            try:
+                number = Decimal(quantities.canonical(value))
+            except ValueError:
+                number = None  # Invalid canonical data cannot be rescued by a locale.
+            return number
+    if type(value) in (int, float, Decimal):
+        number = Decimal(str(value))
+        return number if number.is_finite() else None
+    if not isinstance(value, str) or not isinstance(locale, str):
         return None
-    s = str(v).strip()
-    return float(s) if s.lstrip("+-").replace(".", "", 1).isdigit() else None
+    readings = set()
+    for code in ([locale] if locale else langs.LANGUAGES):
+        try:
+            number = quantities.parse(value, code)
+        except ValueError:
+            number = None  # This convention cannot read the whole field.
+        if number is not None:
+            readings.add(number)
+    return readings.pop() if len(readings) == 1 else None
 
 
-def _numbers(value, want):
-    """Both sides as numbers when both ARE numbers, else None — an ISO day, a time or a name keeps comparing as text."""
-    a, b = _number(value), _number(want)
-    return (a, b) if a is not None and b is not None else None
-
-
-def matches(row: dict, where: dict | None) -> bool:
+def matches(row: dict, where: dict | None, id_field="id") -> bool:
     """Does this row satisfy every clause? An empty `where` matches everything — deliberately, because the
     callers that can act on «everything» are gated by RADIUS below, not by pretending they cannot say it."""
     if not isinstance(where, dict) or not where:
@@ -197,7 +243,10 @@ def matches(row: dict, where: dict | None) -> bool:
         # `name|chatId~` — any of these FIELDS (demo pass 137, E3: the mail went to «quinn@example.com», the sent row
         # names «Quinn» and keeps the address in `chatId`, and a send that left was judged unmet and reported as
         # failed). Under a negative operator every field must differ, as with a list of values.
-        hits = [_one(row.get(f), op, want) for f in field.split("|") if f]
+        typed = id_field != "value" and op != "~" and unit_of(row)
+        hits = [_one(row if typed and f == "value" else row.get(f), op, want,
+                     row.get("source_locale", ""), f in ("id", id_field))
+                for f in field.split("|") if f]
         if not (all(hits) if op == "!=" else any(hits)):
             return False
     return True
@@ -241,11 +290,11 @@ def held(widget_id: str, collection: str) -> list[dict] | None:
         return None
 
 
-def excluded(row: dict, nots) -> bool:
+def excluded(row: dict, nots, id_field="id") -> bool:
     """Does this row match ANY of the exclusion clauses? Each clause is a `where` of its own, so «everything
     today except the meeting with Ivan and the dentist» is two clauses, not one impossible one."""
     for clause in (nots if isinstance(nots, (list, tuple)) else [nots]):
-        if isinstance(clause, dict) and clause and matches(row, clause):
+        if isinstance(clause, dict) and clause and matches(row, clause, id_field):
             return True
     return False
 
@@ -275,18 +324,18 @@ def group(widget_id: str, collection: str, payload: dict | None, held_rows: list
     idf = str(spec(widget_id, coll).get("id") or "id")
 
     source = _rows(widget_id, coll) if held_rows is None else held_rows
-    out = [r for r in source if matches(r, where)]
+    out = [r for r in source if matches(r, where, idf)]
     if ids is not None:
-        wanted = [str(i) for i in ids]
-        out = [r for r in out if any(_one(r.get(idf), "=", w) or _one(r.get("id"), "=", w) for w in wanted)]
+        out = [r for r in out if _one(r.get(idf, r.get("id")), "=", ids, identity=True)]
     if nots:
-        out = [r for r in out if not excluded(r, nots)]
+        out = [r for r in out if not excluded(r, nots, idf)]
     return out
 
 
 def select(widget_id: str, collection: str, where: dict | None) -> list[dict]:
-    where = relabel(where, spec(widget_id, collection))
-    return [r for r in _rows(widget_id, collection) if matches(r, where)]
+    cspec = spec(widget_id, collection)
+    where = relabel(where, cspec)
+    return [r for r in _rows(widget_id, collection) if matches(r, where, cspec.get("id"))]
 
 
 def relabel(where, cspec: dict):
@@ -499,7 +548,7 @@ def pick(widget_id: str, collection: str, where: dict | None, item=None, rows: l
     cspec = spec(widget_id, collection)
     rows = [_identified(r, cspec.get("id") or "id") for r in rows] if rows is not None else _rows(widget_id, collection)
     where = relabel(where if isinstance(where, dict) else {}, cspec)
-    ok = [i for i, r in enumerate(rows) if matches(r, where)]
+    ok = [i for i, r in enumerate(rows) if matches(r, where, cspec.get("id"))]
     ref = str(item if item is not None else "").strip()
     if ref:
         from . import result_refs
