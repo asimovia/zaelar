@@ -29,8 +29,9 @@ def _pending():
 
 def key_of(ev: dict) -> str:
     fields = ev.get("fields") or {}
-    thread = ((fields.get("platform"), fields.get("chat"))
-              if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN) else ev.get("key"))
+    thread = ev.get("key")
+    if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN):
+        thread = tuple(fields[k] for k in ("platform", "chat", "connector_account") if fields.get(k))
     return _ref(_account(), ev["origin"], thread, original(ev))
 
 
@@ -50,10 +51,13 @@ def trace(ev, stage, result, route=None, *, began=None, attempt=0):
         task = row_of(r).get("id")
         if r.get("as") == "stream":
             task = stream.uid_of(stream.name_of(ev["origin"]))
-        ref = ev.get("_id", "")
-        wait = row_of(r).get("waiting_for")
+        from observability.evidence import message_ref
+        fields = ev.get("fields") or {}
+        link = message_ref(fields.get("connector_account"), fields.get("platform"),
+                           fields.get("chat"), fields.get("message"))
+        ref, wait = ev.get("_id", ""), row_of(r).get("waiting_for")
         emit("flow", "event delivery", role="system", text="", extra={
-            "cat": "events", "event_id": ref, "intervention_id": ref, "stage": stage, "result": result,
+            "cat": "events", "event_id": ref, "message_id": link, "intervention_id": ref, "stage": stage, "result": result,
             "task_id": task or "", "wait_ref": _ref(wait) if wait else "",
             "channel": ev["origin"] if ev.get("origin") in vocabulary.names() else "unknown",
             "destination": r.get("as", ""), "attempt": attempt, "age_ms": max(0, round((now - ev.get("at", now)) * 1000)),
@@ -80,7 +84,7 @@ def valid(ev):
     topic, fields = ev.get("origin"), ev.get("fields") or {}
     if topic in (events.CONNECTOR_MSG, events.MAIL_IN):
         return bool(all(isinstance(fields.get(k), str) and fields[k].strip() for k in ("platform", "message", "chat"))
-                    and ev["key"] == events.thread(fields["platform"], fields["chat"])
+                    and ev["key"] == events.thread(fields["platform"], fields["chat"], fields.get("connector_account"))
                     and (fields["platform"] == "email") == (topic == events.MAIL_IN))
     # The producer's occurrence distinguishes successive firings and successive dispatches on the same row.
     if topic == events.WORKER_ASK:

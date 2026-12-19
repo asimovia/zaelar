@@ -63,3 +63,36 @@ def web_results(results, max_items: int = MAX_ITEMS) -> dict:
 def body(text) -> str:
     """The body of an external response (tool result, page extract, API error)."""
     return clip(text, MAX_BODY)
+
+
+def opaque(parts):
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(parts, default=str).encode()).hexdigest()[:24]
+
+
+def message_ref(account, platform, chat, mid):
+    """The same opaque link for a connector arrival, its event and any verified direct reply."""
+    return opaque((account or "", platform, str(chat), str(mid))) if mid else ""
+
+
+def exchange(origin, destination, verdict, began, *identity, task="", parent=(), channel="search", count=0, candidate="", publish=None):
+    """Correlate a handoff without exposing provider ids, addresses, text or error details."""
+    import logging
+    import time
+    try:
+        from voice.observer import emit
+        from nucleo.runtime_ids import request_token
+        data = {
+            "origin": origin, "destination": destination, "n": count, "result": verdict,
+            "event_id": (identity[0] if channel == "search" and not candidate and isinstance(identity[0], str)
+                         else request_token()),
+            "candidate_id": candidate, "cause_id": identity[0] if candidate else (opaque(parent) if parent else ""),
+            "task_id": task,
+            "ms": max(0, round((time.monotonic() - began) * 1000))}
+        if publish:
+            publish(data)
+        else:
+            emit(channel, "evidence exchange", role="system", extra=data)
+    except Exception:  # noqa: BLE001 — instrumentation cannot change delivery
+        logging.getLogger(__name__).debug("exchange trace unavailable")

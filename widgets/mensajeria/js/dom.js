@@ -98,7 +98,7 @@ export function iconButton(name, title, cls){
 // without wiping the button's SVG (the old textContent="…" replaced the glyph).
 // A message's STABLE id as every act takes it (V2-965): `platform|chatId|messageId`, unique across chats — never its
 // place in a list, which moves the moment another row leaves.
-export function rowId(it){ return it.messageId == null ? null : `${it.platform}|${it.chatId}|${it.messageId}`; }
+export function rowId(it){ return it.messageId == null ? null : `${it.platform}|${it.chatId}|${it.accountId ? "~" + it.accountId + "~" : ""}${it.messageId}`; }
 
 export function markBusy(btn){ btn.disabled=true; btn.style.opacity=".45"; }
 

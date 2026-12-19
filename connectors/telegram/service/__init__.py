@@ -188,7 +188,8 @@ async def _loop() -> None:
         # inbox=True is "I read THEIR messages" (on any device). The outbox variant — someone read MINE — is
         # deliberately not subscribed: it says nothing about what still wants the operator's attention.
         try:
-            _reads.append({"chatId": event.chat_id, "maxId": int(getattr(event, "max_id", 0) or 0)})
+            _reads.append({"accountId": ingest.account_ref("telegram", getattr(_client, "_self_id", None)),
+                           "chatId": event.chat_id, "maxId": int(getattr(event, "max_id", 0) or 0)})
             _arrival()
         except Exception as e:  # noqa: BLE001
             logger.debug(f"Telegram read receipt: {e}")

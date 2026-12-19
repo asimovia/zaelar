@@ -340,8 +340,8 @@ async def _drain_reads() -> None:
     if not keys:
         return
     # The bridge expects {chatId, messageId, senderId}; the key adds `platform` -> remove it before sending.
-    payload = [{"chatId": k.get("chatId"), "messageId": k.get("messageId"), "senderId": k.get("senderId")}
-               for k in keys]
+    payload = [{"chatId": k.get("chatId"), "messageId": k.get("messageId"), "senderId": k.get("senderId"),
+                **({"accountId": k["accountId"]} if k.get("accountId") else {})} for k in keys]
     try:
         await client.mark_read(payload)
     except Exception as e:

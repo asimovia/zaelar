@@ -92,8 +92,8 @@ async def publish(ev: dict, *, now: float | None = None) -> dict:
     except Exception:  # noqa: BLE001 — invalid input never poisons the next arrival
         ev = None
     if not ev:
-        import uuid
-        once.trace({"_id": uuid.uuid4().hex}, "accept", "invalid")
+        from nucleo.runtime_ids import request_token
+        once.trace({"_id": request_token()}, "accept", "invalid")
         return {"as": flow_events.NOTHING, "reason": "invalid"}
     try:
         if not once.first(ev):

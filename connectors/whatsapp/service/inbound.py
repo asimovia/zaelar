@@ -88,6 +88,7 @@ def _history_entry(m: dict) -> dict:
     demanding attention — and the operator is named by the thread module, not here."""
     mine = m.get("direction") == "out"
     entry = {
+        "accountId": m.get("accountId"), "replyTo": m.get("replyTo"),
         "messageId": m.get("messageId"), "dir": "out" if mine else "in",
         "from": "" if mine else (m.get("senderName") or "?"),
         "body": m.get("body") or "", "read": True,
@@ -110,7 +111,7 @@ async def _drain_external_reads() -> None:
     for r in await client.get_reads():
         chat_id = r.get("chatId")
         if chat_id:
-            ingest.publish_read(PLATFORM, chat_id)
+            ingest.publish_read(PLATFORM, chat_id, account=r.get("accountId") or "")
 
 
 async def _drain_history() -> None:

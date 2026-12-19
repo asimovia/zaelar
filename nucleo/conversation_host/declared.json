@@ -7,6 +7,9 @@
    "evidence_id"
   ],
   "properties": {
+   "unit": {"type": "string"},
+   "candidate_id": {"type": "string"},
+   "set_id": {"type": "string"},
    "entity": {
     "type": "string"
    },
@@ -102,9 +105,8 @@
  ],
  "reads": {
   "web_search": {
-   "args": [
-    "query"
-   ],
+   "args": [],
+   "optional": {"query": "New search", "candidate_id": "Detail from the presented set without another search. Copy its fact into claims including candidate_id and set_id. Verified prices are rendered from facts."},
    "core": true,
    "reads": true,
    "about": "the world now: news, prices, weather, sports, places, facts; answered false: pages, no answer, not a failure"

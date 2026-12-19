@@ -160,6 +160,7 @@ def delivery(parts, paths):
         if not target.get("platform") or not (target.get("to") or target.get("chatId")):
             raise ValueError("unresolved destination")
         address = {k: target.get(k) for k in ("platform", "to", "chatId", "contactId", "senderId", "messageId", "msgid")}
+        address.update({k: target[k] for k in ("accountId", "references") if target.get(k)})
         body = part if isinstance(part, dict) else {"text": part, "subject": target.get("subject")}
         items.append((address, body.get("text"), body.get("subject"), body.get("cc"), body.get("first"), body.get("draft")))
     return fingerprint(items, paths)

@@ -205,7 +205,7 @@ def test_a_stored_call_that_names_its_row_by_a_place_is_refused(box):
 
 def test_a_mail_that_left_the_list_is_still_archived_by_its_id(box, monkeypatch):
     from connectors.messaging import archive
-    monkeypatch.setattr(archive, "by_id", lambda mid, platform=None, chat=None, limit=5: [
+    monkeypatch.setattr(archive, "by_id", lambda mid, platform=None, chat=None, limit=5, account=None: [
         {"platform": "email", "chat_id": "bank@x.invalid", "msg_id": mid, "sender": "Bank", "body": "Statement",
          "ts": 5.0, "direction": "in"}] if mid == "4471" else [])
     out = box.apply_action("archive", {"messageId": "email|bank@x.invalid|4471"})
@@ -297,7 +297,7 @@ def test_an_archive_the_worker_runs_unasked_is_an_act_the_errand_waits_for(box, 
         assert settled == [] and said == [], "the errand was met before its archive left the inbox"
         d = box.load_db()
         ref = next(r["ref"] for r in d["outbox"] if r.get("kind") == "archive")
-        sent.outbox_settle(d, ref, True, part="email|bank@x.invalid")     # the connector: the mail is out
+        sent.outbox_settle(d, ref, True, part="email|bank@x.invalid|4471")     # the connector: the mail is out
         wstore.save("mensajeria", d)
         await until(lambda: resumed, "the archive's receipt handed the errand back to its worker")
         assert resumed == ["sent; sent"] and settled == [] and said == [], (resumed, settled, said)
@@ -344,3 +344,100 @@ def test_delete_for_everyone_deletes_the_message_he_pressed_not_the_last_one(box
     m, no = unsent(box.load_db(), {"messageId": "whatsapp|34611|o1"})
     assert no is None and m["messageId"] == "o1" and m["body"] == "primero"
     assert unsent(box.load_db(), {"messageId": "whatsapp|34611|nope"})[1]["error"] == "no_message"
+
+
+@pytest.mark.parametrize("failure_first", [True, False])
+def test_mail_receipts_count_distinct_messages_across_queues(box, monkeypatch, failure_first):
+    from types import SimpleNamespace
+    from connectors.email import service as svc
+    from connectors.email.service import orders
+    from connectors.messaging import ingest, group_leave, store
+    from widgets.mensajeria import owner
+    from widgets.messages import rowid
+
+    account = ingest.account_ref("email", "local")
+    db = box.load_db()
+    db["items"] = [dict(platform="email", accountId=account, chatId="same", messageId=u, msgid=f"<{u}@x>",
+                        body="mail", ts=1.0) for u in ("41", "42")]
+    wstore.save("mensajeria", db)
+    ref = box.apply_action("archive", {"messageIds": [rowid.key(m) for m in db["items"]]})["result"]["ref"]
+    events = {}
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(svc, "_archive_inbox", SimpleNamespace(drain=lambda: store.take_pending_disposal("archive")))
+    monkeypatch.setattr(svc, "_trash_inbox", None)
+    monkeypatch.setattr(orders, "_tell_the_voice", lambda *a: None)
+    monkeypatch.setattr(owner, "_offer_after_failure", lambda *a: None)
+    monkeypatch.setattr(group_leave.bus, "emit_sync", lambda topic, msg: events.update({topic: msg}))
+    mb = SimpleNamespace(address="local", locate=lambda keys: [k["messageId"] for k in keys],
+                         dispose_each=lambda keys, verb: [(k["messageId"] == "41", "blocked") for k in keys])
+    asyncio.run(orders._drain_disposals(mb))
+    o = owner._Owner()
+    gone, failed = events[group_leave.TOPIC_CHATS_GONE], events[ingest.TOPIC_SEND_FAILED]
+    o._gone_sub, o._failed_sub = SimpleNamespace(queue=asyncio.Queue()), SimpleNamespace(queue=asyncio.Queue())
+    steps = [(o._gone_sub, gone, o._apply_chats_gone), (o._failed_sub, failed, o._apply_send_failures)]
+    if failure_first:
+        steps.reverse()
+
+    def row():
+        return next(r for r in box.load_db()["outbox"] if r["ref"] == ref)
+
+    o._gone_sub.queue.put_nowait({**gone, "accountId": "other"})
+    o._failed_sub.queue.put_nowait({**failed, "messageId": "unrelated"})
+    o._apply_send_failures()
+    o._apply_chats_gone()
+    assert row()["done"] == 0 and len(row()["waiting"]) == 2
+    for i, (sub, event, consume) in enumerate(steps * 2):
+        sub.queue.put_nowait(event)
+        sub.queue.put_nowait(event)
+        consume()
+        if not i:
+            assert row()["state"] == "queued"
+        else:
+            assert (row()["state"], row()["done"], row()["reason"]) == ("failed", 1, "1/2 · blocked")
+
+
+@pytest.mark.parametrize("kind", ["archive", "trash"])
+def test_upgrade_only_rebinds_undispatched_mail(box, monkeypatch, kind):
+    from types import SimpleNamespace
+    import bus
+    from connectors.messaging import store
+    from widgets.mensajeria import owner
+    from widgets.messages import sent, rowid
+
+    db = box.load_db()
+    field = "pending_" + kind
+    db[field] = []
+    for ref, ids in (("ready", ("41", "42")), ("drained", ()), ("duplicate", ("43", "43")),
+                     ("legacy", ("44", "45"))):
+        sent.outbox_open(db, ref, dict(platform="email", chatId="same"), "", kind=kind)
+        sent.outbox_parts(db, ref, ["email|same", "email|same"])
+        db[field].extend(dict(platform="email", chatId="same", accountId="local", messageId=u, msgid=f"<{u}@x>",
+                              ref=ref) for u in ids)
+    wstore.save("mensajeria", db)
+    monkeypatch.setattr(bus, "subscribe", lambda *a: SimpleNamespace(queue=asyncio.Queue(), close=lambda: None))
+    o = owner._Owner()
+    monkeypatch.setattr(o, "_report_switched_off", lambda: None)
+
+    async def restart():
+        await o.start()
+        await o.stop()
+
+    asyncio.run(restart())
+    asyncio.run(restart())
+    o._gone_sub = SimpleNamespace(queue=asyncio.Queue())
+    for _ in range(2):
+        o._gone_sub.queue.put_nowait(dict(platform="email", disposed=kind, chatIds=["same"], ref="legacy"))
+        o._apply_chats_gone()
+    pending = store.take_pending_disposal(kind)
+    assert [k["messageId"] for k in pending] == ["41", "42"]
+    assert not store.take_pending_disposal(kind)
+    db = box.load_db()
+    rows = {r["ref"]: r for r in db["outbox"]}
+    for ref in ("drained", "duplicate", "legacy"):
+        assert rows[ref]["state"] == "unconfirmed"
+        assert not sent.outbox_settle(db, ref, True, part="email|same")
+    assert rows["ready"]["waiting"] == [rowid.key(k) for k in pending]
+    for k in pending:
+        assert sent.outbox_settle(db, "ready", True, part=rowid.key(k))
+        assert not sent.outbox_settle(db, "ready", True, part=rowid.key(k))
+    assert rows["ready"]["state"] == "sent"

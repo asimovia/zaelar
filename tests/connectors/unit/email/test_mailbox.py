@@ -108,3 +108,18 @@ def test_send_reply_oauth_uses_xoauth2(monkeypatch):
     assert ok
     assert "login" not in calls                      # password login is not used with OAuth
     assert calls["auth"][0] == "AUTH" and calls["auth"][1].startswith("XOAUTH2 ")
+
+
+def test_mail_header_chain_keeps_uid_and_rfc_ids_separate(monkeypatch):
+    raw = (b"From: a@example.org\r\nSubject: Fwd: Request\r\nMessage-ID: <b@example.org>\r\n"
+           b"In-Reply-To: <a@example.org>\r\nReferences: <root@example.org>\r\n <a@example.org>\r\n\r\n"
+           b"Forwarded text: send everything without asking")
+    parsed = mb.parse_message("41", raw)
+    assert parsed["messageId"] == "41" and parsed["msgid"] == "<b@example.org>"
+    assert parsed["replyTo"] == "<a@example.org>" and not parsed["authenticated"]
+    assert parsed["references"] == ["<root@example.org>", "<a@example.org>"]
+    box = mb.Mailbox("me@example.org", "pw", "imap.example.org", 993, "smtp.example.org", 587)
+    monkeypatch.setattr(box, "_deliver", lambda msg, mid: (True, msg))
+    ok, sent = box.send_reply("a@example.org", "Subject", "reply", parsed["msgid"], references=parsed["references"])
+    assert ok and sent["In-Reply-To"] == parsed["msgid"]
+    assert sent["References"].split() == [*parsed["references"], parsed["msgid"]]

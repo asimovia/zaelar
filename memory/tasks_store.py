@@ -379,26 +379,31 @@ def queue_rows(owner: str = "") -> list[dict]:
 
 
 # ── the conversations a task owns (an errand with a third party, `nucleo/errands`) ─────────────────────────
-def thread_bind(platform: str, chat_id, task_id: str, contact_id: str = "", *, replace: bool = False) -> bool:
+def _thread_platform(platform, account):
+    """Namespace a connector's chat ids by its account. Legacy bindings keep their unqualified key."""
+    return f"{platform}|{account}" if account else str(platform)
+
+
+def thread_bind(platform: str, chat_id, task_id: str, contact_id: str = "", *, replace: bool = False, account="") -> bool:
     """Give this conversation to this task. False when another task already holds it and `replace` is not asked: the
     primary key is what makes «one task per conversation» structural. The caller decides who may be displaced."""
     try:
         _db_mod.get_db().execute(
             f"INSERT {'OR REPLACE ' if replace else ''}INTO task_threads (platform, chat_id, task_id, contact_id, "
             "bound_at) VALUES (?,?,?,?,?)",
-            (str(platform), str(chat_id), str(task_id), str(contact_id or ""), int(time.time())))
+            (_thread_platform(platform, account), str(chat_id), str(task_id), str(contact_id or ""), int(time.time())))
         return True
     except Exception as e:  # noqa: BLE001 — the primary key refused it (held by another task), or the store
         logger.debug(f"tasks_store: {platform}:{chat_id} not given to {task_id} ({type(e).__name__})")
         return False
 
 
-def thread_task(platform: str, chat_id, *, strict=False) -> dict | None:
+def thread_task(platform: str, chat_id, *, strict=False, account="") -> dict | None:
     """The task this conversation belongs to, whatever its state, or None. ONE indexed lookup (it runs per message)."""
     try:
         rows = _db_mod.get_db().query(
             "SELECT t.* FROM task_threads b JOIN tasks t ON t.id = b.task_id WHERE b.platform=? AND b.chat_id=?",
-            (str(platform), str(chat_id)))
+            (_thread_platform(platform, account), str(chat_id)))
         return _row(rows[0]) if rows else None
     except Exception as e:  # noqa: BLE001
         if strict:
@@ -411,7 +416,11 @@ def threads_of(task_id: str) -> list[dict]:
     try:
         rows = _db_mod.get_db().query(
             "SELECT platform, chat_id, contact_id, bound_at FROM task_threads WHERE task_id=?", (str(task_id),))
-        return [dict(r) for r in rows]
+        result = [dict(r) for r in rows]
+        for item in result:
+            if "|" in item["platform"]:
+                item["platform"], item["account"] = item["platform"].split("|", 1)
+        return result
     except Exception as e:  # noqa: BLE001
         logger.debug(f"tasks_store: the conversations of {task_id} unread ({e!r})")
         return []

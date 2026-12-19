@@ -31,7 +31,6 @@ BRAIN_WORKER = "brain_worker"
 MODULES = (INLINE_FACT, LISTING, LOCAL_SERVICE, IMAGES, BROWSER, BRAIN_WORKER)
 
 
-
 def _labels() -> dict:
     """The sheet's fact labels in the engine's language. The sheet shows them to the operator, so they are
     product text (the `voice` pack's `search.fact_labels`), not vocabulary — `candidacy` reads them back."""
@@ -66,13 +65,19 @@ class Candidate:
     origin: str = ""
     facts: list = field(default_factory=list)
 
+    def preview(self):
+        limit = {"web": 160, "local": 160, "images": 120}.get(self.origin)
+        return self.subtitle[:limit] if limit and self.subtitle else self.subtitle
+
     def to_row(self) -> dict:
         """The sheet's closed item schema (`widgets/results/data._ITEM_FIELDS`). Phone, rating, availability and
         origin travel as FACTS because the schema has no field for them — the way the phone has travelled since
         V2-240 — so the sheet contract does not change and `candidacy` can still read them back."""
         lab = _labels()
         row: dict = {"title": str(self.title or "").strip()[:300]}
-        row.update({k: v for k in ("subtitle", "price", "url", "image") if (v := _kept(getattr(self, k)))})
+        row.update({k: v for k in ("price", "url", "image") if (v := _kept(getattr(self, k)))})
+        if subtitle := _kept(self.preview()):
+            row["subtitle"] = subtitle
         facts: list[dict] = []
         if self.phone:
             facts.append({"label": lab["phone"], "value": _kept(self.phone, 40)})
@@ -137,6 +142,7 @@ class SearchResult:
     took_ms: int = 0
     repeated: dict | None = None
     raw: dict | None = None      # the chain's own dict (fact / leads), for callers that still read that shape
+    web_rows: list | None = None  # Full leads before the page split, shared with the worker sheet.
 
     def ok(self) -> bool:
         return bool(self.candidates or self.answer)
@@ -144,14 +150,45 @@ class SearchResult:
     def rows(self) -> list[dict]:
         return [c.to_row() for c in self.candidates]
 
+    def shown(self, history, ttl_ms, limit=None):
+        """Freeze this presentation, including its order. A later page never renumbers an earlier one."""
+        from copy import deepcopy
+        import time
+        from nucleo.runtime_ids import request_token
+        revision = time.time_ns()
+        stamp = revision // 1_000_000
+        sid = request_token()
+        rows = deepcopy(self.rows()[:limit])
+        state = ("partial" if self.failure or self.unshown or len(rows) < len(self.candidates) else "ok") if (
+            rows or self.answer or self.pages or (self.raw or {}).get("results")) else ("error" if self.failure else "empty")
+        data = {"set_id": sid, "revision": revision, "observed_ms": stamp, "expires_ms": stamp + ttl_ms, "state": state,
+                "candidates": rows, "detail_by": "candidate_id", "route": self.route}
+        for n, row in enumerate(rows, 1):
+            ref = request_token()
+            row.update(candidate_id=ref, position=n, source=row.get("url") or self.provider,
+                       evidence_id="ev_offer_" + ref)
+            candidate = self.candidates[n - 1]
+            web = self.web_rows is not None and candidate.origin == "web"
+            if candidate.subtitle != candidate.preview():
+                row["subtitle_clipped"] = True
+            if fact := _price(row.get("price"), stamp, None if web else candidate.subtitle):
+                row["fact"] = {**fact, "entity": row["title"], "evidence_id": row["evidence_id"],
+                               "candidate_id": ref, "set_id": sid}
+            history[ref] = deepcopy({**data, "candidates": [row]})
+        while len(history) > 256:  # Same window as the claim checker's recent evidence.
+            history.pop(next(iter(history)), None)
+        return data
+
     def source_rows(self) -> list[dict]:
         return [s.to_row() for s in self.sources] + [p.to_source().to_row() for p in self.pages]
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d.pop("raw", None)
-        d["ok"] = self.ok()
-        d["n"] = len(self.candidates)
+        d.pop("web_rows", None)
+        for c, row in zip(self.candidates, d["candidates"]):
+            row["subtitle"] = c.preview()
+        d.update(ok=self.ok(), n=len(self.candidates))
         return d
 
 
@@ -212,3 +249,27 @@ def _origin_code(value: str) -> str:
             if v == low:
                 return k
     return ""
+
+
+def _price(price, stamp, subtitle=None):
+    """A structured price can lack a currency. Free text reaches here only through lone_amount."""
+    from datetime import datetime, timezone
+    from . import asked, candidacy
+    raw = str(price or (candidacy.lone_amount(subtitle) if subtitle else "")).strip()
+    if (value := asked.amount(raw, quote=True)) is None:
+        return None
+    unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
+    return {"metric": "price", "unit": {"€": "EUR", "£": "GBP"}.get(unit, unit),
+            "value": value, "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
+
+
+def detail(history, ref):
+    """Resolve only a reference supplied to this reader, without extending its lifetime."""
+    from copy import deepcopy
+    import time
+    row = history.get(str(ref))
+    if not row:
+        return {"state": "unknown", "candidates": []}
+    if row["expires_ms"] <= int(time.time() * 1000):
+        return {"state": "expired", "set_id": row["set_id"], "selected": str(ref), "candidates": []}
+    return {**deepcopy(row), "selected": str(ref)}

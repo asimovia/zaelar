@@ -259,11 +259,11 @@ _EXTRACT_JS = r"""
     }
     let body = (blk.innerText||'').replace(head.innerText||'','').replace(h3.innerText||'','');
     for (const t of blk.querySelectorAll('a[href*="translate.google"]')) body = body.replace(t.innerText||'', '');
-    const snip = clean(body.replace(/^[\s·]+/, '')).slice(0,320);
+    const snip = clean(body.replace(/^[\s·]+/, ''));
     out.push({title: clean(h3.innerText), url: a.href, snippet: snip});
     if (out.length >= 8) break;
   }
-  return {answer: answer.slice(0,600), results: out};
+  return {answer, results: out};
 }
 """
 

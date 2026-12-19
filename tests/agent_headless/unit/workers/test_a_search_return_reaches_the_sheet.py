@@ -125,3 +125,42 @@ def test_a_single_amount_in_the_title_becomes_the_price():
     assert rows[0].get("price") == "$279.99", rows[0]
     assert rows[1].get("price") == "199,99 €", rows[1]
     assert "price" not in rows[2], "two amounts is ambiguity, and ambiguity stays absent"
+
+
+def test_worker_rows_never_extract_a_fraction_of_the_quote():
+    rows = [{"title": "Grouped", "url": "https://x/grouped", "snippet": "1\u202f299,99 €"},
+            {"title": "Ambiguous", "url": "https://x/range", "snippet": "400..510 €"}]
+    findings.hand_search_rows(_Rec(), {"results": rows})
+    prices = {i["title"]: i.get("price") for i in sheet.view_data("hoja-k")["items"]}
+    assert prices["Grouped"].split() == ["1", "299,99", "€"]
+    assert not prices["Ambiguous"]
+
+
+@pytest.mark.parametrize("snippet, expected", [
+    ("x" * 157 + " €1 299,99", 1299.99),
+    ("€400 " + "x" * 160 + " €510", None),
+    ("x" * 165 + " 510 €", 510),
+])
+def test_the_worker_and_sheet_share_the_full_source_price(monkeypatch, snippet, expected):
+    import asyncio
+    from search import web, candidacy
+    from nucleo.workers import web_search_bridge as bridge
+
+    raw = {"title": "Monitor", "snippet": snippet, "url": "https://shop.example/item"}
+    monkeypatch.setattr(web, "search", lambda *a, **k: {"results": [raw]})
+    monkeypatch.setattr(bridge, "exchange", lambda *a, **k: None)
+    monkeypatch.setattr(bridge, "spend", lambda *a: None)
+    monkeypatch.setattr(findings, "hand_web_finding", lambda *a: None)
+    calls, extract = [], candidacy.lone_amount
+    monkeypatch.setattr(candidacy, "lone_amount", lambda text: calls.append(text) or extract(text))
+    rec = _Rec()
+    result = asyncio.run(bridge.run({"args": {"query": "monitor"}}, rec))
+    assert result["ok"], result
+    candidate, = result["result"]["candidates"]
+    frozen, = rec._presented.values()
+    item, = sheet.view_data(rec.sheet)["items"]
+    assert candidate.get("fact", {}).get("value") == expected
+    assert frozen["candidates"][0].get("fact", {}).get("value") == expected
+    assert (item.get("price") or "") == extract(snippet)
+    assert len(item["subtitle"]) <= 160
+    assert len(calls) == 1 and snippet in calls[0]

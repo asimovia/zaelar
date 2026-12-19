@@ -33,7 +33,7 @@ _SOURCES = _RANDOM | {"time", "time_ns", "sha1", "sha256", "md5", "hexdigest"}
 MINTS = {
     "a2a/agent.py": 2, "a2a/envelope.py": 1, "a2a/grants.py": 1, "a2a/identity.py": 2, "a2a/relationships.py": 1,
     "a2a/transport/fake.py": 2, "connectors/architect/service.py": 1, "connectors/calendar/google_calendar.py": 1,
-    "connectors/calendar/ics.py": 1, "connectors/email/service/orders.py": 2, "connectors/oauth_pkce.py": 2,
+    "connectors/calendar/ics.py": 1, "connectors/oauth_pkce.py": 2,
     "connectors/spotify/auth.py": 1, "connectors/whatsapp/service/outbound.py": 2, "daemon/config.py": 3,
     "daemon/relay/ws.py": 2, "nucleo/acts/data_ops.py": 1,
     "nucleo/cli/worker_api.py": 1, "nucleo/conversation_host/controls.py": 2,

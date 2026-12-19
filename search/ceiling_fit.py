@@ -23,13 +23,13 @@ import re
 from search import asked as _asked
 
 TOLERANCE = 0.03
-_NUM = r"(?P<n>\d(?:[\d.,]*\d)?(?:\s*(?:mil|k)\b)?)"
+_NUM = rf"(?P<n>{_asked.NUMBER_SPAN}(?:\s*(?:mil|k)\b)?)"
 _CUR = r"(?:€|\$|£|(?:euros?|eur|usd|dolares|dollars|bucks|libras|pounds|gbp)\b)"
 _BOUND = (r"(?<![a-z])(?:por menos de|menos de|no mas de|no pase de|no supere|que no pase de|por debajo de|como mucho|"
           r"como maximo|maximo(?: de)?|max\.?|tope de|presupuesto de|hasta|under|below|less than|up to|no more than|"
           r"at most|maximum(?: of)?|budget of|budget is|cap of|<|<=|≤)")
 _STATED = re.compile(rf"{_BOUND}\s*(?:de\s+)?(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?")
-_BETWEEN = re.compile(rf"\b(?:entre|between)\s+(?:{_CUR}\s?)?\d[\d.,]*\s?(?:{_CUR})?\s+(?:y|and|-)\s+"
+_BETWEEN = re.compile(rf"\b(?:entre|between)\s+(?:{_CUR}\s?)?{_asked.NUMBER_SPAN}\s?(?:{_CUR})?\s+(?:y|and|-)\s+"
                       rf"(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?")
 _ABOVE = re.compile(rf"(?<![a-z])(?:por encima de|se pasan? de|pasan? de|superan?|above|over|more than|mas de|exceeds?)\s+"
                     rf"(?:(?P<c1>{_CUR})\s?)?{_NUM}(?:\s?(?P<c2>{_CUR}))?")
@@ -108,7 +108,7 @@ def asked_ceiling(asked: str = "", context=()) -> dict | None:
 def _row_amounts(price: str, ceiling: float) -> list[float]:
     """Every amount a price field states, minus the small ones (instalments, percentages)."""
     out = []
-    for m in re.finditer(r"\d[\d.,]*(?:\s*(?:mil|k)\b)?", price):
+    for m in re.finditer(_NUM, price):
         if price[m.end():m.end() + 1] == "%":
             continue
         v = _asked.amount(m.group(0))

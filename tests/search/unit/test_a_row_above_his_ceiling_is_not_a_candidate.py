@@ -40,3 +40,13 @@ def test_a_range_is_judged_by_its_lowest_amount_and_no_ceiling_judges_nothing():
     ceil = ceiling_fit.asked_ceiling("under $1,900 a month")
     assert not ceiling_fit.why_off({"price": "$1,107 - $2,080"}, ceil)
     assert row_fit.split(_rows(ABOVE), "Búscame un MacBook Pro M5", [])[1] == []
+
+
+def test_grouped_numbers_are_never_compared_by_their_last_group():
+    from search import asked
+    for sep in (" ", "\u00a0", "\u2009", "\u202f"):
+        bound = "under " + "1" + sep + "100 EUR"
+        ceiling = ceiling_fit.asked_ceiling(bound)
+        assert asked.ceiling(bound) == ceiling["value"] == 1100
+        assert ceiling_fit.why_off({"price": "1" + sep + "299,99 €"}, ceiling)
+        assert not ceiling_fit.why_off({"price": "2" + sep + "99,99 €"}, ceiling)

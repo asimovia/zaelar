@@ -99,7 +99,7 @@ def test_use_tool_returns_the_chain_dict_plus_the_service_fields(monkeypatch):
     handed = []
     from nucleo.workers import findings
     monkeypatch.setattr(findings, "hand_web_finding", lambda *a, **k: handed.append(("note", a)))
-    monkeypatch.setattr(findings, "hand_search_rows", lambda rec, res: handed.append(("rows", res.get("source"))))
+    monkeypatch.setattr(findings, "hand_search_rows", lambda rec, res, rows: handed.append(("rows", res.get("source"))))
 
     class Rec:
         task_id = "t-1"

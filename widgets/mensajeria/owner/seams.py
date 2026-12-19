@@ -57,14 +57,13 @@ def _reached_other(ev: dict) -> dict | None:
     return None
 
 
-def _settle(ref, ok: bool, reason: str = "", *, retried: bool = False, reached: dict | None = None,
-            part: str = "") -> None:
-    """Settle the card's outbox row for the send `ref` (V2-819). Never raises: bookkeeping is not the send."""
+def _settle(ref, ok: bool, reason: str = "", *, gone=None, **details) -> None:
+    """Apply one receipt under the store lock. Never retry a send for a bookkeeping error."""
     try:
         from widgets.messages import sent as _sent
         with msgstore.mutating():
             db = msgstore.load()
-            if _sent.outbox_settle(db, ref, ok, reason, retried=retried, reached=reached, part=part):
+            if (_sent.outbox_gone(db, ref, *gone) if gone else _sent.outbox_settle(db, ref, ok, reason, **details)):
                 msgstore.save(db)
     except Exception as e:  # noqa: BLE001
         logger.info(f"mensajeria: outbox row {ref} not settled ({type(e).__name__}: {e})")
@@ -101,30 +100,6 @@ def _land_in_created(platform: str, row: dict) -> None:
                 msgstore.save(db)
     except Exception as e:  # noqa: BLE001
         logger.info(f"mensajeria: the new group was not opened on its echo ({type(e).__name__})")
-
-
-def _settle_parts(ref, keys) -> None:
-    """Cross the parts a connector says are done off the outbox row of the order `ref` (V2-965). Never raises."""
-    try:
-        from widgets.messages import sent as _sent
-        with msgstore.mutating():
-            db = msgstore.load()
-            if _sent.outbox_part_done(db, ref, keys):
-                msgstore.save(db)
-    except Exception as e:  # noqa: BLE001
-        logger.info(f"mensajeria: outbox row {ref} parts not crossed off ({type(e).__name__}: {e})")
-
-
-def _settle_gone(ref, platform: str, chat_ids) -> None:
-    """Cross the chats a connector says are gone off the outbox row of the order `ref`. Never raises."""
-    try:
-        from widgets.messages import sent as _sent
-        with msgstore.mutating():
-            db = msgstore.load()
-            if _sent.outbox_gone(db, ref, platform, chat_ids):
-                msgstore.save(db)
-    except Exception as e:  # noqa: BLE001
-        logger.info(f"mensajeria: outbox row {ref} not crossed off ({type(e).__name__}: {e})")
 
 
 def _record_left(ev: dict) -> None:

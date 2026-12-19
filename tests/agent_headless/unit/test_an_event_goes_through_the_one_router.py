@@ -542,6 +542,48 @@ def test_a_restarted_inbox_retries_a_transient_pre_start_failure(tmp_path, monke
     process.store.close()
 
 
+def test_two_mailboxes_keep_separate_receipts_and_join_the_connector_trace(wired):
+    import json
+    from connectors.messaging import calls
+    from nucleo.events import once
+    from observability import flows
+    expected = set()
+    for account in ("private-first", "private-second"):
+        msg = dict(platform="email", accountId=account, senderId=ADDR, chatId=ADDR, messageId="private-uid",
+                   senderName="private-sender", body="private-content")
+        calls.inbound("email", msg)
+        ev = events.of_message(msg)
+        assert not asyncio.run(pump.publish(ev)).get("again")
+        assert asyncio.run(pump.publish(events.of_message(msg))).get("again")
+        expected.add(once.key_of(ev))
+    assert len(expected) == 2
+    _settle()
+    rows = [json.loads(e["payload"]) for e in flows.events(limit=50) if e["kind"] in ("connector", "flow")]
+    arrivals = {r["message_id"] for r in rows if r.get("op") == "inbound"}
+    accepted = {r["message_id"]: r["event_id"] for r in rows if r.get("stage") == "accept"}
+    assert arrivals == set(accepted) and set(accepted.values()) == expected
+    assert not any(term in json.dumps(rows) for term in (ADDR, "private-"))
+
+
+def test_review_scope_exact_wait_and_recovery_only_match_the_registered_account():
+    from nucleo.events import once
+    def mail(account):
+        return events.of_message(dict(platform="email", chatId=ADDR, accountId=account, messageId="same"))
+    a, b = mail("first"), mail("second")
+    _wait("first", a["key"])
+    owner = flow_events.owner(a)
+    assert owner["task"] == "first"
+    assert flow_events.owner(b) is None
+    target = once.destination(owner)
+    assert pump.restore({"event": a, "target": target})["task"] == "first"
+    assert pump.restore({"event": b, "target": target}) is None
+    _wait("legacy", _mail()["key"])
+    assert flow_events.owner(dict(b, key=_mail()["key"])) is None
+    _wait("general")
+    assert flow_events.owner(b)["task"] == "general"
+    assert flow_events.owner(a)["task"] == "first"
+
+
 @pytest.mark.parametrize("count", [0, 10, 100])
 def test_nothing_spends_only_the_receipt_and_pending_map(monkeypatch, count):
     from contextlib import contextmanager

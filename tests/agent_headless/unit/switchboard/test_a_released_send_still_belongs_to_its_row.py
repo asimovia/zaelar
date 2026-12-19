@@ -1045,7 +1045,9 @@ def test_mail_consumers_read_the_approved_bytes_only(tmp_path, monkeypatch, lane
     path.write_bytes(b"approved")
     files = [str(path)]
     ref = attachment_ref(files)
-    order = {"platform": "email", "to": "addr-a", "lane": door.WORKER, "ref": "order",
+    account = orders.ingest.account_ref("email", "mailbox")
+    order = {"platform": "email", "to": "addr-a", "lane": door.WORKER, "ref": "order", "accountId": account,
+             "msgid": "<parent>", "references": ["<root>"],
              "text": "body", "attachments": files, "_file_ref": ref}
     assert door.leave(door.SEND if lane == "send" else door.REPLY, order)
     topic = orders.ingest.TOPIC_SEND if lane == "send" else orders.ingest.TOPIC_REPLY
@@ -1053,15 +1055,18 @@ def test_mail_consumers_read_the_approved_bytes_only(tmp_path, monkeypatch, lane
     assert ref not in json.dumps(published)
     if changed:
         path.write_bytes(b"changed")
-    inbox, mb, seen = Mock(), Mock(), []
+    inbox, mb, seen = Mock(), Mock(address="mailbox"), []
     inbox.drain.return_value = [published]
     monkeypatch.setattr(orders._svc, "_" + lane + "_inbox", inbox)
 
     def consume(*args, **kw):
+        assert args[0] == "addr-a"
+        if lane == "reply":
+            assert args[3] == "<parent>" and kw["references"] == ["<root>"]
         file = Path((kw.get("attachments") or args[-1])[0])
         path.write_bytes(b"swapped during consumption")
         seen.append((file, file.read_bytes()))
-        return True, ""
+        return True, "<sent>"
 
     mb.send_message = mb.send_reply = consume
     asyncio.run((orders._drain_sends if lane == "send" else orders._drain_replies)(mb))
@@ -1069,6 +1074,9 @@ def test_mail_consumers_read_the_approved_bytes_only(tmp_path, monkeypatch, lane
         assert not seen
         orders.ingest.publish_send_failed.assert_called_once()
     else:
+        echo = orders.ingest.publish_msg_out.call_args.args[1]
+        assert echo["messageId"] == "<sent>" and echo["accountId"] == account
+        assert echo.get("replyTo") == ("<parent>" if lane == "reply" else None)
         assert len(seen) == 1 and seen[0][1] == b"approved"
         assert not seen[0][0].exists() and path.exists()
 
@@ -1092,7 +1100,8 @@ def test_private_copies_keep_equal_basenames_separate(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("kind", ["reply", "send"])
-def test_a_reconnected_send_keeps_its_reviewed_files(tmp_path, monkeypatch, kind):
+@pytest.mark.parametrize("event", ["changed", "stable", "uncertain"])
+def test_a_reconnected_send_keeps_its_reviewed_files(tmp_path, monkeypatch, kind, event):
     from connectors.messaging.store import media
     from connectors.whatsapp.service import outbound as wa
     from widgets import store
@@ -1101,22 +1110,46 @@ def test_a_reconnected_send_keeps_its_reviewed_files(tmp_path, monkeypatch, kind
     path.write_bytes(b"approved")
     files = [str(path)]
     order = {"chatId": "c", "ref": "r", "text": "body", "attachments": media.Reviewed(files, media.attachment_ref(files))}
+    monkeypatch.setattr(wa._svc, "_account_id", "sender")
     monkeypatch.setattr(wa._svc, "_held", [])
     monkeypatch.setattr(wa._svc, "_note", Mock())
     monkeypatch.setattr(wa._svc, "hold_row", Mock())
     monkeypatch.setattr(wa, "_left", Mock(return_value=False))
     monkeypatch.setattr(wa, "cause_of", lambda e: (True, "link"))
     monkeypatch.setattr(wa.ingest, "publish_send_failed", Mock())
-    monkeypatch.setattr(wa._svc, "_send", AsyncMock(side_effect=OSError("offline")))
+    from pathlib import Path
+    if kind == "reply":
+        order.update(accountId="sender", messageId="original")
+    snapshots = []
+    def submit(chat, text, checked, **kwargs):
+        assert chat == "c" and kwargs["account"] == "sender" and kwargs.get("reply_to") == order.get("messageId")
+        snapshots.append(Path(checked[0]))
+        assert snapshots[-1] != path and snapshots[-1].read_bytes() == b"approved"
+        if len(snapshots) == 1:
+            if event == "uncertain":
+                raise OSError("offline")
+            raise wa.client.BridgeError("offline", status=503, error="disconnected")
+        return {"messageId": "out", "accountId": "sender", "replyTo": order.get("messageId")}
+    monkeypatch.setattr(wa.ingest, "publish_msg_out", Mock())
+    monkeypatch.setattr(wa._svc, "_published", set())
+    monkeypatch.setattr(wa._svc, "_send", AsyncMock(side_effect=submit))
     asyncio.run((wa._reply_one if kind == "reply" else wa._send_one)(order))
     held, = wa._svc._held
     assert isinstance(held["order"]["attachments"], media.Reviewed)
-    path.write_bytes(b"new")
+    if event == "changed":
+        path.write_bytes(b"new")
     held["at"] -= wa.SETTLE_S + 2
     asyncio.run(wa.retry_held(held["at"] + 1))
     assert not wa._svc._held
-    wa._svc._send.assert_awaited_once()
-    assert wa.ingest.publish_send_failed.call_args.args[1] == "held:attachment_changed"
+    assert all(not f.exists() for f in snapshots)
+    if event == "stable":
+        assert len(snapshots) == wa._svc._send.await_count == 2
+        wa.ingest.publish_msg_out.assert_called_once()
+    else:
+        wa._svc._send.assert_awaited_once()
+        wa.ingest.publish_msg_out.assert_not_called()
+        if event == "changed":
+            assert wa.ingest.publish_send_failed.call_args.args[1] == "held:attachment_changed"
 
 
 @pytest.mark.parametrize("changed", [False, True])

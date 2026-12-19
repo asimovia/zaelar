@@ -17,7 +17,7 @@ import time
 MAX = 50
 
 # What travels with a draft so the send can be made without the original item still existing.
-_TARGET_FIELDS = ("platform", "chatId", "senderId", "messageId", "subject", "msgid",
+_TARGET_FIELDS = ("platform", "chatId", "senderId", "messageId", "subject", "msgid", "accountId", "references",
                   # A NEW message to a person (`draft` with `contact`): who it goes to travels with the draft.
                   "to", "name", "contactId", "new")
 
@@ -35,6 +35,9 @@ def key(target: dict) -> str:
     if target.get("new") and not (target.get("platform") != "email" and str(target.get("chatId") or "").strip()):
         return f"to:{target.get('platform')}:{str(target.get('to') or target.get('name') or '').strip().lower()}"
     mid = target.get("messageId")
+    if mid is not None and target.get("accountId"):
+        from . import rowid
+        return "m:" + rowid.key(target)
     if mid is not None:
         return f"m:{mid}"
     return f"c:{target.get('platform')}:{target.get('chatId')}"

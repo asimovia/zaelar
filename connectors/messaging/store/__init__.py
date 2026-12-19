@@ -165,13 +165,13 @@ def _upsert(platform: str, new_items: list[dict]):
     muted_keys = {(m.get("platform"), str(m.get("chatId")))
                   for m in db.get("muted_channels", [])}
     items = db["items"]
-    have = {(it.get("platform"), it.get("messageId")) for it in items}
+    have = {_taken_key(it.get("platform"), it.get("messageId"), it) for it in items}
     added = False
     fresh: list[dict] = []      # truly NEW items, to dump into memory (V2-003 · T57)
     # V2-607 — the ledger too, not only the current list: a message the operator DISMISSED is gone from `items`
     # but still unread at the provider, so without this it walks back in on the next connect.
     for m in new_among(db, platform, new_items):
-        key = (platform, m.get("messageId"))
+        key = _taken_key(platform, m.get("messageId"), m)
         if key in have:         # duplicate WITHIN this batch (new_among only knows the stored state)
             continue
         # Skip muted channels (they do not enter the store)
@@ -192,6 +192,7 @@ def _upsert(platform: str, new_items: list[dict]):
         # other platforms ignore them (optional fields).
         if m.get("subject") is not None:
             entry["subject"] = m.get("subject")
+        entry.update({k: m[k] for k in ("accountId", "replyTo", "references") if m.get(k)})
         if m.get("msgid"):
             entry["msgid"] = m.get("msgid")
         # V2-680 — the ORIGINAL's other recipients, which is the only thing that makes a reply-ALL real.
@@ -233,7 +234,7 @@ def _upsert(platform: str, new_items: list[dict]):
     db["items"] = items
     # Record what was taken in, so a restart (or a dismissal) does not let it back through — V2-607.
     db["taken"] = ([str(k) for k in (db.get("taken") or [])]
-                   + [_taken_key(platform, e.get("messageId")) for e in fresh])[-TAKEN_CAP:]
+                   + [_taken_key(platform, e.get("messageId"), e) for e in fresh])[-TAKEN_CAP:]
     db["updated"] = _now()
     return save(db), fresh     # UI SSE intact: the per-widget store still sends the face
 

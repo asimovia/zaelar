@@ -98,6 +98,7 @@ def _renumber(items: list) -> list:
 
 def _key(it: dict) -> dict:
     return {"platform": it.get("platform"), "chatId": it.get("chatId"),
+            **({"accountId": it["accountId"]} if it.get("accountId") else {}),
             "messageId": it.get("messageId"), "senderId": it.get("senderId")}
 
 

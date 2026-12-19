@@ -61,6 +61,9 @@ def seed_from_mailbox(mb) -> int:
     disarms came back green before this was extracted.
     """
     read, unread = mb.inbox_split()
+    if _where.get("address") != str(getattr(mb, "address", "") or "").strip():
+        _seen.clear()
+        _published.clear()
     if not _resume_from_cursor(mb, read, unread):
         _seen.update(read)
         if len(unread) > BACKFILL:

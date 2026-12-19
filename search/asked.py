@@ -26,26 +26,21 @@ def norm(text) -> str:
     return " ".join("".join(c for c in s if not unicodedata.combining(c)).split())
 
 
-def amount(text) -> float | None:
-    """The first monetary-looking number of `text` as a float: «€ 7.999» → 7999, «$13,397» → 13397, «224.51» →
-    224.51, «12 mil» → 12000, «14k» → 14000. None when there is no number."""
-    m = re.search(r"(\d[\d.,]*)\s*(mil\b|k\b|thousand\b)?", str(text or ""), re.I)
-    if not m:
+NUMBER_SPAN = r"(?>\d(?:[\d.,\s]*\d)?)"  # Never backtrack to a prefix if the full number fails.
+PRICE_UNIT = r"(?:[$€£]|USD|EUR|GBP)"
+# One grouping separator, always in triples. A decimal separator must differ from it.
+_NUMBER = (r"(?P<whole>[1-9]\d{0,2}(?P<sep>[., \u00a0\u2009\u202f])\d{3}(?:(?P=sep)\d{3})*|\d+)"
+           r"(?:(?!(?P=sep))[.,](?P<fraction>\d{1,2}))?")
+
+
+def amount(text, *, quote=False) -> float | None:
+    """Parse the complete number. Multipliers belong to request bounds, never quoted prices."""
+    m = re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
+                     str(text).strip(), re.I)
+    if not m or (quote and m["scale"]):
         return None
-    raw, mult = m.group(1).rstrip(".,"), 1000.0 if m.group(2) else 1.0
-    if "." in raw and "," in raw:
-        dec = "." if raw.rfind(".") > raw.rfind(",") else ","
-        raw = raw.replace("," if dec == "." else ".", "").replace(dec, ".")
-    elif raw.count(".") > 1 or raw.count(",") > 1:
-        raw = raw.replace(".", "").replace(",", "")
-    elif "." in raw or "," in raw:
-        sep = "." if "." in raw else ","
-        head, tail = raw.split(sep)
-        raw = head + tail if len(tail) == 3 else head + "." + tail
-    try:
-        return float(raw) * mult
-    except ValueError:
-        return None
+    number = m["whole"].replace(m["sep"] or " ", "") + "." + (m["fraction"] or "")
+    return float(number) * (1000 if m["scale"] else 1) if len(number) <= 16 else None  # 15 published digits plus the point
 
 
 _CUR = r"(?:€|\$|£|euros?|eur|usd|dolares|dollars|bucks|libras|pounds)"
@@ -57,8 +52,8 @@ def ceiling(text) -> float | None:
     """The price ceiling the request states («que no pase de 12 mil euros», «under $14,000»), or None. A number
     followed by a distance/size unit («60k miles») is never a price."""
     t = norm(text)
-    for m in re.finditer(rf"{_CUR}\s?(\d[\d.,]*\s*(?:mil\b|k\b)?)|(\d[\d.,]*\s*(?:mil\b|k\b)?)\s?{_CUR}"
-                         rf"|{_BOUND}\s+(?:de\s+)?(\d[\d.,]*\s*(?:mil\b|k\b)?)", t):
+    n = rf"({NUMBER_SPAN}(?:\s*(?:mil|k)\b)?)"
+    for m in re.finditer(rf"{_CUR}\s?{n}|{n}\s?{_CUR}|{_BOUND}\s+(?:de\s+)?{n}", t):
         num = next(g for g in m.groups() if g)
         if _UNIT_AFTER.match(t[m.end():]) and not re.search(_CUR, m.group(0)):
             continue

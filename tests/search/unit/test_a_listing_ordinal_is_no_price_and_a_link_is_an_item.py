@@ -11,7 +11,7 @@ search-buy-used-car ES (V2-835, 2026-11-02):
 from __future__ import annotations
 
 from search import candidacy, row_dedupe, row_fit
-from search import _rows_from_web
+from search import rows_from_web
 
 AS24 = "https://www.autoscout24.es/anuncios/mercedes-benz-glc-220-d-4matic-amg-line-diesel-gris-cat_ma47mo21086-"
 CARS = [{"title": "Mercedes-Benz GLC 220", "price": "€ 24.890",
@@ -54,4 +54,46 @@ def test_the_measured_snippet_prices_the_row_with_its_real_amount():
     res = {"results": [{"title": "Mercedes-Benz GLC 220 4matic de segunda mano en venta",
                         "snippet": "847 ofertas para Mercedes-Benz GLC 220 4matic ; 44. € 32.990 · 02/2019",
                         "url": "https://www.autoscout24.es/lst/mercedes-benz/glc-220"}]}
-    assert _rows_from_web(res)[0]["price"] == "€ 32.990"
+    assert rows_from_web(res)[0]["price"] == "€ 32.990"
+
+
+def test_only_the_price_field_can_supply_a_number_without_currency():
+    from search.result import _price
+
+    for amount in ("1.299,99", "1,299.99"):
+        assert not candidacy.lone_amount(amount)
+        assert _price("", 0, subtitle=amount) is None
+        assert _price(amount, 0) == dict(metric="price", value=1299.99, unit="", period="1970-01-01")
+    assert _price("1299 / 1499", 0) is None
+
+
+def test_grouped_amounts_are_whole_in_price_fields_and_free_text():
+    from search import asked
+    from search.result import _price
+
+    for sep in (" ", "\u00a0", "\u2009", "\u202f"):
+        for decimal in (",", "."):
+            amount = f"1{sep}299{decimal}99"
+            for raw, unit in ((amount, ""), (amount + " €", "EUR"), ("USD " + amount, "USD")):
+                assert asked.amount(raw) == 1299.99
+                assert _price(raw, 0) == dict(metric="price", value=1299.99, unit=unit, period="1970-01-01")
+                assert _price("", 0, "Item · " + raw) == (_price(raw, 0) if unit else None)
+    for raw in ("1.234.567,89", "1,234,567.89", "1 234 567,89"):
+        assert _price(raw, 0)["value"] == 1234567.89
+
+
+def test_a_malformed_or_ambiguous_price_never_donates_a_substring():
+    from search import asked
+    from search.result import _price
+
+    for amount in ("400..510", "2,,019", "1.23.456", "11,23,456.78", "1 29,99", "1234 567", "1 299.000,00",
+                   "1,299,99", "1.299.99", "1.,499", "1 234 56", "1'299", "1.299,999", "99.9999", "1e3", "1_299", ".99", "0.123",
+                   "-400", "+510", "− 200", "100–200", "100 - 200", "100/200", "12+34", "400, 510"):
+        for raw in (amount, amount + " €", "$" + amount):
+            assert asked.amount(raw) is None, raw
+            assert _price(raw, 0) is None, raw
+            assert _price("", 0, "Item · " + raw) is None, raw
+    for raw in ("-€400", "+ USD 400", "£400+", "400 USD - 510", "400–€510", "€400 / 510",
+                "€400 €", "€400..€510", "400 €..510", "€$400", "€400k", "€1,299k", "€1.299,99x", "400 … 510 €", "400 EUR 510", "USD 400 GBP", "was 400 EUR now 510 EUR", "9999999999999999999999 €"):
+        assert not candidacy.lone_amount(raw), raw
+        assert _price("", 0, raw) is None, raw

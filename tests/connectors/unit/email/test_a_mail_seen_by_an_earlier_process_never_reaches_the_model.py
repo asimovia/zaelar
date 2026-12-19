@@ -67,6 +67,18 @@ def _process(box, polls=3) -> None:
     asyncio.run(service.stop())
 
 
+def test_scoped_delivery_equal_uids_are_new_on_another_connection(published, monkeypatch):
+    delivered = []
+    monkeypatch.setattr(ingest, "publish_msg", lambda platform, m: delivered.append((m["accountId"], m["messageId"])))
+    for address in ("one@example.test", "two@example.test"):
+        box = _Box(77, read=[], unread=[42])
+        box.address = address
+        service.seed_from_mailbox(box)
+        for _ in range(2):
+            asyncio.run(inbound._ingest_new(box))
+    assert delivered == [(ingest.account_ref("email", a), "42") for a in ("one@example.test", "two@example.test")]
+
+
 def test_a_second_process_hands_over_only_what_arrived_since(published):
     _process(_Box(77, read=[1, 2], unread=[3, 4]))
     assert published == ["3", "4"], "the first connect hands over the unread backlog"

@@ -30,15 +30,15 @@ def publish_group_leave(order: dict) -> None:
         _log.warning(f"group leave order not published: {type(e).__name__}")
 
 
-def publish_chats_gone(platform: str, chat_ids, ref: str = "", message_id: str = "", disposed: str = "") -> None:
+def publish_chats_gone(platform: str, chat_ids, ref: str = "", message_id: str = "", disposed: str = "", account_id=None) -> None:
     """A connector telling the card these chats are GONE from his account (he left them, the chat was removed) — or,
     with `message_id`, that ONE message of that chat is (deleted for everyone): the chat stays — or, with `disposed`
-    (`archive`/`trash`, V2-965), that one mail of each chat named left his inbox: the receipt of each part of that
-    order, the conversation kept."""
+    (`archive`/`trash`, V2-965), one account-scoped mail left the inbox. Each receipt names its own message."""
     try:
         bus.emit_sync(TOPIC_CHATS_GONE, {"platform": platform, "ref": str(ref or ""),
                                          "chatIds": [str(c) for c in chat_ids or []],
                                          **({"messageId": str(message_id)} if message_id else {}),
+                                         **({"accountId": account_id} if account_id else {}),
                                          **({"disposed": str(disposed)} if disposed else {})})
     except Exception as e:  # noqa: BLE001
         _log.warning(f"chats gone not published: {type(e).__name__}")

@@ -27,20 +27,7 @@ from __future__ import annotations
 
 import re as _re
 
-#: A monetary amount as sources actually write one: $1,299.99 · 199,99 € · €249 · USD 249 · 249 USD · £99.
-#: Currencies, not categories — recognising money is domain-agnostic; recognising products would not be.
-_AMOUNT_RE = _re.compile(
-    r"(?:[$€£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$€£]|€)|(?:USD|EUR|GBP)\s?\d[\d.,]*|\d[\d.,]*\s?(?:USD|EUR|GBP))",
-    _re.I)
-
-
-def _lone_amount(text: str) -> str:
-    """The ONE monetary amount `text` names, or "" when it names none — or several (V2-471).
-
-    Several amounts is ambiguity («was $399 now $279», «from $199 to $499») and picking one would be
-    inventing a datum with the shape of an observation; absence is honest and `fila()` says it out loud."""
-    hits = [h.strip() for h in _AMOUNT_RE.findall(str(text or ""))]
-    return hits[0][:20] if len(hits) == 1 else ""
+from search import candidacy
 
 
 #: A link, as any source writes one. Recognizing a link is domain-agnostic; recognizing a product would not be.
@@ -81,7 +68,7 @@ def looks_like_a_finding(text: str) -> bool:
         return False
     if _ENVELOPE_RE.search(t):
         return False
-    return bool(_URL_RE.search(t) or _AMOUNT_RE.search(t))
+    return bool(_URL_RE.search(t) or candidacy.has_amount(t))
 
 
 MAX_CHARS = 700          # what fits in a note without turning the conversation into a dump
@@ -239,7 +226,7 @@ def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True, ro
         return False
 
 
-def hand_search_rows(rec, res: dict) -> int:
+def hand_search_rows(rec, res: dict, web_rows=None) -> int:
     """A search return → the errand's SHEET. Returns how many rows were handed over.
 
     V2-320, measured on `kid-friendly-activity-nearby` (2026-08-25 12:37): a worker resolved the errand by
@@ -260,19 +247,10 @@ def hand_search_rows(rec, res: dict) -> int:
         # V2-376 — A SEARCH RETURNS A LEAD, NOT A CANDIDATE. `weekend-adventure-sports-bilbao__es` (2026-08-27):
         # 52 «named candidates» from ONE source, titles of pages. V2-320 stands (search findings are findings);
         # the row now SAYS what it is, via `facts` (like the phone number) — no widget contract change.
-        from search import result as _result
-        rows = [{"title": str(r.get("title") or "").strip(),
-                 "subtitle": str(r.get("snippet") or "").strip()[:160],
-                 "url": str(r.get("url") or "").strip(),
-                 "facts": [_result.origin_fact("web")]}
-                for r in (res.get("results") or [])[:4] if isinstance(r, dict)]
-        rows = [r for r in rows if r["title"]]
-        # V2-471 — a price the snippet NAMES travels as the row's datum (`cheapest-monitor__us` round 12: 46 rows,
-        # `price: None`, titles «…for $279.99»). One unambiguous amount only; several → nothing guessed (V2-430).
-        for r in rows:
-            p = _lone_amount(r["title"]) or _lone_amount(r.get("subtitle") or "")
-            if p:
-                r["price"] = p
+        from search import rows_from_web, result as _result
+        if web_rows is None:
+            web_rows = rows_from_web({"results": (res.get("results") or [])[:4]})
+        rows = [_result.candidate_from_row(r, origin="web").to_row() for r in web_rows if r["source_index"] < 4]
         if not rows:
             return 0
         from widgets.results import door_verdict, intake

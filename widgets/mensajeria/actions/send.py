@@ -101,6 +101,8 @@ def draft_named(db: dict, payload: dict) -> tuple:
         if t is not None:
             key = _d._drafts.key(t)
     draft = _d._drafts.pick(db, key)
+    if payload.get("messageId") and (not key or key != draft.get("key")):
+        draft = {}
     text = str(draft.get("text") or "").strip()
     files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), draft.get("files"))
     if not text and not files:
@@ -197,8 +199,10 @@ def _draft_part(db, draft, text):
     stored = draft.get("target") or {}
     if stored.get("new"):
         return draft_part(stored, text, [], True, draft)
-    target = _d._outbound.resolve_reply_target(db, stored.get("messageId")) or stored
-    return draft_part(target, text, _d._drafts.cc_for(draft), False, draft)
+    from widgets.messages import rowid
+    mid = rowid.key(stored) if stored.get("messageId") is not None else None
+    target = _d._outbound.resolve_reply_target(db, mid) if mid else None
+    return draft_part(target or stored, text, _d._drafts.cc_for(draft), False, draft)
 
 
 def bound(action: str, payload: dict, *, review=False) -> dict:

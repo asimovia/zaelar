@@ -27,25 +27,26 @@ def record_outbound(platform: str, chat_id, msg: dict, name: str = "") -> dict:
         ts = float(msg.get("ts") or msg.get("timestamp") or time.time())
     except (TypeError, ValueError):
         ts = time.time()
-    cleared = _clear_chat_items(db, platform, chat_id, upto_ts=ts)
-    marked = th.mark_read(db, platform, chat_id, upto_ts=ts)
-    if not (added or cleared or marked):
+    account = msg.get("accountId") or ""
+    cleared = _clear_chat_items(db, platform, chat_id, upto_ts=ts, account=account)
+    marked = th.mark_read(db, platform, chat_id, upto_ts=ts, account=account)
+    if not (added or cleared or marked or msg.get("ref") or msg.get("replyTo")):
         return db
     db["updated"] = _svc._now()
     return _svc.save(db)
 
 
 @locked
-def apply_external_read(platform: str, chat_id, upto_ts: float | None = None, ids=None) -> dict:
+def apply_external_read(platform: str, chat_id, upto_ts: float | None = None, ids=None, *, account="") -> dict:
     """The operator read this chat somewhere else. Reflect it: clear its pending items and mark the conversation
     read up to that point. Like record_outbound, this does NOT enqueue mark-read — telling the app something it
     just told us would be a loop, and the whole point is that IT is the source of truth here."""
     db = _svc.load()
-    cleared = _clear_chat_items(db, platform, chat_id, upto_ts=upto_ts, ids=ids)
-    marked = _svc._thread().mark_read(db, platform, chat_id, upto_ts=upto_ts, ids=ids)
+    cleared = _clear_chat_items(db, platform, chat_id, upto_ts=upto_ts, ids=ids, account=account)
+    marked = _svc._thread().mark_read(db, platform, chat_id, upto_ts=upto_ts, ids=ids, account=account)
     # The chat list's counter came from the app; a whole-chat read there zeroes it here too.
     row = (((db.get("chat_index") or {}).get(platform) or {}).get("rows") or {}).get(str(chat_id))
-    if row and upto_ts is None and not ids and row.get("unread"):
+    if row and (row.get("accountId") or "") == account and upto_ts is None and not ids and row.get("unread"):
         row["unread"] = 0
         marked = marked or 1
     if not (cleared or marked):
@@ -54,7 +55,7 @@ def apply_external_read(platform: str, chat_id, upto_ts: float | None = None, id
     return _svc.save(db)
 
 
-def _clear_chat_items(db: dict, platform: str, chat_id, upto_ts: float | None = None, ids=None) -> int:
+def _clear_chat_items(db: dict, platform: str, chat_id, upto_ts: float | None = None, ids=None, account=None) -> int:
     """Drop pending inbox items of one chat that the operator has already handled elsewhere. Bounded by the
     same watermark the platform gave us: a read receipt says "up to here", and dropping messages that arrived
     AFTER it would hide mail he has genuinely not seen."""
@@ -62,6 +63,8 @@ def _clear_chat_items(db: dict, platform: str, chat_id, upto_ts: float | None = 
     keep, gone = [], 0
     for it in db.get("items", []):
         same = it.get("platform") == platform and str(it.get("chatId")) == str(chat_id)
+        if account is not None and (it.get("accountId") or "") != account:
+            same = False
         if same and want and str(it.get("messageId")) not in want:
             same = False
         if same and upto_ts is not None and float(it.get("ts") or 0) > float(upto_ts):

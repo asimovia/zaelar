@@ -91,6 +91,7 @@ def test_open_drains_everything_once_and_registers_the_row(wired):
     done, _health, syncs = wired
     asyncio.run(S._on_event({"open"}))
     assert done == ["_ingest_new", "_drain_external_reads", "_drain_sync", "_drain_contact_changes"]
+    assert S._account_id == S.ingest.account_ref("whatsapp", _health["me"])
     assert S._up.is_set() and syncs.owners() == ["connector:whatsapp"]
     assert syncs._rows["connector:whatsapp"]["every"] == 8 * 3600
 
