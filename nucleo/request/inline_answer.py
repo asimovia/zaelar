@@ -36,7 +36,7 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     from nucleo.circuit import ledger
     retained = entry.get("retained") or {}
     if retained.get("kind") == "matter":         # a task matter's question (V2-857 P0-2): his answer is on the row
-        if inline_ask.take(str(entry.get("ask_id") or "")):
+        if inline_ask.take(uid, str(entry.get("ask_id") or "")):
             ledger.resumed(uid)                  # the turn that bound it reads the answer off the row and acts
         return {"ok": True, "row": uid, "answered": True}
     if retained.get("kind") == "notice":         # a scheduled notice's question (V2-878 §4): his answer ends it
@@ -50,7 +50,7 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
         if said is None:                         # not a decision: the question stays open, the row waits
             return {"ok": False, "row": uid, "unclear": True}
-        if not inline_ask.take(str(entry.get("ask_id") or "")):
+        if not inline_ask.take(uid, str(entry.get("ask_id") or "")):
             return None
         yes = said == "yes"
         _decided(uid, entry, said)
@@ -77,7 +77,7 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         # and asks his one confirmation; nothing here re-runs a send inline.
         return {"ok": True, "worker": answered_task.start(uid, entry, text, choice), "row": uid}
     wid, action = str(retained.get("widget") or ""), str(retained.get("action") or "")
-    if not inline_ask.take(str(entry.get("ask_id") or entry.get("corr_id") or "")):
+    if not inline_ask.take(uid, str(entry.get("ask_id") or entry.get("corr_id") or "")):
         return None                              # this answer's act already ran (the model's own call took it)
     if entry.get("consent") == "ask_consent":
         # his answer is the candidate the screen chose — `#0` yes, `#1` no — or a reply that IS one of the two

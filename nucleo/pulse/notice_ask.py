@@ -74,7 +74,7 @@ def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "") -> None:
     try:
         from nucleo import circuit
         from nucleo.request.inline_ask import take
-        if take(str(ask_id or "")) and uid:
+        if uid and take(uid, str(ask_id or "")):
             circuit.settle(row=uid, state="done", why=why, outcome=str(said or ""))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"notice_ask: the look-now question did not close ({e!r})")
@@ -100,7 +100,7 @@ def answered(uid: str, entry: dict, text: str, choice: int | None = None) -> dic
         look_now.look_answered(resumes, said == "yes")
         return {"ok": True, "row": uid, "answered": True}
     from nucleo.request.inline_ask import take
-    if take(str(entry.get("ask_id") or "")):
+    if take(uid, str(entry.get("ask_id") or "")):
         from nucleo import circuit
         circuit.settle(row=uid, state="done", by="him", why="answered", outcome=str(text or ""))
     return {"ok": True, "row": uid, "answered": True}

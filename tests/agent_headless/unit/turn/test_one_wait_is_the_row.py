@@ -67,8 +67,6 @@ def no_model(monkeypatch):
 
 @pytest.fixture
 def clean(monkeypatch):
-    from nucleo.request import inline_ask
-    inline_ask._TAKEN.clear()
     launched: list = []
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: launched.append((req, context)) or 1)

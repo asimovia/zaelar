@@ -83,6 +83,11 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
     # one relauncher of a boot, and it goes HERE because the escalation listener is started here (the resume waits for
     # its subscription). A silent no-op when nothing was in flight, which is the normal case for any clean boot.
     if first_lifespan_entry:
+        try:                     # V2-979 step 5: an answer a restart cut is reconciled BEFORE anything runs again
+            from nucleo.circuit import answer_claim
+            answer_claim.reconcile()
+        except Exception as e:
+            logger.warning(f"answer claims at boot failed (voice/chat unaffected): {e}")
         try:
             from nucleo.queue import boot as nucleo_queue_boot
             nucleo_queue_boot.at_boot()

@@ -2889,6 +2889,17 @@ _raise("nucleo/conversation_host", 33)
 _raise("nucleo/circuit", 5)
 _raise("nucleo/conversation_host", 20)
 _raise("voice", 23)
+# V2-979 step 5 (2.1982), measured: his answer is a state of its own question — `answer_claim` over the question's
+# artefact (`gen` minted when asked, `rev` grows on every write, `claim` accepted → started → done | unknown, released),
+# ONE compare-and-set of the store (`artifact_move` with `expect`, the row's wait in the same statement, a replaced
+# generation filed in the same transaction; `artifacts_in` read at boot), `asker.keep` as its one writer (only the
+# holder marks it answered), the check right before the act runs (`worker_api_retained._moved`,
+# `consent_ask.same_act`/`ask_again`), the boot's reconcile under the one-engine lock; `inline_ask._TAKEN` went.
+_raise("memory", 62)
+_raise("nucleo/circuit", 239)
+_raise("nucleo/cli", 43)
+_raise("nucleo/request", 16)
+_raise("server", 5)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs

@@ -16,6 +16,8 @@ import time
 
 from loguru import logger
 
+from nucleo import runtime_ids
+
 #: The task artefact slot that holds the open question and the act it retains.
 ASK_SLOT = "ask"
 #: The task artefact slot that keeps every question of the row he answered, by its `ask_id` (INI-083 N6).
@@ -44,15 +46,14 @@ def artefact(uid: str) -> dict:
 
 
 def keep(uid: str, entry: dict) -> None:
-    """The row's question as it stands; one he ANSWERED is also filed on the row's record (`answered`), which a later
-    question never overwrites."""
+    """The row's question as it stands (`answer_claim.write`); one he ANSWERED is also filed on the row's record
+    (`answered`), which a later question never overwrites."""
     if not uid:
         return
     try:
-        from nucleo.circuit import ledger
-        ledger.store().artifact_put(uid, ASK_SLOT, entry)
+        from nucleo.circuit import answer_claim, ledger
         aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
-        if entry.get("state") == "answered" and aid and said_:
+        if answer_claim.write(uid, entry) and entry.get("state") == "answered" and aid and said_:   # only its holder marks it answered
             filed = answered(uid)
             filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
                           "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined")),
@@ -247,7 +248,8 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
         except Exception as e:  # noqa: BLE001
             _note(e)
         return str(prev["ask_id"])
-    entry.update({"ask_id": str(prev["ask_id"])} if uid and prev.get("aside") and same_question(prev, entry) else {})   # words in between were no answer: it stands, same id
+    entry.update({"ask_id": str(prev["ask_id"]), "gen": prev.get("gen")} if uid and prev.get("aside") and same_question(prev, entry) else {"gen": runtime_ids.request_token()},
+                 as_asked=dict(entry.get("retained") or {}))   # words in between were no answer: it stands, same id and generation; else a new one. `as_asked`: what his answer may run (`answer_claim.start`)
     if kind_of(entry) == KIND_CONSENT and not [o for o in (entry.get("options") or []) if str(o or "").strip()]:
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()

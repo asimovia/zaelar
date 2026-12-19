@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import json
 import os
-import types
 
 import pytest
+
+from tests.agent_headless.unit.asked_row import fresh
 
 from nucleo.circuit import asker
 from widgets import acceptance
@@ -54,10 +55,7 @@ def test_what_the_row_took_must_be_cited_and_a_said_id_must_be_one_it_took(tmp_p
 
 
 def test_an_answer_the_door_took_as_a_change_is_kept_as_one_on_the_rows_record(monkeypatch):
-    kept: dict = {}
-    fake = types.SimpleNamespace(artifact_put=lambda uid, slot, v: kept.__setitem__((uid, slot), v),
-                                 artifact_get=lambda uid, slot: kept.get((uid, slot)))
-    monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: fake)
+    fresh("r-1")                                  # its row, in the store the door writes
     asker.keep("r-1", {"ask_id": "c-1", "question": "¿A las 9?", "state": "answered", "answer": "a las 10",
                        "changes": True})
     asker.keep("r-1", {"ask_id": "a-2", "question": "¿Sigo?", "state": "answered", "answer": "sí"})

@@ -168,4 +168,11 @@ def _record_for(entry: dict):
                            depth=0, parent_task_id="", kind=str(row.get("kind") or "generic"), goal=str(row.get("goal") or ""))   # checkpoint 1 is read from the row and its spec
 
 
+def _answered(corr_id: str, e: dict) -> bool:
+    """His answer to `corr_id` was won and taken: only now does this process's index of questions hold it."""
+    if corr_id in _m._ACTS:
+        _m._ACTS[corr_id] = e
+    return True
+
+
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves

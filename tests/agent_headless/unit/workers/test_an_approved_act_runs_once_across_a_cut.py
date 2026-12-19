@@ -52,7 +52,6 @@ def _cut_once(ran: list):
 def _boot(uid: str) -> dict:
     """A new process: nothing in memory, the rows as they were; the questions go back on screen. Its open question."""
     worker_api._ACTS.clear()
-    __import__("nucleo.request.inline_ask", fromlist=["x"])._TAKEN.clear()
     asker.reshow([a for a in worker_api.open_asks() if a["task_id"] == uid], born=time.time() + 1)
     return next((a for a in worker_api.open_asks() if a["task_id"] == uid), {})
 
@@ -107,6 +106,9 @@ def test_disarm_a_workers_yes_written_after_its_act_runs_twice(door, monkeypatch
     monkeypatch.setattr(worker_api, "_exec_allow", _exec)
     real = waits.mark                                                # the old order: nothing written before it runs
     monkeypatch.setattr(waits, "mark", lambda uid, e, state: None if state == waits.APPROVED else real(uid, e, state))
+    from nucleo.circuit import answer_claim                          # …and no durable claim of the answer (V2-979)
+    monkeypatch.setattr(answer_claim, "claim", lambda uid, ask_id, **k: (True, {}))
+    monkeypatch.setattr(answer_claim, "start", lambda uid, ask_id, act=None: "")
     ask_id = _held("b0-8")
     with pytest.raises(Cut):
         asyncio.run(wa.answer(ask_id, "Yes", choice=0))

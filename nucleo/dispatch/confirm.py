@@ -349,7 +349,7 @@ def _relaunch(p: dict) -> dict:
 
 def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
     """The durable ask's answer for a parked errand (`inline_ask.rerun`): yes relaunches it on its row, anything else
-    ends the row as not confirmed. One act per answer (`inline_ask.take`), whichever reader got the answer first.
+    ends the row as not confirmed. One act per answer (`inline_ask.take`, its durable claim), whichever reader got the answer first.
     The screen's pick (`choice`, `#0` yes) or a reply that IS one of the two declared answers decides; any other
     words leave the errand parked."""
     from nucleo.request import inline_ask
@@ -359,7 +359,7 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
         return amend_start(uid, entry, text)
     if said is None:                             # not a decision: the question stays open, the errand stays parked
         return {"ok": False, "row": uid, "unclear": True}
-    if not inline_ask.take(str(entry.get("ask_id") or "")):
+    if not inline_ask.take(uid, str(entry.get("ask_id") or "")):
         return None
     if said != "yes":
         from nucleo import circuit
@@ -397,7 +397,7 @@ def amend_start(uid: str, entry: dict, text: str) -> dict | None:
         new = _ask(p["task_id"], {**p, "question": q, "offered": False}, uid)   # his yes then starts it `confirmed`
         if not new or new == ask_id:             # no row to ask on: the question it had stays, unanswered
             return {"ok": False, "row": uid, "unclear": True}
-    elif not inline_ask.take(ask_id):
+    elif not inline_ask.take(uid, ask_id):
         return None
     else:
         entry["decision"] = CHANGED              # on its question BEFORE the start, as a yes is (`_decided`)

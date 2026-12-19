@@ -210,14 +210,23 @@ def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
         return None
     if int(now) == 0:
         return {"outcome": "already", "done": "met"}
-    from widgets import confirm_gate
+    return ask_again(entry, row=row, rec=rec, n=int(now))
+
+
+def ask_again(entry: dict, *, row: str = "", rec=None, n: int | None = None) -> dict | None:
+    """Nothing runs: the same row asks again for the act its question holds NOW — another count (`recount`), or an act
+    whose terms moved between his answer and its run (V2-979 step 5). None when it holds no card act to ask about."""
+    retained = entry.get("retained") or {}
     wid, action, payload = act_of(retained)
+    if not (wid and action):
+        return None
+    from widgets import confirm_gate
     q = str((confirm_gate.decide(wid, action, payload) or {}).get("question")
             or confirm_gate.own_question(wid, action, payload) or "")
     if rec is not None:
         _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec)
     else:
-        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={"n": int(now)})
+        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={} if n is None else {"n": n})
     return {"outcome": "asked_again", "ask_id": ask_id, "question": q}
 
 
@@ -238,6 +247,22 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: d
     declared = (((effects._manifest(base(wid)).get("actions") or {}).get(action) or {}).get("payload") or {})
     held = retained.get("payload") or {}
     return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
+
+
+def same_act(asked: dict, now: dict) -> bool:
+    """THE identity of a held act, between the question and what runs on his answer: the same card and action, the same
+    declared fields (`_same_act`: a loose key is not another act), the same count. A held act of no card (an errand's
+    start, a matter, a notice) is its kind: what it carries is his own words, which his answer may add to."""
+    asked, now = dict(asked or {}), dict(now or {})
+    if asked.get("n") != now.get("n"):
+        return False
+    w0, a0, p0 = act_of(asked)
+    wid, action, payload = act_of(now)
+    if not (wid and action and w0 and a0):
+        return (asked.get("kind"), asked.get("action"), bool(w0 or a0)) == (now.get("kind"), now.get("action"),
+                                                                          bool(wid or action))
+    return base(w0) == base(wid) and _same_act(wid, action, payload, {"action": a0, "payload": p0, "op": asked.get("op")},
+                                               now.get("op"))
 
 
 def destination(wid: str, action: str, payload: dict | None) -> str:
@@ -263,7 +288,7 @@ def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, 
         from nucleo.cli import worker_api
         for a in sorted(worker_api.open_asks(), key=lambda a: -int(a.get("since") or 0)):
             art = asker.artefact(a["task_id"])
-            ret = art.get("retained") or {}
+            ret = art.get("as_asked") or art.get("retained") or {}   # what the question SAID, not what moved since
             if art.get("inline") and art.get("consent") == "ask_consent" and base(ret.get("widget")) == base(wid) \
                     and (_same_act(wid, action, payload, ret, op) if at is None else bool(a.get("said"))
                          and destination(wid, str(ret.get("action") or ""), ret.get("payload")) == at):

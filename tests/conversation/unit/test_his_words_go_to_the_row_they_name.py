@@ -51,13 +51,12 @@ def launched(monkeypatch, tmp_path):
     from memory import embeddings as mememb
     from nucleo import dispatch
     from nucleo.circuit import asked_last
-    from nucleo.request import asked, inline_ask
+    from nucleo.request import asked
     monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
     monkeypatch.setenv("ZAELAR_EMBED_BACKEND", "hash")
     mememb.reset(), memdb.reset_db(), memdb.get_db()
     worker_api._ACTS.clear()
     asked_last.reset()
-    inline_ask._TAKEN.clear()
     monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
     got: list = []
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
