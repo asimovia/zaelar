@@ -117,3 +117,18 @@ def test_his_data_goes_to_the_page_only_on_his_yes_asked_by_code_on_his_row(net,
     assert asyncio.run(worker_api.answer(ask_id, "Sí", choice=0))
     assert mesh_dialog.thread(out["thread"])["handoff"]["allowed"] is True
     assert "book.example.test" in worker_api_resume.rebrief(tasks_store.task_get(uid), resumed[-1])
+
+
+def test_remote_receipt_a_report_is_owned_expires_and_is_never_reposted(net):
+    from nucleo import mesh_dialog
+    def start(task):
+        return mesh_call.call("dining-agent", "book", dict(ORDER), errand="x", task_id=task)["thread"]
+    tid = start("41")
+    assert mesh_handoff.report(tid, "abandoned")["sent"]
+    assert not mesh_handoff.report(tid, "abandoned")["ok"]
+    for field, value in (("deadline", 1), ("row", "another")):
+        t = mesh_dialog.thread(start(field))
+        t[field] = value
+        mesh_dialog.save(t)
+        assert not mesh_handoff.report(t["id"], "abandoned")["ok"]
+    assert len(net) == 4

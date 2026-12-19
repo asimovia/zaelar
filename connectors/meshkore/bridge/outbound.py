@@ -1,5 +1,7 @@
 """Outbound side of the cluster bridge: a [[cluster.*]] tag becomes an action on the manager (see `__init__.py`)."""
 import asyncio
+from nucleo.runtime_ids import request_token
+import time
 
 from loguru import logger
 
@@ -26,7 +28,8 @@ class _OutboundMixin:
 
         `engages` (V2-852 T17): a send from HIS side (the voice path, REST) opens a joint task on the cluster; a reply
         the bridge's own turn writes to a peer (`_route_reply`) never does — answering chatter is not a task."""
-        journal.record({"chan": "out", "action": action, "extra": extra})
+        if action != "cluster.send":
+            journal.record({"chan": "out", "action": action, "extra": extra})
         try:
             if action == "cluster.connect":
                 data = extra.get("data") or {}
@@ -128,6 +131,8 @@ class _OutboundMixin:
         # RESILIENT NAME RESOLUTION: the brain sometimes emits [[cluster.send:<peer_handle>]]; if no cluster
         # matches `name`, resolve it as a peer handle across all connected clusters.
         if not self._manager.has(name):
+            if extra.get("confirmed") or not engages:
+                return
             resolved = self._resolve_peer_cluster(name)
             if resolved:
                 logger.warning(f"cluster.send: brain used peer handle '{name}' as cluster name → "
@@ -171,8 +176,15 @@ class _OutboundMixin:
             journal.record({"chan": "out", "action": "cluster.send", "blocked": mblocked, "cluster": name})
             _b._emit("error", f"cluster {name}: outbound blocked — possible secret leak ({mblocked}). Not sent.")
             return
-        if not extra.get("confirmed") and send_gate.gate(name, to, text, media) != "send":
-            return                       # V2-805: his consent rule for this channel held or refused it
+        connection = self._manager.get(name)
+        destination = send_gate.scope(connection)
+        started, ref = time.monotonic(), request_token()
+
+        def trace(verdict):
+            _b._emit("cluster", "cluster delivery", extra={"operation_id": ref, "destination_id": destination,
+                     "cause_id": extra.get("cause_id", "") if not engages else "",
+                     "verdict": verdict, "ms": round(1000 * (time.monotonic() - started))})
+        trace("prepare")
         # AGREED CADENCE (V2-072): if this relationship has an agreed cadence, WAIT for the remaining time
         # before sending another message — no bursts. This is the REAL enforcement of zalo's complaint
         # (we were bombarding it). Off the voice path -> sleeping here blocks nothing critical. Defensive cap.
@@ -186,7 +198,30 @@ class _OutboundMixin:
                     await asyncio.sleep(min(wait, capsule.CADENCE_MAX_S))
             except Exception:
                 pass
-        await self._manager.send(name, to=to, text=text, media=media)
+        if self._manager.get(name) is not connection or send_gate.scope(connection) != destination:
+            trace("displaced")
+            return
+        if extra.get("confirmed"):
+            from nucleo import consent
+            if (extra.get("destination") != destination or send_gate.verdict().get("verdict") == consent.REFUSE
+                    or data.get("text", "") != text or data.get("media") != media):
+                trace("revoked")
+                return
+        elif send_gate.gate(name, to, text, media, destination=destination) != "send":
+            trace("held")
+            return
+        try:
+            if await self._manager.send(name, to=to, text=text, media=media) is not True:
+                trace("unconfirmed")
+                return
+        except Exception:
+            trace("uncertain")
+            return
+        # Catch-up reads this journal. Only an accepted write can count as a reply.
+        if journal.record({"chan": "out", "action": "cluster.send", "operation_id": ref, "verdict": "written",
+                           "extra": {"name": name, "data": {"to": to}}}) is False:
+            trace("store_error")
+        trace("written")
         # A joint task opens on HIS act, never on our own answer to a peer (V2-852 T17). Measured in the first live
         # session on the task engine: the commons conversation concluded at 4:26, a peer's next tip re-engaged it
         # through our one-line reply, and the heartbeat then nudged it five times and the evaluator ran once — six
@@ -200,8 +235,6 @@ class _OutboundMixin:
                 capsule.patch(name, security.neutralize_identity(to), last_out_ts=self._now())
             except Exception:
                 pass
-        _b._emit("cluster", f"⇢ {name}·{to or '*'}", text=text, role="assistant",
-              extra={"cluster": name, "to": to or "*", "dir": "out"})
         self._notify_registry()
         return text        # what actually went to the peer (post-guard) → passive memory observation
 

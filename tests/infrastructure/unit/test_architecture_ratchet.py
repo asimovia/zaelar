@@ -3143,3 +3143,26 @@ _raise("conversation", 4)  # Check complete facts, including the unit, before al
 _raise("connectors", 15)  # Keep the refusal trace private and retry only a verified first attempt on the same account.
 _raise("widgets", 13)  # Resolve the original account-qualified draft and bind the actual reply chain before enqueue.
 _TOTAL_MAX -= 11  # Six connector and five widget lines already counted in the total. Measured 215468.
+
+# Scoped remote exchanges (§8). Net growth 354 lines, total measured 215355.
+_raise("a2a", 81)  # Sealed response recovery, scope checks and per-envelope cursor receipts.
+_PACKAGE_CEILINGS["a2a"] -= 1  # Existing room.
+_raise("connectors", 82)  # Bind a cluster turn to its connection, return peer and live permission across a relay.
+_raise("memory", 2)  # Strict enumeration distinguishes an unavailable journal from an empty one.
+_raise("nucleo/cli", 18)  # Carry the authenticated row revision through the exchange and report gates.
+_raise("nucleo (top)", 169)  # Transactional thread ownership, recoverable worker wake and uncertain receipt handling.
+_PACKAGE_CEILINGS["nucleo (top)"] -= 82  # Existing room.
+_raise("nucleo/request", 2)  # Distinguish cluster transport submission from an uncertain send.
+_PACKAGE_CEILINGS["nucleo/request"] -= 2  # Existing room.
+
+# Scoped remote returns (§8): the existing thread and task slot form the outbox and idempotent receiver.
+_raise("nucleo/cli", 30, moved_from="nucleo (top)")  # Rebuild the remote brief at the worker's resume door.
+_raise("nucleo/cli", 71)  # Render a single reference in state and recovery and acknowledge it on authenticated review.
+_raise("nucleo (top)", 68)  # Commit pending returns, scope receipt and wake recovery, distinguish pre-send refusals.
+_raise("a2a", 23)  # Retire unbound queries and revalidate the grant after projection and before transmission.
+_raise("connectors", 7)  # Explicit frame acceptance, peer scope and journal evidence of a write.
+
+# Remote wait recovery (§8): reclaim the active thread before settling an orphan or relaunching a queue lane.
+_raise("nucleo/circuit", 29)  # Restore the outstanding wait; release it only through the row's owner.
+_raise("nucleo/queue", 6)  # Filter the boot plan per task before dispatch.
+_PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.

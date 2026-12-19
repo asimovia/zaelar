@@ -125,3 +125,12 @@ def test_a_single_amount_in_the_title_becomes_the_price():
     assert rows[0].get("price") == "$279.99", rows[0]
     assert rows[1].get("price") == "199,99 €", rows[1]
     assert "price" not in rows[2], "two amounts is ambiguity, and ambiguity stays absent"
+
+
+def test_worker_rows_never_extract_a_fraction_of_the_quote():
+    rows = [{"title": "Grouped", "url": "https://x/grouped", "snippet": "1\u202f299,99 €"},
+            {"title": "Ambiguous", "url": "https://x/range", "snippet": "400..510 €"}]
+    findings.hand_search_rows(_Rec(), {"results": rows})
+    prices = {i["title"]: i.get("price") for i in sheet.view_data("hoja-k")["items"]}
+    assert prices["Grouped"].split() == ["1", "299,99", "€"]
+    assert not prices["Ambiguous"]

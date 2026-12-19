@@ -393,6 +393,33 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
     return n
 
 
+def restore_remote_wait(uid: str) -> bool:
+    """A remote job may have taken ownership before the worker could register its wait."""
+    from nucleo import mesh_dialog, mesh_jobs, runtime_ids
+    link = _ts.artifact_read(uid, "mesh_thread") or {}
+    t = mesh_dialog.thread(link.get("id"))
+    if not t or t.get("row") != uid or not (job := t.get("job")) or job.get("orphan") or t.get("handoff"):
+        return False
+    if not t.get("notify") and (job.get("done") or t.get("pending")):
+        if not t.get("waking") or link.get("evaluated") or t["waking"] == runtime_ids.process_token():
+            return False
+    if not mesh_dialog.current(t, expired_result=True):
+        return False
+    row = _ts.task_get(uid, strict=True) or {}
+    if row.get("waiting_for") or row.get("state") not in ("pending", "running"):
+        return True
+    return waiting(uid, mesh_jobs.WAIT)
+
+
+def claim_wait(row: dict, expected: str) -> bool:
+    """Only the wait that produced this return may yield the row to its next worker."""
+    uid = row["id"]
+    if row.get("owner"):
+        return (_queue().signal(uid, "back", by="owner", _from_wait=expected)
+                and (_ts.task_get(uid, strict=True) or {}).get("state") == "pending")
+    return _ts.task_claim(uid, "waiting", "running", waiting_for=expected)
+
+
 def settle_unclaimed(uid: str, outcome: str, now: float) -> int:
     """A live row nobody carries any more — an inline row of a previous boot (V2-778 F3-26), or a queue row with no
     worker session — is judged ONCE from the spec copy on the row before it is failed: met if the end state holds
@@ -401,6 +428,8 @@ def settle_unclaimed(uid: str, outcome: str, now: float) -> int:
     No voice here: whatever this was about, the operator is in a different moment now — the queue's sweep, which
     finds an orphan of its own lanes the same way (`queue/sweep.orphans`), has the pulse say its line. A row with a
     worker session is not judged here: its worker is resumed once, then it is `worker_lost` (CRIT-T2f)."""
+    if restore_remote_wait(uid):
+        return 0
     if __import__("nucleo.request.errand_end", fromlist=["x"]).worker_gone(uid, outcome):
         return 1
     try:

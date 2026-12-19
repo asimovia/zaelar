@@ -64,9 +64,9 @@ class MeshKoreManager:
         # as a `{}` broadcast — the empty-message spam Ricard saw. Never emit a frame with no content.
         empty = (not body) or (isinstance(body, dict) and not (body.get("text") or body.get("media")))
         if empty:
-            logger.warning(f"MeshKore: dropped EMPTY send to {to or '*'} on '{name}' (no text/media)")
-            return
-        await client.send(to, body)
+            logger.warning("MeshKore: dropped empty send")
+            return False
+        return await client.send(to, body) is True
 
     def get(self, name: str) -> MeshKoreClient | None:
         return self._clients.get(name)

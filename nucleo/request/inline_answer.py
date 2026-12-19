@@ -28,7 +28,9 @@ async def _cluster(ret: dict) -> dict:
     tag = send_gate.confirmed_tag(ret.get("op") or {})
     if tag is None:
         return {"ok": False, "error": "not a cluster act"}
-    await meshkore.dispatch_tag(*tag)
+    written = await meshkore.dispatch_tag(*tag)
+    if tag[0] == "cluster.send":
+        return {"ok": written is not None, "outcome": "submitted" if written is not None else "uncertain"}
     return {"ok": True}
 
 

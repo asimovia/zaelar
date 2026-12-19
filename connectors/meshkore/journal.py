@@ -31,8 +31,9 @@ def record(event: dict):
         line = json.dumps({"ts_ms": round(time.time() * 1000), **event}, ensure_ascii=False)
         with open(LOG_FILE, "a", encoding="utf-8") as f:
             f.write(store.redact(line) + "\n")
+        return True
     except Exception:
-        pass
+        return False
 
 
 def last_exchange(cluster: str, peer: str) -> dict:
@@ -72,7 +73,8 @@ def last_exchange(cluster: str, peer: str) -> dict:
                         payload = ev.get("payload")
                         text = payload if isinstance(payload, str) else (payload or {}).get("text", "")
                         last_in_ts, last_in_text, last_in_to = ts, text or "", ev.get("to")
-                elif ev.get("chan") == "out" and ev.get("action") == "cluster.send":
+                elif (ev.get("chan") == "out" and ev.get("action") == "cluster.send"
+                      and not ev.get("blocked") and ev.get("verdict") == "written"):
                     extra = ev.get("extra") or {}
                     if extra.get("name") != cluster:
                         continue

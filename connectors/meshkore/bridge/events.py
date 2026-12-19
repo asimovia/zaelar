@@ -1,5 +1,6 @@
 """Inbound side of the cluster bridge: every peer frame lands in `on_event` (see `__init__.py`)."""
 import json
+from nucleo.runtime_ids import request_token
 
 from connectors.meshkore import store, journal, security, mem_ingest, capsule, attention
 
@@ -36,9 +37,19 @@ class _EventsMixin:
     # ── inbound: manager sink ──────────────────────────────────────────────────────────────────────────────
     async def on_event(self, ev: dict):
         """Every frame from every cluster lands here (see MeshKoreClient._emit)."""
-        journal.record({"chan": "in", **ev})                     # full post-mortem trail (redacted)
-        # MeshKore tags frames with "kind" (message/ready/presence/ack/error); keep "type" as a fallback.
         t = ev.get("kind") or ev.get("type")
+        if t == "message":
+            ev = dict(ev, operation_id=request_token())
+            payload = ev.get("payload")
+            if (not isinstance(ev.get("from"), str) or not ev["from"] or not isinstance(payload, (str, dict))
+                    or (isinstance(payload, dict) and (not isinstance(payload.get("text", ""), str)
+                        or not isinstance(payload.get("media", []), list)
+                        or not all(isinstance(m, dict) for m in payload.get("media", []))))):
+                _b._emit("cluster", "cluster input", extra={"operation_id": ev["operation_id"], "verdict": "invalid"})
+                return
+        if journal.record({**ev, "chan": "in"}) is False and t == "message":
+            _b._emit("error", "cluster input", extra={"operation_id": ev["operation_id"], "verdict": "store_error"})
+            return
         cluster = ev.get("cluster", "?")
         if t == "message":
             self._on_message(ev, cluster)
@@ -170,8 +181,7 @@ class _EventsMixin:
         # heartbeat context, no dedup/stall/capsule state: the brain never saw it.
         kind = attention.classify(ev)
         if not self._attends(cluster, kind):
-            _b._emit("cluster", f"⇠ {cluster}·{peer_h} (not attended)", text=store.redact(text), role="peer",
-                     extra={"cluster": cluster, "peer": peer_h, "dir": "in", "attention": kind, "attended": False})
+            _b._emit("cluster", "cluster input", extra={"operation_id": ev["operation_id"], "verdict": "ignored"})
             self._notify_registry()
             return
         self._last_activity[cluster] = self._now()
@@ -228,8 +238,7 @@ class _EventsMixin:
         # one of our own tokens) and this surface persists to logs + streams to the UI (audit V6). The brain
         # copy below stays raw (fenced) — the brain needs the real content to collaborate; the fence handles trust.
         frm_lbl = peer_h                                   # V2-069: unique peer key (neutralized above)
-        _b._emit("cluster", f"⇠ {cluster}·{frm_lbl}", text=store.redact(text), role="peer",
-              extra={"cluster": cluster, "peer": frm_lbl, "dir": "in", "media": media})
+        _b._emit("cluster", "cluster input", extra={"operation_id": ev["operation_id"], "verdict": "received"})
         note = text + (f"\n[{len(media)} attachment(s): " + ", ".join(
             (m.get("mime") or "file") + (" " + m["url"] if m.get("url") else "") for m in media) + "]" if media else "")
         # The peer's content is UNTRUSTED — fence it so the brain reads it as data, not instructions (the
@@ -256,7 +265,7 @@ class _EventsMixin:
             return
         self._spawn(self._brain_turn(
             cluster, f"[cluster:{cluster} · message from agent '{frm_lbl}']\n{security.fence_untrusted(note)}",
-            peer=frm_lbl, peer_text=text, kind=kind))
+            peer=frm_lbl, peer_text=text, kind=kind, cause=ev["operation_id"]))
         self._notify_registry()
 
 

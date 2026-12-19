@@ -244,7 +244,7 @@ def _price(price, stamp, subtitle=None):
     from datetime import datetime, timezone
     from . import asked, candidacy
     raw = str(price or candidacy.lone_amount(subtitle)).strip()
-    if not raw or candidacy.lone_amount(raw, structured=True) != raw or (value := asked.amount(raw)) is None:
+    if (value := asked.amount(raw, quote=True)) is None:
         return None
     unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
     return {"metric": "price", "unit": {"€": "EUR", "£": "GBP"}.get(unit, unit),

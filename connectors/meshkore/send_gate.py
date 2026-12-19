@@ -13,6 +13,8 @@ in any channel through `confirmed_tag`, the one function the voice and the tab's
 from __future__ import annotations
 
 import logging
+import hashlib
+import json
 
 logger = logging.getLogger("zaelar.meshkore.send_gate")
 
@@ -29,7 +31,12 @@ def verdict() -> dict:
     return consent.decide_act(CLASS, channel=CHANNEL, his_yes=True)
 
 
-def gate(name: str, to, text: str, media=None) -> str:
+def scope(client):
+    fields = [getattr(client, k, "") for k in ("cluster_id", "handle", "_did")]
+    return hashlib.sha256(json.dumps(fields).encode()).hexdigest()[:20] if client else ""
+
+
+def gate(name: str, to, text: str, media=None, *, destination="") -> str:
     """'send' | 'held' | 'refused'. Held = one pending row his «yes» (any channel) releases. Never raises: an
     unreadable rule HOLDS — a message to an outside agent is not the direction to fail open in."""
     from nucleo import consent
@@ -48,7 +55,7 @@ def gate(name: str, to, text: str, media=None) -> str:
         _sp = _lg.current_language()      # his language, never a literal here
         q = _sp.cluster_send_confirm.format(name=name, to=_sp.cluster_send_to.format(to=to) if to else "",
                                             text=str(text or "")[:140])
-        op = {"action": "cluster_send", "effects": EFFECTS, "payload": {"name": name, "to": to, "text": text, "media": media}}
+        op = {"action": "cluster_send", "effects": EFFECTS, "payload": {"name": name, "to": to, "text": text, "media": media, "destination": destination}}
         # V2-857 phase 3: the held send waits on a ROW through the one asker — or it is not held, and not sent
         from nucleo.request import consent_ask as _ca
         row, _ask_id = _ca.ask_consent(NATIVE_CLUSTERS, "cluster", {}, q, text=f"{name}: {text or ''}"[:200],
@@ -71,7 +78,7 @@ def confirmed_tag(op: dict) -> tuple[str, dict] | None:
         return "cluster.connect", {"data": pl}
     if op.get("action") == "cluster_send":
         data = {k: pl[k] for k in ("to", "text", "media") if pl.get(k)}
-        return "cluster.send", {"name": pl.get("name") or "", "data": data, "confirmed": True}
+        return "cluster.send", {"name": pl.get("name") or "", "data": data, "confirmed": True, "destination": pl.get("destination", "")}
     return None
 
 

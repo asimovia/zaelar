@@ -30,7 +30,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from search import result as _result
+from search import asked, result as _result
 
 #: Path tokens of a page that LISTS or DISCUSSES things (an article, a ranking, a help page).
 _LISTING_TOKENS = frozenset((
@@ -54,9 +54,9 @@ _RANKED = re.compile(r"^\s*(?:the\s+|los\s+|las\s+|el\s+|la\s+)?(?:best|mejores|
 #: ENDS IN A DIGIT: a separator left dangling is a list ordinal, not part of an amount. V2-835 (search-buy-used-car
 #: ES, 2026-11-02): a portal's snippet «44. € 32.990 · 02/2019» numbers its listings; «44.» took the «€» that belongs
 #: to the price after it, the row was priced «44. €» and rejected as «below what a whole vehicle costs».
-_NUM = r"\d(?:[\d.,]*\d)?"
-_AMOUNT_RE = re.compile(
-    rf"(?:[$€£]\s?{_NUM}|{_NUM}\s?(?:[$€£]|€)|(?:USD|EUR|GBP)\s?{_NUM}|{_NUM}\s?(?:USD|EUR|GBP))", re.I)
+# Capture the entire numeric span, even malformed grouping. Only asked.amount can validate it.
+_NUM, _UNIT = asked.NUMBER_SPAN, asked.PRICE_UNIT
+_AMOUNT_RE = re.compile(rf"(?<![\w.,])(?:{_UNIT}\s*{_NUM}(?:\s*{_UNIT})?|{_NUM}\s*{_UNIT})(?!\w)", re.I)
 
 
 #: A phone number as a business WRITES it in a title or a snippet, by SHAPE — never «nine to fourteen digits», which
@@ -80,8 +80,14 @@ def has_amount(text: str) -> bool:
 def lone_amount(text: str, *, structured=False) -> str:
     """Only one unambiguous amount. A bare number requires a dedicated price field, never free text."""
     raw = str(text or "")
-    hits = [raw] if structured and re.fullmatch(_NUM, raw) else _AMOUNT_RE.findall(raw)
-    return hits[0][:20] if len(hits) == 1 else ""
+    if not structured:
+        hits = _AMOUNT_RE.finditer(raw)
+        if not (m := next(hits, None)) or next(hits, None):
+            return ""
+        left, right = raw[:m.start()].rstrip(), raw[m.end():].lstrip()
+        joined = any(c.isdecimal() or c in "+-−–—…/’'~±$€£" for c in left[-1:] + right[:1])
+        raw = "" if joined or left.endswith("..") or right.startswith("..") else m.group()
+    return raw if asked.amount(raw, quote=True) is not None else ""
 
 
 def _digits(v) -> str:
