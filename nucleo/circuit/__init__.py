@@ -589,12 +589,9 @@ def _close(rec, relay_cap: int) -> str:
         if (entry := _ending.cut_ending(rec, why, _entry_for(rec))) is not None:
             settle(entry, verdict="cannot", outcome=rec.result_summary, why=why)
         return "cannot"
-    if (no := declined(str(getattr(rec, "uid", "") or ""))):
-        # He said NO to the act this task asked about (live 2026-11-06: «no, no lo mandes» → the goal «the message
-        # appears as sent» read unmet → relaunched → the new worker set out to send it again and asked again). His no
-        # is the task's decision, never a shortfall to retry.
+    if no := _spec.his_no(str(getattr(rec, "uid", "") or ""), getattr(rec, "done_when", None)):
         rec.verdict = "skipped"
-        _emit(rec, "skipped", missing=f"he declined {no.get('action') or 'the act'}")
+        _emit(rec, "skipped", missing=no)
         return "skipped"
     if __import__("nucleo.request.errand_end", fromlist=["x"]).session_closed(str(getattr(rec, "uid", "") or "")):
         rec.result_summary = ""      # …and the final line is the receipt's: the session's own closing words are not said

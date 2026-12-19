@@ -38,13 +38,16 @@ async def _run_held(e: dict, rec) -> dict:
     from nucleo.workers import taint as _taint
     _taint.cleared(rec)        # his yes: what the session read before is behind his confirmation (§4a)
     from nucleo.request import send_contact      # his yes named them: `said` by him on the task (INI-084 E1)
+    owner = {}
     if str(retained.get("action")) == "widget_data":
+        if e.get("state") == waits.APPROVED and e.get("ask_id"):
+            owner["answering"] = e["ask_id"]
         send_contact.said(rec, retained.get("payload") or {})
     dispatched = False
     try:
         payload, refused = retained.get("payload") or {}, ""
         from nucleo.workers import exit_gate
-        if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload)) is not None:
+        if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload, **owner)) is not None:
             payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
             refused = _ex.refused or later.changed(e, _ex, payload)   # a task for later: only what he approved runs
         dispatched = not refused  # parking can already have written the clock

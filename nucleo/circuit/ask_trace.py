@@ -37,8 +37,8 @@ def terms_of(entry: dict | None) -> str:
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
 
 
-def retained_decision(entry: dict) -> dict:
-    """Only the act's fingerprint and disposition survive replacement of a worker's question."""
+def retained_decision(entry: dict, answering: str = "") -> dict:
+    """Only the act's fingerprints and disposition survive replacement of a worker's question."""
     from nucleo.request.consent_ask import act_of, act_terms
     retained = entry.get("retained") or {}
     if not retained:
@@ -46,10 +46,13 @@ def retained_decision(entry: dict) -> dict:
     wid, act, payload = act_of(retained)
     if not wid or not act:
         return {}
+    from nucleo.circuit import waits
+    # Only the answer door itself can cross while its dispatch has no receipt.
+    owner = entry.get("state") == waits.APPROVED and answering and answering == entry.get("ask_id")
     outcome = "pending"
     if entry.get("declined"):
         outcome = "declined"
-    elif entry.get("state") == "answered":
+    elif not owner and entry.get("state") in ("answered", waits.APPROVED):
         from nucleo.cli.worker_api_retained import receipt
         result = receipt(entry)
         outcome = "done" if result.get("ok") else "unknown" if result.get("outcome") == "unknown" else "held"

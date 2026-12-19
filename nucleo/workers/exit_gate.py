@@ -50,7 +50,7 @@ class ExitSpec:
     channel: str = ""       # fixed channel for a fixed event
 
 
-def leave(rec, action: str, payload: dict | None) -> Exit | None:
+def leave(rec, action: str, payload: dict | None, *, answering: str = "") -> Exit | None:
     """THE exit door of a worker's act (V2-857 phase 5): None when the act does not leave the machine (undeclared
     here), else the Exit of its declared door, with the act's EVENT TYPE and SUBJECT read from the call and ONE
     `task` event recording the verdict. The bridge asks this and nothing by action name; the retained act his yes
@@ -59,7 +59,7 @@ def leave(rec, action: str, payload: dict | None) -> Exit | None:
     if spec is None:
         return None
     p = dict(payload or {})
-    ex = globals()[spec.body](rec, p)
+    ex = globals()[spec.body](rec, p, answering=answering)
     event, subject, who, channel = _event_of(spec, ex.payload if ex.payload else p)
     ex = replace(ex, event=event, subject=subject)
     _emit(f"🚪 exit door: {ex.verdict}", f"{event or action} → {', '.join(who) or channel or '?'}"[:200],
@@ -129,7 +129,7 @@ def taint_question(rec, kind: str, action: str, target: str, channel: str = "") 
         return f"{action} → {target}?"
 
 
-def gate(rec, payload: dict) -> Exit:
+def gate(rec, payload: dict, *, answering: str = "") -> Exit:
     """The exit door for one `widget_data` call of a worker (V2-931). A call that does not leave passes untouched.
 
     Whether he is asked follows ONE order (the worker's confirmation step): HIS rule for the type and channel
@@ -169,7 +169,7 @@ def gate(rec, payload: dict) -> Exit:
         out["payload"] = inner = {**inner, "playbook": named}
     channel = str(inner.get("platform") or inner.get("channel") or "")
     uid = str(getattr(rec, "uid", "") or "")
-    held, refusal = held_exit(uid, wid, act, inner)
+    held, refusal = held_exit(uid, wid, act, inner, answering)
     if refusal:
         return Exit(out, refused=refusal)
     mandated = not held and under_mandate(rec, "message", channel, wid, act, inner)
@@ -222,7 +222,7 @@ def _for_him(rec, payload: dict, go: dict) -> Exit:
     return Exit(payload, question=q, on_yes=go, why=BEHALF) if q else Exit(go)
 
 
-def mesh(rec, payload: dict) -> Exit:
+def mesh(rec, payload: dict, *, answering: str = "") -> Exit:
     """`mesh_serve`: the errand's request leaves to an agent that SERVES it — a query to a provider, like a web search,
     never a message to a person (V2-852 T14, re-cut on the C13 replay). It passes the leave door: the outbound scan
     first (`scan_outbound`, the cluster's detector: a hard secret sends nothing, identity terms are redacted, so what

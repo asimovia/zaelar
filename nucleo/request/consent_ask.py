@@ -243,11 +243,25 @@ def _declared(wid: str, action: str, payload: dict) -> dict:
     return {k: _flat(payload.get(k)) for k in declared}
 
 
-def act_terms(wid: str, action: str, payload: dict) -> str:
-    """The same identity as a repeated consent question, without keeping a second copy of its payload."""
+def act_terms(wid: str, action: str, payload: dict) -> list[str]:
+    """Fingerprints for blocking repeats only. A declared list can repeat the action's own slots.
+    A slot that is itself a list (e.g. the members of a group) is still one value."""
     from nucleo.circuit import ask_trace
-    return ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
-                                            "payload": _declared(wid, action, payload)}})
+    from widgets import effects
+    spec = (effects._manifest(base(wid)).get("actions") or {}).get(action) or {}
+    slots = {role: s.get("key") for role, s in (spec.get("slots") or {}).items() if isinstance(s, dict)}
+    calls = [payload]
+    for key, kind in (spec.get("types") or {}).items():
+        if kind != "list" or key in slots.values() or not isinstance(payload.get(key), list):
+            continue
+        shared = {k: v for k, v in payload.items() if k != key}
+        for part in payload[key]:
+            if isinstance(part, dict):
+                call = {**shared, **part}
+                if slots.get("recipient") in call and slots.get("text") in call:
+                    calls.append(call)
+    return [ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
+                                             "payload": _declared(wid, action, call)}}) for call in calls]
 
 
 def destination(wid: str, action: str, payload: dict | None) -> str:

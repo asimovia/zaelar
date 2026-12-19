@@ -20,16 +20,17 @@ def leaves(wid: str, act: str) -> bool:
         return True
 
 
-def held_exit(uid: str, wid: str, act: str, inner: dict) -> tuple[bool, str]:
+def held_exit(uid: str, wid: str, act: str, inner: dict, answering: str) -> tuple[bool, str]:
     """Only this act's decisions outrank a waiver. The answer door alone runs a pending act on yes."""
     from nucleo.circuit import ask_trace, asker
     from nucleo.request.consent_ask import act_terms
-    current = ask_trace.retained_decision(asker.artefact(uid))
+    current = ask_trace.retained_decision(asker.artefact(uid), answering)
     answers = asker.answered(uid)
     if not current and not answers:
         return False, ""
-    terms = act_terms(wid, act, inner)
-    outcomes = {r["outcome"] for r in (current, *answers.values()) if r.get("terms") == terms}
+    terms = set(act_terms(wid, act, inner))
+    outcomes = {r["outcome"] for r in (current, *answers.values()) if (prior := r.get("terms"))
+                and terms.intersection([prior] if isinstance(prior, str) else prior)}
     if "declined" in outcomes:
         return True, "He declined the held act. Do not send it."
     if "unknown" in outcomes:

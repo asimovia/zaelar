@@ -52,7 +52,7 @@ def keep(uid: str, entry: dict) -> None:
         from nucleo.circuit import ledger
         ledger.store().artifact_put(uid, ASK_SLOT, entry)
         aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
-        if entry.get("state") == "answered" and aid and said_:
+        if entry.get("state") == "answered" and aid and (said_ or entry.get("retained")):
             filed = answered(uid)
             filed[aid] = {"question": str(entry.get("question") or ""), "answer": said_, "at": time.time(),
                           "decides": str(entry.get("decides") or ""), "declined": bool(entry.get("declined")),

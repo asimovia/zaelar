@@ -301,6 +301,22 @@ def test_needs_you_waits_for_his_answer_holds_no_time_and_a_restart_asks_once(do
     assert len(calls) == 1, "a restart does not ask again"
 
 
+def test_refusal_scope_of_a_parked_act_ends_its_clock(door, monkeypatch):
+    from unittest.mock import Mock
+    from nucleo.cli import worker_api_resume
+    from nucleo.circuit import later_rows
+    resume = Mock()
+    monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    uid = _park("agenda")
+    result = asyncio.run(later.fire(uid, now=time.time() + 3600 + later.LATE_S + 600))
+    assert asyncio.run(worker_api.answer(result["ask_id"], "No", choice=1))
+    receipt = later_rows.receipt(uid)
+    assert receipt["state"] == "cancelled" and receipt["clock"] == "none"
+    assert not door["ran"]
+    resume.assert_not_called()
+
+
 def test_an_unclaimed_task_clock_says_nothing_and_a_task_clock_fires_with_the_agent_off(door, monkeypatch):
     from nucleo import runstate
     from nucleo.pulse import due as _due

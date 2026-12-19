@@ -55,19 +55,44 @@ def his_no(uid: str, done_when: dict | None = None) -> str:
     return f"{verdict.REASONS['said_no']}: {declined(uid).get('action') or 'the act'}"
 
 
-def withdrawn(uid: str, done_when: dict | None = None) -> bool:
-    """His «no» withdrew this end: he declined the act that writes ITS receipt (the act's declared `writes`, by
-    identity), after the end was last born. A no to another act of the row, or one older than a reopen, withdraws
-    nothing (INI-083 N11 R1). `done_when` defaults to the row's own spec, as `owed`'s."""
-    if not (isinstance(done_when, dict) and done_when):
-        done_when = (_spec().of_task(uid) or {}).get("done_when") if uid else None
-    slot = str((done_when or {}).get(_spec().RECEIPT) or "") if isinstance(done_when, dict) else ""
-    if not slot or not uid:
+def _message_goal(uid, no, done_when):
+    """A message can have other recipients or other work. Only a sole delivery ends on this refusal.
+    Older decisions name just the action: recover its declaration from the goal's widget."""
+    from nucleo.circuit import ledger, verify
+    from nucleo.workers.prompts.playbook import MESSAGE
+    from nucleo.workers.exit_risk import family
+    playbook = (ledger.store().task_get(uid) or {}).get("playbook")
+    if playbook and playbook != MESSAGE:
         return False
+    mode, clauses = verify._clauses(done_when)
+    if not clauses:
+        return not done_when and playbook == MESSAGE and no.get("send", False)
+    if (mode == "all" and len(clauses) > 1) or any(
+            "count" in c and not verify._count_ok(1, c["count"]) for c in clauses):
+        return False
+    wid = no.get("widget") or clauses[0].get("widget")
+    action = no.get("action")
+    if not wid or not action or family(wid, action) != "send":
+        return False
+    targets = {_spec().target_of(c) for c in verify._clauses(_spec().template_of(wid, action))[1]}
+    return bool(targets) and all(_spec().target_of(c) in targets for c in clauses)
+
+
+def withdrawn(uid: str, done_when: dict | None = None) -> bool:
+    """Only a refusal of the current goal's writer or its sole delivery withdraws the goal."""
     from nucleo.circuit import declined
-    no = declined(uid)
-    born = float((_spec().of_task(uid) or {}).get("born") or 0)
-    return str(no.get("writes") or "") == slot and float(no.get("at") or 0) >= born
+    if not uid or not (no := declined(uid)):
+        return False
+    entry = _spec().of_task(uid) or {}
+    if float(no.get("at") or 0) < float(entry.get("born") or 0):
+        return False
+    dw = done_when or entry.get("done_when")
+    if any(entry.get(k) and entry[k] != no.get(k) for k in ("action", "act")):
+        return False
+    slot = str((dw or {}).get(_spec().RECEIPT) or "") if isinstance(dw, dict) else ""
+    if slot:
+        return str(no.get("writes") or "") == slot
+    return _message_goal(uid, no, dw)
 
 
 def owed(uid: str, done_when=None) -> str:
