@@ -10,7 +10,7 @@ import re
 
 from loguru import logger
 
-from widgets import paths
+from widgets import field_types, paths
 from widgets import validator_js as _validator_js  # split out (refactor2710-99)
 from widgets import validator_actions as _validator_actions  # split out (refactor2710-99)
 
@@ -97,7 +97,7 @@ def _manifest(d: str, wid: str) -> tuple[dict, str | None]:
                      f"the widget would be unidentifiable; use distinctive keywords")
     if coll:
         logger.warning(f"widget-agent: '{wid}' keyword collisions (identify() will disambiguate): {coll}")
-    return man, None
+    return man, field_types.problem(man.get("actions", {}))
 
 
 def _stamp(man: dict, d: str, wid: str, stamp_origin: bool) -> None:

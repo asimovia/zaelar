@@ -352,3 +352,11 @@ def test_clearing_removes_the_wallpaper_everywhere(data, wall):
 def test_an_empty_viewer_answers_honestly(data, wall):
     r = data.apply_action("wallpaper", {"url": _u(0)})
     assert not r["ok"] and "no hay ninguna imagen" in r["error"]
+
+
+def test_clearing_a_saved_set_preserves_the_store_schema(data):
+    from widgets import store
+    data.apply_action("show", {"items": _items(2)})
+    assert data.apply_action("clear")["ok"]
+    state = store.load(data.WIDGET_ID)
+    assert state["_v"] == data.DB_VERSION and state["items"] == []

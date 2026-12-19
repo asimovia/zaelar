@@ -1,12 +1,6 @@
-#
-# Per-widget isolated store (HANDOFF §3.4 — "supplementary memory per widget", recommended for isolation and
-# scale). CODE (widgets/<id>/) and DATA (widgets/_data/<id>/) are deliberately separate directories: [[modify]]/
-# [[delete]]/regeneration rewrite the CODE folder — if data lived there too, an edit would wipe it. Each widget
-# gets its OWN data directory (widgets/_data/<id>/), not a shared blob and not a bare file: `state.json` is the
-# primary JSON (same load/save contract as before), and `data_dir(id)` hands out the directory itself for
-# anything beyond a flat JSON (media/, attachments, whatever an "app-like" widget needs) — still fully isolated
-# to that one widget's namespace. NO shared DB, NO coupling to the voice core.
-#
+"""Each widget keeps its own data outside the replaceable code folder. A state change is atomic,
+keeps the previous file in history and notifies the canvas only when the content changes.
+"""
 import json
 import os
 import time
@@ -17,10 +11,6 @@ from pathlib import Path
 from nucleo import workspace as _workspace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# `<workspace>/widgets/_data` — `<workspace>` is the repo root unless `ZAELAR_WORKSPACE` points at a
-# mounted volume (e.g. a container deployment). Unset (self-host, today's behavior) this is BYTE
-# IDENTICAL to the old `HERE/_data` (workspace.root() falls back to the engine repo root, and `HERE`
-# already lives one level inside it at `widgets/`).
 DATA_DIR = os.path.join(str(_workspace.root()), "widgets", "_data")
 os.makedirs(DATA_DIR, exist_ok=True)
 _lock = threading.Lock()
@@ -43,8 +33,9 @@ def mutating(widget_id: str):
     return lk
 
 
-_last_hash: dict = {}   # widget_id -> hash of last-saved content, so an idempotent re-save neither rewrites nor emits
+_last_hash: dict = {}   # widget_id -> (last published content hash, schema version)
 _rev: dict[str, int] = {}
+_unreadable: set[str] = set()  # A failed schema read must also stop a caller saving a fallback seed.
 
 
 def _safe_id(widget_id: str) -> str:
@@ -57,19 +48,7 @@ _DISK_SEP = "--"
 
 
 def canvas_id(widget_id: str) -> str:
-    """The id the CANVAS knows this store by: `results--t1` on disk is the card `results::t1` on screen.
-
-    This exists because the two names were being mixed at the one place it mattered. `save()` notifies the canvas
-    with the key it just wrote — the DISK key — while `frontend/app/widgets/desktop.js` indexes its open cards by
-    the CANVAS id, so `refreshData("results--7aadbb-1")` looked up a window that does not exist and returned
-    silently. Every data push to an INSTANCED sheet was dropped: a search's `present`/`append`, a `choose`, and
-    the «Ver detalle» the operator reported as a dead button (2026-09-15 — the sheet on disk said
-    `view:"detail"` and the screen never moved). Only the progress ticks arrived, because `nucleo/sheets.py`
-    emits through `results.instance_id()`, which already speaks canvas.
-
-    Split on the FIRST separator only, and only when there is something on both sides: a widget legitimately
-    named `foo--bar` with no instance keeps its own name rather than being cut in half.
-    """
+    """Map the first disk separator to the canvas instance separator for events and revisions."""
     wid = str(widget_id or "")
     base, sep, inst = wid.partition(_DISK_SEP)
     return f"{base}::{inst}" if (sep and base and inst) else wid
@@ -104,30 +83,41 @@ def _path(widget_id: str) -> str:
     return p
 
 
+def _schema(data: dict) -> int:
+    value = data.get("_v", 0)
+    if type(value) is not int or value < 0:
+        raise ValueError("Invalid stored schema")
+    return value
+
+
 def load(widget_id: str, default: dict | None = None, *, version: int | None = None, migrate=None) -> dict:
-    """Load the widget's store. Optional LAZY VERSIONING: pass `version` (the schema this data.py expects) and
-    the store tracks it in a reserved `_v` field; when the file carries an older `_v`, `migrate(data, from_v)`
-    is called ON READ to upgrade it (return the migrated dict). No migration daemon, no upfront rewrite — a
-    widget's schema evolves the first time the new code reads old data. Backward compatible: without `version`
-    this behaves exactly as before."""
+    """Upgrade in memory only. A compatible versioned read reopens writes after a schema failure."""
     p = _path(widget_id)
-    data = None
-    with _lock:
-        if os.path.exists(p):
-            try:
-                data = json.load(open(p, encoding="utf-8"))
-            except Exception:
-                pass
-    if not isinstance(data, dict):
-        data = dict(default or {})
-    if version is not None:
-        have = int(data.get("_v") or 0)
+    try:
+        with _lock:
+            data = json.loads(Path(p).read_text(encoding="utf-8")) if os.path.exists(p) else dict(default or {})
+        if not isinstance(data, dict):
+            raise ValueError("Expected a stored record")
+        if version is None:
+            return data
+        have = _schema(data)
+        if have < version and p in _unreadable and not callable(migrate):
+            raise ValueError("Retry the failed migration before upgrading")
+        if have > version:
+            raise ValueError(f"Stored schema {have} is newer than {version}")
         if have < version and callable(migrate):
-            try:
-                data = migrate(data, have) or data
-            except Exception:
-                data = dict(default or {})              # a broken migration degrades to the seed, never raises
+            data = migrate(data, have)
+            if not isinstance(data, dict):
+                raise ValueError("Migration returned no record")
         data["_v"] = version
+    except Exception as exc:
+        if version is None:
+            return dict(default or {})
+        with _lock:
+            _unreadable.add(p)
+        raise ValueError(f"Cannot load widget schema {version}: {exc}") from exc
+    with _lock:
+        _unreadable.discard(p)
     return data
 
 
@@ -175,22 +165,31 @@ def _publish(path, body):
 
 
 def save(widget_id: str, data: dict) -> dict:
-    p = _path(widget_id)
-    # CHANGE-GATED: a connector's poll loop (e.g. messaging, _POLL=1s) re-saves the SAME content constantly. Writing
-    # + emitting on every idempotent save floods the SSE observer (seen: 1495 `widget/data messaging` events in one
-    # session) → drowns the debug column and the canvas refresh. So serialize once, and if the content is byte-for-byte
-    # identical to what we last wrote, do NOTHING (no disk write, no SSE emit). Only a REAL change touches the canvas.
+    return _save(widget_id, data, restoring=False)
+
+
+def _save(widget_id: str, data: dict, *, restoring: bool) -> dict:
+    p, schema = _path(widget_id), _schema(data)
     __import__("widgets.mint", fromlist=["x"]).fill(widget_id, data)   # a minting collection's rows get their id
     body = json.dumps(data, ensure_ascii=False, indent=2)
     __import__("widgets.budget", fromlist=["x"]).state(widget_id, body)   # a late hook, or a state over its size: refused
     h = hash(body)
     with _lock:
-        if _last_hash.get(widget_id) == h and os.path.exists(p):
-            return data                                  # unchanged → skip write + skip emit (kills the poll flood)
-        _snapshot(widget_id, p)                      # V2-705: what is about to be overwritten survives
+        last, known = _last_hash.get(widget_id, (None, 0))
+        if not restoring and p in _unreadable:
+            raise ValueError("Read a compatible widget schema before saving")
+        if os.path.exists(p):
+            if not restoring and last == h:
+                return data
+            # Reuse the snapshot read. A compatible reader cannot authorize an older writer.
+            previous = Path(p).read_text(encoding="utf-8")
+            if not restoring and schema < (known if hash(previous) == last else _schema(json.loads(previous))):
+                raise ValueError("Only restore can downgrade a stored schema")
+            _snapshot(widget_id, previous, required=restoring)
         _state_seed(widget_id, p)                    # V2-884: what its declared order keys WERE
         _publish(p, body)
-        _last_hash[widget_id] = h
+        _last_hash[widget_id] = (h, schema)
+        _unreadable.discard(p)
         _rev[canvas_id(widget_id)] = _rev.get(canvas_id(widget_id), 0) + 1
     __import__("nucleo.done_ops", fromlist=["x"]).touched(canvas_id(widget_id))   # his turn's change, by its trace
     try:
@@ -198,10 +197,6 @@ def save(widget_id: str, data: dict) -> dict:
     except Exception as e:  # noqa: BLE001 — the save stands; only the order ledger misses this change
         __import__("loguru").logger.debug(f"store: state ledger skipped for {widget_id}: {e!r}")
     __import__("nucleo.memory_agent.records", fromlist=["x"]).touched(canvas_id(widget_id))   # INI-084: its entries
-    # THE single choke point for "this widget's data CHANGED" — every mutation path (a widget's own ctx.action,
-    # the brain via [[widget.data]], a connector that writes straight in, the generator seeding defaults) ends up here, so
-    # this is the ONE place that needs to notify the canvas. The open widget (if any) gets pushed one SSE event and
-    # re-fetches/re-renders itself exactly once (frontend/app/widgets/desktop.js).
     try:
         from voice.observer import emit
         from widgets.provenance import who
@@ -213,12 +208,6 @@ def save(widget_id: str, data: dict) -> dict:
     return data
 
 
-# ── the pre-mutation SNAPSHOT (V2-705) ──────────────────────────────────────────────────────────────────
-# 2026-09-15: one `cancel_meeting {}` emptied the agenda store, and the operator's question «what was there?»
-# had no answer — the store kept nothing but its latest state. Every save now keeps the file it replaces
-# under `<widget>/history/<stamp>.json`, bounded to the last few. It is the operator's undo, and it is what
-# lets an incident be measured after the fact instead of reconstructed from memory. Cheap by construction:
-# `save` is already change-gated, so an idempotent poll never snapshots.
 HISTORY_KEEP = 5
 
 
@@ -226,24 +215,22 @@ def _history_dir(widget_id: str) -> str:
     return os.path.join(data_dir(widget_id), "history")
 
 
-def _snapshot(widget_id: str, path: str) -> None:
-    """Copy the CURRENT file aside before it is overwritten. Never raises: a failed snapshot must not cost
-    the write, and the lock is already held by the caller."""
+def _snapshot(widget_id: str, previous: str, *, required: bool) -> None:
+    """Ordinary saves tolerate a missing backup. Explicit recovery must itself remain undoable."""
     try:
-        if not os.path.exists(path):
-            return
         d = _history_dir(widget_id)
         os.makedirs(d, exist_ok=True)
         # Readable stamp + a nanosecond tail: two saves inside one millisecond are two snapshots, not one.
         stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime()) + f"-{time.time_ns() % 1_000_000_000:09d}"
-        _publish(os.path.join(d, stamp + ".json"), Path(path).read_text(encoding="utf-8"))
+        _publish(os.path.join(d, stamp + ".json"), previous)
         for old in sorted(os.listdir(d))[:-HISTORY_KEEP]:
             try:
                 os.remove(os.path.join(d, old))
             except OSError:
                 pass
     except Exception:  # noqa: BLE001
-        pass
+        if required:
+            raise
 
 
 def history(widget_id: str) -> list[str]:
@@ -258,7 +245,7 @@ def restore(widget_id: str, stamp: str) -> dict | None:
     """Put a snapshot back as the live state (the current state is snapshotted first, so a restore is
     itself undoable). Returns the restored data, or None when the stamp does not exist."""
     src = os.path.join(_history_dir(widget_id), f"{stamp}.json")
-    if not os.path.exists(src):
+    if stamp not in history(widget_id):
         return None
     try:
         data = json.load(open(src, encoding="utf-8"))
@@ -266,8 +253,7 @@ def restore(widget_id: str, stamp: str) -> dict | None:
         return None
     if not isinstance(data, dict):
         return None
-    forget(widget_id)
-    return save(widget_id, data)
+    return _save(widget_id, data, restoring=True)
 
 
 def exists(widget_id: str) -> bool:
@@ -311,4 +297,5 @@ def delete(widget_id: str) -> bool:
             except Exception:
                 pass
         _last_hash.pop(widget_id, None)
+        _unreadable.discard(os.path.join(d, "state.json"))
     return had
