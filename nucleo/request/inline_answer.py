@@ -67,12 +67,12 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
         return {"ok": True, "row": uid, "answered": True}
     if retained.get("kind") == "notice":         # a scheduled notice's question (V2-878 §4): his answer ends it
         return __import__("nucleo.pulse.notice_ask", fromlist=["x"]).answered(uid, entry, text, choice, by=by)
+    from nucleo.request import consent_ask as _ca
+    if not by and (retained.get("kind") in _ca.ACTS or retained.get("kind") == "start" or entry.get("consent") == "ask_consent"):
+        return await _direct(uid, entry, text, choice)
     if retained.get("kind") == "start":          # a parked errand's question (V2-857 P0-1): its yes relaunches it
         from nucleo.dispatch import confirm as _dc
         return _dc.rerun_start(uid, entry, text, choice, by=by)
-    from nucleo.request import consent_ask as _ca
-    if not by and (retained.get("kind") in _ca.ACTS or entry.get("consent") == "ask_consent"):
-        return await _direct(uid, entry, text, choice)
     if retained.get("kind") in _ca.ACTS:         # a card's delete/restore, a cluster connect or send (phase 3)
         said = entry.get("decision")
         if said is None:                         # not a decision: the question stays open, the row waits

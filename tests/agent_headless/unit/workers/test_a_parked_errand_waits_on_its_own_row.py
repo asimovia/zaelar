@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import asyncio
 import pytest
+
+from nucleo.request import inline_ask
+from tests.agent_headless.unit import heard
 
 from nucleo.dispatch import confirm as dc
 from tests.agent_headless.unit.asked_row import seed
@@ -68,7 +72,9 @@ def test_his_yes_relaunches_the_same_request_on_that_row(gate):
     yes = __import__("nucleo.request.consent_ask", fromlist=["x"]).yes_no()[0]                  # his declared yes (V2-878 §4b)
     gate.park()
     _uid, entry = gate.asked[0]
-    assert dc.rerun_start("row-1", entry, yes)["ok"] is True
+    heard.told(entry["ask_id"])
+    heard.he_speaks()
+    assert asyncio.run(inline_ask.rerun("row-1", entry, yes))["ok"] is True
     (req, ctx), = gate.launched
     assert req == "pay the electricity bill" and ctx["confirmed"] is True and ctx["task_uid"] == "row-1"
 
@@ -76,14 +82,16 @@ def test_his_yes_relaunches_the_same_request_on_that_row(gate):
 def test_after_a_restart_the_row_alone_relaunches_it(gate):
     gate.park()
     _uid, entry = gate.asked[0]
-    assert dc.rerun_start("row-1", entry, "", choice=0)["ok"] is True
+    assert asyncio.run(inline_ask.rerun("row-1", entry, "", choice=0))["ok"] is True
     assert gate.launched and gate.launched[0][1]["task_uid"] == "row-1"
 
 
 def test_a_no_ends_the_row_and_starts_nothing(gate):
     gate.park()
     _uid, entry = gate.asked[0]
-    assert dc.rerun_start("row-1", entry, __import__("nucleo.request.consent_ask", fromlist=["x"]).yes_no()[1])["ok"] is False
+    heard.told(entry["ask_id"])
+    heard.he_speaks()
+    assert asyncio.run(inline_ask.rerun("row-1", entry, __import__("nucleo.request.consent_ask", fromlist=["x"]).yes_no()[1]))["ok"] is False
     assert not gate.launched and gate.settled[0]["state"] == "cancelled"
 
 
@@ -91,7 +99,7 @@ def test_two_readers_of_the_yes_start_it_once(gate):
     gate.park()
     _uid, entry = gate.asked[0]
     _answer(True, "k1")                                 # the task gate took it first
-    dc.rerun_start("row-1", entry, "", choice=0)                   # …and the bound durable ask arrives
+    asyncio.run(inline_ask.rerun("row-1", entry, "", choice=0))                   # …and the bound durable ask arrives
     assert len(gate.launched) == 1
 
 

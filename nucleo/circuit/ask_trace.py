@@ -64,13 +64,15 @@ def retained_decision(entry: dict, answering: str = "") -> dict:
 
 def decisions(uid: str, answering: str):
     """New orders retire old decisions, never evidence of a possible or completed dispatch."""
-    from nucleo.circuit import asker, declined, ledger
+    from nucleo.circuit import answer_claim, asker, declined, ledger
     renewed = ledger.renewed_asks(ledger.card(uid))
     entry = asker.artefact(uid)
     current = retained_decision(entry, answering)
     if entry.get("ask_id") not in renewed or current.get("outcome") != "declined":
         yield current
     yield declined(uid)  # independent record survives a lost answer archive
+    for prior in (ledger.store().artifact_get(uid, answer_claim.GENS_SLOT) or {}).values():
+        yield retained_decision(prior)
     for aid, answer in asker.answered(uid).items():
         if aid not in renewed or answer.get("outcome") != "declined":
             yield answer
@@ -94,16 +96,6 @@ def superseded(uid: str, old: dict | None, new: dict | None) -> bool:
     True when one was superseded."""
     old, new = old or {}, new or {}
     a, b = str(old.get("ask_id") or ""), str(new.get("ask_id") or "")
-    if uid and a and a != b and old.get("state") == "answered" and old.get("retained"):
-        # An older answer still has its call here, for the last time before its question is replaced.
-        from nucleo.circuit import asker, ledger
-        filed = asker.answered(uid)
-        if a not in filed:
-            from nucleo.circuit import answer_claim
-            answer_claim._file_answer(uid, old)  # recover the old history without writing the live question
-        elif "terms" not in filed[a] and (decision := retained_decision(old)):
-            filed[a].update(decision)
-            ledger.store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
     if not (uid and a and a != b and old.get("state") in (None, "pending")):
         return False
     _emit("↩ question superseded — its terms changed" if terms_of(old) != terms_of(new) else "↩ question superseded",

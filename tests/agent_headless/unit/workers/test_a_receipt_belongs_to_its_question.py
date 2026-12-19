@@ -4,6 +4,7 @@ import pytest
 from nucleo.circuit import answer_claim as A, asker, ledger
 from nucleo.cli import worker_api, worker_api_answer as wa, worker_api_retained as wr
 from tests.agent_headless.unit.asked_row import seed
+from tests.agent_headless.unit.workers.test_a_parked_errand_waits_on_its_own_row import gate  # noqa: F401 — fixture
 
 U = "claim-row"
 Q = "claim-row-q1"
@@ -456,3 +457,60 @@ def test_a_replaced_refusal_cannot_veto_the_next_generation(row, monkeypatch):
     assert not circuit.declined(U) and not asker.answered(U)
     assert asker.artefact(U)["ask_id"] == "q2" and ledger.store().task_get(U)["state"] == "waiting"
     resume.assert_not_called()
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_legacy_question_acquires_its_generation_with_the_claim(row, monkeypatch, replace):
+    from unittest.mock import AsyncMock
+
+    store = ledger.store()
+    legacy = {k: v for k, v in row.items() if k not in ("gen", "rev", "claim", "as_asked")}
+    store.artifact_put(U, asker.ASK_SLOT, legacy)
+    dispatch = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(wa, "_run_retained", dispatch)
+    if replace:
+        move = store.artifact_move
+
+        def race(uid, slot, payload, **kw):
+            if (payload.get("claim") or {}).get("state") == A.ACCEPTED:
+                asker.ask(U, dict(uid=U, ask_id=Q, question="Other?", retained={"action": "other"}))
+            return move(uid, slot, payload, **kw)
+
+        monkeypatch.setattr(store, "artifact_move", race)
+    took = asyncio.run(wa.answer(Q, "Yes", choice=0, resume=False))
+    art = asker.artefact(U)
+    if replace:
+        assert not took and art["question"] == "Other?" and not art.get("claim")
+        dispatch.assert_not_awaited()
+    else:
+        assert took and art["gen"] and art["rev"] and art["as_asked"] == legacy["retained"]
+        assert A.stage(Q, U) == A.DONE and art["result"]["ok"]
+        assert not asyncio.run(wa.answer(Q, "Yes", choice=0, resume=False))
+        dispatch.assert_awaited_once()
+
+
+def test_direct_start_reserves_and_survives_restart(gate, monkeypatch):
+    from nucleo import one_engine, runtime_ids
+    from nucleo.dispatch import confirm as dc
+    from nucleo.request import inline_ask
+
+    aid = gate.park()
+    uid, entry = gate.asked[0]
+    stages = []
+    launch = dc._relaunch
+
+    def observe(parked):
+        stages.append(A.stage(aid, uid))
+        launch(parked)
+
+    monkeypatch.setattr(dc, "_relaunch", observe)
+    result = asyncio.run(inline_ask.rerun(uid, entry, "", choice=0))
+    assert stages == [A.STARTED]
+    assert A.stage(aid, uid) == A.DONE
+    assert asker.artefact(uid)["result"] == result == {"ok": True, "row": uid}
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    monkeypatch.setattr(one_engine, "owns_lock", lambda: True)
+    monkeypatch.setattr(runtime_ids, "process_token", lambda: "next-boot")
+    A.reconcile()
+    asyncio.run(inline_ask.rerun(uid, entry, "", choice=0))
+    assert len(gate.launched) == 1

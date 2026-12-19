@@ -351,13 +351,13 @@ def _relaunch(p: dict) -> dict:
 
 
 def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None, *, by: str = ""):
-    """The durable ask's answer for a parked errand (`inline_ask.rerun`): yes relaunches it on its row, anything else
-    ends the row as not confirmed. One act per answer (`inline_ask.take`, its durable claim), whichever reader got the answer first.
-    The screen's pick (`choice`, `#0` yes) or a reply that IS one of the two declared answers decides; any other
-    words leave the errand parked."""
+    """Only the answer door's reservation may relaunch a parked errand on its row. Use its one decision
+    (screen pick or declared answer to the last question heard). A no ends the row, an amendment changes
+    the order and an unclear reply leaves it parked."""
     from nucleo.request import inline_ask
-    from nucleo.cli.worker_api_answer import decision
-    said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
+    if not by:
+        return None
+    said = entry.get("decision")
     if said is None and entry.get("changes"):    # the manager's verdict: his words CHANGE the order (INI-090 S2)
         return amend_start(uid, entry, text, by=by)
     if said is None:                             # not a decision: the question stays open, the errand stays parked

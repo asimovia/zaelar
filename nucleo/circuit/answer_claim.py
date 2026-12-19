@@ -88,7 +88,9 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> t
     entry = _entry_id() if entry is None else str(entry)
     mine = {"state": ACCEPTED, "by": {"channel": str(channel), "entry": entry, "id": token(), "process": process_token()},
             "receipts": {ACCEPTED: time.time()}}
-    if moved := _move(uid, art, mine, waits=True):
+    # A pre-generation question gains its identity only if this claim wins on the original row.
+    upgrade = None if gen else {"gen": token(), "as_asked": dict(art.get("as_asked", art.get("retained")) or {})}
+    if moved := _move(uid, art, mine, waits=True, fields=upgrade):
         _emit(ACCEPTED, uid, art)
         return True, mine
     now = _read(uid) if moved is False else {}          # taken by another (whom), else released, replaced, not waiting
@@ -97,7 +99,7 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> t
 
 def _expected(art: dict) -> dict:
     c = art.get("claim") or {}
-    return {"$.gen": art.get("gen"), "$.rev": art.get("rev"), "$.claim.state": c.get("state"),
+    return {"$.ask_id": art.get("ask_id"), "$.gen": art.get("gen"), "$.rev": art.get("rev"), "$.claim.state": c.get("state"),
             "$.claim.by.id": (c.get("by") or {}).get("id"), "$.state": art.get("state")}
 
 
@@ -175,6 +177,12 @@ def open_question(uid: str, prev: dict, entry: dict) -> bool:
     archive = None
     if not same and (prev.get("claim") or {}).get("state") in (STARTED, UNKNOWN):
         archive = GENS_SLOT, str(prev["gen"]), prev
+    elif not same and prev.get("ask_id") and prev.get("state") == "answered" and prev.get("retained"):
+        # A legacy answer may have no fingerprints. Replace its question only together with that one history key.
+        from nucleo.circuit import asker
+        saved = asker.answered(uid).get(prev["ask_id"]) or {}
+        if "terms" not in saved:
+            archive = _answer_archive(prev, saved)
     return _store().artifact_move(uid, _slot(), entry, expect=_expected(prev) if prev else None, archive=archive)
 
 
@@ -207,28 +215,22 @@ def write(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool | No
     changes = {k: v for k, v in entry.items() if k not in ("claim", "rev", "as_asked") and cur.get(k) != v}
     if finish:
         c = {**c, "state": finish, "receipts": {**c["receipts"], finish: time.time()}}
-    refusal = finish == DONE and entry.get("declined") and entry.get("retained")
-    if refusal and not _file_answer(uid, entry):
-        return False  # keep the question pending and the independent veto in force
-    moved = _move(uid, cur, c, waits=bool(finish == DONE and STARTED not in c["receipts"]), fields=changes)
+    archive = _answer_archive(entry) if finish and (entry.get("answer") or entry.get("retained")) else None
+    moved = _move(uid, cur, c, waits=bool(finish == DONE and STARTED not in c["receipts"]), fields=changes, archive=archive)
     if moved:
         entry.update(cur)
         if finish:
             _emit(finish, uid, cur)
-            if not refusal and (cur.get("answer") or cur.get("retained")):
-                _file_answer(uid, cur)
     return moved
 
 
-def _file_answer(uid: str, entry: dict) -> bool:
+def _answer_archive(entry: dict, saved: dict | None = None) -> tuple:
+    """The question and its one history key commit together under the same generation check."""
     from nucleo.circuit import asker, ask_trace
-    filed = asker.answered(uid)
-    filed[entry["ask_id"]] = {"question": str(entry.get("question") or ""), "answer": str(entry.get("answer") or "").strip(),
-                              "at": time.time(), "decides": str(entry.get("decides") or ""),
-                              "declined": bool(entry.get("declined")), "changes": bool(entry.get("changes"))}
-    filed[entry["ask_id"]].update(ask_trace.retained_decision(entry))
-    _store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
-    return asker.answered(uid).get(entry["ask_id"]) == filed[entry["ask_id"]]
+    answer = {"question": str(entry.get("question") or ""), "answer": str(entry.get("answer") or "").strip(),
+              "at": entry.get("answered_at") or time.time(), "decides": str(entry.get("decides") or ""),
+              "declined": bool(entry.get("declined")), "changes": bool(entry.get("changes"))}
+    return asker.ANSWERED_SLOT, entry["ask_id"], {**answer, **(saved or {}), **ask_trace.retained_decision(entry)}
 
 
 def reconcile() -> list[tuple[str, str, str]]:
