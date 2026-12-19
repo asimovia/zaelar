@@ -186,3 +186,26 @@ def test_a_long_figure_never_donates_a_prefix_or_suffix_to_the_voice():
         assert _drain(list(text), "en") == whole
         for split in range(1, len(text)):
             assert _drain([text[:split], text[split:]], "en") == whole
+
+
+def test_an_overflow_ends_before_punctuation_and_the_next_amount():
+    for lang, rest, expected in (("en", ", $1 299.99", ", 1299.99 dollars"),
+                                 ("es", ", 1.234 €", ", 1234 euros"),
+                                 ("en", ".01, $2", ".01, 2 dollars"),
+                                 ("es", ".123,45. 2 €", ".123,45. 2 euros")):
+        digits = "9" * sn._MAX_HOLD
+        text = digits + rest
+        assert sn.speakable(text, lang) == digits + expected
+        assert _drain([digits, rest], lang) == digits + expected
+        assert _drain(list(text), lang) == digits + expected
+        for split in range(len(text)):
+            assert _drain([text[:split], text[split:]], lang) == digits + expected
+
+
+def test_sentence_punctuation_does_not_count_towards_the_figure_limit():
+    for size in (sn._MAX_HOLD - 1, sn._MAX_HOLD, sn._MAX_HOLD + 1):
+        figure = "$" + "9" * (size - 1)
+        text = figure + ", $2"
+        expected = sn.speakable(figure, "en") + ", 2 dollars"
+        assert _drain([figure + ",", " $2"], "en") == expected
+        assert _drain(list(text), "en") == expected

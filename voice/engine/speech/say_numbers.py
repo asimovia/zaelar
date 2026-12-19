@@ -67,13 +67,14 @@ def _cut(buf: str, lang: str):
     if fmt:
         symbols = re.escape("".join(fmt["symbols"]))
         separators = re.escape(fmt["group"] + fmt["decimal"] + quantities.SPACES)
-        tail = rf"(?:[{symbols}]\s?)?\d[\d{separators}]*(?: \d[\d{separators}]*)*(?:\s?[{symbols}])?\s?$|[{symbols}]\s?$"
+        tail = (rf"(?:[{symbols}]\s?)?\d+(?:[ {separators}]\d+)*"
+                rf"(?:[{separators}]|(?:\s?[{symbols}])?\s?)$|[{symbols}]\s?$")
         m = re.search(tail, buf)
         if m and m.start() <= cut:
             cut = m.start()
             if cut and buf[cut - 1] in "+−-":
                 cut -= 1
-            overflow = len(buf.rstrip()) - cut >= _MAX_HOLD
+            overflow = len(buf.rstrip().rstrip(fmt["decimal"] + fmt["group"])) - cut >= _MAX_HOLD
         # A split just after a prefix must not turn a version or reference into a standalone amount.
         if m or buf.endswith(("-", "+", "−", "#", "/", ":")):
             while cut and len(buf) - cut < _MAX_HOLD and not buf[cut - 1].isspace():
@@ -94,30 +95,35 @@ async def stream(source, lang: str):
     tail = ""
     literal = False
     fmt = quantities.convention(lang)
+    separators = fmt["group"] + fmt["decimal"] + quantities.SPACES + " " if fmt else ""
     async for chunk in source:
         buf = tail + (chunk or "")
-        # Once the bound is exceeded, pass through the entire field, even across chunks.
-        # Retain only the mode so a later suffix cannot acquire a unit on its own.
+        # A separator belongs to the oversized field only between digits.
+        # Keep at most that one character until the next chunk settles the boundary.
         if literal:
             end = 0
-            continuation = fmt["group"] + fmt["decimal"] + quantities.SPACES + " "
-            while end < len(buf) and (buf[end].isdigit() or buf[end] in continuation):
-                end += 1
+            while end < len(buf):
+                if buf[end].isdigit():
+                    end += 1
+                elif buf[end] in separators and end + 1 < len(buf) and buf[end + 1].isdigit():
+                    end += 2
+                else:
+                    break
             if end:
                 yield buf[:end]
-            if end == len(buf):
+            buf = buf[end:]
+            if not buf or (len(buf) == 1 and buf in separators):
+                tail = buf
                 continue
-            if buf[end] in fmt["symbols"]:
-                yield buf[end]
-                end += 1
-            buf, literal = buf[end:], False
         cut, literal = _cut(buf, lang)
         out, tail = buf[:cut], buf[cut:]
         if out:
             yield speakable(out, lang)
         if literal:
-            yield tail
-            tail = ""
+            held = tail[-1] if tail[-1] in separators else ""
+            yield tail[:-1] if held else tail
+            literal = tail.rstrip()[-1] not in fmt["symbols"]
+            tail = held
     if tail:
         yield speakable(tail, lang)
 
