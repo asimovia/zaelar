@@ -1,12 +1,5 @@
 """search/category.py — is this row an INSTANCE of the thing asked, or another category of product? (V2-782 T3.3)
 
-Measured 2026-10-11, search-buy-used-car ES and EN: the listing fast pass filled the sheet with what a
-marketplace returns for «coche diésel segunda mano» — «Guardabarros delantero derecho — 224.51», «Locomotora
-American Flyer Comet — 151.24», «Cursor 1923 1:43 Daimler Benz LKW — 31.26», «Catalog Nissan Laurel Used Car —
-46.82», «Lote 1056 Matchcover — 2.71», «View Nationwide Inventory — $14,000». The turn named them as candidates
-three times; the operator corrected three times. The same family elsewhere: «El Cascanueces» on a Rosalía ticket
-hunt (find-concert-tickets ES), a 24" non-4K pick for a 27" 4K ask (cheapest-monitor EN).
-
 `candidacy.py` already answers «is this a page that lists candidates?». This module answers the next question, at
 the SAME door (`present`/`append`, every route ends there): is the row one of the things he asked for? A row is
 OFF when it
@@ -26,6 +19,7 @@ reason (`widgets/results/category_gate.py`), so «why is X not there» is answer
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from search import asked as _asked
 from search import asked_size as _floor
@@ -35,7 +29,7 @@ from search import route_fit as _route
 from search import excluded as _excluded
 
 #: Under this share of the stated ceiling, a price is not the price of the thing asked (a €12,000 ceiling → €600).
-_CEILING_SHARE = 0.05
+_CEILING_SHARE = Decimal("0.05")
 #: «con accesorios», «with parts included»: a marker the row OFFERS on top of the thing is not another category.
 _WITH_BEFORE = re.compile(r"\b(con|with|incl\w*|y|and|mas|plus)\s+(?:\w+\s+)?$")
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-3]\d)\b")
@@ -59,8 +53,14 @@ def _marker(pattern: re.Pattern, text: str) -> str:
     return ""
 
 
-def _price(row: dict) -> float | None:
-    v = _asked.amount(row.get("price")) if row.get("price") else None
+def _price(row: dict) -> Decimal | None:
+    # A stored price already has a scale. Reading its label again can turn decimals into thousands.
+    if isinstance(fact := row.get("fact"), dict) and "value" in fact:
+        amount = _asked.quote(fact["value"], "canonical")
+        v = Decimal(amount["value"]) if amount else None
+    else:
+        raw = _asked.amount(row["price"]) if row.get("price") else None
+        v = Decimal(str(raw)) if raw else None
     return v if v and v > 0 else None             # «0 €» is a row without a price, not a free car
 
 
@@ -131,7 +131,7 @@ def why_off(row: dict, ask: dict) -> str:
             if _excluded.named_in(w, hay):
                 return f"he ruled out «{w}»"
     price, ceiling = _price(row), ask.get("ceiling")
-    if price is not None and ceiling and price < ceiling * _CEILING_SHARE:
+    if price is not None and ceiling and price < Decimal(str(ceiling)) * _CEILING_SHARE:
         return f"priced {row.get('price')}, not the price of what was asked under {ceiling:,.0f}"
     if ask.get("vehicle"):
         if not _w.VEHICLE_PARTS.search(req):

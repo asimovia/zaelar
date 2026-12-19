@@ -214,3 +214,11 @@ def test_only_the_market_summary_localises_approximate_numbers(monkeypatch):
         view = json.loads(json.dumps(mk.view_data()))
         assert expected in view["summary"]
         assert view["price"] == 12345.6789 and view["change_pct"] == -1.25
+
+
+@pytest.mark.parametrize("widget", ["markets", "results"])
+def test_price_widgets_pass_the_installed_contract(widget):
+    from tests.widget_harness import check_contract
+
+    ok, problem = check_contract(widget)
+    assert ok, problem

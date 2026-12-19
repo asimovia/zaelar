@@ -46,3 +46,15 @@ def test_a_comment_describing_the_old_value_does_not_trip_the_gate():
     width in a CSS comment right above the new one — the gate must read the comment's PROSE, not its example."""
     js = _js("/* the old width:min(480px,92vw) capped this forever */.hb-test{width:100%;box-sizing:border-box}")
     assert _validator_js_m._scan_widget_js(js) is None
+
+
+def test_query_widths_are_conditions_but_their_bodies_still_obey_the_caps():
+    for query in ("@container hrcard (min-width: 560px)", "@media screen and (MIN-WIDTH: 760px)",
+                  "@media (width: 760px)", "@container (min-width:560px) and (width: 800px)"):
+        def scan(body):
+            return _validator_js_m._scan_widget_js(_js(query + "{.hb-test{" + body + "}}"))
+
+        assert scan("width:100%") is None
+        assert "min-width:561px" in scan("min-width:561px")
+        assert "card-width CAP" in scan("width:760px")
+        assert "card-width CAP" in scan("width:min(480px,92vw)")

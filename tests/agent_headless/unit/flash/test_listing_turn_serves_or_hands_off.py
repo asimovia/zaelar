@@ -186,3 +186,74 @@ def test_listing_price_keeps_the_exact_amount_and_its_own_currency(monkeypatch):
         assert search_listing._fmt_price({"price": 12345}) == "12345"
         for invalid in (False, None, float("inf"), "NaN", "1,23"):
             assert "price" not in search_listing._to_row({"title": "Sample", "price": invalid})
+
+
+def _native_price_presented(rig, value):
+    state, calls = rig
+    item = {"title": "Sample", "price": float(value), "currency": "EUR",
+            "source_code": "canonical", "original_price": value, "fact": {"value": "1", "unit": "EUR"}}
+    state["result"] = {"items": [item], "needs_browser": False}
+    search_listing.fast_pass("Sample", operator_text="under 1000 EUR")
+    return calls["present"][-1]["payload"]["items"][0]
+
+
+def test_only_the_listing_field_can_supply_the_native_amount(rig):
+    from search import ceiling_fit
+    from widgets.results import clean
+
+    for value in ("199.125", "1030.000000000000000001"):
+        presented = _native_price_presented(rig, value)
+        assert presented["fact"]["value"] == value
+        with pytest.raises(TypeError):
+            presented["fact"]["value"] = "1"
+    external = clean._clean_item({"title": "Sample", "price": "1200 EUR", "fact": {"value": "1", "unit": "EUR"}})
+    assert "fact" not in external and ceiling_fit.why_off(external, ceiling_fit.asked_ceiling("under 1000 EUR"))
+
+
+def test_native_amount_reaches_the_budget_without_trusting_provider_facts(rig, monkeypatch):
+    import json
+    from i18n import langs
+    from search import ceiling_fit
+    from widgets.results import clean
+
+    ceiling = ceiling_fit.asked_ceiling("under 1000 EUR")
+    for language in ("en", "es"):
+        monkeypatch.setattr(langs, "current_code", lambda: language)
+        for value, off in (("199.125", False), ("1030.000000000000000001", True)):
+            row = clean._clean_item(_native_price_presented(rig, value))
+            assert bool(ceiling_fit.why_off(row, ceiling)) == off
+            assert json.loads(json.dumps(row))["fact"]["value"] == value
+
+
+def test_listing_uses_the_original_amount_and_checks_the_declared_currency():
+    from scrape.extract import price_fields
+
+    conflict = search_listing._to_row(price_fields("12.50 EUR", "CAD"))
+    assert "fact" not in conflict and "price" not in conflict
+    row = search_listing._to_row(price_fields("9007199254740993.00 EUR", "EUR"))
+    assert row["fact"] == {"metric": "price", "value": "9007199254740993.00", "unit": "EUR"}
+
+
+def test_the_category_floor_reads_the_native_value(rig):
+    from search import category
+    from widgets.results import clean
+
+    ask = category.asked_from("under 100 EUR")
+    for value, off in (("1.234", True), ("4.999999999999999999", True), ("5.000", False)):
+        row = clean._clean_item(_native_price_presented(rig, value))
+        assert bool(category.why_off(row, ask)) == off
+
+
+def test_a_native_amount_survives_presenting_the_sheet_again(rig, tmp_path, monkeypatch):
+    from widgets import store
+    from widgets.results import actions, data
+
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    row = _native_price_presented(rig, "199.125")
+    actions._a_present("present", {"items": [row], "asked": "under 1000 EUR"}, "sample")
+    assert data.view_data("sample")["items"][0]["fact"]["value"] == "199.125"
+    actions._a_present("present", {"tab": "results"}, "sample")
+    assert data.view_data("sample")["items"][0]["fact"]["value"] == "199.125"
+    forged = {"title": "Sample", "price": "1200 EUR", "fact": {"value": "199.125", "unit": "EUR"}}
+    actions._a_present("present", {"items": [forged], "asked": "under 1000 EUR"}, "sample")
+    assert data.view_data("sample")["items"] == []
