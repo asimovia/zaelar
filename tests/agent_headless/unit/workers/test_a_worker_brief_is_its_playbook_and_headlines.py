@@ -182,3 +182,25 @@ def test_disarmed_the_driving_lines_written_out_in_the_brief_say_a_bridge_twice(
     monkeypatch.setattr(web, "driving_block", lambda py, **k: real(py))
     _pb, prompt = _compose("hotel", SAMPLES["hotel"][lang])
     assert any(prompt.count(b) > 1 for b in _ONCE)
+
+
+@pytest.mark.parametrize("lang", ["es", "en"], indirect=True)
+def test_the_confirmation_step_reaches_each_worker_that_can_choose_a_send_once(lang):
+    """The worker may pick a different playbook at checkpoint one, after reading the brief."""
+    rule = catalog.words("confirm_step")
+    for name in playbook.NAMES + playbook.ENGINE_NAMED:
+        prompt = build._build_prompt("w_request", "", True, playbook=name)
+        assert prompt.count(rule) == int(name in playbook.NAMES), name
+    assert rule not in build._build_prompt("w_request", "", False)
+    for key in ("first_act", "send"):
+        for act in ("send_to", "create_group"):
+            ctx = {key: {"widget": "mensajeria", "action": act}}
+            prompt = build._build_prompt("w_request", "", True, playbook=playbook.MESSAGE, task_context=ctx)
+            assert prompt.count(rule) == 1, (key, act)
+
+
+def test_the_manifest_points_to_the_confirmation_step_instead_of_teaching_it():
+    from widgets import effects
+    for act in ("send_to", "reply"):
+        usage = effects._manifest("mensajeria")["actions"][act]["usage"]
+        assert "confirm_step" in usage and "confirmed_by" not in usage

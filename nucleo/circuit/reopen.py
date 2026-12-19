@@ -55,7 +55,7 @@ def ended_task(sheet: str, data: dict | None = None) -> dict:
         return {}
 
 
-def _relaunch(row: dict, note: str, src: str, lines: list[str], *, sheet: str = "", brief: bool = False) -> int:
+def _relaunch(row: dict, note: str, src: str, lines: list[str], *, held: bool, brief: bool = False) -> int:
     """The SAME task relaunched as a continuation of its row (`task_uid`): its brief reused, `note` its new words; a
     task of the queue archived a moment ago is reopened by the ledger's continuation door. The new task id, or 0."""
     uid = str(row["id"])
@@ -65,7 +65,7 @@ def _relaunch(row: dict, note: str, src: str, lines: list[str], *, sheet: str = 
     tid = _esc.escalate_to_slowbrain(
         str(row.get("goal") or row.get("title") or "") + note,
         context={**ctx, "kind": str(row.get("kind") or "research"), "trace": str(row.get("trace_id") or ""),
-                 "sheet": str(row.get("sheet") or sheet or ""), **({"resume": {"brief_task": uid}} if brief else {})})
+                 "confirm_step_in_note": held, **({"resume": {"brief_task": uid}} if brief else {})})
     _event("🔁 reopen: the finished task is reopened" if tid else "🧾 reopen: the relaunch was refused", uid, lines,
            tid=tid)
     return int(tid or 0)
@@ -90,7 +90,7 @@ def on_words(row: dict, words: str) -> int:
                 + (" The act it was about to do, held for his confirmation and never decided — that call, as it was: "
                    + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] + ". "
                    + _words("confirm_step") if held else ""))     # the one wording of the confirmation step
-        return _relaunch(row, note, "words_reopen", [said], brief=brief is not None)
+        return _relaunch(row, note, "words_reopen", [said], held=bool(held), brief=brief is not None)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"reopen: his words not handed to the finished task: {type(e).__name__}: {e}")
         return 0
