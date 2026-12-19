@@ -10,6 +10,37 @@ from __future__ import annotations
 from loguru import logger
 
 
+def leaves(wid: str, act: str) -> bool:
+    """Does this declared action leave the machine (`external.send`)? Unreadable → it leaves (it asks)."""
+    try:
+        from widgets import effects as _fx
+        return bool(_fx.carries(wid, act, _fx.EXTERNAL_SEND))
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"exit_gate: effects unread for {wid}:{act} ({e!r})")
+        return True
+
+
+def held_exit(uid: str, wid: str, act: str, inner: dict, answering: str) -> tuple[bool, str]:
+    """Only this act's decisions outrank a waiver. The answer door alone runs a pending act on yes."""
+    from nucleo.circuit import ask_trace, asker, declined
+    from nucleo.request.consent_ask import act_terms
+    current = ask_trace.retained_decision(asker.artefact(uid), answering)
+    answers = asker.answered(uid)
+    veto = declined(uid)  # the independent record survives a lost answer archive
+    if not current and not answers and not veto:
+        return False, ""
+    terms = set(act_terms(wid, act, inner))
+    outcomes = {r["outcome"] for r in (current, veto, *answers.values()) if (prior := r.get("terms"))
+                and terms.intersection([prior] if isinstance(prior, str) else prior)}
+    if "declined" in outcomes:
+        return True, "He declined the held act. Do not send it."
+    if "unknown" in outcomes:
+        return True, "The held act has no reliable receipt. Verify it without repeating it."
+    if "done" in outcomes:
+        return True, "The held act already ran. Do not repeat it."
+    return bool(outcomes), ""
+
+
 def klass(wid: str, act: str, inner: dict | None) -> str:
     """The act's declared EVENT TYPE with its channel (`messaging.create_group@whatsapp`): the manifest's class, refined
     by the card's own `consent_scope` for this call. "" when the act declares none."""

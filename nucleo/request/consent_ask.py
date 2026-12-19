@@ -234,10 +234,35 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: d
         return False
     if payload is None:
         return True
+    return _declared(wid, action, payload) == _declared(wid, action, retained.get("payload") or {})
+
+
+def _declared(wid: str, action: str, payload: dict) -> dict:
     from widgets import effects
     declared = (((effects._manifest(base(wid)).get("actions") or {}).get(action) or {}).get("payload") or {})
-    held = retained.get("payload") or {}
-    return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
+    return {k: _flat(payload.get(k)) for k in declared}
+
+
+def act_terms(wid: str, action: str, payload: dict) -> list[str]:
+    """Fingerprints for blocking repeats only. A declared list can repeat the action's own slots.
+    A slot that is itself a list (e.g. the members of a group) is still one value."""
+    from nucleo.circuit import ask_trace
+    from widgets import effects
+    spec = (effects._manifest(base(wid)).get("actions") or {}).get(action) or {}
+    slots = {role: s.get("key") for role, s in (spec.get("slots") or {}).items() if isinstance(s, dict)}
+    calls = [payload]
+    for key, kind in (spec.get("types") or {}).items():
+        if kind != "list" or key in slots.values() or not isinstance(payload.get(key), list):
+            continue
+        shared = {k: v for k, v in payload.items() if k != key}
+        for part in payload[key]:
+            if isinstance(part, dict):
+                call = {**shared, **part}
+                # The widget can resolve an implicit recipient. Compare every declared field either way.
+                if "recipient" in slots and slots.get("text") in call:
+                    calls.append(call)
+    return [ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
+                                             "payload": _declared(wid, action, call)}}) for call in calls]
 
 
 def destination(wid: str, action: str, payload: dict | None) -> str:

@@ -28,22 +28,34 @@ def _says_yes(question: str, text: str, options=None) -> bool:
     return decision(question, text, options=options) == "yes"
 
 
-def _declined(uid: str, retained: dict) -> None:
+def _declined(uid: str, retained: dict) -> bool:
     """Record on row `uid` that he said no to its retained act (V2-857): `circuit.close` reads it as the task's
     decision, so the harness never relaunches a worker to do what he refused."""
     if not uid:
-        return
+        return True
     try:
-        from nucleo.circuit import DECLINED_SLOT
-        from nucleo.circuit import ledger
+        from nucleo.circuit import DECLINED_SLOT, ask_trace, ledger, spec_receipt
         inner = (retained.get("payload") or {}) if isinstance(retained.get("payload"), dict) else {}
-        ledger.store().artifact_put(uid, DECLINED_SLOT, {"action": str(inner.get("action") or retained.get("action")),
-                                                         "writes": str(inner.get("writes") or ""), "at": time.time()})
+        from nucleo.request import consent_ask, send_receipt
+        from nucleo.workers.exit_risk import act_identity
+        wid, act, call = consent_ask.act_of(retained)
+        no = {
+            "ask_id": _artefact(uid).get("ask_id"), "act": act_identity(wid, act, call) if wid else "",
+            "action": str(act or inner.get("action") or retained.get("action")), "widget": wid,
+            "send": send_receipt.family_of(retained) == "send", "writes": str(inner.get("writes") or ""), "at": time.time()}
+        if no["send"]:
+            no["matches_goal"] = spec_receipt.matches_goal(uid, wid, act, call)
+        no.update(ask_trace.retained_decision({"declined": True, "retained": retained}))
+        ledger.store().artifact_put(uid, DECLINED_SLOT, no)
+        if ledger.store().artifact_get(uid, DECLINED_SLOT) != no:
+            return False
         from voice.observer import emit
         emit("task", "🙅 he said no to the act — its goal is withdrawn, never retried", text=uid, role="system",
              extra={"cat": "circuit", "task_id": uid, "action": str(retained.get("action") or "")})
-    except Exception as ex:  # noqa: BLE001 — the answer itself is recorded either way
+        return True
+    except Exception as ex:  # noqa: BLE001
         _note(ex)
+        return False
 
 
 def says_yes(question: str, text: str, options=None) -> bool:
@@ -128,6 +140,8 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
     if e is None or (why := refusal(corr_id, text, choice, changes, addressed)):
         return bool(e and _refused(corr_id, why, say=False))   # never a silent drop: its event (the bind door says it)
     uid = str(e.get("uid") or "")
+    if not e.get("inline"):
+        e = dict(e)  # publish only after the decision is durable
     e["answer"] = text or ""
     e["state"] = "answered"
     e["answered_at"] = time.time()
@@ -150,18 +164,27 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         return True
     said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
         retained.get("action") or e.get("decides")) else None
+    if uid and retained.get("action") and said != "no":
+        from nucleo.circuit import declined
+        if declined(uid).get("ask_id") == corr_id:
+            return False  # a partially filed refusal can only be completed with the same decision
     if e.get("decides") == "mesh_handoff" and said:
         from nucleo import mesh_handoff
         mesh_handoff.decided(uid, corr_id, said)
     e["declined"] = bool(e.get("declined") or (e.get("decides") and said == "no"))   # a requirement he said no to
     if retained.get("action") and said == "no":
         e["declined"] = True
-        _declined(uid, retained)               # his no ends the act's goal: never a shortfall the circuit retries
-        from nucleo.circuit import later_rows  # a timed row has no worker to end it: his no is its end (any other: no-op)
-        later_rows.stop(uid, why="said_no")
-        from nucleo.request import send_receipt
-        if send_receipt.is_send(retained):      # a send he refused is over: the row ends, no session is resumed for it
-            e["followed"] = e["refused_send"] = True
+        if not _declined(uid, retained):
+            return False  # keep the wait: never resume or settle on an older decision
+        from nucleo.circuit import later, ledger, spec
+        if later.is_timed(uid):
+            art = ledger.store().artifact_get(uid, later.SLOT) or {}
+            held = art.get("retained") or {}
+            e["refused_later"] = (art.get("does") == "goal" and retained["action"] == later.GOAL_RUN) or (
+                held.get("action") == retained["action"] and
+                later._without_lane(held.get("payload")) == later._without_lane(retained.get("payload")))
+        if e.get("refused_later") or spec.withdrawn(uid):
+            e["followed"] = e["refused_goal"] = True
     elif not retained.get("action") and choice is not None and 0 <= choice < len(e.get("options") or []):
         from nucleo.request import send_contact    # his pick among the people a deduction offered (INI-084 A3)
         send_contact.chose(uid, str(e["options"][choice]))
@@ -173,19 +196,24 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         e["state"] = "answered"
         if _asked_again(e["result"]):
             return True                                # the same row waits on its new question (P5): nothing resumes
+    filed = _keep(uid, e)
+    if uid and retained.get("action") and e.get("declined") and not filed:
+        return False  # the veto stands, but no worker may run on a partial answer
     if corr_id in _m._ACTS:
         _m._ACTS[corr_id] = e
-    _keep(uid, e)
     if uid:                                    # `ledger.resumed` owns the row's end of the wait (V2-851 F1a)
         from nucleo.circuit import ledger
         ledger.resumed(uid, followed=bool(e.get("followed")))
     _m._clear_waiting(str(e.get("task_id") or ""), corr_id)
-    if uid and e.get("followed") and not e.get("refused_send"):   # the worker resumes when its receipts are in
+    if uid and e.get("followed") and not e.get("refused_goal"):   # the worker resumes when its receipts are in
         from nucleo.request import errand_end
         errand_end.resumes_on_receipt(uid)
-    if uid and e.get("refused_send"):
+    if uid and e.get("refused_later"):
+        from nucleo.circuit import later_rows
+        later_rows.stop(uid, why="said_no")
+    elif uid and e.get("refused_goal"):
         from nucleo import circuit
-        circuit.settle(row=uid, state="cancelled", by="him", why="send_refused")
+        circuit.settle(row=uid, state="cancelled", by="him", why="said_no")
     if resume and uid and not e.get("followed"):
         try:
             from nucleo.cli import worker_api_resume as _res
