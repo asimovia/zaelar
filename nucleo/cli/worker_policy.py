@@ -23,7 +23,7 @@ _DENY_TOOLS = {"authenticate_web", "login_done", "confirm_widget_delete", "set_s
 #: writes into a cluster. Deleted rather than built: a second door for the same act is the parallel rail F0 measured.
 _KNOWN_ACTS = ("mesh_thread", "ask_user", "decide", "use_tool", "read_widget", "show_widget", "close_widget", "widget_data",
                "schedule", "schedules", "unschedule", "schedule_form", "not_mine", "mesh_serve", "rules", "propose_rule",
-               "file_put", "files", "verify", "state", "card", "widget_build")
+               "file_put", "files", "verify", "state", "reviewed", "card", "widget_build")
 
 def deny_reason(action: str, payload: dict) -> str:
     """Why the request is denied, IN TERMS THE WORKER CAN CORRECT.
@@ -131,7 +131,7 @@ def classify_act(action: str, payload: dict, rec=None) -> str:
         if tool in _DENY_TOOLS:
             return DENY
         return ALLOW if tool in _PRESTABLE_TOOLS else DENY
-    if a in ("read_widget", "show_widget", "close_widget", "state", "card"):   # state/card: declarations, no data
+    if a in ("read_widget", "show_widget", "close_widget", "state", "reviewed", "card"):   # state/card: declarations, no data
         return ALLOW
     if a == "widget_build":            # a draft, its check, its install — which asks him when it would read his data
         return CONFIRM if _install_asks(payload, rec) else ALLOW

@@ -39,6 +39,9 @@ def _build_prompt(request: str, context: str, trusted: bool, brief: dict | None 
               method or _playbook.block(playbook, _playbook.done_when(playbook),
                                         results=_playbook.results_contract(brief)),
               catalog.words("widget_named" if _his(wid) else "widget_new").format(widget=wid) if builds else "",
+              # At checkpoint one the worker can still pick a send, whatever playbook was suggested.
+              catalog.words("confirm_step") if not method and playbook in _playbook.NAMES
+              and not (task_context or {}).get("confirm_step_in_note") else "",
               catalog.headlines()]
     variable = [worker_language_block(), _today_block(), catalog.said_block()]
     variable.append(catalog.known_lines(request))   # what is KNOWN about this errand: per task, so not on request

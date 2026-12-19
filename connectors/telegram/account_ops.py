@@ -10,6 +10,7 @@ import time
 from loguru import logger
 
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import sending
 from connectors.telegram import group_members, service as _svc
 
 
@@ -77,26 +78,29 @@ async def _drain_groups() -> None:
         if order.get("op") in ("add", "remove"):       # who is in one of his groups: the same order, its group named
             await _members(order, peers, name)
             continue
-        try:
-            res = await _svc._client(CreateChannelRequest(title=name, about="", megagroup=True))
-            channel = res.chats[0]
-            if peers:
-                await _svc._client(InviteToChannelRequest(channel, peers))
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"Telegram: no pude crear el grupo {name}: {e}")
-            ingest.publish_send_failed(order, "Telegram refused to create it")   # the receipt: his ONE line
-            continue
-        from telethon import utils
-        gid = utils.get_peer_id(channel)
-        logger.info(f"Telegram: grupo creado {gid} con {len(peers)} miembro(s)")
-        ingest.publish_chats("telegram", [{"chatId": str(gid), "name": name, "kind": "group", "created": time.time(),
-                                            "ts": time.time(), "preview": "", "ref": str(order.get("ref") or "")}])
-        text, files = str(order.get("text") or "").strip(), order.get("attachments") or []
-        if text or files:
+        with sending(order) as files:
+            if files is None:
+                continue
             try:
-                await _send(gid, text, files)
+                res = await _svc._client(CreateChannelRequest(title=name, about="", megagroup=True))
+                channel = res.chats[0]
+                if peers:
+                    await _svc._client(InviteToChannelRequest(channel, peers))
             except Exception as e:  # noqa: BLE001
-                logger.warning(f"Telegram: grupo creado, primer mensaje no enviado: {e}")
+                logger.warning(f"Telegram: no pude crear el grupo {name}: {e}")
+                ingest.publish_send_failed(order, "Telegram refused to create it")   # the receipt: his ONE line
+                continue
+            from telethon import utils
+            gid = utils.get_peer_id(channel)
+            logger.info(f"Telegram: grupo creado {gid} con {len(peers)} miembro(s)")
+            ingest.publish_chats("telegram", [{"chatId": str(gid), "name": name, "kind": "group", "created": time.time(),
+                                                "ts": time.time(), "preview": "", "ref": str(order.get("ref") or "")}])
+            text = str(order.get("text") or "").strip()
+            if text or files:
+                try:
+                    await _send(gid, text, files)
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"Telegram: grupo creado, primer mensaje no enviado: {e}")
         # INI-071 B9: no success note — the chat row above is the receipt the circuit confirms (one act, one door)
 
 

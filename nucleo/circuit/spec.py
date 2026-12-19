@@ -548,10 +548,10 @@ async def _tell_worker(rec, e: dict, *, wait_s: float = 90.0) -> None:
         await asyncio.sleep(0.5)
     try:
         if getattr(rec, "session", None) is not None:
-            await rec.session.inject(line)
+            await rec.session.inject(line, source="system")
         else:
             from nucleo.workers.session import Inject
-            rec.injects.append(Inject(text=line, ts=time.time()))
+            rec.injects.append(Inject(text=line, ts=time.time(), source="system"))
     except Exception as ex:  # noqa: BLE001
         logger.debug(f"spec: could not tell the worker its goal: {ex}")
 

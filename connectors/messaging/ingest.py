@@ -181,7 +181,9 @@ def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
     declared reason, when the connector knows what the refusal means (`NO_RIGHTS`)."""
     try:
         from connectors.messaging import calls
-        calls.handoff(bus, TOPIC_SEND_FAILED, {**dict(order or {}), "reason": str(reason or "")[:300],
+        order = dict(order or {})
+        order.pop("_file_ref", None)
+        calls.handoff(bus, TOPIC_SEND_FAILED, {**order, "reason": str(reason or "")[:300],
                                           **({"code": str(code)} if code else {})}, "failed")
     except Exception:
         pass

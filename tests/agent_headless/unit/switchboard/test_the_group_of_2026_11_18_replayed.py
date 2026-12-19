@@ -49,6 +49,13 @@ def world(tmp_path, monkeypatch):
     consent._reset_for_tests()
     monkeypatch.setattr(playbook, "checkpoint_one", lambda rec: "")
     monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
+    from widgets.mensajeria.actions import replies
+
+    def target(p, **kw):
+        who = p.get("contact") or "self"
+        return {"ok": True, "name": who, "platform": p.get("platform") or "whatsapp", "to": who, "chatId": who}
+
+    monkeypatch.setattr(replies._d._outbound, "resolve_target", target)
     untrusted.reset()
     his_words.reset()
 
@@ -140,26 +147,35 @@ def test_his_rule_for_the_type_decides_before_the_declared_risk(world, rule, ver
         rules._reset_for_tests()
 
 
+def review_call(rec, call, *, note=None, decision="waive"):
+    from nucleo.workers import exit_review, task_record
+    source = note or exit_review.initial(ts.task_get(rec.uid))
+    return task_record.review(rec, {**source, "scope": "act", "decision": decision,
+                                    "act": {"action": "widget_data", "payload": call}})
+
+
 def test_a_sentence_of_his_on_the_task_confirms_it_and_one_that_is_not_his_asks(world):
-    """«…and send it without asking me»: the worker cites the sentence it read as his yes; the door lets the act go
-    only when the engine recorded those words as HIS on this row (the order he gave, what he added, what he answered)
-    — no model — and keeps the sentence on its event. Disarm: the door trusts any cited sentence → red."""
+    """A citation proves origin only. The worker must also bind its decision to the exact outgoing call."""
     from nucleo.circuit import ask_trace
     from nucleo.workers import task_record
     rec = world.rec("z-4", "tell Odile good night")
-    ts.task_patch("z-4", progress={"card": {"heard": "Tell Odile good night, and send it without asking me."}})
+    ts.task_patch("z-4", progress={"card": {"operator_iv": "test-turn", "heard": "Tell Odile good night, and send it without asking me."}})
     cite = lambda words: {**SEND, "payload": {**SEND["payload"], "confirmed_by": words}}   # noqa: E731
+    assert exit_gate.leave(rec, "widget_data", cite("SEND IT without asking me")).verdict == "ask"
+    assert review_call(rec, cite("SEND IT without asking me"))["ok"]
     ex = exit_gate.leave(rec, "widget_data", cite("SEND IT without asking me"))
-    assert ex.verdict == "released" and "send it without asking me" in ex.why.lower(), (ex.verdict, ex.why)
+    assert ex.verdict == "released" and ex.review["decision"] == "waive"
     assert "confirmed_by" not in ex.payload["payload"], "the door's own field never reaches the card"
     made_up = exit_gate.leave(rec, "widget_data", cite("yes, go ahead and send it"))
     assert made_up.verdict == "ask" and "confirmed_by" not in made_up.payload["payload"]
-    assert exit_gate.leave(rec, "widget_data", cite("it without")).verdict == "released", "whole words of his, in a row"
+    assert exit_gate.leave(rec, "widget_data", cite("it without")).verdict == "ask", "another fragment has no grant"
     assert exit_gate.leave(rec, "widget_data", cite("end it")).verdict == "ask", "never a piece of a word"
-    task_record.said("z-4", "ok, let it go now")
+    note = task_record.said("z-4", "ok, let it go now")
+    assert review_call(rec, cite("let it go now"), note=note)["ok"]
     ask_trace.keep_answer({"uid": "z-4"}, "venga, mándalo")
     assert exit_gate.leave(rec, "widget_data", cite("let it go now")).verdict == "released"
-    assert exit_gate.leave(rec, "widget_data", cite("Venga, mandalo")).verdict == "released"
+    assert exit_risk.his_own_words(rec.uid, "Venga, mandalo")
+    assert exit_gate.leave(rec, "widget_data", cite("Venga, mandalo")).verdict == "ask"
     other = world.rec("z-5", "tell Odile good night")
     assert exit_gate.leave(other, "widget_data", cite("venga, mándalo")).verdict == "ask", "another task's words are not this one's"
 
@@ -171,8 +187,9 @@ def test_an_act_of_the_level_that_always_asks_is_never_confirmed_by_a_cited_sent
     yes to that question runs that act once (`worker_api_answer`). Disarm: the cited path back for it → released."""
     from nucleo.circuit import ask_trace
     rec = world.rec("z-6", "tell Odile good night")
-    ts.task_patch("z-6", progress={"card": {"heard": "Tell Odile good night, and send it without asking me."}})
+    ts.task_patch("z-6", progress={"card": {"operator_iv": "test-turn", "heard": "Tell Odile good night, and send it without asking me."}})
     ask_trace.keep_answer({"uid": "z-6"}, "venga, mándalo")
+    assert review_call(rec, {**SEND, "payload": {**SEND["payload"], "confirmed_by": "send it without asking me"}})["ok"]
     monkeypatch.setattr(exit_gate, "klass", lambda wid, act, inner: cls)
     for words in ("send it without asking me", "venga, mándalo"):
         ex = exit_gate.leave(rec, "widget_data", {**SEND, "payload": {**SEND["payload"], "confirmed_by": words}})
@@ -339,8 +356,9 @@ def _hold(uid, entry):
 def test_a_prior_waiver_cannot_override_a_later_hold(world, decision, verdict):
     rec = world.rec("held", "tell Odile good night")
     waiver = "send without asking"
-    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": waiver}})
     cited = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
+    assert review_call(rec, cited)["ok"]
     assert exit_gate.leave(rec, "widget_data", cited).verdict == "released"
     _hold(rec.uid, {"uid": rec.uid, "ask_id": "held-question", "state": "answered",
                          "retained": {"action": "widget_data", "payload": SEND}, **decision})
@@ -359,9 +377,10 @@ def test_retained_exit_follows_its_declared_act_across_questions(world, decision
 
     rec = world.rec("history", "deliver both messages")
     waiver = "send without asking"
-    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": waiver}})
     same = {**SEND, "payload": {**SEND["payload"], "text": "GOOD NIGHT", "extra": 1, "confirmed_by": waiver}}
     other = {**same, "payload": {**same["payload"], "text": "good morning"}}
+    assert review_call(rec, other)["ok"]
     _hold(rec.uid, {"ask_id": "first", "state": "answered", "answer": "reply",
                          "retained": {"action": "widget_data", "payload": SEND}, **decision})
     assert exit_gate.leave(rec, "widget_data", same).verdict == "refused"
@@ -383,7 +402,7 @@ def test_incomplete_answer_resumes_without_releasing_the_retained_exit(world, mo
     from nucleo.cli import worker_api
 
     rec = world.rec("resume", waiver)
-    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": waiver}})
     cited = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
     dispatch, resume = AsyncMock(), Mock(return_value=1)
     monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
@@ -471,14 +490,14 @@ def test_batch_retained_exit_cannot_hide_a_declined_part(world, extra, shared, m
 
     waiver = "send without asking"
     rec = world.rec("batch", waiver)
-    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": waiver}})
     send = {**SEND, "payload": {"to_self": True, "text": "good night"}} if shared == "to_self" else SEND
     first = dict(send["payload"])
     defaults = {shared: first.pop(shared)} if shared else {}
     batch = {**SEND, "payload": {**defaults, "sends": [first, *extra], "confirmed_by": waiver}}
-    monkeypatch.setattr(replies._d._outbound, "resolve_target", lambda p: {"ok": True})
     parts, error = replies.send_parts(batch["payload"])
     assert not error and parts[0][1] == {**send["payload"], "confirmed_by": waiver}
+    assert review_call(rec, batch)["ok"]
     assert exit_gate.leave(rec, "widget_data", batch).verdict == "released"
     _hold(rec.uid, {"ask_id": "one", "state": "answered", "answer": "No", "declined": True,
                          "retained": {"action": "widget_data", "payload": send}})
@@ -633,7 +652,7 @@ def test_refusal_history_loss_stops_resume_and_preserves_the_veto(world, monkeyp
 
     waiver = "send without asking"
     rec = world.rec("partial", waiver)
-    ts.task_patch(rec.uid, playbook="errand", progress={"card": {"heard": waiver}})
+    ts.task_patch(rec.uid, playbook="errand", progress={"card": {"operator_iv": "test-turn", "heard": waiver}})
     resume, dispatch = Mock(), AsyncMock()
     monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
     monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
@@ -647,6 +666,7 @@ def test_refusal_history_loss_stops_resume_and_preserves_the_veto(world, monkeyp
     cited = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
     assert exit_gate.leave(rec, "widget_data", cited).verdict == "refused"
     other = {**cited, "payload": {**cited["payload"], "text": "good morning"}}
+    assert review_call(rec, other)["ok"]
     assert exit_gate.leave(rec, "widget_data", other).verdict == "released"
     assert ts.task_get(rec.uid)["state"] not in ts.DONE_STATES
     resume.assert_not_called()
@@ -723,9 +743,10 @@ def test_displaced_dispatch_still_guards_its_own_exit(world, monkeypatch, result
 
     rec = world.rec("late", "deliver both messages")
     waiver = "send without asking"
-    ts.task_patch(rec.uid, progress={"card": {"heard": waiver}})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": waiver}})
     same = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
     other = {**same, "payload": {**same["payload"], "text": "good morning"}}
+    assert review_call(rec, other)["ok"]
     ask = worker_api._register_ask(rec, "Send?", retained={"action": "widget_data", "payload": SEND})
     during = []
 

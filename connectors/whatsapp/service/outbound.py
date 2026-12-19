@@ -9,6 +9,7 @@ import aiohttp
 from loguru import logger
 
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import Reviewed, sending
 from connectors.whatsapp import client
 from connectors.whatsapp import service as _svc
 
@@ -59,8 +60,10 @@ async def _failed(r: dict, chat_id: str, e: BaseException, kind: str) -> None:
     ingest.publish_send_failed({**r, "platform": PLATFORM}, why)
     name = r.get("name") or r.get("to") or chat_id
     if link and not r.get("_retry"):
+        files = r.get("attachments")
+        retryable = not files or isinstance(files, Reviewed)
         _svc._held.append({"order": {k: v for k, v in r.items() if k != "_retry"}, "kind": kind, "chatId": chat_id,
-                           "safe": bool(r.get("accountId")) and not r.get("attachments") and (
+                           "safe": bool(r.get("accountId")) and retryable and (
                                isinstance(e, (ConnectionRefusedError, aiohttp.ClientConnectorError))
                                or isinstance(e, client.BridgeError) and e.status == 503),
                            "at": time.time()})
@@ -143,12 +146,19 @@ async def _send_parts(chat_id: str, text: str, files: list[str], reply_to: str |
         return await client.send_message(chat_id, text, reply_to=reply_to, **scope) or {}
     res: dict = {}
     caption_used = False
-    for i, path in enumerate(files):
-        cap = text if (i == 0 and text and store.kind_of(path) not in ("ptt", "audio")) else ""
-        caption_used = caption_used or bool(cap)
-        res = await client.send_media(chat_id, path, caption=cap, **scope, **({"reply_to": reply_to} if reply_to else {})) or {}
-    if text and not caption_used:
-        res = await client.send_message(chat_id, text, reply_to=reply_to, **scope) or res
+    partial = False
+    try:
+        for i, path in enumerate(files):
+            cap = text if (i == 0 and text and store.kind_of(path) not in ("ptt", "audio")) else ""
+            caption_used = caption_used or bool(cap)
+            res = await client.send_media(chat_id, path, caption=cap, **scope, **({"reply_to": reply_to} if reply_to else {})) or {}
+            partial = True
+        if text and not caption_used:
+            res = await client.send_message(chat_id, text, reply_to=reply_to, **scope) or res
+    except (ConnectionRefusedError, aiohttp.ClientConnectorError, client.BridgeError) as exc:
+        if partial:
+            raise ConnectionError("partially delivered") from exc
+        raise
     return res
 
 
@@ -183,7 +193,10 @@ async def _reply_one(r: dict) -> bool:
     if not r:
         return False
     try:
-        res = await _svc._send(chat_id, text, files, reply_to=r.get("messageId") or None, account=r["accountId"])
+        with sending(r) as checked:
+            if checked is None:
+                return False
+            res = await _svc._send(chat_id, text, checked, reply_to=r.get("messageId") or None, account=r["accountId"])
     except Exception as e:  # noqa: BLE001
         # V2-819 — and the card that sent it hears it too: its row keeps his text and says why.
         await _failed(r, chat_id, e, "reply")
@@ -255,7 +268,10 @@ async def _send_one(r: dict) -> bool:
     if not r:
         return False
     try:
-        res = await _svc._send(chat_id, text, files, account=r["accountId"])
+        with sending(r) as checked:
+            if checked is None:
+                return False
+            res = await _svc._send(chat_id, text, checked, account=r["accountId"])
     except Exception as e:  # noqa: BLE001
         await _failed(r, chat_id, e, "send")
         return False

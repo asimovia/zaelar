@@ -3083,6 +3083,37 @@ _raise("memory", 3)  # Distinguish storage failures from missing events, waits a
 _raise("nucleo/conversation_host", 5)  # Return a failed restoration to the same manager request before dispatch.
 _raise("nucleo/events", 7)  # Retry failed reservations at manager priority, never an uncertain effect.
 _raise("nucleo/events", 6)  # Keep a failed live mandate check retryable before claiming a stream.
+_raise("nucleo/cli", 20)  # Recheck stops and unread instructions before a confirmation, dispatch or scheduled exit.
+_raise("nucleo/workers", 1)  # Match queued lines by author as well as text.
+_raise("memory", 16)  # Edit related artifacts atomically against the task row.
+_raise("nucleo/cli", 40)  # Review updates on the authenticated bridge and guard dispatch, including retained calls.
+_raise("nucleo/workers", 310)  # Durable ordered inputs, scoped decisions and one start per effect, with correlated events.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 218  # Charge the measured total only for the part within existing package slack.
+_raise("nucleo/cli", 2)  # Expose the identity of the initial order through authenticated state.
+_raise("nucleo/workers", 237)  # Bind consent to one intervention and exact call, including the scheduled origin.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 7  # Initial order provenance and clock linkage use existing package slack.
+_raise("memory", 2)  # Distinguish missing evidence from unreadable evidence during a guarded exit.
+_raise("nucleo/cli", 6)  # Carry the exact origin question through its owner's answer.
+_raise("nucleo/workers", 37)  # Verify the bound delivery and current parent review before starting.
+_raise("widgets", 51)  # Resolve the reviewed delivery at its owner and carry checked file identity through the queue.
+_PACKAGE_CEILINGS["widgets"] -= 5  # Existing package slack consumed by the binding.
+_raise("connectors", 21)  # Recheck the approved file bytes before publishing the order.
+_PACKAGE_CEILINGS["connectors"] -= 6  # Existing package slack consumed by the file check.
+_raise("connectors", 67)  # Verify private per-file copies at consumption, including reconnects, and clean them up.
+_raise("nucleo/cli", 8)  # Recheck delivery after wording and carry it through the retained answer.
+_raise("nucleo/workers", 7)  # Check the effective call at confirmation, reservation and scheduled dispatch.
+_raise("widgets", 47)  # Bind the selected draft revision and the actual outbound recipients, content and files.
+_raise("nucleo/circuit", 9)  # Read every generation strictly while retaining the same renewal boundary.
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 9  # The existing package allowance covers the guarded history read.
+_raise("nucleo/cli", 4)  # Carry the approved time and late policy across the last-minute handoff.
+_raise("nucleo/workers", 6)  # Refuse unreadable authorization and reserve the immediate effect with its clock.
+_raise("widgets", 53)  # Bind resolved membership, roles, chat and message identities through the final queue write.
+_raise("connectors", 8)  # Verify the reviewed first message files before creating a group on either platform.
+
+# Scoped event recovery and guarded worker exits consumed the same pre-merge headroom (§8).
+_raise("memory", 4)  # Atomic event records and guarded task artifacts together measure 11861.
+_raise("nucleo/conversation_host", 4)  # Event routing and authenticated order provenance together measure 7255.
+_TOTAL_MAX -= 8  # Both mechanisms were already counted in the total, measured 215001.
 
 # Scoped search evidence, message references and private communication receipts (§8).
 _raise("search", 50)  # Freeze candidate order and revisions for bounded detail reads.
@@ -3107,3 +3138,8 @@ _raise("widgets", 2)  # Preserve the mailbox in read keys and mailbox removals.
 _raise("search", 4)  # Expose the owner's monetary amount check to the evidence reader.
 _raise("nucleo/conversation_host", 6)  # Separate free-standing nonmonetary facts from offer amounts.
 _raise("conversation", 4)  # Check complete facts, including the unit, before allowing verbatim numbers.
+
+# Scoped delivery and verified snapshots consumed the same pre-merge package headroom (§8).
+_raise("connectors", 15)  # Keep the refusal trace private and retry only a verified first attempt on the same account.
+_raise("widgets", 13)  # Resolve the original account-qualified draft and bind the actual reply chain before enqueue.
+_TOTAL_MAX -= 11  # Six connector and five widget lines already counted in the total. Measured 215468.

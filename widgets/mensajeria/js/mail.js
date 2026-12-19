@@ -1,7 +1,7 @@
 // js/mail.js — READING A MAIL (V2-680): the envelope, the letter and the detail screen.
 // Moved verbatim out of widget.js (refactor2710-12).
 import { tt } from "./state.js";
-import { el, splitBody } from "./dom.js";
+import { el, rowId, splitBody } from "./dom.js";
 import { displayBody, fmtWhen, isBareMediaLabel, linkify, markupText, mediaBlock } from "./media.js";
 import { composeBar } from "./compose.js";
 import { messageActions } from "./list.js";
@@ -92,6 +92,6 @@ export function mailDetail(it, data, ctx, closeMail, rerender){
   // V2-611, V2-965 — reply to THIS mail specifically: its `messageId` addresses it unambiguously, the same identity
   // read/dismiss/archive/trash use (never a place in a list). Outgoing mail (his own, echoed into the thread) has
   // nothing to reply TO.
-  if(it.dir !== "out") wrap.appendChild(composeBar(ctx, data, {messageId: it.messageId}, null, rerender, it));
+  if(it.dir !== "out") wrap.appendChild(composeBar(ctx, data, {messageId: it.accountId ? rowId(it) : it.messageId}, null, rerender, it));
   return wrap;
 }

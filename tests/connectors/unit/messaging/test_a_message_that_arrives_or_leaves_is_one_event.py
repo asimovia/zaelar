@@ -203,3 +203,39 @@ def test_reply_link_trace_joins_operation_parent_and_receipt_without_content(row
     assert original["message_id"] == queued["cause_id"] == receipt["cause_id"]
     assert queued["operation_id"] == receipt["operation_id"] != ""
     assert all(r["ms"] >= 0 and r["result"] and r["origin"] and r["destination"] for r in rows)
+
+
+def test_combined_review_telegram_checks_the_copy_and_keeps_failures_private(rows, monkeypatch, tmp_path):
+    from pathlib import Path
+    from connectors import exit as door
+    from connectors.messaging.store import media
+    from connectors.telegram.service import outbound
+    from widgets import store
+    monkeypatch.setattr(store, "data_dir", lambda *a: str(tmp_path))
+    path = tmp_path / "up_a"
+    path.write_bytes(b"approved")
+    proof = media.attachment_ref([str(path)])
+    order = dict(platform="telegram", chatId="3", accountId=ingest.account_ref("telegram", 9),
+                 messageId="3:7", text="private-body", attachments=[str(path)], _file_ref=proof, lane=door.WORKER)
+    events, copies = [], []
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(bus, "emit_sync", lambda topic, payload: events.append((topic, payload)))
+    monkeypatch.setattr(outbound._svc, "_client", SimpleNamespace(_self_id=9))
+
+    async def submit(chat, text, files, reply_to):
+        copies.append(Path(files[0]))
+        assert chat == 3 and reply_to == 7 and copies[-1] != path and copies[-1].read_bytes() == b"approved"
+        return SimpleNamespace(id=8, chat_id=3, reply_to_msg_id=7)
+
+    monkeypatch.setattr(outbound._svc, "_send", submit)
+    assert door.leave(door.REPLY, order)
+    queued = events[-1][1]
+    monkeypatch.setattr(outbound._svc, "_reply_inbox", SimpleNamespace(drain=lambda: [queued]))
+    asyncio.run(outbound._drain_replies())
+    assert len(copies) == 1 and not copies[0].exists() and events[-1][1]["replyTo"] == "3:7"
+    path.write_bytes(b"changed")
+    asyncio.run(outbound._drain_replies())
+    assert len(copies) == 1 and events[-1][1]["reason"] == "held:attachment_changed"
+    ingest.publish_send_failed(order, "private-error")
+    assert "_file_ref" not in events[-1][1] and order["_file_ref"] == proof
+    assert "private-" not in str(rows) and proof not in str(rows)

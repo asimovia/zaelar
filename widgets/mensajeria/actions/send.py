@@ -7,7 +7,7 @@ from __future__ import annotations
 from .. import data as _d
 from widgets.contract import ORDER_REF
 from ..words import say as _say
-from .replies import (_NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
+from .replies import (attachments, changed, delivery, draft_part, file_proof, _NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
                       reply_parts, replies_shown, send_parts, sends_shown, who_of)
 
 
@@ -21,6 +21,8 @@ def _a_reply(action, payload) -> dict:
         return refused
     if not parts:
         return _d.view_data()                      # nothing dictated: nothing to send and nothing to claim
+    if refused := changed(payload, parts, []):
+        return refused
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     for target, text in parts:
         _d._outbound.enqueue_reply(db, target, text, ref=ref)
@@ -99,6 +101,8 @@ def draft_named(db: dict, payload: dict) -> tuple:
         if t is not None:
             key = _d._drafts.key(t)
     draft = _d._drafts.pick(db, key)
+    if payload.get("messageId") and (not key or key != draft.get("key")):
+        draft = {}
     text = str(draft.get("text") or "").strip()
     files = _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), draft.get("files"))
     if not text and not files:
@@ -191,12 +195,80 @@ def confirm_values(action: str, payload: dict) -> dict:
     return {}
 
 
-def bound(action: str, payload: dict) -> dict:
-    """The call bound to the item it names now, kept for his yes (V2-950 P5b): a trash by its mail's id."""
+def _draft_part(db, draft, text):
+    stored = draft.get("target") or {}
+    if stored.get("new"):
+        return draft_part(stored, text, [], True, draft)
+    from widgets.messages import rowid
+    mid = rowid.key(stored) if stored.get("messageId") is not None else None
+    target = _d._outbound.resolve_reply_target(db, mid) if mid else None
+    return draft_part(target or stored, text, _d._drafts.cc_for(draft), False, draft)
+
+
+def bound(action: str, payload: dict, *, review=False) -> dict:
+    """Bind the call to its current mail or, for a reviewed exit, to the complete delivery."""
     if action == "trash":
         from .fetch import bound_mail
         return bound_mail(dict(payload or {}))
-    return dict(payload or {})
+    if not review:
+        return dict(payload or {})
+    if action in ("send_to", "forward", "reply", "send_draft"):
+        return {**payload, "_delivery": _send_delivery(action, payload)}
+    from .. import group_edit
+    from . import fetch, groups, leave, replies
+    members, paths = None, ()
+    if action == "create_group":
+        order = groups.creation(payload)
+        if order.get("ok") is False or len(order["attachments"]) != len(payload.get("files") or []):
+            raise ValueError("unresolved group")
+        targets, members, paths, no = order, order["members"], order["attachments"], None
+    elif action in ("add_to_group", "remove_from_group", "edit_group"):
+        resolve = group_edit.target if action == "edit_group" else groups._members_target
+        group, changes, no = resolve(payload)
+        targets = (group, changes)
+        members = changes.get("roles") if action == "edit_group" else changes
+    elif action == "leave_group":
+        targets, no = leave.resolve(_d.load_db(), payload)
+    elif action == "unsend":
+        targets, no = fetch.unsent(_d.load_db(), payload)
+    else:
+        return dict(payload or {})
+    if no or not targets:
+        raise ValueError("unresolved destination")
+    if members is not None and (not members or any(not (m.get("to") or m.get("chatId")) for m in members)):
+        raise ValueError("unresolved member")
+    return {**payload, "_delivery": replies.fingerprint(targets, paths)}
+
+
+def _send_delivery(action, payload):
+    db = _d.load_db()
+    if action == "send_draft":
+        if _card_send_of(payload):
+            from .. import card_send
+            target, refused = card_send.check(db, payload)
+            if refused:
+                raise ValueError("unresolved conversation")
+            part, paths = card_send.part_of(db, target, payload)
+            names = payload.get("files")
+        else:
+            _, draft, text, paths, refused = draft_named(db, payload)
+            if refused:
+                raise ValueError("unresolved draft")
+            part, names = _draft_part(db, draft, text), draft.get("files")
+        if len(paths) != len(names or []):
+            raise ValueError("unresolved attachment")
+        parts = [part]
+    elif action == "reply":
+        parts, refused = reply_parts(db, payload)
+        paths = []
+    else:
+        call = _forward_call(payload) if action == "forward" else payload
+        parts, refused = send_parts(call)
+        if not refused:
+            paths, refused = attachments(db, call, review=True)
+    if refused or not parts:
+        raise ValueError("unresolved delivery")
+    return delivery(parts, paths)
 
 
 def _sent_to(p: dict) -> dict:
@@ -222,21 +294,21 @@ def _a_send_draft(action, payload, typed: bool = False) -> dict:
     key, draft, text, files, refused = draft_named(db, payload)
     if refused:
         return refused
+    target, part = _draft_part(db, draft, text)
+    if refused := changed(payload, [(target, part)], files):
+        return refused
     stored = draft.get("target") or {}
-    # Re-resolve against the LIVE item so a stale identity is not blindly replied to; the stored platform/chatId
-    # are the fallback, enough to send with no pending item left.
     ref = _d._outbound.ref_for(payload)
     try:
         if stored.get("new"):
             order = _d._outbound.enqueue(db, stored, text, subject=str(stored.get("subject") or ""), ref=ref,
-                                         attachments=files, typed=typed)      # the draft screen's own button: his to repeat
+                                         attachments=files, typed=typed, **file_proof(payload))      # the draft screen's own button: his to repeat
             _d._drafts.forget(db, draft.get("key") or key)
             _d.store.save(_d.WIDGET_ID, db)
             return {"ok": True, "to": stored.get("name") or stored.get("to"), "text": text, "ref": order.get("ref"),
                     "attachments": len(files), **({"already_sent": True} if order.get("already_sent") else {})}
-        target = _d._outbound.resolve_reply_target(db, stored.get("messageId")) or stored
-        cc = _d._drafts.cc_for(draft)
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed)
+        cc = part["cc"]
+        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed, **file_proof(payload))
     except _d._outbound.Held as held:          # held at the exit: nothing left, the draft stays with his text
         return _held(db, ref, stored, text, held.why, held.fact)
     _d._drafts.forget(db, draft.get("key") or key)
@@ -266,28 +338,17 @@ def _a_send_to(action, payload) -> dict:
     parts, refused = send_parts(payload)
     if refused is not None:
         return _unresolved(db, refused)
-    # FORWARDING: `attach_from` names a message on the card (its `messageId`, or `{}` for the open one) whose files
-    # travel with this send. Asked for and absent is a refusal, never a mail announcing a missing attachment.
-    atts = []
-    if "attach_from" in payload:
-        ref = payload.get("attach_from")
-        ref = ref if isinstance(ref, dict) else ({"messageId": ref} if str(ref or "").strip() else {})
-        atts = _d._forward_files.attachments_of(db, ref)
-        if not atts:
-            return {"ok": False, "error": "no_attachment",
-                    "message": _say("no_attachments", "That message has no attachments I can send — open it or tell me which one.")}
-    # Files the operator picked in the card (uploads) travel the same way, on every platform.
-    if payload.get("files"):
-        atts += [p for p in _d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), payload.get("files"))
-                 if p not in atts]
+    atts, refused = attachments(db, payload)
+    if refused or (refused := changed(payload, parts, atts)):
+        return refused
     if len(parts) > 1:
         return _send_many(db, payload, parts, atts)
-    t = parts[0][0]
+    t, part = parts[0]
     # A chat message is written on screen before it leaves (`_composing`); an email is a document, not a
     # line typed into a conversation, and goes straight out.
     seen = t.get("platform") != "email" and bool(str(t.get("chatId") or "").strip())
     send_at = _d.time.time() + _d._compose_seconds(payload.get("text")) if seen else 0.0
-    order = _queue(db, t, payload, payload, atts, _d._outbound.ref_for(payload), not_before=send_at)
+    order = _queue(db, t, part if "_delivery" in payload else payload, payload, atts, _d._outbound.ref_for(payload), not_before=send_at)
     if order.get("already_sent"):
         # The same message to the same chat a moment ago is one send: reported as done, never queued again.
         _d.store.save(_d.WIDGET_ID, db)
@@ -312,7 +373,8 @@ def _queue(db: dict, t: dict, part: dict, payload: dict, atts: list, ref: str, *
     subject, the call's objective and playbook."""
     return _d._outbound.enqueue(db, t, part.get("text"), subject=str(part.get("subject") or ""), attachments=atts,
                                 objective=str(payload.get("objective") or ""), playbook=str(payload.get("playbook") or ""),
-                                not_before=not_before, ref=ref)
+                                not_before=not_before, ref=ref,
+                                **file_proof(payload))
 
 
 def _send_many(db: dict, payload: dict, parts: list, atts: list) -> dict:
@@ -329,7 +391,7 @@ def _send_many(db: dict, payload: dict, parts: list, atts: list) -> dict:
                                    "channel": [t.get("platform") for t, _p in parts], "attachments": len(atts)}}
 
 
-def _a_forward(action, payload) -> dict:
+def _forward_call(payload) -> dict:
     # FORWARD = a send to a person carrying the files of a message that arrived: one name for what he asks, so the
     # model does not reach for `reply` (to the sender) and lose the files.
     src = {k: payload[k] for k in ("messageId", "from") if payload.get(k) not in (None, "")}
@@ -340,7 +402,11 @@ def _a_forward(action, payload) -> dict:
     # The channel is the one he names («por WhatsApp»); with none named it is the contact's own channel, chosen
     # exactly as `send_to` chooses it (`directory.channel_for`: preferred, connected) — never mail by default.
     channel = str(payload.get("channel") or payload.get("platform") or "").strip().lower()
-    return _d.apply_action("send_to", {"contact": payload.get("contact") or payload.get("to"),
-                                    **({"channel": channel} if channel else {}),
-                                    "text": text, "subject": subj, "attach_from": src,
-                                    **{k: v for k, v in payload.items() if k == ORDER_REF}})
+    return {"contact": payload.get("contact") or payload.get("to"),
+            **({"channel": channel} if channel else {}),
+            "text": text, "subject": subj, "attach_from": src,
+            **{k: v for k, v in payload.items() if k in (ORDER_REF, "_delivery")}}
+
+
+def _a_forward(action, payload) -> dict:
+    return _d.apply_action("send_to", _forward_call(payload))

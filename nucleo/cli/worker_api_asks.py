@@ -41,7 +41,7 @@ def _held_undecided(uid: str) -> dict:
 
 
 def _register_ask(rec, question: str, action: str = "ask_user", retained: dict | None = None,
-                  options: list | None = None, ask_id: str = "",
+                  options: list | None = None, ask_id: str = "", requested: str = "",
                   act_for: dict | None = None, decides: str = "", source: tuple | None = None) -> str:
     """Record a question (ask_user or an act's CONFIRM, §v3·K): the row WAITS, the retained act is an artefact, and
     `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id. A
@@ -62,6 +62,14 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
              "options": opts, "session": str(getattr(rec, "native_sid", "") or ""), "created": time.time(),
              **({"for": dict(act_for), "kind": "consent"} if act_for else {}),   # it asks for ONE act: his yes grants it
              **({"decides": decides} if decides else {})}   # the requirement his declared yes or no decides (INI-083 F1)
+    if retained:
+        from nucleo.workers import exit_claim
+        entry["plan"] = exit_claim.version(uid)[1]
+        from nucleo.workers import exit_review
+        if proof := exit_review.clock_question(uid):
+            entry["origin_ask"] = proof
+        if requested:
+            entry["requested"] = requested
     got = asker.ask(uid, entry, bus_id=str(rec.task_id), **({"source": source} if source else {}))
     if not got:
         return ""
@@ -143,7 +151,7 @@ def _record_for(entry: dict):
     try:
         from nucleo import dispatch
         rec = dispatch.get_record(entry.get("task_id"))
-        if rec is not None:
+        if rec is not None and (not entry.get("uid") or getattr(rec, "uid", "") == entry["uid"]):
             return rec
     except Exception as e:  # noqa: BLE001
         _note(e)

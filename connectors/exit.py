@@ -147,6 +147,16 @@ def leave(kind: str, order: dict) -> bool:
     order = dict(order or {})
     lane = str(order.get("lane") or "")
     why = held(lane)
+    if (expected := order.pop("_file_ref", None)) and not why:
+        from connectors.messaging.store.media import Reviewed, attachment_ref
+        try:
+            if attachment_ref(order.get("attachments") or []) != expected:
+                why = "attachment_changed"
+            else:
+                order["attachments"] = Reviewed(order["attachments"], expected)
+                order["_reviewed_files"] = True
+        except (OSError, ValueError, TypeError):
+            why = "attachment_changed"
     if why:
         _record(kind, lane, HELD, why, order)
         if order.get("ref"):                 # something waits on it: its outbox row, an errand, a receipt

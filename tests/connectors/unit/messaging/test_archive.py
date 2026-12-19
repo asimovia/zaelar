@@ -229,3 +229,18 @@ def test_scoped_delivery_read_round_trip_stays_in_the_mailbox(monkeypatch, isola
     from widgets.mensajeria import mailbox
     mailbox.fold(saved, {"accountId": one, "folder": "INBOX", "gone": ["42"]})
     assert [r["accountId"] for r in saved["items"]] == [two]
+
+
+def test_combined_review_drafts_keep_the_original_account_and_chain(isolated_widget_store):
+    from widgets.mensajeria.actions import replies, send
+    from widgets.messages import drafts
+    original = dict(platform="email", chatId="peer", messageId="42", accountId="first", references="<root>")
+    other = dict(original, accountId="second")
+    db = {"items": [other]}
+    first = drafts.write(db, original, "body", False)["key"]
+    assert drafts.write(db, other, "second", False)["key"] != first
+    target, part = send._draft_part(db, db["drafts"][first], "body")
+    assert target["accountId"] == "first" and target["references"] == "<root>"
+    proof = replies.delivery([(target, part)], [])
+    for replacement in (dict(target, accountId="second"), dict(target, references="<other>")):
+        assert replies.delivery([(replacement, part)], []) != proof

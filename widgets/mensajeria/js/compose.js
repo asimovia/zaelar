@@ -26,7 +26,7 @@ export function _composeKey(targetPayload, activeChat){
 export function _draftMatches(draft, targetPayload, activeChat){
   if(!draft || !draft.target) return false;
   const t = draft.target;
-  if(targetPayload && targetPayload.messageId != null) return t.messageId === targetPayload.messageId;
+  if(targetPayload && targetPayload.messageId != null) return draft.key ? draft.key === _composeKey(targetPayload) : t.messageId === targetPayload.messageId;
   if(activeChat) return t.platform === activeChat.platform && String(t.chatId) === String(activeChat.chatId);
   return false;
 }

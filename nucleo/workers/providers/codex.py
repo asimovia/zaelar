@@ -95,11 +95,9 @@ class CodexSession(WorkerBackend):
         await self._q.put(self._ev("done"))
         self._done = True
 
-    async def send(self, text: str) -> None:
-        """No-op DELIBERADO: `codex exec` no acepta turnos nuevos por stdin (nota 3 de la cabecera). La inyección
-        llega por el piggyback de los puentes, que es agnóstico del backend. Se registra para que un refinamiento
-        que no se entregue no sea invisible."""
-        logger.info(f"worker[{self._task_id}]: codex no admite inyección en vivo; «{text[:60]}» irá por piggyback")
+    async def send(self, text: str) -> str:
+        """Single-turn provider. Its bridge carries updates."""
+        return "unsupported"
 
     async def events(self):
         while True:

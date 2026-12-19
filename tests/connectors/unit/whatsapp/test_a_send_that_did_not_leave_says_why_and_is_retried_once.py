@@ -181,3 +181,29 @@ def test_scoped_delivery_reconnect_never_changes_the_sender(bridge, monkeypatch)
     monkeypatch.setattr(wa, "_account_id", "other")
     _reconnect_and_retry()
     assert not bridge["sent"] and not wa._held
+
+
+def test_combined_review_partial_delivery_never_replays_the_first_file(bridge, monkeypatch, tmp_path):
+    from pathlib import Path
+    from connectors.messaging.store import media
+    from widgets import store
+    monkeypatch.setattr(store, "data_dir", lambda *a: str(tmp_path))
+    files = [str(tmp_path / name) for name in ("up_a", "up_b")]
+    for path in files:
+        Path(path).write_bytes(b"approved")
+    calls = []
+
+    async def submit(chat, path, **kwargs):
+        assert chat == LID and kwargs["account"] == "original"
+        calls.append(Path(path))
+        assert path not in files and calls[-1].read_bytes() == b"approved"
+        if len(calls) == 2:
+            raise client.BridgeError("offline", status=503, error="not connected")
+        return {"messageId": "first"}
+
+    monkeypatch.setattr(client, "send_media", submit)
+    _drain(dict(ORDER, attachments=media.Reviewed(files, media.attachment_ref(files))))
+    assert len(calls) == 2 and not any(p.exists() for p in calls)
+    assert not wa._held or not wa._held[0]["safe"]
+    _reconnect_and_retry()
+    assert len(calls) == 2 and not bridge["of"](ingest.TOPIC_MSG_OUT)

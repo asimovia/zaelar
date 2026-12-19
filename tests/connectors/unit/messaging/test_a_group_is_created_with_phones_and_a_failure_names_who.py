@@ -117,3 +117,31 @@ def test_telegram_names_who_it_cannot_reach_and_creates_nothing(monkeypatch, hea
     asyncio.run(account_ops._drain_groups())
     assert len(heard["failed"]) == 1 and "w_ana" in heard["failed"][0] and "w_luis" not in heard["failed"][0]
     assert cli.created == [] and heard["notes"] == []
+
+
+@pytest.mark.parametrize("platform", ["whatsapp", "telegram"])
+def test_a_changed_first_attachment_stops_group_creation(monkeypatch, heard, tmp_path, platform):
+    from unittest.mock import AsyncMock
+    from connectors.messaging.store.media import Reviewed, attachment_ref
+
+    monkeypatch.setattr("connectors.messaging.store.media._media_dir", lambda: str(tmp_path))
+    path = tmp_path / "up_file"
+    path.write_bytes(b"approved")
+    files = [str(path)]
+    order = {**_order((PHONE, "Member")), "platform": platform, "attachments": Reviewed(files, attachment_ref(files))}
+    path.write_bytes(b"different")
+    if platform == "whatsapp":
+        from connectors.whatsapp import client, service
+        create = AsyncMock(return_value={})
+        monkeypatch.setattr(client, "create_group", create)
+        drain = service._drain_groups
+    else:
+        pytest.importorskip("telethon")
+        from connectors.telegram import service, account_ops
+        create = AsyncMock(side_effect=RuntimeError("unexpected create"))
+        monkeypatch.setattr(service, "_client", create)
+        drain = account_ops._drain_groups
+    monkeypatch.setattr(service, "_group_inbox", _Inbox([order]))
+    asyncio.run(drain())
+    create.assert_not_awaited()
+    assert heard["failed"] == ["held:attachment_changed"]
