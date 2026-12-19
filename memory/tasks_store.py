@@ -20,6 +20,7 @@ the turn that was merely trying to record what it had just been asked to do.
 from __future__ import annotations
 
 import json
+import re
 import time
 
 from loguru import logger
@@ -575,3 +576,64 @@ def artifacts_of(task_id: str) -> dict:
     except Exception:  # noqa: BLE001
         return {}
     return out
+
+
+_PATH = re.compile(r"^\$(\.[a-z_]+)+$")
+
+
+def _expected(expect: dict) -> tuple[str, list]:
+    """The WHERE of a compare-and-set on a slot's payload: every json path still is its value (None: absent)."""
+    if not all(_PATH.match(str(p)) for p in expect):
+        raise ValueError(f"not a payload path: {list(expect)!r}")
+    return " AND ".join(f"json_extract(payload, '{p}') IS ?" for p in expect), list(expect.values())
+
+
+def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = None, waits_on: tuple | None = None,
+                  archive: tuple | None = None) -> bool | None:
+    """Write slot `slot` ATOMICALLY, as ONE compare-and-set: with no `expect`, only while there is no slot yet; with
+    `expect` ({json path: value; None = absent}), only while the stored payload still is what the
+    caller observed. `waits_on` (ask_id, now): and only while the task row, in the SAME statement, still waits on that
+    question within its deadline. `archive` (slot, key, value): in the same transaction, once moved, `value` is filed
+    under `key` of that other slot. True for the one caller that moved it, False for every other — and None when the
+    store failed: a failure is not a lost race."""
+    tid, sl = str(task_id or "").strip(), str(slot or "").strip()
+    if not tid or not sl:
+        return None
+    body, now = json.dumps(payload, ensure_ascii=False), int(time.time())
+    try:
+        with _db_mod.get_db().cursor() as cur:
+            if expect is None:
+                cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
+                            "ON CONFLICT(task_id, slot) DO NOTHING", (tid, sl, body, now))
+            else:
+                where, args = _expected(expect)
+                if waits_on is not None:
+                    where += (" AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=task_artifacts.task_id AND t.state='waiting'"
+                              " AND t.ask_id=? AND (t.waiting_for IS NOT 'user_answer' OR t.deadline IS NULL"
+                              " OR t.deadline=0 OR t.deadline >= ?))")
+                    args += [str(waits_on[0]), float(waits_on[1])]
+                cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND " + where,
+                            (body, now, tid, sl, *args))
+            moved = cur.rowcount == 1
+            if moved and archive is not None:
+                got = cur.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?",
+                                  (tid, str(archive[0]))).fetchone()
+                kept = json.loads(got[0]) if got else {}
+                kept[str(archive[1])] = archive[2]
+                cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
+                            "ON CONFLICT(task_id, slot) DO UPDATE SET payload=excluded.payload",
+                            (tid, str(archive[0]), json.dumps(kept, ensure_ascii=False), now))
+            return moved
+    except Exception as e:  # noqa: BLE001 — not moved, and not lost either: the caller does not run
+        logger.warning(f"tasks_store: move of {task_id}/{slot} failed: {e!r}")
+        return None
+
+
+def artifacts_in(slot: str) -> list[tuple[str, dict]]:
+    """(task, payload) of slot `slot` across every task: read only at boot (`answer_claim.reconcile`)."""
+    try:
+        return [(r["task_id"], json.loads(r["payload"])) for r in _db_mod.get_db().query(
+            "SELECT task_id, payload FROM task_artifacts WHERE slot=?", (str(slot),))]
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"tasks_store: scan of {slot} failed: {e!r}")
+        return []

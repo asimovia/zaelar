@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from nucleo.dispatch import confirm as dc
+from tests.agent_headless.unit.asked_row import seed
 
 
 # ── the parked question is read and answered on its ROW (C6): the asker's one answer door ────────────────────
@@ -42,16 +43,14 @@ def gate(monkeypatch):
     from nucleo.acts import errand
     from nucleo import circuit
     from nucleo.circuit import asker, ledger
-    from nucleo.request import inline_ask
     from nucleo.cli import worker_api  # noqa: F401 — the package first: its answer module imports it back
     from nucleo.cli import worker_api_answer
     asked, launched, settled = [], [], []
-    monkeypatch.setattr(asker, "ask", lambda uid, entry, bus_id="": asked.append((uid, entry)) or entry["ask_id"])
+    monkeypatch.setattr(asker, "ask", lambda uid, entry, bus_id="": asked.append((uid, entry)) or seed(uid, entry)["ask_id"])
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: launched.append((req, context)) or 1)
     monkeypatch.setattr(circuit, "settle", lambda **k: settled.append(k))
     monkeypatch.setattr(ledger, "resumed", lambda uid: None)
     monkeypatch.setattr(worker_api_answer, "_says_yes", lambda q, t: t.lower().startswith(("sí", "si", "yes")))
-    inline_ask._TAKEN.clear()
     task = SimpleNamespace(kind="generic", trusted=True, context={"trace": "T1", "errand_class": "moves_money"})
     rec = SimpleNamespace(uid="row-1", task_id="k1")
 

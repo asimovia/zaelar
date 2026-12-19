@@ -15,7 +15,7 @@ So the answer no longer re-runs a model turn. It starts a Brain Worker through t
     asks for its end state once, as every errand without one (`spec.born`).
 
 The worker acts through the bridge's message door, asks `verify`, and `circuit.settle` closes the row on the echo —
-the worker never closes. One answer starts at most one worker (`inline_ask.take`, the once-per-`ask_id` lock).
+the worker never closes. One answer starts at most one worker (`inline_ask.take`, its durable claim).
 
 What stays deterministic stays deterministic: a door's kept act whose answer is a plain pick among its declared
 candidates (or a yes to its consent) re-runs through the same door with no model at all (`inline_ask.rerun`).
@@ -43,7 +43,7 @@ def start(uid: str, entry: dict, text: str, choice: int | None = None) -> int:
     who = str(cands[int(choice)]) if choice is not None and 0 <= int(choice) < len(cands) else ""
     answer = " ".join(str(who or text or "").split())
     said = f"{request} — {answer}" if request and answer else ""      # his request said again with his answer
-    if not (uid and said) or not inline_ask.take(ask_id):
+    if not (uid and said) or not inline_ask.take(uid, ask_id):
         return 0
     from nucleo import his_words
     his_words.note(who or text)               # the candidate he picked (screen or voice) is HIS naming of that person

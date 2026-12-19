@@ -29,11 +29,6 @@ from voice import trace as _trace
 #: twice (the answer already sent it). Not a matcher: the key is the declared slot value, exact.
 RECENT_S = 120.0
 _RECENT: dict = {}
-#: The questions an act already TOOK: one answer runs its act once, whoever triggers it (the model re-calling the act,
-#: a spoken answer's re-run, a screen answer). Identity = the `ask_id`; checked and set under one lock, so two
-#: triggers racing on the same answer cannot both pass (measured: a model call whose slot arrived under a synonym key
-#: ran on a NEW row, then the verdict re-ran the retained act — two sends to the same person 12 ms apart).
-_TAKEN: dict = {}
 _LOCK = threading.Lock()
 #: Rows an answer is resuming (`answered_task.start`): {row: (widget, actions, candidates, at, turn)}. The answering
 #: TURN's model calling the same act is that same answer — never a second send; a later turn's call is a new order.
@@ -99,18 +94,12 @@ def held(row: str, wid: str, action: str, payload: dict | None, res, *, question
         return ""
 
 
-def take(ask_id: str) -> bool:
-    """True exactly once per `ask_id`: the one act of that answer may leave. False for every later trigger."""
-    if not ask_id:
-        return True
-    now = time.time()
-    with _LOCK:
-        for k in [k for k, t in _TAKEN.items() if now - t > RECENT_S * 10]:
-            _TAKEN.pop(k, None)
-        if ask_id in _TAKEN:
-            return False
-        _TAKEN[ask_id] = now
-        return True
+def take(uid: str, ask_id: str) -> bool:
+    """True for the ONE trigger whose answer consumes question `ask_id` of row `uid` (the model re-calling the act, a
+    spoken answer's re-run, a screen answer): its durable claim, on the question itself (`answer_claim.once`) — never
+    a memory a restart empties (measured: a synonym-keyed model call and the verdict's re-run, two sends 12 ms apart)."""
+    from nucleo.circuit import answer_claim
+    return not ask_id or answer_claim.once(str(uid or ""), str(ask_id), channel="call")
 
 
 def reached(wid: str, action: str, res, uid: str) -> None:
@@ -200,10 +189,12 @@ def claim(wid: str, action: str, payload: dict | None) -> tuple[str, bool]:
             if not got and ret.get("kind") == UTTERANCE and not ret.get("candidates") and _offer_open(a, art):
                 got = "call"              # A5: the answering turn's own call of the act our question was about
             if got:
-                if not take(a["ask_id"]):
+                if not take(a["task_id"], a["ask_id"]):
                     return a["task_id"], True     # another trigger already ran this answer's act
                 art.update(state="answered", answer=got, answered_at=time.time())
-                asker.keep(a["task_id"], art)
+                asker.keep(a["task_id"], art)     # as its claim's holder; the call that runs it is its receipt
+                from nucleo.circuit import answer_claim
+                answer_claim.done(a["task_id"], a["ask_id"], "call", by=answer_claim._MINE.get())
                 ledger.resumed(a["task_id"])
                 _remember(wid, action, str(ret.get("slot") or ""), got, a["task_id"])
                 return a["task_id"], False
