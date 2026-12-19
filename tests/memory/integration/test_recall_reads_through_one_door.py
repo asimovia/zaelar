@@ -396,3 +396,20 @@ def test_an_unknown_amount_cannot_widen_a_negative_or_excluded_selection(monkeyp
     assert not rows.matches({}, {"x!=": 10})
     assert not rows.matches({"x": "9,50"}, {"x!=": 9.5})
     assert not rows.matches({"x": "9,50"}, {"x": 9.5})
+
+
+@pytest.mark.parametrize("field,key,bound", [("id", 1, 10), ("id", "2", "10"), ("key", "A", "B")])
+def test_opaque_keys_have_no_order_that_can_authorize_deletion(monkeypatch, field, key, bound):
+    import asyncio
+    from widgets import rows, store
+
+    writes = []
+    record = {field: key}
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": field}})
+    monkeypatch.setattr(store, "load", lambda *args: {"items": [record]})
+    monkeypatch.setattr(store, "save", lambda wid, db: writes.append(db))
+    for clause in ("except", "where"):
+        payload = {"collection": "items", clause: {field + "<": bound}}
+        result = asyncio.run(rows.apply("sample", "delete", payload))
+        assert not writes and result["error"] == rows.NOTHING_MATCHED
+    assert rows.plan("sample", "delete", {"collection": "items", "where": {field: key}})["rows"] == [record]

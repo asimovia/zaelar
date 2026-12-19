@@ -192,20 +192,16 @@ def _one(value, op: str, want, locale="", identity=False, unknown=False) -> bool
                     return unknown
             same = a == b
         return same if op == "=" else not same
-    if identity:
-        if not isinstance(value, str) or not isinstance(want, str):
-            return False
-        a, b = value, want
-    else:
-        if isinstance(value, bool) or isinstance(want, bool):
+    # Opaque keys declare no order. Even digit strings can reverse order under lexical comparison.
+    if identity or isinstance(value, bool) or isinstance(want, bool):
+        return unknown
+    a, b = quantity(value, locale), quantity(want)
+    if a is None or b is None:
+        if a is not None or b is not None or isinstance(value, dict) or isinstance(want, dict):
             return unknown
-        a, b = quantity(value, locale), quantity(want)
-        if a is None or b is None:
-            if a is not None or b is not None or isinstance(value, dict) or isinstance(want, dict):
-                return unknown
-            a, b = _fold(value), _fold(want)
-            if not a or not b or _numeric_text(a) or _numeric_text(b):
-                return unknown
+        a, b = _fold(value), _fold(want)
+        if not a or not b or _numeric_text(a) or _numeric_text(b):
+            return unknown
     if op == ">=":
         return a >= b
     if op == "<=":
