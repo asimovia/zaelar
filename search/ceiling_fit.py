@@ -107,7 +107,8 @@ def _row_amounts(price: str, ceiling: float) -> list[float]:
 
 def comparable_amount(row: dict, ceiling: dict | None, *, floor=False) -> Decimal | None:
     """Use one currency and billing period check for both edges of a budget."""
-    price = _asked.norm(row.get("price"))
+    original = _asked.norm(row.get("price"), keep_case=True)  # Extended ISO codes require their case.
+    price = original.lower()
     unit = _unit(price)  # A fact's period is its observation date, not its billing interval.
     fact = row.get("fact")
     if floor and not isinstance(fact, dict):
@@ -121,17 +122,15 @@ def comparable_amount(row: dict, ceiling: dict | None, *, floor=False) -> Decima
             logging.getLogger(__name__).debug("Ignoring malformed structured price in budget comparison")
             return None
         cur = fact.get("unit")
-        if not cur and ceiling and ceiling["currency"]:
-            return None
     elif floor or not ceiling:
         return None
     else:
-        cur = _currency(price)
+        cur = _currency(original)
         amounts = _row_amounts(price, ceiling["value"])
         if not amounts:
             return None
         amount = Decimal(str(min(amounts)))
-    if cur is None or (ceiling and cur and ceiling["currency"] and cur != ceiling["currency"]):
+    if cur is None or (ceiling and ceiling["currency"] and cur != ceiling["currency"]):
         return None
     want = ceiling["unit"] if ceiling else ""
     if want and (unit != want if unit else want == "night"):

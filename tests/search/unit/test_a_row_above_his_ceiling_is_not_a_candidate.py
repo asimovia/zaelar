@@ -91,3 +91,20 @@ def test_the_price_floor_compares_only_a_whole_legacy_quote_in_the_budget_unit()
     for label in ("45 CAD/month", "90 CAD", "45 JPY/year", "45 JPY + 1200 JPY", "from 2 people"):
         assert not category.why_off({"title": "Sample", "price": label}, ask)
     assert category.why_off({"title": "Sample", "price": "45 JPY/month"}, ask)
+
+
+def test_legacy_price_codes_survive_both_budget_edges_and_periods():
+    from search import category
+
+    for request in ("under 100 EUR", "under 100 USD", "menos de 100 euros"):
+        cap = ceiling_fit.asked_ceiling(request)
+        for label in ("150 CAD", "CHF 150", "150"):
+            assert not ceiling_fit.why_off({"price": label}, cap)
+    cap = ceiling_fit.asked_ceiling("under 100 CAD per month")
+    assert ceiling_fit.why_off({"price": "150 CAD/MONTH"}, cap)
+    assert not ceiling_fit.why_off({"price": "150 CAD/YEAR"}, cap)
+    assert not ceiling_fit.why_off({"price": "100 CAD/month"}, cap)
+    ask = category.asked_from("under 100 CAD per month")
+    assert category.why_off({"price": "4 CAD/MONTH"}, ask)
+    for label in ("4 USD/month", "4 CAD/year", "4", "5 CAD/month"):
+        assert not category.why_off({"price": label}, ask)
