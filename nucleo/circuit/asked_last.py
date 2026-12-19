@@ -65,15 +65,18 @@ def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None)
     return row["key"]
 
 
-def close(key: str, outcome: str, *, end: float | None = None) -> None:
-    """Its row ends now (or at `end`): `whole` only when all of it was CONFIRMED delivered, `none` when nothing was;
-    the first end stands."""
+def close(key: str, outcome: str, *, end: float | None = None) -> float | None:
+    """Its row ends now (or at `end`, its receipt's end, never before its start): `whole` only when all
+    of it was CONFIRMED delivered, `none` when nothing was; the first end stands. Returns that end only when THIS close
+    won it as `whole` (a row expired or closed before, no receipt's end, or one past now: None)."""
     with _LOCK:
         _expire()
         for r in _ROWS:
             if r["key"] == key and r["end"] is None:
-                r.update(end=time.time() if end is None else float(end),
-                         outcome=outcome if outcome in (WHOLE, CUT, NONE) else UNKNOWN)
+                now, given = time.time(), end is not None and float(end) >= r["start"]
+                r.update(end=float(end) if given else now, outcome=outcome if outcome in (WHOLE, CUT, NONE) else UNKNOWN)
+                return r["end"] if r["outcome"] == WHOLE and given and r["end"] <= now else None
+    return None
 
 
 def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: str = "") -> None:

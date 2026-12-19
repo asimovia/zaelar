@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Callable
 
 from conversation.mouth import SayEnded, SayStarted
@@ -82,10 +83,10 @@ class WallMouth:
             self.ack(SayStarted(order.say_id, now))
             self.ack(SayEnded(order.say_id, "played", len(order.text), now, order.endpoint, "shown"))
 
-    def _end(self, line, outcome: str) -> None:
+    def _end(self, line, outcome: str, at: float | None = None) -> None:
         if self._lines.get(line.order.say_id) is line:
             self._lines.pop(line.order.say_id, None)
-        line.end(outcome)
+        line.end(outcome, at)
 
     def _sounded(self, order, line) -> Callable:
         """The voice's acks of one line, on their way to the conversation: at its start the line's trace is the voice's
@@ -127,7 +128,7 @@ class WallMouth:
                     self._end(line, asked_last_.WHOLE)
                 else:                                   # ONE heard number: the words that sounded, as the record has it
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
-                    self._end(line, _outcome(sig, order.text))
+                    self._end(line, _outcome(sig, order.text), _receipt_end(sig))   # its receipt's end, never the callback's
                 if heard.strip():
                     observer.emit("transcript", "zaelar", text=heard, role="assistant",
                                   extra={"trace": trace_of(order), "conv_say": order.say_id, "conv": True,
@@ -183,11 +184,31 @@ class _Line:
             self.key = _note(lambda a: a.deliver(getattr(order, "asks", "") or ask_of(getattr(
                 order, "notice_key", None)), endpoint=str(getattr(order, "endpoint", "") or ""))) or ""
 
-    def end(self, outcome: str) -> None:
+    def end(self, outcome: str, at: float | None = None) -> None:
         if not self.ended:
             self.ended = True
-            if self.key:
-                _note(lambda a: a.close(self.key, outcome))
+            if self.key and (whole_at := _note(lambda a: a.close(self.key, outcome, end=at))) and self.reached:
+                _addressed(self.order, whole_at)               # only the close that WON whole, at its receipt's end
+
+
+def _addressed(order, ended: float) -> None:
+    """A question of ours that SOUNDED whole on his voice opens his window at its end, as a delivery of the pulse's
+    does (`attention.note_addressed_speech`, V2-979 step 6): if it talks to him, it listens to him. Cut, unknown,
+    only shown, or on another screen: nothing."""
+    try:
+        from nucleo.conversation_host import voice_session
+        if (getattr(order, "asks", "") or ask_of(getattr(order, "notice_key", None))) \
+                and str(getattr(order, "endpoint", "") or "") == voice_session.ENDPOINT:
+            from voice import attention
+            attention.note_addressed_speech(ended=ended)
+    except Exception as e:  # noqa: BLE001 — unarmed: his answer needs the window as before
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: window not armed ({e!r})")
+
+
+def _receipt_end(sig) -> float | None:
+    """When the voice says the line ended (`SayEnded.t_ms`, wall ms); None when it is no instant of this clock."""
+    t = (sig.t_ms or 0) / 1000
+    return t if 0 < t <= time.time() else None
 
 
 def _note(write):
