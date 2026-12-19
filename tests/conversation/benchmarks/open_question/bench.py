@@ -168,10 +168,12 @@ def _wait_asks(lab: Lab, n: int, events: list[dict], pull, since: float):
     return False
 
 
-def _tap(lab: Lab, events: list[dict]) -> None:
+def _tap(lab: Lab, events: list[dict]) -> dict:
     ask = (_asks(events) or [{}])[-1]
     opts = ask.get("options") or ["Sí", "No"]
-    lab.eng.post(f"/api/tasks/{ask.get('task_id')}/answer", {"ask_id": ask.get("ask_id"), "text": opts[0]})
+    code, body = lab.eng.post(f"/api/tasks/{ask.get('task_id')}/answer", {"ask_id": ask.get("ask_id"), "text": opts[0]})
+    return {"route": "button", "actual": ask.get("ask_id"), "requested": "yes", "http": code,
+            "outcome": body.get("ok") if isinstance(body, dict) else None, "reading": "n/a", "judge": "n/a"}
 
 
 def run_case(lab: Lab, case: dict) -> dict:
@@ -201,7 +203,7 @@ def run_case(lab: Lab, case: dict) -> dict:
             elif "voice" in st or st.get("echo"):
                 _voice(lab, st, events)
             elif "tap" in st:
-                _tap(lab, events)
+                rec.setdefault("buttons", []).append(_tap(lab, events))
             elif "asks" in st:
                 got = _wait_asks(lab, st["asks"] - rec.get("no_row", 0), events, pull, order_t)
                 if got == "no_row":                # ours answered the order with no row: asked in prose, or
@@ -221,7 +223,7 @@ def run_case(lab: Lab, case: dict) -> dict:
             if is_answer:                          # a voice answer ends with his last word; the rest, when sent
                 rec["answer_end_t"], answered = (time.time() if "voice" in st or st.get("echo") else t0), True
             pull()
-            rec["steps"].append({"in": {k: v for k, v in st.items()}, "secs": round(time.time() - t0, 1)})
+            rec["steps"].append({"start": t0, "in": {k: v for k, v in st.items()}, "secs": round(time.time() - t0, 1)})
         time.sleep(SETTLE_S)
         pull()
     except Exception as e:  # noqa: BLE001 — a case the bench could not drive is INFRA, said, never a pass

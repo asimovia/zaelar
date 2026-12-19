@@ -1,6 +1,8 @@
 """Manager task actions. The manager selects the owner and hands over his original words."""
 from __future__ import annotations
 
+import logging
+
 from conversation.ports import COVER, ToolResult
 
 
@@ -228,6 +230,9 @@ def _say_one(which: str, args: dict) -> ToolResult:
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
+    from conversation.manager.before_model import receipts
+    if (observed := receipts.get()) is not None and p.get("ask_id"):
+        observed.append((p["ask_id"], (proven or ("no" if unsure else "delivered")) if ok else "refused"))
     if ok and proven:                    # counted only once the answer door took it
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
@@ -273,3 +278,14 @@ def run(op: str, args: dict) -> ToolResult:
     if door is None:
         return ToolResult("rejected", {"reason": "unknown_door", "op": op})
     return door(args if isinstance(args, dict) else {})
+
+
+def trace_answer(state, route, bound, actual, outcome, **fields):
+    """Only identities and closed vocabularies. Never include the question, his words or the action payload."""
+    try:
+        from voice import observer
+        observer.emit("task", "answer_shadow", role="system", extra={"run": state["run"], "iv": state["iv"],
+                      "route": route, "bound": bound, "actual": actual, "outcome": outcome,
+                      "reading": "n/a", "judge": "n/a", **fields})
+    except Exception as exc:  # noqa: BLE001 — telemetry cannot change a delivery
+        logging.getLogger(__name__).debug("answer trace unavailable: %s", type(exc).__name__)

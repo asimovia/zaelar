@@ -6,6 +6,7 @@ had not been tried. Split out of `run.py`, which calls it first thing in a run."
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -22,6 +23,11 @@ DRAIN_S = 1.5
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
+
+
+# Per-run observation follows the manager into the stream and tool workers. It is never part of a gateway key.
+observation = ContextVar("observation", default=None)
+receipts = ContextVar("receipts", default=None)
 
 
 def review(conv, r, event):
