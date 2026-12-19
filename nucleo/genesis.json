@@ -41,6 +41,7 @@
     "fillers": "smart",
     "max_sentences": 2,
     "still_working_lines": true,
+    "notify_on_task_success": true,
     "remind_after_s": 90,
     "progress_every_min": 5,
     "one_action_per_turn": true,

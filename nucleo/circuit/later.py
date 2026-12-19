@@ -116,7 +116,8 @@ def _instant(raw: str) -> float | None:
 
 def _refused(raw, bad: str) -> dict:
     """The model reads `error`; he reads `message`, in his language (a tap on «Programar» shows it under his text)."""
-    return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead («2026-11-29 10:12») "
+    return {"ok": False, "outcome": "not_run",
+            "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead («2026-11-29 10:12») "
                                   "or «30m» / «2h», within 30 days — call again with one. Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
 
 
@@ -236,7 +237,10 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
     job = scheduler.once("", stamp, name=title, key=f"{ORIGIN}:{uid}", origin=ORIGIN)
     if not (job or {}).get("ok"):
         circuit.settle(row=uid, state="failed", why="clock_not_written", outcome=str((job or {}).get("error") or ""))
-        return {"ok": False, "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
+        if (job or {}).get("ok") is not False:
+            return {"ok": False, "outcome": "unknown", "error": "I could not verify whether the clock was written."}
+        return {"ok": False, "outcome": "not_run",
+                "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
     _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)
     tell_card(action, payload)

@@ -77,13 +77,16 @@ def rebrief(row: dict, entry: dict) -> str:
                   f"His answer: «{str(entry.get('answer') or '').strip()[:600]}»"]
     act = (entry.get("retained") or {}).get("action") if not entry.get("aside") else None   # an aside decided nothing
     if act:
-        res = entry.get("result")
-        if isinstance(res, dict) and res.get("undecided"):
+        from nucleo.cli.worker_api_retained import receipt
+        res = {} if entry.get("declined") else receipt(entry)
+        if res.get("outcome") in ("unknown", "not_run"):
+            lines.append(f"The act ({act}): {res.get('error') or res['outcome']}")
+        elif res.get("undecided"):
             lines.append("The act did NOT run. Read his words in context. No approval was granted.")
-        elif isinstance(res, dict) and res.get("changes"):
+        elif res.get("changes"):
             lines.append(f"The act you asked to confirm ({act}) did NOT run: his answer CHANGES it. Redo it with his "
                          "change (he is asked again).")
-        elif res is not None and not entry.get("declined"):
+        elif not entry.get("declined"):
             lines.append(f"The act you asked to confirm ({act}) RAN; its result: {res}"
                          + (f". Its receipt came back: {entry['receipt']}. What landed is done: never do it again; what failed or "
                             "is unconfirmed is yours to decide by your playbook (retry, ask or report). Go on with what "

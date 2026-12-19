@@ -5,9 +5,10 @@ registry is read as `_m.<name>`.
 """
 from __future__ import annotations
 
-import time
+from nucleo.circuit import later, waits
+from nucleo.cli.worker_api_asks import _artefact, _note
 
-from nucleo.cli.worker_api_asks import _artefact, _keep, _note
+_UNKNOWN = dict(ok=False, outcome="unknown", error="Outcome unknown. Verify the effect, do not send again.")
 
 
 def _asked_again(result) -> bool:
@@ -17,9 +18,8 @@ def _asked_again(result) -> bool:
 async def _run_retained(e: dict, rec) -> dict:
     """The held act, run with its PROVENANCE: a call his hand wrote on the screen (`approved: hand`, kept on the task
     by the screen's route only) keeps its screen keys at the model's door (`field_types.his_hand`). Read here, ONCE,
-    for every caller: its time (`later_fire.fire`), his yes at the answer door, the worker's `confirm_send`."""
+    for every caller: its time (`later_fire.fire`) or his yes at the answer door."""
     from contextlib import nullcontext
-    from nucleo.circuit import later
     from widgets import field_types
     uid = str(e.get("task_id") or e.get("uid") or getattr(rec, "uid", "") or "")
     hand = uid and (later._ts().artifact_get(uid, later.SLOT) or {}).get("approved") == "hand"
@@ -40,21 +40,22 @@ async def _run_held(e: dict, rec) -> dict:
     from nucleo.request import send_contact      # his yes named them: `said` by him on the task (INI-084 E1)
     if str(retained.get("action")) == "widget_data":
         send_contact.said(rec, retained.get("payload") or {})
-    result: dict = {"ok": False, "error": "not run"}
+    dispatched = False
     try:
         payload, refused = retained.get("payload") or {}, ""
         from nucleo.workers import exit_gate
-        from nucleo.circuit import later           # cleared by his yes: now, or parked with its time (V2-953 #6)
         if rec is not None and (_ex := exit_gate.leave(rec, str(retained["action"]), payload)) is not None:
             payload = (_ex.on_yes or _ex.payload) if _ex.question else _ex.payload   # the question he answered: its yes
             refused = _ex.refused or later.changed(e, _ex, payload)   # a task for later: only what he approved runs
+        dispatched = not refused  # parking can already have written the clock
         _parked, payload = (None, payload) if refused else later.parks(rec, str(retained["action"]), payload,
                                                                        verdict="asked")
         if refused:
-            result = {"ok": False, "error": refused}
+            result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:
             result = _parked
         else:
+            dispatched = False
             from nucleo import on_his_behalf as _ob
             from nucleo.request import send_receipt
             wid, act, inner = _ob._resolve(payload or {}) if str(retained["action"]) == "widget_data" else ("", "", {})
@@ -62,6 +63,7 @@ async def _run_held(e: dict, rec) -> dict:
             dw = send_receipt.end_state(wid, act, inner) if sends else None     # its baseline: BEFORE the act
             terms = send_receipt._terms(wid, act, inner) if sends else ""
             with _taint.during(rec, source=str(retained["action"])):
+                dispatched = True
                 result = await _m._exec_allow(retained["action"], payload, rec)
             from nucleo.workers import missing_datum     # his yes ran it: the hold reads it as the bridge does
             result = missing_datum.after(rec, str(retained["action"]), payload, result)
@@ -75,32 +77,29 @@ async def _run_held(e: dict, rec) -> dict:
         task_files.said(rec, str(retained["action"]), payload, result)
     except Exception as ex:  # noqa: BLE001
         _note(ex)
+        return _UNKNOWN.copy() if dispatched else {"ok": False, "error": "not run", "outcome": "not_run"}
     return result
 
 
+def receipt(entry: dict) -> dict:
+    """An incomplete dispatch or a legacy failure without a dispatch boundary requires verification."""
+    res = entry.get("result")
+    if entry.get("state") == waits.APPROVED or not isinstance(res, dict) or res == {"ok": False, "error": "not run"}:
+        return _UNKNOWN.copy()
+    return res
+
+
 async def confirm_retained(rec) -> dict:
-    """Bridge act `confirm_send` (V2-931): the worker read his answer to its send question as a confirmation. Runs the
-    act THAT question retained — never one the worker writes now — once, and only when he answered it with words the
-    engine recorded as his and nothing ran yet."""
-    uid = str(getattr(rec, "uid", "") or "")
-    e = dict(_artefact(uid)) if uid else {}
-    retained = e.get("retained") or {}
-    res = e.get("result")
-    from nucleo.workers.exit_risk import his_own_words      # the exit door's one reader: words recorded as his
-    if not (retained.get("action") and e.get("state") == "answered" and his_own_words(uid, str(e.get("answer") or ""))):
-        return {"ok": False, "error": "no answered confirmation of this task waits: ask with the send act first"}
-    if isinstance(res, dict) and (res.get("changes") or res.get("undecided")):
-        return {"ok": False, "error": "No approval for the retained act. Recheck the request through the exit gate."}
+    """Bridge act `confirm_send` reads the receipt. Only the answer door executes the held act."""
+    e = _artefact(str(getattr(rec, "uid", "") or ""))
+    if not (e.get("retained") or {}).get("action") or e.get("state") not in ("answered", waits.APPROVED):
+        return {"ok": False, "error": "No answered confirmation on this task. Check its current question."}
     if e.get("declined"):
         return {"ok": False, "error": "he said no to this act: it is not sent — end saying so"}
-    if isinstance(res, dict) and (res.get("ok") or e.get("confirmed")):
-        return {"ok": False, "error": "this act already ran on his answer: verify it, do not send it again"}
-    e["confirmed"] = time.time()
-    _keep(uid, e)                              # once: a second confirm finds it spent
-    e["result"] = await _run_retained(e, rec)
-    if not _asked_again(e["result"]):
-        _keep(uid, e)                          # a new question is on the row now: this answered one stays behind it
-    return e["result"] if isinstance(e["result"], dict) else {"ok": True, "result": e["result"]}
+    res = receipt(e)
+    if res.get("changes") or res.get("undecided"):
+        return {"ok": False, "outcome": "ask_again", "error": "No approval. Ask again through the exit gate."}
+    return res
 
 
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves
