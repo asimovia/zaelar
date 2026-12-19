@@ -3069,3 +3069,4 @@ _raise("memory", 6)  # Guard the veto with the question move (+2), including fou
 _raise("nucleo/circuit", 16)  # File scoped decisions, keep the veto on history failure and verify the holder.
 _raise("nucleo/cli", 25)  # Consume one reading and settle only the generation that owned the answer.
 _raise("nucleo/request", 21)  # Check the durable inline decision and read the matching generation's receipt.
+_raise("nucleo/circuit", 18)  # Bind both inline paths to the observed question across the first legacy claim.

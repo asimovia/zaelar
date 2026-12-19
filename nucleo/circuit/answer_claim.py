@@ -97,6 +97,24 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> t
     return (False, dict(now["claim"])) if now.get("gen") == gen and holder(now.get("claim") or {}) else (None, {})
 
 
+def claim_observed(uid: str, aid: str, source: dict) -> tuple[bool | None, dict]:
+    """Bind the call to the question it saw. Only the winning move can give a legacy question its generation."""
+    current = _read(uid)
+    if not aid or source.get("ask_id") != aid or any(
+            current.get(k) != source.get(k) for k in ("ask_id", "gen", "rev", "retained")):
+        return None, {}
+    won, c = claim(uid, aid, channel="call")
+    if not won:
+        return won, c
+    art, by = _read(uid), holder(c)
+    if (art.get("ask_id") == aid and art.get("gen") and art.get("rev") == int(source.get("rev") or 0) + 1
+            and by and art.get("claim") == c and art.get("retained") == source.get("retained")
+            and (not source.get("gen") or art["gen"] == source["gen"])):
+        return True, art
+    release(uid, aid, by=by)
+    return None, {}
+
+
 def _expected(art: dict) -> dict:
     c = art.get("claim") or {}
     return {"$.ask_id": art.get("ask_id"), "$.gen": art.get("gen"), "$.rev": art.get("rev"), "$.claim.state": c.get("state"),

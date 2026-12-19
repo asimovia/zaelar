@@ -145,16 +145,20 @@ async def _direct(uid, entry, text, choice):
     """A direct caller uses the same answer door and reads only its own generation's result."""
     from nucleo.circuit import answer_claim, asker, ledger
     from nucleo.cli import worker_api_answer as door
-    gen, aid = entry.get("gen"), entry["ask_id"]
-    current = asker.artefact(uid)
-    if not gen or current.get("gen") != gen or current.get("ask_id") != aid:
+    aid = entry["ask_id"]
+    won, source = answer_claim.claim_observed(uid, aid, entry)
+    if not won:
         return None
-    if not await door.answer(aid, text, choice=choice):
+    gen, by = source["gen"], answer_claim.holder(source["claim"])
+    if not await door.claimed(uid, aid, text, by, choice=choice):
         return None
     art = asker.artefact(uid)
     if art.get("gen") != gen:
         art = (ledger.store().artifact_get(uid, answer_claim.GENS_SLOT) or {}).get(gen, {})
-    return art.get("result")
+    c = art.get("claim") or {}
+    if (art.get("ask_id") == aid and art.get("gen") == gen and art.get("rev", 0) > source["rev"]
+            and answer_claim.holder(c) == by and c.get("state") == answer_claim.DONE):
+        return art.get("result")
 
 
 def _decided(uid: str, entry: dict, said: str, by: str = "") -> bool:

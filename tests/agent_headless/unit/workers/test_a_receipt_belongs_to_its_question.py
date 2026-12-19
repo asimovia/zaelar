@@ -514,3 +514,48 @@ def test_direct_start_reserves_and_survives_restart(gate, monkeypatch):
     A.reconcile()
     asyncio.run(inline_ask.rerun(uid, entry, "", choice=0))
     assert len(gate.launched) == 1
+
+
+@pytest.mark.parametrize("candidate", [False, True])
+@pytest.mark.parametrize("replace", [False, True])
+def test_first_legacy_inline_answer_owns_only_its_question(row, monkeypatch, candidate, replace):
+    from unittest.mock import AsyncMock, Mock
+    from nucleo.acts import data_ops
+    from nucleo.request import inline_ask
+
+    store = ledger.store()
+    legacy = {k: v for k, v in row.items() if k not in ("gen", "rev", "claim", "as_asked")}
+    legacy.update(inline=True, consent="ask_which" if candidate else "ask_consent",
+                  retained={"widget": "agenda", "action": "add", "slot": "which", "candidates": ["one", "two"]})
+    store.artifact_put(U, asker.ASK_SLOT, legacy)
+    run = AsyncMock(return_value={"ok": True, "receipt": "ours"})
+    monkeypatch.setattr(data_ops, "dispatch_and_report", run)
+    monkeypatch.setattr(ledger, "resumed", Mock())
+    if replace:
+        move = store.artifact_move
+
+        def race(uid, slot, payload, **kw):
+            if (payload.get("claim") or {}).get("state") == A.ACCEPTED:
+                asker.ask(U, dict(uid=U, ask_id=Q, question="Other?", retained={"action": "other"}))
+            return move(uid, slot, payload, **kw)
+
+        monkeypatch.setattr(store, "artifact_move", race)
+    if candidate:
+        reservation = {}
+        got = inline_ask.claim("agenda", "add", {"which": "one"}, reservation=reservation)
+        assert got == (U, None if replace else False)
+        if not replace:
+            assert A.stage(Q, U) == A.STARTED
+            inline_ask.complete(reservation, asyncio.run(run()))
+            assert inline_ask.claim("agenda", "add", {"which": "one"}) == (U, True)
+    else:
+        got = asyncio.run(inline_ask.rerun(U, legacy, "", choice=0))
+        assert got == (None if replace else run.return_value)
+        assert asyncio.run(inline_ask.rerun(U, legacy, "", choice=0)) is None
+    art = asker.artefact(U)
+    if replace:
+        assert art["question"] == "Other?" and not art.get("claim")
+        run.assert_not_awaited()
+    else:
+        assert art["gen"] and A.stage(Q, U) == A.DONE and art["result"] == run.return_value
+        run.assert_awaited_once()

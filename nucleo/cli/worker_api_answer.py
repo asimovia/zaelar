@@ -84,10 +84,8 @@ def _refusal(e, corr_id, text, choice, changes, addressed, reading=None):
 
 async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False,
                  addressed: bool = False, by: str = "words") -> bool:
-    """THE answer door; his yes or no to a CONSENT question leaves its record line (`circuit/ask_trace.answered`). ONE
-    answer per question, durable on its row (`answer_claim`): a second answer — the other channel, thread or process —
-    reads «already answered» with its holder and never runs the act a second time. `by`: the channel that answers."""
-    from nucleo.circuit import answer_claim, ask_trace
+    """One durable answer per question. Another channel sees the holder and cannot repeat its act."""
+    from nucleo.circuit import answer_claim
     uid = str((_entry(corr_id) or {}).get("uid") or "")
     won, holder = answer_claim.claim(uid, corr_id, channel=by)
     if won is None:                            # the store failed, it waits no more, or no row holds it: nothing taken
@@ -96,10 +94,14 @@ async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | 
     if not won:                                # «already answered» only once that generation's act is reserved or spent
         _refused(corr_id, ANSWERED, holder=holder.get("by"), say=holder.get("state") != answer_claim.ACCEPTED)
         return False
-    mine, took = answer_claim.holder(holder), None
+    return await claimed(uid, corr_id, text, answer_claim.holder(holder), resume=resume, choice=choice, changes=changes, addressed=addressed)
+
+
+async def claimed(uid, corr_id, text, mine, **options):
+    from nucleo.circuit import answer_claim, ask_trace
+    took = None
     try:
-        took = await ask_trace.answered(_answer, _entry(corr_id), decision, corr_id, text,
-                                        resume=resume, choice=choice, changes=changes, addressed=addressed, by=mine)
+        took = await ask_trace.answered(_answer, _entry(corr_id), decision, corr_id, text, by=mine, **options)
         return took
     finally:
         answer_claim.settle(uid, corr_id, mine, took)

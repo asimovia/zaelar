@@ -194,15 +194,16 @@ def claim(wid: str, action: str, payload: dict | None, *, reservation: dict | No
                 from nucleo.circuit import answer_claim as claims
                 uid, aid = a["task_id"], a["ask_id"]
                 candidate = uid
-                ok, c = claims.claim(uid, aid, channel="call")
-                by = claims.holder(c)
-                if not ok or claims.start(uid, aid, ret, by=by):
-                    if ok:
-                        claims.release(uid, aid, by=by)
-                    return uid, True if c.get("state") == claims.DONE else None
-                source = art
+                ok, source = claims.claim_observed(uid, aid, art)
+                if not ok:
+                    return uid, True if source.get("state") == claims.DONE else None
+                by = claims.holder(source["claim"])
+                if claims.start(uid, aid, ret, by=by):
+                    claims.release(uid, aid, by=by)
+                    return uid, None
                 art = asker.artefact(uid)
-                if art.get("gen") != source.get("gen") or art.get("rev") != source.get("rev") + 2:
+                if (art.get("ask_id") != aid or art.get("gen") != source["gen"] or art.get("rev") != source["rev"] + 1
+                        or claims.holder(art.get("claim") or {}) != by or art["claim"]["state"] != claims.STARTED):
                     claims.release(uid, aid, by=by, ran_nothing=True)
                     return uid, None
                 art.update(state="approved", answer=got, answered_at=time.time())
