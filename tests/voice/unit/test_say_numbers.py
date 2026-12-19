@@ -160,3 +160,29 @@ def test_only_declared_fields_can_join_space_groups_or_use_a_pack_convention(mon
     assert quantities.canonical(quantities.parse("1 234 567,890", "es")) == "1234567.890"
     assert quantities.canonical(quantities.parse("1 234 567.890", "en")) == "1234567.890"
     assert sn.speakable("600 123 456", "es") == "600 123 456"
+
+
+def test_space_groups_need_a_unit_and_survive_any_split():
+    for raw, lang, expected in (("€1 299,99", "es", "1299,99 euros"),
+                                ("$1 299.99", "en", "1299.99 dollars"),
+                                ("1 234 567,890 €", "es", "1234567,890 euros"),
+                                ("600 123 456", "es", "600 123 456")):
+        assert sn.speakable(raw, lang) == expected
+        assert _drain(list(raw), lang) == expected
+        for split in range(1, len(raw)):
+            assert _drain([raw[:split], raw[split:]], lang) == expected
+
+
+def test_a_long_figure_never_donates_a_prefix_or_suffix_to_the_voice():
+    for raw in ("$1234567890123456789012345", "$" + "9" * 100 + ".01", "8" * 80 + " €",
+                "$" + "2" * (sn._MAX_HOLD - 1), "$" + "3" * (sn._MAX_HOLD - 2)):
+        assert len(raw) - sn.safe_cut(raw) <= sn._MAX_HOLD
+        text = raw + " and $2"
+        whole = sn.speakable(text, "en")
+        assert whole.endswith(" and 2 dollars")
+        assert "1 dollar" not in whole
+        if len(raw) >= sn._MAX_HOLD:
+            assert whole == raw + " and 2 dollars"
+        assert _drain(list(text), "en") == whole
+        for split in range(1, len(text)):
+            assert _drain([text[:split], text[split:]], "en") == whole

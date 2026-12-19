@@ -25,3 +25,15 @@ def test_a_new_generation_is_recorded_once_and_keeps_the_personal(mem):
     assert absorb.on_boot(ident) == 0 and memory.kv_get("genome.identity") == ident
     assert absorb.on_boot({"generation": 3, "hash": "bbbb"}) == 0
     assert memory.kv_get("genome.identity") == {"generation": 3, "hash": "bbbb"}, "a new generation is recorded"
+
+
+def test_the_figure_packs_boot_over_generation_nine(mem, tmp_path, monkeypatch):
+    import genome
+    from memory import api as memory
+
+    monkeypatch.setattr(genome, "_snapshot_path", lambda: tmp_path / "snapshot.json")
+    absorb.on_boot({"generation": 9, "hash": "previous"})
+    ident = genome.boot()
+    assert ident["generation"] >= 10 and not genome.in_fallback()
+    assert genome.boot() == ident
+    assert memory.kv_get("genome.identity")["generation"] == ident["generation"]

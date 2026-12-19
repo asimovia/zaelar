@@ -12,11 +12,14 @@ def _figures(text, lang, fmt):
     symbols = re.escape("".join(fmt["symbols"]))
     separators = re.escape(fmt["group"] + fmt["decimal"] + quantities.SPACES)
     pattern = (rf"(?<![\w.,:/#−+%-])([+−-]?)(?:([{symbols}])\s?([+−-]?))?"
-               rf"(\d+(?:[{separators}]\d+)*)(?:\s?([{symbols}]))?(?![\w:/-]|[.,]\d)")
+               rf"(\d+(?:[ {separators}]\d+)*)(?:\s?([{symbols}]))?(?![\w:/-]|[.,]\d)")
 
     def render(match):
         sign, before, inner, raw, after = match.groups()
         unit = before or after or ""
+        # Only a unit makes ordinary spaces evidence of grouping in prose.
+        if len(match[0]) >= _MAX_HOLD or (" " in raw and not unit):
+            return match[0]
         groups = sum(raw.count(sep) for sep in fmt["group"] + quantities.SPACES)
         if (sign and inner) or (before and after) or (not unit and groups > 1):
             return match[0]  # Multiple bare groups could be a telephone number.
@@ -51,22 +54,26 @@ def speakable(text: str, lang: str) -> str:
         return text
 
 
-_MAX_HOLD = 24
+_MAX_HOLD = 24  # Includes one space of lookahead for a trailing unit or another group.
 
 
-def safe_cut(buf: str, lang: str = "en") -> int:
+def _cut(buf: str, lang: str):
     """Hold only a possible figure, including its identifier boundary, until the next chunk."""
     from voice import speech as _speech
     d = _speech.directive_head(buf)
     cut = d if d is not None else len(buf)
+    overflow = False
     fmt = quantities.convention(lang)
     if fmt:
         symbols = re.escape("".join(fmt["symbols"]))
         separators = re.escape(fmt["group"] + fmt["decimal"] + quantities.SPACES)
-        tail = rf"(?:[{symbols}]\s?)?\d[\d{separators}]*(?:\s?[{symbols}])?\s?$|[{symbols}]\s?$"
+        tail = rf"(?:[{symbols}]\s?)?\d[\d{separators}]*(?: \d[\d{separators}]*)*(?:\s?[{symbols}])?\s?$|[{symbols}]\s?$"
         m = re.search(tail, buf)
-        if m and len(buf) - m.start() <= _MAX_HOLD:
-            cut = min(cut, m.start())
+        if m and m.start() <= cut:
+            cut = m.start()
+            if cut and buf[cut - 1] in "+−-":
+                cut -= 1
+            overflow = len(buf.rstrip()) - cut >= _MAX_HOLD
         # A split just after a prefix must not turn a version or reference into a standalone amount.
         if m or buf.endswith(("-", "+", "−", "#", "/", ":")):
             while cut and len(buf) - cut < _MAX_HOLD and not buf[cut - 1].isspace():
@@ -74,18 +81,43 @@ def safe_cut(buf: str, lang: str = "en") -> int:
     name = say_names.hold_start(buf)
     if name is not None:
         cut = min(cut, name)               # the EARLIER hold wins: whatever is still growing must stay whole
-    return cut
+    return cut, overflow
+
+
+def safe_cut(buf: str, lang: str = "en") -> int:
+    cut, overflow = _cut(buf, lang)
+    return len(buf) if overflow else cut
 
 
 async def stream(source, lang: str):
     """Wrap an async iterable of text chunks, yielding their spoken form."""
     tail = ""
+    literal = False
+    fmt = quantities.convention(lang)
     async for chunk in source:
         buf = tail + (chunk or "")
-        cut = safe_cut(buf, lang)
+        # Once the bound is exceeded, pass through the entire field, even across chunks.
+        # Retain only the mode so a later suffix cannot acquire a unit on its own.
+        if literal:
+            end = 0
+            continuation = fmt["group"] + fmt["decimal"] + quantities.SPACES + " "
+            while end < len(buf) and (buf[end].isdigit() or buf[end] in continuation):
+                end += 1
+            if end:
+                yield buf[:end]
+            if end == len(buf):
+                continue
+            if buf[end] in fmt["symbols"]:
+                yield buf[end]
+                end += 1
+            buf, literal = buf[end:], False
+        cut, literal = _cut(buf, lang)
         out, tail = buf[:cut], buf[cut:]
         if out:
             yield speakable(out, lang)
+        if literal:
+            yield tail
+            tail = ""
     if tail:
         yield speakable(tail, lang)
 

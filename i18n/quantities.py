@@ -36,7 +36,7 @@ def parse(text: str, code: str) -> Decimal:
     raw = text.strip()
     sign = raw[:1] if raw.startswith(("-", "−", "+")) else ""
     whole, dot, fraction = raw[len(sign):].partition(fmt["decimal"])
-    # Ordinary spaces are safe only within a declared field. Prose may contain telephone numbers.
+    # The caller must isolate a field first. Ordinary spaces also occur in telephone numbers.
     for separator in fmt["group"] + SPACES + " ":
         if separator in whole:
             first, *groups = whole.split(separator)
