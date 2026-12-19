@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -27,7 +26,7 @@ from nucleo.cli import worker_api
 from nucleo.cli import worker_api_answer as wa
 from nucleo.conversation_host import mouth
 from nucleo.switchboard import board
-from tests.agent_headless.unit.heard import he_speaks
+from tests.agent_headless.unit.heard import he_speaks, told
 from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
     _held, _lang, _say_to, door)
 from tests.agent_headless.unit.workers.test_an_irreversible_act_waits_for_his_yes_on_its_row import (  # noqa: F401
@@ -63,7 +62,7 @@ def _voiced_then_yes(monkeypatch, a: dict, lang: str):
     from nucleo.conversation_host import turns
     assert any(p["ask_id"] == a["ask_id"] and not p["said"] for p in worker_api.pending_asks()), "nothing to voice"
     monkeypatch.setattr(mouth, "trace_of", lambda order: "t-said")
-    mouth._ours(time.monotonic(), True, f"ask:{a['ask_id']}", SimpleNamespace(text="q", request_id="r"))
+    told(mouth.ask_of(f"ask:{a['ask_id']}"))
     monkeypatch.setattr(turns, "current", lambda: "t-his-yes")
     he_speaks()                                                      # his «Sí» begins after it sounded (P3)
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))

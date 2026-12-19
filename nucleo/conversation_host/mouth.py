@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import re
-import time
 from typing import Callable
 
 from conversation.mouth import SayEnded, SayStarted
 from conversation.ports import COVER
+from nucleo.circuit import asked_last as asked_last_
 
 
 REPLY = "💬 conversation: reply"        # the wall's owed line (a `brain` reply, role assistant, with its trace)
@@ -32,7 +32,7 @@ class WallMouth:
         self._clock, self._said = clock, said
         self.voice = voice                            # the voice half (`voice_mouth`), or None: shown only
         self.ack_later: Callable = ack_later or (lambda sig: None)   # an ack from another thread, handed in order
-        self._live: set = set()                       # our voiced lines now sounding (their active interval is open)
+        self._lines: dict = {}                        # our voiced lines handed to the voice, not yet ended
 
     async def say(self, order) -> None:
         if withdrawn(order):                            # what it says no longer stands: never said nor shown — it
@@ -50,26 +50,25 @@ class WallMouth:
         voiced = "voice" in order.channels and self.voice is not None
         if voiced and not notice:                       # owed BEFORE its voice can start it
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
-        if voiced:                                      # handed to the voice: «sounding» from now, before its start
-            _sounding(self._live, order)                # reaches us — never neither sounding nor presented
-        try:
-            if voiced and self.voice.speak(order, self._sounded(order)):
-                return                                  # its acks come from the voice: what sounded, or «unknown»
-        except Exception:
-            _over(self._live, order.say_id)             # a voice that failed sounds nothing over his words
-            raise
-        _over(self._live, order.say_id)                 # not voiced after all: no line of ours is sounding
+        line = _Line(order)                             # its attempt opens before its first effect
+        if voiced:
+            self._lines[order.say_id] = line
+            try:
+                if self.voice.speak(order, self._sounded(order, line)):
+                    return                              # its acks come from the voice: what sounded, or «unknown»
+            except Exception:
+                self._end(line, asked_last_.UNKNOWN)    # a voice that failed: it may have sounded, never whole
+                raise
         if cover:                                       # a cover is voice or nothing: never written on his screen
             if self.ack is not None:
                 self.ack(SayEnded(order.say_id, "unknown", None, self._clock.now_ms(), order.endpoint, "unknown"))
             return
         from nucleo.conversation_host import wall
-        _sounding(self._live, order)                    # shown from now: never neither shown nor recorded
         try:
             wall.ours(order, "shown")
-            _ours(time.monotonic(), True, getattr(order, "notice_key", None), order)   # shown whole on his screen: read
-        finally:
-            _over(self._live, order.say_id)
+            self._end(line, asked_last_.UNKNOWN if line.reached else asked_last_.WHOLE)   # shown whole: read; the
+        finally:                                        # voice had started it: shown after, never whole
+            self._end(line, asked_last_.UNKNOWN if line.reached else asked_last_.NONE)   # nothing shown nor heard
         if notice:
             _card(order)                                # shown: its card, as every notice
         else:
@@ -79,26 +78,29 @@ class WallMouth:
             self.ack(SayStarted(order.say_id, now))
             self.ack(SayEnded(order.say_id, "played", len(order.text), now, order.endpoint, "shown"))
 
-    def _sounded(self, order) -> Callable:
+    def _end(self, line, outcome: str) -> None:
+        self._lines.pop(line.order.say_id, None)
+        line.end(outcome)
+
+    def _sounded(self, order, line) -> Callable:
         """The voice's acks of one line, on their way to the conversation: at its start the line's trace is the voice's
         (its `bot_speech` paints the owed line); at its end its row is written with what sounded."""
-        notice, started, begun = bool(getattr(order, "notice_key", None)), [], []
+        notice, started = bool(getattr(order, "notice_key", None)), []
 
         def ack(sig) -> None:
             try:
                 _ack(sig)
-            finally:                                    # recorded or not, every end closes it: played, cut,
-                if isinstance(sig, SayEnded):           # cleared, unknown, an error on the way
-                    _over(self._live, order.say_id)
+            finally:                                    # however it ended — an error on the way too — its row closes,
+                if isinstance(sig, SayEnded):           # and never whole unless the end said so
+                    self._end(line, asked_last_.UNKNOWN)
             self.ack_later(sig)
 
         def _ack(sig) -> None:
             from nucleo.conversation_host import wall
             from voice import observer, trace
             if isinstance(sig, SayStarted):
-                _sounding(self._live, order)            # from its START an entry over it binds to nothing
+                line.reached = True                     # it sounds
                 started.append(sig.t_ms)
-                begun.append(time.monotonic())
                 wall.ours(order, "started")
                 trace.adopt(trace_of(order))
                 if notice:
@@ -107,14 +109,11 @@ class WallMouth:
                 from conversation.mouth.say import heard_words
                 heard = order.text if sig.heard_chars is None else heard_words(order.text, sig.heard_chars)
                 if not started:                         # never started: on the wall whole, never said to have sounded —
-                    _sounding(self._live, order)        # but shown from now, so read: noted as the text path notes it,
-                    wall.ours(order, "shown")           # with the question it relays (a door's `asks`, V2-965)
-                    _ours(time.monotonic(), True, "", order)
+                    wall.ours(order, "shown")           # but shown, so read: closed as the text path closes it
+                    self._end(line, asked_last_.WHOLE)
                 else:                                   # ONE heard number: the words that sounded, as the record has it
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
-                    if getattr(order, "origin", "") != COVER:   # a cover answers nothing: never the line he heard
-                        _ours(begun[0] if begun else time.monotonic(), _whole(sig, order.text),
-                              getattr(order, "notice_key", None), order)
+                    self._end(line, _outcome(sig, order.text))
                 if heard.strip():
                     observer.emit("transcript", "zaelar", text=heard, role="assistant",
                                   extra={"trace": trace_of(order), "conv_say": order.say_id, "conv": True,
@@ -123,10 +122,13 @@ class WallMouth:
         return ack
 
     def stop(self, endpoint, *, reason: str) -> None:
-        if self.voice is not None:
-            self.voice.stop()
-        for say_id in list(self._live):                 # stopped: nothing of ours sounds any more
-            _over(self._live, say_id)
+        try:
+            if self.voice is not None:
+                self.voice.stop()
+        finally:                                        # stopped (even if stopping raised): its lines end cut, on
+            for line in list(self._lines.values()):     # its endpoint only (None: every one)
+                if endpoint is None or str(getattr(line.order, "endpoint", "") or "") == str(endpoint or ""):
+                    self._end(line, asked_last_.CUT)
 
 
 def ask_of(notice_key) -> str:
@@ -157,42 +159,32 @@ def withdrawn(order) -> bool:
         return False
 
 
-def _ours(start: float, whole: bool, key: str = "", order=None) -> None:
-    """A line of ours he heard (or read) ends now: noted, with its turn and the question it voices if any, for the yes
-    it may be asked (`circuit/asked_last.ours`) — a line of another turn displaces a pending question, whatever it says."""
+class _Line:
+    """One line of ours as ONE presentation (`circuit/asked_last`): its row opens with its attempt, before its first
+    effect, and closes once, with what reached him (`reached`: it sounded). A cover answers nothing: never written."""
+
+    def __init__(self, order) -> None:
+        self.order, self.key, self.ended, self.reached = order, "", False, False
+        if getattr(order, "origin", "") != COVER:
+            self.key = _note(lambda a: a.deliver(getattr(order, "asks", "") or ask_of(getattr(
+                order, "notice_key", None)), endpoint=str(getattr(order, "endpoint", "") or ""))) or ""
+
+    def end(self, outcome: str) -> None:
+        if self.key and not self.ended:
+            self.ended = True
+            _note(lambda a: a.close(self.key, outcome))
+
+
+def _note(write):
     try:
-        from nucleo.circuit import asked_last
-        asked_last.ours(start, time.monotonic(), whole, getattr(order, "asks", "") or ask_of(key),
-                        endpoint=str(getattr(order, "endpoint", "") or ""), key=str(getattr(order, "say_id", "") or ""))
+        return write(asked_last_)
     except Exception as e:  # noqa: BLE001 — unnoted: the next yes finds the question not heard, and it is asked again
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: our line not noted ({e!r})")
 
 
-def _whole(sig, text: str) -> bool:
-    """Was ALL of a voiced line heard? Only an end that says so: played (to its end, or to as many words as it has)
-    or cut after its last word. An end whose outcome is unknown, or cleared, never counts as whole."""
-    if sig.outcome not in ("played", "cut"):
-        return False
-    return sig.heard_chars >= len(text) if sig.heard_chars is not None else sig.outcome == "played"
-
-
-def _sounding(live: set, order) -> None:
-    """Our voiced line STARTED: its active interval opens on its endpoint (`asked_last.sounding`)."""
-    live.add(order.say_id)
-    try:
-        from nucleo.circuit import asked_last
-        asked_last.sounding(order.say_id, endpoint=str(getattr(order, "endpoint", "") or ""))
-    except Exception as e:  # noqa: BLE001 — unnoted: the overlap of its ended record still holds
-        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: line start not noted ({e!r})")
-
-
-def _over(live: set, say_id) -> None:
-    """Our line stopped sounding, however it ended: its active interval closes (`asked_last.over`)."""
-    if say_id not in live:
-        return
-    live.discard(say_id)
-    try:
-        from nucleo.circuit import asked_last
-        asked_last.over(say_id)
-    except Exception as e:  # noqa: BLE001
-        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: line end not noted ({e!r})")
+def _outcome(sig, text: str) -> str:
+    """What reached him of a voiced line: `whole` only when its end says ALL of it played (to its end, or cut after its
+    last word); a cut is `cut`; an end whose outcome is unknown, or cleared, is `unknown`."""
+    whole = sig.outcome in ("played", "cut") and (
+        sig.heard_chars >= len(text) if sig.heard_chars is not None else sig.outcome == "played")
+    return asked_last_.WHOLE if whole else (asked_last_.CUT if sig.outcome == "cut" else asked_last_.UNKNOWN)

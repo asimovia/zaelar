@@ -168,58 +168,48 @@ def ephemeral_speaker():
 
 def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> None:
     """The UI half: the line on the screen, with its identity (`key` / `task_id`) for whoever reads the flow. A
-    question shown here is «being shown» from before it is painted until it is told (`_told`): never neither."""
-    live = _showing(key) if not conv else ""
-    try:
-        _paint_it(kind, title, text, key=key, task_id=task_id, conv=conv)
-    finally:
-        if live:
-            __import__("nucleo.circuit.asked_last", fromlist=["x"]).over(live)
-
-
-def _showing(key: str) -> str:
-    """A question about to be painted on every screen: its active interval opens now (`asked_last.sounding`)."""
-    try:
-        from nucleo.conversation_host.mouth import ask_of
-        if ask_of(key):
-            from nucleo.circuit import asked_last
-            asked_last.sounding(f"paint:{key}")
-            return f"paint:{key}"
-    except Exception as e:  # noqa: BLE001 — unnoted: its record alone holds
-        logger.debug(f"proactive: question not noted as being shown ({e!r})")
-    return ""
-
-
-def _paint_it(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> None:
+    question shown here is ONE presentation (`_told`): its attempt opens before it is painted, and closes whole only
+    when some channel took it."""
+    row, shown = (_told(key) if not conv else ""), False
     try:
         from voice.observer import emit
         emit(kind, ("🔔 " + (title or "zaelar"))[:60], text=text, role="assistant",
              extra={"title": title or "", **({"key": key} if key else {}), **({"task_id": task_id} if task_id else {}),
                     **({"conv": True} if conv else {})})
+        shown = True
     except Exception as e:
         logger.warning(f"proactive notify (UI) failed: {e}")
     if kind == "notify" and not conv:     # its line on the chat wall (a `conv` one is the mouth's own line)
         try:
             from nucleo.conversation_host import wall_notes
             wall_notes.notice(text, key)
+            shown = True
         except Exception as e:  # noqa: BLE001 — the card went; only its wall line failed
             logger.warning(f"proactive notify (wall) failed: {e}")
-    if not conv:                          # a question shown out of band is told: noted as the mouth notes its own
-        _told(key)
+    _shown(row, shown)                    # a question shown out of band is told: noted as the mouth notes its own
 
 
-def _told(key: str) -> None:
-    """A QUESTION this door showed him (`ask:<ask_id>`) is the last one he was told, as if the mouth had said it
-    (`circuit/asked_last.ours`, INI-083 #573): his bare «no» in words then answers it, not only its button. A line
-    that asks nothing is not noted here (unchanged: only the mouth's lines displace a question)."""
+def _told(key: str) -> str:
+    """A QUESTION this door is about to show him (`ask:<ask_id>`): its attempt opens now, before it is painted, on
+    every screen (`circuit/asked_last`, INI-083 #573) — shown, his bare «no» in words then answers it, not only its
+    button. Its row's key, "" for a line that asks nothing (unchanged: only the mouth's lines displace a question)."""
     try:
         from nucleo.conversation_host.mouth import ask_of
         if ask_id := ask_of(key):
             from nucleo.circuit import asked_last
-            now = time.monotonic()
-            asked_last.ours(now, now, True, ask_id, key=f"paint:{key}")   # endpoint "": painted on every screen
+            return asked_last.deliver(ask_id)    # endpoint "": every screen
     except Exception as e:  # noqa: BLE001 — unnoted: his bare answer finds it not told, and it is asked again
         logger.debug(f"proactive: question not noted as told ({e!r})")
+    return ""
+
+
+def _shown(row: str, shown: bool) -> None:
+    """Its attempt closes: whole when some channel took it, `none` when none did (nothing was shown)."""
+    try:
+        from nucleo.circuit import asked_last
+        row and asked_last.close(row, asked_last.WHOLE if shown else asked_last.NONE)
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"proactive: question not closed ({e!r})")
 
 
 def _still_asks(key: str) -> bool:

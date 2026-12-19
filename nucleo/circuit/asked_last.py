@@ -1,32 +1,33 @@
-"""Which question he was told — every line the MOUTH delivered is a PRESENTATION, and each entry of his is bound to
-the one it may answer, as of the moment it BEGAN.
+"""Which question he was told — ONE append-only register of PRESENTATIONS; an entry of his is bound to the one it may
+answer by a pure reading of it at the entry's ONSET.
 
-The mouth notes every line of ours that sounded or was shown (`conversation_host/mouth`): the question it voices (if
-any), the conversation, the endpoint it was addressed to ("" = every screen of the conversation: the out-of-turn door,
-a screen's drain), whether it was delivered whole, when it started and when it ended — and, from the moment a voiced line STARTS until
-any end, its active interval (`sounding` → `over`). The out-of-turn door notes a
-QUESTION it shows the same way (`voice/proactive._told`, INI-083 #573). A question created on a row but never
-delivered was never told. The host notes when each entry of his BEGAN (`began`, the ear's onset of it) and binds that
-entry (`bound(iv)`) to the presentation it may answer: the newest line addressed to its endpoint that ended, WHOLE,
-before he began — a question — with no line of ours sounding over his onset (ended or still active). No delivery, a cut line, an overlap,
-another line in between, another conversation, or a restart (process state: nothing is known): NO binding, never a
-guessed one (V2-979 step 2). The binding is recorded, not yet read by any door.
+A row: question (`ask_id`, "" for any other line), conversation, endpoint ("" = every screen), `start` (its ATTEMPT,
+opened before its first effect), `end` (None while open), `outcome`: `whole` (CONFIRMED delivered whole: the only one
+that authorises) · `cut` · `unknown` · `none` (a SAFE failure: nothing shown nor heard). Never deleted, CLOSED once (a
+late or repeated ack changes nothing); the cap never drops an open row. Written by the mouth and the out-of-turn door.
 
-The answer door still reads `last` (V2-950 P3), unchanged: a bare yes or no decides a held act only while its
-question is the LAST line we delivered — on any endpoint — AND his words began after it ended. Any line of ours after
-it displaces it (C1). It FAILS CLOSED after a restart. Nothing here reads his words or ours.
+`bound(iv)`, one rule `[start, end)`: an onset inside any attempt → none, however it closes (the same onset reads the
+same before and after; the accepted cost: a yes lost after a safe failure, and the question asked again); else the row
+that ended last at or before it, a `none` aside, must be a question delivered `whole`. Another conversation, a restart:
+none (V2-979 step 2). No door reads the binding yet.
+
+The answer door still reads `last` (V2-950 P3), derived from the same register and deciding as before: a bare yes or no
+decides a held act only while its question is the LAST closed line — on any endpoint, whole or not — AND his words began
+after it ended. It FAILS CLOSED after a restart. Nothing here reads his words or ours.
 """
 from __future__ import annotations
 
+import itertools
 import threading
 import time
 
 _LOCK = threading.Lock()
 _KEEP = 64
-_TOLD: list = []        # the presentations, the last `_KEEP`: {start, ask_id, ended, began, conv, endpoint, whole}
+_ROWS: list = []        # the presentations, oldest first: {key, ask_id, conv, endpoint, start, end, outcome}
+_ENTRY: dict = {}       # entry (`iv`) → {onset, endpoint, conv}: what `bound` reads; the last `_KEEP`
 _BEGAN = [0.0]          # when his latest entry began (wall seconds, the ear's onset)
-_BOUND: dict = {}       # entry (`iv`) → the presentation it may answer, or None (abstained); the last `_KEEP`
-_LIVE: dict = {}        # a line of ours sounding NOW, from its start to any end: say_id → {conv, endpoint, began}
+_SEQ = itertools.count(1)
+WHOLE, CUT, UNKNOWN, NONE = "whole", "cut", "unknown", "none"
 
 
 def _conv() -> str:
@@ -42,80 +43,77 @@ def _wall(mono: float) -> float:
     return time.time() - max(0.0, time.monotonic() - float(mono))
 
 
-def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: str = "", key: str = "") -> None:
-    """A line of ours that SOUNDED (or was shown), from `start` to `end` (monotonic); `ask_id`: the question of the
-    one asker it voices or shows ("" for any other line); `whole`: all of it was delivered — never a line whose end is
-    unknown; `endpoint`: the device it was addressed to ("" = every screen). With its `key`, its active interval
-    (`sounding`) is closed in the SAME step it is recorded: there is no instant when it is neither sounding nor
-    presented. The mouth's, and the out-of-turn door's for a question."""
-    p = {"start": float(start), "ask_id": str(ask_id or ""), "ended": _wall(end), "began": _wall(start),
-         "conv": _conv(), "endpoint": str(endpoint or ""), "whole": bool(whole)}
+def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
+    """An ATTEMPT to present a line: its row opens, from `start` (wall seconds; default now), before its first effect.
+    Returns its own key — one per attempt, never shared."""
+    row = {"key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""), "conv": _conv(), "endpoint": str(endpoint or ""),
+           "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
-        _TOLD.append(p)
-        del _TOLD[:-_KEEP]
-        if key:
-            _LIVE.pop(str(key), None)
+        _ROWS.append(row)
+        closed = [r for r in _ROWS if r["end"] is not None]
+        for r in closed[:max(0, len(_ROWS) - _KEEP)]:   # the cap drops the oldest CLOSED rows, never an open one
+            _ROWS.remove(r)
+    return row["key"]
 
 
-def sounding(key: str, *, endpoint: str = "") -> None:
-    """A line of ours began to sound (or to be shown) now: its ACTIVE interval is open from its start, so an entry
-    that begins while it sounds is bound to nothing — not to the question before it — until it is recorded (`ours`
-    with its `key`, under the same lock) or, recorded or not, `over` closes it at any end (played, cut, cleared,
-    unknown, an error, the mouth stopped)."""
-    live = {"conv": _conv(), "endpoint": str(endpoint or ""), "began": time.time()}
+def close(key: str, outcome: str, *, end: float | None = None) -> None:
+    """Its row ends now (or at `end`): `whole` only when all of it was CONFIRMED delivered, `none` when nothing was;
+    the first end stands."""
     with _LOCK:
-        _LIVE.setdefault(str(key or ""), live)          # handed over, then started: the earliest start stands
-        while len(_LIVE) > _KEEP:
-            _LIVE.pop(next(iter(_LIVE)))
+        for r in _ROWS:
+            if r["key"] == key and r["end"] is None:
+                r.update(end=time.time() if end is None else float(end),
+                         outcome=outcome if outcome in (WHOLE, CUT, NONE) else UNKNOWN)
 
 
-def over(key: str) -> None:
-    """The line `key` stopped sounding, however it ended: its active interval closes (what it delivered, if anything,
-    is noted by `ours`)."""
+def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: str = "") -> None:
+    """A line delivered and ended at once, from `start` to `end` (monotonic)."""
+    close(deliver(ask_id, endpoint=endpoint, start=_wall(start)), WHOLE if whole else CUT, end=_wall(end))
+
+
+def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
+    """His latest entry began at `at` (wall seconds): what `last` compares a question's end with. With its `iv`, its
+    onset is kept for `bound`."""
+    conv = _conv() if iv else ""
     with _LOCK:
-        _LIVE.pop(str(key or ""), None)
+        _BEGAN[0] = float(at or 0)
+        if iv:
+            _ENTRY[str(iv)] = {"onset": float(at or 0), "endpoint": str(endpoint or ""), "conv": conv}
+            while len(_ENTRY) > _KEEP:
+                _ENTRY.pop(next(iter(_ENTRY)))
+
+
+def _bind(rows: list, onset: float, endpoint: str, conv: str) -> dict | None:
+    """Pure: the presentation an entry with this onset may answer, or None."""
+    if not onset:
+        return None
+    seen = [r for r in rows if r["conv"] == conv and r["endpoint"] in ("", endpoint)]
+    if any(r["start"] <= onset and (r["end"] is None or onset < r["end"]) for r in seen):
+        return None                                     # a line of ours was being attempted at his onset
+    p = max((r for r in seen if r["end"] is not None and r["end"] <= onset and r["outcome"] != NONE),
+            key=lambda r: r["end"], default=None)
+    return ({"ask_id": p["ask_id"], "conv": p["conv"], "endpoint": p["endpoint"], "ended": p["end"]}
+            if p and p["ask_id"] and p["outcome"] == WHOLE else None)
+
+
+def bound(iv: str) -> dict | None:
+    """The presentation entry `iv` may answer — {ask_id, conv, endpoint, ended} — or None: unknown entry, a restart,
+    or abstained."""
+    with _LOCK:
+        e = _ENTRY.get(str(iv or ""))
+        return _bind(list(_ROWS), e["onset"], e["endpoint"], e["conv"]) if e else None
+
+
+def _told(ask_id: str = "") -> list:
+    """The closed rows that presented something (of `ask_id`, when given), what the old readers read. Under `_LOCK`."""
+    return [r for r in _ROWS if r["end"] is not None and r["outcome"] != NONE and (not ask_id or r["ask_id"] == ask_id)]
 
 
 def told_at(ask_id: str) -> float:
     """When `ask_id` was last delivered to him in this process (wall seconds), 0.0 when never: what a reminder counts
     from (`pulse/ask_remind`), so a question told on his return is not reminded seconds later."""
-    ask_id = str(ask_id or "")
     with _LOCK:
-        return max((t["ended"] for t in _TOLD if ask_id and t["ask_id"] == ask_id), default=0.0)
-
-
-def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
-    """His latest entry began at `at` (wall seconds): what `last` compares a question's end with. With its `iv`, the
-    entry is bound now to the presentation it may answer from `endpoint` (`bound`)."""
-    conv = _conv() if iv else ""
-    with _LOCK:
-        _BEGAN[0] = float(at or 0)
-        if iv:
-            _BOUND[str(iv)] = _bind(float(at or 0), str(endpoint or ""), conv)
-            while len(_BOUND) > _KEEP:
-                _BOUND.pop(next(iter(_BOUND)))
-
-
-def _bind(at: float, endpoint: str, conv: str) -> dict | None:
-    """The presentation an entry that began at `at` on `endpoint` may answer, or None. Under `_LOCK`."""
-    if not at:
-        return None
-    seen = [t for t in _TOLD if t["conv"] == conv and t["endpoint"] in ("", endpoint)]   # what reached him there
-    if any(t["began"] < at < t["ended"] for t in seen):
-        return None                                     # he began while a line of ours was still being delivered
-    if any(v["conv"] == conv and v["endpoint"] in ("", endpoint) and v["began"] <= at for v in _LIVE.values()):
-        return None                                     # a line of ours is sounding over his onset, not yet ended
-    before = [t for t in seen if t["ended"] <= at]
-    p = max(before, key=lambda t: t["ended"], default=None)
-    return {k: p[k] for k in ("ask_id", "conv", "endpoint", "ended")} if p and p["ask_id"] and p["whole"] else None
-
-
-def bound(iv: str) -> dict | None:
-    """The presentation entry `iv` may answer — {ask_id, conv, endpoint, ended} — or None: never bound (unknown entry,
-    a restart) or abstained."""
-    with _LOCK:
-        got = _BOUND.get(str(iv or ""))
-    return dict(got) if got else None
+        return max((r["end"] for r in _told(str(ask_id or ""))), default=0.0) if ask_id else 0.0
 
 
 def last(ask_id: str, *, any_line: bool = True) -> bool:
@@ -125,24 +123,22 @@ def last(ask_id: str, *, any_line: bool = True) -> bool:
     H2): only another QUESTION of ours after it displaces it."""
     ask_id = str(ask_id or "")
     with _LOCK:
-        told = sorted((t for t in _TOLD if any_line or t["ask_id"]), key=lambda t: t["start"])
+        told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
         began_at = _BEGAN[0]
-    return bool(ask_id) and bool(told) and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["ended"]
+    return bool(ask_id) and bool(told) and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
 
 
 def told_since_he_began(ask_id: str) -> bool:
     """Was `ask_id` delivered after his latest entry began — said already in the turn now answering him? Then a refused
     answer never has it said a second time (INI-042 H2)."""
-    ask_id = str(ask_id or "")
     with _LOCK:
-        return bool(ask_id) and any(t["ask_id"] == ask_id and t["ended"] >= _BEGAN[0] for t in _TOLD)
+        return bool(ask_id) and any(r["end"] >= _BEGAN[0] for r in _told(str(ask_id)))
 
 
 def reset() -> None:   # tests, and what a restart knows
     with _LOCK:
-        _TOLD.clear()
-        _BOUND.clear()
-        _LIVE.clear()
+        _ROWS.clear()
+        _ENTRY.clear()
         _BEGAN[0] = 0.0
 
 

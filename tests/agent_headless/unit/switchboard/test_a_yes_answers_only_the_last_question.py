@@ -12,13 +12,11 @@ Over every action a manifest declares `confirm` or `fans_out`, ES and EN.
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import pytest
 
 from nucleo.circuit import asked_last
-from tests.agent_headless.unit.heard import he_speaks, heard
-from nucleo.conversation_host import mouth
+from tests.agent_headless.unit.heard import he_speaks, heard, told
 from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
     _lang, _say_to, door)
 from tests.agent_headless.unit.switchboard.test_the_models_yes_is_never_his import ASKED, YES, _question, ran  # noqa: F401
@@ -28,7 +26,7 @@ OFFER = {"es": "Si quieres te pongo la música.", "en": "I can put the music on 
 
 def _another_turns_line(lang: str) -> None:
     """A line of ours with no row behind it — an offer that ends in no «?» — sounded whole after the question."""
-    mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text=OFFER[lang], request_id="r_other"))
+    told("")
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])

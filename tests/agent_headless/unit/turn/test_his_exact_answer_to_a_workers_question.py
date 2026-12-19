@@ -8,7 +8,7 @@ Now the filter is the one reader of a question's kind, and the line said comes f
 nothing done (its own line, `said_no`), never a cover; his yes → the acknowledgement, the worker telling how it ends.
 
 The question reaches him through the pulse as an owed notice keyed `ask:<ask_id>`; the mouth notes that key as the
-question it voices (`mouth._ours` → `ask_of`) — the join this test drives, so «the last question he was told» is the
+question it voices (`mouth.ask_of`) — the join this test drives, so «the last question he was told» is the
 worker's own.
 
 Over every action a manifest declares `confirm` or `fans_out`, held by a worker, ES and EN.
@@ -29,7 +29,7 @@ from nucleo.cli import worker_api  # noqa: F401 — the package first: its answe
 from nucleo.circuit import asked_last
 from nucleo.conversation_host import routing
 from nucleo.request import consent_ask
-from tests.agent_headless.unit.heard import he_speaks
+from tests.agent_headless.unit.heard import he_speaks, told
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 ASKED = sorted((p.parent.name, name) for p in ENGINE.glob("widgets/*/manifest.json")
@@ -85,7 +85,7 @@ def _relayed(ask_id: str, line: str = "w_question") -> None:
     from nucleo.pulse import notices
     import time
     time.sleep(0.002)
-    mouth._ours(time.monotonic(), True, notices.identity(line, key=f"ask:{ask_id}", ask_id=ask_id))
+    told(mouth.ask_of(notices.identity(line, key=f"ask:{ask_id}", ask_id=ask_id)))
     he_speaks()
 
 

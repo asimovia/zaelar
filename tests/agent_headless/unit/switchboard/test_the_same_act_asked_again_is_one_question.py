@@ -13,14 +13,13 @@ from __future__ import annotations
 
 import json
 import pathlib
-from types import SimpleNamespace
 
 import pytest
 
 from tests.agent_headless.unit.heard import he_speaks, heard, told
 
 from nucleo.cli import worker_api
-from nucleo.conversation_host import acts_widget, mouth
+from nucleo.conversation_host import acts_widget
 from nucleo.request import consent_ask
 from nucleo.switchboard import board
 from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (  # noqa: F401
@@ -68,7 +67,7 @@ def test_asked_again_it_is_the_same_question_and_his_next_yes_runs_it_once(ran, 
     first = acts_widget._ask(wid, action, dict(pay))
     assert first.status == "ok"
     heard(first.data["ask_id"])
-    mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text="w_x", request_id="r_other"))
+    told("")
     he_speaks()
     r = _say_to(_process(wid, action), YES[lang], monkeypatch, **{"is": "yes"})
     assert ran == [] and r.status == "failed", "C1: a line of ours came in between — nothing runs"
@@ -96,7 +95,7 @@ def test_a_yes_in_the_batch_that_says_it_again_runs_nothing_and_the_next_turn_ru
     _lang(monkeypatch, lang)
     pay = _payload(wid, action)
     heard(acts_widget._ask(wid, action, dict(pay)).data["ask_id"])
-    mouth._ours(__import__("time").monotonic(), True, "", SimpleNamespace(text="w_x", request_id="r_other"))
+    told("")
     he_speaks()                                              # his «Sí.» begins; the model asks the act again first
     again = acts_widget._ask(wid, action, dict(pay))
     told(again.data["ask_id"])                               # its gate says it — after his words began
