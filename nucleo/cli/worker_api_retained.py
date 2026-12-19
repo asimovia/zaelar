@@ -8,7 +8,7 @@ from __future__ import annotations
 from nucleo.circuit import later, waits
 from nucleo.cli.worker_api_asks import _artefact, _note
 
-_UNKNOWN = {"ok": False, "outcome": "unknown", "error": "Outcome unknown. Verify the effect, do not send again."}
+_UNKNOWN = dict(ok=False, outcome="unknown", error="Outcome unknown. Verify the effect, do not send again.")
 
 
 def _asked_again(result) -> bool:
