@@ -82,11 +82,11 @@ def exchange(origin, destination, verdict, began, *identity, task="", parent=(),
     import time
     try:
         from voice.observer import emit
-        import uuid
+        from nucleo.runtime_ids import request_token
         emit(channel, "evidence exchange", role="system", extra={
             "origin": origin, "destination": destination, "n": count, "result": verdict,
             "event_id": (identity[0] if channel == "search" and not candidate and isinstance(identity[0], str)
-                         else uuid.uuid4().hex),
+                         else request_token()),
             "candidate_id": candidate, "cause_id": identity[0] if candidate else (opaque(parent) if parent else ""),
             "task_id": task,
             "ms": max(0, round((time.monotonic() - began) * 1000))})

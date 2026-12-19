@@ -29,10 +29,9 @@ def _pending():
 
 def key_of(ev: dict) -> str:
     fields = ev.get("fields") or {}
-    thread = ((fields.get("platform"), fields.get("chat"))
-              if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN) else ev.get("key"))
-    if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN) and fields.get("connector_account"):
-        thread = (*thread, fields["connector_account"])
+    thread = ev.get("key")
+    if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN):
+        thread = tuple(fields[k] for k in ("platform", "chat", "connector_account") if fields.get(k))
     return _ref(_account(), ev["origin"], thread, original(ev))
 
 
@@ -83,7 +82,7 @@ def valid(ev):
     topic, fields = ev.get("origin"), ev.get("fields") or {}
     if topic in (events.CONNECTOR_MSG, events.MAIL_IN):
         return bool(all(isinstance(fields.get(k), str) and fields[k].strip() for k in ("platform", "message", "chat"))
-                    and ev["key"] == events.thread(fields["platform"], fields["chat"])
+                    and ev["key"] == events.thread(fields["platform"], fields["chat"], fields.get("connector_account"))
                     and (fields["platform"] == "email") == (topic == events.MAIL_IN))
     # The producer's occurrence distinguishes successive firings and successive dispatches on the same row.
     if topic == events.WORKER_ASK:

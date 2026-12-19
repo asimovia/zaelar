@@ -148,17 +148,17 @@ class SearchResult:
         """Freeze this presentation, including its order. A later page never renumbers an earlier one."""
         from copy import deepcopy
         import time
-        import uuid
+        from nucleo.runtime_ids import request_token
         revision = time.time_ns()
         stamp = revision // 1_000_000
-        sid = uuid.uuid4().hex
+        sid = request_token()
         rows = deepcopy(self.rows()[:limit])
         state = ("partial" if self.failure or self.unshown or len(rows) < len(self.candidates) else "ok") if (
             rows or self.answer or self.pages or (self.raw or {}).get("results")) else ("error" if self.failure else "empty")
         data = {"set_id": sid, "revision": revision, "observed_ms": stamp, "expires_ms": stamp + ttl_ms, "state": state,
                 "candidates": rows, "detail_by": "candidate_id", "route": self.route}
         for n, row in enumerate(rows, 1):
-            ref = uuid.uuid4().hex
+            ref = request_token()
             row.update(candidate_id=ref, position=n, source=row.get("url") or self.provider,
                        evidence_id="ev_offer_" + ref)
             from . import candidacy

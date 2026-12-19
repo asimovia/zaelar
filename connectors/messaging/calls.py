@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-import uuid
+from nucleo.runtime_ids import request_token
 
 from loguru import logger
 from observability.evidence import message_ref, opaque
@@ -20,7 +20,7 @@ def _record(platform, op, m, ok, began, *, ms=None, files=0, error=None):
         scope = (m.get("accountId") or "", platform, chat)
         mid = str(m.get("messageId") or "")
         parent = m.get("replyTo") or (mid if op == "queued" else "")
-        data = {"platform": platform, "op": op, "ok": ok, "event_id": uuid.uuid4().hex,
+        data = {"platform": platform, "op": op, "ok": ok, "event_id": request_token(),
                 "origin": route[0], "destination": route[1], "result": op if ok else "failed",
                 "ms": ms if ms is not None else round((time.monotonic() - began) * 1000),
                 "thread_id": opaque(scope), "message_id": message_ref(*scope, mid),

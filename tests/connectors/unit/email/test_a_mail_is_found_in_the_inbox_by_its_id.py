@@ -49,11 +49,12 @@ class _Imap:
 
 
 def test_a_mail_still_in_the_inbox_keeps_its_uid():
-    assert Mailbox._uid_in_inbox(_Imap(uids={"41"}), {"messageId": "41", "msgid": "<a@x>"}) == "41"
+    assert Mailbox._uid_in_inbox(_Imap(uids={"41"}, by_msgid={"<a@x>": "41"},
+                                        headers={"41": b"Message-ID: <a@x>\r\n"}), {"messageId": "41", "msgid": "<a@x>"}) == "41"
 
 
 def test_a_mail_whose_uid_moved_is_found_by_its_message_id():
-    im = _Imap(uids=set(), by_msgid={"<a@x>": "77"})
+    im = _Imap(uids=set(), by_msgid={"<a@x>": "77"}, headers={"77": b"Message-ID: <a@x>\r\n"})
     assert Mailbox._uid_in_inbox(im, {"messageId": "41", "msgid": "<a@x>"}) == "77"
     assert Mailbox._uid_in_inbox(im, {"messageId": "mid:<a@x>"}) == "77"
 
@@ -139,3 +140,45 @@ def test_a_reply_whose_message_id_is_unread_leaves_and_its_receipt_says_unthread
     assert sent_with == [""] and "thread" in echoes[0].get("note", ""), echoes
     db = {"outbox": [{"ref": "r1", "state": "queued", "reason": ""}]}
     assert sent.outbox_settle(db, "r1", True, echoes[0]["note"]) and db["outbox"][0]["reason"] == echoes[0]["note"]
+
+
+def test_review_scope_disposals_refuse_a_different_account_or_ambiguous_header(monkeypatch):
+    from connectors.email import service as svc
+    from connectors.email.service import orders
+    from connectors.messaging import ingest
+    from types import SimpleNamespace
+    owner = ingest.account_ref("email", "local")
+    key = dict(accountId=owner, messageId="41", msgid="<original>")
+    im = _Imap(uids={"41"}, by_msgid={"<original>": "41"}, headers={"41": b"Message-ID: <another>\r\n"})
+    assert isinstance(Mailbox._uid_in_inbox(im, key), Unlocated)
+    im.by_msgid.clear()
+    assert isinstance(Mailbox._uid_in_inbox(im, key), Unlocated)
+    im.headers["41"] = b"Message-ID: <original>\r\n"
+    im.by_msgid["<original>"] = "41 42"
+    assert isinstance(Mailbox._uid_in_inbox(im, key), Unlocated)
+    im.by_msgid["<original>"] = "41"
+    assert Mailbox._uid_in_inbox(im, key) == "41"
+    mb = Mailbox.__new__(Mailbox)
+    mb.address = "local"
+    moved = []
+    monkeypatch.setattr(mb, "_imap", lambda: im)
+    monkeypatch.setattr(mb, "_folders", lambda _: [(["\\archive"], "Archive")])
+    monkeypatch.setattr(mb, "_dispose_uids", lambda im, uids, dest: moved.extend(uids) or True)
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(orders, "_tell_the_voice", lambda *a, **k: None)
+    for verb in ("archive", "trash"):
+        monkeypatch.setattr(svc, "_" + verb + "_inbox", SimpleNamespace(drain=lambda: [dict(key, accountId="other"), key]))
+    asyncio.run(orders._drain_disposals(mb))
+    assert moved == ["41", "41"]
+
+    locate = mb.locate
+
+    def replaced(keys):
+        im.headers["41"] = b"Message-ID: <original>\r\n"
+        result = locate(keys)
+        im.headers["41"] = b"Message-ID: <changed>\r\n"
+        return result
+
+    monkeypatch.setattr(mb, "locate", replaced)
+    asyncio.run(orders._drain_disposals(mb))
+    assert moved == ["41", "41"]

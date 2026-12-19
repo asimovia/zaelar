@@ -92,21 +92,22 @@ def _left(chat_id: str, order: dict) -> bool | None:
 async def retry_held(reconnected_at: float) -> None:
     """The connector is connected again: every send held BEFORE that reconnect is tried once — unless the sent record
     shows it left after all. A held send past `RETRY_WITHIN_S` is dropped and said. Never raises."""
-    now, keep = time.time(), []
+    now = time.time()
     for h in list(_svc._held):
+        if h not in _svc._held:
+            continue
         order, chat_id = h["order"], h["chatId"]
         name = order.get("name") or order.get("to") or chat_id
         if now - h["at"] > RETRY_WITHIN_S:
-            logger.info(f"WhatsApp: a held {h['kind']} to {chat_id} expired unretried")
+            _svc._held.remove(h)
             _svc._note(_line("send_not_retried", name=name))
             continue
         if not reconnected_at or h["at"] >= reconnected_at or now - reconnected_at < SETTLE_S:
-            keep.append(h)               # down, failed after the last reconnect, or the record is still settling
             continue
+        _svc._held.remove(h)  # claim before yielding, including when another reconnect is already draining
         try:
             left = _left(chat_id, order)
             if left:
-                logger.info(f"WhatsApp: the held {h['kind']} to {chat_id} had left after all — not sent again")
                 _svc._note(_line("send_retried_ok", name=name))
                 continue
             if left is None or not h.get("safe") or not _svc._account_id or order.get("accountId") != _svc._account_id:
@@ -117,8 +118,7 @@ async def retry_held(reconnected_at: float) -> None:
             if ok:
                 _svc._note(_line("send_retried_ok", name=name))
         except Exception as e:  # noqa: BLE001 — one held send never stops the others
-            logger.warning(f"WhatsApp: the retry of a held {h['kind']} to {chat_id} failed: {e!r}")
-    _svc._held[:] = keep
+            logger.warning(f"WhatsApp: held retry failed ({type(e).__name__})")
 
 
 async def _send(chat_id: str, text: str, files: list[str], reply_to: str | None = None, *, account="") -> dict:

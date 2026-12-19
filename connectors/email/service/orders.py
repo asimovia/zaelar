@@ -181,13 +181,15 @@ async def _drain_disposals(mb) -> None:
         if not keys:
             continue
         label = "archivar" if verb == "archive" else "borrar"
-        try:
-            uids = await asyncio.to_thread(mb.locate, keys)
-        except Exception as e:  # noqa: BLE001
-            uids, why = None, f"IMAP: {e}"
         from connectors.email.mailbox.dispose import Unlocated
+        try:
+            current = _current(mb, keys)
+            matches = iter(await asyncio.to_thread(mb.locate, current) if current else ())
+            uids = [next(matches) if k in current else Unlocated("account changed") for k in keys]
+        except Exception as e:
+            uids, why = None, f"IMAP: {type(e).__name__}"
         lost = {i: str(u) for i, u in enumerate(uids or []) if isinstance(u, Unlocated)}   # unread: those parts fail
-        found = [u for i, u in enumerate(uids or []) if u and i not in lost]
+        found = [keys[i] if keys[i].get("accountId") else u for i, u in enumerate(uids or []) if u and i not in lost]
         ok = uids is not None
         if ok and found:
             fn = mb.archive if verb == "archive" else mb.trash

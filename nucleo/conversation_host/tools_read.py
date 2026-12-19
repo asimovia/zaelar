@@ -22,6 +22,8 @@ import ast
 import asyncio
 import json
 import uuid
+from dataclasses import replace
+from search.candidacy import has_amount
 from typing import Callable
 
 from conversation.ports import ToolResult, ToolSpec
@@ -76,8 +78,6 @@ def _text_evidence(source: str, data) -> tuple[Evidence, ...]:
 
 
 def _candidate_evidence(data, row):
-    from dataclasses import replace
-    from search.candidacy import has_amount
     source = "search:" + row["source"]
     common = dict(entity=row["title"], set_id=data["set_id"], candidate_id=row["candidate_id"],
                   expires_ms=data["expires_ms"], revision=data["revision"])
@@ -118,11 +118,11 @@ def _search(args: dict, find: Callable, history=None) -> ToolResult:
         ev = tuple(e for row in data["candidates"] for e in _candidate_evidence(data, row))
         if data.get("answer"):
             sources = ",".join(str(r.get("url") or r.get("name") or "") for r in data["sources"][:4])
-            from dataclasses import replace
-            from search.candidacy import has_amount
             general, = _text_evidence("search:" + sources, data["answer"])
-            data["plain_answer"] = not has_amount(data["answer"])
             values = {e.value for e in ev if e.unit}
+            quantity, _, unit = data["answer"].strip().partition(" ")
+            data["plain_answer"] = (quantity.replace(",", ".", 1).replace(".", "", 1).isdecimal() and unit.isalpha()
+                                    and not has_amount(data["answer"]) and values.isdisjoint(general.numbers))
             general = replace(general, numbers=tuple(n for n in general.numbers if n not in values))
             if not ev or general.numbers or general.identifiers:
                 ev += (general,)

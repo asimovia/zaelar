@@ -30,6 +30,8 @@ def _waiting_row(ev: dict) -> dict | None:
     from nucleo import events
     from nucleo.circuit import ledger
     topic, key = str(ev.get("origin") or ""), str(ev.get("key") or "")
+    if topic in (events.MAIL_IN, events.CONNECTOR_MSG) and (account := ev["fields"].get("connector_account")):
+        key = events.thread(ev["fields"]["platform"], ev["fields"]["chat"], account)
     for wait in ([events.waits_for(topic, key)] if key else []) + [events.waits_for(topic)]:
         rows = ledger.store().tasks_where(states=("waiting",), visible_only=False, waiting_for=wait,
                                           exclude_kinds=("stream",), limit=2, strict=True)

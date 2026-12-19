@@ -560,3 +560,22 @@ def test_two_mailboxes_keep_separate_receipts_and_join_the_connector_trace(wired
     accepted = {r["message_id"]: r["event_id"] for r in rows if r.get("stage") == "accept"}
     assert arrivals == set(accepted) and set(accepted.values()) == expected
     assert not any(term in json.dumps(rows) for term in (ADDR, "private-"))
+
+
+def test_review_scope_exact_wait_and_recovery_only_match_the_registered_account():
+    from nucleo.events import once
+    def mail(account):
+        return events.of_message(dict(platform="email", chatId=ADDR, accountId=account, messageId="same"))
+    a, b = mail("first"), mail("second")
+    _wait("first", a["key"])
+    owner = flow_events.owner(a)
+    assert owner["task"] == "first"
+    assert flow_events.owner(b) is None
+    target = once.destination(owner)
+    assert pump.restore({"event": a, "target": target})["task"] == "first"
+    assert pump.restore({"event": b, "target": target}) is None
+    _wait("legacy", _mail()["key"])
+    assert flow_events.owner(dict(b, key=_mail()["key"])) is None
+    _wait("general")
+    assert flow_events.owner(b)["task"] == "general"
+    assert flow_events.owner(a)["task"] == "first"

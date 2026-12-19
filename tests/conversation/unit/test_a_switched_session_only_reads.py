@@ -300,14 +300,16 @@ def test_offer_proof_keeps_independent_reads_and_only_the_latest_revision(store,
         assert "400 EUR" not in text
 
 
-@pytest.mark.parametrize("text,allowed", [("18 units", True), ("B costs 18 EUR", False), ("600 00 00 01", True)])
-def test_offer_units_do_not_prove_a_price(store, monkeypatch, text, allowed):
+@pytest.mark.parametrize("answer,text,allowed", [
+    ("18 units", "18 units", True), ("18 units", "B costs 18 EUR", False), ("18 units", "600 00 00 01", True),
+    ("B cuesta 509", "B cuesta 509", False), ("B cuesta 400", "B cuesta 400", False), ("B costs 400 and 18 units", "B costs 400 and 18 units", False)])
+def test_offer_units_do_not_prove_a_price(store, monkeypatch, answer, text, allowed):
     from conversation.testing.scripted_model import reply
     from tests.conversation.unit.convkit import Harness
     from search.result import Candidate
     from nucleo.conversation_host import boot
     monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
-    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", answer="18 units", candidates=[
+    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", answer=answer, candidates=[
         Candidate("A", price="400 EUR", phone="600 00 00 01"), Candidate("B", price="510 EUR")])), "web_search", {"query": "q"})
     h = Harness(store, shadow=True)
     h.conv.figures = boot.readers()["figures"]

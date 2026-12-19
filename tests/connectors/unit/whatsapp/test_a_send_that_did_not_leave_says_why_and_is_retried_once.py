@@ -207,3 +207,23 @@ def test_combined_review_partial_delivery_never_replays_the_first_file(bridge, m
     assert not wa._held or not wa._held[0]["safe"]
     _reconnect_and_retry()
     assert len(calls) == 2 and not bridge["of"](ingest.TOPIC_MSG_OUT)
+
+
+def test_review_scope_concurrent_reconnects_claim_the_retry_before_await(bridge, monkeypatch):
+    bridge["fail"] = [client.BridgeError("offline", status=503, error="not connected")]
+    _drain()
+    wa._held[0]["at"] -= 60
+    entered = []
+
+    async def send(chat, text, **kwargs):
+        entered.append(chat)
+        await asyncio.sleep(0)
+        return {"messageId": "once"}
+
+    async def race():
+        at = time.time() - outbound.SETTLE_S - 1
+        await asyncio.gather(outbound.retry_held(at), outbound.retry_held(at))
+
+    monkeypatch.setattr(client, "send_message", send)
+    asyncio.run(race())
+    assert entered == [LID] and len(bridge["of"](ingest.TOPIC_MSG_OUT)) == 1

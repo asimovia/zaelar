@@ -68,9 +68,8 @@ def _adapt(name, p):
 async def tick(now: float | None = None) -> int:
     """One beat: the stream's budget and held items, then every event that arrived. Returns how many were routed."""
     now = time.time() if now is None else now
-    from nucleo.events import stream
+    from nucleo.events import once, stream
     stream.supervise(now)
-    from nucleo.events import once
     for item in once.pending("new", "routed", "ready"):
         await _route(item["event"], now, item)
     stream.drain()
@@ -96,15 +95,14 @@ async def tick(now: float | None = None) -> int:
 async def publish(ev: dict, *, now: float | None = None) -> dict:
     """Route ONE event and obey the route. The entry for any source (`pulse/due` for a cron's job)."""
     now = time.time() if now is None else now
-    from nucleo.events import once
-    from nucleo.events import route as flow_events
+    from nucleo.events import once, route as flow_events
     try:
         ev = once.normalized(ev)
     except Exception:  # noqa: BLE001 — invalid input never poisons the next arrival
         ev = None
     if not ev:
-        import uuid
-        once.trace({"_id": uuid.uuid4().hex}, "accept", "invalid")
+        from nucleo.runtime_ids import request_token
+        once.trace({"_id": request_token()}, "accept", "invalid")
         return {"as": flow_events.NOTHING, "reason": "invalid"}
     try:
         if not once.first(ev):
