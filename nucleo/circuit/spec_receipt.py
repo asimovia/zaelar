@@ -55,19 +55,94 @@ def his_no(uid: str, done_when: dict | None = None) -> str:
     return f"{verdict.REASONS['said_no']}: {declined(uid).get('action') or 'the act'}"
 
 
-def withdrawn(uid: str, done_when: dict | None = None) -> bool:
-    """His «no» withdrew this end: he declined the act that writes ITS receipt (the act's declared `writes`, by
-    identity), after the end was last born. A no to another act of the row, or one older than a reopen, withdraws
-    nothing (INI-083 N11 R1). `done_when` defaults to the row's own spec, as `owed`'s."""
-    if not (isinstance(done_when, dict) and done_when):
-        done_when = (_spec().of_task(uid) or {}).get("done_when") if uid else None
-    slot = str((done_when or {}).get(_spec().RECEIPT) or "") if isinstance(done_when, dict) else ""
-    if not slot or not uid:
+def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
+    """Before dispatch the worker's goal has no act id. Compare its predicates with the
+    widget's postcondition while the refused call is available. Keep no copy of its data."""
+    from nucleo.circuit import baseline, verify
+    from widgets import rows
+    spec = _spec()
+    entry = spec.of_task(uid) or {}
+    goal = verify._clauses(entry.get("done_when"))[1]
+    if not goal or entry.get("act"):
+        return True  # withdrawn checks the durable identity when one exists
+    rendered = spec._fill(spec.template_of(wid, action), payload)
+    effects = verify._clauses(rendered)[1]
+    declaration = (spec._manifest(wid).get("actions") or {}).get(action) or {}
+    # Only composed slots carry content. A recipient or channel cannot witness the message.
+    content = {rows._fold(payload[slot["key"]]) for slot in (declaration.get("slots") or {}).values()
+               if isinstance(slot, dict) and slot.get("from") == "composed" and slot.get("key") in payload}
+
+    def covers(clause, effect):
+        if verify.kind_of(clause) != "rows" or verify.kind_of(effect) != "rows":
+            return False
+        # A refusal has no result row to verify. Require the declared effect to witness every
+        # extra constraint (including with, acted and count). Baseline ids are a snapshot only.
+        expected = clause.get("expect", "present")
+        declared_end = effect.get("expect", "present")
+        if expected != declared_end and (expected, declared_end) != ("present", "added"):
+            return False
+        if not isinstance(clause.get("with", {}), dict):
+            return False
+        if not baseline.stated_values(clause).issubset(content | baseline.stated_values(effect)):
+            return False
+        for key, want in clause.items():
+            if key not in ("where", "with", "baseline_ids", "expect") and (key not in effect or effect[key] != want):
+                return False
+        declared = effect.get("where") or {}
+        # A selector may name several alternative fields. Only positive values can witness a match.
+        values = {field: value for key, value in declared.items() if rows.operator(key) in ("=", "~")
+                  for field in rows._split(key)[0].split("|")}
+        for key, want in (clause.get("where") or {}).items():
+            if key in declared and declared[key] == want:
+                continue
+            field, op = rows._split(key)
+            # A substring can find a row, but only the whole selector can withdraw its goal.
+            match = field if op == "~" else key
+            if not any(f in values for f in field.split("|")) or not rows.matches(values, {match: want}):
+                return False
+        return True
+
+    return all(any(covers(c, effect) for effect in effects) for c in goal)
+
+
+def _message_goal(uid, no, done_when):
+    """A message can have other recipients or other work. Only a sole delivery ends on this refusal.
+    Older decisions name just the action: recover its declaration from the goal's widget."""
+    from nucleo.circuit import ledger, verify
+    from nucleo.workers.prompts.playbook import MESSAGE
+    from nucleo.workers.exit_risk import family
+    playbook = (ledger.store().task_get(uid) or {}).get("playbook")
+    if no.get("matches_goal") is False or (playbook and playbook != MESSAGE):
         return False
+    mode, clauses = verify._clauses(done_when)
+    if not clauses:
+        return not done_when and playbook == MESSAGE and no.get("send", False)
+    if (mode == "all" and len(clauses) > 1) or any(
+            "count" in c and not verify._count_ok(1, c["count"]) for c in clauses):
+        return False
+    wid = no.get("widget") or clauses[0].get("widget")
+    action = no.get("action")
+    if not wid or not action or family(wid, action) != "send":
+        return False
+    targets = {_spec().target_of(c) for c in verify._clauses(_spec().template_of(wid, action))[1]}
+    return bool(targets) and all(_spec().target_of(c) in targets for c in clauses)
+
+
+def withdrawn(uid: str, done_when: dict | None = None) -> bool:
+    """Only a refusal of the current goal's writer or its sole delivery withdraws the goal."""
     from nucleo.circuit import declined
-    no = declined(uid)
-    born = float((_spec().of_task(uid) or {}).get("born") or 0)
-    return str(no.get("writes") or "") == slot and float(no.get("at") or 0) >= born
+    if not uid or not (no := declined(uid)):
+        return False
+    entry = _spec().of_task(uid) or {}
+    if float(no.get("at") or 0) < float(entry.get("born") or 0):
+        return False
+    dw = done_when or entry.get("done_when")
+    if any(entry.get(k) and entry[k] != no.get(k) for k in ("action", "act")):
+        return False
+    slot = str((dw or {}).get(_spec().RECEIPT) or "") if isinstance(dw, dict) else ""
+    if slot:
+        return str(no.get("writes") or "") == slot
+    return _message_goal(uid, no, dw)
 
 
 def owed(uid: str, done_when=None) -> str:

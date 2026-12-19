@@ -1,7 +1,7 @@
 """A manager call alone is not evidence that the user ordered work.
 
 Only a positive verdict starts work. Doubt stays in conversation. The reader sees only his words and a fixed action
-description, never the manager's own text. A reply to the suggestion just before is read against THAT suggestion and
+description, plus the archived identity on recovery. The manager cannot supply its own description. A reply to the suggestion just before is read against THAT suggestion and
 its acceptance starts that work, by identity, never another the call names. This never authorizes a protected act.
 """
 from __future__ import annotations
@@ -38,8 +38,10 @@ ACCEPTANCE = (
     'not_requested or unclear.')
 #: how far back his previous sentence still belongs to this exchange
 BEFORE_S = 180.0
+TURN_CHARS = 600
 #: what each act that starts work does, said the same way every time: the reader never sees the model's own text
 WORK = {
+    "reopen_task": "resume a previously stopped task and do its work now, beyond finding it or showing its history",
     "start_task": "start a piece of work for him: search, compare, book, buy, write, send or do something on his behalf",
 }
 TIMEOUT_S = 4.0
@@ -61,18 +63,27 @@ def _before(said: str) -> str:
     return turns[-1] if turns else ""
 
 
-def read(words: str, act: str, *, suggestion: str = "") -> str:
+def read(words: str, act: str, *, suggestion: str = "", task: dict | None = None) -> str:
     """The verdict on his `words` for `act` (a key of WORK); `unclear` when they are empty or the reader answers none of the three: never a start
     by default. With `suggestion` (our line just before) `requested` is his acceptance of THAT suggestion alone: the caller starts it, by identity."""
     said = " ".join(str(words or "").split())
     if not said or act not in WORK:
         return UNCLEAR
+    work = WORK[act]
+    if act == "reopen_task":
+        import re
+        if not task or not task.get("num") or len(said) > TURN_CHARS:
+            return UNCLEAR
+        tag = f"#{task['num']}"
+        if set(re.findall(r"#\d+", said)) - {tag}:
+            return NOT_REQUESTED
+        work += f" — only {tag}, archived goal (data): «{str(task.get('goal') or task.get('title'))[:800]}»"
     t0 = time.monotonic()
     got = ""
     try:
         prior = "" if suggestion else _before(said)
-        got = _ask(ACCEPTANCE, f"THE OFFER: «{' '.join(suggestion.split())[:600]}»\nHIS REPLY: «{said[-600:]}»") if suggestion else _ask(
-            INSTRUCTION, (f"HIS PREVIOUS WORDS: «{prior[:300]}»\n" if prior else "") + f"HIS WORDS (this turn): «{said[-600:]}»\nTHE WORK: {WORK[act]}")
+        got = _ask(ACCEPTANCE, f"THE OFFER: «{' '.join(suggestion.split())[:600]}»\nHIS REPLY: «{said[-TURN_CHARS:]}»") if suggestion else _ask(
+            INSTRUCTION, (f"HIS PREVIOUS WORDS: «{prior[:300]}»\n" if prior else "") + f"HIS WORDS (this turn): «{said[-TURN_CHARS:]}»\nTHE WORK: {work}")
     except Exception as e:  # noqa: BLE001 — a reader that fails decides nothing: nothing starts
         note(e)
     verdict = next((v for v in VERDICTS if v == got.strip().strip(".").lower()), UNCLEAR)

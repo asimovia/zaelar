@@ -1,42 +1,37 @@
 // voice-lock.js — «Stick to my voice» (V2-651 F1): the switch, the enrolled voice, and the wire to the voice process.
 //
-// The speaker fingerprint (lib/speaker-id.js) enrols the first voice it hears on this device and judges every later
-// speech segment against it. Until this switch it only MEASURED (shadow). With the switch ON, each verdict travels to
-// the voice process (`zaelar-speaker`), whose ear drops a turn no segment of which was judged his (voice/voice_lock.py)
-// — a TV, a person across the room never reaches the brain. Default ON (the operator, 2026-11-21: «only the operator»);
-// a turn with no verdict still enters until a classifier is measured (voice/voice_lock.py).
-//
-// Kept per DEVICE (localStorage), like the camera switch and the captions: the enrolled voice is a fingerprint of
-// this microphone in this room, so it means nothing on another screen. With no voice enrolled the switch filters
-// nothing, and the button says so.
+// The device remembers his preference independently of its voice profile. A missing profile never filters.
+// Enrollment is guided in Settings. A measured threshold is required before ordinary verdicts reach the ear.
 import { createSignal } from "../core/reactive.js?v=2";
 import { isProfile } from "../lib/speaker-id.js?v=2";
 
 const KEY = "hb_voice_lock";
 const PROFILE_KEY = "zaelar_spk_profile";
+const FORGOTTEN_KEY = "zaelar_spk_forgotten";  // a solo calibration URL cannot undo an explicit deletion
 
 const _get = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 const _set = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
 
-/** The profile of the enrolled voice, or null. Survives a reload: «the first voice enrolled at first start». */
+/** The profile of the enrolled voice, or null. Only a saved profile survives a reload. */
 export function loadProfile() {
   try {
     const p = JSON.parse(_get(PROFILE_KEY) || "null");
-    return isProfile(p) ? p : null;      // a voice kept by the old acoustic fingerprint is learned again
+    return isProfile(p) ? p : null;      // a legacy fingerprint requires guided setup
   } catch (_) { return null; }
 }
 export function saveProfile(p) {
-  if (!p) return;
+  if (!isProfile(p)) return;
   _forgetThreshold();                    // a threshold was measured against the voice it replaces: void now
   const kept = { ...p, learned_at: p.learned_at || Date.now() };
-  _set(PROFILE_KEY, JSON.stringify(kept)); setEnrolledRaw(true); setLearnedAt(kept.learned_at); sync();
+  _set(PROFILE_KEY, JSON.stringify(kept)); setEnrolledRaw(!!loadProfile()); setLearnedAt(enrolled() ? kept.learned_at : 0); sync();
 }
 
-const [on, setOnRaw] = createSignal(_get(KEY) !== "0");          // no record = never touched = ON
+const [preferred, setOnRaw] = createSignal(_get(KEY) !== "0");          // no record = never touched = ON
 const [enrolled, setEnrolledRaw] = createSignal(!!loadProfile());
 // When the kept voice was learned (ms), 0 = not learned or learned before the date was kept.
 const [learnedAt, setLearnedAt] = createSignal((loadProfile() || {}).learned_at || 0);
-export { on as voiceLock, enrolled as voiceEnrolled, learnedAt as voiceLearnedAt };
+export const voiceLock = () => enrolled() && preferred();
+export { enrolled as voiceEnrolled, learnedAt as voiceLearnedAt };
 
 // «TRAIN MY VOICE» (Settings › Voice recognition, the ONLY place to re-learn it). The session registers the trainer,
 // which owns the microphone's analyser: it sets the kept voice aside and enrols afresh from what he says now, with the
@@ -77,6 +72,7 @@ export function keepTrained() {
   const p = pending(); if (!p) return false;
   setPending(null);
   saveProfile({ ...p.profile, learned_at: Date.now() });
+  if (enrolled()) _set(FORGOTTEN_KEY, "0");
   import("./api.js?v=2").then((api) => api.uiEvent("voice:train:saved", {})).catch(() => {});
   return true;
 }
@@ -90,16 +86,24 @@ export function discardTrained() {
 }
 
 // «RESET THE OPERATOR'S VOICE» (Settings): the kept voice is forgotten here and in the session's fingerprint, which then
-// learns it again from the next sentences he says — the same as a first install. Until then nothing is filtered.
+// waits for another deliberate training. A later microphone session cannot enroll a bystander.
 let _forget = null;
 export function useForget(fn) { _forget = fn; }
-export function forgetVoice() {
+function _dropVoice() {
   cancelTraining(); setPending(null);
-  try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
-  _forgetThreshold();
   setEnrolledRaw(false); setLearnedAt(0);
   if (_forget) { try { _forget(); } catch (_) {} }
   sync();
+}
+// Storage events reach the other tabs only. Drop the live fingerprint there without repeating the deletion.
+globalThis.addEventListener?.("storage", (e) => {
+  if (e.storageArea === localStorage && (e.key === PROFILE_KEY || e.key === null) && e.newValue === null) _dropVoice();
+});
+export function forgetVoice() {
+  _set(FORGOTTEN_KEY, "1");
+  try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
+  _forgetThreshold();
+  _dropVoice();
   import("./api.js?v=2").then((api) => api.uiEvent("voice:forget", {})).catch(() => {});
 }
 
@@ -109,8 +113,8 @@ let _publish = null, _ensure = null;
 export function useTransport(publish, ensure = null) { _publish = publish; _ensure = ensure; sync(); }
 /** Re-assert the switch to the voice process (on connect and on every heartbeat, so a lost packet self-corrects). */
 export function sync() {
-  if (on() && _ensure) { try { _ensure(); } catch (_) {} }
-  if (_publish) { try { _publish("zaelar-voicelock", { on: on(), enrolled: enrolled() }); } catch (_) {} }
+  if (voiceLock() && _ensure) { try { _ensure(); } catch (_) {} }
+  if (_publish) { try { _publish("zaelar-voicelock", { on: voiceLock(), enrolled: enrolled() }); } catch (_) {} }
 }
 // THE THRESHOLD (INI-078 item 4): the cosine to his voice above which a segment is his. Kept per DEVICE, like the
 // voice itself (it is a property of this mic in this room), and set by opening the app once with `?spk_thr=0.42`
@@ -136,9 +140,11 @@ export function threshold() {
 const CALIB = ["alone", "tv", "both"];
 export function calibLabel() { const v = _param("spk_calib"); return CALIB.includes(v) ? v : null; }
 /** Only a session of HIS voice may learn it: under `tv` or `both` the first segments would enrol the TV. */
-export const enrollAllowed = (calib = calibLabel()) => !calib || calib === "alone";
-/** The lock button waits (grey): on with no voice learned, or under a calibration label, whose verdict is the label. */
-export const lockWaits = () => on() && (!enrolled() || !!calibLabel());
+export const enrollAllowed = (calib = calibLabel()) => training()
+  ? !calib || calib === "alone"
+  : calib === "alone" && _get(FORGOTTEN_KEY) !== "1";
+/** An enabled preference has no ordinary verdict before calibration. */
+export const lockWaits = () => voiceLock() && (!!calibLabel() || threshold() == null);
 export function labelUnderCalibration(label, calib = calibLabel()) {
   if (!calib || label === "enroll") return label;
   return calib === "alone" ? "operator" : calib === "tv" ? "other" : "unsure";
@@ -147,52 +153,38 @@ export function labelUnderCalibration(label, calib = calibLabel()) {
 /** One segment's verdict, sent only while the switch is on, with its distance to his voice (for the log only).
  *  `enroll` segments carry no verdict, and neither do `unsure` ones (no calibrated threshold yet). */
 export function verdict(label, dist = null) {
-  if (!on() || !_publish || !label || label === "enroll" || label === "unsure") return false;
+  if (!voiceLock() || !_publish || !label || label === "enroll" || label === "unsure") return false;
   try { return _publish("zaelar-speaker", { label, dist }) !== false; } catch (_) { return false; }
 }
 
 export function setVoiceLock(v, by = "ui") {
   const next = !!v;
-  if (next === on()) return next;
+  if (!enrolled()) {
+    if (next) openVoiceIdSettings();
+    return false;
+  }
+  if (next === preferred()) return next;
   setOnRaw(next); _set(KEY, next ? "1" : "0"); sync();
   import("./api.js?v=2").then((api) => api.uiEvent("voice:lock:" + (next ? "on" : "off"), { by, enrolled: enrolled() }))
     .catch(() => {});
   return next;
 }
-export const toggleVoiceLock = (by = "ui") => setVoiceLock(!on(), by);
-/** Settings ▸ Voice recognition, where his voice is trained. */
+// The phone mounts the same recognition page inside its Voice sheet.
+let _setup = null;
+export function useVoiceSetup(open) { _setup = open; }
 export function openVoiceIdSettings() {
-  import("../core/store.js?v=2").then(s => { s.setConfigInitialTab("settings"); s.setConfigInitialSection("voiceid"); s.setConfigOpen(true); })
-    .catch(() => {});
-}
-/** «Only my voice» with no voice learned does nothing visible, so its press EXPLAINS instead: the tooltip's reason as an
- *  alert («your voice is not trained»), whose button opens the section that trains it. Trained, it opens that section.
- *  The orb's 🔒 and the voice (`controls` voice_id) are its two callers. */
-export async function explainVoiceLock(by = "ui") {
-  if (enrolled()) { openVoiceIdSettings(); return "settings"; }
-  const [s, i18n] = await Promise.all([import("../core/store.js?v=2"), import("../core/i18n.js?v=1")]);
-  s.showAlert(i18n.t("orb.voice_lock_untrained_why"), openVoiceIdSettings,
-              { title: i18n.t("orb.voice_lock_untrained"), action: i18n.t("orb.voice_lock_train"), tone: "info" });
-  import("./api.js?v=2").then((api) => api.uiEvent("voice:lock:explain", { by })).catch(() => {});
-  return "explained";
-}
-/** The phone dock's tap (voz a tope R3). Measured: on with no voice learned, a whole session filtered nothing
- *  (`no_enrollment`, no verdicts) while the button read «on». So on without a voice TEACHES it — the same training the
- *  Settings wizard runs, kept at once (his tap was the ask, and the dock shows each sentence to read) — and a tap
- *  during it stops it. Resolves what it did: "off" · "on" · "learned" · "cancel" · "train_<why>". */
-export async function pressVoiceLock(by = "ui") {
-  if (training()) { cancelTraining(); return "cancel"; }
-  if (on() && enrolled()) { setVoiceLock(false, by); return "off"; }
-  setVoiceLock(true, by);
-  if (enrolled()) return "on";
-  const r = await train();
-  if (!r.ok) return "train_" + r.why;
-  keepTrained();
-  return "learned";
+  if (_setup) return _setup();
+  return import("../core/store.js?v=2").then(s => {
+    s.setConfigInitialTab("settings"); s.setConfigInitialSection("voiceid"); s.setConfigOpen(true);
+  });
 }
 
-/** The tooltip's key: what the switch does NOW — off · on and filtering · on but nothing to filter against yet. */
+export async function pressVoiceLock(by = "ui") {
+  if (!enrolled()) { await openVoiceIdSettings(); return "settings"; }
+  return setVoiceLock(!voiceLock(), by) ? "on" : "off";
+}
+
 const CALIB_KEY = { alone: "orb.voice_lock_calib_alone", tv: "orb.voice_lock_calib_tv", both: "orb.voice_lock_calib_both" };
-export const lockTitleKey = ({ teaches = false } = {}) => (teaches && training() ? "orb.voice_lock_training"
-  : !on() ? "orb.voice_lock_off" : calibLabel() ? CALIB_KEY[calibLabel()]
-  : enrolled() ? "orb.voice_lock_on" : teaches ? "orb.voice_lock_learn" : "orb.voice_lock_unenrolled");
+export const lockTitleKey = () => !enrolled() ? "orb.voice_lock_unenrolled"
+  : !voiceLock() ? "orb.voice_lock_off" : calibLabel() ? CALIB_KEY[calibLabel()]
+  : threshold() == null ? "orb.voice_lock_uncalibrated" : "orb.voice_lock_on";

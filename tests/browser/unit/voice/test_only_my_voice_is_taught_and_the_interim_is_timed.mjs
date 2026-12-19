@@ -1,9 +1,7 @@
 // ============================================================================
 // test_only_my_voice_is_taught_and_the_interim_is_timed.mjs — voz a tope R3 (soft) and R6 (node 4.622).
 //
-// R3 · measured on the phone: «Stick to my voice» on, no voice learned, a whole session of `no_enrollment` and no
-//      verdicts — it filtered nothing while the button read «on». The tap (a ☰ quick switch since S6.5) now TEACHES the voice (the existing
-//      training, kept at once) and, until there is one, the button says «learn your voice», never «on».
+// R3 · A switch without a voice opens setup. Only the training wizard can keep a candidate.
 // R6 · how late his words reach the screen was measured nowhere: the engine stamps his live line with `at`, and the
 //      wall bridge times one update now and then to the next frame and logs it.
 // Driven over the REAL `voice-lock.js` and `wall-bridge.js` with a fake trainer, clock and frame.
@@ -28,39 +26,46 @@ if (!only || only === "teach") {
   let trains = 0, finish = null;
   V.useTrainer(({ onProgress }) => { trains++; onProgress(0, 4); return new Promise((r) => { finish = r; }); });
 
-  assert.equal(V.voiceLock(), true, "on by default");
-  assert.equal(V.lockWaits(), true, "on with no voice: grey, it filters nothing");
-  assert.equal(V.lockTitleKey({ teaches: true }), "orb.voice_lock_learn", "the dock says «learn your voice», never «on»");
-  // a tap teaches it
-  const p = V.pressVoiceLock("dock");
-  assert.equal(trains, 1, "on with no voice learned, the tap opens the training");
-  assert.equal(V.voiceLock(), true, "and the switch stays on");
+  const sent = [];
+  V.useTransport((topic, data) => sent.push([topic, data]));
+  assert.equal(V.voiceLock(), false, "no profile, even with the default preference");
+  assert.deepEqual(sent.at(-1), ["zaelar-voicelock", {on: false, enrolled: false}]);
+  assert.equal(V.verdict("other"), false);
+  assert.equal(await V.pressVoiceLock("dock"), "settings");
+  assert.equal(mem.has("hb_voice_lock"), false);
+  assert.equal(trains, 0);
+  assert.equal(V.lockTitleKey(), "orb.voice_lock_unenrolled");
+  const p = V.train();
+  assert.equal(trains, 1);
   assert.deepEqual(V.voiceTraining(), { count: 0, need: 4 });
-  assert.equal(V.lockTitleKey({ teaches: true }), "orb.voice_lock_training");
+  assert.equal(V.enrollAllowed(), true);
   finish({ ok: true, profile: { kind, vec: [0.1, 0.2, 0.3] }, restore: () => {} });
-  assert.equal(await p, "learned");
-  assert.equal(V.voiceEnrolled(), true, "the learned voice is kept: the dock's tap was the ask");
-  assert.equal(V.lockWaits(), false); assert.equal(V.lockTitleKey({ teaches: true }), "orb.voice_lock_on");
-  // with a voice, the tap switches it, as before
-  assert.equal(await V.pressVoiceLock("dock"), "off"); assert.equal(await V.pressVoiceLock("dock"), "on"); assert.equal(trains, 1);
-  // a tap during a training stops it; a failed training keeps nothing
+  assert.equal((await p).ok, true);
+  assert.equal(V.voiceEnrolled(), false, "a candidate is not saved yet");
+  V.keepTrained();
+  assert.equal(V.voiceLock(), true);
+  assert.equal(V.lockTitleKey(), "orb.voice_lock_uncalibrated");
+  assert.equal(V.verdict("unsure"), false);
+  assert.equal(V.threshold(), null);
+  mem.set("zaelar_spk_threshold", "0.42");
+  assert.equal(V.lockTitleKey(), "orb.voice_lock_on");
+  assert.equal(V.verdict("other"), true);
+  assert.equal(await V.pressVoiceLock("dock"), "off");
+  assert.equal(await V.pressVoiceLock("menu"), "on");
   V.forgetVoice();
-  const q = V.pressVoiceLock("dock"); assert.equal(trains, 2);
-  assert.equal(await V.pressVoiceLock("dock"), "cancel");
+  assert.equal(V.voiceLock(), false);
+  assert.equal(V.enrollAllowed(), false);
+  assert.equal(await V.pressVoiceLock("dock"), "settings");
+  assert.equal(mem.get("hb_voice_lock"), "1");
+  assert.equal(trains, 1);
+  const q = V.train();
   finish({ ok: false, why: "stopped" });
-  assert.equal(await q, "train_stopped"); assert.equal(V.voiceEnrolled(), false);
-  // the ☰ quick switch wires it (INI-090 S6.5: it left the dock for the padlock) and the dock still draws its line
-  const TRAIN = read("frontend/app/services/voice-train.js");
-  const MENU = read("frontend/mobile/app/shell/MenuSheet.js");
-  const DOCK = read("frontend/app/components/Dock.js");   // the one dock both shells mount
-  assert.ok(TRAIN.includes("return pressVoiceLock(by).then(sayLockResult);"), "the «only my voice» press teaches");
-  assert.ok(MENU.includes('() => pressLock("menu")'), "the ☰ quick switch presses it");
-  assert.ok(MENU.includes("t(lockTitleKey({ teaches: true }))"), "and says what the press does now");
-  assert.ok(DOCK.includes("store.micBlocked().show ? store.micBlocked().msg : lockNote()"), "the sentence to read shows over the dock");
-  for (const lang of ["es", "en"]) {
-    const b = JSON.parse(read(`i18n/genesis/${lang}/ui.json`));
-    for (const k of ["orb.voice_lock_learn", "orb.voice_lock_training"]) assert.ok(b[k], `${lang}: ${k}`);
-  }
+  assert.equal((await q).why, "stopped");
+  assert.equal(V.voiceEnrolled(), false);
+  assert.ok(!read("frontend/app/services/voice-train.js").includes("openMicHere"));
+  assert.ok(read("frontend/app/components/Dock.js").includes('pressLock("dock")'));
+  assert.ok(read("frontend/mobile/app/shell/MenuSheet.js").includes('pressLock("menu")'));
+  assert.ok(read("frontend/app/components/Dock.js").includes("store.micBlocked().show ? store.micBlocked().msg : lockNote()"));
   console.log("ok teach");
 }
 

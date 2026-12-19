@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from nucleo.request import base, note
 from nucleo.request.inline_ask import held
+from nucleo.request.inline_answer import ACTS
 
 
 def yes_no() -> list[str]:
@@ -89,31 +90,6 @@ def vouched_taken(ask_id: str, said: str) -> None:
          extra={"cat": "conversation", "ask_id": ask_id, "past_our_line": not asked_last.last(ask_id)})
 
 
-async def _delete(ret: dict) -> dict:
-    from widgets import lifecycle
-    return await lifecycle.delete_widget(str(ret.get("widget") or ""), "flash")
-
-
-async def _restore(ret: dict) -> dict:
-    from widgets import lifecycle
-    return await lifecycle.restore_widget(str(ret.get("widget") or ""), "flash")
-
-
-async def _cluster(ret: dict) -> dict:
-    from connectors import meshkore
-    from connectors.meshkore import send_gate
-    tag = send_gate.confirmed_tag(ret.get("op") or {})
-    if tag is None:
-        return {"ok": False, "error": "not a cluster act"}
-    await meshkore.dispatch_tag(*tag)
-    return {"ok": True}
-
-
-#: The acts that are not a card's data-op but still wait for his yes on a ROW (V2-857 phase 3, «sí, tarea con fila»):
-#: deleting or restoring a card, connecting a cluster, a held cluster send — what his yes runs (`inline_ask.rerun`).
-ACTS = {f.__name__.lstrip("_"): f for f in (_delete, _restore, _cluster)}   # keyed by its door's own name
-
-
 def _own_row(wid: str, action: str, text: str) -> str:
     """No request of this turn to hang it on (a card's endpoint, a gate outside a turn): its own row, with the trace."""
     from nucleo.circuit import asker
@@ -132,7 +108,7 @@ def _own_row(wid: str, action: str, text: str) -> str:
 
 def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, text: str = "", kind: str = "",
                 op: dict | None = None, row: str = "", task_id: str = "", retained: dict | None = None,
-                rec=None) -> tuple[str, str]:
+                rec=None, source: tuple | None = None) -> tuple[str, str]:
     """THE one entry that builds a consent question (V2-950 P1), for a card's act, a card's delete or restore (`kind`,
     one of ACTS), a cluster act (`op`), an errand's start (`row` + `retained`) and a worker's held act (`rec`). The same
     act asked again — its declared fields, synonyms folded (`contract.fold_aliases`), the same `op` — is the question
@@ -148,7 +124,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             payload = {**payload, "payload": confirm_gate.bound(w, a, inner)} if w and isinstance(payload, dict) else payload
             n = _count_of({"action": action, "payload": payload})     # the count its question says, kept (P5)
             return str(getattr(rec, "uid", "") or ""), worker_api._register_ask(
-                rec, question, action=action, options=yes_no(),
+                rec, question, action=action, options=yes_no(), **({"source": source} if source else {}),
                 retained={"action": action, "payload": payload, **({"n": n} if n is not None else {})})
         if not kind:
             from widgets import confirm_gate, contract
@@ -165,7 +141,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             wid, action, text or question)
         extra = {**({"kind": kind, "op": dict(op or {})} if kind else {}), **(retained or {})}
         ask_id = held(row, wid, action, payload, {"ok": False, "consent": "ask_consent"}, question=question,
-                      options=yes_no(), task_id=task_id, retained=extra, entry=True) if row else ""
+                      options=yes_no(), task_id=task_id, retained=extra, entry=True, source=source) if row else ""
         if not ask_id:
             return "", ""
         try:
@@ -210,15 +186,25 @@ def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
         return None
     if int(now) == 0:
         return {"outcome": "already", "done": "met"}
-    from widgets import confirm_gate
+    return ask_again(entry, row=row, rec=rec, n=int(now)) or {"ok": False, "outcome": "stale"}
+
+
+def ask_again(entry: dict, *, row: str = "", rec=None, n: int | None = None) -> dict | None:
+    """Nothing runs: the same row asks again for the act its question holds NOW — another count (`recount`), or an act
+    whose terms moved between his answer and its run (V2-979 step 5). None when it holds no card act to ask about."""
+    retained = entry.get("retained") or {}
     wid, action, payload = act_of(retained)
+    if not (wid and action):
+        return None
+    from widgets import confirm_gate
     q = str((confirm_gate.decide(wid, action, payload) or {}).get("question")
             or confirm_gate.own_question(wid, action, payload) or "")
+    source = (entry["gen"], entry["rev"]) if entry.get("gen") else None
     if rec is not None:
-        _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec)
+        _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec, source=source)
     else:
-        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={"n": int(now)})
-    return {"outcome": "asked_again", "ask_id": ask_id, "question": q}
+        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={} if n is None else {"n": n}, source=source)
+    return {"outcome": "asked_again", "ask_id": ask_id, "question": q} if ask_id else None
 
 
 def _counted(ask: dict) -> int | None:
@@ -232,12 +218,51 @@ def _same_act(wid: str, action: str, payload: dict | None, retained: dict, op: d
     a loose key the model adds is not another act; another selector value (another list, another message) is."""
     if (action and str(retained.get("action") or "") != action) or (op is not None and retained.get("op") != op):
         return False
-    if payload is None:
-        return True
+    return payload is None or _declared(wid, action, payload) == _declared(wid, action, retained.get("payload") or {})
+
+
+def _declared(wid: str, action: str, payload: dict) -> dict:
     from widgets import effects
     declared = (((effects._manifest(base(wid)).get("actions") or {}).get(action) or {}).get("payload") or {})
-    held = retained.get("payload") or {}
-    return all(_flat(str((payload or {}).get(k) or "")) == _flat(str(held.get(k) or "")) for k in declared)
+    return {k: _flat(payload.get(k)) for k in declared}
+
+
+def act_terms(wid: str, action: str, payload: dict) -> list[str]:
+    """Fingerprints for blocking repeats only. A declared list can repeat the action's own slots.
+    A slot that is itself a list (e.g. the members of a group) is still one value."""
+    from nucleo.circuit import ask_trace
+    from widgets import effects
+    spec = (effects._manifest(base(wid)).get("actions") or {}).get(action) or {}
+    slots = {role: s.get("key") for role, s in (spec.get("slots") or {}).items() if isinstance(s, dict)}
+    calls = [payload]
+    for key, kind in (spec.get("types") or {}).items():
+        if kind != "list" or key in slots.values() or not isinstance(payload.get(key), list):
+            continue
+        shared = {k: v for k, v in payload.items() if k != key}
+        for part in payload[key]:
+            if isinstance(part, dict):
+                call = {**shared, **part}
+                # The widget can resolve an implicit recipient. Compare every declared field either way.
+                if "recipient" in slots and slots.get("text") in call:
+                    calls.append(call)
+    return [ask_trace.terms_of({"retained": {"widget": base(wid), "action": action,
+                                             "payload": _declared(wid, action, call)}}) for call in calls]
+
+
+def same_act(asked: dict, now: dict) -> bool:
+    """THE identity of a held act, between the question and what runs on his answer: the same card and action, the same
+    declared fields (`_same_act`: a loose key is not another act), the same count. A held act of no card (an errand's
+    start, a matter, a notice) is its kind: what it carries is his own words, which his answer may add to."""
+    asked, now = dict(asked or {}), dict(now or {})
+    if asked.get("n") != now.get("n"):
+        return False
+    w0, a0, p0 = act_of(asked)
+    wid, action, payload = act_of(now)
+    if not (wid and action and w0 and a0):
+        return (asked.get("kind"), asked.get("action"), bool(w0 or a0)) == (now.get("kind"), now.get("action"),
+                                                                          bool(wid or action))
+    return base(w0) == base(wid) and _same_act(wid, action, payload, {"action": a0, "payload": p0, "op": asked.get("op")},
+                                               now.get("op"))
 
 
 def destination(wid: str, action: str, payload: dict | None) -> str:
@@ -263,7 +288,7 @@ def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, 
         from nucleo.cli import worker_api
         for a in sorted(worker_api.open_asks(), key=lambda a: -int(a.get("since") or 0)):
             art = asker.artefact(a["task_id"])
-            ret = art.get("retained") or {}
+            ret = art.get("as_asked") or art.get("retained") or {}   # what the question SAID, not what moved since
             if art.get("inline") and art.get("consent") == "ask_consent" and base(ret.get("widget")) == base(wid) \
                     and (_same_act(wid, action, payload, ret, op) if at is None else bool(a.get("said"))
                          and destination(wid, str(ret.get("action") or ""), ret.get("payload")) == at):

@@ -143,14 +143,19 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     door that reads the act's effect back (`circuit.confirm`) gets the end state opened for it under `entry`."""
     import widgets
     from nucleo.request import inline_ask as _ia
+    reservation = {}
     handed = row         # a row the CALLER resumes: no turn of his is left to say its failure
     if not row:          # V2-851 — the act a waiting row retained, called again with a candidate: it is HIS answer
-        row, _dup = _ia.claim(wid, action_name, payload or {})
+        row, _dup = _ia.claim(wid, action_name, payload or {}, reservation=reservation)
+        if _dup is None:
+            return {"ok": False, "error": "Answer reservation unavailable", "row": row}
         if _dup:
             return {"ok": True, "already": True, "row": row}    # his answer already ran exactly this act
     from nucleo.acts import worker_note_relay as _relay
     if (_to := _relay.relay(wid, action_name, text)):    # a worker's own note: his words go to it (2026-10-14)
-        return {"ok": True, "relayed_to": _to}
+        result = {"ok": True, "relayed_to": _to}
+        _ia.complete(reservation, result)
+        return result
     # V2-903 P1-1 — what reaches the card's door is what he approved or dictated, byte for byte: nothing rewrites
     # an act between his yes and its exit (CRIT-T2e). The language is the composer's job, before anything is shown.
     # V2-743 — the witness is read BEFORE the op, and only on the `receipt` (confirmed irreversible) path.
@@ -188,7 +193,9 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     _t0 = time.monotonic()
     try:
         res = await _run(wid, action_name, payload)
+        _ia.complete(reservation, res)
     except Exception as e:  # noqa: BLE001 — V2-778 F0-4: an op that raised is said, never left behind «Done.»
+        _ia.complete(reservation, None, unknown=True)
         return await _say_it_did_not_run(wid, action_name, e, seal=seal, row=_row)
     # Late = no turn of his is left to say it: it answered after the mouth stopped waiting, or its caller resumes a
     # row out of turn. A row this op CLAIMED as his answer is inside the run that called it, which says the refusal

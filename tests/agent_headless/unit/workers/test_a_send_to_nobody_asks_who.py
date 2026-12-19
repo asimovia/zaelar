@@ -32,7 +32,6 @@ def fresh(tmp_path, monkeypatch):
     memdb.reset_db()
     memdb.get_db()
     inline_ask._RECENT.clear()
-    inline_ask._TAKEN.clear()
     from voice import observer
     monkeypatch.setattr(observer, "emit", lambda *a, **k: None)
     now = int(time.time())

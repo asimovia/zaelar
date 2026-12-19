@@ -215,6 +215,12 @@ def test_his_yes_is_read_once_when_the_count_changed(lang, card, monkeypatch):
     reads, real = [], worker_api_answer.decision
     monkeypatch.setattr(worker_api_answer, "decision", lambda *x, **k: reads.append(x) or real(*x, **k))
     card["n"] = 5
+    from nucleo.circuit import asked_last
+    asked_last.reset()
+    import time
+    now = time.monotonic()
+    asked_last.ours(now, now, True, entry["ask_id"])
+    asked_last.began(time.time())
     got = asyncio.run(inline_answer.rerun(a["task_id"], entry, ANSWERS[lang][0]))
     assert got["outcome"] == "asked_again" and got["ask_id"] and card["ran"] == [], got
     assert len(reads) == 1, f"his yes was read {len(reads)} times"

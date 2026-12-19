@@ -34,8 +34,7 @@ def lang(request, monkeypatch):
 @pytest.fixture
 def launched(monkeypatch):
     from nucleo.conversation_host import routing
-    from nucleo.request import asked, inline_ask
-    inline_ask._TAKEN.clear()
+    from nucleo.request import asked
     got: list = []
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: got.append((req, context)) or 1)

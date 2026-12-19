@@ -24,7 +24,7 @@ USER_ANSWER = "user_answer"
 REPLY = "reply"   # a message really went out and the OTHER PARTY has the next word (an errand, INI-042 #26)
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
-            quiet: bool = False, cls: str = "", deadline: float | None = None) -> bool:
+            quiet: bool = False, cls: str = "", deadline: float | None = None, source: tuple | None = None) -> bool:
     """The row WAITS, durably. The same question keeps its clock and deadline (a beat never restarts them) and an ended row is never reopened: a late beat must not resurrect it."""
     uid, wf = str(task_id or "").strip(), str(waiting_for or "").strip()
     if not uid or not wf:
@@ -39,36 +39,47 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
     until = int(row["deadline"]) if same and row.get("deadline") else since + round(answer_wait_s(now, cls))
     timed = wf == USER_ANSWER or deadline is not None      # a wait with its own hour (a pause, a reset): `deadline`
     until = int(deadline) if deadline is not None else until
+    guard = {"_receipt": source} if source else {}
     if row.get("owner"):                 # a task of the queue (INI-078): it steps aside, and the next of its lane starts
         if same:
             return True
-        return _queue_wait(uid, row, wf, since, until if timed else None, ask_id, ask, quiet)
-    _store().task_patch(uid, state="waiting", waiting_for=wf, waiting_since=since,
+        return _queue_wait(uid, row, wf, since, until if timed else None, ask_id, ask, quiet, guard)
+    moved = _store().task_patch(uid, state="waiting", waiting_for=wf, waiting_since=since, **guard,
                    **({"deadline": until} if timed else {}),
                    **({"ask_id": ask_id} if ask_id else {}), **({"ask": ask[:600]} if ask else {}))
-    if not quiet:                        # `quiet`: a caller that says the whole move itself (`worker_died`)
+    if guard and not moved:
+        return False
+    if not quiet:
         _progress.changed(uid, "waiting", row)
     if not same:
         _wake_changed()                  # what it waits for, and until when, may move the next wake instant
     return True
 
 
-def resumed(task_id: str, *, followed: bool = False) -> None:
+def resumed(task_id: str, *, followed: bool = False, receipt: dict | None = None) -> bool:
     """The wait is over and the task works again: `running`, nothing to wait for. The question and its id stay on the
     row as the record of what was last asked. `followed`: his yes ran the act and the engine follows its receipt — the
     row runs now (no worker is started for it) and the receipt ends it."""
     uid = str(task_id or "").strip()
     row = _store().task_get(uid) if uid else None
-    if row and row.get("state") == "waiting" and row.get("owner"):   # a task of the queue: back to the HEAD of its
-        from nucleo import queue                                     # lane — it runs again when its turn comes
-        if queue.signal(uid, "follow" if followed else "back", by="owner", **(following() if followed else {})):
-            _progress.changed(uid, "resumed", row)
-            _wake_changed()
-        return
-    if row and row.get("state") == "waiting" and row.get("waiting_for"):
-        _store().task_patch(uid, state="running", waiting_for="", waiting_since=None, deadline=None)
-        _progress.changed(uid, "resumed", row)
-        _wake_changed()
+    if not row or row.get("state") != "waiting":
+        return False
+    from nucleo.circuit import asker
+    guard = {"_receipt": (asker.ASK_SLOT, receipt["ask_id"], receipt["gen"], receipt["rev"])} if receipt else {}
+    if row.get("owner"):
+        from nucleo import queue
+        if not queue.signal(uid, "follow" if followed else "back", by="owner", **guard,
+                            **(following() if followed else {})):
+            return False
+    elif row.get("waiting_for"):
+        moved = _store().task_patch(uid, state="running", waiting_for="", waiting_since=None, deadline=None, **guard)
+        if guard and not moved:
+            return False
+    else:
+        return False
+    _progress.changed(uid, "resumed", row)
+    _wake_changed()
+    return True
 
 
 def following() -> dict:
@@ -88,9 +99,9 @@ def follows(task_id: str) -> None:
         queue.signal(uid, "progress", by="owner", **following())
 
 
-def _queue_wait(uid: str, row: dict, wf: str, since: int, until: int | None, ask_id: str, ask: str, quiet: bool) -> bool:
+def _queue_wait(uid: str, row: dict, wf: str, since: int, until: int | None, ask_id: str, ask: str, quiet: bool, guard: dict) -> bool:
     from nucleo import queue
-    ok = queue.signal(uid, "wait", by="owner", waiting_for=wf, ask_id=ask_id or str(row.get("ask_id") or ""),
+    ok = queue.signal(uid, "wait", by="owner", **guard, waiting_for=wf, ask_id=ask_id or str(row.get("ask_id") or ""),
                       ask=(ask or str(row.get("ask") or ""))[:600],
                       deadline=until if until is not None else row.get("deadline"))
     if ok and not quiet:
@@ -224,14 +235,6 @@ def ended(ask_id: str):
             _ENDED.clear()
             _ENDED.add(ask_id)
         return _UNDER_WAY.pop(ask_id, None)
-
-
-def mark(uid: str, e: dict, state: str) -> None:
-    """His answer on the row: `approved` before its act runs, `answered` after — unless the act asked again (a new one)."""
-    from nucleo.circuit import asker
-    if state == APPROVED or str(asker.artefact(uid).get("ask_id") or "") == str(e.get("ask_id") or ""):
-        e["state"] = state
-        asker.keep(uid, e)
 
 
 def _cut(art: dict, born: float | None) -> bool:

@@ -10,10 +10,11 @@
 import { t } from "../../core/i18n.js?v=1";
 import { createEffect, createSignal } from "../../core/reactive.js?v=2";
 import * as store from "../../core/store.js?v=2";
+import * as consent from "../../services/ai-consent.js?v=1";
 import * as mic from "../../services/mic.js?v=1";
 import { esc, row, group, page, btn } from "./layout.js?v=1";
 import { MIC_ICON, VOICE_LOCK_ICON } from "../../lib/icons.js?v=2";
-import { voiceLock, voiceEnrolled, voiceLearnedAt, voiceTraining, voicePending, setVoiceLock, train, cancelTraining,
+import { voiceLock, voiceEnrolled, voiceLearnedAt, voiceTraining, voicePending, lockTitleKey, setVoiceLock, train, cancelTraining,
   keepTrained, discardTrained, forgetVoice } from "../../services/voice-lock.js?v=1";
 
 const PHRASES = 4;
@@ -40,7 +41,7 @@ const stepNow = () => { const tr = voiceTraining(); return Math.min(((tr && tr.c
 const getting = () => { const tr = voiceTraining(); return !tr || !tr.need; };     // need 0 = the listener is not ready
 const seg = (on) =>
   `<div class="set-seg" role="radiogroup" aria-label="${esc(t("config.voiceid.lock"))}" data-set-live>` +
-  `<button type="button" role="radio" class="set-seg-opt" data-lock="1" aria-checked="${on}">${esc(t("config.voiceid.lock_mine"))}</button>` +
+  `<button type="button" role="radio" class="set-seg-opt" data-lock="1" aria-describedby="cf_vid_status" aria-checked="${on}">${esc(t("config.voiceid.lock_mine"))}</button>` +
   `<button type="button" role="radio" class="set-seg-opt" data-lock="0" aria-checked="${!on}">${esc(t("config.voiceid.lock_all"))}</button></div>`;
 
 function voiceCard() {
@@ -92,7 +93,7 @@ export function sec_voiceid() {
   return page({ id: "voiceid", crumb: [t("config.sec.voice"), t("config.sec.voiceid")], title: t("config.voiceid.title"),
     sub: wiz ? "" : t("config.voiceid.sub"),
     body: wiz ? `<div data-set-live>${wizardBody()}</div>` :
-      group(row(t("config.voiceid.lock"), seg(voiceLock())), { attrs: "data-set-live" }) +
+      group(row(t("config.voiceid.lock"), seg(voiceLock()), '<span id="cf_vid_status" role="status"></span>'), { attrs: "data-set-live" }) +
       group(`<div class="cf-vid-voice">${voiceCard()}</div>`, { title: t("config.voiceid.voice_title"), attrs: "data-set-live" }) });
 }
 
@@ -117,11 +118,20 @@ export function wireVoiceId(pg, { reset } = {}) {
     setNotice(t("config.voiceid.train_fail_" + (r.why === "no_session" || r.why === "timeout" ? r.why : "other")));
     go("intro");
   };
+  const setup = () => { setNotice(""); discardTrained(); go(mic.muted() ? "mic" : "intro"); };
   function wire() {
     // the switch: applied at once; the bar's clicks move it too
-    pg.querySelectorAll(".set-seg-opt").forEach((b) => { b.onclick = () => setVoiceLock(b.dataset.lock === "1", "settings"); });
+    pg.querySelectorAll(".set-seg-opt").forEach((b) => { b.onclick = () => {
+      if (!voiceEnrolled()) {
+        if (b.dataset.lock === "1") setup();
+        return;
+      }
+      setVoiceLock(b.dataset.lock === "1", "settings");
+    }; });
     stops.push(createEffect(() => {
       const v = voiceLock();
+      const status = pg.querySelector("#cf_vid_status");
+      if (status) status.textContent = t(lockTitleKey());
       pg.querySelectorAll(".set-seg-opt").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.lock === "1") === v)));
     }));
     // the card follows the kept voice (a voice learned or forgotten elsewhere redraws it)
@@ -132,11 +142,11 @@ export function wireVoiceId(pg, { reset } = {}) {
     }));
     on(".cf-vid-back", () => { setNotice(""); go(null); });
     on(".cf-vid-forget-yes", () => { forgetVoice(); setNotice(""); go(null); });
-    on(".cf-vid-mic-on", () => { mic.setMuted(false, "voiceid"); go("intro"); });
+    on(".cf-vid-mic-on", () => consent.gate(() => { mic.setMuted(false, "voiceid"); go("intro"); }));
     on(".cf-vid-stop", () => cancelTraining());
     on(".cf-vid-save", () => { keepTrained(); go(null); });
     on(".cf-vid-restart", () => { discardTrained(); go("intro"); });
-    on(".cf-vid-start", () => { if (mic.muted()) go("mic"); else begin(); });
+    on(".cf-vid-start", () => { if (mic.muted()) go("mic"); else consent.gate(begin); });
     if (screen() === "steps") {
       // the sentence follows the learned segments once the listener is ready; the microphone is drawn all along
       const wiz = pg.querySelector(".cf-vid-wiz");
@@ -158,7 +168,7 @@ export function wireVoiceId(pg, { reset } = {}) {
     if (screen() === "done" && !voicePending()) setScreen(null);   // a pending voice dropped elsewhere: nothing to save
   }
   function wireCard() {
-    on(".cf-vid-train", () => { setNotice(""); discardTrained(); go(mic.muted() ? "mic" : "intro"); });
+    on(".cf-vid-train", setup);
     on(".cf-vid-forget", () => go("confirm"));
   }
   wire();

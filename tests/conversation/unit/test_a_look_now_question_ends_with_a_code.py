@@ -25,10 +25,9 @@ def fresh_db(tmp_path, monkeypatch):
 
 
 def _asked(uid: str, monkeypatch) -> str:
-    from nucleo.request import inline_ask
-    ts.task_put({"id": uid, "goal": "q", "title": "q", "state": "running", "created_at": 1, "started_at": 1})
-    monkeypatch.setattr(inline_ask, "take", lambda ask_id: bool(ask_id))
-    return f"{uid}-n1"
+    from tests.agent_headless.unit.asked_row import seed
+    return seed(uid, {"ask_id": f"{uid}-n1", "corr_id": f"{uid}-n1", "uid": uid, "inline": True, "question": "q",
+                      "said": True, "retained": {"kind": "notice"}})["ask_id"]
 
 
 @pytest.mark.parametrize("close, code", [

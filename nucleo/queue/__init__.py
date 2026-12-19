@@ -51,6 +51,7 @@ JUMPS = {
 }
 #: the columns each signal may carry; the rest of what a caller passes is not the signal's to write
 FIELDS = {
+    "reopen": ("progress",),
     "progress": ("phase", "progress", "heartbeat_at", "reported_at", "error_class", "attempts", "session_id", "cwd",
                  "playbook", "sheet", "title", "deadline", "lives_until"),
     "wait": ("ask", "ask_id", "waiting_for", "deadline"), "start": ("lives_until",), "follow": ("lives_until", "phase"),
@@ -198,7 +199,9 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
             _say("refused", row, by, signal=what, why=f"«{fields.get('before')}» is not a pending task of its lane")
             return False, None
         put["priority"], put["position"] = got
-    _store().queue_patch(tid, state=PENDING if to == PENDING else (RUNNING if to == RUNNING else WAITING), **put)
+    guard = fields.get("_receipt") if what in ("back", "follow", "wait") else None
+    if not _store().queue_patch(tid, state=to, **put, **({"_receipt": guard} if guard else {})) and guard:
+        return False, None
     _say(what, row, by, state=to,          # inside the lock: the events come out in the order signals applied
          changed={k: str(v)[:160] for k, v in put.items() if k != "progress"})
     if to == WAITING and what == "wait":
@@ -255,11 +258,12 @@ def recent(now: float | None = None, *, since: float | None = None) -> list[dict
     """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today. An
     ending that declares a longer window (`workers.ended.REOPEN_GRACE_S`: an unfinished task) stays for its own."""
     from nucleo.workers import ended
+    from nucleo.circuit import ending
     now = now or time.time()
     base = recent_window_s(now)
     cut = now - max(base, *ended.REOPEN_GRACE_S.values()) if since is None else since
     rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut
-            and r.get("owner") != CONVERSATION]
+            and r.get("owner") != CONVERSATION and not ending.refused(r)]
     if since is None:
         rows = [r for r in rows if now - float(r.get("finished_at") or 0) <= base
                 or now - float(r.get("finished_at") or 0) <= ended.REOPEN_GRACE_S.get(ended.archived_end(r), 0.0)]
@@ -278,8 +282,7 @@ def _next() -> None:
 def ordered() -> list[dict]:
     """The queue in the one order both views read: lane by lane, the task that runs, those waiting for him, then the
     pending ones in their order."""
-    v = view()
-    return [r for o in OWNERS for st in (RUNNING, WAITING, PENDING) for r in v[o][st]]
+    return [r for lane in view().values() for st in (RUNNING, WAITING, PENDING) for r in lane[st]]
 
 
 def view() -> dict:

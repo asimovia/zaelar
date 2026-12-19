@@ -10,16 +10,19 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.agent_headless.unit.asked_row import fresh, seed
+
 
 @pytest.fixture
 def row(monkeypatch):
     from nucleo.circuit import asker, ledger
     from nucleo.events import task_event
     asked, waits, resumed = [], [], []
-    monkeypatch.setattr(ledger, "store", lambda: SimpleNamespace(task_get=lambda uid: {"id": uid}))
+    for uid in ("e-1", "e-2", "e-3"):
+        fresh(uid)                                # its row exists, as the errand's does
     monkeypatch.setattr(ledger, "waiting", lambda *a, **k: waits.append(a))
     monkeypatch.setattr(ledger, "resumed", lambda uid: resumed.append(uid))
-    monkeypatch.setattr(asker, "ask", lambda uid, entry, bus_id="": asked.append((uid, entry)) or entry["ask_id"])
+    monkeypatch.setattr(asker, "ask", lambda uid, entry, bus_id="": asked.append((uid, seed(uid, entry))) or entry["ask_id"])
     monkeypatch.setattr(task_event, "_soon", lambda coro: coro.close())
     return SimpleNamespace(told=task_event.told, asked=asked, waits=waits, resumed=resumed)
 
@@ -36,7 +39,6 @@ def test_a_question_on_a_row_carries_its_ask_id(row, line):
 def test_his_answer_ends_the_wait(row):
     import asyncio
     from nucleo.request import inline_ask
-    inline_ask._TAKEN.clear()
     row.told("Quinn proposes Thursday at 10.", task_id="e-2", ask=True)
     _uid, entry = row.asked[0]
     assert asyncio.run(inline_ask.rerun("e-2", entry, "yes, accept it"))["answered"] is True

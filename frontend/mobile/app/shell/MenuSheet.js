@@ -75,11 +75,11 @@ export function MenuSheet() {
     feedback: () => Row(MESSAGE_SQUARE_ICON, () => t("feedback.title"), () => t("mobile.feedback_sub"), go(store.setMobileFeedbackOpen)),
     logout: () => Row(LOG_OUT_ICON, () => t("mobile.logout"), null, () => { api.uiEvent("mobile:logout", {}); logOut(); }, "action"),
     // QUICK ACCESS: the camera — the switch the face reads and the floating «● Camera» badge turns off — and «only my
-    // voice» (V2-651 F1): on with nothing enrolled the tap TEACHES it, and the line over the dock gives each sentence.
+    // voice» (V2-651 F1): opens recognition settings until enrolled.
     cam: () => toggle(lookCamera, () => (lookCamera() ? CAMERA_ICON : CAMERA_OFF_ICON), () => t("mobile.camera_switch"),
       () => (cameraProblem() && CAMERA_PROBLEM[cameraProblem()] ? t(CAMERA_PROBLEM[cameraProblem()]) : t("mobile.camera_switch_sub")),
       () => setLookCamera(!lookCamera(), "menu"), "cam", () => lookCamera() && !!cameraProblem()),
-    lock: () => toggle(voiceLock, VOICE_LOCK_ICON, () => t("mobile.voice_lock_switch"), () => t(lockTitleKey({ teaches: true })),
+    lock: () => toggle(voiceLock, VOICE_LOCK_ICON, () => t("mobile.voice_lock_switch"), () => t(lockTitleKey()),
       () => pressLock("menu"), "lock"),
   };
   // A hosted account: the balance says so itself (`energy.cloud`), the account rows by the profile.

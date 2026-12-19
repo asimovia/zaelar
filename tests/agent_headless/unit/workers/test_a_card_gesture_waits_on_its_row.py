@@ -35,13 +35,19 @@ def doors(monkeypatch):
     monkeypatch.setattr(circuit, "settle", lambda **k: settled.append(k))
     monkeypatch.setattr(ledger, "resumed", lambda uid: None)
     monkeypatch.setattr(worker_api_answer, "_says_yes", lambda q, t: t.lower().startswith(("sí", "si", "yes", "vale")))
-    inline_ask._TAKEN.clear()
     return ran, settled
 
 
 def _entry(kind, wid="agenda", n=1):
-    return {"ask_id": f"r{n}-q", "question": "¿Seguro?", "inline": True,
-            "retained": {"widget": wid, "action": kind, "payload": {}, "kind": kind, "op": {}}}
+    from tests.agent_headless.unit.asked_row import seed
+    import time
+    from nucleo.circuit import asked_last
+    asked_last.reset()
+    now = time.monotonic()
+    asked_last.ours(now, now, True, f"r{n}-q")
+    asked_last.began(time.time())
+    return seed(f"r{n}", {"ask_id": f"r{n}-q", "question": "¿Seguro?", "inline": True, "consent": "ask_consent",
+                          "retained": {"widget": wid, "action": kind, "payload": {}, "kind": kind, "op": {}}})
 
 
 @pytest.mark.parametrize("kind", ["delete", "restore"])
@@ -81,3 +87,15 @@ def test_the_browser_reads_no_yes_of_his_at_all():
     from widgets.navegador.owner import browser_steps
     src = inspect.getsource(browser_steps) + inspect.getsource(click_gate)
     assert "says_yes(" not in src and "take_answer" not in src and "his_own_words(" in src
+
+
+def test_a_textual_yes_cannot_resume_a_displaced_inline_question(doors):
+    from nucleo.circuit import asker, ledger
+    ran, settled = doors
+    first = _entry("delete", n=31)
+    _entry("restore", n=32)
+    assert not asyncio.run(inline_ask.rerun("r31", first, consent_ask.yes_no()[0]))
+    assert not ran and not settled
+    for uid in ("r31", "r32"):
+        assert ledger.get(uid)["state"] == "waiting"
+        assert asker.artefact(uid)["state"] == "pending"
