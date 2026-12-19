@@ -124,8 +124,8 @@ class WallMouth:
                 from conversation.mouth.say import heard_words
                 heard = order.text if sig.heard_chars is None else heard_words(order.text, sig.heard_chars)
                 if not started:                         # never started: on the wall whole, never said to have sounded —
-                    wall.ours(order, "shown")           # but shown, so read: closed as the text path closes it
-                    self._end(line, asked_last_.WHOLE)
+                    wall.ours(order, "shown")           # shown, so told; but a line of the VOICE that never sounded
+                    self._end(line, asked_last_.UNKNOWN)   # is no evidence he heard it: it binds no answer
                 else:                                   # ONE heard number: the words that sounded, as the record has it
                     wall.ours(order, "ended", None if sig.heard_chars is None else len(heard))
                     self._end(line, _outcome(sig, order.text), _receipt_end(sig))   # its receipt's end, never the callback's
