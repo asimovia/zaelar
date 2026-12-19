@@ -3070,3 +3070,9 @@ _raise("nucleo/circuit", 16)  # File scoped decisions, keep the veto on history 
 _raise("nucleo/cli", 25)  # Consume one reading and settle only the generation that owned the answer.
 _raise("nucleo/request", 21)  # Check the durable inline decision and read the matching generation's receipt.
 _raise("nucleo/circuit", 18)  # Bind both inline paths to the observed question across the first legacy claim.
+_raise("conversation", 4)  # Carry the original event, expected response and wait generation in the envelope.
+_raise("memory", 21)  # Atomically compare and replace related KV records.
+_raise("nucleo/cli", 5)  # Deliver an external event to the waiting task as data separate from an answer.
+_raise("nucleo/conversation_host", 42)  # Rebind inbox events after restart and correlate each selected destination.
+_raise("nucleo/events", 205)  # Durable producer receipts, exact wait selection, retry and live rule validation.
+_PACKAGE_CEILINGS["nucleo/events"] -= 163  # Charge the measured total within existing package slack.

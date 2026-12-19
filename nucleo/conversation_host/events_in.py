@@ -5,8 +5,8 @@ his — and runs there, after his words, by the host's `Events` door, which obey
 itself, with no conversation; a conversation that cannot open hands it to `pump.obey` too (the line's fallback). The
 route and `pump.obey` are the events' own body, not the old turn.
 
-What enters is plain data — the event's topic, source, text and declared fields, and the route's verdict; the route's
-full record (a waiting row, the rules, a claimant's own record) stays here, by the event's id, for its door.
+The inbox holds the typed envelope. After a restart the arrival ledger binds it back to the same live destination.
+A source-owned coroutine has its own recovery and never becomes a routed job here.
 """
 from __future__ import annotations
 
@@ -46,10 +46,20 @@ def envelope(ev: dict, r: dict, event_id: str, now_ms: int):
     declared = ev.get("fields") if isinstance(ev.get("fields"), dict) else {}
     fields = {k: v for k, v in {**declared, "key": ev.get("key")}.items() if isinstance(v, _PLAIN) and v != ""}
     route = {k: str(r[k]) for k in ("as", "by", "task") if r.get(k) is not None}
+    from nucleo.events import once
+    row = once.row_of(r)
     body = E.EventBody(event_id, str(ev.get("origin") or ""), str(declared.get("platform") or ""),
-                       str(ev.get("text") or ""), fields, route)     # whole: code and rules decide on it, never a cut
-    return E.make(EnvelopeKind.EVENT, body, producer="event:router", producer_id=event_id, account=boot.account(),
+                       str(ev.get("text") or ""), fields, route, once.original(ev),
+                       "none" if r.get("as") == "nothing" else "result",
+                       row.get("waiting_for") or "", row.get("waiting_since"))
+    return E.make(EnvelopeKind.EVENT, body, producer=f"event:{body.origin}", producer_id=event_id, account=boot.account(),
+                  cause=event_id, refs=E.Refs(task_id=row.get("id"), handle_id=row.get("ask_id"), intervention_id=event_id),
                   onset_ms=now_ms, sealed_ms=now_ms)
+
+
+def handed(event_id):
+    with _lock:
+        return event_id in _GIVEN
 
 
 def give(ev: dict, r: dict, now: float | None = None) -> bool:
@@ -58,15 +68,21 @@ def give(ev: dict, r: dict, now: float | None = None) -> bool:
     if not _on():
         return False
     from nucleo.conversation_host import entry
-    from nucleo.events import once
     now = time.time() if now is None else now
-    event_id = str(once.key_of(ev) or "") or f"ev_{uuid.uuid4().hex[:12]}"
+    event_id = ev.get("_id") or f"ev_{uuid.uuid4().hex[:12]}"
+    env = envelope(ev, r, event_id, int(now * 1000))
     with _lock:
         _GIVEN[event_id] = (ev, r, now)
-    env = envelope(ev, r, event_id, int(now * 1000))
 
     def deliver(conv) -> None:
-        conv.give(env)
+        try:
+            conv.give(env)
+        except Exception:
+            from nucleo.events import once
+            with _lock:
+                _GIVEN.pop(event_id, None)
+            once.trace(ev, "admit", "failed", r)
+            raise
 
     def fallback() -> None:                  # the conversation never opened: the route is obeyed as before
         from nucleo.events import pump
@@ -76,7 +92,12 @@ def give(ev: dict, r: dict, now: float | None = None) -> bool:
             pump.obey(*got)
 
     deliver.fallback = fallback
-    entry._hand(deliver)
+    try:
+        entry._hand(deliver)
+    except Exception:
+        with _lock:
+            _GIVEN.pop(event_id, None)
+        raise
     return True
 
 
@@ -124,17 +145,30 @@ class HostEvents:
     async def run(self, account: str, env: Any) -> str:
         from nucleo.conversation_host.acts_widget import _on_engine_loop
         from nucleo.events import pump
+        from nucleo.events import once
+        from nucleo.conversation_host import boot
+        if account != env.account or account != boot.account() or env.producer_id != env.body.event_id:
+            return "nothing"
         if (env.body.route or {}).get("as") == WORK:
             return await _work(str(env.body.event_id))
         with _lock:
             got = _GIVEN.pop(str(env.body.event_id), None)
-        if got is None:                      # a route this process never held (a restart): nothing to obey
-            return "nothing"
+        if not got:
+            if env.body.event_id.startswith("ev_"):
+                return "nothing"
+            item = next((i for i in once.pending("routed") if i["event"]["_id"] == env.body.event_id), None)
+            if not item or not (r := pump.restore(item)):
+                return "nothing"
+            got = item["event"], r, time.time()
         ev, r, when = got
 
-        async def obey() -> None:
-            pump.obey(ev, r, when)
-        await _on_engine_loop(obey())
+        async def obey():
+            return pump.obey(ev, r, when)
+        result = await _on_engine_loop(obey())
+        if result == "unknown":
+            raise RuntimeError("event outcome unknown")
+        if result in ("nothing", "held"):
+            return result
         return DONE.get(str(r.get("as") or ""), "nothing")
 
 

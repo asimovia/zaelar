@@ -5,6 +5,8 @@ The functions are unchanged and `memory.api` re-exports them, so every caller st
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from . import db as _db  # noqa: F401  (asegura import del paquete; get_db perezoso)
 
 
@@ -65,3 +67,26 @@ def kv_del(key: str) -> None:
         _db.get_db().execute("DELETE FROM sys_kv WHERE key=?", (key,))
     except Exception:
         pass
+
+
+@contextmanager
+def kv_edit(*keys: str):
+    """Compare and replace related records in one transaction. Missing differs from unreadable."""
+    import json
+    with _db.exclusive(_db.get_db()) as conn:
+        old = {}
+        for key in keys:
+            row = conn.execute("SELECT value FROM sys_kv WHERE key=?", (key,)).fetchone()
+            if row:
+                old[key] = row[0]
+        values = {k: json.loads(v) for k, v in old.items()}
+        yield values
+        for key in keys:
+            if key not in values:
+                if key in old:
+                    conn.execute("DELETE FROM sys_kv WHERE key=?", (key,))
+            else:
+                value = json.dumps(values[key], ensure_ascii=False)
+                if old.get(key) != value:
+                    conn.execute("INSERT INTO sys_kv (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                                 (key, value))
