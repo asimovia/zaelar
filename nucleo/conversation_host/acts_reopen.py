@@ -21,16 +21,20 @@ def _reopen(args: dict) -> ToolResult:
     from nucleo.acts import canvas
     from nucleo.conversation_host import routing
     from nucleo.errands import task_recall
-    if (which := str(args.get("task") or "").strip()):
+    query = str(args.get("query") or "").strip()
+    if not query and (which := str(args.get("task") or "").strip()):
         row = _acts_tasks().numbered(which)
         if row is None:
             return _acts_tasks()._not_open(which)
         if row.get("state") not in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
             return ToolResult("failed", {"reason": "still_open", "task": f"#{row['num']}", "state": row.get("state")})
-        return _reopen_it(row, routing.said() or which)
-    if not (query := str(args.get("query") or "").strip()):       # one of the two, always: no find runs on nothing
+        return _reopen_it(row, routing.said() or which, number=which)
+    if not query:       # one of the two, always: no find runs on nothing
         return ToolResult("failed", {"reason": "task_or_query", "needs": ["task", "query"]})
     v = task_recall.voice_turn(query, query)
+    if v.get("found"):
+        return ToolResult("ok", {**v["found"], "note": "Found only. Nothing ran. Check the goal against his words, "
+                                 "even for a single hit. Ask for detail if uncertain. Only a new order can restart it."})
     if v.get("show"):
         canvas.apply("show", v["show"], src=f"recall:{v['show']}")
         ended = _ended(str(v.get("id") or ""))                       # how it ended: the row's own words (N9, N17)
@@ -49,7 +53,7 @@ def _ended(uid: str) -> str:
     return "" if not uid else told(uid) or str((ledger.store().task_get(uid) or {}).get("outcome") or "")
 
 
-def _reopen_it(row: dict, words: str) -> ToolResult:
+def _reopen_it(row: dict, words: str, *, number: str = "") -> ToolResult:
     """His words to a task archived a moment ago bring the SAME task back with what it kept (`circuit.reopen.on_words`):
     a worker's errand is relaunched on its row. A message that went, or one dropped, is not brought back."""
     from nucleo.circuit import ending, reopen
@@ -57,6 +61,11 @@ def _reopen_it(row: dict, words: str) -> ToolResult:
     if row.get("owner") != "worker":
         return ToolResult("failed", {"reason": "archived", "task": tag, "ended": row.get("state"),
                                      "outcome": str(row.get("outcome") or ""), **({"ending": kept} if kept else {})})
+    if ending.refused(row):
+        from nucleo.conversation_host import routing
+        from nucleo.request import asked
+        if number != tag or asked.read(routing.said(), "reopen_task", task=row) != asked.REQUESTED:
+            return ToolResult("failed", {"reason": _acts_tasks().NOT_ASKED, "task": tag})
     tid = reopen.on_words(row, words)
     return ToolResult("ok" if tid else "failed", {"task": tag, "reopened": bool(tid), "title": row.get("title"),
                                                   "says": COVER}     # his words handed over: the cover answers

@@ -33,6 +33,26 @@ def of(uid: str) -> dict:
         return {}
 
 
+def refused(row: dict) -> bool:
+    """A cancelled commission he withdrew, including rows predating the ending code."""
+    if row.get("state") != "cancelled" or row.get("owner") != "worker":
+        return False
+    from nucleo.circuit import asker, declined
+    uid = str(row["id"])
+    reason = of(uid).get("why")
+    if reason == "send_refused":
+        return True
+    if reason and reason != "said_no":
+        return False
+    ask, no = asker.artefact(uid), declined(uid)
+    if ask.get("refused_send"):
+        return True
+    from nucleo.workers.prompts.playbook import MESSAGE
+    if "send" not in no:
+        return bool(row.get("playbook") == MESSAGE and (no or reason or ask.get("refused_goal")))
+    return bool(no["send"] and (reason or ask.get("refused_goal")))
+
+
 def keep(uid: str, state: str, v, done_when, why: str, by: str, now: float) -> None:
     """The row's ending as data, for every ending but `met` and for any ending that says why; its clauses (of an
     ending that is not done) read off its end state NOW."""

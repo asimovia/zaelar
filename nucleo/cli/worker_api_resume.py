@@ -11,8 +11,10 @@ def standing_answer(uid: str) -> str:
     question, a no, a question that held something of its own (a start, an act the engine ran on his yes), or a yes
     the act it asked for already used (its grant, `circuit/ask_trace.grant`)."""
     try:
-        from nucleo.circuit import asker
+        from nucleo.circuit import asker, reopen
         e = asker.artefact(uid)
+        if float(e.get("answered_at") or 0) < reopen.renewed(uid):
+            return ""
         if (e.get("state") != "answered" or e.get("declined") or not str(e.get("answer") or "").strip()
                 or e.get("retained") or e.get("inline") or e.get("remote") or e.get("sign_in")):
             return ""
@@ -35,8 +37,10 @@ def declined_act(entry: dict) -> str:
     (`consent_ask.act_of`), else the retained act itself — never words about it, so its scope is that act."""
     import json
     from nucleo.request import consent_ask
+    from nucleo.workers.exit_risk import CONFIRMED_BY
     ret = entry.get("retained") or {}
     wid, op, payload = consent_ask.act_of(ret)
+    payload = {k: v for k, v in payload.items() if k != CONFIRMED_BY}
     who = {"widget": wid, "action": op, "payload": payload} if wid else {"action": ret.get("action"),
                                                                         "payload": ret.get("payload")}
     return json.dumps(who, ensure_ascii=False, default=str)[:400]
@@ -48,9 +52,11 @@ def rebrief(row: dict, entry: dict) -> str:
     lines = [f"[RESUME · task «{title}»] You are resuming THIS task where it stopped. Its row is the truth.",
              f"Step it was at: {str(row.get('phase') or '').strip()[:160] or 'unknown'}."]
     from nucleo import mesh_dialog
-    from nucleo.circuit import asker
+    from nucleo.circuit import asker, reopen
     uid = str(row.get("id") or "")
-    lines.extend(f"Already answered: {a['question'][:400]} — {a['answer'][:600]}" for a in asker.answered(uid).values())
+    cut = reopen.renewed(uid)
+    lines.extend(f"Already answered: {a['question'][:400]} — {a['answer'][:600]}" for a in asker.answered(uid).values()
+                 if float(a.get("at") or 0) >= cut)
     if mesh_dialog.brief(uid, lines) and not entry.get("question"):
         return "\n".join(lines)
     if entry.get("remote_result") is not None:      # an exchange with a network agent moved on (`nucleo/mesh_jobs`)
@@ -118,7 +124,7 @@ def heard_of(uid: str) -> dict:
     ONE errand of a sentence; a part of several hears nothing, as at birth). {} when the card has none."""
     from nucleo.circuit import ledger as _ledger
     c = _ledger.card(uid)
-    if not c.get("heard"):
+    if c.get("renewed_at") or not c.get("heard"):
         return {}
     return {"said": c["heard"], "heard": "" if "part" in c else c["heard"], **({"part": c["part"]} if "part" in c else {})}
 

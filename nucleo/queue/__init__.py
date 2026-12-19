@@ -51,6 +51,7 @@ JUMPS = {
 }
 #: the columns each signal may carry; the rest of what a caller passes is not the signal's to write
 FIELDS = {
+    "reopen": ("progress",),
     "progress": ("phase", "progress", "heartbeat_at", "reported_at", "error_class", "attempts", "session_id", "cwd",
                  "playbook", "sheet", "title", "deadline", "lives_until"),
     "wait": ("ask", "ask_id", "waiting_for", "deadline"), "start": ("lives_until",), "follow": ("lives_until", "phase"),
@@ -255,11 +256,12 @@ def recent(now: float | None = None, *, since: float | None = None) -> list[dict
     """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today. An
     ending that declares a longer window (`workers.ended.REOPEN_GRACE_S`: an unfinished task) stays for its own."""
     from nucleo.workers import ended
+    from nucleo.circuit import ending
     now = now or time.time()
     base = recent_window_s(now)
     cut = now - max(base, *ended.REOPEN_GRACE_S.values()) if since is None else since
     rows = [r for r in _store().queue_rows() if r.get("state") in ARCHIVED and float(r.get("finished_at") or 0) >= cut
-            and r.get("owner") != CONVERSATION]
+            and r.get("owner") != CONVERSATION and not ending.refused(r)]
     if since is None:
         rows = [r for r in rows if now - float(r.get("finished_at") or 0) <= base
                 or now - float(r.get("finished_at") or 0) <= ended.REOPEN_GRACE_S.get(ended.archived_end(r), 0.0)]

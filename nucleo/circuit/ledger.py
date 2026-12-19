@@ -200,7 +200,14 @@ def opened(rec, ctx: dict | None = None) -> str:
         _sh, _tr = _sh or str(before.get("sheet") or ""), _tr or str(before.get("trace_id") or "")
         if before.get("owner"):          # a task of the queue: its state is its lane's — one archived is reopened
             if before.get("state") in _queue().ARCHIVED:
-                _queue().signal(inherited, "reopen", by="owner")
+                change = {}
+                if ctx.get("renewed_at"):
+                    from nucleo.circuit import asker, declined
+                    progress = before.get("progress") or {}
+                    aid = declined(inherited).get("ask_id") or asker.artefact(inherited).get("ask_id")
+                    current = {**(progress.get(CARD) or {}), "renewed_at": ctx["renewed_at"], "renewed_ask": aid}
+                    change["progress"] = {**progress, CARD: current}
+                _queue().signal(inherited, "reopen", by="owner", **change)
             _queue().wrote(inherited, "progress", sheet=_sh)
         else:
             _ts.task_patch(inherited, state="running", kind=_kind, sheet=_sh, trace_id=_tr, finished_at=None,
