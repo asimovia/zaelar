@@ -898,6 +898,7 @@
    "legacy_turn_attempts"
   ]
  },
+ "input_complete": {"type": "boolean", "description": "Judge the request you are acting on. Ignore wordless losses and abandoned fragments. True only when the request is complete. If the latest words may be missing consent or details, ask for them instead."},
  "prefix_lines": [
   "YOU",
   "PERSON",

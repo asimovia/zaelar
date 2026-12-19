@@ -61,6 +61,7 @@ class Running:
     restated_again: bool = False          # the extra round taken because the honest line was our last line
     figures_round: bool = False           # the one round a figure with no source was given to be read
     origin: str = "reply"                 # where the line it publishes comes from (`says.origin`)
+    cut: bool = False                     # an alerted thought the model did not find whole stays unsealed
     reading: bool | None = None           # the model's last reading of his thought (`complete`), for any line it parks
     acts_refused: list = field(default_factory=list)   # acts the gateway refused in this run, by name
     asked_to_say: bool = False            # a no_reply after a refused act was asked once to say it

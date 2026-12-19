@@ -218,7 +218,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             return False
         await _fail(conv, r, "promise_unstarted")   # a promise twice is never closed as his answer
         return True
-    if isinstance(cmd, commands.Reply) and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
+    if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
     if isinstance(cmd, commands.Reply):
         this_run = frozenset(e.id for _call, res in steps for e in getattr(res, "evidence", ()))
         his = CL.his_words(conv, r)                 # his figures are evidence too: never ours
@@ -284,6 +284,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             return True
         await _publish(conv, r, batch, cmd.text, _real(steps))
         return True
+    return await _without_reply(conv, r, batch, cmd, steps, now, last_try)
+
+
+async def _without_reply(conv, r, batch, cmd, steps, now, last_try):
+    """Decide whether silence is allowed or the model owes a reply."""
     reason = getattr(cmd, "reason", None) or getattr(cmd, "name", "")
     if isinstance(cmd, commands.NoReply) and r.stopped:     # a stop, then «nothing more»: stopped, never asked again
         await stop.stopped(conv, r)
@@ -294,6 +299,13 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         steps.append((ToolCall("orders", "orders_check", {}),
                       ToolResult("refused", data={"refused_act": list(r.acts_refused), "reason": SAY_THE_ACT})))
         return False
+    if r.cut and isinstance(cmd, commands.NoReply) and not cmd.not_his:
+        if not last_try:
+            steps.append((ToolCall("orders", "orders_check", {}),
+                          ToolResult("refused", data={"reason": "Reply asking for the missing part."})))
+            return False
+        await _fail(conv, r, "no_order")
+        return True
     if _owes_an_answer(conv, r, cmd, steps):
         return False
     reads = _reads(steps, conv)

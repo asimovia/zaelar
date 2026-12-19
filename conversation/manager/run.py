@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 from conversation import guard
 from conversation.composer import compose, snapshot, timeline, view_from
-from conversation.composer.blocks import entry_facts
+from conversation.composer.blocks import alerted, entry_facts
 from conversation.composer.compose import ended as composer_ended
 from conversation.gateway.authority import RunCtx
 from conversation.gateway.outbox import PERSON_SPEAKING
@@ -118,10 +118,11 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did
         if order:                               # is read from the book — and its words are the model's, never a door's
+            r.ctx = dataclasses.replace(r.ctx, replay_trigger=order)
             hold.resume(conv, r, order)
         if content and not order and await before_model.taken(conv, r, batch, content):
             return                              # his words went to what is open: its door answered, no model
-        if any(str(getattr(e.body, "text", "") or "").strip() for e in content) or not content:
+        if not content or any(alerted(e) or str(getattr(e.body, "text", "") or "").strip() for e in content):
             await _steps(conv, r, batch)
             if r.parked is None and not r.requeued and _open(conv, r):
                 _emit(conv, "command", r, command="unended")    # a run never ends with his request open
@@ -247,6 +248,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     _emit(conv, "model_first_token", r, ttft_ms=conv.clock.mono_ms() - t0)
                     stage = "model_first_ms" if n_step == 0 else "model_after_tool_ms"
                     r.stages[stage] = r.stages.get(stage, 0) + conv.clock.mono_ms() - t_step
+                if prompt.alerted and isinstance(ev, (ToolCall, Command)):
+                    ev = before_model.review(conv, r, ev)
                 if isinstance(ev, TextDelta):
                     text += ev.text
                 elif isinstance(ev, ToolCall):
@@ -273,7 +276,9 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     r.unclaimed = int(ev.args.get(UNCLAIMED) or 0)
                     if isinstance(order, commands.Stop):
                         called = True
-                        if await stop.take(conv, r, order, steps) and order.scope in commands.ABANDONS:
+                        if prompt.alerted and r.cut:
+                            steps.append((ToolCall(ev.name, ev.name, {}), ToolResult("refused", data={"reason": "unsealed"})))
+                        elif await stop.take(conv, r, order, steps) and order.scope in commands.ABANDONS:
                             await stop.stopped(conv, r)  # the run in course is abandoned: nothing more of it
                             return
                         continue                         # a stop of our voice or of what plays: the run may go on

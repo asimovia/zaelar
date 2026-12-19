@@ -17,7 +17,7 @@ from enum import Enum
 
 from conversation import envelopes as E
 from conversation.ledger.items import in_course
-from conversation.types import Coverage, EnvelopeKind, ItemKind
+from conversation.types import LOST_REASONS, Coverage, EnvelopeKind, ItemKind
 
 
 class Title(Enum):
@@ -81,26 +81,32 @@ def lost_block(now_ms: int, lost: list[tuple[int, str, str]]) -> str:
                                                   for at, iv, why in lost])
 
 
+def alerted(env: E.Envelope) -> bool:
+    return (env.kind is EnvelopeKind.USER_UTTERANCE and env.body.coverage is Coverage.INCOMPLETE
+            and (bool(env.body.text.strip()) or env.body.reason in LOST_REASONS))
+
+
 def input_block(batch: tuple[E.Envelope, ...], tz_offset_min: int = 0) -> str:
     """Each entry with its id, channel and time — facts, never our protocol's words: an entry «closed» read to the
-    model as «already answered». Only an entry the ear could not hear whole says so («cut off»). An entry with no words
-    is never an item: there is nothing in it to answer."""
+    model as «already answered». Coverage problems name the possible cut, including a lost capture
+    with no words. The model decides whether there is a complete thought."""
     lines = [Title.INPUT.value]
     for f in entry_facts(batch, tz_offset_min):
         tag = " · ".join(x for x in (f["iv"], f["channel"], f["at"], f["tag"]) if x)
-        lines.append(f"[{tag}] «{f['text']}»")
+        lines.append(f"[{tag}] «{f['text']}»" if f["text"].strip() else f"[{tag}] No words received.")
     return "\n".join(lines)
 
 
 def entry_facts(batch: tuple[E.Envelope, ...], tz_offset_min: int = 0) -> list[dict]:
-    """What INPUT says of each entry of his — id, channel, time, coverage and its tag («cut off», «amends …») — as
+    """What INPUT says of each entry of his — id, channel, time, coverage and its tag («possible cut», «amends …») — as
     facts: the same the model reads, so the run's `input` event shows what the model saw."""
     tz, out = timezone(timedelta(minutes=tz_offset_min)), []
     for env in batch:
         b = env.body
-        if env.kind in (EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT) and str(b.text or "").strip():
-            cut = env.kind is EnvelopeKind.USER_UTTERANCE and b.coverage is not Coverage.FULL
-            tag = " · ".join(x for x in ("cut off" if cut else "", f"amends {b.amends}" if b.amends else "") if x)
+        cut = alerted(env)
+        if cut or (env.kind in (EnvelopeKind.USER_UTTERANCE, EnvelopeKind.USER_TEXT) and str(b.text or "").strip()):
+            alert = ("possible cut" + (f" ({b.reason})" if b.reason else "")) if cut else ""
+            tag = " · ".join(x for x in (alert, f"amends {b.amends}" if b.amends else "") if x)
             coverage = getattr(b, "coverage", None)
             out.append({"iv": b.intervention_id, "channel": f"{env.channel}", "t": env.sealed_ms,
                         "at": datetime.fromtimestamp(env.sealed_ms / 1000, tz=tz).strftime("%H:%M:%S"),

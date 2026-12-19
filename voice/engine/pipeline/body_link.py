@@ -38,7 +38,7 @@ own (`send_ear`), numbered (`seq`, with this process's `boot`), at the FRONT of 
 only when the body has answered the batch that carried them — a failed batch carries them again, never marked
 «retried». The queue has a ceiling (`EAR_MAX`, some 30 s of facts): past it the newest facts are not queued but
 DECLARED lost, by one `gap` fact in their place that grows while the hole lasts — so the ear ends what it was hearing
-incomplete (`link_gap`) and the run asks for it again. A hole is never silent and leaves nothing waiting.
+with a coverage alert (`link_gap`) for the model. A hole is never silent and leaves nothing waiting.
 
 Every call carries the token the body handed this process at spawn (`ZAELAR_VOICE_TOKEN`), and the body only
 answers it from loopback. Never raises into the voice: a failed call is a counted miss and an empty answer.

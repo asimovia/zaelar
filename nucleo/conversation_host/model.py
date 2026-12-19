@@ -21,6 +21,7 @@ from typing import Any, AsyncIterator
 from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, TextDelta, ToolCall, ToolResult,
                                 ToolSpec)
 
+from conversation.types import EffectClass
 from conversation.manager.claims import OPS       # the package's own operations, never a second list
 from nucleo.conversation_host.declared import declared
 from nucleo.self import presentation as _presentation
@@ -82,12 +83,19 @@ def _reply_with_opener(schema: dict, openers: list[str]) -> dict:
     return {**schema, "properties": ordered}
 
 
-def tools_for(catalog: list[ToolSpec]) -> list[dict]:
+def tools_for(catalog: list[ToolSpec], alerted: bool = False) -> list[dict]:
     stops = declared()["stops"]                     # a stop says what it stops: the model chooses it from his words
     from nucleo.self import snapshot
     openers = _presentation.openers(snapshot.name()) if _presentation.window() else []
     orders = {**ORDERS, **({"reply": _reply_with_opener(ORDERS["reply"], openers)} if openers else {})}
-    return [_fn(t.name, t.schema, t.about) for t in catalog] + [_fn(n, s, stops.get(n, "")) for n, s in orders.items()]
+    def checked(schema, key="input_complete"):
+        if not alerted:
+            return schema
+        return {"type": "object", **schema, "properties": {**schema.get("properties", {}), key: declared()["input_complete"]},
+                "required": [*schema.get("required", ()), key]}
+    return [_fn(t.name, checked(t.schema) if t.effect_class is EffectClass.WRITE else t.schema, t.about)
+            for t in catalog] + [_fn(n, checked(s, "input_complete" if n in stops else "complete"), stops.get(n, ""))
+                                 for n, s in orders.items()]
 
 
 def _result(res: ToolResult) -> str:
@@ -179,7 +187,7 @@ class FastModel:
                         yield Failed("no stand-in", "provider")
                         return
                 # every answer is an ORDER (a read, `reply` or `no_reply`): the provider is told a tool call is required
-                async for chunk in client.stream(messages(prompt), spec=spec, tools=tools_for(tools),
+                async for chunk in client.stream(messages(prompt), spec=spec, tools=tools_for(tools, prompt.alerted),
                                                  on_tool_call=lambda name, args: calls.append((name, args)),
                                                  metrics=metrics, role="voice", tool_choice="required",
                                                  max_tokens=max_tokens(prompt.channel)):

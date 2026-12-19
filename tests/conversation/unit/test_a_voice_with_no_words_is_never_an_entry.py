@@ -1,10 +1,10 @@
-"""A voice with no words is never an entry, and a second session hears him whole (node 13.97, V2-941, v3.1 B8e).
+"""A brief voice with no words is discarded, and a second session hears him whole (node 13.97, V2-941, v3.1 B8e).
 
 The voice smoke (3b) on B8d found:
   · every batch carrying an EMPTY entry after his sentence (the successor voice the ear opened ended with no words, as
     an incomplete entry); in one case the model read «empty and cut off: nothing to answer» and closed SILENT over a
     whole question in the same batch — now a voice that ends with no words is a discard with its reason
-    (`no_words`, I4), the composer never writes an empty item, and a batch with nothing said in it runs no model: it
+    (`no_words`, I4), only a sustained loss carries an alert, and an empty batch without alerts runs no model: it
     fails with the language's line, owed;
   · a SECOND session in the same voice process losing everything: each session's tap counted its epochs from 1
     again — the epochs are the process's now; proven on the real recordings, two sessions in one body's life;
@@ -44,12 +44,12 @@ def _utterance(iv, text, coverage=Coverage.FULL):
                   refs=E.Refs(intervention_id=iv))
 
 
-def test_the_composer_never_writes_an_empty_item():
+def test_the_composer_omits_empty_items_unless_they_report_a_loss():
     got = blocks.input_block((_utterance("iv1", "w1 w2"), _utterance("iv2", "", Coverage.INCOMPLETE)))
     assert "iv2" not in got and "«»" not in got and "iv1" in got
 
 
-def test_a_batch_with_nothing_said_runs_no_model_and_owes_the_line(store):
+def test_an_empty_batch_without_a_loss_alert_runs_no_model_and_owes_the_line(store):
     h = Harness(store, grace=False)
     h.model.default = lambda ids: [reply("w9"), Done()]
     h.conv.give(E.make(EnvelopeKind.USER_UTTERANCE, E.UtteranceBody("iv_x", "", coverage=Coverage.INCOMPLETE),

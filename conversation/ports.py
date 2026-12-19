@@ -66,6 +66,8 @@ class PromptParts:
     channel: str = ""               # the batch's: "voice" when it holds his voice, else "text" (the host sizes the reply)
     him: str = ""                   # HIM: who he is, as the host's snapshot keeps it (stable until it changes)
 
+    alerted: bool = False           # the current input carries a coverage alert
+
     def layers(self) -> tuple[Layer, ...]:
         """From what never changes to what changes every turn: PREFIX · HIM · TIMELINE · TAIL · INPUT."""
         return tuple(x for x in (
@@ -182,6 +184,7 @@ class Route(Protocol):
     """The host's doors that already decide whose his words are when something of his is OPEN — a process running or
     waiting on his answer (plan F2 §3), in their own order. `take` answers the line to say when one took them (""
     for a take with nothing to say), or None when nobody did and the model answers. With nothing open it costs nothing."""
+    def remember(self, account: str, text: str) -> None: ...   # record only, without executing a shortcut
     async def take(self, account: str, text: str) -> str | None: ...
 
     #: its first stage, FlashBrain.Shortcut: his WHOLE utterance when it is, verbatim, a declared act the host may run
