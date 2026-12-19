@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from babel.numbers import get_currency_symbol, list_currencies
+
 from search.category_words import NOT_A_SUBJECT, NOT_A_SUBJECT_SIGLA
 from search.soft_zone import is_zone
 
@@ -17,6 +19,8 @@ def norm(text) -> str:
 
 
 NUMBER_SPAN = r"(?>\d(?:[\d.,\s]*\d)?)"  # Never backtrack to a prefix if the full number fails.
+CODES = list_currencies()
+ISO = "(?:" + "|".join(sorted(CODES)) + ")"
 PRICE_UNIT = r"(?:[$€£]|USD|EUR|GBP)"
 # One grouping separator, always in triples. A decimal separator must differ from it.
 _NUMBER = (r"(?P<whole>[1-9]\d{0,2}(?P<sep>[., \u00a0\u2009\u202f])\d{3}(?:(?P=sep)\d{3})*|\d+)"
@@ -28,22 +32,34 @@ def _amount_match(raw):
                         raw, re.I)
 
 
+def currency_unit(*marks):
+    """Combine the declared and printed units only when they agree. A symbol alone can be ambiguous."""
+    codes = {m.upper() for m in marks if m and m.upper() in CODES}
+    symbols = {m for m in marks if len(m) == 1 and unicodedata.category(m) == "Sc"}
+    if len(codes) > 1 or len(symbols) > 1:
+        return None
+    code, symbol = next(iter(codes), ""), next(iter(symbols), "")
+    if code and symbol and symbol not in get_currency_symbol(code, locale="en"):
+        return None
+    return code or {"€": "EUR", "£": "GBP"}.get(symbol, symbol)
+
+
 def quote(text, source_code="", currency=""):
-    """Read one complete price. Undeclared sources retain the conservative grouping grammar."""
+    """Read the whole amount, keeping the source convention separate from the currency."""
     from i18n import quantities
     raw = str(text).strip()
-    code = str(currency or "").strip().upper()
-    if len(code) == 3 and code.isascii() and code.isalpha():
-        if raw.upper().startswith(code):
-            raw = raw[3:].strip()
-        elif raw.upper().endswith(code):
-            raw = raw[:-3].strip()
-        if raw and unicodedata.category(raw[0]) == "Sc":
-            raw = raw[1:].strip()
-        elif raw and unicodedata.category(raw[-1]) == "Sc":
-            raw = raw[:-1].strip()
+    declared = str(currency or "").strip().upper()
+    code = raw[:3].upper() if raw[:3].upper() in CODES else raw[-3:].upper()
+    if code in CODES:
+        raw = (raw[3:] if raw.upper().startswith(code) else raw[:-3]).strip()
     else:
         code = ""
+    if (code or declared) and raw and unicodedata.category(raw[0]) == "Sc":
+        symbol, raw = raw[0], raw[1:].strip()
+    elif (code or declared) and raw and unicodedata.category(raw[-1]) == "Sc":
+        symbol, raw = raw[-1], raw[:-1].strip()
+    else:
+        symbol = ""
     if source_code and isinstance(source_code, str):
         m = re.fullmatch(rf"(?P<sign>[+−-]?)(?:(?P<unit>{PRICE_UNIT})\s*)?(?P<n>[+−-]?{NUMBER_SPAN})\s*(?(unit)|{PRICE_UNIT}?)", raw, re.I)
         if not m:
@@ -60,7 +76,8 @@ def quote(text, source_code="", currency=""):
         whole = m["whole"].replace(m["sep"] or " ", "").lstrip("0") or "0"
         value = quantities.canonical(whole + ("." + m["fraction"] if m["fraction"] else ""))
     unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
-    return {"unit": code or {"€": "EUR", "£": "GBP"}.get(unit, unit), "value": value}
+    resolved = currency_unit(declared, code, symbol, unit)
+    return {"unit": resolved, "value": value} if resolved is not None else None
 
 
 def amount(text, *, quote=False) -> float | None:

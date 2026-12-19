@@ -122,3 +122,15 @@ def test_listing_evidence_reads_the_original_field_before_filter_rounding(monkey
     result = search.find("product", route="listing")
     row, = result.shown({}, 5000)["candidates"]
     assert row["fact"]["value"] == "0.1000" and row["fact"]["unit"] == "EUR"
+
+
+def test_a_declared_currency_cannot_relabel_a_different_currency():
+    from search.asked import quote
+
+    for raw, code in (("12.50 EUR", "CAD"), ("EUR 12.50", "CAD"), ("12.50 CAD", "EUR"),
+                      ("AUD 12.50", "CAD"), ("€12.50", "CAD"), ("$12.50", "EUR")):
+        assert quote(raw, currency=code) is None
+        assert quote(raw, source_code="en", currency=code) is None
+    for raw in ("CAD 12.50", "12.50 CAD", "CAD $12.50", "$12.50 CAD"):
+        assert quote(raw) == {"value": "12.50", "unit": "CAD"}
+    assert quote("$12.50") == {"value": "12.50", "unit": "$"}

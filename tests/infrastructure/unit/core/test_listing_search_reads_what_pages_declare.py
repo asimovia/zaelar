@@ -367,4 +367,8 @@ def test_declared_currency_survives_search_evidence_voice_and_budget(monkeypatch
     item = clean._clean_item(row, stored=True)
     assert item["price"] == ("12.50 " + unit).strip()
     assert bool(ceiling_fit.why_off(item, ceiling_fit.asked_ceiling("under 10 USD"))) == (unit == "USD")
-    assert ceiling_fit.why_off(item, {"value": 10, "currency": unit, "unit": ""})
+    if unit:
+        assert ceiling_fit.why_off(item, ceiling_fit.asked_ceiling(f"under 10 {unit}"))
+        assert ceiling_fit.why_off(item, ceiling_fit.asked_ceiling(f"under {unit} 10"))
+    for request in ("under $10 CAD", "under CAD $10", "under $10 AUD", "under USD $10"):
+        assert bool(ceiling_fit.why_off(item, ceiling_fit.asked_ceiling(request))) == (unit in request and len(unit) == 3)

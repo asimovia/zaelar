@@ -50,3 +50,18 @@ def test_a_distance_in_km_is_never_a_thousands_price():
     from search import asked
     assert asked.ceiling("Busco una camper con menos de 150.000 km, por debajo de 25.000 euros") == 25000.0
     assert asked.ceiling("hasta 15k €") == 15000.0
+
+
+def test_budget_uses_explicit_codes_without_guessing_a_dollar_currency():
+    for text, code in (("under $10 CAD", "CAD"), ("under CAD $10", "CAD"), ("under 10 CHF", "CHF"),
+                       ("under 10 AUD", "AUD"), ("under $10", "$"), ("under CHF 10", "CHF"),
+                       ("under 10 CAD a month", "CAD"), ("under $10 NZD", "NZD")):
+        bound = ceiling_fit.asked_ceiling(text)
+        assert bound and bound["currency"] == code
+    for text in ("under EUR 10 CAD", "under CAD 10 EUR", "under €10 CAD", "under $10 EUR", "under 100 rpm"):
+        assert ceiling_fit.asked_ceiling(text) is None
+
+
+def test_words_away_from_the_amount_are_not_currency_codes():
+    for text in ("try to find a pen under 100", "under 100 for all", "a mad cop under 100"):
+        assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "", "unit": ""}
