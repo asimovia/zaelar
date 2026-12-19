@@ -31,7 +31,6 @@ BRAIN_WORKER = "brain_worker"
 MODULES = (INLINE_FACT, LISTING, LOCAL_SERVICE, IMAGES, BROWSER, BRAIN_WORKER)
 
 
-
 def _labels() -> dict:
     """The sheet's fact labels in the engine's language. The sheet shows them to the operator, so they are
     product text (the `voice` pack's `search.fact_labels`), not vocabulary — `candidacy` reads them back."""
@@ -66,13 +65,18 @@ class Candidate:
     origin: str = ""
     facts: list = field(default_factory=list)
 
+    def preview(self):
+        return self.subtitle[:160] if self.origin == "web" and self.subtitle else self.subtitle
+
     def to_row(self) -> dict:
         """The sheet's closed item schema (`widgets/results/data._ITEM_FIELDS`). Phone, rating, availability and
         origin travel as FACTS because the schema has no field for them — the way the phone has travelled since
         V2-240 — so the sheet contract does not change and `candidacy` can still read them back."""
         lab = _labels()
         row: dict = {"title": str(self.title or "").strip()[:300]}
-        row.update({k: v for k in ("subtitle", "price", "url", "image") if (v := _kept(getattr(self, k)))})
+        row.update({k: v for k in ("price", "url", "image") if (v := _kept(getattr(self, k)))})
+        if subtitle := _kept(self.preview()):
+            row["subtitle"] = subtitle
         facts: list[dict] = []
         if self.phone:
             facts.append({"label": lab["phone"], "value": _kept(self.phone, 40)})
@@ -137,6 +141,7 @@ class SearchResult:
     took_ms: int = 0
     repeated: dict | None = None
     raw: dict | None = None      # the chain's own dict (fact / leads), for callers that still read that shape
+    web_rows: list | None = None  # Full leads before the page split, shared with the worker sheet.
 
     def ok(self) -> bool:
         return bool(self.candidates or self.answer)
@@ -161,7 +166,11 @@ class SearchResult:
             ref = request_token()
             row.update(candidate_id=ref, position=n, source=row.get("url") or self.provider,
                        evidence_id="ev_offer_" + ref)
-            if fact := _price(row.get("price"), stamp, row.get("subtitle")):
+            candidate = self.candidates[n - 1]
+            web = self.web_rows is not None and candidate.origin == "web"
+            if candidate.subtitle != candidate.preview():
+                row["subtitle_clipped"] = True
+            if fact := _price(row.get("price"), stamp, None if web else candidate.subtitle):
                 row["fact"] = {**fact, "entity": row["title"], "evidence_id": row["evidence_id"],
                                "candidate_id": ref, "set_id": sid}
             history[ref] = deepcopy({**data, "candidates": [row]})
@@ -175,8 +184,10 @@ class SearchResult:
     def to_dict(self) -> dict:
         d = asdict(self)
         d.pop("raw", None)
-        d["ok"] = self.ok()
-        d["n"] = len(self.candidates)
+        d.pop("web_rows", None)
+        for c, row in zip(self.candidates, d["candidates"]):
+            row["subtitle"] = c.preview()
+        d.update(ok=self.ok(), n=len(self.candidates))
         return d
 
 
@@ -243,7 +254,7 @@ def _price(price, stamp, subtitle=None):
     """A structured price can lack a currency. Free text reaches here only through lone_amount."""
     from datetime import datetime, timezone
     from . import asked, candidacy
-    raw = str(price or candidacy.lone_amount(subtitle)).strip()
+    raw = str(price or (candidacy.lone_amount(subtitle) if subtitle else "")).strip()
     if (value := asked.amount(raw, quote=True)) is None:
         return None
     unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()

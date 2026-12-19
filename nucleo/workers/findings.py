@@ -226,7 +226,7 @@ def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True, ro
         return False
 
 
-def hand_search_rows(rec, res: dict) -> int:
+def hand_search_rows(rec, res: dict, web_rows=None) -> int:
     """A search return → the errand's SHEET. Returns how many rows were handed over.
 
     V2-320, measured on `kid-friendly-activity-nearby` (2026-08-25 12:37): a worker resolved the errand by
@@ -247,19 +247,10 @@ def hand_search_rows(rec, res: dict) -> int:
         # V2-376 — A SEARCH RETURNS A LEAD, NOT A CANDIDATE. `weekend-adventure-sports-bilbao__es` (2026-08-27):
         # 52 «named candidates» from ONE source, titles of pages. V2-320 stands (search findings are findings);
         # the row now SAYS what it is, via `facts` (like the phone number) — no widget contract change.
-        from search import result as _result
-        rows = [{"title": str(r.get("title") or "").strip(),
-                 "subtitle": str(r.get("snippet") or "").strip()[:160],
-                 "url": str(r.get("url") or "").strip(),
-                 "facts": [_result.origin_fact("web")]}
-                for r in (res.get("results") or [])[:4] if isinstance(r, dict)]
-        rows = [r for r in rows if r["title"]]
-        # V2-471 — a price the snippet NAMES travels as the row's datum (`cheapest-monitor__us` round 12: 46 rows,
-        # `price: None`, titles «…for $279.99»). One unambiguous amount only; several → nothing guessed (V2-430).
-        for r in rows:
-            p = candidacy.lone_amount(r["title"]) or candidacy.lone_amount(r.get("subtitle") or "")
-            if p:
-                r["price"] = p
+        from search import rows_from_web, result as _result
+        if web_rows is None:
+            web_rows = rows_from_web({"results": (res.get("results") or [])[:4]})
+        rows = [_result.candidate_from_row(r, origin="web").to_row() for r in web_rows if r["source_index"] < 4]
         if not rows:
             return 0
         from widgets.results import door_verdict, intake

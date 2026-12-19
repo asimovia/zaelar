@@ -107,7 +107,7 @@ async def run(payload: dict, rec) -> dict:
             # V2-320 — …and INTO THE SHEET, where the operator looks. A worker that solves by searching (without
             # a browser) ALWAYS left the sheet empty: the return only had a path to the note. Same gate as
             # the browser (V2-257) and the same rows carried by the note.
-            findings.hand_search_rows(rec, res)
+            findings.hand_search_rows(rec, res, _sr.web_rows)
         except Exception:  # noqa: BLE001 — the search answered; a hand-off that failed is said, never fatal
             __import__("logging").getLogger("zaelar.worker").warning("web_search rows not handed on", exc_info=True)
         # V2-846 F6 (audit N3) — what the web said is a third party's text: fenced before the worker reads it, as

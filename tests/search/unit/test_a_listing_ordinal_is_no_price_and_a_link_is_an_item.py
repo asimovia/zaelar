@@ -11,7 +11,7 @@ search-buy-used-car ES (V2-835, 2026-11-02):
 from __future__ import annotations
 
 from search import candidacy, row_dedupe, row_fit
-from search import _rows_from_web
+from search import rows_from_web
 
 AS24 = "https://www.autoscout24.es/anuncios/mercedes-benz-glc-220-d-4matic-amg-line-diesel-gris-cat_ma47mo21086-"
 CARS = [{"title": "Mercedes-Benz GLC 220", "price": "€ 24.890",
@@ -54,7 +54,7 @@ def test_the_measured_snippet_prices_the_row_with_its_real_amount():
     res = {"results": [{"title": "Mercedes-Benz GLC 220 4matic de segunda mano en venta",
                         "snippet": "847 ofertas para Mercedes-Benz GLC 220 4matic ; 44. € 32.990 · 02/2019",
                         "url": "https://www.autoscout24.es/lst/mercedes-benz/glc-220"}]}
-    assert _rows_from_web(res)[0]["price"] == "€ 32.990"
+    assert rows_from_web(res)[0]["price"] == "€ 32.990"
 
 
 def test_only_the_price_field_can_supply_a_number_without_currency():

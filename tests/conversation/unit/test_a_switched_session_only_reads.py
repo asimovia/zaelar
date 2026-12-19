@@ -343,3 +343,23 @@ def test_unitless_prices_still_require_the_right_offer(store, monkeypatch, a_pri
     proof = {e.id: e for e in got.evidence}
     for wrong in ({"unit": "EUR"}, {"value": expected - 1}):
         assert claims.check([claims.Claim.from_args({**b, **wrong})], proof)
+
+
+def test_a_preview_cannot_supply_numeric_evidence_on_read_or_detail(monkeypatch):
+    import search
+    from search import web
+    from nucleo.conversation_host import tools_read
+
+    rows = [{"title": "Monitor", "snippet": "€400 " + "x" * 160 + " €510"},
+            {"title": "Display €600", "snippet": "x" * 165 + " €700"}]
+    monkeypatch.setattr(web, "search", lambda *a, **k: {"results": rows})
+    monkeypatch.setattr("observability.evidence.exchange", lambda *a, **k: None)
+    result = search.find("monitor", route="inline_fact")
+    assert all(len(r["subtitle"]) == 160 for r in result.to_dict()["candidates"])
+    history = {}
+    read = tools_read._search({"query": "monitor"}, lambda *a, **k: result, history)
+    assert len(history) == 2
+    assert not read.evidence
+    for ref in history:
+        detail = tools_read._search({"candidate_id": ref}, None, history)
+        assert not detail.evidence
