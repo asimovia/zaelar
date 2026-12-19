@@ -37,8 +37,12 @@ class EnvelopeKind(_Str):
     EVENT = "event.item"
 
 
+#: why a voice ended that means the provider or the line lost it, not that he said nothing
+LOST_REASONS = ("stalled", "link_gap")
+
+
 class Coverage(_Str):
-    """How much of an utterance the ear heard: all of it, or it ended without its final words (the run asks)."""
+    """Transport coverage. Incomplete coverage raises an alert about a possible cut."""
     FULL = "full"
     INCOMPLETE = "incomplete"
 

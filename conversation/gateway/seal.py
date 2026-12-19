@@ -6,9 +6,8 @@ intervention is the unit: what the person says after its close is ANOTHER interv
 moves a phase back, and nothing moves it forward but a seal or the request's end.
 
 `note` records how the ear ended it — once: the first note wins, a re-delivered one changes nothing. `seal` is a
-compare-and-set from `closed`: an incomplete or discarded intervention never seals. A run's act or publication seals
-only the whole entries of its batch (`authority.whole`) and skips an incomplete one he went on from; an act whose
-newest entry is incomplete is refused (CRIT-CT1). `finish` is the request's end: `final`, unless it was already sealed.
+compare-and-set from `closed`, or from `incomplete` only for the exact entry the model read whole.
+A discarded or superseded entry never gains authority from the reading (CRIT-CT1). `finish` is the request's end: `final`, unless it was already sealed.
 """
 from __future__ import annotations
 
@@ -26,12 +25,15 @@ def note(tx, iv: str, state: str, now: int, reason: str = "") -> bool:
     return True
 
 
-def seal(tx, iv: str, now: int) -> bool:
+def seal(tx, iv: str, now: int, *, reviewed: bool = False) -> bool:
     """True when the intervention is sealed — now, or already (a final one cannot be reopened either). False when it
     never closed."""
     row = tx.get(T, iv)
     if row is None:
         return False
+    if reviewed and row["phase"] == "incomplete":
+        return tx.cas(T, iv, "phase", "incomplete", {"phase": "sealed", "sealed_ms": now, "updated_ms": now,
+                                                     "reviewed": True})
     if row["phase"] in ("sealed", "final"):
         return True
     return tx.cas(T, iv, "phase", "closed", {"phase": "sealed", "sealed_ms": now, "updated_ms": now})

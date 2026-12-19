@@ -10,7 +10,7 @@ each other: an eager hint only makes it TENTATIVE, and a tentative intervention 
 
 Without coverage at the cap, or with a stream that stopped beating — no message ARRIVED for `stall_ms` after his
 voice fell (a late provider is not a stopped one; under his voice the voice process says it, as a gap — not on the
-stand-in, where the cap and `intervention_max_ms` bound it) — it is INCOMPLETE: the run asks for the end. An
+stand-in, where the cap and `intervention_max_ms` bound it) — coverage is INCOMPLETE: the model judges the thought. An
 intervention also has a maximum length (`intervention_max_ms`, from its onset, never reset by words): past it, what was heard is delivered
 incomplete (`too_long`) — a background that never stops talking cannot keep a turn open.
 
@@ -38,7 +38,7 @@ from conversation.ear import signals as S
 from conversation.ear.spans import Spans
 from conversation.ear.typed import phrase, submit
 from conversation.telemetry import Emitter
-from conversation.types import Channel, Coverage, EnvelopeKind, Ids, IvState
+from conversation.types import LOST_REASONS, Channel, Coverage, EnvelopeKind, Ids, IvState
 ID_PREFIXES = {"iv_": "legacy: an entry (a counter, deterministic for replay)"}  # its ids' kinds (runtime_ids)
 
 OPEN_STATES = (IvState.OPEN, IvState.TENTATIVE)
@@ -79,8 +79,6 @@ RECLAIM = "reclaim"
 REPLACE = "replace"
 #: …and a discard whose words must not be kept as they were said: `(DISCARD, reason, text)` — the discard keeps that text
 DISCARD = "discard"
-#: why a voice ended that means the provider or the line lost it, not that he said nothing
-LOST_REASONS = ("stalled", "link_gap")
 
 
 class Ear:
@@ -214,8 +212,8 @@ class Ear:
         out.append(phrase(self, sig, self._time(sig.t_ms)))
 
     def _on_LinkGap(self, sig: S.LinkGap, out: list) -> None:
-        """Facts of this device were lost on the line: an intervention open there ends incomplete — never silently
-        whole — and its run asks for it again. With nothing open, the hole is only said."""
+        """Facts of this device were lost on the line: close the capture with a coverage alert.
+        The model decides whether the words make a complete thought. With nothing open, the hole is only said."""
         v = self._v(sig.endpoint)
         t = self._time(sig.t_ms)
         if v.state in OPEN_STATES:
@@ -344,7 +342,7 @@ class Ear:
     def _incomplete(self, v: _Voice, t: int, reason: str, out: list) -> None:
         """What the ear was hearing ends incomplete. With no word heard it is a discard (`no_words`) — unless his voice
         had lasted `lost_voice_ms` and a stall or a hole cut it: then he spoke and we lost it, and the entry goes on
-        with no words, so the run tells him (it runs no model for it: B8e)."""
+        with no words for the model to ask about. It cannot authorize an act."""
         text = " ".join(w[0] for w in self.spans.words(v.iv))
         lost = reason in LOST_REASONS and t - v.onset_ms >= self.cfg.lost_voice_ms
         if not text.strip() and not lost:          # a voice with no words is never an entry: a discard, with why (I4)

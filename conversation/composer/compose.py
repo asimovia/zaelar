@@ -86,7 +86,8 @@ def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, since_ms: 
     lost = [(r["updated_ms"], iv, r.get("reason") or "no_words") for iv, r in snapshot.recent(IVS, LOST_ROWS)
             if r.get("phase") == "discarded" and r.get("reason") not in NOT_LOST]
     lost += [(r["env"]["sealed_ms"], r["env"]["body"]["intervention_id"], r["env"]["body"].get("reason") or "incomplete")
-             for r in inbox if r["kind"] == "user.utterance" and r["env"]["body"].get("coverage") == "incomplete"]
+             for r in inbox if r["kind"] == "user.utterance" and r["env"]["body"].get("coverage") == "incomplete"
+             and not (snapshot.get(IVS, r["env"]["body"]["intervention_id"]) or {}).get("reviewed")]
     acts = tuple(r for _k, r in snapshot.recent(ITEMS, act_rows, (str(ItemKind.EFFECT),), since_ms))
     return View(prefix=prefix, now_ms=now_ms, items=items, turns=turns, lost=tuple(sorted(lost)), acts=acts, **kw)
 
@@ -112,5 +113,5 @@ def compose(view: View, batch: tuple[E.Envelope, ...], cfg: Config) -> PromptPar
     return PromptParts(prefix=view.prefix, state="\n\n".join(state),
                        conversation=timeline.layer(list(view.folded), view.until_ms, list(view.turns),
                                                    ended(view, cfg), view.now_ms, cfg, view.tz_offset_min),
-                       input=blocks.input_block(batch, view.tz_offset_min),
+                       input=blocks.input_block(batch, view.tz_offset_min), alerted=any(map(blocks.alerted, batch)),
                        him=f"{blocks.Title.HIM.value}\n{view.him}" if view.him else "")

@@ -21,13 +21,16 @@ class HostRoute:
     def suggest(self, account: str, run: str) -> None:
         self._suggestion = (account, run)
 
-    async def take(self, account: str, text: str) -> str | None:
+    def remember(self, account: str, text: str) -> None:
         from nucleo.conversation_host import route
         ref, self._suggestion = self._suggestion, None
         _last.update(said=text, suggestion=route.suggestion(ref[1]) if ref and ref[0] == account else "")
         from nucleo.conversation_host import look_now
         look_now.heard_him()                  # a look-now question waits no more on its clock: the turn decides (INI-042 H5)
+
+    async def take(self, account: str, text: str) -> str | None:
         import asyncio
+        self.remember(account, text)
         return await asyncio.to_thread(answered, text)
 
     def heard_open(self, account: str) -> str:

@@ -25,6 +25,8 @@ class RunCtx:
     batch: dict[str, E.Envelope]                  # env id → envelope (the manager's, never the model's)
     endpoint: str | None = None                   # the device the run answers
     interventions: dict[str, int] = field(default_factory=dict)
+    replay_trigger: str = ""          # identity of the held order, independent of this run’s verdict
+    reviewed: frozenset[str] = frozenset()   # alerted interventions the model read whole in this run
 
 
 #: The attribution hint a model may add to any call: telemetry, never authority. A tool that declares an argument of
@@ -54,10 +56,13 @@ def effect_id(mandate: str, trigger: str, op: str) -> str:
     return "x_" + hashlib.sha256(f"{mandate}|{trigger}|{op}".encode()).hexdigest()[:20]
 
 
-def whole(env: E.Envelope) -> bool:
+def whole(env: E.Envelope, ctx: RunCtx | None = None) -> bool:
     """An entry a run may seal — a text, or a voice heard whole (CRIT-CT1); the act and the publication read this."""
+    if env.kind in CONTENT and not env.body.text.strip():
+        return False
     return env.kind is EnvelopeKind.USER_TEXT or (env.kind is EnvelopeKind.USER_UTTERANCE
-                                                  and env.body.coverage is Coverage.FULL)
+                                                  and (env.body.coverage is Coverage.FULL or
+                                                       bool(ctx and env.refs.intervention_id in ctx.reviewed)))
 
 
 def floor(ctx: RunCtx) -> list[E.Envelope] | None:
@@ -65,11 +70,11 @@ def floor(ctx: RunCtx) -> list[E.Envelope] | None:
     content = [e for e in ctx.batch.values() if e.kind in CONTENT]
     if not content or any(not e.is_user for e in content):
         return None
-    return sorted(content, key=lambda e: (e.onset_ms, e.accepted_ms, e.id))
+    return sorted((e for e in content if e.body.text.strip()), key=lambda e: (e.onset_ms, e.accepted_ms, e.id))
 
 
 def trigger(ctx: RunCtx) -> E.Envelope | None:
-    """The entry an effect of this batch is keyed to: his FIRST whole entry (a cut one he went on from is skipped).
-    A batch given back to the inbox and run again with his newer words keeps it, so its effects keep their ids."""
-    users = [e for e in floor(ctx) or () if whole(e)]
-    return users[0] if users else None
+    """Keep the original whole trigger. An alerted-only order uses its first words and retains that key on replay."""
+    users = floor(ctx) or []
+    return next((e for e in users if e.id == ctx.replay_trigger), None) or next(
+        (e for e in users if whole(e)), users[0] if users else None)

@@ -42,7 +42,7 @@ class UtteranceBody:
     text: str
     spans: tuple[Span, ...] = ()
     lang: str = ""
-    coverage: Coverage = Coverage.FULL      # INCOMPLETE: it ended without its final words — the run asks for the end
+    coverage: Coverage = Coverage.FULL      # INCOMPLETE: possible loss, for the model to judge
     amends: str | None = None
     reason: str | None = None               # why it is incomplete (a stalled stream, no final at the cap)
     terminal: bool | None = None            # the provider closed it with a sentence end (None: unknown, `may_go_on`)

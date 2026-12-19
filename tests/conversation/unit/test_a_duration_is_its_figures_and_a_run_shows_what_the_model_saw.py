@@ -8,7 +8,7 @@ avión?» failing every run; the tester's observability gap).
   · when the honest line was our last answer and the figures fail again, the pack's second wording is said
     (`unverified_fact_alt`) — never «say it again» for a clear question; the failure line stays for real failures;
   · `model_done` and every close name the model and the provider that answered: a relay is visible;
-  · `input` carries each entry's facts as INPUT writes them (id, channel, time, coverage, «cut off»); `prompt` carries
+  · `input` carries each entry's facts as INPUT writes them (id, channel, time, coverage, «possible cut»); `prompt` carries
     the composed prompt — NOW, STATE, OPEN, the conversation and INPUT in full, the shared prefix by its hash.
 """
 from __future__ import annotations
@@ -98,14 +98,14 @@ def test_the_model_and_provider_that_answered_are_on_model_done_and_the_close(st
     assert [(p["model"], p["provider"]) for _lab, p in h.closes()] == [("w_m2", "w_p2")]
 
 
-def test_a_cut_piece_shows_cut_off_in_the_input_and_the_prompt_rows(store):
+def test_a_cut_piece_shows_the_alert_in_the_input_and_the_prompt_rows(store):
     h = Harness(store, grace=False)
     h.model.default = lambda ids: [reply("w9"), Done()]
     h.hear(S.VadEdge("d1", "rise", 10), S.WordSpan("d1", 1, 1, False, (("w1", 10, 150, 1.0),), (10, 150)))
     h.hear(S.LinkGap("d1", 2000))                                          # the line lost the rest of it
     h.settle(10_000)
     entries = [p["entries"] for k, lab, p in h.tel.events if lab == "input"][0]
-    assert [(e["iv"], e["tag"], e["coverage"]) for e in entries] == [("iv_000001", "cut off", "incomplete")]
+    assert [(e["iv"], e["tag"], e["coverage"]) for e in entries] == [("iv_000001", "possible cut (link_gap)", "incomplete")]
     prompt = [p for k, lab, p in h.tel.events if lab == "prompt"][0]
-    assert "cut off" in prompt["input"] and prompt["input"].startswith("INPUT") and prompt["state"].startswith("NOW")
+    assert "possible cut (link_gap)" in prompt["input"] and prompt["input"].startswith("INPUT") and prompt["state"].startswith("NOW")
     assert len(prompt["prefix_hash"]) == 12 and "conversation" in prompt

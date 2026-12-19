@@ -102,7 +102,7 @@ class Discard:
 @dataclass(frozen=True)
 class LinkGap:
     """The line from the voice process lost facts of this device (it declares the hole in their place): what the ear
-    was hearing there cannot be whole any more — it ends incomplete (`link_gap`), and the run asks for it again."""
+    was hearing ends with a coverage alert (`link_gap`). Only the model judges the thought."""
     endpoint: str
     t_ms: int
 

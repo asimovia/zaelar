@@ -6,11 +6,16 @@ had not been tried. Split out of `run.py`, which calls it first thing in a run."
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from conversation import guard
+from conversation.composer.blocks import alerted
+from conversation.gateway.authority import floor
 from conversation.gateway.outbox import ASKED_WHICH
 from conversation.inbox.mailbox import Batch
+from conversation.ports import Command, ToolCall
+from conversation.types import EffectClass
 
 #: how long the rest of a stream is read after a door's line, to name what it skipped: past it, «unknown»
 DRAIN_S = 1.5
@@ -19,11 +24,31 @@ if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
 
 
+def review(conv, r, event):
+    """Only the current stream can assess its input. A read carries no verdict. Strip the protocol field
+    before dispatch: it neither belongs to the tool nor changes the idempotency key. A refusal sticks."""
+    if isinstance(event, ToolCall):
+        spec = conv.gw.specs().get(event.name)
+        if not spec or spec.effect_class is not EffectClass.WRITE:
+            return event
+    reply = isinstance(event, Command) and event.name in ("reply", "no_reply")
+    complete = event.args.get("complete" if reply else "input_complete")
+    words = floor(r.ctx) or []
+    r.cut |= not words or (alerted(words[-1]) and complete is not True)
+    ids = frozenset(e.refs.intervention_id for e in words if alerted(e) and complete is True and not r.cut)
+    r.ctx = replace(r.ctx, reviewed=ids)
+    return event if reply else replace(event, args={k: v for k, v in event.args.items() if k != "input_complete"})
+
+
 async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list) -> bool:
     """Before any model, his words go to something of his that is OPEN by the host's doors (plan F2 §3): the line that
     door answers is said, and the run ends with that door as its origin. No hit, nobody took them, or the doors failed or were late: the model
     answers, as always."""
     text = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in content).strip()
+    if any(map(alerted, content)):             # neither a literal answer nor a shortcut may act before the model
+        if remember := getattr(conv.route, "remember", None):
+            remember(conv.account, text)
+        return False
     if not text:
         return False
     for origin, door in (("routed", conv.route),):

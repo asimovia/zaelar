@@ -129,7 +129,7 @@ def test_a_hole_ends_what_the_ear_was_hearing_incomplete(store):
     inc = [p for k, lab, p in h.tel.events if k == "conv_ear" and lab == "incomplete"]
     assert inc and inc[-1]["reason"] == "link_gap" and inc[-1]["refs"].get("iv")
     h.at(t + 2000).pump()
-    assert "· cut off" in h.model.calls[-1].prompt.input                   # its run asks for it again
+    assert "· possible cut (link_gap)" in h.model.calls[-1].prompt.input
 
 
 @pytest.mark.parametrize("fact", [{}, {"terminal": None}, {"terminal": "yes"}])

@@ -50,8 +50,8 @@ class Refused:
 
 
 #: Explain a refusal to prevent retries up to the step cap.
-WHY = {"unsealed": "his newest entry was cut off before he finished it, so nothing is done on it yet: do not repeat "
-                   "this act — wait for him to finish, or ask him to say the end again",
+WHY = {"unsealed": "possible cut: no complete input established. Nothing ran. Do not repeat this act. "
+                   "Ask for the missing part in your reply",
        "asked_which": "an act this answer made was refused asking him WHICH: nothing more is done until he answers — "
                       "read if you need to, then ask him; never pick another one yourself"}
 
@@ -164,10 +164,9 @@ class Gateway:
         users = A.floor(ctx)
         if not users:
             return self._refuse(ctx, tool, "no_authority")
-        # on his WHOLE entries, skipping a cut one he went on from; his newest words cut: no act yet (CRIT-CT1)
-        if not A.whole(users[-1]):
+        if not A.whole(users[-1], ctx):
             return self._refuse(ctx, tool, "unsealed", iv=users[-1].refs.intervention_id)
-        users = [e for e in users if A.whole(e)]
+        users = [e for e in users if A.whole(e, ctx)]
         op = A.op_key(tool, args)
         trigger = A.trigger(ctx)
         existing = self._existing(b, trigger.id, op)
@@ -189,7 +188,7 @@ class Gateway:
 
     def _reserve(self, b, ctx, mandate: str, trigger: str, op: str, tool: str, args: dict, ivs: list) -> Decision:
         for iv in ivs:
-            if not S.seal(b.tx, iv, b.now):
+            if not S.seal(b.tx, iv, b.now, reviewed=iv in ctx.reviewed):
                 raise _Abort(self._refuse(ctx, tool, "unsealed", iv=iv))
             self._note("sealed", ctx, iv=iv)
         eid = A.effect_id(mandate, trigger, op)
@@ -237,7 +236,7 @@ class Gateway:
         fenced. ONE transaction."""
         def fn(b):
             for iv in ivs:
-                if not S.seal(b.tx, iv, b.now):
+                if not S.seal(b.tx, iv, b.now, reviewed=iv in ctx.reviewed):
                     raise _Abort(self._refuse(ctx, "", "unsealed", iv=iv))
                 self._note("sealed", ctx, iv=iv, by="publication")
             return Read()

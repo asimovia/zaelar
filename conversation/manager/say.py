@@ -227,7 +227,7 @@ async def _listening(conv: "Conversation", r: "Running", batch: Batch, steps: in
 def _seal_batch(conv: "Conversation", r: "Running", batch: Batch) -> bool:
     """The first publication seals every intervention of the person's in the batch — all of them, or none and the run
     is fenced."""
-    ivs = [env.refs.intervention_id for env in batch.envelopes if whole(env)]   # an incomplete one asks, unsealed
+    ivs = [env.refs.intervention_id for env in batch.envelopes if whole(env, r.ctx)]
     if not conv.gw.seal_publication(r.ctx, ivs):
         _emit(conv, "fenced", r)
         return False

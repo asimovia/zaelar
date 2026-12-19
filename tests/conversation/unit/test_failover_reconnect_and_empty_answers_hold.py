@@ -2,7 +2,7 @@
 B8c–B8e + B7i, TI-3 and TI-4; TI-1 and TI-2 are in 13.92).
 
   · a voice of his that lasted and was cut by a stall or a hole in the line with no word heard is not «nothing»: it
-    is an entry with no words, which runs no model and owes him «I lost that»; a short wordless one is still a
+    is an entry with no words, whose model asks what was lost; a short wordless one is still a
     discard;
   · a `reply` with no text is never published as an answer: one repair round, then the language's failure line;
   · an answer cut by its token ceiling is a failure, never half an order carried out, and the ceiling of a call is
@@ -24,15 +24,15 @@ class _Words:
         return "w_lost" if key == "mute_lines" else ""
 
 
-def test_a_voice_that_lasted_and_was_cut_by_a_hole_is_owed_the_line(store):
+def test_a_voice_that_lasted_and_was_cut_by_a_hole_reaches_the_model_without_authority(store):
     h = Harness(store, grace=False)
     h.conv.words = _Words()
     h.model.default = lambda ids: [reply("w9"), Done()]
     h.hear(S.VadEdge("d1", "rise", 10))
     h.hear(S.LinkGap("d1", 4000))                                             # 4 s of his voice, no word heard
     h.settle(10_000)
-    assert h.model.calls == [] and "conv:failed:r_iv_000001" in h.owed.rows
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "no_words")]
+    assert len(h.model.calls) == 1 and "possible cut (link_gap)" in h.model.calls[0].prompt.input
+    assert [o.text for o in h.mouth.orders] == ["w9"] and not h.owed.rows
 
 
 def test_a_short_wordless_voice_cut_by_a_hole_is_still_a_discard(store):

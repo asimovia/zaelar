@@ -36,7 +36,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                     f"only for an entry with no words of any language (a name, a number, «ok»)",
         "STYLE": style or "none declared",
         "INPUT": "the entries to answer now, each on its own whatever TIMELINE holds, with its id, channel and "
-                 "time; an entry cut off says so; TIMELINE: today, folded, then said (ours as heard) and what ended, "
+                 "time; possible cut: judge completeness; TIMELINE: today, folded, then said (ours as heard) and what ended, "
                  "timed; HIM: the person; STATE: now, what is open; notes maybe in another language than the "
                  "conversation's",
         "READS": reads or "none",

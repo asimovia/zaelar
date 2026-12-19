@@ -3,7 +3,7 @@
 The intervention is the unit. A closed one is sealed by its first effect or publication, and then nothing changes it:
 what the person says next is another intervention. While the run has neither published nor acted, a continuation
 that closes SUBSTITUTES the run — its batch goes back and the next run carries both, so the first is sealed only with
-its continuation; once sealed, a continuation never enters that run, it follows up. An incomplete or discarded
+its continuation; once sealed, a continuation never enters that run, it follows up. An unreviewed incomplete or discarded
 intervention never seals; how the ear ended one is noted once, and a re-delivered note changes nothing.
 """
 from __future__ import annotations
@@ -144,4 +144,26 @@ def test_an_unsealed_refusal_tells_the_model_to_wait_and_not_repeat_the_act():
     r = NS(ctx=None, actions_held=False, acts_refused=[], claimed=False)
     got = asyncio.run(act._tool(conv, r, ADD))
     assert got.status == "refused" and got.data["reason"] == "unsealed" and r.acts_refused == [ADD.name]
-    assert "cut off" in got.data["why"] and "do not repeat" in got.data["why"]
+    assert "possible cut" in got.data["why"] and "Do not repeat" in got.data["why"]
+
+
+def test_review_does_not_reopen_a_final_intervention(store, clock, telemetry):
+    k = Kit(store, clock, telemetry)
+    _cut(k, "iv1", 0)
+    with store.tx(k.lease) as tx:
+        S.finish(tx, "iv1", 600)
+        assert S.seal(tx, "iv1", 700, reviewed=True)
+    assert _phase(store, "iv1") == "final"
+
+
+def test_an_alerted_order_replayed_with_new_words_keeps_its_receipt(store, clock, telemetry):
+    from dataclasses import replace
+    k = Kit(store, clock, telemetry)
+    cut = _cut(k, "iv1", 0)
+    first = replace(k.ctx(cut), reviewed=frozenset({"iv1"}))
+    claim = k.gw.reserve(first, ADD)
+    assert isinstance(claim, Claimed)
+    newer = k.utterance("iv2", t=2000)
+    replay = replace(k.ctx(cut, newer, run="run2"), replay_trigger=cut.id)
+    assert k.gw.reserve(replay, ADD) == Claimed(claim.effect_id, repeat=True)
+    assert len(k.items("effect")) == 1

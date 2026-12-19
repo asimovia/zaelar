@@ -2974,3 +2974,6 @@ _raise("nucleo (top)", 13)  # 2026-12-18: `runtime_ids.request_token` (a control
 _raise("widgets", 2)  # 2026-12-18: stories books and chapters, and map saved places, minted by `new_id` with the ids already stored as `taken`.
 _raise("widgets", 42)  # 2026-12-18: stories saves without opening (`_saved`), an edit invalidates only its chapter (`_invalidate`, a chapter's own revision checked by the render), a live reading keeps a cursor per chapter (`_passage`) and a read is checked before it stops what sounds (`check`).
 _raise("bus", -1)  # 2026-12-18: the payload field of each events column is the third element of its schema row (`bus/log._COLUMNS`); the parallel `_FIELD` map is gone.
+# V2-979 T3 (13.4, 13.5): per-run review of a coverage alert before sealing, including the silent-order repair.
+_raise("conversation", 61)  # measured: alert, review, stable replay trigger and seal
+_raise("nucleo/conversation_host", 10)  # host +11, using one spare total line: alert-scoped schemas and recording without routing
