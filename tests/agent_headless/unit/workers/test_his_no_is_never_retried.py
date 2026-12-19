@@ -33,11 +33,9 @@ def row(monkeypatch):
         store[(uid, slot)] = v
         return True
 
-    def _drop(uid, slot, expect):
-        return (uid, slot) in store and _is(store[(uid, slot)], expect) and bool(store.pop((uid, slot)))
     fake = SimpleNamespace(artifact_put=lambda uid, slot, v: store.__setitem__((uid, slot), v),
                            artifact_get=lambda uid, slot: store.get((uid, slot)), artifact_move=_move,
-                           artifact_drop=_drop, artifacts_named=lambda p: [(u, s, v) for (u, s), v in store.items()
+                           artifacts_named=lambda p: [(u, s, v) for (u, s), v in store.items()
                                                                            if s.startswith(p)],
                            task_get=lambda uid: None, DONE_STATES=("done", "failed", "cancelled"))   # no timed row
     monkeypatch.setattr(ledger, "store", lambda: fake)

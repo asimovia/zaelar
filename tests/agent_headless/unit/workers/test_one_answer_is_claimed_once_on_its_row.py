@@ -10,8 +10,10 @@ reconciles what a restart cut BEFORE anything runs: accepted is released, starte
 `answer_soon` returning True means accepted: how far it went is the claim's own receipt. Each with its disarm.
 
 Every move is a compare-and-set on what its caller read — the claim's revision and its holder: two callers that both
-read a DONE of an earlier generation cannot both take the new one (the second loses, even after the first finished);
-only the holder starts, ends or releases its claim. A row that is not there authorises nothing. A store that fails is
+read a DONE of an earlier generation cannot both take the new one (the second loses, even after the first finished,
+and even after another released it and a third took it again: a released claim stays on its row and its revision only
+grows); only the holder starts, ends or releases its claim; a question cancelled between its check and its
+reservation runs nothing. A row that is not there authorises nothing. A store that fails is
 no answer given: nothing runs and he is not told «already answered». The claim names its entry by its id, never by his
 words.
 
@@ -353,9 +355,10 @@ def _spent_earlier(world):
     return row, ask_id
 
 
-def _b_read_the_old_done_while_a_finished(world, monkeypatch):
-    """B reads the old DONE and is held right after that read; A takes the new generation, reserves it and ends it;
-    then B resumes with what it read. No clock: B waits on A's end."""
+def _b_read_the_old_done_while_a_finished(world, monkeypatch, between=None):
+    """B reads the old DONE and is held right after that read; A takes the new generation, reserves it and ends it
+    (or `between` runs: what else happens on the row meanwhile); then B resumes with what it read. No clock: B waits
+    on A's end."""
     row, ask_id = _spent_earlier(world)
     real, read, go, out = answer_claim.held, threading.Event(), threading.Event(), {}
 
@@ -369,9 +372,12 @@ def _b_read_the_old_done_while_a_finished(world, monkeypatch):
     b = threading.Thread(name="B", target=lambda: out.update(b=answer_claim.claim(row, ask_id, channel="screen")))
     b.start()
     assert read.wait(60)
-    took, a = answer_claim.claim(row, ask_id, channel="words")
-    assert took and answer_claim.start(row, ask_id, by=answer_claim.holder(a)) == ""
-    assert answer_claim.done(row, ask_id, "approved", by=answer_claim.holder(a))
+    if between is not None:
+        a = between(row, ask_id)
+    else:
+        took, a = answer_claim.claim(row, ask_id, channel="words")
+        assert took and answer_claim.start(row, ask_id, by=answer_claim.holder(a)) == ""
+        assert answer_claim.done(row, ask_id, "approved", by=answer_claim.holder(a))
     go.set()
     b.join(60)
     return row, ask_id, a, out["b"]
@@ -385,11 +391,16 @@ def test_two_callers_that_read_the_old_generation_take_the_new_one_once(world, m
     assert now["state"] == answer_claim.DONE and answer_claim.holder(now) == answer_claim.holder(a)
 
 
-def test_disarm_a_move_that_compares_only_the_state_lets_b_overwrite_a(world, monkeypatch):
+def _state_only(monkeypatch):
+    """Disarm: the move compares the state alone — neither the revision nor the holder it read."""
     from memory import tasks_store
     real = tasks_store.artifact_move
     monkeypatch.setattr(tasks_store, "artifact_move", lambda t, sl, p, expect=None: real(
-        t, sl, p, expect=None if expect is None else {k: v for k, v in expect.items() if k != "$.rev"}))
+        t, sl, p, expect=None if expect is None else {k: v for k, v in expect.items() if k == "$.state"}))
+
+
+def test_disarm_a_move_that_compares_only_the_state_lets_b_overwrite_a(world, monkeypatch):
+    _state_only(monkeypatch)
     _row, _ask_id, _a, (b_took, _b) = _b_read_the_old_done_while_a_finished(world, monkeypatch)
     assert b_took is True, "the generation test cannot see B overwrite A's DONE"
 
@@ -459,3 +470,59 @@ def test_the_claim_names_its_entry_by_id_never_by_his_words(world):
     traced = [x for _k, _lab, x in world["events"] if x.get("cat") == "answer_claim"]
     assert traced and not any(yes in str(x) for x in traced) and yes not in str(answer_claim.held(row, ask_id)), \
         "his words reached the claim or its trace"
+
+
+def _a_releases_then_c_finishes(row, ask_id):
+    """A takes the new generation and releases it unconsumed; C takes it, reserves it and ends it."""
+    took, a = answer_claim.claim(row, ask_id, channel="words")
+    assert took and answer_claim.release(row, ask_id, by=answer_claim.holder(a), ran_nothing=True)
+    assert answer_claim.stage(ask_id, row) == "", "a released claim reads as no answer taken"
+    took, c = answer_claim.claim(row, ask_id, channel="screen")
+    assert took and answer_claim.start(row, ask_id, by=answer_claim.holder(c)) == ""
+    assert answer_claim.done(row, ask_id, "approved", by=answer_claim.holder(c))
+    return c
+
+
+def test_a_release_and_a_new_take_never_bring_back_a_revision_already_read(world, monkeypatch):
+    row, ask_id, c, (b_took, b_holder) = _b_read_the_old_done_while_a_finished(world, monkeypatch,
+                                                                               _a_releases_then_c_finishes)
+    assert b_took is False, "B overwrote C's DONE after A released and C finished"
+    now = answer_claim.held(row, ask_id)
+    assert now["state"] == answer_claim.DONE and answer_claim.holder(now) == answer_claim.holder(c)
+    assert now["rev"] > 3, "the revision went back to one B had already read"
+
+
+def test_disarm_a_release_that_deletes_and_a_move_by_state_let_b_overwrite_c(world, monkeypatch):
+    from memory import db
+    _state_only(monkeypatch)
+    real = answer_claim.release
+
+    def _deletes(uid, a, *, by, ran_nothing=False):          # the old release: the row goes, its revision with it
+        ok = real(uid, a, by=by, ran_nothing=ran_nothing)
+        with db.get_db().cursor() as cur:
+            cur.execute("DELETE FROM task_artifacts WHERE task_id=? AND slot=?", (uid, answer_claim._slot(a)))
+        return ok
+    monkeypatch.setattr(answer_claim, "release", _deletes)
+    _row, _a, _c, (b_took, _b) = _b_read_the_old_done_while_a_finished(world, monkeypatch, _a_releases_then_c_finishes)
+    assert b_took is True, "the reinsert test cannot see B overwrite C"
+
+
+def _cancelled_between_check_and_reservation(world, monkeypatch):
+    """The row is cancelled AFTER its question was checked and BEFORE the reservation is written."""
+    from nucleo.circuit import ledger
+    row, ask_id = _ask(world, "en")
+    _took, mine = answer_claim.claim(row, ask_id, channel="words")
+    real = answer_claim._to
+
+    def _to(uid, a, frm, state, by, **kw):
+        if state == answer_claim.STARTED:
+            ledger.store().task_patch(uid, state="cancelled")
+        return real(uid, a, frm, state, by, **kw)
+    monkeypatch.setattr(answer_claim, "_to", _to)
+    return row, ask_id, answer_claim.start(row, ask_id, by=answer_claim.holder(mine))
+
+
+def test_a_question_cancelled_while_its_act_is_reserved_runs_nothing(world, monkeypatch):
+    row, ask_id, why = _cancelled_between_check_and_reservation(world, monkeypatch)
+    assert why == answer_claim.GONE, "a reservation written after the row was cancelled lets its act run"
+    assert answer_claim.stage(ask_id, row) == "", "the reservation of an act that may not run was kept"

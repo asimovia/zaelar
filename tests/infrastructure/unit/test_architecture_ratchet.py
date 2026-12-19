@@ -2903,6 +2903,10 @@ _raise("server", 5)
 # in one place (`answer_claim.settle`).
 _raise("memory", 17)
 _raise("nucleo/circuit", 60)
+# V2-979 step 5, third reading, measured: a released claim stays on its row (`RELEASED`, its revision only grows; the
+# store's `artifact_drop` goes), a take compares the state, revision and holder it read, a reservation is checked again
+# once written.
+_raise("nucleo/circuit", 7)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs

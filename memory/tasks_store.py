@@ -617,20 +617,6 @@ def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = Non
         return None
 
 
-def artifact_drop(task_id: str, slot: str, expect: dict) -> bool | None:
-    """Delete slot `slot` only while its payload still is what the caller observed (`expect`, as `artifact_move`).
-    True when it was dropped, False when it was not that any more, None when the store failed."""
-    try:
-        where, args = _expected(expect)
-        with _db_mod.get_db().cursor() as cur:
-            cur.execute("DELETE FROM task_artifacts WHERE task_id=? AND slot=? AND " + where,
-                        (str(task_id), str(slot), *args))
-            return cur.rowcount == 1
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"tasks_store: drop of {task_id}/{slot} failed: {e!r}")
-        return None
-
-
 def artifacts_named(prefix: str) -> list[tuple[str, str, dict]]:
     """(task, slot, payload) of every stored part whose slot starts with `prefix`, across tasks. A scan by `substr`
     decoded after: a known cost, read only at boot (`answer_claim.reconcile`) and by a rowless `stage`."""
