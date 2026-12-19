@@ -134,3 +134,31 @@ def test_a_declared_currency_cannot_relabel_a_different_currency():
     for raw in ("CAD 12.50", "12.50 CAD", "CAD $12.50", "$12.50 CAD"):
         assert quote(raw) == {"value": "12.50", "unit": "CAD"}
     assert quote("$12.50") == {"value": "12.50", "unit": "$"}
+
+
+def test_web_evidence_keeps_the_complete_currency_or_rejects_the_price(monkeypatch):
+    from nucleo.conversation_host.tools_read import _search
+    from search.result import SearchResult, candidate_from_row, _price
+
+    monkeypatch.setattr("observability.evidence.exchange", lambda *a, **kw: None)
+    for raw in ("$12.50 CAD", "CAD $12.50", "$ CAD 12.50", "12.50 CAD $", "12.50 $ CAD", "CAD 12.50", "12.50 CAD"):
+        for declared in ("", "CAD", "USD"):
+            rows = rows_from_web({"currency": declared, "results": [{"title": "Product", "snippet": raw}]})
+            result = SearchResult("product", candidates=[candidate_from_row(rows[0], origin="web")], web_rows=rows)
+            read = _search({"query": "product"}, lambda *args, **kw: result)
+            fact = read.data["candidates"][0].get("fact")
+            fallback = _price("", 0, raw, currency=declared)
+            if declared == "USD":
+                assert "price" not in rows[0] and not fact and not fallback, raw
+                assert all(e.metric != "price" for e in read.evidence)
+            else:
+                assert rows[0]["price"] == raw and fact["unit"] == fallback["unit"] == "CAD"
+                evidence, = read.evidence
+                assert (evidence.value, evidence.unit) == ("12.50", "CAD")
+    for raw in ("try 100", "pen 100", "100 all inclusive", "100 cop", "mad 100"):
+        assert not candidacy.lone_amount(raw)
+    assert candidacy.lone_amount("€100 all inclusive") == "€100"
+    assert candidacy.lone_amount("100 eur") == "100 eur"
+    assert candidacy.lone_amount("₹12.50 INR") == "₹12.50 INR"
+    assert not candidacy.lone_amount("₹12.50 CAD")
+    assert _price("", 0, "-$12.50 CAD", source_code="en")["value"] == "-12.50"

@@ -168,3 +168,11 @@ def test_a_title_no_single_field_holds_is_composed_from_the_kept_paths():
     items = [{"type": "Flat", "street": f"Gran Via {i}", "city": "Valencia", "link": f"/piso/{i}"} for i in range(3)]
     recs = state.records(items, {"title": ["type", "street", "city"], "url": "link"}, "https://www.fotocasa.es/x")
     assert [r["title"] for r in recs][0] == "Flat · Gran Via 0 · Valencia"
+
+
+def test_a_currency_code_alone_cannot_displace_the_price_in_embedded_state():
+    items = [{"unit": "CAD", "label": "Sample item", "link": "/product/123", "amount": "$12.50 CAD"}]
+    fields = state.shape_map(items)
+    assert fields["price"] == "amount"
+    row, = state.records(items, fields, "https://shop.example/")
+    assert (row["original_price"], row["original_currency"]) == ("$12.50 CAD", "CAD")

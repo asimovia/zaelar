@@ -163,7 +163,7 @@ def shape_map(items: list[dict], page_url: str = "") -> dict:
     from urllib.parse import urlsplit
     site = (urlsplit(page_url).hostname or "").split(".")[-2:] if page_url else []
     shapes = {"url": is_link, "image": is_image, "title": is_text,
-              "price": lambda v: isinstance(v, str) and bool(_extract.parse_price(v)[1])}
+              "price": lambda v: isinstance(v, str) and any(c.isdigit() for c in v) and bool(_extract.parse_price(v)[1])}
     seen: dict[str, dict[str, set]] = {f: {} for f in shapes}
     for it in items[:12]:
         for p, v in _scalars(it):

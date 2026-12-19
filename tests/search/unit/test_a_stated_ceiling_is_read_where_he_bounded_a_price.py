@@ -65,3 +65,10 @@ def test_budget_uses_explicit_codes_without_guessing_a_dollar_currency():
 def test_words_away_from_the_amount_are_not_currency_codes():
     for text in ("try to find a pen under 100", "under 100 for all", "a mad cop under 100"):
         assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "", "unit": ""}
+
+
+def test_extended_currency_codes_in_prose_require_explicit_case():
+    for text, unit in (("under €100 all inclusive", "EUR"), ("UNDER 100 eur", "EUR"),
+                       ("under ₹100 INR", "INR"), ("under 100 ALL", "ALL"), ("Under TRY 100", "TRY"), ("under $100 pen", "$")):
+        assert ceiling_fit.asked_ceiling(text)["currency"] == unit
+    assert ceiling_fit.asked_ceiling("under 100 pen") is None

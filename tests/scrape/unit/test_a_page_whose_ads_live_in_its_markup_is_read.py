@@ -101,3 +101,11 @@ def test_the_models_items_pass_the_same_validator(monkeypatch):
     res = scrape.read("https://www.casas.example.es/teruel")
     assert res.records == [] and not res.ok(), "links to another site are not this page's items"
     assert validate.site_of("https://www.casas.example.es/x") == "example.es"
+
+
+def test_markup_keeps_adjacent_currency_codes_even_across_elements():
+    for label, raw in (("<span>$12.50</span><span>CAD</span>", "$12.50 CAD"), ("CAD <b>$12.50</b>", "CAD $12.50"),
+                       ("12.50 CAD", "12.50 CAD"), ("€100 all inclusive", "€100")):
+        price = markup._priced(dom.parse(f"<div>{label}</div>"))
+        assert price == raw
+        assert scrape.extract.price_fields(price)["currency"] == ("EUR" if "€" in raw else "CAD")

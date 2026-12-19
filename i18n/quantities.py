@@ -1,10 +1,32 @@
 """Exact quantities cross boundaries as ungrouped text. Only the source and renderer own a locale."""
 from decimal import Decimal
+import unicodedata
+
+from babel import Locale
+from babel.numbers import get_currency_symbol, list_currencies
 
 from i18n import langs
 
+# In prose only the traditional codes ignore case. Extended codes can also be ordinary words.
+CODES = list_currencies()
+CURRENCY_CODE = r"(?<![a-zA-Z])(?:(?i:USD|EUR|GBP)|(?-i:" + "|".join(sorted(CODES)) + r"))(?![a-zA-Z])"
+_SYMBOLS = {c for label in Locale.parse("en").currency_symbols.values() for c in label if unicodedata.category(c) == "Sc"}
+CURRENCY_SYMBOL = "[" + "".join(sorted(_SYMBOLS)) + "]"
+CURRENCY_MARK = rf"(?:{CURRENCY_CODE}(?:\s*{CURRENCY_SYMBOL})?|{CURRENCY_SYMBOL}(?:\s*{CURRENCY_CODE})?)"
 SPACES = "\u2009\u202f\u00a0"
 _CURRENCY = {"EUR": "€", "USD": "$", "GBP": "£", "JPY": "¥"}
+
+
+def currency_unit(*marks):
+    """Combine the declared and printed units only when they agree. A symbol alone can be ambiguous."""
+    codes = {m.upper() for m in marks if m and m.upper() in CODES}
+    symbols = {m for m in marks if len(m) == 1 and unicodedata.category(m) == "Sc"}
+    if len(codes) > 1 or len(symbols) > 1:
+        return None
+    code, symbol = next(iter(codes), ""), next(iter(symbols), "")
+    if code and symbol and symbol not in get_currency_symbol(code, locale="en"):
+        return None
+    return code or {"€": "EUR", "£": "GBP"}.get(symbol, symbol)
 
 
 def convention(code: str):
