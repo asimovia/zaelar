@@ -6,6 +6,7 @@ import hashlib
 import json
 import secrets
 import time
+from nucleo import mesh_calls, runtime_ids
 ID_PREFIXES = {"thr": "a message thread", "mt_": "legacy: a message thread"}  # its ids' kinds (runtime_ids)
 
 _TEXT_MAX, _LABEL_MAX, _MAX_QUESTIONS, _MAX_CHOICES = 400, 160, 12, 12
@@ -225,7 +226,6 @@ def _identity(t):
 
 def publish(t):
     """The thread is the outbox. Commit the payload and pending bit together."""
-    from nucleo import mesh_calls
     began = time.monotonic()
     t.update(notify=True, remote_id=_identity(t), attempt=1)
     save(t)
@@ -233,11 +233,10 @@ def publish(t):
     deliver(t)
 
 
-def deliver(t):
-    from nucleo import mesh_calls, runtime_ids
+def deliver(t, *, recover=False):
     began = time.monotonic()
     t.setdefault("remote_id", _identity(t))
-    verdict = _tell(t)
+    verdict = _tell(t, recover=recover)
     if verdict in ("stored", "evaluated", "superseded", "displaced"):
         t.update(notify=False, waking=runtime_ids.process_token() if verdict == "stored" else "")
         if verdict == "superseded":
@@ -247,9 +246,9 @@ def deliver(t):
     mesh_calls.receipt(t, "return", verdict, began)
 
 
-def _tell(t):
+def _tell(t, *, recover=False):
     """Receive once on the task row. A wake is a hint, never a worker acknowledgement."""
-    from nucleo import mesh_calls, mesh_jobs, runtime_ids
+    from nucleo import mesh_jobs
     from nucleo.circuit import ledger
     from nucleo.workers import task_record, exit_claim
     from nucleo.cli import worker_api_resume
@@ -272,11 +271,12 @@ def _tell(t):
         duplicate = link.get("remote_id") == key
         if duplicate and link.get("evaluated"):
             return "evaluated"
-        if not waiting and not duplicate:  # A previous return cannot acknowledge this one.
+        running = row.get("state") == "running" and not row.get("owner")
+        if not waiting and not duplicate and not (recover and running and uid not in unclosed_uids()):
             return "unbound"
         if duplicate and link.get("boot") == boot:
             return "receiving" if waiting else "stored"
-        wake = waiting or (duplicate and row.get("state") == "running")
+        wake = waiting or running
         t["attempt"] = 1 + (link.get("attempt", 0) if duplicate else 0)
         slots["mesh_thread"] = dict(id=t["id"], version=version, remote_id=key, boot=boot, attempt=t["attempt"])
     mesh_calls.receipt(t, "receive", "duplicate" if duplicate else "stored", began)

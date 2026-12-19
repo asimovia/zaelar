@@ -450,3 +450,44 @@ def test_return_between_answer_and_rebind_waits_for_its_own_receipt(world, final
     assert remote_state(rec.uid)["remote_id"] == arrived["remote_id"]
     assert len(world["resumed"]) == 2 and len(world["posts"]) == 1
     assert world["resumed"][-1][1]["remote_id"] == arrived["remote_id"]
+
+
+@pytest.mark.parametrize("after_answer", [False, True])
+@pytest.mark.parametrize("owner", ["lost", "live", "cancelled", "superseded"])
+def test_missing_bind_recovers_on_the_existing_pulse(world, monkeypatch, after_answer, owner):
+    from nucleo import runtime_ids
+    from nucleo.cli.worker_api_resume import remote_state
+    from nucleo.dispatch import registry
+    from nucleo.workers import task_record
+    store, uid, tid = world["ledger"].store(), world["parent"], world["thread"]
+    t = mesh_dialog.thread(tid)
+    t["owner_version"] = [0, 0]
+    mesh_dialog.save(t)
+    if after_answer:
+        world["polls"].append(Q_JOB)
+        mesh_jobs.sweep(_later())
+        assert mesh_jobs.reply(mesh_dialog.thread(tid), {"q1": 0})["ok"]
+    else:
+        assert world["ledger"].resumed(uid)
+    world["polls"].append({"final": True, "result": {"confirmed": True}})
+    mesh_jobs.sweep(_later() + 600)
+    pending = mesh_dialog.thread(tid)
+    assert pending["notify"]
+    memdb.reset_db()
+    monkeypatch.setattr(runtime_ids, "process_token", lambda: "recovered")
+    monkeypatch.setattr(registry, "unclosed_uids", lambda: {uid} if owner == "live" else set())
+    if owner == "cancelled":
+        store.task_patch(uid, state="cancelled")
+    if owner == "superseded":
+        store.artifact_put(uid, task_record.SAID_SLOT, [{"id": "next", "seq": 1, "plan": 1, "decision": "change"}])
+    for n in range(2):
+        mesh_jobs.sweep(_later() + 700 + n)
+    assert len(world["posts"]) == int(after_answer)
+    assert len(world["resumed"]) == int(after_answer) + int(owner == "lost")
+    if owner == "lost":
+        assert not mesh_dialog.thread(tid)["notify"]
+        assert remote_state(uid)["remote_id"] == pending["remote_id"] == world["resumed"][-1][1]["remote_id"]
+    elif owner == "live":
+        assert mesh_dialog.thread(tid)["notify"]
+    else:
+        assert not remote_state(uid) and not mesh_dialog.thread(tid)["notify"]

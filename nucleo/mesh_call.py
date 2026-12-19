@@ -134,6 +134,8 @@ def call(agent_id: str, skill_id: str, body: dict, *, errand: str = "", task_id:
             if (old.get("owner_version") == version and old["skill"] == skill_id
                     and (old.get("result") is not None or (old.get("job") or {}).get("done"))
                     and old["endpoint"] == endpoint and old.get("order_body") == body):
+                if old.get("notify") and old.get("job") and old.get("via") == via and dialog.current(old, expired_result=True):
+                    return {"ok": True, "pending": True, "thread": old["id"], "job": old["job"]["id"], "next": _JOB_NEXT}
                 return {"ok": False, "duplicate": True, "thread": old["id"], "reason": "result already stored"}
         t.update(row=task_id, owner_version=version, order_body=dict(body))
     if t.get("id"):

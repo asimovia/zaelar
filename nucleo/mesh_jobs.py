@@ -5,7 +5,7 @@ import time
 
 from loguru import logger
 
-from nucleo import mesh_calls, mesh_dialog as dialog
+from nucleo import mesh_calls, mesh_dialog as dialog, runtime_ids
 
 WAIT = "remote_job"                      # what a job's row waits for (`ledger.waiting`, named by its writer)
 POLL_FIRST_S, POLL_EVERY_S, POLL_MAX_S = 20.0, 30.0, 120.0
@@ -176,7 +176,6 @@ def sweep(now: float | None = None) -> int:
     """Advance every open job once (blocking network: the pulse runs this in a thread). Returns how many it touched."""
     now = time.time() if now is None else now
     n = 0
-    from nucleo import runtime_ids
     for t in dialog.all_threads():
         restart = t.get("waking") and t["waking"] != runtime_ids.process_token()
         if (t.get("job") or {}).get("id") and (not t["job"].get("done") or t.get("notify") or restart):
@@ -198,9 +197,8 @@ def _tick(t: dict, now: float) -> int:
         dialog.save(t)
     if not job.get("done") and now >= deadline(t):
         return _end(t, {}, gave_up=True)
-    from nucleo import runtime_ids
     if not job.get("orphan") and (t.get("notify") or (t.get("waking") and t["waking"] != runtime_ids.process_token())):
-        dialog.deliver(t)
+        dialog.deliver(t, recover=True)
         if job.get("done") or not t.get("notify"):
             return 1
     if job.get("done"):

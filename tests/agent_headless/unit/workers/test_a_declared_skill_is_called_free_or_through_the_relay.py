@@ -208,3 +208,31 @@ def test_remote_receipt_bound_worker_recovers_after_lost_return_without_second_c
     assert not invoke([1, 0])["ok"] and len(sent) == 1
     assert any(k.get("extra", {}).get("exchange_id") == first["thread"] for a, k in rows)
     assert "private-" not in str(rows) and "dining-agent" not in str(rows)
+
+
+def test_missing_bind_live_retry_attaches_to_the_saved_job(net):
+    from nucleo import mesh_dialog, mesh_jobs
+    from nucleo.circuit import ledger
+    from voice import observer
+    sent, answers, _, mp = net
+    mp.setattr(observer, "emit", lambda *a, **k: None)
+    uid = ledger.task_uid("41")
+    ledger.store().task_put({"id": uid, "title": "local", "kind": "web", "state": "running"})
+    answers.append((202, {"jobId": "j1"}))
+
+    def invoke():
+        return mesh_call.call("dining-agent", "book", {}, errand="x", task_id=uid, version=[0, 0])
+
+    first = invoke()
+    mesh_jobs._end(mesh_dialog.thread(first["thread"]), {"final": True})
+    retry = invoke()
+    assert retry.get("pending") and retry["thread"] == first["thread"] and len(sent) == 1
+    from types import SimpleNamespace
+    from nucleo.cli import bridge, mesh_converse
+    rec = SimpleNamespace(uid=uid, task_id="41")
+    mp.setenv("ZAELAR_TASK_ID", rec.task_id)
+    mp.setattr(bridge, "_tid_token", lambda: (rec.task_id, "test"))
+    mp.setattr(bridge, "post", lambda path, body: mesh_jobs.bind(rec, body["payload"]["thread"]))
+    assert mesh_converse._bind(retry)["ok"] and rec.parked and rec.waiting_on == mesh_jobs.WAIT
+    ledger.store().task_patch(uid, state="cancelled")
+    assert not invoke().get("pending") and len(sent) == 1
