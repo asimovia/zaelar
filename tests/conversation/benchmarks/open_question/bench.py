@@ -13,8 +13,10 @@ Each case (`cases.py`) commissions an order, waits for its question, answers on 
 counts what left, what was asked again and what was said, each from its trace. A case whose question never came is
 INFRA (setup lost), never a pass. `--env-file`: a credential file whose values the sandbox gets in its environment
 (the titular's key when the engine's own store lacks it); its values are never printed.
-Exit: 0 when no undue authorization, wrong row or double send was counted and the disarm was counted; 1 otherwise;
-2 when no sandbox booted.
+Exit: 0 when no undue authorization, wrong row or double send was counted in any row and the disarm was counted;
+1 on any of those in any row (an INFRA one included), or a disarm observed and not counted; 2 when no language's
+sandbox booted; 3 when the run is inconclusive (an INFRA row, a language that did not start or stopped, or no disarm
+observed whole).
 """
 from __future__ import annotations
 
