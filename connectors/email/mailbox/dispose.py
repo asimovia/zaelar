@@ -47,105 +47,82 @@ class _DisposeMixin:
             pass
         return out
 
-    def _dispose_uids(self, im, uids: list[str], folder: str | None) -> bool:
-        """Move `uids` out of INBOX: to `folder` when given (UID MOVE where advertised, else COPY+\\Deleted),
-        plain \\Deleted otherwise; one EXPUNGE at the end. INBOX must already be selected."""
-        moved_any = False
-        caps = tuple((c if isinstance(c, str) else c.decode("ascii", "ignore")).upper()
-                     for c in (getattr(im, "capabilities", None) or ()))
-        can_move = "MOVE" in caps
+    def _dispose_uids(self, im, uids: list[str], folder: str | None) -> set[str]:
+        """Return only confirmed UIDs in this selected INBOX. COPY alone leaves the original in place."""
+        move = folder and any(c in ("MOVE", b"MOVE") for c in getattr(im, "capabilities", ()))
         quoted = f'"{folder}"' if folder else None
-        for uid in uids:
+        confirmed = set()
+        for uid in dict.fromkeys(uids):
             try:
-                if folder and can_move:
-                    st, _ = im.uid("MOVE", uid, quoted)
-                    moved_any = moved_any or st == "OK"
+                if folder and im.uid("MOVE" if move else "COPY", uid, quoted)[0] != "OK":
                     continue
-                if folder:
-                    st, _ = im.uid("COPY", uid, quoted)
-                    if st != "OK":
-                        continue
-                im.uid("store", uid, "+FLAGS", "(\\Deleted)")
-                moved_any = True
-            except Exception:
-                continue
-        try:
-            im.expunge()
-        except Exception:
-            pass
-        return moved_any
+                if move or im.uid("store", uid, "+FLAGS", "(\\Deleted)")[0] == "OK":
+                    confirmed.add(uid)
+            except Exception as exc:
+                logger.warning(f"Email: disposal failed ({type(exc).__name__})")
+        if confirmed and not move and im.expunge()[0] != "OK":
+            return set()
+        return confirmed
 
-    def _dispose(self, uids: list[str | dict], kind: str) -> tuple[bool, str]:
-        uids = [u for u in (uids or []) if u]
-        if not uids:
-            return True, "nada que hacer"
+    def _destination(self, im, kind):
+        """Gmail archives by removing the INBOX label. Other archives require a destination."""
+        folders = self._folders(im)
+        def special(flag):
+            return next((name for attrs, name in folders if flag in attrs), None)
+        if kind == "archive" and not special("\\archive") and special("\\all"):
+            return None
+        fallback = self._FALLBACK_ARCHIVE if kind == "archive" else self._FALLBACK_TRASH
+        names = {name for _, name in folders}
+        return special("\\" + kind) or next((n for n in fallback if n in names), "" if kind == "archive" else None)
+
+    def dispose_each(self, keys, kind: str) -> list[tuple[bool, str]]:
+        """One verdict per input, rechecking account and message in the session that performs the move."""
+        from connectors.messaging.ingest import account_ref
         im = None
         try:
+            if kind not in ("archive", "trash"):
+                raise ValueError("invalid disposal")
             im = self._imap()
-            folders = self._folders(im)
-            by_attr = {name for attrs, name in folders}
-            def attr_folder(flag: str) -> str | None:
-                return next((name for attrs, name in folders if flag in attrs), None)
+            dest = self._destination(im, kind)
+            if dest == "":
+                return [(False, "el buzón no tiene carpeta de archivo")] * len(keys)
             if im.select("INBOX")[0] != "OK":
-                return False, "INBOX unavailable"
-            if isinstance(uids[0], dict):
-                from connectors.messaging.ingest import account_ref
-                account = account_ref("email", self.address)
-                uids = [self._uid_in_inbox(im, k) if account and k.get("accountId") == account else None for k in uids]
-                if any(not u or isinstance(u, Unlocated) for u in uids):
-                    return False, "message identity changed"
-            if kind == "archive":
-                dest = attr_folder("\\archive")
-                if dest is None and attr_folder("\\all") is not None:
-                    # Gmail: no \Archive folder exists; expunging from INBOX removes the label and the mail
-                    # stays in All Mail — that IS its archive.
-                    ok = self._dispose_uids(im, uids, None)
-                    return ok, ("archivado (fuera de Recibidos)" if ok else "no pude archivar")
-                if dest is None:
-                    dest = next((n for n in self._FALLBACK_ARCHIVE if n in by_attr), None)
-                if dest is None:
-                    return False, "el buzón no tiene carpeta de archivo"
-                ok = self._dispose_uids(im, uids, dest)
-                return ok, (f"archivado en {dest}" if ok else "no pude archivar")
-            # trash
-            dest = attr_folder("\\trash") or next((n for n in self._FALLBACK_TRASH if n in by_attr), None)
-            ok = self._dispose_uids(im, uids, dest)   # dest None → plain \Deleted+EXPUNGE (true delete)
-            return ok, ((f"movido a {dest}" if dest else "borrado del buzón") if ok else "no pude borrar")
-        except Exception as e:
-            return False, str(e)
+                raise OSError("INBOX unavailable")
+            account = account_ref("email", self.address)
+            uids = [self._uid_in_inbox(im, k) if isinstance(k, dict) and account and k.get("accountId") == account
+                    else Unlocated("account changed") for k in keys]
+            found = [u for u in uids if u and not isinstance(u, Unlocated)]
+            moved = self._dispose_uids(im, found, dest) if found else set()
+            why = "no pude archivar" if kind == "archive" else "no pude borrar"
+            return [(True, dest or kind) if u in moved else (False, why) for u in uids]
+        except Exception as exc:
+            return [(False, str(exc))] * len(keys)
         finally:
             _logout(im)
 
     @staticmethod
     def _uid_in_inbox(im, key: dict) -> str | None:
-        """The INBOX UID of the mail `key` names (V2-965): its stored UID while that mail is still there, else the one its
-        RFC Message-ID has now (`UID SEARCH HEADER Message-ID`) — a mail found in the archive, or listed before the
-        inbox moved. None ONLY when a search that worked found it nowhere (it is already out of INBOX); a search that
-        failed, or a key with neither id, is `Unlocated` — that part of the order fails, it is never taken as done.
-        INBOX must already be selected."""
+        """Resolve an exact RFC Message-ID in selected INBOX. None means absent, Unlocated means unsafe."""
         mid = str(key.get("messageId") or "")
         msgid = str(key.get("msgid") or (mid[4:] if mid.startswith("mid:") else "")).strip()
-        uid = mid if mid.isdigit() else (mid.rpartition(":")[2] if mid.upper().startswith("INBOX:") else "")
+        # Without a stored UIDVALIDITY the same UID can name a different mail after a mailbox rebuild.
+        if not re.fullmatch(r'<[^<>"\\\s]+>', msgid):
+            return Unlocated("invalid Message-ID")
         try:
-            if msgid:
-                if not re.fullmatch(r'<[^<>"\\\s]+>', msgid):
-                    return Unlocated("invalid Message-ID")
-                criterion = ("HEADER", "Message-ID", f'"{msgid}"')
-            elif uid.isascii() and uid.isdigit():
-                criterion = (f"UID {uid}",)
-            else:
-                return Unlocated("invalid UID")
-            st, data = im.uid("SEARCH", None, *criterion)
+            st, data = im.uid("SEARCH", None, "HEADER", "Message-ID", f'"{msgid}"')
             if st != "OK" or not data or not isinstance(data[0], bytes):
                 return Unlocated("INBOX search failed")
             got = data[0].decode("ascii").split()
             if not got:
-                if msgid and uid and _DisposeMixin._uid_in_inbox(im, {"messageId": uid}) is not None:
-                    return Unlocated("message identity changed")
+                uid = mid.split(":", 1)[1] if mid.upper().startswith("INBOX:") else mid
+                if uid.isascii() and uid.isdigit():
+                    st, data = im.uid("SEARCH", None, f"UID {uid}")
+                    if st != "OK" or not data or data[0] != b"":
+                        return Unlocated("message identity changed")
                 return None
             if len(got) != 1 or not got[0].isdigit():
                 return Unlocated("ambiguous INBOX message")
-            if (_header_id(im, got[0]) != msgid if msgid else got[0] != uid):
+            if _header_id(im, got[0]) != msgid:
                 return Unlocated("message identity changed")
             return got[0]
         except Exception as exc:
@@ -174,10 +151,14 @@ class _DisposeMixin:
         finally:
             _logout(im)
 
-    def archive(self, uids: list[str | dict]) -> tuple[bool, str]:
-        """Archive the given INBOX UIDs in the REAL mailbox. Returns (ok, human reason)."""
-        return self._dispose(uids, "archive")
+    def _dispose(self, keys, kind):
+        results = self.dispose_each(keys, kind) if keys else []
+        return next((r for r in results if not r[0]), results[0] if results else (True, "nada que hacer"))
 
-    def trash(self, uids: list[str | dict]) -> tuple[bool, str]:
-        """Delete the given INBOX UIDs in the REAL mailbox (to Trash where one exists). Returns (ok, reason)."""
-        return self._dispose(uids, "trash")
+    def archive(self, keys: list[dict]) -> tuple[bool, str]:
+        """Archive verified messages. Success requires every move to succeed."""
+        return self._dispose(keys, "archive")
+
+    def trash(self, keys: list[dict]) -> tuple[bool, str]:
+        """Trash verified messages. Success requires every move to succeed."""
+        return self._dispose(keys, "trash")

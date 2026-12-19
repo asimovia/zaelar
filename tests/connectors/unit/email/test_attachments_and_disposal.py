@@ -73,6 +73,10 @@ class _FakeImap:
 
     def uid(self, *args):
         self.calls.append(("uid",) + args)
+        if args[0] == "SEARCH":
+            return "OK", [b"10"]
+        if args[0] == "FETCH":
+            return "OK", [(b"x", b"Message-ID: <mail@x>\r\n")]
         return "OK", [b""]
 
     def expunge(self):
@@ -81,6 +85,11 @@ class _FakeImap:
 
     def logout(self):
         self.calls.append(("logout",))
+
+
+def _key():
+    from connectors.messaging.ingest import account_ref
+    return dict(accountId=account_ref("email", "a@b.com"), messageId="10", msgid="<mail@x>")
 
 
 def _mb(fake):
@@ -92,7 +101,7 @@ def _mb(fake):
 def test_archive_moves_to_the_special_use_archive_folder():
     fake = _FakeImap(['(\\HasNoChildren \\Archive) "/" "Archive"',
                       '(\\HasNoChildren \\Trash) "/" "Deleted Messages"'])
-    ok, why = _mb(fake).archive(["10"])
+    ok, why = _mb(fake).archive([_key()])
     assert ok and "Archive" in why
     assert ("uid", "MOVE", "10", '"Archive"') in fake.calls
 
@@ -100,7 +109,7 @@ def test_archive_moves_to_the_special_use_archive_folder():
 def test_gmail_archives_by_expunging_from_inbox_label_removal():
     fake = _FakeImap(['(\\HasNoChildren \\All) "/" "[Gmail]/Todos"',
                       '(\\HasNoChildren \\Trash) "/" "[Gmail]/Papelera"'])
-    ok, why = _mb(fake).archive(["10"])
+    ok, why = _mb(fake).archive([_key()])
     assert ok
     assert not any(c[1] == "MOVE" for c in fake.calls if c[0] == "uid"), "Gmail: no MOVE — expunge IS archive"
     assert ("uid", "store", "10", "+FLAGS", "(\\Deleted)") in fake.calls
@@ -109,14 +118,14 @@ def test_gmail_archives_by_expunging_from_inbox_label_removal():
 
 def test_trash_moves_to_the_special_use_trash_folder():
     fake = _FakeImap(['(\\HasNoChildren \\Trash) "/" "[Gmail]/Papelera"'])
-    ok, why = _mb(fake).trash(["10"])
+    ok, why = _mb(fake).trash([_key()])
     assert ok and "Papelera" in why
     assert ("uid", "MOVE", "10", '"[Gmail]/Papelera"') in fake.calls
 
 
 def test_without_move_capability_trash_falls_back_to_copy_plus_deleted():
     fake = _FakeImap(['(\\HasNoChildren \\Trash) "/" "Trash"'], caps=("IMAP4REV1",))
-    ok, _ = _mb(fake).trash(["10"])
+    ok, _ = _mb(fake).trash([_key()])
     assert ok
     assert ("uid", "COPY", "10", '"Trash"') in fake.calls
     assert ("uid", "store", "10", "+FLAGS", "(\\Deleted)") in fake.calls
@@ -126,6 +135,23 @@ def test_a_mailbox_with_no_archive_anywhere_says_so_instead_of_deleting():
     """Refusing beats guessing: with no archive folder and no Gmail \\All, 'archive' must NOT quietly
     delete — that would turn a recoverable order into a destructive one."""
     fake = _FakeImap(['(\\HasNoChildren) "/" "INBOX"'])
-    ok, why = _mb(fake).archive(["10"])
+    ok, why = _mb(fake).archive([_key()])
     assert ok is False and "archivo" in why
     assert not any(c[0] == "uid" for c in fake.calls), "nothing may be touched"
+
+
+def test_copy_needs_both_store_and_expunge_to_confirm_disposal():
+    for refused in ("COPY", "store", "expunge"):
+        fake = _FakeImap(['(\\Trash) "/" "Trash"'], caps=())
+        uid = fake.uid
+        fake.uid = lambda *args: ("NO", []) if args[0] == refused else uid(*args)
+        if refused == "expunge":
+            fake.expunge = lambda: ("NO", [])
+        assert not _mb(fake).trash([_key()])[0]
+        assert ("expunge",) not in fake.calls
+
+
+def test_disposal_never_accepts_an_unqualified_uid():
+    fake = _FakeImap(['(\\Trash) "/" "Trash"'])
+    assert not _mb(fake).trash(["10"])[0]
+    assert not any(c[0] == "uid" for c in fake.calls)

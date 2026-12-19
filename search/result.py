@@ -161,8 +161,7 @@ class SearchResult:
             ref = request_token()
             row.update(candidate_id=ref, position=n, source=row.get("url") or self.provider,
                        evidence_id="ev_offer_" + ref)
-            from . import candidacy
-            if fact := _price(row.get("price") or candidacy.lone_amount(row.get("subtitle")), stamp):
+            if fact := _price(row.get("price"), stamp, row.get("subtitle")):
                 row["fact"] = {**fact, "entity": row["title"], "evidence_id": row["evidence_id"],
                                "candidate_id": ref, "set_id": sid}
             history[ref] = deepcopy({**data, "candidates": [row]})
@@ -240,12 +239,13 @@ def _origin_code(value: str) -> str:
     return ""
 
 
-def _price(price, stamp):
-    """Only an unambiguous quoted amount. The observation date is not a promise of future validity."""
+def _price(price, stamp, subtitle=None):
+    """A structured price can lack a currency. Free text reaches here only through lone_amount."""
     from datetime import datetime, timezone
     from . import asked, candidacy
-    raw = str(price or "").strip()
-    if not raw or candidacy.lone_amount(raw) != raw:
+    raw = str(price or candidacy.lone_amount(subtitle)).strip()
+    bare = raw[:1].isdecimal() and raw[-1:].isdecimal() and raw.replace(",", ".").replace(".", "", 1).isdecimal()
+    if not raw or len(raw) > 20 or (not bare and candidacy.lone_amount(raw) != raw):
         return None
     unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
     return {"metric": "price", "unit": {"€": "EUR", "£": "GBP"}.get(unit, unit),

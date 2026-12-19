@@ -129,6 +129,11 @@ class Evidence:
     set_id: str = ""
     revision: int = 0
 
+    @property
+    def is_price(self) -> bool:
+        """A structured price still binds the candidate when its currency is unknown."""
+        return bool(self.candidate_id and self.metric == "price" and self.value is not None)
+
     def to_json(self) -> dict:
         return {**{k: getattr(self, k) for k in ("id", "source", "entity", "period", "metric", "direction", "value")},
                 **({"set_id": self.set_id, "candidate_id": self.candidate_id, "revision": self.revision} if self.candidate_id else {}),

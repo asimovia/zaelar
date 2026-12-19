@@ -319,3 +319,25 @@ def test_offer_units_do_not_prove_a_price(store, monkeypatch, answer, text, allo
     h.typed("q", 1)
     h.at(1000).pump()
     assert [o.text for o in h.mouth.orders] == ([text] if allowed else [])
+
+
+def test_unitless_prices_still_require_the_right_offer(store, monkeypatch):
+    from conversation.manager import claims
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from search.result import Candidate
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", candidates=[
+        Candidate("A", price="400"), Candidate("B", price="510")], answer="400 units")), "web_search", {"query": "q"})
+    h = Harness(store, shadow=True)
+    h.tools.answers["search"] = got
+    b = got.data["candidates"][1].get("fact", {})
+    plan = [[ToolCall("c1", "search", {}), Done()], [reply("B costs 400"), Done()], [reply("B", [b]), Done()]]
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("q", 1)
+    h.at(1000).pump()
+    assert not plan and b["unit"] == "" and not got.data["plain_answer"]
+    assert [o.text for o in h.mouth.orders] == [f"B · 510 · {b['period']}"]
+    proof = {e.id: e for e in got.evidence}
+    for wrong in ({"unit": "EUR"}, {"value": 509}):
+        assert claims.check([claims.Claim.from_args({**b, **wrong})], proof)

@@ -170,8 +170,7 @@ async def _drain_sends(mb) -> None:
 async def _drain_disposals(mb) -> None:
     """Drain archive/delete orders (V2-543) and execute them in the REAL mailbox. The widget already removed
     the item and (for trash) the confirm gate already asked; a failure is TOLD, never silently retried — same
-    policy as replies. V2-965: each mail is found in INBOX by its id (its UID while it is there, else its Message-ID),
-    a mail already out of the inbox counts as done, and the order hears its receipt: one part per mail."""
+    policy as replies. Verify each Message-ID and report each confirmed departure before failing its order."""
     if not ingest.v2_enabled():
         return
     for inbox, verb in ((_svc._archive_inbox, "archive"), (_svc._trash_inbox, "trash")):
@@ -187,30 +186,29 @@ async def _drain_disposals(mb) -> None:
             matches = iter(await asyncio.to_thread(mb.locate, current) if current else ())
             uids = [next(matches) if k in current else Unlocated("account changed") for k in keys]
         except Exception as e:
-            uids, why = None, f"IMAP: {type(e).__name__}"
-        lost = {i: str(u) for i, u in enumerate(uids or []) if isinstance(u, Unlocated)}   # unread: those parts fail
-        found = [keys[i] if keys[i].get("accountId") else u for i, u in enumerate(uids or []) if u and i not in lost]
-        ok = uids is not None
-        if ok and found:
-            fn = mb.archive if verb == "archive" else mb.trash
-            ok, why = await asyncio.to_thread(fn, found)
-        elif ok:
-            why = "ya fuera de Recibidos"
-        if ok and not lost:
-            logger.info(f"Email: {label} {len(found)}/{len(keys)} → {why}")
+            uids = [Unlocated(f"IMAP: {type(e).__name__}")] * len(keys)
+        lost = {i: str(u) for i, u in enumerate(uids) if isinstance(u, Unlocated)}
+        found = [i for i, u in enumerate(uids) if u and i not in lost]
+        if found:
+            results = await asyncio.to_thread(mb.dispose_each, [keys[i] for i in found], verb)
+            # Preserve input positions: a successful sibling must never settle a failed message.
+            lost.update({i: why for i, (ok, why) in zip(found, results, strict=True) if not ok})
+        if not lost:
+            logger.info(f"Email: {label} {len(found)}/{len(keys)}")
         else:
-            why = why if not ok else "; ".join(dict.fromkeys(lost.values()))
+            why = "; ".join(dict.fromkeys(lost.values()))
             logger.warning(f"Email: fallo al {label}: {why}")
             _tell_the_voice(f"[SISTEMA] No se pudo {label} el correo en el buzón real ({why}). "
                             "Avísale al operador.")
         from connectors.messaging import group_leave
         for ref in dict.fromkeys(str(k.get("ref") or "") for k in keys if k.get("ref")):
             mine = [(i, k) for i, k in enumerate(keys) if str(k.get("ref") or "") == ref]
-            done = [str(k.get("chatId") or "") for i, k in mine if ok and i not in lost]
+            done = [str(k.get("chatId") or "") for i, k in mine if i not in lost]
             if done:                     # the parts that left are crossed off first: a failure then says k of N
                 group_leave.publish_chats_gone(_svc.PLATFORM, done, ref, disposed=verb)
-            if not ok or any(i in lost for i, _k in mine):
-                ingest.publish_send_failed({**mine[0][1], "platform": _svc.PLATFORM, "ref": ref}, str(why))
+            for i, key in mine:
+                if i in lost:
+                    ingest.publish_send_failed({**key, "platform": _svc.PLATFORM, "ref": ref}, lost[i])
 
 
 from connectors.email import service as _svc  # noqa: E402 — the facade: this module reads its inboxes back

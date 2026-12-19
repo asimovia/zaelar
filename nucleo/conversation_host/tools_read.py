@@ -119,7 +119,7 @@ def _search(args: dict, find: Callable, history=None) -> ToolResult:
         if data.get("answer"):
             sources = ",".join(str(r.get("url") or r.get("name") or "") for r in data["sources"][:4])
             general, = _text_evidence("search:" + sources, data["answer"])
-            values = {e.value for e in ev if e.unit}
+            values = {e.value for e in ev if e.is_price}
             quantity, _, unit = data["answer"].strip().partition(" ")
             data["plain_answer"] = (quantity.replace(",", ".", 1).replace(".", "", 1).isdecimal() and unit.isalpha()
                                     and not has_amount(data["answer"]) and values.isdisjoint(general.numbers))

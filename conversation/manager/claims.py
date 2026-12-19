@@ -18,7 +18,7 @@ Three classes of claim (v3.1 §1.10 bis):
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from conversation.types import Evidence
 
@@ -211,7 +211,7 @@ def mismatch(claim: Claim, ev: Evidence | None, this_run: frozenset = frozenset(
             return "derived_closed"
         known = evidence if evidence is not None else {claim.evidence_id: ev}
         cited = [known.get(i) for i in (claim.cites or (claim.evidence_id,))]
-        if any(e and e.unit and e.candidate_id for e in cited):
+        if any(e and e.is_price for e in cited):
             return "derived_offer"
         return "no_evidence" if not cited or None in cited else _derived(claim, cited, refused)
     if ev is None:
@@ -220,8 +220,6 @@ def mismatch(claim: Claim, ev: Evidence | None, this_run: frozenset = frozenset(
         return "candidate"
     if ev.candidate_id and not _same(claim.unit, ev.unit):
         return "unit"
-    if ev.candidate_id and ev.unit and ev.value != claim.value:
-        return "value"
     if ev.candidate_id and (not _same(ev.entity, claim.entity) or not _same(ev.metric, claim.metric)):
         return "fact"
     if ev.value is None and ev.numbers:                   # a text: the value is one of its figures
@@ -229,9 +227,10 @@ def mismatch(claim: Claim, ev: Evidence | None, this_run: frozenset = frozenset(
     for field_name in ("entity", "period", "metric", "direction"):
         if not _same(getattr(claim, field_name), getattr(ev, field_name)):
             return field_name
-    if ev.value is None or not math.isfinite(claim.value) or not _near(claim.value, ev.value):
-        return "value"                                    # a structured value: the value itself, never a rounding
-    return None
+    if ev.value is None or not math.isfinite(claim.value):
+        return "value"
+    matches = claim.value == ev.value if ev.is_price else _near(claim.value, ev.value)
+    return None if matches else "value"
 
 
 def detail(claim: Claim, why: str, ev: Evidence | None) -> dict:
@@ -255,16 +254,13 @@ def check(claims: list[Claim], evidence: dict[str, Evidence], this_run: frozense
 
 def offer_reply(conv, r, cmd, steps, evidence, bad):
     """Only the offered facts can state prices. A repair cannot detach the rejected prose from its proof."""
-    from dataclasses import replace
     from conversation.manager.ending import _emit
     began = conv.clock.mono_ms()
-    sets = [res for _, res in steps if any(e.candidate_id and e.unit for e in getattr(res, "evidence", ()))]
+    sets = [res for _, res in steps if any(e.is_price for e in getattr(res, "evidence", ()))]
     citations = [c for c in cmd.claims if c.candidate_id or any(i.startswith("ev_offer_") for i in c.cites)]
-    if not sets and not citations and not r.offer_review:
-        return cmd, False
     selected = {res.data["set_id"]: res.data["selected"] for res in sets
                 if isinstance(res.data, dict) and res.data.get("selected")}
-    prices = [evidence[c.evidence_id] for c in citations if c.evidence_id in evidence and evidence[c.evidence_id].unit]
+    prices = [evidence[c.evidence_id] for c in citations if c.evidence_id in evidence and evidence[c.evidence_id].is_price]
     # A number alone carries neither its unit nor its owner. Only a complete non-price
     # fact can pass verbatim alongside priced offers, never a figure borrowed from it.
     literal = set()
@@ -279,10 +275,9 @@ def offer_reply(conv, r, cmd, steps, evidence, bad):
                     continue
                 label, value = item.get("label"), str(item.get("value"))
                 literal.update((value, f"{label} {value}", f"{row['title']} · {label} · {value}"))
-    numeric = any(ch.isdecimal() for ch in cmd.text) or (conv.figures and conv.figures(cmd.text)[0])
-    unsupported = sets and numeric and cmd.text.strip() not in literal
-    required = bool(prices or r.offer_review or (citations and bad) or unsupported)
-    if not required:
+    numeric = sets and (any(ch.isdecimal() for ch in cmd.text) or (conv.figures and conv.figures(cmd.text)[0]))
+    unsupported = numeric and cmd.text.strip() not in literal
+    if not (prices or r.offer_review or (citations and bad) or unsupported):
         return cmd, False
     r.offer_review = True
     if not bad and (not prices or any(selected.get(e.set_id, e.candidate_id) != e.candidate_id for e in prices)):
@@ -293,10 +288,10 @@ def offer_reply(conv, r, cmd, steps, evidence, bad):
               origin="evidence", destination="reply", set_id=ev.set_id if ev else "",
               candidate_id=ev.candidate_id if ev else "")
     if not bad:
-        lines = [f"{e.entity} · {format(e.value, '.15g')} {e.unit} · {e.period}" for e in prices]
+        lines = [f"{e.entity} · {e.value:.15g}{' ' + e.unit if e.unit else ''} · {e.period}" for e in prices]
         for c in citations:
             ev = evidence[c.evidence_id]
-            if not ev.unit:
+            if not ev.is_price:
                 lines.append(f"{ev.entity} · {ev.metric} · {format(c.value, '.15g')}")
         cmd = replace(cmd, text="\n".join(lines))
     return cmd, True
@@ -307,7 +302,7 @@ def publication(conv, r, claims, evidence):
     began = conv.clock.mono_ms()
     for claim in claims:
         ev = evidence.get(claim.evidence_id)
-        if ev and ev.candidate_id and ev.unit:
+        if ev and ev.is_price:
             _emit(conv, "command", r, command="offer_publication", verdict="allowed",
                   event_id=conv.ids.new("ev"), cause_id=ev.set_id, candidate_id=ev.candidate_id,
                   origin="reply", destination="mouth", ms=conv.clock.mono_ms() - began)
@@ -327,10 +322,10 @@ def valid(snapshot, now: int) -> dict[str, Evidence]:
     rows = {k: Evidence.from_json(r) for k, r in snapshot.recent(TABLE, KEEP) if r.get("expires_ms", 0) > now}
     latest = {}
     for ev in rows.values():
-        if ev.unit and ev.candidate_id:
+        if ev.is_price:
             key = ev.source, ev.entity
             latest[key] = max(latest.get(key, 0), ev.revision)
-    return {k: e for k, e in rows.items() if not e.unit or e.revision >= latest.get((e.source, e.entity), 0)}
+    return {k: e for k, e in rows.items() if not e.is_price or e.revision >= latest.get((e.source, e.entity), 0)}
 
 
 #: his newest entries read as his words: the bound the conversation window always read (TIMELINE does not widen it)
