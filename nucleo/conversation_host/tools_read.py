@@ -1,20 +1,6 @@
-"""The `Tools` port of a switched session: READS only (V2-941, the F1 plan §4.4).
-
-  web_search(query)              `search.find` with the model's proposal and NO judge: the route is the service's
-                                 own reading of the proposal, and the turn's classifier is never asked
-  read_widget(widget, question)  the widget its name or alias declares: its own answer (`widget_read.lookup`), else
-                                 what it holds — with ALL its actions, grouped by the screen each is offered on,
-                                 and their fields
-  read_state(topic)              one topic of his state `declared.json` declares (`state_topics`), by its reader
-  recall(query)                  his memory through `memory.api.query`, with no reinforcement (a read leaves nothing)
-  about_self(topic)              the agent's own catalogue entry and the live facts it names
-  find_tool(query)               this catalogue, by name
-
-Each class is DERIVED, never listed: a tool's act is a type of the event vocabulary when it has one (leaving → it
-leaves, anything else declared → a local write), and a tool with no type is a read only when all it declares is
-reading (§1.9). Every door runs in a thread; a failure is a `failed` result the model sees, never an exception in the
-loop. Each result carries ONE text evidence (v3.1 §1.10 bis): its id, where it came from, and the figures of its text
-as numbers (`figures.py`), so a claim is checked by value against what the read actually returned.
+"""Read-only tools of a switched session. The catalogue derives the effect class from event declarations.
+Each read runs in a thread. Errors become failed results. Structured prices carry their own evidence
+and cannot be reused as independent numbers from a general answer.
 """
 from __future__ import annotations
 
@@ -23,6 +9,7 @@ import asyncio
 import json
 import uuid
 from dataclasses import replace
+from decimal import Decimal
 from search.candidacy import has_amount
 from typing import Callable
 
@@ -119,17 +106,53 @@ def _search(args: dict, find: Callable, history=None) -> ToolResult:
         if data.get("answer"):
             sources = ",".join(str(r.get("url") or r.get("name") or "") for r in data["sources"][:4])
             general, = _text_evidence("search:" + sources, data["answer"])
-            values = {e.value for e in ev if e.is_price}
+            values = {Decimal(str(e.value)) for e in ev if e.is_price}
+            borrowed = {n for n in general.numbers if Decimal(str(n)) in values}
             quantity, _, unit = data["answer"].strip().partition(" ")
             data["plain_answer"] = (quantity.replace(",", ".", 1).replace(".", "", 1).isdecimal() and unit.isalpha()
-                                    and not has_amount(data["answer"]) and values.isdisjoint(general.numbers))
-            general = replace(general, numbers=tuple(n for n in general.numbers if n not in values))
+                                    and not has_amount(data["answer"]) and not borrowed)
+            general = replace(general, numbers=tuple(n for n in general.numbers if n not in borrowed))
             if not ev or general.numbers or general.identifiers:
                 ev += (general,)
         return ToolResult("ok" if data["state"] in ("ok", "empty", "partial") else "failed", data, ev)
     finally:
         exchange("search", "conversation", data.get("state", "error"), started, data.get("set_id") or started,
                  count=len(data.get("candidates", [])), candidate=data.get("selected", ""))
+
+
+def _structured_evidence(source, data, id_field="id", prose=""):
+    from nucleo.conversation_host.figures import structured, evidence_numbers
+    fields = structured(data, id_field, prose)
+    for key in ("numbers", "percents"):
+        fields[key] = tuple(evidence_numbers(fields[key]))
+    return (Evidence(f"ev_{uuid.uuid4().hex[:12]}", source, **fields),)
+
+
+def _record_evidence(source, text):
+    """Recall joins his entries with newlines. Decode only complete JSON containers, leaving prose intact."""
+    if not isinstance(text, str):
+        return _structured_evidence(source, text)
+
+    decoder = json.JSONDecoder(parse_float=Decimal)
+    records, prose, start = [], [], 0
+    body = text + "\n"  # The final entry has the same boundary as every other entry.
+    while start < len(text):
+        end = body.index("\n", start)
+        line = body[start:end]
+        if line.lstrip().startswith(("{", "[")):
+            # One JSON record can span lines. Never consume a JSON prefix of prose.
+            try:
+                record, stop = decoder.raw_decode(body, start + len(line) - len(line.lstrip()))
+            except ValueError:
+                stop = None
+            if stop is not None and not body[stop:body.index("\n", stop)].strip():
+                records.append(record)
+                start = body.index("\n", stop) + 1
+                continue
+        prose.append(line)
+        start = end + 1
+    return (_structured_evidence(source, records, prose="\n".join(prose)) if records
+            else _text_evidence(source, text))
 
 
 def _widget(args: dict) -> ToolResult:
@@ -146,7 +169,10 @@ def _widget(args: dict) -> ToolResult:
         from widgets import rows
         got = rows.plan(wid, "list", query)            # the widget's one query door: a read, it writes nothing
         data = {"widget": wid, **{k: v for k, v in got.items() if k not in ("ok", "op", "confirm")}}
-        return ToolResult("ok" if got.get("ok") else "failed", data, _text_evidence(f"widget:{wid}", data))
+        identity = rows.spec(wid, got.get("collection")).get("id") or "id"
+        values = [got.get(k) for k in ("rows", "n", "more")]
+        return ToolResult("ok" if got.get("ok") else "failed", data,
+                          _structured_evidence(f"widget:{wid}", values, identity))
     from nucleo.conversation_host.memory_read import widget_facts
     facts = widget_facts(wid, every_screen=True)      # every action, grouped by the screen it is offered on
     text = widget_read.lookup(wid, q) or facts["holds"]
@@ -155,7 +181,7 @@ def _widget(args: dict) -> ToolResult:
     return ToolResult("ok" if text or facts["actions"] else "failed",
                       {"widget": wid, "text": text or "nothing readable", "actions": facts["actions"],
                        "fields": facts["fields"], **({"queries": queries} if queries else {})},
-                      _text_evidence(f"widget:{wid}", text or ""))
+                      _record_evidence(f"widget:{wid}", text or ""))
 
 
 def _query(raw) -> dict | None:
@@ -195,7 +221,7 @@ def _recall(args: dict) -> ToolResult:
                                 "owned")
             if got.get(k)}   # who/on: whose every line is, and what a cut left out, as data
     return ToolResult("ok", {"lines": lines, **said} if lines else {"lines": [], "found": "nothing", **said},
-                      _text_evidence("memory", got["his"]) if got["his"] else ())
+                      _record_evidence("memory", got["his"]) if got["his"] else ())
 
 
 def _ms(when, *, end: bool = False) -> int:

@@ -113,7 +113,7 @@ def view_data(q: str = "") -> dict:
         db = _empty()
     data = dict(db)
     data.setdefault("title", default_title())
-    data["items"] = sorted(_clean_items(data.get("items")), key=lambda it: not it.get("primary"))
+    data["items"] = sorted(_clean_items(data.get("items"), stored=True), key=lambda it: not it.get("primary"))
     identify(data["items"])
     # Older sheets stored the title. Resolve it before appending a namesake makes it ambiguous.
     focus = data.get("focus")

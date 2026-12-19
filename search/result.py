@@ -1,21 +1,6 @@
-"""search/result.py — the ONE shape every search door returns (V2-782 T1.3).
-
-Before this module the engine had five doors into the results sheet and five row shapes: a web search wrote
-`{title, subtitle, url, facts:[Origen]}` (`workers/findings.hand_search_rows`), the listing pass wrote
-`{title, subtitle, price, url, image, facts}` (`flash/listing_turn._to_row`), the browser wrote
-`{title, price, url, image, tel}` (`results/intake._to_item`), a MeshKore agent wrote `{title, price, url}`
-(`mesh_cli._rows_in`) and the worker's own `present` wrote whatever it liked. None of them said WHAT the row
-was — a candidate the operator can act on, or the page that lists candidates — and none carried the criterion
-the operator had asked for, so a sheet full of «Las 10 mejores empresas de alquiler…» was presented as rental
-cars (measured 2026-10-10, see the initiative §1).
-
-The contract, in one sentence: **a result is a list of CANDIDATES, each naming one thing with a datum of its
-own, plus the PAGES that were not candidates (kept, with the reason), plus the SOURCES tried, plus the
-CRITERIA the search was asked for and which of them NO row could show.** Every door returns this; the sheet
-writes `rows()`; the turn reads `answer`, `candidates` and `unshown`; the worker reads `needs`.
-
-Prices, ratings and phones travel AS THE SOURCE WROTE THEM («159,00 €», «4,6/5», «+34 …»). Normalising is the
-reader's job and converting a currency silently is the boat use case's forbidden move (V2-556).
+"""One shape for search. Candidates name an item with its own datum. Pages stay as sources.
+Rows retain source text. A shown price is an exact fact bound to one candidate in one frozen set.
+Only the source convention can interpret it. The widget and voice choose their own output language.
 """
 from __future__ import annotations
 
@@ -64,6 +49,14 @@ class Candidate:
     image: str = ""
     origin: str = ""
     facts: list = field(default_factory=list)
+    source_code: str = ""
+    source_index: int | None = None
+    currency: str = ""
+
+    def price_label(self):
+        if self.currency and self.price and self.currency not in str(self.price).upper():
+            return f"{self.price} {self.currency}"
+        return self.price
 
     def preview(self):
         limit = {"web": 160, "local": 160, "images": 120}.get(self.origin)
@@ -75,7 +68,9 @@ class Candidate:
         V2-240 — so the sheet contract does not change and `candidacy` can still read them back."""
         lab = _labels()
         row: dict = {"title": str(self.title or "").strip()[:300]}
-        row.update({k: v for k in ("price", "url", "image") if (v := _kept(getattr(self, k)))})
+        row.update({k: v for k in ("url", "image") if (v := _kept(getattr(self, k)))})
+        if price := _kept(self.price_label()):
+            row["price"] = price
         if subtitle := _kept(self.preview()):
             row["subtitle"] = subtitle
         facts: list[dict] = []
@@ -169,9 +164,12 @@ class SearchResult:
                        evidence_id="ev_offer_" + ref)
             candidate = self.candidates[n - 1]
             web = self.web_rows is not None and candidate.origin == "web"
+            if candidate.source_index is not None:
+                row["source_index"] = candidate.source_index
             if candidate.subtitle != candidate.preview():
                 row["subtitle_clipped"] = True
-            if fact := _price(row.get("price"), stamp, None if web else candidate.subtitle):
+            if fact := _price(candidate.price, stamp, None if web else candidate.subtitle, candidate.source_code, candidate.currency):
+                row.pop("price", None)
                 row["fact"] = {**fact, "entity": row["title"], "evidence_id": row["evidence_id"],
                                "candidate_id": ref, "set_id": sid}
             history[ref] = deepcopy({**data, "candidates": [row]})
@@ -187,6 +185,10 @@ class SearchResult:
         d.pop("raw", None)
         d.pop("web_rows", None)
         for c, row in zip(self.candidates, d["candidates"]):
+            row.pop("source_code", None)
+            row.pop("source_index", None)
+            row.pop("currency", None)
+            row["price"] = c.price_label()
             row["subtitle"] = c.preview()
         d.update(ok=self.ok(), n=len(self.candidates))
         return d
@@ -236,9 +238,10 @@ def candidate_from_row(row: dict, origin: str = "") -> Candidate:
         else:
             keep.append(f)
     return Candidate(title=str(row.get("title") or "").strip(), url=str(row.get("url") or "").strip(),
-                     subtitle=str(row.get("subtitle") or "").strip(), price=str(row.get("price") or "").strip(),
+                     subtitle=str(row.get("subtitle") or "").strip(), price=str(row["price"] if row.get("price") is not None else "").strip(),
                      rating=rating, phone=phone, availability=avail, image=str(row.get("image") or "").strip(),
-                     origin=found_origin, facts=keep)
+                     origin=found_origin, facts=keep, source_code=row.get("source_code", ""),
+                     source_index=row.get("source_index"), currency=str(row.get("currency") or "").strip().upper())
 
 
 def _origin_code(value: str) -> str:
@@ -251,16 +254,14 @@ def _origin_code(value: str) -> str:
     return ""
 
 
-def _price(price, stamp, subtitle=None):
+def _price(price, stamp, subtitle=None, source_code="", currency=""):
     """A structured price can lack a currency. Free text reaches here only through lone_amount."""
     from datetime import datetime, timezone
     from . import asked, candidacy
-    raw = str(price or (candidacy.lone_amount(subtitle) if subtitle else "")).strip()
-    if (value := asked.amount(raw, quote=True)) is None:
-        return None
-    unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
-    return {"metric": "price", "unit": {"€": "EUR", "£": "GBP"}.get(unit, unit),
-            "value": value, "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
+    raw = price if price not in ("", None) else (candidacy.lone_amount(subtitle, source_code=source_code) if subtitle else "")
+    if amount := asked.quote(raw, source_code, currency):
+        return {"metric": "price", **amount,
+                "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
 
 
 def detail(history, ref):

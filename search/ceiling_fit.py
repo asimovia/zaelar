@@ -1,30 +1,19 @@
-"""search/ceiling_fit.py — a row priced ABOVE the ceiling he stated is not a candidate (V2-782 T3.3).
-
-search-buy-laptop ES (2026-10-14): «Búscame un MacBook Pro M5 por menos de 1.800 euros». Twice the turn offered
-three rows, all above it (2.229 €, 1.999 €, 2.949 €; then 1.899 €, 3.099 €, 2.539 €), as valid options — after he
-had already said «esos están por encima de 1.800, no me sirven». `category.py` only used the ceiling as a FLOOR
-(a 30 € «car» is not a car); nothing read it as the ceiling it is.
-
-A ceiling is read only where he BOUNDED a price: «menos de / hasta / no más de / máximo / por debajo de / que no
-pase de / entre X y Y», «under / up to / no more than / at most / below / max / budget of», with a currency next to
-the number or a number of at least 100 that no unit follows («menos de 50.000 km», «hasta 27"» are not prices). A
-correction that says rows are ABOVE a number and do not serve («se pasan de 1.800, no me sirven») states it too.
-His own words first, the last ceiling he said wins; the sheet's title and criteria only when he said none.
-
-A row is off when its price is parseable, in the same currency (an unmarked price is the sheet's own), and its
-LOWEST stated amount is more than `TOLERANCE` above the ceiling. A row without a price stays. A per-unit ceiling
-(«a month», «por noche») compares only rows in the same unit; a per-night ceiling never judges an unmarked price,
-which on a booking site is usually the stay's total.
+"""Compare like currencies and periods against the last stated price ceiling, with tolerance.
+Structured prices carry exact decimal values. Only legacy labels need the lowest plausible amount.
+A nightly cap cannot judge an unmarked stay total. Unknown prices remain on the sheet.
 """
 from __future__ import annotations
 
+from decimal import Decimal
+import logging
 import re
 
 from search import asked as _asked
 
 TOLERANCE = 0.03
 _NUM = rf"(?P<n>{_asked.NUMBER_SPAN}(?:\s*(?:mil|k)\b)?)"
-_CUR = r"(?:€|\$|£|(?:euros?|eur|usd|dolares|dollars|bucks|libras|pounds|gbp)\b)"
+_ISO = _asked.ISO.lower() + r"(?![a-z])"
+_CUR = rf"(?:{_ISO}(?:\s*[$€£])?|[$€£](?:\s*{_ISO})?|(?:euros?|dolares|dollars|bucks|libras|pounds)\b)"
 _BOUND = (r"(?<![a-z])(?:por menos de|menos de|no mas de|no pase de|no supere|que no pase de|por debajo de|como mucho|"
           r"como maximo|maximo(?: de)?|max\.?|tope de|presupuesto de|hasta|under|below|less than|up to|no more than|"
           r"at most|maximum(?: of)?|budget of|budget is|cap of|<|<=|≤)")
@@ -46,15 +35,12 @@ _UNITS = {"mes": "month", "month": "month", "mo": "month", "noche": "night", "ni
           "person": "person", "pax": "person", "ano": "year", "year": "year", "yr": "year"}
 
 
-def _currency(text: str) -> str:
-    t = str(text or "").lower()
-    if "€" in t or re.search(r"\beur(?:os?)?\b", t):
-        return "EUR"
-    if "£" in t or re.search(r"\b(?:gbp|libras|pounds)\b", t):
-        return "GBP"
-    if "$" in t or re.search(r"\b(?:usd|dolares|dollars|bucks)\b", t):
-        return "USD"
-    return ""
+def _currency(text: str, *, prose=False) -> str | None:
+    # Many ISO codes are ordinary words. Only price fields and the marks adjoining a bound admit all codes.
+    codes = _asked.PRICE_UNIT.lower() + r"(?![a-z])" if prose else _ISO
+    tokens = re.findall(rf"[$€£]|(?<![a-z]){codes}|\b(?:euros?|libras|pounds|dolares|dollars|bucks)\b", text.lower())
+    return _asked.currency_unit(*(t if len(t) <= 3 else "EUR" if t.startswith("euro") else "GBP"
+                                  if t.startswith(("libra", "pound")) else "$" for t in tokens))
 
 
 def _unit(text: str) -> str:
@@ -67,14 +53,15 @@ def _unit(text: str) -> str:
 
 def _read(m: re.Match, text: str) -> dict | None:
     """The ceiling one match states, or None when the number is not a price."""
-    cur = m.group("c1") or m.group("c2") or ""
+    cur = " ".join(filter(None, m.group("c1", "c2")))
     tail = text[m.end():]
     if not cur and _QTY_AFTER.match(tail):
         return None
     value = _asked.amount(m.group("n"))
     if not value or (not cur and value < 100):
         return None
-    return {"value": value, "currency": _currency(cur), "unit": _unit(tail)}
+    currency = _currency(cur)
+    return {"value": value, "currency": currency, "unit": _unit(tail)} if currency is not None else None
 
 
 def _stated(text: str) -> dict | None:
@@ -89,8 +76,8 @@ def _stated(text: str) -> dict | None:
         return None
     ceiling = max(found, key=lambda x: x[0])[1]
     if not ceiling["currency"]:
-        ceiling["currency"] = _currency(t)
-    return ceiling
+        ceiling["currency"] = _currency(t, prose=True)
+    return ceiling if ceiling["currency"] is not None else None
 
 
 def asked_ceiling(asked: str = "", context=()) -> dict | None:
@@ -119,19 +106,31 @@ def _row_amounts(price: str, ceiling: float) -> list[float]:
 
 def why_off(row: dict, ceiling: dict | None) -> str:
     """Why this row's price breaks the ceiling, or "" when it does not (or cannot be compared)."""
+    if not ceiling:
+        return ""
     price = str(row.get("price") or "").strip()
-    if not ceiling or not price:
+    if isinstance(fact := row.get("fact"), dict) and "value" in fact:
+        from i18n.quantities import canonical
+        try:
+            amount = Decimal(canonical(fact["value"]))
+        except ValueError:
+            logging.getLogger(__name__).debug("Ignoring malformed structured price in budget comparison")
+            return ""
+        cur, unit = fact.get("unit"), ""
+        if not cur and ceiling["currency"]:
+            return ""
+    else:
+        cur, unit = _currency(price), _unit(_asked.norm(price))
+        amounts = _row_amounts(_asked.norm(price), ceiling["value"])
+        if not amounts:
+            return ""
+        amount = Decimal(str(min(amounts)))
+    if cur is None or (cur and ceiling["currency"] and cur != ceiling["currency"]):
         return ""
-    cur = _currency(price)
-    if cur and ceiling["currency"] and cur != ceiling["currency"]:
-        return ""
-    unit, want = _unit(_asked.norm(price)), ceiling["unit"]
+    want = ceiling["unit"]
     if want and (unit != want if unit else want == "night"):
         return ""
-    if not want and unit == "total":
-        unit = ""
-    amounts = _row_amounts(_asked.norm(price), ceiling["value"])
-    if not amounts or min(amounts) <= ceiling["value"] * (1 + TOLERANCE):
+    if amount <= Decimal(str(ceiling["value"])) * (1 + Decimal(str(TOLERANCE))):
         return ""
     return f"priced {price[:40]}, above the {ceiling['value']:,.0f} ceiling he set"
 

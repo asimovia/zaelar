@@ -1,16 +1,8 @@
-"""The `Model` port over the engine's fast client (V2-941, the F1 plan §4.7): the voice's model from the routing
-table (`deepseek-flash`), chosen per invocation, never a global model env.
-
-`PromptParts` → messages: `[system: prefix] + conversation + [system: state] + [user: input] + steps`. The model's
-two orders are tools of its own (`reply`, `no_reply`) offered beside the catalogue, so they arrive as structured
-calls. Text deltas → `TextDelta`; the end → `Done` with what the client measured; then each call it gathered: an
-order → `Command`, any other → `ToolCall`. A failure is the provider's when it carries an HTTP status or is a transport error, ours when it
-is one of Python's programming errors (`provider_failure.is_engine_fault`, criterion R1): `Failed(whose=…)`.
-
-The client's own retry and relay act only BEFORE anything was emitted (a blip, or a stand-in for the same request),
-so nothing said is said twice; once it gives up, the run says the failure and the proof counts it. A cut MID-BODY the
-client does not re-send (its voice path may have spoken); here nothing leaves before the stream ends but text, so a
-transport cut with no text yielded is re-sent whole, `RESENDS` times, and `Done` says it (`resent`).
+"""The Model port uses the fast client chosen per invocation by the routing table.
+Reply and no_reply are structured commands. Other tools produce ToolCall events.
+TextDelta carries streamed text and Done carries measurements. Transport and HTTP failures
+belong to the provider, programming errors to the engine (provider_failure.is_engine_fault).
+Retry a transport cut only before any text left the stream. Done records each resend.
 
 The shadow reading stays outside the gateway and the replay record.
 """
@@ -20,6 +12,7 @@ import asyncio
 import itertools
 import json
 import time
+from decimal import Decimal
 from typing import Any, AsyncIterator
 
 from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, TextDelta, ToolCall, ToolResult,
@@ -60,6 +53,14 @@ ORDERS = {
 DONE_KEYS = tuple(declared()["done_keys"])
 
 
+def _measured_decimal(value: str) -> Decimal:
+    from i18n.quantities import canonical
+    try:
+        return Decimal(canonical(value))
+    except ValueError:
+        return Decimal("NaN")  # Invalid text accounts for no figure.
+
+
 def _measured(args: dict) -> dict:
     """A reply's figures that carry no claim, counted over OUR output (`figures.py`): a measure, never a gate in F1."""
     if not isinstance(args.get("text"), str):
@@ -67,7 +68,9 @@ def _measured(args: dict) -> dict:
     from nucleo.conversation_host.figures import figures
     values = [c.get("value") for c in args.get("claims") or () if isinstance(c, dict)]
     claimed = [float(v) for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
-    loose = [f for f in figures(args["text"]) if not any(abs(f - v) <= 0.005 * max(1.0, abs(v)) for v in claimed)]
+    exact = {_measured_decimal(v) for v in values if isinstance(v, str)}
+    loose = [f for f in figures(args["text"]) if Decimal(str(f)) not in exact
+             and not any(abs(f - v) <= 0.005 * max(1.0, abs(v)) for v in claimed)]
     return {**args, UNCLAIMED: len(loose)}
 
 

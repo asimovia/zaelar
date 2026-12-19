@@ -151,5 +151,5 @@ def test_other_search_subtitles_are_clipped_only_for_display(monkeypatch):
             monkeypatch.setattr(browser, "images_sync", lambda *a, **k: {"items": [{"title": "Shop", "site": text}]})
             candidate, = search.find("shop", route="images").candidates
         shown, = search.SearchResult("shop", candidates=[candidate]).shown({}, 1000)["candidates"]
-        assert shown["fact"]["value"] == 1299.99
+        assert shown["fact"]["value"] == "1299.99"
         assert shown["subtitle_clipped"] and len(shown["subtitle"]) == width

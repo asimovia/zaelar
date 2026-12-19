@@ -1,27 +1,16 @@
-"""scrape/extract.py — what a page DECLARES (JSON-LD / OpenGraph) and the row utilities every rung shares (V2-846;
-was `search/extract.py`, before that `nucleo/listing_extract.py`).
-
-The missing middle tier of listing search: most marketplaces and stores publish their listings as
-schema.org structured data — JSON-LD blocks (`Product`, `Offer`, `Vehicle`, `Boat`,
-`RealEstateListing`, `ItemList` of those) and OpenGraph meta tags — precisely so machines do not
-have to guess at their DOM. Reading THAT is orders of magnitude cheaper than driving a Chromium,
-and stable across redesigns in a way DOM scraping never is.
-
-PURE on purpose: text in, normalized items out. No network, no engine state — the fetching, rate
-limiting and metering live in `search/listing.py`; this module is the part a unit test can
-hold still. Regex-based (no HTML parser in the deps, checked 2026-09-02): JSON-LD lives in
-`<script type="application/ld+json">` blocks and OpenGraph in `<meta property=…>` tags, both of
-which are regular enough for that to be honest. What is deliberately NOT here is a per-site DOM
-scraper — when structured data is absent, the answer is the browser worker, not a fragile guess.
-
-The normalized item is the Results widget's vocabulary (`widgets/results/data.py`) plus the
-never-destroy-the-source rule: `original_price`/`original_currency` always survive normalization.
+"""Read JSON-LD and OpenGraph listings without network access or site-specific DOM rules.
+The compatibility price serves existing numeric consumers. The original amount and currency
+survive normalization. JSON number tokens declare decimal notation, quoted text does not.
 """
 from __future__ import annotations
 
+from decimal import Decimal
 import json
 import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
+
+# Keep the lexical scale of JSON numbers until the field map identifies the price.
+LISTING_JSON = json.JSONDecoder(parse_float=Decimal)
 
 # schema.org types that ARE a listing. Anything else found in JSON-LD (BreadcrumbList, Organization,
 # WebSite…) is page furniture, not a result. `ItemList` is unpacked, not listed: its elements are.
@@ -53,17 +42,17 @@ _META_RE_REV = re.compile(
     r"<meta[^>]+content\s*=\s*[\"']([^\"']*)[\"'][^>]*?"
     r"(?:property|name)\s*=\s*[\"']((?:og|product|twitter)[:.][^\"']+)[\"']", re.I)
 
-_CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY"}
+_CURRENCY_SYMBOLS = {"€": "EUR", "$": "$", "£": "GBP", "¥": "JPY"}
 _TRACKING_PARAMS = re.compile(r"^(utm_|fbclid|gclid|mc_|ref$|ref_)")
 
 
 # ── price ────────────────────────────────────────────────────────────────────────────────────────
-def parse_price(text) -> tuple[float | None, str]:
+def parse_price(text, *, declared_field=False) -> tuple[float | None, str]:
     """`"299.000 €"` → `(299000.0, "EUR")` · `"$1,795.50"` → `(1795.5, "USD")`. Handles the
     European (dot-thousands, comma-decimal) and Anglo (comma-thousands, dot-decimal) conventions by
     looking at the LAST separator: 1-2 trailing digits make it a decimal mark, three make it a
     thousands mark. Returns `(None, "")` rather than guessing when there is no number."""
-    if isinstance(text, (int, float)):
+    if isinstance(text, (int, float, Decimal)):
         return float(text), ""
     s = str(text or "").strip()
     if not s:
@@ -86,6 +75,8 @@ def parse_price(text) -> tuple[float | None, str]:
     else:
         sep = max(last_dot, last_comma)
         decimals = len(raw) - sep - 1
+        if declared_field and decimals >= 3 and raw.count(".") + raw.count(",") == 1:
+            return None, currency  # One separator in an undeclared string cannot establish the scale.
         if 1 <= decimals <= 2:
             cleaned = raw[:sep].replace(".", "").replace(",", "") + "." + raw[sep + 1:]
         else:
@@ -96,11 +87,22 @@ def parse_price(text) -> tuple[float | None, str]:
         return None, currency
 
 
+def price_fields(raw, currency=None, *, declared_field=True) -> dict:
+    """Only numeric tokens establish decimal notation. A declared string may be ambiguous."""
+    from i18n.quantities import canonical
+    numeric = type(raw) in (int, Decimal)
+    price, symbol = parse_price(raw, declared_field=declared_field)
+    unit = str(currency or symbol).upper()
+    return {"price": price, "currency": unit, "original_currency": unit,
+            "original_price": canonical(raw) if numeric else str(raw or ""),
+            **({"source_code": "canonical"} if numeric else {})}
+
+
 # ── JSON-LD ──────────────────────────────────────────────────────────────────────────────────────
 def _iter_jsonld_nodes(html: str):
     for block in _JSONLD_RE.findall(html or ""):
         try:
-            data = json.loads(block.strip())
+            data = LISTING_JSON.decode(block.strip())
         except Exception:  # noqa: BLE001 — malformed JSON-LD is common; skip, never die
             continue
         stack = data if isinstance(data, list) else [data]
@@ -170,11 +172,8 @@ def _jsonld_item(node: dict, base_url: str) -> dict | None:
     if not title:
         return None
     # `lowPrice` is deliberately NOT a price fallback: it is the bottom of a range, i.e. the aggregate tell.
-    price_raw = offer.get("price")
-    if price_raw is None and isinstance(offer.get("priceSpecification"), (dict, list)):
-        price_raw = (_first(offer["priceSpecification"]) or {}).get("price")
-    price, sym_currency = parse_price(price_raw)
-    currency = str(offer.get("priceCurrency") or "").upper() or sym_currency
+    spec = _first(offer.get("priceSpecification"))
+    pricing = spec if offer.get("price") is None and isinstance(spec, dict) else offer
     url = _text_of(node.get("url") or offer.get("url") or node.get("@id"))
     image = _text_of(node.get("image"))
     attributes: dict = {}
@@ -190,9 +189,7 @@ def _jsonld_item(node: dict, base_url: str) -> dict | None:
     return {
         "title": title,
         "url": urljoin(base_url, url) if url else base_url,
-        "price": price, "currency": currency,
-        "original_price": str(price_raw) if price_raw is not None else "",
-        "original_currency": currency,
+        **price_fields(pricing.get("price"), pricing.get("priceCurrency") or offer.get("priceCurrency")),
         "image": urljoin(base_url, image) if image else "",
         "location": location,
         "published_at": _text_of(node.get("datePosted") or node.get("datePublished")),
@@ -216,14 +213,11 @@ def _opengraph_item(html: str, base_url: str) -> dict | None:
     # fallback must not invent a listing out of every homepage it reads.
     if not title or (not price_raw and "product" not in og_type):
         return None
-    price, sym_currency = parse_price(price_raw)
-    currency = (meta.get("product:price:currency") or meta.get("og:price:currency")
-                or sym_currency).upper()
+    currency = meta.get("product:price:currency") or meta.get("og:price:currency")
     return {
         "title": title,
         "url": urljoin(base_url, meta.get("og:url", "") or base_url),
-        "price": price, "currency": currency,
-        "original_price": price_raw, "original_currency": currency,
+        **price_fields(price_raw, currency),
         "image": meta.get("og:image", ""),
         "location": "", "published_at": "",
         "attributes": {},
@@ -324,8 +318,9 @@ def matches_price(item: dict, *, price_max: float | None = None,
     price = item.get("price")
     if price is None:
         return True
-    if price_max is not None and price > price_max:
+    price = Decimal(item["original_price"] if item.get("source_code") == "canonical" else str(price))
+    if price_max is not None and price > Decimal(str(price_max)):
         return False
-    if price_min is not None and price < price_min:
+    if price_min is not None and price < Decimal(str(price_min)):
         return False
     return True

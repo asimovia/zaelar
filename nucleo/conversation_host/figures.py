@@ -224,3 +224,58 @@ def percents(text: str) -> tuple[float, ...]:
                 if v not in out:
                     out.append(v)
     return tuple(out)
+
+
+def structured(data, id_field="id", prose="") -> dict:
+    """Read values before rendering. Keys, row identities and summaries are not measurements."""
+    from widgets.rows import quantity, unit_of
+
+    numbers = list(figures(prose))
+    ids = list(identifiers(prose))
+    percentages = list(percents(prose))
+
+    def add(number, percent):
+        if number is not None:
+            numbers.append(number)
+            if percent:
+                percentages.append(number)
+
+    def visit(value, locale=""):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key in ("id", id_field):
+                    ids.extend(identifiers(str(child)))
+                elif key == "value" and (unit := unit_of(value)):
+                    add(quantity(value), unit == "%")
+                elif key not in ("unit", "source_locale"):
+                    visit(child, value.get("source_locale", locale))
+        elif isinstance(value, list):
+            for child in value:
+                visit(child, locale)
+        else:
+            percent = isinstance(value, str) and value.rstrip().endswith("%")
+            number = quantity(value.rstrip()[:-1] if percent else value, locale)
+            if number is None:
+                if isinstance(value, str):
+                    ids.extend(identifiers(value))
+                return
+            add(number, percent)
+
+    visit(data)
+    return dict(numbers=tuple(dict.fromkeys(numbers)), percents=tuple(dict.fromkeys(percentages)),
+                identifiers=tuple(dict.fromkeys(ids)))
+
+
+def evidence_numbers(values):
+    """The evidence schema accepts JSON numbers. Never attest a rounded substitute."""
+    from decimal import Decimal
+    from math import isfinite
+
+    for value in values:
+        if not isinstance(value, Decimal):
+            yield value
+        elif isfinite(value):
+            if value == value.to_integral_value():
+                yield int(value)
+            elif Decimal(str(number := float(value))) == value:
+                yield number

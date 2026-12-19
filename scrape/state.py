@@ -43,20 +43,20 @@ def blobs(html: str) -> list:
     read (`UNREAD`), so a page whose state stopped decoding shows up as such."""
     out: list = []
     unread = 0
-    dec = json.JSONDecoder()
+    dec = _extract.LISTING_JSON
     for attrs, body in _SCRIPT.findall(html or ""):
         body = body.strip()
         if not body:
             continue
         if "json" in attrs.lower() and "ld+json" not in attrs.lower():
             try:
-                out.append(json.loads(body))
+                out.append(dec.decode(body))
             except ValueError:
                 unread += 1
             continue
         for m in _JSON_PARSE.finditer(body):
             try:
-                out.append(json.loads(_js_string(m.group(1))))
+                out.append(dec.decode(_js_string(m.group(1))))
             except ValueError:
                 unread += 1
         for m in _ASSIGN.finditer(body):
@@ -192,13 +192,10 @@ def records(items: list[dict], fmap: dict, base_url: str) -> list[dict]:
         if not is_text(title) or not is_link(link):
             continue
         raw = get(it, fmap.get("price", "")) if fmap.get("price") else None
-        price, currency = _extract.parse_price(raw)
-        currency = str(fmap.get("currency") or "").upper() or currency
         image = get(it, fmap.get("image", "")) if fmap.get("image") else ""
         details = {p: v for p in fmap.get("details", []) if (v := get(it, p)) not in (None, "", [])}
         out.append({"title": " ".join(str(title).split()), "url": urljoin(base_url, link),
-                    "price": price, "currency": currency,
-                    "original_price": "" if raw is None else str(raw), "original_currency": currency,
+                    **_extract.price_fields(raw, fmap.get("currency")),
                     "image": urljoin(base_url, image) if isinstance(image, str) and image else "",
                     "location": "", "published_at": "", "attributes": {k: str(v)[:80] for k, v in details.items()},
                     "extracted_from": "state"})

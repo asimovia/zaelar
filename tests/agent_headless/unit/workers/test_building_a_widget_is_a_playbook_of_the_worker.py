@@ -42,11 +42,22 @@ def test_the_method_and_the_family_are_said_in_both_languages(monkeypatch, lang)
     assert "report playbook" not in method and "  · errand — " not in method     # nothing to pick: the engine named it
     assert "  · widget — " not in playbook.block(playbook.ERRAND, playbook.done_when(playbook.ERRAND))
     family = catalog.full("widget")
-    assert "{" not in family.replace('{"', "").replace("{…", "") and "widget" not in catalog.FAMILIES
     contract = os.path.join(os.path.dirname(install.templates()[0]), "AGENTS.md")
-    assert contract in family and os.path.isfile(contract)
+    with open(contract, encoding="utf-8") as file:
+        rules = file.read()
+    start = rules.index("## Data contract ")
+    data = rules[start:rules.index("## Visual style", start)]
+    assert family.endswith(data) and "i18n.quantities" in data
+    assert "## Visual style" not in family and "## Memory" not in family
+    header = family.removesuffix(data)
+    assert "{" not in header.replace('{"', "").replace("{…", "") and "widget" not in catalog.FAMILIES
+    assert contract in header
     assert all(t in family and os.path.isfile(os.path.join(t, "manifest.json")) for t in install.templates())
-    assert "widget —" not in catalog.headlines()      # no other brief pays for it
+    from widgets import paths
+    monkeypatch.setattr(paths, "BUILTIN_ROOT", os.devnull)
+    assert "widget —" not in catalog.headlines()
+    for other in (catalog.headlines(), catalog.full("method"), playbook.block(playbook.ERRAND, "")):
+        assert "## Data contract " not in other and contract not in other
 
 
 def test_a_code_worker_building_a_widget_writes_only_in_its_rows_folder(tmp_path, monkeypatch):

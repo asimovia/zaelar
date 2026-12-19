@@ -24,6 +24,7 @@ phonemizer-fork>=3.3; sys_platform == "darwin" and platform_machine == "arm64"
 espeakng-loader>=0.2; sys_platform == "darwin" and platform_machine == "arm64"
 #
 # --- Web / infra (compartido) -----------------------------------------------------------------------------------
+babel==2.18.0                     # CLDR currency codes and symbols used by search
 fastapi==0.138.0
 uvicorn==0.34.0
 python-dotenv==1.2.2

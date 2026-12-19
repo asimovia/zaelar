@@ -116,7 +116,7 @@ class Evidence:
     period: str = ""
     metric: str = ""
     direction: str = ""
-    value: float | None = None
+    value: float | str | None = None
     #: a TEXT evidence (a read with no structure): the figures its text carries, read by the host's adapter
     numbers: tuple[float, ...] = ()
     #: …and those of them the text wrote as a percent (a `%` beside the figure)
@@ -146,8 +146,8 @@ class Evidence:
                       ("id", "source", "entity", "period", "metric", "direction", "value")},
                    revision=int(d.get("revision") or 0), candidate_id=str(d.get("candidate_id") or ""), set_id=str(d.get("set_id") or ""),
                    unit=str(d.get("unit") or ""), expires_ms=int(d.get("expires_ms") or 0),
-                   numbers=tuple(float(n) for n in d.get("numbers") or ()),
-                   percents=tuple(float(n) for n in d.get("percents") or ()),
+                   numbers=tuple(n if type(n) is int else float(n) for n in d.get("numbers") or ()),
+                   percents=tuple(n if type(n) is int else float(n) for n in d.get("percents") or ()),
                    identifiers=tuple(str(n) for n in d.get("identifiers") or ()))
 
 

@@ -1,20 +1,12 @@
-"""search/asked.py — what a request SAYS a candidate must be: its subject, its size, its resolution, its ceiling,
-and what a correction ruled out (V2-782 T3.3).
-
-Measured 2026-10-11, the shortlist family:
-  · find-concert-tickets ES — «entradas para un concierto de Rosalía en Madrid»: «El Cascanueces» and «DJ
-    Symphonic» were named as candidates. The request NAMED its subject; no row said it.
-  · cheapest-monitor EN — a 24" non-4K monitor delivered as the pick for a 27" 4K ask: a hard spec a row CONTRADICTS.
-  · search-buy-used-car ES — «nada de maquetas de trenes ni recambios»: what a correction excludes.
-
-A grammar of the request's own SHAPE (capitalised names, numerals with a unit, negations), in ES and EN — never a
-verb table that decides intent. Each reader returns "" / None / empty when the request does not say it, and a
-silent reader filters nothing: a row is rejected only for contradicting what WAS said.
+"""Read request bounds, hard criteria and exact prices. Only the request may use multipliers.
+A missing criterion rejects nothing. The source of a price may declare its number convention.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
+
+from babel.numbers import get_currency_symbol, list_currencies
 
 from search.category_words import NOT_A_SUBJECT, NOT_A_SUBJECT_SIGLA
 from search.soft_zone import is_zone
@@ -27,16 +19,70 @@ def norm(text) -> str:
 
 
 NUMBER_SPAN = r"(?>\d(?:[\d.,\s]*\d)?)"  # Never backtrack to a prefix if the full number fails.
+CODES = list_currencies()
+ISO = "(?:" + "|".join(sorted(CODES)) + ")"
 PRICE_UNIT = r"(?:[$€£]|USD|EUR|GBP)"
 # One grouping separator, always in triples. A decimal separator must differ from it.
 _NUMBER = (r"(?P<whole>[1-9]\d{0,2}(?P<sep>[., \u00a0\u2009\u202f])\d{3}(?:(?P=sep)\d{3})*|\d+)"
            r"(?:(?!(?P=sep))[.,](?P<fraction>\d{1,2}))?")
 
 
+def _amount_match(raw):
+    return re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
+                        raw, re.I)
+
+
+def currency_unit(*marks):
+    """Combine the declared and printed units only when they agree. A symbol alone can be ambiguous."""
+    codes = {m.upper() for m in marks if m and m.upper() in CODES}
+    symbols = {m for m in marks if len(m) == 1 and unicodedata.category(m) == "Sc"}
+    if len(codes) > 1 or len(symbols) > 1:
+        return None
+    code, symbol = next(iter(codes), ""), next(iter(symbols), "")
+    if code and symbol and symbol not in get_currency_symbol(code, locale="en"):
+        return None
+    return code or {"€": "EUR", "£": "GBP"}.get(symbol, symbol)
+
+
+def quote(text, source_code="", currency=""):
+    """Read the whole amount, keeping the source convention separate from the currency."""
+    from i18n import quantities
+    raw = str(text).strip()
+    declared = str(currency or "").strip().upper()
+    code = raw[:3].upper() if raw[:3].upper() in CODES else raw[-3:].upper()
+    if code in CODES:
+        raw = (raw[3:] if raw.upper().startswith(code) else raw[:-3]).strip()
+    else:
+        code = ""
+    if (code or declared) and raw and unicodedata.category(raw[0]) == "Sc":
+        symbol, raw = raw[0], raw[1:].strip()
+    elif (code or declared) and raw and unicodedata.category(raw[-1]) == "Sc":
+        symbol, raw = raw[-1], raw[:-1].strip()
+    else:
+        symbol = ""
+    if source_code and isinstance(source_code, str):
+        m = re.fullmatch(rf"(?P<sign>[+−-]?)(?:(?P<unit>{PRICE_UNIT})\s*)?(?P<n>[+−-]?{NUMBER_SPAN})\s*(?(unit)|{PRICE_UNIT}?)", raw, re.I)
+        if not m:
+            return None
+        try:
+            number = m["sign"] + m["n"]
+            value = quantities.canonical(number if source_code == "canonical" else quantities.parse(number, source_code))
+        except ValueError:
+            return None
+    else:
+        m = _amount_match(raw)
+        if not m or m["scale"] or any(c.isdigit() and not c.isascii() for c in raw):
+            return None
+        whole = m["whole"].replace(m["sep"] or " ", "").lstrip("0") or "0"
+        value = quantities.canonical(whole + ("." + m["fraction"] if m["fraction"] else ""))
+    unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
+    resolved = currency_unit(declared, code, symbol, unit)
+    return {"unit": resolved, "value": value} if resolved is not None else None
+
+
 def amount(text, *, quote=False) -> float | None:
     """Parse the complete number. Multipliers belong to request bounds, never quoted prices."""
-    m = re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
-                     str(text).strip(), re.I)
+    m = _amount_match(str(text).strip())
     if not m or (quote and m["scale"]):
         return None
     number = m["whole"].replace(m["sep"] or " ", "") + "." + (m["fraction"] or "")

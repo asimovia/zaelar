@@ -36,6 +36,11 @@ _PIECES = {"met": "acted_done", "remove": "acted_removed", "started": "acted_run
 
 
 class PackWords:
+    def price(self, value: str, unit: str, near: str) -> str:
+        from i18n import langs, quantities, spoken_lang
+        code = (spoken_lang.language_of(near) if near else "") or langs.current_code()
+        return quantities.spoken(value, code, unit)
+
     def line(self, key: str, near: str = "") -> str:
         """The pack of the language his words are in (`near`, when the engine can tell), else the operator's, then
         English: a reply to an English line is never a Spanish one, and a pack without the key never makes the manager

@@ -170,3 +170,246 @@ def test_the_catalogue_names_the_default_the_tool_sends(monkeypatch):
     tools_read._recall({"query": "w_x"})
     said = declared()["reads"]["recall"]["optional"]["where"]
     assert sent["where"] == "own" and f"(`{sent['where']}`)" in said, said[:80]
+
+
+def test_stored_widget_values_keep_their_type_and_source(monkeypatch, tmp_path):
+    import json
+    from widgets import read, rows, store
+    from nucleo.conversation_host import tools_read
+
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(read, "resolve", lambda name: name)
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": "key"}})
+    records = [{"key": 801, "value": 1.234, "date": "2026-10-19", "version": "v4.5.6"},
+               {"key": "002", "value": "9,50"}, {"key": "003", "value": "1.234"},
+               {"key": "004", "value": "2.345", "source_locale": "es"},
+               {"key": "005", "value": "-2,345", "source_locale": "en"},
+               {"key": "006", "value": None}, {"key": "007", "value": False}]
+    path = tmp_path / "sample" / "state.json"
+    path.parent.mkdir()
+    original = json.dumps({"items": records})
+    path.write_text(original)
+    result = tools_read._widget({"widget": "sample", "query": {"collection": "items"}})
+    assert result.data["rows"] == records
+    assert set(result.evidence[0].numbers) == {1.234, 9.5, 2345, -2345, 7, 0}
+    assert rows.select("sample", "items", {"value<": 100}) == [records[i] for i in (0, 1, 4)]
+    assert path.read_text() == original
+
+
+def test_ordering_a_quantity_never_falls_back_to_lexical_order():
+    from widgets.rows import matches
+
+    assert matches({"x": "9,50"}, {"x<": 100})
+    assert matches({"x": "12 345,6789"}, {"x>": "12345.6788"})
+    assert matches({"x": 10**28 + 1}, {"x>": 10**28})
+    assert matches({"x": "1.234", "source_locale": "en"}, {"x<": 2})
+    assert matches({"x": "1.234", "source_locale": "es"}, {"x>": 100})
+    for value in (None, False, "", "1.234", "1,234", "002", "v2.1", "2026-01-01"):
+        assert not matches({"x": value}, {"x<": 100})
+        assert not matches({"x": value}, {"x>=": 100})
+    assert matches({"day": "2026-01-01"}, {"day<": "2026-12-01"})
+    assert not matches({"id": "002"}, {"id": 2})
+
+
+def test_memory_keeps_json_numbers_distinct_from_prose_and_our_words():
+    from nucleo.conversation_host import tools_read
+
+    raw = '{"tag":"w_measure","value":1.234,"other":"1.234","id":789}'
+    memapi.write_now(raw, kind="fact", level="long")
+    got = tools_read._recall({"query": "w_measure", "where": "memory"})
+    assert got.evidence[0].numbers == (1.234,)
+    assert memapi.recall("w_measure", where="memory")["his"] == raw
+
+
+def test_mixed_recall_only_applies_a_declared_convention_to_its_own_text(monkeypatch):
+    from nucleo.conversation_host import tools_read
+
+    records = ['{"source_locale":"es","x":["1.234","-1,234 %",1.234]}',
+               '{"source_locale":"xx","x":"2.345","y":9007199254740993}',
+               'w_note 42']
+    monkeypatch.setattr(memapi, "recall", lambda *a, **kw: {"lines": [], "his": "\n".join(records), "ours": "91"})
+    evidence, = tools_read._recall({"query": "w_note"}).evidence
+    assert set(evidence.numbers) == {1234, -1.234, 1.234, 9007199254740993, 42}
+    assert evidence.percents == (-1.234,)
+    assert type(evidence).from_json(evidence.to_json()).numbers == evidence.numbers
+
+
+def test_canonical_values_are_exact_before_projection_and_never_grant_a_rounded_figure():
+    from decimal import Decimal
+    from nucleo.conversation_host import figures, tools_read
+
+    records = [{"value": "1.234", "unit": "m"}, {"value": "12.50", "unit": "%"},
+               {"value": "9.50", "unit": "EUR", "source_locale": "es"},
+               {"value": "1.234567890123456789", "unit": "m"}, {"id": 789, "value": "2.345"}]
+    exact = figures.structured(records)
+    assert [str(n) for n in exact["numbers"]] == ["1.234", "12.50", "9.50", "1.234567890123456789"]
+    assert exact["percents"] == (Decimal("12.50"),)
+    evidence, = tools_read._record_evidence("memory", records)
+    assert evidence.numbers == (1.234, 12.5, 9.5)
+    assert evidence.percents == (12.5,)
+    assert not figures.structured({"value": "1.234", "unit": "m"}, id_field="value")["numbers"]
+
+
+def test_order_uses_canonical_values_only_in_their_declared_unit():
+    from widgets.rows import matches, quantity
+
+    length = {"value": "1.234", "unit": "m"}
+    price = {"value": "9.50", "unit": "EUR", "source_locale": "es"}
+    assert matches(length, {"value<": 2})
+    assert matches(price, {"value<": 10})
+    assert str(quantity(price)) == "9.50"
+    assert matches({"x": length}, {"x<": {"value": "1.234000000000000001", "unit": "m"}})
+    assert not matches({"x": length}, {"x<": {"value": "2", "unit": "km"}})
+    assert not matches({"x": "1.234"}, {"x<": 2})
+    assert not matches({"x": True}, {"x<": length})
+    assert not matches({"id": "1.234"}, {"id<": length})
+    assert not matches({"x": {"value": True, "unit": "m"}}, {"x<": 2})
+
+
+@pytest.mark.parametrize("selector", ["where", "ids", "except"])
+def test_identity_selectors_never_fold_opaque_keys_or_change_human_search(monkeypatch, selector):
+    from widgets import rows
+
+    monkeypatch.setattr(rows, "spec", lambda *args: {"id": "key"})
+    records = [{"key": k, "title": "Café"} for k in ("Café", "café", "Cafe", " Café ", 0, "0")]
+    for record in records:
+        key = record["key"]
+        clause = {"where": {"key": key}, "ids": [key], "except": {"key!": [key]}}[selector]
+        assert rows.group("w", "items", {selector: clause}, records) == [record]
+    assert rows.group("w", "items", {"where": {"title~": " CAFE "}}, records) == records
+    assert not rows.matches({"id": "X"}, {"id": "x"})
+    assert not rows.matches({"id": False}, {"id": 0})
+    assert rows.matches({"value": "9.50", "unit": "m"}, {"value": "9.50"}, id_field="value")
+    assert not rows.matches({"value": "9.50", "unit": "m"}, {"value": 9.5}, id_field="value")
+    collision = [{"key": "x", "id": "y"}, {"key": "y"}]
+    assert rows.group("w", "items", {"ids": ["y"]}, collision) == [collision[1]]
+
+
+def test_quantity_equality_respects_units_scale_and_boolean_types():
+    from widgets.rows import matches
+
+    price = {"value": "9.50", "unit": "EUR", "source_locale": "es"}
+    assert matches(price, {"value": 9.5})
+    assert not matches(price, {"value!=": [9.5, 11]})
+    assert matches({"price": price}, {"price": {"unit": "EUR", "value": "9.500"}})
+    assert not matches({"price": price}, {"price": {"value": "9.50", "unit": "USD"}})
+    assert matches({"value": "1.234", "unit": "m"}, {"value": 1.234})
+    assert not matches({"value": False}, {"value": 0})
+    assert matches({"value": False}, {"value!=": 0})
+    assert not matches({"value": "0", "unit": "m"}, {"value": False})
+    assert matches({"value": "0", "unit": "m"}, {"value!=": False})
+
+
+@pytest.mark.parametrize("op", ["patch", "delete", "put"])
+@pytest.mark.parametrize("field", ["id", "key"])
+def test_writing_a_planned_zero_never_changes_a_boolean_key(monkeypatch, op, field):
+    import asyncio
+    from copy import deepcopy
+    from widgets import rows, store
+
+    state = {"items": [{field: False}, {field: 0}]}
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": field}})
+    monkeypatch.setattr(store, "load", lambda *args: deepcopy(state))
+    monkeypatch.setattr(store, "save", lambda wid, db: state.update(db))
+    payload = {"collection": "items", "ids": [0], "set": {"x": 1}, "row": {field: 0, "x": 1}}
+    assert rows.plan("sample", op, payload)["n"] == 1
+    result = asyncio.run(rows.apply("sample", op, payload))
+    assert result["done"] == 1
+    assert len(state["items"]) == (1 if op == "delete" else 2)
+    assert state["items"][0][field] is False and "x" not in state["items"][0]
+    if op != "delete":
+        assert type(state["items"][1][field]) is int and state["items"][1]["x"] == 1
+
+
+@pytest.mark.parametrize("key", [0, False, ""])
+def test_dispatch_preserves_the_planned_selector_even_when_falsy(monkeypatch, key):
+    import asyncio
+    from widgets import rows, server_api, store
+
+    calls = []
+
+    async def dispatch(wid, action, payload):
+        calls.append(payload)
+
+    monkeypatch.setattr(server_api, "dispatch_raw", dispatch)
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": "key", "via": {"delete": "remove"}}})
+    monkeypatch.setattr(store, "load", lambda *a: {"items": [{"key": key, "id": "other", "title": "fallback"}]})
+    result = asyncio.run(rows.apply("sample", "delete", {"collection": "items", "ids": [key]}))
+    assert result["done"] == 1 and calls[0]["key"] is key
+
+
+def test_recall_keeps_multiline_containers_whole_among_other_entries(monkeypatch):
+    import json
+    from nucleo.conversation_host import tools_read
+
+    records = ["w_note 42", json.dumps({"id": 789, "value": 1.234}, indent=2),
+               json.dumps([{"id": 765, "value": "9.50", "unit": "EUR"}], indent=2), "w_other 19"]
+    monkeypatch.setattr(memapi, "recall", lambda *a, **kw: {"lines": [], "his": "\n".join(records), "ours": "91"})
+    evidence, = tools_read._recall({"query": "w_note"}).evidence
+    assert set(evidence.numbers) == {42, 1.234, 9.5, 19}
+
+
+def test_a_json_prefix_does_not_consume_a_prose_entry():
+    from nucleo.conversation_host import tools_read
+
+    line = '[17] w_note 39'
+    evidence, = tools_read._record_evidence("memory", line + '\n{"id":999,"value":1.234}')
+    assert set(evidence.numbers) == {17, 39, 1.234}
+
+
+@pytest.mark.parametrize("op,amount", [("", 9.5), ("!=", 10), ("<", 10), ("<=", 9.5), (">", 9), (">=", 9.5)])
+def test_a_filter_requiring_a_unit_can_only_delete_a_comparable_row(monkeypatch, op, amount):
+    import asyncio
+    from copy import deepcopy
+    from widgets import rows, store
+
+    protected = [{"x": 9.5}, {"x": {"value": "9.50", "unit": "USD"}}, {"x": "9,50"},
+                 {"x": {"value": "9,50", "unit": "EUR"}}, {"x": None}, {}]
+    match = {"x": {"value": "9.50", "unit": "EUR"}}
+    state = {"items": protected + [match]}
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {}})
+    monkeypatch.setattr(store, "load", lambda *args: deepcopy(state))
+    monkeypatch.setattr(store, "save", lambda wid, db: state.update(db))
+    clause = {"x" + op: {"value": str(amount), "unit": "EUR"}}
+    payload = {"collection": "items", "where": clause}
+    assert rows.plan("sample", "delete", payload)["rows"] == [match]
+    result = asyncio.run(rows.apply("sample", "delete", payload))
+    assert result["done"] == 1 and state["items"] == protected
+
+
+def test_an_unknown_amount_cannot_widen_a_negative_or_excluded_selection(monkeypatch):
+    from widgets import rows
+
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {}})
+    eur = {"value": "1.234", "unit": "EUR"}
+    records = [{"x": x} for x in (eur, {"value": "2", "unit": "EUR"}, 1.234, "1.234", None)]
+    assert rows.group("w", "items", {"except": {"x": eur}}, records) == records[1:2]
+    assert rows.group("w", "items", {"except": {"x!=": eur}}, records) == records[:1]
+    assert not rows.matches({"x": eur}, {"x!=": ["1.234", 2]})
+    assert not rows.matches({"x": "1.234"}, {"x!=": 1234})
+    assert not rows.matches({"x": 1.234}, {"x!=": "1.234"})
+    assert not rows.matches({"x": 1.234}, {"x!=": eur})
+    assert not rows.matches({"x": "1.234"}, {"x!=": "1,234"})
+    assert not rows.matches({"x": "1.234"}, {"x!=": "1234"})
+    assert not rows.matches({"x": 9.5}, {"x!=": [eur, 10]})
+    assert rows.matches({"x": eur}, {"x!=": 2})
+    assert not rows.matches({}, {"x!=": 10})
+    assert not rows.matches({"x": "9,50"}, {"x!=": 9.5})
+    assert not rows.matches({"x": "9,50"}, {"x": 9.5})
+
+
+@pytest.mark.parametrize("field,key,bound", [("id", 1, 10), ("id", "2", "10"), ("key", "A", "B")])
+def test_opaque_keys_have_no_order_that_can_authorize_deletion(monkeypatch, field, key, bound):
+    import asyncio
+    from widgets import rows, store
+
+    writes = []
+    record = {field: key}
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": field}})
+    monkeypatch.setattr(store, "load", lambda *args: {"items": [record]})
+    monkeypatch.setattr(store, "save", lambda wid, db: writes.append(db))
+    for clause in ("except", "where"):
+        payload = {"collection": "items", clause: {field + "<": bound}}
+        result = asyncio.run(rows.apply("sample", "delete", payload))
+        assert not writes and result["error"] == rows.NOTHING_MATCHED
+    assert rows.plan("sample", "delete", {"collection": "items", "where": {field: key}})["rows"] == [record]
