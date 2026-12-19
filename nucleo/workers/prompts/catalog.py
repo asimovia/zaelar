@@ -22,7 +22,8 @@ from typing import Callable
 #: family and rides in full — that, plus room for his memory, is the 0.2k over the battery's provisional 16k. A brief
 #: over it is a defect: raise it only with a declared mechanism beside it. C11 reads this number on the live
 #: `worker_start.prompt_chars`.
-PROMPT_CEILING_CHARS = 16_804   # +4 2026-12-18 measured: the results widget names its row by id in its manifest (#809); +250 2026-12-06 INI-083 H7b: the DAYS list (8 days with their code) reaches the worker that
+PROMPT_CEILING_CHARS = 16_807   # +3 2026-12-19 measured on the longest weekday («Wednesday» in `_today_block`), the tests'
+# fixed day: the worst day of the week, measured; +4 2026-12-18 measured: the results widget names its row by id in its manifest (#809); +250 2026-12-06 INI-083 H7b: the DAYS list (8 days with their code) reaches the worker that
 # writes a day field in the one form the brain's door takes (`context._today_block`), hotel at 16,748; +50 2026-11-17: «app» → «widget» in the worker prompts put hotel-en at 16,501
 
 
