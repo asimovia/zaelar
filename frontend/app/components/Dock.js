@@ -109,10 +109,10 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
         api.uiEvent("dock:speaker", { state: store.botMuted() ? "muted" : "unmuted" });
       },
     }, () => raw(store.botMuted() ? SPK_OFF : SPK_ON)),
-    // «ONLY MY VOICE» (V2-651): on with nothing enrolled TEACHES it (`pressLock`); grey at full strength while it waits.
+    // «ONLY MY VOICE» (V2-651): opens setup until enrolled.
     lock: h("button", {
       class: () => (lockWaits() ? "zm-ic off wait" : cls(voiceLock())) + " zm-thinks", "data-ctl": "lock",
-      "aria-pressed": () => String(voiceLock() && !lockWaits()), "aria-label": () => t(lockTitleKey({ teaches: true })),
+      "aria-pressed": () => String(voiceLock()), "aria-label": () => t(lockTitleKey()),
       onClick: () => pressLock("dock"),
     }, raw(VOICE_LOCK_ICON)),
     // THE CAMERA: the switch the face reads (presence/look-state.js); a refusal or a missing camera says why.

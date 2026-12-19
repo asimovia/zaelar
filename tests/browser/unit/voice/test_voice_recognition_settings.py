@@ -58,7 +58,7 @@ _PAGE = """() => { const p = document.querySelector('[data-settings-page="voicei
            prompt: txt('.cf-vid-prompt'), phrase: q('.cf-vid-phrase') && !q('.cf-vid-phrase').hidden ? txt('.cf-vid-phrase') : null,
            meter: !!q('.cf-vid-meter') && !!q('.cf-vid-mic'), dots: p.querySelectorAll('.cf-vid-dots i.is-done').length,
            heading: txt('.cf-vid-h'), list: [...p.querySelectorAll('.cf-vid-list li')].map(li => li.textContent),
-           notice: txt('.cf-vid-notice'), lock: window.__lock.voiceLock(), stored: localStorage.getItem('hb_voice_lock'),
+           notice: txt('.cf-vid-notice'), status: txt('#cf_vid_status'), lock: window.__lock.voiceLock(), stored: localStorage.getItem('hb_voice_lock'),
            orb: document.querySelector('#orbwrap [data-ctl="lock"]').className, restored: window.__restored,
            profile: JSON.parse(localStorage.getItem('zaelar_spk_profile') || 'null') }; }"""
 
@@ -112,6 +112,7 @@ def test_the_switch_mirrors_the_bar_both_ways():
     with open_phone(SETUP, width=1280, height=800) as tab:
         tab.wait_for_timeout(300)
         bar, page = _mirror(tab)
+        assert bar["status"] == ES["orb.voice_lock_uncalibrated"], bar
         assert bar["lock"] and bar["seg"][0][1] == "true", f"a click on the bar moves the switch: {bar}"
         assert not page["lock"] and page["stored"] == "0" and " off" in page["orb"], f"the page moves the bar: {page}"
         assert not tab._errors, tab._errors
@@ -219,6 +220,7 @@ def test_deleting_his_voice_is_asked_and_forgets_it():
         ask = _click(tab, ".cf-vid-forget")
         assert ask["step"] == "confirm" and ask["heading"] == ES["config.voiceid.forget_ask"], ask
         p = _click(tab, ".cf-vid-forget-yes")
+        assert not p["lock"] and p["stored"] == "0" and p["status"] == ES["orb.voice_lock_unenrolled"]
         assert p["profile"] is None and tab.evaluate("() => window.__lock.voiceEnrolled()") is False, p
         assert tab.evaluate("() => window.__forgot") == 1, "the session's fingerprint forgets it too"
         assert p["step"] is None and p["state"] == ES["config.voiceid.state_none"], p
@@ -235,5 +237,21 @@ def test_with_his_microphone_off_the_first_step_turns_it_on():
         p = _click(tab, ".cf-vid-mic-on")
         assert p["step"] == "intro" and tab.evaluate("() => window.__mic.muted()") is False, f"the mic is on, on to the sentences: {p}"
         tab.evaluate("() => window.__mic.setMuted(false, 'test')")
+        assert _click(tab, ".cf-vid-back")["step"] is None
+        assert not tab._errors, tab._errors
+
+def test_the_first_switch_press_requires_guided_setup_and_keeps_the_microphone_closed():
+    fresh = SETUP.replace(json.dumps(OLD), "null")
+    with open_phone(fresh, width=1280, height=800) as tab:
+        tab.evaluate("() => window.__store.setMicMuted(true)")
+        p = _click(tab, '.set-seg-opt[data-lock="1"]')
+        assert p["step"] == "mic" and tab.evaluate("() => window.__store.micMuted()"), p
+        assert p["stored"] == "0" and not p["lock"] and not p["profile"]
+        tab.evaluate("""async () => {
+          window.Capacitor = {isNativePlatform: () => true};
+          window.__consent = await import('/frontend/app/services/ai-consent.js?v=1');
+        }""")
+        assert _click(tab, ".cf-vid-mic-on")["step"] == "mic"
+        assert tab.evaluate("() => window.__consent.sheetOpen() && window.__store.micMuted()")
         assert _click(tab, ".cf-vid-back")["step"] is None
         assert not tab._errors, tab._errors
