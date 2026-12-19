@@ -421,7 +421,7 @@ def note_reply(text: str, now: float | None = None) -> None:
 _ADDRESSED_ARM_TTL_S = 60.0   # an arm that never became speech dies rather than licensing a later mouth
 
 
-def note_addressed_speech(now: float | None = None) -> None:
+def note_addressed_speech(now: float | None = None, *, ended: float | None = None) -> None:
     """ARM the next utterance as one the agent is addressing TO the operator — a finished errand's delivery,
     a question it is asking him, a correction of something he ordered (V2-655).
 
@@ -439,8 +439,15 @@ def note_addressed_speech(now: float | None = None) -> None:
     The KICKOFF stays outside this: the greeting is zaelar speaking on its own initiative into a room it
     knows nothing about (the decision written at the gate call site, nucleo.py) — a session starting mid-
     meeting must not open with a free window. That decision is about the greeting; it was never about a
-    delivery the operator is owed."""
-    _state["bot_addressed"] = time.time() if now is None else now
+    delivery the operator is owed.
+
+    `ended`: the line addressed to him ALREADY ended, whole, at that instant (a question of ours, closed by its
+    receipt — V2-979 step 6): the window is anchored at its end now, as the falling edge would have anchored it."""
+    if ended is None:
+        _state["bot_addressed"] = time.time() if now is None else now
+    elif ended > (_state["last_directed"] or 0.0):
+        _state["last_directed"] = ended
+        _told_open()
 
 
 def _addressed_armed(now: float) -> bool:
@@ -481,12 +488,16 @@ def note_bot_speech(speaking: bool, now: float | None = None) -> None:
         # ONLY for the armed case: a reply inside a conversation he started already has a lit ring, and
         # re-announcing on every utterance would let the agent's own mouth hold the tap open forever.
         if armed:
-            try:
-                from voice.observer import emit
-                emit("ambient", "👂 te he preguntado — ventana abierta",
-                     extra={"directed": True, "reason": "addressed_reply", "window_s": window_s()})
-            except Exception:
-                pass
+            _told_open()
+
+
+def _told_open() -> None:
+    try:
+        from voice.observer import emit
+        emit("ambient", "👂 te he preguntado — ventana abierta",
+             extra={"directed": True, "reason": "addressed_reply", "window_s": window_s()})
+    except Exception:
+        pass
 
 
 def note_wakeword_spotted(now: float | None = None) -> None:

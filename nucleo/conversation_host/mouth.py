@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Callable
 
 from conversation.mouth import SayEnded, SayStarted
@@ -188,6 +189,23 @@ class _Line:
             self.ended = True
             if self.key:
                 _note(lambda a: a.close(self.key, outcome))
+                if outcome == asked_last_.WHOLE and self.reached:
+                    _addressed(self.order)
+
+
+
+def _addressed(order) -> None:
+    """A question of ours that SOUNDED whole on his voice opens his window at its end, as a delivery of the pulse's
+    does (`attention.note_addressed_speech`, V2-979 step 6): if it talks to him, it listens to him. Cut, unknown,
+    only shown, or on another screen: nothing."""
+    try:
+        from nucleo.conversation_host import voice_session
+        if (getattr(order, "asks", "") or ask_of(getattr(order, "notice_key", None))) \
+                and str(getattr(order, "endpoint", "") or "") == voice_session.ENDPOINT:
+            from voice import attention
+            attention.note_addressed_speech(ended=time.time())
+    except Exception as e:  # noqa: BLE001 — unarmed: his answer needs the window as before
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: window not armed ({e!r})")
 
 
 def _note(write):
