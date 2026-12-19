@@ -40,7 +40,7 @@ def _declined(uid: str, retained: dict) -> bool:
         from nucleo.workers.exit_risk import act_identity
         wid, act, call = consent_ask.act_of(retained)
         no = {
-            "act": act_identity(wid, act, call) if wid else "",
+            "ask_id": _artefact(uid).get("ask_id"), "act": act_identity(wid, act, call) if wid else "",
             "action": str(act or inner.get("action") or retained.get("action")), "widget": wid,
             "send": send_receipt.family_of(retained) == "send", "writes": str(inner.get("writes") or ""), "at": time.time()}
         if no["send"]:
@@ -164,6 +164,10 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         return True
     said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
         retained.get("action") or e.get("decides")) else None
+    if uid and retained.get("action") and said != "no":
+        from nucleo.circuit import declined
+        if declined(uid).get("ask_id") == corr_id:
+            return False  # a partially filed refusal can only be completed with the same decision
     if e.get("decides") == "mesh_handoff" and said:
         from nucleo import mesh_handoff
         mesh_handoff.decided(uid, corr_id, said)
@@ -192,11 +196,11 @@ async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int |
         e["state"] = "answered"
         if _asked_again(e["result"]):
             return True                                # the same row waits on its new question (P5): nothing resumes
-    if corr_id in _m._ACTS:
-        _m._ACTS[corr_id] = e
     filed = _keep(uid, e)
     if uid and retained.get("action") and e.get("declined") and not filed:
         return False  # the veto stands, but no worker may run on a partial answer
+    if corr_id in _m._ACTS:
+        _m._ACTS[corr_id] = e
     if uid:                                    # `ledger.resumed` owns the row's end of the wait (V2-851 F1a)
         from nucleo.circuit import ledger
         ledger.resumed(uid, followed=bool(e.get("followed")))

@@ -15,6 +15,7 @@ from __future__ import annotations
 import time
 
 from loguru import logger
+from nucleo.circuit import ask_trace, ledger
 
 #: The task artefact slot that holds the open question and the act it retains.
 ASK_SLOT = "ask"
@@ -35,7 +36,6 @@ def artefact(uid: str) -> dict:
     if not uid:
         return {}
     try:
-        from nucleo.circuit import ledger
         got = ledger.store().artifact_get(uid, ASK_SLOT)
         return got if isinstance(got, dict) else {}
     except Exception as e:  # noqa: BLE001
@@ -49,8 +49,9 @@ def keep(uid: str, entry: dict) -> bool | None:
     if not uid:
         return
     try:
-        from nucleo.circuit import ask_trace, ledger
-        ledger.store().artifact_put(uid, ASK_SLOT, entry)
+        refusal = entry.get("state") == "answered" and entry.get("declined") and entry.get("retained")
+        if not refusal:
+            ledger.store().artifact_put(uid, ASK_SLOT, entry)
         aid, said_ = str(entry.get("ask_id") or ""), str(entry.get("answer") or "").strip()
         if entry.get("state") == "answered" and aid and (said_ or entry.get("retained")):
             filed = answered(uid)
@@ -59,7 +60,12 @@ def keep(uid: str, entry: dict) -> bool | None:
                           "changes": bool(entry.get("changes"))}     # the door took his words as a CHANGE (N6-b)
             filed[aid].update(ask_trace.retained_decision(entry))
             ledger.store().artifact_put(uid, ANSWERED_SLOT, filed)
-            return answered(uid).get(aid) == filed[aid]
+            if answered(uid).get(aid) != filed[aid]:
+                return False
+            if refusal:
+                ledger.store().artifact_put(uid, ASK_SLOT, entry)
+                return artefact(uid) == entry
+            return True
     except Exception as e:  # noqa: BLE001
         _note(e)
 
@@ -69,7 +75,6 @@ def answered(uid: str) -> dict:
     if not uid:
         return {}
     try:
-        from nucleo.circuit import ledger
         got = ledger.store().artifact_get(uid, ANSWERED_SLOT)
         return dict(got) if isinstance(got, dict) else {}
     except Exception as e:  # noqa: BLE001
@@ -123,7 +128,6 @@ def kind_of(entry) -> str:
 
 def _row(task_id) -> dict:
     try:
-        from nucleo.circuit import ledger
         return (ledger.store().task_get(str(task_id or "").strip()) if task_id else None) or {}
     except Exception as e:  # noqa: BLE001
         _note(e)
@@ -193,7 +197,6 @@ def open_row(goal: str, *, kind: str, surface: str = "", origin: str = "voz", vi
     in scope, or a scheduled notice (V2-878 §4). Without it the question lived only in this process's memory and a
     restart, or a suspension's wall clock, ended it. Returns the row id, "" when the store cannot write."""
     try:
-        from nucleo.circuit import ledger
         from nucleo.runtime_ids import boot_id, next_seq
         uid = f"{boot_id()}-a{next_seq('asker.row')}"
         now = int(time.time())
@@ -214,7 +217,6 @@ def row_waits(uid: str, ask_id: str) -> bool:
     if not uid or not ask_id:
         return False
     try:
-        from nucleo.circuit import ledger
         row = ledger.store().task_get(uid)
     except Exception as e:  # noqa: BLE001
         _note(e)
@@ -228,7 +230,6 @@ def same_question(old: dict | None, new: dict | None) -> bool:
     one he heard, so his «sí» was refused as an answer to a question «that came after it» and the group was never
     created)."""
     old, new = old or {}, new or {}
-    from nucleo.circuit import ask_trace
     return (bool(old.get("ask_id")) and old.get("state") in (None, "pending")
             and " ".join(str(old.get("question") or "").split()) == " ".join(str(new.get("question") or "").split())
             and ask_trace.terms_of(old) == ask_trace.terms_of(new)
@@ -258,12 +259,10 @@ def ask(uid: str, entry: dict, *, bus_id: str = "") -> str:
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))
-    from nucleo.circuit import ask_trace          # ONE live question per act: the one before is superseded
-    ask_trace.superseded(uid, prev, entry)
+    ask_trace.superseded(uid, prev, entry)  # ONE live question per act: the one before is superseded
     keep(uid, entry)
     if uid:
         try:
-            from nucleo.circuit import ledger
             ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""), cls=entry["event"])
         except Exception as e:  # noqa: BLE001
             _note(e)

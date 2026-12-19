@@ -547,9 +547,11 @@ def test_refusal_scope_lost_write_never_consumes_an_old_decision(world, monkeypa
 
 @pytest.mark.parametrize("where,ends", [
     ({"name": "Odile Varga"}, True),
+    ({"name~": "Odile"}, False),
+    ({"name~": "ODILE VARGA"}, True),
     ({"name": "Someone else"}, False),
     ({"body~": "good night", "queued": "false"}, False),
-], ids=["sole", "other-recipient", "reply"])
+], ids=["sole", "contained", "sole-folded", "other-recipient", "reply"])
 def test_goal_before_dispatch_uses_the_declared_conditions(world, monkeypatch, where, ends):
     import asyncio
     from unittest.mock import Mock
@@ -598,5 +600,35 @@ def test_refusal_history_loss_stops_resume_and_preserves_the_veto(world, monkeyp
     other = {**cited, "payload": {**cited["payload"], "text": "good morning"}}
     assert exit_gate.leave(rec, "widget_data", other).verdict == "released"
     assert ts.task_get(rec.uid)["state"] not in ts.DONE_STATES
+    resume.assert_not_called()
+    dispatch.assert_not_called()
+
+
+def test_refusal_history_loss_leaves_the_same_no_retryable(world, monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock, Mock
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api, worker_api_resume
+
+    rec = world.rec("retry", "Send the message")
+    resume, dispatch = Mock(), AsyncMock()
+    monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+    monkeypatch.setattr(worker_api, "_exec_allow", dispatch)
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    ask = worker_api._register_ask(rec, "Send?", retained={"action": "widget_data", "payload": SEND})
+    put = ts.artifact_put
+    with monkeypatch.context() as lost:
+        lost.setattr(ts, "artifact_put", lambda uid, slot, v: None if slot == asker.ANSWERED_SLOT else put(uid, slot, v))
+        assert not asyncio.run(worker_api.answer(ask, "", choice=1))
+        assert ts.task_get(rec.uid)["state"] == "waiting"
+        assert worker_api._ACTS[ask]["state"] == asker.artefact(rec.uid)["state"] == "pending"
+        assert exit_gate.leave(rec, "widget_data", SEND).verdict == "refused"
+        resume.assert_not_called()
+    worker_api._ACTS.clear()  # retry from the row, with no in-process answer
+    assert not asyncio.run(worker_api.answer(ask, "Yes", choice=0))
+    assert asyncio.run(worker_api.answer(ask, "", choice=1))
+    assert ts.task_get(rec.uid)["state"] == "cancelled"
+    assert asker.answered(rec.uid)[ask]["declined"]
+    assert asker.artefact(rec.uid)["state"] == "answered"
     resume.assert_not_called()
     dispatch.assert_not_called()

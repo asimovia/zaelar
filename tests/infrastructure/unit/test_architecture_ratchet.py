@@ -3028,3 +3028,5 @@ _raise("nucleo/circuit", 33)  # Match pre-dispatch predicates and retry a missin
 _raise("nucleo/cli", 5)  # Keep the refused identity and resume only on a durable decision.
 _raise("nucleo/request", 1)  # An implicit recipient is resolved by the widget.
 _raise("nucleo/workers", 1)  # Read the recorded veto even when its answer archive was lost.
+_raise("nucleo/circuit", 1)  # Match full selectors and publish a refusal after verifying its archive.
+_raise("nucleo/cli", 4)  # Only the same refusal may complete a partial write for this question.

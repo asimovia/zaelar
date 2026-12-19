@@ -78,8 +78,10 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
         for key, want in (clause.get("where") or {}).items():
             if key in declared and declared[key] == want:
                 continue
-            fields = rows._split(key)[0].split("|")
-            if not any(f in values for f in fields) or not rows.matches(values, {key: want}):
+            field, op = rows._split(key)
+            # A substring can find a row, but only the whole selector can withdraw its goal.
+            match = field if op == "~" else key
+            if not any(f in values for f in field.split("|")) or not rows.matches(values, {match: want}):
                 return False
         return True
 
