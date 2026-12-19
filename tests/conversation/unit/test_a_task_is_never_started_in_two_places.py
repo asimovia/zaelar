@@ -296,3 +296,54 @@ def test_the_find_rail_sees_an_answer_that_is_not_direct():
     """The disarm, kept as a case: an answering act without `direct` is refused."""
     spec = {"effects": ["output.answer"], "desc": "w_find"}
     assert _answers(spec) and not actions.direct(spec, "w_find"), "this is exactly what the rail above refuses"
+
+
+def test_a_mixed_turn_and_a_later_correction_follow_only_the_models_selected_rows(row, monkeypatch):
+    from conversation.ports import Done, ToolCall
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from tests.conversation.conftest import MemoryStore
+    from memory import tasks_store as ts
+    from nucleo import dispatch, queue
+    from nucleo.conversation_host import acts, routing
+    from nucleo.switchboard import board
+
+    other = queue.add("worker", "w_search", goal="w_search")
+    queue.signal(other, "start", by="pulse")
+    targets = [row, other]
+    nums = [f"#{ts.task_get(uid)['num']}" for uid in targets]
+    processes = [{"key": uid, "dispatch": uid, "state": board.RUNNING} for uid in targets]
+    sent, links = [], []
+    from voice import observer
+    original = observer.emit
+
+    def observe(kind, label, *a, **k):
+        if label == "task input route":
+            links.append(k["extra"])
+        else:
+            original(kind, label, *a, **k)
+
+    monkeypatch.setattr(observer, "emit", observe)
+    monkeypatch.setattr(board, "open_processes", lambda: processes)
+    monkeypatch.setattr(dispatch, "relay_his_words", lambda uid, words: sent.append((uid, words)) or True)
+    monkeypatch.setattr(routing, "_last", {"said": ""})
+    monkeypatch.setattr(routing, "_heard_last", lambda: None)
+    monkeypatch.setattr("nucleo.conversation_host.shortcut.call", lambda *a: None)
+    h = Harness(MemoryStore(), grace=False)
+    h.conv.route = routing.HostRoute()
+    h.tools.specs.extend(s for s in acts.catalog() if s.name == "task_say")
+    h.tools.call = acts.HostTools().call
+    rounds = [[ToolCall("a", "task_say", {"task": " ".join(nums), "reads": "changes"})],
+              [reply("w1"), Done()], [ToolCall("b", "task_say", {"task": nums[1], "reads": "changes"})],
+              [reply("w2"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 3)]
+    h.utter([(["para", "el", "envío"], 600), (["and", "keep", "looking"], 0)])
+    h.settle()
+    assert sent == [(uid, "para el envío and keep looking") for uid in targets]
+    h.typed("correction: solo guitarras", h.clock.mono + 10)
+    h.settle()
+    assert len(sent) == 3 and sent[-1] == (other, "correction: solo guitarras")
+    assert [link["task_id"] for link in links] == [row, other, other]
+    first, second, corrected = [link["intervention_id"] for link in links]
+    assert first and first == second and corrected and corrected != first
+    assert "guitarras" not in str(links) and "looking" not in str(links)

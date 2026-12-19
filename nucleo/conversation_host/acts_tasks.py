@@ -220,6 +220,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
         if row is None or row.get("owner") not in __import__("nucleo.queue.sweep", fromlist=["x"]).CARRIED:
             return _not_open(which)
         ok = dispatch.relay_his_words(str(row["id"]), routing.said() or str(args.get("text") or ""))   # not yet to
+        routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
     from nucleo.circuit import asker
@@ -234,6 +235,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
+    routing.handed(p["key"], ok)
     from conversation.manager.before_model import receipts
     if (observed := receipts.get()) is not None and p.get("ask_id"):
         observed.append((p["ask_id"], (proven or ("no" if unsure else "delivered")) if ok else "refused"))

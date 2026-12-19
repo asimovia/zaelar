@@ -15,8 +15,8 @@ def _ts():
     return _l._ts()
 
 
-def _rows(states: tuple = ("waiting",)) -> list[dict]:
-    return [r for r in _ts().tasks_where(states=states, modes=("scheduled", "recurring"), visible_only=False, limit=500)
+def _rows(states: tuple = ("waiting",), *, strict=False) -> list[dict]:
+    return [r for r in _ts().tasks_where(states=states, modes=("scheduled", "recurring"), visible_only=False, limit=500, strict=strict)
             if str(r.get("origin") or "") == _l.ORIGIN]
 
 
@@ -27,7 +27,7 @@ def _job_of(row: dict) -> str:
 def claim(ev: dict) -> dict | None:
     """The router's claimant for `cron.due`: the scheduled row whose clock this is, still waiting — or None."""
     key = str((ev or {}).get("key") or "")
-    return next((r for r in _rows() if key and _job_of(r) == key and r.get("waiting_for") == _l.TIME), None)
+    return next((r for r in _rows(strict=True) if key and _job_of(r) == key and r.get("waiting_for") == _l.TIME), None)
 
 
 def on_claimed(row: dict, ev: dict, now: float) -> None:

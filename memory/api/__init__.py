@@ -30,7 +30,7 @@ from ..queue import get_queue
 from .. import notices_store as notices  # noqa: E402,F401 — V2-796: the notice ledger, through the front door
 from .. import conversation_store as conv  # noqa: E402,F401 — V2-941: the conversation manager's rows (`conversation` is the history's reader)
 from ..kv_store import (  # noqa: E402,F401 — V2-778 F1: moved, imported back under their names
-    kv_del, kv_get, kv_keys, kv_set)
+    kv_del, kv_edit, kv_get, kv_keys, kv_set)
 from .anchors import as_of, canon_slot, correction_targets, now, task_trace_ids, widget_trace_ids  # noqa: F401
 from .episodes import (  # noqa: F401
     adopt_episode, consolidate, episode_inbox, list_episodes, load_episode, migrate_inbox, redact_secrets,
@@ -72,7 +72,7 @@ __all__ = [
     "lexical_ids", "register_sleep_phase", "register_record_kind", "record_owners", "UNOWNED_KINDS", "ownerless", "stamp_owners", "stamp_written", "unstamp_owners", "on_record_read", "declare_entries", "on_occurs", "on_who", "place_entry", "TIME_CLOCKS", "wall_interval", "same_person_records", "fold_concepts", "concept_names",
     # INI-078: the pills a task left when it left the queue, read by words — what reopens a task that ended.
     "state", "set_state", "compose_state", "state_cache",
-    "kv_get", "kv_set",
+    "kv_get", "kv_set", "kv_edit",
     "query", "recent_short", "recent_window", "day_ledger", "day_block", "recent_by_source", "by_concepts",
     "seconds_since_last_conv",
     # V2-802 T-06 / V2-803 T-01: where a recalled row came from, and the conversation record as a source.

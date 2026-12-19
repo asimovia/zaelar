@@ -92,7 +92,7 @@ def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> No
     conv.owed.owe(conv.account, f"conv:failed:{row['id']}", "failed:stalled", **more)
 
 
-async def run_batch(conv: "Conversation", batch: Batch) -> None:
+async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     from conversation.manager.loop import Running
     if events.is_event_batch(batch):            # an event of the world: its route, by the host's door, never the model
         return await events.run_event_batch(conv, batch)

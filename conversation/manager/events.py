@@ -29,7 +29,7 @@ def is_event_batch(batch: Batch) -> bool:
     return bool(batch.envelopes) and all(e.kind is EnvelopeKind.EVENT for e in batch.envelopes)
 
 
-async def run_event_batch(conv: "Conversation", batch: Batch) -> None:
+async def run_event_batch(conv: "Conversation", batch: Batch) -> str | None:
     from conversation.manager import ending
     for env in batch.envelopes:
         run_id = conv.ids.new("run")
@@ -44,6 +44,11 @@ async def run_event_batch(conv: "Conversation", batch: Batch) -> None:
             to, label = ("answered", "answered") if outcome != NOTHING else ("silent", "silent")
         except Exception as e:  # noqa: BLE001 — a door that fails ends the event visibly, and owes him nothing
             outcome, to, label = f"{type(e).__name__}", "failed", "failed"
+        if outcome == "retry":  # The host certified a pre-start failure. Keep the one request and its priority.
+            conv.inbox.requeue([env.id])
+            conv.em.emit("conv_run", "ended", owner="manager", cause={"kind": "event", "ref": env.id}, refs=refs,
+                         outcome="retry", reason="not_started", origin=env.body.origin)
+            return outcome
         conv.inbox.account([env.id], {"answered": "told", "silent": "silent"}.get(to, "failed"), conv.clock.now_ms(),
                            reason=outcome)
         ending.close(conv, request_of(env), to, label, None, reason=outcome)

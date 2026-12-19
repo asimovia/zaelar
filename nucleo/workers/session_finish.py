@@ -129,7 +129,8 @@ async def _ending(self, rec) -> None:
     # DELIVERY through voice+UI + [SYSTEM] + memory, except on cancellation (the operator already knows they stopped it).
     if rec.status != "cancelled" and rec.result_summary.strip():
         await _s._deliver(rec)
-    self._bus("worker.done", {"id": rec.task_id, "ok": rec.ok, "status": rec.status})
+    self._bus("worker.done", {"id": rec.task_id, "ok": rec.ok, "status": rec.status,
+                               "occurrence": f"{rec.uid}:{rec.started}"})
 
 
 async def _closing(self, rec) -> None:

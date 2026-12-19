@@ -108,6 +108,19 @@ def _heard_last() -> dict | None:
     return None
 
 
+def handed(uid, accepted):
+    """One link per destination selected by the conversation, independent of the worker's later acknowledgement."""
+    try:
+        from conversation.manager.before_model import observation
+        from voice import observer
+        if state := observation.get():
+            observer.emit("task", "task input route", role="system", extra={
+                "run": state["run"], "task_id": uid, "intervention_id": state["iv"],
+                "stage": "handoff", "result": "submitted" if accepted else "refused"})
+    except Exception as exc:  # noqa: BLE001 — telemetry never changes a delivery
+        logging.getLogger(__name__).debug("route observation unavailable: %s", type(exc).__name__)
+
+
 def binding(state):
     try:
         from nucleo.circuit import asked_last

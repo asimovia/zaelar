@@ -152,18 +152,25 @@ def test_an_event_enters_whole():
     assert env.body.text == TWELVE
 
 
-def test_an_event_reaches_its_stream_worker_and_a_waiting_task_whole(monkeypatch):
+def test_an_event_reaches_its_stream_worker_and_a_waiting_task_whole(fresh_db, monkeypatch):
     """No limit loses an event's content on its way: the stream worker's brief and the answer an event brings to a task
     that waits for it both carry the whole text (a size the provider refuses is said)."""
     from nucleo.acts import errand
     from nucleo.cli import worker_api_resume
-    from nucleo.events import pump, route, stream
-    ev = {"origin": "email", "text": TWELVE, "fields": {"sender": "a@b.c", "platform": "email"}}
+    from nucleo import events
+    from nucleo.circuit import ledger
+    from nucleo.events import pump, stream
+    monkeypatch.setattr("nucleo.conversation_host.events_in._on", lambda: False)
+    monkeypatch.setattr("nucleo.conversation_host.boot.account", lambda: "acct-test")
+    ev = events.of_message({"platform": "email", "chatId": "thread", "body": TWELVE, "messageId": "item"})
+    stream.ensure_row("s-1", events.MAIL_IN)
     sent, answers = [], []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda text, context=None: sent.append(text) or 1)
     stream.launch_session("s-1", "email", ev, [], {"may": []})
     assert TWELVE in sent[0]
-    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda task, answer, src="": answers.append(answer["answer"]))
-    pump.obey(ev, {"as": route.RESUME, "by": "row", "task": "t-9"}, 0.0)
-    assert answers and answers[0].endswith(TWELVE)
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda task, entry, src="": answers.append(entry) or 1)
+    ledger.store().task_put({"id": "t-9", "state": "running", "goal": "await the event"})
+    ledger.waiting("t-9", events.waits_for(events.MAIL_IN, ev["key"]))
+    asyncio.run(pump.publish(ev))
+    assert len(answers) == 1 and answers[0]["event"]["text"] == TWELVE and not answers[0].get("answer")
 
