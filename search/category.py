@@ -21,15 +21,13 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from search import asked as _asked
+from search import asked as _asked, ceiling_fit
 from search import asked_size as _floor
 from search import category_words as _w
 from search import place_fit as _place
 from search import route_fit as _route
 from search import excluded as _excluded
 
-#: Under this share of the stated ceiling, a price is not the price of the thing asked (a €12,000 ceiling → €600).
-_CEILING_SHARE = Decimal("0.05")
 #: «con accesorios», «with parts included»: a marker the row OFFERS on top of the thing is not another category.
 _WITH_BEFORE = re.compile(r"\b(con|with|incl\w*|y|and|mas|plus)\s+(?:\w+\s+)?$")
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-3]\d)\b")
@@ -53,17 +51,6 @@ def _marker(pattern: re.Pattern, text: str) -> str:
     return ""
 
 
-def _price(row: dict) -> Decimal | None:
-    # A stored price already has a scale. Reading its label again can turn decimals into thousands.
-    if isinstance(fact := row.get("fact"), dict) and "value" in fact:
-        amount = _asked.quote(fact["value"], "canonical")
-        v = Decimal(amount["value"]) if amount else None
-    else:
-        raw = _asked.amount(row["price"]) if row.get("price") else None
-        v = Decimal(str(raw)) if raw else None
-    return v if v and v > 0 else None             # «0 €» is a row without a price, not a free car
-
-
 def asked_from(asked: str = "", context=(), declared=None, excluded=None) -> dict:
     """Everything this module reads from the request side, once per batch.
 
@@ -85,7 +72,7 @@ def asked_from(asked: str = "", context=(), declared=None, excluded=None) -> dic
     n = _asked.norm(request)
     return {
         "norm": n,
-        "ceiling": _asked.ceiling(own) or _asked.ceiling(request),
+        "ceiling": ceiling_fit.asked_ceiling(own, context),
         "vehicle": bool(_w.VEHICLE_ASK.search(n) and _w.BUYING.search(n) and not _w.NOT_BUYING.search(n)),
         "subjects": [s for s in (_asked.declared(declared, own) if declared is not None else
                      _place.not_places(_route.not_places(_asked.subjects(own))))     # a route, a date, a city
@@ -130,15 +117,16 @@ def why_off(row: dict, ask: dict) -> str:
         for w in ask["declared_out"]:
             if _excluded.named_in(w, hay):
                 return f"he ruled out «{w}»"
-    price, ceiling = _price(row), ask.get("ceiling")
-    if price is not None and ceiling and price < Decimal(str(ceiling)) * _CEILING_SHARE:
-        return f"priced {row.get('price')}, not the price of what was asked under {ceiling:,.0f}"
+    ceiling = ask.get("ceiling")
+    price = ceiling_fit.comparable_amount(row, ceiling, floor=True) if ceiling or ask.get("vehicle") else None
+    if price and ceiling and price < Decimal(str(ceiling["value"])) * ceiling_fit.CEILING_SHARE:
+        return f"priced {row.get('price')}, not the price of what was asked under {ceiling['value']:,.0f}"
     if ask.get("vehicle"):
         if not _w.VEHICLE_PARTS.search(req):
             hit = _marker(_w.VEHICLE_PARTS, title)
             if hit:
                 return f"a vehicle part («{hit}»), not a vehicle"
-        if price is not None and price < _w.VEHICLE_FLOOR:
+        if price and price < _w.VEHICLE_FLOOR:
             return f"priced {row.get('price')}, below what a whole vehicle costs"
         words = set(_asked.norm(_row_text(row) + " " + _url_words(row.get("url"))).split())
         if not (words & _w.MAKES) and not _YEAR.search(text):

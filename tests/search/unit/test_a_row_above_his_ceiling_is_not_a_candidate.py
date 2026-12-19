@@ -64,3 +64,30 @@ def test_budget_uses_the_stored_price_in_both_display_languages(monkeypatch):
             assert row["price"] == value.replace(".", decimal) + " EUR"
             assert bool(ceiling_fit.why_off(row, ceiling)) == off
             assert not ceiling_fit.why_off(row, ceiling_fit.asked_ceiling("under 10 USD"))
+
+
+def test_the_five_percent_floor_uses_the_last_budget_currency_and_period():
+    from search import category
+
+    def rejected(request, label, unit, value="45"):
+        row = {"title": "Sample", "price": label, "fact": {"value": value, "unit": unit}}
+        return bool(category.why_off(row, category.asked_from(request)))
+
+    for amount in ("45", "90"):
+        assert not rejected("under 10000 JPY", amount + " CAD", "CAD", amount)
+        assert rejected("under 10000 JPY", amount + " JPY", "JPY", amount)
+    assert not rejected("under 10000 JPY", "45", "")
+    assert not rejected("under 10000 JPY, now under 500 CAD", "45 CAD", "CAD")
+    assert not rejected("under 10000 JPY per month", "45 JPY/year", "JPY")
+    assert rejected("under 10000 JPY per month", "45 JPY/month", "JPY")
+    assert not rejected("under 10000 JPY per night", "45 JPY", "JPY")
+    assert not rejected("under 10000 JPY", "500 JPY", "JPY", "500")
+
+
+def test_the_price_floor_compares_only_a_whole_legacy_quote_in_the_budget_unit():
+    from search import category
+
+    ask = category.asked_from("45 CAD, now under 10000 JPY per month", ["under 50000 CAD"])
+    for label in ("45 CAD/month", "90 CAD", "45 JPY/year", "45 JPY + 1200 JPY", "from 2 people"):
+        assert not category.why_off({"title": "Sample", "price": label}, ask)
+    assert category.why_off({"title": "Sample", "price": "45 JPY/month"}, ask)
