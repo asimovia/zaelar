@@ -116,7 +116,7 @@ class Evidence:
     period: str = ""
     metric: str = ""
     direction: str = ""
-    value: float | None = None
+    value: float | str | None = None
     #: a TEXT evidence (a read with no structure): the figures its text carries, read by the host's adapter
     numbers: tuple[float, ...] = ()
     #: …and those of them the text wrote as a percent (a `%` beside the figure)

@@ -214,6 +214,7 @@ class Words(Protocol):
     """The host's fixed lines in the person's language, for the few facts the manager says itself, as they are (a
     figure it could not confirm). `near`: what the line answers (his words in the batch) — the host says it in THAT
     language when it can tell. An empty line means the host has none: the manager then says nothing."""
+    def price(self, value: str, unit: str, near: str) -> str: ...
     def line(self, key: str, near: str = "") -> str: ...
     #: the line said while a voice answer works: `near` his words, `hint` the tool the model called first ("" none).
     #: The host chooses it (its catalog, its chooser); "" for none. It may block: the manager calls it in a thread.

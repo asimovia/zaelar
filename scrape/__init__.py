@@ -80,15 +80,13 @@ def records_of(html: str, page_url: str, *, model: bool = False) -> tuple[list[d
 
 
 def _from_model(items: list[dict], page_url: str) -> list[dict]:
+    from decimal import Decimal
     from urllib.parse import urljoin
     out = []
     for it in items:
-        price, currency = _extract.parse_price(it.get("price"))
-        details = [str(d)[:80] for d in (it.get("details") or []) if isinstance(d, (str, int, float))][:5]
+        details = [str(d)[:80] for d in (it.get("details") or []) if isinstance(d, (str, int, float, Decimal))][:5]
         out.append({"title": " ".join(str(it.get("title") or "").split()), "url": urljoin(page_url, str(it.get("url") or "")),
-                    "price": price, "currency": str(it.get("currency") or "").upper() or currency,
-                    "original_price": "" if it.get("price") is None else str(it.get("price")),
-                    "original_currency": str(it.get("currency") or ""), "image": "", "location": "",
+                    **_extract.price_fields(it.get("price"), it.get("currency")), "image": "", "location": "",
                     "published_at": "", "attributes": {f"detail{i}": d for i, d in enumerate(details)},
                     "extracted_from": "model"})
     return out

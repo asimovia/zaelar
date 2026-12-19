@@ -1,35 +1,13 @@
-"""search/candidacy.py — is this row a CANDIDATE, or the PAGE that lists candidates? (V2-782 T3.2)
-
-Measured 2026-10-10 (best-rated-rental-car, cheapest-monitor, compare-insurance-quotes, ES and EN): every door
-into the sheet — the web-search door (`nucleo.workers.findings.hand_search_rows`), the browser extraction
-(`results/intake.push`) and the worker's own `present` — let pages in as results. «Las 10 mejores empresas de…»,
-«TOP 35 Compañías…», «The 6 Best Budget Monitors – RTINGS», mapfre's «Política de Privacidad» carrying the
-site's phone number. The sheet showed them as candidates, the turn read them out as candidates, and the
-operator never got one real offer. The doors differ; the place they all end is `present`/`append`, so the
-rule lives here, once, and the service applies it before anything reaches the sheet.
-
-THE RULE. A candidate names one thing and carries a DATUM of its own — a price, a score, a fact, a phone that
-is not the whole site's — or at least a way to act on it. A row WITHOUT a datum is a page when its structure
-says so: its url path is an article / ranking / help / policy page, or its title counts or ranks a category
-(«10 best…», «TOP 35…», «The best …»). A policy/account page (privacy, cookies, terms, disclosures, login) is
-never a candidate, whatever amount an extractor grabbed from it. A web-search lead whose title counts a
-category is a ranking even if its snippet carried a price: that price is one of ten, not the page's.
-
-A phone shared by rows with different titles is the SITE's switchboard (mapfre's footer, measured), so it
-does not count as a datum; distinct phones on one host (Google Maps plumbers) each do.
-
-Pages are not dropped: they become SOURCES (the sheet's Sources tab), with the reason, and the caller's
-reply names them so the worker knows to open them instead of presenting them.
-
-The token sets below are the only vocabulary, and it is URL/title STRUCTURE, not intent: path segments and
-ranking words in ES and EN. Keep them small; a word belongs here only if a row measured carrying it was a
-page. Tested in `tests/search/unit/test_a_page_is_a_source_not_a_candidate.py` against recorded sheets.
+"""Distinguish a candidate from a page that lists or discusses candidates.
+The row needs its own datum or a way to act. A shared switchboard does not qualify.
+Ranking leads and policy pages remain sources even if a snippet carries a price.
 """
 from __future__ import annotations
 
 import re
 from urllib.parse import urlparse
 
+from i18n.quantities import CURRENCY_MARK, price_spans
 from search import asked, result as _result
 
 #: Path tokens of a page that LISTS or DISCUSSES things (an article, a ranking, a help page).
@@ -54,9 +32,9 @@ _RANKED = re.compile(r"^\s*(?:the\s+|los\s+|las\s+|el\s+|la\s+)?(?:best|mejores|
 #: ENDS IN A DIGIT: a separator left dangling is a list ordinal, not part of an amount. V2-835 (search-buy-used-car
 #: ES, 2026-11-02): a portal's snippet «44. € 32.990 · 02/2019» numbers its listings; «44.» took the «€» that belongs
 #: to the price after it, the row was priced «44. €» and rejected as «below what a whole vehicle costs».
-# Capture the entire numeric span, even malformed grouping. Only asked.amount can validate it.
-_NUM, _UNIT = asked.NUMBER_SPAN, asked.PRICE_UNIT
-_AMOUNT_RE = re.compile(rf"(?<![\w.,])(?:{_UNIT}\s*{_NUM}(?:\s*{_UNIT})?|{_NUM}\s*{_UNIT})(?!\w)", re.I)
+# Capture the entire numeric span, even malformed grouping. Only asked.quote can validate it.
+_NUM, _UNIT = asked.NUMBER_SPAN, CURRENCY_MARK
+_AMOUNT_RE = re.compile(rf"(?<![\w.,])[+−-]?(?:{_UNIT}\s*[+−-]?{_NUM}(?:\s*{_UNIT})?|{_NUM}\s*{_UNIT})(?!\w)", re.I)
 
 
 #: A phone number as a business WRITES it in a title or a snippet, by SHAPE — never «nine to fourteen digits», which
@@ -74,20 +52,23 @@ def lone_phone(text: str) -> str:
 
 
 def has_amount(text: str) -> bool:
-    return bool(_AMOUNT_RE.search(str(text or "")))
+    return any(price_spans(_AMOUNT_RE, str(text or "")))
 
 
-def lone_amount(text: str, *, structured=False) -> str:
+def lone_amount(text: str, *, structured=False, source_code="", currency="") -> str:
     """Only one unambiguous amount. A bare number requires a dedicated price field, never free text."""
     raw = str(text or "")
     if not structured:
-        hits = _AMOUNT_RE.finditer(raw)
+        hits = price_spans(_AMOUNT_RE, raw, currency)
         if not (m := next(hits, None)) or next(hits, None):
             return ""
         left, right = raw[:m.start()].rstrip(), raw[m.end():].lstrip()
         joined = any(c.isdecimal() or c in "+-−–—…/’'~±$€£" for c in left[-1:] + right[:1])
         raw = "" if joined or left.endswith("..") or right.startswith("..") else m.group()
-    return raw if asked.amount(raw, quote=True) is not None else ""
+    # Undeclared prose can contain long identifiers. A dedicated field or known convention is explicit.
+    if not (structured or source_code) and sum(c.isdigit() for c in raw) > 15:
+        return ""
+    return raw if asked.quote(raw, source_code, currency) else ""
 
 
 def _digits(v) -> str:

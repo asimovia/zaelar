@@ -363,3 +363,47 @@ def test_a_preview_cannot_supply_numeric_evidence_on_read_or_detail(monkeypatch)
     for ref in history:
         detail = tools_read._search({"candidate_id": ref}, None, history)
         assert not detail.evidence
+
+
+def test_exact_offer_survives_detail_storage_claim_and_speech(store, monkeypatch):
+    from conversation.manager import claims
+    from conversation.testing.scripted_model import reply
+    from conversation.types import Evidence
+    from nucleo.conversation_host.words import PackWords
+    from search.result import Candidate
+    from tests.conversation.unit.convkit import Harness
+
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    monkeypatch.setattr("i18n.spoken_lang.language_of", lambda near: "en")
+    candidates = [Candidate("A", price="3 EUR"),
+                  Candidate("B", price="9.007.199.254.740.993,010 EUR", source_code="es")]
+    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", candidates=candidates)),
+                "web_search", {"query": "q"})
+    a, b = got.data["candidates"]
+    fact = b["fact"]
+    assert b["position"] == 2 and fact["value"] == "9007199254740993.010"
+    ev = Evidence.from_json(got.evidence[1].to_json())
+    assert ev.value == fact["value"] and not claims.mismatch(claims.Claim.from_args(fact), ev)
+    for wrong in ({"value": "9007199254740993.011"}, {"value": 9007199254740992},
+                  {"candidate_id": a["candidate_id"]}, {"unit": "USD"}):
+        assert claims.mismatch(claims.Claim.from_args({**fact, **wrong}), ev)
+    h = Harness(store, shadow=True)
+    h.conv.words = PackWords()
+    h.tools.answers["search"] = got
+    plan = [[ToolCall("c1", "search", {}), Done()], [reply("B", [fact]), Done()]]
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("Second one", 1)
+    h.at(1000).pump()
+    assert [o.text for o in h.mouth.orders] == [f"B · 9007199254740993.010 euros · {ev.period}"]
+
+
+def test_old_offer_numbers_still_match_exact_decimal_claims():
+    from conversation.manager import claims
+    from conversation.types import Evidence
+
+    ev = Evidence("e", "search", metric="price", value=12.5, candidate_id="c", set_id="s")
+    fact = {"metric": "price", "candidate_id": "c", "set_id": "s", "evidence_id": "e"}
+    for value in (12.5, "12.50"):
+        assert not claims.mismatch(claims.Claim.from_args({**fact, "value": value}), ev)
+    for value in (True, "12.5000000000000001", "invalid"):
+        assert claims.mismatch(claims.Claim.from_args({**fact, "value": value}), ev) == "value"

@@ -1,28 +1,20 @@
-"""search/asked.py — what a request SAYS a candidate must be: its subject, its size, its resolution, its ceiling,
-and what a correction ruled out (V2-782 T3.3).
-
-Measured 2026-10-11, the shortlist family:
-  · find-concert-tickets ES — «entradas para un concierto de Rosalía en Madrid»: «El Cascanueces» and «DJ
-    Symphonic» were named as candidates. The request NAMED its subject; no row said it.
-  · cheapest-monitor EN — a 24" non-4K monitor delivered as the pick for a 27" 4K ask: a hard spec a row CONTRADICTS.
-  · search-buy-used-car ES — «nada de maquetas de trenes ni recambios»: what a correction excludes.
-
-A grammar of the request's own SHAPE (capitalised names, numerals with a unit, negations), in ES and EN — never a
-verb table that decides intent. Each reader returns "" / None / empty when the request does not say it, and a
-silent reader filters nothing: a row is rejected only for contradicting what WAS said.
+"""Read request bounds, hard criteria and exact prices. Only the request may use multipliers.
+A missing criterion rejects nothing. The source of a price may declare its number convention.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
 
+from i18n.quantities import CODES
 from search.category_words import NOT_A_SUBJECT, NOT_A_SUBJECT_SIGLA
 from search.soft_zone import is_zone
 
 
-def norm(text) -> str:
+def norm(text, *, keep_case=False) -> str:
     """Lowercase, accent-free, single-spaced — the form every matcher of this family reads."""
-    s = unicodedata.normalize("NFKD", str(text or "").lower())
+    s = unicodedata.normalize("NFKD", str(text or ""))
+    s = s if keep_case else s.lower()
     return " ".join("".join(c for c in s if not unicodedata.combining(c)).split())
 
 
@@ -33,10 +25,52 @@ _NUMBER = (r"(?P<whole>[1-9]\d{0,2}(?P<sep>[., \u00a0\u2009\u202f])\d{3}(?:(?P=s
            r"(?:(?!(?P=sep))[.,](?P<fraction>\d{1,2}))?")
 
 
+def _amount_match(raw):
+    return re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
+                        raw, re.I)
+
+
+def quote(text, source_code="", currency=""):
+    """Read the whole amount, keeping the source convention separate from the currency."""
+    from i18n import quantities
+    raw = str(text).strip()
+    declared = str(currency or "").strip().upper()
+    sign = raw[:1] if isinstance(source_code, str) and source_code and raw.startswith(("-", "−", "+")) else ""
+    raw = raw[len(sign):]
+    # Strip marks from either edge, preserving both for the consistency check.
+    code = symbol = ""
+    for _ in range(2):
+        if not code and raw[:3].upper() in CODES:
+            code, raw = raw[:3], raw[3:].strip()
+        elif not code and raw[-3:].upper() in CODES:
+            code, raw = raw[-3:], raw[:-3].strip()
+        elif not symbol and raw and unicodedata.category(raw[0]) == "Sc":
+            symbol, raw = raw[0], raw[1:].strip()
+        elif not symbol and raw and unicodedata.category(raw[-1]) == "Sc":
+            symbol, raw = raw[-1], raw[:-1].strip()
+        else:
+            break
+    if source_code and isinstance(source_code, str):
+        number = sign + raw
+        if not re.fullmatch(rf"[+−-]?{NUMBER_SPAN}", number):
+            return None
+        try:
+            value = quantities.canonical(number if source_code == "canonical" else quantities.parse(number, source_code))
+        except ValueError:
+            return None
+    else:
+        m = re.fullmatch(_NUMBER, raw)
+        if not m or any(c.isdigit() and not c.isascii() for c in raw):
+            return None
+        whole = m["whole"].replace(m["sep"] or " ", "").lstrip("0") or "0"
+        value = quantities.canonical(whole + ("." + m["fraction"] if m["fraction"] else ""))
+    resolved = quantities.currency_unit(declared, code, symbol)
+    return {"unit": resolved, "value": value} if resolved is not None else None
+
+
 def amount(text, *, quote=False) -> float | None:
     """Parse the complete number. Multipliers belong to request bounds, never quoted prices."""
-    m = re.fullmatch(rf"(?:(?P<unit>{PRICE_UNIT})\s*)?{_NUMBER}\s*(?P<scale>mil|k|thousand)?(?(unit)|{PRICE_UNIT}?)",
-                     str(text).strip(), re.I)
+    m = _amount_match(str(text).strip())
     if not m or (quote and m["scale"]):
         return None
     number = m["whole"].replace(m["sep"] or " ", "") + "." + (m["fraction"] or "")

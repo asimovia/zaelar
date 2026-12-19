@@ -1,29 +1,15 @@
-"""The `Tools` port of a switched session: READS only (V2-941, the F1 plan §4.4).
-
-  web_search(query)              `search.find` with the model's proposal and NO judge: the route is the service's
-                                 own reading of the proposal, and the turn's classifier is never asked
-  read_widget(widget, question)  the widget its name or alias declares: its own answer (`widget_read.lookup`), else
-                                 what it holds — with ALL its actions, grouped by the screen each is offered on,
-                                 and their fields
-  read_state(topic)              one topic of his state `declared.json` declares (`state_topics`), by its reader
-  recall(query)                  his memory through `memory.api.query`, with no reinforcement (a read leaves nothing)
-  about_self(topic)              the agent's own catalogue entry and the live facts it names
-  find_tool(query)               this catalogue, by name
-
-Each class is DERIVED, never listed: a tool's act is a type of the event vocabulary when it has one (leaving → it
-leaves, anything else declared → a local write), and a tool with no type is a read only when all it declares is
-reading (§1.9). Every door runs in a thread; a failure is a `failed` result the model sees, never an exception in the
-loop. Each result carries ONE text evidence (v3.1 §1.10 bis): its id, where it came from, and the figures of its text
-as numbers (`figures.py`), so a claim is checked by value against what the read actually returned.
+"""Read-only tools of a switched session. The catalogue derives the effect class from event declarations.
+Each read runs in a thread. Errors become failed results. Structured prices carry their own evidence
+and cannot be reused as independent numbers from a general answer.
 """
 from __future__ import annotations
 
 import ast
 import asyncio
 import json
-from decimal import Decimal
 import uuid
 from dataclasses import replace
+from decimal import Decimal
 from search.candidacy import has_amount
 from typing import Callable
 
@@ -120,11 +106,12 @@ def _search(args: dict, find: Callable, history=None) -> ToolResult:
         if data.get("answer"):
             sources = ",".join(str(r.get("url") or r.get("name") or "") for r in data["sources"][:4])
             general, = _text_evidence("search:" + sources, data["answer"])
-            values = {e.value for e in ev if e.is_price}
+            values = {Decimal(str(e.value)) for e in ev if e.is_price}
+            borrowed = {n for n in general.numbers if Decimal(str(n)) in values}
             quantity, _, unit = data["answer"].strip().partition(" ")
             data["plain_answer"] = (quantity.replace(",", ".", 1).replace(".", "", 1).isdecimal() and unit.isalpha()
-                                    and not has_amount(data["answer"]) and values.isdisjoint(general.numbers))
-            general = replace(general, numbers=tuple(n for n in general.numbers if n not in values))
+                                    and not has_amount(data["answer"]) and not borrowed)
+            general = replace(general, numbers=tuple(n for n in general.numbers if n not in borrowed))
             if not ev or general.numbers or general.identifiers:
                 ev += (general,)
         return ToolResult("ok" if data["state"] in ("ok", "empty", "partial") else "failed", data, ev)
