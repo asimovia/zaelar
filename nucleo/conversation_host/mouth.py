@@ -52,6 +52,9 @@ class WallMouth:
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
         line = _Line(order)                             # its attempt opens before its first effect
         if voiced:
+            for old in list(self._lines.values()):
+                if old.key and not asked_last_.pending(old.key):
+                    self._end(old, asked_last_.UNKNOWN)
             self._lines[order.say_id] = line
             try:
                 if self.voice.speak(order, self._sounded(order, line)):
@@ -60,6 +63,7 @@ class WallMouth:
                 self._end(line, asked_last_.UNKNOWN)    # a voice that failed: it may have sounded, never whole
                 raise
         if cover:                                       # a cover is voice or nothing: never written on his screen
+            self._end(line, asked_last_.NONE)
             if self.ack is not None:
                 self.ack(SayEnded(order.say_id, "unknown", None, self._clock.now_ms(), order.endpoint, "unknown"))
             return
@@ -79,7 +83,8 @@ class WallMouth:
             self.ack(SayEnded(order.say_id, "played", len(order.text), now, order.endpoint, "shown"))
 
     def _end(self, line, outcome: str) -> None:
-        self._lines.pop(line.order.say_id, None)
+        if self._lines.get(line.order.say_id) is line:
+            self._lines.pop(line.order.say_id, None)
         line.end(outcome)
 
     def _sounded(self, order, line) -> Callable:
@@ -88,6 +93,15 @@ class WallMouth:
         notice, started = bool(getattr(order, "notice_key", None)), []
 
         def ack(sig) -> None:
+            if line.ended or (line.key and not asked_last_.pending(line.key)):
+                self._end(line, asked_last_.UNKNOWN)
+                return
+            if line.stopped:
+                if isinstance(sig, SayEnded):
+                    self._end(line, asked_last_.CUT)
+                    self.ack_later(SayEnded(order.say_id, "cut", sig.heard_chars if started else 0,
+                                            sig.t_ms, order.endpoint, sig.source, sig.speaker))
+                return
             try:
                 _ack(sig)
             finally:                                    # however it ended — an error on the way too — its row closes,
@@ -122,13 +136,12 @@ class WallMouth:
         return ack
 
     def stop(self, endpoint, *, reason: str) -> None:
-        try:
-            if self.voice is not None:
-                self.voice.stop()
-        finally:                                        # stopped (even if stopping raised): its lines end cut, on
-            for line in list(self._lines.values()):     # its endpoint only (None: every one)
-                if endpoint is None or str(getattr(line.order, "endpoint", "") or "") == str(endpoint or ""):
-                    self._end(line, asked_last_.CUT)
+        # Revoke before requesting the cut. Even a failed stop can leave audio in flight until the real end.
+        for line in list(self._lines.values()):
+            if endpoint is None or str(getattr(line.order, "endpoint", "") or "") == str(endpoint or ""):
+                line.stopped = True
+        if self.voice is not None:
+            self.voice.stop()
 
 
 def ask_of(notice_key) -> str:
@@ -164,15 +177,17 @@ class _Line:
     effect, and closes once, with what reached him (`reached`: it sounded). A cover answers nothing: never written."""
 
     def __init__(self, order) -> None:
+        self.stopped = False
         self.order, self.key, self.ended, self.reached = order, "", False, False
         if getattr(order, "origin", "") != COVER:
             self.key = _note(lambda a: a.deliver(getattr(order, "asks", "") or ask_of(getattr(
                 order, "notice_key", None)), endpoint=str(getattr(order, "endpoint", "") or ""))) or ""
 
     def end(self, outcome: str) -> None:
-        if self.key and not self.ended:
+        if not self.ended:
             self.ended = True
-            _note(lambda a: a.close(self.key, outcome))
+            if self.key:
+                _note(lambda a: a.close(self.key, outcome))
 
 
 def _note(write):

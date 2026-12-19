@@ -1,29 +1,20 @@
-"""Which question he was told — ONE append-only register of PRESENTATIONS; an entry of his is bound to the one it may
-answer by a pure reading of it at the entry's ONSET.
-
-A row: question (`ask_id`, "" for any other line), conversation, endpoint ("" = every screen), `start` (its ATTEMPT,
-opened before its first effect), `end` (None while open), `outcome`: `whole` (CONFIRMED delivered whole: the only one
-that authorises) · `cut` · `unknown` · `none` (a SAFE failure: nothing shown nor heard). Never deleted, CLOSED once (a
-late or repeated ack changes nothing); the cap never drops an open row. Written by the mouth and the out-of-turn door.
-
-`bound(iv)`, one rule `[start, end)`: an onset inside any attempt → none, however it closes (the same onset reads the
-same before and after; the accepted cost: a yes lost after a safe failure, and the question asked again); else the row
-that ended last at or before it, a `none` aside, must be a question delivered `whole`. Another conversation, a restart:
-none (V2-979 step 2). No door reads the binding yet.
-
-The answer door still reads `last` (V2-950 P3), derived from the same register and deciding as before: a bare yes or no
-decides a held act only while its question is the LAST closed line — on any endpoint, whole or not — AND his words began
-after it ended. It FAILS CLOSED after a restart. Nothing here reads his words or ours.
+"""One attempt per presentation, from before its first effect to its first terminal receipt (V2-979).
+At entry onset, any overlapping attempt or missing evidence vetoes binding. Otherwise only a unique latest
+whole question on this conversation and screen ("" reaches all screens) can bind. Safe omissions do not displace.
+Legacy readers still compare closed lines across endpoints, independent of the new binding.
 """
 from __future__ import annotations
 
 import itertools
+import math
 import threading
 import time
 
 _LOCK = threading.Lock()
 _KEEP = 64
+_MAX_OPEN_S = 180.0     # backstop for a producer lost without a terminal receipt
 _ROWS: list = []        # the presentations, oldest first: {key, ask_id, conv, endpoint, start, end, outcome}
+_HORIZON: dict = {}     # (conversation, endpoint) → latest discarded boundary in milliseconds
 _ENTRY: dict = {}       # entry (`iv`) → {onset, endpoint, conv}: what `bound` reads; the last `_KEEP`
 _BEGAN = [0.0]          # when his latest entry began (wall seconds, the ear's onset)
 _SEQ = itertools.count(1)
@@ -43,15 +34,33 @@ def _wall(mono: float) -> float:
     return time.time() - max(0.0, time.monotonic() - float(mono))
 
 
+def _expire() -> None:
+    """Under the lock. A lost producer leaves uncertainty through the first observation of its loss."""
+    now = time.monotonic()
+    for row in _ROWS:
+        if row["end"] is None and now >= row["deadline"]:
+            row.update(end=time.time(), outcome=UNKNOWN)
+
+
+def pending(key: str) -> bool:
+    """A late callback must not show a line after its attempt was retired."""
+    with _LOCK:
+        _expire()
+        return any(r["key"] == key and r["end"] is None for r in _ROWS)
+
+
 def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
-    """An ATTEMPT to present a line: its row opens, from `start` (wall seconds; default now), before its first effect.
-    Returns its own key — one per attempt, never shared."""
-    row = {"key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""), "conv": _conv(), "endpoint": str(endpoint or ""),
+    """Open before the first effect. Each attempt gets its own key and wall-clock interval."""
+    row = {"deadline": time.monotonic() + _MAX_OPEN_S, "key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""),
+           "conv": _conv(), "endpoint": str(endpoint or ""),
            "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
+        _expire()
         _ROWS.append(row)
         closed = [r for r in _ROWS if r["end"] is not None]
         for r in closed[:max(0, len(_ROWS) - _KEEP)]:   # the cap drops the oldest CLOSED rows, never an open one
+            scope = r["conv"], r["endpoint"]
+            _HORIZON[scope] = max(_HORIZON.get(scope, 0), math.ceil(max(r["start"], r["end"]) * 1000))
             _ROWS.remove(r)
     return row["key"]
 
@@ -60,6 +69,7 @@ def close(key: str, outcome: str, *, end: float | None = None) -> None:
     """Its row ends now (or at `end`): `whole` only when all of it was CONFIRMED delivered, `none` when nothing was;
     the first end stands."""
     with _LOCK:
+        _expire()
         for r in _ROWS:
             if r["key"] == key and r["end"] is None:
                 r.update(end=time.time() if end is None else float(end),
@@ -83,25 +93,35 @@ def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
                 _ENTRY.pop(next(iter(_ENTRY)))
 
 
-def _bind(rows: list, onset: float, endpoint: str, conv: str) -> dict | None:
-    """Pure: the presentation an entry with this onset may answer, or None."""
-    if not onset:
+def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> dict | None:
+    """Compare at the ear's millisecond precision. Round intervals outwards, preserving raw times for legacy readers."""
+    at = round(onset * 1000)
+    if at <= horizon:
         return None
-    seen = [r for r in rows if r["conv"] == conv and r["endpoint"] in ("", endpoint)]
-    if any(r["start"] <= onset and (r["end"] is None or onset < r["end"]) for r in seen):
-        return None                                     # a line of ours was being attempted at his onset
-    p = max((r for r in seen if r["end"] is not None and r["end"] <= onset and r["outcome"] != NONE),
-            key=lambda r: r["end"], default=None)
-    return ({"ask_id": p["ask_id"], "conv": p["conv"], "endpoint": p["endpoint"], "ended": p["end"]}
-            if p and p["ask_id"] and p["outcome"] == WHOLE else None)
+    latest, winner = horizon, None
+    for row in rows:
+        if row["conv"] != conv or row["endpoint"] not in ("", endpoint) or math.floor(row["start"] * 1000) > at:
+            continue
+        end = math.ceil(row["end"] * 1000) if row["end"] is not None else None
+        if end is None or end > at:
+            return None
+        if row["outcome"] != NONE and end >= latest:
+            winner = row if end > latest else None
+            latest = end
+    if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
+        return dict(ask_id=winner["ask_id"], conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
+    return None
 
 
 def bound(iv: str) -> dict | None:
-    """The presentation entry `iv` may answer — {ask_id, conv, endpoint, ended} — or None: unknown entry, a restart,
-    or abstained."""
+    """A missing interval can hide either an overlap or a newer line on this screen."""
     with _LOCK:
+        _expire()
         e = _ENTRY.get(str(iv or ""))
-        return _bind(list(_ROWS), e["onset"], e["endpoint"], e["conv"]) if e else None
+        if not e:
+            return None
+        horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
+        return _bind(_ROWS, **e, horizon=horizon)
 
 
 def _told(ask_id: str = "") -> list:
@@ -138,6 +158,7 @@ def told_since_he_began(ask_id: str) -> bool:
 def reset() -> None:   # tests, and what a restart knows
     with _LOCK:
         _ROWS.clear()
+        _HORIZON.clear()
         _ENTRY.clear()
         _BEGAN[0] = 0.0
 

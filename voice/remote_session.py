@@ -165,12 +165,25 @@ class RemoteSession:
                     if line.get("id"):
                         handle.lk_id = str(line["id"])
                     if line.get("done"):
-                        handle._finish(line)
-                        return
+                        return line
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"body→voice say: {e!r}")
-            handle._finish({"error": "lost"})
-        asyncio.get_running_loop().create_task(_play())
+
+        from voice import proactive
+        attempt = proactive._VOICE_ATTEMPT.get()
+        task = asyncio.get_running_loop().create_task(_play())
+        row = attempt.pop() if attempt and add_to_chat_ctx else ""
+
+        def ended(producer):
+            result = None if producer.cancelled() or producer.exception() else producer.result()
+            info = result or {"error": "lost"}
+            if row:
+                whole = (not info.get("error") and info.get("interrupted") is False
+                         and info.get("spoken_chars") == len(text))
+                proactive._shown(row, True if whole else None)
+            handle._finish(info)
+
+        task.add_done_callback(ended)
         return handle
 
     def generate_reply(self, user_input: str = "", allow_interruptions: bool = True, cut_speech: bool = False,

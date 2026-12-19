@@ -12,7 +12,7 @@ another line in between; a cut question; another conversation; a question for ev
 endpoint. Q1 whole · Q2 handed over at t1 · onset t2 · its start acked t3 · its end t4 · the entry ACCEPTED at t5
 with its onset t2 → none — by voice, on his screen, with no start (shown), and on the out-of-turn path; an onset
 exactly at a row's start (none) and exactly at its end (bound); Q2 sounding · stop · entry · a late «cut» ack → none;
-a stop that raises; a failure while its end is written; both out-of-turn channels fail → no row, one → a row; two
+a stop that raises; a failure while its end is written; both out-of-turn channels fail → uncertain, one → a row; two
 simultaneous paints of the same question; more than 64 rows with an old one open; an end of unknown outcome is not
 whole. Each with its disarm (`tests` run by the PR's disarm script; recorded in the PR).
 """
@@ -256,7 +256,7 @@ def test_a_stop_then_an_entry_then_a_late_cut_binds_nothing(clock, monkeypatch):
     assert asked_last.bound("iv1") is None, "a stopped question let the entry after it bind Q1"
 
 
-def test_a_stop_that_raises_still_ends_its_lines(clock, monkeypatch):
+def test_a_stop_that_raises_waits_for_the_actual_end(clock, monkeypatch):
     v = _Voice(stop_raises=True)
     m = _hand_off(clock, monkeypatch, voice=v)
     v.acks["s2"](_start("s2"))
@@ -266,7 +266,9 @@ def test_a_stop_that_raises_still_ends_its_lines(clock, monkeypatch):
     _say(clock, "q3")
     clock.t += 1
     asked_last.began(clock.t, iv="iv3", endpoint="holder")
-    assert asked_last.bound("iv3") and asked_last.bound("iv3")["ask_id"] == "q3", "a line a failed stop left open"
+    assert asked_last.bound("iv3") is None
+    v.acks["s2"](_end("s2"))
+    assert asked_last.bound("iv3") is None
 
 
 def test_a_stop_never_ends_a_line_of_another_endpoint(clock, monkeypatch):
@@ -309,15 +311,15 @@ def test_the_out_of_turn_door_writes_a_row_only_for_what_a_channel_took(clock, m
 
     def _boom(*a, **kw):
         raise RuntimeError("down")
-    monkeypatch.setattr("voice.observer.emit", _boom if fails in ("both", "screen_only") else lambda *a, **kw: None)
+    monkeypatch.setattr("voice.observer.emit", _boom if fails in ("both", "screen_only") else lambda *a, **kw: True)
     monkeypatch.setattr("nucleo.conversation_host.wall_notes.notice",
-                        _boom if fails in ("both", "wall_only") else lambda *a, **kw: None)
+                        _boom if fails in ("both", "wall_only") else lambda *a, **kw: True)
     _say(clock, "q1", endpoint="")
     clock.t += 1
     proactive._paint("notify", "zaelar", "Send both mails?", key="ask:q2", task_id="")
     clock.t += 1
     asked_last.began(clock.t, iv="iv1", endpoint="laptop")
-    want = "q1" if fails == "both" else "q2"
+    want = None if fails == "both" else "q2"
     assert (asked_last.bound("iv1") or {}).get("ask_id") == want, f"{fails}: the register does not say what he saw"
 
 
@@ -433,3 +435,181 @@ def test_a_row_closes_once(clock):
     asked_last.close(key, asked_last.WHOLE, end=1002.0)   # a second end, whole: never
     asked_last.began(1003.0, iv="iv1", endpoint="holder")
     assert asked_last.bound("iv1") is None, "a second end turned an uncertain one into a whole one"
+
+
+@pytest.mark.parametrize("scope", ["phone", ""])
+@pytest.mark.parametrize("onset", [1003.5, 1005.0])
+def test_eviction_cannot_resurrect_a_question(clock, monkeypatch, scope, onset):
+    monkeypatch.setattr(asked_last, "_KEEP", 2)
+    first = asked_last.deliver(endpoint=scope, start=1000)
+    asked_last.close(asked_last.deliver("q2", endpoint="phone", start=1001), "whole", end=1003)
+    asked_last.close(first, "cut", end=1004)
+    asked_last.began(onset, iv="early", endpoint="phone")
+    assert asked_last.bound("early") is None
+    asked_last.deliver(endpoint="other", start=1006)
+    asked_last.began(onset, iv="late", endpoint="phone")
+    assert asked_last.bound("early") is None and asked_last.bound("late") is None
+    asked_last.close(asked_last.deliver("q3", endpoint="phone", start=1007), "whole", end=1008)
+    asked_last.began(1009, iv="new", endpoint="phone")
+    assert asked_last.bound("new")["ask_id"] == "q3"
+
+
+def test_an_eviction_on_another_screen_does_not_hide_this_question(clock, monkeypatch):
+    monkeypatch.setattr(asked_last, "_KEEP", 2)
+    other = asked_last.deliver(endpoint="other", start=1000)
+    asked_last.close(asked_last.deliver("q", endpoint="phone", start=1001), "whole", end=1002)
+    asked_last.close(other, "cut", end=1004)
+    asked_last.deliver(endpoint="other", start=1006)
+    asked_last.began(1005, iv="iv", endpoint="phone")
+    assert asked_last.bound("iv")["ask_id"] == "q"
+
+
+@pytest.mark.parametrize("end", [1002.0001, 1002.0009])
+def test_a_tied_end_is_ambiguous_at_the_ears_precision(clock, end):
+    asked_last.close(asked_last.deliver("q", start=1000), "whole", end=1002.0001)
+    asked_last.close(asked_last.deliver(endpoint="phone", start=1001), "cut", end=end)
+    asked_last.began(1002.001, iv="iv", endpoint="phone")
+    assert asked_last.bound("iv") is None
+
+
+def test_a_submillisecond_end_does_not_authorise_its_own_tick(clock):
+    asked_last.close(asked_last.deliver("q", start=1000), "whole", end=1001.0004)
+    asked_last.began(1001, iv="iv")
+    assert asked_last.bound("iv") is None
+
+
+def test_a_submillisecond_start_covers_the_onset_tick(clock):
+    _say(clock, "q1")
+    k = asked_last.deliver("q2", start=1003.0004)
+    asked_last.began(1003000 / 1000, iv="iv", endpoint="holder")
+    assert asked_last.bound("iv") is None
+    asked_last.close(k, "whole", end=1003.0009)
+    assert asked_last.bound("iv") is None
+    asked_last.began(1003001 / 1000, iv="next", endpoint="holder")
+    assert asked_last.bound("next")["ask_id"] == "q2"
+
+
+@pytest.mark.parametrize("ui, expected", [("omitted", "none"), ("failed", "unknown"), ("sent", "whole")])
+def test_a_duplicate_wall_line_is_not_a_delivery_receipt(clock, monkeypatch, ui, expected):
+    from nucleo.conversation_host import wall_notes
+    from voice import proactive
+
+    def emit(*args, **kwargs):
+        if ui == "failed":
+            raise RuntimeError("delivery uncertain")
+        return {"kind": "notify"} if ui == "sent" else None
+
+    monkeypatch.setattr("voice.observer.emit", emit)
+    monkeypatch.setattr(wall_notes, "_open_question", lambda text: False)
+    monkeypatch.setattr(wall_notes.wall, "last_line", lambda: ("agent", "Send both mails?"))
+    monkeypatch.setattr(wall_notes.wall, "_say", lambda *a: pytest.fail("duplicate written"))
+    _say(clock, "q1")
+    clock.t += 1
+    proactive._paint("notify", "title", "Send both mails?", key="ask:q2", task_id="")
+    assert asked_last._ROWS[-1]["outcome"] == expected
+    asked_last.began(clock.t + 1, iv="iv", endpoint="holder")
+    assert (asked_last.bound("iv") or {}).get("ask_id") == {"none": "q1", "unknown": None, "whole": "q2"}[expected]
+
+
+@pytest.mark.parametrize("started", [True, False])
+def test_a_stop_revokes_but_cannot_end_playout_or_repaint(clock, monkeypatch, started):
+    v, painted, forwarded = _Voice(), [], []
+    m = _hand_off(clock, monkeypatch, voice=v, on_wall=painted.append)
+    m.ack_later = forwarded.append
+    ack = v.acks["s2"]
+    if started:
+        ack(_start("s2"))
+    m.stop("holder", reason="barge")
+    painted.clear()
+    forwarded.clear()
+    _say(clock, "q3")
+    clock.t += 1
+    asked_last.began(clock.t, iv="during", endpoint="holder")
+    assert asked_last.bound("during") is None
+    clock.t += 1
+    if not started:
+        ack(_start("s2"))
+    ack(_end("s2"))
+    ack(_end("s2"))
+    assert not painted and [s.outcome for s in forwarded] == ["cut"]
+    assert asked_last.bound("during") is None
+    assert asked_last._ROWS[1]["end"] == clock.t
+
+
+def test_a_lost_end_expires_uncertain_and_cannot_repaint(clock, monkeypatch):
+    v, painted = _Voice(), []
+    _hand_off(clock, monkeypatch, voice=v, on_wall=painted.append)
+    clock.t += asked_last._MAX_OPEN_S + 1
+    key = asked_last.deliver("q3", endpoint="holder")
+    clock.t += 2
+    asked_last.close(key, asked_last.WHOLE)
+    clock.t += 1
+    asked_last.began(clock.t, iv="later", endpoint="holder")
+    v.acks["s2"](_end("s2"))
+    assert not painted and asked_last._ROWS[1]["outcome"] == "unknown"
+    assert asked_last.bound("later")["ask_id"] == "q3"
+
+
+@pytest.mark.parametrize("remote, timeout", [(False, True), (True, True), (True, False), ("queued", False), ("cut", False), ("lost", False)])
+def test_proactive_playout_has_its_own_interval_even_after_queue_timeout(clock, monkeypatch, remote, timeout):
+    import asyncio
+    from voice import proactive, remote_session
+
+    async def run():
+        release, sounding = asyncio.Event(), asyncio.Event()
+
+        async def quiet(_budget):
+            clock.t += 1
+            _say(clock, "q2")
+            clock.t += 1
+            return True
+
+        class Client:
+            def env_diff(self):
+                return {}
+
+            async def say_stream(self, payload):
+                sounding.set()
+                await release.wait()
+                if remote == "lost":
+                    raise asyncio.CancelledError
+                yield {"done": True, "interrupted": remote == "cut", "spoken_chars": len(payload["text"])}
+
+        async def speak(text):
+            if remote:
+                handle = remote_session.RemoteSession(Client()).say(text)
+                if remote != "queued":
+                    await handle
+            else:
+                sounding.set()
+                await release.wait()
+
+        monkeypatch.setattr(proactive, "_speaker", speak)
+        monkeypatch.setattr(proactive, "_wait_for_quiet", quiet)
+        monkeypatch.setattr(proactive, "_still_asks", lambda key: True)
+        monkeypatch.setattr(proactive, "_to_conversation", lambda *args: None)
+        monkeypatch.setattr(proactive, "_BOT_GRACE_SECS", 0)
+        monkeypatch.setattr("voice.observer.emit", lambda *a, **k: True)
+        monkeypatch.setattr("nucleo.conversation_host.wall_notes.notice", lambda *a: False)
+        if timeout:
+            monkeypatch.setattr(proactive, "say_bound", lambda text: 0.01)
+        delivery = asyncio.create_task(proactive.notify("title", "Send both mails?", key="ask:q1", opens_window=False))
+        await asyncio.wait_for(sounding.wait(), 2)
+        if timeout:
+            assert not await delivery
+        if remote == "queued":
+            assert await delivery
+        clock.t += 1
+        asked_last.began(clock.t, iv="during", endpoint="holder")
+        assert asked_last.bound("during") is None
+        assert asked_last._ROWS[-1]["end"] is None
+        clock.t += 1
+        release.set()
+        await delivery
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert [r["ask_id"] for r in asked_last._ROWS] == ["q1", "q2", "q1"]
+        assert asked_last._ROWS[-1]["outcome"] == ("whole" if remote in (True, "queued") else "unknown")
+        assert asked_last.bound("during") is None
+
+    asyncio.run(run())

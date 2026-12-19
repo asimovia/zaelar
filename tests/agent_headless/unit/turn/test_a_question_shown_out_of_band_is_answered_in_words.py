@@ -32,7 +32,7 @@ def door(monkeypatch):
     monkeypatch.setattr(proactive, "_speaker", None)                  # no voice session: shown on screen only
     monkeypatch.setattr(proactive._consequence, "passes", lambda *a, **k: True)
     monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
-    monkeypatch.setattr("nucleo.conversation_host.wall_notes.notice", lambda *a, **k: None)
+    monkeypatch.setattr("nucleo.conversation_host.wall_notes.notice", lambda *a, **k: True)
     asked_last.reset()
     yield proactive
     asked_last.reset()
