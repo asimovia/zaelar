@@ -239,3 +239,39 @@ def _slow_page(seconds):
         return (f'<script type="application/ld+json">{{"@type":"Product","name":"Boat {n}","url":"/b/{n}",'
                 f'"offers":{{"price":200000,"priceCurrency":"EUR"}}}}</script>')
     return page
+
+
+@pytest.mark.parametrize("token,expected", [
+    ("1.234", "1.234"), ("1.2340", "1.2340"), ("1.234567890123456789", "1.234567890123456789"),
+    ("1234", "1234"), ('"1.234"', None), ('"1,234"', None), ('"1.234,00"', "1234.00"),
+])
+def test_json_price_tokens_are_distinct_from_ambiguous_strings(monkeypatch, tmp_path, token, expected):
+    import search
+    html = ('<script type="application/ld+json">{"@type":"Product","name":"Sample product","url":"/item",'
+            '"offers":{"price":' + token + ',"priceCurrency":"EUR"}}</script>')
+    monkeypatch.setattr(listing_search._bd, "token", lambda: "")
+    monkeypatch.setattr(listing_search, "_free_discover", lambda q: [{"url": "https://shop.example/catalog"}])
+    _pages(monkeypatch, lambda url, country: html)
+    result = search.find("sample product", route="listing")
+    row, = result.shown({}, 5000)["candidates"]
+    assert row.get("fact", {}).get("value") == expected
+    item, = listing_extract.extract_items(html, "https://shop.example/catalog")
+    if expected is None:
+        assert item["price"] is None and item["original_price"] == token.strip('"')
+        return
+    from decimal import Decimal
+    from types import MappingProxyType
+    from i18n import langs
+    from search import ceiling_fit
+    from widgets import store
+    from widgets.results import data, intake
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "_last_hash", {})
+    assert row["fact"]["unit"] == "EUR"
+    assert listing_extract.matches_price(item, price_max=10) == (Decimal(expected) <= 10)
+    intake.push([{**row, "fact": MappingProxyType(row["fact"])}], sheet="sample", errand="test")
+    for language in ("es", "en"):
+        monkeypatch.setattr(langs, "current_code", lambda: language)
+        stored, = data.view_data("sample")["items"]
+        assert stored["fact"] == row["fact"]
+        assert bool(ceiling_fit.why_off(stored, ceiling_fit.asked_ceiling("under 10 EUR"))) == (Decimal(expected) > 10)

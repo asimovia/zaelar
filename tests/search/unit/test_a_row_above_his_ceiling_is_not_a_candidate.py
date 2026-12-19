@@ -50,3 +50,17 @@ def test_grouped_numbers_are_never_compared_by_their_last_group():
         assert asked.ceiling(bound) == ceiling["value"] == 1100
         assert ceiling_fit.why_off({"price": "1" + sep + "299,99 €"}, ceiling)
         assert not ceiling_fit.why_off({"price": "2" + sep + "99,99 €"}, ceiling)
+
+
+def test_budget_uses_the_stored_price_in_both_display_languages(monkeypatch):
+    from i18n import langs
+    from widgets.results import clean
+
+    ceiling = ceiling_fit.asked_ceiling("under 10 EUR")
+    for language, decimal in (("en", "."), ("es", ",")):
+        monkeypatch.setattr(langs, "current_code", lambda: language)
+        for value, off in (("1.234", False), ("10.300", False), ("10.300000000000000001", True), ("12.345", True)):
+            row = clean._clean_item({"title": "Product", "fact": {"value": value, "unit": "EUR"}}, stored=True)
+            assert row["price"] == value.replace(".", decimal) + " EUR"
+            assert bool(ceiling_fit.why_off(row, ceiling)) == off
+            assert not ceiling_fit.why_off(row, ceiling_fit.asked_ceiling("under 10 USD"))

@@ -37,7 +37,8 @@ def quote(text, source_code=""):
         if not m:
             return None
         try:
-            value = quantities.canonical(quantities.parse(m["sign"] + m["n"], source_code))
+            number = m["sign"] + m["n"]
+            value = quantities.canonical(number if source_code == "canonical" else quantities.parse(number, source_code))
         except ValueError:
             return None
     else:

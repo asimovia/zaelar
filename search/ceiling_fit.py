@@ -1,23 +1,11 @@
-"""search/ceiling_fit.py — a row priced ABOVE the ceiling he stated is not a candidate (V2-782 T3.3).
-
-search-buy-laptop ES (2026-10-14): «Búscame un MacBook Pro M5 por menos de 1.800 euros». Twice the turn offered
-three rows, all above it (2.229 €, 1.999 €, 2.949 €; then 1.899 €, 3.099 €, 2.539 €), as valid options — after he
-had already said «esos están por encima de 1.800, no me sirven». `category.py` only used the ceiling as a FLOOR
-(a 30 € «car» is not a car); nothing read it as the ceiling it is.
-
-A ceiling is read only where he BOUNDED a price: «menos de / hasta / no más de / máximo / por debajo de / que no
-pase de / entre X y Y», «under / up to / no more than / at most / below / max / budget of», with a currency next to
-the number or a number of at least 100 that no unit follows («menos de 50.000 km», «hasta 27"» are not prices). A
-correction that says rows are ABOVE a number and do not serve («se pasan de 1.800, no me sirven») states it too.
-His own words first, the last ceiling he said wins; the sheet's title and criteria only when he said none.
-
-A row is off when its price is parseable, in the same currency (an unmarked price is the sheet's own), and its
-LOWEST stated amount is more than `TOLERANCE` above the ceiling. A row without a price stays. A per-unit ceiling
-(«a month», «por noche») compares only rows in the same unit; a per-night ceiling never judges an unmarked price,
-which on a booking site is usually the stay's total.
+"""Compare like currencies and periods against the last stated price ceiling, with tolerance.
+Structured prices carry exact decimal values. Only legacy labels need the lowest plausible amount.
+A nightly cap cannot judge an unmarked stay total. Unknown prices remain on the sheet.
 """
 from __future__ import annotations
 
+from decimal import Decimal
+import logging
 import re
 
 from search import asked as _asked
@@ -119,19 +107,29 @@ def _row_amounts(price: str, ceiling: float) -> list[float]:
 
 def why_off(row: dict, ceiling: dict | None) -> str:
     """Why this row's price breaks the ceiling, or "" when it does not (or cannot be compared)."""
-    price = str(row.get("price") or "").strip()
-    if not ceiling or not price:
+    if not ceiling:
         return ""
-    cur = _currency(price)
+    price = str(row.get("price") or "").strip()
+    if isinstance(fact := row.get("fact"), dict) and "value" in fact:
+        from i18n.quantities import canonical
+        try:
+            amount = Decimal(canonical(fact["value"]))
+        except ValueError:
+            logging.getLogger(__name__).debug("Ignoring malformed structured price in budget comparison")
+            return ""
+        cur, unit = _currency(fact.get("unit")) or fact.get("unit"), ""
+    else:
+        cur, unit = _currency(price), _unit(_asked.norm(price))
+        amounts = _row_amounts(_asked.norm(price), ceiling["value"])
+        if not amounts:
+            return ""
+        amount = Decimal(str(min(amounts)))
     if cur and ceiling["currency"] and cur != ceiling["currency"]:
         return ""
-    unit, want = _unit(_asked.norm(price)), ceiling["unit"]
+    want = ceiling["unit"]
     if want and (unit != want if unit else want == "night"):
         return ""
-    if not want and unit == "total":
-        unit = ""
-    amounts = _row_amounts(_asked.norm(price), ceiling["value"])
-    if not amounts or min(amounts) <= ceiling["value"] * (1 + TOLERANCE):
+    if amount <= Decimal(str(ceiling["value"])) * (1 + Decimal(str(TOLERANCE))):
         return ""
     return f"priced {price[:40]}, above the {ceiling['value']:,.0f} ceiling he set"
 

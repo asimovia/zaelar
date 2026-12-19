@@ -101,7 +101,7 @@ def _format_price(item: dict) -> str:
     """The listing extractor keeps the original field even when its filter uses a float."""
     from .asked import quote
     price = item.get("original_price") or item.get("price")
-    if price is None:
+    if price is None or item.get("price") is None:
         return ""
     currency = item.get("original_currency") or item.get("currency") or ""
     amount = quote(price, item.get("source_code"))
