@@ -1,6 +1,7 @@
 """One attempt per presentation, from before its first effect to its first terminal receipt (V2-979).
 At entry onset, any overlapping attempt or missing evidence vetoes binding. Otherwise only a unique latest
-whole question on this conversation and screen ("" reaches all screens) can bind. Safe omissions do not displace.
+whole question on this conversation and screen ("" reaches all screens), or on the exact surface whose own receipt
+confirmed it, can bind. Safe omissions do not displace.
 Legacy readers still compare closed lines across endpoints, independent of the new binding.
 """
 from __future__ import annotations
@@ -13,12 +14,13 @@ import time
 _LOCK = threading.Lock()
 _KEEP = 64
 _MAX_OPEN_S = 180.0     # backstop for a producer lost without a terminal receipt
-_ROWS: list = []        # the presentations, oldest first: {key, ask_id, conv, endpoint, start, end, outcome}
+_ROWS: list = []        # the presentations, oldest first: {key, ask_id, conv, endpoint, surface, gen, start, end, outcome}
 _HORIZON: dict = {}     # (conversation, endpoint) → latest discarded boundary in milliseconds
-_ENTRY: dict = {}       # entry (`iv`) → {onset, endpoint, conv}: what `bound` reads; the last `_KEEP`
+_ENTRY: dict = {}       # entry (`iv`) → {onset, endpoint, conv, surface}: what `bound` reads; the last `_KEEP`
 _BEGAN = [0.0]          # when his latest entry began (wall seconds, the ear's onset)
 _SEQ = itertools.count(1)
 WHOLE, CUT, UNKNOWN, NONE = "whole", "cut", "unknown", "none"
+_ON = "on:"             # a surface's own horizon key, apart from the endpoints
 
 
 def _conv() -> str:
@@ -49,9 +51,13 @@ def pending(key: str) -> bool:
         return any(r["key"] == key and r["end"] is None for r in _ROWS)
 
 
-def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
-    """Open before the first effect. Each attempt gets its own key and wall-clock interval."""
+def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None, surface: str = "",
+            gen: str = "") -> str:
+    """Open before the first effect. Each attempt gets its own key and wall-clock interval, the EXACT surface whose
+    own receipt will confirm it reached him (`surface`, "" when none can: never a wildcard) and the generation of the
+    question it presents (`gen`, "" when its producer declares none)."""
     row = {"deadline": time.monotonic() + _MAX_OPEN_S, "key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""),
+           "surface": str(surface or ""), "gen": str(gen or ""),
            "conv": _conv(), "endpoint": str(endpoint or ""),
            "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
@@ -59,13 +65,13 @@ def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None)
         _ROWS.append(row)
         closed = [r for r in _ROWS if r["end"] is not None]
         for r in closed[:max(0, len(_ROWS) - _KEEP)]:   # the cap drops the oldest CLOSED rows, never an open one
-            scope = r["conv"], r["endpoint"]
-            _HORIZON[scope] = max(_HORIZON.get(scope, 0), math.ceil(max(r["start"], r["end"]) * 1000))
+            for scope in ((r["conv"], r["endpoint"]), *(((r["conv"], _ON + r["surface"]),) if r["surface"] else ())):
+                _HORIZON[scope] = max(_HORIZON.get(scope, 0), math.ceil(max(r["start"], r["end"]) * 1000))
             _ROWS.remove(r)
     return row["key"]
 
 
-def close(key: str, outcome: str, *, end: float | None = None) -> float | None:
+def close(key: str, outcome: str, *, end: float | None = None, surface: str | None = None) -> float | None:
     """Its row ends now (or at `end`, its receipt's end, never before its start): `whole` only when all
     of it was CONFIRMED delivered, `none` when nothing was; the first end stands. Returns that end only when THIS close
     won it as `whole` (a row expired or closed before, no receipt's end, or one past now: None)."""
@@ -75,6 +81,8 @@ def close(key: str, outcome: str, *, end: float | None = None) -> float | None:
             if r["key"] == key and r["end"] is None:
                 now, given = time.time(), end is not None and float(end) >= r["start"]
                 r.update(end=float(end) if given else now, outcome=outcome if outcome in (WHOLE, CUT, NONE) else UNKNOWN)
+                if surface is not None and surface != r["surface"]:
+                    r["surface"] = ""          # it changed hands while it sounded: no surface can say it saw it
                 return r["end"] if r["outcome"] == WHOLE and given and r["end"] <= now else None
     return None
 
@@ -84,26 +92,28 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: s
     close(deliver(ask_id, endpoint=endpoint, start=_wall(start)), WHOLE if whole else CUT, end=_wall(end))
 
 
-def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
+def began(at: float, *, iv: str = "", endpoint: str = "", surface: str = "") -> None:
     """His latest entry began at `at` (wall seconds): what `last` compares a question's end with. With its `iv`, its
     onset is kept for `bound`."""
     conv = _conv() if iv else ""
     with _LOCK:
         _BEGAN[0] = float(at or 0)
         if iv:
-            _ENTRY[str(iv)] = {"onset": float(at or 0), "endpoint": str(endpoint or ""), "conv": conv}
+            _ENTRY[str(iv)] = {"onset": float(at or 0), "endpoint": str(endpoint or ""), "conv": conv,
+                               "surface": str(surface or "")}
             while len(_ENTRY) > _KEEP:
                 _ENTRY.pop(next(iter(_ENTRY)))
 
 
-def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> dict | None:
+def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int, surface: str = "") -> dict | None:
     """Compare at the ear's millisecond precision. Round intervals outwards, preserving raw times for legacy readers."""
     at = round(onset * 1000)
     if at <= horizon:
         return None
     latest, winner = horizon, None
     for row in rows:
-        if row["conv"] != conv or row["endpoint"] not in ("", endpoint) or math.floor(row["start"] * 1000) > at:
+        seen = row["endpoint"] in ("", endpoint) or bool(surface and row["surface"] == surface)   # where it was seen
+        if row["conv"] != conv or not seen or math.floor(row["start"] * 1000) > at:
             continue
         end = math.ceil(row["end"] * 1000) if row["end"] is not None else None
         if end is None or end > at:
@@ -112,7 +122,8 @@ def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> d
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
-        return dict(ask_id=winner["ask_id"], conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
+        return dict(ask_id=winner["ask_id"], gen=winner["gen"], conv=conv, endpoint=winner["endpoint"],
+                    surface=winner["surface"], ended=winner["end"])
     return None
 
 
@@ -123,7 +134,7 @@ def bound(iv: str) -> dict | None:
         e = _ENTRY.get(str(iv or ""))
         if not e:
             return None
-        horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
+        horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"], *((_ON + e["surface"],) if e["surface"] else ())))
         return _bind(_ROWS, **e, horizon=horizon)
 
 

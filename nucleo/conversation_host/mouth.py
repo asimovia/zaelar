@@ -182,13 +182,31 @@ class _Line:
         self.order, self.key, self.ended, self.reached = order, "", False, False
         if getattr(order, "origin", "") != COVER:
             self.key = _note(lambda a: a.deliver(getattr(order, "asks", "") or ask_of(getattr(
-                order, "notice_key", None)), endpoint=str(getattr(order, "endpoint", "") or ""))) or ""
+                order, "notice_key", None)), endpoint=str(getattr(order, "endpoint", "") or ""),
+                surface=_voiced_on(order), gen=str(getattr(order, "gen", "") or ""))) or ""
 
     def end(self, outcome: str, at: float | None = None) -> None:
         if not self.ended:
             self.ended = True
-            if self.key and (whole_at := _note(lambda a: a.close(self.key, outcome, end=at))) and self.reached:
+            on = _voiced_on(self.order) if self.key else ""
+            if self.key and (whole_at := _note(lambda a: a.close(self.key, outcome, end=at, surface=on))) \
+                    and self.reached:
                 _addressed(self.order, whole_at)               # only the close that WON whole, at its receipt's end
+
+
+def _voiced_on(order) -> str:
+    """The surface a line on the voice sounds on: the device holding the voice (`screens.holder`), whose own
+    receipt ends it. "" for every other line — the wall and a text line are shown by the server, never confirmed by a
+    device — and when nobody holds the voice."""
+    try:
+        from nucleo.conversation_host import voice_session
+        if str(getattr(order, "endpoint", "") or "") != voice_session.ENDPOINT:
+            return ""
+        from voice import screens
+        return screens.holder()
+    except Exception as e:  # noqa: BLE001 — no surface: it binds as before, by its endpoint
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: no surface ({e!r})")
+        return ""
 
 
 def _addressed(order, ended: float) -> None:

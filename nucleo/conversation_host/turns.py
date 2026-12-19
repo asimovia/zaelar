@@ -95,7 +95,8 @@ def listen(kind: str, label: str, p: dict) -> None:
         his_words.note(str(p.get("text") or ""))     # door inside his turn (the map, on his behalf, consent) reads them
         from nucleo.circuit import asked_last        # when he BEGAN: a question that ended after it is not answered;
         asked_last.began((p.get("onset_ms") or 0) / 1000, iv=str(refs["iv"]),   # the entry bound to the one it may
-                         endpoint=str(refs.get("endpoint") or ""))              # answer from where he spoke
+                         endpoint=str(refs.get("endpoint") or ""),              # answer from where he spoke, and on
+                         surface=_surface(str(refs.get("endpoint") or "")))     # which device
         if p.get("kind") == "user.text":             # a line he TYPED, known as such in THIS process: the voice's own
             from voice import attention              # stamp lives in its process (V2-891), and a typed yes was judged
             attention.note_typed(text=str(p.get("text") or ""))   # by his last spoken onset (2026-11-24)
@@ -124,6 +125,18 @@ def listen(kind: str, label: str, p: dict) -> None:
         _closed(label, iv_of(refs.get("req")), str(refs.get("run") or ""))
     elif kind == "conv_ear" and label == EarLabels.DISCARDED.value:
         _discarded(str(p.get("trace") or ""), str(p.get("reason") or ""))
+
+
+def _surface(endpoint: str) -> str:
+    """The device an entry of his came from: the one holding the voice for a spoken entry (`screens.holder`, at its
+    acceptance), the device that sent a typed one (its endpoint, `screens.clean`). "" when none is known."""
+    try:
+        from nucleo.conversation_host import voice_session
+        from voice import screens
+        return screens.holder() if endpoint == voice_session.ENDPOINT else screens.clean(endpoint)
+    except Exception as e:  # noqa: BLE001 — no surface: it binds as before, by its endpoint
+        __import__("logging").getLogger("zaelar.conversation_host").debug(f"turns: no surface ({e!r})")
+        return ""
 
 
 def _fold(iv: str, tid: str) -> None:

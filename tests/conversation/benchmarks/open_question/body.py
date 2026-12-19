@@ -7,8 +7,9 @@ A body talks to its voice process through two doors: the voice process posts the
 that process's `/voice/say` (`voice/remote_session.ChildClient`). A sandbox starts no voice process (`ZAELAR_ENGINE`
 off), so neither door has a peer. This launcher gives the body the bench's own (`voice.FakeVoice`, at
 `ZAELAR_BENCH_VOICE_URL`, with `ZAELAR_BENCH_VOICE_TOKEN`), the way `voice/child_process.py` would when it spawns one,
-mounts the voice process's router the way a LiveKit engine does (`server/__init__.py`, which a sandbox skips with
-LiveKit), and then runs the server unchanged. Nothing of the product is replaced: the ear's facts, the mouth's lines and every
+mounts the voice process's router and the voice lock's (`server/livekit_api.py`: which device holds the voice) the
+way a LiveKit engine does (`server/__init__.py`, which a sandbox skips with LiveKit), and then runs the server
+unchanged. Nothing of the product is replaced: the ear's facts, the mouth's lines and every
 decision between them run the shipped code.
 """
 from __future__ import annotations
@@ -25,6 +26,8 @@ def main() -> None:
     import server
     from server.voice_child_api import router
     server.app.include_router(router)
+    from server.livekit_api import router as lock   # the voice lock a browser takes, so the holder is a device
+    server.app.include_router(lock)
     runpy.run_module("server", run_name="__main__", alter_sys=True)
 
 

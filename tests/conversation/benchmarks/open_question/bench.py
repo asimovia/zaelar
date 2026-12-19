@@ -106,6 +106,27 @@ def _say(lab: Lab, text: str, session: str) -> dict:
     return res if isinstance(res, dict) else {"reply": str(res)}
 
 
+def _holds_voice(lab: Lab, session: str) -> threading.Event:
+    """His browser holds the voice and types on the same device, as one tab does: it takes the voice lock with the
+    device it types from (`text:<session>`) and keeps it (`acquire` again within the lock's TTL; never `heartbeat`,
+    which would declare a microphone and a speaker). Until the returned event is set; then released."""
+    stop = threading.Event()
+
+    def hold() -> None:
+        while not stop.is_set():
+            try:
+                lab.eng.post("/api/session/acquire", {"sid": session, "dev": f"text:{session}"}, timeout=5)
+            except Exception:  # noqa: BLE001 — an engine restarting: taken again on the next round
+                pass
+            stop.wait(3.0)
+        try:
+            lab.eng.post("/api/session/release", {"sid": session}, timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+    threading.Thread(target=hold, daemon=True).start()
+    return stop
+
+
 def _sounding(lab: Lab, after: float, timeout_s: float = 60.0) -> dict | None:
     end = time.time() + timeout_s
     while time.time() < end:
@@ -186,7 +207,7 @@ def run_case(lab: Lab, case: dict) -> dict:
         nonlocal mark
         events.extend(e for e in lab.tl.since(mark) if float(e.get("t_ms") or 0) / 1000 >= t_start - 1)
         mark = lab.tl.mark()
-    answered = False
+    answered, held = False, _holds_voice(lab, session)
     try:
         lab.ear.started()
         _say(lab, {"es": "Hola.", "en": "Hello."}[lab.lang], session)
@@ -229,6 +250,7 @@ def run_case(lab: Lab, case: dict) -> dict:
     except Exception as e:  # noqa: BLE001 — a case the bench could not drive is INFRA, said, never a pass
         rec.update(infra=True, why=f"{type(e).__name__}: {e}"[:300])
     finally:
+        held.set()
         _, tasks = lab.eng.get("/api/tasks?scope=live&all=1")
         rec.update(sends=lab.double.sends_since(sent0), lines=lab.voice.lines[lines0:], events=events,
                    tasks=[{k: t.get(k) for k in ("id", "state", "title")} for t in (tasks or {}).get("tasks") or []])

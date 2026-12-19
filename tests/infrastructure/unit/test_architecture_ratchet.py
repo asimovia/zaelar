@@ -3008,3 +3008,8 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at
 _raise("nucleo/conversation_host", 27)
 _raise("nucleo/circuit", 5)
 _raise("voice", 11)
+# V2-979 step 7 (2.1984), measured: a presentation says where it was seen — `asked_last` rows keep the exact surface
+# whose own receipt confirms them (and their generation), entries the device they came from; the mouth gives a voice
+# line the voice holder's device (`mouth._voiced_on`), the host an entry its device (`turns._surface`).
+_raise("nucleo/circuit", 9)
+_raise("nucleo/conversation_host", 25)
