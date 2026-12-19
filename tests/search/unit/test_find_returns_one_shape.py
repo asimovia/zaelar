@@ -135,3 +135,21 @@ def test_a_phone_a_business_wrote_in_its_title_is_its_datum(monkeypatch):
     assert res.candidates[0].phone == "622 65 44 32"
     labels = {f["label"]: f["value"] for f in res.rows()[0]["facts"]}
     assert "622 65 44 32" in labels.values()
+
+
+def test_other_search_subtitles_are_clipped_only_for_display(monkeypatch):
+    from search import browser
+    from search.providers import foursquare
+
+    for origin, width in (("local", 160), ("images", 120)):
+        text = "x" * (width - 3) + " €1 299,99"
+        if origin == "local":
+            raw = {"name": "Shop", "location": {"formatted_address": text}}
+            row, = foursquare.parse({"results": [raw]}, 1)
+            candidate = candidate_from_row(row, origin=origin)
+        else:
+            monkeypatch.setattr(browser, "images_sync", lambda *a, **k: {"items": [{"title": "Shop", "site": text}]})
+            candidate, = search.find("shop", route="images").candidates
+        shown, = search.SearchResult("shop", candidates=[candidate]).shown({}, 1000)["candidates"]
+        assert shown["fact"]["value"] == 1299.99
+        assert shown["subtitle_clipped"] and len(shown["subtitle"]) == width

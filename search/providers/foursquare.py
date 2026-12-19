@@ -52,7 +52,7 @@ def parse(data: dict, k: int) -> list[dict]:
             "phone": str(r.get("tel") or "").strip(),
             "rating": f"{float(rating):.1f}/10" if isinstance(rating, (int, float)) else "",
             "availability": avail,
-            "subtitle": " · ".join(b for b in (str(loc.get("formatted_address") or ""), ", ".join(cats[:2])) if b)[:160],
+            "subtitle": " · ".join(b for b in (str(loc.get("formatted_address") or ""), ", ".join(cats[:2])) if b),
             "fsq_id": str(r.get("fsq_place_id") or ""),
         })
         if len(out) >= k:

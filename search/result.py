@@ -66,7 +66,8 @@ class Candidate:
     facts: list = field(default_factory=list)
 
     def preview(self):
-        return self.subtitle[:160] if self.origin == "web" and self.subtitle else self.subtitle
+        limit = {"web": 160, "local": 160, "images": 120}.get(self.origin)
+        return self.subtitle[:limit] if limit and self.subtitle else self.subtitle
 
     def to_row(self) -> dict:
         """The sheet's closed item schema (`widgets/results/data._ITEM_FIELDS`). Phone, rating, availability and

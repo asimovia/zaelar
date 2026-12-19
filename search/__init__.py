@@ -171,7 +171,7 @@ def _images(request: str, k: int, out: SearchResult) -> None:
         out.candidates.append(Candidate(title=str(it.get("title") or it.get("page_title") or request)[:160],
                                         url=str(it.get("page") or it.get("page_url") or it.get("url") or ""),
                                         image=str(it.get("url") or it.get("image") or ""), origin="images",
-                                        subtitle=str(it.get("site") or it.get("source") or "")[:120]))
+                                        subtitle=str(it.get("site") or it.get("source") or "")))
     if res.get("blocked"):
         out.failure = {"kind": "captcha", "detail": f"{res.get('degraded_from') or out.provider}: blocked"}
     out.sources.append(Source(name=f"image index ({out.provider})", status="blocked" if res.get("blocked") else "ok",

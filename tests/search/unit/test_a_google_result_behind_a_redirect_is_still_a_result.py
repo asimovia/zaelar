@@ -36,7 +36,7 @@ PAGE = (
               "Lunes a sábado: de 10:00 a 20:00 h · Domingos y festivos: de 10:00 a 19:00 h.")
     + _result("https://www.google.es/url?q=https://en.wikipedia.org/wiki/Tokyo&sa=U", "Tokyo",
               "Wikipedia", "https://en.wikipedia.org › wiki",
-              "The population of the city proper was over 14 million as of 2023.")
+              "The population of the city proper was over 14 million as of 2023. " + "x" * 320 + " €1 299,99")
     + '<a href="https://www.google.com/search?q=more"><h3>More results</h3></a>'
     '</div>')
 
@@ -61,6 +61,7 @@ def test_the_snippet_is_the_description_not_the_header(extracted):
     prado, tokyo = extracted["results"]
     assert prado["snippet"].startswith("Lunes a sábado: de 10:00 a 20:00 h"), prado["snippet"]
     assert "14 million" in tokyo["snippet"]
+    assert tokyo["snippet"].endswith("€1 299,99")
     for r in extracted["results"]:
         assert "cite" not in r["snippet"] and "›" not in r["snippet"] and "Traducir" not in r["snippet"], r["snippet"]
 

@@ -407,7 +407,7 @@ def _perplexity(q: str, k: int) -> dict:
         out = resp.json().get("output") or []
     answer = _re.sub(r"\s*\[\d+\]", "", _clean(" ".join(  # its «[1][6]» point into a list we do not keep
         c.get("text") or "" for o in out if o.get("type") == "message" for c in o.get("content") or [])))
-    results = [{"title": _clean(r.get("title")), "snippet": _clean(r.get("snippet"))[:320], "url": (r.get("url") or "").strip()}
+    results = [{"title": _clean(r.get("title")), "snippet": _clean(r.get("snippet")), "url": (r.get("url") or "").strip()}
                for o in out if o.get("type") == "search_results" for r in o.get("results") or [] if r.get("url")][:k]
     return {"query": q, "answer": answer, "results": results, "source": "perplexity"}
 
@@ -432,7 +432,7 @@ def _brave(q: str, k: int) -> dict:
         resp.raise_for_status()
         data = resp.json()
     results = [{"title": _clean(it.get("title") or ""),
-                "snippet": _clean(" ".join([it.get("description") or ""] + list(it.get("extra_snippets") or [])[:2])),
+                "snippet": _clean(" · ".join(filter(None, [it.get("description"), *(it.get("extra_snippets") or [])]))),
                 "url": (it.get("url") or "").strip()} for it in ((data.get("web") or {}).get("results") or [])[:k]]
     ib = data.get("infobox") or {}
     answer = _clean(ib.get("long_desc") or ib.get("description") or "") if isinstance(ib, dict) else ""

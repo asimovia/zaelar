@@ -91,7 +91,7 @@ def _candidate_evidence(data, row):
         ev, = _text_evidence(source, item.get("value"))
         if ev.numbers or ev.identifiers:
             yield replace(ev, **common, metric=str(item["label"]))
-    if not row.get("fact") and not row.get("subtitle_clipped"):
+    if not row.get("fact") and not row.get("subtitle_clipped") and not has_amount(row.get("subtitle")):
         ev, = _text_evidence(source, row.get("subtitle", ""))
         if ev.numbers or ev.identifiers:
             yield replace(ev, **common)
