@@ -166,7 +166,7 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
         _say("refused", {"id": tid}, by, signal=what, why="not in the queue")
         return False, None
     to = JUMPS.get(str(row.get("state") or ""), {}).get(what)
-    if to is None or by not in SENDERS:
+    if to is None or by not in SENDERS or ("_from_wait" in fields and row.get("waiting_for") != fields["_from_wait"]):
         _say("refused", row, by, signal=what, why=f"no jump «{what}» from «{row.get('state')}» by «{by}»")
         return False, None
     if to == ARCHIVE:

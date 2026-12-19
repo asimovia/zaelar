@@ -166,3 +166,73 @@ def test_a_read_that_got_no_answer_blocks_nothing_and_an_unkeyed_silence_is_neve
     assert "do not repeat it" in out["reason"]                            # no key: its outcome is unknown, not «safe»
     assert mesh_call.call("dining-agent", "book", {"date": "2026-11-27"}, errand="x", task_id="41")["ok"]
     assert len(sent) == 2
+
+
+def test_remote_receipt_ack_alone_cannot_complete_or_repeat_an_unkeyed_call(net):
+    sent, answers, *_ = net
+    answers.append((202, {"accepted": True}))
+    def invoke():
+        return mesh_call.call("dining-agent", "search", {"city": "private"}, errand="x", task_id="41")
+    first = invoke()
+    assert not first["ok"] and first["uncertain"]
+    assert invoke()["duplicate"] and len(sent) == 1
+
+
+def test_remote_receipt_server_failure_never_mints_another_key(net):
+    sent, answers, _, mp = net
+    _mediated(mp, priced=True)
+    for status in (500, 502):
+        answers.extend([(status, None), (status, None)])
+        for _ in range(2):
+            out = mesh_call.call("dining-agent", "book-by-phone", {"date": "private"}, errand="x", task_id=str(status))
+            assert not out["ok"] and out["uncertain"]
+        assert sent[-2]["body"]["idempotency_key"] == sent[-1]["body"]["idempotency_key"]
+
+
+def test_remote_receipt_bound_worker_recovers_after_lost_return_without_second_call(net):
+    from nucleo import mesh_dialog
+    from nucleo.circuit import ledger
+    from voice import observer
+    sent, answers, _, mp = net
+    rows = []
+    mp.setattr(observer, "emit", lambda *a, **k: rows.append((a, k)))
+    uid = ledger.task_uid("41")
+    ledger.store().task_put({"id": uid, "title": "local", "kind": "web", "state": "running"})
+    answers.append((200, {"result": "private-answer"}))
+
+    def invoke(version):
+        return mesh_call.call("dining-agent", "search", {"city": "private-body"}, errand="x", task_id=uid, version=version)
+    first = invoke([0, 0])
+    assert first["ok"] and mesh_dialog.thread(first["thread"])["result"] == {"result": "private-answer"}
+    assert invoke([0, 0])["duplicate"]
+    assert not invoke([1, 0])["ok"] and len(sent) == 1
+    assert any(k.get("extra", {}).get("exchange_id") == first["thread"] for a, k in rows)
+    assert "private-" not in str(rows) and "dining-agent" not in str(rows)
+
+
+def test_missing_bind_live_retry_attaches_to_the_saved_job(net):
+    from nucleo import mesh_dialog, mesh_jobs
+    from nucleo.circuit import ledger
+    from voice import observer
+    sent, answers, _, mp = net
+    mp.setattr(observer, "emit", lambda *a, **k: None)
+    uid = ledger.task_uid("41")
+    ledger.store().task_put({"id": uid, "title": "local", "kind": "web", "state": "running"})
+    answers.append((202, {"jobId": "j1"}))
+
+    def invoke():
+        return mesh_call.call("dining-agent", "book", {}, errand="x", task_id=uid, version=[0, 0])
+
+    first = invoke()
+    mesh_jobs._end(mesh_dialog.thread(first["thread"]), {"final": True})
+    retry = invoke()
+    assert retry.get("pending") and retry["thread"] == first["thread"] and len(sent) == 1
+    from types import SimpleNamespace
+    from nucleo.cli import bridge, mesh_converse
+    rec = SimpleNamespace(uid=uid, task_id="41")
+    mp.setenv("ZAELAR_TASK_ID", rec.task_id)
+    mp.setattr(bridge, "_tid_token", lambda: (rec.task_id, "test"))
+    mp.setattr(bridge, "post", lambda path, body: mesh_jobs.bind(rec, body["payload"]["thread"]))
+    assert mesh_converse._bind(retry)["ok"] and rec.parked and rec.waiting_on == mesh_jobs.WAIT
+    ledger.store().task_patch(uid, state="cancelled")
+    assert not invoke().get("pending") and len(sent) == 1

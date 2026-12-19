@@ -47,7 +47,7 @@ def kv_set(key: str, value) -> None:
         pass
 
 
-def kv_keys(prefix: str = "") -> list[str]:
+def kv_keys(prefix: str = "", *, strict=False) -> list[str]:
     """Todas las claves de sys_kv que empiezan por `prefix` (vacío = todas). Para el barrido de mantenimiento
     (homeostasis) que evicta cápsulas muertas sin abrir la BD por su cuenta. El filtro por prefijo se hace en
     Python (sys_kv es pequeño y `LIKE` trataría `_` como comodín). Tolera BD vacía → []."""
@@ -55,6 +55,8 @@ def kv_keys(prefix: str = "") -> list[str]:
         rows = _db.get_db().query("SELECT key FROM sys_kv ORDER BY key")
         return [r["key"] for r in rows if str(r["key"]).startswith(prefix)]
     except Exception:
+        if strict:
+            raise
         return []
 
 

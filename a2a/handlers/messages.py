@@ -14,6 +14,8 @@ def on_text(agent, env) -> None:
     row = {"id": env.id, "rel": r.rel, "cid": r.contact_id, "name": r.name, "ts": env.ts, "text": text,
            "trust": "contact"}
     inbox = agent.state["inbox"]
+    if any(m["id"] == env.id for m in inbox):
+        return
     inbox.append(row)
     del inbox[:-INBOX_MAX]
     agent._save()
@@ -24,7 +26,7 @@ def on_text(agent, env) -> None:
             agent.on_message(dict(row))
         except Exception:
             shown = "stored"
-    agent.emit("msg", r=r, dir="in", len=len(text), shown=shown, excerpt=text)
+    agent.emit("msg", r=r, dir="in", len=len(text), shown=shown)
 
 
 def on_grant_notice(agent, env) -> None:

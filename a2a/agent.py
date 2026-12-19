@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from loguru import logger
 
+import hashlib
 import json
 import secrets
 import threading
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import events
-from .envelope import Envelope, EnvelopeError
+from .envelope import Envelope, EnvelopeError, MAX_AGE_S
 from .grants import Grants, JsonGrantStore, contact_audience
 from .identity import Identity, short
 from .items import ItemRegistry, default_items
@@ -49,6 +50,9 @@ class A2AAgent:
         self._doc = JsonDoc(self.state_dir / "a2a_state.json",
                             {"inbox": [], "answers": {}, "proposed": {}, "never": [], "out_shares": {},
                              "in_shares": {}, "shared_with_me": {}, "published": []})
+        # Retire unbound requests together on upgrade. Never infer a grant from today's contacts.
+        if sum(self._expire(q) for q in self.state.get("answers", {}).values()):
+            self._save()
         self.empty_pulls: list[float] = []
         self._pull_lock = threading.Lock()                 # the cadence thread and a wake never pull at once
 
@@ -58,7 +62,11 @@ class A2AAgent:
         return self._doc.data
 
     def _save(self):
-        self._doc.save()
+        try:
+            self._doc.save()
+        except OSError:
+            self._doc.data = self._doc._load()
+            raise
 
     def emit(self, op: str, **kw):
         r = kw.pop("r", None)
@@ -267,14 +275,28 @@ class A2AAgent:
         if r.status != "accepted":
             raise IllegalTransition("queries only after accept (I2)")
         qid = secrets.token_hex(6)
-        self.state["answers"][qid] = {"status": "pending", "item": item, "cid": r.contact_id}
+        self.state["answers"][qid] = {"status": "pending", "item": item, "cid": r.contact_id, "peer": r.did,
+                                      "rel": r.rel, "projection": projection, "deadline": self.clock() + MAX_AGE_S}
         self._save()
         self.emit("query", r=r, dir="out", item=item, projection=projection, args=sorted((args or {}).keys()))
         self._send(r, "query", {"qid": qid, "item": item, "projection": projection, "args": args or {}})
         return qid
 
+    def _expire(self, q):
+        if q.get("status") != "pending" or (q.get("peer") and q.get("rel") and self.clock() < (q.get("deadline") or 0)):
+            return False
+        q.update(status="expired")
+        return True
+
+    def _query(self, qid):
+        q = self.state["answers"].get(qid, {"status": "unknown"})
+        if self._expire(q):
+            self._save()
+        return q
+
     def answer(self, qid: str) -> dict:
-        return self.state["answers"].get(qid, {"status": "unknown"})
+        q = self._query(qid)
+        return {k: v for k, v in q.items() if k not in ("peer", "rel", "deadline")}
 
     # ── live share ────────────────────────────────────────────────────────────────────────────────────────────
     def live_open(self, who: str, item: str = "activity.live", ttl_s: int = 7200, ring: int = 500) -> str:
@@ -378,20 +400,34 @@ class A2AAgent:
         ms = (time.monotonic() - t0) * 1000
         if not mail:
             self.empty_pulls.append(ms)
-            return 0
+        count, receipts = 0, []
         for m in mail:
+            began = time.monotonic()
+            ref = hashlib.sha256(f"{self.me.did}|{m.seq}".encode()).hexdigest()[:20]
             try:
-                dispatch(self, m)
-            except Exception as e:                       # I6: one event, the cadence goes on
-                self.emit("error", ok=False, where="dispatch", exc_class=type(e).__name__)
-            self.rels.set_cursor(m.seq)
-        try:
-            self.mailbox.ack(self.rels.cursor)
-        except TransportError as exc:
-            logger.debug("a2a: a2a/agent.py:pull failed: {!r}", exc)
-            pass
-        self.emit("pull", n=len(mail), cursor_from=start, cursor_to=self.rels.cursor, reason=reason, ms=ms)
-        return len(mail)
+                verdict = dispatch(self, m)
+                self.rels.set_cursor(m.seq)
+            except Exception as exc:
+                verdict = "retry"
+                self.emit("error", ok=False, trace=ref, where="dispatch", exc_class=type(exc).__name__)
+            receipts.append({"seq": m.seq, "trace": ref, "verdict": verdict,
+                             "ok": verdict != "retry" and not verdict.startswith("dropped:"),
+                             "ms": round((time.monotonic() - began) * 1000)})
+            if verdict == "retry":
+                break
+            count += 1
+        if self.rels.cursor and self.state.get("acked", 0) < self.rels.cursor:
+            try:
+                self.mailbox.ack(self.rels.cursor)
+                self.state["acked"] = self.rels.cursor
+                self._save()
+            except (TransportError, OSError) as exc:
+                self.emit("error", ok=False, where="ack", exc_class=type(exc).__name__,
+                          trace=hashlib.sha256(f"{self.me.did}|{self.rels.cursor}".encode()).hexdigest()[:20])
+        if mail:
+            self.emit("pull", n=count, cursor_from=start, cursor_to=self.rels.cursor, reason=reason,
+                      ok=all(r["ok"] for r in receipts), status=receipts, ms=ms)
+        return count
 
     def sharing(self, who: str | None = None) -> list[dict]:
         """What the owner shares, per accepted contact: `[{cid, name, items:[{item, verbs, expires_at}], recent}]` —

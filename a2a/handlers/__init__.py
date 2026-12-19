@@ -35,6 +35,9 @@ def dispatch(agent, mail: Mail) -> str:
     """→ the outcome: the kind handled, or `dropped:<reason>`."""
     wire = mail.body if isinstance(mail.body, dict) else {}
     kind = wire.get("kind", "")
+    kind = kind if isinstance(kind, str) else ""
+    if not isinstance(mail.from_did, str):
+        return "dropped:malformed"
     r = agent.rels.get(mail.from_did)
 
     def drop(reason: str) -> str:
@@ -42,6 +45,8 @@ def dispatch(agent, mail: Mail) -> str:
                    dir="in", ok=False, reason=reason, envelope_kind=kind[:32])
         return f"dropped:{reason}"
 
+    if not isinstance(wire.get("id"), str) or not wire["id"]:
+        return drop("malformed")
     if kind not in HANDLERS:
         return drop("unknown_kind")
     need = _NEEDS.get(kind, ("accepted",))
@@ -51,6 +56,17 @@ def dispatch(agent, mail: Mail) -> str:
         env = Envelope.open(agent.me, wire, from_did=mail.from_did, now=int(agent.clock()), seen=agent.rels.seen())
     except EnvelopeError as e:
         return drop(e.reason)
+    if kind == "query" and (not isinstance(env.body.get("item"), str) or not env.body.get("qid")):
+        return drop("malformed")
+    if kind in ("grant.notice", "live.offer"):
+        try:
+            float(env.body.get("expires_at") or 0)
+            list(env.body.get("verbs", []))
+        except (ValueError, TypeError, OverflowError):
+            return drop("malformed")
+    verdict = HANDLERS[kind](agent, env)
     agent.rels.mark_seen(env.id)
-    HANDLERS[kind](agent, env)
-    return kind
+    if kind == "query":
+        agent.state.pop("return", None)
+        agent._save()
+    return verdict or kind
