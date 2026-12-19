@@ -31,6 +31,8 @@ def key_of(ev: dict) -> str:
     fields = ev.get("fields") or {}
     thread = ((fields.get("platform"), fields.get("chat"))
               if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN) else ev.get("key"))
+    if ev["origin"] in (events.CONNECTOR_MSG, events.MAIL_IN) and fields.get("connector_account"):
+        thread = (*thread, fields["connector_account"])
     return _ref(_account(), ev["origin"], thread, original(ev))
 
 
@@ -49,8 +51,12 @@ def trace(ev, stage, result, route=None, *, began=None, attempt=0):
         task = row_of(r).get("id")
         if r.get("as") == "stream":
             task = stream.uid_of(stream.name_of(ev["origin"]))
+        from observability.evidence import message_ref
+        fields = ev.get("fields") or {}
+        link = message_ref(fields.get("connector_account"), fields.get("platform"),
+                           fields.get("chat"), fields.get("message"))
         ref = ev.get("_id", "")
-        events.said("flow", "event delivery", "", event_id=ref, intervention_id=ref, stage=stage, result=result,
+        events.said("flow", "event delivery", "", event_id=ref, message_id=link, intervention_id=ref, stage=stage, result=result,
                     task_id=task or "", wait_ref=_ref(row_of(r).get("waiting_for")) if row_of(r).get("waiting_for") else "",
                     channel=ev["origin"] if ev.get("origin") in vocabulary.names() else "unknown",
                     destination=r.get("as", ""), attempt=attempt, age_ms=max(0, round((now - ev.get("at", now)) * 1000)),

@@ -85,6 +85,7 @@ def _norm(m: dict, direction: str) -> dict:
         out["subject"] = str(m.get("subject"))
     if m.get("senderId"):
         out["senderId"] = str(m.get("senderId"))
+    out.update({k: m[k] for k in ("accountId", "replyTo", "references", "ref") if m.get(k)})
     if m.get("msgid"):              # V2-965: a reply to it by its id threads (In-Reply-To) once it left the list
         out["msgid"] = str(m.get("msgid"))
     if m.get("recipients"):
@@ -104,7 +105,10 @@ def append(db: dict, platform, chat_id, msg: dict, direction: str = "in", name: 
     th = _thread(db, platform, chat_id)
     msgs = th["msgs"]
     for i, prev in enumerate(msgs):
-        if prev.get("id") == entry["id"]:
+        if prev.get("id") == entry["id"] and prev.get("accountId") == entry.get("accountId"):
+            for field in ("replyTo", "ref", "references"):
+                if prev.get(field):
+                    entry[field] = prev[field]
             # Same message again: keep the read state we already had (a later re-delivery must not
             # resurrect an unread mark the operator already cleared) but let content/media fill in.
             entry["read"] = bool(prev.get("read")) or entry["read"]
@@ -141,13 +145,13 @@ def prepend(db: dict, platform, chat_id, msgs: list[dict], complete: bool = Fals
     """Add OLDER messages fetched on demand ("load previous"). `complete` = the source proved there is nothing
     before these, so the widget can stop offering the button. Returns how many were genuinely new."""
     th = _thread(db, platform, chat_id)
-    have = {m.get("id") for m in th["msgs"]}
+    have = {(m.get("id"), m.get("accountId")) for m in th["msgs"]}
     added = 0
     for m in msgs or []:
         entry = _norm(m, m.get("dir") or "in")
-        if not entry["id"] or entry["id"] in have:
+        if not entry["id"] or (entry["id"], entry.get("accountId")) in have:
             continue
-        have.add(entry["id"])
+        have.add((entry["id"], entry.get("accountId")))
         th["msgs"].append(entry)
         added += 1
     th["msgs"].sort(key=lambda m: float(m.get("ts") or 0))
@@ -162,7 +166,7 @@ def prepend(db: dict, platform, chat_id, msgs: list[dict], complete: bool = Fals
     return added
 
 
-def mark_read(db: dict, platform, chat_id, upto_ts: float | None = None, ids=None) -> int:
+def mark_read(db: dict, platform, chat_id, upto_ts: float | None = None, ids=None, account=None) -> int:
     """Mark inbound messages of this chat as read. With `upto_ts`, everything up to that instant (the shape every
     platform's read receipt has: a watermark, not a list). With `ids`, only those. With neither, the whole chat."""
     th = _thread(db, platform, chat_id, create=False)
@@ -172,6 +176,8 @@ def mark_read(db: dict, platform, chat_id, upto_ts: float | None = None, ids=Non
     n = 0
     for m in th["msgs"]:
         if m.get("dir") != "in" or m.get("read"):
+            continue
+        if account is not None and (m.get("accountId") or "") != account:
             continue
         if want and m.get("id") not in want:
             continue

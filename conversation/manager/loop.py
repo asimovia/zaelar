@@ -56,6 +56,7 @@ class Running:
     resumed_iv: str | None = None         # the resumed voice that stopped this run
     trace: str = ""                       # the root of its first request: every event of the run carries it
     said: list = field(default_factory=list)
+    offer_review: bool = False
     refused: list = field(default_factory=list)   # values of claims this run refused: they cannot return as derived
     restates: int = 0                     # repair rounds that asked for the answer again without the refused figures
     restated_again: bool = False          # the extra round taken because the honest line was our last line

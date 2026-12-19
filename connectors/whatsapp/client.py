@@ -66,21 +66,27 @@ async def get_messages() -> list[dict]:
     return msgs or []
 
 
-async def send_message(chat_id: str, text: str, reply_to: str | None = None) -> dict:
+async def send_message(chat_id: str, text: str, reply_to: str | None = None, *, account="") -> dict:
     """Send a message through the bridge's POST /send (V2-521). `reply_to` threads it under the original.
     The bridge splits long texts itself and answers {success, messageId}. Sending is slower than a read —
     Baileys can take a while on a cold socket — hence the longer timeout."""
     body: dict = {"chatId": chat_id, "message": text}
+    if account:
+        body["accountId"] = account
     if reply_to:
         body["replyTo"] = reply_to
     return await _request("POST", "/send", body=body, timeout=45.0)
 
 
-async def send_media(chat_id: str, path: str, caption: str = "") -> dict:
+async def send_media(chat_id: str, path: str, caption: str = "", *, reply_to=None, account="") -> dict:
     """Send one file through the bridge's POST /send-media: an image, video or voice note goes as that kind (the
     bridge infers it from the extension), anything else as a document with its own name."""
     import os
     body = {"chatId": chat_id, "filePath": path, "fileName": os.path.basename(path).split("_", 2)[-1]}
+    if account:
+        body["accountId"] = account
+    if reply_to:
+        body["replyTo"] = reply_to
     if caption:
         body["caption"] = caption
     return await _request("POST", "/send-media", body=body, timeout=120.0)

@@ -94,8 +94,10 @@ def search_text(mb, terms: list[str], limit: int = 5, media_dir: str | None = No
                     parsed = None
                 if parsed is None:
                     continue
+                from connectors.messaging import ingest
+                parsed["accountId"] = ingest.account_ref("email", getattr(mb, "address", ""))
                 mid = str(parsed.get("msgid") or "").strip()
-                if mid and mid in seen:
+                if folder != "INBOX" and mid and mid in seen:
                     continue                      # the INBOX copy of a message the archive folder also holds
                 seen.add(mid)
                 if folder != "INBOX":

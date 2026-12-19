@@ -4,13 +4,12 @@ A worker's web search through our bridge left no row with what came back (only t
 at all, a question to the MeshKore network (the Oracle's search, an errand put to one agent) none, and a call routed
 through mediated egress none. Now:
 
-  · `search · 🔎 worker search` / `📄 worker read` — query or URL, route, source, count, ms and the EVIDENCE (titles,
-    URLs, snippets within `observability/evidence`'s budget);
+  · `search` — opaque set reference, handoff, outcome, count and time. Evidence stays in the response.
   · `mesh · 🌐 oracle · find` / `🌐 <agent> · ask` — intent, coverage, agents; status, ok, ms, a bounded scrubbed
     excerpt of the prompt and the answer, the NAMES of the structured fields, never a bearer;
   · `gateway · ↗ <family>` — the family and the path of a mediated call, never a credential; nothing in self-host.
 
-Disarm: drop the `_record(` call from `web_search_bridge.run`, the `mesh_calls.asked` line from `mesh_agents.ask`, or
+Disarm: drop the `exchange(` call from `web_search_bridge.run`, the `mesh_calls.asked` line from `mesh_agents.ask`, or
 the `_record(` line from `egress.route_url` → red.
 """
 from __future__ import annotations
@@ -49,9 +48,10 @@ def test_a_worker_search_leaves_its_evidence(rows, monkeypatch):
     out = asyncio.run(bridge.run({"tool": "web_search", "args": {"query": "monitor 27"}}, rec))
     assert out["ok"] is True
     (r,) = [x for x in rows if x["kind"] == "search"]
-    assert (r["label"], r["text"], r["id"], r["span"]) == ("🔎 worker search", "monitor 27", "t-3", "worker:t-3")
-    assert r["source"] == "perplexity" and r["n"] == 1 and isinstance(r["ms"], int)
-    assert r["evidence"]["items"][0]["u"] == "https://shop.example/a"
+    assert (r["origin"], r["destination"], r["result"]) == ("search", "worker", "ok")
+    assert r["event_id"] and r["n"] == 1 and isinstance(r["ms"], int)
+    assert not r["text"] and not any(x in str(r) for x in ("monitor 27", "shop.example", "189 EUR", "Monitor A"))
+    assert out["result"]["results"][0]["url"] == "https://shop.example/a"
 
 
 def test_an_oracle_search_and_an_agent_errand_are_one_row_each(rows, monkeypatch):

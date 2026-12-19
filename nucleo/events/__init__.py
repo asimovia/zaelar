@@ -57,6 +57,7 @@ def of_message(msg: dict) -> dict:
     platform = str(m.get("platform") or "")
     topic = MAIL_IN if platform == "email" else CONNECTOR_MSG
     return event(topic, key=thread(platform, m.get('chatId')), text=str(m.get("body") or ""),
+                 connector_account=str(m.get("accountId") or ""),
                  platform=platform, sender=str(m.get("senderId") or m.get("chatId") or ""),
                  name=sender_of({**m, "from": m.get("senderName") or ""}), chat=str(m.get("chatId") or ""),
                  subject=str(m.get("subject") or ""), message=str(m.get("messageId") or ""),

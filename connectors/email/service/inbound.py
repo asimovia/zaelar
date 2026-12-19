@@ -27,6 +27,7 @@ async def _ingest_new(mb) -> None:
     if not msgs:
         return
     for m in msgs:
+        m["accountId"] = ingest.account_ref(_svc.PLATFORM, getattr(mb, "address", ""))
         _svc._seen.add(m.get("messageId"))
     if ingest.v2_enabled():
         for m in msgs:
@@ -122,16 +123,18 @@ async def _poll_external_flags(mb) -> None:
         db = store.load()
     except Exception:  # noqa: BLE001
         return
-    shown = on_screen(db)
+    account = ingest.account_ref(_svc.PLATFORM, getattr(mb, "address", ""))
+    pending = [it for it in db.get("items", []) if it.get("platform") == _svc.PLATFORM
+               and (it.get("accountId") or "") == account]
+    shown = on_screen({**db, "items": pending})
     if not shown:
         return
     from connectors.email import membership
-    pending = [it for it in db.get("items", []) if it.get("platform") == _svc.PLATFORM]
     for folder, uids in shown.items():
         answer = await asyncio.to_thread(membership.check, mb, folder, uids)
         left = membership.gone(uids, answer)
         if left:
-            ingest.publish_mailbox(_svc.PLATFORM, {"folder": folder, "gone": left})
+            ingest.publish_mailbox(_svc.PLATFORM, {"folder": folder, "gone": left, **({"accountId": account} if account else {})})
             logger.info(f"Email: {len(left)} left {folder} in his own client (archived, deleted or moved)")
         lists = (db.get("mailbox") or {}).get("lists") or {}
         for key in pages_to_reread(db, folder, (answer or {}).get("exists")):
@@ -144,7 +147,7 @@ async def _poll_external_flags(mb) -> None:
             if got and ("\\Seen" in got or "\\Answered" in got):
                 by_chat.setdefault(str(it.get("chatId")), []).append(str(it.get("messageId")))
         for chat_id, ids in by_chat.items():
-            ingest.publish_read(_svc.PLATFORM, chat_id, ids=ids)
+            ingest.publish_read(_svc.PLATFORM, chat_id, ids=ids, **({"account": account} if account else {}))
             logger.info(f"Email: {len(ids)} read or answered in his own client ({chat_id})")
 
 

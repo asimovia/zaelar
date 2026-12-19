@@ -66,6 +66,12 @@ TOPIC_MAILBOX_ASK = "msg.mailbox"
 TOPIC_MAILBOX = "connector.mailbox"
 
 
+def account_ref(platform, own):
+    """Scope message links to the authenticated connector account, independently of message content."""
+    import hashlib
+    return hashlib.sha256(f"{platform}:{own}".encode()).hexdigest()[:24] if own else ""
+
+
 def v2_enabled() -> bool:
     """Is the stateless v2 path active? Follows the brain (nucleo -> yes) unless explicitly overridden by env
     (`ZAELAR_MSG_V2=0|1`, power-user fallback, NEVER configured by the end user). Connectors and the widget owner
@@ -97,12 +103,15 @@ def publish_msg(platform: str, msg: dict) -> None:
     not a message to him and is not published (`is_feed`)."""
     if is_feed((msg or {}).get("chatId")):
         return
-    try:
-        bus.emit_sync(TOPIC_MSG, {"platform": platform, **(msg or {})})
-    except Exception:
-        pass
+    import time
     from connectors.messaging import calls
-    calls.inbound(platform, msg or {})       # the arrival itself, on the timeline (never raises)
+    began = time.monotonic()
+    try:
+        bus.emit_sync(TOPIC_MSG, {**(msg or {}), "platform": platform})
+    except Exception:
+        calls.inbound(platform, msg or {}, ok=False, began=began)
+        return
+    calls.inbound(platform, msg or {}, began=began)       # the arrival itself, on the timeline (never raises)
 
 
 def publish_status(platform: str, status: str, qr=None, detail=None, own: str = "") -> None:
@@ -140,7 +149,8 @@ def publish_reply(key: dict) -> None:
     """Widget asks to SEND a reply (V2-051): {platform, chatId, to, messageId, subject, msgid, text}. That platform's
     connector (email today) drains it from its `ReplyInbox` and sends it in its app (SMTP)."""
     try:
-        bus.emit_sync(TOPIC_REPLY, dict(key or {}))
+        from connectors.messaging import calls
+        calls.handoff(bus, TOPIC_REPLY, dict(key or {}), "queued")
     except Exception:
         pass
 
@@ -151,7 +161,8 @@ def publish_send(order: dict) -> None:
     and echoes `connector.msg_out` carrying the same `ref` — which is what binds the new thread to whatever
     asked for it."""
     try:
-        bus.emit_sync(TOPIC_SEND, dict(order or {}))
+        from connectors.messaging import calls
+        calls.handoff(bus, TOPIC_SEND, dict(order or {}), "queued")
     except Exception:
         pass
 
@@ -169,8 +180,9 @@ def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
     and the order is NOT requeued: one honest «no pude» beats a message retried forever at somebody. `code`: the
     declared reason, when the connector knows what the refusal means (`NO_RIGHTS`)."""
     try:
-        bus.emit_sync(TOPIC_SEND_FAILED, {**dict(order or {}), "reason": str(reason or "")[:300],
-                                          **({"code": str(code)} if code else {})})
+        from connectors.messaging import calls
+        calls.handoff(bus, TOPIC_SEND_FAILED, {**dict(order or {}), "reason": str(reason or "")[:300],
+                                          **({"code": str(code)} if code else {})}, "failed")
     except Exception:
         pass
 
@@ -383,17 +395,18 @@ def publish_msg_out(platform: str, msg: dict) -> None:
     if is_feed((msg or {}).get("chatId")):
         return
     try:
-        bus.emit_sync(TOPIC_MSG_OUT, {"platform": platform, **(msg or {})})
+        from connectors.messaging import calls
+        calls.handoff(bus, TOPIC_MSG_OUT, {**(msg or {}), "platform": platform}, "receipt")
     except Exception:
         pass
 
 
-def publish_read(platform: str, chat_id, upto_ts: float | None = None, ids=None) -> None:
+def publish_read(platform: str, chat_id, upto_ts: float | None = None, ids=None, *, account="") -> None:
     """The operator read this chat somewhere else. `upto_ts` is a WATERMARK (the shape every platform's read
     receipt actually has); `ids` is for the one source that can only speak per-message (IMAP flags)."""
     try:
         bus.emit_sync(TOPIC_READ, {"platform": platform, "chatId": chat_id,
-                                   "uptoTs": upto_ts, "ids": list(ids or []) or None})
+                                   **({"accountId": account} if account else {}), "uptoTs": upto_ts, "ids": list(ids or []) or None})
     except Exception:
         pass
 

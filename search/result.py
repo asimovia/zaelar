@@ -144,6 +144,32 @@ class SearchResult:
     def rows(self) -> list[dict]:
         return [c.to_row() for c in self.candidates]
 
+    def shown(self, history, ttl_ms, limit=None):
+        """Freeze this presentation, including its order. A later page never renumbers an earlier one."""
+        from copy import deepcopy
+        import time
+        import uuid
+        revision = time.time_ns()
+        stamp = revision // 1_000_000
+        sid = uuid.uuid4().hex
+        rows = deepcopy(self.rows()[:limit])
+        state = ("partial" if self.failure or self.unshown or len(rows) < len(self.candidates) else "ok") if (
+            rows or self.answer or self.pages or (self.raw or {}).get("results")) else ("error" if self.failure else "empty")
+        data = {"set_id": sid, "revision": revision, "observed_ms": stamp, "expires_ms": stamp + ttl_ms, "state": state,
+                "candidates": rows, "detail_by": "candidate_id", "route": self.route}
+        for n, row in enumerate(rows, 1):
+            ref = uuid.uuid4().hex
+            row.update(candidate_id=ref, position=n, source=row.get("url") or self.provider,
+                       evidence_id="ev_offer_" + ref)
+            from . import candidacy
+            if fact := _price(row.get("price") or candidacy.lone_amount(row.get("subtitle")), stamp):
+                row["fact"] = {**fact, "entity": row["title"], "evidence_id": row["evidence_id"],
+                               "candidate_id": ref, "set_id": sid}
+            history[ref] = deepcopy({**data, "candidates": [row]})
+        while len(history) > 256:  # Same window as the claim checker's recent evidence.
+            history.pop(next(iter(history)), None)
+        return data
+
     def source_rows(self) -> list[dict]:
         return [s.to_row() for s in self.sources] + [p.to_source().to_row() for p in self.pages]
 
@@ -212,3 +238,27 @@ def _origin_code(value: str) -> str:
             if v == low:
                 return k
     return ""
+
+
+def _price(price, stamp):
+    """Only an unambiguous quoted amount. The observation date is not a promise of future validity."""
+    from datetime import datetime, timezone
+    from . import asked, candidacy
+    raw = str(price or "").strip()
+    if not raw or candidacy.lone_amount(raw) != raw:
+        return None
+    unit = "".join(c for c in raw if c.isalpha() or c in "$€£").upper()
+    return {"metric": "price", "unit": {"€": "EUR", "£": "GBP"}.get(unit, unit),
+            "value": asked.amount(raw), "period": datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()}
+
+
+def detail(history, ref):
+    """Resolve only a reference supplied to this reader, without extending its lifetime."""
+    from copy import deepcopy
+    import time
+    row = history.get(str(ref))
+    if not row:
+        return {"state": "unknown", "candidates": []}
+    if row["expires_ms"] <= int(time.time() * 1000):
+        return {"state": "expired", "set_id": row["set_id"], "selected": str(ref), "candidates": []}
+    return {**deepcopy(row), "selected": str(ref)}

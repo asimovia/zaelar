@@ -146,7 +146,13 @@ def parse_message(uid: str, raw_bytes: bytes, media_dir: str | None = None) -> d
     if subject and not subject.startswith("Re:"):
         text = f"[Asunto: {subject}]\n{text}"
     authenticated, auth_reason = verify_sender_authentication(msg, sender)
+    import re
+    def ids(name):
+        return [mid for header in msg.get_all(name, []) for mid in re.findall(r"<[^<>\s]+>", header)]
+    parents = ids("In-Reply-To")
     out = {
+        "replyTo": parents[0] if len(parents) == 1 else "",
+        "references": ids("References"),
         "senderName": display_name(from_raw, sender),
         "isGroup": False,                     # personal mail is 1:1: the sender IS the conversation
         "chatName": None,

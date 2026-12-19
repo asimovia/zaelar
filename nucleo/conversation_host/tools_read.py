@@ -75,16 +75,61 @@ def _text_evidence(source: str, data) -> tuple[Evidence, ...]:
                      identifiers=identifiers(text)),)
 
 
-def _search(args: dict, find: Callable) -> ToolResult:
-    res = find(str(args.get("query") or ""), proposal="web_search", judge=None)
-    rows = res.source_rows()
-    data = {"answer": res.answer, "answered": bool(res.answer), "candidates": res.rows()[:8], "sources": rows[:8],
-            "route": res.route}
-    ev = _text_evidence("search:" + ",".join(str(r.get("url") or r.get("name") or "") for r in rows[:4]),
-                        {"answer": res.answer, "candidates": data["candidates"]})
-    if res.failure:
-        return ToolResult("failed", {**data, "failure": res.failure}, ev)
-    return ToolResult("ok", data, ev)
+def _candidate_evidence(data, row):
+    from dataclasses import replace
+    from search.candidacy import has_amount
+    source = "search:" + row["source"]
+    common = dict(entity=row["title"], set_id=data["set_id"], candidate_id=row["candidate_id"],
+                  expires_ms=data["expires_ms"], revision=data["revision"])
+    if fact := row.get("fact"):
+        yield Evidence(row["evidence_id"], source, **common, metric=fact["metric"], unit=fact["unit"],
+                       value=fact["value"], period=fact["period"])
+    for item in row.get("facts", ()):
+        if has_amount(item.get("value")):
+            item["monetary"] = True
+            continue
+        ev, = _text_evidence(source, item.get("value"))
+        if ev.numbers or ev.identifiers:
+            yield replace(ev, **common, metric=str(item["label"]))
+    if not row.get("fact"):
+        ev, = _text_evidence(source, row.get("subtitle", ""))
+        if ev.numbers or ev.identifiers:
+            yield replace(ev, **common)
+
+
+def _search(args: dict, find: Callable, history=None) -> ToolResult:
+    import time
+    from conversation.config import Config
+    from observability.evidence import exchange
+    from search.result import detail
+    started, history = time.monotonic(), history if history is not None else {}
+    data = {}
+    try:
+        if "candidate_id" in args:
+            data = detail(history, args["candidate_id"])
+        elif str(args.get("query") or "").strip():
+            res = find(str(args["query"]), proposal="web_search", judge=None)
+            data = res.shown(history, Config().evidence_ttl_ms, limit=8)
+            data.update(answer=res.answer, answered=bool(res.answer), sources=res.source_rows()[:8], route=res.route)
+            if res.failure:
+                data["failure"] = res.failure
+        else:
+            data = {"state": "invalid", "candidates": []}
+        ev = tuple(e for row in data["candidates"] for e in _candidate_evidence(data, row))
+        if data.get("answer"):
+            sources = ",".join(str(r.get("url") or r.get("name") or "") for r in data["sources"][:4])
+            from dataclasses import replace
+            from search.candidacy import has_amount
+            general, = _text_evidence("search:" + sources, data["answer"])
+            data["plain_answer"] = not has_amount(data["answer"])
+            values = {e.value for e in ev if e.unit}
+            general = replace(general, numbers=tuple(n for n in general.numbers if n not in values))
+            if not ev or general.numbers or general.identifiers:
+                ev += (general,)
+        return ToolResult("ok" if data["state"] in ("ok", "empty", "partial") else "failed", data, ev)
+    finally:
+        exchange("search", "conversation", data.get("state", "error"), started, data.get("set_id") or started,
+                 count=len(data.get("candidates", [])), candidate=data.get("selected", ""))
 
 
 def _widget(args: dict) -> ToolResult:
@@ -187,6 +232,7 @@ class ReadTools:
 
     def __init__(self, find: Callable | None = None) -> None:
         self._find = find
+        self._presented = {}
 
     def catalog(self) -> list[ToolSpec]:
         return catalog()
@@ -197,7 +243,7 @@ class ReadTools:
             if find is None:
                 import search
                 find = search.find
-            return lambda a: _search(a, find)
+            return lambda a: _search(a, find, self._presented)
         return {"read_widget": _widget, "read_state": _topic, "recall": _recall, "about_self": _about,
                 "find_tool": _find}.get(name)
 

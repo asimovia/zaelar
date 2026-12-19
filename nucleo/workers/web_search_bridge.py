@@ -59,16 +59,30 @@ async def run(payload: dict, rec) -> dict:
     # search bridge returns nothing» and drove the browser for four minutes. The silent echo blamed the
     # module; the real fault was the payload shape, which only an error naming the key could have said.
     args = payload.get("args") or {}
+    from conversation.config import Config
+    from observability.evidence import exchange
+    from search.result import detail
+    from nucleo import untrusted as _u
+    began, uid = time.monotonic(), getattr(rec, "uid", "")
+    history = vars(rec).setdefault("_presented", {})
+    if "candidate_id" in args:
+        row = detail(history, args["candidate_id"])
+        exchange("search", "worker", row["state"], began, row.get("set_id") or began, task=uid, candidate=row.get("selected", ""))
+        if not row["candidates"]:
+            return {"ok": False, "error": row["state"]}
+        return {"ok": True, "result": _u.fence_tree(row)}
     q = ""
     for key in ("query", "q", "text", "search", "consulta"):
         q = str(args.get(key) or payload.get(key) or "").strip()
         if q:
             break
     if not q:
+        exchange("worker", "search", "invalid", began, began, task=uid)
         return {"ok": False, "error": "falta `query`: la búsqueda va en "
                                       "{\"tool\":\"web_search\",\"args\":{\"query\":\"…\"}} — no adivino "
                                       "qué buscar con una query vacía."}
     if (_refused := spend(getattr(rec, "task_id", ""))):
+        exchange("worker", "search", "budget", began, began, task=uid)
         return {"ok": False, "error": _refused}
     try:
         # V2-782 — through the SERVICE (route, candidates vs pages, what no row shows); `raw` = the chain's dict.
@@ -78,12 +92,12 @@ async def run(payload: dict, rec) -> dict:
         _sr = await asyncio.to_thread(_find, str(q), route=_route_of(rec), proposal="web_search",
                                       k=int((args.get("k") or payload.get("k") or 6)), market=market_words(rec))
         res = dict(_sr.raw or {"query": q, "answer": "", "results": [], "source": "none"})
-        res.update({"route": _sr.route, "candidates": _sr.rows(), "pages": [{"title": p.title, "url": p.url,
+        res.update(_sr.shown(history, Config().evidence_ttl_ms))
+        res.update({"route": _sr.route, "pages": [{"title": p.title, "url": p.url,
                     "why": p.why} for p in _sr.pages], "unshown": list(_sr.unshown),
                     **({"failure": _sr.failure} if _sr.failure and not res.get("failure") else {})})
-        _record("🔎 worker search", q, rec, _t0, route=_sr.route, source=res.get("source"),
-                n=len(res.get("results") or []), results=res.get("results"), answer=res.get("answer"),
-                pages=res.get("pages"), failure=res.get("failure"))
+        exchange("search", "worker", res["state"], _t0, res["set_id"], task=uid,
+                 count=len(res["candidates"] or res.get("results") or []))
         # V2-236: and what the search brings goes INTO THE CONVERSATION immediately, not when the worker delivers
         # it — which failed to happen in 5 of 8 measured sessions. Same remedy V2-223 gave to what the browser
         # extracts through the other gate: this is OUR search, lent to the worker.
@@ -99,32 +113,10 @@ async def run(payload: dict, rec) -> dict:
             __import__("logging").getLogger("zaelar.worker").warning("web_search rows not handed on", exc_info=True)
         # V2-846 F6 (audit N3) — what the web said is a third party's text: fenced before the worker reads it, as
         # `mesh` and `scrape` do. The sheet and the conversation took their rows above, unfenced, as data.
-        from nucleo import untrusted as _u
-        return {"ok": True, "result": _u.fence_tree(res)}
-    except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": f"web_search falló: {e}"}
-
-
-def _record(label: str, text: str, rec, t0: float, *, results=None, answer=None, pages=None, **fields) -> None:
-    """One `search` row per worker search or page read (capture gaps 2026-11-06): the query or URL, route, source,
-    count, ms, and the EVIDENCE — titles, URLs and snippets within `observability/evidence`'s budget — so an audit can
-    tell what the worker read, as the turn's own search row already does. Never raises."""
-    try:
-        from observability import evidence as _evd
-        from voice.observer import emit
-        tid = str(getattr(rec, "task_id", "") or "")
-        extra = {k: v for k, v in fields.items() if v not in (None, "")}
-        extra.update({"id": tid, "span": f"worker:{tid}", "ms": round((time.monotonic() - t0) * 1000)})
-        if results:
-            extra["evidence"] = _evd.web_results(results)
-            if _evd.body(answer):
-                extra["evidence"]["answer"] = _evd.body(answer)
-        if pages:
-            extra["pages"] = [_evd.clip((p or {}).get("url"), _evd.MAX_URL) for p in pages[:_evd.MAX_ITEMS]
-                              if isinstance(p, dict)]
-        emit("search", label, text=_evd.clip(text, _evd.MAX_URL), role="system", extra=extra)
-    except Exception:  # noqa: BLE001 — a record never costs the worker its search
-        __import__("logging").getLogger("zaelar.worker").debug("web_search: no row", exc_info=True)
+        return {"ok": res["state"] != "error", "result": _u.fence_tree(res)}
+    except Exception:  # noqa: BLE001
+        exchange("search", "worker", "error", began, began, task=uid)
+        return {"ok": False, "error": "search_failed"}
 
 
 def market_words(rec) -> str:
@@ -151,23 +143,25 @@ _MAX_RECORDS = 40
 async def read(payload: dict, rec) -> dict:
     """The page the worker asked to read: its records, or its readable text when it has none. Never raises."""
     args = payload.get("args") or {}
+    from observability.evidence import exchange
+    _t0 = time.monotonic()
     url = str(args.get("url") or payload.get("url") or "").strip()
     if not url.startswith(("http://", "https://")):
+        exchange("worker", "page", "invalid", _t0, _t0, task=getattr(rec, "uid", ""))
         return {"ok": False, "error": "falta `url`: una dirección absoluta (https://…). Para buscar sin dirección, "
                                       "`act use_tool \"<qué buscas>\"`."}
     try:
         import scrape
         from nucleo import untrusted as _u
-        _t0 = time.monotonic()
         res = await asyncio.to_thread(scrape.read, url, str(args.get("want") or "listings"))
         out = res.to_dict()
-        _record("📄 worker read", url, rec, _t0, url=url, ok=bool(res.ok()), n=len(out.get("records") or []),
-                how=str(out.get("how") or ""), extractor=str(out.get("extractor") or ""),
-                failure=str(out.get("failure") or ""))
         out["records"] = out["records"][:_MAX_RECORDS]
         if not out["records"] and res.html:
             from scrape import markup
             out["text"] = markup.readable(res.html, url, limit=8000)
-        return {"ok": res.ok() or bool(out.get("text")), "result": _u.fence_tree(out)}
+        ok = res.ok() or bool(out.get("text"))
+        exchange("page", "worker", "ok" if ok else "empty", _t0, _t0, task=getattr(rec, "uid", ""))
+        return {"ok": ok, "result": _u.fence_tree(out)}
     except Exception as e:  # noqa: BLE001 — a read that broke is said to the worker, never raised into it
+        exchange("page", "worker", "error", _t0, _t0, task=getattr(rec, "uid", ""))
         return {"ok": False, "error": f"scrape falló: {type(e).__name__}: {str(e)[:160]}"}

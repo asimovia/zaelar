@@ -1,13 +1,4 @@
-"""A message that arrives, and a send the connector made, are one observer row each (capture gaps, 2026-11-06).
-
-What came in by email, WhatsApp or Telegram left no event at the moment it arrived (only the pulse's `notify 🔔`
-later), and a send left a card op — the connector call itself, with its result, was nowhere. Now `ingest.publish_msg`
-(the one door every connector's inbound crosses) records `connector · 📨 <platform>` with sender, subject and a
-bounded excerpt, and the one network seam of each connector (SMTP `_deliver`, the WhatsApp bridge `_send`, Telethon
-`_send`) records `connector · 📤 <platform> · reply|send` with ok, ms, the handle and the failure's cause.
-
-Disarm: remove the `calls.inbound` line from `publish_msg`, or the `calls.sent` pair from any seam → red.
-"""
+"""Each arrival and network attempt has one private observer event with a bounded outcome."""
 from __future__ import annotations
 
 import asyncio
@@ -42,10 +33,10 @@ def test_an_inbound_message_is_one_row_with_sender_subject_and_a_bounded_excerpt
     assert len(rows) == 1
     r = rows[0]
     assert (r["kind"], r["label"], r["platform"], r["op"]) == ("connector", "📨 email", "email", "inbound")
-    assert r["from"] == "Ana" and r["subject"] == "Factura octubre" and r["message_id"] == "m1"
+    assert r["message_id"] and r["thread_id"] and r["event_id"]
     assert r["attachments"] == 1 and r["group"] is False
-    assert r["text"].startswith("Hola, te paso") and len(r["text"]) <= calls.EXCERPT < len(body)
-    assert "body" not in r and "password" not in r, "only the bounded excerpt and the headers travel"
+    assert not r["text"] and not any(v in str(r) for v in ("Ana", "example.org", "Factura", "Hola", "never-here"))
+    assert "body" not in r and "password" not in r, "neither headers nor excerpts travel"
 
 
 def test_a_group_message_names_its_chat_and_a_feed_leaves_nothing(rows):
@@ -53,7 +44,7 @@ def test_a_group_message_names_its_chat_and_a_feed_leaves_nothing(rows):
                                     "isGroup": True, "body": "hola"})
     ingest.publish_msg("whatsapp", {"messageId": "w2", "chatId": "status@broadcast", "body": "a status"})
     assert [r["label"] for r in rows] == ["📨 whatsapp"]
-    assert rows[0]["chat"] == "Familia" and rows[0]["group"] is True
+    assert rows[0]["thread_id"] and "Familia" not in str(rows) and rows[0]["group"] is True
 
 
 def test_the_email_seam_records_a_reply_that_left_and_a_send_that_did_not(rows, monkeypatch):
@@ -73,9 +64,10 @@ def test_the_email_seam_records_a_reply_that_left_and_a_send_that_did_not(rows, 
     ok, info = smtp._SmtpMixin._deliver(bad_self, msg2, "<id2>")
     assert ok is False and "smtp down" in info
     a, b = rows
-    assert (a["label"], a["op"], a["ok"], a["to"]) == ("📤 email · reply · ✅", "reply", True, "ana@example.org")
-    assert (b["label"], b["op"], b["ok"], b["to"]) == ("📤 email · send · ⚠️", "send", False, "luis@example.org")
-    assert "ConnectionRefusedError" in b["error"] and isinstance(b["ms"], int)
+    assert (a["label"], a["op"], a["ok"], a["destination"]) == ("📤 email · reply · ✅", "reply", True, "email")
+    assert (b["label"], b["op"], b["ok"], b["destination"]) == ("📤 email · send · ⚠️", "send", False, "email")
+    assert a["thread_id"] != b["thread_id"] and "example.org" not in str(rows) and "smtp down" not in str(rows)
+    assert b["error"] == "unavailable" and isinstance(b["ms"], int)
 
 
 def test_the_whatsapp_seam_records_the_bridge_call_and_its_real_cause(rows, monkeypatch):
@@ -93,8 +85,9 @@ def test_the_whatsapp_seam_records_the_bridge_call_and_its_real_cause(rows, monk
     with pytest.raises(client.BridgeError):
         asyncio.run(outbound._send("34600@s.whatsapp.net", "hola", []))
     a, b = rows
-    assert (a["platform"], a["op"], a["ok"], a["to"]) == ("whatsapp", "reply", True, "34600@s.whatsapp.net")
-    assert (b["op"], b["ok"], b["error"]) == ("send", False, "not connected")
+    assert (a["platform"], a["op"], a["ok"], a["destination"]) == ("whatsapp", "reply", True, "whatsapp")
+    assert "34600" not in str(rows) and a["provider_id"]
+    assert (b["op"], b["ok"], b["error"]) == ("send", False, "unavailable")
 
 
 def test_the_telegram_seam_records_the_telethon_call(rows, monkeypatch):
@@ -106,7 +99,7 @@ def test_the_telegram_seam_records_the_telethon_call(rows, monkeypatch):
     monkeypatch.setattr(_svc, "_client", SimpleNamespace(send_message=send_message))
     sent = asyncio.run(account_ops._send(123, "hola", []))
     assert sent.id == 5
-    assert rows[0]["label"] == "📤 telegram · send · ✅" and rows[0]["to"] == "123" and rows[0]["ok"] is True
+    assert rows[0]["label"] == "📤 telegram · send · ✅" and rows[0]["thread_id"] and "to" not in rows[0] and rows[0]["ok"] is True
 
 
 def test_a_record_that_fails_never_takes_the_message_with_it(monkeypatch):
@@ -122,3 +115,91 @@ def test_a_record_that_fails_never_takes_the_message_with_it(monkeypatch):
     ingest.publish_msg("telegram", {"messageId": "m1", "body": "hola"})
     assert sub.queue.get_nowait()["messageId"] == "m1"
     bus.reset()
+
+
+@pytest.mark.parametrize("returned", ["m1", "m2", None])
+def test_reply_link_requires_the_provider_quote(rows, monkeypatch, returned):
+    from connectors.whatsapp import service
+    from connectors.whatsapp.service import outbound
+    from unittest.mock import AsyncMock
+    sent = []
+    order = {"chatId": "g", "messageId": "m1", "accountId": "a", "text": "private"}
+    send = AsyncMock(return_value={"messageId": "out", "accountId": "a", "replyTo": returned})
+    monkeypatch.setattr(service, "_send", send)
+    monkeypatch.setattr(service, "_published", set())
+    monkeypatch.setattr(ingest, "publish_msg_out", lambda p, m: sent.append(m))
+    assert asyncio.run(outbound._reply_one(order))
+    assert send.await_args.kwargs["reply_to"] == "m1"
+    assert sent[0].get("replyTo", "") == ("m1" if returned == "m1" else "")
+    assert sent[0]["accountId"] == "a"
+    assert send.await_args.kwargs["account"] == "a"
+
+
+def test_reply_link_bridge_enforces_account_and_original_before_network():
+    from pathlib import Path
+    import subprocess
+    js = Path("connectors/whatsapp/bridge/bridge.js").read_text()
+    subprocess.run(["node", "--check", "connectors/whatsapp/bridge/bridge.js"], check=True)
+    subprocess.run(["node", "--input-type=module", "-e", """
+        import {createHash} from 'crypto';
+        import assert from 'node:assert/strict';
+        const MAX_RECENT_IDS = 50;
+        const calls = [];
+        const sock = {user:{id:'own'}, sendMessage:async (...args)=>calls.push(args)};
+    """ + js[js.index("const quoteSources"):js.index("function formatOutgoingMessage")]
+        + js[js.index("function getMessageContent"):js.index("mkdirSync(SESSION_DIR")] + """
+        const original = {key:{remoteJid:'g', id:'m'}, message:{conversation:'private'}};
+        const account = rememberQuote(original, 'g').accountId;
+        const send = () => sendWithTimeout('g', {text:'test'}, 500, 'm', account);
+        assert.throws(() => sendWithTimeout('g', {}, 500, 'm'), /account_changed/);
+        sock.user.id = 'other';
+        assert.throws(send, /account_changed/);
+        sock.user.id = 'own';
+        await send();
+        assert.deepEqual(calls[0][2], {quoted:original});
+        quoteSources.clear();
+        assert.throws(send, /quoted_message_unavailable/);
+        assert.equal(calls.length, 1);
+    """], check=True)
+
+
+def test_reply_link_account_before_mail_send_and_telegram_reply(rows, monkeypatch):
+    from connectors.email.service import orders
+    from connectors.telegram.service import outbound
+    from unittest.mock import Mock, AsyncMock
+    emitted, failed = [], []
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(ingest, "publish_msg_out", lambda p, m: emitted.append(m))
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda r, reason: failed.append(reason))
+    monkeypatch.setattr(orders.config, "signature_lines", lambda: [])
+    mb = SimpleNamespace(address="own", send_message=Mock(return_value=(True, "<real>")))
+    tg = SimpleNamespace(_self_id=9)
+    monkeypatch.setattr(outbound._svc, "_client", tg)
+    send = AsyncMock(return_value=SimpleNamespace(id=8, chat_id=3, reply_to_msg_id=7))
+    monkeypatch.setattr(outbound._svc, "_send", send)
+    for platform, owner, slot, own in (("email", orders, "_send_inbox", mb.address),
+                                       ("telegram", outbound, "_reply_inbox", tg._self_id)):
+        account = ingest.account_ref(platform, own)
+        batch = [dict(chatId="3", messageId="3:7", accountId=a, text="private") for a in ("wrong", account)]
+        monkeypatch.setattr(owner._svc, slot, SimpleNamespace(drain=lambda: batch))
+        asyncio.run(orders._drain_sends(mb) if platform == "email" else outbound._drain_replies())
+        assert emitted[-1]["accountId"] == account
+    assert failed == ["account_changed"] * 2 and mb.send_message.call_count == send.await_count == 1
+    assert emitted[0]["messageId"] == emitted[0]["msgid"] == "<real>"
+    assert emitted[1]["replyTo"] == "3:7"
+    batch[:] = [dict(batch[-1], messageId="4:7")]
+    asyncio.run(outbound._drain_replies())
+    assert failed[-1] == "quoted_message_unavailable" and send.await_count == 1
+
+
+def test_reply_link_trace_joins_operation_parent_and_receipt_without_content(rows):
+    order = {"platform": "telegram", "chatId": "private-chat", "accountId": "private-account",
+             "ref": "private-order", "messageId": "private-mid", "text": "private-body"}
+    ingest.publish_msg("telegram", order)
+    ingest.publish_reply(order)
+    ingest.publish_msg_out("telegram", dict(order, messageId="private-out", replyTo=order["messageId"]))
+    original, queued, receipt = rows
+    assert len({r["event_id"] for r in rows}) == 3 and "private" not in str(rows)
+    assert original["message_id"] == queued["cause_id"] == receipt["cause_id"]
+    assert queued["operation_id"] == receipt["operation_id"] != ""
+    assert all(r["ms"] >= 0 and r["result"] and r["origin"] and r["destination"] for r in rows)

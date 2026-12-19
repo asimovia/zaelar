@@ -50,7 +50,9 @@ async def _history_entry(msg, chat_id) -> dict:
     mtype = _svc._tg_media_type(msg)
     body = (msg.message or "") or (f"[{mtype} received]" if mtype else "")
     mine = bool(getattr(msg, "out", False))
+    from .inbound import links
     entry = {
+        **links(msg, chat_id),
         "messageId": f"{chat_id}:{msg.id}", "dir": "out" if mine else "in",
         # An empty `from` on an outbound message is deliberate: the thread module owns how the operator is
         # labelled, and a second copy of that string here is one more thing to keep in step for no gain.
@@ -141,7 +143,10 @@ async def _drain_reads() -> None:
     if not keys:
         return
     failed = []
+    account = ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None))
     for k in keys:
+        if k.get("accountId") and k["accountId"] != account:
+            continue
         try:
             # Precise watermark (V2-543): as a USER account this genuinely propagates. max_id marks read UP TO
             # that message; with no parseable id it degrades to the old whole-chat acknowledge (max_id=None).

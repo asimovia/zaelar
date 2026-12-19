@@ -14,9 +14,15 @@ def _tell_the_voice(text: str) -> None:
     task_event.told(text, kind="email", ok=False)
 
 
+def _current(mb, keys):
+    account = ingest.account_ref("email", getattr(mb, "address", ""))
+    return [k for k in keys if (k.get("accountId") or "") == account]
+
+
 async def _drain_reads(mb) -> None:
     v2 = ingest.v2_enabled()
     keys = (_svc._mark_inbox.drain() if _svc._mark_inbox else []) if v2 else store.take_pending_read(_svc.PLATFORM)
+    keys = _current(mb, keys)
     if not keys:
         return
     uids = [k.get("messageId") for k in keys if k.get("messageId")]     # email messageId = IMAP UID
@@ -33,7 +39,7 @@ async def _drain_unreads(mb) -> None:
     """Put mails back to UNREAD in the real mailbox (msg.mark_unread). A failure re-queues, like mark-read."""
     if _svc._unread_inbox is None:
         return
-    keys = _svc._unread_inbox.drain()
+    keys = _current(mb, _svc._unread_inbox.drain())
     if not keys:
         return
     uids = [k.get("messageId") for k in keys if k.get("messageId")]
@@ -49,6 +55,10 @@ async def _drain_replies(mb) -> None:
     if not ingest.v2_enabled() or _svc._reply_inbox is None:
         return
     for r in _svc._reply_inbox.drain():
+        account = ingest.account_ref("email", getattr(mb, "address", ""))
+        if r.get("accountId") and r["accountId"] != account:
+            ingest.publish_send_failed(r, "account_changed")
+            continue
         to = (r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
         # V2-611 — the signature is appended EXACTLY ONCE, HERE, at the one place a real SMTP send happens.
@@ -75,6 +85,8 @@ async def _drain_replies(mb) -> None:
         files = store.sendable(r.get("attachments") or [])
         # Files only when there are any: a plain reply calls exactly as it always did.
         extra = {"attachments": files} if files else {}
+        if r.get("references"):
+            extra["references"] = r["references"]
         ok, info = await asyncio.to_thread(mb.send_reply, to, subject, text, in_reply_to, cc, **extra)
         if ok:
             logger.info(f"Email: respuesta enviada a {to}")
@@ -83,7 +95,8 @@ async def _drain_replies(mb) -> None:
             # the operator's own reply would be the one message missing from the thread.
             import time as _t
             ingest.publish_msg_out(_svc.PLATFORM, {
-                "chatId": to, "messageId": f"sent:{_t.time():.0f}:{(in_reply_to or to)[:60]}",
+                "chatId": to, "messageId": info, "msgid": info, "accountId": account, "replyTo": in_reply_to,
+                "references": [*(r.get("references") or []), in_reply_to] if in_reply_to else [],
                 "ref": r.get("ref") or "",       # V2-819: the card that sent it hears it left
                 "from": "", "body": text, "timestamp": _t.time(), **({"note": unthreaded} if unthreaded else {})})
             # V2-847 — no note tells the model this send happened: the echo below settles the request's row, and the
@@ -108,6 +121,10 @@ async def _drain_sends(mb) -> None:
     if not ingest.v2_enabled() or _svc._send_inbox is None:
         return
     for r in _svc._send_inbox.drain():
+        account = ingest.account_ref("email", getattr(mb, "address", ""))
+        if r.get("accountId") and r["accountId"] != account:
+            ingest.publish_send_failed(r, "account_changed")
+            continue
         to = str(r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
         if not to or not text.strip():
@@ -135,7 +152,7 @@ async def _drain_sends(mb) -> None:
             # Telegram and WhatsApp there is nothing to resolve — the echo still carries `ref` so every
             # platform binds the same way.
             ingest.publish_msg_out(_svc.PLATFORM, {
-                "chatId": to, "messageId": f"sent:{_t.time():.0f}:{to[:60]}", "ref": r.get("ref"),
+                "chatId": to, "messageId": info, "msgid": info, "accountId": account, "ref": r.get("ref"),
                 "from": "", "body": text, "timestamp": _t.time(),
                 "chatName": r.get("name") or to})
         else:

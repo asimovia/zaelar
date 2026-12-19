@@ -47,7 +47,11 @@ CREATE TABLE IF NOT EXISTS messages(
   body      TEXT NOT NULL,
   media_type TEXT NOT NULL DEFAULT '',
   msg_id    TEXT NOT NULL,
-  UNIQUE(platform, chat_id, msg_id)
+  account_id TEXT NOT NULL DEFAULT '',
+  rfc_id TEXT NOT NULL DEFAULT '',
+  reply_to TEXT NOT NULL DEFAULT '',
+  refs TEXT NOT NULL DEFAULT '',
+  UNIQUE(account_id, platform, chat_id, msg_id)
 );
 CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(platform, chat_id, ts);
 CREATE INDEX IF NOT EXISTS idx_messages_ts   ON messages(ts);
@@ -83,6 +87,16 @@ def _conn() -> sqlite3.Connection:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")
+        # Keep rowids (the FTS index points to them) while widening the old uniqueness constraint.
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(messages)")}
+            if cols and "account_id" not in cols:
+                conn.execute(_SCHEMA.split(";")[0].replace("messages(", "messages_next("))
+                fields = "id, platform, chat_id, chat_name, is_group, sender, direction, ts, body, media_type, msg_id"
+                conn.execute(f"INSERT INTO messages_next ({fields}) SELECT {fields} FROM messages")
+                conn.execute("DROP TABLE messages")
+                conn.execute("ALTER TABLE messages_next RENAME TO messages")
         conn.executescript(_SCHEMA)
         if "want" not in {r[1] for r in conn.execute("PRAGMA table_info(backfill)")}:
             conn.execute("ALTER TABLE backfill ADD COLUMN want REAL NOT NULL DEFAULT 0")   # V2-936: asked on demand
@@ -131,12 +145,13 @@ def _norm(m: dict, platform: str, chat_id, *, direction: str | None, chat_name: 
     name = str(chat_name or m.get("group") or "")
     grp = bool(is_group) if is_group is not None else bool(m.get("isGroup"))
     return (str(platform), str(chat_id), name, 1 if grp else 0, sender, d, ts, body, media,
-            _msg_id(m, platform, chat_id, ts, body))
+            _msg_id(m, platform, chat_id, ts, body), str(m.get("accountId") or ""), str(m.get("msgid") or ""),
+            str(m.get("replyTo") or ""), " ".join(m.get("references") or []))
 
 
 def record(platform: str, chat_id, msgs: list[dict], *, direction: str | None = None,
            chat_name: str = "", is_group=None) -> int:
-    """Append messages of one chat. Idempotent by (platform, chat_id, msg_id) — a connector retry, a
+    """Append messages of one chat. Idempotent by (account, platform, chat_id, msg_id) — a connector retry, a
     re-fetch of the same window or a thread echo inserts nothing twice. Returns how many rows are new."""
     if not msgs:
         return 0
@@ -148,12 +163,28 @@ def record(platform: str, chat_id, msgs: list[dict], *, direction: str | None = 
         with _LOCK:
             conn = _conn()
             with conn:
+                # Only a replay of the same original can qualify an unscoped legacy row.
+                for plat, chat, _, _, sender, direction_, ts, body, _, mid, account, rfc, parent, refs in rows:
+                    if account:
+                        if parent or rfc:
+                            conn.execute("UPDATE messages SET reply_to=coalesce(nullif(reply_to,''),?), "
+                                         "rfc_id=coalesce(nullif(rfc_id,''),?), refs=coalesce(nullif(refs,''),?) "
+                                         "WHERE account_id=? AND platform=? AND chat_id=? AND msg_id=? AND direction=? "
+                                         "AND (reply_to='' OR reply_to=?) AND (rfc_id='' OR rfc_id=? OR ?='')",
+                                         (parent, rfc, refs, account, plat, chat, mid, direction_, parent, rfc, rfc))
+                        conn.execute("UPDATE OR IGNORE messages SET account_id=?, rfc_id=?, reply_to=?, refs=? "
+                                     "WHERE account_id='' AND platform=? AND chat_id=? AND msg_id=? AND "
+                                     "sender=? AND direction=? AND ts=? AND body=?",
+                                     (account, rfc, parent, refs, plat, chat, mid, sender, direction_, ts, body))
+                rows = [r for r in rows if r[10] or not conn.execute(
+                    "SELECT 1 FROM messages WHERE platform=? AND chat_id=? AND msg_id=? AND sender=? AND "
+                    "direction=? AND ts=? AND body=?", (r[0], r[1], r[9], r[4], r[5], r[6], r[7])).fetchone()]
                 # NOT total_changes: the FTS trigger fires per new row and doubles that count. rowcount
                 # counts only the statement's own inserts, and OR IGNORE keeps skipped rows out of it.
                 cur = conn.executemany(
                     "INSERT OR IGNORE INTO messages"
-                    " (platform, chat_id, chat_name, is_group, sender, direction, ts, body, media_type, msg_id)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+                    " (platform, chat_id, chat_name, is_group, sender, direction, ts, body, media_type, msg_id,"
+                    " account_id, rfc_id, reply_to, refs) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
                 return max(0, cur.rowcount)
     except Exception:  # noqa: BLE001 — the archive must never break the store that feeds it
         return 0
@@ -168,12 +199,36 @@ def record_items(items: list[dict]) -> int:
     return n
 
 
-def replied(platform: str, chat_id, after_ts: float) -> dict | None:
-    """«Did we ever answer it?» — the first OUT row in that chat after the instant. A JOIN, not a memory."""
+def replied(platform: str, chat_id, after_ts: float, *, message_id="", account="") -> dict | None:
+    """Only a direct provider link is a reply. An IMAP UID locates the parent but is never an RFC id."""
+    from observability.evidence import exchange
+    began, row, verdict = time.monotonic(), None, "unlinked"
+    try:
+        if message_id and account:
+            row = _conn().execute(
+                "SELECT o.* FROM messages i JOIN messages o ON o.account_id=i.account_id AND o.platform=i.platform "
+                "AND o.chat_id=i.chat_id AND o.direction='out' AND o.reply_to<>'' AND o.reply_to="
+                "CASE WHEN i.platform='email' THEN i.rfc_id ELSE i.msg_id END "
+                "WHERE i.account_id=? AND i.platform=? AND i.chat_id=? AND i.direction='in' AND i.msg_id=? "
+                "AND (i.platform!='email' OR 1=(SELECT count(*) FROM messages j WHERE j.direction='in' "
+                "AND j.account_id=i.account_id AND j.platform=i.platform AND j.chat_id=i.chat_id AND j.rfc_id=i.rfc_id)) "
+                "ORDER BY o.ts LIMIT 1", (account, platform, str(chat_id), str(message_id))).fetchone()
+        verdict = "matched" if row else "unlinked"
+        return dict(row) if row else None
+    except sqlite3.Error:
+        verdict = "error"
+        return None
+    finally:
+        exchange("archive", "widget", verdict, began, began,
+                 parent=(account, platform, chat_id, message_id), channel="flow")
+
+
+def later(platform: str, chat_id, after_ts: float, *, account="") -> dict | None:
+    """A later outgoing message may concern a different subject."""
     try:
         row = _conn().execute(
-            "SELECT * FROM messages WHERE platform=? AND chat_id=? AND direction='out' AND ts>? "
-            "ORDER BY ts LIMIT 1", (str(platform), str(chat_id), float(after_ts))).fetchone()
+            "SELECT * FROM messages WHERE platform=? AND chat_id=? AND account_id=? AND direction='out' AND ts>? "
+            "ORDER BY ts LIMIT 1", (str(platform), str(chat_id), account, float(after_ts))).fetchone()
         return dict(row) if row else None
     except Exception:  # noqa: BLE001
         return None
@@ -184,19 +239,21 @@ def chats(platform: str, limit: int = 600) -> list[dict]:
     chat list's memory of what the connector can no longer enumerate (WhatsApp tells a device its chats once)."""
     try:
         rows = _conn().execute(
-            "SELECT m.chat_id, m.chat_name, m.is_group, m.ts, m.body, m.media_type, m.direction, m.msg_id "
-            "FROM messages m JOIN (SELECT chat_id, MAX(ts) ts FROM messages WHERE platform=? GROUP BY chat_id) l "
-            "ON m.chat_id=l.chat_id AND m.ts=l.ts WHERE m.platform=? ORDER BY m.ts DESC LIMIT ?",
+            "SELECT m.account_id, m.chat_id, m.chat_name, m.is_group, m.ts, m.body, m.media_type, m.direction, m.msg_id "
+            "FROM messages m JOIN (SELECT account_id, chat_id, MAX(ts) ts FROM messages WHERE platform=? "
+            "GROUP BY account_id, chat_id) l "
+            "ON m.account_id=l.account_id AND m.chat_id=l.chat_id AND m.ts=l.ts WHERE m.platform=? ORDER BY m.ts DESC LIMIT ?",
             (str(platform), str(platform), int(limit))).fetchall()
     except Exception as e:  # noqa: BLE001
         logging.getLogger("zaelar.messaging.archive").warning(f"archive chats unreadable: {type(e).__name__}")
         return []
     out, seen = [], set()
     for r in rows:
-        if r["chat_id"] in seen:
+        key = (r["account_id"], r["chat_id"])
+        if key in seen:
             continue
-        seen.add(r["chat_id"])
-        out.append({"chatId": r["chat_id"], "name": r["chat_name"] or "",
+        seen.add(key)
+        out.append({"accountId": r["account_id"], "chatId": r["chat_id"], "name": r["chat_name"] or "",
                     "kind": "group" if r["is_group"] else "person", "ts": float(r["ts"] or 0),
                     "preview": (r["body"] or "")[:160], "mediaType": r["media_type"] or "",
                     "fromMe": r["direction"] == "out", "lastId": r["msg_id"] or ""})

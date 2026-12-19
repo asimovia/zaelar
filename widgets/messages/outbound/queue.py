@@ -30,6 +30,7 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
         "platform": target.get("platform"), "chatId": target.get("chatId"),
         "to": target.get("senderId") or target.get("chatId"),
         "messageId": target.get("messageId"), "subject": target.get("subject", ""),
+        **{k: target[k] for k in ("accountId", "references") if target.get(k)},
         "msgid": target.get("msgid", ""), "text": text,
         # Reply-ALL (V2-680); empty is a plain reply, the shape every connector that ignores it expects.
         "cc": [str(a) for a in (cc or []) if str(a).strip()],
@@ -76,6 +77,7 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         "ref": ref,
         "lane": lane,
         "platform": target.get("platform"),
+        **({"accountId": target["accountId"]} if target.get("accountId") else {}),
         "to": target.get("to") or "",
         "chatId": target.get("chatId") or "",
         "name": target.get("name") or "",
@@ -166,6 +168,8 @@ def _send_key(t: dict) -> str:
     """Where a message goes: the chat — and, for a reply to ONE message, that message (V2-965: «yes» to two of her
     messages is two replies, never one repeated)."""
     key = f"{t.get('platform') or ''}|{str(t.get('to') or t.get('chatId') or '').strip().lower()}"
+    if t.get("accountId"):
+        key = f"{key}|{t['accountId']}"
     return f"{key}|{t['messageId']}" if t.get("messageId") not in (None, "") and not t.get("new") else key
 
 

@@ -15,13 +15,8 @@ from connectors.whatsapp import service as _svc
 PLATFORM = _svc.PLATFORM
 
 # ── a send that did not leave: the real cause, and ONE retry when the link comes back (V2-854 F4) ──────────────
-# Measured on his engine (2026-11-05 15:46): the bridge's socket dropped mid-send (`Connection Closed` 428, then a
-# 408 close), the request timed out with an EMPTY exception, and the line told him «that number may not have
-# WhatsApp» — a cause nothing had measured. WhatsApp reconnected twelve seconds later and nothing retried. Now the
-# cause is the failure's own (the bridge's sentence, or the exception's class when it has none), a LINK failure —
-# the bridge never answered, answered «not connected», or says it is not connected right after — is held and sent
-# once more on the next reconnect, and before that second try the card's own record of what LEFT decides: a message
-# already in that conversation is never sent twice.
+# Hold link failures for reconciliation. Retry only when the bridge could not have started the operation.
+# An unknown result never authorizes a second attempt, including after a restart.
 
 #: A held send older than this is not retried any more (a question sent hours late is a different message).
 RETRY_WITHIN_S = 600.0
@@ -65,6 +60,9 @@ async def _failed(r: dict, chat_id: str, e: BaseException, kind: str) -> None:
     name = r.get("name") or r.get("to") or chat_id
     if link and not r.get("_retry"):
         _svc._held.append({"order": {k: v for k, v in r.items() if k != "_retry"}, "kind": kind, "chatId": chat_id,
+                           "safe": bool(r.get("accountId")) and not r.get("attachments") and (
+                               isinstance(e, (ConnectionRefusedError, aiohttp.ClientConnectorError))
+                               or isinstance(e, client.BridgeError) and e.status == 503),
                            "at": time.time()})
         del _svc._held[:-HELD_MAX]
         _svc.hold_row()
@@ -73,22 +71,19 @@ async def _failed(r: dict, chat_id: str, e: BaseException, kind: str) -> None:
         _svc._note(_line("send_refused", name=name, cause=why))
 
 
-def _left(chat_id: str, text: str, files: list, since: float) -> bool:
-    """Did a message with this body reach this conversation since `since`? The card's own sent record decides
-    (`widgets/mensajeria/sent.rows`, the record a verifier reads) — the phone's echo of a send that did leave lands
-    there even when the bridge's answer never came back."""
+def _left(chat_id: str, order: dict) -> bool | None:
+    """Only the provider echo for this operation can settle a missing response."""
     try:
-        from widgets.messages import sent as _sent
-        body = " ".join(str(text or "").split())
-        for row in _sent.rows(store.load()):
-            if (row.get("platform") == PLATFORM and str(row.get("chatId")) == str(chat_id) and not row.get("queued")
-                    and float(row.get("ts") or 0) >= since - 60.0
-                    and (" ".join(str(row.get("body") or "").split()) == body if body else bool(files))):
-                return True
-    except Exception as e:  # noqa: BLE001 — an unreadable record is no proof it did NOT leave: never resend blind
-        logger.warning(f"WhatsApp: the sent record is unreadable, the held send is not retried ({e!r})")
-        return True
-    return False
+        from widgets.messages import sent
+        return bool(order.get("ref") and order.get("accountId")) and any(
+            row.get("platform") == PLATFORM and str(row.get("chatId")) == chat_id and not row.get("queued")
+            and row.get("ref") == order["ref"] and row.get("accountId") == order["accountId"]
+            and (row.get("replyTo") or "") == (order.get("messageId") or "")
+            and row.get("id") and not str(row["id"]).startswith("sent:")
+            for row in sent.rows(store.load()))
+    except Exception:  # noqa: BLE001 — no retry without a readable ledger
+        logger.warning("WhatsApp: sent record unavailable")
+        return None
 
 
 async def retry_held(reconnected_at: float) -> None:
@@ -106,9 +101,13 @@ async def retry_held(reconnected_at: float) -> None:
             keep.append(h)               # down, failed after the last reconnect, or the record is still settling
             continue
         try:
-            if _left(chat_id, order.get("text") or "", order.get("attachments") or [], h["at"]):
+            left = _left(chat_id, order)
+            if left:
                 logger.info(f"WhatsApp: the held {h['kind']} to {chat_id} had left after all — not sent again")
                 _svc._note(_line("send_retried_ok", name=name))
+                continue
+            if left is None or not h.get("safe") or not _svc._account_id or order.get("accountId") != _svc._account_id:
+                _svc._note(_line("send_not_retried", name=name))
                 continue
             retry = {**order, "_retry": True}
             ok = await (_reply_one(retry) if h["kind"] == "reply" else _send_one(retry))
@@ -119,7 +118,7 @@ async def retry_held(reconnected_at: float) -> None:
     _svc._held[:] = keep
 
 
-async def _send(chat_id: str, text: str, files: list[str], reply_to: str | None = None) -> dict:
+async def _send(chat_id: str, text: str, files: list[str], reply_to: str | None = None, *, account="") -> dict:
     """One message as the native app sends it: the files, the text as the FIRST file's caption when that file
     can carry one (a voice note cannot), otherwise the text on its own. Returns the last send's answer. The one
     bridge seam every send and reply crosses, so the connector call is recorded here (`calls.sent`)."""
@@ -128,26 +127,28 @@ async def _send(chat_id: str, text: str, files: list[str], reply_to: str | None 
     op = "reply" if reply_to else "send"
     files = store.sendable(files)
     try:
-        res = await _send_parts(chat_id, text, files, reply_to)
+        res = await _send_parts(chat_id, text, files, reply_to, account)
     except Exception as e:
         _calls.sent(PLATFORM, op, ok=False, ms=int((time.monotonic() - t0) * 1000), to=chat_id, files=len(files),
-                    error=cause_of(e)[1] or type(e).__name__)
+                    error=e, account=account)
         raise
-    _calls.sent(PLATFORM, op, ok=True, ms=int((time.monotonic() - t0) * 1000), to=chat_id, files=len(files))
+    _calls.sent(PLATFORM, op, ok=True, ms=int((time.monotonic() - t0) * 1000), to=chat_id, files=len(files),
+                mid=res.get("messageId"), account=res.get("accountId") or account)
     return res
 
 
-async def _send_parts(chat_id: str, text: str, files: list[str], reply_to: str | None) -> dict:
+async def _send_parts(chat_id: str, text: str, files: list[str], reply_to: str | None, account="") -> dict:
+    scope = {"account": account} if account else {}
     if not files:
-        return await client.send_message(chat_id, text, reply_to=reply_to) or {}
+        return await client.send_message(chat_id, text, reply_to=reply_to, **scope) or {}
     res: dict = {}
     caption_used = False
     for i, path in enumerate(files):
         cap = text if (i == 0 and text and store.kind_of(path) not in ("ptt", "audio")) else ""
         caption_used = caption_used or bool(cap)
-        res = await client.send_media(chat_id, path, caption=cap) or {}
+        res = await client.send_media(chat_id, path, caption=cap, **scope, **({"reply_to": reply_to} if reply_to else {})) or {}
     if text and not caption_used:
-        res = await client.send_message(chat_id, text, reply_to=reply_to) or res
+        res = await client.send_message(chat_id, text, reply_to=reply_to, **scope) or res
     return res
 
 
@@ -162,6 +163,15 @@ async def _drain_replies() -> None:
         await _reply_one(r)
 
 
+def _scoped(order):
+    """Pin new orders to the authenticated session. A quote must already identify its original account."""
+    account = order.get("accountId") or ("" if order.get("messageId") else _svc._account_id)
+    if account:
+        return {**order, "accountId": account}
+    ingest.publish_send_failed({**order, "platform": PLATFORM}, "account_unavailable")
+    return None
+
+
 async def _reply_one(r: dict) -> bool:
     """One dictated reply: sent and echoed (True), or its failure handled by `_failed` (False)."""
     chat_id = str(r.get("chatId") or r.get("to") or "").strip()
@@ -169,8 +179,11 @@ async def _reply_one(r: dict) -> bool:
     files = r.get("attachments") or []
     if not chat_id or not (text or files):
         return False
+    r = _scoped(r)
+    if not r:
+        return False
     try:
-        res = await _svc._send(chat_id, text, files, reply_to=r.get("messageId") or None)
+        res = await _svc._send(chat_id, text, files, reply_to=r.get("messageId") or None, account=r["accountId"])
     except Exception as e:  # noqa: BLE001
         # V2-819 — and the card that sent it hears it too: its row keeps his text and says why.
         await _failed(r, chat_id, e, "reply")
@@ -191,7 +204,12 @@ def _echo_sent(r: dict, chat_id: str, text: str, files: list, res: dict | None) 
         import time as _t
         mid = (res or {}).get("messageId") or f"sent:{_t.time():.0f}"
         _svc._published.add(mid)
+        account = (res or {}).get("accountId") or ""
+        parent = (res or {}).get("replyTo") or ""
+        if account != r.get("accountId") or parent != r.get("messageId") or not (res or {}).get("messageId"):
+            parent = ""
         ingest.publish_msg_out(PLATFORM, {
+            "accountId": account, "replyTo": parent,
             "chatId": chat_id, "messageId": mid, "ref": r.get("ref") or "", "from": "", "body": text,
             "timestamp": _t.time(), **({"retried": True} if r.get("_retry") else {}),
             **({"media": store.media_refs(store.sendable(files)),
@@ -233,8 +251,11 @@ async def _send_one(r: dict) -> bool:
     files = r.get("attachments") or []
     if not chat_id or not (text or files):
         return False
+    r = _scoped(r)
+    if not r:
+        return False
     try:
-        res = await _svc._send(chat_id, text, files)
+        res = await _svc._send(chat_id, text, files, account=r["accountId"])
     except Exception as e:  # noqa: BLE001
         await _failed(r, chat_id, e, "send")
         return False
@@ -244,6 +265,7 @@ async def _send_one(r: dict) -> bool:
     try:
         import time as _t
         ingest.publish_msg_out(PLATFORM, {
+            "accountId": (res or {}).get("accountId") or "",
             "chatId": chat_id, "messageId": (res or {}).get("messageId") or f"sent:{_t.time():.0f}",
             "ref": r.get("ref"), "from": "", "body": text, "timestamp": _t.time(),
             "contactId": r.get("contactId") or "",

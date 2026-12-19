@@ -57,6 +57,16 @@ async def _capture_media(msg, chat_id) -> tuple[str | None, list[str]]:
         return mtype, []
 
 
+def links(msg, chat_id):
+    """A cross-chat quote is not a reply in this chat. Only use the message Telethon actually returned."""
+    account = ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None))
+    reply = getattr(msg, "reply_to", None)
+    parent = getattr(reply, "reply_to_msg_id", None) or getattr(msg, "reply_to_msg_id", None)
+    if getattr(reply, "reply_to_peer_id", None) or str(getattr(msg, "chat_id", chat_id)) != str(chat_id):
+        parent = None
+    return {"accountId": account, "replyTo": f"{chat_id}:{parent}" if parent else ""}
+
+
 async def _normalize(event) -> dict:
     """events.NewMessage -> dict understood by triage ({senderName, chatName?, isGroup, body} + ids)."""
     from telethon import utils
@@ -79,6 +89,7 @@ async def _normalize(event) -> dict:
     if not body and media_type:
         body = f"[{media_type} received]"           # the WhatsApp bridge's exact placeholder, one vocabulary
     out = {
+        **links(msg, chat_id),
         "senderName": sender_name, "chatName": chat_name, "isGroup": is_group,
         "body": body,
         "messageId": f"{chat_id}:{msg.id}",          # globally unique (Telegram id is per-chat)
@@ -145,10 +156,11 @@ async def _drain_read_marks() -> None:
         _svc._reads.clear()
         return
     batch, _svc._reads[:] = _svc._reads[:], []
+    account = ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None))
     seen: dict[int, int] = {}
     for r in batch:                              # one watermark per chat: the highest wins
         cid, mid = r.get("chatId"), r.get("maxId") or 0
-        if cid is not None and mid >= seen.get(cid, -1):
+        if (r.get("accountId") or "") == account and cid is not None and mid >= seen.get(cid, -1):
             seen[cid] = mid
     for chat_id, max_id in seen.items():
         try:
@@ -159,4 +171,4 @@ async def _drain_read_marks() -> None:
             continue
         if ts is None:
             continue
-        ingest.publish_read("telegram", chat_id, upto_ts=ts)
+        ingest.publish_read("telegram", chat_id, upto_ts=ts, account=account)

@@ -123,15 +123,24 @@ class Evidence:
     percents: tuple[float, ...] = ()
     #: …and its identifiers (a phone, an account, a code), each as its digits only
     identifiers: tuple[str, ...] = ()
+    unit: str = ""
+    expires_ms: int = 0
+    candidate_id: str = ""
+    set_id: str = ""
+    revision: int = 0
 
     def to_json(self) -> dict:
         return {**{k: getattr(self, k) for k in ("id", "source", "entity", "period", "metric", "direction", "value")},
+                **({"set_id": self.set_id, "candidate_id": self.candidate_id, "revision": self.revision} if self.candidate_id else {}),
+                **({"unit": self.unit} if self.unit else {}), **({"expires_ms": self.expires_ms} if self.expires_ms else {}),
                 "numbers": list(self.numbers), "percents": list(self.percents), "identifiers": list(self.identifiers)}
 
     @classmethod
     def from_json(cls, d: dict) -> "Evidence":
         return cls(**{k: d.get(k, "" if k != "value" else None) for k in
                       ("id", "source", "entity", "period", "metric", "direction", "value")},
+                   revision=int(d.get("revision") or 0), candidate_id=str(d.get("candidate_id") or ""), set_id=str(d.get("set_id") or ""),
+                   unit=str(d.get("unit") or ""), expires_ms=int(d.get("expires_ms") or 0),
                    numbers=tuple(float(n) for n in d.get("numbers") or ()),
                    percents=tuple(float(n) for n in d.get("percents") or ()),
                    identifiers=tuple(str(n) for n in d.get("identifiers") or ()))

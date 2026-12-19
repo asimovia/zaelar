@@ -1,69 +1,63 @@
-"""What a messaging connector did with the outside world, ONE observer row each (capture gaps, 2026-11-06).
-
-Until this, a message that arrived left no event at the moment it arrived — it showed only when the pulse spoke it
-(`notify 🔔`) — and a send left a card op and, when it failed, an `action_failed`; the connector call itself, with its
-result and how long it took, was nowhere. Both surfaces (the engine's ◷ viewer and the operator console) read kind `connector`:
-
-    📨 <platform>                  op=inbound · from · chat · group · subject · message_id · attachments · text=excerpt
-    📤 <platform> · reply|send     op · ok · ms · to · ref · files · error
-
-The excerpt is bounded (`EXCERPT`) and scrubbed (`observability/scrub`): the record says WHAT came and from whom, never the whole letter — the content is
-his and lives in his card. No credential, no header beyond sender and subject. Never raises, never waits: a row that
-cannot be written is not a message that did not arrive.
-"""
+"""One private observer event per handoff, with separate operation and provider identities."""
 from __future__ import annotations
 
+import time
+import uuid
+
 from loguru import logger
-
-EXCERPT = 160
-_HANDLE = 120
+from observability.evidence import message_ref, opaque
 
 
-def _inbound_src(platform) -> str:
-    """The module an arrival is from: this one file records every platform's traffic, so the source is THAT
-    platform's inbound service, not this file (the reader maps it to its piece)."""
-    return f"connectors/{platform}/service/inbound.py"
-
-
-def _s(v, n: int = _HANDLE) -> str:
-    return " ".join(str(v or "").split())[:n]
-
-
-def inbound(platform: str, msg: dict) -> None:
-    """A normalized inbound message (`ingest.publish_msg`'s shape) just handed to the bus."""
+def _record(platform, op, m, ok, began, *, ms=None, files=0, error=None):
     try:
-        m = msg or {}
-        extra = {"platform": str(platform), "op": "inbound", "ok": True,
-                 "from": _s(m.get("senderName") or m.get("from") or m.get("senderId") or m.get("chatId")),
-                 "group": bool(m.get("isGroup"))}
-        for key, field in (("chatName", "chat"), ("subject", "subject"), ("messageId", "message_id")):
-            if m.get(key):
-                extra[field] = _s(m.get(key))
-        atts = m.get("attachments") or m.get("media") or []
-        if atts:
-            extra["attachments"] = len(atts) if isinstance(atts, (list, tuple)) else 1
         from voice.observer import emit
-        from observability.scrub import scrub           # a code or a token in a message never reaches the record
-        emit("connector", f"📨 {platform}", text=scrub(_s(m.get("body") or m.get("text"), EXCERPT)), role="system",
-             extra=extra, src=_inbound_src(platform))
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"connector: inbound {platform} not recorded ({e!r})")
-
-
-def sent(platform: str, op: str, *, ok: bool, ms: int, to="", ref="", files: int = 0, error="") -> None:
-    """A send the connector made (`op` = reply | send): whether it left, how long the provider took, to which handle,
-    for which order (`ref`), and the failure's cause when it did not leave."""
-    try:
-        extra = {"platform": str(platform), "op": str(op), "ok": bool(ok), "ms": int(ms or 0)}
-        if to:
-            extra["to"] = _s(to)
-        if ref:
-            extra["ref"] = _s(ref, 80)
+        platform = platform if platform in ("whatsapp", "telegram", "email") else "other"
+        outgoing = op in ("reply", "send")
+        route = ("connector", platform) if outgoing else (
+            (platform, "connector") if op == "inbound" else
+            (("widget", "connector") if op == "queued" else ("connector", "widget")))
+        chat = str(m.get("chatId") or m.get("to") or "")
+        scope = (m.get("accountId") or "", platform, chat)
+        mid = str(m.get("messageId") or "")
+        parent = m.get("replyTo") or (mid if op == "queued" else "")
+        data = {"platform": platform, "op": op, "ok": ok, "event_id": uuid.uuid4().hex,
+                "origin": route[0], "destination": route[1], "result": op if ok else "failed",
+                "ms": ms if ms is not None else round((time.monotonic() - began) * 1000),
+                "thread_id": opaque(scope), "message_id": message_ref(*scope, mid),
+                "cause_id": message_ref(*scope, parent),
+                "provider_id": opaque((*scope, m.get("msgid") or mid)) if mid else "",
+                "operation_id": opaque((platform, m["ref"])) if m.get("ref") else ""}
+        if op == "inbound":
+            atts = m.get("attachments") or m.get("media") or []
+            data.update(group=bool(m.get("isGroup")), attachments=len(atts) if isinstance(atts, (list, tuple)) else 1)
         if files:
-            extra["files"] = int(files)
+            data["files"] = int(files)
         if not ok:
-            extra["error"] = _s(error, 200) or "failed"
-        from voice.observer import emit
-        emit("connector", f"📤 {platform} · {op} · {'✅' if ok else '⚠️'}", role="system", extra=extra)
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"connector: {platform} {op} not recorded ({e!r})")
+            data["error"] = ("unavailable" if isinstance(error, ConnectionRefusedError)
+                             or getattr(error, "status", None) == 503 else
+                             "timeout" if isinstance(error, TimeoutError) else "failed")
+        label = f"📤 {platform} · {op} · {'✅' if ok else '⚠️'}" if outgoing else f"📨 {platform}"
+        emit("connector" if outgoing or op == "inbound" else "flow", label if outgoing or op == "inbound"
+             else "message exchange", role="system", extra=data,
+             src=f"connectors/{platform}/service/inbound.py" if op == "inbound" else None)
+    except Exception:  # noqa: BLE001 — telemetry never participates in delivery
+        logger.debug("message trace unavailable")
+
+
+def inbound(platform: str, msg: dict, *, ok=True, began=None) -> None:
+    _record(platform, "inbound", msg, ok, began or time.monotonic())
+
+
+def sent(platform: str, op: str, *, ok: bool, ms: int, to="", ref="", files=0, error=None, mid="", account="") -> None:
+    _record(platform, "reply" if op == "reply" else "send", {"to": to, "ref": ref, "messageId": mid, "accountId": account},
+            ok, time.monotonic(), ms=ms, files=files, error=error)
+
+
+def handoff(bus, topic, msg, op):
+    began = time.monotonic()
+    ok = False
+    try:
+        bus.emit_sync(topic, msg)
+        ok = op != "failed"
+    finally:
+        _record(msg.get("platform"), op, msg, ok, began)

@@ -68,7 +68,7 @@ class _Apply:
             if not platform or ev.get("chatId") is None:
                 continue
             msgstore.apply_external_read(platform, ev.get("chatId"),
-                                         upto_ts=ev.get("uptoTs"), ids=ev.get("ids"))
+                                         upto_ts=ev.get("uptoTs"), ids=ev.get("ids"), account=ev.get("accountId") or "")
 
     def _apply_history(self) -> None:
         """Older messages a connector fetched. An `error` is NOT swallowed: the operator pressed a button and a

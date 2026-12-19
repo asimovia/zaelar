@@ -26,7 +26,7 @@ def rows(db: dict) -> list[dict]:
                 ts = 0.0
             out.append({"id": str(m.get("id") or ""), "platform": plat, "chatId": chat_id,
                         "name": str(th.get("name") or ""), "body": str(m.get("body") or ""), "ts": ts,
-                        "queued": False})
+                        **{k: m[k] for k in ("ref", "accountId", "replyTo") if m.get(k)}, "queued": False})
     for o in db.get("pending_send") or []:
         if isinstance(o, dict):
             out.append({"id": str(o.get("ref") or ""), "platform": str(o.get("platform") or ""),

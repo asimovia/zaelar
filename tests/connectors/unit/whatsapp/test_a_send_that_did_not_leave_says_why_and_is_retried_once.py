@@ -46,8 +46,10 @@ def bridge(monkeypatch):
     monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, payload=None: st["events"].append((topic, dict(payload or {}))))
     monkeypatch.setattr(wa, "_note", lambda t: st["notes"].append(t))
     monkeypatch.setattr(wa, "_held", [])
+    monkeypatch.setattr(wa, "_account_id", "original")
 
-    async def _send(chat_id, text, reply_to=None):
+    async def _send(chat_id, text, reply_to=None, **kwargs):
+        st.setdefault("accounts", []).append(kwargs.get("account"))
         if st["fail"]:
             raise st["fail"].pop(0)
         st["sent"].append(chat_id)
@@ -107,13 +109,14 @@ def _reconnect_and_retry(at_offset: float = -60.0):
 
 
 def test_the_held_send_goes_once_on_the_next_reconnect_and_its_echo_says_retried(bridge):
-    bridge["fail"] = [asyncio.TimeoutError()]
+    bridge["fail"] = [client.BridgeError("offline", status=503, error="not connected")]
     _drain()
     asyncio.run(outbound.retry_held(0.0))                  # still down: nothing is sent
     asyncio.run(outbound.retry_held(time.time()))           # reconnected a moment ago: the record is still settling
     assert bridge["sent"] == [] and len(wa._held) == 1
     _reconnect_and_retry()
     assert bridge["sent"] == [LID], "the held send did not go to her chat id once"
+    assert bridge["accounts"] == ["original", "original"]
     out = bridge["of"](ingest.TOPIC_MSG_OUT)
     assert out and out[-1]["ref"] == "s-9" and out[-1].get("retried") is True
     assert not wa._held
@@ -123,15 +126,16 @@ def test_the_held_send_goes_once_on_the_next_reconnect_and_its_echo_says_retried
 
 def test_a_message_the_record_shows_left_is_never_sent_twice(bridge):
     bridge["fail"] = [asyncio.TimeoutError()]
-    _drain()
-    bridge["record"].append({"id": "wa-x", "dir": "out", "body": ORDER["text"], "ts": time.time()})
+    _drain(dict(ORDER, accountId="a"))
+    bridge["record"].append({"id": "wa-x", "ref": ORDER["ref"], "accountId": "a", "dir": "out", "body": ORDER["text"], "ts": time.time()})
+    assert outbound._left(LID, dict(ORDER, accountId="a"))
     _reconnect_and_retry(at_offset=-30.0)
     assert bridge["sent"] == [] and not wa._held
     assert len(bridge["notes"]) == 2, "he is not told it did go out"
 
 
 def test_a_retry_that_fails_again_is_not_held_again(bridge):
-    bridge["fail"] = [asyncio.TimeoutError(), asyncio.TimeoutError()]
+    bridge["fail"] = [client.BridgeError("offline", status=503, error="not connected"), asyncio.TimeoutError()]
     _drain()
     _reconnect_and_retry()
     assert not wa._held and bridge["sent"] == []
@@ -152,3 +156,28 @@ def test_the_cards_failed_row_becomes_sent_only_on_the_retrys_echo():
     assert not sent.outbox_settle(db, "s-9", True), "a late echo turned a failure into a success"
     assert sent.outbox_settle(db, "s-9", True, retried=True)
     assert db["outbox"][0]["state"] == "sent"
+
+
+def test_reply_link_uncertain_is_not_replayed_or_settled_by_the_same_text(bridge):
+    order = dict(ORDER, accountId="a", messageId="m")
+    bridge["fail"] = [asyncio.TimeoutError()]
+    asyncio.run(outbound._reply_one(order))
+    row = {"id": "sent-id", "dir": "out", "body": order["text"], "ts": time.time(),
+           "accountId": "a", "ref": order["ref"], "replyTo": "m"}
+    for field in ("accountId", "ref", "replyTo"):
+        bridge["record"].append({**row, field: "another"})
+        assert not outbound._left(LID, order)
+    _reconnect_and_retry()
+    assert not bridge["sent"] and not wa._held and len(bridge["fail"]) == 0
+    bridge["record"].append(row)
+    assert outbound._left(LID, order)
+
+
+def test_scoped_delivery_reconnect_never_changes_the_sender(bridge, monkeypatch):
+    bridge["fail"] = [client.BridgeError("offline", status=503, error="not connected")]
+    _drain()
+    assert bridge["accounts"] == ["original"]
+    assert wa._held[0]["order"].get("accountId") == "original"
+    monkeypatch.setattr(wa, "_account_id", "other")
+    _reconnect_and_retry()
+    assert not bridge["sent"] and not wa._held

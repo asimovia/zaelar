@@ -4,7 +4,9 @@
 TAKEN_CAP = 4000
 
 
-def _taken_key(platform, message_id) -> str:
+def _taken_key(platform, message_id, row=None) -> str:
+    if row and row.get("accountId"):
+        return f"{platform}:{row['accountId']}:{row.get('chatId')}:{message_id}"
     return f"{platform}:{message_id}"
 
 
@@ -29,13 +31,14 @@ def new_among(db: dict, platform: str, candidates: list[dict]) -> list[dict]:
     Single-sourced on purpose: «already have it» decides whether it is STORED and, since V2-607, whether it may
     INTERRUPT. Two copies of that predicate is how a message gets announced but not saved, or saved twice."""
     taken = taken_ids(db)
-    have = {(it.get("platform"), it.get("messageId")) for it in db.get("items") or []}
+    have = {_taken_key(it.get("platform"), it.get("messageId"), it) for it in db.get("items") or []}
+    have.update(taken)
     out = []
     for m in candidates:
         mid = m.get("messageId")
         if mid is None:
             continue
-        if (platform, mid) in have or _taken_key(platform, mid) in taken:
+        if _taken_key(platform, mid, m) in have:
             continue
         out.append(m)
     return out

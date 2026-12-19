@@ -537,3 +537,26 @@ def test_a_restarted_inbox_retries_a_transient_pre_start_failure(tmp_path, monke
     row, = process.conv.inbox.rows()
     assert row["outcome"] == "told"
     process.store.close()
+
+
+def test_two_mailboxes_keep_separate_receipts_and_join_the_connector_trace(wired):
+    import json
+    from connectors.messaging import calls
+    from nucleo.events import once
+    from observability import flows
+    expected = set()
+    for account in ("private-first", "private-second"):
+        msg = dict(platform="email", accountId=account, senderId=ADDR, chatId=ADDR, messageId="private-uid",
+                   senderName="private-sender", body="private-content")
+        calls.inbound("email", msg)
+        ev = events.of_message(msg)
+        assert not asyncio.run(pump.publish(ev)).get("again")
+        assert asyncio.run(pump.publish(events.of_message(msg))).get("again")
+        expected.add(once.key_of(ev))
+    assert len(expected) == 2
+    _settle()
+    rows = [json.loads(e["payload"]) for e in flows.events(limit=50) if e["kind"] in ("connector", "flow")]
+    arrivals = {r["message_id"] for r in rows if r.get("op") == "inbound"}
+    accepted = {r["message_id"]: r["event_id"] for r in rows if r.get("stage") == "accept"}
+    assert arrivals == set(accepted) and set(accepted.values()) == expected
+    assert not any(term in json.dumps(rows) for term in (ADDR, "private-"))

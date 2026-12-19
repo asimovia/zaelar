@@ -3083,3 +3083,27 @@ _raise("memory", 3)  # Distinguish storage failures from missing events, waits a
 _raise("nucleo/conversation_host", 5)  # Return a failed restoration to the same manager request before dispatch.
 _raise("nucleo/events", 7)  # Retry failed reservations at manager priority, never an uncertain effect.
 _raise("nucleo/events", 6)  # Keep a failed live mandate check retryable before claiming a stream.
+
+# Scoped search evidence, message references and private communication receipts (§8).
+_raise("search", 50)  # Freeze candidate order and revisions for bounded detail reads.
+_raise("nucleo/conversation_host", 40)  # Ground each offer separately from the answer and other numeric facts.
+_raise("conversation", 94)  # Check the selected revision and render verified offer claims at publication.
+_raise("nucleo/events", 7)  # Distinguish connector accounts and correlate arrival with delivery.
+_raise("connectors", 145)  # Account-scoped archive migration, provider quotes and verified retry receipts.
+_PACKAGE_CEILINGS["connectors"] -= 6  # Existing room consumed, measured 24227.
+_raise("widgets", 30)  # Keep the qualified message identity from lookup to queue and receipt.
+_PACKAGE_CEILINGS["widgets"] -= 5  # Existing room consumed, measured 61561.
+_raise("observability", 29)  # Opaque exchange and message references.
+_PACKAGE_CEILINGS["observability"] -= 29  # Fits the existing package budget.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 6  # Replaced raw result telemetry with the common exchange.
+_TOTAL_MAX -= 6  # Same reduction, measured 214438.
+
+# Carry the same connector scope through the conversation's remaining consumers.
+_raise("connectors", 33)  # Pin the sender across reconnects and scope read receipts at the adapter.
+_raise("memory", 9)  # Qualify the indexed thread binding without rewriting legacy records.
+_raise("nucleo/errands", 3)  # Match the binding on both live delivery and reconciliation.
+_PACKAGE_CEILINGS["nucleo/errands"] -= 3  # Within existing package room.
+_raise("widgets", 2)  # Preserve the mailbox in read keys and mailbox removals.
+_raise("search", 4)  # Expose the owner's monetary amount check to the evidence reader.
+_raise("nucleo/conversation_host", 6)  # Separate free-standing nonmonetary facts from offer amounts.
+_raise("conversation", 4)  # Check complete facts, including the unit, before allowing verbatim numbers.

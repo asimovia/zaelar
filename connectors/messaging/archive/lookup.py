@@ -4,7 +4,7 @@
 
 def search(q: str | None = None, *, sender: str | None = None, chat: str | None = None,
            platform: str | None = None, since: float | None = None, until: float | None = None,
-           direction: str | None = None, limit: int = 20) -> list[dict]:
+           direction: str | None = None, limit: int = 20, account=None) -> list[dict]:
     """The catalogued lookup the platforms never gave us. `q` walks the FTS index; every other argument is a
     structured filter (sender/chat match by substring, case-insensitive — the operator says «the school», not
     an exact display name). Newest first."""
@@ -19,6 +19,9 @@ def search(q: str | None = None, *, sender: str | None = None, chat: str | None 
             if val and str(val).strip():
                 where.append(f"m.{field} LIKE ? COLLATE NOCASE")
                 args.append(f"%{val}%")
+        if account is not None:
+            where.append("m.account_id = ?")
+            args.append(str(account))
         if platform:
             where.append("m.platform = ?"); args.append(str(platform))
         if direction in ("in", "out"):
@@ -37,13 +40,16 @@ def search(q: str | None = None, *, sender: str | None = None, chat: str | None 
         return []
 
 
-def by_id(msg_id: str, *, platform: str | None = None, chat: str | None = None, limit: int = 5) -> list[dict]:
+def by_id(msg_id: str, *, platform: str | None = None, chat: str | None = None, limit: int = 5, account=None) -> list[dict]:
     """The archived rows whose own id is `msg_id` (V2-965): a message the archive returned, read again by its id — in
     one chat when `platform` and `chat` name it, else every chat holding that id (a bare id may repeat across chats).
     Newest first; [] on any failure."""
     try:
         conn = _svc._conn()
         where, args = ["m.msg_id = ?"], [str(msg_id)]
+        if account is not None:
+            where.append("m.account_id = ?")
+            args.append(str(account))
         if platform:
             where.append("m.platform = ?"); args.append(str(platform))
         if chat:

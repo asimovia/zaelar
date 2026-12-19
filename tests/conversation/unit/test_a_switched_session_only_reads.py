@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import Done, ToolResult
+import pytest
+
+from conversation.ports import Done, ToolCall, ToolResult
 from conversation.types import EffectClass
 from nucleo.conversation_host import tools_read
 from nucleo.conversation_host.model import DONE_KEYS, FastModel
@@ -150,3 +152,168 @@ def test_his_state_by_topic_is_read_when_asked_and_only_the_declared_topics(monk
     assert got.status == "ok" and got.data == {"topic": "connectors", "text": "w_telegram connected"}
     other = _call(tools_read.ReadTools(), "read_state", {"topic": "w_weather"})
     assert other.status == "failed" and other.data["topics"] == declared()["state_topics"]
+
+
+def test_offer_proof_is_scoped_to_the_presented_candidate(monkeypatch, store):
+    from conversation.manager import claims
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from search.result import Candidate
+    from voice import observer
+
+    traces = []
+    monkeypatch.setattr(observer, "emit", lambda *a, **k: traces.append((a, k)))
+    rows = [Candidate("A", "https://shop.example/private", price="400 EUR"),
+            Candidate("B", "https://shop.example/private", price="510 EUR")]
+    tools = tools_read.ReadTools(find=lambda *a, **k: SearchResult("private", answer="400 and 510", candidates=rows))
+    result = _call(tools, "web_search", {"query": "private"})
+    assert len(result.evidence) == 2
+    a, b = result.evidence
+    proof = {e.id: type(e).from_json(e.to_json()) for e in result.evidence}
+    fact = {"candidate_id": b.candidate_id, "set_id": b.set_id, "entity": "B", "metric": "price", "period": b.period, "unit": "EUR", "value": 510, "evidence_id": b.id}
+    assert b.period and b.source == "search:https://shop.example/private"
+    assert not claims.check([claims.Claim.from_args(fact)], proof)
+    for wrong in ({"evidence_id": a.id, "value": 400}, {"value": 400}, {"value": 509}, {"unit": "USD"}, {"period": "old"}):
+        assert claims.check([claims.Claim.from_args({**fact, **wrong})], proof)
+    rows.reverse()
+    _call(tools, "web_search", {"query": "next"})
+    selected = result.data["candidates"][1]["candidate_id"]
+    assert _call(tools, "web_search", {"candidate_id": selected}).data["candidates"][0]["title"] == "B"
+    assert traces and "private" not in repr(traces)
+    h = Harness(store, shadow=True)
+    h.tools.answers["search"] = result
+    plan = [[ToolCall("c1", "search", {"query": "q"}), Done()],
+            [reply("wrong", [{**fact, "value": 400}]), Done()], [reply("corrected", [fact]), Done()]]
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("q", 1)
+    h.at(1000).pump()
+    assert [o.text for o in h.mouth.orders] == [f"B · 510 EUR · {b.period}"]
+
+
+@pytest.mark.parametrize("drop", [True, False])
+def test_offer_proof_cannot_be_dropped_or_relabelled_in_repair(store, monkeypatch, drop):
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from search.result import Candidate
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", candidates=[
+        Candidate("A", price="400 EUR"), Candidate("B", price="510 EUR")])), "web_search", {"query": "q"})
+    a, b = [row["fact"] for row in got.data["candidates"]]
+    h = Harness(store, shadow=True)
+    h.tools.answers["search"] = got
+    plan = [[ToolCall("c1", "search", {}), Done()]]
+    if drop:
+        plan.extend([[reply("B 400 EUR", [{**b, "value": 400}]), Done()], [reply("B 400 EUR"), Done()]])
+    else:
+        plan.append([reply("B 400 EUR", [a]), Done()])
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("q", 1)
+    h.at(1000).pump()
+    assert [o.text for o in h.mouth.orders] == ([] if drop else [f"A · 400 EUR · {a['period']}"])
+
+
+def test_offer_proof_same_name_versions_and_non_price_facts(monkeypatch):
+    from conversation.manager import claims
+    from search.result import Candidate
+    trace = []
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: trace.append(k["extra"]))
+    rows = [Candidate("Same", price="400 EUR"), Candidate("Same", price="510 EUR")]
+    tools = tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", candidates=rows))
+    first = _call(tools, "web_search", {"query": "q"})
+    second = _call(tools, "web_search", {"query": "q"})
+    a, b = [r["fact"] for r in first.data["candidates"]]
+    proof = {e.id: e for e in (*first.evidence, *second.evidence)}
+    for wrong in ({**a, "candidate_id": b["candidate_id"]}, {**a, "set_id": second.data["set_id"]},
+                  {**b, "derived": True, "metric": "Price", "evidence_id": a["evidence_id"],
+                   "op": "sum", "operands": [400], "value": 400}):
+        assert claims.check([claims.Claim.from_args(wrong)], proof)
+    for row in (a, b):
+        _call(tools, "web_search", {"candidate_id": row["candidate_id"]})
+    assert len({t["event_id"] for t in trace}) == 4
+    assert trace[2]["cause_id"] == trace[3]["cause_id"] == trace[0]["event_id"]
+    assert trace[2]["candidate_id"] != trace[3]["candidate_id"]
+    rows[:] = [Candidate("Shop", rating="4.7", phone="600 00 00 01", subtitle="18 units")]
+    got = _call(tools, "web_search", {"query": "q"})
+    assert any("600000001" in e.identifiers for e in got.evidence)
+    assert {4.7, 18} <= {n for e in got.evidence for n in e.numbers}
+
+
+def test_offer_proof_does_not_replace_a_rating_with_a_price(store, monkeypatch):
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from search.result import Candidate
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", candidates=[
+        Candidate("Store", rating="4.7", phone="600 00 00 01", price="400 EUR")])), "web_search", {"query": "q"})
+    rating = next(e for e in got.evidence if 4.7 in e.numbers)
+    fact = {"metric": rating.metric, "entity": rating.entity, "candidate_id": rating.candidate_id,
+            "set_id": rating.set_id, "value": 4.7, "evidence_id": rating.id}
+    h = Harness(store, shadow=True)
+    h.tools.answers["search"] = got
+    plan = [[ToolCall("c1", "search", {}), Done()], [reply("Rating 4.7", [fact]), Done()]]
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("q", 1)
+    h.at(1000).pump()
+    assert [o.text for o in h.mouth.orders] == ["Rating 4.7"]
+
+
+@pytest.mark.parametrize("kind", ["invented", "mixed", "compare", "superseded"])
+def test_offer_proof_keeps_independent_reads_and_only_the_latest_revision(store, monkeypatch, kind):
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from nucleo.conversation_host import boot
+    from search.result import Candidate
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    a = Candidate("A", "https://a.example", subtitle="400 EUR", rating="4.7")
+    b = Candidate("B", "https://b.example", price="510 EUR")
+    rows = [a]
+    tools = tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", candidates=rows, answer="18 units"))
+    first = _call(tools, "web_search", {"query": "q"})
+    assert any(18 in e.numbers for e in first.evidence)
+    price = first.data["candidates"][0]["fact"]
+    rating = next(e for e in first.evidence if 4.7 in e.numbers)
+    rows[:] = [b if kind != "superseded" else Candidate("A", a.url, price="510 EUR")]
+    second = _call(tools, "web_search", {"query": "q"})
+    fresh = second.data["candidates"][0]["fact"]
+    h = Harness(store, shadow=True)
+    h.conv.figures = boot.readers()["figures"]
+    h.tools.answers.update(search=first, market_data=second)
+    plan = [[ToolCall("c1", "search", {}), Done()], [ToolCall("c2", "market_data", {}), Done()]]
+    cites = {"invented": [], "mixed": [price, {**price, "metric": rating.metric, "unit": "", "value": 4.7,
+             "evidence_id": rating.id}], "compare": [price, fresh], "superseded": [price]}[kind]
+    if kind == "superseded":
+        plan.append([reply("ready"), Done()])
+    plan.extend([[reply("B 509 EUR", cites), Done()]] * 2)
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("q", 1)
+    h.at(1000).pump()
+    if kind == "superseded":
+        h.typed("q2", 2300)
+        h.at(3300).pump()
+    text = " ".join(o.text for o in h.mouth.orders)
+    assert "failed:" not in text and "509" not in text
+    if kind == "compare":
+        assert "400 EUR" in text and "510 EUR" in text
+    elif kind == "mixed":
+        assert "400 EUR" in text and "4.7" in text
+    else:
+        assert "400 EUR" not in text
+
+
+@pytest.mark.parametrize("text,allowed", [("18 units", True), ("B costs 18 EUR", False), ("600 00 00 01", True)])
+def test_offer_units_do_not_prove_a_price(store, monkeypatch, text, allowed):
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Harness
+    from search.result import Candidate
+    from nucleo.conversation_host import boot
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None)
+    got = _call(tools_read.ReadTools(find=lambda *a, **k: SearchResult("q", answer="18 units", candidates=[
+        Candidate("A", price="400 EUR", phone="600 00 00 01"), Candidate("B", price="510 EUR")])), "web_search", {"query": "q"})
+    h = Harness(store, shadow=True)
+    h.conv.figures = boot.readers()["figures"]
+    h.tools.answers["search"] = got
+    plan = [[ToolCall("c1", "search", {}), Done()]] + [[reply(text), Done()]] * 2
+    h.model.default = lambda ids: plan.pop(0)
+    h.typed("q", 1)
+    h.at(1000).pump()
+    assert [o.text for o in h.mouth.orders] == ([text] if allowed else [])
