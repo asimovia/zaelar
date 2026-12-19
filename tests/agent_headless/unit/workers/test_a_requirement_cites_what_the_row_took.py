@@ -56,9 +56,12 @@ def test_what_the_row_took_must_be_cited_and_a_said_id_must_be_one_it_took(tmp_p
 
 def test_an_answer_the_door_took_as_a_change_is_kept_as_one_on_the_rows_record(monkeypatch):
     fresh("r-1")                                  # its row, in the store the door writes
-    asker.keep("r-1", {"ask_id": "c-1", "question": "¿A las 9?", "state": "answered", "answer": "a las 10",
-                       "changes": True})
-    asker.keep("r-1", {"ask_id": "a-2", "question": "¿Sigo?", "state": "answered", "answer": "sí"})
+    from nucleo.circuit import answer_claim
+    for aid, question, text, changes in (("c-1", "¿A las 9?", "a las 10", True), ("a-2", "¿Sigo?", "sí", False)):
+        asker.ask("r-1", {"ask_id": aid, "question": question})
+        _, mine = answer_claim.claim("r-1", aid, channel="words")
+        asker.keep("r-1", {**asker.artefact("r-1"), "state": "answered", "answer": text, "changes": changes},
+                   by=answer_claim.holder(mine), finish=answer_claim.DONE)
     assert acceptance.taken(asker.answered("r-1")) == {acceptance.REQUEST, "c-1"}
 
 

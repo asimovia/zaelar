@@ -6,31 +6,53 @@ registry is read as `_m.<name>`.
 from __future__ import annotations
 
 from nucleo.circuit import later, waits
-from nucleo.cli.worker_api_asks import _artefact, _note, _record_for
+from nucleo.cli.worker_api_asks import _artefact, _keep, _note, _record_for
 
-_UNKNOWN = {"ok": False, "outcome": "unknown", "error": "Outcome unknown. Verify the effect, do not send again."}
+_UNKNOWN = dict(ok=False, outcome="unknown", error="Outcome unknown. Verify the effect, do not send again.")
+
+
+def _approve(uid: str, e: dict, by: str) -> bool:
+    from nucleo.circuit import answer_claim as claim
+    current = _artefact(uid)
+    if (current.get("gen") != e["gen"] or claim.holder(current.get("claim") or {}) != by
+            or current.get("rev") != e["rev"] + 1):
+        return False
+    e.update(state=waits.APPROVED, rev=current["rev"], claim=current["claim"])
+    return _keep(uid, e, by=by)
+
+
+def _receipt(uid: str, e: dict, by: str) -> bool:
+    from nucleo.circuit import answer_claim as claim
+    uncertain = isinstance(e.get("result"), dict) and e["result"].get("outcome") == claim.UNKNOWN
+    state = claim.UNKNOWN if uncertain else claim.DONE
+    if not _keep(uid, e, by=by, finish=state):
+        return claim._store().archive_receipt(uid, claim.GENS_SLOT, by, state,
+                                              {"state": e["state"], "result": e.get("result")}) and not uncertain
+    return not uncertain
 
 
 def _asked_again(result) -> bool:
     return isinstance(result, dict) and result.get("outcome") == "asked_again" and bool(result.get("ask_id"))
 
 
-def _moved(uid: str, ask_id: str, e: dict) -> dict | None:
+def _moved(uid: str, ask_id: str, e: dict, *, by: str) -> dict | None:
     """Right before the act his answer holds runs: its reservation (`answer_claim.start`) — None, it runs — or why it
     may not: the question is no longer the row's (cancelled, superseded, expired) → stale; the act is not the one it
     asked → nothing runs and the same row asks again with the act as it is now (`consent_ask.ask_again`)."""
     from nucleo.circuit import answer_claim, asker
     if not uid:                                # a question on no row authorises nothing
         return {"ok": False, "stale": answer_claim.GONE}
-    why = answer_claim.start(uid, ask_id, e.get("retained") or {})
+    why = answer_claim.start(uid, ask_id, e.get("retained") or {}, by=by)
     if not why:
         return None
     if why == answer_claim.CHANGED:
         from nucleo.request import consent_ask
-        art = asker.artefact(uid) or e
+        art = asker.artefact(uid)
+        if art.get("gen") != e.get("gen") or answer_claim.holder(art.get("claim") or {}) != by:
+            return {"ok": False, "stale": answer_claim.GONE}
         now = e if not consent_ask.same_act(art.get("as_asked") or {}, e.get("retained") or {}) else art
         return consent_ask.ask_again(now, row=uid, rec=None if e.get("inline") else _record_for(e)) or \
-            {"ok": False, "changes": True}
+            {"ok": False, "stale": answer_claim.CHANGED}
     return {"ok": False, "stale": why}
 
 

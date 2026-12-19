@@ -347,7 +347,7 @@ def _relaunch(p: dict) -> dict:
 
 
 
-def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
+def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None, *, by: str = ""):
     """The durable ask's answer for a parked errand (`inline_ask.rerun`): yes relaunches it on its row, anything else
     ends the row as not confirmed. One act per answer (`inline_ask.take`, its durable claim), whichever reader got the answer first.
     The screen's pick (`choice`, `#0` yes) or a reply that IS one of the two declared answers decides; any other
@@ -356,10 +356,10 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None):
     from nucleo.cli.worker_api_answer import decision
     said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
     if said is None and entry.get("changes"):    # the manager's verdict: his words CHANGE the order (INI-090 S2)
-        return amend_start(uid, entry, text)
+        return amend_start(uid, entry, text, by=by)
     if said is None:                             # not a decision: the question stays open, the errand stays parked
         return {"ok": False, "row": uid, "unclear": True}
-    if not inline_ask.take(uid, str(entry.get("ask_id") or "")):
+    if not inline_ask.take(uid, str(entry.get("ask_id") or ""), by=by):
         return None
     if said != "yes":
         from nucleo import circuit
@@ -379,7 +379,7 @@ def restate(uid: str, context: dict) -> None:
         _write(p, context={**(p.get("context") or {}), **(context or {})})
 
 
-def amend_start(uid: str, entry: dict, text: str) -> dict | None:
+def amend_start(uid: str, entry: dict, text: str, *, by: str = "") -> dict | None:
     """His words CHANGE an errand parked on its start question (`changes`, INI-090 S2): its new order on the SAME row,
     never a refusal that says the question again, never a second row. Judged again by its class (`errand.asks_first`):
     one that asks first asks ONCE here with the new wording; any other starts `offered` (its exit gates still ask). The
@@ -397,11 +397,11 @@ def amend_start(uid: str, entry: dict, text: str) -> dict | None:
         new = _ask(p["task_id"], {**p, "question": q, "offered": False}, uid)   # his yes then starts it `confirmed`
         if not new or new == ask_id:             # no row to ask on: the question it had stays, unanswered
             return {"ok": False, "row": uid, "unclear": True}
-    elif not inline_ask.take(uid, ask_id):
+    elif not inline_ask.take(uid, ask_id, by=by):
         return None
     else:
         entry["decision"] = CHANGED              # on its question BEFORE the start, as a yes is (`_decided`)
-        asker.keep(uid, entry)
+        asker.keep(uid, entry, by=by)
         _relaunch({**p, "offered": True})
     ask_trace.superseded(uid, {**entry, "state": None}, {"ask_id": new or f"{ask_id}:{CHANGED}"})
     return {"ok": True, "row": uid, "amended": True}

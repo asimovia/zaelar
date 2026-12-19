@@ -13,7 +13,7 @@ started is unknown — never run again blind; a boot beside a live engine settle
 answer given. A door called with no row and no artefact runs nothing. The claim names its entry by id, never by his
 words. `answer_soon` returning True means accepted: how far it went is the claim's own receipt. Each with its disarm.
 
-The race is two PROCESSES: each has its own memory (`worker_api._ACTS`, `answer_claim._MINE`); only the row is shared.
+The race is two PROCESSES: each has its own memory (`worker_api._ACTS`); only the row is shared.
 """
 from __future__ import annotations
 
@@ -82,6 +82,9 @@ def _at_once(world, *calls) -> list:
 def _no_claim(monkeypatch):
     """Disarm: the claim of the old door — every caller wins it."""
     monkeypatch.setattr(A, "claim", lambda uid, ask_id, **k: (True, {}))
+    monkeypatch.setattr(A, "holder", lambda c: "disarmed")
+    monkeypatch.setattr(wa, "_approve", lambda *a: True)
+    monkeypatch.setattr(ia, "take", lambda *a, **k: True)
     monkeypatch.setattr(A, "start", lambda uid, ask_id, act=None, **k: "")
 
 
@@ -132,8 +135,8 @@ def _restart(monkeypatch):
     """A new process: nothing in memory, another boot, and it holds the one-engine lock (it is the only engine)."""
     from nucleo import one_engine, runtime_ids
     worker_api._ACTS.clear()
-    A._MINE.set("")
-    monkeypatch.setattr(runtime_ids, "_BOOT", A.token())
+    monkeypatch.setattr(one_engine, "owns_lock", lambda: True)
+    monkeypatch.setattr(runtime_ids, "_PROCESS", A.token())
     monkeypatch.setattr(one_engine, "_held", object())
 
 
@@ -188,7 +191,7 @@ def test_a_boot_beside_a_live_engine_settles_nothing(world, monkeypatch, tmp_pat
         assert a.stdout.readline().strip() == "held", "A did not take the lock"
         row, ask_id = _ask(world, "en")
         assert A.claim(row, ask_id, channel="words")[0]               # A's live answer (as A wrote it)
-        monkeypatch.setattr(runtime_ids, "_BOOT", A.token())           # B: another boot
+        monkeypatch.setattr(runtime_ids, "_PROCESS", A.token())           # B: another boot
         assert one_engine.hold("b") is not None and one_engine._held is None, "B took a lock A holds"
         assert A.reconcile() == [] and A.stage(ask_id, row) == A.ACCEPTED, "B settled a live engine's answer"
     finally:
@@ -269,7 +272,8 @@ def _moved_to(uid: str, **payload) -> None:
 def _blind_start(monkeypatch, *, waits: bool = True):
     """Disarm: the reservation without the act checked again (and, `waits=False`, without the row read with it)."""
     monkeypatch.setattr(A, "start", lambda uid, a, act=None, by="": "" if _REAL_TO(
-        uid, a, (A.ACCEPTED,), A.STARTED, by or A._MINE.get(), waits=waits) else A.GONE)
+        uid, a, (A.ACCEPTED,), A.STARTED, by, waits=waits) else A.GONE)
+    monkeypatch.setattr(wa, "_approve", lambda *a: True)
 
 
 LISTS = {"es": ("vacía la lista del trabajo", "¿Vacío la lista del trabajo?"),
@@ -427,8 +431,9 @@ def test_answer_soon_true_is_accepted_never_done_until_its_act_ran(world, monkey
 
 def test_disarm_a_reservation_written_done_reads_done_before_its_act_ended(world, monkeypatch):
     monkeypatch.setattr(A, "start", lambda uid, a, act=None, by="": "" if _REAL_TO(
-        uid, a, (A.ACCEPTED,), A.DONE, A._MINE.get()) else A.GONE)
-    monkeypatch.setattr(A, "once", lambda *a, **k: True)            # its door reads the claim it holds as its own
+        uid, a, (A.ACCEPTED,), A.DONE, by) else A.GONE)
+    monkeypatch.setattr(wa, "_approve", lambda *a: True)
+    monkeypatch.setattr(ia, "take", lambda *a, **k: True)            # its door reads the claim it holds as its own
     _took, seen, _stages = _soon_then_stages(world, monkeypatch, "en")
     assert seen["while_it_runs"] == A.DONE, "the stage test cannot see «done» said too early"
 
@@ -436,7 +441,7 @@ def test_disarm_a_reservation_written_done_reads_done_before_its_act_ended(world
 def test_an_inline_act_that_raises_after_its_reservation_is_unknown_never_answered(world, monkeypatch):
     """Its act was reserved and raised: whether it went out is not known — unknown, the question not marked answered,
     and a second answer runs nothing. Disarm: the exception is taken as an answer (`True`) → it reads done → red."""
-    async def _raises(uid, e, text, choice=None):
+    async def _raises(uid, e, text, choice=None, **kw):
         world["dispatched"].append(("inline", uid))
         raise RuntimeError("the door broke after it began")
     monkeypatch.setattr(ia, "rerun", _raises)
@@ -489,7 +494,7 @@ def _gen_only(monkeypatch):
     from memory import tasks_store
     real = tasks_store.artifact_move
     monkeypatch.setattr(tasks_store, "artifact_move", lambda t, sl, p, expect=None, **k: real(
-        t, sl, p, expect=None if expect is None else {k_: v for k_, v in expect.items() if k_ != "$.rev"}, **k))
+        t, sl, p, expect=None if expect is None else {k_: v for k_, v in expect.items() if k_ == "$.gen"}, **k))
 
 
 def test_disarm_a_move_that_compares_only_the_generation_lets_b_overwrite_a(world, monkeypatch):
@@ -542,7 +547,7 @@ def test_only_the_holder_of_its_claim_marks_a_question_answered(world, monkeypat
     """A writer that does not hold the claim marks it answered: nothing changes. The holder may. Disarm: `write`
     does not tell answered from pending → the writer without the claim marks it → red (asserted inverted)."""
     if disarmed:
-        monkeypatch.setattr(A, "_ANSWERED", ())
+        monkeypatch.setattr(A, "_protected", lambda *args: False)
     row, ask_id = _ask(world, "en")
     art = asker.artefact(row)
     asker.keep(row, {**art, "state": "answered", "answer": "yes"})
@@ -550,8 +555,8 @@ def test_only_the_holder_of_its_claim_marks_a_question_answered(world, monkeypat
     assert (after.get("state") == "answered") is disarmed, "a writer without the claim marked his question answered"
     if not disarmed:
         assert after["rev"] == art["rev"]
-        A.claim(row, ask_id, channel="words")
-        asker.keep(row, {**asker.artefact(row), "state": "answered", "answer": "yes"})
+        _, mine = A.claim(row, ask_id, channel="words")
+        asker.keep(row, {**asker.artefact(row), "state": "answered", "answer": "yes"}, by=A.holder(mine))
         assert asker.artefact(row).get("state") == "answered", "the holder could not mark it answered"
 
 
@@ -601,6 +606,9 @@ def test_a_door_called_with_no_row_and_no_artefact_runs_nothing(world, monkeypat
 
 def test_disarm_a_take_without_its_question_lets_a_ghost_run(world, monkeypatch):
     monkeypatch.setattr(A, "claim", lambda uid, ask_id, **k: (True, {}))
+    monkeypatch.setattr(A, "holder", lambda c: "disarmed")
+    monkeypatch.setattr(wa, "_approve", lambda *a: True)
+    monkeypatch.setattr(ia, "take", lambda *a, **k: True)
     assert ia.take("no-such-row", "ghost"), "the no-row test cannot see a take that holds nothing"
 
 

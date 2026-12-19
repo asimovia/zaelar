@@ -45,7 +45,7 @@ class _Rec:
 def yes(tmp_path, monkeypatch):
     from connectors.messaging import store as msgstore
     from nucleo import circuit, consent
-    from nucleo.circuit import ledger, waits
+    from nucleo.circuit import ledger
     from nucleo.cli import worker_api, worker_api_answer, worker_policy
     from nucleo.request import errand_end
     from nucleo.request import send_receipt as sr
@@ -62,7 +62,6 @@ def yes(tmp_path, monkeypatch):
     monkeypatch.setattr(exit_gate, "leave", lambda *a, **k: None)
     monkeypatch.setattr(worker_api_answer, "decision", lambda *a, **k: "yes")
     monkeypatch.setattr(worker_api_answer, "_record_for", lambda e: _Rec(e["uid"]))
-    monkeypatch.setattr(waits, "mark", lambda *a, **k: None)
     monkeypatch.setattr(ledger, "resumed", lambda *a, **k: None)
 
     async def _say(uid, stage, key, **fmt):
@@ -121,7 +120,7 @@ def test_reply_three_and_archive_the_worker_resumes_archives_and_ends_it_itself(
     wstore.save("mensajeria", d)
 
     async def run():
-        assert await worker_api_answer.answer(corr, "Sí, mándalas.") is True
+        assert await worker_api_answer._answer(corr, "Sí, mándalas.") is True
         assert [r.get("parts") for r in data.load_db()["outbox"]] == [3], "one question, one batch of three"
         for n in (1, 2):
             _part_lands(n)
@@ -159,7 +158,7 @@ def test_a_goal_that_forgot_the_archive_still_hands_the_errand_back_to_be_evalua
     _asked(worker_api, uid, corr)
 
     async def run():
-        assert await worker_api_answer.answer(corr, "Sí.") is True
+        assert await worker_api_answer._answer(corr, "Sí.") is True
         for n in (1, 2, 3):
             _part_lands(n)
         await until(lambda: resumed, "the worker resumed though its own goal holds")
@@ -182,7 +181,7 @@ def test_a_failed_part_resumes_the_worker_with_the_failure(yes, monkeypatch):
     _asked(worker_api, uid, corr)
 
     async def run():
-        assert await worker_api_answer.answer(corr, "Sí.") is True
+        assert await worker_api_answer._answer(corr, "Sí.") is True
         _part_lands(1, ok=False)
         await until(lambda: resumed, "the failure went back to the worker")
         assert resumed[0][2].startswith("failed") and settled == [] and said == [], (resumed, settled, said)
@@ -199,7 +198,7 @@ def test_a_worker_that_cannot_be_resumed_is_lost_never_met(yes, monkeypatch):
     _asked(worker_api, uid, corr)
 
     async def run():
-        assert await worker_api_answer.answer(corr, "Sí.") is True
+        assert await worker_api_answer._answer(corr, "Sí.") is True
         for n in (1, 2, 3):
             _part_lands(n)
         await until(lambda: settled, "the row ended")

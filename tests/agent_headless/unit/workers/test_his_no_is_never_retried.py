@@ -64,7 +64,6 @@ def asked(monkeypatch):
     from nucleo.cli import worker_api_answer as wa
     ran, declined = [], []
     monkeypatch.setattr(wa, "_declined", lambda uid, ret: declined.append(uid))
-    monkeypatch.setattr(wa, "_keep", lambda uid, e: None)
     monkeypatch.setattr(wa, "_record_for", lambda e: None)
     monkeypatch.setattr(m, "_exec_allow", lambda a, p, rec: ran.append(a) or asyncio.sleep(0, {"ok": True}))
     monkeypatch.setattr(m, "_clear_waiting", lambda *a: None)

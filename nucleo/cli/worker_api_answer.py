@@ -55,19 +55,13 @@ UNRECORDED = "unrecorded"   # the store could not take the answer: not answered,
 
 
 def _entry(corr_id: str) -> dict | None:
-    """The question `corr_id` as the answer door reads it: this process's entry, else its row's artefact. None when no
-    open question has that id."""
-    e = _m._ACTS.get(corr_id)
-    if e is not None:
-        return dict(e)                         # a copy: the cache is marked only once the answer is won (`_answered`)
-    a = next((a for a in open_asks() if a["ask_id"] == corr_id), None)
-    if a is None:
-        return None
-    uid = a["task_id"]
-    e = dict(_artefact(uid)) or {"corr_id": corr_id, "ask_id": corr_id, "uid": uid, "question": a["question"], "retained": {},
-                "task_id": ""}
-    e.setdefault("uid", uid)
-    return e
+    """The index locates a row. Its durable question alone supplies the act and state."""
+    uid = str((_m._ACTS.get(corr_id) or {}).get("uid") or "")
+    e = _artefact(uid) if uid else {}
+    if e.get("ask_id") != corr_id:
+        uid = next((a["task_id"] for a in open_asks() if a["ask_id"] == corr_id), "")
+        e = _artefact(uid) if uid else {}
+    return {**e, "uid": uid} if e.get("ask_id") == corr_id else None
 
 
 def refusal(corr_id: str, text: str | None = None, choice: int | None = None, changes: bool = False, addressed: bool = False) -> str:
@@ -121,79 +115,100 @@ async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | 
     mine, took = answer_claim.holder(holder), None
     try:
         took = await ask_trace.answered(_answer, _entry(corr_id), decision, corr_id, text,
-                                        resume=resume, choice=choice, changes=changes, addressed=addressed)
+                                        resume=resume, choice=choice, changes=changes, addressed=addressed, by=mine)
         return took
     finally:
         answer_claim.settle(uid, corr_id, mine, took)
 
 
-async def _answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False) -> bool:
+async def _answer(corr_id: str, text: str, *, by: str = "", resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False) -> bool:
     """Resolve question `corr_id` with his `text`: recorded on the artefact, a retained act runs only on his yes, the row stops
     waiting and its session resumes with it; an INLINE row re-runs its act with the answer bound. True if it was open."""
+    if not by:
+        return await answer(corr_id, text, resume=resume, choice=choice, changes=changes, addressed=addressed)
     e = _entry(corr_id)
     if e is None or (why := refusal(corr_id, text, choice, changes, addressed)):
         return bool(e and _refused(corr_id, why, say=False))   # never a silent drop: its event (the bind door says it)
     uid = str(e.get("uid") or "")
+    from nucleo.circuit import answer_claim as claim
+    if claim.holder(e.get("claim") or {}) != by:
+        return False
     e["answer"] = text or ""
     e["state"] = "answered"
     e["answered_at"] = time.time()
     e["changes"] = bool(changes)               # what the manager's verdict took them as: kept on the row's record
     retained = e.get("retained") or {}
+    said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
+        retained.get("action") or e.get("decides") or e.get("inline")) else None
+    e["decision"] = said
     if e.get("inline"):
-        if (moved := _moved(uid, corr_id, e)):   # refused: nothing consumed; moved: asked again, nothing runs
+        if (moved := _moved(uid, corr_id, e, by=by)):   # refused: nothing consumed; moved: asked again, nothing runs
             return not moved.get("stale") and _answered(corr_id, {**e, "result": moved})
-        waits.mark(uid, e, waits.APPROVED)       # V2-950 E1: on the row BEFORE its act runs
+        if not _approve(uid, e, by):
+            claim.release(uid, corr_id, by=by, ran_nothing=True)
+            return False
         try:
             from nucleo.request import inline_ask
+            e = claim.Reserved(e, by)
             e["result"] = await inline_ask.rerun(uid, e, text, choice)
         except Exception as ex:  # noqa: BLE001 — reserved and cut: its claim says unknown, never answered
             _note(ex)
             return None
         if isinstance(e.get("result"), dict) and e["result"].get("unclear"):
             e.update(state="pending", answer="", answered_at=None)   # not a decision: the question stays open
-            _keep(uid, e)
+            if _keep(uid, e, by=by):
+                claim.release(uid, corr_id, by=by, ran_nothing=True)
             return False
-        waits.mark(uid, e, "answered")
+        e["state"] = "answered"
+        if not _receipt(uid, e, by):
+            claim.unknown(uid, corr_id, by=by)
+            return False
         _answered(corr_id, e)
         if (owed := waits.ended(str(e.get("ask_id") or corr_id))):
             await owed()                         # said «under way»: its receipt, once, in the owed ledger (P4)
         return True
-    said = decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
-        retained.get("action") or e.get("decides")) else None
-    if e.get("decides") == "mesh_handoff" and said:
-        from nucleo import mesh_handoff
-        mesh_handoff.decided(uid, corr_id, said)
     e["declined"] = bool(e.get("declined") or (e.get("decides") and said == "no"))   # a requirement he said no to
     if retained.get("action") and said == "no":
         e["declined"] = True
-        _declined(uid, retained)               # his no ends the act's goal: never a shortfall the circuit retries
-        from nucleo.circuit import later_rows  # a timed row has no worker to end it: his no is its end (any other: no-op)
-        later_rows.stop(uid, why="said_no")
         from nucleo.request import send_receipt
         if send_receipt.is_send(retained):      # a send he refused is over: the row ends, no session is resumed for it
             e["followed"] = e["refused_send"] = True
-    elif not retained.get("action") and choice is not None and 0 <= choice < len(e.get("options") or []):
-        from nucleo.request import send_contact    # his pick among the people a deduction offered (INI-084 A3)
-        send_contact.chose(uid, str(e["options"][choice]))
     elif retained.get("action") and said is None:      # the manager's verdict: his words change the act (`changes`)
         e["result"] = {"ok": False, "changes": True} if changes else {"ok": False, "undecided": True}   # nothing runs; the worker that drives it redoes it with them
-    elif retained.get("action") and (moved := _moved(uid, corr_id, e)):
+    elif retained.get("action") and (moved := _moved(uid, corr_id, e, by=by)):
         if moved.get("stale"):                         # refused: nothing consumed, nothing resumed
             return False
         e["result"] = moved                            # the act moved under his yes: nothing runs
         if _asked_again(moved):
             return _answered(corr_id, e)
     elif retained.get("action"):
-        waits.mark(uid, e, waits.APPROVED)             # V2-950 E1: on the row BEFORE its act runs
+        if not _approve(uid, e, by):
+            claim.release(uid, corr_id, by=by, ran_nothing=True)
+            return False
         e["result"] = await _run_retained(e, _record_for(e))
         e["state"] = "answered"
         if _asked_again(e["result"]):
             return _answered(corr_id, e)               # the same row waits on its new question (P5): nothing resumes
+    if not _receipt(uid, e, by):
+        claim.unknown(uid, corr_id, by=by)
+        return False
+    if (_artefact(uid) or {}).get("gen") != e["gen"]:
+        return True
     _answered(corr_id, e)
-    _keep(uid, e)
     if uid:                                    # `ledger.resumed` owns the row's end of the wait (V2-851 F1a)
         from nucleo.circuit import ledger
-        ledger.resumed(uid, followed=bool(e.get("followed")))
+        if ledger.resumed(uid, followed=bool(e.get("followed")), receipt=e) is False:
+            return True
+    if e.get("decides") == "mesh_handoff" and said:
+        from nucleo import mesh_handoff
+        mesh_handoff.decided(uid, corr_id, said)
+    if e.get("declined") and retained.get("action"):
+        _declined(uid, retained)               # his no ends the act's goal: never a shortfall the circuit retries
+        from nucleo.circuit import later_rows  # a timed row has no worker to end it: his no is its end (any other: no-op)
+        later_rows.stop(uid, why="said_no")
+    elif not retained.get("action") and choice is not None and 0 <= choice < len(e.get("options") or []):
+        from nucleo.request import send_contact    # his pick among the people a deduction offered (INI-084 A3)
+        send_contact.chose(uid, str(e["options"][choice]))
     _m._clear_waiting(str(e.get("task_id") or ""), corr_id)
     if uid and e.get("followed") and not e.get("refused_send"):   # the worker resumes when its receipts are in
         from nucleo.request import errand_end
@@ -279,4 +294,4 @@ def _refused(ask_id: str, why: str, *, say: bool = True, holder: dict | None = N
 
 
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves
-from nucleo.cli.worker_api_retained import _asked_again, _moved, _run_retained, confirm_retained  # noqa: E402,F401
+from nucleo.cli.worker_api_retained import _approve, _asked_again, _moved, _receipt, _run_retained, confirm_retained  # noqa: E402,F401

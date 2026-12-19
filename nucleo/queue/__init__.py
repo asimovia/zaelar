@@ -198,7 +198,10 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
             _say("refused", row, by, signal=what, why=f"«{fields.get('before')}» is not a pending task of its lane")
             return False, None
         put["priority"], put["position"] = got
-    _store().queue_patch(tid, state=PENDING if to == PENDING else (RUNNING if to == RUNNING else WAITING), **put)
+    guard = fields.get("_receipt") if what in ("back", "follow", "wait") else None
+    moved = _store().queue_patch(tid, state=to, **put, **({"_receipt": guard} if guard else {}))
+    if guard and not moved:
+        return False, None
     _say(what, row, by, state=to,          # inside the lock: the events come out in the order signals applied
          changed={k: str(v)[:160] for k, v in put.items() if k != "progress"})
     if to == WAITING and what == "wait":

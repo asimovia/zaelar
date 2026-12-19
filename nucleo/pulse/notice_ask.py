@@ -67,14 +67,14 @@ def open_resume_question(question: str, key: str) -> tuple[str, str]:
         return "", ""
 
 
-def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "") -> None:
+def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "", by: str = "") -> None:
     """A look-now question nobody answers any more: taken (a late answer does nothing) and its row ended, unsaid.
     `why` is a code of `verdict.REASONS`; `said` is the only fact the row's outcome keeps (his decision), never a
     sentence of the core (INI-083)."""
     try:
         from nucleo import circuit
         from nucleo.request.inline_ask import take
-        if uid and take(uid, str(ask_id or "")):
+        if uid and take(uid, str(ask_id or ""), by=by):
             circuit.settle(row=uid, state="done", why=why, outcome=str(said or ""))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"notice_ask: the look-now question did not close ({e!r})")
@@ -85,7 +85,7 @@ def opened(title: str, text: str, kind: str, detail: dict | None, asks_: bool | 
     return open_question(title, text, detail) if (asks(text, kind) if asks_ is None else asks_) else ""
 
 
-def answered(uid: str, entry: dict, text: str, choice: int | None = None) -> dict:
+def answered(uid: str, entry: dict, text: str, choice: int | None = None, *, by: str = "") -> dict:
     """His answer, bound to the notice's question (`inline_ask.rerun`): the row ends with it, once. A look-now question
     (`retained.resumes`, INI-042 H5) takes only one of its two declared answers — yes: what it stopped stays stopped;
     no: it comes back once the turn is over — anything else leaves it open, his words the model's."""
@@ -96,11 +96,11 @@ def answered(uid: str, entry: dict, text: str, choice: int | None = None) -> dic
         if said is None:
             return {"ok": False, "row": uid, "unclear": True}
         from nucleo.conversation_host import look_now
-        close_quietly(str(entry.get("ask_id") or ""), uid, why="answered", said=said)
+        close_quietly(str(entry.get("ask_id") or ""), uid, why="answered", said=said, by=by)
         look_now.look_answered(resumes, said == "yes")
         return {"ok": True, "row": uid, "answered": True}
     from nucleo.request.inline_ask import take
-    if take(uid, str(entry.get("ask_id") or "")):
+    if take(uid, str(entry.get("ask_id") or ""), by=by):
         from nucleo import circuit
         circuit.settle(row=uid, state="done", by="him", why="answered", outcome=str(text or ""))
     return {"ok": True, "row": uid, "answered": True}

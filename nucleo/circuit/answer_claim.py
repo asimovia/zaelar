@@ -1,7 +1,7 @@
 """nucleo/circuit/answer_claim.py — his answer is a STATE of its own question (V2-979 step 5).
 
 The ONE authority is the question's artefact (`asker.ASK_SLOT`): `gen` (minted when asked), `rev` (grows on EVERY
-write) and `claim` (none → ACCEPTED by <channel, entry, id, boot> → STARTED, reserved BEFORE the act runs → DONE |
+write) and `claim` (none → ACCEPTED by <channel, entry, id, process> → STARTED, reserved BEFORE the act runs → DONE |
 UNKNOWN; released → none). Every write is ONE compare-and-set on the `gen` and `rev` read (`tasks_store.artifact_move`);
 taking and reserving also need, in the same statement, the row still waiting on it within its deadline. Only the
 holder moves its claim or marks the question answered (`write` = `asker.keep`). A generation replaced while its effect
@@ -10,7 +10,6 @@ answered». `reconcile` settles only an EARLIER boot's claims, and only while th
 """
 from __future__ import annotations
 
-import contextvars
 import time
 
 from loguru import logger
@@ -18,9 +17,12 @@ from loguru import logger
 ACCEPTED, STARTED, DONE, UNKNOWN = "accepted", "started", "done", "unknown"
 CHANGED, GONE, ERROR = "changed", "gone", "error"   # why its act may not run now; the store failed
 GENS_SLOT = "ask_gens"                              # a replaced generation whose effect ran or is unknown, by `gen`
-_ANSWERED = ("answered", "approved")
-#: The claim this answer holds, in its own task (set by `claim` for its winner).
-_MINE: contextvars.ContextVar[str] = contextvars.ContextVar("answer_claim_mine", default="")
+
+class Reserved(dict):
+    """The dispatcher's copy. Its explicit holder never travels in the persisted question or a context variable."""
+    def __init__(self, entry: dict, by: str):
+        super().__init__(entry)
+        self.by = by
 
 
 def _store():
@@ -61,10 +63,10 @@ def holder(c: dict) -> str:   # who holds claim `c`: "" for none, a released one
     return str((c.get("by") or {}).get("id") or "") if c.get("state") else ""
 
 
-def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, **fields) -> bool | None:
+def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, fields: dict | None = None) -> bool | None:
     """ONE compare-and-set of the question: its claim (and `fields`) over exactly the generation and revision read."""
-    new = {**art, **fields, "claim": claim, "rev": int(art.get("rev") or 0) + 1}
-    moved = _store().artifact_move(str(uid), _slot(), new, expect={"$.gen": art.get("gen"), "$.rev": art.get("rev")},
+    new = {**art, **(fields or {}), "claim": claim, "rev": int(art.get("rev") or 0) + 1}
+    moved = _store().artifact_move(str(uid), _slot(), new, expect=_expected(art),
                                    waits_on=(str(art.get("ask_id") or ""), time.time()) if waits else None)
     if moved:
         art.clear()
@@ -75,7 +77,7 @@ def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, **fields) ->
 def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> tuple[bool | None, dict]:
     """Take the ONE answer of `ask_id`: (True, claim) for the caller that moved it, (False, holder's claim) when the
     SAME generation was taken, (None, {}) when the store failed or the question is not the row's or no longer waits."""
-    from nucleo.runtime_ids import boot_id
+    from nucleo.runtime_ids import process_token
     art = _read(uid)
     if str(art.get("ask_id") or "") != str(ask_id):
         return None, {}
@@ -83,23 +85,19 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> t
     if (art.get("claim") or {}).get("state"):
         return False, dict(art["claim"])
     entry = _entry_id() if entry is None else str(entry)
-    mine = {"state": ACCEPTED, "by": {"channel": str(channel), "entry": entry, "id": token(), "boot": boot_id()},
+    mine = {"state": ACCEPTED, "by": {"channel": str(channel), "entry": entry, "id": token(), "process": process_token()},
             "receipts": {ACCEPTED: time.time()}}
     if moved := _move(uid, art, mine, waits=True):
-        _MINE.set(holder(mine))
         _emit(ACCEPTED, uid, art)
         return True, mine
     now = _read(uid) if moved is False else {}          # taken by another (whom), else released, replaced, not waiting
     return (False, dict(now["claim"])) if now.get("gen") == gen and holder(now.get("claim") or {}) else (None, {})
 
 
-def once(uid: str, ask_id: str, *, channel: str = "call") -> bool:
-    """May THIS caller consume question `ask_id` now? True when this answer already holds its claim (`_MINE`), or
-    takes it now; False for every other caller — the one consumption every door of an answer passes."""
-    c = held(uid, ask_id)
-    if c and holder(c) == _MINE.get() and c.get("state") in (ACCEPTED, STARTED):
-        return True
-    return claim(uid, ask_id, channel=channel)[0] is True
+def _expected(art: dict) -> dict:
+    c = art.get("claim") or {}
+    return {"$.gen": art.get("gen"), "$.rev": art.get("rev"), "$.claim.state": c.get("state"),
+            "$.claim.by.id": (c.get("by") or {}).get("id"), "$.state": art.get("state")}
 
 
 def _entry_id() -> str:
@@ -109,9 +107,9 @@ def _entry_id() -> str:
         return logger.debug(f"answer_claim: no entry id — {e!r}") or ""
 
 
-def _to(uid: str, ask_id: str, frm: tuple, state: str, by: str, *, waits: bool = False, **extra) -> bool | None:
+def _to(uid: str, ask_id: str, frm: tuple, state: str, by: str, *, waits: bool = False, checked: dict | None = None, **extra) -> bool | None:
     """Move the claim of `by` from one of `frm` to `state` ("" = released) — over the generation and revision read."""
-    art = _read(uid)
+    art = checked if checked is not None else _read(uid)
     c = dict(art.get("claim") or {})
     if str(art.get("ask_id") or "") != str(ask_id) or c.get("state") not in frm or not by or holder(c) != by:
         return False
@@ -122,18 +120,19 @@ def _to(uid: str, ask_id: str, frm: tuple, state: str, by: str, *, waits: bool =
 
 
 def start(uid: str, ask_id: str, act: dict | None = None, *, by: str = "") -> str:
-    """The reservation of the act's effect, right before it runs, by its holder (`by`, else `_MINE`): "" it runs; else
+    """The reservation of the act's effect, right before it runs, by its holder (`by`): "" it runs; else
     CHANGED (not the act asked), GONE (the row no longer waits on it, past its deadline, or not this caller's) or
     ERROR. The row's check and the reservation are ONE statement."""
     from nucleo.request import consent_ask
     art = _read(uid)
-    if str(art.get("ask_id") or "") != str(ask_id):
+    c = art.get("claim") or {}
+    if str(art.get("ask_id") or "") != str(ask_id) or not by or holder(c) != by or c.get("state") != ACCEPTED:
         return GONE
     asked = art.get("as_asked")
     if asked is not None and any(now is not None and not consent_ask.same_act(asked, now)
                                  for now in (art.get("retained"), act)):
         return CHANGED
-    moved = _to(uid, ask_id, (ACCEPTED,), STARTED, by or _MINE.get(), waits=True)
+    moved = _to(uid, ask_id, (ACCEPTED,), STARTED, by, waits=True, checked=art)
     return "" if moved else (ERROR if moved is None else GONE)
 
 
@@ -153,19 +152,13 @@ def unknown(uid: str, ask_id: str, *, by: str) -> bool | None:
 
 
 def settle(uid: str, ask_id: str, by: str, took) -> None:
-    """The answer door's last word, from what its door returned (`took`): nothing consumed (False), or still ACCEPTED
-    and cut (None) or asked again → released; taken → DONE (unwritable after a reservation → UNKNOWN); reserved and
-    cut → UNKNOWN."""
-    st = stage(ask_id, uid)
-    if took is False:
-        release(uid, ask_id, by=by, ran_nothing=True)
-    elif st == ACCEPTED and (took is None or (art := _read(uid)).get("state") in (None, "pending") and
-                             str(art.get("ask_id") or "") == str(ask_id)):   # asked again under its id: nothing consumed
+    """A missing receipt after reservation can only mean unknown. Only an explicit non-dispatch releases it."""
+    c = held(uid, ask_id)
+    if holder(c) != by:
+        _store().archive_receipt(uid, GENS_SLOT, by, DONE if took else UNKNOWN, {})
+    elif c.get("state") == ACCEPTED:
         release(uid, ask_id, by=by)
-    elif took:
-        if not done(uid, ask_id, by=by) and st == STARTED:
-            unknown(uid, ask_id, by=by)
-    else:
+    elif c.get("state") == STARTED:
         unknown(uid, ask_id, by=by)
 
 
@@ -174,45 +167,76 @@ def stage(ask_id: str, uid: str) -> str:
     return str(held(uid, ask_id).get("state") or "")
 
 
-def write(uid: str, entry: dict) -> bool | None:
-    """THE writer of a question (`asker.keep`), ONE compare-and-set: the same question (`ask_id`, `gen`) keeps its
-    generation and claim, and only the claim's holder changes whether it is answered; another is a new generation, the
-    one before filed first when its effect ran or is unknown. False: refused, or lost three times; None: store failed."""
-    for _ in range(3):
-        cur, new, archive = _read(uid), dict(entry), None
-        c = cur.get("claim") or {}
-        if cur and str(new.get("ask_id") or "") == str(cur.get("ask_id") or "") and new.get("gen", cur.get("gen")) == cur.get("gen"):
-            new.update(gen=cur.get("gen"), claim=c)
-            if (new.get("state") in _ANSWERED) != (cur.get("state") in _ANSWERED) and holder(c) != (_MINE.get() or None):
-                return logger.warning(f"answer_claim: {uid} — only its claim's holder marks it answered") or False
-        else:
-            new.update(gen=new.get("gen") if new.get("gen") not in (None, "", cur.get("gen")) else token(), claim={})
-            archive = (GENS_SLOT, str(cur.get("gen")), cur) if c.get("state") in (STARTED, UNKNOWN) else None
-        new["rev"] = int(cur.get("rev") or 0) + 1
-        moved = _store().artifact_move(str(uid), _slot(), new, archive=archive,
-                                       expect={"$.gen": cur.get("gen"), "$.rev": cur.get("rev")} if cur else None)
-        if moved is not False:                         # moved (True) or the store failed (None): no retry
-            return moved and entry.update(gen=new["gen"], rev=new["rev"], claim=new["claim"]) is None
-    return False
+def open_question(uid: str, prev: dict, entry: dict) -> bool:
+    """Only ask creates a generation. Replacing a running act archives its own receipt slot atomically."""
+    same = prev and entry["gen"] == prev.get("gen")
+    entry.update(rev=int(prev.get("rev") or 0) + 1, claim=prev.get("claim", {}) if same else {})
+    archive = None
+    if not same and (prev.get("claim") or {}).get("state") in (STARTED, UNKNOWN):
+        archive = GENS_SLOT, str(prev["gen"]), prev
+    return _store().artifact_move(uid, _slot(), entry, expect=_expected(prev) if prev else None, archive=archive)
+
+
+def _protected(entry: dict, cur: dict) -> bool:
+    return (entry.get("state") != cur.get("state") and entry.get("state") != "closed"
+            or any(entry.get(k) != cur.get(k) for k in ("answer", "result", "declined", "decision")))
+
+
+def write(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool | None:
+    """Apply changes only against their source revision. Never promote a stale snapshot to a fresh question."""
+    cur = _read(uid)
+    if not cur or any(cur.get(k) != entry.get(k) for k in ("ask_id", "gen", "rev")):
+        return False
+    c = cur.get("claim") or {}
+    if finish or _protected(entry, cur):
+        if not by or by != holder(c) or c.get("state") not in (ACCEPTED, STARTED):
+            return False
+    changes = {k: v for k, v in entry.items() if k not in ("claim", "rev", "as_asked") and cur.get(k) != v}
+    if finish:
+        c = {**c, "state": finish, "receipts": {**c["receipts"], finish: time.time()}}
+    moved = _move(uid, cur, c, waits=finish == DONE and STARTED not in c["receipts"], fields=changes)
+    if moved:
+        entry.update(cur)
+        if finish:
+            _emit(finish, uid, cur)
+            if finish == DONE and cur.get("answer"):
+                _file_answer(uid, cur)
+    return moved
+
+
+def _file_answer(uid: str, entry: dict) -> None:
+    from nucleo.circuit import asker
+    filed = asker.answered(uid)
+    filed[entry["ask_id"]] = {"question": str(entry.get("question") or ""), "answer": str(entry["answer"]).strip(),
+                              "at": time.time(), "decides": str(entry.get("decides") or ""),
+                              "declined": bool(entry.get("declined")), "changes": bool(entry.get("changes"))}
+    _store().artifact_put(uid, asker.ANSWERED_SLOT, filed)
 
 
 def reconcile() -> list[tuple[str, str, str]]:
     """At boot, while this process holds the one-engine lock (a boot beside a live one settles nothing): the claims an
     EARLIER boot left. ACCEPTED ran nothing → released; STARTED → UNKNOWN, told once, never run again blind."""
     from nucleo import one_engine
-    from nucleo.runtime_ids import boot_id
-    if one_engine._held is None:
+    from nucleo.runtime_ids import process_token
+    if not one_engine.owns_lock():
         return []
     out = []
     for uid, art in _store().artifacts_in(_slot()):
         c, ask_id = art.get("claim") or {}, str(art.get("ask_id") or "")
-        if (c.get("by") or {}).get("boot") == boot_id():
+        if (c.get("by") or {}).get("process") == process_token():
             continue
         if c.get("state") == ACCEPTED and _to(uid, ask_id, (ACCEPTED,), "", holder(c)):
             out.append((uid, ask_id, "released"))
         elif c.get("state") == STARTED and _to(uid, ask_id, (STARTED,), UNKNOWN, holder(c)):
             out.append((uid, ask_id, UNKNOWN))
             _tell_unknown(uid, art)
+    for uid, archive in _store().artifacts_in(GENS_SLOT):
+        for art in archive.values():
+            c = art.get("claim") or {}
+            if c.get("state") == STARTED and c["by"].get("process") != process_token():
+                if _store().archive_receipt(uid, GENS_SLOT, holder(c), UNKNOWN, {}):
+                    out.append((uid, art["ask_id"], UNKNOWN))
+                    _tell_unknown(uid, art)
     return out
 
 

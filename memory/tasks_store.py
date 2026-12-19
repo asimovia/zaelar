@@ -115,10 +115,10 @@ def task_put(row: dict, *, if_absent: bool = False) -> None:
     _reindex(tid, str(row.get("title") or ""), str(row.get("goal") or ""))
 
 
-def task_patch(task_id: str, **fields) -> None:
+def task_patch(task_id: str, **fields) -> bool | None:
     """Change a few columns of an existing task. Unknown column names are ignored, never interpolated. A task of the
     queue (a row with an `owner`) is never changed here: its one writer is the queue (`queue_patch`, INI-078 Q-4)."""
-    _patch(task_id, fields, queued=False)
+    return _patch(task_id, fields, queued=False)
 
 
 def task_claim(task_id: str, frm: str, to: str) -> bool:
@@ -134,13 +134,14 @@ def task_claim(task_id: str, frm: str, to: str) -> bool:
         return False
 
 
-def queue_patch(task_id: str, **fields) -> None:
+def queue_patch(task_id: str, **fields) -> bool | None:
     """Change a few columns of a task of the queue — the queue's own door (`nucleo/queue`), and only its."""
-    _patch(task_id, fields, queued=True)
+    return _patch(task_id, fields, queued=True)
 
 
-def _patch(task_id: str, fields: dict, *, queued: bool) -> None:
+def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     tid = str(task_id or "").strip()
+    receipt = fields.pop("_receipt", None)
     sets, args = [], []
     for k, v in fields.items():
         if k not in _COLUMNS or k == "id":
@@ -155,10 +156,21 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> None:
         return
     try:
         with _db_mod.get_db().cursor() as cur:
+            guard, values = "", []
+            if receipt:
+                slot, ask_id, gen, rev = receipt
+                if ask_id:
+                    guard = " AND state='waiting' AND waiting_for='user_answer' AND ask_id=?"
+                    values.append(ask_id)
+                guard += (" AND EXISTS (SELECT 1 FROM task_artifacts WHERE task_id=tasks.id AND slot=? "
+                          "AND json_extract(payload,'$.gen')=? AND json_extract(payload,'$.rev')=?)")
+                values.extend((slot, gen, rev))
             cur.execute(f"UPDATE tasks SET {', '.join(sets)} WHERE id=? AND "
-                        + ("owner IS NOT NULL AND owner<>''" if queued else "(owner IS NULL OR owner='')"),
-                        (*args, tid))
+                        + ("owner IS NOT NULL AND owner<>''" if queued else "(owner IS NULL OR owner='')") + guard,
+                        (*args, tid, *values))
             changed = cur.rowcount
+            if receipt:
+                return changed == 1
     except Exception:  # noqa: BLE001
         return
     if not changed and not queued and (task_get(tid) or {}).get("owner"):
@@ -609,9 +621,9 @@ def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = Non
                 where, args = _expected(expect)
                 if waits_on is not None:
                     where += (" AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=task_artifacts.task_id AND t.state='waiting'"
-                              " AND t.ask_id=? AND (t.waiting_for IS NOT 'user_answer' OR t.deadline IS NULL"
-                              " OR t.deadline=0 OR t.deadline >= ?))")
-                    args += [str(waits_on[0]), float(waits_on[1])]
+                              " AND t.ask_id=? AND t.waiting_for='user_answer' AND (t.deadline IS NULL"
+                              " OR t.deadline=0 OR t.deadline >= (julianday('now')-2440587.5)*86400))")
+                    args += [str(waits_on[0])]
                 cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND " + where,
                             (body, now, tid, sl, *args))
             moved = cur.rowcount == 1
@@ -627,6 +639,21 @@ def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = Non
     except Exception as e:  # noqa: BLE001 — not moved, and not lost either: the caller does not run
         logger.warning(f"tasks_store: move of {task_id}/{slot} failed: {e!r}")
         return None
+
+
+def archive_receipt(uid: str, slot: str, by: str, state: str, fields: dict) -> bool:
+    """Settle a superseded reservation under the same write lock that protects archive replacement."""
+    with _db_mod.exclusive(_db_mod.get_db()) as cur:
+        row = cur.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?", (uid, slot)).fetchone()
+        for art in (archive := json.loads(row[0]) if row else {}).values():
+            claim = art.get("claim") or {}
+            if claim.get("state") == "started" and (claim.get("by") or {}).get("id") == by:
+                claim.update(state=state, receipts={**claim["receipts"], state: time.time()})
+                art.update(fields, rev=art["rev"] + 1)
+                cur.execute("UPDATE task_artifacts SET payload=? WHERE task_id=? AND slot=?",
+                            (json.dumps(archive, ensure_ascii=False), uid, slot))
+                return True
+    return False
 
 
 def artifacts_in(slot: str) -> list[tuple[str, dict]]:

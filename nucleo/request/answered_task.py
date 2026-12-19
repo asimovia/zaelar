@@ -30,7 +30,7 @@ from nucleo.request import acts_of, base, note
 PLAYBOOK = "message"
 
 
-def start(uid: str, entry: dict, text: str, choice: int | None = None) -> int:
+def start(uid: str, entry: dict, text: str, choice: int | None = None, *, by: str = "") -> int:
     """Hand row `uid`, whose leaving act waited on his answer, to a Brain Worker on that same row. The worker's task
     id, or 0 when nothing started (this answer already took its act, or the portal refused it)."""
     from nucleo.circuit import ledger
@@ -43,7 +43,7 @@ def start(uid: str, entry: dict, text: str, choice: int | None = None) -> int:
     who = str(cands[int(choice)]) if choice is not None and 0 <= int(choice) < len(cands) else ""
     answer = " ".join(str(who or text or "").split())
     said = f"{request} — {answer}" if request and answer else ""      # his request said again with his answer
-    if not (uid and said) or not inline_ask.take(uid, ask_id):
+    if not (uid and said) or not inline_ask.take(uid, ask_id, by=by):
         return 0
     from nucleo import his_words
     his_words.note(who or text)               # the candidate he picked (screen or voice) is HIS naming of that person

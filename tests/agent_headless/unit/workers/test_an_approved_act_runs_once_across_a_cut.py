@@ -104,11 +104,11 @@ def test_disarm_a_workers_yes_written_after_its_act_runs_twice(door, monkeypatch
         act(payload)
         return {"ok": True}
     monkeypatch.setattr(worker_api, "_exec_allow", _exec)
-    real = waits.mark                                                # the old order: nothing written before it runs
-    monkeypatch.setattr(waits, "mark", lambda uid, e, state: None if state == waits.APPROVED else real(uid, e, state))
     from nucleo.circuit import answer_claim                          # …and no durable claim of the answer (V2-979)
     monkeypatch.setattr(answer_claim, "claim", lambda uid, ask_id, **k: (True, {}))
-    monkeypatch.setattr(answer_claim, "start", lambda uid, ask_id, act=None: "")
+    monkeypatch.setattr(answer_claim, "holder", lambda c: "disarmed")
+    monkeypatch.setattr(wa, "_approve", lambda *a: True)
+    monkeypatch.setattr(answer_claim, "start", lambda uid, ask_id, act=None, **kw: "")
     ask_id = _held("b0-8")
     with pytest.raises(Cut):
         asyncio.run(wa.answer(ask_id, "Yes", choice=0))

@@ -3019,3 +3019,13 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at
 _raise("nucleo/conversation_host", 27)
 _raise("nucleo/circuit", 5)
 _raise("voice", 11)
+# V2-979 step 5 (2.1987): a receipt and its wait share the exact source generation and revision, including queued
+# waits. The dispatching call owns its reservation explicitly. A replaced act settles in the archive, even on boot.
+_raise("memory", 23)  # row guards and archived receipts, using four spare lines
+_raise("nucleo/circuit", 27)  # guarded question creation, transitions and archival recovery
+_raise("nucleo/cli", 30)  # receipt before resuming, durable question instead of the session cache
+_raise("nucleo/queue", 3)  # queue writer carries the wait guard
+_raise("nucleo/request", 31)  # the answering call hands its reservation to the dispatcher
+_raise("nucleo/acts", 7)  # dispatch reports the real outcome
+_raise("nucleo (top)", 7)  # live lock ownership
+_raise("nucleo/conversation_host", 9)  # acknowledge only the current reservation

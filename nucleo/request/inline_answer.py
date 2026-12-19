@@ -34,26 +34,27 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     """Resume inline row `uid`: the retained act through the same door with the answer bound. The door's echo settles
     the row through `circuit.settle`; a door that asks again makes the SAME row wait on a new question."""
     from nucleo.circuit import ledger
+    by = getattr(entry, "by", "")
     retained = entry.get("retained") or {}
     if retained.get("kind") == "matter":         # a task matter's question (V2-857 P0-2): his answer is on the row
-        if inline_ask.take(uid, str(entry.get("ask_id") or "")):
+        if inline_ask.take(uid, str(entry.get("ask_id") or ""), by=by):
             ledger.resumed(uid)                  # the turn that bound it reads the answer off the row and acts
         return {"ok": True, "row": uid, "answered": True}
     if retained.get("kind") == "notice":         # a scheduled notice's question (V2-878 §4): his answer ends it
-        return __import__("nucleo.pulse.notice_ask", fromlist=["x"]).answered(uid, entry, text, choice)
+        return __import__("nucleo.pulse.notice_ask", fromlist=["x"]).answered(uid, entry, text, choice, by=by)
     if retained.get("kind") == "start":          # a parked errand's question (V2-857 P0-1): its yes relaunches it
         from nucleo.dispatch import confirm as _dc
-        return _dc.rerun_start(uid, entry, text, choice)
+        return _dc.rerun_start(uid, entry, text, choice, by=by)
     from nucleo.request import consent_ask as _ca
     if retained.get("kind") in _ca.ACTS:         # a card's delete/restore, a cluster connect or send (phase 3)
         from nucleo.cli.worker_api_answer import decision
         said = decision(str(entry.get("question") or ""), text, choice, entry.get("options"))
         if said is None:                         # not a decision: the question stays open, the row waits
             return {"ok": False, "row": uid, "unclear": True}
-        if not inline_ask.take(uid, str(entry.get("ask_id") or "")):
+        if not inline_ask.take(uid, str(entry.get("ask_id") or ""), by=by):
             return None
         yes = said == "yes"
-        _decided(uid, entry, said)
+        _decided(uid, entry, said, by)
         from nucleo import circuit
         if not yes:
             circuit.settle(row=uid, state="cancelled", by="him", why="not_confirmed")
@@ -75,15 +76,15 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     if leaves:
         # F2e, V2-931 — any answer about an act that LEAVES is its worker task on this row: the worker owns the send
         # and asks his one confirmation; nothing here re-runs a send inline.
-        return {"ok": True, "worker": answered_task.start(uid, entry, text, choice), "row": uid}
+        return {"ok": True, "worker": answered_task.start(uid, entry, text, choice, by=by), "row": uid}
     wid, action = str(retained.get("widget") or ""), str(retained.get("action") or "")
-    if not inline_ask.take(uid, str(entry.get("ask_id") or entry.get("corr_id") or "")):
+    if not inline_ask.take(uid, str(entry.get("ask_id") or entry.get("corr_id") or ""), by=by):
         return None                              # this answer's act already ran (the model's own call took it)
     if entry.get("consent") == "ask_consent":
         # his answer is the candidate the screen chose — `#0` yes, `#1` no — or a reply that IS one of the two
         from nucleo.cli.worker_api_answer import decision
         yes = decision(str(entry.get("question") or ""), text, choice, entry.get("options")) == "yes"
-        _decided(uid, entry, "yes" if yes else "no")
+        _decided(uid, entry, "yes" if yes else "no", by)
         payload = dict(retained.get("payload") or {}) if yes else None
         if payload is None:
             from nucleo import circuit
@@ -112,9 +113,9 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
                                               text=str(row.get("goal") or row.get("title") or ""))
 
 
-def _decided(uid: str, entry: dict, said: str) -> None:
+def _decided(uid: str, entry: dict, said: str, by: str = "") -> None:
     """His ONE read answer, on its entry before anything runs (`decision`: yes | no): what the turn says reads it,
     never his words again (V2-950 P4). No field — the door took no decision, and the question is handed back."""
     from nucleo.circuit import asker
     entry["decision"] = said
-    asker.keep(uid, entry)
+    asker.keep(uid, entry, by=by or getattr(entry, "by", ""))

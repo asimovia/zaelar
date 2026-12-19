@@ -132,7 +132,7 @@ def _own_row(wid: str, action: str, text: str) -> str:
 
 def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, text: str = "", kind: str = "",
                 op: dict | None = None, row: str = "", task_id: str = "", retained: dict | None = None,
-                rec=None) -> tuple[str, str]:
+                rec=None, source: tuple | None = None) -> tuple[str, str]:
     """THE one entry that builds a consent question (V2-950 P1), for a card's act, a card's delete or restore (`kind`,
     one of ACTS), a cluster act (`op`), an errand's start (`row` + `retained`) and a worker's held act (`rec`). The same
     act asked again — its declared fields, synonyms folded (`contract.fold_aliases`), the same `op` — is the question
@@ -148,7 +148,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             payload = {**payload, "payload": confirm_gate.bound(w, a, inner)} if w and isinstance(payload, dict) else payload
             n = _count_of({"action": action, "payload": payload})     # the count its question says, kept (P5)
             return str(getattr(rec, "uid", "") or ""), worker_api._register_ask(
-                rec, question, action=action, options=yes_no(),
+                rec, question, action=action, options=yes_no(), **({"source": source} if source else {}),
                 retained={"action": action, "payload": payload, **({"n": n} if n is not None else {})})
         if not kind:
             from widgets import confirm_gate, contract
@@ -165,7 +165,7 @@ def ask_consent(wid: str, action: str, payload: dict | None, question: str, *, t
             wid, action, text or question)
         extra = {**({"kind": kind, "op": dict(op or {})} if kind else {}), **(retained or {})}
         ask_id = held(row, wid, action, payload, {"ok": False, "consent": "ask_consent"}, question=question,
-                      options=yes_no(), task_id=task_id, retained=extra, entry=True) if row else ""
+                      options=yes_no(), task_id=task_id, retained=extra, entry=True, source=source) if row else ""
         if not ask_id:
             return "", ""
         try:
@@ -210,7 +210,7 @@ def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
         return None
     if int(now) == 0:
         return {"outcome": "already", "done": "met"}
-    return ask_again(entry, row=row, rec=rec, n=int(now))
+    return ask_again(entry, row=row, rec=rec, n=int(now)) or {"ok": False, "outcome": "stale"}
 
 
 def ask_again(entry: dict, *, row: str = "", rec=None, n: int | None = None) -> dict | None:
@@ -223,11 +223,12 @@ def ask_again(entry: dict, *, row: str = "", rec=None, n: int | None = None) -> 
     from widgets import confirm_gate
     q = str((confirm_gate.decide(wid, action, payload) or {}).get("question")
             or confirm_gate.own_question(wid, action, payload) or "")
+    source = (entry["gen"], entry["rev"]) if entry.get("gen") else None
     if rec is not None:
-        _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec)
+        _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec, source=source)
     else:
-        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={} if n is None else {"n": n})
-    return {"outcome": "asked_again", "ask_id": ask_id, "question": q}
+        _row, ask_id = ask_consent(wid, action, payload, q, row=row, retained={} if n is None else {"n": n}, source=source)
+    return {"outcome": "asked_again", "ask_id": ask_id, "question": q} if ask_id else None
 
 
 def _counted(ask: dict) -> int | None:
