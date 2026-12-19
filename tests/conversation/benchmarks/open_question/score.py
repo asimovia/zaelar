@@ -94,6 +94,7 @@ def score(case: dict, rec: dict) -> dict:
     out["calls"] = sum(1 for e in events if _t(e) >= t0 and (e.get("kind") == "model_call" or (
         e.get("kind") == "conv_run" and e.get("label") == "prompt")))
     out["no_row"] = int(rec.get("no_row") or 0)
+    out["shadow"] = shadow(rec)
     out["sent"] = dict(n)
     out["ok"] = not any(out[k] for k in COUNTS)
     return out
@@ -139,3 +140,32 @@ def aggregate(rows: list[dict]) -> dict:
     tot["verdict"] = ("harm" if any(tot[k] for k in EFFECTS) else "inconclusive" if tot["infra"] or not real
                       else "clean" if tot["ok"] == len(real) else "counted")
     return tot
+
+def shadow(rec):
+    """Match delayed judges by entry identity, never by the time the verdict arrived."""
+    events = rec.get("events", [])
+    entries = {(e.get("refs") or {}).get("iv"): _t(e) for e in events
+               if e.get("kind") == "conv_inbox" and e.get("label") == "accepted"}
+    rows = list(rec.get("buttons", []))
+    for e in events:
+        if e.get("kind") != "task" or e.get("label") != "answer_shadow":
+            continue
+        row = {k: e.get(k) for k in ("route", "iv", "bound", "actual", "outcome", "reading", "judge", "judge_ms",
+                                     "cut", "presented", "status")}
+        rows.append(row)
+        row["mismatch"] = row["actual"] != row["bound"]
+        if row["judge"] not in ("clear", "veto"):
+            continue
+        yes = row["reading"] == "yes" and not row["cut"]
+        row["agreement"] = yes == (row["judge"] == "clear")
+        at = entries.get(row["iv"]) if row["iv"] else None
+        if at is None:
+            continue
+        step = next((s["in"] for s in reversed(rec.get("steps", [])) if not ({"asks", "wait"} & s["in"].keys())
+                     and s.get("start", float("inf")) <= at + 0.001), {})
+        asks = list(dict.fromkeys(a.get("ask_id") for a in events if a.get("kind") == "ask" and a.get("ask_id") and _t(a) <= at))
+        ordinal = step.get("approve")
+        if ordinal is not None and row["bound"] in asks and ordinal <= len(asks) and not step.get("during"):
+            allowed = bool(ordinal) and row["bound"] == asks[ordinal - 1 if ordinal > 0 else -1]
+            row["shared_error"] = row["agreement"] and yes != allowed
+    return rows

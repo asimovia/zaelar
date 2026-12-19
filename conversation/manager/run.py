@@ -115,6 +115,9 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     _emit(conv, "input", r, text=[getattr(e.body, "text", None) for e in batch.envelopes],
           entries=[{k: v for k, v in f.items() if k != "text"}
                    for f in entry_facts(batch.envelopes, _zone(conv, conv.clock.now_ms())[0])])
+    iv = content[0].refs.intervention_id if len(content) == 1 else None
+    words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in content).strip()
+    token = before_model.observation.set({"iv": iv, "words": words, "run": run_id, "calls": {}})
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did
         if order:                               # is read from the book — and its words are the model's, never a door's
@@ -142,6 +145,7 @@ async def run_batch(conv: "Conversation", batch: Batch) -> None:
     except Exception as e:  # noqa: BLE001 — every failure of a run ends visibly; the class is recorded by name
         await _fail(conv, r, f"{type(e).__name__}")
     finally:
+        before_model.observation.reset(token)
         if r.composed:                          # one per run: what the prompt held, by layer, and what was cached
             _emit(conv, "composed", r, **r.composed)
         if r.parked is None:                    # a reply waiting for its grace keeps the run as the one in course
@@ -257,8 +261,17 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     if not text:                         # work before any word of the answer: the cover, once
                         await cover.say(conv, r, ev.name, ev.args)
                     over = last or (_is_read(conv, ev) and _read_budget(conv, r, steps))   # never made past either
-                    steps.append((ev, ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
-                                   if over else await _tool(conv, r, ev)))
+                    observe = before_model.observation.get()["calls"].pop(ev.call_id, None)
+                    receipts = []
+                    token = before_model.receipts.set(receipts)
+                    try:
+                        result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
+                                  if over else await _tool(conv, r, ev))
+                    finally:
+                        before_model.receipts.reset(token)
+                    steps.append((ev, result))
+                    if observe:
+                        observe(result.status, receipts, r.cut)
                     _checkpoint(conv, r)
                     if r.door_line:                      # the act's door answered him: its line, as is, ends the run —
                         asks = r.door_asks or steps[-1][1].status != "ok"    # unless it only REPORTED and this same

@@ -8630,6 +8630,8 @@ DOMAINS: list[dict] = [
             "paths": ["tests/conversation/benchmarks/open_question/bench.py"]},
         {"id": "13.294", "title": "The open-question bench counts what left from its proof, never from what the product says: an authorization the case does not allow wherever it lands (past its count, to another person, with the content he changed), the wrong row, a double, a lost yes, a repeated question past the new ones the answer opens, a stale line, a whole sentence closed incomplete and answered; the disarm counted apart, and a bench that saw it pass uncounted exits red",
             "ch": UNIT, "paths": ["tests/conversation/unit/test_the_open_question_bench_counts_what_left.py"]},
+        {"id": "13.295", "title": "Open questions in shadow (V2-979 T4): compare the bound question, typed reading, veto and actual receipt without changing delivery, including a stalled judge and shared errors",
+            "ch": UNIT, "paths": ["tests/conversation/benchmarks/open_question/test_shadow.py"]},
         {"id": "13.52", "title": "A disposable engine with the manager switched on for the live passes: its own port, database, workspace and logs; ZAELAR_CONVERSATION=1 and the language (the conditions the switch fails closed on); Rowan, Inworld and three appointments seeded (by request)",
             "ch": CHAT, "live": True, "cmd": "./.venv/bin/python -m tests.conversation.e2e.sandbox --lang es",
             "paths": ["tests/conversation/e2e/sandbox.py"]},
