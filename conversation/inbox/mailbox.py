@@ -88,14 +88,14 @@ class Inbox:
                "producer_not_of_its_kind" if not E.producer_allowed(env) else None)
         if why is not None:                  # authority follows the producer, and the account is this one
             self._emit("refused", env, cause={"kind": "producer", "ref": env.producer}, reason=why,
-                       text=getattr(env.body, "text", None))
+                       text=None if env.kind is EnvelopeKind.EVENT else getattr(env.body, "text", None))
             return Admission(None, "refused")
         with self.store.tx(self.lease()) as tx:
             row, new = tx.insert_unique(T, env.id, {**self._row(env), "trace": trace},
                                         f"{env.producer}|{env.producer_id}")
             if not new:
                 self._emit("duplicate", env, cause={"kind": "producer", "ref": env.producer},
-                           text=getattr(env.body, "text", None))
+                           text=None if env.kind is EnvelopeKind.EVENT else getattr(env.body, "text", None))
                 return Admission(None, "duplicate")
             # his words travel with their acceptance: the host's record, wall and turns write them from here
             self._emit("accepted", env, trace=trace, **({"text": env.body.text, "onset_ms": env.onset_ms} if env.kind in (

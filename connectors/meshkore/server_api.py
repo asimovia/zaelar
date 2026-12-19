@@ -139,7 +139,8 @@ async def send(body: SendBody, _=Depends(_guard)):
         return JSONResponse({"ok": False, "error": f"outbound blocked — possible secret leak ({blocked})"},
                             status_code=400)
     try:
-        await meshkore.get_manager().send(body.name, to=body.to, text=text)
+        if await meshkore.get_manager().send(body.name, to=body.to, text=text) is not True:
+            return JSONResponse({"ok": False, "error": "send not confirmed"}, status_code=400)
     except Exception as e:
         return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
     # OBSERVABILITY (2026-07-25, operator request to verify a send): the REST/widget send path left NO trace — only
@@ -148,7 +149,7 @@ async def send(body: SendBody, _=Depends(_guard)):
     # does (DURABLE journal + `cluster` event in the timeline/UI), marked `via:"rest"` to distinguish origin.
     try:
         from connectors.meshkore import journal
-        journal.record({"chan": "out", "action": "cluster.send", "via": "rest",
+        journal.record({"chan": "out", "action": "cluster.send", "via": "rest", "verdict": "written",
                         "extra": {"name": body.name, "data": {"to": body.to, "text": text}}})
     except Exception:
         pass

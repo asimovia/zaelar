@@ -76,6 +76,10 @@ class EventBody:
     text: str = ""
     fields: dict | None = None
     route: dict | None = None
+    original_id: str = ""
+    expectation: str = "none"
+    wait: str = ""
+    waiting_since: int | None = None
 
 
 Body = UtteranceBody | TextBody | ControlBody | EventBody

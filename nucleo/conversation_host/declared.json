@@ -7,6 +7,9 @@
    "evidence_id"
   ],
   "properties": {
+   "unit": {"type": "string"},
+   "candidate_id": {"type": "string"},
+   "set_id": {"type": "string"},
    "entity": {
     "type": "string"
    },
@@ -20,7 +23,7 @@
     "type": "string"
    },
    "value": {
-    "type": "number"
+    "anyOf": [{"type": "number"}, {"type": "string"}]
    },
    "evidence_id": {
     "type": "string"
@@ -102,9 +105,8 @@
  ],
  "reads": {
   "web_search": {
-   "args": [
-    "query"
-   ],
+   "args": [],
+   "optional": {"query": "New search", "candidate_id": "Detail from the presented set without another search. Copy its fact into claims including candidate_id and set_id. Verified prices are rendered from facts."},
    "core": true,
    "reads": true,
    "about": "the world now: news, prices, weather, sports, places, facts; answered false: pages, no answer, not a failure"
@@ -361,7 +363,7 @@
    "act": "errand.reopen", "done_when": {"started": "the task reopens: its ending is judged at its close"},
    "door": "task",
    "op": "reopen",
-   "about": "bring a finished task back to work, by its #number in OPEN or TIMELINE (task), when he asks for it again; or show its result, by what it was about (query) — a find, the task does not run again",
+   "about": "Find past work or show its result by query. A find never runs anything. Compare the returned goal with his words even for a single match. If missing or ambiguous ask for detail. Only on a new explicit order to do that work, use task alone with its #number from the find, OPEN or TIMELINE.",
    "schema": {
     "type": "object",
     "properties": {

@@ -40,12 +40,13 @@ def archive_rows(payload: dict) -> list:
         limit = max(1, min(_ARCHIVE_MAX_ROWS, int(payload.get("limit") or _ARCHIVE_MAX_ROWS)))
     except (TypeError, ValueError):
         limit = _ARCHIVE_MAX_ROWS
-    rows = archive.search(q, sender=sender, chat=chat, platform=platform,
+    account = payload.get("accountId")
+    rows = archive.search(q, account=account, sender=sender, chat=chat, platform=platform,
                           since=since, until=until, direction=direction, limit=limit)
-    return _named_sender_first(rows, q, sender, chat, platform, since, until, direction, limit)
+    return _named_sender_first(rows, q, sender, chat, platform, since, until, direction, limit, account)
 
 
-def _named_sender_first(rows, q, sender, chat, platform, since, until, direction, limit) -> list:
+def _named_sender_first(rows, q, sender, chat, platform, since, until, direction, limit, account=None) -> list:
     """A `q` that NAMES a sender puts that sender's own messages first, ahead of newer mail that merely mentions
     it (our own forwards). Which word is a sender is read from the archive (`archive._naming_terms`), any language."""
     from connectors.messaging import archive
@@ -59,7 +60,7 @@ def _named_sender_first(rows, q, sender, chat, platform, since, until, direction
         return rows
     first, seen = [], set()
     for t in named:
-        for r in archive.search(None, sender=t, platform=platform, since=since, until=until,
+        for r in archive.search(None, account=account, sender=t, platform=platform, since=since, until=until,
                                 direction=direction, limit=limit):
             if r["id"] not in seen:
                 seen.add(r["id"]); first.append(r)
@@ -203,6 +204,7 @@ def _search_archive_answer(payload: dict) -> dict:
             rows = _f.archive_rows(payload)
     st = archive.stats()
     oldest = st.get("oldest")
+    from widgets.messages import rowid
     matches = []
     for r in rows:
         matches.append({
@@ -212,7 +214,8 @@ def _search_archive_answer(payload: dict) -> dict:
             "from": "yo" if r.get("direction") == "out" else (r.get("sender") or "?"),
             "body": (r.get("body") or "")[:_ARCHIVE_MAX_BODY],
             # V2-965: the id every row act takes (`read`, `reply`, `archive`…), the same one `rowid.find` reads back
-            "messageId": f"{r.get('platform')}|{r.get('chat_id')}|{r.get('msg_id')}"})
+            "messageId": rowid.key({"platform": r.get("platform"), "chatId": r.get("chat_id"),
+                                   "messageId": r.get("msg_id"), "accountId": r.get("account_id")})})
     coverage = (datetime.fromtimestamp(float(oldest)).strftime("%Y-%m-%d") if oldest else None)
     if matches:
         detail = (f"{len(matches)} mensaje(s) del ARCHIVO permanente — contesta con nombres y fechas; "
@@ -254,18 +257,24 @@ def _search_archive_answer(payload: dict) -> dict:
         import logging
         logging.getLogger("zaelar.mensajeria.views").warning(f"archive coverage unavailable: {type(e).__name__}")
     # F2 — the answered state: «¿lo llegamos a contestar?» is a JOIN, never a memory. On request, the
-    # newest INBOUND match is checked for the first outgoing message in the same chat after its instant.
+    # newest inbound match is checked for an explicit link, independently of later activity.
     if payload.get("check_reply") and rows:
         hit = next((r for r in rows if r.get("direction") == "in"), None)
         if hit is not None:
-            rep = archive.replied(hit.get("platform"), hit.get("chat_id"), float(hit.get("ts") or 0))
+            location = hit["platform"], hit["chat_id"], float(hit.get("ts") or 0)
+            account = hit.get("account_id") or ""
+            rep = archive.replied(*location, message_id=hit.get("msg_id"), account=account)
             if rep:
                 when = datetime.fromtimestamp(float(rep.get("ts") or 0)).strftime("%Y-%m-%d %H:%M")
                 result["reply"] = {"when": when, "body": (rep.get("body") or "")[:_ARCHIVE_MAX_BODY]}
                 result["detail"] += f"; SÍ se contestó — lo nuestro salió el {when}"
             else:
                 result["reply"] = None
-                result["detail"] += ("; NO consta ninguna respuesta nuestra posterior en ese chat "
+                if archive.later(*location, account=account):
+                    result["detail"] += "; hay un mensaje posterior, sin respuesta vinculada a este mensaje"
+                    result["later_message"] = True
+                else:
+                    result["detail"] += ("; NO consta ninguna respuesta nuestra posterior en ese chat "
                                      "(el archivo registra las salientes desde su activación)")
     return {"result": result}
 

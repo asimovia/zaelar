@@ -1,24 +1,12 @@
-"""A numeric claim about data is published only if it matches its evidence — whole, not just the number.
-
-The model states each numeric claim of its reply as structure: who (entity), when (period), what (metric), which way
-(direction) and how much (value), naming the evidence it rests on. The evidence is what a tool of this run — or of an
-earlier run, still valid — returned. A claim that does not match ALL of it blocks the publication: the run repairs it
-once or stays silent. The checker never chooses a tool and never reads the reply's prose.
-
-Three classes of claim (v3.1 §1.10 bis):
-  · against STRUCTURED evidence (it carries a value): the whole match, as always;
-  · against TEXT evidence (a read with no structure): its value is among the figures of that text, which the host's
-    adapter read from the tool's output — this package reads no text. A KNOWN LIMIT: against a text, the entity,
-    the period and the metric are not compared — a true figure said of the wrong thing passes; only structured
-    evidence gives that;
-  · DERIVED (the model counted or computed it from what it read): it cites evidence of THIS run, names its operation
-    and its operands — each one a figure of that evidence — and its value is what the operation gives from them. A
-    value this run already refused cannot come back as derived. With the door closed, a derived claim matches nothing.
+"""Check structured claims against their evidence. Text supports only its figures, never identity.
+An offer binds candidate, set, unit and exact price. A derived claim must justify each operand
+and operation with live evidence and may not reuse a refused figure or an offer.
 """
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from decimal import Context, Decimal
+from dataclasses import dataclass, replace
 
 from conversation.types import Evidence
 
@@ -31,25 +19,33 @@ class Claim:
     period: str
     metric: str
     direction: str
-    value: float
+    value: float | str
     evidence_id: str
     derived: bool = False
     op: str = ""                              # a derived figure's operation (OPS)
     operands: tuple[float, ...] = ()          # …and what it was computed from, each a figure of its evidence
     cites: tuple[str, ...] = ()               # a derived figure's evidence: every id it cites (`evidence_id` first)
+    unit: str = ""
+    candidate_id: str = ""
+    set_id: str = ""
 
     @classmethod
     def from_args(cls, d: dict) -> "Claim":
         """Never raises: a value that is absent or not a number is NaN — and NaN never matches."""
         try:
-            value = float(d.get("value"))
-        except (TypeError, ValueError):
+            raw = d.get("value")
+            if d.get("candidate_id") and _same(str(d.get("metric")), "price"):
+                value = raw if type(raw) in (str, int, float) else math.nan
+            else:
+                value = float(raw)
+        except (TypeError, ValueError, OverflowError):
             value = math.nan
         ids = d.get("evidence_id", "")                # one id, or — a derived figure — the ids it rests on
         cites = tuple(str(i) for i in (ids if isinstance(ids, (list, tuple)) else (ids,)) if str(i))
         return cls(str(d.get("entity", "")), str(d.get("period", "")), str(d.get("metric", "")),
                    str(d.get("direction", "")), value, cites[0] if cites else "", d.get("derived") is True,
-                   str(d.get("op", "")), _numbers(d.get("operands")), cites)
+                   str(d.get("op", "")), _numbers(d.get("operands")), cites, str(d.get("unit") or ""),
+                   str(d.get("candidate_id") or ""), str(d.get("set_id") or ""))
 
 
 def _numbers(v) -> tuple[float, ...]:
@@ -183,7 +179,7 @@ def _derived(claim: Claim, cited: list, refused: tuple) -> str | None:
     figures = tuple(f for ev in cited for f in ev.numbers + ((ev.value,) if ev.value is not None else ()))
     if not figures:
         return "no_figures"
-    if any(_near(claim.value, v) for v in refused):
+    if any(_same_price(claim.value, v) if isinstance(v, str) else _near(claim.value, v) for v in refused):
         return "was_refused"                              # a value refused in this run does not come back derived
     if claim.op not in OPS or not claim.operands:
         return "no_operation"
@@ -195,32 +191,55 @@ def _derived(claim: Claim, cited: list, refused: tuple) -> str | None:
     return None if ok else "derived_value"      # rounded to two significant digits at least, never in another scale
 
 
+def _same_price(value, quoted):
+    """Text copies retain scale. Older numeric evidence and claims compare by decimal value."""
+    if isinstance(value, str) and isinstance(quoted, str):
+        return value == quoted
+    ctx = Context(traps=[])  # A malformed legacy claim becomes NaN and cannot match.
+    a, b = (Decimal(str(v), context=ctx) for v in (value, quoted))
+    return a.is_finite() and b.is_finite() and a == b
+
+
 def mismatch(claim: Claim, ev: Evidence | None, this_run: frozenset = frozenset(), derived_open: bool = True,
              refused: tuple = (), evidence: dict | None = None) -> str | None:
-    """Why the claim does not match its evidence, or None when it does. `refused`: values this run already refused;
-    `evidence`: all the evidence still valid, where a derived figure's cited ids are looked up. Evidence of an earlier
-    run still valid counts as this run's (its rows expire); `this_run` only tells them apart for the count."""
+    """Return the mismatch reason, admitting earlier evidence only while it remains valid."""
     if claim.derived:
+        if claim.candidate_id or claim.set_id:
+            return "derived_candidate"
         if not derived_open:
             return "derived_closed"
         known = evidence if evidence is not None else {claim.evidence_id: ev}
         cited = [known.get(i) for i in (claim.cites or (claim.evidence_id,))]
+        if any(e and e.is_price for e in cited):
+            return "derived_offer"
         return "no_evidence" if not cited or None in cited else _derived(claim, cited, refused)
     if ev is None:
         return "no_evidence"
+    if (ev.candidate_id or claim.candidate_id) and (ev.candidate_id, ev.set_id) != (claim.candidate_id, claim.set_id):
+        return "candidate"
+    if ev.candidate_id and not _same(claim.unit, ev.unit):
+        return "unit"
+    if ev.candidate_id and (not _same(ev.entity, claim.entity) or not _same(ev.metric, claim.metric)):
+        return "fact"
+    if isinstance(claim.value, str) and not ev.is_price:
+        return "value"
     if ev.value is None and ev.numbers:                   # a text: the value is one of its figures
         return None if _value_in(claim.value, ev.numbers, ev.percents, _is_percent(claim)) else "value"
     for field_name in ("entity", "period", "metric", "direction"):
         if not _same(getattr(claim, field_name), getattr(ev, field_name)):
             return field_name
-    if ev.value is None or not math.isfinite(claim.value) or not _near(claim.value, ev.value):
-        return "value"                                    # a structured value: the value itself, never a rounding
-    return None
+    if ev.is_price:
+        return None if _same_price(claim.value, ev.value) else "value"
+    if ev.value is None or not math.isfinite(claim.value):
+        return "value"
+    return None if _near(claim.value, ev.value) else "value"
 
 
 def detail(claim: Claim, why: str, ev: Evidence | None) -> dict:
     """What a refused claim said and what its evidence holds nearest to it — so a refusal can be judged afterwards
     (a figure the checker missed, or one the model made up). Bounded: three figures, six operands."""
+    if claim.candidate_id or (ev and ev.candidate_id):
+        return dict(why=why, evidence_id=ev.id if ev else "")
     figures = (ev.numbers + ((ev.value,) if ev.value is not None else ())) if ev is not None else ()
     near = sorted(figures, key=lambda f: abs(abs(f) - abs(claim.value)) if math.isfinite(claim.value) else 0)[:3]
     return dict(why=why, value=claim.value if math.isfinite(claim.value) else None, evidence_id=claim.evidence_id,
@@ -235,9 +254,72 @@ def check(claims: list[Claim], evidence: dict[str, Evidence], this_run: frozense
             if (why := mismatch(c, evidence.get(c.evidence_id), this_run, derived_open, refused, evidence)) is not None]
 
 
+def offer_reply(conv, r, cmd, steps, evidence, bad):
+    """Only the offered facts can state prices. A repair cannot detach the rejected prose from its proof."""
+    from conversation.manager.ending import _emit
+    began = conv.clock.mono_ms()
+    sets = [res for _, res in steps if any(e.is_price for e in getattr(res, "evidence", ()))]
+    citations = [c for c in cmd.claims if c.candidate_id or any(i.startswith("ev_offer_") for i in c.cites)]
+    selected = {res.data["set_id"]: res.data["selected"] for res in sets
+                if isinstance(res.data, dict) and res.data.get("selected")}
+    prices = [evidence[c.evidence_id] for c in citations if c.evidence_id in evidence and evidence[c.evidence_id].is_price]
+    # A number alone carries neither its unit nor its owner. Only a complete non-price
+    # fact can pass verbatim alongside priced offers, never a figure borrowed from it.
+    literal = set()
+    for res in sets:
+        if res.data.get("plain_answer") and not res.data.get("selected"):
+            literal.add(res.data["answer"])
+        for row in res.data["candidates"]:
+            if selected.get(res.data["set_id"], row["candidate_id"]) != row["candidate_id"]:
+                continue
+            for item in row.get("facts", ()):
+                if item.get("monetary"):
+                    continue
+                label, value = item.get("label"), str(item.get("value"))
+                literal.update((value, f"{label} {value}", f"{row['title']} · {label} · {value}"))
+    numeric = sets and (any(ch.isdecimal() for ch in cmd.text) or (conv.figures and conv.figures(cmd.text)[0]))
+    unsupported = numeric and cmd.text.strip() not in literal
+    if not (prices or r.offer_review or (citations and bad) or unsupported):
+        return cmd, False
+    r.offer_review = True
+    if not bad and (not prices or any(selected.get(e.set_id, e.candidate_id) != e.candidate_id for e in prices)):
+        bad.append((citations[0] if citations else Claim.from_args({}), "offer_required"))
+    for ev in prices or [None]:
+        _emit(conv, "command", r, command="offer_review", verdict="refused" if bad else "verified",
+              event_id=conv.ids.new("ev"), cause_id=ev.set_id if ev else "", ms=conv.clock.mono_ms() - began,
+              origin="evidence", destination="reply", set_id=ev.set_id if ev else "",
+              candidate_id=ev.candidate_id if ev else "")
+    if not bad:
+        from conversation.manager.say import _his_text
+        render = getattr(conv.words, "price", None)
+        lines = []
+        for e in prices:
+            value = format(Decimal(str(e.value)), "f") if isinstance(e.value, float) else str(e.value)
+            label = render(value, e.unit, _his_text(r)) if render else f"{value} {e.unit}".strip()
+            lines.append(f"{e.entity} · {label} · {e.period}")
+        for c in citations:
+            ev = evidence[c.evidence_id]
+            if not ev.is_price:
+                lines.append(f"{ev.entity} · {ev.metric} · {format(c.value, '.15g')}")
+        cmd = replace(cmd, text="\n".join(lines))
+    return cmd, True
+
+
+def publication(conv, r, claims, evidence):
+    from conversation.manager.ending import _emit
+    began = conv.clock.mono_ms()
+    for claim in claims:
+        ev = evidence.get(claim.evidence_id)
+        if ev and ev.is_price:
+            _emit(conv, "command", r, command="offer_publication", verdict="allowed",
+                  event_id=conv.ids.new("ev"), cause_id=ev.set_id, candidate_id=ev.candidate_id,
+                  origin="reply", destination="mouth", ms=conv.clock.mono_ms() - began)
+
+
 def remember(tx, items: tuple[Evidence, ...], now: int, ttl_ms: int) -> None:
     for ev in items:
-        tx.put(TABLE, ev.id, {**ev.to_json(), "expires_ms": now + ttl_ms})
+        expires = min(now + ttl_ms, ev.expires_ms or now + ttl_ms)
+        tx.put(TABLE, ev.id, {**ev.to_json(), "expires_ms": expires})
 
 
 #: how many of the newest evidence rows a check reads: what a few runs returned, never the account's history
@@ -245,7 +327,13 @@ KEEP = 256
 
 
 def valid(snapshot, now: int) -> dict[str, Evidence]:
-    return {k: Evidence.from_json(r) for k, r in snapshot.recent(TABLE, KEEP) if r.get("expires_ms", 0) > now}
+    rows = {k: Evidence.from_json(r) for k, r in snapshot.recent(TABLE, KEEP) if r.get("expires_ms", 0) > now}
+    latest = {}
+    for ev in rows.values():
+        if ev.is_price:
+            key = ev.source, ev.entity
+            latest[key] = max(latest.get(key, 0), ev.revision)
+    return {k: e for k, e in rows.items() if not e.is_price or e.revision >= latest.get((e.source, e.entity), 0)}
 
 
 #: his newest entries read as his words: the bound the conversation window always read (TIMELINE does not widen it)
@@ -253,13 +341,7 @@ HIS_ROWS = 48
 
 
 def his_words(conv, r) -> dict:
-    """What the turn already carries, as TEXT evidence: his entries — the run's and those of the conversation window —
-    by intervention (the figures he said are his, not invented: the host reads them, `Conversation.figures`), the
-    NOW block, under its title (the time and date every turn shows, read off the same clock and zone; this minute's
-    and the last one's, so a check across the minute stays true), and what the engine put in the prompt from its own
-    stores, under its layer's title (HIM; TIMELINE's lines of what ended, the clock times of its lines and his turns — a
-    clock time with its spoken forms, as NOW's — and what he said there, every turn of his and what an episode quotes
-    of him). Never our lines, nor what an episode quotes of our replies: what we said is no evidence for itself."""
+    """The person's words and current context are evidence. Our earlier answers never prove themselves."""
     from conversation.composer.compose import CONTENT, INBOX
     from conversation.manager.order import HIS_WORDS
     from conversation.types import Evidence
@@ -308,15 +390,10 @@ def _spoken(hour: int, minute: int) -> tuple[float, ...]:
 
 
 def unsourced(conv, text: str, claims, evidence: dict, *, declared: bool, identifiers: bool) -> list:
-    """The operator's decision (2026-11-25): the figures of a reply it may not say as they are — (a) `declared`: one
-    the model DECLARED as a datum it read (not derived) whose value is in no source at all, said as a person says it
-    (`_value_in`: rounded, in a scale) — any read still valid, his words, TIMELINE, HIM, FOCUS, NOW: a stale citation
-    with the value in sight is no invention; (b) `identifiers`: an IDENTIFIER it did not declare — a phone, an
-    account, a code (`figures.identifiers`) — that no source holds; with its prefix or without it, one holding the
-    other is the same. A year, a height, a count it did not declare is never one. [(case, figure)]."""
-    seen = tuple(x for ev in evidence.values() for x in (*ev.numbers, *ev.percents, ev.value) if x is not None)
+    """Report unbacked declared figures and identifiers. Structured prices have their own exact check."""
+    seen = tuple(x for ev in evidence.values() if not ev.is_price for x in (*ev.numbers, *ev.percents, ev.value) if x is not None)
     held = {i for ev in evidence.values() for i in ev.identifiers}
-    out: list[tuple[str, float | str]] = [("a", c.value) for c in claims if declared and not c.derived
+    out: list[tuple[str, float | str]] = [("a", c.value) for c in claims if declared and not c.derived and not isinstance(c.value, str)
                                           and math.isfinite(c.value) and not _value_in(c.value, seen)]
     return out + [("b", i) for i in (conv.figures(text)[2] if identifiers else ())
                   if not any(i in h or h in i for h in held) and ("b", i) not in out]

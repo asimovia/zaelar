@@ -11,7 +11,7 @@ import time
 
 def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
                   attachments: list | None = None, not_before: float = 0.0, ref: str = "", lane: str = "",
-                  typed: bool = False) -> dict | None:
+                  typed: bool = False, file_ref: str = "") -> dict | None:
     """The one place a reply/draft is queued for the connector to send. `messageId` (set on ingestion), never
     `n`, is the "real item" signal: only the synthetic thread identity (`resolve_reply_target`, platform + chatId
     alone) lacks it, and it has no pending item to remove. The order that already carried it, when it is not queued
@@ -30,11 +30,13 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
         "platform": target.get("platform"), "chatId": target.get("chatId"),
         "to": target.get("senderId") or target.get("chatId"),
         "messageId": target.get("messageId"), "subject": target.get("subject", ""),
+        **{k: target[k] for k in ("accountId", "references") if target.get(k)},
         "msgid": target.get("msgid", ""), "text": text,
         # Reply-ALL (V2-680); empty is a plain reply, the shape every connector that ignores it expects.
         "cc": [str(a) for a in (cc or []) if str(a).strip()],
         # Local paths inside the widget's data dir (media.local_paths): photos, voice notes, documents.
         "attachments": [str(a) for a in (attachments or []) if str(a).strip()],
+        **({"_file_ref": file_ref} if file_ref else {}),
         # V2-800 — a reply he asked to send LATER waits in the queue until then (`take_pending_reply`).
         **({"not_before": float(not_before), "at": time.time(), "scheduled": True} if not_before else {}),
         # V2-819 — the card's send names itself, so the connector's echo or failure settles ITS outbox row.
@@ -62,7 +64,7 @@ def new_ref() -> str:
 
 def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: str = "",
             ref: str = "", attachments: list | None = None, not_before: float = 0.0,
-            scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
+            file_ref: str = "", scheduled: bool = False, playbook: str = "", lane: str = "", typed: bool = False) -> dict:
     """Put ONE send in the store's outbound queue. The owner flushes it to the bus, exactly as it does with a
     reply — this function never touches the network and never publishes."""
     from . import lane as _lane
@@ -76,6 +78,7 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         "ref": ref,
         "lane": lane,
         "platform": target.get("platform"),
+        **({"accountId": target["accountId"]} if target.get("accountId") else {}),
         "to": target.get("to") or "",
         "chatId": target.get("chatId") or "",
         "name": target.get("name") or "",
@@ -89,6 +92,8 @@ def enqueue(db: dict, target: dict, text: str, *, subject: str = "", objective: 
         order["objective"] = objective
     if playbook:
         order["playbook"] = playbook            # the task's named playbook, stamped by the exit door (V2-859 T562)
+    if file_ref:
+        order["_file_ref"] = file_ref
     if attachments:
         order["attachments"] = [str(a) for a in attachments]
     if not_before:
@@ -166,6 +171,8 @@ def _send_key(t: dict) -> str:
     """Where a message goes: the chat — and, for a reply to ONE message, that message (V2-965: «yes» to two of her
     messages is two replies, never one repeated)."""
     key = f"{t.get('platform') or ''}|{str(t.get('to') or t.get('chatId') or '').strip().lower()}"
+    if t.get("accountId"):
+        key = f"{key}|{t['accountId']}"
     return f"{key}|{t['messageId']}" if t.get("messageId") not in (None, "") and not t.get("new") else key
 
 

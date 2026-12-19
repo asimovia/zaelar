@@ -13,12 +13,13 @@ from search import ceiling_fit
 
 @pytest.mark.parametrize("text,value,currency,unit", [
     ("Búscame un MacBook Pro M5 por menos de 1.800 euros, nuevo o reacondicionado.", 1800, "EUR", ""),
-    ("Find me an apartment to rent in Austin, two bedrooms, under $1,900 a month, pets allowed.", 1900, "USD", "month"),
-    ("Find me a used car, diesel or hybrid, under 60k miles and under $14,000", 14000, "USD", ""),
+    ("Find me an apartment to rent in Austin, two bedrooms, under $1,900 a month, pets allowed.", 1900, "$", "month"),
+    ("Find me a used car, diesel or hybrid, under 60k miles and under $14,000", 14000, "$", ""),
     ("un coche que no pase de 12 mil euros", 12000, "EUR", ""),
     ("algo entre 1.500 y 1.800 €", 1800, "EUR", ""),
-    ("a hotel under $300 a night", 300, "USD", "night"),
-    ("no more than 2,500 dollars", 2500, "USD", ""),
+    ("a hotel under $300 a night", 300, "$", "night"),
+    ("no more than 2,500 dollars", 2500, "$", ""),
+    ("under $10 USD", 10, "USD", ""),
     ("max 500€", 500, "EUR", ""),
     ("Busco un piso en Madrid, hasta 1.200 al mes", 1200, "", "month"),
     ("Perdona, pero esos están por encima de 1.800, no me sirven.", 1800, "", ""),
@@ -49,3 +50,37 @@ def test_a_distance_in_km_is_never_a_thousands_price():
     from search import asked
     assert asked.ceiling("Busco una camper con menos de 150.000 km, por debajo de 25.000 euros") == 25000.0
     assert asked.ceiling("hasta 15k €") == 15000.0
+
+
+def test_budget_uses_explicit_codes_without_guessing_a_dollar_currency():
+    for text, code in (("under $10 CAD", "CAD"), ("under CAD $10", "CAD"), ("under 10 CHF", "CHF"),
+                       ("under 10 AUD", "AUD"), ("under $10", "$"), ("under CHF 10", "CHF"),
+                       ("under 10 CAD a month", "CAD"), ("under $10 NZD", "NZD")):
+        bound = ceiling_fit.asked_ceiling(text)
+        assert bound and bound["currency"] == code
+    for text in ("under EUR 10 CAD", "under CAD 10 EUR", "under €10 CAD", "under $10 EUR", "under 100 rpm"):
+        assert ceiling_fit.asked_ceiling(text) is None
+
+
+def test_words_away_from_the_amount_are_not_currency_codes():
+    for text in ("try to find a pen under 100", "under 100 for all", "a mad cop under 100"):
+        assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "", "unit": ""}
+
+
+def test_extended_currency_codes_in_prose_require_explicit_case():
+    for text, unit in (("under €100 all inclusive", "EUR"), ("UNDER 100 eur", "EUR"),
+                       ("under ₹100 INR", "INR"), ("under 100 ALL", "ALL"), ("Under TRY 100", "TRY"), ("under $100 pen", "$")):
+        assert ceiling_fit.asked_ceiling(text)["currency"] == unit
+    assert ceiling_fit.asked_ceiling("under 100 pen") is None
+
+
+def test_a_phrase_after_a_bound_does_not_override_its_currency_symbol():
+    for suffix in ("ALL INCLUSIVE", "CAD INCLUDING TAX", "CAD including tax", "TRY AGAIN"):
+        for period, unit in (("", ""), (" PER NIGHT", "night")):
+            text = f"under €100 {suffix}{period}"
+            assert ceiling_fit.asked_ceiling(text) == {"value": 100, "currency": "EUR", "unit": unit}
+    for text in ("under €100 CAD", "under €100 CAD per night", "under €100 CAD PER NIGHT", "under €100 CAD.",
+                 "under €100 CAD, including tax", "under €100 CAD/night", "under $100 EUR", "under EUR 100 CAD",
+                 "under AUD 100 CAD", "under €100 USD", "under EUR 100 CAD INCLUDING TAX"):
+        assert ceiling_fit.asked_ceiling(text) is None
+    assert ceiling_fit.asked_ceiling("under $100 CAD PER NIGHT")["currency"] == "CAD"

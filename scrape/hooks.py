@@ -52,7 +52,8 @@ def read_with_model(text: str) -> list[dict]:
     try:
         raw = model(READ_INSTRUCTIONS, text) or ""
         start, end = raw.find("{"), raw.rfind("}")
-        got = json.loads(raw[start:end + 1]) if start >= 0 < end else {}
+        from scrape.extract import LISTING_JSON
+        got = LISTING_JSON.decode(raw[start:end + 1]) if start >= 0 < end else {}
         return [i for i in (got.get("items") or []) if isinstance(i, dict)]
     except Exception as e:  # noqa: BLE001 — a page the model could not read leaves the result empty, said by the caller
         logger.info(f"scrape: the model did not read the page ({type(e).__name__}: {str(e)[:120]})")

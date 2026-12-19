@@ -5,8 +5,7 @@ it, and nothing showed later what he had added; and the worker's transcript was 
 wrong could only be read from scattered panel rows. Both now live on the row, in its artefacts (`task_artifacts`,
 reached through the ledger like every task artefact):
 
-  · `said_mid_task` — each line he added, `{at, text, source, delivered}`; the bridge's piggyback marks them delivered,
-    and a line still pending after a restart is served to the next worker of the same row.
+  · `said_mid_task` — ordered interventions. Only a worker decision acknowledges a numbered input.
   · `transcript`    — the worker's events in order, `{at, type, text}` cut short, the newest `TRANSCRIPT_KEPT`;
     buffered on the record and written every `FLUSH_EVERY` events and when the session closes or parks.
 
@@ -15,9 +14,11 @@ And how a close is TOLD, once: `owes_death_notice` decides whether the death's q
 from __future__ import annotations
 
 import time
+from typing import Literal, get_args
 
 from loguru import logger
 
+ID_PREFIXES = {"ivn": "a worker intervention", "efx": "a worker effect"}
 SAID_SLOT = "said_mid_task"
 TRANSCRIPT_SLOT = "transcript"
 #: How many of his mid-task lines a row keeps, and how many transcript events (the newest win).
@@ -27,7 +28,7 @@ TRANSCRIPT_KEPT = 400
 FLUSH_EVERY = 20
 #: How much of one event's text the transcript keeps.
 EVENT_CHARS = 400
-#: How long one of his lines waits on the row for a worker: older, it is his past, not an instruction (marked expired).
+#: How long an unnumbered legacy line waits on the row for a worker: older, it is his past, not an instruction (marked expired).
 SAID_MAX_AGE_S = 1800
 
 
@@ -40,50 +41,177 @@ def _note(what: str, e: Exception) -> None:
     logger.debug(f"task_record: {what} not written ({type(e).__name__}: {e})")
 
 
-def said(uid: str, text: str, source: str = "operator") -> None:
-    """His line, on the row, as he sent it to a running (or queued) worker."""
-    if not (uid and str(text or "").strip()):
-        return
+Decision = Literal["status", "continue", "change", "wait", "stop", "defer"]
+
+
+def trace(uid, line, stage, channel="bridge", **fields):
+    """Only internal labels, opaque ids and counters. Never copy a note or an unvalidated decision."""
     try:
-        ts = _store()
-        rows = list(ts.artifact_get(uid, SAID_SLOT) or [])
-        rows.append({"at": time.time(), "text": str(text).strip(), "source": source, "delivered": False,
-                     "waiting": bool((ts.task_get(uid) or {}).get("waiting_for"))})
-        ts.artifact_put(uid, SAID_SLOT, rows[-SAID_KEPT:])
-    except Exception as e:  # noqa: BLE001 — the line still reaches the worker through RAM
+        from voice import observer
+        observer.emit("task", "worker intervention", role="system", extra={
+            "task_id": uid, "intervention_id": line.get("id", ""), "seq": line.get("seq", 0), "stage": stage,
+            "channel": channel, "plan": line.get("plan", 0), "ms": max(0, round((time.time() - line.get("at", time.time())) * 1000)), **fields})
+    except Exception as e:  # noqa: BLE001 — instrumentation never changes a committed decision
+        logger.debug(f"task_record: observer unavailable ({type(e).__name__})")
+
+
+def latest(rows):
+    return next((r for r in reversed(rows) if r.get("id")), {})
+
+
+def said(uid: str, text: str, source: str = "operator") -> dict | None:
+    """Assign the order once, before notifying any session. Keep every unacknowledged input and the high water mark."""
+    from nucleo.runtime_ids import new_id
+    if not (uid and str(text or "").strip()):
+        return None
+    try:
+        with _store().artifact_edit(uid, SAID_SLOT) as (row, slots):
+            rows = slots.setdefault(SAID_SLOT, [])
+            line = dict(at=time.time(), text=str(text).strip(), source=source, delivered=False,
+                        waiting=bool(row.get("waiting_for")))
+            if source == "operator":
+                line.update(id=new_id("ivn", {r.get("id") for r in rows}), seq=latest(rows).get("seq", 0) + 1,
+                            plan=latest(rows).get("plan", 0))
+            rows.append(line)
+            previous = next((r for r in reversed(rows) if r.get("decision")), None)
+            slots[SAID_SLOT] = [r for r in rows[:-SAID_KEPT] if r is previous or
+                                (r.get("id") and not r["delivered"])] + rows[-SAID_KEPT:]
+    except Exception as e:  # noqa: BLE001
         _note("his line", e)
+        trace(uid, {}, "failed", "operator", reason="store")
+        return None
+    if line.get("id"):
+        trace(uid, line, "accepted", "operator")
+    return line
+
+
+def instruction(line):
+    return (f"{line['text']}\nUpdate {line['id']} #{line['seq']} (same ID = same update). After considering it, "
+            "acknowledge in order with `python -m nucleo.cli.bridge act reviewed @review.json`. Write "
+            f'{{"id":"{line["id"]}","seq":{line["seq"]},"plan":{line["plan"]},"decision":"<one>","scope":"task"}} choosing one of {", ".join(get_args(Decision))}. '
+            'For one act only use "scope":"act" and "act":{"action":"<bridge action>","payload":<its original call>}. '
+            'For consent follow the confirmation step. Use status for information, change for a revised plan, defer for scheduling only. Never repeat an effect.')
+
+
+def pending(rec):
+    uid, served = str(getattr(rec, "uid", "") or ""), []
+    for inj in getattr(rec, "injects", ()):
+        if inj.state != "pending" or getattr(inj, "intervention", None):
+            continue
+        if uid and inj.source == "operator":
+            inj.intervention = said(uid, inj.text)
+        else:
+            served.append({"text": inj.text, "source": inj.source})
+            inj.state = "delivered"
+    return served + take(uid, served)
 
 
 def take(uid: str, served: list[dict], *, now: float | None = None) -> list[dict]:
-    """Mark his pending lines delivered; return those the RAM queue did not serve (they outlived a restart) and that
-    are younger than `SAID_MAX_AGE_S` — an older one is marked delivered unserved, never handed to a later worker."""
+    """Repeat numbered inputs until reviewed. Preserve the one-shot behavior of system and legacy notes."""
     if not uid:
         return []
+    seen = {(s.get("source", "operator"), s.get("text")) for s in served}
+    cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
+    extra, attempts = [], []
     try:
-        ts = _store()
-        rows = list(ts.artifact_get(uid, SAID_SLOT) or [])
-        texts = {str(s.get("text") or "") for s in served}
-        cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
-        extra = [{"text": r["text"], "source": r.get("source", "operator")} for r in rows
-                 if not r.get("delivered") and str(r.get("text") or "") not in texts and (r.get("waiting") or float(r.get("at") or 0) >= cut)]
-        if any(not r.get("delivered") for r in rows):     # an old line is marked EXPIRED, never «delivered»
-            ts.artifact_put(uid, SAID_SLOT, [r if r.get("delivered") else
-                                             {**r, "delivered": True, **({} if (r.get("waiting") or float(r.get("at") or 0) >= cut)
-                                                                         else {"expired": True})} for r in rows])
-        return extra
+        with _store().artifact_edit(uid, SAID_SLOT) as (_, slots):
+            rows = slots.get(SAID_SLOT, [])
+            plan = next((r["plan"] for r in reversed(rows) if r.get("decision")), 0)
+            for r in rows:
+                if r.get("delivered"):
+                    continue
+                source = r.get("source", "operator")
+                if r.get("id"):
+                    r["attempt"] = r.get("attempt", 0) + 1
+                    attempts.append(r)
+                    extra.append({**{k: r[k] for k in ("text", "source", "id", "seq")}, "plan": plan})
+                else:
+                    r["delivered"] = True
+                    if not r.get("waiting") and r.get("at", 0) < cut:
+                        r["expired"] = True
+                    elif (source, r["text"]) not in seen:
+                        extra.append({"source": source, "text": r["text"]})
     except Exception as e:  # noqa: BLE001
-        _note("delivery mark", e)
+        _note("delivery attempt", e)
+        trace(uid, {}, "failed", reason="store")
         return []
+    for line in attempts:
+        trace(uid, line, "redelivery" if line["attempt"] > 1 else "delivery", attempt=line["attempt"],
+              reason="unacknowledged" if line["attempt"] > 1 else "pending")
+    return extra
+
+
+def review(rec, payload):
+    """The authenticated session may advance only the first outstanding sequence. Replays are idempotent."""
+    from nucleo.workers import exit_review
+    uid, decision = getattr(rec, "uid", ""), payload.get("decision")
+    failed = {"ok": False, "error": "Review updates in order with decision and scope. Read them with `bridge act state`."}
+    if not uid or decision not in get_args(Decision) + get_args(exit_review.Consent) or type(payload.get("seq")) is not int:
+        trace(uid, {}, "review", reason="invalid")
+        return failed
+    from nucleo.workers import exit_claim
+    try:
+        scope = exit_claim.scope_of(payload)
+        explicit = decision in get_args(exit_review.Consent)
+        prepared = exit_review.prepare(payload, scope) if scope and explicit else None
+    except (TypeError, ValueError, AttributeError):
+        scope = []
+    if not scope:
+        trace(uid, {}, "review", reason="invalid_scope")
+        return failed
+    try:
+        with _store().artifact_edit(uid, SAID_SLOT, exit_review.SLOT) as (row, slots):
+            rows = [r for r in slots.get(SAID_SLOT, []) if r.get("id")]
+            line = next((r for r in rows if r["id"] == payload.get("id") and r["seq"] == payload["seq"]), {})
+            duplicate = line.get("decision") == decision and line["scope"][0] == scope[0]
+            initial = explicit and payload["seq"] == 0
+            if initial:
+                line = exit_review.initial(row)
+                duplicate = True  # the order already exists and does not advance the mid-task sequence
+            if not line or (not duplicate and next((r for r in rows if not r.get("decision")), None) is not line):
+                reason = "out_of_order"
+            elif explicit and not exit_review.record(row, slots, rows, line, payload, prepared):
+                reason = "unverified"
+            else:
+                reason = "duplicate" if duplicate and not initial else "accepted"
+                if not duplicate:
+                    prev = next((r for r in reversed(rows) if r.get("decision")), {})
+                    plan = prev.get("plan", 0) + int(decision in ("change", "defer"))
+                    intents = dict(prev.get("intents", {}))
+                    exit_review.invalidate(slots, decision, scope)
+                    if decision != "status" and not explicit:
+                        for key in scope:
+                            intents[key] = {"decision": decision, "plan": plan}
+                    line.update(delivered=True, decision=decision, plan=plan, scope=scope, intents=intents)
+                    if prev:
+                        prev.pop("intents", None)  # keep one current projection and the individual decisions
+    except Exception as e:  # noqa: BLE001
+        _note("review", e)
+        trace(uid, {}, "review", reason="store")
+        return failed
+    grant = slots.get(exit_review.SLOT, {}).get(prepared["ref"], {}) if prepared and reason != "unverified" else {}
+    trace(uid, line, "review", reason=reason, authorization_id=grant.get("authorization_id", ""),
+          decision=decision, scope="task" if scope == ["task"] else "act",
+          act_ref="" if scope == ["task"] else scope[0])
+    if reason not in ("duplicate", "accepted"):
+        return failed
+    for inj in getattr(rec, "injects", ()):
+        if (getattr(inj, "intervention", None) or {}).get("id") == line["id"]:
+            inj.state = "delivered"
+    return {"ok": True, "result": {"seq": line["seq"], "plan": line["plan"]}}
+
+
+def waiting_in(rows, now):
+    return max((float(r.get("at") or 0) for r in rows if r.get("source", "operator") == "operator"
+                and not r.get("delivered") and (r.get("id") or r.get("waiting") or
+                float(r.get("at") or 0) >= now - SAID_MAX_AGE_S)), default=0.0)
 
 
 def waiting_his(uid: str, *, now: float | None = None) -> float:
-    """When his newest line still waiting on the row was written (not delivered, younger than `SAID_MAX_AGE_S`), or
+    """When his newest line still waiting on the row was written (not acknowledged), or
     0.0: what a row nobody carries is brought back for."""
     try:
-        cut = (time.time() if now is None else now) - SAID_MAX_AGE_S
-        return max([float(r.get("at") or 0) for r in _store().artifact_get(uid, SAID_SLOT) or []
-                    if r.get("source", "operator") == "operator" and not r.get("delivered")
-                    and (r.get("waiting") or float(r.get("at") or 0) >= cut)] or [0.0])
+        return waiting_in(_store().artifact_get(uid, SAID_SLOT) or [], time.time() if now is None else now)
     except Exception as e:  # noqa: BLE001
         _note("his waiting lines", e)
         return 0.0
@@ -161,7 +289,7 @@ def left_second(uid: str, rec, brings: str) -> None:
     once (`queue/left`), never a silent cancel. Never raises."""
     try:
         from nucleo import queue
-        his = [t for t in [str(brings or "")] + [i.text for i in getattr(rec, "injects", []) if i.state == "pending"
+        his = [t for t in [str(brings or "")] + [i.text for i in getattr(rec, "injects", []) if i.state == "pending" and not getattr(i, "intervention", None)
                                       and getattr(i, "source", "operator") == "operator"] if str(t or "").strip()]
         for t in his:
             said(uid, t, "operator")

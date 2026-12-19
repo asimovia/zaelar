@@ -86,3 +86,25 @@ def test_the_http_reopen_is_the_same_door_the_voice_uses():
     src = (Path(__file__).resolve().parents[4] / "server/tasks_api.py").read_text()
     body = src.split("async def tasks_reopen", 1)[1].split("@router", 1)[0]
     assert "task_recall" in body and "_recall.reopen" in body
+
+
+@pytest.mark.parametrize("operation", ["begin_task", "restore", "clear"])
+def test_replacing_a_shown_document_keeps_its_schema_and_undo_copy(doc, operation):
+    from widgets import store
+
+    wid = doc.WIDGET_ID
+    assert doc.apply_action("show", {"body": "Original 0.010"})["ok"]
+    first = store.load(wid)
+    assert first["_v"] == doc.DB_VERSION
+    if operation == "begin_task":
+        doc.begin_task("Next", task_id="t2")
+    elif operation == "restore":
+        assert doc.restore({"body": "Kept", "_v": 0})
+    else:
+        assert doc.apply_action("clear", {})["ok"]
+    current = store.load(wid)
+    assert current["_v"] == first["_v"]
+    assert current["task"] == ("t2" if operation == "begin_task" else "")
+    assert current["body"] == ("Kept" if operation == "restore" else "")
+    assert store.restore(wid, store.history(wid)[-1]) == first
+    assert store.load(wid) == first

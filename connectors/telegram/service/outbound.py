@@ -5,6 +5,7 @@
 from loguru import logger
 
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import sending
 from connectors.telegram import service as _svc
 
 
@@ -24,7 +25,11 @@ async def _drain_replies() -> None:
     TOLD to the operator and not requeued — one honest "no pude enviarlo" beats a send retried forever."""
     if not ingest.v2_enabled() or _svc._reply_inbox is None:
         return
+    from .inbound import links
     for r in _svc._reply_inbox.drain():
+        if r.get("accountId") and r["accountId"] != ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None)):
+            ingest.publish_send_failed(r, "account_changed")
+            continue
         text = (r.get("text") or "").strip()
         try:
             chat_id = int(r.get("chatId"))
@@ -34,6 +39,10 @@ async def _drain_replies() -> None:
         if not (text or files):
             continue
         reply_to = _svc._tg_msg_id(r.get("messageId"))   # composite-aware: replies land THREADED, not loose
+        native = str(r.get("messageId") or "")
+        if native and (not reply_to or (":" in native and native != f"{chat_id}:{reply_to}")):
+            ingest.publish_send_failed(r, "quoted_message_unavailable")
+            continue
         try:
             # ⚠️ PARSE_MODE=NONE, and it is not a detail (V2-693). Telethon's default is MARKDOWN, so it
             # PARSES what we send: it consumes `_`, `*` and `` ` `` as formatting, and it hands Telegram a
@@ -41,7 +50,10 @@ async def _drain_replies() -> None:
             # Telegram does NOT run its URL auto-detection over. The operator measured it on the Meet
             # link: «sale el embedding conforme ha reconocido el link pero no es clicable». Our text is
             # prose a model wrote for a human, never markup; an underscore in it is an underscore.
-            sent = await _svc._send(chat_id, text, files, reply_to=reply_to)
+            with sending(r) as checked:
+                if checked is None:
+                    continue
+                sent = await _svc._send(chat_id, text, checked, reply_to=reply_to)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: fallo al enviar a {chat_id}: {e}")
             # V2-819 — the card that sent it hears it too: its row keeps his text and says why.
@@ -56,8 +68,11 @@ async def _drain_replies() -> None:
         # the account's own outgoing event gives it, so the two land on one row. Outside the try: failing to
         # record a message is not failing to send it.
         try:
+            link = links(sent, chat_id)
+            if not getattr(sent, "id", None) or link["replyTo"] != native or link["accountId"] != r.get("accountId"):
+                link["replyTo"] = ""
             ingest.publish_msg_out("telegram", {
-                "chatId": chat_id, "messageId": f"{chat_id}:{getattr(sent, 'id', 0)}", "ref": r.get("ref") or "",
+                **link, "chatId": chat_id, "messageId": f"{chat_id}:{getattr(sent, 'id', 0)}", "ref": r.get("ref") or "",
                 "from": "", "body": text, "timestamp": _sent_ts(sent),
                 **({"media": store.media_refs(store.sendable(files)),
                     "mediaType": store.kind_of(files[0])} if files else {})})
@@ -77,6 +92,10 @@ async def _drain_sends() -> None:
     if not ingest.v2_enabled() or _svc._send_inbox is None:
         return
     for r in _svc._send_inbox.drain():
+        account = ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None))
+        if r.get("accountId") and r["accountId"] != account:
+            ingest.publish_send_failed(r, "account_changed")
+            continue
         to = str(r.get("to") or "").strip()
         text = (r.get("text") or "").strip()
         files = r.get("attachments") or []
@@ -87,7 +106,10 @@ async def _drain_sends() -> None:
             # Telethon to resolve. Sending to the wrong peer because «600111222» was read as a user id is
             # exactly the mistake this door cannot make.
             peer = int(r["chatId"]) if str(r.get("chatId") or "").strip().lstrip("-").isdigit() else to
-            sent = await _svc._send(peer, text, files)   # parse_mode=None: see the reply drain
+            with sending(r) as checked:
+                if checked is None:
+                    continue
+                sent = await _svc._send(peer, text, checked)   # parse_mode=None: see the reply drain
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Telegram: fallo al escribir a {to}: {e}")
             ingest.publish_send_failed(r, str(e), _code_of(e))
@@ -107,7 +129,7 @@ async def _drain_sends() -> None:
                 # The echo carries the id Telegram RESOLVED, which is the only place it exists: the caller
                 # asked by handle and could not have known it.
                 ingest.publish_msg_out("telegram", {
-                    "chatId": chat_id, "messageId": f"{chat_id}:{getattr(sent, 'id', 0)}",
+                    "accountId": account, "chatId": chat_id, "messageId": f"{chat_id}:{getattr(sent, 'id', 0)}",
                     "ref": r.get("ref"), "from": "", "body": text,
                     "contactId": r.get("contactId") or "",
                     "timestamp": _sent_ts(sent), "chatName": r.get("name") or "",

@@ -35,6 +35,7 @@ class LangSpec:
     #: so a figure read from a text in this language knows «1 h 20 min» is 80 minutes (the conversation manager's
     #: figures, `nucleo/conversation_host/figures.py`). Data, read for every language: a source is not in his.
     duration_units: tuple = ()
+    number_format: dict = field(default_factory=dict)  # Keep the convention ready on the speech path.
     #: Said once when he left half a thought and its rest never came (the conversation manager, V2-941): never a
     #: silence after a fragment cut mid-idea.
     listening: str = ""

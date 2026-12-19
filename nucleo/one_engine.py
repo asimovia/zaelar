@@ -19,6 +19,7 @@ import os
 import sys
 import time
 
+_owner_pid = None
 _held = None   # the open file whose lock this process holds; closing it (or dying) releases the lock
 
 
@@ -58,7 +59,7 @@ def _read() -> dict:
 
 def hold(root: str) -> dict | None:
     """Take the lock for this process. None on success; otherwise the holder's record ({pid, root, since})."""
-    global _held
+    global _held, _owner_pid
     path = lock_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fh = open(path, "a+", encoding="utf-8")
@@ -66,6 +67,7 @@ def hold(root: str) -> dict | None:
         fh.close()
         return _read()
     _held = fh
+    _owner_pid = os.getpid()
     with open(_record_path(), "w", encoding="utf-8") as rec:
         rec.write(json.dumps({"pid": os.getpid(), "root": root, "since": time.strftime("%Y-%m-%d %H:%M:%S")}))
     return None
@@ -80,3 +82,8 @@ def holder() -> dict | None:
         if _try_lock(fh):
             return None   # free: closing the file releases it again
     return _read()
+
+
+def owns_lock() -> bool:
+    """Only the process which acquired the live file handle may recover another process's claims."""
+    return _owner_pid == os.getpid() and _held is not None and not _held.closed

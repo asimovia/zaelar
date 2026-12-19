@@ -174,8 +174,9 @@ def shown(payload: dict) -> dict:
 
 
 def _a_edit_group(action, payload) -> dict:
+    from .actions.replies import fingerprint, mismatch
     group, want, no = target(payload)
-    if no:
+    if no or (no := mismatch(payload, fingerprint, (group, want))):
         return no
     db = _d.load_db()
     # ONE order per change, each with its own receipt: what the platform took is confirmed and what it refused is

@@ -58,7 +58,7 @@ _PAGE = """() => { const p = document.querySelector('[data-settings-page="voicei
            prompt: txt('.cf-vid-prompt'), phrase: q('.cf-vid-phrase') && !q('.cf-vid-phrase').hidden ? txt('.cf-vid-phrase') : null,
            meter: !!q('.cf-vid-meter') && !!q('.cf-vid-mic'), dots: p.querySelectorAll('.cf-vid-dots i.is-done').length,
            heading: txt('.cf-vid-h'), list: [...p.querySelectorAll('.cf-vid-list li')].map(li => li.textContent),
-           notice: txt('.cf-vid-notice'), lock: window.__lock.voiceLock(), stored: localStorage.getItem('hb_voice_lock'),
+           notice: txt('.cf-vid-notice'), status: txt('#cf_vid_status'), lock: window.__lock.voiceLock(), stored: localStorage.getItem('hb_voice_lock'),
            orb: document.querySelector('#orbwrap [data-ctl="lock"]').className, restored: window.__restored,
            profile: JSON.parse(localStorage.getItem('zaelar_spk_profile') || 'null') }; }"""
 
@@ -112,6 +112,7 @@ def test_the_switch_mirrors_the_bar_both_ways():
     with open_phone(SETUP, width=1280, height=800) as tab:
         tab.wait_for_timeout(300)
         bar, page = _mirror(tab)
+        assert bar["status"] == ES["orb.voice_lock_uncalibrated"], bar
         assert bar["lock"] and bar["seg"][0][1] == "true", f"a click on the bar moves the switch: {bar}"
         assert not page["lock"] and page["stored"] == "0" and " off" in page["orb"], f"the page moves the bar: {page}"
         assert not tab._errors, tab._errors
@@ -219,6 +220,7 @@ def test_deleting_his_voice_is_asked_and_forgets_it():
         ask = _click(tab, ".cf-vid-forget")
         assert ask["step"] == "confirm" and ask["heading"] == ES["config.voiceid.forget_ask"], ask
         p = _click(tab, ".cf-vid-forget-yes")
+        assert not p["lock"] and p["stored"] == "0" and p["status"] == ES["orb.voice_lock_unenrolled"]
         assert p["profile"] is None and tab.evaluate("() => window.__lock.voiceEnrolled()") is False, p
         assert tab.evaluate("() => window.__forgot") == 1, "the session's fingerprint forgets it too"
         assert p["step"] is None and p["state"] == ES["config.voiceid.state_none"], p
@@ -236,4 +238,70 @@ def test_with_his_microphone_off_the_first_step_turns_it_on():
         assert p["step"] == "intro" and tab.evaluate("() => window.__mic.muted()") is False, f"the mic is on, on to the sentences: {p}"
         tab.evaluate("() => window.__mic.setMuted(false, 'test')")
         assert _click(tab, ".cf-vid-back")["step"] is None
+        assert not tab._errors, tab._errors
+
+def test_the_first_switch_press_requires_guided_setup_and_keeps_the_microphone_closed():
+    fresh = SETUP.replace(json.dumps(OLD), "null")
+    with open_phone(fresh, width=1280, height=800) as tab:
+        tab.evaluate("() => window.__store.setMicMuted(true)")
+        p = _click(tab, '.set-seg-opt[data-lock="1"]')
+        assert p["step"] == "mic" and tab.evaluate("() => window.__store.micMuted()"), p
+        assert p["stored"] == "0" and not p["lock"] and not p["profile"]
+        tab.evaluate("""async () => {
+          window.Capacitor = {isNativePlatform: () => true};
+          window.__consent = await import('/frontend/app/services/ai-consent.js?v=1');
+        }""")
+        assert _click(tab, ".cf-vid-mic-on")["step"] == "mic"
+        assert tab.evaluate("() => window.__consent.sheetOpen() && window.__store.micMuted()")
+        assert _click(tab, ".cf-vid-back")["step"] is None
+        assert not tab._errors, tab._errors
+
+
+def test_solo_reconnect_cannot_enroll_the_next_voice_after_forgetting():
+    with open_phone(SETUP.replace(json.dumps(OLD), "null"), width=1280, height=800) as tab:
+        tab.evaluate("""async () => {
+            history.replaceState(null, '', '?spk_calib=alone');
+            const { SpeakerID } = await import('/frontend/app/lib/speaker-id.js?v=2');
+            window.__session = async () => {
+                const speaker = new SpeakerID(() => null, () => 16000, {
+                    minEnroll: 2, embed: async () => new Float32Array([0, 1]),
+                    isEnrollable: () => __lock.enrollAllowed(),
+                    onState: s => { if (s.enrolled) __lock.saveProfile(speaker.profiles.operator); },
+                });
+                for (let i = 0; i < 2; i++) await speaker._judge(new Float32Array(16000), 16000);
+                return speaker.enrolled();
+            };
+        }""")
+        assert tab.evaluate("() => __session()"), "a labelled solo session can still learn"
+        tab.evaluate("() => __lock.forgetVoice()")
+        assert not tab.evaluate("() => __session()"), "reconnecting is not permission to learn again"
+        assert not tab.evaluate("() => __lock.loadProfile()")
+        _click(tab, ".cf-vid-train")
+        _click(tab, ".cf-vid-start")
+        assert tab.evaluate("() => __lock.enrollAllowed() && !__lock.enrollAllowed('tv') && !__lock.enrollAllowed('both')")
+        tab.evaluate("() => __finish({ ok: true, profile: %s })" % json.dumps(NEW))
+        assert not tab.evaluate("() => __lock.loadProfile()")
+        assert _click(tab, ".cf-vid-save")["profile"]["vec"] == NEW["vec"]
+        assert not tab._errors, tab._errors
+
+
+def test_another_tab_forgets_the_session_and_switch_without_changing_preference():
+    with open_phone(SETUP, width=1280, height=800) as tab:
+        tab.evaluate("""() => {
+            __lock.setVoiceLock(true);
+            window.__forgot = 0;
+            __lock.useForget(() => window.__forgot++);
+            __lock.useTransport((topic, state) => { window.__last = state; });
+        }""")
+        assert tab.evaluate("() => __lock.voiceLock()")
+        other = tab.context.new_page()
+        other.route("**/api/**", lambda route: route.fulfill(json={}))
+        other.goto(tab.url)
+        other.evaluate("async () => (await import('/frontend/app/services/voice-lock.js?v=1')).forgetVoice()")
+        tab.wait_for_function("() => !__lock.voiceEnrolled()", timeout=2000)
+        assert tab.evaluate("() => [__forgot, __lock.voiceLearnedAt(), __last]") == [
+            1, 0, {"on": False, "enrolled": False}]
+        p = tab.evaluate(_PAGE)
+        assert not p["lock"] and p["stored"] == "1" and p["status"] == ES["orb.voice_lock_unenrolled"]
+        assert "is-on" not in p["card"] and p["buttons"] == [ES["config.voiceid.train_btn"]]
         assert not tab._errors, tab._errors

@@ -27,20 +27,7 @@ from __future__ import annotations
 
 import re as _re
 
-#: A monetary amount as sources actually write one: $1,299.99 · 199,99 € · €249 · USD 249 · 249 USD · £99.
-#: Currencies, not categories — recognising money is domain-agnostic; recognising products would not be.
-_AMOUNT_RE = _re.compile(
-    r"(?:[$€£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$€£]|€)|(?:USD|EUR|GBP)\s?\d[\d.,]*|\d[\d.,]*\s?(?:USD|EUR|GBP))",
-    _re.I)
-
-
-def _lone_amount(text: str) -> str:
-    """The ONE monetary amount `text` names, or "" when it names none — or several (V2-471).
-
-    Several amounts is ambiguity («was $399 now $279», «from $199 to $499») and picking one would be
-    inventing a datum with the shape of an observation; absence is honest and `fila()` says it out loud."""
-    hits = [h.strip() for h in _AMOUNT_RE.findall(str(text or ""))]
-    return hits[0][:20] if len(hits) == 1 else ""
+from search import candidacy
 
 
 #: A link, as any source writes one. Recognizing a link is domain-agnostic; recognizing a product would not be.
@@ -81,7 +68,7 @@ def looks_like_a_finding(text: str) -> bool:
         return False
     if _ENVELOPE_RE.search(t):
         return False
-    return bool(_URL_RE.search(t) or _AMOUNT_RE.search(t))
+    return bool(_URL_RE.search(t) or candidacy.has_amount(t))
 
 
 MAX_CHARS = 700          # what fits in a note without turning the conversation into a dump
@@ -239,40 +226,35 @@ def hand_sheet_finding(task_id, items, goal: str = "", *, ended: bool = True, ro
         return False
 
 
-def hand_search_rows(rec, res: dict) -> int:
-    """A search return → the errand's SHEET. Returns how many rows were handed over.
-
-    V2-320, measured on `kid-friendly-activity-nearby` (2026-08-25 12:37): a worker resolved the errand by
-    SEARCH alone — 709 s alive, 8 web searches, 7 returns — and the sheet stayed empty the whole time, because
-    a search return had exactly one path out: `hand_web_finding` → a note the brain reads once. The rows were
-    never rejected by the sheet (`intake._to_item` keeps a title+url row without a price); they simply had no
-    door. Searching is a legitimate way to resolve «activities near X», so its findings are findings.
-
-    Same door as everything else (V2-257: `results.intake.push`), same rows the NOTE carries (`render_search`'s
-    top-k — one yardstick for «what the conversation saw» and «what the sheet holds»). Untitled rows (bare
-    Perplexity citations) drop at the door, which is the door's own honesty rule. The sheet dedups by
-    title+url, so eight overlapping searches converge instead of piling.
-    """
+def hand_search_rows(rec, res: dict, web_rows=None) -> int:
+    """Hand the first four leads to the sheet. Bind frozen facts by original source index:
+    pages may have been removed from the presented set and titles or links may repeat."""
     try:
         from nucleo import picture_errand as _pe     # a picture errand's search goes to the viewer, never a sheet
         if _pe.deliver(rec, str(res.get("query") or ""), res):
             return 0
-        # V2-376 — A SEARCH RETURNS A LEAD, NOT A CANDIDATE. `weekend-adventure-sports-bilbao__es` (2026-08-27):
-        # 52 «named candidates» from ONE source, titles of pages. V2-320 stands (search findings are findings);
-        # the row now SAYS what it is, via `facts` (like the phone number) — no widget contract change.
-        from search import result as _result
-        rows = [{"title": str(r.get("title") or "").strip(),
-                 "subtitle": str(r.get("snippet") or "").strip()[:160],
-                 "url": str(r.get("url") or "").strip(),
-                 "facts": [_result.origin_fact("web")]}
-                for r in (res.get("results") or [])[:4] if isinstance(r, dict)]
-        rows = [r for r in rows if r["title"]]
-        # V2-471 — a price the snippet NAMES travels as the row's datum (`cheapest-monitor__us` round 12: 46 rows,
-        # `price: None`, titles «…for $279.99»). One unambiguous amount only; several → nothing guessed (V2-430).
-        for r in rows:
-            p = _lone_amount(r["title"]) or _lone_amount(r.get("subtitle") or "")
-            if p:
-                r["price"] = p
+        from types import MappingProxyType
+        from search import rows_from_web, result as _result
+        # Only the host's frozen set can bind evidence. Provider JSON cannot mint or replace it.
+        frozen = {row["source_index"]: row for entry in getattr(rec, "_presented", {}).values()
+                  if web_rows is not None and entry["set_id"] == res.get("set_id")
+                  for row in entry["candidates"] if "source_index" in row}
+        if web_rows is None:
+            web_rows = rows_from_web({**res, "results": (res.get("results") or [])[:4]})
+        rows = []
+        for lead in web_rows:
+            index = lead["source_index"]
+            if index >= 4:
+                continue
+            row = dict(frozen[index]) if index in frozen else _result.candidate_from_row(lead, origin="web").to_row()
+            fact = row.get("fact")
+            if index not in frozen and "price" in row:
+                from search.asked import quote
+                fact = quote(lead["price"], lead.get("source_code"), lead.get("currency"))
+            if fact:
+                row["fact"] = MappingProxyType(fact)
+                row.pop("price", None)
+            rows.append(row)
         if not rows:
             return 0
         from widgets.results import door_verdict, intake

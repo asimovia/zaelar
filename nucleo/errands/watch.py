@@ -185,9 +185,11 @@ def _born_from_echo(now: float) -> list[dict]:
     born = []
     for ev in _drain("out"):
         ref = str((ev or {}).get("ref") or "")
-        order = _pending_births.pop(ref, None) if ref else None
-        if not order:
+        order = _pending_births.get(ref) if ref else None
+        account = (ev or {}).get("accountId") or ""
+        if not order or (order.get("accountId") and order["accountId"] != account):
             continue
+        _pending_births.pop(ref)
         objective = str(order.get("objective") or "")
         # The kind is the playbook the task named (stamped on the order); the closing condition and the
         # unknowns are read from it by `start()` itself — one door, so an errand opened from anywhere closes itself.
@@ -205,7 +207,7 @@ def _born_from_echo(now: float) -> list[dict]:
         # from a stale incumbent; if even that fails, the errand is ended HERE rather than left to expire in
         # four hours announcing that nobody answered — a sentence that would be false twice over.
         if not claim(ev.get("platform") or order.get("platform"), ev.get("chatId"), row["id"],
-                     str(order.get("contactId") or "")):
+                     str(order.get("contactId") or ""), account=account):
             logger.warning(f"errands: {row['id']} no pudo quedarse con la conversación — lo cierro")
             close(row["id"], "blocked", why="thread_lost")
             continue
@@ -222,10 +224,11 @@ def claim(ev: dict) -> dict | None:
     platform, chat_id = f.get("platform"), f.get("chat")
     if not platform or not chat_id:
         return None
-    row = for_thread(platform, chat_id)
+    account = f.get("connector_account") or ""
+    row = for_thread(platform, chat_id, strict=True, account=account)
     if row:
         return {"row": row}
-    last = last_for_thread(platform, chat_id)
+    last = last_for_thread(platform, chat_id, strict=True, account=account)
     return {"row": last, "reopen": True} if last and commitment_ahead(last, time.time()) else None
 
 
@@ -255,7 +258,7 @@ def _route_inbound_here() -> None:
     pump.start()                  # subscribed from the same moment the errands listen
 
 
-def _newest_inbound(platform, chat_id, since: float) -> tuple[str, float]:
+def _newest_inbound(platform, chat_id, since: float, *, account="") -> tuple[str, float]:
     """The id and time of the last message the OTHER side wrote in that conversation, ignoring anything
     older than `since` (an errand must never answer a message that predates its own birth)."""
     try:
@@ -264,7 +267,7 @@ def _newest_inbound(platform, chat_id, since: float) -> tuple[str, float]:
         db = msgstore.load()
         th = (db.get("threads") or {}).get(_thread.key(platform, chat_id)) or {}
         for m in reversed(list(th.get("msgs") or [])):
-            if str(m.get("dir") or "") != "in":
+            if m.get("dir") != "in" or (m.get("accountId") or "") != account:
                 continue
             ts = float(m.get("ts") or 0.0)
             return ("" if ts < since else str(m.get("id") or ""), ts)
@@ -320,7 +323,7 @@ def _reconcile(now: float) -> None:
         seen = str(row.get("last_inbound") or "")
         born = float(row.get("created_at") or 0.0)
         for t in threads(eid):
-            mid, _ts = _newest_inbound(t.get("platform"), t.get("chat_id"), born)
+            mid, _ts = _newest_inbound(t.get("platform"), t.get("chat_id"), born, account=t.get("account", ""))
             if mid and mid != seen:
                 logger.info(f"errands: {eid} tiene una respuesta sin atender en "
                             f"{t.get('platform')} — la recojo de la conversación")

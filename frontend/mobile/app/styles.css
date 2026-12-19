@@ -122,6 +122,17 @@ button.zm-page-btn:active { background: var(--hb-bubble); }
 .zm-page-b { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain; padding-bottom: 16px; }
 .zm-voice .zm-page-b { padding-bottom: 0; overflow: hidden; display: flex; flex-direction: column; }   /* the Voice page: its list scrolls, its bar sits on the dock */
+.zm-voice .zm-vp:has(.set-page) { overflow:auto; padding:16px; }
+.zm-voice .set-head, .zm-voice .set-label { display:none; }
+.zm-voice .set-seg { display:flex; gap:4px; background:var(--hb-hover); padding:4px; border-radius:14px; }
+.zm-voice .set-seg-opt, .zm-voice .set-btn { font:inherit; min-height:44px; padding:8px 14px; border-radius:10px; border:0; color:var(--hb-ink); background:var(--hb-hover); }
+.zm-voice .set-seg-opt { flex:1; }
+.zm-voice .set-seg-opt[aria-checked=true], .zm-voice .set-btn--primary { background:var(--hb-accent); color:var(--hb-bg); }
+.zm-voice .set-hint { display:block; font-size:.875rem; margin-top:10px; color:var(--hb-muted); }
+.zm-voice .cf-vid-card { flex-wrap:wrap; }
+.zm-voice .cf-vid-txt { flex-basis:60%; }
+.zm-voice .cf-vid-card .set-btn { width:100%; }
+
 .zm-presence .zm-page-b { padding-bottom: 0; }   /* the face's page: its «Customise» / «Save» bar sits flush on the dock */
 .zm-pz, .zm-pz > .pz-host { min-height: 100%; }
 

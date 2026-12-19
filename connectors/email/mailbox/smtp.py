@@ -138,7 +138,8 @@ class _SmtpMixin:
         """One connection per send: connect, log in, send, close. Returns (ok, message_id|error). The one SMTP seam,
         so the connector call is recorded here (`connectors/messaging/calls.sent`): reply or send, ok, ms, cause."""
         import time as _t
-        from connectors.messaging import calls as _calls
+        from connectors.messaging import calls as _calls, ingest
+        account = ingest.account_ref("email", getattr(self, "address", ""))
         t0 = _t.monotonic()
         op = "reply" if msg.get("In-Reply-To") else "send"
         error = None
@@ -153,9 +154,9 @@ class _SmtpMixin:
             error = e
         ms = int((_t.monotonic() - t0) * 1000)
         if error is None:
-            _calls.sent("email", op, ok=True, ms=ms, to=msg.get("To"))
+            _calls.sent("email", op, ok=True, ms=ms, to=msg.get("To"), mid=mid, account=account)
             return True, mid
-        _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=f"{type(error).__name__}: {error}")
+        _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=error, mid=mid, account=account)
         return False, str(error)
 
     def send_invitation(self, to_addr: str, subject: str, body: str, ics_text: str,
@@ -209,7 +210,7 @@ class _SmtpMixin:
         return self._deliver(msg, mid)
 
     def send_reply(self, to_addr: str, subject: str, body: str, in_reply_to: str = "",
-                   cc: list | None = None, attachments: list | None = None) -> tuple[bool, str]:
+                   cc: list | None = None, attachments: list | None = None, *, references=()) -> tuple[bool, str]:
         """A reply in the original's thread: «Re:» subject, In-Reply-To/References. Returns (ok, message_id|error).
 
         `cc` (V2-680) makes it a reply-ALL: the original's other recipients, already stripped of the sender and of
@@ -227,5 +228,5 @@ class _SmtpMixin:
         mid = self._stamp(msg, to_addr, subj, cc)
         if in_reply_to:
             msg["In-Reply-To"] = in_reply_to
-            msg["References"] = in_reply_to
+            msg["References"] = " ".join(dict.fromkeys([*references, in_reply_to]))
         return self._deliver(msg, mid)

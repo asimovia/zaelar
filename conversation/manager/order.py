@@ -224,8 +224,9 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         his = CL.his_words(conv, r)                 # his figures are evidence too: never ours
         evidence = {**CL.valid(conv.store.view(conv.account), now), **his}
         bad = CL.check(list(cmd.claims), evidence, this_run, conv.cfg.derived_claims_open, tuple(r.refused))
+        cmd, offer = CL.offer_reply(conv, r, cmd, steps, evidence, bad)
         r.refused += [c.value for c, _why in bad if not c.derived]     # refused here, never laundered as derived
-        block = bool(conv.prefs("claims_block", False))   # his rule (genesis `conversation.prefs`): off, a shadow
+        block = offer or bool(conv.prefs("claims_block", False))   # his rule (genesis `conversation.prefs`): off, a shadow
         held = [c for c, _why in bad]               # what did not match: never counted as backed, even in shadow
         if (cmd := CL.read_or_cut(conv, r, cmd, evidence, steps, block=block, last_try=last_try)) is None:
             return False                            # a figure with no source: its one round to read it
@@ -272,6 +273,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
                 close(conv, req, "silent", "silent", r, reason="claims_unverified")
             _emit(conv, "ended", r, outcome="silent", reason="claims_unverified")
             return True
+        if offer:
+            CL.publication(conv, r, cmd.claims, evidence)
         CL.count_sources(conv, r, [c for c in cmd.claims if c not in held], this_run, his)
         if r.restates:                              # the repair worked: the answer stands without what it could not back
             _emit(conv, "command", r, command="restated", claims=len(cmd.claims), rounds=r.restates)

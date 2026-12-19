@@ -197,12 +197,12 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
             res = await _card_act(rec, wid, act, {**data_payload, **_WRITER.get(wid, {})})
             if isinstance(res, dict) and res.get("error"):
                 # V2-707 F1 — a refusal carries its diagnostic half: a message with no way out stops a worker.
-                out = {"ok": False, "error": str(res.get("error"))}
-                for k in ("detail", "message", "options", "names", "n", "collection", "field", "missing",
-                          "collections", "needs_confirm", "payload", "still_running", "pending"):   # payload: the declared shape (V2-860 T2.7)
-                    if res.get(k) not in (None, "", [], {}):
-                        out[k] = res[k]
-                return out
+                fields = ("detail", "message", "options", "names", "n", "collection", "field", "missing",
+                          "collections", "needs_confirm", "payload", "still_running", "pending")
+                out = {k: res[k] for k in fields if res.get(k) not in (None, "", [], {})}
+                if res.get("ok") is False and res.get("outcome") == "not_run" and not res.get("pending") and not res.get("still_running"):
+                    out["outcome"] = "not_run"
+                return {"ok": False, "error": str(res["error"]), **out}
             # Same ceiling as `read_widget`: some actions answer with the whole view.
             from nucleo.workers import widget_view as _wv
             return {"ok": True, "result": {"widget": wid, "action": act, **_wv.bounded(wid, res)}}
@@ -223,7 +223,10 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
         # stranger's text, so the session is tainted from here.
         from nucleo.workers import taint
         taint.mark(rec, "mesh")
-        return {"ok": True, "result": {"row": getattr(rec, "uid", ""), "prompt": str(payload.get("prompt") or payload.get("errand") or "")}}
+        from nucleo.workers import exit_claim
+        uid = getattr(rec, "uid", "")
+        return {"ok": True, "result": {"row": uid, "version": list(exit_claim.version(uid)),
+                                       "prompt": str(payload.get("prompt") or payload.get("errand") or "")}}
     return {"ok": False, "error": "acción ALLOW no ejecutable"}
 
 

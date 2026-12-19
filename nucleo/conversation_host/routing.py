@@ -66,7 +66,7 @@ def answered(text: str) -> str | None:
         entry = asker.artefact(str(p.get("key") or ""))
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
         inline = bool(entry.get("inline"))
-        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S if inline else 0):
+        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S):
             return None
         from conversation.manager.before_model import observation
         if state := observation.get():
@@ -74,7 +74,16 @@ def answered(text: str) -> str | None:
             trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
-        from nucleo.conversation_host import acts_widget, cover   # its own one-step act: what it did, as task_say says it
+        current = asker.artefact(str(p["key"]))
+        claim = current.get("claim") or {}
+        if (current.get("gen") != entry.get("gen") or current.get("decision") != verdict
+                or claim.get("state") not in ("started", "done")):
+            return ""
+        if verdict == "no" and claim["state"] != "done":
+            return ""
+        if verdict == "yes" and not (claim.get("receipts") or {}).get("started"):
+            return ""
+        from nucleo.conversation_host import acts_widget   # its own one-step act: what it did, as task_say says it
         if inline and not (got := acts_widget.ran(str(p["key"]), entry, verdict)).get("errand"):
             return acts_widget.ran_line(got, entry, text)      # …a yes that STARTED its errand: the fixed ack below
         if verdict == "no":                  # handed on as its pick (`proven`): the door takes it as his no — never covered
@@ -97,6 +106,19 @@ def _heard_last() -> dict | None:
         if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and asked_last.last(p["ask_id"]):
             return p
     return None
+
+
+def handed(uid, accepted):
+    """One link per destination selected by the conversation, independent of the worker's later acknowledgement."""
+    try:
+        from conversation.manager.before_model import observation
+        from voice import observer
+        if state := observation.get():
+            observer.emit("task", "task input route", role="system", extra={
+                "run": state["run"], "task_id": uid, "intervention_id": state["iv"],
+                "stage": "handoff", "result": "submitted" if accepted else "refused"})
+    except Exception as exc:  # noqa: BLE001 — telemetry never changes a delivery
+        logging.getLogger(__name__).debug("route observation unavailable: %s", type(exc).__name__)
 
 
 def binding(state):

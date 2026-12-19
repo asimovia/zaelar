@@ -67,8 +67,6 @@ def test_the_receipt_is_the_rows_question_as_its_gates_line(lang, wid, action):
 
 @pytest.fixture
 def launched(monkeypatch):
-    from nucleo.request import inline_ask
-    inline_ask._TAKEN.clear()
     got: list = []
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: got.append((req, context)) or 1)

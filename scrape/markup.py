@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin
 
+from i18n.quantities import CURRENCY_MARK as _MARK, price_spans
 from scrape import dom as _dom, extract as _extract, state as _state, validate as _validate
 
 _MIN_CARDS = 4
@@ -20,7 +21,7 @@ _HEADINGS = ("h1", "h2", "h3", "h4", "h5")
 
 #: An amount is the number written AGAINST its currency (`$4,995`, `1.030 €`, `€ 33.900`). «10 for sale starting at
 #: $4,995» holds two numbers; the price is the one the currency touches (AutoTrader, 2026-11-04).
-_AMOUNT = re.compile(r"(?:[$€£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$€£]|(?:EUR|USD|GBP)\b)|\b(?:EUR|USD|GBP)\s?\d[\d.,]*)")
+_AMOUNT = re.compile(rf"(?:{_MARK}\s?\d[\d.,]*(?:\s?{_MARK})?|\d[\d.,]*\s?{_MARK})")
 
 
 def _priced(n: _dom.Node) -> str:
@@ -31,8 +32,11 @@ def _priced(n: _dom.Node) -> str:
         t = e.all_text()
         if not t or len(t) > 60:
             continue
-        m = _AMOUNT.search(t)
-        if m and all(_extract.parse_price(m.group(0))) and (not best or len(t) < len(best[1])):
+        m = next(price_spans(_AMOUNT, t), None)
+        if not m or not all(_extract.parse_price(m.group())):
+            continue
+        # A smaller child may omit the currency code printed in its sibling.
+        if not best or (len(t) < len(best[1]) and m.group() not in best[0]):
             best = (m.group(0), t)
     return best[0] if best else ""
 
@@ -82,7 +86,6 @@ def records(container_cards: list[_dom.Node], page_url: str) -> list[dict]:
         if not links:
             continue
         price_text = _priced(card)
-        price, currency = _extract.parse_price(price_text)
         img = card.first("img")
         image = (img.attrs.get("src") or img.attrs.get("data-src") or "") if img else ""
         title, link = _title_of(card, links)
@@ -92,8 +95,7 @@ def records(container_cards: list[_dom.Node], page_url: str) -> list[dict]:
             if t and t not in price_text and t not in title and any(ch.isdigit() for ch in t) and len(t) <= 40:
                 details.append(t)
         out.append({"title": " ".join(title.split()), "url": urljoin(page_url, link.attrs.get("href", "")),
-                    "price": price, "currency": currency, "original_price": price_text,
-                    "original_currency": currency,
+                    **_extract.price_fields(price_text, declared_field=False),
                     "image": urljoin(page_url, image) if image and not image.startswith("data:") else "",
                     "location": "", "published_at": "",
                     "attributes": {f"detail{i}": d for i, d in enumerate(dict.fromkeys(details))} if details else {},

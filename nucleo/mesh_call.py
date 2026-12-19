@@ -17,8 +17,9 @@ from __future__ import annotations
 import hashlib
 import json
 import urllib.parse
+import time
 
-from nucleo import mesh_dialog as dialog
+from nucleo import mesh_calls, mesh_dialog as dialog
 
 DIRECT, RELAY, REFUSED = "direct", "relay", "refused"
 KEY_FIELD = "idempotency_key"
@@ -97,7 +98,7 @@ def _agent(agent_id: str, errand: str) -> dict | None:
     return next((a for a in mesh_agents.find(errand).get("agents") or [] if str(a.get("agent_id")) == agent_id), None)
 
 
-def call(agent_id: str, skill_id: str, body: dict, *, errand: str = "", task_id: str = "") -> dict:
+def call(agent_id: str, skill_id: str, body: dict, *, errand: str = "", task_id: str = "", version=None) -> dict:
     """Put `body` to skill `skill_id` of agent `agent_id`. Never raises; never pays."""
     agent = _agent(str(agent_id or "").strip(), errand)
     if not agent:
@@ -128,11 +129,33 @@ def call(agent_id: str, skill_id: str, body: dict, *, errand: str = "", task_id:
     t = next((x for x in mine if x["skill"] == skill_id and not x.get("closed")), None) or {
         "agent": agent_id, "endpoint": endpoint, "skill": skill_id, "path": f"/v1/{skill_id}", "via": via,
         "task_id": str(task_id or ""), "timeout": mesh_agents.agent_timeout(agent)}
+    if version is not None and not t.get("id"):
+        for old in mine:
+            if (old.get("owner_version") == version and old["skill"] == skill_id
+                    and (old.get("result") is not None or (old.get("job") or {}).get("done"))
+                    and old["endpoint"] == endpoint and old.get("order_body") == body):
+                if old.get("notify") and old.get("job") and old.get("via") == via and dialog.current(old, expired_result=True):
+                    return {"ok": True, "pending": True, "thread": old["id"], "job": old["job"]["id"], "next": _JOB_NEXT}
+                return {"ok": False, "duplicate": True, "thread": old["id"], "reason": "result already stored"}
+        t.update(row=task_id, owner_version=version, order_body=dict(body))
+    if t.get("id"):
+        prior = {k: v for k, v in t["body"].items() if k != KEY_FIELD}
+        if (prior == body and t.get("job") and t.get("owner_version") == version and t["endpoint"] == endpoint
+                and t["via"] == via and dialog.current(t)):
+            return {"ok": True, "pending": True, "thread": t["id"], "job": t["job"]["id"], "next": _JOB_NEXT}
+        if (prior != body or t["endpoint"] != endpoint or t["via"] != via or t.get("owner_version") != version
+                or t.get("job") or t.get("pending") or (t.get("last_status") in (0, 202) and KEY_FIELD not in t["body"])):
+            return {"ok": False, "duplicate": True, "thread": t["id"], "reason": "unresolved exchange"}
+    keyed = KEY_FIELD in json.dumps((_skill(card, skill_id) or {}).get("examples") or [])
+    if t.get("id") and (KEY_FIELD in t["body"]) != keyed:
+        return {"ok": False, "duplicate": True, "reason": "changed request contract"}
     t.update(body=body, errand=str(errand or t.get("errand") or "")[:300])
-    dialog.save(t)
-    if KEY_FIELD in json.dumps((_skill(card, skill_id) or {}).get("examples") or []):
+    if not t.get("id"):
+        dialog.save(t)
+    if keyed:
         body[KEY_FIELD] = hashlib.sha256(f"order|{t['id']}".encode()).hexdigest()[:24]
-    dialog.save(t)
+    if version is not None and not dialog.current(t, claim=True):
+        return {"ok": False, "reason": "inactive exchange"}
     return exchange(t)
 
 
@@ -141,8 +164,16 @@ def exchange(t: dict) -> dict:
     most `_PREFILL_ROUNDS` times); return the outcome. The thread is saved either way."""
     applied: list[str] = []
     for _ in range(_PREFILL_ROUNDS + 1):
+        began = time.monotonic()
+        if not dialog.current(t):
+            mesh_calls.receipt(t, "call", "inactive", began)
+            return {"ok": False, "reason": "inactive exchange"}
+        t["last_status"] = 0
+        dialog.save(t)
         status, data = _send(t)
-        questions = dialog.questions_in(data)
+        mesh_calls.receipt(t, "call", "uncertain" if not status or status >= 500 or status == 408 else "ack" if status == 202 else
+                           "response" if 200 <= status < 300 else "refused", began)
+        questions = dialog.questions_in(data) if status and status < 500 and status != 408 else []
         if not questions:
             break
         body, still, used = dialog.prefill(t["agent"], t["skill"], questions, t["body"])
@@ -164,7 +195,7 @@ def exchange(t: dict) -> dict:
 def _send(t: dict) -> tuple[int, dict | None]:
     from nucleo import mesh_agents
     to = relay_url(t["endpoint"], t["path"]) if t.get("via") == RELAY else None
-    res = mesh_agents.ask({"agent_id": t["agent"], "endpoint": t["endpoint"]}, t["skill"], t["body"],
+    res = mesh_agents.ask({"agent_id": t["agent"], "endpoint": t["endpoint"], "exchange": t["id"]}, t["skill"], t["body"],
                           timeout=float(t.get("timeout") or 60), path=t["path"], to=to)
     t["last_status"] = int(res.get("status") or (402 if res.get("payment_required") else 0))
     return t["last_status"], res.get("data") if "data" in res else res.get("challenge")
@@ -177,8 +208,9 @@ def _outcome(t: dict, status: int, data, questions: list[dict]) -> dict:
     data = {k: v for k, v in data.items() if k not in ("jobToken", "token")} if isinstance(data, dict) else data
     t["closed"] = status != 0 and not (isinstance(data, dict) and (data.get("jobId") or data.get("job_id"))) \
         and status != 202 and not questions and mesh_handoff.of(data) is None
-    if status == 0:
-        return {**base, "ok": False, "reason": f"«{t['agent']}» did not answer: "
+    if status == 0 or status >= 500 or status == 408:
+        t.update(last_status=0, closed=False)
+        return {**base, "ok": False, "uncertain": True, "reason": f"«{t['agent']}» did not answer: "
                 + ("calling the SAME skill again for this order carries the same key, so it is not done twice"
                    if KEY_FIELD in t["body"] else "its outcome is unknown — do not repeat it; tell him")}
     if status == 402:
@@ -193,6 +225,10 @@ def _outcome(t: dict, status: int, data, questions: list[dict]) -> dict:
         job = mesh_jobs.opened(t, raw)
         if job:
             return {**base, "ok": True, "pending": True, "job": job["id"], "thread": job["thread"], "next": _JOB_NEXT}
+    if status == 202 or (200 <= status < 300 and (data is None or data == {} or
+                                                 (isinstance(data, dict) and data.get("final") is False))):
+        t.update(closed=False, last_status=202)
+        return {**base, "ok": False, "uncertain": True, "reason": "acknowledged without a result"}
     if status == 409:
         return {**base, "ok": False, "conflict": True, "data": data,
                 "reason": f"«{t['agent']}» refused to do it again or at all (see `data`): not retried"}
@@ -211,6 +247,8 @@ def _outcome(t: dict, status: int, data, questions: list[dict]) -> dict:
         t["pending"] = [ask] if ask else []
         return {**base, "ok": True, "handed_back": handed, "your_order": t["body"], "next": mesh_handoff.NEXT,
                 **({"agent_asks_user": [ask["text"]]} if ask else {})}
+    from nucleo.mesh_jobs import _clip
+    t["result"] = _clip(data)
     return {**base, "ok": True, "data": data}
 
 

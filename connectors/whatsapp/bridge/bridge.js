@@ -98,7 +98,32 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function sendWithTimeout(chatId, payload, timeoutMs = SEND_TIMEOUT_MS) {
+// Retain the provider envelope only in memory. A quote never crosses accounts or chats.
+const quoteSources = new Map();
+function accountId() {
+  const own = (sock?.user?.id || '').replace(/:.*@/, '@');
+  return own ? createHash('sha256').update('whatsapp:' + own).digest('hex').slice(0, 24) : '';
+}
+
+function rememberQuote(msg, chatId) {
+  const account = accountId();
+  if (account && msg?.key?.id && msg.key.remoteJid === chatId && msg.message) {
+    quoteSources.set(JSON.stringify([account, chatId, msg.key.id]), {key: msg.key, message: msg.message});
+    if (quoteSources.size > MAX_RECENT_IDS) quoteSources.delete(quoteSources.keys().next().value);
+  }
+  return {accountId: account, replyTo: quotedId(msg, chatId)};
+}
+
+function quotedId(msg, chatId) {
+  const ctx = getContextInfo(getMessageContent(msg));
+  if (msg?.key?.remoteJid !== chatId || (ctx.remoteJid && ctx.remoteJid !== chatId)) return '';
+  return ctx.stanzaId || '';
+}
+
+function sendWithTimeout(chatId, payload, timeoutMs = SEND_TIMEOUT_MS, replyTo = '', expected = '') {
+  if ((replyTo && !expected) || (expected && expected !== accountId())) throw new Error('account_changed');
+  const quoted = replyTo && quoteSources.get(JSON.stringify([accountId(), chatId, replyTo]));
+  if (replyTo && !quoted) throw new Error('quoted_message_unavailable');
   let timer;
   const timeoutPromise = new Promise((_, reject) => {
     timer = setTimeout(
@@ -106,7 +131,7 @@ function sendWithTimeout(chatId, payload, timeoutMs = SEND_TIMEOUT_MS) {
       timeoutMs,
     );
   });
-  return Promise.race([sock.sendMessage(chatId, payload), timeoutPromise])
+  return Promise.race([sock.sendMessage(chatId, payload, quoted ? {quoted} : {}), timeoutPromise])
     .finally(() => clearTimeout(timer));
 }
 
@@ -770,7 +795,7 @@ async function startSocket() {
       }
 
       const event = {
-        messageId: msg.key.id,
+        ...rememberQuote(msg, chatId), messageId: msg.key.id,
         chatId,
         senderId,
         senderName: msg.pushName || senderNumber,
@@ -856,7 +881,7 @@ async function startSocket() {
         const g = messageGist(m);
         if (!g.body && !g.mediaType) continue;
         syncQueue.push({
-          messageId: m.key.id, chatId, isGroup: chatId.endsWith('@g.us'),
+          ...rememberQuote(m, chatId), messageId: m.key.id, chatId, isGroup: chatId.endsWith('@g.us'),
           chatName: chatId.endsWith('@g.us') ? (groupSubjects.get(chatId) || '') : (chatBook.get(chatId)?.name || ''),
           senderName: m.key.fromMe ? '' : (m.pushName || (m.key.participant || chatId).replace(/@.*/, '')),
           body: g.body || `[${g.mediaType} received]`, mediaType: g.mediaType,
@@ -875,7 +900,7 @@ async function startSocket() {
       const isGroup = chatId.endsWith('@g.us');
       const senderId = m.key.participant || chatId;
       messageQueue.push({
-        messageId: m.key.id, chatId, senderId,
+        ...rememberQuote(m, chatId), messageId: m.key.id, chatId, senderId,
         senderName: m.pushName || senderId.replace(/@.*/, ''),
         chatName: isGroup ? (groupSubjects.get(chatId) || chatId.split('@')[0]) : (chatBook.get(chatId)?.name || ''),
         isGroup, body: g.body || `[${g.mediaType} received]`, hasMedia: !!g.mediaType, mediaType: g.mediaType,
@@ -906,7 +931,7 @@ async function startSocket() {
       }
       const unread = u?.unreadCount;
       if (unread === 0 || unread === null) {
-        readQueue.push({ chatId, at: Math.floor(Date.now() / 1000) });
+        readQueue.push({ chatId, accountId: accountId(), at: Math.floor(Date.now() / 1000) });
         if (readQueue.length > MAX_QUEUE_SIZE) readQueue.shift();
         announce('reads');
       }
@@ -1254,6 +1279,7 @@ app.post('/send', async (req, res) => {
   }
 
   const { chatId, message, replyTo } = req.body;
+  const account = req.body.accountId || (replyTo ? "" : accountId());
   if (!chatId || !message) {
     return res.status(400).json({ error: 'chatId and message are required' });
   }
@@ -1261,8 +1287,10 @@ app.post('/send', async (req, res) => {
   try {
     const chunks = splitLongMessage(formatOutgoingMessage(message));
     const messageIds = [];
+    let linked = '';
     for (let i = 0; i < chunks.length; i += 1) {
-      const sent = await sendWithTimeout(chatId, { text: chunks[i] });
+      const sent = await sendWithTimeout(chatId, { text: chunks[i] }, SEND_TIMEOUT_MS, replyTo, account);
+      linked = quotedId(sent, chatId);
       trackSentMessageId(sent);
       if (sent?.key?.id) messageIds.push(sent.key.id);
       if (chunks.length > 1 && i < chunks.length - 1) {
@@ -1272,7 +1300,7 @@ app.post('/send', async (req, res) => {
 
     res.json({
       success: true,
-      messageId: messageIds[messageIds.length - 1],
+      accountId: account, replyTo: linked, messageId: messageIds[messageIds.length - 1],
       messageIds,
     });
   } catch (err) {
@@ -1420,11 +1448,12 @@ app.post('/send-media', async (req, res) => {
         break;
     }
 
-    const sent = await sendWithTimeout(chatId, msgPayload);
+    const account = req.body.accountId || (req.body.replyTo ? "" : accountId());
+    const sent = await sendWithTimeout(chatId, msgPayload, SEND_TIMEOUT_MS, req.body.replyTo, account);
 
     trackSentMessageId(sent);
 
-    res.json({ success: true, messageId: sent?.key?.id });
+    res.json({ success: true, messageId: sent?.key?.id, accountId: account, replyTo: quotedId(sent, chatId) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1467,7 +1496,7 @@ app.post('/mark-read', async (req, res) => {
 
   const keys = [];
   for (const k of raw) {
-    if (!k || !k.chatId || !k.messageId) continue;
+    if (!k || !k.chatId || !k.messageId || (k.accountId && k.accountId !== accountId())) continue;
     const isGroup = String(k.chatId).endsWith('@g.us');
     const key = { remoteJid: k.chatId, id: k.messageId, fromMe: false };
     if (isGroup && k.senderId) key.participant = k.senderId;

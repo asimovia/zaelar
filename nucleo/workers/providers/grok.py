@@ -119,11 +119,9 @@ class GrokSession(ClaudeCodeSession):
                     pass
                 self._prompt_path = ""
 
-    async def send(self, text: str) -> None:
-        """No-op DELIBERADO: `grok -p` es de un turno (no lee turnos nuevos por stdin como el stream-json de Claude
-        Code). La inyección llega por el piggyback de los puentes, que es HTTP y agnóstico del backend. Se registra
-        para que un refinamiento no entregado no sea invisible."""
-        logger.info(f"worker[{self._task_id}]: grok no admite inyección en vivo; «{text[:60]}» irá por piggyback")
+    async def send(self, text: str) -> str:
+        """Single-turn provider. Its bridge carries updates."""
+        return "unsupported"
 
     # ── el ÚNICO punto de variación: su vocabulario de tools y su evidencia ────────────────────────────────
     def _tool_step(self, tool: str, tin: dict | None = None):

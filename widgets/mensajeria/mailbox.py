@@ -202,7 +202,7 @@ def section(db: dict) -> str:
     return go(db, str(idx.get("folder") or "INBOX"), idx.get("category"))
 
 
-def drop_gone(db: dict, folder: str, uids) -> int:
+def drop_gone(db: dict, folder: str, uids, *, account="") -> int:
     """Messages the server says are no longer in `folder` (archived, deleted or moved in his own client) leave the
     card: from every page of that folder and, for the Inbox, from the home's pending items. Returns how many rows
     left. The card mirrors the server's MEMBERSHIP, not only its flags (V2-807 T-04)."""
@@ -218,7 +218,8 @@ def drop_gone(db: dict, folder: str, uids) -> int:
         lst["rows"] = keep
     if folder.upper() == "INBOX":
         items = db.get("items") or []
-        keep = [it for it in items if not (it.get("platform") == "email" and str(it.get("messageId")) in gone)]
+        keep = [it for it in items if not (it.get("platform") == "email" and (it.get("accountId") or "") == account
+                                          and str(it.get("messageId")) in gone)]
         n += len(items) - len(keep)
         for i, it in enumerate(keep, 1):
             it["n"] = i
@@ -231,7 +232,7 @@ def fold(db: dict, ev: dict) -> None:
     idx = _idx(db)
     folder = str(ev.get("folder") or "INBOX")
     if ev.get("gone") is not None:
-        drop_gone(db, folder, ev["gone"])
+        drop_gone(db, folder, ev["gone"], account=ev.get("accountId") or "")
         return
     if ev.get("open") is not None:
         msg = dict(ev["open"] or {})

@@ -5,6 +5,8 @@ The functions are unchanged and `memory.api` re-exports them, so every caller st
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from . import db as _db  # noqa: F401  (asegura import del paquete; get_db perezoso)
 
 
@@ -21,18 +23,15 @@ from . import db as _db  # noqa: F401  (asegura import del paquete; get_db perez
 # cada ronda redescubriendo un escalón ya muerto). Consecuencia para quien toque el schema: cambiar los
 # nombres de esas dos columnas NO le falla con ruido — su lectura es fail-open y silenciosa, así que dejaría
 # de acarrearlos y la única señal sería que sus tandas vuelven a ir lentas. Avisar antes de tocarlo.
-def kv_get(key: str, default=None):
-    """Lee un valor JSON de sys_kv por clave scopeada. Tolera BD vacía/JSON corrupto → default."""
+def kv_get(key: str, default=None, *, strict=False):
+    """Missing keys return the default. A strict reader must distinguish failure from absence."""
     import json
     try:
         row = _db.get_db().query_one("SELECT value FROM sys_kv WHERE key=?", (key,))
+        return default if row is None else json.loads(row["value"])
     except Exception:
-        return default
-    if row is None:
-        return default
-    try:
-        return json.loads(row["value"])
-    except Exception:
+        if strict:
+            raise
         return default
 
 
@@ -48,7 +47,7 @@ def kv_set(key: str, value) -> None:
         pass
 
 
-def kv_keys(prefix: str = "") -> list[str]:
+def kv_keys(prefix: str = "", *, strict=False) -> list[str]:
     """Todas las claves de sys_kv que empiezan por `prefix` (vacío = todas). Para el barrido de mantenimiento
     (homeostasis) que evicta cápsulas muertas sin abrir la BD por su cuenta. El filtro por prefijo se hace en
     Python (sys_kv es pequeño y `LIKE` trataría `_` como comodín). Tolera BD vacía → []."""
@@ -56,6 +55,8 @@ def kv_keys(prefix: str = "") -> list[str]:
         rows = _db.get_db().query("SELECT key FROM sys_kv ORDER BY key")
         return [r["key"] for r in rows if str(r["key"]).startswith(prefix)]
     except Exception:
+        if strict:
+            raise
         return []
 
 
@@ -65,3 +66,26 @@ def kv_del(key: str) -> None:
         _db.get_db().execute("DELETE FROM sys_kv WHERE key=?", (key,))
     except Exception:
         pass
+
+
+@contextmanager
+def kv_edit(*keys: str):
+    """Compare and replace related records in one transaction. Missing differs from unreadable."""
+    import json
+    with _db.exclusive(_db.get_db()) as conn:
+        old = {}
+        for key in keys:
+            row = conn.execute("SELECT value FROM sys_kv WHERE key=?", (key,)).fetchone()
+            if row:
+                old[key] = row[0]
+        values = {k: json.loads(v) for k, v in old.items()}
+        yield values
+        for key in keys:
+            if key not in values:
+                if key in old:
+                    conn.execute("DELETE FROM sys_kv WHERE key=?", (key,))
+            else:
+                value = json.dumps(values[key], ensure_ascii=False)
+                if old.get(key) != value:
+                    conn.execute("INSERT INTO sys_kv (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                                 (key, value))

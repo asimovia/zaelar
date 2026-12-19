@@ -37,6 +37,54 @@ def terms_of(entry: dict | None) -> str:
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
 
 
+def retained_decision(entry: dict, answering: str = "") -> dict:
+    """Only the act's fingerprints and disposition survive replacement of a worker's question."""
+    from nucleo.request.consent_ask import act_of, act_terms
+    retained = entry.get("retained") or {}
+    if not retained:
+        return {}
+    wid, act, payload = act_of(retained)
+    if not wid or not act:
+        return {}
+    from nucleo.circuit import waits
+    # Only the answer door itself can cross while its dispatch has no receipt.
+    from nucleo.circuit import answer_claim
+    claim = entry.get("claim") or {}
+    owner = (entry.get("state") == waits.APPROVED and claim.get("state") == answer_claim.STARTED
+             and answering and answering == answer_claim.holder(claim))
+    outcome = "pending"
+    if entry.get("declined"):
+        outcome = "declined"
+    elif not owner and entry.get("state") in ("answered", waits.APPROVED):
+        from nucleo.cli.worker_api_retained import receipt
+        result = receipt(entry)
+        outcome = "done" if result.get("ok") else "unknown" if result.get("outcome") == "unknown" else "held"
+    return {"terms": act_terms(wid, act, payload), "outcome": outcome}
+
+
+def decisions(uid: str, answering: str, *, row=None):
+    """New orders retire old decisions, never evidence of a possible or completed dispatch."""
+    from nucleo.circuit import DECLINED_SLOT, active_decline, answer_claim, asker, ledger
+    if not uid:
+        return
+    row = ledger.get(uid) if row is None else row
+    if row is None:
+        raise ValueError("unverified task")
+    card = (row.get("progress") or {}).get(ledger.CARD) or {}
+    renewed = ledger.renewed_asks(card)
+    read = ledger.store().artifact_read
+    entry = read(uid, asker.ASK_SLOT) or {}
+    current = retained_decision(entry, answering)
+    if entry.get("ask_id") not in renewed or current.get("outcome") != "declined":
+        yield current
+    yield active_decline(read(uid, DECLINED_SLOT) or {}, card)
+    for prior in (read(uid, answer_claim.GENS_SLOT) or {}).values():
+        yield retained_decision(prior)
+    for aid, answer in (read(uid, asker.ANSWERED_SLOT) or {}).items():
+        if aid not in renewed or answer.get("outcome") != "declined":
+            yield answer
+
+
 def _emit(label: str, text: str, **extra) -> None:
     try:
         from voice.observer import emit
@@ -103,6 +151,8 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
     e0 = dict(entry or {})
     said = decision(str(e0.get("question") or ""), text, kw.get("choice"), e0.get("options"), corr_id) \
         if e0 and asker.kind_of(e0) == asker.KIND_CONSENT else None
+    if e0.get("inline") and asker.kind_of(e0) == asker.KIND_CONSENT:
+        kw["reading"] = (e0.get("gen"), said)
     took = await answer(corr_id, text, **kw)
     if took:
         keep_answer(e0, text, said)
@@ -162,6 +212,9 @@ def grant(uid: str, kind: str, ref: str) -> str:
             return NONE
         if rows[i].get("spent_at"):
             return SPENT
+        from nucleo.circuit import reopen
+        if rows[i].get("by") == YES and float(rows[i].get("at") or 0) < reopen.renewed(uid):
+            return NONE
         return {YES: GRANTED, NO: REFUSED}.get(str(rows[i].get("by") or ""), NONE)
     except Exception as e:  # noqa: BLE001 — unread: no grant, he is asked
         logger.debug(f"ask_trace: the grant on {uid} unread — {e!r}")
@@ -175,7 +228,8 @@ def spend(uid: str, kind: str, ref: str) -> bool:
         st = ledger.store()
         rows = list(st.artifact_get(uid, ANSWERS) or [])
         i = _last_for(rows, kind, ref)
-        if i < 0 or rows[i].get("spent_at"):
+        from nucleo.circuit import reopen
+        if i < 0 or rows[i].get("spent_at") or float(rows[i].get("at") or 0) < reopen.renewed(uid):
             return False
         rows[i] = {**rows[i], "spent_at": __import__("time").time()}
         st.artifact_put(uid, ANSWERS, rows)

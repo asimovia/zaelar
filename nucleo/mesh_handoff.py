@@ -87,7 +87,7 @@ def keep(t: dict, data: dict) -> None:
                     "outcome": None, "view": of(data)}
 
 
-def report(thread_id: str, outcome: str) -> dict:
+def report(thread_id: str, outcome: str, *, owner=None) -> dict:
     """Tell the agent how its handed-back step ended, in its own `reportOutcome` shape. Never raises."""
     t = dialog.thread(thread_id)
     h = (t or {}).get("handoff") or {}
@@ -95,6 +95,12 @@ def report(thread_id: str, outcome: str) -> dict:
     allowed = [o for o in str((rep.get("body") or {}).get("outcome") or "").split("|") if o]
     if not t or not h:
         return {"ok": False, "reason": f"«{thread_id}» handed nothing back"}
+    if t.get("closed") or h.get("outcome") or t.get("row") != owner or not dialog.current(t):
+        return {"ok": False, "reason": "inactive exchange"}
+    if owner:
+        from nucleo.circuit import ledger
+        if (ledger.store().artifact_read(owner, "mesh_thread") or {}).get("id") != thread_id:
+            return {"ok": False, "reason": "displaced exchange"}
     if outcome not in allowed:
         return {"ok": False, "thread": thread_id, "reason": f"the agent takes one of {allowed}", "report_as": allowed}
     h["outcome"], t["closed"] = outcome, True   # recorded first: the order's state is ours whether the agent hears it
@@ -104,8 +110,15 @@ def report(thread_id: str, outcome: str) -> dict:
     body = {k: (outcome if k == "outcome" else h["refs"].get(str(v)[1:-1], v) if isinstance(v, str) else v)
             for k, v in (rep.get("body") or {}).items()}
     from nucleo import mesh_agents
+    import time
+    from nucleo import mesh_calls
+    began = time.monotonic()
     status, _data = mesh_agents._post(t["endpoint"].rstrip("/") + rep["path"], body)
-    return {"ok": True, "thread": thread_id, "recorded": True, "sent": 200 <= status < 300}
+    sent = 200 <= status < 300
+    h["receipt"] = "ack" if sent else "uncertain" if not status or status >= 500 else "refused"
+    dialog.save(t)
+    mesh_calls.receipt(t, "report", h["receipt"], began)
+    return {"ok": sent, "thread": thread_id, "recorded": True, "sent": sent, "receipt": h["receipt"]}
 
 
 def decided(uid: str, aid: str, said: str) -> None:
@@ -113,7 +126,7 @@ def decided(uid: str, aid: str, said: str) -> None:
     from nucleo.circuit import ledger
     link = ledger.store().artifact_get(uid, "mesh_thread") or {}
     t = mesh_dialog.thread(link.get("id"))
-    if t and t.get("row") == uid and t.get("asking") == aid:
+    if t and t.get("row") == uid and t.get("asking") == aid and dialog.current(t):
         t["handoff"]["allowed"] = said == "yes"
         t.update(asking=None, pending=[])
         mesh_dialog.save(t)

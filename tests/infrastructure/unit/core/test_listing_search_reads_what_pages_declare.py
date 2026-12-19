@@ -94,7 +94,7 @@ def test_opengraph_does_not_invent_a_listing_out_of_an_article():
 @pytest.mark.parametrize("text,price,currency", [
     ("299.000 €", 299000.0, "EUR"),
     ("1.795,50 €", 1795.5, "EUR"),
-    ("$1,795.50", 1795.5, "USD"),
+    ("$1,795.50", 1795.5, "$"),
     ("38 900 EUR", 38900.0, "EUR"),
     ("285000", 285000.0, ""),
     ("precio a consultar", None, ""),
@@ -239,3 +239,136 @@ def _slow_page(seconds):
         return (f'<script type="application/ld+json">{{"@type":"Product","name":"Boat {n}","url":"/b/{n}",'
                 f'"offers":{{"price":200000,"priceCurrency":"EUR"}}}}</script>')
     return page
+
+
+@pytest.mark.parametrize("token,expected", [
+    ("1.234", "1.234"), ("1.2340", "1.2340"), ("1.234567890123456789", "1.234567890123456789"),
+    ("1234", "1234"), ('"1.234"', None), ('"1,234"', None), ('"1.234,00"', "1234.00"),
+])
+def test_json_price_tokens_are_distinct_from_ambiguous_strings(monkeypatch, tmp_path, token, expected):
+    import search
+    html = ('<script type="application/ld+json">{"@type":"Product","name":"Sample product","url":"/item",'
+            '"offers":{"price":' + token + ',"priceCurrency":"EUR"}}</script>')
+    monkeypatch.setattr(listing_search._bd, "token", lambda: "")
+    monkeypatch.setattr(listing_search, "_free_discover", lambda q: [{"url": "https://shop.example/catalog"}])
+    _pages(monkeypatch, lambda url, country: html)
+    result = search.find("sample product", route="listing")
+    row, = result.shown({}, 5000)["candidates"]
+    assert row.get("fact", {}).get("value") == expected
+    item, = listing_extract.extract_items(html, "https://shop.example/catalog")
+    if expected is None:
+        assert item["price"] is None and item["original_price"] == token.strip('"')
+        return
+    from decimal import Decimal
+    from types import MappingProxyType
+    from i18n import langs
+    from search import ceiling_fit
+    from widgets import store
+    from widgets.results import data, intake
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "_last_hash", {})
+    assert row["fact"]["unit"] == "EUR"
+    assert listing_extract.matches_price(item, price_max=10) == (Decimal(expected) <= 10)
+    intake.push([{**row, "fact": MappingProxyType(row["fact"])}], sheet="sample", errand="test")
+    for language in ("es", "en"):
+        monkeypatch.setattr(langs, "current_code", lambda: language)
+        stored, = data.view_data("sample")["items"]
+        assert stored["fact"] == row["fact"]
+        assert bool(ceiling_fit.why_off(stored, ceiling_fit.asked_ceiling("under 10 EUR"))) == (Decimal(expected) > 10)
+
+
+@pytest.mark.parametrize("reader", ["script", "escaped", "assignment", "model"])
+def test_listing_price_survives_the_winning_json_reader(monkeypatch, tmp_path, reader):
+    import json
+    import search
+    from scrape import hooks, mapping
+
+    tokens = ["1.2340", "1.234567890123456789", '"1.234"', '"1,234"', '"1.234,50"']
+    entries = ",".join('{"title":"Sample product %s","url":"/item/%s","price":%s,"currency":"EUR","stock":4}'
+                       % (i, i, token) for i, token in enumerate(tokens))
+    payload = '{"items":[' + entries + ']}'
+    script = {"script": f'<script type="application/json">{payload}</script>',
+              "escaped": f'<script>window.data = JSON.parse({json.dumps(payload)})</script>',
+              "assignment": f'<script>window.data = {payload};</script>'}
+    declared = ('<script type="application/ld+json">{"@type":"Product","name":"Other product",'
+                '"url":"/other","offers":{"price":9,"priceCurrency":"EUR"}}</script>')
+    html = '<p>Sample products</p>' if reader == "model" else declared + script[reader]
+    samples = []
+
+    def answer(system, sample):
+        samples.append(sample)
+        return payload if reader == "model" else json.dumps(
+            {"title": "title", "url": "url", "price": "price", "currency": "EUR"})
+
+    monkeypatch.setattr(mapping, "_store", lambda: tmp_path / "mappings.json")
+    monkeypatch.setattr(hooks, "model", answer)
+    monkeypatch.setattr(listing_search._bd, "token", lambda: "")
+    monkeypatch.setattr(listing_search, "_free_discover", lambda q: [{"url": "https://shop.example/catalog"}])
+    _pages(monkeypatch, lambda url, country: html)
+    result = search.find("sample products", route="listing")
+    shown = result.shown({}, 5000)["candidates"]
+    assert [row.get("fact", {}).get("value") for row in shown] == ["1.2340", "1.234567890123456789", None, None, "1234.50"]
+    assert all(row["fact"]["unit"] == "EUR" for row in shown if "fact" in row)
+    assert len(samples) == 1
+    if reader != "model":
+        assert "1.234567890123456789" in samples[0]
+
+
+@pytest.mark.parametrize("text,expected", [("1.234", None), ("1,234", None), ("1.234,50", 1234.50)])
+def test_opengraph_cannot_resolve_an_ambiguous_string_by_repetition(text, expected):
+    html = ('<script type="application/ld+json">{"@type":"Product","name":"Sample product",'
+            '"offers":{"price":"' + text + '","priceCurrency":"EUR"}}</script>'
+            '<meta property="og:title" content="Sample product">'
+            '<meta property="product:price:amount" content="' + text + '">'
+            '<meta property="product:price:currency" content="EUR">')
+    for source in (html, html[html.index("<meta"):]):
+        item, = listing_extract.extract_items(source, "https://shop.example/item")
+        assert item["original_price"] == text and item["price"] == expected
+        if expected is None:
+            assert item["extracted_from"] == "opengraph"
+
+
+@pytest.mark.parametrize("token,declared,unit,spoken", [
+    ('"$12.50"', "CAD", "CAD", "12.50 CAD"),
+    ('"$12.50"', "AUD", "AUD", "12.50 AUD"),
+    ('"$12.50"', "USD", "USD", "12.50 dollars"),
+    ('"$12.50"', "", "$", "12.50 dollars"),
+    ('12.50', "CHF", "CHF", "12.50 CHF"),
+    ('12.50', "", "", "12.50"),
+    ('"12.50 CAD"', "CAD", "CAD", "12.50 CAD"),
+    ('"₹12.50"', "INR", "INR", "12.50 INR"),
+])
+def test_declared_currency_survives_search_evidence_voice_and_budget(monkeypatch, token, declared, unit, spoken):
+    import search
+    from conversation.manager.claims import Claim, mismatch
+    from nucleo.conversation_host.tools_read import _search
+    from nucleo.conversation_host.words import PackWords
+    from search import ceiling_fit
+    from widgets.results import clean
+
+    html = ('<script type="application/ld+json">{"@type":"Product","name":"Sample product","url":"/item",'
+            '"offers":{"price":' + token + ',"priceCurrency":"' + declared + '"}}</script>')
+    monkeypatch.setattr(listing_search._bd, "token", lambda: "")
+    monkeypatch.setattr(listing_search, "_free_discover", lambda q: [{"url": "https://shop.example/catalog"}])
+    monkeypatch.setattr("i18n.langs.current_code", lambda: "en")
+    monkeypatch.setattr("observability.evidence.exchange", lambda *a, **k: None)
+    _pages(monkeypatch, lambda url, country: html)
+    result = search.find("sample product", route="listing")
+    read = _search({"query": "product"}, lambda *args, **kw: result)
+    row, = read.data["candidates"]
+    evidence, = read.evidence
+    fact = row["fact"]
+    assert fact["value"] == evidence.value == "12.50"
+    assert fact["unit"] == evidence.unit == unit
+    assert not mismatch(Claim.from_args(fact), evidence)
+    if unit != "USD":
+        assert mismatch(Claim.from_args({**fact, "unit": "USD"}), evidence) == "unit"
+    assert PackWords().price(evidence.value, evidence.unit, "") == spoken
+    item = clean._clean_item(row, stored=True)
+    assert item["price"] == ("12.50 " + unit).strip()
+    assert bool(ceiling_fit.why_off(item, ceiling_fit.asked_ceiling("under 10 USD"))) == (unit == "USD")
+    if unit:
+        assert ceiling_fit.why_off(item, ceiling_fit.asked_ceiling(f"under 10 {unit}"))
+        assert ceiling_fit.why_off(item, ceiling_fit.asked_ceiling(f"under {unit} 10"))
+    for request in ("under $10 CAD", "under CAD $10", "under $10 AUD", "under USD $10"):
+        assert bool(ceiling_fit.why_off(item, ceiling_fit.asked_ceiling(request))) == (unit in request and len(unit) == 3)

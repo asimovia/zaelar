@@ -10,6 +10,32 @@ from __future__ import annotations
 from loguru import logger
 
 
+def leaves(wid: str, act: str) -> bool:
+    """Does this declared action leave the machine (`external.send`)? Unreadable → it leaves (it asks)."""
+    try:
+        from widgets import effects as _fx
+        return bool(_fx.carries(wid, act, _fx.EXTERNAL_SEND))
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"exit_gate: effects unread for {wid}:{act} ({e!r})")
+        return True
+
+
+def held_exit(uid: str, wid: str, act: str, inner: dict, answering: str) -> tuple[bool, str]:
+    """Only this act's decisions outrank a waiver. The answer door alone runs a pending act on yes."""
+    from nucleo.circuit import ask_trace
+    from nucleo.request.consent_ask import act_terms
+    terms = set(act_terms(wid, act, inner))
+    outcomes = {r["outcome"] for r in ask_trace.decisions(uid, answering) if (prior := r.get("terms"))
+                and terms.intersection([prior] if isinstance(prior, str) else prior)}
+    if "declined" in outcomes:
+        return True, "He declined the held act. Do not send it."
+    if "unknown" in outcomes:
+        return True, "The held act has no reliable receipt. Verify it without repeating it."
+    if "done" in outcomes:
+        return True, "The held act already ran. Do not repeat it."
+    return bool(outcomes), ""
+
+
 def klass(wid: str, act: str, inner: dict | None) -> str:
     """The act's declared EVENT TYPE with its channel (`messaging.create_group@whatsapp`): the manifest's class, refined
     by the card's own `consent_scope` for this call. "" when the act declares none."""
@@ -56,23 +82,28 @@ def his_rule(cls: str) -> str:
 CONFIRMED_BY = "confirmed_by"
 
 
+def quoted(text, phrase):
+    import re
+    from nucleo import matching
+    def flat(t):
+        return " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
+    return bool(flat(phrase)) and f" {flat(phrase)} " in f" {flat(text)} "
+
+
 def his_own_words(uid: str, phrase: str) -> bool:
-    """Is `phrase` something HE said on this row — whole words in a row, accents and case aside — among what the engine
-    recorded as his: the sentence that commissioned it, what he added while it ran, what he answered? The one reader
-    of a worker's «he confirmed it» (a cited sentence at the exit door, `confirm_send`): no model, only provenance.
-    Never for money: that is his yes to the question that asked for the act (`circuit/ask_trace.grant`)."""
+    """Whole words in his original order, additions or answers on this row, after any renewal. Provenance only."""
     try:
-        import re
-        from nucleo import matching
         from nucleo.circuit import ask_trace, ledger
         from nucleo.workers import task_record
-        st, flat = ledger.store(), lambda t: " ".join(re.findall(r"\w+", matching.norm_text(str(t or ""))))
-        said = flat(phrase)
-        row = (st.task_get(uid) or {}) if uid and said else {}
-        his = [((row.get("progress") or {}).get(ledger.CARD) or {}).get("heard")] + [
-            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_get(uid, slot) or [])
+        st = ledger.store()
+        row = (st.task_get(uid) or {}) if uid and phrase else {}
+        card = (row.get("progress") or {}).get(ledger.CARD) or {}
+        cut = float(card.get("renewed_at") or 0)
+        his = ([] if cut else [card.get("heard")]) + [
+            r.get("text") for slot in (task_record.SAID_SLOT, ask_trace.ANSWERS) for r in (st.artifact_read(uid, slot) or [])
+            if r.get("source", "operator") == "operator" and float(r.get("at") or 0) >= cut
         ] if row else []
-        return any(f" {said} " in f" {flat(h)} " for h in his)
+        return any(quoted(h, phrase) for h in his)
     except Exception as e:  # noqa: BLE001 — unread: not his, he is asked
         logger.debug(f"exit_risk: his words on {uid} unread ({e!r})")
         return False

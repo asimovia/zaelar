@@ -121,6 +121,9 @@ def test_a_send_whose_question_expired_comes_back_with_what_it_held_and_his_word
     formula = words("confirm_step")
     assert "confirmed_by" in formula and formula in seen["request"] and formula in step, \
         "the note names the confirmation step, in the one wording the worker's method has"
+    from nucleo.workers.prompts import build
+    prompt = build._build_prompt(seen["request"], "", True, playbook="message", task_context=seen["context"])
+    assert prompt.count(formula) == 1
     assert seen["context"]["playbook"] == "message" and seen["context"]["task_uid"] == tid
     assert "Quinn Ferrer" in seen["request"] and "w_on my way" in seen["request"] and "send_to" in seen["request"]
     assert [x["text"] for x in ts.artifact_get(tid, task_record.SAID_SLOT)] == ["ok, I confirm it, send it"]
@@ -213,3 +216,216 @@ def test_a_new_order_on_a_widget_whose_ended_build_holds_its_draft_reopens_that_
     monkeypatch.setattr(acts_tasks, "errand_context", lambda args: {"widget": "w-expenses"})
     r = acts_tasks._start({"request": "w_add a monthly total", "widget": "w-expenses", "kind": "code"})
     assert r.status == "ok" and r.data["reopened"] is True and seen["ctx"]["task_uid"] == tid, r.data
+
+
+def _refusal(title, legacy=False):
+    from nucleo.circuit import asker, ledger
+    import asyncio
+    from nucleo.cli import worker_api
+    uid = queue.add("worker", title, goal=title)
+    queue.signal(uid, "start", by="pulse")
+    queue.wrote(uid, "progress", playbook="message")
+    ledger.card_written(uid, heard="without asking again")
+    body = {"contact": "Test Contact", "text": title}
+    held = {"action": "widget_data", "payload": {"widget_id": "mensajeria", "action": "send_to", "payload": body}}
+    entry = {"ask_id": "first", "retained": held, "declined": True, "answered_at": time.time(),
+             "state": "answered", "refused_send" if legacy else "refused_goal": True}
+    if legacy:
+        ts.artifact_put(uid, asker.ASK_SLOT, entry)  # a pre-claim question
+        ts.artifact_put(uid, circuit.DECLINED_SLOT, {"action": "send_to", "at": time.time()})
+        queue.signal(uid, "cancelled", by="him")
+    else:
+        assert asker.ask(uid, {"ask_id": "first", "retained": held, "question": "Send?"}) == "first"
+        assert asyncio.run(worker_api.answer("first", "", choice=1, resume=False))
+        assert asker.answered(uid)["first"]["declined"]
+    return uid, f"#{ts.task_get(uid)['num']}", body
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_explicit_recall_only_a_find_even_without_a_sheet(monkeypatch, legacy):
+    import asyncio
+    import json
+    from memory import api as memory
+    from nucleo.acts import errand
+    from nucleo.conversation_host import memory_read
+    writes = []
+    monkeypatch.setattr(memory, "write", lambda *a, **k: writes.append(k))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: pytest.fail("a find ran"))
+    uid, tag, _ = _refusal("w_lighthouse", legacy)
+    assert ts.task_get(uid)["state"] == "cancelled"
+    assert not queue.recent() and not open_block.text() and not memory_read._ended("", 0)
+    assert any(w["meta"]["task_id"] == uid for w in writes if w.get("kind") == "task")
+    other, _ = _ended()
+    lines = [{"kind": "task", "id": 1}, {"kind": "task", "id": 2}]
+    monkeypatch.setattr(memory, "recall", lambda *a, **k: {"lines": lines})
+    monkeypatch.setattr(memory, "pill", lambda i: {"meta": json.dumps({"task_id": uid if i == 1 else other})})
+    assert asyncio.run(memory_read.MemoryRead().recall("", "lighthouse", k=2)) == lines[1:]
+    for args in ({"query": "lighthouse"}, {"query": "lighthouse unrelated", "task": tag}):
+        found = acts_tasks._reopen(args)
+        assert found.status == "ok" and found.data["task"] == tag and found.data["goal"] == "w_lighthouse"
+        assert not found.data.get("reopened") and not found.data.get("shown")
+    assert ts.task_get(uid)["state"] == "cancelled"
+
+
+@pytest.mark.parametrize("old_card", [False, True])
+def test_explicit_recall_new_order_only_resets_authority_on_its_row(monkeypatch, old_card):
+    from nucleo.acts import errand
+    from nucleo.circuit import ask_trace, asker, ledger
+    from nucleo.conversation_host import routing
+    from nucleo.dispatch import confirm
+    from nucleo.request import asked, send_receipt
+    from nucleo.workers import exit_risk
+    uid, tag, body = _refusal("w_harbour")
+    other, _, second = _refusal("w_ferry")
+    confirm.confirmed_on_row(uid)
+    send_receipt._mark_landed(uid, "mensajeria", "send_to", dict(body, text="delivered"))
+    ts.artifact_put(uid, ask_trace.ANSWERS, [{"text": "old waiver", "at": time.time(), "by": ask_trace.YES,
+                                             ask_trace.FOR: {"type": "payment", "ref": "one"}}])
+    filed = asker.answered(uid)
+    for result in ("done", "unknown", "declined"):
+        from nucleo.request.consent_ask import act_terms
+        filed[result] = {"question": "", "answer": "", "terms": act_terms("mensajeria", "send_to", dict(body, text=result)), "outcome": result}
+    ts.artifact_put(uid, asker.ANSWERED_SLOT, filed)
+    seen = []
+
+    def escalate(request, context):
+        class Rec:
+            task_id, title, kind, surface, sheet, goal = "9", "", "message", "", "", request
+        assert not confirm.confirmed(context)
+        assert "Test Contact" in request and "confirmed_by" in request
+        seen.append(context)
+        ledger.opened(Rec(), context)
+        return 9
+
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", escalate)
+    monkeypatch.setitem(routing._last, "said", "find the harbour message")
+    monkeypatch.setattr(asked, "_ask", lambda *a: asked.NOT_REQUESTED)
+    assert acts_tasks._reopen({"task": tag}).status == "failed" and not seen
+    monkeypatch.setitem(routing._last, "said", "send the harbour message now")
+    def read(system, user):
+        assert system == asked.INSTRUCTION and tag in user and "w_harbour" in user
+        return asked.REQUESTED
+
+    monkeypatch.setattr(asked, "_ask", read)
+    assert acts_tasks._reopen({"task": tag}).data["reopened"]
+    assert len(seen) == 1 and seen[0]["task_uid"] == uid and ts.task_get(uid)["state"] == "pending"
+    assert not confirm.confirmed({"task_uid": uid}) and not circuit.declined(uid)
+    assert not exit_risk.his_own_words(uid, "without asking again")
+    assert not exit_risk.his_own_words(uid, "old waiver") and exit_risk.his_own_words(uid, "send the harbour message now")
+    assert ask_trace.grant(uid, "payment", "one") == ask_trace.NONE
+    assert exit_risk.held_exit(uid, "mensajeria", "send_to", body, "") == (False, "")
+    for result in ("done", "unknown", "declined"):
+        assert exit_risk.held_exit(uid, "mensajeria", "send_to", dict(body, text=result), "")[1]
+    assert exit_risk.held_exit(other, "mensajeria", "send_to", second, "")[1]
+    from types import SimpleNamespace
+    from nucleo.workers import exit_gate
+    from widgets import contract
+    monkeypatch.setattr(contract, "would_refuse", lambda *a, **k: None)
+    rec = SimpleNamespace(task_id="9", uid=uid, playbook_chosen="message", started=time.time(), depth=0,
+                          trace_id="", surface="", sheet="", mandate={}, reading=None, heard=[], own_words=True)
+
+    def leave(**fields):
+        return exit_gate.leave(rec, "widget_data", {"widget_id": "mensajeria", "action": "send_to",
+                                                    "payload": {**body, **fields}})
+
+    monkeypatch.setattr(exit_gate, "his_rule", lambda cls: "ask")
+    monkeypatch.setattr(exit_gate, "asks_by_itself", lambda *a: True)
+    assert leave(confirmed_by="old waiver").verdict == "ask"
+    monkeypatch.setattr(exit_gate, "his_rule", lambda cls: "allow")
+    monkeypatch.setattr(exit_gate, "asks_by_itself", lambda *a: False)
+    assert leave().verdict == "released"
+    assert leave(text="declined").verdict == "refused"
+    assert leave(text="delivered").verdict == "refused"
+    assert send_receipt.landed(uid, "mensajeria", "send_to", dict(body, text="delivered"))
+    assert asker.answered(uid) == filed and ts.artifact_get(uid, circuit.DECLINED_SLOT)
+    if old_card:
+        ledger.card_written(uid, renewed_ask="first")  # a row saved by the single-id writer
+    import asyncio
+    from nucleo.cli import worker_api
+    queue.signal(uid, "start", by="pulse")
+    held = asker.artefact(uid)["retained"]
+    assert asker.ask(uid, {"ask_id": "second", "question": "Send?", "retained": held}) == "second"
+    assert asyncio.run(worker_api.answer("second", "", choice=1, resume=False))
+    assert exit_risk.held_exit(uid, "mensajeria", "send_to", body, "")[1]
+    assert ts.task_get(uid)["state"] == "cancelled"
+    assert leave().verdict == "refused"
+    assert acts_tasks._reopen({"task": tag}).data["reopened"]
+    assert leave().verdict == "released"
+    assert all(leave(text=text).verdict == "refused" for text in ("declined", "done", "unknown", "delivered"))
+    assert set(asker.answered(uid)) == {*filed, "second"}
+    confirm.confirmed_on_row(uid)
+    assert confirm.confirmed({"task_uid": uid})
+
+
+def test_explicit_recall_a_missing_or_ambiguous_search_never_starts_work(monkeypatch):
+    from nucleo import jev
+    from nucleo.errands import task_recall
+    ran = _no_relaunch(monkeypatch)
+    monkeypatch.setattr(jev, "select_many_status", lambda *a, **k: ([], "unavailable"))
+    monkeypatch.setattr(task_recall, "sheet_named_by", lambda q: None)
+    a, _, _ = _refusal("ferry north")
+    b, _, _ = _refusal("ferry south")
+    assert acts_tasks._reopen({"query": "ferry"}).data["reason"] == "which_one"
+    assert acts_tasks._reopen({"query": "airship"}).data == {"reason": "nothing_like_it", "start_it_again": False}
+    assert not ran and all(ts.task_get(uid)["state"] == "cancelled" for uid in (a, b))
+
+
+def test_explicit_recall_a_draft_cancelled_for_another_act_still_reopens_by_widget(monkeypatch):
+    from nucleo.dispatch import confirm
+    uid = queue.add("worker", "w_expenses", kind="code")
+    queue.signal(uid, "start", by="pulse")
+    ts.artifact_put(uid, circuit.DECLINED_SLOT, {"send": False, "action": "install", "at": time.time()})
+    circuit.settle(row=uid, state="cancelled", by="him", why="said_no")
+    assert uid in [r["id"] for r in queue.recent()]
+    ran = _no_relaunch(monkeypatch)
+    monkeypatch.setattr(confirm, "building", lambda wid: uid)
+    monkeypatch.setattr(acts_tasks, "errand_context", lambda args: {"widget": "w-expenses"})
+    result = acts_tasks._start({"request": "w_add a monthly total", "widget": "w-expenses", "kind": "code"})
+    assert result.data["reopened"] and len(ran) == 1
+
+
+def test_explicit_recall_a_model_cannot_swap_his_task_number(monkeypatch):
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    ran = _no_relaunch(monkeypatch)
+    first, tag, _ = _refusal("ferry north")
+    second, wrong, _ = _refusal("ferry south")
+    monkeypatch.setitem(routing._last, "said", f"send {tag} now")
+    monkeypatch.setattr(asked, "_ask", lambda *a: asked.REQUESTED)
+    assert acts_tasks._reopen({"task": wrong}).status == "failed"
+    assert not ran and all(ts.task_get(uid)["state"] == "cancelled" for uid in (first, second))
+
+
+def test_explicit_recall_reads_and_passes_the_whole_order_or_neither(monkeypatch):
+    from nucleo.acts import errand
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    from nucleo.workers import task_record
+    uid, tag, _ = _refusal("w_harbour")
+    judged, launched = [], []
+    monkeypatch.setattr(asked, "_ask", lambda system, user: judged.append(user) or asked.REQUESTED)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context: launched.append(request) or 9)
+    order = "send " + "x" * 591 + " now"
+    assert len(order) == 600
+    monkeypatch.setitem(routing._last, "said", "cancel instead of " + order)
+    assert acts_tasks._reopen({"task": tag}).status == "failed"
+    assert not judged and not launched and not ts.artifact_get(uid, task_record.SAID_SLOT)
+    monkeypatch.setitem(routing._last, "said", order)
+    assert acts_tasks._reopen({"task": tag}).data["reopened"]
+    assert len(judged) == len(launched) == 1 and order in judged[0] and order in launched[0]
+    assert ts.artifact_get(uid, task_record.SAID_SLOT)[-1]["text"] == order
+
+
+@pytest.mark.parametrize("meta, reason", [("{private", "JSONDecodeError"), ('["private"]', "TypeError"),
+                                         ("null", "TypeError")])
+def test_unreadable_task_metadata_only_excludes_its_own_line(monkeypatch, caplog, meta, reason):
+    import asyncio
+    from memory import api as memory
+    from nucleo.conversation_host import memory_read
+    lines = [{"kind": "task", "id": 4711}, {"kind": "task", "id": 2}]
+    monkeypatch.setattr(memory, "recall", lambda *a, **k: {"lines": lines})
+    monkeypatch.setattr(memory, "pill", lambda i: {"meta": meta if i == 4711 else "{}"})
+    with caplog.at_level("DEBUG", logger=memory_read.logger.name):
+        assert asyncio.run(memory_read.MemoryRead().recall("", "query", k=2)) == lines[1:]
+    assert [r.getMessage() for r in caplog.records if r.name == memory_read.logger.name] == [
+        f"Automatic recall skipped unreadable task metadata ({reason})"]

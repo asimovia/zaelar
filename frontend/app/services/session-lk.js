@@ -224,7 +224,7 @@ vlock.useTrainer(({ timeoutMs = 120000, onProgress = () => {}, bindCancel = () =
     });
   });
 });
-vlock.useForget(() => { _endTrain({ ok: false, why: "stopped" }); if (_spk) _spk.reset(); });
+vlock.useForget(_stopSpeakerShadow);
 function _stopSpeakerShadow() {
   _endTrain({ ok: false, why: "stopped" });
   if (_spkRaf) { try { cancelAnimationFrame(_spkRaf); } catch (_) {} _spkRaf = 0; }

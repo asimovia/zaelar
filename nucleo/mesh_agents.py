@@ -94,11 +94,13 @@ def _post(url: str, body: dict, timeout: float = _TIMEOUT_S,
         except Exception:
             return e.code, None
     except Exception as e:                                   # noqa: BLE001
-        logger.debug(f"mesh: POST {url} falló: {e}")
+        logger.debug(f"mesh: POST failed ({type(e).__name__})")
         # V2-798 · a timeout is a fact about the AGENT (slow), not about the network (down), and the caller
         # records it per agent — so it travels out instead of collapsing into the same `0, None` as a refusal.
         timed_out = isinstance(e, TimeoutError) or "timed out" in str(e).lower()
-        return 0, ({"transport": "timeout"} if timed_out else None)
+        if isinstance(getattr(e, "reason", e), ConnectionRefusedError):
+            return 0, None  # proven pre-dispatch failure
+        return 0, {"transport": "timeout" if timed_out else "uncertain"}
 
 
 def _get(url: str, timeout: float = _CARD_TIMEOUT_S, bearer: str | None = None) -> dict | None:
@@ -109,7 +111,7 @@ def _get(url: str, timeout: float = _CARD_TIMEOUT_S, bearer: str | None = None) 
                             lambda: _status_and_body(urllib.request.urlopen(req, timeout=timeout))[1])
         return json.loads(raw.decode("utf-8") or "null")
     except Exception as e:  # noqa: BLE001 — reported by the outcome door; no card is no agent
-        logger.debug(f"mesh: app {url} unreadable: {e!r}")
+        logger.debug(f"mesh: read failed ({type(e).__name__})")
         return None
 
 
@@ -425,7 +427,8 @@ def ask(agent: dict, prompt: str, fields: dict | None = None, timeout: float | N
     t0 = time.monotonic()
     out, status = _ask(agent, prompt, fields, timeout, path, to)
     from nucleo import mesh_calls                     # capture gaps 2026-11-06: what was asked, of whom, what came
-    mesh_calls.asked(agent, prompt, fields, out, status, round((time.monotonic() - t0) * 1000))
+    if not agent.get("exchange"):
+        mesh_calls.asked(agent, prompt, fields, out, status, round((time.monotonic() - t0) * 1000))
     return out
 
 

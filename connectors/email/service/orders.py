@@ -6,6 +6,7 @@ from loguru import logger
 
 from connectors.email import config
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import sending
 
 
 def _tell_the_voice(text: str) -> None:
@@ -14,9 +15,15 @@ def _tell_the_voice(text: str) -> None:
     task_event.told(text, kind="email", ok=False)
 
 
+def _current(mb, keys):
+    account = ingest.account_ref("email", getattr(mb, "address", ""))
+    return [k for k in keys if (k.get("accountId") or "") == account]
+
+
 async def _drain_reads(mb) -> None:
     v2 = ingest.v2_enabled()
     keys = (_svc._mark_inbox.drain() if _svc._mark_inbox else []) if v2 else store.take_pending_read(_svc.PLATFORM)
+    keys = _current(mb, keys)
     if not keys:
         return
     uids = [k.get("messageId") for k in keys if k.get("messageId")]     # email messageId = IMAP UID
@@ -33,7 +40,7 @@ async def _drain_unreads(mb) -> None:
     """Put mails back to UNREAD in the real mailbox (msg.mark_unread). A failure re-queues, like mark-read."""
     if _svc._unread_inbox is None:
         return
-    keys = _svc._unread_inbox.drain()
+    keys = _current(mb, _svc._unread_inbox.drain())
     if not keys:
         return
     uids = [k.get("messageId") for k in keys if k.get("messageId")]
@@ -49,6 +56,10 @@ async def _drain_replies(mb) -> None:
     if not ingest.v2_enabled() or _svc._reply_inbox is None:
         return
     for r in _svc._reply_inbox.drain():
+        account = ingest.account_ref("email", getattr(mb, "address", ""))
+        if r.get("accountId") and r["accountId"] != account:
+            ingest.publish_send_failed(r, "account_changed")
+            continue
         to = (r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
         # V2-611 — the signature is appended EXACTLY ONCE, HERE, at the one place a real SMTP send happens.
@@ -72,10 +83,14 @@ async def _drain_replies(mb) -> None:
         # V2-680 — reply-ALL travels as a list of addresses, decided in the widget and resolved from the
         # ORIGINAL message's own recipients. An empty list is a plain reply, which is every other caller.
         cc = [str(a) for a in (r.get("cc") or []) if str(a).strip()]
-        files = store.sendable(r.get("attachments") or [])
-        # Files only when there are any: a plain reply calls exactly as it always did.
-        extra = {"attachments": files} if files else {}
-        ok, info = await asyncio.to_thread(mb.send_reply, to, subject, text, in_reply_to, cc, **extra)
+        with sending(r) as paths:
+            if paths is None:
+                continue
+            files = store.sendable(paths)
+            extra = {"attachments": files} if files else {}
+            if r.get("references"):
+                extra["references"] = r["references"]
+            ok, info = await asyncio.to_thread(mb.send_reply, to, subject, text, in_reply_to, cc, **extra)
         if ok:
             logger.info(f"Email: respuesta enviada a {to}")
             # V2-546 — record it in the conversation. Unlike WhatsApp and Telegram, sent mail does not come
@@ -83,7 +98,8 @@ async def _drain_replies(mb) -> None:
             # the operator's own reply would be the one message missing from the thread.
             import time as _t
             ingest.publish_msg_out(_svc.PLATFORM, {
-                "chatId": to, "messageId": f"sent:{_t.time():.0f}:{(in_reply_to or to)[:60]}",
+                "chatId": to, "messageId": info, "msgid": info, "accountId": account, "replyTo": in_reply_to,
+                "references": [*(r.get("references") or []), in_reply_to] if in_reply_to else [],
                 "ref": r.get("ref") or "",       # V2-819: the card that sent it hears it left
                 "from": "", "body": text, "timestamp": _t.time(), **({"note": unthreaded} if unthreaded else {})})
             # V2-847 — no note tells the model this send happened: the echo below settles the request's row, and the
@@ -108,6 +124,10 @@ async def _drain_sends(mb) -> None:
     if not ingest.v2_enabled() or _svc._send_inbox is None:
         return
     for r in _svc._send_inbox.drain():
+        account = ingest.account_ref("email", getattr(mb, "address", ""))
+        if r.get("accountId") and r["accountId"] != account:
+            ingest.publish_send_failed(r, "account_changed")
+            continue
         to = str(r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
         if not to or not text.strip():
@@ -120,14 +140,16 @@ async def _drain_sends(mb) -> None:
         # recipient or the words, it is that the message has a calendar object inside it that the other
         # person's client can accept. Anything without `ics` takes the byte-identical path it always took.
         ics = str(r.get("ics") or "")
-        atts = store.sendable(r.get("attachments") or [])
         if ics.strip():
             ok, info = await asyncio.to_thread(mb.send_invitation, to, subject, text, ics,
                                                str(r.get("ics_method") or "REQUEST"), None)
         else:
             # a FIRST message is a new mail, never a «Re:» (it went out as «Re: Hola» — 2026-09-28); files, if the
             # order carries them, ride with it
-            ok, info = await asyncio.to_thread(mb.send_message, to, subject, text, atts)
+            with sending(r) as paths:
+                if paths is None:
+                    continue
+                ok, info = await asyncio.to_thread(mb.send_message, to, subject, text, store.sendable(paths))
         if ok:
             logger.info(f"Email: mensaje enviado a {to} (ref {r.get('ref')})")
             import time as _t
@@ -135,7 +157,7 @@ async def _drain_sends(mb) -> None:
             # Telegram and WhatsApp there is nothing to resolve — the echo still carries `ref` so every
             # platform binds the same way.
             ingest.publish_msg_out(_svc.PLATFORM, {
-                "chatId": to, "messageId": f"sent:{_t.time():.0f}:{to[:60]}", "ref": r.get("ref"),
+                "chatId": to, "messageId": info, "msgid": info, "accountId": account, "ref": r.get("ref"),
                 "from": "", "body": text, "timestamp": _t.time(),
                 "chatName": r.get("name") or to})
         else:
@@ -148,8 +170,7 @@ async def _drain_sends(mb) -> None:
 async def _drain_disposals(mb) -> None:
     """Drain archive/delete orders (V2-543) and execute them in the REAL mailbox. The widget already removed
     the item and (for trash) the confirm gate already asked; a failure is TOLD, never silently retried — same
-    policy as replies. V2-965: each mail is found in INBOX by its id (its UID while it is there, else its Message-ID),
-    a mail already out of the inbox counts as done, and the order hears its receipt: one part per mail."""
+    policy as replies. Verify each Message-ID and report each confirmed departure before failing its order."""
     if not ingest.v2_enabled():
         return
     for inbox, verb in ((_svc._archive_inbox, "archive"), (_svc._trash_inbox, "trash")):
@@ -159,34 +180,35 @@ async def _drain_disposals(mb) -> None:
         if not keys:
             continue
         label = "archivar" if verb == "archive" else "borrar"
-        try:
-            uids = await asyncio.to_thread(mb.locate, keys)
-        except Exception as e:  # noqa: BLE001
-            uids, why = None, f"IMAP: {e}"
         from connectors.email.mailbox.dispose import Unlocated
-        lost = {i: str(u) for i, u in enumerate(uids or []) if isinstance(u, Unlocated)}   # unread: those parts fail
-        found = [u for i, u in enumerate(uids or []) if u and i not in lost]
-        ok = uids is not None
-        if ok and found:
-            fn = mb.archive if verb == "archive" else mb.trash
-            ok, why = await asyncio.to_thread(fn, found)
-        elif ok:
-            why = "ya fuera de Recibidos"
-        if ok and not lost:
-            logger.info(f"Email: {label} {len(found)}/{len(keys)} → {why}")
+        try:
+            current = _current(mb, keys)
+            matches = iter(await asyncio.to_thread(mb.locate, current) if current else ())
+            uids = [next(matches) if k in current else Unlocated("account changed") for k in keys]
+        except Exception as e:
+            uids = [Unlocated(f"IMAP: {type(e).__name__}")] * len(keys)
+        lost = {i: str(u) for i, u in enumerate(uids) if isinstance(u, Unlocated)}
+        found = [i for i, u in enumerate(uids) if u and i not in lost]
+        if found:
+            results = await asyncio.to_thread(mb.dispose_each, [keys[i] for i in found], verb)
+            # Preserve input positions: a successful sibling must never settle a failed message.
+            lost.update({i: why for i, (ok, why) in zip(found, results, strict=True) if not ok})
+        if not lost:
+            logger.info(f"Email: {label} {len(found)}/{len(keys)}")
         else:
-            why = why if not ok else "; ".join(dict.fromkeys(lost.values()))
+            why = "; ".join(dict.fromkeys(lost.values()))
             logger.warning(f"Email: fallo al {label}: {why}")
             _tell_the_voice(f"[SISTEMA] No se pudo {label} el correo en el buzón real ({why}). "
                             "Avísale al operador.")
         from connectors.messaging import group_leave
-        for ref in dict.fromkeys(str(k.get("ref") or "") for k in keys if k.get("ref")):
-            mine = [(i, k) for i, k in enumerate(keys) if str(k.get("ref") or "") == ref]
-            done = [str(k.get("chatId") or "") for i, k in mine if ok and i not in lost]
-            if done:                     # the parts that left are crossed off first: a failure then says k of N
-                group_leave.publish_chats_gone(_svc.PLATFORM, done, ref, disposed=verb)
-            if not ok or any(i in lost for i, _k in mine):
-                ingest.publish_send_failed({**mine[0][1], "platform": _svc.PLATFORM, "ref": ref}, str(why))
+        for i, key in enumerate(keys):
+            if not (ref := key.get("ref")):
+                continue
+            if i in lost:
+                ingest.publish_send_failed({**key, "platform": _svc.PLATFORM, "disposed": verb}, lost[i])
+            else:
+                group_leave.publish_chats_gone(_svc.PLATFORM, [key.get("chatId")], ref, disposed=verb,
+                                               message_id=key.get("messageId"), account_id=key.get("accountId"))
 
 
 from connectors.email import service as _svc  # noqa: E402 — the facade: this module reads its inboxes back

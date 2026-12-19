@@ -8,6 +8,8 @@
 import os
 import re
 import shutil
+from contextlib import ExitStack, contextmanager
+from tempfile import TemporaryDirectory
 
 _MEDIA_MAX_PER_MSG = 6
 _MEDIA_SAFE = re.compile(r"[^A-Za-z0-9._-]")
@@ -22,6 +24,8 @@ def sendable(paths) -> list[str]:
     """The attachments of a send order that may actually leave: files inside the messaging widget's own data
     dir (uploads and downloads), nothing else. The order came over the bus from the widget, but a send is the
     one thing that takes a file OFF this machine, so the connector checks again where it is."""
+    if isinstance(paths, _Snapshot):
+        return paths
     base = os.path.realpath(_media_dir())
     out = []
     for p in paths or []:
@@ -29,6 +33,59 @@ def sendable(paths) -> list[str]:
         if os.path.dirname(real) == base and os.path.isfile(real):
             out.append(real)
     return out
+
+
+class Reviewed(list):
+    """The in-process bus carries the binding privately. The serialised order never contains the digest."""
+
+    def __init__(self, paths, expected):
+        super().__init__(paths)
+        self.expected = expected
+
+
+class _Snapshot(list):
+    """Only private copies verified by the consumer can cross the normal media-directory boundary."""
+
+
+@contextmanager
+def sending(order):
+    """Copy before checking. Only the private copies are opened by the provider, including on retries."""
+    paths = order.get("attachments", [])
+    if not isinstance(paths, Reviewed) and not order.get("_reviewed_files"):
+        yield paths or []
+        return
+    from connectors.messaging import ingest
+    with ExitStack() as stack:
+        copies = _Snapshot()
+        try:
+            folder = stack.enter_context(TemporaryDirectory())
+            if not isinstance(paths, Reviewed) or attachment_ref(paths, folder, copies) != paths.expected:
+                raise ValueError("attachment_changed")
+        except (OSError, ValueError, TypeError):
+            ingest.publish_send_failed(order, "held:attachment_changed")
+            yield None
+            return
+        yield copies
+
+
+def attachment_ref(paths, folder=None, copies=None):
+    """Private queue evidence for the exact sendable files. Missing or substituted files cannot match."""
+    import hashlib
+    import json
+    resolved = sendable(paths)
+    if not resolved or len(resolved) != len(paths):
+        raise ValueError("unavailable attachment")
+    files = []
+    for path in resolved:
+        source = path
+        if folder:
+            private = os.path.join(folder, str(len(copies)))
+            os.mkdir(private, 0o700)
+            source = shutil.copyfile(path, os.path.join(private, os.path.basename(path)))
+            copies.append(source)
+        with open(source, "rb") as stream:
+            files.append((path, hashlib.file_digest(stream, "sha256").hexdigest()))
+    return hashlib.sha256(json.dumps(files).encode()).hexdigest()
 
 
 _KIND_BY_EXT = {"jpg": "image", "jpeg": "image", "png": "image", "webp": "image", "gif": "image", "heic": "image",

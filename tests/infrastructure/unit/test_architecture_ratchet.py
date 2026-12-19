@@ -341,9 +341,7 @@ _PACKAGE_CEILINGS: dict[str, int] = {
 #: line, it leaves the list in the same commit.
 _NUCLEO_NEW_FILE_MAX = 300
 _NUCLEO_GRANDFATHERED: frozenset[str] = frozenset({
-    "nucleo/workers/exit_gate.py",   # 2026-12-06 INI-084 E1 (the Advisor's N5 on #584): the one exit door reads how the
-                                     # task resolved each recipient — raised here with its cause, never dodged by
-                                     # two statements on one line
+    "nucleo/circuit/later.py",   # 304 LOC: the scheduling door distinguishes a refused clock from an uncertain write.
     "nucleo/circuit/__init__.py",   # MOVED from nucleo/circuit.py (refactor2710-02 T-00)
     "nucleo/consent.py",
     "nucleo/dispatch/confirm.py",
@@ -2889,6 +2887,17 @@ _raise("nucleo/conversation_host", 33)
 _raise("nucleo/circuit", 5)
 _raise("nucleo/conversation_host", 20)
 _raise("voice", 23)
+# V2-979 step 5 (2.1982), measured: his answer is a state of its own question — `answer_claim` over the question's
+# artefact (`gen` minted when asked, `rev` grows on every write, `claim` accepted → started → done | unknown, released),
+# ONE compare-and-set of the store (`artifact_move` with `expect`, the row's wait in the same statement, a replaced
+# generation filed in the same transaction; `artifacts_in` read at boot), `asker.keep` as its one writer (only the
+# holder marks it answered), the check right before the act runs (`worker_api_retained._moved`,
+# `consent_ask.same_act`/`ask_again`), the boot's reconcile under the one-engine lock; `inline_ask._TAKEN` went.
+_raise("memory", 62)
+_raise("nucleo/circuit", 239)
+_raise("nucleo/cli", 43)
+_raise("nucleo/request", 16)
+_raise("server", 5)
 _raise("nucleo/pulse", 29)    # measured: reminder rounds from the tell; the digest's identity and `tell`
 # 2026-12-11 T-pulse-one-waker, operator rule «maximum observability of the pulse, nothing for an empty tick»
 _raise("nucleo/pulse", 80)    # measured: `pulse/ran`, the one dispatch point and record of what a beat runs
@@ -3008,3 +3017,157 @@ _PACKAGE_CEILINGS["nucleo/conversation_host"] -= 22  # Retire remaining slack at
 _raise("nucleo/conversation_host", 27)
 _raise("nucleo/circuit", 5)
 _raise("voice", 11)
+# V2-979 step 5 (2.1987): a receipt and its wait share the exact source generation and revision, including queued
+# waits. The dispatching call owns its reservation explicitly. A replaced act settles in the archive, even on boot.
+_raise("memory", 23)  # row guards and archived receipts, using four spare lines
+_raise("nucleo/circuit", 27)  # guarded question creation, transitions and archival recovery
+_raise("nucleo/cli", 30)  # receipt before resuming, durable question instead of the session cache
+_raise("nucleo/queue", 3)  # queue writer carries the wait guard
+_raise("nucleo/request", 31)  # the answering call hands its reservation to the dispatcher
+_raise("nucleo/acts", 7)  # dispatch reports the real outcome
+_raise("nucleo (top)", 7)  # live lock ownership
+_raise("nucleo/conversation_host", 9)  # acknowledge only the current reservation
+
+_raise("nucleo/workers", 13)  # The worker exit checks the retained decision before any waiver, mandate or default release.
+
+# Retained receipts: a refusal before dispatch is distinct from an effect that needs verification.
+_raise("nucleo/circuit", 4)  # The scheduling door classifies its own refusals and missing clock receipts.
+_raise("nucleo/cli", 2)  # Confirmation reads the receipt and the resumed worker sees the same outcome.
+_raise("nucleo/workers", 8)  # A voice preference can silence the notice of a verified success after memory is written.
+
+# A retained decision follows the declared act across questions, without copying its payload.
+_raise("nucleo/circuit", 28)  # File the decision with the answer and preserve legacy receipts before replacement.
+_raise("nucleo/request", 10)  # Reuse the consent question's declared fields for the act fingerprint.
+_raise("nucleo/workers", 3)  # Read matching decisions at the exit before accepting a waiver.
+_raise("nucleo/circuit", 3)  # An approval without a receipt is uncertain outside its own answer.
+_raise("nucleo/cli", 3)  # Carry the answering question's identity outside the widget payload.
+_raise("nucleo/circuit", 22)  # Match the refusal to the current goal and its receipt before skipping verification.
+_raise("nucleo/cli", 21)  # Verify the recorded decision and end only its own timed or sole goal.
+_raise("nucleo/request", 14)  # Fingerprint declared recipients and texts after applying shared fields.
+_raise("nucleo/workers", 1)  # Match overlapping fingerprints, including legacy single terms.
+_raise("nucleo/circuit", 33)  # Match pre-dispatch predicates and retry a missing answer before replacement.
+_raise("nucleo/cli", 5)  # Keep the refused identity and resume only on a durable decision.
+_raise("nucleo/request", 1)  # An implicit recipient is resolved by the widget.
+_raise("nucleo/workers", 1)  # Read the recorded veto even when its answer archive was lost.
+_raise("nucleo/circuit", 1)  # Match full selectors and publish a refusal after verifying its archive.
+_raise("nucleo/cli", 4)  # Only the same refusal may complete a partial write for this question.
+_raise("nucleo/circuit", 9)  # Preserve a goal unless the refused effect covers every row constraint.
+_raise("nucleo/circuit", 14)  # Share the row value reader and match complete content from declared composed slots.
+_raise("nucleo/circuit", 71)  # Reopen a withdrawn delivery on its own row, retiring only its question and old authority.
+_raise("nucleo/circuit", 2, moved_from="nucleo/workers")  # Read retained decisions beside the answer archive.
+_raise("nucleo/cli", 6)  # Restrict the resumed brief and standing authority to the new order.
+_raise("nucleo/conversation_host", 30)  # Separate numbered recovery from finds and filter automatic memory.
+_raise("nucleo/dispatch", 3)  # A previous launch's approval cannot license the new one.
+_raise("nucleo/errands", 7)  # Identify a withdrawn task without a display artifact.
+_raise("nucleo/queue", 2)  # Keep withdrawn sends off automatic lists and renew their card on the reopen transition.
+_raise("nucleo/request", 10)  # Bind the order reader to the archived task's number and goal.
+_raise("nucleo/circuit", 11)  # Keep all explicitly recovered question ids and pass the complete renewed order.
+_raise("nucleo/request", 1)  # Reject a recovery that exceeds the order reader's turn budget.
+
+# V2-979: integrate retained decisions with the generation's writer and reuse the answer door for inline calls.
+_raise("memory", 6)  # Guard the veto with the question move (+2), including four lines of shared slack used above.
+_raise("nucleo/circuit", 16)  # File scoped decisions, keep the veto on history failure and verify the holder.
+_raise("nucleo/cli", 25)  # Consume one reading and settle only the generation that owned the answer.
+_raise("nucleo/request", 21)  # Check the durable inline decision and read the matching generation's receipt.
+_raise("nucleo/circuit", 18)  # Bind both inline paths to the observed question across the first legacy claim.
+_raise("conversation", 4)  # Carry the original event, expected response and wait generation in the envelope.
+_raise("memory", 21)  # Atomically compare and replace related KV records.
+_raise("nucleo/cli", 5)  # Deliver an external event to the waiting task as data separate from an answer.
+_raise("nucleo/conversation_host", 42)  # Rebind inbox events after restart and correlate each selected destination.
+_raise("nucleo/events", 205)  # Durable producer receipts, exact wait selection, retry and live rule validation.
+_PACKAGE_CEILINGS["nucleo/events"] -= 163  # Charge the measured total within existing package slack.
+_raise("conversation", 6)  # Return a proven pre-start failure to the same inbox request and yield until the next beat.
+_raise("memory", 2)  # Persist the initial wait at birth and claim only the expected wait atomically.
+_raise("nucleo/events", 6)  # Distinguish a failed handoff from a started effect and respect the current stream wait.
+_raise("memory", 3)  # Distinguish storage failures from missing events, waits and thread bindings during recovery.
+_raise("nucleo/conversation_host", 5)  # Return a failed restoration to the same manager request before dispatch.
+_raise("nucleo/events", 7)  # Retry failed reservations at manager priority, never an uncertain effect.
+_raise("nucleo/events", 6)  # Keep a failed live mandate check retryable before claiming a stream.
+_raise("nucleo/cli", 20)  # Recheck stops and unread instructions before a confirmation, dispatch or scheduled exit.
+_raise("nucleo/workers", 1)  # Match queued lines by author as well as text.
+_raise("memory", 16)  # Edit related artifacts atomically against the task row.
+_raise("nucleo/cli", 40)  # Review updates on the authenticated bridge and guard dispatch, including retained calls.
+_raise("nucleo/workers", 310)  # Durable ordered inputs, scoped decisions and one start per effect, with correlated events.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 218  # Charge the measured total only for the part within existing package slack.
+_raise("nucleo/cli", 2)  # Expose the identity of the initial order through authenticated state.
+_raise("nucleo/workers", 237)  # Bind consent to one intervention and exact call, including the scheduled origin.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 7  # Initial order provenance and clock linkage use existing package slack.
+_raise("memory", 2)  # Distinguish missing evidence from unreadable evidence during a guarded exit.
+_raise("nucleo/cli", 6)  # Carry the exact origin question through its owner's answer.
+_raise("nucleo/workers", 37)  # Verify the bound delivery and current parent review before starting.
+_raise("widgets", 51)  # Resolve the reviewed delivery at its owner and carry checked file identity through the queue.
+_PACKAGE_CEILINGS["widgets"] -= 5  # Existing package slack consumed by the binding.
+_raise("connectors", 21)  # Recheck the approved file bytes before publishing the order.
+_PACKAGE_CEILINGS["connectors"] -= 6  # Existing package slack consumed by the file check.
+_raise("connectors", 67)  # Verify private per-file copies at consumption, including reconnects, and clean them up.
+_raise("nucleo/cli", 8)  # Recheck delivery after wording and carry it through the retained answer.
+_raise("nucleo/workers", 7)  # Check the effective call at confirmation, reservation and scheduled dispatch.
+_raise("widgets", 47)  # Bind the selected draft revision and the actual outbound recipients, content and files.
+_raise("nucleo/circuit", 9)  # Read every generation strictly while retaining the same renewal boundary.
+_PACKAGE_CEILINGS["nucleo/circuit"] -= 9  # The existing package allowance covers the guarded history read.
+_raise("nucleo/cli", 4)  # Carry the approved time and late policy across the last-minute handoff.
+_raise("nucleo/workers", 6)  # Refuse unreadable authorization and reserve the immediate effect with its clock.
+_raise("widgets", 53)  # Bind resolved membership, roles, chat and message identities through the final queue write.
+_raise("connectors", 8)  # Verify the reviewed first message files before creating a group on either platform.
+
+# Scoped event recovery and guarded worker exits consumed the same pre-merge headroom (§8).
+_raise("memory", 4)  # Atomic event records and guarded task artifacts together measure 11861.
+_raise("nucleo/conversation_host", 4)  # Event routing and authenticated order provenance together measure 7255.
+_TOTAL_MAX -= 8  # Both mechanisms were already counted in the total, measured 215001.
+
+# Scoped search evidence, message references and private communication receipts (§8).
+_raise("search", 50)  # Freeze candidate order and revisions for bounded detail reads.
+_raise("nucleo/conversation_host", 40)  # Ground each offer separately from the answer and other numeric facts.
+_raise("conversation", 94)  # Check the selected revision and render verified offer claims at publication.
+_raise("nucleo/events", 7)  # Distinguish connector accounts and correlate arrival with delivery.
+_raise("connectors", 145)  # Account-scoped archive migration, provider quotes and verified retry receipts.
+_PACKAGE_CEILINGS["connectors"] -= 6  # Existing room consumed, measured 24227.
+_raise("widgets", 30)  # Keep the qualified message identity from lookup to queue and receipt.
+_PACKAGE_CEILINGS["widgets"] -= 5  # Existing room consumed, measured 61561.
+_raise("observability", 29)  # Opaque exchange and message references.
+_PACKAGE_CEILINGS["observability"] -= 29  # Fits the existing package budget.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 6  # Replaced raw result telemetry with the common exchange.
+_TOTAL_MAX -= 6  # Same reduction, measured 214438.
+
+# Carry the same connector scope through the conversation's remaining consumers.
+_raise("connectors", 33)  # Pin the sender across reconnects and scope read receipts at the adapter.
+_raise("memory", 9)  # Qualify the indexed thread binding without rewriting legacy records.
+_raise("nucleo/errands", 3)  # Match the binding on both live delivery and reconciliation.
+_PACKAGE_CEILINGS["nucleo/errands"] -= 3  # Within existing package room.
+_raise("widgets", 2)  # Preserve the mailbox in read keys and mailbox removals.
+_raise("search", 4)  # Expose the owner's monetary amount check to the evidence reader.
+_raise("nucleo/conversation_host", 6)  # Separate free-standing nonmonetary facts from offer amounts.
+_raise("conversation", 4)  # Check complete facts, including the unit, before allowing verbatim numbers.
+
+# Scoped delivery and verified snapshots consumed the same pre-merge package headroom (§8).
+_raise("connectors", 15)  # Keep the refusal trace private and retry only a verified first attempt on the same account.
+_raise("widgets", 13)  # Resolve the original account-qualified draft and bind the actual reply chain before enqueue.
+_TOTAL_MAX -= 11  # Six connector and five widget lines already counted in the total. Measured 215468.
+
+# Scoped remote exchanges (§8). Net growth 354 lines, total measured 215355.
+_raise("a2a", 81)  # Sealed response recovery, scope checks and per-envelope cursor receipts.
+_PACKAGE_CEILINGS["a2a"] -= 1  # Existing room.
+_raise("connectors", 82)  # Bind a cluster turn to its connection, return peer and live permission across a relay.
+_raise("memory", 2)  # Strict enumeration distinguishes an unavailable journal from an empty one.
+_raise("nucleo/cli", 18)  # Carry the authenticated row revision through the exchange and report gates.
+_raise("nucleo (top)", 169)  # Transactional thread ownership, recoverable worker wake and uncertain receipt handling.
+_PACKAGE_CEILINGS["nucleo (top)"] -= 82  # Existing room.
+_raise("nucleo/request", 2)  # Distinguish cluster transport submission from an uncertain send.
+_PACKAGE_CEILINGS["nucleo/request"] -= 2  # Existing room.
+
+# Scoped remote returns (§8): the existing thread and task slot form the outbox and idempotent receiver.
+_raise("nucleo/cli", 30, moved_from="nucleo (top)")  # Rebuild the remote brief at the worker's resume door.
+_raise("nucleo/cli", 71)  # Render a single reference in state and recovery and acknowledge it on authenticated review.
+_raise("nucleo (top)", 68)  # Commit pending returns, scope receipt and wake recovery, distinguish pre-send refusals.
+_raise("a2a", 23)  # Retire unbound queries and revalidate the grant after projection and before transmission.
+_raise("connectors", 7)  # Explicit frame acceptance, peer scope and journal evidence of a write.
+
+# Remote wait recovery (§8): reclaim the active thread before settling an orphan or relaunching a queue lane.
+_raise("nucleo/circuit", 29)  # Restore the outstanding wait; release it only through the row's owner.
+_raise("nucleo/queue", 6)  # Filter the boot plan per task before dispatch.
+_PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
+
+# Structured quantities (§8). Canonical fields keep scale until a lossless evidence projection.
+_raise("nucleo/conversation_host", 94)  # Read typed evidence across complete, possibly multiline records.
+_raise("widgets", 78)  # Keep unknown units outside selections and exact row keys through dispatch and writes.
+_TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216141.

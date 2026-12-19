@@ -34,6 +34,7 @@ _group_leave_inbox = None        # msg.group_leave: leaving a group
 _trash_inbox = None              # msg.trash: a message of ours deleted for everyone (`unsend`)
 _unread_inbox = None             # msg.mark_unread: «déjalo como no leído»
 _held: list[dict] = []           # V2-854 F4: sends that failed on the LINK, retried once on the next reconnect
+_account_id = ""  # Authenticated sender for orders that do not name an existing message.
 _connected_at: float = 0.0       # when the bridge last became connected (the retry's trigger)
 
 
@@ -134,10 +135,11 @@ async def _listen() -> None:
 async def _on_event(kinds: set) -> None:
     """One burst from the bridge. `open` (a fresh stream) and a connect drain everything once: what queued while
     nobody listened."""
-    global _connected_at
+    global _connected_at, _account_id
     full = "open" in kinds
     if full or "status" in kinds:
         h = await client.health()
+        _account_id = ingest.account_ref(PLATFORM, (h or {}).get("me"))
         if (h or {}).get("status") != "connected":
             _up.clear()
             _set_status("connecting", (h or {}).get("qr"))

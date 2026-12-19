@@ -41,8 +41,8 @@ def _held_undecided(uid: str) -> dict:
 
 
 def _register_ask(rec, question: str, action: str = "ask_user", retained: dict | None = None,
-                  options: list | None = None, ask_id: str = "",
-                  act_for: dict | None = None, decides: str = "") -> str:
+                  options: list | None = None, ask_id: str = "", requested: str = "",
+                  act_for: dict | None = None, decides: str = "", source: tuple | None = None) -> str:
     """Record a question (ask_user or an act's CONFIRM, §v3·K): the row WAITS, the retained act is an artefact, and
     `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id. A
     question holds only the act it was asked for: a question of the worker's own holds none, whatever its row's
@@ -62,7 +62,19 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
              "options": opts, "session": str(getattr(rec, "native_sid", "") or ""), "created": time.time(),
              **({"for": dict(act_for), "kind": "consent"} if act_for else {}),   # it asks for ONE act: his yes grants it
              **({"decides": decides} if decides else {})}   # the requirement his declared yes or no decides (INI-083 F1)
-    _m._ACTS[corr] = entry
+    if retained:
+        from nucleo.workers import exit_claim
+        entry["plan"] = exit_claim.version(uid)[1]
+        from nucleo.workers import exit_review
+        if proof := exit_review.clock_question(uid):
+            entry["origin_ask"] = proof
+        if requested:
+            entry["requested"] = requested
+    got = asker.ask(uid, entry, bus_id=str(rec.task_id), **({"source": source} if source else {}))
+    if not got:
+        return ""
+    corr = got
+    _m._ACTS[corr] = _artefact(uid) if uid else entry
     rec.waiting_on = "user"
     rec.ask = question
     rec.ask_corr = corr
@@ -70,11 +82,6 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
         rec.parked = True              # the session ends after asking; `_finish` parks it instead of closing
     except Exception as e:  # noqa: BLE001
         _note(e)
-    got = asker.ask(uid, entry, bus_id=str(rec.task_id))
-    if got and got != corr:            # the same question again: the open one stands, and its id is the answer's
-        _m._ACTS.pop(corr, None)
-        _m._ACTS.setdefault(got, {**entry, "corr_id": got, "ask_id": got})
-        rec.ask_corr = corr = got
     return corr
 
 
@@ -107,22 +114,16 @@ def open_ask(uid: str) -> dict | None:
 
 
 def has_pending_ask() -> bool:
-    return bool(open_asks()) or any(e["state"] == "pending" for e in _m._ACTS.values())
+    return bool(open_asks())
 
 
 def pending_asks() -> list[dict]:
     """Open questions, oldest first, for the voice relay — never a routing (`nucleo/switchboard` routes). The rows
     are the truth: a cached question whose row no longer waits on it (his words already reached it) is not one to say."""
-    from nucleo.circuit.asker import row_waits
-    seen, out = set(), []
+    out = []
     for a in open_asks():
-        seen.add(a["ask_id"])
         out.append({"corr_id": a["ask_id"], "ask_id": a["ask_id"], "task_id": a["task_id"], "said": a["said"],
                     "question": a["question"], "action": (_artefact(a["task_id"]).get("action") or "ask_user")})
-    for e in sorted(_m._ACTS.values(), key=lambda e: e["created"]):
-        if e["state"] == "pending" and e["corr_id"] not in seen and (not e.get("uid") or row_waits(e["uid"], e["corr_id"])):
-            out.append({"corr_id": e["corr_id"], "ask_id": e["corr_id"], "task_id": e.get("uid") or e["task_id"],
-                        "question": e["question"], "action": e["action"], "said": bool(e.get("said"))})
     return out
 
 
@@ -150,7 +151,7 @@ def _record_for(entry: dict):
     try:
         from nucleo import dispatch
         rec = dispatch.get_record(entry.get("task_id"))
-        if rec is not None:
+        if rec is not None and (not entry.get("uid") or getattr(rec, "uid", "") == entry["uid"]):
             return rec
     except Exception as e:  # noqa: BLE001
         _note(e)
@@ -166,6 +167,13 @@ def _record_for(entry: dict):
                            trace_id=str(row.get("trace_id") or ""), surface=str(row.get("surface") or ""),
                            sheet=str(row.get("sheet") or ""), started=float(row.get("started_at") or 0),
                            depth=0, parent_task_id="", kind=str(row.get("kind") or "generic"), goal=str(row.get("goal") or ""))   # checkpoint 1 is read from the row and its spec
+
+
+def _answered(corr_id: str, e: dict) -> bool:
+    """His answer to `corr_id` was won and taken: only now does this process's index of questions hold it."""
+    if corr_id in _m._ACTS:
+        _m._ACTS[corr_id] = e
+    return True
 
 
 from nucleo.cli import worker_api as _m  # noqa: E402 — last, so importing this module first still resolves

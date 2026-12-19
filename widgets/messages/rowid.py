@@ -18,17 +18,24 @@ def platforms() -> tuple:
 def key(m: dict) -> str:
     """The composite id of a message row: unique across every chat of every platform."""
     mid = m.get("messageId") if m.get("messageId") is not None else ""
+    if m.get("accountId"):
+        mid = f"~{m['accountId']}~{mid}"
     return f"{m.get('platform') or ''}|{m.get('chatId') or ''}|{mid}"
 
 
-def split(mid) -> tuple[str, str, str]:
+def _parts(mid):
     """`(platform, chatId, messageId)` of a composite id; `("", "", mid)` for a bare one."""
     s = str(mid if mid is not None else "").strip()
     plat, sep, rest = s.partition("|")
     if sep and plat in platforms() and "|" in rest:
         chat, _, m = rest.rpartition("|")
-        return plat, chat, m
-    return "", "", s
+        account, tag, native = m[1:].partition("~") if m.startswith("~") else ("", "", "")
+        return (plat, chat, native, account) if tag else (plat, chat, m, "")
+    return "", "", s, ""
+
+
+def split(mid) -> tuple[str, str, str]:
+    return _parts(mid)[:3]
 
 
 def ids_of(payload: dict | None, key_: str = "messageId") -> list[str]:
@@ -68,41 +75,45 @@ def _from_threads(db: dict, plat: str, chat: str, mid: str) -> list[dict]:
     return out
 
 
-def _from_archive(plat: str, chat: str, mid: str) -> list[dict]:
+def _from_archive(plat: str, chat: str, mid: str, account: str) -> list[dict]:
     try:
         from connectors.messaging import archive
     except Exception as e:  # noqa: BLE001 — a card with no archive reads its own store only
         __import__("loguru").logger.debug(f"rowid: archive unread ({e!r})")
         return []
     return [{"platform": r.get("platform"), "chatId": r.get("chat_id"), "messageId": str(r.get("msg_id")),
+             "accountId": r.get("account_id"), "msgid": r.get("rfc_id"), "references": (r.get("refs") or "").split(),
              "from": r.get("sender") or "", "who": r.get("sender") or "", "body": r.get("body") or "",
              "ts": r.get("ts"), "dir": r.get("direction"), "isGroup": bool(r.get("is_group")),
              **({"senderId": r.get("chat_id")} if not r.get("is_group") and r.get("direction") != "out" else {}),
              "archived": True}       # a one-to-one chat's id IS who wrote what came in
-            for r in archive.by_id(mid, platform=plat or None, chat=chat or None)]
+            for r in archive.by_id(mid, platform=plat or None, chat=chat or None, account=account or None)]
 
 
 def find(db: dict, mid) -> tuple[dict | None, dict | None]:
     """`(the message this id names, None)` or `(None, refusal)`. The pending list first (its row carries `in_list`),
     then the kept conversations, then the archive. Never raises."""
-    plat, chat, m = split(mid)
+    plat, chat, m, account = _parts(mid)
     if not m:
         return None, refusal("no_message")
     readers = (lambda: [dict(it, in_list=True) for it in db.get("items") or []
                         if isinstance(it, dict) and _in(it, plat, chat, m)],
                lambda: _from_threads(db, plat, chat, m),
-               lambda: _from_archive(plat, chat, m))
+               lambda: _from_archive(plat, chat, m, account))
+    matches = {}
     for read in readers:
         try:
             hits = read()
         except Exception as e:  # noqa: BLE001 — no archive: the id is looked for in the card alone
             __import__("loguru").logger.debug(f"rowid: archive unread ({e!r})")
             hits = []
-        chats = {(str(h.get("platform")), str(h.get("chatId"))) for h in hits}
-        if len(chats) == 1:
-            return hits[0], None
-        if len(chats) > 1:
-            return None, refusal("ambiguous", rows=[key(h) for h in hits][:6])
+        for h in hits:
+            if not account or h.get("accountId") == account:
+                matches.setdefault((h.get("platform"), str(h.get("chatId")), h.get("accountId") or ""), h)
+    if len(matches) == 1:
+        return next(iter(matches.values())), None
+    if matches:
+        return None, refusal("ambiguous", rows=[key(h) for h in matches.values()][:6])
     return None, refusal("no_message")
 
 

@@ -14,6 +14,10 @@ def errand_context(args: dict) -> dict:
     from nucleo.request import kind as _kind
     said = routing.said()
     ctx: dict = {"origin": "conversation", **({"heard": said, "said": said} if said else {})}
+    from conversation.manager.before_model import observation
+    turn = observation.get() or {}  # run_batch builds this only from the user's envelopes, never the tool args
+    if turn.get("iv") and said and said == turn.get("words"):
+        ctx["operator_iv"] = turn["iv"]
     if turns.run_in_course():     # its sibling calls of this run are other tasks, never a duplicate of this one
         ctx["run"] = turns.run_in_course()
     for arg, key in (("kind", _kind.KEY), ("class", "errand_class")):
@@ -216,6 +220,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
         if row is None or row.get("owner") not in __import__("nucleo.queue.sweep", fromlist=["x"]).CARRIED:
             return _not_open(which)
         ok = dispatch.relay_his_words(str(row["id"]), routing.said() or str(args.get("text") or ""))   # not yet to
+        routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
     from nucleo.circuit import asker
@@ -230,6 +235,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
+    routing.handed(p["key"], ok)
     from conversation.manager.before_model import receipts
     if (observed := receipts.get()) is not None and p.get("ask_id"):
         observed.append((p["ask_id"], (proven or ("no" if unsure else "delivered")) if ok else "refused"))

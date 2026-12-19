@@ -98,8 +98,9 @@ def _a_archive(action, payload) -> dict:
         return {**refused, **_d.view_data()}
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     _sent.outbox_open(db, ref, {**hits[0], "name": sender_of(hits[0])}, "", kind=action)
-    _sent.outbox_parts(db, ref, [f"email|{h.get('chatId')}" for h in hits], [sender_of(h) for h in hits])
-    gone = {rowid.key(h) for h in hits}
+    gone = {rowid.key(h): h for h in hits}
+    hits = list(gone.values())
+    _sent.outbox_parts(db, ref, list(gone), [sender_of(h) for h in hits])
     for h in hits:
         db.setdefault(f"pending_{action}", []).append({**_d._key(h), "msgid": str(h.get("msgid") or ""), "ref": ref})
     db["items"] = [it for it in db.get("items", []) if rowid.key(it) not in gone]
@@ -192,8 +193,9 @@ def _a_unsend(action, payload) -> dict:
     """Delete for everyone a message WE sent: the order goes to its connector (`msg.trash`), and its outbox row is
     its receipt — sent when the connector says it is gone, failed with the platform's own reason."""
     db = _d.load_db()
+    from .replies import fingerprint, mismatch
     m, no = unsent(db, payload)
-    if no:
+    if no or (no := mismatch(payload, fingerprint, m)):
         return no
     ref = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
     lane = _d._outbound.lane.passes("unsend", "", {"ref": ref, "platform": m["platform"]})   # held → nothing is queued

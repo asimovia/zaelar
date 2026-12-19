@@ -7,6 +7,7 @@ import time
 from loguru import logger
 
 from connectors.messaging import ingest, store
+from connectors.messaging.store.media import sending
 from connectors.whatsapp import client
 from connectors.whatsapp import service as _svc
 
@@ -260,26 +261,29 @@ async def _drain_groups() -> None:
         if order.get("op") in ("add", "remove"):         # who is in one of his groups: the same order, its group named
             await _members(order, members, name)
             continue
-        try:
-            got = await client.create_group(name, members)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"WhatsApp: no pude crear el grupo {name}: {e}")
-            ingest.publish_send_failed(order, group_failure(order, e))   # the order's receipt is the ONE line he hears
-            continue
-        gid = str((got or {}).get("id") or "")
-        if not gid:      # no group id back is no group: the order's receipt says it failed, never that it left
-            logger.warning(f"WhatsApp: el puente no devolvió el id del grupo {name}")
-            ingest.publish_send_failed(order, "WhatsApp did not create it")
-            continue
-        logger.info(f"WhatsApp: grupo creado {gid} con {len(members)} miembro(s)")
-        ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": name, "kind": "group", "ts": time.time(), "created": time.time(),
-                                         "preview": "", "ref": str(order.get("ref") or "")}])   # the order's echo
-        text, files = str(order.get("text") or "").strip(), order.get("attachments") or []
-        if gid and (text or files):
+        with sending(order) as files:
+            if files is None:
+                continue
             try:
-                await _svc._send(gid, text, files)
+                got = await client.create_group(name, members)
             except Exception as e:  # noqa: BLE001
-                logger.warning(f"WhatsApp: grupo creado, primer mensaje no enviado: {e}")
+                logger.warning(f"WhatsApp: no pude crear el grupo {name}: {e}")
+                ingest.publish_send_failed(order, group_failure(order, e))   # the order's receipt is the ONE line he hears
+                continue
+            gid = str((got or {}).get("id") or "")
+            if not gid:      # no group id back is no group: the order's receipt says it failed, never that it left
+                logger.warning(f"WhatsApp: el puente no devolvió el id del grupo {name}")
+                ingest.publish_send_failed(order, "WhatsApp did not create it")
+                continue
+            logger.info(f"WhatsApp: grupo creado {gid} con {len(members)} miembro(s)")
+            ingest.publish_chats(PLATFORM, [{"chatId": gid, "name": name, "kind": "group", "ts": time.time(), "created": time.time(),
+                                             "preview": "", "ref": str(order.get("ref") or "")}])   # the order's echo
+            text = str(order.get("text") or "").strip()
+            if gid and (text or files):
+                try:
+                    await _svc._send(gid, text, files)
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"WhatsApp: grupo creado, primer mensaje no enviado: {e}")
         # INI-071 B9: no success note — the chat row above is the receipt the circuit confirms (one act, one door)
 
 
@@ -336,8 +340,8 @@ async def _drain_reads() -> None:
     if not keys:
         return
     # The bridge expects {chatId, messageId, senderId}; the key adds `platform` -> remove it before sending.
-    payload = [{"chatId": k.get("chatId"), "messageId": k.get("messageId"), "senderId": k.get("senderId")}
-               for k in keys]
+    payload = [{"chatId": k.get("chatId"), "messageId": k.get("messageId"), "senderId": k.get("senderId"),
+                **({"accountId": k["accountId"]} if k.get("accountId") else {})} for k in keys]
     try:
         await client.mark_read(payload)
     except Exception as e:

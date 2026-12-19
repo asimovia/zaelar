@@ -43,7 +43,8 @@ import { MIC_OFF_ICON, MIC_OPEN_ICON } from "../lib/icons.js?v=2";   // one mic 
 import { VolumeSlider, volumeHands } from "./VolumeSlider.js?v=1";
 import { CAMERA_ICON, CAMERA_OFF_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../presence/look-state.js?v=1";
-import { voiceLock, voiceEnrolled, lockWaits, toggleVoiceLock, explainVoiceLock, lockTitleKey } from "../services/voice-lock.js?v=1";
+import { pressLock } from "../services/voice-train.js?v=1";
+import { voiceLock, lockWaits, lockTitleKey } from "../services/voice-lock.js?v=1";
 
 // Inline SVGs (self-contained, currentColor). Mic + memory + speaker on/off + power + captions + chat + robot.
 // V2-623 — send the orb into the bottom system bar: an orb dropping onto a bar. The 🧠 memory icon that used
@@ -245,13 +246,10 @@ export function Orb() {
         title: () => wakeOn() ? t("orb.wake_on", { name: store.assistantName() }) : t("orb.wake_off", { name: store.assistantName() }),
         onClick: () => { toggleWake(); api.uiEvent("orb:attention", { state: store.attentionMode() }); },
       }, raw(BOT_ICON)),
-      // «STICK TO MY VOICE» (V2-651 F1, operator 2026-11-18): ON = only the voice enrolled on this device reaches the
-      // brain (services/voice-lock.js → voice/voice_lock.py). On with nothing enrolled yet filters nothing: grey at
-      // full strength (`wait`), and the tooltip says so.
       h("button", { "data-ctl": "lock",
         class: () => (lockWaits() ? "orbic wait" : secClass(voiceLock())),
-        title: () => t(lockTitleKey()),
-        onClick: () => (voiceLock() || voiceEnrolled() ? toggleVoiceLock("orb") : explainVoiceLock("orb")),   // off always works; on untrained: say why
+        title: () => t(lockTitleKey()), "aria-label": () => t(lockTitleKey()), "aria-pressed": () => String(voiceLock()),
+        onClick: () => pressLock("orb"),
       }, raw(VOICE_LOCK_ICON)),
     );
       return () => (store.orbDock() === "bar" ? null : lid); })(),

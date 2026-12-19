@@ -98,3 +98,42 @@ def test_perplexity_asks_the_agent_api_with_its_search_tool_and_keeps_the_pages(
     monkeypatch.setenv("PERPLEXITY_MODEL", "perplexity/sonar")
     web._perplexity("x", 5)
     assert sent["body"]["tools"] == [{"type": "web_search"}], "a bare model without the tool does not search"
+
+
+@pytest.mark.parametrize("provider", ["perplexity", "brave"])
+def test_http_quotes_reach_evidence_before_any_preview(no_keys, monkeypatch, provider):
+    import httpx
+    import search
+    from nucleo.conversation_host import tools_read
+
+    quotes = [("Monitor", "x" * 317 + " €1 299,99"),
+              ("Display", "€400 " + "x" * 320 + " €510"),
+              ("x" * 297 + " €1 299,99", ""),
+              ("x" * 297 + " €1 299,99 or €510", "")]
+    rows = [{"title": t, "snippet": s, "url": f"https://shop.example/{n}"} for n, (t, s) in enumerate(quotes)]
+    if provider == "brave":
+        for row in rows:
+            row["description"] = row.pop("snippet")
+        rows[1].update(description="€400", extra_snippets=["first", "second", "€510"])
+        payload = {"web": {"results": rows}}
+    else:
+        payload = {"output": [{"type": "search_results", "results": rows}]}
+
+    def respond(request):
+        return httpx.Response(200, json=payload)
+
+    client = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))
+    monkeypatch.setattr(web, "_order", lambda: [provider])
+    monkeypatch.setattr(web, "_recent", {})
+    monkeypatch.setattr(web, "_meter_search", lambda src: None)
+    monkeypatch.setattr(web, provider + "_key", lambda: "placeholder")
+    monkeypatch.setattr("nucleo.energy.egress.route_url", lambda url, key: (url, key))
+    monkeypatch.setattr("observability.evidence.exchange", lambda *a, **k: None)
+    result = search.find("monitor", route="inline_fact")
+    assert result.provider == provider
+    data = result.shown({}, 1000)
+    assert [r.get("fact", {}).get("value") for r in data["candidates"]] == ["1299.99", None, "1299.99", None]
+    read = tools_read._search({"query": "monitor"}, lambda *a, **k: result)
+    assert [e.value for e in read.evidence] == ["1299.99", "1299.99"]
+    assert all(not e.numbers for e in read.evidence)

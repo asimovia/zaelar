@@ -129,7 +129,8 @@ async def _ending(self, rec) -> None:
     # DELIVERY through voice+UI + [SYSTEM] + memory, except on cancellation (the operator already knows they stopped it).
     if rec.status != "cancelled" and rec.result_summary.strip():
         await _s._deliver(rec)
-    self._bus("worker.done", {"id": rec.task_id, "ok": rec.ok, "status": rec.status})
+    self._bus("worker.done", {"id": rec.task_id, "ok": rec.ok, "status": rec.status,
+                               "occurrence": f"{rec.uid}:{rec.started}"})
 
 
 async def _closing(self, rec) -> None:
@@ -202,7 +203,7 @@ async def _closing(self, rec) -> None:
 
 
 async def _deliver(rec: "SessionRecord") -> None:
-    """Delivers the result: ONE line of the out-of-turn mouth on the task's row (voice when he is there, his phone
+    """Delivers the result: at most one line of the out-of-turn mouth on the task's row (voice when he is there, his phone
     when not, once) + memory (sole writer). V2-851 F2: the brain note beside it said the same news twice."""
     summary = _s.operator_safe_summary(rec.result_summary)
     if not summary:
@@ -212,11 +213,19 @@ async def _deliver(rec: "SessionRecord") -> None:
     if rec.ok and not str(getattr(rec, "uid", "") or ""):
         from nucleo.memory_agent import writer as _mw
         await _mw.result_of_a_rowless_session(rec, summary)
+    verdict = str(getattr(rec, "verdict", "") or "")
+    if rec.ok and verdict == "met":
+        try:
+            import rules
+            if rules.value(rules.path(surface="voice"), "notify_on_task_success") is False:
+                return
+        except Exception as exc:  # noqa: BLE001 — only an explicit preference can silence the notice
+            logger.warning(f"worker[{rec.task_id}]: could not read completion preference: {exc}")
     try:
         from nucleo.pulse import notices as _notices     # V2-796: voice when he is there, his phone when not, once
         from nucleo.workers import spoken_delivery as _sd
         _row = str(getattr(rec, "uid", "") or rec.task_id)     # the ROW, never the boot-local number (V2-852 I1)
-        _line = await _sd.line(rec.goal, summary, ok=rec.ok, verdict=str(getattr(rec, "verdict", "") or ""),
+        _line = await _sd.line(rec.goal, summary, ok=rec.ok, verdict=verdict,
                                row=str(getattr(rec, "uid", "") or "")) or summary
         # one notice per CLOSE, not per row: a row parked for a quota and then delivered by its next worker has two —
         # keyed by the session's start instant (the boot-local worker number repeats after a restart)

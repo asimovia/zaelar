@@ -238,26 +238,26 @@ def ended_rows() -> list[dict]:
 
 
 
-def bind(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
+def bind(platform: str, chat_id, errand_id: str, contact_id: str = "", *, account="") -> bool:
     """Give a conversation to an errand. False when another errand already holds it: a thread answered by
     two objectives is how the same person gets two different replies to one message."""
-    ok = _store().thread_bind(platform, chat_id, errand_id, contact_id)
+    ok = _store().thread_bind(platform, chat_id, errand_id, contact_id, account=account)
     if not ok:
         # A FINISHED incumbent is not an incumbent. Since V2-705 the binding OUTLIVES the close (see
         # `close`), so the row a new errand collides with is routinely one that is already over — and
         # refusing over it would leave the newborn with no conversation at all, which is the V2-692
         # incident with the roles swapped. A LIVE holder still wins here; displacing one is `claim`'s
         # decision, taken out loud, and never a side effect of binding.
-        held = last_for_thread(platform, chat_id)
+        held = last_for_thread(platform, chat_id, account=account)
         if not held or str(held.get("state") or "") in DONE:
-            ok = _store().thread_bind(platform, chat_id, errand_id, contact_id, replace=True)
+            ok = _store().thread_bind(platform, chat_id, errand_id, contact_id, replace=True, account=account)
     if ok:
         logger.info(f"errands: {errand_id} owns {platform}:{chat_id}")
     else:
         logger.warning(f"errands: {platform}:{chat_id} belongs to another errand — {errand_id} does not take it")
     return ok
 
-def claim(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
+def claim(platform: str, chat_id, errand_id: str, contact_id: str = "", *, account="") -> bool:
     """Give a conversation to a NEWBORN errand, taking it from whatever still holds it (V2-692).
 
     `bind()` refuses when another errand owns the thread, and that refusal is right — two objectives
@@ -274,14 +274,14 @@ def claim(platform: str, chat_id, errand_id: str, contact_id: str = "") -> bool:
     the current one — and the hand-over is TOLD rather than done quietly: an errand he believes is in flight
     must never end in silence, which is the same rule `watch._report_expired` already keeps.
     """
-    if bind(platform, chat_id, errand_id, contact_id):
+    if bind(platform, chat_id, errand_id, contact_id, account=account):
         return True
-    incumbent = for_thread(platform, chat_id)
+    incumbent = for_thread(platform, chat_id, account=account)
     if incumbent and str(incumbent.get("id") or "") != str(errand_id):
         close(incumbent["id"], "closed", why="replaced")
         _tell(f"A new errand with the same person replaces the previous one, which is now closed: "
               f"«{str(incumbent.get('objective') or '')[:90]}».", incumbent)
-    return bind(platform, chat_id, errand_id, contact_id)
+    return bind(platform, chat_id, errand_id, contact_id, account=account)
 
 
 def _tell(text: str, errand: dict | None = None) -> None:
@@ -291,14 +291,14 @@ def _tell(text: str, errand: dict | None = None) -> None:
                     key=f"errand:{abs(hash(text)) % 10**10}")
 
 
-def last_for_thread(platform: str, chat_id) -> dict | None:
+def last_for_thread(platform: str, chat_id, *, strict=False, account="") -> dict | None:
     """The errand this conversation belongs to OR most recently belonged to, whatever its state (V2-705).
 
     `for_thread` is the WAKE door and hides a finished errand on purpose. This is the CONTINUITY door: it
     answers «has anything been arranged in this conversation?», which is a different question and must not
     be answered by the same lookup — reading a closed errand as the owner is exactly how a message six
     weeks later would wake something that is over."""
-    return _parse(_store().thread_task(platform, chat_id))
+    return _parse(_store().thread_task(platform, chat_id, strict=strict, account=account))
 
 
 def commitment_ahead(row: dict | None, now: float | None = None) -> bool:
@@ -333,9 +333,9 @@ def sweep_bindings(now: float | None = None) -> int:
     return n
 
 
-def for_thread(platform: str, chat_id) -> dict | None:
+def for_thread(platform: str, chat_id, *, strict=False, account="") -> dict | None:
     """The errand a conversation belongs to, or None. Runs per inbound message, so it is ONE indexed read."""
-    row = _parse(_store().thread_task(platform, chat_id))
+    row = last_for_thread(platform, chat_id, strict=strict, account=account)
     if row and row.get("state") in DONE:
         return None                      # a finished errand owns nothing, whatever the binding says
     return row

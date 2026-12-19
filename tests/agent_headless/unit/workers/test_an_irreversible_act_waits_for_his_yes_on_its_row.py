@@ -13,7 +13,7 @@ import asyncio
 
 import pytest
 
-from nucleo.request import consent_ask as ca, inline_ask as ia, model as rq
+from nucleo.request import consent_ask as ca, model as rq
 
 TURNS = {"es": ("vacía toda la agenda", "¿Vacío toda la agenda?", "sí, vacíala"),
          "en": ("clear the whole agenda", "Clear the whole agenda?", "yes, clear it")}
@@ -34,13 +34,11 @@ def world(monkeypatch):
     real = _obs.emit
     monkeypatch.setattr(_obs, "emit", lambda kind, label, text="", role="", extra=None, **kw:
                         st["events"].append((kind, label, dict(extra or {}))) or real(kind, label, text=text, role=role, extra=extra))
-    ia._TAKEN.clear()
     st["rows"] = []
     yield st
     from nucleo.circuit import ledger
     for uid in st["rows"]:                      # the rows this test opened go with it: nothing waits for the next test
         ledger.store().task_forget(uid)
-    ia._TAKEN.clear()
     rq._TURN.set(None)
 
 

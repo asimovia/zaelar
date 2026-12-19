@@ -122,6 +122,108 @@ def test_a_single_amount_in_the_title_becomes_the_price():
     finally:
         intake.push = orig
     rows = pushed["rows"]
-    assert rows[0].get("price") == "$279.99", rows[0]
-    assert rows[1].get("price") == "199,99 €", rows[1]
+    assert rows[0].get("fact") == {"value": "279.99", "unit": "$"}, rows[0]
+    assert rows[1].get("fact") == {"value": "199.99", "unit": "EUR"}, rows[1]
     assert "price" not in rows[2], "two amounts is ambiguity, and ambiguity stays absent"
+
+
+def test_worker_rows_never_extract_a_fraction_of_the_quote():
+    rows = [{"title": "Grouped", "url": "https://x/grouped", "snippet": "1\u202f299,99 €"},
+            {"title": "Ambiguous", "url": "https://x/range", "snippet": "400..510 €"}]
+    findings.hand_search_rows(_Rec(), {"results": rows})
+    prices = {i["title"]: i.get("price") for i in sheet.view_data("hoja-k")["items"]}
+    assert prices["Grouped"] in ("1299,99 EUR", "1299.99 EUR")
+    assert not prices["Ambiguous"]
+
+
+@pytest.mark.parametrize("snippet, expected", [
+    ("x" * 157 + " €1 299,99", "1299.99"),
+    ("€400 " + "x" * 160 + " €510", None),
+    ("x" * 165 + " 510 €", "510"),
+])
+def test_the_worker_and_sheet_share_the_full_source_price(monkeypatch, snippet, expected):
+    import asyncio
+    from search import web, candidacy
+    from nucleo.workers import web_search_bridge as bridge
+
+    raw = {"title": "Monitor", "snippet": snippet, "url": "https://shop.example/item"}
+    monkeypatch.setattr(web, "search", lambda *a, **k: {"results": [raw]})
+    monkeypatch.setattr(bridge, "exchange", lambda *a, **k: None)
+    monkeypatch.setattr(bridge, "spend", lambda *a: None)
+    monkeypatch.setattr(findings, "hand_web_finding", lambda *a: None)
+    calls, extract = [], candidacy.lone_amount
+    monkeypatch.setattr(candidacy, "lone_amount", lambda text, **kw: calls.append(text) or extract(text, **kw))
+    rec = _Rec()
+    result = asyncio.run(bridge.run({"args": {"query": "monitor"}}, rec))
+    assert result["ok"], result
+    candidate, = result["result"]["candidates"]
+    frozen, = rec._presented.values()
+    item, = sheet.view_data(rec.sheet)["items"]
+    assert candidate.get("fact", {}).get("value") == expected
+    assert frozen["candidates"][0].get("fact", {}).get("value") == expected
+    assert item.get("fact") == candidate.get("fact")
+    assert (item.get("price") or "").replace(",", ".") == (expected + " EUR" if expected else "")
+    assert len(item["subtitle"]) <= 160
+    assert len(calls) == 1 and snippet in calls[0]
+
+
+@pytest.mark.parametrize("source,target,raw,label", [
+    ("es", "en", "−1 234,500 €", "-1234.500 EUR"),
+    ("en", "es", "-1,234.500 EUR", "-1234,500 EUR"),
+])
+def test_the_price_has_a_source_and_a_separate_display_language(monkeypatch, source, target, raw, label):
+    from i18n import langs
+    from search import rows_from_web, result
+    monkeypatch.setattr(langs, "current_code", lambda: target)
+    data = {"results": [{"title": "No offer", "url": "https://x/privacy"},
+                        {"title": "Product v1.2", "snippet": raw, "source_code": source, "url": "https://x/a"}]}
+    rows = rows_from_web(data)
+    offer = result.SearchResult("q", candidates=[result.candidate_from_row(rows[1])], web_rows=rows)
+    rec = _Rec()
+    rec._presented = {}
+    shown = offer.shown(rec._presented, 5000)
+    row, = shown["candidates"]
+    assert row["source_index"] == 1 and row["position"] == 1
+    assert row["fact"]["value"] == "-1234.500" and row["fact"]["unit"] == "EUR"
+    original = dict(row["fact"])
+    row["fact"]["value"] = "999.00"
+    findings.hand_search_rows(rec, {**data, **shown}, rows)
+    item, = sheet.view_data("hoja-k")["items"]
+    assert item["price"] == label and item["title"] == "Product v1.2"
+    assert item["fact"] == original
+    monkeypatch.setattr(langs, "current_code", lambda: source)
+    again, = sheet.view_data("hoja-k")["items"]
+    assert again["fact"] == original and again["price"] != label
+
+
+@pytest.mark.parametrize("door", ["append", "present", "intake", "search"])
+def test_a_third_party_cannot_supply_a_frozen_price(door):
+    from widgets.results import intake
+
+    rec = _Rec()
+    fact = {"metric": "price", "unit": "EUR", "value": "999.00", "entity": "Product",
+            "candidate_id": "c", "set_id": "s", "evidence_id": "ev_offer_c", "period": "2025-01-01"}
+    row = {"title": "Product", "url": "https://shop.example/item", "price": "12 EUR", "fact": fact}
+    if door == "search":
+        findings.hand_search_rows(rec, {"results": [{**row, "snippet": "12 EUR"}],
+                                       "candidates": [{**row, "source_index": 0}], "set_id": "s"})
+    elif door == "intake":
+        intake.push([row], sheet=rec.sheet, errand=rec.task_id)
+    else:
+        sheet.apply_action(door, {"sheet": rec.sheet, "items": [row]})
+    item, = sheet.view_data(rec.sheet)["items"]
+    assert item["price"] == "12 EUR"
+    assert "evidence_id" not in item.get("fact", {})
+
+
+def test_web_currency_is_independent_of_a_shared_symbol():
+    from search import result, rows_from_web
+    data = {"results": [{"title": "Sample product", "snippet": "$12.50", "currency": "CAD",
+                         "url": "https://shop.example/item"}]}
+    rows = rows_from_web(data)
+    offer = result.SearchResult("q", candidates=[result.candidate_from_row(rows[0])], web_rows=rows)
+    row, = offer.shown({}, 5000)["candidates"]
+    assert row["fact"]["unit"] == "CAD"
+    findings.hand_search_rows(_Rec(), data)
+    item, = sheet.view_data("hoja-k")["items"]
+    assert item["fact"] == {"unit": "CAD", "value": "12.50"}

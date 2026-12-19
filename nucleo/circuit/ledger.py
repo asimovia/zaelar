@@ -93,11 +93,19 @@ STARTING = "starting"
 CARD = "card"
 
 
+def renewed_asks(card: dict) -> set[str]:
+    """Only questions explicitly recovered on this row, including the former single id."""
+    ids = card.get("renewed_ask") or []
+    return {ids} if isinstance(ids, str) else set(ids)
+
+
 def card_of(ctx: dict | None, *, verb: str = "new", now: float | None = None) -> dict:
     """The card an errand is born with, from its commission's context: `said` (his whole sentence) or `heard`."""
     ctx = dict(ctx or {})
     out = {"heard": " ".join(str(ctx.get("said") or ctx.get("heard") or "").split())[:600],
            "verb": verb, "last_mention_ts": int(time.time() if now is None else now)}
+    if ctx.get("operator_iv") and out["heard"] and len(" ".join(str(ctx.get("said") or "").split())) <= 600:
+        out["operator_iv"] = ctx["operator_iv"]
     if ctx.get("part") is not None:
         out["part"] = int(ctx.get("part") or 0)
     return out
@@ -127,6 +135,7 @@ def card_written(uid: str, *, keep_heard: bool = True, **fields) -> None:
     new = {k: v for k, v in fields.items() if v is not None and v != ""}
     if keep_heard and old.get("heard"):
         new.pop("heard", None)
+        new.pop("operator_iv", None)
         new.pop("part", None)
     if all(old.get(k) == v for k, v in new.items()):
         return
@@ -200,7 +209,16 @@ def opened(rec, ctx: dict | None = None) -> str:
         _sh, _tr = _sh or str(before.get("sheet") or ""), _tr or str(before.get("trace_id") or "")
         if before.get("owner"):          # a task of the queue: its state is its lane's — one archived is reopened
             if before.get("state") in _queue().ARCHIVED:
-                _queue().signal(inherited, "reopen", by="owner")
+                change = {}
+                if ctx.get("renewed_at"):
+                    from nucleo.circuit import asker, declined
+                    progress = before.get("progress") or {}
+                    aid = declined(inherited).get("ask_id") or asker.artefact(inherited).get("ask_id")
+                    current = {**(progress.get(CARD) or {}), "renewed_at": ctx["renewed_at"]}
+                    if aid:
+                        current["renewed_ask"] = sorted(renewed_asks(current) | {aid})
+                    change["progress"] = {**progress, CARD: current}
+                _queue().signal(inherited, "reopen", by="owner", **change)
             _queue().wrote(inherited, "progress", sheet=_sh)
         else:
             _ts.task_patch(inherited, state="running", kind=_kind, sheet=_sh, trace_id=_tr, finished_at=None,
@@ -375,6 +393,33 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
     return n
 
 
+def restore_remote_wait(uid: str) -> bool:
+    """A remote job may have taken ownership before the worker could register its wait."""
+    from nucleo import mesh_dialog, mesh_jobs, runtime_ids
+    link = _ts.artifact_read(uid, "mesh_thread") or {}
+    t = mesh_dialog.thread(link.get("id"))
+    if not t or t.get("row") != uid or not (job := t.get("job")) or job.get("orphan") or t.get("handoff"):
+        return False
+    if not t.get("notify") and (job.get("done") or t.get("pending")):
+        if not t.get("waking") or link.get("evaluated") or t["waking"] == runtime_ids.process_token():
+            return False
+    if not mesh_dialog.current(t, expired_result=True):
+        return False
+    row = _ts.task_get(uid, strict=True) or {}
+    if row.get("waiting_for") or row.get("state") not in ("pending", "running"):
+        return True
+    return waiting(uid, mesh_jobs.WAIT)
+
+
+def claim_wait(row: dict, expected: str) -> bool:
+    """Only the wait that produced this return may yield the row to its next worker."""
+    uid = row["id"]
+    if row.get("owner"):
+        return (_queue().signal(uid, "back", by="owner", _from_wait=expected)
+                and (_ts.task_get(uid, strict=True) or {}).get("state") == "pending")
+    return _ts.task_claim(uid, "waiting", "running", waiting_for=expected)
+
+
 def settle_unclaimed(uid: str, outcome: str, now: float) -> int:
     """A live row nobody carries any more — an inline row of a previous boot (V2-778 F3-26), or a queue row with no
     worker session — is judged ONCE from the spec copy on the row before it is failed: met if the end state holds
@@ -383,6 +428,8 @@ def settle_unclaimed(uid: str, outcome: str, now: float) -> int:
     No voice here: whatever this was about, the operator is in a different moment now — the queue's sweep, which
     finds an orphan of its own lanes the same way (`queue/sweep.orphans`), has the pulse say its line. A row with a
     worker session is not judged here: its worker is resumed once, then it is `worker_lost` (CRIT-T2f)."""
+    if restore_remote_wait(uid):
+        return 0
     if __import__("nucleo.request.errand_end", fromlist=["x"]).worker_gone(uid, outcome):
         return 1
     try:

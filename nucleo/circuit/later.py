@@ -116,7 +116,8 @@ def _instant(raw: str) -> float | None:
 
 def _refused(raw, bad: str) -> dict:
     """The model reads `error`; he reads `message`, in his language (a tap on «Programar» shows it under his text)."""
-    return {"ok": False, "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead («2026-11-29 10:12») "
+    return {"ok": False, "outcome": "not_run",
+            "error": f"`{RUN_AT}` «{raw}» is not a time I can keep ({bad}): an ISO local date-time ahead («2026-11-29 10:12») "
                                   "or «30m» / «2h», within 30 days — call again with one. Nothing was done.", "message": str(getattr(_say(), f"later_refused_{bad}", "") or "")}
 
 
@@ -198,7 +199,7 @@ def changed(entry: dict, ex, payload: dict) -> str:
     return "" if _without_lane(payload) == _without_lane(held.get("payload")) else _say().later_why_changed
 
 
-def parks(rec, action: str, payload: dict | None, *, verdict: str = "pass") -> tuple[dict | None, dict]:
+def parks(rec, action: str, payload: dict | None, *, verdict: str = "pass", origin=None) -> tuple[dict | None, dict]:
     """THE seam (V2-953 #6): `(result, payload)` — `result` is the park (or its refusal) when the call carries a
     `run_at` ahead, else None and the call runs now; `payload` is the call without `run_at`, as it runs."""
     p = dict(payload or {})
@@ -210,17 +211,17 @@ def parks(rec, action: str, payload: dict | None, *, verdict: str = "pass") -> t
         return _refused(raw, bad), p                   # read again at his yes: a time that passed meanwhile refuses
     if not at:
         return None, p
-    return park(rec, action, p, at, display, verdict=verdict, late=late), p
+    return park(rec, action, p, at, display, verdict=verdict, late=late, origin=origin), p
 
 
-def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: str = "pass", late: str = "") -> dict:
+def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: str = "pass", late: str = "", origin=None) -> dict:
     """The one door that parks: the row, its held act and its clock, in one step."""
     from nucleo import circuit
     from nucleo.circuit import waits
     from nucleo.pulse import scheduler
     ts, now = _ts(), time.time()
     parent = str(getattr(rec, "uid", "") or "")
-    if (same := _parked_already(parent, action, payload, at)) is not None:     # his yes said twice: ONE task
+    if (same := _parked_already(parent, action, payload, at, late)) is not None:     # his yes said twice: ONE task
         return {"ok": True, "scheduled": True, "existed": True, "result": {"task": same, "when": display, "at": int(at)},
                 "say": _say().later_parked.format(what=str((_ts().task_get(same) or {}).get("title") or action), when=said({RUN_AT: display}).strip() or display)}
     prow = (ts.task_get(parent) or {}) if parent else {}
@@ -230,13 +231,16 @@ def park(rec, action: str, payload: dict, at: float, display: str, *, verdict: s
                  kind=str(getattr(rec, "kind", "") or "generic"), origin=ORIGIN, surface=str(getattr(rec, "surface", "") or ""), parent_id=parent, trace_id=str(getattr(rec, "trace_id", "") or ""))
     ts.artifact_put(uid, SLOT, {"does": "act", "retained": {"action": action, "payload": payload}, "at": at,
                                 "display": display, "from": parent, "approved": verdict, "parked_at": now,
-                                IF_LATE: if_late(late)})
+                                IF_LATE: if_late(late), **({"origin_review": origin} if origin else {})})
     ts.numbered_at_birth(uid)                      # its #n: OPEN lists it, `stop_task #n` stops it
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
     job = scheduler.once("", stamp, name=title, key=f"{ORIGIN}:{uid}", origin=ORIGIN)
     if not (job or {}).get("ok"):
         circuit.settle(row=uid, state="failed", why="clock_not_written", outcome=str((job or {}).get("error") or ""))
-        return {"ok": False, "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
+        if (job or {}).get("ok") is not False:
+            return {"ok": False, "outcome": "unknown", "error": "I could not verify whether the clock was written."}
+        return {"ok": False, "outcome": "not_run",
+                "error": "I could not keep it for later (its clock was not written): nothing is scheduled."}
     waits.parked(uid, {"type": "once", "display": display, "next_run": int(at), "job": int(job["id"])})
     _event("⏰ a task is kept for later", f"{title} — {display}", uid, job=job["id"], at=int(at), parent=parent)
     tell_card(action, payload)
@@ -253,13 +257,13 @@ def _without_lane(payload) -> dict:
     return p
 
 
-def _parked_already(parent: str, action: str, payload: dict, at: float) -> str | None:
-    """The live task for later that already holds this very act at this instant — or None. Whichever request parks it
-    (his yes said twice, a second task born for the same order: measured on a sandbox, two sends), the same act at the
-    same minute is ONE task: an act is never taken out twice."""
+def _parked_already(parent: str, action: str, payload: dict, at: float, late="") -> str | None:
+    """Only this parent can reuse its own held act at this instant, under the same late policy."""
     held = ({"action": action, "payload": _without_lane(payload)}, int(at) // 60)
     for r in __import__("nucleo.circuit.later_fire", fromlist=["x"])._rows():
         art = _ts().artifact_get(str(r["id"]), SLOT) or {}
+        if art.get("from") != parent or if_late(art.get(IF_LATE)) != if_late(late):
+            continue
         ret = art.get("retained") or {}
         if ({"action": ret.get("action"), "payload": _without_lane(ret.get("payload"))}, int(art.get("at") or 0) // 60) == held:
             return str(r["id"])

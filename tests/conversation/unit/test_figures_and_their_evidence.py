@@ -158,3 +158,11 @@ def test_the_figures_with_no_claim_are_counted(store):
     h.model.default = lambda ids: [reply("w9", [], unclaimed_figures=2), Done()]
     h.utter([(["w1"], 0)])
     assert [p.get("unclaimed") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"] == [2]
+
+
+def test_only_canonical_decimal_text_counts_as_a_measured_claim():
+    from nucleo.conversation_host.model import _measured
+    for value, count in (("1105.3400", 0), ("1105,34", 1), ("1_105.34", 1), ("1105.35", 1)):
+        args = {"text": "1.105,34", "claims": [{"value": value}]}
+        assert _measured(args)["unclaimed_figures"] == count
+        assert args["claims"][0]["value"] == value

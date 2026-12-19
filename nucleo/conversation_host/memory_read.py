@@ -247,6 +247,23 @@ def _ended(account: str, since_ms: int) -> list[dict]:
                    for r in queue.recent(since=since_ms / 1000)), key=lambda e: e["at"])
 
 
+def _automatic(line: dict) -> bool:
+    if line.get("kind") != "task":
+        return True
+    import json
+    from memory import api as memory
+    from nucleo.circuit import ending, ledger
+    try:
+        meta = json.loads((memory.pill(line["id"]) or {}).get("meta", "{}"))
+        if not isinstance(meta, dict):
+            raise TypeError("Expected task metadata object")
+        row = ledger.get(meta["task_id"]) if meta.get("task_id") else {}
+        if row and meta.get("state") == "cancelled" and ledger.card(row["id"]).get("renewed_at"):
+            return False
+        return not ending.refused(row or {})
+    except (TypeError, ValueError, KeyError) as exc:
+        logger.debug("Automatic recall skipped unreadable task metadata (%s)", type(exc).__name__)
+        return False
 
 
 class MemoryRead:
@@ -272,5 +289,9 @@ class MemoryRead:
     async def recall(self, account: str, query: str, *, k: int, budget_ms: int | None = None, **how) -> list[dict]:
         """His own memory about `query` through the memory's one door (`own`, today's values): its lines."""
         from memory import api as memory
-        got = await asyncio.to_thread(memory.recall, query, k=k, where="own", embed_budget_ms=budget_ms, **how)
-        return list(got.get("lines") or ())
+
+        def read():
+            got = memory.recall(query, k=k, where="own", embed_budget_ms=budget_ms, **how)
+            return [line for line in got.get("lines") or () if _automatic(line)]
+
+        return await asyncio.to_thread(read)

@@ -154,7 +154,12 @@ def recall_and_reopen(query: str, heard: str = "") -> dict:
     if not r.get("ok"):
         return {"ok": False, "ask": [{"id": x["id"], "title": x.get("title") or x.get("goal") or x["id"]}
                                      for x in r.get("ask", [])]}
-    out = reopen(r["task"])
+    from nucleo.circuit import ending
+    task = r["task"]
+    if ending.refused(task):
+        return {"found": {"task": f"#{task['num']}", "title": task.get("title"), "goal": task.get("goal"),
+                          "ended": task["state"]}}
+    out = reopen(task)
     out["task"] = {"id": r["task"]["id"], "title": r["task"].get("title") or r["task"].get("goal") or ""}
     return out
 
@@ -176,6 +181,8 @@ def voice_turn(query: str, heard: str = "", brief=None) -> dict:
          "label", "text", "extra", "escalate"}
     """
     out = recall_and_reopen(query, heard)
+    if out.get("found"):
+        return out
     if not out.get("ok") and not out.get("ask"):
         # Demo pass 89, S1 «show me the monitors»: no candidate at that instant (the row was still settling) and the
         # turn said «bringing back those monitors» over an empty screen. The SHEET was there all along (V2-773).

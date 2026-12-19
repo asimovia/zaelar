@@ -1,41 +1,19 @@
-"""widgets/field_types.py — ONE conversion of a call's values by the TYPE its action declares (`types` in the manifest).
+"""One declaration of action field types for the build check and all callers at server_api._dispatch.
 
-Manifest payloads are prose (`"allDay": "true si es de todo el día"`), so a value that arrives as text — a worker's
-`allDay=false` argument, a JSON file that wrote `"false"`, a model that quoted a boolean — was read by the card's own
-truthiness: `"false"` is a non-empty string, and the meeting was stored all-day with its time lost. An action now
-declares the fields that are not text (`"types": {"allDay": "bool"}`), and the one door every caller crosses
-(`server_api._dispatch`) converts them once, here. `false`, `0`, `no` and an empty value are never true; a text it
-cannot read as the declared type is left as it came, for the card's own refusal to say so. A typed field that arrives
-null or empty is an ABSENT field — removed, so the handler decides as it did when it was omitted (`set_favorite` with
-no `favorite` stars, `set_flag` with no `on` sets): only an explicit `false`/`0`/`no` is false.
+Payload descriptions are prose. Only `types` selects a conversion. coerce removes null or blank converted
+fields, preserves explicit false and leaves unreadable values for the owner to refuse. filled checks whether
+a slot holds a value before a leaving action runs. An integer declaration documents the handler's input
+without converting text or identifiers to numbers.
 
-The same declaration says when a value FILLS its field (`filled`, V2-919 M1): a field declared `list` holds at least one
-non-blank item, a `bool` holds a value that reads as one, and an undeclared field is text — a non-blank string (a
-number the card reads, such as a list position, counts). A value of the wrong kind fills nothing: it is asked, never
-sent. Every reader of «does this slot have a value» on a leaving act crosses this one function.
-
-A type may also be a VALUE SET (`"types": {"order": ["latest", "relevance"]}`): the values the action reads, and
-nothing else — no list of other words for them, which would only grow. Case, spaces and hyphens do not tell two values
-apart (`coerce` writes the declared one); a value the set does not hold is never read as the default in silence — the
-contract refuses it, naming the field and its values (`unknown_value`), and the caller calls again with one. Measured: `youtube.search {order: "newest"}` ran as relevance and yesterday's video
-came first.
-
-A field declared `day` (H7) holds a date with its weekday in a neutral CODE (`thu 2026-12-10`, the DAYS block's own
-form): the door reads no words. It CHECKS with the calendar that the code and the date are the same day — a date that
-is not the weekday he named is refused (`day_mismatch`, no spoken line: the caller calls again) — and hands the owner
-the date (`coerce` drops the code). Anything else (a bare date, his words) goes to the owner as it came: resolving a
-day with its hour is the owner's (the agenda's `at=` rule). Measured: «el jueves» stored as Wednesday.
-
-A field declared `notice` says when an item's notice rings: a dated INSTANT in the day form, read only as a `day` is
-(`coded_day`: the weekday code is what catches a miscounted day, so an ISO `YYYY-MM-DDTHH:MM` or a bare date is refused,
-as for a day), an HOUR (`HH:MM`) on the item's own day — the owner knows the day, and it is the form he says it in — or a LEAD before the item — minutes (`30`, `30m`), hours (`1h`) or days (`1d`) — read as a number and a unit, no words. At a model's
-door any other value is refused by format; the owner reads the lead from the item (`lead_minutes`). Measured: `remind:
-"60"` was read as «at its own hour» and the notice rang when the appointment began.
+A value set lists its actual values. coerce writes the declared spelling and unknown_value refuses an
+unknown choice. For a coded day, day_mismatch verifies the weekday before the owner receives the date and
+optional time. The owner resolves other forms. A notice takes a coded instant, a clock time on the same
+day or a lead with a unit. The model door checks those forms before dispatch.
 """
 from __future__ import annotations
 
-
 from loguru import logger
+
 
 def declared(wid: str, action: str) -> dict:
     """`{field: type}` the action declares ({} when none)."""
@@ -55,6 +33,23 @@ BOOL, LIST, DAY, NOTICE = "bool", "list", "day", "notice"
 #: A field that holds a REPETITION RULE (`"types": {"repeat": "rule"}`): converted by no one here (the owner parses it);
 #: declared so a day field that receives a rule is refused naming where a rule goes (`rule_fields`).
 RULE = "rule"
+
+
+def problem(actions: dict) -> str | None:
+    """Check the declared wire types without interpreting descriptions as actual arguments."""
+    if not isinstance(actions, dict):
+        return "actions must map names to their declarations"
+    for name, spec in actions.items():
+        if not isinstance(spec, dict) or not isinstance(spec.get("payload", {}), dict):
+            return f"action `{name}` needs an object with a payload object"
+        types = spec.get("types", {})
+        if not isinstance(types, dict):
+            return f"action `{name}` types must map field names to types"
+        for key, kind in types.items():
+            if kind not in (BOOL, LIST, DAY, NOTICE, RULE, "int") and not (
+                    isinstance(kind, list) and kind and all(isinstance(v, str) and v.strip() for v in kind)):
+                return f"action `{name}` has an unsupported type or empty value set for `{key}`"
+    return None
 
 
 def rule_fields(wid: str) -> list[str]:

@@ -1,29 +1,7 @@
-"""search/ — the SEARCH SERVICE: one door in, one result shape out (V2-782).
-
-    from search import find
-    res = find("fontanero urgente en Madrid, el mejor valorado")      # → SearchResult
-    res.route, res.provider, res.candidates, res.pages, res.unshown, res.needs
-
-What lives here and nowhere else:
-  · `route.py`      — WHICH module serves a request (fact · listing · local service · images · browser · worker)
-  · `criteria.py`   — what the request says about HOW MANY and WHICH data fields
-  · `candidacy.py`  — a candidate vs the PAGE that lists candidates; the criterion no row can show
-  · `result.py`     — the one shape every door returns, and the sheet rows it becomes
-  · `web.py`        — the fact/lead chain, one table per mode (`_ANSWER_ORDER`, `_RESULTS_ORDER`) with its measurements
-  · `listing.py` + `extract.py` — the listing ladder (SERP → HTTP + JSON-LD → unlocker) and its pure extractor
-  · `browser.py`    — the warm Chromium (Google, and the image indexes); `images.py` — the pure image parsers
-  · `providers/`    — every external index declared once: keys (names), kind, host, paid
-  · `health.py`     — one minimal real call per provider: live · missing · exhausted · blocked · down
-  · `media.py`      — the MEDIA door, apart from `find()`: what can be PLAYED that his words name (V2-860)
-  · `api.py`        — the HTTP face (`/api/search/find`, `/api/search/health`, `/api/search/route`)
-
-The direction is one-way: the turn (`nucleo/flash`), the workers and the sheet call this package; this package
-never imports them. The seams it needs from its host are callables in `hooks.py`, set at boot. Standalone, with
-no hooks set, everything here still works — that is what makes it a service and not a corner of the brain.
-
-`find()` is BLOCKING (network): callers on an event loop use `asyncio.to_thread`. It never raises: a collapsed
-chain is a `SearchResult` with `failure`, and a module the service cannot run itself (a browser session, a
-brain worker) comes back as `needs`, for the caller to commission.
+"""One search service for the turn, workers and sheet. `find` is blocking, so async callers use a thread.
+Each route returns a SearchResult with candidates, pages, sources and unmet criteria. Failure is data.
+Search keeps host dependencies behind hooks. Price evidence uses the original amount, convention
+and currency independently of the label shown by a particular reader.
 """
 from __future__ import annotations
 
@@ -37,7 +15,7 @@ from .result import (BRAIN_WORKER, BROWSER, IMAGES, INLINE_FACT, LISTING, LOCAL_
 from .route import Route, search_route  # noqa: F401
 from .media import find_media  # noqa: F401 — the media door (V2-860): what can be PLAYED, apart from `find()`
 
-__all__ = ["find", "find_media", "search_route", "Route", "SearchResult", "Candidate", "Page", "Source", "MODULES",
+__all__ = ["find", "rows_from_web", "find_media", "search_route", "Route", "SearchResult", "Candidate", "Page", "Source", "MODULES",
            "INLINE_FACT", "LISTING", "LOCAL_SERVICE", "IMAGES", "BROWSER", "BRAIN_WORKER"]
 
 #: How many leads a fact search keeps as candidates (the top of the chain's results), and how many a hunt reads.
@@ -50,25 +28,29 @@ def _criteria_of(request: str, route: Route) -> dict:
             "n_final": route.breadth.get("n_final")}       # None = he named no number: undeclared (V2-840 H1)
 
 
-def _rows_from_web(res: dict, origin: str = "web") -> list[dict]:
+def rows_from_web(res: dict, origin: str = "web") -> list[dict]:
     """The chain's `{title, snippet, url}` rows → sheet-shaped rows, with the ONE amount a title or snippet names
     as the price (V2-471: several amounts is ambiguity, nothing is guessed)."""
     rows = []
-    for r in (res or {}).get("results") or []:
+    for index, r in enumerate((res or {}).get("results") or []):
         if not isinstance(r, dict):
             continue
-        title = " ".join(str(r.get("title") or "").split())
-        if not title:
+        title, snippet = str(r.get("title") or ""), str(r.get("snippet") or "")
+        if not title.strip():
             continue
-        row = {"title": title, "subtitle": " ".join(str(r.get("snippet") or "").split())[:160],
+        # A preview can split a number or hide a competing quote. Decide before any display formatting.
+        code = r.get("source_code") or res.get("source_code")
+        currency = r.get("currency") or res.get("currency")
+        p = _candidacy.lone_amount(f"{title} · {snippet}", source_code=code, currency=currency)
+        row = {"title": " ".join(title.split()), "subtitle": " ".join(snippet.split()), "source_index": index,
                "url": str(r.get("url") or "").strip(), "origin": origin}
-        p = _candidacy.lone_amount(title) or _candidacy.lone_amount(row["subtitle"])
         if p:
             row["price"] = p
-        # A phone a business wrote in its own title or snippet is ITS datum (measured 2026-10-10 on Z.ai leads:
-        # «Fontaneros Urgentes en Madrid - 622 65 44 32»); the shape rule in `candidacy.lone_phone` keeps dates out.
-        tel = _candidacy.lone_phone(title) or _candidacy.lone_phone(row["subtitle"])
-        if tel:
+            if currency:
+                row["currency"] = currency
+            if code:
+                row["source_code"] = code
+        if tel := _candidacy.lone_phone(title) or _candidacy.lone_phone(snippet):
             row["phone"] = tel
         rows.append(row)
     return rows
@@ -80,41 +62,20 @@ def _split(rows: list[dict], origin: str) -> tuple[list[Candidate], list[Page]]:
     return cands, [Page(p["title"], p.get("url", ""), p["why"]) for p in pages]
 
 
-def _fact(request: str, k: int, out: SearchResult) -> None:
+def _web_search(request: str, k: int, out: SearchResult, mode: str) -> None:
     from . import web as _web
-    res = _web.search(request, k=max(1, k), mode="answer")
+    res = _web.search(request, k=max(1, k), mode=mode)
     out.raw = res
     out.provider = str(res.get("source") or "")
-    out.answer = str(res.get("answer") or "")
     out.failure = res.get("failure")
-    out.repeated = res.get("repeated")
-    out.candidates, out.pages = _split(_rows_from_web(res), "web")
-    out.sources.append(Source(name=f"web search ({out.provider})", status="ok" if res.get("results") or res.get("answer")
+    if mode == "answer":
+        out.answer = str(res.get("answer") or "")
+        out.repeated = res.get("repeated")
+    out.web_rows = rows_from_web(res)
+    out.candidates, out.pages = _split(out.web_rows, "web")
+    out.sources.append(Source(name=f"web search ({out.provider})", status="ok" if res.get("results") or out.answer
                               else ("error" if out.failure else "empty"), found=len(res.get("results") or []),
                               note=str((out.failure or {}).get("detail") or "")[:160]))
-
-
-def _leads(request: str, k: int, out: SearchResult, origin: str = "web") -> None:
-    from . import web as _web
-    res = _web.search(request, k=max(1, k), mode="results")
-    out.raw = res
-    out.provider = str(res.get("source") or "")
-    out.failure = res.get("failure")
-    out.candidates, out.pages = _split(_rows_from_web(res, origin), origin)
-    out.sources.append(Source(name=f"web search ({out.provider})", status="ok" if res.get("results") else
-                              ("error" if out.failure else "empty"), found=len(res.get("results") or []),
-                              note=str((out.failure or {}).get("detail") or "")[:160]))
-
-
-def _format_price(price, currency: str) -> str:
-    if price is None:
-        return ""
-    try:
-        f = float(price)
-    except (TypeError, ValueError):
-        return str(price)
-    n = f"{f:,.0f}".replace(",", ".") if f == int(f) else f"{f:,.2f}"
-    return f"{n} {currency}".strip() if currency else n
 
 
 def _listing(request: str, k: int, out: SearchResult, *, price_max, price_min, condition, countries, deadline_s,
@@ -128,7 +89,8 @@ def _listing(request: str, k: int, out: SearchResult, *, price_max, price_min, c
     for it in res.get("items") or []:
         attrs = it.get("attributes") or {}
         rows.append({"title": it.get("title", ""), "url": it.get("url", ""), "image": it.get("image", ""),
-                     "price": _format_price(it.get("price"), str(it.get("currency") or "")),
+                     "price": (it.get("original_price") or it["price"]) if it.get("price") is not None else "",
+                     "currency": it.get("original_currency") or it.get("currency"), "source_code": it.get("source_code", ""),
                      "subtitle": " · ".join(str(b) for b in (it.get("location"), it.get("source")) if b),
                      "facts": [{"label": str(a), "value": str(v)} for a, v in list(attrs.items())[:6] if str(v).strip()],
                      "origin": "listing"})
@@ -147,8 +109,8 @@ def _local(request: str, k: int, out: SearchResult, near: str) -> None:
     """A local service: the lead chain FIRST, the places directory only when it found nobody. Blind bench on twelve
     ES/US local requests (2026-11-03, «businesses he can contact»): the lead chain (Perplexity) 7.3 of 10, Foursquare
     2.2 with his words and 4.0 with a model-shaped query — its matches run off a modifier (spas for «same-day»)."""
-    _leads(f"{request} {near}".strip() if near and near.lower() not in request.lower() else request,
-           max(k, _LEADS_K), out, origin="web")
+    _web_search(f"{request} {near}".strip() if near and near.lower() not in request.lower() else request,
+                max(k, _LEADS_K), out, mode="results")
     if out.candidates:
         return
     from .providers import foursquare as _fsq, keys as _keys
@@ -183,7 +145,7 @@ def _images(request: str, k: int, out: SearchResult) -> None:
         out.candidates.append(Candidate(title=str(it.get("title") or it.get("page_title") or request)[:160],
                                         url=str(it.get("page") or it.get("page_url") or it.get("url") or ""),
                                         image=str(it.get("url") or it.get("image") or ""), origin="images",
-                                        subtitle=str(it.get("site") or it.get("source") or "")[:120]))
+                                        subtitle=str(it.get("site") or it.get("source") or "")))
     if res.get("blocked"):
         out.failure = {"kind": "captcha", "detail": f"{res.get('degraded_from') or out.provider}: blocked"}
     out.sources.append(Source(name=f"image index ({out.provider})", status="blocked" if res.get("blocked") else "ok",
@@ -211,7 +173,7 @@ def find(request: str, *, route: str | Route | None = None, k: int = 8, price_ma
         return out
     try:
         if rt.module == INLINE_FACT:
-            _fact(text, max(k, _FACT_K), out)
+            _web_search(text, max(k, _FACT_K), out, mode="answer")
         elif rt.module == LISTING:
             _listing(text, k, out, price_max=price_max, price_min=price_min, condition=condition,
                      countries=countries, deadline_s=deadline_s, market=market)

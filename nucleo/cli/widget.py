@@ -60,6 +60,9 @@ def _emit_injections(res: dict) -> None:
     for m in (res or {}).get("injections") or []:
         text, src = (m.get("text"), m.get("source")) if isinstance(m, dict) else (m, "operator")
         label = "⟦AVISO DEL SISTEMA⟧" if src == "system" else "⟦NUEVAS INSTRUCCIONES DEL OPERADOR⟧"
+        if isinstance(m, dict) and m.get("id"):
+            from nucleo.workers.task_record import instruction
+            text = instruction(m)
         print(f"{label} {text}")
 
 

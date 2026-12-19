@@ -29,11 +29,6 @@ from voice import trace as _trace
 #: twice (the answer already sent it). Not a matcher: the key is the declared slot value, exact.
 RECENT_S = 120.0
 _RECENT: dict = {}
-#: The questions an act already TOOK: one answer runs its act once, whoever triggers it (the model re-calling the act,
-#: a spoken answer's re-run, a screen answer). Identity = the `ask_id`; checked and set under one lock, so two
-#: triggers racing on the same answer cannot both pass (measured: a model call whose slot arrived under a synonym key
-#: ran on a NEW row, then the verdict re-ran the retained act — two sends to the same person 12 ms apart).
-_TAKEN: dict = {}
 _LOCK = threading.Lock()
 #: Rows an answer is resuming (`answered_task.start`): {row: (widget, actions, candidates, at, turn)}. The answering
 #: TURN's model calling the same act is that same answer — never a second send; a later turn's call is a new order.
@@ -67,7 +62,7 @@ def verdict_of(res) -> dict | None:
 
 
 def held(row: str, wid: str, action: str, payload: dict | None, res, *, question: str = "", options=None,
-         task_id: str = "", retained: dict | None = None, entry: bool = False) -> str:
+         task_id: str = "", retained: dict | None = None, entry: bool = False, source: tuple | None = None) -> str:
     """The door asked: row `row` waits on its question (`retained`: what a consent's yes runs). Its `ask_id`, or "".
     A consent question is built by its ONE entry (`consent_ask.ask_consent`, which calls back with `entry`)."""
     from nucleo import consent
@@ -93,24 +88,19 @@ def held(row: str, wid: str, action: str, payload: dict | None, res, *, question
                "retained": {"widget": wid, "action": action, "payload": dict(payload or {}), "slot": v["slot"],
                             "candidates": v["candidates"], **(retained or {})}}
         ledger.store().task_patch(row, session_id=session)
-        return asker.ask(row, ask, bus_id=task_id)
+        return asker.ask(row, ask, bus_id=task_id, **({"source": source} if source else {}))
     except Exception as e:  # noqa: BLE001 — a question that could not be made durable leaves the refusal as it was
         note(e)
         return ""
 
 
-def take(ask_id: str) -> bool:
-    """True exactly once per `ask_id`: the one act of that answer may leave. False for every later trigger."""
-    if not ask_id:
-        return True
-    now = time.time()
-    with _LOCK:
-        for k in [k for k, t in _TAKEN.items() if now - t > RECENT_S * 10]:
-            _TAKEN.pop(k, None)
-        if ask_id in _TAKEN:
-            return False
-        _TAKEN[ask_id] = now
-        return True
+def take(uid: str, ask_id: str, *, by: str = "") -> bool:
+    """A fresh caller must win the claim. A nested call must present its explicit reservation."""
+    from nucleo.circuit import answer_claim as claim
+    if not by:
+        return claim.claim(uid, ask_id, channel="call")[0] is True
+    c = claim.held(uid, ask_id)
+    return claim.holder(c) == by and c.get("state") == claim.STARTED
 
 
 def reached(wid: str, action: str, res, uid: str) -> None:
@@ -168,7 +158,7 @@ def resuming(uid: str, retained: dict) -> None:
                       _trace.current())
 
 
-def claim(wid: str, action: str, payload: dict | None) -> tuple[str, bool]:
+def claim(wid: str, action: str, payload: dict | None, *, reservation: dict | None = None) -> tuple[str, bool | None]:
     """The same act called again naming one of a waiting row's DECLARED candidates is his answer reaching the door:
     `(row, False)` — it runs on THAT row, never a new one. `(row, True)` when an answer already sent exactly this
     within `RECENT_S` (the model re-calling the act the answer re-ran). `("", False)` otherwise."""
@@ -180,6 +170,7 @@ def claim(wid: str, action: str, payload: dict | None) -> tuple[str, bool]:
     except Exception as e:  # noqa: BLE001
         note(e)
         payload = dict(payload or {})
+    candidate = ""
     try:
         # The row an answer is already resuming with this act (same card, a declared act, a declared candidate when
         # the question named some) IN THIS TURN: the answering turn's own call. The turn is a fact (its trace), not
@@ -189,7 +180,7 @@ def claim(wid: str, action: str, payload: dict | None) -> tuple[str, bool]:
             if now - at <= RECENT_S and turn == _trace.current() and w == base(wid) and action in acts and (
                     not cands or _named(payload, {"candidates": cands})):
                 return uid, True
-        from nucleo.circuit import asker, ledger
+        from nucleo.circuit import asker
         from nucleo.cli import worker_api
         for a in worker_api.open_asks():
             art = asker.artefact(a["task_id"])
@@ -200,11 +191,27 @@ def claim(wid: str, action: str, payload: dict | None) -> tuple[str, bool]:
             if not got and ret.get("kind") == UTTERANCE and not ret.get("candidates") and _offer_open(a, art):
                 got = "call"              # A5: the answering turn's own call of the act our question was about
             if got:
-                if not take(a["ask_id"]):
-                    return a["task_id"], True     # another trigger already ran this answer's act
-                art.update(state="answered", answer=got, answered_at=time.time())
-                asker.keep(a["task_id"], art)
-                ledger.resumed(a["task_id"])
+                from nucleo.circuit import answer_claim as claims
+                uid, aid = a["task_id"], a["ask_id"]
+                candidate = uid
+                ok, source = claims.claim_observed(uid, aid, art)
+                if not ok:
+                    return uid, True if source.get("state") == claims.DONE else None
+                by = claims.holder(source["claim"])
+                if claims.start(uid, aid, ret, by=by):
+                    claims.release(uid, aid, by=by)
+                    return uid, None
+                art = asker.artefact(uid)
+                if (art.get("ask_id") != aid or art.get("gen") != source["gen"] or art.get("rev") != source["rev"] + 1
+                        or claims.holder(art.get("claim") or {}) != by or art["claim"]["state"] != claims.STARTED):
+                    claims.release(uid, aid, by=by, ran_nothing=True)
+                    return uid, None
+                art.update(state="approved", answer=got, answered_at=time.time())
+                if not asker.keep(uid, art, by=by):
+                    claims.release(uid, aid, by=by, ran_nothing=True)
+                    return uid, None
+                if reservation is not None:
+                    reservation.update(uid=uid, ask_id=aid, by=by, entry=art)
                 _remember(wid, action, str(ret.get("slot") or ""), got, a["task_id"])
                 return a["task_id"], False
         dup = _recent(wid, action, payload)
@@ -212,7 +219,21 @@ def claim(wid: str, action: str, payload: dict | None) -> tuple[str, bool]:
             return dup, True
     except Exception as e:  # noqa: BLE001
         note(e)
+        return candidate, None
     return "", False
+
+
+def complete(reservation: dict, result, *, unknown: bool = False) -> None:
+    """Only the dispatching call settles a direct answer, after the effect has returned."""
+    if reservation:
+        from nucleo.circuit import answer_claim as claims, asker, ledger
+        uid, by, art = reservation["uid"], reservation["by"], reservation["entry"]
+        art.update(state="answered", result=result)
+        finish = claims.UNKNOWN if unknown else claims.DONE
+        if not asker.keep(uid, art, by=by, finish=finish):
+            claims.settle(uid, reservation["ask_id"], by, None if unknown else True)
+        elif not unknown:
+            ledger.resumed(uid, receipt=art)
 
 
 def _offer_open(ask: dict, art: dict) -> bool:

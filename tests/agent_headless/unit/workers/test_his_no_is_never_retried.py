@@ -12,6 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.agent_headless.unit.asked_row import seed
+
 
 @pytest.fixture
 def row(monkeypatch):
@@ -56,13 +58,12 @@ def test_a_declined_task_is_skipped_never_relaunched(row, monkeypatch):
 
 # ── the wiring (audit 2026-11-06 H1): his answer goes through `answer()` and ONE reader decides yes / no / neither ──
 @pytest.fixture
-def asked(row, monkeypatch):
+def asked(monkeypatch):
     """A retained send waiting on his answer; the judge is off (None), the act and the resume are recorded, not run."""
     from nucleo.cli import worker_api as m
     from nucleo.cli import worker_api_answer as wa
     ran, declined = [], []
     monkeypatch.setattr(wa, "_declined", lambda uid, ret: declined.append(uid))
-    monkeypatch.setattr(wa, "_keep", lambda uid, e: None)
     monkeypatch.setattr(wa, "_record_for", lambda e: None)
     monkeypatch.setattr(m, "_exec_allow", lambda a, p, rec: ran.append(a) or asyncio.sleep(0, {"ok": True}))
     monkeypatch.setattr(m, "_clear_waiting", lambda *a: None)
@@ -74,8 +75,9 @@ def asked(row, monkeypatch):
 
     def say(text, choice=None):
         ran.clear(), declined.clear()
-        m._ACTS["c1"] = {"uid": "row-1", "task_id": "t1", "question": "¿Se lo mando a Raquel?", "state": "pending",
-                         "retained": {"action": "widget_data", "payload": {"action": "send_to"}}}
+        m._ACTS["c1"] = {"uid": "row-1", "task_id": "t1", **seed("row-1", {
+            "ask_id": "c1", "question": "¿Se lo mando a Raquel?",
+            "retained": {"action": "widget_data", "payload": {"action": "send_to"}}})}
         from nucleo.circuit import asked_last
         from tests.agent_headless.unit.heard import heard
         asked_last.reset()

@@ -247,3 +247,15 @@ def test_an_open_thread_still_wins_over_an_open_mail(_page):
                      active_items=[_ITEMS[0]]))
     assert _page.locator(".mdet").count() == 0
     assert _page.locator(".thdname").count() == 1
+
+
+def test_combined_review_the_mail_composer_reads_only_its_account_draft(_page):
+    from widgets.messages import drafts
+    mail = dict(_ITEMS[1], accountId="first")
+    db = {}
+    drafts.write(db, mail, "own", False)
+    drafts.write(db, dict(mail, accountId="second"), "other", False)
+    _mount(_page, _base_data(items=[mail], **db))
+    _page.locator(".mxmark[data-plat=email]").click()
+    _page.get_by_text(mail["subject"]).click()
+    assert _page.locator(".composebox").input_value() == "own"

@@ -178,3 +178,28 @@ def test_an_errand_ends_its_row_through_settle_with_a_code(er, ending, why, by, 
     assert row["state"] == state and row["outcome"] == "the other side said yes"
     end = circuit.ending_of(a["id"])
     assert (end["why"], end["by"]) == (why, by)
+
+
+def test_scoped_delivery_only_wakes_its_own_mailbox(er, monkeypatch):
+    from nucleo import events
+    from nucleo.errands import watch
+    from connectors.messaging import store
+    def mail(account):
+        return dict(platform="email", chatId="peer", accountId=account, messageId="42")
+    def owner(account):
+        hit = watch.claim(events.of_message(mail(account)))
+        return hit["row"]["id"] if hit else None
+    monkeypatch.setattr(watch, "_pending_births", {})
+    for account in ("first", "second"):
+        watch._pending_births[account] = dict(mail(account), objective=account)
+        monkeypatch.setattr(watch, "_drain", lambda name: [dict(mail(account), ref=account)])
+        row, = watch._born_from_echo(time.time())
+        assert owner(account) == row["id"] and not owner("third")
+        if account == "first":
+            first = row["id"]
+    assert owner("first") == first != owner("second")
+    assert not owner("")
+    msgs = [dict(id="42", dir="in", ts=2, accountId="second")]
+    monkeypatch.setattr(store, "load", lambda: {"threads": {"email|peer": {"msgs": msgs}}})
+    assert not watch._newest_inbound("email", "peer", 0, account="first")[0]
+    assert watch._newest_inbound("email", "peer", 0, account="second")[0] == "42"

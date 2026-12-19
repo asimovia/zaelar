@@ -45,7 +45,7 @@ class _Rec:
 def yes(tmp_path, monkeypatch):
     from connectors.messaging import store as msgstore
     from nucleo import circuit, consent
-    from nucleo.circuit import ledger, waits
+    from nucleo.circuit import ledger
     from nucleo.cli import worker_api, worker_api_answer, worker_policy
     from nucleo.request import errand_end
     from nucleo.request import send_receipt as sr
@@ -62,7 +62,6 @@ def yes(tmp_path, monkeypatch):
     monkeypatch.setattr(exit_gate, "leave", lambda *a, **k: None)
     monkeypatch.setattr(worker_api_answer, "decision", lambda *a, **k: "yes")
     monkeypatch.setattr(worker_api_answer, "_record_for", lambda e: _Rec(e["uid"]))
-    monkeypatch.setattr(waits, "mark", lambda *a, **k: None)
     monkeypatch.setattr(ledger, "resumed", lambda *a, **k: None)
 
     async def _say(uid, stage, key, **fmt):
@@ -76,6 +75,8 @@ def yes(tmp_path, monkeypatch):
     errand_end._no_worker.clear()
     yield worker_api, worker_api_answer, settled, said, outcomes
     consent._reset_for_tests()
+    for uid in ("errand-reply-archive", "errand-goal-without-archive", "errand-bounced", "errand-gone"):
+        ledger.store().task_forget(uid)
 
 
 def _part_lands(n: int, ok: bool = True) -> None:
@@ -95,9 +96,10 @@ def _resumed(monkeypatch, tid: int = 7) -> list:
 
 
 def _asked(worker_api, uid: str, corr: str) -> None:
-    worker_api._ACTS[corr] = {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid, "state": "pending",
-                              "question": "w_shall I send the three replies?",
-                              "retained": {"action": "widget_data", "payload": CALL}}
+    from tests.agent_headless.unit.asked_row import seed
+    worker_api._ACTS[corr] = seed(uid, {"corr_id": corr, "ask_id": corr, "uid": uid, "task_id": uid,
+                                        "question": "w_shall I send the three replies?",
+                                        "retained": {"action": "widget_data", "payload": CALL}}, goal="w_errand")
 
 
 REQUEST = {"all": [{"widget": "mensajeria", "collection": "outbox", "where": {"parts": 3, "state": "sent"}},
@@ -133,7 +135,7 @@ def test_reply_three_and_archive_the_worker_resumes_archives_and_ends_it_itself(
         assert errand_end.session_closed(uid) is True, "a close with the archive still out is not judged"
         d2 = data.load_db()
         ref = next(r["ref"] for r in d2["outbox"] if r.get("kind") == "archive")
-        sent.outbox_settle(d2, ref, True, part=f"email|{MAIL}")
+        sent.outbox_settle(d2, ref, True, part=f"email|{MAIL}|4471")
         wstore.save("mensajeria", d2)
         await until(lambda: len(resumed) == 2, "the archive's receipt went back to the worker")
         assert resumed[1] == (uid, "receipt", "sent", False) and settled == [] and said == [], (resumed, settled)

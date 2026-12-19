@@ -30,8 +30,13 @@ class _Lifecycle:
 
     # Lifecycle.
     async def start(self) -> None:
-        """Cheap: only subscribe to the bus and launch the consumer. Idempotent; the supervisor may restart us."""
+        """Upgrade pending mail before the first queue flush. The supervisor may restart us."""
         import bus
+        from widgets.messages import sent
+        with _f.msgstore.mutating():
+            db = _f.msgstore.load()
+            if sent.upgrade_disposals(db):
+                _f.msgstore.save(db)
         if self._msg_sub is None:
             self._msg_sub = bus.subscribe(ingest.TOPIC_MSG)
         if self._status_sub is None:

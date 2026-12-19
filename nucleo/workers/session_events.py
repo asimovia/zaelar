@@ -270,9 +270,9 @@ def _relay_search(self) -> None:
            f"`{py} -m nucleo.cli.nav`.")
     try:
         import asyncio as _aio
-        _aio.get_running_loop().create_task(self.inject(msg))
+        _aio.get_running_loop().create_task(self.inject(msg, source="system"))
     except RuntimeError:
-        self._rec.injects.append(_s.Inject(text=msg, ts=time.time()))   # no loop: the bridge piggyback still delivers it
+        self._rec.injects.append(_s.Inject(text=msg, ts=time.time(), source="system"))   # no loop: the bridge piggyback still delivers it
     try:
         from voice.observer import emit
         emit("task", "🔁 búsqueda → la de Zaelar (cuota del proveedor agotada)", role="system",

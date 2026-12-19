@@ -38,11 +38,13 @@ def _fetch_parsed(im, uid: str, media_dir: str | None) -> dict | None:
         return None
 
 
-def _collect(im, uids, media_dir: str | None, into: list) -> list:
+def _collect(im, uids, media_dir: str | None, into: list, own="") -> list:
     """Fetch and parse `uids` in order, appending to `into` as it goes (a failure keeps what was already read)."""
     for uid in uids:
         parsed = _fetch_parsed(im, str(uid), media_dir)
         if parsed is not None:
+            from connectors.messaging import ingest
+            parsed["accountId"] = ingest.account_ref("email", own)
             into.append(parsed)
     return into
 
@@ -106,7 +108,7 @@ class _ReadsMixin:
         out: list[dict] = []
         try:
             with self._inbox() as im:
-                _collect(im, (u for u in _uid_list(im, "ALL") if u not in seen), media_dir, out)
+                _collect(im, (u for u in _uid_list(im, "ALL") if u not in seen), media_dir, out, self.address)
         except Exception:
             pass
         return out
@@ -127,7 +129,7 @@ class _ReadsMixin:
                 if not from_them:
                     return out, True             # nothing from them at all: no earlier mail to offer
                 older = sorted(n for n in map(int, from_them) if n < cutoff)
-                _collect(im, older[-limit:], media_dir, out)
+                _collect(im, older[-limit:], media_dir, out, self.address)
                 return out, len(older) <= limit
         except Exception:
             return out, False
@@ -142,7 +144,7 @@ class _ReadsMixin:
             day = (_dt.datetime.now() - _dt.timedelta(hours=float(hours))).strftime("%d-%b-%Y")
             with self._inbox() as im:
                 recent = sorted(map(int, _uid_list(im, "SINCE", day)))
-                _collect(im, recent[-max(1, int(limit)):], media_dir, out)
+                _collect(im, recent[-max(1, int(limit)):], media_dir, out, self.address)
         except Exception:
             pass
         return out
