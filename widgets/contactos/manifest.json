@@ -5,7 +5,8 @@
   "screens": "shared",
   "state": {
     "order": {"view": "view.n"},
-    "report": {"selected": {"type": "text:40", "follows": "view", "rest": ""},
+    "report": {"selected_id": {"type": "text:40", "follows": "view", "rest": ""},
+               "selected": {"type": "text:40", "follows": "view", "rest": ""},
                "screen": {"type": "enum:list|contact|sources", "follows": "view", "rest": "list"}}
   },
   "version": "0.1.0",
@@ -199,7 +200,7 @@
       "types": {"favorites": "bool", "hidden": "bool", "unclassified": "bool"},
       "view": true
     },
-    "show_contact": {"done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected", "expect": "present"}]},
+    "show_contact": {"done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected_id", "is": "{contactId}"}]},
       "direct": true,
       "desc": "abre la FICHA de un contacto concreto: sus datos, sus etiquetas y su gente o sitios conectados",
       "payload": {
@@ -238,7 +239,7 @@
       },
       "types": {"hidden": "bool"}
     },
-    "show_contact_members": {"done_when": {"widget": "contactos", "field": "report.screen", "is": "contact"},
+    "show_contact_members": {"done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected_id", "is": "{contactId}"}]},
       "direct": true,
       "desc": "ENSEÑA QUIÉN ESTÁ en un grupo («quién está en el grupo de la familia», «los miembros del cluster commons»). Solo vale para entradas de tipo grupo. Un canal de difusión no puede enumerar a nadie y lo dice en vez de contestar «ninguno»",
       "payload": {
@@ -417,9 +418,9 @@
                "done_when_unreadable": "the card reports the list screen, not the filter it shows"},
       "contact": {"kind": "item", "collection": "contacts", "named_by": ["id"], "resolver": "refs", "via": "show_contact", "args": {"id": "contactId"},
                   "done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"},
-                                        {"widget": "contactos", "field": "report.selected", "expect": "present"}]}},
+                                        {"widget": "contactos", "field": "report.selected_id", "is": "{contactId}"}]}},
       "members": {"kind": "item", "collection": "contacts", "named_by": ["id"], "resolver": "refs", "via": "show_contact_members", "args": {"id": "contactId"},
-                  "done_when": {"widget": "contactos", "field": "report.screen", "is": "contact"}},
+                  "done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected_id", "is": "{contactId}"}]}},
       "sources": {"kind": "step", "via": "show_sources",
                   "done_when": {"widget": "contactos", "field": "report.screen", "is": "sources"}}
     },
