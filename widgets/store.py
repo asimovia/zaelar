@@ -283,6 +283,10 @@ def absent(path) -> bool:
     return False
 
 
+def state_absent(widget_id: str) -> bool:
+    return absent(_path(widget_id)) and absent(_legacy_path(widget_id))
+
+
 def cleared(widget_id: str) -> bool:
     return absent(os.path.join(DATA_DIR, _safe_id(widget_id))) and absent(_legacy_path(widget_id))
 

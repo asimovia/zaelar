@@ -549,6 +549,7 @@
     "suspend": "pause",
     "resume": "resume",
     "active_when": [
+      {"local.src": true, "local.paused": false},
       {
         "yt.videoId": true,
         "yt.paused": false

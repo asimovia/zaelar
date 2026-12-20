@@ -52,6 +52,26 @@ def recorded() -> dict:
         return {}
 
 
+def pause_local(paused: bool) -> bool:
+    """A pause changes the order alone. Sequence and seek still belong to this playback."""
+    from widgets import store
+    with store.mutating(_WID):
+        # A failed read returns the default. Only a genuinely absent store permits fallback.
+        missing = object()
+        db = store.load(_WID, {"local": missing})
+        if db.get("local") is missing:
+            if not store.state_absent(_WID):
+                raise ValueError("Unreadable playback source")
+            return False
+        local = db.get("local") or {}
+        if not local.get("src"):
+            return False
+        if bool(local.get("paused")) != paused:
+            local["paused"] = paused
+            store.save(_WID, db)
+        return True
+
+
 def stop_local(db: dict) -> None:
     if db.get("local"):
         db.setdefault("local_seq", db["local"].get("seq", 0))

@@ -2,12 +2,8 @@
 
 - **Widget de SISTEMA hand-built** (no generado): importa el core (connectors.music/spotify, config.credentials).
   El generador NO puede tocarlo. Evolucionarlo a mano o con un brain worker `kind=code` guiado (V2-058).
-- **V2-041 (base):** cara de conexión de Spotify (botón → login en ventana; avanzado = client_id propio) +
-  control de reproducción por botones (ctx.action → connectors.music.control). La reproducción por VOZ va por la
-  tool `play_music` del FlashBrain, NO por widget_data.
-- **Reproducción GRATIS por defecto = YouTube-audio OCULTO** (iframe sin vídeo, bloque `yt` en el store, controlado
-  por postMessage). ARRANQUE GARANTIZADO: mute=1 → unMute por API; onReady/onStateChange(ENDED) por handshake
-  `listening`. NO recargar el iframe salvo cambio de videoId (recargarlo reinicia la canción). NO tocar el core.
+- Voice and card transport use the same declared actions. The page reports actual playback.
+  A muted embed can require a gesture to unmute. Keep its frame across redraws.
 - **V2-058 Fase 1 (2026-07-21):** estética SPOTIFY + LISTAS. `data.py` añade modelo persistido en el store
   (`playlists`, `recent`, `counts`→`top` derivadas, `view`) + acciones `create_playlist`, `add_to_playlist`,
   `remove_from_playlist`, `play_playlist`, `open_view`, `back` + `ref_index` (listas referenciables por nombre).
@@ -20,10 +16,7 @@
   - **Aesthetic:** verde Spotify fijo `--sp-green:#1DB954` SOLO para botones de play (color de marca, igual en
     ambos temas, como los KIND fijos de agenda); TODO lo demás con variables `--hb-*` (tema claro/oscuro).
   - **play_playlist:** la 1ª canción suena ya (control play), el resto a la cola (control queue). Registra
-    reciente/más-escuchada la 1ª. `top` se deriva de `counts` (nº de reproducciones desde el widget). La voz
-    (play_music) NO pasa por apply_action → en Fase 1 no alimenta recientes; pendiente para fase de routing de voz.
-  - Fases pendientes (V2-058): 2 = vistas álbum/artista/now-playing + navegación adaptativa; 3 = routing de voz
-    (guía play_music lista/álbum/artista/crear/añadir + paridad probe/provider); 4 = curación por worker (set_tracks).
+    reciente/más-escuchada la 1ª. `top` se deriva de `counts` (nº de reproducciones desde el widget).
 - **favorite_current (2026-07-26):** nueva acción sin payload que guarda la canción sonando AHORA (Spotify o
   YouTube-audio, vía `_current_track`) en la lista "Favoritos de Manolo" (la crea si no existe, dedup por
   título+artista). Botón ♥ en la barra de reproducción (`playbackBar`, solo si hay `now_playing`). El nombre de la
@@ -136,6 +129,9 @@ A seek asked by VOICE travels the other way: `seek {to|by}` leaves a numbered co
 - ⚠️ **`_bump(yt, "load")` drops a pending seek** — a new video is loaded IN PLACE in the same block, so an
   unapplied command would cross over and move the NEXT song by the seconds meant for the last one (the local
   block is rebuilt from scratch on every play and needs no equivalent);
+- With a local file selected, pause, stop and resume change only its paused flag under the music lock.
+  A play without a new selection resumes the file. An explicit provider keeps its own device checks.
+  The runtime can suspend a local file before the first player report. Saving the order does not prove sound.
 - Native audio reports `start_blocked` through the state door when the browser denies play permission.
   The tap retries the same element at its current position. Only a new order may resume a paused file.
   A media error or an interrupted load alone does not establish a gesture requirement.
@@ -286,8 +282,5 @@ The source is said on every face: the bar's third line (`hb-mus2-barsrc`) and th
   «previous» with nothing before starts the song over.
 - **`take_over`** (declared): runs the held start on our device, or moves what sounds here (provider transfer).
   **`release`** (declared): our session is over; the card goes blank while it plays elsewhere.
-- **Voice is the card's action**: a spoken pause/resume/next/previous/volume runs the card's declared action through
-  the same funnel as a tap (`nucleo/flash/music_flow._through_card`). Every act at the door re-reads the card
-  (`_card_changed`), whoever asked. A bare control under a sure verdict holds the turn's words until its result
-  (`follow_up_pass.Hold`); a failed control is said with the connector's line, never judged by a model.
-- Pause and resume declare their end state for the harness (`done_when: now_playing.playing`).
+- Voice and touch share the manifest transport actions. Pause requires `here.title` absent,
+  resume requires it present. A missing player report leaves the result unverified.
