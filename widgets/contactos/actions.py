@@ -1,14 +1,8 @@
-"""What each contacts action does, one function per action; `data.ACTIONS` maps the names to them (V2-778
-F1-12, 2026-10-01).
-
-Moved out of `widgets/contactos/data.py`'s `apply_action` if-chain with no behaviour change: each body is the branch
-it was, and every module-level name of `data` it reads is read through it (`_d.<name>`), so a patch on `data`
-still governs every call.
-"""
+"""Contact actions registered by data.ACTIONS. Read shared helpers through data so every caller uses the same seams."""
 from __future__ import annotations
 
 from . import data as _d
-from . import model
+from . import model, sources
 
 
 def _a_add_contact(action, payload, q, db, contacts, now) -> dict:
@@ -220,13 +214,13 @@ def _a_remove_contact(action, payload, q, db, contacts, now) -> dict:
         # over. A stale id would paint a member count nobody can open.
         if c["id"] in (x.get("members") or []):
             x["members"] = [m for m in x["members"] if m != c["id"]]
+            sources.invalidate_roster(x)
     # V2-701 — the other half of the mirror. His model: «se modifica en un sitio o en otro, todo se
     # sincroniza linealmente y es un espejo». A deletion is a change like any other, and it is the one
     # a pull CANNOT carry: once the row is gone from here there is nothing left to compare, so the
     # intention is written down now and spent by the next push — only while his outbound switch is on (2026-11-21):
     # with it off nothing ever leaves, and turning it on later never sends a deletion he made before.
     # Every resource of every written source the row holds (`sources.owe`): one row may be two people of one book.
-    from . import sources
     sources.owe(db, c)
     # …and the row is KEPT for `restore_contact` (2026-10-05): a deletion said by voice is undone by voice. Bounded
     # like the agenda's trash; the oldest falls off.
@@ -256,7 +250,7 @@ def _a_restore_contact(action, payload, q, db, contacts, now) -> dict:
     if any(x.get("id") == c.get("id") for x in contacts):
         c["id"] = f"c{db.get('next_id', 1)}"
         db["next_id"] = int(db.get("next_id", 1)) + 1
-    from . import sources
+    sources.invalidate_roster(c)
     sources.withdraw(db, c)              # owed and not sent: withdrawn; already deleted there: created again
     _d._touch(c, now)
     contacts.append(c)

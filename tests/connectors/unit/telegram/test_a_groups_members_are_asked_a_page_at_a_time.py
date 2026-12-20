@@ -132,3 +132,45 @@ def test_every_rights_error_named_exists_in_the_installed_library():
     instead of silently unlearning that refusal."""
     from telethon import errors
     assert not [n for n in outbound._NO_RIGHTS if not hasattr(errors, n)]
+
+
+def test_directory_only_marks_a_complete_group_roster_known(monkeypatch):
+    from connectors.messaging import contacts_bus
+    from connectors.telegram.service import directory
+    from types import SimpleNamespace as Row
+
+    events, asked = [], []
+
+    class Client:
+        async def __call__(self, request):
+            return Row(users=[])
+
+        async def iter_dialogs(self, **kwargs):
+            names = ("channel", "denied", "hidden", "limited", "short", "filtered", "full", "unknown", "duplicate", "stale")
+            for i, title in enumerate(names):
+                entity = Row(title=title, id=i, participants_count=3 if title == "stale" else None)
+                yield Row(entity=entity, is_user=False, is_channel=i == 0, is_group=i != 0)
+
+        async def get_participants(self, ent, limit):
+            asked.append(ent.title)
+            if ent.title == "denied":
+                raise PermissionError
+            count = {"hidden": 0, "limited": limit, "filtered": 2, "duplicate": 2}.get(ent.title, 1)
+            page = _Got(Row(id=i + 1, first_name=f"Member {i}") for i in range(count))
+            if ent.title == "filtered":
+                page[1].bot = True
+            if ent.title == "duplicate":
+                page[1].id = page[0].id
+            page.total = {"unknown": None, "short": 3}.get(ent.title, count)
+            return page
+
+    monkeypatch.setattr(_service, "_contacts_inbox", Row(drain=lambda: [{}]))
+    monkeypatch.setattr(_service, "_client", Client())
+    monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, data: events.append(data))
+    asyncio.run(directory._drain_contacts())
+    groups = contacts_bus._match(events[0], "telegram")["groups"]
+    assert "channel" not in asked and len(groups) == 10
+    for group in groups:
+        assert group["membersKnown"] is (group["name"] == "full"), group["name"]
+        if group["name"] in ("short", "filtered", "full"):
+            assert len(group["members"]) == 1

@@ -110,3 +110,20 @@ def test_the_bridge_learns_the_phone_behind_a_lid_and_stamps_changes():
 def test_the_bridge_parses():
     r = subprocess.run(["node", "--check", str(BRIDGE)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_directory_group_subject_does_not_prove_an_empty_roster(monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+    from connectors.messaging import ingest
+
+    events = []
+    book = {"groups": [{"subject": "Group", "id": "test@g.us"}], "partial": False}
+    monkeypatch.setattr(directory._svc, "_contacts_inbox", Mock(drain=lambda: [{}]))
+    monkeypatch.setattr(client, "get_contacts", AsyncMock(return_value=book))
+    monkeypatch.setattr(directory, "chat_people", AsyncMock(return_value=[]))
+    monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, data: events.append(data))
+    asyncio.run(directory._drain_contacts())
+    result = contacts_bus._match(events[0], "whatsapp")
+    assert result["partial"] is False
+    group, = result["groups"]
+    assert group["members"] == [] and group["membersKnown"] is False

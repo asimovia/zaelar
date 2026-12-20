@@ -3096,7 +3096,8 @@ DOMAINS: list[dict] = [
                                  "Google, Telegram y WhatsApp · import-only (nunca pisa lo que él escribió) "
                                  "· ocultar CONSERVA el mapeo · un grupo es un KIND con miembros, no una "
                                  "etiqueta · una fuente sirve a varias familias",
-            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_all_my_contacts_in_one_place.py"]},
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_all_my_contacts_in_one_place.py",
+                                  "tests/browser/unit/contactos/test_group_roster.py"]},
         {"id": "4.190", "title": "El directorio se ORDENA SOLO y una plataforma es un FILTRO: UNA barra (la "
                                  "ventana ya es la otra), raíl derivado de lo que hay, varios teléfonos y "
                                  "correos por ficha con su etiqueta, y el icono de Telegram enseña SOLO sus "

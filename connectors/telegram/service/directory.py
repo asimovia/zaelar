@@ -38,13 +38,8 @@ def _person(u, *, kind: str = "person") -> dict | None:
 async def _drain_contacts() -> None:
     """Hand over the ADDRESS BOOK when the contacts widget asks (V2-714).
 
-    Two halves, and both are needed. `GetContactsRequest` is the saved address book — «los tengo en mis
-    contactos de Telegram», his words. `iter_dialogs` is everyone he actually TALKS to, saved or not, and
-    that is the half that makes «escríbele a Iván» work for the people who matter most. Groups and channels
-    come from the same walk, as `kind: "group"` rows with their members.
-
-    A broadcast channel enumerates no members and says so (`membersKnown: false`): an empty list that means
-    «we cannot know» must never look like one that means «nobody».
+    GetContactsRequest supplies saved people. iter_dialogs adds unsaved correspondents and groups.
+    Telethon also returns zero for forbidden lists. Only a complete, uncapped roster proves membership.
     """
     if _svc._contacts_inbox is None:
         return
@@ -70,24 +65,28 @@ async def _drain_contacts() -> None:
                 if not title:
                     continue
                 broadcast = bool(dialog.is_channel and not dialog.is_group)
-                members: list[dict] = []
+                members, known = [], False
                 if not broadcast:
                     try:
-                        for u in await _svc._client.get_participants(ent, limit=_MAX_MEMBERS):
+                        page = await _svc._client.get_participants(ent, limit=_MAX_MEMBERS)
+                        for u in page:
                             row = _person(u)
                             if row:
                                 members.append(row)
                                 people.setdefault(row["externalIds"]["telegram"], row)
+                        ids = {m["externalIds"]["telegram"] for m in members}
+                        known = (0 < len(page) < _MAX_MEMBERS and "" not in ids
+                                 and len(ids) == len(page) == getattr(page, "total", None)
+                                 and getattr(ent, "participants_count", None) in (None, len(page)))
                     except Exception as e:  # noqa: BLE001
-                        # Not being allowed to list a group's members is normal on Telegram and is not a
-                        # failure of the pass: the GROUP still arrives, with the members we could see.
+                        # Keep the group and any visible members if enumeration was interrupted.
                         logger.debug(f"Telegram participants de «{title}»: {e}")
                 groups.append({"name": title, "platform": "telegram",
                                "subtype": "channel" if broadcast else "group",
                                "externalIds": {"telegram": str(getattr(ent, "id", "") or "")},
                                "channels": [{"platform": "telegram",
                                              "chatId": str(getattr(ent, "id", "") or "")}],
-                               "members": members})
+                               "members": members, "membersKnown": known})
         except Exception as e:  # noqa: BLE001
             err = f"Telegram no me dejó leer los contactos: {e}"
             logger.warning(err)

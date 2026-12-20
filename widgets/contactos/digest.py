@@ -33,8 +33,8 @@ def prompt_digest() -> str:
         # Real groups are stated so «which groups am I in?» is answered from the card, not memory.
         lines.append("GRUPOS reales (chats y clusters, se les puede escribir): " + " · ".join(
             f"«{g.get('name')}» ({g.get('platform') or g.get('source') or '?'}"
-            + (f", {len(g.get('members') or [])} miembros" if g.get("membersKnown", True)
-               else ", miembros no enumerables")
+            + (f", {n} miembros" if (n := model.member_count(g)) is not None
+               else ", lista de miembros sin confirmar")
             + ")" for g in circles[:8]) + ".")
     sel = ((_d._fresh_view(db) or {}).get("sel")) or {}
     if sel:
@@ -209,7 +209,7 @@ def _build_ref_index() -> list[dict]:
             label += f" ({c['city']})"
         if c.get("kind") == "group":
             # …and a group says so, plus where it lives: the chat «Familia» is not the label «Familia».
-            n = len(c.get("members") or [])
+            n = model.member_count(c)
             hint = " · ".join(x for x in (str(c.get("platform") or ""),
                                           (_langs.words("hints.members", default="{n}").format(n=n) if n else "")) if x) \
                 or _langs.words("hints.group", default="")

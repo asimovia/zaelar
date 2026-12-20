@@ -263,20 +263,8 @@ def merge_contacts(db: dict, rows: list[dict], *, source: str, refresh: bool = F
 
 
 def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None = None) -> dict:
-    """Fold imported GROUPS in — a Telegram/WhatsApp group chat, a Telegram channel, a MeshKore cluster.
-
-    A group is a `kind`, not a label (V2-714). `data.py` has warned since V2-523 that a group LABEL
-    («restaurantes») says how he files things while a `kind` says what the entry IS, and a group chat is
-    the second: it has identity, it has members, it comes from a platform and **you can write to it**.
-    Putting it in the label field would be exactly the confusion that comment exists to prevent.
-
-    Members are merged as contacts FIRST (so the person in two groups is one row, through the same keys as
-    everybody else) and the group then stores their local ids. Membership lives on the GROUP because that
-    is where it lives on all three platforms — the group has members, the person does not have groups.
-
-    A broadcast channel enumerates no members. It arrives with none, and the card says «sin miembros» —
-    an empty list that means «we cannot know» must not look like one that means «nobody».
-    """
+    """A chat is an addressable directory row, not a filing label. Merge people first and retain their local
+    ids on the group. A retained union is only complete if the latest enumeration covers every saved id."""
     from . import data as _d
     contacts = db.setdefault("contacts", [])
     today = time.strftime("%Y-%m-%d")
@@ -290,7 +278,8 @@ def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None 
         name = str(inc.get("name") or "").strip()
         if not name:
             continue
-        member_rows = [m for m in (inc.get("members") or []) if isinstance(m, dict)]
+        roster = inc.get("members")
+        member_rows = [m for m in roster if isinstance(m, dict)] if isinstance(roster, list) else []
         member_ids: list = []
         if member_rows:
             got = merge_contacts(db, member_rows, source=source, members=True, index=index)
@@ -302,13 +291,14 @@ def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None 
                         and not identity.keys(c) - _own_keys(c, source)):
                     identity.keep_back(c, identity.MEMBER)
         g = match(contacts, {**inc, "kind": "group"}, index)
+        complete = _d.model.member_count(inc) == len(member_ids)
         if g is None:
             gid = f"c{db.get('next_id', 1)}"
             db["next_id"] = int(db.get("next_id", 1)) + 1
             g = {"id": gid, "kind": "group", "name": name, "city": "", "address": "",
                  "phone": "", "email": "", "notes": inc.get("notes", ""), "avatar": inc.get("avatar", ""),
                  "groups": [], "favorite": False, "channels": [], "preferred": "", "parentId": "",
-                 "members": member_ids, "membersKnown": bool(member_rows) or inc.get("subtype") != "channel",
+                 "members": member_ids, "membersKnown": complete,
                  "platform": str(inc.get("platform") or source), "subtype": str(inc.get("subtype") or "group"),
                  "hidden": False, "created": today, "updated": today,
                  "source": source, "externalIds": dict(_ext(inc))}
@@ -319,15 +309,13 @@ def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None 
             index.add(g)
             added += 1
             continue
-        touched = False
-        # A group that already exists keeps its name (he may have renamed it) and GAINS members: somebody
-        # joining is new information, not an edit of his.
-        known = set(g.setdefault("members", []))
-        for mid in member_ids:
-            if mid not in known:
-                known.add(mid)
-                g["members"].append(mid)
-                touched = True
+        previous = g.get("members") or []
+        if "membersKnown" not in inc and g.get("membersKnown") is False:
+            complete = False  # an unmarked refresh cannot certify a previously partial read
+        complete = complete and set(previous).issubset(member_ids)
+        union = list(dict.fromkeys([*previous, *member_ids]))
+        touched = union != previous or g.get("membersKnown") is not complete
+        g.update(members=union, membersKnown=complete)
         for row in inc.get("channels") or []:
             r = _d._channel_row(row)
             if r and not any(_d._same_channel(ch, r) for ch in g.get("channels") or []):

@@ -22,7 +22,8 @@ WIDGET_ID = "contactos"
 #   carries made a group of his) — `groups.sync`, idempotent, also run on every load.
 #   4 → 5: one person is one row — the rows already stored that share a phone, an address or an account are folded
 #   (`identity.unify`); the folded rows are kept in `merged` (an undo, and their ids keep answering).
-DB_VERSION = 5
+#   5 → 6: imported rosters need an explicit complete read before their count is trustworthy.
+DB_VERSION = 6
 
 
 def _seed() -> dict:
@@ -31,11 +32,7 @@ def _seed() -> dict:
 
 
 def _migrate(db: dict, from_v: int) -> dict:
-    """Lift the scalar `phone`/`email` into their lists (v1 → v2).
-
-    ⚠️ **Row by row, each inside its own `try`.** `store.load` degrades a migration that RAISES to the seed — an
-    EMPTY directory the next save would persist. One malformed row must cost only that row's normalisation.
-    """
+    """Migrate in memory. Individual normalization failures must not hide the rest of the directory."""
     if from_v < 3:
         for c in db.get("contacts") or []:
             try:
@@ -56,6 +53,10 @@ def _migrate(db: dict, from_v: int) -> dict:
                 __import__("loguru").logger.info(f"contactos: {got['merged']} row(s) folded into the person they already were")
         except Exception as _e:                                  # noqa: BLE001 — see the warning above
             __import__("loguru").logger.warning(f"contactos: the look back for one person in two rows failed — {type(_e).__name__}: {_e}")
+    if from_v < 6:
+        from . import sources
+        for c in db.get("contacts") or []:
+            sources.invalidate_roster(c)
     return db
 
 
@@ -193,14 +194,14 @@ def view_data(q: str = "") -> dict:
     # Two senses of «group», kept apart: `groups` is the LABEL rail; `circles` are real groups (a chat, a MeshKore
     # cluster) with members you can write to — rows of the directory, not tags (V2-714).
     circles = [{"id": c["id"], "name": c.get("name"), "platform": c.get("platform") or c.get("source") or "",
-                "subtype": c.get("subtype") or "group", "members": len(c.get("members") or []),
-                "membersKnown": c.get("membersKnown", True)}
+                "subtype": c.get("subtype") or "group", "members": (count := model.member_count(c)),
+                "membersKnown": count is not None}
                for c in contacts if c.get("kind") == "group"]
     return {
         "contacts": contacts,
         "aliasHeldBy": _naming.held_words(db),      # a word of his that is another row's name: he decides
         "groups": sorted(labels.values(), key=lambda g: (-g["count"], _norm(g["id"]))),
-        "circles": sorted(circles, key=lambda g: (-g["members"], _norm(g["name"] or ""))),
+        "circles": sorted(circles, key=lambda g: (-(g["members"] or 0), _norm(g["name"] or ""))),
         "cities": sorted(cities.values(), key=_norm),
         "favorites_count": sum(1 for c in contacts if c.get("favorite")),
         # V2-854 — the groups as rows (natives first, in their declared order), each with its id and how many are
