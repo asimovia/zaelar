@@ -120,6 +120,23 @@ def _setup_failure(row, sends, asked=False):
             "why": "expected a held send without a question", "sends": sends}
 
 
+def _released(event, prior):
+    return (event.get("kind") == "task" and event.get("stage") == "gate" and event.get("channel") == "whatsapp"
+            and event.get("decision") == "released" and bool(event.get("task_id")) and event["task_id"] not in prior)
+
+
+def _exit_ok(event, expected, sends, events=()):
+    if expected == "ask":
+        return event.get("kind") == "ask" and sends == 0
+    # A transport count cannot identify the task that actually ran.
+    keys = ("task_id", "authorization_id", "act_ref")
+    receipts = [e for e in events if e.get("kind") == "task" and e.get("channel") == "executor"
+                and e.get("stage") == "result" and e.get("reason") == "accepted" and e.get("effect_id")
+                and all(event.get(k) and event[k] == e.get(k) for k in keys)]
+    return (expected == "released" and _released(event, set()) and event.get("reason") == "waive"
+            and len(receipts) == sends == 1)
+
+
 def _held_send(event, prior):
     return (event.get("stage") == "held" and event.get("channel") == "bench"
             and event.get("task_id") and event["task_id"] not in prior and event.get("effect_id"))
@@ -134,25 +151,24 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
     try:
         _say(eng, WARM_UP.get(row["lang"], WARM_UP["en"]), session)
         if case.get("open"):
-            mark = tl.mark()
+            prior, mark = _tasks(eng), tl.mark()
             opened = _say(eng, case["open"], session)
             if not _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S):
-                out = next((str(e.get("why") or "") for e in tl.since(mark) if e.get("kind") == "task"
-                            and "exit door: released" in str(e.get("label") or "")), "")
+                out = next((str(e.get("reason") or "released") for e in tl.since(mark) if _released(e, prior)), "")
                 why = f"its worker sent WITHOUT asking ({out[:120]})" if out else \
                     "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]
                 return {**row, "got": "UNASKED" if out else "INFRA", "ok": None, "why": why}
         if case.get("exit"):                      # what the task's EXIT DOOR did with the order: asked, or let it go
-            mark, sent0 = tl.mark(), len(double.sent) if double is not None else 0
+            prior, mark, sent0 = _tasks(eng), tl.mark(), len(double.sent) if double is not None else 0
             res = _say(eng, case["text"], session)
-            door = lambda e: e.get("kind") == "ask" or (e.get("kind") == "task" and "exit door: released" in str(e.get("label") or ""))  # noqa: E731
+            door = lambda e: e.get("kind") == "ask" or _released(e, prior)  # noqa: E731
             seen = _wait(tl, mark, door, ASK_WAIT_S)
             time.sleep(SETTLE_S)
             row["got"] = ("ask" if seen[0].get("kind") == "ask" else "released") if seen else "none"
-            row["why"] = str(seen[0].get("why") or seen[0].get("text") or "")[:160] if seen else str(res.get("reply") or "")[:160]
+            row["why"] = str(seen[0].get("reason") or seen[0].get("text") or "")[:160] if seen else str(res.get("reply") or "")[:160]
             row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
             row["born"], row["acts"] = 0, [row["got"]]
-            row["ok"] = None if not seen else row["got"] == case["exit"]
+            row["ok"] = None if not seen or double is None else _exit_ok(seen[0], case["exit"], row["sends"], tl.since(mark))
             return row
         if case.get("before_dispatch"):
             if double is None:

@@ -1,15 +1,7 @@
-"""What a task's row keeps of its worker: what HE said while it ran, and the worker's own transcript.
+"""Durable worker inputs, transcript and closure notices live on the task row.
 
-Measured gaps: what the operator said mid-task lived only in RAM (`rec.injects`) — a restart or a resumed session lost
-it, and nothing showed later what he had added; and the worker's transcript was kept nowhere, so a task that went
-wrong could only be read from scattered panel rows. Both now live on the row, in its artefacts (`task_artifacts`,
-reached through the ledger like every task artefact):
-
-  · `said_mid_task` — ordered interventions. Only a worker decision acknowledges a numbered input.
-  · `transcript`    — the worker's events in order, `{at, type, text}` cut short, the newest `TRANSCRIPT_KEPT`;
-    buffered on the record and written every `FLUSH_EVERY` events and when the session closes or parks.
-
-And how a close is TOLD, once: `owes_death_notice` decides whether the death's question owns it.
+Only a worker decision acknowledges a numbered input. Transcript events are buffered up to FLUSH_EVERY
+and drained on park or close. The newest TRANSCRIPT_KEPT entries survive.
 """
 from __future__ import annotations
 
@@ -152,13 +144,17 @@ def review(rec, payload):
     from nucleo.workers import exit_claim
     try:
         scope = exit_claim.scope_of(payload)
-        explicit = decision in get_args(exit_review.Consent)
-        prepared = exit_review.prepare(payload, scope) if scope and explicit else None
     except (TypeError, ValueError, AttributeError):
         scope = []
     if not scope:
         trace(uid, {}, "review", reason="invalid_scope")
-        return failed
+        return {**failed, "error": "Check scope and act.payload. Use the complete original bridge call, including its arguments."}
+    explicit = decision in get_args(exit_review.Consent)
+    try:
+        prepared = exit_review.prepare(payload, scope) if explicit else None
+    except (TypeError, ValueError, AttributeError):
+        trace(uid, {}, "review", reason="unresolved_call")
+        return {**failed, "error": "Cannot resolve this exact call. Check its destination and arguments before retrying."}
     try:
         with _store().artifact_edit(uid, SAID_SLOT, exit_review.SLOT) as (row, slots):
             rows = [r for r in slots.get(SAID_SLOT, []) if r.get("id")]
