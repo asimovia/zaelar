@@ -52,13 +52,10 @@ class HostRoute:
 
 
 def answered(text: str) -> str | None:
-    """His words ARE one of the two declared answers (`consent_ask.declared_answer`) of the OPEN consent question he
-    was told last (`asked_last.last`): the host delivers them to that row through the one answer door
-    (`switchboard.act.deliver`, as `task_say` would) before any model, and the line said is the acknowledgement
-    `task_say` gets — on our own one-step question, the receipt of what it did (P4); on a worker's held act (any consent
-    question, `asker.kind_of`), his no as nothing done, his yes as the act under way (`acted_running`: never «done»
-    before the act's receipt, never a cover picked by likeness to his words), its receipt saying how it ends. None — no such question, other
-    words, or the door did not take them — and the model answers as always (V2-950 P6)."""
+    """A button label can skip the model only for the complete question presented to this entry.
+    The receipt, never the permission itself, tells us what happened."""
+    from conversation.manager.before_model import observation
+    state = observation.get()
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
     from nucleo.switchboard import act
@@ -66,12 +63,14 @@ def answered(text: str) -> str | None:
         entry = asker.artefact(str(p.get("key") or ""))
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
         inline = bool(entry.get("inline"))
+        bound = binding(state) if state else None
+        if state and (bound != p["ask_id"] or entry.get("ask_id") != bound or state.get("words") != text):
+            return None
         if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S):
             return None
-        from conversation.manager.before_model import observation
-        if state := observation.get():
+        if state:
             from nucleo.conversation_host.acts_tasks import trace_answer
-            trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
+            trace_answer(state, "literal", bound, p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
         current = asker.artefact(str(p["key"]))

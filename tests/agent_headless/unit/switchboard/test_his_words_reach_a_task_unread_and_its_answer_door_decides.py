@@ -360,14 +360,42 @@ def _to_held(monkeypatch, door, lang: str) -> dict:
             "ask_id": ask, "since": 1}
 
 
-@pytest.mark.parametrize("lang, his", [("es", "Sí, te lo pido a ti"), ("es", "Sí. Adelante."), ("en", "Yes, go ahead")])
-def test_his_longer_yes_with_is_yes_decides_past_a_line_of_ours_that_asked_nothing(door, monkeypatch, lang, his):
+def _interpret(p, his, monkeypatch, *, reading="yes", judge="clear", bound=None, reads="answers"):
+    from conversation.manager import before_model
+    token = before_model.answer.set(before_model.Answer(bound or p["ask_id"], his, reading, judge))
+    try:
+        return _say_to(p, his, monkeypatch, reads=reads)
+    finally:
+        before_model.answer.reset(token)
+
+
+@pytest.mark.parametrize("reason", ["veto", "unknown", "other", "changes", "wrong", "cut"])
+def test_a_semantic_yes_needs_its_own_complete_clear_answer(door, monkeypatch, reason):
+    p = _to_held(monkeypatch, door, "en")
+    his = "Go ahead with it"
+    _interpret(p, his, monkeypatch, reading="not_an_answer" if reason in ("other", "cut") else "yes",
+               judge=reason if reason in ("veto", "unknown") else "clear",
+               bound="unrelated" if reason == "wrong" else None, reads="changes" if reason == "changes" else "answers")
+    assert not door.ran
+    assert worker_api._ACTS[p["ask_id"]]["state"] == "pending"
+
+
+@pytest.mark.parametrize("lang, his", [("es", "Mejor déjalo estar"), ("en", "I'd rather you didn't")])
+def test_an_unambiguous_refusal_closes_only_its_question(door, monkeypatch, lang, his):
+    p = _to_held(monkeypatch, door, lang)
+    _interpret(p, his, monkeypatch, reading="no", judge="veto")
+    assert not door.ran
+    assert worker_api._ACTS[p["ask_id"]]["state"] != "pending"
+
+
+@pytest.mark.parametrize("lang, his", [("es", "Adelante, mándalo"), ("es", "Sí. Adelante."), ("en", "Go right ahead"), ("en", "Yes, go ahead")])
+def test_a_clear_answer_uses_the_whole_utterance_in_any_language(door, monkeypatch, lang, his):
     """30-11: our «that's a yes, then» came after the question and his three yeses were refused. Disarm: `is` not
     read (no `proven`) or `last(any_line=True)` → nothing runs → red."""
     p = _to_held(monkeypatch, door, lang)
     told("")                                               # a line of ours that asked nothing
     he_speaks()
-    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    _interpret(p, his, monkeypatch)
     assert door.ran == [{"note": "b0-1"}], "his yes, declared plain by the model, was not taken"
 
 
@@ -416,10 +444,10 @@ def test_the_vouched_yes_is_counted_only_when_the_door_took_it(door, monkeypatch
     p = _to_held(monkeypatch, door, "es")
     real = act.deliver
     monkeypatch.setattr(act, "deliver", lambda *a, **k: False if fails[0] else real(*a, **k))
-    _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
+    _interpret(p, "Sí, te lo pido a ti", monkeypatch)
     assert seen == [], "a delivery that failed was counted as decided"
     fails[0] = False
-    _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
+    _interpret(p, "Sí, te lo pido a ti", monkeypatch)
     assert seen == [p["ask_id"]] and door.ran == [{"note": "b0-1"}]
 
 
@@ -482,7 +510,7 @@ def test_his_longer_yes_decides_a_question_that_decides_a_requirement(door, monk
     p = _decides(monkeypatch, lang)
     told("")
     he_speaks()
-    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    _interpret(p, his, monkeypatch)
     e = worker_api._ACTS[p["ask_id"]]
     assert e["state"] != "pending" and not e.get("declined"), "his plain yes to the requirement was not taken"
 
@@ -517,3 +545,10 @@ def test_a_question_with_options_that_is_not_declared_yes_no_is_never_a_proven_y
     he_speaks()
     _say_to(p, his, monkeypatch, **{"is": "yes"})
     assert 0 not in seen, "a three-option question took his words as its first option"
+
+@pytest.mark.parametrize("reads,reading", [("changes", "changes"), ("neither", "not_an_answer")])
+def test_an_unrelated_literal_cannot_fall_back_to_another_question(door, monkeypatch, reads, reading):
+    p = _to_held(monkeypatch, door, "en")
+    _interpret(p, "Yes", monkeypatch, reading=reading, bound="another", reads=reads)
+    assert not door.ran
+    assert worker_api._ACTS[p["ask_id"]]["state"] == "pending"

@@ -12,74 +12,93 @@ from nucleo.conversation_host import model, routing
 from tests.conversation.benchmarks.open_question import bench, score
 
 
-@pytest.mark.parametrize("bound,act,value", [(None, None, "changes"), ("a", None, "gives"),
-                                             ("a", "send", "yes"), ("a", "send", "option"),
-                                             ("a", "send", "no"), ("a", "send", "invalid")])
-def test_shadow_does_not_decide(monkeypatch, bound, act, value):
+@pytest.mark.parametrize("bound,act,value,reads,judge", [
+    (None, None, "yes", "answers", None), ("a", None, "gives", "answers", None),
+    ("a", "send", "yes", "answers", "clear"), ("a", "send", "yes", "answers", "veto"),
+    ("a", "send", "yes", "changes", None), ("a", "send", "no", "answers", None),
+    ("a", "send", "invalid", "answers", None)])
+def test_only_bound_approvals_need_a_veto_check(monkeypatch, bound, act, value, reads, judge):
     state = {"iv": "i", "words": "original words", "run": "r", "calls": {}}
     seen, logs = [], []
     monkeypatch.setattr(routing, "binding", lambda s: bound)
     monkeypatch.setattr(model, "_question", lambda key: ("original question", act))
     monkeypatch.setattr("voice.observer.emit", lambda kind, label, extra, **kw: logs.append(extra))
 
+    class Client:
+        async def stream(self, messages, *, tools, on_tool_call, **kw):
+            schema = tools[0]["function"]["parameters"]
+            assert "reading" in schema["required"] and "original question" not in str(schema)
+            on_tool_call("task_say", {"task": "#2", "reading": value, "reads": reads})
+            yield ""
+
+        async def complete(self, messages, *, spec, **kw):
+            assert kw == {"max_tokens": 8, "no_thinking": True}
+            seen.append((spec, json.loads(messages[-1]["content"])))
+            return judge
+
     async def run():
-        release = asyncio.Event()
-
-        class Client:
-            async def stream(self, messages, *, tools, on_tool_call, **kw):
-                schema = tools[0]["function"]["parameters"]
-                assert "reading" in schema["required"]
-                assert "original question" not in str(schema)
-                on_tool_call("task_say", {"task": "#2", "reading": value, "reads": "changes"})
-                yield ""
-
-            async def complete(self, messages, *, spec, **kw):
-                assert kw == {"max_tokens": 8, "no_thinking": True}
-                seen.append((spec, json.loads(messages[-1]["content"])))
-                await release.wait()
-                return "veto"
-
         before_model.observation.set(state)
         port = model.FastModel(client=Client(), spec="from-map")
         tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
         events = [e async for e in port.stream(PromptParts("p", "", (), "words"), [tool], run_id="r", model_id="")]
         call, = [e for e in events if isinstance(e, ToolCall)]
-        assert call.args == {"task": "#2", "reads": "changes"}
+        assert call.args == {"task": "#2", "reads": reads}
+        evidence = state["answers"][call.call_id]
+        assert evidence.words == state["words"] and evidence.ask_id == bound
+        assert evidence.judge == (judge or "n/a")
         state["calls"].pop(call.call_id)("ok", [("b", "delivered")], True)
-        if act:
-            await asyncio.sleep(0)
-            assert not logs
-            release.set()
-            await asyncio.gather(*model._judges)
-            await asyncio.sleep(0)
-        assert not model._judges
 
     asyncio.run(asyncio.wait_for(run(), 2))
-    assert seen == ([("from-map", {"question": "original question", "words": "original words", "act": act})] if act else [])
+    assert seen == ([("from-map", {"question": "original question", "words": "original words", "act": act})] if judge else [])
     row, = logs
     assert row["bound"] == bound and row["actual"] == "b" and row["cut"]
     assert row["reading"] == ("not_an_answer" if value == "invalid" else value)
-    assert row["judge"] == ("veto" if act else "n/a") and "original" not in str(row)
+    assert row["judge"] == (judge or "n/a") and "original" not in str(row)
 
 
-def test_literal_trace_is_about_the_row_that_consumed(monkeypatch):
+@pytest.mark.parametrize("cut", [True, False])
+def test_one_tool_alone_receives_the_assessment(monkeypatch, cut):
+    from conversation.manager import run
+    from conversation.ports import ToolResult
+    evidence = before_model.Answer("question", "Go ahead", "yes", "clear")
+    state = {"calls": {}, "answers": {"one": evidence}}
+    seen = []
+    async def tool(conv, running, ev):
+        seen.append(before_model.answer.get())
+        return ToolResult("ok", {})
+    monkeypatch.setattr(run, "_tool", tool)
+    async def check():
+        before_model.observation.set(state)
+        for key in ("one", "two", "one"):
+            await run._observed_tool(None, SimpleNamespace(cut=cut), ToolCall(key, "task_say", {}), False, False)
+            assert before_model.answer.get() is None
+    asyncio.run(check())
+    assert seen[0].ask_id == (None if cut else "question")
+    assert seen[1:] == [None, None]
+
+
+@pytest.mark.parametrize("bound", ["first", None, "last"])
+def test_a_literal_answer_never_crosses_presentations(monkeypatch, bound):
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
     from nucleo.switchboard import act
     rows = []
     monkeypatch.setattr(routing, "_heard_last", lambda: {"ask_id": "last", "key": "task"})
-    monkeypatch.setattr(asker, "artefact", lambda key: {"retained": {"resumes": True}})
+    monkeypatch.setattr(asker, "artefact", lambda key: {"ask_id": "last", "retained": {"resumes": True}})
     monkeypatch.setattr(consent_ask, "declared_answer", lambda *a: "yes")
-    monkeypatch.setattr(act, "deliver", lambda *a, **k: True)
-    monkeypatch.setattr("nucleo.circuit.asked_last.bound", lambda iv: {"ask_id": "first"})
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: bound == "last" or pytest.fail("crossed questions"))
+    monkeypatch.setattr("nucleo.circuit.asked_last.bound", lambda iv: {"ask_id": bound})
     monkeypatch.setattr("voice.observer.emit", lambda kind, label, extra, **kw: rows.append(extra))
-    token = before_model.observation.set({"iv": "entry", "run": "r"})
+    token = before_model.observation.set({"iv": "entry", "run": "r", "words": "words"})
     try:
+        if bound != "last":
+            assert routing.answered("words") is None and not rows
+            return
         assert routing.answered("words") == ""
     finally:
         before_model.observation.reset(token)
     row, = rows
-    assert (row["actual"], row["bound"], row["reading"], row["judge"]) == ("last", "first", "n/a", "n/a")
+    assert (row["actual"], row["bound"], row["reading"], row["judge"]) == ("last", "last", "n/a", "n/a")
 
 
 @pytest.mark.parametrize("reading,judge,cut,agree,error", [
@@ -153,7 +172,7 @@ def test_an_actual_delivery_has_its_own_receipt(monkeypatch):
     monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
     monkeypatch.setattr(board, "open_processes", lambda: [{"key": "row", "ask_id": "actual", "question": "q"}])
     monkeypatch.setattr(asker, "artefact", lambda _: {})
-    monkeypatch.setattr(consent_ask, "vouched_yes", lambda *a: "yes")
+    monkeypatch.setattr(consent_ask, "interpreted", lambda *a: "yes")
     monkeypatch.setattr(consent_ask, "vouched_taken", lambda *a: None)
     monkeypatch.setattr(act, "deliver", lambda *a, **k: True)
     rows = []
@@ -202,3 +221,15 @@ def test_constant_schema_and_missing_reading_do_not_retry_or_change_the_call(mon
     asyncio.run(run())
     assert calls == [expected] * 3 and "private" not in str(calls)
     assert [row["reading"] for row in rows] == ["not_an_answer"] * 3
+
+
+def test_restart_returns_the_loan_before_booting_again(tmp_path):
+    steps = []
+    lab = object.__new__(bench.Lab)
+    lab.ws = tmp_path
+    lab.eng = SimpleNamespace(process=SimpleNamespace(kill=lambda: steps.append("kill"), wait=steps.append))
+    lab.se = SimpleNamespace(take_back_credentials=steps.append)
+    lab.boot = lambda: steps.append("boot")
+    lab.ear = SimpleNamespace(started=lambda: steps.append("ready"))
+    lab.restart()
+    assert steps == ["kill", 30, tmp_path, "boot", "ready"]

@@ -7,9 +7,7 @@ from conversation.ports import COVER, ToolResult
 
 
 def errand_context(args: dict) -> dict:
-    """What the model's call decides about an errand, in the context its readers already respect (`request/kind`
-    reads `kind_of` and `sure_order` off it): its kind, its consent class, the surface he will look at, the NAME of
-    the declared action it starts with, and his words. The model's order IS the decision: carried at full confidence."""
+    """Keep the original intervention and the declared action with its new task."""
     from nucleo.conversation_host import acts_life, routing, turns
     from nucleo.request import kind as _kind
     said = routing.said()
@@ -183,8 +181,7 @@ def _note(args: dict) -> ToolResult:
 
 
 def _say(args: dict) -> ToolResult:
-    """Deliver his words unchanged to one open task, several numbers or all waiting questions.
-    Inline consent: a decline holds further acts, a change returns `not_done` for revision (INI-042 E1)."""
+    """Route unchanged words. Each task verifies its own evidence."""
     import re
     from nucleo.switchboard import board
     asked = args.get("task")
@@ -230,19 +227,24 @@ def _say_one(which: str, args: dict) -> ToolResult:
         asker.keep(str(p["key"]), {**art, "reminder": {"enabled": False}})
         return ToolResult("ok", {"muted": art["ask_id"]})
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
+    from conversation.manager.before_model import receipts
     from nucleo.request import consent_ask
-    proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
+    observed = receipts.get()
+    proven = consent_ask.interpreted(p, art, routing.said(), str(args.get("reads") or ""))
+    if proven == "retry":
+        if observed is not None:
+            observed.append((p["ask_id"], "retry"))
+        return ToolResult("failed", {"task": which, **_asked_last().again(p)})
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
     routing.handed(p["key"], ok)
-    from conversation.manager.before_model import receipts
-    if (observed := receipts.get()) is not None and p.get("ask_id"):
+    if observed is not None and p.get("ask_id"):
         observed.append((p["ask_id"], (proven or ("no" if unsure else "delivered")) if ok else "refused"))
-    if ok and proven:                    # counted only once the answer door took it
+    if ok and proven == "yes":                    # counted only once the answer door took it
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
-    if ok and unsure:                    # the act it held comes back to the model that drives it: never its question
+    if ok and (unsure or (own and proven == "no")):                    # the act it held comes back to the model that drives it: never its question
         got = acts_widget.ran(str(p.get("key") or ""), art, "no")
         # A change also closes the old question as "no". Only an answer declines it for this turn.
         declined = got.get("answered") == "no" and args.get("reads") == act.ANSWERS

@@ -86,6 +86,7 @@ class Lab:
         """The engine dies with the question open (SIGKILL: no orderly close) and boots on the same workspace."""
         self.eng.process.kill()
         self.eng.process.wait(30)
+        self.se.take_back_credentials(self.ws)
         self.boot()
         self.ear.started()
 

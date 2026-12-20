@@ -1,18 +1,5 @@
-"""One run: compose → model → tools through the gateway → say → close (§6.3, I9).
-
-The batch's requests were opened when their entries were accepted, keyed by the intervention, so a superseded run
-leaves them OPEN and the next run receives them again. Between two model events and between two tools is a
-CHECKPOINT: an interrupt set by the policy or the sweep (superseded, cancelled, stalled) takes effect there; a tool
-the model asked for and that did not start is skipped. Every tool the model sees is the catalog's — ordered at most,
-never cut (I7). Every port call has its deadline (`conversation.guard`).
-
-EVERY exit of a run accounts for its batch with what happened: answered → `told`; a deliberate silence →
-`silent`; superseded → back to the queue; anything else — the provider failed or timed out, a tool raised, the
-steps ran out — → `failed`, its requests closed `recovered`, and the person owed a line that says so (`Owed.owe`:
-the host words it in the person's language; the model that failed never does). A numeric claim that does not match its evidence
-gets ONE repair round with the reason; then the run stays silent. The first publication seals the batch's
-interventions; one that cannot seal fences the run.
-"""
+"""One run. Checkpoint between model events and tools. Seal each intervention before publishing.
+Superseded requests return to the queue. Failed runs owe a reply. Never repeat an effect on replay."""
 from __future__ import annotations
 
 import asyncio
@@ -261,17 +248,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     if not text:                         # work before any word of the answer: the cover, once
                         await cover.say(conv, r, ev.name, ev.args)
                     over = last or (_is_read(conv, ev) and _read_budget(conv, r, steps))   # never made past either
-                    observe = before_model.observation.get()["calls"].pop(ev.call_id, None)
-                    receipts = []
-                    token = before_model.receipts.set(receipts)
-                    try:
-                        result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
-                                  if over else await _tool(conv, r, ev))
-                    finally:
-                        before_model.receipts.reset(token)
+                    result = await _observed_tool(conv, r, ev, over, last)
                     steps.append((ev, result))
-                    if observe:
-                        observe(result.status, receipts, r.cut)
                     _checkpoint(conv, r)
                     if r.door_line:                      # the act's door answered him: its line, as is, ends the run —
                         asks = r.door_asks or steps[-1][1].status != "ok"    # unless it only REPORTED and this same
@@ -362,3 +340,23 @@ async def _memory(conv: "Conversation", r: "Running", since_ms: int) -> tuple[li
     except guard.PortTimeout as late:
         r.said.append(("memory", str(late)))  # the state goes without memory this time; port_slow said why
         return [], None, None
+
+
+async def _observed_tool(conv, r, ev, over, last):
+    turn = before_model.observation.get()
+    observe = turn["calls"].pop(ev.call_id, None)
+    evidence = turn.get("answers", {}).pop(ev.call_id, None)
+    if evidence and r.cut:
+        evidence = before_model.Answer(None, "", "not_an_answer", "unknown")
+    approval = before_model.answer.set(evidence)
+    receipts = []
+    token = before_model.receipts.set(receipts)
+    try:
+        result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
+                  if over else await _tool(conv, r, ev))
+    finally:
+        before_model.receipts.reset(token)
+        before_model.answer.reset(approval)
+    if observe:
+        observe(result.status, receipts, r.cut)
+    return result

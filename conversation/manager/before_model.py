@@ -1,14 +1,10 @@
-"""His words before any model (plan F2 §3): something of his that is OPEN takes them by the host's doors (`Route`); the
-line the door answers is said and the run ends with that door as its origin. Then its first stage that can act,
-FlashBrain.Shortcut: his whole utterance, when it is verbatim a declared act the host may run now, is that act's
-`ToolCall`, run through the SAME gateway and doors as a model's (`act._tool`); not `ok`, the model answers as if it
-had not been tried. Split out of `run.py`, which calls it first thing in a run."""
+"""Route complete input before the model. Shortcuts use the same gateway as model calls."""
 from __future__ import annotations
 
 import asyncio
 from contextvars import ContextVar
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from conversation import guard
 from conversation.composer.blocks import alerted
@@ -30,6 +26,17 @@ observation = ContextVar("observation", default=None)
 receipts = ContextVar("receipts", default=None)
 
 
+class Answer(NamedTuple):
+    ask_id: str | None
+    words: str
+    reading: str
+    judge: str
+
+
+# An assessment belongs to one tool invocation. Never accept this evidence from tool arguments or a replay.
+answer = ContextVar("answer", default=None)
+
+
 def review(conv, r, event):
     """Only the current stream can assess its input. A read carries no verdict. Strip the protocol field
     before dispatch: it neither belongs to the tool nor changes the idempotency key. A refusal sticks."""
@@ -47,52 +54,41 @@ def review(conv, r, event):
 
 
 async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list) -> bool:
-    """Before any model, his words go to something of his that is OPEN by the host's doors (plan F2 §3): the line that
-    door answers is said, and the run ends with that door as its origin. No hit, nobody took them, or the doors failed or were late: the model
-    answers, as always."""
+    """Only a successful handoff ends the run before the model."""
     text = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in content).strip()
     if any(map(alerted, content)):             # neither a literal answer nor a shortcut may act before the model
         if remember := getattr(conv.route, "remember", None):
             remember(conv.account, text)
         return False
-    if not text:
+    door = conv.route
+    if not text or door is None:
         return False
-    for origin, door in (("routed", conv.route),):
-        if door is None:
-            continue
-        r.effect_open = True                    # his words at a door: it may act on them — never cut meanwhile
-        try:
-            line = await guard.call(conv.em, conv.cfg, "tools", door.take(conv.account, text), conv.cfg.tool_ms,
-                                    {"run": r.run_id})
-        except Exception as e:  # noqa: BLE001 — a door that fails never silences him: the next one, or the model
-            r.said.append((origin, f"{type(e).__name__}"))
-            r.effect_open = False
-            continue
-        if line is None:
-            r.effect_open = False               # nobody took them: nothing was done
-            from conversation.manager import hold
-            if not hold.answered_by_model(conv) and await _shortcut(conv, r, batch, door, text):
-                return True
-            continue
-        from conversation.manager import ending, say
-        ending._emit(conv, "command", r, command=origin, said=bool(line))
-        if line:
-            await say._publish(conv, r, batch, str(line), 0)
-        else:
-            say._silent(conv, r, origin, conv.clock.now_ms())
-        return True
-    return False
+    r.effect_open = True
+    try:
+        line = await guard.call(conv.em, conv.cfg, "tools", door.take(conv.account, text), conv.cfg.tool_ms,
+                                {"run": r.run_id})
+    except Exception as e:  # noqa: BLE001 — fall through to the model
+        r.said.append(("routed", type(e).__name__))
+        r.effect_open = False
+        return False
+    if line is None:
+        from conversation.manager import hold
+        r.effect_open = False
+        return not hold.answered_by_model(conv) and await _shortcut(conv, r, batch, door, text)
+    from conversation.manager import ending, say
+    ending._emit(conv, "command", r, command="routed", said=bool(line))
+    if line:
+        await say._publish(conv, r, batch, str(line), 0)
+    else:
+        say._silent(conv, r, "routed", conv.clock.now_ms())
+    return True
 
 
 SHORTCUT = "shortcut"
 
 
 async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text: str) -> bool:
-    """His words as the declared act they are verbatim (`Route.shortcut`), run as a model's call would be: reserved
-    on his entries, at its door. `ok` with its effect met (`act.met`): the act's own line (`say`) or nothing, and the run
-    ends with origin `shortcut`. `ok` with its effect not read back: the model answers with the act and its receipt as
-    a step already taken. Anything else: the model — a gateway row left `unknown` is the same operation, so a model's
-    repeat is that row."""
+    """A verified shortcut ends the run. Otherwise the model receives the existing receipt."""
     find = getattr(door, "shortcut", None)
     if find is None:
         return False

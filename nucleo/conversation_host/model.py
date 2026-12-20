@@ -4,7 +4,7 @@ TextDelta carries streamed text and Done carries measurements. Transport and HTT
 belong to the provider, programming errors to the engine (provider_failure.is_engine_fault).
 Retry a transport cut only before any text left the stream. Done records each resend.
 
-The shadow reading stays outside the gateway and the replay record.
+Answer evidence stays outside the gateway and the replay record.
 """
 from __future__ import annotations
 
@@ -168,7 +168,11 @@ def _question(ask_id):
             if art.get("ask_id") == ask_id:
                 held = art.get("retained") or {}
                 act = art.get("event") or held.get("kind") or held.get("action")
-                return art.get("question") or "", act if held and asker.kind_of(art) == asker.KIND_CONSENT else None
+                if art.get("decides"):
+                    act = act or "requirement"
+                elif asker.kind_of(art) != asker.KIND_CONSENT:
+                    act = None
+                return art.get("question") or "", act
     return "", None
 
 
@@ -184,24 +188,12 @@ async def _veto(client, spec, question, words, act):
     return verdict, round((time.monotonic() - start) * 1000)
 
 
-_judges = set()
-
-
-def _observe(state, bound, reading, judge):
+def _observe(state, evidence, ms):
     from nucleo.conversation_host.acts_tasks import trace_answer
-
     def receipt(status, rows, cut):
-        def report(task=None):
-            verdict, ms = "n/a", None
-            if task:
-                verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
-            for actual, outcome in rows or [(None, status)]:
-                trace_answer(state, "task_say", bound, actual, outcome, reading=reading, judge=verdict,
-                             judge_ms=ms, cut=cut, presented="artefact", status=status)
-        if judge:
-            judge.add_done_callback(report)
-        else:
-            report()
+        for actual, outcome in rows or [(None, status)]:
+            trace_answer(state, "task_say", evidence.ask_id, actual, outcome, reading=evidence.reading,
+                         judge=evidence.judge, judge_ms=ms, cut=cut, presented="artefact", status=status)
     return receipt
 
 
@@ -226,7 +218,7 @@ class FastModel:
 
     async def stream(self, prompt: PromptParts, tools: list[ToolSpec], *, run_id: str,
                      model_id: str) -> AsyncIterator[Any]:
-        from conversation.manager.before_model import observation
+        from conversation.manager.before_model import Answer, observation
         from nucleo.conversation_host import routing
         state = observation.get()
         calls: list[tuple[str, dict]] = []
@@ -286,14 +278,15 @@ class FastModel:
                     value = args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
                     if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
-                        bound, judge = routing.binding(state), None
-                        try:
-                            question, act = await asyncio.to_thread(_question, bound) if bound else ("", None)
-                        except Exception:  # noqa: BLE001 — missing evidence cannot block the live route
-                            question, act = "", None
-                        if act and question:
-                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act))
-                            _judges.add(judge)
-                            judge.add_done_callback(_judges.discard)
-                        state["calls"][call_id] = _observe(state, bound, reading, judge)
+                        bound, verdict, ms = routing.binding(state), "n/a", None
+                        if bound and reading == "yes" and args.get("reads") == "answers":
+                            try:
+                                question, act = await asyncio.to_thread(_question, bound)
+                            except Exception:  # noqa: BLE001 — unavailable evidence cannot authorize
+                                question, act = "", None
+                            if act and question:
+                                verdict, ms = await _veto(client, spec, question, state["words"], act)
+                        evidence = Answer(bound, state["words"], reading, verdict)
+                        state.setdefault("answers", {})[call_id] = evidence
+                        state["calls"][call_id] = _observe(state, evidence, ms)
                 yield ToolCall(call_id, name, args)

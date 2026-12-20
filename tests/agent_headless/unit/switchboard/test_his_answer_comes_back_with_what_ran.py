@@ -81,12 +81,10 @@ def test_anything_else_is_not_done_never_the_question_again(ran, monkeypatch, wi
     assert r.data["not_done"]["action"] == action and "asked" not in r.data and "says" not in r.data, r.data
 
 
-def test_task_say_is_is_a_veto_never_a_yes_maker():
-    """V2-950 P4 removed `is` as a yes-maker; INI-042 H2 brings it back as a no-only veto: it can say `yes` or `other`,
-    never `no`, and it decides nothing without his words (`consent_ask.vouched_yes`)."""
+def test_an_answer_never_carries_authority_in_tool_arguments():
     from nucleo.conversation_host.declared import declared
-    ts = declared()["acts"]["task_say"]
-    assert ts["schema"]["properties"]["is"]["enum"] == ["yes", "other"], "the model's `is` can only agree or veto"
+    properties = declared()["acts"]["task_say"]["schema"]["properties"]
+    assert not {"is", "reading", "judge"} & properties.keys()
     assert "task_say" in declared()["cover"]["never_before"], "no cover said before an answer"
     from nucleo.conversation_host import config
     assert "task_say" in config.build()[0].cover_never_before, "the manager reads it as data"
@@ -216,26 +214,56 @@ def test_nothing_left_to_go_is_said_as_it_already_was_so(door, monkeypatch, lang
     assert langs.spec(lang).acted_already.split("{card}")[-1].strip() in line, line
 
 
-def test_a_count_that_changed_is_its_new_question_said_by_its_gate(door, monkeypatch):
-    from nucleo.circuit import asker
-    _lang(monkeypatch, "es")
-    p = _question(*ASKED[0])
+@pytest.fixture
+def unrun(door, monkeypatch):
+    """Use the real answer path, but never let a missing guard reach a widget."""
+    from unittest.mock import AsyncMock
+    from nucleo.acts import data_ops
 
-    def _asks_again(uid):                                              # P5: the same row asks again with its count
-        asker.keep(uid, {**asker.artefact(uid), "ask_id": "w_new", "question": "w_q5", "state": "pending",
-                         "result": None, "decision": ""})
-    _door_returns(monkeypatch, {"outcome": "asked_again", "ask_id": "w_new", "question": "w_q5"}, then=_asks_again)
+    execute = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(data_ops, "dispatch_and_report", execute)
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
+    yield
+    execute.assert_not_awaited()
+
+
+def test_a_count_that_changed_is_its_new_question_said_by_its_gate(unrun, monkeypatch):
+    from nucleo.circuit import asker
+    from nucleo.switchboard import board
+    from nucleo.request import consent_ask
+    from tests.agent_headless.unit.heard import heard
+    from widgets import confirm_gate
+
+    _lang(monkeypatch, "es")
+    uid, ask = consent_ask.ask_consent(*ASKED[0], {}, "w_q3", retained={"n": 3})
+    heard(ask)
+    p = {"key": uid, "title": ASKED[0][1], "ask_id": ask, "question": "w_q3", "state": board.WAITING, "dispatch": ""}
+    original = asker.artefact(uid)
+    monkeypatch.setattr(confirm_gate, "count", lambda *_: 5)
+    monkeypatch.setattr(confirm_gate, "decide", lambda *_: {"question": "w_q5"})
     r = _say_to(p, YES["es"], monkeypatch)
-    assert r.status == "failed" and r.data["asked"] == "w_q5" and r.data["ask_id"] == "w_new", r.data
+    current = asker.artefact(uid)
+    assert current["gen"] != original["gen"] and current["ask_id"] != ask, current
+    assert current["state"] == "pending" and current["retained"]["n"] == 5
+    assert r.status == "failed" and r.data["asked"] == "w_q5" and r.data["ask_id"] == current["ask_id"], r.data
     assert r.data["says"] == "door" and "done" not in r.data, r.data
 
 
-def test_no_decision_hands_the_question_back_never_not_done(door, monkeypatch):
+def test_no_decision_hands_the_question_back_never_not_done(unrun, monkeypatch):
+    from nucleo.circuit import asker
+    from nucleo.request import inline_answer
+
     _lang(monkeypatch, "es")
     p = _question(*ASKED[0])
-    _door_returns(monkeypatch, None, decide=False)
-    r = _say_to(p, YES["es"], monkeypatch)
+    with monkeypatch.context() as patch:
+        patch.setattr(inline_answer, "_decided", lambda *_: False)
+        r = _say_to(p, YES["es"], monkeypatch)
     assert r.status == "failed" and r.data["asked"] == p["question"] and "done" not in r.data, r.data
+    assert r.data["ask_id"] == p["ask_id"] and "not_done" not in r.data
+    assert asker.artefact(p["key"])["state"] == "pending"
+    retry = _say_to(p, NO["es"], monkeypatch)
+    assert retry.data["done"] == "cancelled", retry.data
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
