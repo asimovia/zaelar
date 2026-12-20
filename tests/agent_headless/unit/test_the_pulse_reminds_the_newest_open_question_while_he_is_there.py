@@ -307,3 +307,16 @@ def test_resume_discards_pre_sleep_input(monkeypatch):
     monkeypatch.setattr(screens, "open_screens", lambda: pytest.fail("stale input reached a surface"))
     loop._note_resume(NOW, 123)
     assert asyncio.run(ask_remind.beat(NOW, None, since=loop._reminder_tick)) is None
+
+
+def test_a_long_gap_discards_activity_even_without_automatic_sleep(monkeypatch):
+    from nucleo import suspend
+    from nucleo.pulse.loop import OrchestratorLoop
+    monkeypatch.setenv("ZAELAR_IDLE_STOP_MIN", "0")
+    monkeypatch.setitem(suspend._state, "clock", (NOW - 500, 122))
+    loop = OrchestratorLoop(tick_s=1)
+    loop._reminder_tick = NOW - 500
+    loop._note_resume(NOW, 123)
+    assert loop._reminder_tick == NOW
+    loop._note_resume(NOW + 1, 124)
+    assert loop._reminder_tick == NOW
