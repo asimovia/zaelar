@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 from contextvars import ContextVar
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from conversation import guard
 from conversation.composer.blocks import alerted
@@ -28,6 +28,28 @@ if TYPE_CHECKING:
 # Per-run observation follows the manager into the stream and tool workers. It is never part of a gateway key.
 observation = ContextVar("observation", default=None)
 receipts = ContextVar("receipts", default=None)
+
+
+class Answer(NamedTuple):
+    ask_id: str
+    gen: str
+    words: str
+    reading: str
+    judge: str
+
+
+# An assessment is consumed by one invocation. Tool arguments and replay never supply it.
+answer = ContextVar("answer", default=None)
+
+
+async def assess(call_id, cut):
+    state = observation.get()
+    candidate = state.get("assessments", {}).pop(call_id, None)
+    if not candidate or cut or not state.get("iv") or not state.get("origin"):
+        return None
+    aid, gen, reading, judge = candidate
+    verdict = (await judge)[0] if reading == "yes" and judge else "n/a"
+    return Answer(aid, gen, state["words"], reading, verdict)
 
 
 def review(conv, r, event):

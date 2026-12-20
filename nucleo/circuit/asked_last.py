@@ -134,7 +134,7 @@ def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: i
     return None
 
 
-def bound(iv: str = "", *, origin=None, typed=False) -> dict | None:
+def bound(iv: str = "", *, origin=None, typed=False, questions=False) -> dict | None:
     """Use the sealed input for decisions. Only diagnostic lookups by intervention use the event cache."""
     if typed and origin:
         return _typed(*origin)
@@ -145,7 +145,8 @@ def bound(iv: str = "", *, origin=None, typed=False) -> dict | None:
         if not e:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
-        return _bind(_ROWS, e["onset"], {"", e["endpoint"]}, e["conv"], horizon)
+        rows = [r for r in _ROWS if r["ask_id"] or r["outcome"] != WHOLE] if questions else _ROWS
+        return _bind(rows, e["onset"], {"", e["endpoint"]}, e["conv"], horizon)
 
 
 def _typed(ms, endpoint):
@@ -188,8 +189,8 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     from conversation.manager.before_model import observation
     ask_id = str(ask_id or "")
     run = observation.get()
-    if run is not None and "origin" in run and (any_line or run.get("typed")):
-        seen = bound(origin=run["origin"], typed=run.get("typed")) or {}
+    if run is not None and "origin" in run:
+        seen = bound(origin=run["origin"], typed=run.get("typed"), questions=not any_line) or {}
         return bool(gen) and seen.get("ask_id") == ask_id and seen.get("gen") == gen
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])

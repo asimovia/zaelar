@@ -169,7 +169,7 @@ def test_task_say_hands_over_his_words_never_the_models_and_never_a_reading(door
     monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: taken.append((a, k)) or True)
     p = {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
          "ask_id": "ask-1", "since": 1}
-    observed = {"ask_id": p["ask_id"], "gen": "w_gen"}
+    observed = {"ask_id": p["ask_id"], "gen": "w_gen", "state": "pending"}
     monkeypatch.setattr(asker, "artefact", lambda uid: observed)
     r = _say_to(p, his, monkeypatch, text="Yes", reads="answers")
     assert r.status == "ok" and r.data["delivered"] is True
@@ -193,7 +193,7 @@ def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeyp
              {"key": "k3", "dispatch": "d3", "title": "w3", "state": board.RUNNING, "question": "", "ask_id": ""}]
     got = []
     monkeypatch.setattr(board, "open_processes", lambda: procs)
-    monkeypatch.setattr(asker, "artefact", lambda uid: {"ask_id": next(p["ask_id"] for p in procs if p["key"] == uid)})
+    monkeypatch.setattr(asker, "artefact", lambda uid: {"state": "pending", "ask_id": next(p["ask_id"] for p in procs if p["key"] == uid)})
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: got.append(a) or True)
     monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: got.append(which) or True)
     monkeypatch.setitem(routing._last, "said", "yes to all of them")
@@ -331,7 +331,7 @@ def test_a_refused_answer_never_says_its_question_twice_in_the_turn_that_said_it
     ask = _inline()
     p = {"key": "b0-9", "dispatch": "", "title": "delete the widget Trips", "state": board.WAITING,
          "question": "Shall I delete the widget Trips?", "ask_id": ask, "since": 1}
-    monkeypatch.setattr(asker, "artefact", lambda uid: {"options": ["Yes", "No"]})    # a worker's row, not our own
+    monkeypatch.setattr(asker, "artefact", lambda uid: {"ask_id": ask, "state": "pending", "options": ["Yes", "No"]})    # a worker's row, not our own
     monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: False)
     r = _say_to(p, "wait, which one?", monkeypatch)
     assert r.status == "failed" and r.data["says"] == "door", "not said in this turn yet: the gate says it"
@@ -354,6 +354,16 @@ def test_a_row_following_its_receipt_answers_already_approved(door, monkeypatch)
 
 
 # ── INI-042 H2 part 2: his longer yes decides only with the model's `is: yes` beside it (a veto, never a yes-maker) ───
+def _approved(p, his, monkeypatch):
+    from conversation.manager.before_model import Answer, answer
+    entry = asker.artefact(p["key"])
+    token = answer.set(Answer(p["ask_id"], entry["gen"], his, "yes", "clear"))
+    try:
+        return _say_to(p, his, monkeypatch, reads="answers", **{"is": "yes"})
+    finally:
+        answer.reset(token)
+
+
 def _to_held(monkeypatch, door, lang: str) -> dict:
     _lang(monkeypatch, lang)
     ask = _held("b0-1")
@@ -370,7 +380,7 @@ def test_his_longer_yes_with_is_yes_decides_past_a_line_of_ours_that_asked_nothi
     p = _to_held(monkeypatch, door, lang)
     told("")                                               # a line of ours that asked nothing
     he_speaks()
-    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    _approved(p, his, monkeypatch)
     assert door.ran == [{"note": "b0-1"}], "his yes, declared plain by the model, was not taken"
 
 
@@ -403,7 +413,7 @@ def test_a_longer_yes_after_another_question_of_ours_is_not_this_ones_even_with_
 def test_a_bare_yes_after_a_free_line_of_ours_is_still_displaced_whatever_is_says(door, monkeypatch, declared):
     """C1 stands: a bare «sí» carries nothing the model can check, and after any line of ours it may answer that line
     (a free question is no row). Whatever `is` says, it is not this question's. Disarm: the exact answer let into
-    `consent_ask.vouched_yes` → the held act runs on `is: yes` → red."""
+    `consent_ask.interpreted` → the held act runs on `is: yes` → red."""
     p = _to_held(monkeypatch, door, "es")
     told("")
     he_speaks()
@@ -419,10 +429,10 @@ def test_the_vouched_yes_is_counted_only_when_the_door_took_it(door, monkeypatch
     p = _to_held(monkeypatch, door, "es")
     real = act.deliver
     monkeypatch.setattr(act, "deliver", lambda *a, **k: False if fails[0] else real(*a, **k))
-    _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
+    _approved(p, "Sí, te lo pido a ti", monkeypatch)
     assert seen == [], "a delivery that failed was counted as decided"
     fails[0] = False
-    _say_to(p, "Sí, te lo pido a ti", monkeypatch, **{"is": "yes"})
+    _approved(p, "Sí, te lo pido a ti", monkeypatch)
     assert seen == [p["ask_id"]] and door.ran == [{"note": "b0-1"}]
 
 
@@ -481,11 +491,11 @@ def _decides(monkeypatch, lang: str) -> dict:
 @pytest.mark.parametrize("lang, his", [("es", "Sí, hazlo así"), ("en", "Yes, do it that way")])
 def test_his_longer_yes_decides_a_question_that_decides_a_requirement(door, monkeypatch, lang, his):
     """Pass 4: a `--decides` question took only a bare «Sí»; «Sí, hazlo así» with `is: yes` stayed undecided, as
-    `vouched_yes` read only consent questions. Disarm: `yes_no` back to `KIND_CONSENT` only → undecided → red."""
+    `interpreted` read only consent questions. Disarm: `yes_no` back to `KIND_CONSENT` only → undecided → red."""
     p = _decides(monkeypatch, lang)
     told("")
     he_speaks()
-    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    _approved(p, his, monkeypatch)
     e = worker_api._ACTS[p["ask_id"]]
     assert e["state"] != "pending" and not e.get("declined"), "his plain yes to the requirement was not taken"
 
@@ -518,5 +528,5 @@ def test_a_question_with_options_that_is_not_declared_yes_no_is_never_a_proven_y
          "since": 1}
     told("")
     he_speaks()
-    _say_to(p, his, monkeypatch, **{"is": "yes"})
+    _approved(p, his, monkeypatch)
     assert 0 not in seen, "a three-option question took his words as its first option"

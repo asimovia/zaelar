@@ -120,13 +120,20 @@ def test_manager_correlates_a_real_tool_receipt_and_discards_the_reading(monkeyp
         observations = []
         def script(ids):
             state = before_model.observation.get()
+            state["assessments"] = {"call": ("a", "generation", "no", None)}
             state["calls"]["call"] = lambda status, rows, cut: observations.append((state["iv"], rows, status))
             return [ToolCall("call", "agenda_add", {"what": "w"}), reply("done"), Done()]
         h.model.default = script
-        h.tools.before = lambda name: before_model.receipts.get().append(("a", "yes"))
+        proofs = []
+        def capture(name):
+            proofs.append(before_model.answer.get())
+            before_model.receipts.get().append(("a", "yes"))
+        h.tools.before = capture
         h.typed("words", 0)
         h.settle(3000)
         assert observations == [("iv_000001", [("a", "yes")], "ok")]
+        assert proofs == [before_model.Answer("a", "generation", "words", "no", "n/a")]
+        assert before_model.answer.get() is None
         assert before_model.observation.get() is None
     finally:
         store.close()
@@ -153,7 +160,7 @@ def test_an_actual_delivery_has_its_own_receipt(monkeypatch):
     monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
     monkeypatch.setattr(board, "open_processes", lambda: [{"key": "row", "ask_id": "actual", "question": "q"}])
     monkeypatch.setattr(asker, "artefact", lambda _: {})
-    monkeypatch.setattr(consent_ask, "vouched_yes", lambda *a: "yes")
+    monkeypatch.setattr(consent_ask, "interpreted", lambda *a: "yes")
     monkeypatch.setattr(consent_ask, "vouched_taken", lambda *a: None)
     monkeypatch.setattr(act, "deliver", lambda *a, **k: True)
     rows = []

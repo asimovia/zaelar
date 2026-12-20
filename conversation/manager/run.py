@@ -265,17 +265,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     if not text:                         # work before any word of the answer: the cover, once
                         await cover.say(conv, r, ev.name, ev.args)
                     over = last or (_is_read(conv, ev) and _read_budget(conv, r, steps))   # never made past either
-                    observe = before_model.observation.get()["calls"].pop(ev.call_id, None)
-                    receipts = []
-                    token = before_model.receipts.set(receipts)
-                    try:
-                        result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
-                                  if over else await _tool(conv, r, ev))
-                    finally:
-                        before_model.receipts.reset(token)
+                    result = await _invoke(conv, r, ev, over, last, prompt.alerted)
                     steps.append((ev, result))
-                    if observe:
-                        observe(result.status, receipts, r.cut)
                     _checkpoint(conv, r)
                     if r.door_line:                      # the act's door answered him: its line, as is, ends the run —
                         asks = r.door_asks or steps[-1][1].status != "ok"    # unless it only REPORTED and this same
@@ -366,3 +357,22 @@ async def _memory(conv: "Conversation", r: "Running", since_ms: int) -> tuple[li
     except guard.PortTimeout as late:
         r.said.append(("memory", str(late)))  # the state goes without memory this time; port_slow said why
         return [], None, None
+
+
+async def _invoke(conv, r, ev, over, last, alerted):
+    """One tool invocation owns its evidence until dispatch returns, even on cancellation."""
+    observe = before_model.observation.get()["calls"].pop(ev.call_id, None)
+    receipts = []
+    proof = await before_model.assess(ev.call_id, r.cut or over or alerted)
+    _checkpoint(conv, r)
+    approval = before_model.answer.set(proof)
+    token = before_model.receipts.set(receipts)
+    try:
+        result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
+                  if over else await _tool(conv, r, ev))
+    finally:
+        before_model.receipts.reset(token)
+        before_model.answer.reset(approval)
+    if observe:
+        observe(result.status, receipts, r.cut)
+    return result

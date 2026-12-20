@@ -18,14 +18,12 @@ def decision(question: str, text: str, choice: int | None = None, options=None, 
     return _ca.declared_answer(text, options) if not ask_id or asked_last.last(ask_id, gen=gen) else None
 
 
-def _says_yes(question: str, text: str, options=None) -> bool:
-    """His yes to a retained act (`decision` is 'yes')."""
+def says_yes(question: str, text: str, options=None) -> bool:
+    """The public reader of a declared approval."""
     return decision(question, text, options=options) == "yes"
 
 
-def says_yes(question: str, text: str, options=None) -> bool:
-    """The ONE reader of his yes to a retained act, public for the doors outside this package (the browser click)."""
-    return _says_yes(question, text, options)
+_says_yes = says_yes
 
 
 #: Why an answer to a question is NOT taken (V2-877 #2) — the one reading the bind door and the answer door share, so
@@ -230,12 +228,11 @@ async def _inline(uid: str, e: dict, text: str, choice: int | None, said: str | 
 
 async def answer_task(uid: str, ask_id: str, text: str) -> bool:
     """Reject stale screen answers (409). A declared option selects its index without interpreting the text."""
-    a = open_ask(uid)
-    if a is None or a["ask_id"] != str(ask_id or ""):
+    from nucleo.cli.worker_api_asks import screen_pick
+    if not (pick := screen_pick(uid, ask_id, text)):
         return False
-    opts = [str(o) for o in (_artefact(uid).get("options") or [])]
-    choice = opts.index(str(text)) if str(text) in opts else None
-    return await _m.answer(a["ask_id"], text, choice=choice, addressed=True, by="screen")
+    entry, choice = pick
+    return await _m.answer(ask_id, text, choice=choice, addressed=True, by="screen", observed=(uid, entry))
 
 
 @_consequence.door("worker.answer", neutral=False)

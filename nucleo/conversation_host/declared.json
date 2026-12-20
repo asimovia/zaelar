@@ -795,7 +795,7 @@
      "is": {
       "type": "string",
       "enum": ["yes", "other"],
-      "description": "when his words START with yes to its question: yes only if they are a plain yes to THAT question; other when they hold a condition, a change or answer something else"
+      "description": "Read the entire reply in any language. Use yes only for unconditional approval of that exact question, regardless of phrasing. Use other for changes, conditions or doubt."
      },
      "reads": {
       "type": "string",
@@ -804,7 +804,7 @@
        "changes",
        "neither"
       ],
-      "description": "answers or changes when his words concern the task. Pass his words unchanged, including corrections and complaints. Never infer approval."
+      "description": "Use answers for a direct answer, changes for a revision and neither for an aside. Pass the original words unchanged. Never infer approval from a status query."
      },
      "mute_reminders": {"type": "boolean", "description": "Stop reminders for this question only without answering it"},
      "again": {

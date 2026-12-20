@@ -1,0 +1,124 @@
+"""Approval belongs to one invocation and one unchanged presentation."""
+import pytest
+
+from conversation.manager import before_model
+from nucleo.circuit import asked_last, asker
+from nucleo.request import consent_ask
+from tests.agent_headless.unit.turn.test_current_answer_scope import ASKED, _say, clock, lang, door
+
+
+@pytest.mark.parametrize("text,options,expected", [
+    ("Sí.", ["Sí", "No"], "yes"), ("Si", ["Sí", "No"], None),
+    ("Yes?", ["Yes", "No"], None), ("“Yes”", ["Yes", "No"], None),
+    ("No", ["No", "No"], None), ("Yes", ["Yes"], None),
+    ("Yes", ["Yes", "No", "Later"], None), ("はい。", ["はい", "いいえ"], "yes"),
+    ("Si\u0301", ["Sí", "No"], "yes"), ("Yes...", ["Yes", "No"], None)])
+def test_only_a_unique_whole_label_is_literal(text, options, expected):
+    assert consent_ask.declared_answer(text, options) == expected
+
+
+@pytest.mark.parametrize("case", ["approve", "veto", "unknown", "wrong_generation", "cut", "no_evidence"])
+def test_semantic_reply(clock, lang, case):
+    uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    _say(clock, aid, endpoint="left")
+    clock.t += 1
+    asked_last.began(clock.t)
+    entry = asker.artefact(uid)
+    text = ("Adelante, mándalo" if lang == "es" else "Go ahead, send it") if case == "approve" else (
+        "Sí, pero espera" if lang == "es" else "Yes, but wait")
+    state = dict(iv="iv", run="run", words=text, origin=(round(clock.t * 1000), "left"), typed=True)
+    token = before_model.observation.set(state)
+    async def judge():
+        return (case if case in ("veto", "unknown") else "clear", 0)
+
+    import asyncio
+    gen = "old" if case == "wrong_generation" else entry["gen"]
+    if case not in ("no_evidence", "cut"):
+        state["assessments"] = {"call": (aid, gen, "yes", judge())}
+    try:
+        proof = asyncio.run(before_model.assess("call", case == "cut"))
+        approval = before_model.answer.set(proof)
+        try:
+            assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, text, "yes", "answers") == (
+                "yes" if case == "approve" else "retry")
+            if proof:
+                before_model.answer.set(proof._replace(reading="changes"))
+                assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, text, "", "changes") == (
+                    "retry" if case == "wrong_generation" else "")
+            assert asyncio.run(before_model.assess("call", False)) is None
+        finally:
+            before_model.answer.reset(approval)
+    finally:
+        before_model.observation.reset(token)
+
+
+@pytest.mark.parametrize("case", ["clear", "veto", "timeout", "wrong", "replace", "missing", "cut", "no", "status"])
+def test_from_stream_to_delivery(clock, lang, door, monkeypatch, case):
+    import asyncio
+    from conversation.ports import PromptParts, ToolCall, ToolSpec
+    from conversation.types import EffectClass
+    from nucleo.conversation_host import acts_tasks, model, routing
+    from nucleo.switchboard import board
+    uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    _say(clock, aid, endpoint="left")
+    clock.t += 1
+    entry = asker.artefact(uid)
+    text = "Adelante, mándalo" if lang == "es" else "Go ahead, send it"
+    if case == "no":
+        text = "Mejor no" if lang == "es" else "Please don't"
+    if case == "status":
+        text = "¿Ya lo enviaste?" if lang == "es" else "Did it go through?"
+    state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
+    monkeypatch.setitem(routing._last, "said", text)
+    monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
+    target = dict(key=uid, state=board.WAITING, ask_id=aid, question="First?", gen=entry["gen"])
+    monkeypatch.setattr(board, "open_processes", lambda: [target])
+
+    class Client:
+        async def stream(self, messages, *, on_tool_call, **kw):
+            args = {"task": uid, "reads": "answers", "is": "yes", "judge": "clear"}
+            if case != "missing":
+                args["reading"] = {"status": "not_an_answer", "no": "no"}.get(case, "yes")
+            if case == "no":
+                args["is"] = "other"
+            on_tool_call("task_say", args)
+            yield ""
+
+        async def complete(self, messages, **kw):
+            await asyncio.sleep(0)
+            if case == "timeout":
+                raise TimeoutError
+            if case == "replace":
+                assert asker.ask(uid, {**entry, "question": "Next?"})
+            return "veto" if case == "veto" else "clear"
+
+    async def drive():
+        port = model.FastModel(client=Client(), spec="from-map")
+        tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
+        events = [e async for e in port.stream(PromptParts("p", "", (), text), [tool], run_id="run", model_id="")]
+        call, = [e for e in events if isinstance(e, ToolCall)]
+        assert "reading" not in call.args
+        proof = await before_model.assess(call.call_id if case != "wrong" else "other", case == "cut")
+        token = before_model.answer.set(proof)
+        try:
+            await asyncio.to_thread(acts_tasks.run, "say", call.args)
+        finally:
+            before_model.answer.reset(token)
+        assert before_model.answer.get() is None
+
+    token = before_model.observation.set(state)
+    try:
+        asyncio.run(drive())
+    finally:
+        before_model.observation.reset(token)
+    assert door == ([(aid, text, int(case == "no"))] if case in ("clear", "no") else [])
+
+
+@pytest.mark.parametrize("case", ["duplicate", "changed", "pending"])
+def test_screen_pick_checks_the_open_generation(monkeypatch, case):
+    from nucleo.cli import worker_api_asks as asks
+    monkeypatch.setattr(asks, "open_asks", lambda **kw: [dict(task_id="row", ask_id="q", gen="one")])
+    entry = dict(ask_id="q", gen="two" if case == "changed" else "one", state="pending",
+                 options=["A", "A" if case == "duplicate" else "B"])
+    monkeypatch.setattr(asks, "_artefact", lambda uid: entry)
+    assert asks.screen_pick("row", "q", "A") == ((entry, 0) if case == "pending" else None)

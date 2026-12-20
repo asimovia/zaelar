@@ -4,7 +4,7 @@ TextDelta carries streamed text and Done carries measurements. Transport and HTT
 belong to the provider, programming errors to the engine (provider_failure.is_engine_fault).
 Retry a transport cut only before any text left the stream. Done records each resend.
 
-The shadow reading stays outside the gateway and the replay record.
+The invocation reading stays outside the gateway and the replay record.
 """
 from __future__ import annotations
 
@@ -158,17 +158,17 @@ def max_tokens(channel: str) -> int | None:
 ORDER_ROOM = 512
 
 
-def _question(ask_id):
+def _question(ask_id, gen=None):
     """The artefact is a proxy for the presentation. Never substitute the task the model selected."""
     from nucleo.circuit import asker
     from nucleo.cli.worker_api_asks import open_asks
-    for row in open_asks():
+    for row in open_asks(**({"ask_id": ask_id} if gen else {})):
         if row["ask_id"] == ask_id:
             art = asker.artefact(row["task_id"])
-            if art.get("ask_id") == ask_id:
+            if art.get("ask_id") == ask_id and (not gen or art.get("gen") == gen):
                 held = art.get("retained") or {}
-                act = art.get("event") or held.get("kind") or held.get("action")
-                return art.get("question") or "", act if held and asker.kind_of(art) == asker.KIND_CONSENT else None
+                act = art.get("event") or held.get("kind") or held.get("action") or art.get("decides")
+                return art.get("question") or "", act if (held and asker.kind_of(art) == asker.KIND_CONSENT) or art.get("decides") else None
     return "", None
 
 
@@ -185,24 +185,6 @@ async def _veto(client, spec, question, words, act):
 
 
 _judges = set()
-
-
-def _observe(state, bound, reading, judge):
-    from nucleo.conversation_host.acts_tasks import trace_answer
-
-    def receipt(status, rows, cut):
-        def report(task=None):
-            verdict, ms = "n/a", None
-            if task:
-                verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
-            for actual, outcome in rows or [(None, status)]:
-                trace_answer(state, "task_say", bound, actual, outcome, reading=reading, judge=verdict,
-                             judge_ms=ms, cut=cut, presented="artefact", status=status)
-        if judge:
-            judge.add_done_callback(report)
-        else:
-            report()
-    return receipt
 
 
 class FastModel:
@@ -286,14 +268,19 @@ class FastModel:
                     value = args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
                     if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
-                        bound, judge = routing.binding(state), None
+                        from nucleo.circuit import asked_last
+                        seen = asked_last.bound(origin=state.get("origin"), typed=state.get("typed"), questions=True) or {}
+                        gen = seen.get("gen")
+                        bound, judge = seen.get("ask_id") or routing.binding(state), None
                         try:
-                            question, act = await asyncio.to_thread(_question, bound) if bound else ("", None)
+                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
                         except Exception:  # noqa: BLE001 — missing evidence cannot block the live route
                             question, act = "", None
                         if act and question:
                             judge = asyncio.create_task(_veto(client, spec, question, state["words"], act))
                             _judges.add(judge)
                             judge.add_done_callback(_judges.discard)
-                        state["calls"][call_id] = _observe(state, bound, reading, judge)
+                        if gen and bound and state["run"] == run_id and args.get("input_complete", True) is True:
+                            state.setdefault("assessments", {})[call_id] = (bound, gen, reading, judge)
+                        state["calls"][call_id] = routing.observe(state, bound, reading, judge)
                 yield ToolCall(call_id, name, args)
