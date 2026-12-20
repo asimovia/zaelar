@@ -28,7 +28,8 @@ def test_only_bound_approvals_need_a_veto_check(monkeypatch, bound, act, value, 
         async def stream(self, messages, *, tools, on_tool_call, **kw):
             schema = tools[0]["function"]["parameters"]
             assert "reading" in schema["required"] and "original question" not in str(schema)
-            on_tool_call("task_say", {"task": "#2", "reading": value, "reads": reads})
+            on_tool_call("task_say", {"task": "#2", "reading": value, "reads": reads,
+                                      "again": "false", "mute_reminders": "false"})
             yield ""
 
         async def complete(self, messages, *, spec, **kw):
@@ -42,7 +43,7 @@ def test_only_bound_approvals_need_a_veto_check(monkeypatch, bound, act, value, 
         tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
         events = [e async for e in port.stream(PromptParts("p", "", (), "words"), [tool], run_id="r", model_id="")]
         call, = [e for e in events if isinstance(e, ToolCall)]
-        assert call.args == {"task": "#2", "reads": reads}
+        assert call.args == {"task": "#2", "reads": reads, "again": False, "mute_reminders": False}
         evidence = state["answers"][call.call_id]
         assert evidence.words == state["words"] and evidence.ask_id == bound
         assert evidence.judge == (judge or "n/a")

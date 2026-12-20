@@ -45,25 +45,24 @@ def declared_answer(text: str, options=None) -> str | None:
 
 
 def interpreted(p: dict, art: dict, said: str, reads: str = "") -> str:
-    """Only the current call can answer its bound question. A judge can veto, never grant.
-    A revision goes back to the worker. Uncertainty leaves the question open.
-    """
-    from conversation.manager.before_model import answer
+    """Bind before handing over even a revision. The judge can veto, never grant."""
+    from conversation.manager.before_model import answer, observation
     from nucleo.circuit import asker
     evidence = answer.get()
     ask = p.get("ask_id")
-    if not evidence or not ask or not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+    if not ask or not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
-    if not said or evidence.words != said or art.get("ask_id") != ask or art.get("state") != "pending":
+    if not evidence:
+        return "retry" if observation.get() is not None else ""
+    if (ask != evidence.ask_id or not said or evidence.words != said
+            or art.get("ask_id") != ask or art.get("state") != "pending"):
         return "retry"
     literal = declared_answer(said, art.get("options") or None)
     if literal and (literal != evidence.reading or reads != "answers"):
         return "retry"  # Never let a revision fall through to a second literal reading.
-    if reads == "changes" and evidence.reading == "changes":
+    if (reads, evidence.reading) in (("changes", "changes"), ("neither", "not_an_answer")):
         return ""
-    if reads == "neither" and evidence.reading == "not_an_answer":
-        return ""
-    if ask != evidence.ask_id or reads != "answers":
+    if reads != "answers":
         return "retry"
     if evidence.reading == "no":
         return "no"

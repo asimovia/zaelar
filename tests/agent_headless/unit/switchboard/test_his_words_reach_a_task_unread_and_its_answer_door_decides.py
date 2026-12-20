@@ -552,3 +552,31 @@ def test_an_unrelated_literal_cannot_fall_back_to_another_question(door, monkeyp
     _interpret(p, "Yes", monkeypatch, reading=reading, bound="another", reads=reads)
     assert not door.ran
     assert worker_api._ACTS[p["ask_id"]]["state"] == "pending"
+
+
+def test_an_observed_consent_requires_evidence(door, monkeypatch):
+    from conversation.manager import before_model
+    p = _to_held(monkeypatch, door, "en")
+    token = before_model.observation.set({"words": "Yes", "iv": "entry", "calls": {}})
+    try:
+        result = _say_to(p, "Yes", monkeypatch, reads="answers", again="false")
+    finally:
+        before_model.observation.reset(token)
+    assert result.status == "failed" and not door.ran
+    assert worker_api._ACTS[p["ask_id"]]["state"] == "pending"
+
+
+@pytest.mark.parametrize("reads,reading,words,own", [
+    ("changes", "changes", "Use a different title", True),
+    ("neither", "not_an_answer", "Has the group been created?", True),
+    ("neither", "not_an_answer", "Send a different message", False)])
+def test_revisions_and_status_stay_with_their_own_question(door, monkeypatch, reads, reading, words, own):
+    from nucleo.switchboard import act
+    p = _to_held(monkeypatch, door, "en")
+    delivered = []
+    monkeypatch.setattr(act, "deliver", lambda row, text, **kw: delivered.append((row["key"], text, kw)) or True)
+    _interpret(p, words, monkeypatch, reading=reading, reads=reads, bound="another")
+    assert not delivered
+    if own:
+        _interpret(p, words, monkeypatch, reading=reading, reads=reads)
+        assert delivered == [(p["key"], words, {"reads": reads})]

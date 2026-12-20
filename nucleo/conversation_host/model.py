@@ -1,10 +1,6 @@
-"""The Model port uses the fast client chosen per invocation by the routing table.
-Reply and no_reply are structured commands. Other tools produce ToolCall events.
-TextDelta carries streamed text and Done carries measurements. Transport and HTTP failures
-belong to the provider, programming errors to the engine (provider_failure.is_engine_fault).
-Retry a transport cut only before any text left the stream. Done records each resend.
-
-Answer evidence stays outside the gateway and the replay record.
+"""Fast client selected per invocation. Replies are commands, other calls are tools.
+Retry transport errors only before streaming text. Done records measurements and resends.
+Answer evidence stays outside gateway arguments and replay records.
 """
 from __future__ import annotations
 
@@ -276,6 +272,9 @@ class FastModel:
                 args = dict(args) if isinstance(args, dict) else {}
                 if name == "task_say":
                     value = args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
+                    for flag in ("again", "mute_reminders"):
+                        if flag in args:
+                            args[flag] = args[flag] is True or args[flag] == "true"
                     if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
                         bound, verdict, ms = routing.binding(state), "n/a", None
