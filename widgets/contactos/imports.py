@@ -1,49 +1,18 @@
-"""widgets/contactos/imports.py — bringing a directory IN from somewhere else, and folding it into ours.
+"""Import-only connectors hand the directory people and addressable groups. Hiding keeps the source
+mapping so a later pass cannot resurrect a hidden contact. A pushed refresh only touches existing rows.
 
-Extracted from `data.py` for the same reason `gcontacts.py` was (V2-699): the data layer must stay
-readable, and a matcher that grows a key per source is the file nobody opens twice. Nothing here imports
-`data` at module scope.
+Source fields replace ours. Phones, addresses, channels, groups and names join ours. A replacement name
+stays searchable. Only an enabled outbound switch sends local edits to a writable source. The bySource
+record lets a removal keep a person when stronger evidence remains (phone > address > account).
 
-## The one law, for every source (the operator, 2026-11-21)
-
-> The external connectors rule in everything: edits, deletions and the rest. What he edits here leaves for Google only
-> with its outbound switch on (off by default). A person is told apart by PHONE > address > account.
-
-`_refresh` is what a pass does to a row that exists, Google's included: the source's FIELDS replace ours, edited
-here or not; its PHONES, ADDRESSES, CHANNELS, GROUPS and NAMES join ours (the name it replaces stays findable —
-`identity.said`); its ★ only ever stars. `_record` keeps, per row, the identity keys each source brought
-(`bySource`), and `forget` is a removal by a source: the row goes, edited or ★ alike — unless what is left proves
-the person better than anything the source brought (`RANK`), and then only the source's part goes.
-
-A pass asked with `refresh` (what a connector PUSHES: a rename, a number learned) only touches people the
-directory already holds: a socket reports the nickname of every stranger who writes in a group.
-
-## Hiding, and why it beats deleting
-
-A row can be hidden (`hidden: true`): it leaves the directory, the suggestions and the reachable set, and
-**it keeps its mapping**. That mapping is the entire reason to hide instead of delete — without it the
-next pass re-imports the person and he has to hide them again forever. Deleting still exists and is still
-LOCAL: neither Telegram nor WhatsApp has an address-book write API, so nothing we do here ever reaches
-them, and the card says so instead of letting him find out.
-
-## What a source hands us
-
-A connector normalises to these two shapes and NEVER writes to the store (the boundary `gcontacts.py`
-already keeps):
-
-    contact = {"name", "kind"?, "phone"?, "email"?, "city"?, "notes"?, "avatar"?,
-               "groups": [label…]?, "channels": [{"platform", "handle"?, "chatId"?}…]?,
-               "externalIds": {"<source>": "<id>"}}
-
-    group   = {"name", "platform", "subtype": "group"|"channel"|"cluster",
-               "externalIds": {...}, "channels": [...]?, "members": [contact…]}
+Groups carry a stable external id or chatId, members and membersKnown. Their names are display data.
 """
 from __future__ import annotations
 
 import time
 
 from . import identity
-from .model import norm as _norm
+from .model import norm as _norm, source_key
 
 #: Sources this module knows how to fold in. Google keeps its own two-way sync in `gcontacts.py`; these
 #: are the IMPORT-ONLY ones.
@@ -71,14 +40,15 @@ def match(contacts: list[dict], inc: dict, index=None) -> dict | None:
     ⚠️ What is deliberately NOT a key: WhatsApp's `notify`, the nickname the OTHER person set for themselves. It
     changes whenever they feel like it and two strangers share it all the time. It names, it never identifies.
     """
-    from . import identity
+    if inc.get("kind") == "group":
+        return None  # only merge_groups handles addressable groups
     hit = identity.find(index or identity.Index(contacts), inc, str(inc.get("source") or ""))
     if hit is not None:
         return hit
     nm, city = _norm(inc.get("name")), _norm(inc.get("city"))
     if not nm:
         return None
-    pool = [c for c in contacts if c.get("kind") == "group"] if inc.get("kind") == "group" else contacts
+    pool = [c for c in contacts if c.get("kind") != "group"]
     for c in pool:
         if _norm(c.get("name")) == nm and _norm(c.get("city")) == city:
             return c
@@ -89,7 +59,7 @@ def match(contacts: list[dict], inc: dict, index=None) -> dict | None:
     # carried), when exactly one row is called that: «Odi V.» on the platform is the «Odile Varga Lund» he keeps.
     for other in inc.get("knownAs") or []:
         o = _norm(other)
-        if inc.get("kind") != "group" and len(o.split()) >= 2 and identity.real_name(other):
+        if len(o.split()) >= 2 and identity.real_name(other):
             same = [c for c in pool if _norm(c.get("name")) == o]
             if len(same) == 1:
                 return same[0]
@@ -215,8 +185,8 @@ def merge_contacts(db: dict, rows: list[dict], *, source: str, refresh: bool = F
     for i, inc in enumerate(rows or []):
         give_way(i)                      # E0: a thousand rows in the widget thread give the loop its turn
         name = str(inc.get("name") or "").strip()
-        if not name:
-            continue                        # a row with no name cannot be referenced, listed or spoken
+        if not name or _d._kind(inc.get("kind")) == "group":
+            continue  # groups require their own stable external key
         named = any(ch.isalpha() for ch in name)      # a number is not a name: it never shows a row (`identity.said`
                                                       # and `known_as` already refuse to rename or nickname by one)
         c = match(contacts, {**inc, "source": source}, index)
@@ -262,10 +232,24 @@ def merge_contacts(db: dict, rows: list[dict], *, source: str, refresh: bool = F
     return {"added": added, "filled": filled, "unchanged": unchanged, "read": len(rows or []), "ids": ids}
 
 
+def _group_key(row: dict) -> tuple | None:
+    """Only one unambiguous platform and opaque chat id. Historical name merges can carry several."""
+    ids = list(_ext(row).items())
+    ids.extend((c.get("platform"), c.get("chatId")) for c in row.get("channels") or [])
+    ids.extend((c.get("source"), c.get("id")) for c in row.get("alsoIds") or [])
+    keys = {(source_key(src), str(v).strip()) for src, v in ids if str(v or "").strip()}
+    if len(keys) != 1:
+        return None
+    key = keys.pop()
+    if key[0] and all(not row.get(k) or source_key(row[k]) == key[0] for k in ("source", "platform")):
+        return key
+    return None
+
+
 def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None = None) -> dict:
     """A chat is an addressable directory row, not a filing label. Merge people first and retain their local
     ids on the group. A retained union is only complete if the latest enumeration covers every saved id."""
-    from . import data as _d
+    from . import data as _d, sources
     contacts = db.setdefault("contacts", [])
     today = time.strftime("%Y-%m-%d")
     added = filled = unchanged = 0
@@ -273,10 +257,25 @@ def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None 
     # groups over 4 000 rows take minutes in the widget thread).
     index = identity.Index(contacts, identity.apart_pairs(db))
     by_id = {c.get("id"): c for c in contacts}
+    groups = {}
+    for c in contacts:
+        if c.get("kind") != "group":
+            continue
+        key = _group_key(c)
+        if not key:
+            sources.invalidate_roster(c)
+        elif key in groups:
+            if groups[key] is not None:
+                groups[key]["membersKnown"] = False
+            c["membersKnown"] = False
+            groups[key] = None  # duplicate owners stay ambiguous, even on a complete read
+        else:
+            groups[key] = c
     for i, inc in enumerate(rows or []):
         give_way(i)                      # E0: a thousand rows in the widget thread give the loop its turn
         name = str(inc.get("name") or "").strip()
-        if not name:
+        key = _group_key(inc)
+        if not name or not key or key[0] != source_key(source) or (key in groups and groups[key] is None):
             continue
         roster = inc.get("members")
         member_rows = [m for m in roster if isinstance(m, dict)] if isinstance(roster, list) else []
@@ -290,7 +289,7 @@ def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None 
                 if (listed is not None and mid not in listed and c is not None and identity.source_of(c) == source
                         and not identity.keys(c) - _own_keys(c, source)):
                     identity.keep_back(c, identity.MEMBER)
-        g = match(contacts, {**inc, "kind": "group"}, index)
+        g = groups.get(key)
         complete = _d.model.member_count(inc) == len(member_ids)
         if g is None:
             gid = f"c{db.get('next_id', 1)}"
@@ -303,6 +302,7 @@ def merge_groups(db: dict, rows: list[dict], *, source: str, listed: set | None 
                  "hidden": False, "created": today, "updated": today,
                  "source": source, "externalIds": dict(_ext(inc))}
             contacts.append(g)
+            groups[key] = g
             for row in inc.get("channels") or []:
                 _d._merge_channel(g, _d._channel_row(row) or {})
             g["channels"] = [ch for ch in g.get("channels") or [] if ch.get("platform")]

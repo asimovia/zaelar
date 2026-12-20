@@ -133,8 +133,8 @@ def _meshkore_payload() -> dict:
     groups = []
     for c in rows or []:
         name = str(c.get("name") or "").strip()
-        cid = str(c.get("cluster_id") or name)
-        if not name:
+        cid = str(c.get("cluster_id") or "").strip()
+        if not name or not cid:
             continue
         members = [{"name": str(h), "kind": "agent",
                     "externalIds": {"meshkore": f"{cid}/{h}"},

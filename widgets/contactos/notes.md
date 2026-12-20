@@ -76,3 +76,7 @@ on older imported groups without dropping their members or requiring a network r
 
 The members action reports a confirmed total separately from its bounded sample. A hidden or
 missing row prevents confirmation. An unknown total must never be read as zero.
+
+Group names can change or coincide across services. Only a source and its stable chat identifier
+can link an imported roster to a directory row. Ambiguous old rows keep their data without
+certifying membership. A local deletion, fold or restore cannot prove a remote membership change.
