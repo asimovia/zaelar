@@ -191,6 +191,14 @@ def test_the_confirmation_step_reaches_each_worker_that_can_choose_a_send_once(l
     for name in playbook.NAMES + playbook.ENGINE_NAMED:
         prompt = build._build_prompt("w_request", "", True, playbook=name)
         assert prompt.count(rule) == int(name in playbook.NAMES), name
+        browser = web._web_prompt("w_request", "", playbook=name)
+        assert browser.count(rule) == int(name in playbook.NAMES), name
+        for brief in (prompt, browser):
+            if name in playbook.NAMES:
+                assert brief.index("\n6 ") < brief.index(rule) < brief.index("\n7 ")
+    carried = {"confirm_step_in_note": True}
+    assert web._web_prompt(rule, "", task_context=carried).count(rule) == 1
+    assert build._build_prompt(rule, "", True, task_context=carried).count(rule) == 1
     assert rule not in build._build_prompt("w_request", "", False)
     for key in ("first_act", "send"):
         for act in ("send_to", "create_group"):
