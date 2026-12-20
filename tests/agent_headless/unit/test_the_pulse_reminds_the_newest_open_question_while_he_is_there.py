@@ -118,7 +118,7 @@ def test_a_typed_line_marks_its_surface_present(monkeypatch):
     assert any(s["dev"] == "phone-1" for s in screens.open_screens())
 
 
-@pytest.mark.parametrize("event", ["muted", "expired", "reserved", "replaced", "during", "dropped", "claimed", "shown"])
+@pytest.mark.parametrize("event", ["reading", "muted", "expired", "reserved", "replaced", "during", "dropped", "claimed", "shown"])
 def test_a_reminder_belongs_to_the_live_wait_and_its_receipt(door, monkeypatch, event):
     from nucleo import style_policy
     from nucleo.circuit import answer_claim, asked_last, asker, ledger
@@ -135,6 +135,13 @@ def test_a_reminder_belongs_to_the_live_wait_and_its_receipt(door, monkeypatch, 
     def replace():
         assert asker.ask(uid, {"ask_id": aid, "question": "Next?"}) == aid
 
+    if event == "reading":
+        from nucleo.cli import worker_api_asks
+        def read(task_id):
+            replace()
+            return asker.artefact(task_id)
+        monkeypatch.setattr(worker_api_asks, "_artefact", read)
+
     def say(key, **kw):
         if event == "muted":
             assert asker.keep(uid, {**asker.artefact(uid), "reminder": {"enabled": False}})
@@ -147,14 +154,16 @@ def test_a_reminder_belongs_to_the_live_wait_and_its_receipt(door, monkeypatch, 
         return kw["question"]
 
     async def notify(*a, **kw):
+        if event == "reading":
+            assert a[1] == "Next?"
         sent.append(kw)
         if event == "during":
             replace()
         return {"state": event if event in ("dropped", "claimed") else "shown"}
     monkeypatch.setattr(notices, "notify", notify)
     asyncio.run(ask_remind.beat(NOW, say))
-    assert len(sent) == int(event in ("during", "dropped", "claimed", "shown"))
-    assert asker.artefact(uid)["reminder"].get("round", 0) == int(event == "shown")
+    assert len(sent) == int(event in ("reading", "during", "dropped", "claimed", "shown"))
+    assert asker.artefact(uid)["reminder"].get("round", 0) == int(event in ("reading", "shown"))
 
 
 @pytest.mark.parametrize("muted", [True, False])

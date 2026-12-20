@@ -7,7 +7,6 @@ from nucleo.circuit.ledger import USER_ANSWER  # what a task waits for when it w
 
 
 def purge_task(task_id: str) -> int:
-    """A dead session's PENDING cache entries are dropped (the durable question stays on its row). Called by dispatch."""
     n = 0
     for corr, e in list(_m._ACTS.items()):
         if e.get("task_id") == str(task_id) and e.get("state") == "pending":
@@ -17,7 +16,6 @@ def purge_task(task_id: str) -> int:
 
 
 def _prune() -> None:
-    """Prune old ANSWERED entries so the registry never grows without limit."""
     cut = time.time() - _m._ANSWERED_TTL_S
     for corr, e in list(_m._ACTS.items()):
         if e.get("state") == "answered" and float(e.get("created") or 0) < cut:
@@ -99,8 +97,12 @@ def open_asks() -> list[dict]:
         if str(r.get("waiting_for") or "") != USER_ANSWER or not r.get("ask_id"):
             continue
         art = _artefact(str(r.get("id") or ""))
-        out.append({"task_id": str(r.get("id") or ""), "ask_id": str(r.get("ask_id") or ""),
-                    "question": str(r.get("ask") or ""), "title": str(r.get("title") or r.get("goal") or ""),
+        # The row holds a preview. Never pair stale words with a newer generation.
+        question = str((art.get("question") if art else r.get("ask")) or "")
+        if art and (art.get("ask_id") != r["ask_id"] or not question):
+            continue
+        out.append({"task_id": str(r.get("id") or ""), "ask_id": str(r["ask_id"]),
+                    "question": question, "title": str(r.get("title") or r.get("goal") or ""),
                     "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""), "gen": art.get("gen"),
                     # an inline door's ASK_WHICH: the candidates his answer is one of (V2-851 §3a)
                     "told_at": art.get("told_at"), "reminder": art.get("reminder") or {},
