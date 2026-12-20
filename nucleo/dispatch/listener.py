@@ -64,14 +64,15 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             # VISIBLY (`task/blocked`), never silently.
             from nucleo import runstate
             _halted = runstate.blocks_new_work(who="dispatch")   # V2-655: falla CERRADO, ver ese docstring
-            if _halted:                         # the portal's own refusal (`refuse_stopped`): one row, one line
+            relay = bool(ctx.get("relay_gen") and ctx.get("task_uid"))
+            if _halted and not relay:                         # the portal's own refusal (`refuse_stopped`): one row, one line
                 from nucleo.acts.errand_refusals import refuse_stopped
                 refuse_stopped(request, ctx)
                 _unborn(ctx)
                 dispatch_stage(payload, "stopped")
                 continue
             # Similar requests are evidence for review. Only an explicit binding resumes a row.
-            _bound = bool(ctx.get("answers") or (ctx.get("resume") or {}).get("rebrief"))   # its own row coming back
+            _bound = relay or bool(ctx.get("answers") or (ctx.get("resume") or {}).get("rebrief"))   # its own row coming back
             if not (_bound or ctx.get("confirmed")):
                 _near(request, kind if kind != "generic" else _d._kind_of(ctx.get("errand_kind")), key, ctx)
             # The continuity owner can inherit a sheet or redirect an unbound follow-up.
@@ -97,15 +98,19 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             from nucleo.circuit import ledger as _tasks
             rec.uid = rec.uid or _tasks.task_uid(key)    # V2-852 I1: named by its ROW, registered before its first act
             checkpoint = ctx.get("src") == "priority" or bool((ctx.get("resume") or {}).get("checkpoint"))
-            if checkpoint:
+            if relay or checkpoint:
                 from nucleo.queue import handoff
+                from nucleo.acts.errand_birth import adopt_relay
                 try:
-                    accepted = handoff.accept(rec, ctx)
+                    stage = adopt_relay(payload, rec, _halted, _unrowed) if relay else ("" if handoff.accept(rec, ctx) else "deferred")
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(f"dispatch: resume deferred ({type(exc).__name__})")
-                    accepted = False
-                if not accepted:
-                    dispatch_stage(payload, "deferred")
+                    stage = "deferred"
+                if stage:
+                    if stage == "stopped":
+                        from nucleo.acts.errand_refusals import refuse_stopped
+                        refuse_stopped(request, ctx)
+                    dispatch_stage(payload, stage)
                     continue
             else:
                 _d._SESSIONS[key] = rec
@@ -119,7 +124,7 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             # V2-728 — the DURABLE row (a restart empties `_SESSIONS`), written at the same single door.
             # Best-effort: a failed store must not lose the worker.
             try:
-                if not checkpoint:
+                if not (checkpoint or relay):
                     _tasks.opened(rec, ctx)
             except Exception as e:  # noqa: BLE001 — W14a: the worker still runs (it carries the order and says its
                 _unrowed(key, request, e)           # end); its row is missing, said where the console shows it

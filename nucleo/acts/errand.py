@@ -13,6 +13,10 @@ from nucleo.runtime_ids import next_seq as _next_seq, reset_seq as _reset_seq, r
 _MAX = 12                          # keep the most recent; discard old ones (never grows without limit)
 
 
+class _Dispatch(dict):
+    """The bus holds this payload until delivery. The queue retains only a weak reference."""
+
+
 def _emit_bus(topic: str, payload: dict) -> None:
     """Publish to the nervous system in a loop-agnostic way (FlashBrain runs in LiveKit's job thread)."""
     try:
@@ -123,7 +127,11 @@ def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id:
         ctx["born_uid"] = _ledger.born(tid, req, ctx)     # V2-844 F1a: the errand exists before the bus carries it
     from nucleo.acts import surface_owner as _own
     _own.errand_born(tid, req, ctx)   # V2-844 F0: a launch of its turn; a fragment for a goal?
-    payload = {"id": tid, "request": req, "context": ctx, "dispatch_id": identity, "ts": time.time()}
+    payload = _Dispatch(id=tid, request=req, context=ctx, dispatch_id=identity, ts=time.time())
+    if ctx.get("relay_gen") and (uid := ctx.get("task_uid")):
+        from nucleo import queue
+        with queue._lock:
+            queue.deferred[uid] = payload
     dispatch_stage(payload, "publishing")
     _emit_bus("escalate.requested", payload)
     return tid

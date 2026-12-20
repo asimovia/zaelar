@@ -1,10 +1,5 @@
-"""An errand is born IN its turn (V2-844 F1a): its id, its durable row and his WHOLE request, before anything of it runs.
-
-The turn that decides an errand is the one that names it. Until this, an errand existed only when the dispatcher picked
-its escalation up, so whatever the turn opened for it before that belonged to nobody, under a counter id of its own,
-and its request was whatever words the door had in hand — the tail of a cut sentence included. `born` gives the id and
-the uid (which is also the sheet's id) at once and hands the row to ONE ordered writer, so the turn never waits on the
-store and the row's birth always lands before its end; `whole_request` is the request every door names an errand by.
+"""Create the row in its original turn. An ordered writer keeps birth ahead of withdrawal.
+A worker relay must adopt its existing row while it still owns the transfer.
 """
 from __future__ import annotations
 
@@ -13,11 +8,7 @@ from loguru import logger
 from nucleo.runtime_ids import next_seq as _next_seq
 
 def whole_request(text: str, *, part: bool = False) -> str:
-    """The request an errand of THIS turn is about (V2-844): the joined request of a turn that arrived CUT (a sentence
-    his own barge-in left unanswered, joined with what he said next — `turn_marks.cut`), when the door's words are only
-    that turn's tail: the literal tail he said («Okay.», «Sorry.»), or words with no content of their own. Anything
-    else stays as it is — a model's own wording, one request of several, a turn nothing was cut from. Never for one
-    `part` of a turn that asked for several things: each part is its own errand's request."""
+    """Restore a cut request only for a turn fragment, never for a separately routed part."""
     text = str(text or "").strip()
     if part or not text:
         return text
@@ -54,12 +45,40 @@ def rows_settled(timeout: float = 5.0) -> None:
 
 
 def born(request: str, ctx: dict | None = None) -> tuple[int, str]:
-    """An errand born IN the turn, before anything of it runs (V2-844 F1a): its id and its durable row's uid, which is
-    also its sheet's id. The ids are known at once; the row is written by the ordered writer, before anything else of
-    it. The dispatcher adopts the row when a worker is needed; the turn's own fast pass closes it when it delivers."""
+    """Return dispatch and row ids immediately. Queue the write ahead of all later changes."""
     from nucleo.circuit import ledger as _ledger
     tid = _next_seq("escalate.task")
     row_write(_ledger.born, tid, whole_request(request), dict(ctx or {}))
     return tid, _ledger.task_uid(tid)
 
 
+
+
+def adopt_relay(payload, rec, halted, unrowed):
+    """Only the current transfer can adopt the row or close it on refusal."""
+    from nucleo import circuit, dispatch, queue
+    from nucleo.circuit import ledger
+    from nucleo.request import send_receipt
+    from i18n.langs import words
+    uid, ctx = rec.uid, payload["context"]
+    with queue._lock:
+        row = ledger.get(uid) or {}
+        if queue.deferred.get(uid) is not payload or send_receipt.owns_the_verdict(uid):
+            return "deferred"
+        queue.deferred.pop(uid, None)
+        live = row.get("state") in (queue.RUNNING, queue.PENDING)
+        if not live and not (ctx.get("src") == "web_resume" and row.get("state") == "failed"):
+            return "deferred"
+        if halted:
+            if live:
+                circuit.settle(row=uid, state="failed", why="retry_refused", outcome=words("circuit.gave_up"))
+            return "stopped"
+        try:
+            ledger.opened(rec, ctx)
+        except Exception as exc:  # noqa: BLE001
+            unrowed(rec.task_id, "", exc)
+        # Reopening and recording progress are separate writes. The resulting row decides.
+        if (ledger.get(uid) or {}).get("state") not in (queue.RUNNING, queue.PENDING):
+            return "deferred"
+        dispatch._SESSIONS[rec.task_id] = rec
+        return ""
