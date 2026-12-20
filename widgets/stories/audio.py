@@ -1,6 +1,7 @@
 """Render a script to a library track without changing the live session's voice."""
 from __future__ import annotations
 
+import asyncio
 import errno
 import shutil
 import subprocess
@@ -9,10 +10,10 @@ import wave
 from contextlib import contextmanager
 from pathlib import Path
 
+from config.profiles import tts_provider as provider
 from library import index, paths
 from nucleo.energy import meter_report
 from voice import speech
-
 
 from . import PRESETS
 
@@ -20,20 +21,12 @@ from . import PRESETS
 _SCORES = PRESETS["scores"]
 _EFFECTS = PRESETS["effects"]
 
+# Bound silence from the provider, never the duration of a phrase or book.
+STALL_SECONDS = 40
+
 
 def _language(lang):
     return lang.lower().partition("-")[0]
-
-
-def provider():
-    """The boot settings overlay and profile take precedence over the shared TTS seat."""
-    from config import doctor, models, profiles
-    config = doctor.current_config()
-    if config.get("tts"):
-        return config["tts"]
-    if config["profile"] == "local":
-        return profiles.get(config["profile"])["voice"]["tts_provider"]
-    return models.titular("tts")["provider"]
 
 
 def options(lang, seat=None):
@@ -136,12 +129,16 @@ async def _record(tts, mix, lines, lang, assigned, seat):
             mix.cue(line["effect"])
         for text in _phrases(line["text"].strip()):
             before = mix.frames
-            async with tts.synthesize(text) as stream:
+            async with asyncio.timeout(STALL_SECONDS) as watch, tts.synthesize(text) as stream:
                 async for event in stream:
                     frame = event.frame
                     if frame.sample_rate != mix.rate or frame.num_channels != 1:
                         raise RuntimeError("audio_format")
-                    mix.write(frame.data)
+                    if frame.data:
+                        mix.write(frame.data)
+                        watch.reschedule(asyncio.get_running_loop().time() + STALL_SECONDS)
+            if watch.expired():
+                raise TimeoutError
             if mix.frames == before:
                 raise RuntimeError("empty_speech")
             meter_report.report_tts_usage(characters=len(text), provider=seat)
@@ -191,7 +188,7 @@ async def render(lines, lang, cast, music, title="Story", seat=None):
                     await _record(tts, mix, lines, lang, assigned, seat)
                     seconds = mix.frames / mix.rate
             finally:
-                await tts.aclose()
+                await asyncio.wait_for(tts.aclose(), STALL_SECONDS)
         result = index.file_into_place(path, name=stem + (".mp3" if encoder else ".wav"))
         if not result["ok"]:
             if result.get("errno") == errno.ENOSPC:

@@ -93,18 +93,16 @@ _PROFILES: dict[str, dict] = {
 }
 _ALIASES = {"remote": "cloud"}
 
-# V2-671 — this used to be `"local"`, while `voice/engine/core/profile.py` defaulted the very same concept to
-# `"remote"`. TWO defaults for one idea, in two files, and the disagreement was not theoretical: a factory
-# reset dropped `wizard_done`, the first-run wizard fired, applied `local` because that was the recommendation
-# on an Apple Silicon machine with Ollama running, and `apply()` rewrote settings.json AND v2.json together —
-# so the operator's engine came back up on qwen2.5:14b instead of the table's titular, with the paid voice
-# stack swapped underneath it. The checkbox that promised to preserve his install had preserved it for about
-# twenty seconds.
-#
-# The default is now the CANONICAL TABLE's stack (`config/models.default.json`), which is the same in both
-# deployments — that is the point of having one table. `local` stays a deliberate opt-in from the ⚙ for
-# someone who wants models on their own machine, never something a detector decides for them.
+# Fresh installs use the model table. Local is an explicit choice, independent of hardware detection.
 DEFAULT = "cloud"
+
+
+def tts_provider() -> str:
+    """Resolve the boot overlay first, then an explicit local profile, otherwise the shared speech table."""
+    from config import doctor, models
+    cfg = doctor.current_config()
+    return cfg.get("tts") or (get("local")["voice"]["tts_provider"] if cfg["profile"] == "local"
+                              else models.titular("tts")["provider"])
 
 
 def deployment() -> str:

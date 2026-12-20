@@ -125,3 +125,77 @@ def test_configured_seat_owns_catalog_synthesis_and_meter(studio, monkeypatch):
     assert synth.calls == [(voices[0], "es", "Sea")]
     assert track["credits"]["speech"] == "cartesia"
     assert usage == [dict(characters=3, provider="cartesia")]
+
+
+@pytest.mark.parametrize("profile,override,expected", [
+    ("local", "cartesia", "cartesia"), ("local", "", "kokoro_local"), ("remote", None, "table_voice"),
+])
+def test_file_speech_uses_the_configured_seat(monkeypatch, profile, override, expected):
+    from config import doctor, models, profiles
+    monkeypatch.setattr(doctor, "current_config", lambda: dict(profile=profile, tts=override))
+    monkeypatch.setattr(models, "titular", lambda name: {"provider": "table_voice"})
+    assert profiles.tts_provider() == audio.provider() == expected
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_stalled_speech_releases_the_job_and_retry_finishes(studio, tmp_path, monkeypatch, partial):
+    from widgets import store
+    from widgets.stories import data
+
+    synth, usage = studio
+    jobs = []
+    (tmp_path / "store").mkdir()
+    monkeypatch.setattr(store, "data_dir", lambda wid: str(tmp_path / "store"))
+    monkeypatch.setattr(data, "_start", jobs.append)
+    monkeypatch.setattr(audio, "STALL_SECONDS", 0.02)
+
+    async def stalled(self):
+        if partial:
+            yield SimpleNamespace(frame=SimpleNamespace(sample_rate=self.sample_rate, num_channels=1, data=bytes(3200)))
+        await asyncio.Event().wait()
+
+    act = data.apply_action
+    bid = act("create", {"title": "Retry"})["book_id"]
+    assert act("write_chapter", dict(book_id=bid, lines=[dict(text="One")]))["ok"]
+    with monkeypatch.context() as patch:
+        patch.setattr(Speech, "__aiter__", stalled)
+        assert act("render_audio", dict(book_id=bid))["ok"]
+        asyncio.run(asyncio.wait_for(jobs.pop(), 1))
+    job = act("inspect", dict(book_id=bid))["job"]
+    assert job["status"] == "error" and job["code"] == "TimeoutError"
+    assert synth.closed and not usage and not any(paths.downloads_dir().iterdir())
+    assert act("render_audio", dict(book_id=bid))["ok"]
+    asyncio.run(jobs.pop())
+    assert act("inspect", dict(book_id=bid))["job"]["status"] == "ready"
+    assert usage == [dict(characters=3, provider="inworld")]
+
+
+def test_a_long_phrase_keeps_its_turn_while_audio_arrives(studio, monkeypatch):
+    synth, usage = studio
+    monkeypatch.setattr(audio, "STALL_SECONDS", 0.1)
+
+    async def flowing(self):
+        for _ in range(6):
+            await asyncio.sleep(0.025)
+            yield SimpleNamespace(frame=SimpleNamespace(sample_rate=self.sample_rate, num_channels=1, data=bytes(3200)))
+
+    monkeypatch.setattr(Speech, "__aiter__", flowing)
+    track = asyncio.run(audio.render([dict(text="One")], "en", {}, ""))
+    assert synth.closed and track["seconds"] >= 0.6
+    assert usage == [dict(characters=3, provider="inworld")]
+
+
+def test_an_unresponsive_provider_close_cannot_hold_the_export(studio, monkeypatch):
+    synth, _ = studio
+    monkeypatch.setattr(audio, "STALL_SECONDS", 0.02)
+
+    async def blocked():
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(synth, "aclose", blocked)
+    async def attempt():
+        with pytest.raises(TimeoutError):
+            await audio.render([dict(text="One")], "en", {}, "")
+
+    asyncio.run(asyncio.wait_for(attempt(), 1))
+    assert not any(paths.downloads_dir().iterdir())

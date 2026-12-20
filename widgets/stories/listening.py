@@ -43,7 +43,8 @@ async def mix(job, book, rows):
                 return
     except Exception as exc:
         # Never put provider payloads (which can include private prose) on the face.
-        error = data.storage_error(exc) if isinstance(exc, OSError) else type(exc).__name__
+        disk = isinstance(exc, OSError) and not isinstance(exc, TimeoutError)
+        error = data.storage_error(exc) if disk else type(exc).__name__
         _checkpoint(job, book, chapter, error=error)
 
 
