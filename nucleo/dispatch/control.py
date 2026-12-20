@@ -210,9 +210,10 @@ def pause_row(uid: str, *, go_on: bool = False) -> str:
     if go_on:
         if not paused:
             return "not_paused"
-        if not queue.signal(uid, "back", by="him", **ended.pause_evidence(row, resume=True)):
+        reviewed = ended.pause_evidence(row, resume=True)
+        if not queue.signal(uid, "back", by="him", **reviewed):
             return "not_paused"
-        if not recs or any(getattr(r, "parked", False) and r.waiting_on == waits.USER_ANSWER for r in recs):
+        if reviewed or not recs or any(getattr(r, "parked", False) and r.waiting_on == waits.USER_ANSWER for r in recs):
             from nucleo.dispatch import registry
             _on_loop(lambda: registry.resume_paused(uid))
         return ""

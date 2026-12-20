@@ -185,22 +185,40 @@ def test_go_on_said_while_the_paused_session_ends_brings_it_back_once(resumed, m
     assert ledger.store().task_get(tid)["state"] == "pending" and resumed == [(tid, "his_go_on")]
 
 
-@pytest.mark.parametrize("event", ["early", "cancel", "late_callback"])
+@pytest.mark.parametrize("event", ["early", "cancel", "late_callback", "published"])
 def test_continue_during_close_resumes_once_after_registry_removal(resumed, monkeypatch, event):
     import asyncio
     from unittest.mock import AsyncMock
     from nucleo.dispatch import session_steps
 
     tid = _running()
-    assert control.pause_row(tid) == ""
     rec = _with_session(monkeypatch, tid)
-    rec.parked, rec.waiting_on, rec.status = True, waits.USER_ANSWER, "running"
+    rec.status = "running"
+    if event == "published":
+        from nucleo.workers import task_record
+        task_record.said(tid, "hold")
+        line, = task_record.take(tid, [])
+        assert task_record.review(rec, {**line, "decision": "wait", "scope": "task"})["ok"]
+        signal = queue.signal
+
+        def publish(uid, what, **fields):
+            moved = signal(uid, what, **fields)
+            if what == "wait":
+                assert not rec.parked and control.pause_row(uid, go_on=True) == ""
+            return moved
+
+        monkeypatch.setattr(queue, "signal", publish)
+        assert ended.park_reviewed(rec)
+    else:
+        assert control.pause_row(tid) == ""
+        rec.parked, rec.waiting_on = True, waits.USER_ANSWER
     monkeypatch.setattr(dispatch, "_remember_ended", lambda *a, **kw: None)
     monkeypatch.setattr(dispatch, "sync_state", lambda: None)
     callbacks = []
     if event == "late_callback":
         monkeypatch.setattr(control, "_on_loop", callbacks.append)
-    assert control.pause_row(tid, go_on=True) == ""
+    if event != "published":
+        assert control.pause_row(tid, go_on=True) == ""
     assert not resumed
     if event == "cancel":
         assert queue.signal(tid, "cancelled", by="him")

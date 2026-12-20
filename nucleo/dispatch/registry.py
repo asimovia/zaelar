@@ -19,7 +19,7 @@ def resume_paused(uid):
         return
     for rec in _d._SESSIONS.values():
         if getattr(rec, "uid", "") == uid:
-            if getattr(rec, "parked", False):
+            if getattr(rec, "parked", False) or rec.status == "running":
                 rec.resume_after_close = True
             return
     worker_api_resume.resume_soon(uid, {"paused": True}, src="his_go_on")
