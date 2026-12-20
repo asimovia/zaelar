@@ -57,7 +57,7 @@ def issue(op, cid, targets) -> int:
     return seq
 
 
-def ack(dev, acks) -> int:
+def ack(dev, acks, *, front: str | None = None) -> int:
     """Take screen `dev`'s answers; returns how many were new and taken (a non-target, a repeat or a malformed
     answer is dropped and logged)."""
     dev = str(dev or "")
@@ -71,6 +71,10 @@ def ack(dev, acks) -> int:
             if o is None or dev not in o["targets"] or dev in o["acks"]:
                 logger.debug(f"screen_orders: answer from {dev} to {seq!r} dropped")
                 continue
+            # A show can mount a card behind another. Judge the document carrying this answer,
+            # never a later gesture or the foreground of a different screen.
+            if o["op"] == "show" and front is not None and (front != o["id"] or why not in ("done", "already_front")):
+                why = "refused"
             o["acks"][dev] = why
             taken += 1
         if taken:
