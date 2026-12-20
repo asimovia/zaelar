@@ -53,7 +53,7 @@ function injectStyles(){
   .hb-navt-status.s-working{background:rgba(61,111,224,.14);color:var(--hb-accent,#3D6FE0)}
   .hb-navt-status.s-done{background:rgba(22,184,166,.16);color:var(--hb-accent2,#16B8A6)}
   .hb-navt-status.s-failed,.hb-navt-status.s-cancelled{background:rgba(229,72,77,.14);color:var(--hb-risk,#e5484d)}
-  .hb-navt-status.s-needs_input{background:rgba(245,158,11,.16);color:var(--hb-warn,#d97706)}
+  .hb-navt-status.s-unverifiable,.hb-navt-status.s-needs_input{background:rgba(245,158,11,.16);color:var(--hb-warn,#d97706)}
   .hb-navt-title{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
   .hb-navt-view{position:relative;border:1px solid var(--hb-line,#e3e8f0);border-radius:10px;overflow:hidden;background:var(--hb-bg-soft,#f5f7fb);height:300px}
   .hb-navt-img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
@@ -100,6 +100,7 @@ function statusLabel(status){
     case "working":     return tt("st_working", null, "trabajando");
     case "needs_input": return tt("st_needs_input", null, "pregunta");
     case "open":        return tt("st_open", null, "abierto");
+    case "unverifiable": return tt("st_unverifiable", null, "sin verificar");
     case "done":        return tt("st_done", null, "hecho");
     case "failed":      return tt("st_failed", null, "falló");
     case "cancelled":   return tt("st_cancelled", null, "cancelada");
@@ -116,7 +117,8 @@ function renderTask(root, data, ctx){
   // (`live_title` in the manifest, desktop.js::_applyLiveTitle) — repeating it here is what left the operator
   // reading the same sentence twice, once under a header that said «Browser» and told him nothing.
   const head = el("div", "hb-navt-head");
-  head.appendChild(el("span", "hb-navt-status s-" + (data.status || ""), statusLabel(data.status) || data.status || ""));
+  const outcome = data.status === "done" && data.unverified ? "unverifiable" : data.status || "";
+  head.appendChild(el("span", "hb-navt-status s-" + outcome, statusLabel(outcome) || outcome));
   root.appendChild(head);
 
   const view = el("div", "hb-navt-view");
@@ -139,7 +141,7 @@ function renderTask(root, data, ctx){
   if(data.phase){
     const ph = el("div", "hb-navt-phase" + (data.phase_active ? " active" : ""));
     if(data.phase_active){ ph.appendChild(el("span", "hb-navt-spin")); }
-    else { const d = el("span", "hb-navt-done"); d.textContent = "✓"; ph.appendChild(d); }
+    else if(outcome === "done"){ const d = el("span", "hb-navt-done"); d.textContent = "✓"; ph.appendChild(d); }
     ph.appendChild(el("span", null, data.phase + (data.phase_active ? "…" : "")));
     root.appendChild(ph);
   }

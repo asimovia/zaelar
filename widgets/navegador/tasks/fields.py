@@ -77,22 +77,20 @@ def milestone(task_id: str, text: str) -> None:
         pass
 
 
-def set_status(task_id: str, status: str) -> None:
+def set_status(task_id: str, status: str, *, unverified: bool | None = None) -> None:
     with _f._lock:
         t = _f._tasks.get(task_id)
-        if not t or t["status"] == status:
+        if not t:
             return
-        t["status"] = status
-        if status in _f.ENDED_STATES:
-            # V2-197: the SAME ended-states list the filters use; a terminal state that does not record its time is
-            # an ending nobody can date.
-            t["finished"] = time.time()   # mark the CONTINUITY window (find_continuation)
-            # …and the SPINNER goes off with it: an ended task must not keep claiming work in flight. The phase TEXT
-            # is left alone on purpose — the last true thing that happened, and it dates the ending.
-            t["phase_active"] = False
-            # V2-835 — an ended task (cancelled, done, failed) waits for nobody: the login watcher reads this flag
-            # and ends with it, instead of reminding him of a window he already said no to.
-            t["awaiting_login"] = False
+        if t["status"] == status:
+            if unverified is None or t.get("unverified", False) == unverified:
+                return
+            t["unverified"] = unverified
+        else:
+            t.update(status=status, unverified=bool(unverified))
+            if status in _f.ENDED_STATES:
+                # The continuity window starts once, even if the outcome is clarified later.
+                t.update(finished=time.time(), phase_active=False, awaiting_login=False)
     _f._notify(task_id)
 
 

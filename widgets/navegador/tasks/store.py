@@ -118,8 +118,8 @@ def cancel(task_id: str) -> None:
     _f.add_event(task_id, "⏹ cancelada por el operador")
 
 
-def finish(task_id: str, status: str, summary: str = "") -> None:
+def finish(task_id: str, status: str, summary: str = "", *, unverified: bool = False) -> None:
     """Close the task (done|failed) and leave the summary in the feed."""
     if summary:
         _f.add_event(task_id, summary)
-    _f.set_status(task_id, status if status in ("done", "failed") else "done")
+    _f.set_status(task_id, status if status in ("done", "failed") else "done", unverified=unverified)

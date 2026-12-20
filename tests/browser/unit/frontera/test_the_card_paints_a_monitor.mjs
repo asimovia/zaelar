@@ -50,5 +50,22 @@ mod.render(root2, { kind:"task", id:"t2", status:"done", state:["listo"],
 const t2 = root2.textContent;
 ok("un payload con `results` no se cuela", !t2.includes("NO DEBE SALIR") && !t2.includes("Cómo llegar"), t2);
 
+for(const [status, verdict, success] of [
+  ["done", "met", true], ["done", "undeclared", true], ["done", "", true],
+  ["done", "unverifiable", false], ["failed", "unmet", false],
+  ["cancelled", "", false], ["needs_input", "", false],
+]){
+  const panel = new N("div");
+  mod.render(panel, {kind:"task", id:"t3", status, unverified:verdict === "unverifiable", phase:"Review", phase_active:false}, {action(){}});
+  ok(status + "/" + verdict + " shows a tick only on success", panel.classes.includes("hb-navt-done") === success);
+  if(verdict === "unverifiable"){
+    ok("no success badge", !panel.classes.includes("hb-navt-status s-done") && panel.textContent.includes("sin verificar"));
+    mod.render(panel, {kind:"task", id:"t3", status, unverified:true}, {
+      t: key => key === "widgets.navegador.st_unverifiable" ? "unverified" : key,
+    });
+    ok("the outcome follows the current language", panel.textContent.includes("unverified"));
+  }
+}
+
 console.log(fail.length ? "\nFAILED: "+fail.join(", ") : "\nall checks passed");
 process.exit(fail.length ? 1 : 0);
