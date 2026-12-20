@@ -60,3 +60,36 @@ def test_model_choice_needs_the_same_typed_owner(clock, lang, door, multiple):
         assert bool(door) is not multiple
     finally:
         observation.reset(token)
+
+
+def test_grouped_text_never_inherits_a_global_question(store, clock, lang, door):
+    from conversation.manager.before_model import observation
+    from conversation.ports import Done
+    from conversation.testing.scripted_model import reply
+    from tests.conversation.unit.convkit import Config, Harness
+    from nucleo.circuit import asked_last, asker
+    from nucleo.request import consent_ask
+    from nucleo.switchboard import act, board
+    _asked(*ASKED[1], told=False)
+    row, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    _say(clock, aid, endpoint=ENDPOINT)
+    clock.t += 1
+    asked_last.began(clock.t)
+    entry = asker.artefact(row)
+    target = dict(key=row, state=board.WAITING, ask_id=aid)
+    results = []
+
+    def choose(ids):
+        run = observation.get()
+        text = run["words"]
+        results.append((run["origin"], consent_ask.vouched_yes(target, entry, text, "yes"),
+                        act.deliver(target, text, observed=entry, proven="yes")))
+        return [reply("Which one?"), Done()]
+
+    h = Harness(store, config=Config(collect_ms=350), grace=False)
+    h.model.default = choose
+    h.typed("Sí," if lang == "es" else "Yes,", round(clock.t * 1000))
+    h.typed("adelante" if lang == "es" else "go ahead", round(clock.t * 1000) + 10)
+    h.settle(3000)
+    assert results == [(None, "", False)]
+    assert not door

@@ -120,7 +120,7 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     iv = content[0].refs.intervention_id if len(content) == 1 else None
     words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in content).strip()
     origin = (content[0].onset_ms, content[0].endpoint) if len(content) == 1 else None
-    token = before_model.observation.set({"origin": origin, "typed": len(content) == 1 and content[0].kind is EnvelopeKind.USER_TEXT,
+    token = before_model.observation.set({"origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
                                           "iv": iv, "words": words, "run": run_id, "calls": {}})
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did
