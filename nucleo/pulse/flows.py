@@ -75,19 +75,16 @@ class FlowsPulse:
         from voice.engine.core import langs
         return langs.current_language()
 
-    async def _deliver_keyed(self, title: str, text: str, key: str = "", task_id: str = "", ask_id: str = "") -> None:
-        """Deliver with its identity — a notice KEY (V2-353: also retractable in the brain's mailbox) and/or the
-        `task_id` the line belongs to (V2-851 F2) — allowing a two-argument injected `deliver`.
-
-        The test double is injected as `async def deliver(title, text)`: fall back to the old signature instead of
-        requiring every caller to change.
-        """
-        kw = {**({"key": key} if key else {}), **({"task_id": task_id} if task_id else {}),
-              **({"ask_id": ask_id} if ask_id else {})}
+    async def _deliver_keyed(self, title: str, text: str, key: str = "", task_id: str = "", ask_id: str = "",
+                             detail: dict | None = None):
+        """Adapt short injected signatures before delivery. A failure after a side effect must never replay it."""
+        import inspect
+        kw = {k: v for k, v in dict(key=key, task_id=task_id, ask_id=ask_id, detail=detail).items() if v}
         try:
-            await self._deliver(title, text, **kw)
+            inspect.signature(self._deliver).bind(title, text, **kw)
         except TypeError:
-            await self._deliver(title, text)
+            kw = {}
+        return await self._deliver(title, text, **kw)
 
     def _say(self, template: str, **kw) -> str:
         """SPOKEN phrase initiated proactively (worker questions, a silent worker…) in the ACTIVE language — never a

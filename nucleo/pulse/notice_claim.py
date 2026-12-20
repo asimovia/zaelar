@@ -35,7 +35,7 @@ def paint(key: str) -> bool:
     """A claimed line starts sounding (or is shown): its 🔔 card on the screen, as `notify` paints every notice — the
     primitive's UI half, never its voice. False when the row is gone."""
     row = _n().by_key(str(key or ""))
-    if row is None:
+    if row is None or _n()._ask.moot(row):
         return False
     from voice import proactive
     proactive.paint(row.get("title") or "zaelar", row.get("body") or "", key=row["dedupe_key"],
@@ -53,6 +53,7 @@ def spoken(key: str) -> bool:
     if "reminder_round" in (detail := row.get("detail") or {}):
         from nucleo.pulse import ask_remind
         ask_remind.record(detail, time.time(), delivered=True)
+    N._ask.delivered(detail)
     return True
 
 

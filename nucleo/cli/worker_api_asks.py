@@ -104,7 +104,7 @@ def open_asks() -> list[dict]:
         out.append({"task_id": str(r.get("id") or ""), "ask_id": str(r["ask_id"]),
                     "question": question, "title": str(r.get("title") or r.get("goal") or ""),
                     "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""), "gen": art.get("gen"),
-                    "created": art.get("created"),
+                    "created": art.get("created"), "action": art.get("action") or "ask_user",
                     "told_at": art.get("told_at"), "reminder": art.get("reminder") or {},
                     "candidates": [str(c) for c in (art.get("candidates") or [])], "said": bool(art.get("said"))})
     return out
@@ -120,20 +120,17 @@ def has_pending_ask() -> bool:
 
 
 def pending_asks() -> list[dict]:
-    """Open questions, oldest first, for the voice relay — never a routing (`nucleo/switchboard` routes). The rows
-    are the truth: a cached question whose row no longer waits on it (his words already reached it) is not one to say."""
-    out = []
-    for a in open_asks():
-        out.append({"corr_id": a["ask_id"], "ask_id": a["ask_id"], "task_id": a["task_id"], "said": a["said"],
-                    "question": a["question"], "action": (_artefact(a["task_id"]).get("action") or "ask_user")})
-    return out
+    """Relay one consistent snapshot, including the identity checked after wording."""
+    return [dict(a, corr_id=a["ask_id"]) for a in open_asks()]
 
 
 def ask_said(ask: dict) -> None:
-    """The relay said this open question: the mark goes on its durable entry (`asker.said`) and on the live cache."""
-    corr = str(ask.get("ask_id") or ask.get("corr_id") or "")
-    _said(str(ask.get("task_id") or ""), corr)
-    _m._ACTS.get(corr, {})["said"] = True
+    uid, aid = ask["task_id"], ask["ask_id"]
+    entry = _artefact(uid)
+    if entry and entry.get("gen") == ask.get("relay_gen") and _said(uid, aid, entry=entry):
+        cached = _m._ACTS.get(aid) or {}
+        if cached.get("gen") == entry.get("gen") and cached.get("uid") == uid:
+            cached["said"] = True
 
 
 def _clear_waiting(task_id: str, corr_id: str) -> None:

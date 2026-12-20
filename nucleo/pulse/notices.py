@@ -12,14 +12,7 @@ A reminder that rings, a commission that finished, an approval the agent is wait
     dropped  an EPHEMERAL line («still on it») not said when due; or one whose fact no longer stands (`asserts`)
     owed     nobody could take it yet: retried with backoff, and drained to the next screen that opens
 
-Tested in `tests/agent_headless/unit/test_notice_ledger.py`: NEVER TWICE (`dedupe_key` is UNIQUE; a re-emit
-returns the existing row), NEVER LOST (`owed` is retried and drained to the next screen), ⏻ SILENCES THE VOICE,
-NOT THE LOCK SCREEN. Push is DECLARED by the caller.
-
-V2-851 F2 — this is THE out-of-turn mouth: everything the agent says outside a turn comes through `notify`, with an
-identity — the `task_id` of the row it belongs to, or a notice `key` when it belongs to no task (a cron, an inbound
-message, a sign-in left halfway). `voice/proactive.notify` is only the speaking primitive this door uses. A door that
-runs with no await says its line through `pulse/say_soon.py`.
+The unique key includes the generation for worker relays. Owed rows retry independently of the worker.
 """
 from __future__ import annotations
 
@@ -74,6 +67,8 @@ def _claim(key: str, kind: str, title: str, body: str, url: str, detail: dict) -
     """Insert the row for `key`, or return the one already there. (row, fresh)."""
     existing = by_key(key)
     if existing:
+        if _ask.rearm(existing, detail):
+            return dict(existing, state="owed"), True
         return existing, False
     try:
         nid = _store.insert(key, kind, title[:200], body[:1000], url[:300], _now(),
@@ -126,11 +121,10 @@ def digest(text: str) -> str:
     return hashlib.sha256(" ".join(str(text or "").split()).encode()).hexdigest()[:12]
 
 
-def identity(text: str, *, key: str = "", task_id: str = "", ask_id: str = "") -> str:
-    """The notice's identity: a question is `ask:<ask_id>` whatever door words it (V2-852 T09); a task's line is
-    `task:<id>:<digest>` (a new line about it is a new notice); else the line is its own identity for the day."""
+def identity(text: str, *, key: str = "", task_id: str = "", ask_id: str = "", gen=None) -> str:
+    """Questions dedupe by identity across wordings. Other lines dedupe per task or day."""
     if ask_id:
-        return f"ask:{ask_id}"
+        return f"ask:{ask_id}" + (f":g{gen}" if gen else "")
     if key:
         return str(key)
     if task_id:
@@ -142,10 +136,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
                  url: str = "", covered_by: str = "", speak: bool = True, push_: bool = True,
                  detail: dict | None = None, ask_id: str = "", asks_: bool | None = None,
                  ephemeral: bool = False, **voice_kw) -> dict:
-    """Deliver one notice through the channels, in order, and record how it ended. Never raises.
-
-    `key` is the identity of the notice (e.g. `job:42:1730000000`): the same key never reaches him twice. A line
-    about a task passes its `task_id` instead (the key is derived, `identity`), a QUESTION its `ask_id`.
+    """Deliver by identity and record the receipt. Relay generations distinguish replacements.
     `covered_by` names another system that already rings for it (`google`): the row is closed, nothing delivered.
     `asks_`: it asks him (`notice_ask`). `ephemeral`: a courtesy worth nothing later («still on it») — said now if
     it can be, and otherwise dropped: never pushed to a device, never owed. Returns {"id", "state", "channel",
@@ -153,7 +144,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     text = (text or "").strip()
     if not text:
         return {"id": None, "state": "", "channel": "", "duplicate": False}
-    key = identity(text, key=key, task_id=task_id, ask_id=ask_id)
+    key = identity(text, gen=(detail or {}).get("relay_gen"), key=key, task_id=task_id, ask_id=ask_id)
     task_id = str(task_id or "")
     ask_id = ask_id or ("" if covered_by or by_key(key) else _ask.opened(title, text, kind, detail, asks_))
     detail = {**(detail or {}), "ask_id": str(ask_id)} if ask_id else detail   # shown until answered (`notice_ask`)
@@ -163,11 +154,14 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     try:
         row, fresh = _claim(key, kind, title or "zaelar", text, url, detail or {})
     except Exception as e:  # noqa: BLE001 — a ledger that cannot write must not swallow the notice: say it anyway
+        if "relay_gen" in detail:  # no dedupe claim: the waiting worker retries on the next beat
+            logger.warning(f"notices: relay deferred ({e!r})")
+            return dict(id=None, state="", channel="", duplicate=False)
         logger.warning(f"notices: ledger unavailable ({e!r}) — delivering by voice only")
         from voice import proactive
         await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)
         return {"id": None, "state": "", "channel": "voice", "duplicate": False}
-    if not fresh or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
+    if not fresh or ("relay_gen" in detail and _ask.closed_answered(row)) or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
         return {"id": row["id"], "state": row["state"], "channel": row.get("channel") or "", "duplicate": not fresh}
     if covered_by:
         _set(row["id"], state="covered", channel=covered_by, delivered_at=_now())
@@ -182,8 +176,10 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         try:
             from voice import proactive
             # Painted on the screen whatever happens to the voice (the primitive's UI half); spoken only if `speak`.
-            painted = True
+            if "relay_gen" in detail:
+                voice_kw["screen_receipt"] = []
             said = bool(await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)) and speak
+            painted = bool(voice_kw.get("screen_receipt", True))
         except Exception as e:  # noqa: BLE001
             logger.warning(f"notices: voice delivery failed: {e!r}")
     if claim or (not said and _ask.moot(row)):   # claimed — or it stopped standing while it waited to sound (V2-979)
@@ -283,17 +279,20 @@ def drain_to_screen(dev: str = "", *, key: str = "") -> int:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"notices: no observer to paint owed notices on: {e!r}")
         return 0
+    delivered = 0
     for r in rows:
         _tid, shown, _try = str((r.get("detail") or {}).get("task_id") or ""), False, proactive._told(r.get("dedupe_key") or "")
         try:
-            observer.emit("notify", ("🔔 " + (r.get("title") or "zaelar"))[:60], text=r.get("body") or "",
+            event = observer.emit("notify", ("🔔 " + (r.get("title") or "zaelar"))[:60], text=r.get("body") or "",
                           role="assistant", extra={"title": r.get("title") or "", "notice_id": r["id"], "late": True,
                                                    "key": r.get("dedupe_key") or "", **({"task_id": _tid} if _tid else {}),
                                                    **({"origin_dev": dev} if dev else {})})
-            shown = True
-            __import__("nucleo.conversation_host.wall_notes", fromlist=["x"]).notice(r.get("body") or "", r.get("dedupe_key") or "")
-            _set(r["id"], state="shown", channel="screen", delivered_at=_now())
+            shown = event is not None
+            shown = __import__("nucleo.conversation_host.wall_notes", fromlist=["x"]).notice(r.get("body") or "", r.get("dedupe_key") or "") or shown
+            if shown and _store.move(r["id"], "owed", "shown", channel="screen", delivered_at=_now()):
+                delivered += 1
+                _ask.delivered(r.get("detail") or {})
         except Exception as e:  # noqa: BLE001 — that one stays owed and is tried on the next screen
             logger.warning(f"notices: could not show notice {r.get('id')}: {e!r}")
         proactive._shown(_try, shown)
-    return len(rows)
+    return delivered

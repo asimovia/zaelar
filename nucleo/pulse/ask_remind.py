@@ -1,6 +1,8 @@
 """Remind only the last question delivered. Each row keeps its own mute flag and three doubling rounds."""
 from __future__ import annotations
 
+from nucleo.pulse.notice_ask import current
+
 def last_told(asks: list[dict], told_at) -> tuple[dict, float] | None:
     """The open question told to him last, with when; None when none was delivered."""
     def clock(a):
@@ -47,18 +49,6 @@ async def beat(now: float, say) -> dict | None:
     if (state := (out or {}).get("state")) in ("spoken", "shown", "dropped"):
         record(detail, now, delivered=state != "dropped")
     return out
-
-
-def current(detail, now):
-    """A reminder has no value after its original question stops waiting, is claimed or muted."""
-    from nucleo.circuit import asker, ledger
-    uid, aid = detail["task_id"], detail["ask_id"]
-    row, art = ledger.get(uid) or {}, asker.artefact(uid)
-    if (row.get("state") == "waiting" and row.get("waiting_for") == ledger.USER_ANSWER
-            and row.get("ask_id") == aid == art.get("ask_id") and art.get("state") == "pending"
-            and art.get("gen") == detail["reminder_gen"] and not (art.get("claim") or {}).get("state")
-            and (not row.get("deadline") or row["deadline"] > now) and (art.get("reminder") or {}).get("enabled", True)):
-        return art
 
 
 def record(detail, now, *, delivered: bool):
