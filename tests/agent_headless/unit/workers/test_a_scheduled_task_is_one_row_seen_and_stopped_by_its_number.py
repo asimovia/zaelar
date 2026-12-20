@@ -857,3 +857,83 @@ def test_a_slot_two_steps_fill_is_refused(workers, reads):
     out = _recipe(got["task"], "BTC: {price}", [PRICE[0], {**PRICE[0], "payload": {"symbol": "w_ETH-USD"}}])
     assert not out["ok"] and "two steps" in out["error"], out
 
+
+
+@pytest.mark.parametrize("event", ["end", "lost", "other", "same"])
+def test_a_retry_needs_the_requested_lifetime_and_a_live_clock(event):
+    end = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 86400))
+    uid = _say("every 1h", "Water the plants", until=end)["task"]
+    jid = int(_job(uid))
+    detail = scheduler._journal.get(jid)["detail"]
+    if event == "lost":
+        scheduler._journal.update(jid, status="done", detail=detail)
+    if event == "other":
+        scheduler._journal.update(jid, status="pending", detail={**detail, "schedule": scheduler.parse_schedule("every 3h")})
+    got = later.schedule("say", "every 1h", say="Water the plants", until="" if event == "end" else end)
+    assert len(later.live()) == 1
+    if event == "same":
+        assert got["ok"] and got["existed"] and got["until"] == end and got["mode"] == "recurring"
+    else:
+        assert not got["ok"] and got["error"]
+
+
+@pytest.mark.parametrize("event", ["new_end", "new_clock"])
+def test_a_timed_receipt_requires_the_written_properties(monkeypatch, event):
+    from nucleo.circuit import waits
+    parked = waits.parked
+
+    def write(task, schedule, *args, **kw):
+        if event.endswith("end") and "lives_until" in kw:
+            kw["lives_until"] = None
+        if event.endswith("clock") and "job" in schedule:
+            return False
+        return parked(task, schedule, *args, **kw)
+    monkeypatch.setattr(waits, "parked", write)
+    got = later.schedule("say", "every 20m", say="Check the oven", until="2h")
+    assert not got["ok"] and got["error"]
+    assert not later.live() and not _jobs()
+
+
+def test_a_clock_whose_display_survives_a_time_change_is_not_a_receipt():
+    first = _say("3h", "Check the oven")
+    uid = first["task"]
+    jid = int(_job(uid))
+    detail = scheduler._journal.get(jid)["detail"]
+    detail["schedule"]["next_run"] += 7200
+    scheduler._journal.update(jid, status="pending", detail=detail)
+    got = later.schedule("say", ledger.store().artifact_get(uid, later.SLOT)["when"], say="Check the oven")
+    assert not got["ok"] and len(later.live()) == 1
+
+
+def test_withdrawing_one_failed_clock_does_not_cancel_a_numeric_title():
+    first = scheduler.once("w_first", "2h", key="w_key")
+    other = scheduler.create("w_other", "4h", name=str(first["id"]))
+    assert scheduler.cancel(str(first["id"]), key="w_key")
+    assert scheduler.is_pending(other["id"])
+
+
+def test_a_retry_never_silently_keeps_another_late_policy():
+    first = _say("3h", "Check the oven", if_late="run")
+    spec = ledger.store().artifact_get(first["task"], later.SLOT)["when"]
+    got = later.schedule("say", spec, say="Check the oven", if_late="drop")
+    assert not got["ok"] and len(later.live()) == 1
+
+
+def test_a_stale_row_cannot_cancel_another_tasks_clock():
+    from nucleo.circuit import waits
+    first = _say("every 1h", "Check the oven")["task"]
+    other = _say("every 2h", "Water the plants")["task"]
+    job = _job(other)
+    waits.parked(first, {**_row(first)["schedule"], "job": int(job)})
+    later.stop(first)
+    assert scheduler.is_pending(job) and _row(other)["state"] == "waiting"
+
+
+def test_a_migrated_relative_clock_matches_its_absolute_minute():
+    from nucleo.circuit import later_migrate
+    job = scheduler.create("Water the plants", "3h")
+    uid = later_migrate.adopt(scheduler._journal.get(job["id"]), time.time())
+    spec = ledger.store().artifact_get(uid, later.SLOT)["when"]
+    got = later.schedule("say", spec, say="Water the plants")
+    assert got["ok"] and got["existed"] and got["task"] == uid
+    assert got["next"] == job["schedule"]["next_run"] and len(later.live()) == 1

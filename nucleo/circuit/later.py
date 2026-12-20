@@ -142,7 +142,7 @@ def missed(uid: str, row: dict, art: dict, late: float) -> dict | None:
     from nucleo.pulse import scheduler
     circuit.settle(row=uid, state="cancelled", why="missed", outcome=str(row.get("title") or ""))
     if (job := later_fire._job_of(row)) and scheduler.is_pending(job):
-        scheduler.cancel(job)
+        scheduler.cancel(job, key=f"{ORIGIN}:{uid}")
     later_fire._push(uid, _say().later_missed.format(what=str(row.get("title") or ""), when=str(art.get("display") or "")))
     _event("⌛ a scheduled task was missed", str(row.get("title") or ""), uid, late=int(late), if_late=how)
     return {"ok": False, "error": "missed", "task": uid}
