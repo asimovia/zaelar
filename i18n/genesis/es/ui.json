@@ -912,7 +912,7 @@
  "vaultsvc.passkey_cancelled": "passkey cancelada",
  "vaultsvc.passkey_didnt_open": "la passkey no abrió la bóveda",
  "vaultsvc.unlock_first": "desbloquea la bóveda primero",
- "viz.mic_in_use": "🔇 Micrófono en uso por otra app — no puedo oírte",
+ "viz.mic_in_use": "🔇 El micrófono no entrega sonido. No puedo oírte.",
  "viz.mic_silent": "🔇 No capto tu micrófono · ¿lo está usando otra app (SuperWhisper)?",
  "voice.alert_lost_audio": "Se perdió la conexión de audio con zaelar.",
  "voice.alert_not_ready": "El agente no ha llegado a estar listo. Pulsa para reintentar.",

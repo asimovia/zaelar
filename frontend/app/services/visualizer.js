@@ -5,6 +5,7 @@
 // and does the real-time MIC-BLOCKED detection. Imperative by nature; it reads the
 // audio analysers + the reactive store and writes back only UI-facing signals.
 // ============================================================================
+import { MUTE_GRACE_MS } from "./device-health.js?v=1";
 import * as store from "../core/store.js?v=2";
 import { micRMS, micAnalyser, botAnalyser, level } from "./audio.js?v=2";
 import { t as tr } from "../core/i18n.js?v=1";
@@ -122,42 +123,38 @@ function drawOrbFriendly(x, W, H, buf, lvl) {
 // `barEl` (the phone dock's voice bar, V2-956 T7) takes the same level of the agent's voice as a CSS `--lv` (0–1), and
 // `orbCanvas` is null on a shell with no orb: the bar is the agent's voice there.
 let _lv = -1;
+// A track can start muted or be replaced while reopening. Require one continuous loss on the same input.
+export function captureAlarm() {
+  let failing = null, since = 0;
+  return (track, now) => {
+    if (!track || (!track.muted && track.readyState !== "ended")) { failing = null; return false; }
+    if (track !== failing) { failing = track; since = now; }
+    return now - since >= MUTE_GRACE_MS;
+  };
+}
+
 export function startVisualizer({ orbCanvas, vizCanvas, barEl, getStream, getGate, audit }) {
   cancelAnimationFrame(raf);
+  const blocked = captureAlarm();
   function draw() {
     const gate = getGate && getGate();
     if (gate && gate.enabled) gate.update();   // only run the (heavy) speaker-gate DSP when it's actually enabled
 
-    // MIC METER: true RMS of the captured mic. If flat while you talk, the browser is capturing silence (wrong
-    // device / OS mute) — the problem is BEFORE the network, not STT.
-    //
-    // GATED BY AGENT STATE (2026-08-10). Previously it ALWAYS wrote whenever an analyser existed —
-    // and the analyser SURVIVES `stop()` (nothing calls `audio.reset()`), so with the agent stopped the meter
-    // kept publishing a level and the VU meter kept moving: the operator saw «microphone capturing» in
-    // observability and assumed someone was listening. With the agent stopped there is no mic: the level is
-    // 0 and this is reported ONCE (not every frame, so effects are not awakened 60 times per second).
-    // 2026-11-18 — and by the mic's WIRE (`mic.shownOpen`): a closed mic has no level, so nothing that reads it — the
-    // 🎤's meter, the face's «hearing», the spectrum — can look like listening while the mic is off.
+    // Only the live, open microphone drives the meter, even when an analyser outlives capture.
     const live = store.agentLive();
     const micAn = live && micShownOpen() ? micAnalyser() : null;
     if (micAn) { const r = micRMS(); store.setMicLevel(r); if (r > 0.02) audit.silent = false; }
     else if (store.micLevel() !== 0) store.setMicLevel(0);
 
-    // MIC BLOCKED check (real-time): the OS muted our track or another app (SuperWhisper) grabbed the mic → 🚫 ring.
-    // Stopped is not «blocked»: when powering off, REMOVE the 🚫 instead of leaving it stuck at the last value.
+    const listening = live && store.started() && !store.micMuted();
+    const track = listening && getStream()?.getAudioTracks()[0];
+    const muted = blocked(track, performance.now());
     if (!live) {
       if (store.micBlocked().show) store.setMicBlocked({ show: false, msg: "" });
     } else if (store.started()) {
-      const stream = getStream(); const t = stream && stream.getAudioTracks()[0];
-      const muted = !!(t && (t.muted || t.readyState === "ended"));
-      const micMuted = store.micMuted();
-      // if I muted it MYSELF (micMuted), it is not a block: the mic icon indicates that, not the 🚫
-      const show = !micMuted && (muted || audit.silent);
-      store.setMicBlocked({
-        show,
-        msg: muted ? tr("viz.mic_in_use")
-           : (audit.silent ? tr("viz.mic_silent") : ""),
-      });
+      const silent = listening && audit.silent && track && !track.muted && track.readyState === "live";
+      store.setMicBlocked({ show: !!(muted || silent),
+        msg: muted ? tr("viz.mic_in_use") : (silent ? tr("viz.mic_silent") : "") });
     }
 
     const dpr = devicePixelRatio || 1;
