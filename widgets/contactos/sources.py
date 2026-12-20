@@ -66,6 +66,13 @@ def written(db: dict, source: str) -> dict | None:
     return st if (st := _state(db, source)).get("out") else None
 
 
+def invalidate_roster(row: dict) -> None:
+    """A local membership or identity change cannot certify a remote roster."""
+    from . import model
+    if isinstance(row, dict) and row.get("kind") == "group" and model.source_key(row.get("source")) in KNOWN:
+        row["membersKnown"] = False
+
+
 def owe(db: dict, c: dict) -> None:
     """Removing `c` owes each written source EVERY resource of it the row holds: one left behind brings the person
     back on the next read."""
@@ -116,12 +123,7 @@ def connected_sources(but: str = "") -> list[str]:
 # ── the three normalisers ───────────────────────────────────────────────────────────────────────────────
 
 def _meshkore_payload() -> dict:
-    """Clusters as GROUPS whose members are agents (V2-714).
-
-    A cluster is exactly the shape `imports.merge_groups` wants — it has a name, an id that does not
-    change (`cluster_id`), and a member list (`online`). The members are not people, so they arrive as
-    `kind: "agent"`: addressable through the cluster channel, and never folded into somebody's family.
-    """
+    """Online agents are addressable through the cluster, but presence never certifies its full roster."""
     try:
         from connectors import meshkore as _mk
         rows = _mk.get_manager().clusters()
@@ -131,8 +133,8 @@ def _meshkore_payload() -> dict:
     groups = []
     for c in rows or []:
         name = str(c.get("name") or "").strip()
-        cid = str(c.get("cluster_id") or name)
-        if not name:
+        cid = str(c.get("cluster_id") or "").strip()
+        if not name or not cid:
             continue
         members = [{"name": str(h), "kind": "agent",
                     "externalIds": {"meshkore": f"{cid}/{h}"},
@@ -141,7 +143,7 @@ def _meshkore_payload() -> dict:
         groups.append({"name": name, "platform": "meshkore", "subtype": "cluster",
                        "externalIds": {"meshkore": cid},
                        "channels": [{"platform": "meshkore", "handle": name, "chatId": cid}],
-                       "members": members})
+                       "members": members, "membersKnown": False})
     return {"contacts": [], "groups": groups}
 
 

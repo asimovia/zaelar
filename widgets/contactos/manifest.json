@@ -241,7 +241,7 @@
     },
     "show_contact_members": {"done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected_id", "is": "{contactId}"}]},
       "direct": true,
-      "desc": "ENSEÑA QUIÉN ESTÁ en un grupo («quién está en el grupo de la familia», «los miembros del cluster commons»). Solo vale para entradas de tipo grupo. Un canal de difusión no puede enumerar a nadie y lo dice en vez de contestar «ninguno»",
+      "desc": "ENSEÑA QUIÉN ESTÁ en un grupo («quién está en el grupo de la familia», «los miembros del cluster commons»). Solo vale para entradas de tipo grupo. Si membersKnown es verdadero, el total es memberCount y members puede ser una muestra recortada (…). Si es falso, puede haber contactos históricos: no confirmes miembros actuales, un total ni que no hay nadie",
       "payload": {
         "contactId": "string (el grupo)"
       },

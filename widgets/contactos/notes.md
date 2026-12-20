@@ -63,3 +63,20 @@ boolean because four modules read it, and `set_flag favorite` writes that field.
 (`kind: "restaurante"`) is a place, no longer a person. `remove_contact` keeps the row in a bounded trash and
 `restore_contact` brings it back with its id, withdrawing a Google deletion still queued for it. A pushed `kind`
 is normalised on the server, because the card compares it literally («empresa» showed everything).
+
+## Visible selection and membership
+
+The detail view reports the local directory ID it painted. Resolve merged IDs before comparing
+the selection. Two people can share a name and a previous paint can still be on screen.
+
+A group can be addressable even when its roster is unavailable. The producer owns the evidence
+for a complete read. Keep prior contacts on partial reads. A retained union supports an exact
+count only when a complete enumeration covers it. Schema 6 invalidates unsupported certainty
+on older imported groups without dropping their members or requiring a network refresh.
+
+The members action reports a confirmed total separately from its bounded sample. A hidden or
+missing row prevents confirmation. An unknown total must never be read as zero.
+
+Group names can change or coincide across services. Only a source and its stable chat identifier
+can link an imported roster to a directory row. Ambiguous old rows keep their data without
+certifying membership. A local deletion, fold or restore cannot prove a remote membership change.

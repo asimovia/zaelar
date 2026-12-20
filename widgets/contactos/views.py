@@ -24,13 +24,16 @@ def _a_show_contact_members(action, payload, q, db, contacts, now) -> dict:
     c = _d._find(db, payload.get("contactId"))
     if not c or c.get("kind") != "group":
         return {"ok": False, "error": "eso no es un grupo — pide el grupo por su nombre"}
-    rows = [_d._public(x) for x in _d.visible(db) if x["id"] in (c.get("members") or [])]
+    ids = set(c.get("members") or [])
+    rows = [_d._public(x) for x in _d.visible(db) if x["id"] in ids]
     _d._push_view(db, {"contactId": c["id"]})          # declared a view: the card opens the group it read out
     _d.store.save(_d.WIDGET_ID, db)
-    d = _d.view_data(q)
-    d.update({"ok": True, "result": {"group": _d._public(c), "members": rows,
-                                     "membersKnown": c.get("membersKnown", True)}})
-    return d
+    # The receipt may trim the list. Keep the verdict and total ahead of its sample.
+    known = _d.model.member_count(c) == len(rows)
+    # The card reads the saved view. Its hidden shelf must not travel back with a membership answer.
+    return {"ok": True, "view": _d._fresh_view(db),
+            "result": {"membersKnown": known, "memberCount": len(rows) if known else None,
+                       "members": rows, "group": _d._public(c)}}
 
 
 def _a_show_view(action, payload, q, db, contacts, now) -> dict:

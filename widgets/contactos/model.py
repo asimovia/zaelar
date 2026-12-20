@@ -70,6 +70,13 @@ _SOURCE_ALIASES = {"google-contacts": "google", "google contacts": "google", "go
                    "icloud": "icloud", "apple": "icloud", "carddav": "carddav"}
 
 
+def member_count(group: dict) -> int | None:
+    """Unknown is distinct from a confirmed empty list. Legacy broadcast channels did not enumerate."""
+    members = group.get("members")
+    known = group.get("membersKnown", bool(members) or group.get("subtype") != "channel")
+    return len(members) if known is True and isinstance(members, list) else None
+
+
 def norm(s) -> str:
     """Accent/case-insensitive comparable form, so «Elfo On» and «elfo ón» never pile up as duplicates."""
     s = str(s or "")                         # an ASCII text has no marks to strip (the install door asks it a lot)

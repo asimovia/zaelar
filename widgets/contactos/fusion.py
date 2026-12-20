@@ -14,7 +14,7 @@ from __future__ import annotations
 import copy
 import time
 
-from . import channels, identity, model
+from . import channels, identity, model, sources
 
 #: How many folded rows are kept for an undo — the newest.
 MERGED_MAX = 2000
@@ -127,6 +127,7 @@ def fold(db: dict, into: dict, other: dict, *, by: str = "") -> dict:
     for c in db["contacts"]:                              # whoever pointed at the folded row points at the person
         if oid in (c.get("members") or []):
             c["members"] = list(dict.fromkeys(iid if m == oid else m for m in c["members"]))
+            sources.invalidate_roster(c)
         if str(c.get("parentId") or "") == oid:
             c["parentId"] = iid
     _move_rules(oid, iid)
@@ -164,6 +165,9 @@ def split(db: dict, cid) -> dict | None:
     keep = next((c for c in db.get("contacts") or [] if str(c.get("id")) == resolve_id(db, rec.get("into"))), None)
     row, gave = rec["row"], rec.get("gave") or {}
     if keep is not None:
+        for group in db.get("contacts") or []:
+            if keep["id"] in (group.get("members") or []):
+                sources.invalidate_roster(group)
         for key in ("phones", "emails"):
             for v in gave.get(key) or []:
                 model.drop_detail(keep, key, v)

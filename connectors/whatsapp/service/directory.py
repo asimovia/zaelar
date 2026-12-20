@@ -84,7 +84,7 @@ async def _drain_contacts() -> None:
                 groups.append({"name": subject, "platform": "whatsapp", "subtype": "group",
                                "externalIds": {"whatsapp": gid},
                                "channels": [{"platform": "whatsapp", "chatId": gid}],
-                               "members": []})
+                               "members": [], "membersKnown": False})
             partial = bool(got.get("partial", True))
             people += await chat_people({str(r["externalIds"]["whatsapp"]) for r in people})
         except Exception as e:  # noqa: BLE001
