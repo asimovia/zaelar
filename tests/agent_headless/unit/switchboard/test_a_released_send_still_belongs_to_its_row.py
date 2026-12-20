@@ -1484,7 +1484,7 @@ def test_the_loopback_transport_scopes_receipts_to_its_own_account():
         double.stop()
 
 
-@pytest.mark.parametrize("event", ["wait", "status", "continue", "act", "stale"])
+@pytest.mark.parametrize("event", ["wait", "status", "continue", "act", "stale", "read_failure", "unreadable"])
 def test_a_reviewed_task_pause_survives_provider_exit(world, monkeypatch, event):
     from nucleo import queue
     from nucleo.workers import ended, session_finish
@@ -1499,10 +1499,30 @@ def test_a_reviewed_task_pause_survives_provider_exit(world, monkeypatch, event)
         line, = task_record.take(rec.uid, [])
         scope = {"scope": "act", "act": {"action": "widget_data", "payload": SEND}} if event == "act" else {"scope": "task"}
         assert task_record.review(rec, {**line, **scope, "decision": decision})["ok"]
+    if event in ("read_failure", "unreadable"):
+        read = ts.task_get
+        failures = [True] * (2 if event == "unreadable" else 1)
+
+        def transient(uid, *, strict=False):
+            if failures:
+                failures.pop()
+                if strict:
+                    raise OSError("task read interrupted")
+                return None
+            return read(uid, strict=strict)
+
+        monkeypatch.setattr(ts, "task_get", transient)
+        monkeypatch.setattr(session_finish.circuit, "goal_withdrawn", lambda rec: False)
     close = AsyncMock()
     monkeypatch.setattr(session_finish, "_ending", close)
     monkeypatch.setattr(session_finish, "_closing", AsyncMock())
     monkeypatch.setattr(session_finish._process_view, "keep", Mock())
+    if event == "unreadable":
+        with pytest.raises(OSError):
+            asyncio.run(session_finish._finish(Mock(_rec=rec)))
+        close.assert_not_awaited()
+        assert rec.parked and ts.task_get(rec.uid)["state"] == "running"
+        return
     asyncio.run(session_finish._finish(Mock(_rec=rec)))
     if event in ("continue", "act"):
         close.assert_awaited_once()

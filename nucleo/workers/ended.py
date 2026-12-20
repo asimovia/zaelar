@@ -3,12 +3,8 @@ from __future__ import annotations
 
 import time
 
-# V2-198 — worker SESSION states, enumerated ONCE (four hand-written filters before). Finished/cancelled/failed
-# sessions vanished with no fact left — V2-150's hole one level up, hitting every escalation, not just `kind=web`.
 LIVE_SESSION_STATES = frozenset({"queued", "running"})
-# V2-238 — «relevada» is an ending of its own: the session is gone, but the ERRAND is not. It used to live as
-# `error`, and with that the engine announced to the operator a death that had not happened while the relay
-# worked.
+# A relay ends the session while the task continues.
 ENDED_SESSION_STATES = frozenset({"done", "error", "cancelled", "relevada"})
 # Only an operator cancellation ends the task. Host stops preserve the worker checkpoint.
 OPERATOR, SHUTDOWN = "operator", "shutdown"
@@ -45,19 +41,25 @@ def park_reviewed(rec):
     from nucleo import queue
     from nucleo.circuit import ledger, waits
     uid = getattr(rec, "uid", "")
-    for _ in range(2):  # Re-read once if another input changed the projection during the transition.
-        row = ledger.store().task_get(uid) if uid else None
-        if not row or not row.get("owner") or row["state"] != queue.RUNNING:
-            return False
-        if row.get("session_id") and row["session_id"] != getattr(rec, "native_sid", ""):
-            return False
-        if not (guard := pause_evidence(row)):
-            return False
-        if queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER,
-                        deadline=int(time.time() + waits.answer_wait_s()), **guard):
-            break
-    else:
-        raise RuntimeError("Could not checkpoint the reviewed task pause")
+    for attempt in range(2):
+        try:
+            row = ledger.store().task_get(uid, strict=True) if uid else None
+            if not row or not row.get("owner") or row["state"] != queue.RUNNING:
+                return False
+            if row.get("session_id") and row["session_id"] != getattr(rec, "native_sid", ""):
+                return False
+            if not (guard := pause_evidence(row)):
+                return False
+            if queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER,
+                            deadline=int(time.time() + waits.answer_wait_s()), **guard):
+                break
+            raise RuntimeError("Could not checkpoint the reviewed task pause")
+        except Exception as exc:
+            from loguru import logger
+            logger.warning(f"Worker pause check failed ({type(exc).__name__}), attempt {attempt + 1}")
+            if attempt:
+                rec.parked = True  # Leave recovery to the queue. An unreadable row cannot authorize a relay.
+                raise
     rec.waiting_on, rec.parked = waits.USER_ANSWER, True
     ledger.kept_result(rec)
     return True
