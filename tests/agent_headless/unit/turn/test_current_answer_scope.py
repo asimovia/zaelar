@@ -122,3 +122,14 @@ def test_replacement_before_the_mouth(store, clock, lang, door, monkeypatch):
     clock.t += 1
     _reply(store, clock, lang)
     assert not door
+
+
+def test_a_closed_question_cannot_be_announced_again(monkeypatch):
+    from dataclasses import replace
+    from nucleo.conversation_host import mouth
+    from nucleo.cli import worker_api_answer, worker_api_asks
+    from tests.agent_headless.unit.turn.test_an_entry_is_bound_to_the_question_presented_to_it import _q
+    order = replace(_q("s1", "same"), ask_gen="generation")
+    monkeypatch.setattr(worker_api_answer, "_entry", lambda _: {"gen": "generation", "state": "answered"})
+    monkeypatch.setattr(worker_api_asks, "pending_asks", lambda: [])
+    assert mouth.withdrawn(order)

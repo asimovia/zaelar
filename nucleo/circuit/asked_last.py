@@ -53,8 +53,8 @@ def snapshot(ask_id: str) -> dict:
     """The public handle can be reused. Snapshot its owner before delivery, outside the presentation lock."""
     if ask_id:
         try:
-            from nucleo.cli.worker_api_answer import _entry
-            return _entry(ask_id) or {}
+            from nucleo.cli.worker_api_asks import pending_asks
+            return next((a for a in pending_asks() if a["ask_id"] == ask_id), {})
         except Exception as exc:  # noqa: BLE001 — no identity, no implicit answer
             __import__("logging").getLogger("zaelar.circuit").debug("Presentation unavailable: %s", type(exc).__name__)
     return {}
