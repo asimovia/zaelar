@@ -132,8 +132,7 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
                     wid = _rd.instance_id(_sid)
         except Exception:
             pass
-        # V2-757 — an id outside the CATALOGUE is not mounted and does not answer `ok` (a «--help» card once
-        # appeared on his screen); the error names what exists. Close is not validated: closing nothing is harmless.
+        # Only a show needs a catalog entry. Closing an absent widget is harmless.
         if action == "show_widget":
             _base = str(wid).split("::", 1)[0].strip().lower()
             try:
@@ -153,16 +152,17 @@ async def _exec_allow(action: str, payload: dict, rec) -> dict:
         try:
             from nucleo.acts import canvas
             _src = f"worker:{getattr(rec, 'task_id', '')}"        # V2-039: provenance — Brain Worker command
-            extra = {}
-            _tid = getattr(rec, "trace_id", "")                   # V2-044: HTTP handler without context → session trace
-            if _tid:
-                extra["trace"] = _tid
-                extra["span"] = f"worker:{getattr(rec, 'task_id', '')}"
+            extra = {"trace": rec.trace_id, "span": _src} if getattr(rec, "trace_id", "") else {}
             # a worker's close names its card: with no id the canvas closes EVERY card (refactor2710-04)
             if not str(wid or "").strip():
                 return {"ok": False, "error": "close_widget needs the widget it closes"}
-            canvas.apply("show" if action == "show_widget" else "close", str(wid), src=_src, **extra)
-            return {"ok": True, "result": {"widget": wid}}
+            seq = canvas.apply_seq("show" if action == "show_widget" else "close", str(wid), src=_src, **extra)
+            if seq is None:
+                return {"ok": False, "error": "the canvas door refused it"}
+            from nucleo import circuit
+            # The report handler must be free to run while the worker waits for this order.
+            receipt = await asyncio.to_thread(circuit.order_done, seq) if action == "show_widget" else {}
+            return {"ok": True, "result": {"widget": wid, **receipt}}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
     if action == "widget_data":
