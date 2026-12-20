@@ -1,5 +1,4 @@
-"""The model's order: carry out its reply or silence, its repair round, and the lines that tell the model why.
-Split out of `run.py`; it imports only `ending`, `act`, `say` and `failed`."""
+"""Execute a reply, silence or repair round and explain the decision to the model."""
 from __future__ import annotations
 
 import asyncio
@@ -7,11 +6,11 @@ from typing import TYPE_CHECKING
 
 from conversation.inbox.mailbox import Batch
 from conversation.manager import claims as CL, commands, stop
-from conversation.ports import ACT_CLASS, ADD, EDIT, ToolCall, ToolResult
+from conversation.ports import ACT_CLASS, ADD, EDIT, RELIEVED, ToolCall, ToolResult
 from conversation.manager.failed import fail as _fail, landed as _landed, say_lost as _say_lost, went as _went
 from conversation.manager.ending import RECEIPT, RESTATED, UNVERIFIED, UNVERIFIED_ALT, _emit, close
 from conversation.manager.act import _reads, _real, _said_something
-from conversation.manager.say import _acted, _barge_cut, _last_answer, _line, _listening, _park, _publish, _silent, _typed_only
+from conversation.manager.say import _acted, _barge_cut, _last_answer, _line, _listening, _park, _publish, _read_effect, _silent, _typed_only
 
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
@@ -107,23 +106,23 @@ def _made_for_a_change(steps: list) -> bool:
 
 #: a receipt's verdicts that say the act went out but its end state was not seen (yet): `started`, `unverifiable`
 UNSEEN = ("started", "unverifiable")
-#: how often an act's end state is read again while its reply waits for it (verify-after-act)
 CONFIRM_EVERY_MS = 250
 
 
 async def _unconfirmed(conv, r) -> bool:
-    """Recheck observable effects until confirmed or timed out. A receipt still unseen at the
-    deadline cannot support a claim of success. Never infer a verdict from the reply text."""
+    """Only an initial missing read skips verification. Later gaps cannot retract an outstanding verdict."""
     attest = getattr(conv.tools, "attest", None)
     todo = [i for i, f in enumerate(r.facts) if f.get("effect") and (f.get("data") or {}).get("done") in UNSEEN]
     until, unseen = conv.clock.mono_ms() + conv.cfg.confirm_wait_ms, set()
     while attest is not None and todo:
-        unseen = set()
         for i in todo:
-            now = await asyncio.to_thread(attest, r.facts[i]["effect"])
+            now = await _read_effect(r, attest, r.facts[i]["effect"])
             if now == "met":
                 r.facts[i] = {**r.facts[i], "data": {**(r.facts[i].get("data") or {}), "done": "met"}}
-            unseen |= {i} if now == "unmet" else set()
+            if now in ("met", RELIEVED):
+                unseen.discard(i)
+            elif now is not None:
+                unseen.add(i)
         todo = sorted(unseen)
         if not todo or conv.clock.mono_ms() >= until:
             break
@@ -170,8 +169,7 @@ def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> b
 
 
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
-    """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
-    the honest line was our last line, so it is never said twice in a row); True = the run is over."""
+    """Return False to repair the order or True to end the run."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
     later = isinstance(cmd, commands.Reply) and cmd.later
     unsaid = _unsayable(cmd)

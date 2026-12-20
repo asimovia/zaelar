@@ -1,14 +1,8 @@
-"""The manager of one account: ONE writer (a lease on the store, I5), ONE run at a time, the policy table applied to
-everything that arrives. Three states: Idle → Running → Speaking → Idle; whether the run claimed an effect is a fact
-of the run, and collecting is the inbox's window. Every wait has its deadline, and the sweep is where they expire.
-
-`hear(signal)` feeds the ear; `give(envelope)` takes what other producers send (workers, connectors, reminders,
-buttons); `ack(...)` takes the mouth's acknowledgements; `pump()` runs what is ready until nothing is; `sweep(now)`
-is the clock's turn — holds, deferrals, lines nobody acknowledged, voices nobody ends, requests past their
-liveness budget — and runs on its own timer (`keep_time`), never only inside `pump`. The control lane (onset, stop,
-acks) never waits for a run. A new input during a run is applied at the run's next checkpoint: SUPERSEDE replaces the
-RUN (never the request), FOLLOW_UP queues, CANCEL_RUN drops it, SILENCE stops our voice. A person's entry opens
-its request in the SAME transaction that accepts it, so liveness counts from the moment it was accepted.
+"""One writer per account under a store lease. One run at a time, from idle to running to speaking.
+Hear, give and ack accept input. Pump handles available work. The independent sweep expires waits.
+Stop, onset and acknowledgements never wait for the run. At its next checkpoint a new entry can
+replace the run (never its request), queue a follow-up, cancel or silence it. Entry acceptance
+and opening its request share a transaction so the liveness clock starts immediately.
 """
 from __future__ import annotations
 
@@ -85,6 +79,7 @@ class Running:
     door_asks: str = ""                   # …when that line is a question of his yes: its row's `ask_id`, said with it
     effects: dict = field(default_factory=dict)   # call_id → the reservation of the act it claimed (`Claimed.effect_id`)
     promise_pending: bool = False        # keep receipt wording scoped through repair, waits and failure
+    relieved: set[str] = field(default_factory=set)  # superseded effects stay superseded through repair and publication
     facts: list = field(default_factory=list)     # what its reply asserts: the acts that landed, each with its reservation
     inherited: list = field(default_factory=list)   # (call, result) run before the model — a shortcut's act: it reads it
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)
