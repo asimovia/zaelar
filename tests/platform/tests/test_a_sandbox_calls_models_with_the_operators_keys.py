@@ -81,3 +81,42 @@ def test_a_sandbox_from_a_worktree_runs_with_the_decision_layer_on(monkeypatch, 
     env = {"TYPESAFE_API_KEY": "exported"}
     SE.lend_decision_key(env)
     assert env["TYPESAFE_API_KEY"] == "exported"
+
+
+def test_the_source_matches_the_engine_store_in_the_main_checkout(tmp_path):
+    root = SE._main_checkout()
+    path = subprocess.check_output(
+        [sys.executable, "-c", "from config.credentials import STORE; print(STORE)"],
+        cwd=str(SE.ENGINE), env={**os.environ, "ZAELAR_WORKSPACE": str(tmp_path)}, text=True)
+    assert SE.OPERATOR_STORE == root / Path(path.strip()).relative_to(tmp_path)
+    assert SE.DECISION_KEY_FILE == root / ".meshkore" / "credentials" / "jev.md"
+
+
+def test_only_declared_model_keys_are_lent(monkeypatch, tmp_path):
+    from config import models
+    store = _store(tmp_path)
+    monkeypatch.setattr(SE, "OPERATOR_STORE", store)
+    monkeypatch.setattr(models, "services", lambda: {"brain": {}})
+    monkeypatch.setattr(models, "lead", lambda _: {"key_env": "FIRST_KEY"})
+    monkeypatch.setattr(models, "rungs", lambda _: [{"key_env": "PRIMARY_KEY"}, {"key_env": "BACKUP_KEY"}])
+    store.write_text('FIRST_KEY=a\nPRIMARY_KEY="b=c"\nBACKUP_KEY=d\nOTHER_TOKEN=private\n', encoding="utf-8")
+    lent = SE.lend_credentials(tmp_path / "ws")
+    assert lent.read_text(encoding="utf-8") == 'FIRST_KEY=a\nPRIMARY_KEY="b=c"\nBACKUP_KEY=d\n'
+
+
+def test_a_failed_boot_returns_the_loan_and_leaves_existing_stores_alone(monkeypatch, tmp_path):
+    import pytest
+    monkeypatch.setattr(SE, "OPERATOR_STORE", _store(tmp_path))
+    monkeypatch.setattr(SE.subprocess, "Popen", lambda argv, **kw: _FakeProc())
+    def fail_boot(eng, timeout):
+        raise TimeoutError("boot")
+    monkeypatch.setattr(SE, "_wait_ready", fail_boot)
+    ws = tmp_path / "ws"
+    dest = ws / "credentials" / "zaelar.env"
+    with pytest.raises(TimeoutError):
+        SE.spawn_engine(workspace=ws, port=12345)
+    assert not dest.exists()
+    dest.write_text("unrelated", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        SE.spawn_engine(workspace=ws, port=12345)
+    assert dest.read_text(encoding="utf-8") == "unrelated"
