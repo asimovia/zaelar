@@ -1,16 +1,5 @@
-"""The trash of appointments — a cancellation that does not ask is undone with `restore_meeting` (2026-10-05).
-
-Tasks have had a trash since V2-748 (`tasklists._to_trash`): a removal that no longer asks needs a way back. An
-appointment had none, so «cancel the architecture meeting» was final — and for a series it was worse, because the
-three shapes of a cancellation are three different undos:
-
-  · `delete` — the rows left the store; they come back VERBATIM minus what tied them to the old Google event and
-    the old notice (a fresh event and a fresh notice are made, the way a new booking makes them);
-  · `skip`   — one day of a series was skipped; the day leaves `repeat.skip` again;
-  · `cut`    — a series was ended early; its `until` goes back to what it was.
-
-Bounded like the tasks' trash: twenty entries, the oldest falls off. It reads and writes only the agenda's own store.
-"""
+"""Recreate deleted appointments with fresh ties. Undo series edits only on the original meetingId.
+Validate every target before changing any live row."""
 from __future__ import annotations
 
 import copy
@@ -29,9 +18,8 @@ def _norm(s) -> str:
 
 
 def put(db: dict, kind: str, rows: list, **extra) -> None:
-    """Remember what a cancellation took. Called with the rows it acted on: `delete` before they leave the store
-    is not required (they are copied), `skip`/`cut` with the series rows and `day` / `until_before`."""
-    if not rows:
+    """Keep the post-cancellation rows. A repeated cut must not mask the real undo."""
+    if not rows or (kind == "cut" and rows[0]["repeat"].get("until") == extra.get("until_before")):
         return
     entry = {"at": time.time(), "kind": kind, "label": str(rows[0].get("title") or ""),
              "rows": [copy.deepcopy(r) for r in rows], **extra}
@@ -41,51 +29,64 @@ def put(db: dict, kind: str, rows: list, **extra) -> None:
 
 
 def head(db: dict) -> dict | None:
-    bin_ = db.get(_KEY) or []
-    return dict(bin_[-1]) if bin_ else None
+    return dict(bin_[-1]) if (bin_ := db.get(_KEY)) else None
 
 
-def _series(db: dict, row: dict) -> dict | None:
-    return next((m for m in db.get("meetings", []) if isinstance(m.get("repeat"), dict)
-                 and str(m.get("date") or "") == str(row.get("date") or "")
-                 and _norm(m.get("title")) == _norm(row.get("title"))), None)
+def _series_changes(db, entry):
+    from . import recur
+
+    def pattern(m):
+        return m.get("date"), {k: v for k, v in (m.get("repeat") or {}).items() if k not in ("skip", "until")}
+
+    changes = {}
+    for row in entry["rows"]:
+        mid = row.get("meetingId")
+        hits = [m for m in db.get("meetings", []) if mid and m.get("meetingId") == mid]
+        if mid in changes or len(hits) != 1 or not isinstance(hits[0].get("repeat"), dict):
+            return []
+        if not isinstance(row.get("repeat"), dict) or pattern(row) != pattern(hits[0]):
+            return []
+        live = hits[0]
+        rule = live["repeat"].copy()
+        if entry["kind"] == "skip":
+            day = entry.get("day")
+            skipped = rule.get("skip") or []
+            rule["skip"] = [d for d in skipped if d != day]
+            if day not in skipped or not recur.occurs_on({**live, "repeat": rule}, day):
+                return []
+        else:
+            end = rule.pop("until", None)
+            prior = entry.get("until_before")
+            if not end or end != row["repeat"].get("until") or prior is None or prior == end:
+                return []
+            if prior:
+                rule["until"] = prior
+        changes[mid] = (live, rule)
+    return changes.values()
 
 
 def restore(db: dict, payload: dict) -> dict:
-    """Bring back the last cancellation, or the latest whose title contains `title`/`what`. Never raises."""
+    """Restore the latest matching entry. Its label selects an undo, never a live appointment."""
     from . import data as _d
-    bin_ = db.get(_KEY) or []
-    if not bin_:
+    if not (bin_ := db.get(_KEY)):
         return {"ok": False, "error": "the appointments trash is empty — nothing was cancelled that I can bring back"}
     want = _norm(payload.get("title") or payload.get("what") or "")
-    idx = len(bin_) - 1
-    if want:
-        hits = [i for i, e in enumerate(bin_) if want in _norm(e.get("label"))]
-        if not hits:
-            return {"ok": False, "error": f"nothing called that in the trash; the last one cancelled was "
-                                          f"«{bin_[-1].get('label')}»"}
-        idx = hits[-1]
-    entry = bin_.pop(idx)
-    kind, back = entry.get("kind"), 0
-    for row in entry.get("rows") or []:
-        if kind == "skip":
-            ser = _series(db, row)
-            day = str(entry.get("day") or "")
-            if ser is not None and day in (ser["repeat"].get("skip") or []):
-                ser["repeat"]["skip"] = [x for x in ser["repeat"]["skip"] if x != day]
-                _d.gcal.patch_google(ser)
-                back += 1
-        elif kind == "cut":
-            ser = _series(db, row)
-            if ser is not None:
-                prev = str(entry.get("until_before") or "")
-                if prev:
-                    ser["repeat"]["until"] = prev
-                else:
-                    ser["repeat"].pop("until", None)
-                _d.gcal.patch_google(ser)
-                back += 1
-        else:
+    idx = next((i for i in reversed(range(len(bin_))) if want in _norm(bin_[i].get("label"))), None)
+    if idx is None:
+        return {"ok": False, "error": f"nothing called that in the trash; the last one cancelled was «{bin_[-1].get('label')}»"}
+    entry = bin_[idx]
+    kind, rows = entry.get("kind"), entry.get("rows") or []
+    if not rows or kind not in ("delete", "skip", "cut"):
+        return {"ok": False, "error": "incomplete cancellation"}
+    if kind != "delete":
+        changes = _series_changes(db, entry)
+        if not changes:
+            return {"ok": False, "error": "the original series or cancellation has changed"}
+        for live, rule in changes:
+            live["repeat"] = rule
+            _d.gcal.patch_google(live)
+    else:
+        for row in rows:
             fresh = {k: v for k, v in row.items() if k not in _TIES}
             if not fresh.get("allDay") and fresh.get("startTime"):
                 day = _d.recur.next_occurrence(fresh, _d._today()) or str(fresh.get("date") or "")
@@ -93,6 +94,6 @@ def restore(db: dict, payload: dict) -> dict:
                 if jid:
                     fresh["reminder_id"], fresh["remindAt"] = jid, at
             _d.gcal.commit_meeting(db, fresh)
-            back += 1
-    return {"ok": True, "restored": back, "what": kind, "title": entry.get("label") or "",
+    bin_.pop(idx)
+    return {"ok": True, "restored": len(rows), "what": kind, "title": entry.get("label") or "",
             **({"day": entry["day"]} if entry.get("day") else {})}

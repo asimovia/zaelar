@@ -130,3 +130,74 @@ def test_a_search_without_a_single_fit_retires_the_previous_proposal(ag, bounds)
     assert ag.load_db().get("proposed")
     assert ag.apply_action("find_free", {**day, **bounds})["ok"]
     assert not ag.load_db().get("proposed")
+
+
+def _series(mid):
+    return {"meetingId": mid, "title": "Choir", "date": "2027-01-04",
+            "repeat": {"freq": "weekly", "skip": ["2027-01-11", "2027-01-18"], "until": "2027-03-01"}}
+
+
+@pytest.mark.parametrize("kind", ["skip", "cut"])
+def test_series_undo_follows_the_original_id(monkeypatch, kind):
+    from widgets.agenda import data, meeting_trash
+    patched = []
+    monkeypatch.setattr(data.gcal, "patch_google", lambda row: patched.append(row["meetingId"]))
+    other, target = _series("first"), _series("second")
+    db = {"meetings": [other, target]}
+    meeting_trash.put(db, kind, [target], day="2027-01-11", until_before="2027-05-01")
+    target["title"] = "New name"
+    result = meeting_trash.restore(db, {})
+    assert result["ok"] and result["restored"] == 1
+    assert other == _series("first") and patched == ["second"]
+    assert meeting_trash.head(db) is None
+    if kind == "skip":
+        assert target["repeat"]["skip"] == ["2027-01-18"]
+    else:
+        assert target["repeat"]["until"] == "2027-05-01"
+
+
+@pytest.mark.parametrize("case", ["missing", "no_id", "duplicate", "changed_end", "already_restored", "moved",
+                                   "frequency", "missing_end", "moved_cut"])
+def test_a_stale_series_undo_keeps_the_whole_entry(monkeypatch, case):
+    import copy
+    from widgets.agenda import data, meeting_trash
+    patched = []
+    monkeypatch.setattr(data.gcal, "patch_google", lambda row: patched.append(row["meetingId"]))
+    first, second = _series("first"), _series("second")
+    db = {"meetings": [first, second]}
+    if case in ("changed_end", "frequency", "missing_end", "moved_cut"):
+        meeting_trash.put(db, "cut", [second], until_before="2027-05-01")
+        if case == "changed_end":
+            second["repeat"]["until"] = "2027-02-01"
+        if case == "frequency":
+            second["repeat"]["freq"] = "daily"
+        if case == "missing_end":
+            db["meetingTrash"][-1].pop("until_before")
+        if case == "moved_cut":
+            second["date"] = "2027-01-05"
+    else:
+        if case == "no_id":
+            second.pop("meetingId")
+        meeting_trash.put(db, "skip", [first, second], day="2027-01-11")
+        if case == "missing":
+            db["meetings"].pop()
+        if case == "duplicate":
+            db["meetings"].append(copy.deepcopy(second))
+        if case == "already_restored":
+            second["repeat"]["skip"] = []
+        if case == "moved":
+            second["date"] = "2027-01-05"
+    before = copy.deepcopy(db)
+    assert meeting_trash.restore(db, {})["ok"] is False
+    assert db == before and not patched
+
+
+def test_an_unchanged_end_does_not_cover_the_real_cut(monkeypatch):
+    from widgets.agenda import data, meeting_trash
+    monkeypatch.setattr(data.gcal, "patch_google", lambda row: True)
+    row = _series("only")
+    db = {"meetings": [row]}
+    meeting_trash.put(db, "cut", [row], until_before="")
+    meeting_trash.put(db, "cut", [row], until_before=row["repeat"]["until"])
+    assert meeting_trash.restore(db, {})["ok"]
+    assert "until" not in row["repeat"] and not meeting_trash.head(db)
