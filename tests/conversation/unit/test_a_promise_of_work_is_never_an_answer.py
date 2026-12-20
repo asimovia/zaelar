@@ -168,7 +168,8 @@ def test_a_single_unnamed_receipt_cannot_confirm_the_entire_request(store, monke
     assert _after_a_start(store, result, words, request) == [expected]
 
 
-def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store):
+@pytest.mark.parametrize("voice", [False, True])
+def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store, voice):
     from conversation.config import Config
 
     h = Harness(store, grace=False, config=Config(verdicts=("met", "unverifiable")))
@@ -183,7 +184,41 @@ def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store):
         raise RuntimeError("repair unavailable")
 
     h.model.default = model
-    h.typed("w1 w2", 10)
+    if voice:
+        h.utter([(["w1", "w2"], 0)])
+    else:
+        h.typed("w1 w2", 10)
     h.settle(2000)
     assert len(h.model.calls) >= 3
-    assert [o.text for o in h.mouth.orders] == ["task.start:unverifiable"]
+    if voice:
+        assert any("task.start:unverifiable rest:partial" in row["text"] for row in h.owed.rows.values())
+    else:
+        assert [o.text for o in h.mouth.orders] == ["task.start:unverifiable"]
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store, monkeypatch, moved):
+    from conversation.ports import COVER
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    from widgets import names
+
+    monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
+    h = Harness(store)
+    words = h.conv.words = PackWords()
+    request = "Pon un aviso para hoy y otro para mañana y otro para el jueves"
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met", "undo": True})
+    rounds = [[ToolCall(k, "agenda_add", {"widget": "agenda", "action": "add", "payload": {"what": k}})]
+              for k in ("a", "b")[:2 if moved else 1]]
+    rounds.append([reply("pending", later=True), Done()])
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    end = h.utter([(request.split(), 0)])
+    h.at(end + 20).pump()
+    assert len(h.tools.calls) == len(rounds) - 1 and not [o for o in h.mouth.orders if o.origin != COVER]
+    if moved:
+        h.tools.now[h.tools.calls[-1][2]] = "unmet"
+    h.settle()
+    expected = words.line("acted_unconfirmed", request).replace("{card}", names.card_name("agenda"))
+    assert [o.text for o in h.mouth.orders if o.origin != COVER] == [expected]
+    if moved:
+        assert any(p.get("moved") for _, _, p in h.tel.events if p.get("command") == "reread")

@@ -49,6 +49,8 @@ def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice
     «I lost that». `voice` False: a batch that cut our voice — its line never goes back to the voice."""
     if conv.owed is not None:
         more = {"acts": tuple(acts), "what": say._his_text(r)} if acts else {}
+        if acts and r.promise_pending:
+            more["rest"] = "partial"
         reqs = list(r.requests if requests is None else requests)
         for req in reqs[:1] if acts else reqs:      # what landed is ONE line for the end, keyed by its first request
             conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=voice, **more)
@@ -93,7 +95,7 @@ def let_go(conv: "Conversation", r: "Running | None", key: str = "", *, requests
     if not acts and not key or not reqs:
         return False
     conv.owed.owe(conv.account, f"conv:stopped:{reqs[0]}", "stopped", voice=False, what=words, acts=tuple(acts),
-                  rest="let_go")
+                  rest="partial" if r and r.promise_pending else "let_go")
     return True
 
 

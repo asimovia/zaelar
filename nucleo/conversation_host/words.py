@@ -45,8 +45,7 @@ class PackWords:
         """The pack of the language his words are in (`near`, when the engine can tell), else the operator's, then
         English: a reply to an English line is never a Spanish one, and a pack without the key never makes the manager
         silent."""
-        from i18n import langs
-        from i18n import spoken_lang
+        from i18n import langs, spoken_lang
         heard = spoken_lang.language_of(near) if near else ""
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
@@ -60,8 +59,8 @@ class PackWords:
         said, facts, met = [], [], []
         for act in acts:
             card, verdict, removal = _fact(act)
-            # An unnamed receipt cannot vouch for the entire request while a promise is still outstanding.
-            if rest == "partial" and not card:
+            # Neither a card name nor a generic label identifies which of several orders landed.
+            if rest == "partial":
                 verdict = "unverifiable"
             if verdict == "met":
                 met.append(act)
@@ -81,6 +80,8 @@ class PackWords:
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")
         plain = " ".join(p for p in said if p)
+        if rest == "partial":
+            return plain  # No free wording can reconstruct the missing link between orders and receipts.
         tail = self.line({"let_go": "acted_let_go", "not_done": "acted_not_done"}[rest], near) if rest in (
             "let_go", "not_done") else ""            # the pack's own, true whatever is left: it stopped, or did not finish
         plain = " ".join(p for p in (plain, tail) if p)

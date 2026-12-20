@@ -84,6 +84,7 @@ class Running:
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
     door_asks: str = ""                   # …when that line is a question of his yes: its row's `ask_id`, said with it
     effects: dict = field(default_factory=dict)   # call_id → the reservation of the act it claimed (`Claimed.effect_id`)
+    promise_pending: bool = False        # keep receipt wording scoped through repair, waits and failure
     facts: list = field(default_factory=list)     # what its reply asserts: the acts that landed, each with its reservation
     inherited: list = field(default_factory=list)   # (call, result) run before the model — a shortcut's act: it reads it
     cover: object = None                  # the host's cover line being chosen as the run starts (voice batches only)

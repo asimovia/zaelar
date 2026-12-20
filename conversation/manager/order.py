@@ -145,7 +145,7 @@ async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, later: bo
     unseen = await _unconfirmed(conv, r)
     if not r.facts or not (made or unseen or later):
         return False
-    line = await _acted(conv, r, r.facts, rest="not_done" if made else "partial" if later else "")
+    line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
     if not line:
         return False
     why = "correction" if made else "promise_unstarted" if later else "unconfirmed"
@@ -178,7 +178,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
-    if (unsaid := _unsayable(cmd)) is not None:      # an answer he would not hear, or our protocol's words: never said
+    later = isinstance(cmd, commands.Reply) and cmd.later
+    unsaid = _unsayable(cmd)
+    if isinstance(cmd, commands.Reply) and (later or not unsaid):
+        r.promise_pending = later
+    if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
             steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": unsaid[1]})))
@@ -187,7 +191,6 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             _silent(conv, r, unsaid[0], now)
         return True
     # A receipt attests only its own call. An outstanding promise needs its own step, even after another landed.
-    later = isinstance(cmd, commands.Reply) and cmd.later
     if later and not last_try:
         _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
