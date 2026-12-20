@@ -3,20 +3,17 @@
 The INIT order of a fresh sandbox (contacts, agenda, memory) came back as ONE reply — the presentation and «now I'll put
 the calendar events in» — with no act and no `start_task`; the request closed `answered` and nothing was ever done (R1,
 Z1 after it). Work is started only by its call (C16). The model reads its own text in the reply's `later` field (the
-same kind of field as `complete`): `later: true` is refused once with the reason, and a second one ends the run as a
-failure — the request is never `answered` by a promise.
+same kind of field as `complete`): `later: true` is refused once with the reason. If repeated without any receipt,
+the request ends as a failure.
 
 Disarm: drop the `cmd.later` branch in `conversation/manager/order._command` → red.
 
-A promise of a task this answer DID start is no promise (RJJ 2026-11-23, «se me ha ido» after `start_task` landed): an act
-that landed (`ok`) and says it `started` work is the proof; refused, or claimed with no receipt, it still blocks.
-Disarm: drop the `started` test from that branch → the first case below goes red.
-
-Nor is a promise the act of this answer already keeps (sandbox bench 2026-12-01, INI-042 H6): «tonight at eight I'll
-tell you» said with `later: true` AFTER the reminder landed `done: met` ended the run as lost, the reminder set.
-Disarm: read only `started` as the verdict → `test_an_act_that_landed_met_keeps_the_promise` goes red.
+A start or a completed reminder still stands. On a repeated promise the host words the receipts alone,
+so a successful call cannot authorize an unrelated promise and a missing action has one chance to start.
 """
 from __future__ import annotations
+
+import pytest
 
 from conversation.ports import Done, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
@@ -24,6 +21,9 @@ from tests.conversation.unit.convkit import Harness
 
 
 class _Words:
+    def acted(self, acts, near, rest):
+        return " ".join(a["act"] + ":" + str(a["data"].get("done", "unknown")) for a in acts)
+
     def line(self, key, near=""):
         return "w_lost" if key == "mute_lines" else ""
 
@@ -59,9 +59,9 @@ def test_a_reply_that_promises_nothing_is_answered_as_ever(store):
     assert [o.text for o in h.mouth.orders] == ["w9"]
 
 
-def _after_a_start(store, result):
+def _after_a_start(store, result, words=None):
     h = Harness(store, grace=False)
-    h.conv.words = _Words()
+    h.conv.words = words or _Words()
     h.tools.answers["task.start"] = result
     rounds = [[ToolCall("t1", "task.start", {"request": "w"})], [reply("w8 on it", later=True), Done()]]
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
@@ -72,7 +72,7 @@ def _after_a_start(store, result):
 
 def test_a_task_this_answer_started_is_no_unstarted_promise(store):
     said = _after_a_start(store, ToolResult("ok", data={"task": 1, "started": "w"}, receipt={"delivered": True}))
-    assert "w8 on it" in said and "w_lost" not in said
+    assert said == ["task.start:started"]
 
 
 def test_an_act_whose_receipt_says_started_is_no_unstarted_promise(store):
@@ -80,17 +80,74 @@ def test_an_act_whose_receipt_says_started_is_no_unstarted_promise(store):
     task reopened): the reply «it is on its way, I will tell you» is no unstarted promise. A receipt whose verdict is
     anything else still blocks. Disarm: read only the `started` field → red."""
     said = _after_a_start(store, ToolResult("ok", data={"task": "#3", "resumed": True, "done": "started"}))
-    assert "w8 on it" in said and "w_lost" not in said
-    assert "w8 on it" not in _after_a_start(store, ToolResult("ok", data={"task": "#3", "done": "unverifiable"}))
+    assert said == ["task.start:started"]
+
+
+def test_an_unverified_act_is_said_as_such(store):
+    assert _after_a_start(store, ToolResult("ok", data={"task": "#3", "done": "unverifiable"})) == ["task.start:unverifiable"]
 
 
 def test_an_act_that_landed_met_keeps_the_promise(store):
     """A notice set in this answer (`done: met`) is what «I'll tell you at eight» promises: nothing is left unstarted."""
     said = _after_a_start(store, ToolResult("ok", data={"widget": "w", "done": "met"}))
-    assert "w8 on it" in said and "w_lost" not in said
+    assert said == ["task.start:met"]
 
 
-def test_a_start_that_did_not_land_still_blocks_the_promise(store):
-    for res in (ToolResult("refused", data={"reason": "w"}), ToolResult("unknown", data={"state": "claimed"})):
-        said = _after_a_start(store, res)
-        assert "w8 on it" not in said
+@pytest.mark.parametrize("res", [ToolResult("refused", data={"reason": "w"}), ToolResult("unknown", data={"state": "claimed"}),
+                                  ToolResult("unknown", data={"done": "met", "started": "w"})])
+def test_a_start_that_did_not_land_still_blocks_the_promise(store, res):
+    said = _after_a_start(store, res)
+    assert said == (["task.start:unknown"] if res.status == "refused" else ["task.start:unverifiable"])
+
+
+def test_another_receipt_cannot_pay_for_a_missing_start(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    h.tools.answers["task.start"] = ToolResult("ok", data={"done": "started", "task": 7})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})], [reply("unbacked", later=True), Done()],
+              [ToolCall("b", "task.start", {"request": "w2"})], [reply("backed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [name for name, _, _ in h.tools.calls] == ["agenda_add", "task.start"]
+    assert [o.text for o in h.mouth.orders] == ["backed"]
+
+
+def test_a_handoff_does_not_close_the_turn_over_another_order(store):
+    from conversation.ports import COVER
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["task.start"] = ToolResult("ok", data={"started": "w1", "task": 7, "says": COVER})
+    rounds = [[ToolCall("a", "task.start", {"request": "w1"})], [reply("pending", later=True), Done()],
+              [ToolCall("b", "task.start", {"request": "w2"})], [reply("started"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [args["request"] for _, args, _ in h.tools.calls] == ["w1", "w2"]
+
+
+@pytest.mark.parametrize("status,expected", [("ok", "met"), ("unknown", "unverifiable")])
+def test_a_repeated_promise_only_says_its_receipts_without_repeating_the_act(store, status, expected):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult(status, data={"done": "met"})
+    calls = [ToolCall(k, "agenda_add", {"what": "w1"}) for k in ("a", "b")]
+    rounds = [[calls[0]], [reply("pending", later=True), Done()], [calls[1]], [reply("pending", later=True), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [name for name, _, _ in h.tools.calls] == ["agenda_add"]
+    assert len(h.model.calls) == 4
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:" + expected]
+
+
+@pytest.mark.parametrize("status,expected", [("ok", "acted_already"), ("unknown", "acted_unconfirmed")])
+def test_an_outstanding_promise_cannot_invent_a_result_or_an_unfinished_act(store, monkeypatch, status, expected):
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+
+    monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
+    monkeypatch.setattr(PackWords, "line", lambda self, key, near="": key)
+    result = ToolResult(status, data={"outcome": "already", "done": "met"})
+    assert _after_a_start(store, result, PackWords()) == [expected]

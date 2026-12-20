@@ -64,8 +64,8 @@ class PackWords:
             if question and verdict != "met":
                 piece, fact = question, f"«{card or 'what he asked'}»: waits for his yes to «{question}»"
             else:
-                key = _PIECES["already"] if _data(act).get("outcome") == "already" else _PIECES["remove"] if (
-                    verdict == "met" and removal) else _PIECES.get(verdict, "acted_unconfirmed")
+                key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
+                    _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed"))
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 fact = f"«{card or 'what he asked'}»: " + ("removed" if key == "acted_removed" else
                                                            "it already was so" if key == "acted_already" else verdict)

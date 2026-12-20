@@ -152,11 +152,20 @@ def went(res) -> bool:
     return res.status in ("ok", "unknown") and data.get("done") != "unmet" and not data.get("repeat")
 
 
+def _receipt(res) -> dict:
+    data = dict(res.data) if isinstance(res.data, dict) else {}
+    if res.status == "unknown":
+        data["done"] = "unverifiable"
+    elif data.get("started"):
+        data.setdefault("done", "started")
+    return data
+
+
 def landed(conv: "Conversation", steps: list, effects: dict | None = None) -> list[dict]:
     """The acts of the run that went out — not a read, not refused, not read back `unmet`, not the gateway's answer to
     a repeat of one (`repeat`) — each as its call and what came back (`act`, `args`, `data`): what the host words.
     Given the run's reservations (`effects`), each also carries its own (`effect`): what the publish door re-reads."""
-    return [{"act": c.name, "args": dict(c.args or {}), "data": dict(res.data) if isinstance(res.data, dict) else {},
+    return [{"act": c.name, "args": dict(c.args or {}), "data": _receipt(res),
              **({"effect": effects[c.call_id]} if effects and c.call_id in effects else {})}
             for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c) and went(res)]
 
