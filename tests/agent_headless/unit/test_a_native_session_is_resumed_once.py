@@ -17,13 +17,16 @@ from nucleo import dispatch
 PETICION = "busca un fontanero que pueda venir hoy a arreglar una fuga en Madrid"
 
 
-def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch):
+@pytest.mark.parametrize("dispatch_id", [0, 7])
+def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch, dispatch_id):
     """The auto-resume is a relaunch of the SAME row, with the session and the tab that session left."""
     from nucleo.acts import errand
     from nucleo.dispatch import control
     from nucleo.workers.session import SessionRecord
-    sent = []
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or 7)
+    from voice import observer
+    sent, events = [], []
+    monkeypatch.setattr(observer, "emit", lambda topic, event, **kw: events.append(event))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or dispatch_id)
 
     async def _now(_s):
         return None
@@ -37,6 +40,7 @@ def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch):
         await asyncio.sleep(0)
         await asyncio.sleep(0)
     asyncio.run(_run())
+    assert events.count("resume") == int(bool(dispatch_id))
     (req, ctx), = sent
     assert req == PETICION and ctx["src"] == "web_resume"
     assert ctx["task_uid"] == "ab12cd-4" and ctx["sheet"] == "s4", "the resume opened another row"

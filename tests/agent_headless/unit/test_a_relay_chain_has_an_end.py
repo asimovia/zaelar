@@ -57,6 +57,7 @@ def relevos(monkeypatch):
 
     def _fake(request, context=None, **_kw):
         vistos.append({"request": request, "context": dict(context or {})})
+        return len(vistos)
 
     import nucleo.acts.errand as _esc
     monkeypatch.setattr(_esc, "escalate_to_slowbrain", _fake)

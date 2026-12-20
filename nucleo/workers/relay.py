@@ -1,20 +1,6 @@
-"""nucleo/workers/relay.py — a session that ran out of FUEL passes the baton (moved out of `_finish`).
-
-Three rules, each written against a measured incident and moved here byte for byte under the architecture
-ratchet, beside `goal.py` because they are the same family: **what happens when a worker session ends for a
-reason that is not the task's answer.** None of them is a task failure and none may be delivered as one.
-
-  · CONTEXT BLOWN (2026-08-18) — nothing to relay to (the next tier blows up identically) and nothing to
-    report (the operator asked for a guitar, not for an API error), so it relaunches ONCE carrying what was
-    learned, and puts nobody on cooldown.
-  · PROVIDER WITHOUT QUOTA — the task did not fail, it ran out of fuel: relaunch ONCE onto the next tier
-    rather than hand the operator the provider's raw error as though it were the result.
-  · THE CHAIN CAPPED (V2-185/V2-238) — then the TRUTH is told. A reassuring sentence that lies is worse than
-    the raw error, because the operator waits for something nobody is doing.
-
-`relay_gen` travels in the escalation context on purpose: it lives on the RECORD, every relay builds a fresh
-one, and without carrying it the cap could not count — measured on the operator's own engine (2026-08-17):
-SIX workers for one car search, four of them born seconds apart and dying in ~17 s with the same error.
+"""Only a dispatched continuation takes over an ending. A rejected transfer leaves the
+closing worker responsible for reporting the outcome, even when other retry paths exist.
+The durable attempt count bounds the chain across sessions.
 """
 from __future__ import annotations
 
@@ -90,15 +76,18 @@ def count(rec) -> int:
 
 
 def relaunch(rec, src: str, *, request: str = "", counts: bool = True, **more) -> int:
-    """THE relauncher: a session that ended without its task's answer goes on as a new session of the SAME row. Every
-    cause calls this — the context blown, the provider out, a rate limit, silence, an end state unmet — and none
-    builds a context of its own. `request` is his goal unless the cause words it. It spends one of the row's
-    relaunches (`count`) unless `counts` is False: moving to the next provider is not an attempt of the work. The new
-    dispatch id."""
+    """Continue the same row or raise before any caller marks it handed off.
+    A closing session reports its own failure. Detached retries leave that notice to the door.
+    Provider changes do not spend a work attempt. An id confirms dispatch only, not execution.
+    """
     if counts:
         count(rec)
     from nucleo.acts import errand as _esc
-    return int(_esc.escalate_to_slowbrain(request or rec.goal, context=baton(rec, src, **more)) or 0)
+    more.setdefault("caller_reports_refusal", True)
+    tid = _esc.escalate_to_slowbrain(request or rec.goal, context=baton(rec, src, **more))
+    if not tid:
+        raise RuntimeError("Worker dispatch refused")
+    return int(tid)
 
 
 def relay_out_of_fuel(rec, relay_cap: int) -> None:
@@ -119,6 +108,7 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
             logger.warning(f"worker[{rec.task_id}]: contexto agotado "
                            f"({rec.context_full.get('tokens')} tok) → retomada con lo aprendido")
         except Exception as e:  # noqa: BLE001
+            rec.relay_failed = True
             logger.warning(f"worker[{rec.task_id}]: no pude retomar tras agotar el contexto: {e}")
             rec.ok = False                    # V2-238: ver la nota de abajo — esto NO se entrega como logro
             rec.result_summary = _say().worker_context_lost
@@ -137,6 +127,7 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
                 rec.handoff = f"proveedor sin cuota → relevo a «{nxt}»"
                 logger.warning(f"worker[{rec.task_id}]: proveedor sin cuota → relanzada con «{nxt}»")
             except Exception as e:  # noqa: BLE001
+                rec.relay_failed = True
                 logger.warning(f"worker[{rec.task_id}]: relevo de proveedor falló: {e}")
                 rec.ok = False
                 rec.result_summary = _say().worker_relay_failed
@@ -179,7 +170,8 @@ def restart_stalled(rec) -> None:
     row (`tasks.attempts`), not on the record: every restart builds a fresh record, and a per-record flag is the
     unbounded-relay bug `relay_gen` exists for (six workers for one car search, 2026-08-17). Mutates `rec`;
     never raises. Out of relaunches, the stall ends the errand with `error_class=stalled`, and the ending says so."""
-    if (str(getattr(rec, "error_class", "") or "") != "stalled" or rec.status == "cancelled" or rec.handoff):
+    if (str(getattr(rec, "error_class", "") or "") != "stalled" or rec.status == "cancelled" or rec.handoff
+            or getattr(rec, "relay_failed", False)):
         return
     uid = str(getattr(rec, "uid", "") or "")
     try:
@@ -199,4 +191,5 @@ def restart_stalled(rec) -> None:
         except Exception:  # noqa: BLE001
             pass
     except Exception as e:  # noqa: BLE001
+        rec.relay_failed = True
         logger.warning(f"worker[{rec.task_id}]: stall restart failed: {e}")

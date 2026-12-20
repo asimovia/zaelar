@@ -305,7 +305,8 @@ def test_an_unmet_check_cannot_repeat_the_workers_success_claim(world, monkeypat
     from i18n import langs
     from nucleo.conversation_host import acts_reopen, open_block
     from nucleo.pulse import notices
-    from nucleo.workers import relay, session_finish, spoken_delivery
+    from nucleo.acts import errand
+    from nucleo.workers import session_finish, spoken_delivery
 
     attempts = []
 
@@ -315,7 +316,7 @@ def test_an_unmet_check_cannot_repeat_the_workers_success_claim(world, monkeypat
             raise RuntimeError("unavailable")
         return 0 if mode == "refused" else 7
 
-    monkeypatch.setattr(relay, "relaunch", dispatch)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", dispatch)
     monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
     monkeypatch.setattr(circuit, "settings", lambda: {"retries": int(mode != "exhausted")})
     monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
@@ -365,3 +366,33 @@ def test_a_refused_retry_has_one_notice_owner(world, monkeypatch, protected):
     wall.assert_not_called()
     assert errand.escalate_to_slowbrain(rec.goal) == 0
     wall.assert_called_once()
+
+
+@pytest.mark.parametrize("reason", ["context", "provider", "stall"])
+@pytest.mark.parametrize("failure", [0, RuntimeError("no dispatcher")])
+def test_a_failed_relay_is_not_repeated_by_the_goal_check(world, monkeypatch, reason, failure):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from nucleo.acts import errand
+    from nucleo.pulse import notices
+    from nucleo.workers import session_finish
+
+    dispatch, notify = Mock(side_effect=[failure, 7]), AsyncMock()
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", dispatch)
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    monkeypatch.setattr(circuit, "settings", lambda: {"retries": 3})
+    rec = _rec(done_when=GONE, ok=False, result_summary="Interrupted.")
+    T.opened(rec, {"src": "voice"})
+    if reason == "context":
+        rec.context_full = {"tokens": 12000}
+    elif reason == "provider":
+        rec.provider_down = {"next": "reserve"}
+    else:
+        rec.error_class = "stalled"
+    asyncio.run(session_finish._ending(SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None), rec))
+    dispatch.assert_called_once()
+    assert not rec.handoff and rec.verdict == "unmet"
+    notify.assert_awaited_once()
+    assert int(T.get(rec.uid).get("attempts") or 0) == int(reason != "provider")

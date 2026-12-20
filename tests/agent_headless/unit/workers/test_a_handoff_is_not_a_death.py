@@ -49,7 +49,7 @@ def sesion(monkeypatch):
     lanzadas = []
     from nucleo.acts import errand as _esc
     monkeypatch.setattr(_esc, "escalate_to_slowbrain",
-                        lambda goal, context=None, **kw: lanzadas.append((goal, context or {})), raising=False)
+                        lambda goal, context=None, **kw: lanzadas.append((goal, context or {})) or 1, raising=False)
     rec = SessionRecord(task_id="t1", goal="un fontanero que pueda venir hoy", kind="web")
     s = WorkerSession(_Backend(), type("S", (), {"model": "", "kind": "web"})(), rec)
     s._lanzadas = lanzadas

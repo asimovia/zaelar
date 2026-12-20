@@ -18,7 +18,7 @@ def _schedule_auto_resume(rec, req: str, resume: dict) -> None:
         try:
             await asyncio.sleep(5.0)
             from nucleo.workers.relay import relaunch
-            tid = relaunch(rec, "web_resume", request=req, resume=dict(resume))
+            tid = relaunch(rec, "web_resume", request=req, resume=dict(resume), caller_reports_refusal=False)
             from voice.observer import emit
             emit("task", "resume", role="system", text=req[:120],
                  extra={"id": str(tid), "uid": str(getattr(rec, "uid", "") or ""), "nav_task": resume.get("nav_task", ""),
