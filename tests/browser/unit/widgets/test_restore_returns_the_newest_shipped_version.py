@@ -118,3 +118,59 @@ def test_the_yes_button_executes_a_restore_confirmation(lab):
     body = json.loads(bytes(resp.body))
     assert body["ok"] is True
     assert not os.path.isdir(fork)                              # the Yes actually restored
+
+
+@pytest.mark.parametrize("stage", ["remove", "partial", "unhide", "catalog"])
+def test_restore_needs_the_original_back_before_it_reports_success(lab, monkeypatch, stage):
+    effects = []
+    monkeypatch.setattr(lifecycle, "_mem_write", lambda *a, **k: effects.append("memory"))
+    monkeypatch.setattr(lifecycle, "_emit_widget", lambda action, *a: effects.append(action))
+    if stage != "partial":
+        hidden.hide("clock")
+
+    def denied(*args, **kwargs):
+        raise PermissionError("private path")
+
+    with monkeypatch.context() as broken:
+        if stage == "remove":
+            fork = _fork_clock(lab)
+            broken.setattr(lifecycle.shutil, "rmtree", lambda *a, **k: None)
+        elif stage == "partial":
+            _fork_clock(lab)
+
+            def partial(folder):
+                os.remove(os.path.join(folder, "manifest.json"))
+                raise PermissionError("remaining file")
+
+            broken.setattr(lifecycle.shutil, "rmtree", partial)
+        elif stage == "unhide":
+            broken.setattr(hidden, "unhide", denied)
+        else:
+            broken.setattr(runtime, "get", lambda wid: None)
+        reply = asyncio.run(lifecycle.restore_widget("clock"))
+        assert reply["ok"] is False and reply["error"] and "private path" not in reply["error"]
+        assert effects == []
+        if stage == "remove":
+            assert os.path.isdir(fork)
+    assert lifecycle.restorable_id("clock") == "clock"
+    assert asyncio.run(lifecycle.restore_widget("clock"))["ok"]
+    assert effects == ["restore", "delete", "memory"]
+    assert "clock" not in hidden.ids()
+
+
+def test_accepting_the_question_does_not_certify_the_restore(lab, monkeypatch):
+    from nucleo import circuit
+    from nucleo.circuit import ledger
+    from widgets import server_api
+    fork = _fork_clock(lab)
+    uid, ask = consent_ask.ask_consent("clock", "restore", {}, "Restore?", kind="restore")
+
+    def denied(*a, **k):
+        raise PermissionError("private path")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(lifecycle.shutil, "rmtree", denied)
+        asyncio.run(server_api.confirm_widget("clock", {"ok": True, "ask_id": ask}))
+    assert os.path.isdir(fork)
+    assert ledger.store().task_get(uid)["state"] == "failed"
+    assert circuit.ending_of(uid)["why"] == "failed_on_yes"
