@@ -29,19 +29,18 @@ def _flat(text) -> str:
     return " ".join("".join(c for c in n if not unicodedata.combining(c)).casefold().split())
 
 
-def _words(text: str) -> list[str]:
-    import re
-    return re.findall(r"\w+", text)
+def _label(text: str) -> str:
+    """Preserve accents, quotations, questions and hesitation for the semantic reader."""
+    import unicodedata
+    label = unicodedata.normalize("NFC", str(text or "").strip().casefold())
+    return label[:-1] if label.endswith((".", "!", "。", "！")) else label
 
 
 def declared_answer(text: str, options=None) -> str | None:
-    """Only a whole declared answer qualifies for the literal shortcut."""
-    opts = [str(o) for o in (options or yes_no())][:2]
-    said = _words(_flat(text))
-    for verdict, opt in zip(("yes", "no"), opts):
-        if said and said == _words(_flat(opt)):
-            return verdict
-    return None
+    """Only one unambiguous whole button label can bypass interpretation."""
+    said = _label(text)
+    matches = [v for v, opt in zip(("yes", "no"), options or yes_no()) if said and said == _label(opt)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def interpreted(p: dict, art: dict, said: str, reads: str = "") -> str:

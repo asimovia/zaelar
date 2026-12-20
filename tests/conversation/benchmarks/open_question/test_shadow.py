@@ -234,3 +234,15 @@ def test_restart_returns_the_loan_before_booting_again(tmp_path):
     lab.ear = SimpleNamespace(started=lambda: steps.append("ready"))
     lab.restart()
     assert steps == ["kill", 30, tmp_path, "boot", "ready"]
+
+
+@pytest.mark.parametrize("text,labels,want", [
+    ("¿Sí?", ["Sí", "No"], None), ("‘Yes’", ["Yes", "No"], None),
+    ("はい？", ["はい", "いいえ"], None), ("No…", ["Yes", "No"], None),
+    ("si", ["sí", "no"], None), ("YES", ["Yes", "yes"], None),
+    (" Si\u0301. ", ["Sí", "No"], "yes"), ("No!", ["Yes", "No"], "no"),
+    ("はい。", ["はい", "いいえ"], "yes"), ("sí… no", ["sí", "no"], None),
+])
+def test_only_an_unambiguous_label_can_skip_semantic_reading(text, labels, want):
+    from nucleo.request import consent_ask
+    assert consent_ask.declared_answer(text, labels) == want
