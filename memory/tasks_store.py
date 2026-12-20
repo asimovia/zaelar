@@ -129,6 +129,7 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     tid = str(task_id or "").strip()
     receipt = fields.pop("_receipt", None)
     swap = fields.pop("_artifact", None)
+    opening = fields.pop("_opening", None)
     sets, args = [], []
     for k, v in fields.items():
         if k not in _COLUMNS or k == "id":
@@ -152,6 +153,13 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
                 guard += (" AND EXISTS (SELECT 1 FROM task_artifacts WHERE task_id=tasks.id AND slot=? "
                           "AND json_extract(payload,'$.gen')=? AND json_extract(payload,'$.rev')=?)")
                 values.extend((slot, gen, rev))
+            if opening:
+                prior, slot, entry, expect, archive, checkpoint = opening
+                guard += " AND state=? AND owner IS ? AND ask_id IS ? AND waiting_for IS ?"
+                values.extend(prior.get(k) for k in ("state", "owner", "ask_id", "waiting_for"))
+                if checkpoint:
+                    guard += " AND session_id=? AND COALESCE(playbook,'')=? AND COALESCE(cwd,'')=?"
+                    values.extend(checkpoint[1][k] for k in ("session", "playbook", "cwd"))
             if swap:
                 slot, previous, replacement, row = swap
                 guard += " AND state=? AND schedule=? AND lives_until IS ? AND due_at IS ? AND mode=? AND title IS ? AND waiting_for IS ?"
@@ -161,6 +169,14 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
                         + ("owner IS NOT NULL AND owner<>''" if queued else "(owner IS NULL OR owner='')") + guard,
                         (*args, tid, *values))
             changed = cur.rowcount
+            if opening:
+                if not changed:
+                    return False
+                if not _move_artifact(cur, tid, slot, json.dumps(entry, ensure_ascii=False), int(time.time()), expect, None, archive):
+                    raise ValueError("question changed during wait")
+                if checkpoint:
+                    _put_artifact(cur, tid, *checkpoint, int(time.time()))
+                return True
             if swap and changed:
                 # A stale payload rolls the row back in the same transaction.
                 cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND payload=?",
@@ -637,6 +653,38 @@ def _expected(expect: dict) -> tuple[str, list]:
     return " AND ".join(f"json_extract(payload, '{p}') IS ?" for p in expect), list(expect.values())
 
 
+def _put_artifact(cur, tid, slot, value, now):
+    cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(task_id, slot) DO UPDATE SET payload=excluded.payload, created_at=excluded.created_at",
+                (tid, slot, json.dumps(value, ensure_ascii=False), now))
+
+
+def _move_artifact(cur, tid, sl, body, now, expect, waits_on, archive):
+    """Use the caller's transaction so a task transition and its evidence commit together."""
+    if expect is None:
+        cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
+                    "ON CONFLICT(task_id, slot) DO NOTHING", (tid, sl, body, now))
+    else:
+        where, args = _expected(expect)
+        if waits_on is not None:
+            where += (" AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=task_artifacts.task_id AND t.state='waiting'"
+                      " AND t.ask_id=? AND t.waiting_for='user_answer' AND (t.deadline IS NULL"
+                      " OR t.deadline=0 OR t.deadline >= (julianday('now')-2440587.5)*86400))")
+            args += [str(waits_on[0])]
+        cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND " + where,
+                    (body, now, tid, sl, *args))
+    moved = cur.rowcount == 1
+    if moved and archive is not None:
+        kept = archive[2]
+        if archive[1] is not None:
+            got = cur.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?",
+                              (tid, str(archive[0]))).fetchone()
+            kept = json.loads(got[0]) if got else {}
+            kept[str(archive[1])] = archive[2]
+        _put_artifact(cur, tid, archive[0], kept, now)
+    return moved
+
+
 def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = None, waits_on: tuple | None = None,
                   archive: tuple | None = None) -> bool | None:
     """Write slot `slot` ATOMICALLY, as ONE compare-and-set: with no `expect`, only while there is no slot yet; with
@@ -651,30 +699,7 @@ def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = Non
     body, now = json.dumps(payload, ensure_ascii=False), int(time.time())
     try:
         with _db_mod.get_db().cursor() as cur:
-            if expect is None:
-                cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
-                            "ON CONFLICT(task_id, slot) DO NOTHING", (tid, sl, body, now))
-            else:
-                where, args = _expected(expect)
-                if waits_on is not None:
-                    where += (" AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=task_artifacts.task_id AND t.state='waiting'"
-                              " AND t.ask_id=? AND t.waiting_for='user_answer' AND (t.deadline IS NULL"
-                              " OR t.deadline=0 OR t.deadline >= (julianday('now')-2440587.5)*86400))")
-                    args += [str(waits_on[0])]
-                cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND " + where,
-                            (body, now, tid, sl, *args))
-            moved = cur.rowcount == 1
-            if moved and archive is not None:
-                kept = archive[2]
-                if archive[1] is not None:
-                    got = cur.execute("SELECT payload FROM task_artifacts WHERE task_id=? AND slot=?",
-                                      (tid, str(archive[0]))).fetchone()
-                    kept = json.loads(got[0]) if got else {}
-                    kept[str(archive[1])] = archive[2]
-                cur.execute("INSERT INTO task_artifacts (task_id, slot, payload, created_at) VALUES (?,?,?,?) "
-                            "ON CONFLICT(task_id, slot) DO UPDATE SET payload=excluded.payload",
-                            (tid, str(archive[0]), json.dumps(kept, ensure_ascii=False), now))
-            return moved
+            return _move_artifact(cur, tid, sl, body, now, expect, waits_on, archive)
     except Exception as e:  # noqa: BLE001 — not moved, and not lost either: the caller does not run
         logger.warning(f"tasks_store: move of {task_id}/{slot} failed: {e!r}")
         return None

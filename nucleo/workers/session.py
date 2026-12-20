@@ -79,6 +79,7 @@ class WorkerSession(SessionNotes):
     # ── complete session lifecycle ──────────────────────────────────────────────────────────────────────────
     async def run(self, prompt: str) -> None:
         rec = self._rec
+        self._retired = asyncio.get_running_loop().create_future()
         rec.status = "running"
         rec.backend = self._b.name
         rec.phase = _progress.say("starting", "starting")
@@ -99,8 +100,8 @@ class WorkerSession(SessionNotes):
             it = self._b.events().__aiter__()
             while True:
                 # V2-645 — a hung provider stream must not hold this loop forever (nucleo/workers/stall.py).
-                kind, ev = await _stall.bounded_next(it, frozen=lambda: self._b.paused)
-                if kind == "end":
+                kind, ev = await _stall.bounded_next(it, frozen=lambda: self._b.paused, retired=self._retired)
+                if kind == "end" or rec.parking_question:
                     break
                 if kind == "stalled":
                     if not self._b.alive:
@@ -133,13 +134,23 @@ class WorkerSession(SessionNotes):
             rec.ok = False
             rec.result_summary = rec.result_summary or "No pude completar la tarea."
         finally:
-            if self._reaped is None:
+            if rec.parking_question:
+                # The provider may send EOF before the last HTTP response has been flushed.
+                from nucleo.workers.task_files import finish_local
+                _, cancelled = await finish_local(self._finish_question())
+                if cancelled:
+                    raise cancelled
+            elif self._reaped is None:
                 await self._finish()
             else:
                 from nucleo.workers.task_files import finish_local
                 _, cancelled = await finish_local(self._finish_transfer())
                 if cancelled:
                     raise cancelled
+
+    async def _finish_question(self):
+        await self._retired
+        await self._finish()
 
     async def _finish_transfer(self):
         # EOF can precede process exit. Reaping and accounting are one obligation even on cancellation.

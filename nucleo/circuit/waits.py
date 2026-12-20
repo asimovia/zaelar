@@ -24,7 +24,8 @@ USER_ANSWER = "user_answer"
 REPLY = "reply"   # a message really went out and the OTHER PARTY has the next word (an errand, INI-042 #26)
 
 def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, now: float | None = None,
-            quiet: bool = False, cls: str = "", deadline: float | None = None, source: tuple | None = None) -> bool:
+            quiet: bool = False, cls: str = "", deadline: float | None = None, source: tuple | None = None,
+            opening: tuple | None = None) -> bool:
     """The row WAITS, durably. The same question keeps its clock and deadline (a beat never restarts them) and an ended row is never reopened: a late beat must not resurrect it."""
     uid, wf = str(task_id or "").strip(), str(waiting_for or "").strip()
     if not uid or not wf:
@@ -40,8 +41,10 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
     timed = wf == USER_ANSWER or deadline is not None      # a wait with its own hour (a pause, a reset): `deadline`
     until = int(deadline) if deadline is not None else until
     guard = {"_receipt": source} if source else {}
+    if opening:
+        guard["_opening"] = (row, *opening)
     if row.get("owner"):                 # a task of the queue (INI-078): it steps aside, and the next of its lane starts
-        if same:
+        if same and not opening:
             return True
         return _queue_wait(uid, row, wf, since, until if timed else None, ask_id, ask, quiet, guard)
     moved = _store().task_patch(uid, state="waiting", waiting_for=wf, waiting_since=since, **guard,

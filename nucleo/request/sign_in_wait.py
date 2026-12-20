@@ -86,43 +86,14 @@ def park(nav_tid: str, *, blocked: str = "") -> str:
             return ""
         _ENDED.pop(nav_tid, None)
         from nucleo.cli import worker_api_asks
-        ask_id = worker_api_asks._register_ask(rec, question(rec, blocked=blocked), action=ACTION)
-        from nucleo.circuit import asker
-        uid = str(getattr(rec, "uid", "") or "")
-        art = asker.artefact(uid)
-        if art:
-            asker.keep(uid, {**art, "nav_task": nav_tid, "sign_in": True})
-        _event("🔐 errand waits for his sign-in — worker stopped, nothing delivered", rec, nav_tid, blocked)
-        _stop_soon(rec)
+        ask_id = worker_api_asks._register_ask(rec, question(rec, blocked=blocked), action=ACTION, sign_in=nav_tid)
+        if not ask_id:
+            return ""
+        _event("🔐 errand waits for his sign-in — provider retirement requested", rec, nav_tid, blocked)
         return ask_id
     except Exception as e:  # noqa: BLE001
         logger.warning(f"sign_in_wait: errand on {nav_tid} not parked: {type(e).__name__}: {e}")
         return ""
-
-
-def _stop_soon(rec) -> None:
-    """End the worker's PROCESS without cancelling its errand: it is parked, so its ending writes nothing and his
-    sign-in resumes it by id (the same path an answered question takes)."""
-    session = getattr(rec, "session", None)
-    backend = getattr(session, "_b", None)
-    if backend is None:
-        return
-
-    async def _go() -> None:
-        try:
-            await backend.stop(grace=3.0)
-        except Exception as e:  # noqa: BLE001
-            _note(e)
-    try:
-        asyncio.get_running_loop().create_task(_go())
-    except RuntimeError:
-        try:
-            from nucleo import dispatch
-            loop = getattr(dispatch, "_LOOP", None)
-            if loop is not None:
-                asyncio.run_coroutine_threadsafe(_go(), loop)
-        except Exception as e:  # noqa: BLE001
-            _note(e)
 
 
 def ended(nav_tid: str) -> None:

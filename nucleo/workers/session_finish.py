@@ -13,6 +13,49 @@ from nucleo import circuit, process_view as _process_view   # module level, like
 from nucleo.circuit import breadth as _breadth   # module level: imported lazily inside a worker's ending it hung
 
 
+def retire_after_question(rec):
+    """The old provider is local to this session. Never look up a successor by task id."""
+    session = rec.session
+    backend = getattr(session, "_b", None)
+    if backend is None or getattr(session, "_rec", rec) is not rec:
+        return
+    retired = getattr(session, "_retired", None)
+
+    async def reap():
+        exited = False
+        try:
+            # Providers allow three seconds for TERM and two for KILL. Bound even a broken waiter.
+            async with asyncio.timeout(6.0):
+                if not getattr(session, "_stopped", False):
+                    session._stopped = True
+                    await backend.stop(grace=3.0)
+                process = getattr(backend, "_proc", None)
+                if process is not None and process.returncode is None:
+                    await process.wait()
+                exited = process.returncode is not None if process is not None else not getattr(backend, "alive", False)
+        except Exception as exc:
+            logger.warning(f"worker[{rec.task_id}]: question cleanup failed ({type(exc).__name__})")
+        finally:
+            rec.question_reap_failed = not exited
+            if not exited:
+                session._stopped = False
+                logger.error(f"worker[{rec.task_id}]: no provider exit receipt after question")
+            if retired is not None and not retired.done():
+                retired.set_result(exited)
+
+    def schedule():
+        session._retiring = asyncio.create_task(reap())
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if retired is not None and retired.get_loop() is not loop:
+        retired.get_loop().call_soon_threadsafe(schedule)
+    elif loop:
+        schedule()
+
+
 def parked(rec) -> bool:
     """Parked sessions resume by id without relay, verdict or delivery."""
     return bool(getattr(rec, "parked", False)) and getattr(rec, "status", "") != "cancelled"
@@ -88,7 +131,8 @@ async def _finish(self) -> None:
             self._bus("worker.yielding", {"id": rec.task_id, "uid": rec.uid})
         elif parked(rec):
             rec.phase = "waiting"
-            self._bus("worker.parked", {"id": rec.task_id, "ask_id": str(getattr(rec, "ask_corr", "") or "")})
+            event = "worker.park_failed" if getattr(rec, "question_reap_failed", False) else "worker.parked"
+            self._bus(event, {"id": rec.task_id, "ask_id": getattr(rec, "parking_question", "") or rec.ask_corr})
         elif interrupted(rec) and _kept_for_restart(rec):
             self._bus("worker.interrupted", {"id": rec.task_id, "uid": str(getattr(rec, "uid", "") or ""),
                                              "reason": str(rec.stop_reason)})

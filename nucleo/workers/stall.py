@@ -58,7 +58,7 @@ def _held(frozen) -> bool:
         return bool(logger.debug(f"stall: the paused state was not readable — {e!r}"))
 
 
-async def bounded_next(it, frozen=None) -> tuple[str, object]:
+async def bounded_next(it, frozen=None, *, retired=None) -> tuple[str, object]:
     """One step of the backend event stream, bounded: ("ev", event) | ("end", None) | ("stalled", None).
 
     The bound counts only the time the agent was RUNNING: not while the operator's switch is off (`_hibernating`)
@@ -72,7 +72,12 @@ async def bounded_next(it, frozen=None) -> tuple[str, object]:
         waited = 0.0
         while True:
             slice_s = _TICK_S if _STALL_S > 0 else None
-            done, _ = await asyncio.wait({task}, timeout=slice_s)
+            done, _ = await asyncio.wait({task, retired} if retired is not None else {task},
+                                         timeout=slice_s, return_when=asyncio.FIRST_COMPLETED)
+            if retired in done:
+                if task.done() and not task.cancelled():
+                    task.exception()  # a simultaneous EOF belongs to the provider we just reaped
+                return "end", None
             if done:
                 return "ev", task.result()
             if _hibernating() or _held(frozen):

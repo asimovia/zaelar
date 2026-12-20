@@ -49,7 +49,7 @@ def active_sessions(now: float | None = None) -> list[dict]:
             # SILENCIO real from the ultimo evento of the worker. Es it that of truth says if esta stalled — `age_s`
             # only says if lleva rato trabajando, that no es it same (ver the detector in nucleo/pulse/loop.py).
             "silent_s": int(now - (r.last_event_at or r.started)),
-            "waiting_on": r.waiting_on, "ask": r.ask[:160] if r.ask else "",
+            "waiting_on": r.waiting_on, "question_parked": bool(getattr(r, "parking_question", "") or getattr(r, "ask_corr", "")), "ask": r.ask[:160] if r.ask else "",
             # V2-059: observabilidad estructurada — plan + progreso + ultimos pasos reales.
             "plan": list(r.plan), "done": r.done, "total": len(r.plan), "pct": _d._progress_pct(r),
             "note": r.note, "steps": list(r.steps)[-6:],

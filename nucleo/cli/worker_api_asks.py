@@ -3,7 +3,19 @@ from __future__ import annotations
 
 import time
 
+from fastapi.responses import JSONResponse
+
 from nucleo.circuit.ledger import USER_ANSWER  # what a task waits for when it waits for his answer
+
+
+class _BridgeReply(JSONResponse):
+    """The provider owns the HTTP client. Drain through ASGI send, including disconnects."""
+    async def __call__(self, scope, receive, send):
+        from nucleo.queue import handoff
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            handoff.leave(self.carrier)
 
 
 def purge_task(task_id: str) -> int:
@@ -40,7 +52,7 @@ def _held_undecided(uid: str) -> dict:
 
 def _register_ask(rec, question: str, action: str = "ask_user", retained: dict | None = None,
                   options: list | None = None, ask_id: str = "", requested: str = "",
-                  act_for: dict | None = None, decides: str = "", source: tuple | None = None) -> str:
+                  act_for: dict | None = None, decides: str = "", source: tuple | None = None, sign_in: str = "") -> str:
     """Record a question (ask_user or an act's CONFIRM, §v3·K): the row WAITS, the retained act is an artefact, and
     `worker.ask` is emitted. The session is marked parked: its process ends and an answer resumes it by id. A
     question holds only the act it was asked for: a question of the worker's own holds none, whatever its row's
@@ -56,7 +68,7 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
     opts = [str(o) for o in (options or []) if str(o or "").strip()]
     entry = {"corr_id": corr, "ask_id": corr, "task_id": str(rec.task_id), "uid": uid, "action": action,
              "question": question, "state": "pending", "answer": "", "result": None,
-             "retained": retained or {},
+             "retained": retained or {}, **({"nav_task": sign_in, "sign_in": True} if sign_in else {}),
              "options": opts, "session": str(getattr(rec, "native_sid", "") or ""), "created": time.time(),
              **({"for": dict(act_for), "kind": "consent"} if act_for else {}),   # it asks for ONE act: his yes grants it
              **({"decides": decides} if decides else {})}   # the requirement his declared yes or no decides (INI-083 F1)
@@ -68,7 +80,14 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
             entry["origin_ask"] = proof
         if requested:
             entry["requested"] = requested
-    got = asker.ask(uid, entry, bus_id=str(rec.task_id), **({"source": source} if source else {}))
+    from nucleo.queue import handoff
+    try:
+        point = handoff.question_point(rec)
+    except Exception as exc:
+        _note(exc)
+        return ""
+    got = asker.ask(uid, entry, bus_id=str(rec.task_id), **({"source": source} if source else {}),
+                    **({"checkpoint": point} if point else {}))
     if not got:
         return ""
     corr = got
@@ -76,10 +95,8 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
     rec.waiting_on = "user"
     rec.ask = question
     rec.ask_corr = corr
-    try:
-        rec.parked = True              # the session ends after asking; `_finish` parks it instead of closing
-    except Exception as e:  # noqa: BLE001
-        _note(e)
+    rec.parked = True
+    handoff.question_waits(rec, corr)
     return corr
 
 

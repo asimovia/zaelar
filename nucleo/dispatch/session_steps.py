@@ -226,6 +226,10 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         if getattr(rec, "yielding", False):
             from nucleo.queue import handoff
             handoff.released(rec)
+        elif getattr(rec, "parking_question", "") and not getattr(rec, "question_reap_failed", False):
+            # An immediate answer may already have returned this row to the queue.
+            from nucleo.cli import worker_api_resume
+            worker_api_resume.resume_soon(rec.uid, {}, src="question_released")
         elif _will_resume:
             _ds._d._schedule_auto_resume(rec, req, _ds._d._resume_entry(
                 rec, nav_tid=nav_tid, resume=resume, req=req, key=key, brief=bool((brief or {}).get("goal")),

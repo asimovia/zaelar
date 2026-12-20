@@ -345,3 +345,86 @@ def test_resume_after_the_scheduler_refuses_the_clock_does_not_claim_dispatch(fr
     assert settle.call_args.kwargs["why"] == "clock_not_written"
     assert " RAN;" not in brief and entry["result"]["error"] in brief
     assert entry["result"]["outcome"] == "not_run"
+
+
+@pytest.mark.parametrize("stream, failed", [(False, False), (True, False), (False, True)])
+def test_the_asking_provider_retires_after_the_last_bridge_reply(fresh, monkeypatch, stream, failed):
+    from unittest.mock import AsyncMock, Mock
+    from starlette.requests import Request
+    from nucleo.queue import handoff
+    from nucleo.workers.base import WorkerEvent, WorkerSpec
+    from nucleo.workers.session import WorkerSession, SessionRecord
+
+    async def probe():
+        started, silence, closed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        rec = SessionRecord(task_id="probe", uid="worker-row", goal="Choose a size", native_sid="sid",
+                            plan=["Measure", "Choose"], done=1, note="Measured")
+        from nucleo import queue
+        assert queue.add("worker", rec.goal, task_id=rec.uid)
+        assert queue.signal(rec.uid, "start", by="pulse")
+        assert queue.signal(rec.uid, "progress", by="owner", session_id=rec.native_sid, playbook="measure", cwd="work")
+        monkeypatch.setattr(worker_api, "_verify", lambda key, token: rec)
+        calls = []
+
+        class Provider:
+            name, paused, alive = "probe", False, False
+
+            async def start(self, prompt, spec):
+                self.alive = True
+
+            async def events(self):
+                started.set()
+                if not stream:
+                    await silence.wait()
+                while self.alive:
+                    await asyncio.sleep(0)
+                    yield WorkerEvent(rec.task_id, "progress", {"pct": 1})
+
+            async def stop(self, *, grace):
+                calls.append("stop")
+                self.alive = failed
+                closed.set()
+
+        provider = Provider()
+        rec.session = session = WorkerSession(provider, WorkerSpec(), rec)
+        session._emit_chip, session._bus, session._finish = Mock(), Mock(), AsyncMock()
+        run = asyncio.create_task(session.run(rec.goal))
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            request = Request({"type": "http"})
+            other = await worker_api.worker_act("probe", "token", "files", {}, request=request)
+            reply = await worker_api.worker_act("probe", "token", "ask_user", {"question": "Which size?"}, request=request)
+            assert rec.parked and rec.waiting_on == "user" and rec.parking_question == rec.ask_corr
+            assert not handoff.enter(rec)
+            row = ts.task_get(rec.uid)
+            point = handoff._read(row)
+            assert row["state"] == "waiting" and point["ask_id"] == row["ask_id"]
+            assert point["gen"] == asker.artefact(rec.uid)["gen"]
+            assert (point["plan"], point["done"], point["next_step"]) == (rec.plan, 1, "Choose")
+
+            async def send(message):
+                if message["type"] == "http.response.body":
+                    calls.append("body")
+                    await asyncio.sleep(0)
+                    assert session.alive
+
+            await reply(request.scope, None, send)
+            await asyncio.sleep(0)
+            assert calls == ["body"] and rec.active_calls == 1
+            rec.waiting_on = rec.ask_corr = ""  # the answer can arrive before the first client disconnects
+            await other(request.scope, None, send)
+            await asyncio.wait_for(closed.wait(), 2)
+            await asyncio.wait_for(asyncio.shield(run), 2)
+            assert calls == ["body", "body", "stop"] and provider.alive == failed
+            assert rec.question_reap_failed == session.alive == failed
+            assert rec.status != "cancelled" and rec.active_calls == 0
+            session._finish.assert_awaited_once()
+        finally:
+            silence.set()
+            if not session._retired.done():
+                session._retired.set_result(None)
+            if not run.done():
+                run.cancel()
+                await asyncio.gather(run, return_exceptions=True)
+
+    asyncio.run(probe())

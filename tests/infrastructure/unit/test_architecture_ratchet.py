@@ -3180,3 +3180,10 @@ _PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
 _raise("nucleo/conversation_host", 94)  # Read typed evidence across complete, possibly multiline records.
 _raise("widgets", 78)  # Keep unknown units outside selections and exact row keys through dispatch and writes.
 _TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216141.
+
+# Worker wait handoff (§8). The same transaction owns the playbook cursor and the question.
+_raise("memory", 23)  # Share the transactional slot write with the guarded task transition.
+_raise("nucleo/circuit", 13)  # Verify the committed wait after a missing acknowledgement and ignore stale snapshots.
+_raise("nucleo/cli", 46)  # Drain bridge responses and rebuild the pending turn from its exact answer.
+_raise("nucleo/queue", 44)  # Fence the carrier and persist the playbook position for an unanswered question.
+_raise("nucleo/workers", 43)  # Reap a parked provider, including silent streams and failed terminations.

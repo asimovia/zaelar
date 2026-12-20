@@ -304,6 +304,9 @@ def status_written(live: dict, *, now: float | None = None) -> None:
     before = _ts.task_get(uid) if uid else None
     if before is None:
         return
+    # A sampled process can be older than a committed question or the answer that already released it.
+    if live.get("question_parked") or before.get("ask_id") and before.get("state") == "waiting":
+        return
     progress = {k: live.get(k) for k in ("done", "total", "pct", "note", "plan", "waiting_on", "ask", "backend")
                 if live.get(k) not in (None, "", [], -1)}
     if (before.get("progress") or {}).get(CARD):                 # V2-878 §1: the beat never wipes the errand's card
@@ -319,7 +322,7 @@ def status_written(live: dict, *, now: float | None = None) -> None:
     _progress.changed(uid, "status_written", before)         # a beat that changed nothing but its clocks emits nothing
     if str(live.get("waiting_on") or "") == "user":          # V2-851: a worker parked on his answer WAITS, on the row
         waiting(uid, USER_ANSWER, ask=str(live.get("ask") or ""), now=now)
-    else:
+    elif before.get("state") == "waiting":
         resumed(uid)
 
 
@@ -477,6 +480,8 @@ def closed(rec, *, outcome: str = "") -> None:
         return
     if __import__("nucleo.request.send_receipt", fromlist=["x"]).followed(uid):
         return                             # its send is followed: the connector's receipt ends this row, alone
+    if getattr(rec, "parked", False) and (getattr(rec, "parking_question", "") or getattr(rec, "ask_corr", "")):
+        return  # The question owns this transition, even if its answer arrived before process exit.
     if before.get("state") == "waiting" and before.get("waiting_for") == QUOTA:
         return                             # it waits for the quota: its session ended, the task did not
     state = state_of(rec)
