@@ -237,3 +237,18 @@ def test_sync_keeps_provider_ids_in_its_public_summary(monkeypatch):
     delta = {"deleted": ["shared"]}
     summary = cal_service.sync(db)
     assert summary["removed_ids"] == ["shared"] and "removed" not in summary
+
+
+def test_a_replacement_from_another_calendar_cannot_inherit_a_saved_reference(
+        agenda, _scheduler_never_touches_the_live_journal, monkeypatch):
+    g = _Google()
+    monkeypatch.setattr(ag_gcal, "svc", lambda: g)
+    pulled = [("a", {"events": [_event("A", 10)]})]
+    monkeypatch.setattr(g, "fetch", lambda db: {"ok": True, "pulled": pulled})
+    agenda.tick(_Ctx())
+    saved = _row("A")["meetingId"]
+    pulled[:] = [("a", {"deleted": ["shared"]}), ("b", {"events": [_event("B", 10)]})]
+    agenda.tick(_Ctx())
+    rows = agenda.load_db()["meetings"]
+    assert len(rows) == 1 and rows[0]["googleCalendarId"] == "b"
+    assert rows[0]["meetingId"] != saved
