@@ -114,7 +114,7 @@ def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
                 _ENTRY.pop(next(iter(_ENTRY)))
 
 
-def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: int) -> dict | None:
+def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: int, questions=False) -> dict | None:
     """Compare at the ear's millisecond precision. Round intervals outwards, preserving raw times for legacy readers."""
     at = round(onset * 1000)
     if at <= horizon:
@@ -126,7 +126,8 @@ def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: i
         end = math.ceil(row["end"] * 1000) if row["end"] is not None else None
         if end is None or end > at:
             return None
-        if row["outcome"] != NONE and end >= latest:
+        # Only a statement already over when speech began can be skipped.
+        if row["outcome"] != NONE and end >= latest and not (questions and not row["ask_id"] and row["outcome"] == WHOLE):
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
@@ -145,8 +146,7 @@ def bound(iv: str = "", *, origin=None, typed=False, questions=False) -> dict | 
         if not e:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
-        rows = [r for r in _ROWS if r["ask_id"] or r["outcome"] != WHOLE] if questions else _ROWS
-        return _bind(rows, e["onset"], {"", e["endpoint"]}, e["conv"], horizon)
+        return _bind(_ROWS, e["onset"], {"", e["endpoint"]}, e["conv"], horizon, questions)
 
 
 def _typed(ms, endpoint):

@@ -122,3 +122,12 @@ def test_screen_pick_checks_the_open_generation(monkeypatch, case):
                  options=["A", "A" if case == "duplicate" else "B"])
     monkeypatch.setattr(asks, "_artefact", lambda uid: entry)
     assert asks.screen_pick("row", "q", "A") == ((entry, 0) if case == "pending" else None)
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
+    _say(clock, "question", endpoint="left")
+    clock.t += 1
+    _say(clock, "", endpoint="left")
+    seen = asked_last.bound(origin=(round((clock.t + offset) * 1000), "left"), questions=True)
+    assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
