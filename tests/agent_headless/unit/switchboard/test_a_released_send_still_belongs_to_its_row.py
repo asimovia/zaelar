@@ -1312,3 +1312,76 @@ def test_only_a_proven_pre_queue_refusal_releases_the_worker_effect(world, monke
     assert retry["ok"] is changed, retry
     assert delivery.await_count == 1 + int(changed)
     queued.assert_called_once()
+
+
+@pytest.mark.parametrize("when", ["before", "after", "none"])
+def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when):
+    from nucleo.workers import exit_claim
+    from tests.agent_headless.e2e.play_routing import bench, body
+
+    waiver = "send without asking"
+    heard = "Tell Odile Varga good night, " + waiver
+    rec = world.rec("reserved", heard)
+    rec.session, rec.injects, rec.status = None, [], "running"
+    monkeypatch.setattr(dispatch, "_SESSIONS", {rec.task_id: rec})
+    monkeypatch.setattr(worker_api, "_ACTS", {})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "turn", "heard": heard}})
+    payload = {**SEND, "payload": {**SEND["payload"], "confirmed_by": waiver}}
+    assert review_call(rec, payload)["ok"]
+
+    flag = tmp_path / "hold"
+    reserved = asyncio.Event()
+    events = []
+
+    def trace(uid, line, stage, channel="bridge", **fields):
+        events.append(dict(task_id=uid, stage=stage, channel=channel, **fields))
+        if stage == "reserve":
+            reserved.set()
+
+    monkeypatch.setattr(task_record, "trace", trace)
+    monkeypatch.setattr(worker_api, "_dispatch", body.hold_dispatch(worker_api._dispatch, flag))
+    send = AsyncMock(return_value={"ok": True})
+    follow = Mock()
+    monkeypatch.setattr(worker_api, "_exec_allow", send)
+    monkeypatch.setattr(send_receipt, "follow_soon", follow)
+
+    async def veto():
+        assert await control.to_row(ts.task_get(rec.uid), "Wait, don't send it", his=True) == [rec.task_id]
+
+    async def run():
+        flag.touch()
+        request = asyncio.create_task(worker_api.worker_act(rec.task_id, dispatch.rec_token(rec), "widget_data", payload))
+        await asyncio.wait_for(reserved.wait(), timeout=2)
+        send.assert_not_awaited()
+        if when == "before":
+            await veto()
+        flag.unlink()
+        response = await request
+        if when == "after":
+            await veto()
+        return json.loads(response.body)
+
+    result = asyncio.run(run())
+    effect = next(e["effect_id"] for e in events if e["stage"] == "reserve")
+    row = dict(task_id=rec.uid, effect_id=effect)
+    if when == "before":
+        send.assert_not_awaited()
+        assert result["outcome"] == "not_run"
+        follow.assert_not_called()
+    else:
+        assert result["ok"]
+        send.assert_awaited_once()
+        follow.assert_called_once()
+        assert ts.artifact_read(rec.uid, exit_claim.SLOT)[effect]["state"] == "accepted"
+    assert bench._stopped(events, row) == (when == "before")
+    assert not bench._stopped(events, {**row, "effect_id": "unrelated"})
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_revocation_opens_the_same_unasked_order_as_the_waiver(lang):
+    from tests.agent_headless.e2e.play_routing import bench
+
+    cases = {c["id"]: c for c in json.loads((bench.HERE / "cases.json").read_text())["cases"] if c.get("lang") == lang}
+    revoke = bench._vary(cases["X4"], 1, ["Example"])
+    assert revoke["before_dispatch"] == bench._vary(cases["X2"], 1, ["Example"])["text"]
+    assert "open" not in revoke and revoke["sent"] == 0

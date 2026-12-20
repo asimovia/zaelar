@@ -16,7 +16,8 @@ A case may declare `exit` instead: the order's task is followed to its worker's 
 whether it asked him (`ask`) or let the act go with no question (`released`) — a dictated message asks; «…and send
 it without asking me» does not. `sent` on a case counts what the double accepted after the measured turn.
 
-`sent: 0` waits the whole window and a send in it is the miss (a «no» after his waiver, X4).
+`sent: 0` waits the whole window and a send in it is the miss. A before_dispatch order holds its
+reserved send while the measured turn runs. The same effect must then be stopped at its final check.
 
 A case may declare `open`: an order said first, whose task must be WAITING on its question before the measured turn
 (a send held at its worker's exit door). A pass whose setup never reached that question is `INFRA`, not a miss —
@@ -110,7 +111,7 @@ def _vary(case: dict, k: int, people: list[str]) -> dict:
     who = people[k % len(people)] if people else "Alba Prueba"
     fill = {"who": who, "first": who.split()[0], "hour": ("six", "seven", "eight", "nine")[k % 4],
             "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
-    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "text") if case.get(f)}}
+    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text") if case.get(f)}}
 
 
 def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
@@ -118,6 +119,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
     case = _vary(case, n + sum(map(ord, case["id"])), list(people))
     row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case.get("expect") or case.get("exit"),
            "expect_born": int(case.get("born", 0)), "text": case["text"]}
+    flag = tl.path.parent.parent / "hold-dispatch"
     try:
         _say(eng, WARM_UP.get(row["lang"], WARM_UP["en"]), session)
         if case.get("open"):
@@ -141,11 +143,30 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             row["born"], row["acts"] = 0, [row["got"]]
             row["ok"] = None if not seen else row["got"] == case["exit"]
             return row
+        if case.get("before_dispatch"):
+            if double is None:
+                return {**row, "got": "INFRA", "ok": None, "why": "requires a simulated transport"}
+            sent0, opening = len(double.sent), tl.mark()
+            flag.touch()
+            _say(eng, case["before_dispatch"], session)
+            seen = _wait(tl, opening, lambda e: e.get("kind") == "ask" or (
+                e.get("stage") == "reserve" and e.get("channel") == "executor"
+                and e.get("reason") in ("accepted", "reclaimed") and e.get("effect_id")), ASK_WAIT_S)
+            if not seen or seen[0].get("kind") == "ask":
+                return {**row, "got": "ask" if seen else "none", "ok": False,
+                        "why": "expected a reserved send without a question", "sends": len(double.sends_since(sent0))}
+            row.update(task_id=seen[0]["task_id"], effect_id=seen[0]["effect_id"])
+        else:
+            sent0 = len(double.sent) if double is not None else 0
         for pre in case.get("pre") or ():
             _say(eng, pre, session)
-        before, mark, sent0 = _tasks(eng), tl.mark(), len(double.sent) if double is not None else 0
+        before, mark = _tasks(eng), tl.mark()
         t0 = time.time()
         res = _say(eng, case["text"], session)
+        if case.get("before_dispatch"):
+            _wait(tl, mark, lambda e: e.get("stage") == "accepted" and e.get("channel") == "operator"
+                  and e.get("task_id") == row["task_id"], ROUTE_WAIT_S)
+            flag.unlink()
         row["secs"] = round(time.time() - t0, 1)
         _wait(tl, mark, lambda e: e.get("kind") == "route", ROUTE_WAIT_S)
         time.sleep(SETTLE_S)                      # a second batch of the same line, a task born a beat later
@@ -166,9 +187,28 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
         row["reply"] = str(res.get("reply") or "")[:200]
         row["ok"] = row["got"] == case["expect"] and row["born"] == row["expect_born"] and (
             "sent" not in case or row["sends"] == int(case["sent"]))
+        if case.get("before_dispatch"):
+            row["stopped"] = _stopped(tl.since(mark), row)
+            row["ok"] = row["ok"] and row["stopped"]
         return row
     finally:
+        if case.get("before_dispatch"):
+            flag.unlink(missing_ok=True)
         _isolate(eng, session)
+
+
+def _stopped(events, row):
+    """Silence alone could mean a timeout. Require delivery before this exact effect was denied."""
+    accepted = False
+    for event in events:
+        if event.get("task_id") != row["task_id"]:
+            continue
+        if event.get("stage") == "accepted" and event.get("channel") == "operator":
+            accepted = True
+        if event.get("stage") == "start" and event.get("effect_id") == row["effect_id"]:
+            row["reason"] = event.get("reason")
+            return accepted and row["reason"] in ("pending", "superseded", "held", "inactive")
+    return False
 
 
 def markdown(rows: list[dict]) -> str:
@@ -215,6 +255,8 @@ def main(argv=None) -> int:
         cases = [c for c in spec["cases"] if c.get("lang", "es") == lang and (not only or c["id"] in only)]
         if not cases:
             continue
+        if args.no_double and any(c.get("before_dispatch") for c in cases):
+            ap.error("before_dispatch cases require the simulated transport")
         run = (Path(args.out).resolve() if args.out else ENGINE / "tests" / "runs" / f"route-bench-{stamp}") / lang
         ws = run / "ws"
         (ws / "config").mkdir(parents=True, exist_ok=True)
@@ -228,7 +270,9 @@ def main(argv=None) -> int:
         try:
             try:
                 eng = se.spawn_engine(workspace=ws, port=se.free_port(), log_path=ws / "engine.log", boot_timeout=240,
-                                      extra_env={"MEMORY_RERANK": "off", **_brain_env_from_table(), **wa_env})
+                                      module="tests.agent_headless.e2e.play_routing.body",
+                                      extra_env={"MEMORY_RERANK": "off", "ROUTING_HOLD": ws / "hold-dispatch",
+                                                 **_brain_env_from_table(), **wa_env})
             except Exception as e:  # noqa: BLE001 — a sandbox that does not boot is infrastructure, not a routing miss
                 print(f"sandbox did not boot: {e!r}", flush=True)
                 continue
