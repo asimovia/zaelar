@@ -47,6 +47,7 @@ def test_the_method_and_the_family_are_said_in_both_languages(monkeypatch, lang)
         rules = file.read()
     start = rules.index("## Data contract ")
     data = rules[start:rules.index("## Visual style", start)]
+    assert '"from": "composed"' in data and "on every edit" in data
     assert family.endswith(data) and "i18n.quantities" in data
     assert "## Visual style" not in family and "## Memory" not in family
     header = family.removesuffix(data)

@@ -67,14 +67,14 @@ def _instructions(text):
     """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
     from i18n.packs import apostrophes
     internal = apostrophes(text or "")
-    marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣"
+    marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>—―"
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
-    prefix = internal.union(marks) if any(text[i] in "'’" for i in marks) else marks
+    prefix = internal.union(marks) if len(marks) != 2 and any(text[i] in "'’" for i in marks) else marks
     yield text[:min(prefix)] if prefix else text
     if len(marks) == 2:
         left, right = marks
         pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
-        if text[right-1] != '\\' and text[left] + text[right] in pairs:
+        if not text[right+1:right+2].isalnum() and text[right-1] != '\\' and text[left] + text[right] in pairs:
             yield text[right+1:]
 
 
@@ -150,11 +150,10 @@ def clock_question(uid):
     st = ledger.store()
     clock = st.artifact_get(uid, later.SLOT) or {}
     origin = clock.get("origin_review")
-    if origin:
-        known = (st.artifact_get(clock["from"], SLOT) or {}).get(origin["ref"], {})
-        if known.get("decision") == "ask":
-            return known["authorization_id"]
-    return ""
+    if not origin:
+        return ""
+    known = (st.artifact_get(clock["from"], SLOT) or {}).get(origin["ref"], {})
+    return known["authorization_id"] if known.get("decision") == "ask" else ""
 
 
 def check(claim, row, slots, ref):

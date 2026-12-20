@@ -26,7 +26,7 @@ def withdraw(uid: str) -> bool:
     try:
         from nucleo import on_his_behalf as _ob
         from nucleo.circuit import asker
-        from widgets import effects
+        from widgets import effects, hooks
         entry = asker.artefact(uid)
         held = entry.get("retained") or {}
         wid, act, inner = _ob._resolve(held.get("payload") or {}) if held.get("action") == "widget_data" else ("", "", {})
@@ -35,7 +35,6 @@ def withdraw(uid: str) -> bool:
         if entry.get("taken_back") or not (uid and undo and isinstance(acts.get(undo), dict)):
             return False
         pay = {k: v for k, v in dict(inner or {}).items() if k in (acts[undo].get("payload") or {})}
-        from widgets import hooks
         res = hooks.call(wid, "apply_action", undo, pay, wait=hooks.READ_S)        # NONE: it did not run
         ok = bool(isinstance(res, dict) and res.get("ok"))
         from voice.observer import emit
@@ -59,18 +58,10 @@ def on_claude(task, env: dict) -> str:
     return str((claude_tier.tier() or {}).get("model") or "")
 
 
-# ── the brief the worker reads ──────────────────────────────────────────────────────────────────────────────────
-def content_review(spec):
-    """Composed slots identify authored content in the brief and in receipts."""
-    from nucleo.workers.prompts.catalog import words
-    return words("content_review") if any(isinstance(v, dict) and v.get("from") == "composed"
-                                          for v in (spec.get("slots") or {}).values()) else ""
-
-
 def _act_steps(wid: str, act: str) -> str:
     """The outbound method includes the declared fields and any content checkpoint."""
     from widgets import effects
-    from nucleo.workers.prompts.catalog import words
+    from nucleo.workers.prompts.catalog import words, content_review
     spec = (effects._manifest(wid).get("actions") or {}).get(act)
     tpl = str(words("leaving_act_steps") or "")
     if not (tpl and isinstance(spec, dict)):
@@ -78,7 +69,7 @@ def _act_steps(wid: str, act: str) -> str:
     fields = "; ".join(f"{k} = {v}" for k, v in (spec.get("payload") or {}).items()) or "-"
     tpl = tpl.format(act=f"{wid}:{act}", desc=spec.get("desc") or "", fields=fields,
                      widget=wid, action=act, confirm=words("confirm_step") or "")
-    return "\n".join(filter(None, (content_review(spec), tpl)))
+    return "\n".join(filter(None, (content_review({act: spec}), tpl)))
 
 
 def _leaving_first_act(ctx: dict) -> dict:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from conversation.ports import COVER, ToolResult
 from nucleo.circuit import asked_last
@@ -10,7 +11,6 @@ from conversation.manager.before_model import observation, receipts
 
 
 def errand_context(args: dict) -> dict:
-    """Carry the model's declared kind, consent class, surface and first action with the original words."""
     from nucleo.conversation_host import acts_life, turns
     from nucleo.request import kind as _kind
     said = routing.said()
@@ -18,13 +18,13 @@ def errand_context(args: dict) -> dict:
     turn = observation.get() or {}  # run_batch builds this only from the user's envelopes, never the tool args
     if turn.get("iv") and said and said == turn.get("words"):
         ctx["operator_iv"] = turn["iv"]
-    if turns.run_in_course():     # its sibling calls of this run are other tasks, never a duplicate of this one
-        ctx["run"] = turns.run_in_course()
+    if run := turns.run_in_course():     # its sibling calls of this run are other tasks, never a duplicate of this one
+        ctx["run"] = run
     for arg, key in (("kind", _kind.KEY), ("class", "errand_class")):
-        if str(args.get(arg) or "").strip():
-            ctx[key] = {"choice": str(args[arg]).strip(), "confidence": 1.0}
-    if str(args.get("surface") or "").strip():
-        ctx["surface"] = str(args["surface"]).strip()
+        if choice := str(args.get(arg) or "").strip():
+            ctx[key] = {"choice": choice, "confidence": 1.0}
+    if surface := str(args.get("surface") or "").strip():
+        ctx["surface"] = surface
     wid, act = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     if wid and act and _worker_may(wid, act):
         # the declared action it starts with, by NAME: never its values — the worker composes them from his words (C16)
@@ -62,9 +62,11 @@ def _start(args: dict) -> ToolResult:
         return direct      # the open row his words are the order of (nothing opens), a direct act, a tie of his
     from nucleo.dispatch import confirm
     ctx = errand_context(args)
+    # A model may re-punctuate a whole order. Only the source owns those boundaries. Never expand a subtask.
+    if ctx.get("operator_iv") and (tokens := re.findall(r"\w+", request.casefold())) and tokens == re.findall(r"\w+", ctx["said"].casefold()):
+        request = ctx["said"]
     if (row := confirm.building(str(ctx.get("widget") or ""))):     # one row per widget: his words go to that row
-        held = numbered(row)                                         # an ended build that holds its draft (N12): his
-        if held is not None and held.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:   # ORDER
+        if (held := numbered(row)) is not None and held.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:   # ORDER
             return _reopen_it(held, routing.said() or request)
         return _say_one(row, {"text": request})
     from nucleo.request import asked, consent_ask, kind as _kind
@@ -106,8 +108,7 @@ def numbered(which) -> dict | None:
 
 NOT_ASKED = "his words did not ask for this: nothing started. Resolve doubt in conversation."
 STOPPED = "the agent is stopped (⏻): it was NOT started — never say you are on it; it starts once he switches it on"
-UNCONFIRMED = ("his words were not a yes to it: `not_done` did NOT run and its question is closed — do what his "
-               "words ask now, with the act that does it; never ask that question again")
+UNCONFIRMED = 'his words were not a yes to it: `not_done` did NOT run and its question is closed — do what his words ask now, with the act that does it; never ask that question again'
 NOTED = "noted on the task: it is brought back to read his words — never say they were passed on to a worker"
 _stopped = lambda: __import__("nucleo.runstate", fromlist=["x"]).stopped()   # noqa: E731
 
@@ -180,7 +181,6 @@ def _note(args: dict) -> ToolResult:
 
 def _say(args: dict) -> ToolResult:
     """Freeze the selected waits for a mute. Only an ordinary delivery may answer a question."""
-    import re
     from nucleo.switchboard import board
     asked = args.get("task")
     which = [str(w).strip() for w in (asked if isinstance(asked, list) else re.split(r"[\s,;]+", str(asked or ""))) if str(w).strip()]

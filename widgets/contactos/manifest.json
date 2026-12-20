@@ -73,6 +73,7 @@
   "relations": ["partner", "mother", "father", "child", "sibling", "grandparent", "family", "friend", "colleague"],
   "actions": {
     "add_contact": {
+      "slots": {"text": {"key": "notes", "from": "composed"}},
       "direct": true,
       "on_his_behalf": "name",
       "desc": "guarda un contacto nuevo (persona, sitio o empresa: un amigo, un restaurante, un fontanero…) — con el mismo nombre y ciudad ACTUALIZA el existente en vez de duplicar",
@@ -96,6 +97,7 @@
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"name~": "{name}"}, "expect": "present"}
     },
     "update_contact": {
+      "slots": {"text": {"key": "notes", "from": "composed"}},
       "ref": "contactId",
       "direct": true,
       "desc": "cambia los datos de un contacto existente — solo los campos que mandes; `group` AÑADE una etiqueta, `groups` sustituye la lista entera",

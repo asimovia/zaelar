@@ -769,7 +769,7 @@ def test_only_composed_fields_get_a_content_review(monkeypatch):
     rule = catalog.words("content_review")
     from nucleo.workers.prompts import playbook
     unnamed = {"errand_class": {"choice": "sends_for_him", "confidence": 1.0}}
-    assert rule and playbook.block(playbook.ERRAND, "", task_context=unnamed).count(rule) == 1
+    assert rule and playbook.block(playbook.ERRAND, "", task_context=unnamed) == playbook.block(playbook.ERRAND, "")
     assert rule not in playbook.block(playbook.ERRAND, "")
     for wid, act in (("mensajeria", "send_to"), ("mensajeria", "reply"), ("agenda", "invite")):
         method = send_errand._act_steps(wid, act)

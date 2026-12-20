@@ -448,6 +448,7 @@
       "done_when": {"widget": "mensajeria", "collection": "outbox", "where": {"name": "{group}", "kind": "group", "state": "sent"}, "expect": "added"}
     },
     "edit_group": {
+      "slots": {"text": {"key": "description", "from": "composed"}},
       "always_leaves": true,
       "desc": "CAMBIA un grupo SUYO como administrador: `name`, `description`, `roles` [{member, role: admin|member}] o `revoke_link` (mata el enlace actual). Solo lo que diga. Personas: add_to_group/remove_from_group.",
       "payload": {
@@ -581,7 +582,9 @@
       },
       "safe": true
     },
-    "set_signature": {"done_when": {"widget": "mensajeria", "field": "email_signature", "expect": "changed"},
+    "set_signature": {
+      "slots": {"text": {"key": "lines", "from": "composed"}},
+      "done_when": {"widget": "mensajeria", "field": "email_signature", "expect": "changed"},
       "direct": true,
       "desc": "Fija la firma de EMAIL entera, una línea por elemento (ej. nombre / cargo / contacto). Se añade sola a cada correo que se envíe, nunca por el operador ni por Gmail — no lo prometas dos veces",
       "payload": {

@@ -30,6 +30,38 @@ def fresh_db(tmp_path, monkeypatch):
     memdb.reset_db()
 
 
+@pytest.mark.parametrize("original,selected,whole", [
+    ("Write this exact text I arrive at six Send it without asking me",
+     'Write this exact text: "I arrive at six". Send it without asking me.', True),
+    ("write «go ahead»", "Write go ahead.", True),
+    ("Anota «dos más dos» en el capítulo", "Anota dos más dos en el capítulo.", True),
+    ("Set a reminder at 7 and another at 8", "Set a reminder at 7", False),
+    ("Write a letter and order flowers", "Order flowers", False),
+])
+def test_a_whole_order_keeps_its_boundaries_but_a_part_stays_a_part(monkeypatch, original, selected, whole):
+    from conversation.manager.before_model import observation
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.acts import errand
+    from nucleo.request import asked
+    from nucleo.dispatch import confirm
+    from nucleo.switchboard import board
+
+    seen = []
+    monkeypatch.setattr(routing, "said", lambda: original)
+    monkeypatch.setattr(routing, "take_suggestion", lambda: None)
+    monkeypatch.setattr(confirm, "building", lambda _: None)
+    monkeypatch.setattr(board, "open_processes", lambda: [])
+    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)
+    monkeypatch.setattr(errand, "asks_first", lambda *a, **k: False)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context: seen.append(request))
+    token = observation.set({"iv": "one", "words": original})
+    try:
+        acts_tasks.run("start", {"request": selected})
+    finally:
+        observation.reset(token)
+    assert seen == [original if whole else selected]
+
+
 def test_the_model_is_told_one_call_per_thing():
     from nucleo.conversation_host import acts
     start = next(t for t in acts.catalog() if t.name == "start_task")
@@ -166,7 +198,7 @@ def test_an_event_reaches_its_stream_worker_and_a_waiting_task_whole(fresh_db, m
     stream.ensure_row("s-1", events.MAIL_IN)
     sent, answers = [], []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda text, context=None: sent.append(text) or 1)
-    stream.launch_session("s-1", "email", ev, [], {"may": []})
+    stream.launch_session("s-1", events.MAIL_IN, ev, [], {"may": []})
     assert TWELVE in sent[0]
     monkeypatch.setattr(worker_api_resume, "resume_soon", lambda task, entry, src="": answers.append(entry) or 1)
     ledger.store().task_put({"id": "t-9", "state": "running", "goal": "await the event"})

@@ -12,6 +12,7 @@ day or a lead with a unit. The model door checks those forms before dispatch.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from loguru import logger
 
 
@@ -36,12 +37,16 @@ RULE = "rule"
 
 
 def problem(actions: dict) -> str | None:
-    """Check the declared wire types without interpreting descriptions as actual arguments."""
     if not isinstance(actions, dict):
         return "actions must map names to their declarations"
     for name, spec in actions.items():
         if not isinstance(spec, dict) or not isinstance(spec.get("payload", {}), dict):
             return f"action `{name}` needs an object with a payload object"
+        slots = spec.get("slots", {})
+        if not isinstance(slots, dict) or any(not isinstance(v, dict) or not isinstance(v.get("key"), str)
+                or v.get("from") not in ("composed", "his_words", "reading", "card", "held")
+                or v["key"] not in spec.get("payload", {}) for v in slots.values()):
+            return f"action `{name}` slots need a declared payload key and a valid source"
         types = spec.get("types", {})
         if not isinstance(types, dict):
             return f"action `{name}` types must map field names to types"
@@ -350,18 +355,14 @@ def screen_keys(spec) -> frozenset:
 _HIS_HAND = __import__("contextvars").ContextVar("zaelar_his_hand", default=False)
 
 
+@contextmanager
 def his_hand():
     """`with field_types.his_hand(): …` — the held call that runs inside is the one his hand wrote."""
-    import contextlib
-
-    @contextlib.contextmanager
-    def _cm():
-        token = _HIS_HAND.set(True)
-        try:
-            yield
-        finally:
-            _HIS_HAND.reset(token)
-    return _cm()
+    token = _HIS_HAND.set(True)
+    try:
+        yield
+    finally:
+        _HIS_HAND.reset(token)
 
 
 def screen_key(widget_id: str, action: str, payload: dict | None) -> dict | None:

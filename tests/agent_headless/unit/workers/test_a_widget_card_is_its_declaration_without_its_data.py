@@ -27,9 +27,37 @@ def test_the_card_carries_every_declared_action_and_its_fields(wid, act, field):
 def test_the_card_carries_no_data():
     """The declaration only: no view, no items — the keys are the card's, nothing of the widget's store."""
     card = widget_card.card("contactos")["result"]
+    from nucleo.workers.prompts.catalog import content_review
+    from widgets import runtime
+    assert card.pop("worker_guide") == content_review(runtime.get("contactos")["actions"])
     assert set(card) <= {"id", "title", "for", "actions", "collections"}
     for coll in (card.get("collections") or {}).values():
         assert "rows" not in coll and "items" not in coll
+
+
+def test_content_discovered_mid_task_is_scoped_to_the_declared_actions():
+    from nucleo.cli.worker_api_exec import _what_it_offers
+    from nucleo.workers.prompts import catalog
+    from widgets import runtime
+    for wid, act, key in (("stories", "write_chapter", "lines"), ("contactos", "update_contact", "notes"),
+                          ("mensajeria", "set_signature", "lines"), ("agenda", "add_meeting", "notes"),
+                          ("navegador", "type", "text"), ("archivos", "save_document", "text")):
+        card = widget_card.card(wid)["result"]
+        guide = _what_it_offers(wid, runtime.get(wid), full=False)["content_review"]
+        assert guide in card["worker_guide"] and guide.count(catalog.words("content_review")) == 1
+        names = guide.split(" → ")[0].split(", ")
+        assert f"{act}.{key}" in names and all(n.split(".")[0] not in {"search", "unsend", "find_free"} for n in names)
+        assert card["actions"][act]["slots"]["text"] == {"key": key, "from": "composed"}
+
+
+def test_new_tool_can_mix_authored_fields_with_targets_and_lookups():
+    from nucleo.workers.prompts.catalog import content_review
+    fields = {"plot": "composed", "aside": "composed", "speaker": "card", "query": "reading"}
+    spec = {"payload": dict.fromkeys(fields, "string"),
+            "slots": {k: {"key": k, "from": origin} for k, origin in fields.items()}}
+    assert content_review({"revise": spec}).split(" → ")[0] == "revise.plot, revise.aside"
+    for invalid in ({}, "body", [{"key": "plot"}], {"body": {"key": [], "from": "composed"}}):
+        assert not content_review({"revise": {**spec, "slots": invalid}})
 
 
 def test_an_unknown_widget_is_said_not_found():

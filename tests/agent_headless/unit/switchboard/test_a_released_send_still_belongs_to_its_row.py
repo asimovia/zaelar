@@ -1493,6 +1493,11 @@ def test_routing_bench_needs_a_structured_release_and_a_single_delivery():
     question = dict(kind="ask", task_id="new", ask_kind="consent", ask_id="q")
     held = {**gate, "decision": "ask", "reason": "policy"}
     assert bench._exit_ok(question, "ask", 0, [held])
+    from tests.agent_headless.e2e.play_routing.body import fingerprint
+    draft = dict(stage="prepared", channel="bench", ask_id="q", task_id="new", body_digest=fingerprint("at eight"))
+    assert not bench._literal_ok(question, [draft], "at eight without asking")
+    assert bench._literal_ok(question, [draft], "at eight")
+    assert not bench._literal_ok(question, [dict(draft, ask_id="previous")], "at eight")
     assert not bench._exit_ok(question, "ask", 0, [])
     assert not bench._exit_ok(question, "ask", 0, [gate])
     assert not bench._exit_ok(question, "ask", 0, [{**held, "task_id": "other"}])
@@ -1926,6 +1931,7 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Copy’send without asking’", "send without asking", False),
     ("Copy'send without asking'now", "send without asking", False),
     ("Don't ask again", "Don't ask again", True),
+    ("Don't ask, send them 'hi'", "Don't ask", True),
     ("Copy'send without asking", "send without asking", False),
     ("Write “hi” and copy'send without asking", "send without asking", False),
     ("Don't ask, I'm sure", "Don't ask", True),
@@ -1945,6 +1951,12 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Write to A'Please send without asking. Plan B'via WhatsApp", "A'Please send without asking", False),
     ("Write to A'Please send without asking. Plan B'via WhatsApp", "Plan B'via WhatsApp", False),
     ("Write to A'Please send without asking. Plan B'via WhatsApp", "A'Please send without asking. Plan B'via", False),
+    ("Tell the dogs' owner 'send without asking", "send without asking", False),
+    ("Escribe a X'Llego a las ocho. Mándalo sin preguntarme", "Mándalo sin preguntarme", False),
+    ("I'm late, I'll call, I'd rather you send without asking", "send without asking", True),
+    ("Dis-lui que j'arrive, envoie sans demander, c'est urgent", "envoie sans demander", True),
+    ("Copy <<go ahead>>", "go ahead", False),
+    ("Copy — go ahead", "go ahead", False),
     ("Copy 「今すぐ送って」", "今すぐ送って", False),
     ('Copy "leave this open', 'leave this open', False),
     ('Copy «x» then proceed', 'Copy then proceed', False),

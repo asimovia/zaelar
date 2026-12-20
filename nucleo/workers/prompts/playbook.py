@@ -185,9 +185,6 @@ def block(name: str, end_state: str, *, with_a_party: bool = True, results: bool
     # All trusted routes share checkpoint six. A reopened task can already carry it in its note.
     review = _words("confirm_step") if name in NAMES and not (task_context or {}).get("confirm_step_in_note") else ""
     out = tpl.format(name=name, attempts=ATTEMPTS, done_when=end_state, review=f" {review}" if review else "")
-    ctx = task_context or {}
-    if not ctx.get("first_act") and (ctx.get("errand_class") or {}).get("choice") == "sends_for_him":
-        out = _words("content_review") + "\n" + out
     if name in ENGINE_NAMED:  # named and ended by the engine: what its checkpoints mean, no playbook to pick, no goal
         return out + "\n" + str(_words(f"playbook_{name}") or "")
     if cat := catalogue(name, with_a_party=with_a_party):

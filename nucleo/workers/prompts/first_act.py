@@ -115,9 +115,9 @@ def act_block(reading: dict | None, context: dict | None = None, trace: str = ""
     head, line, do = words("first_act_head"), words("first_act_field"), words("first_act_do")
     if not (wid and head and line and do) or ran_in_the_turn(wid, act, reading, trace):
         return ""
-    from nucleo.request import send_errand
+    from nucleo.workers.prompts.catalog import content_review
     from widgets import contract
-    head = "\n".join(filter(None, (send_errand.content_review(contract._spec(wid, act)), head)))
+    head = "\n".join(filter(None, (content_review({act: contract._spec(wid, act)}), head)))
     shown = list(fields.items())[:_FIELDS_SHOWN]
     rows = [line.format(field=k, desc=str(v or "").replace("\n", " ")[:_FIELD_CAP]) for k, v in shown]
     if len(fields) > len(shown):

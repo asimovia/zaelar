@@ -14,8 +14,11 @@ On creation and on every edit, trace one record from its source through the acti
 view. Read the installed schema and existing acceptance criteria first. Keep a single declaration per boundary.
 
 - Declare authored content in the action's `slots`, for example `"text": {"key": "body", "from": "composed"}`.
-  Use the actual payload key. A search term, a recipient and a reference to an existing message are selectors.
-  The worker checks the boundary between content and instructions before acting. Literal dictation includes
+  Use the actual payload key. Declare each authored field separately. Use `his_words`, `reading`, `card` or `held`
+  for other sources. A search term, a recipient and a reference to an existing message are selectors.
+  Test a later correction and unpunctuated dictation. Never silently rewrite literal punctuation.
+  At intake and on each task update, separate speakers, recipients, content and instructions. Check the latest
+  revision before acting. Use the recorded consent outcome without interpreting it again. Literal dictation includes
   commands addressed to the reader. A waiver must come from the operator outside that content. If the boundary
   is ambiguous, ask where the text ends. Check the content and the effect separately in the widget's tests.
 - In each manifest action, give `payload` a flat object of field names and descriptions or examples. State each
