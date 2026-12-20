@@ -1,12 +1,5 @@
-"""The SYNCHRONOUS entries into the worker registry, marshalled to the server loop that owns it (§v3·D/O).
-
-A caller off the registry's loop calls these and never awaits them. Moved out of the dispatch facade (refactor2710-01)
-when they became consequence doors: `dispatch` re-exports them under their historical names, and every name they read
-from the registry is read through it at call time, so a patch on `dispatch` still governs them.
-"""
+"""Marshal registry operations to the owning loop. A row survives its live session."""
 from __future__ import annotations
-
-import contextvars
 
 from loguru import logger
 
@@ -19,44 +12,55 @@ def _resolve(which: str, *_a, **_k) -> list[str]:
 
 
 @consequence.door("worker.inject")
-def inject_soon(which: str, message: str, *, his: bool = False) -> None:
-    """Fire-and-forget: inject into the session(s) — or the task row — of `which`, on the owning loop. NEVER awaited in
-    the turn. `his`: his words (`relay_his_words`), which may bring a row nobody carries back; ours never do."""
+def inject_soon(which: str, message: str, *, his: bool = False) -> bool:
+    """Record addressed operator input before scheduling. A sleeping loop cannot lose the pending review."""
     from nucleo import dispatch
-    if dispatch._LOOP is None:
-        return
+    from nucleo.dispatch import control
+    from nucleo.workers import task_record
+    rec = dispatch.get_record(which) if his else None
+    if uid := getattr(rec, "uid", ""):
+        from conversation.manager.before_model import observation
+        turn = observation.get()
+        recorded = turn.setdefault("recorded_rows", set()) if turn and turn.get("iv") and turn.get("words") == message else set()
+        if uid in recorded:
+            return True
+        if not (line := task_record.said(uid, message)):
+            return False
+        recorded.add(uid)
+    if (loop := dispatch._LOOP) is None:
+        return bool(uid)
+    def notify():
+        if uid and dispatch.get_record(which) is not rec:
+            return  # the next session reads the outstanding line from its row
+        job = control._push(which, rec, message, "operator", line) if uid else dispatch.inject(which, message, his=his)
+        loop.create_task(job)
     try:
-        # in OUR context (its trace): the injection keeps whose turn sent it — run_coroutine_threadsafe would drop it
-        dispatch._LOOP.call_soon_threadsafe(dispatch._LOOP.create_task, dispatch.inject(which, message, his=his),
-                                            context=contextvars.copy_context())
-    except Exception as e:  # noqa: BLE001 — fire-and-forget, but never in silence
+        loop.call_soon_threadsafe(notify)
+        return True
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"inject_soon({which!r}): could not reach the registry loop: {e!r}")
+        return bool(uid)
 
 
 def his_words_may_reach_an_errand() -> bool:
-    """A card his words already acted on (the widget or music doors this request went through, `consequence.reached`)
-    owns them: the errand running behind it is neither steered nor stopped (V2-831 T-19)."""
+    """A turn already handled by a widget or music belongs to it."""
     return not consequence.reached("widget.data", "music")
 
 
 def relay_his_words(which: str, words: str) -> bool:
-    """THE door for HIS sentence into a running errand, whatever the route (the steer, the promise's refinement, the
-    manager's `task_say`, part by part, a refinement escalation): refused when a card owns the turn — the ONE owner
-    rule (`his_words_may_reach_an_errand`, V2-831 T-19). True when it was sent. Our own notes to a worker use `inject_soon`."""
+    """Relay operator words through the owner check. System notes use inject_soon directly."""
     from nucleo import dispatch
     if not his_words_may_reach_an_errand():
         __import__("voice.observer", fromlist=["emit"]).emit(
             "brain", "🃏 his words stay with the app that owns the turn — not relayed to the errand", role="system",
             text=f"{which}: {words}"[:160], extra={"cat": "flash", "kind_diag": "relay_refused", "to": which})
         return False
-    dispatch.inject_soon(which, words, his=True)
-    return True
+    return bool(dispatch.inject_soon(which, words, his=True))
 
 
 @consequence.door("worker.settle", neutral=_resolve)
 def settle_soon(which: str, words: str) -> list[str]:
-    """His decision MET the errand's goal (`stop.settled_by`): it ends as done with his words as its outcome — the
-    sheet keeps its rows and the process line names his pick — instead of a cancellation. Returns the ids it ends."""
+    """Keep the outcome and end the selected sessions as settled."""
     from nucleo import dispatch
     for t in dispatch.resolve_sessions(which):
         if (r := dispatch.get_record(t)) is not None:
@@ -66,11 +70,7 @@ def settle_soon(which: str, words: str) -> list[str]:
 
 @consequence.door("worker.stop", neutral=_resolve)
 def cancel_soon(which: str) -> list[str]:
-    """Fire-and-forget: resolve `which` and STOP it on the owning loop, through the row's ONE cancel door
-    (`control.cancel_row` — the screen's button and the switchboard's stop end there too): the worker is signalled and
-    killed past its grace and the row ends `cancelled`. «Everything» also closes the rows that only WAIT on his answer
-    (no live session: the registry does not list them). Returns what it is about to stop (for the voice). Closed, it
-    still names them: the turn says what it would have stopped."""
+    """Resolve now, cancel on the owning loop via cancel_row. A dry turn only names the targets."""
     from nucleo import dispatch
     tids = dispatch.resolve_sessions(which)   # a dict read (cheap); the real cancellation goes to the owning loop
     waiting = _rows_only_waiting(which)
@@ -99,8 +99,7 @@ def _ends_row(control, uid: str, why: str) -> bool:
 
 
 def _rows_only_waiting(which: str) -> list[str]:
-    """«Everything»: the rows that wait with no live session — on his answer, or for the quota's reset — a stop of all
-    closes them too."""
+    """A global stop includes uncarried rows waiting for an answer or quota."""
     from nucleo import dispatch
     q = dispatch._norm(which)
     if q and not dispatch._ALL_RE.search(q):

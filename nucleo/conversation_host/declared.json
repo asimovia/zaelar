@@ -806,7 +806,7 @@
       ],
       "description": "Use answers for a direct answer, changes for a revision and neither for an aside. Pass the original words unchanged. Never infer approval from a status query."
      },
-     "mute_reminders": {"type": "boolean", "description": "Stop reminders for this question only without answering it"},
+     "mute_reminders": {"type": "boolean", "description": "Only for a waiting question. Silence its reminders without answering. Omit for running tasks and changes to an action."},
      "again": {
        "type": "boolean",
        "description": "true to put its waiting question to him again — its door says it as it was asked, by its id; never say a waiting question in your own words. His words are not handed over"
