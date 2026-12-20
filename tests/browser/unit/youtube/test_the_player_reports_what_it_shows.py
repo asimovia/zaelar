@@ -178,3 +178,11 @@ def test_two_desktops_and_two_tabs_report_where_the_player_lives(player):
     assert state.snapshots("youtube") == [] and unconfirmed(state_render.clause("youtube"))
     assert _report(1, {"playing": True}, dev=B)[0] == 200
     assert state_render.clause("youtube").startswith("youtube@computer(front): playing")
+
+
+def test_a_native_start_refusal_is_distinct_from_muted_playback(player):
+    _report(1, {"playing": False, "start_blocked": True, "muted": True})
+    line = state_render.clause("youtube")
+    assert "start_blocked" in line and "!playing" in line and "audio_blocked" not in line
+    _report(2, {"playing": True, "start_blocked": False, "muted": False})
+    assert state_render.read("youtube")["surfaces"][0]["fields"]["start_blocked"] is False

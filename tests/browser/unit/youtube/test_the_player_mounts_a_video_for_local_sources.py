@@ -76,19 +76,38 @@ def _page():
         srv.terminate()
 
 
-def _mount(page, data, running=True):
+def _mount(page, data, running=True, *, play=None):
     page.goto(page._hb_origin)
     page.set_content("<div id='w' style='width:660px'></div>")
     page.evaluate(
-        """async ([src, data, running]) => {
+        """async ([src, data, running, play]) => {
+             if(play){
+               window.starts = 0;
+               window.reports = [];
+               window.playMode = play;
+               Object.defineProperty(HTMLMediaElement.prototype, "src", {set(){}});
+               HTMLMediaElement.prototype.play = function(){
+                 window.starts++;
+                 const error = new DOMException("refused", "NotAllowedError");
+                 if(window.playMode === "throw") throw error;
+                 if(window.playMode === "wait") return new Promise((_, no) => { window.rejectStart = () => no(error); });
+                 if(window.playMode === "abort") return Promise.reject(new DOMException("paused", "AbortError"));
+                 if(window.playMode === "allow"){
+                   this.dispatchEvent(new Event("playing"));
+                   return Promise.resolve();
+                 }
+                 return Promise.reject(error);
+               };
+             }
              window.__calls = [];
              const mod = await import(src);
              window.__mod = mod; window.__ctx = {
                action: (n, p) => { window.__calls.push([n, p || {}]); return Promise.resolve({ok: true}); },
+               state: patch => { if(play) window.reports.push(patch); },
                top: () => {}, running: running };
              mod.render(document.getElementById('w'), data, window.__ctx);
            }""",
-        [page._hb_url, data, running])
+        [page._hb_url, data, running, play])
 
 
 def _remount(page, data):
@@ -186,3 +205,56 @@ def test_zero_mutes_and_ended_identifies_the_stream(_page):
     assert _page.evaluate("() => document.querySelector('.hb-yt-video').muted")
     _page.evaluate("() => document.querySelector('.hb-yt-video').dispatchEvent(new Event('ended'))")
     assert ["ended", {"videoId": "stream_A"}] in _page.evaluate("() => window.__calls")
+
+
+@pytest.mark.parametrize("mode, command", [("deny", False), ("throw", False), ("deny", True)])
+def test_a_refused_native_start_offers_one_real_gesture(_page, mode, command):
+    data = _local(paused=command, goto_tab={"tab": "player", "seq": 1})
+    _mount(_page, data, play=mode)
+    if command:
+        assert _page.evaluate("starts") == 0
+        data.update(paused=False, last_cmd="play", cmd_seq=1)
+        _remount(_page, data)
+    _remount(_page, data)
+    assert _page.evaluate("reports.filter(p => p.start_blocked && p.playing === false).length") == 1
+    button = _page.locator(".hb-yt-frame button.hb-yt-start")
+    assert button.is_visible()
+    button.click(timeout=1500)
+    assert _page.evaluate("reports.filter(p => p.start_blocked).length") == 1
+    _page.evaluate("playMode = 'allow'")
+    button.click(timeout=1500)
+    assert _page.evaluate("starts") == 3
+    assert not button.is_visible()
+    assert _page.evaluate("reports.some(p => p.playing && p.start_blocked === false)")
+    assert not _page.evaluate("__calls.some(([name]) => ['ended', 'player_error'].includes(name))")
+
+
+@pytest.mark.parametrize("change", ["pause", "replace", "playing", "retry", "halt", "abort"])
+def test_a_superseded_native_start_cannot_claim_a_block(_page, change):
+    _mount(_page, _local(paused=False), play="abort" if change == "abort" else "wait")
+    if change == "pause":
+        _remount(_page, _local(paused=True, last_cmd="pause", cmd_seq=1))
+    elif change == "replace":
+        _remount(_page, _local(_LOCAL_B))
+    elif change == "playing":
+        _page.evaluate("document.querySelector('video').dispatchEvent(new Event('playing'))")
+    elif change == "retry":
+        _page.evaluate("playMode = 'allow'")
+        _remount(_page, _local(paused=False, last_cmd="play", cmd_seq=1))
+    elif change == "halt":
+        _page.evaluate("__ctx.running = false")
+    if change != "abort":
+        _page.evaluate("rejectStart()")
+    assert not _page.evaluate("reports.some(p => p.start_blocked)")
+    assert not _page.locator(".hb-yt-start").is_visible()
+
+
+def test_a_late_pause_event_does_not_clear_a_new_refusal(_page):
+    _mount(_page, _local(paused=False), play="deny")
+    _remount(_page, _local(paused=True, last_cmd="pause", cmd_seq=1))
+    assert not _page.locator(".hb-yt-start").is_visible()
+    assert _page.evaluate("reports.some(p => p.start_blocked === false)")
+    _remount(_page, _local(paused=False, last_cmd="play", cmd_seq=2))
+    _page.evaluate("document.querySelector('video').dispatchEvent(new Event('pause'))")
+    assert _page.locator(".hb-yt-start").is_visible()
+    assert _page.evaluate("reports.filter(p => 'start_blocked' in p).at(-1).start_blocked")

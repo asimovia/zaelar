@@ -100,6 +100,7 @@ const CSS_PLAYER = `
                 font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;
                 animation:hbytin .2s ease 1s both}   /* a silence the page lifts within a second is never shown */
   @keyframes hbytin{from{opacity:0}to{opacity:1}}
+  .hb-yt-start{bottom:50%;transform:translate(-50%,50%);animation:none;border:none;min-height:44px;z-index:2}
   .hb-yt-unmute:hover{background:rgba(0,0,0,.75)}
   /* No rule above the list: the bar's hairline already closes the band, and a second one drew a double line. */
   .hb-yt-list{display:flex;flex-direction:column;gap:var(--sp-1,4px)}
