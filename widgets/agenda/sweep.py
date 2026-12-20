@@ -242,7 +242,7 @@ def dup_key(m: dict) -> tuple:
     owner = ("series", m.get("meetingId")) if m.get("repeat") else (
         m.get("fromSeriesId") or (m.get("meetingId") if m.get("fromSeries") else None))
     return (str(m.get("title") or "").strip().lower(), str(m.get("date") or ""),
-            str(m.get("startTime") or ""), owner)
+            str(m.get("startTime") or ""), owner, m.get("googleCalendarId"))
 
 
 def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:

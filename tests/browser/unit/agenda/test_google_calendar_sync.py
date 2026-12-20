@@ -197,7 +197,7 @@ def test_tick_schedules_a_reminder_for_a_fresh_google_event_and_saves(agenda, mo
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
     _use_svc(agenda, monkeypatch, _FakeSvc(connected=True,
-             sync_result={"ok": True, "changed": True, "new_ids": ["g1"], "removed_ids": []}))
+             sync_result={"ok": True, "changed": True, "new_keys": [("primary", "g1")], "removed_ids": []}))
     saved = {}
     class _Ctx:
         def save(self, data):
