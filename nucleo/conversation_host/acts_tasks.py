@@ -4,12 +4,14 @@ from __future__ import annotations
 import logging
 
 from conversation.ports import COVER, ToolResult
+from nucleo.circuit import asked_last
+from nucleo.conversation_host import routing
 from conversation.manager.before_model import observation, receipts
 
 
 def errand_context(args: dict) -> dict:
     """Carry the model's declared kind, consent class, surface and first action with the original words."""
-    from nucleo.conversation_host import acts_life, routing, turns
+    from nucleo.conversation_host import acts_life, turns
     from nucleo.request import kind as _kind
     said = routing.said()
     ctx: dict = {"origin": "conversation", **({"heard": said, "said": said} if said else {})}
@@ -39,9 +41,7 @@ def _worker_may(wid: str, act: str) -> bool:
 def direct_instead(args: dict) -> ToolResult | None:
     """Return direct actions to widget_action with their fields. Only work starts a task."""
     from nucleo.conversation_host.acts_widget import _offered
-    from widgets import actions as wactions
-    from widgets import brief
-    from widgets import read as widget_read
+    from widgets import actions as wactions, brief, read as widget_read
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     wid = widget_read.resolve(named) if named and action else None
     offered = _offered(wid.split("::", 1)[0]) if wid else {}
@@ -65,10 +65,8 @@ def _start(args: dict) -> ToolResult:
     if (row := confirm.building(str(ctx.get("widget") or ""))):     # one row per widget: his words go to that row
         held = numbered(row)                                         # an ended build that holds its draft (N12): his
         if held is not None and held.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:   # ORDER
-            from nucleo.conversation_host import routing             # reopens it — an order, never a say (N17/N18)
             return _reopen_it(held, routing.said() or request)
         return _say_one(row, {"text": request})
-    from nucleo.conversation_host import routing
     from nucleo.request import asked, consent_ask, kind as _kind
     from nucleo.switchboard import board
     if consent_ask.declared_answer(routing.said()) and any(p.get("question") for p in board.open_processes()):
@@ -87,7 +85,7 @@ def _start(args: dict) -> ToolResult:
         from nucleo import danger
         q = danger.confirm_question(request, cls=cls)
         ask_id = confirm.require_consent(request, context=ctx, question=q)
-        return ToolResult("ok", {**_asked_last().question(ask_id), "says": "door", "waits_for": "his yes"}) \
+        return ToolResult("ok", {**asked_last.question(ask_id), "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     tid = errand.escalate_to_slowbrain(request, context={**ctx, _kind.SURE: True})
     if not tid:                                    # stopped (⏻): its door says so; the reply never says it is on it
@@ -128,13 +126,16 @@ def _session_of(uid: str) -> str:
 
 def _stop(args: dict) -> ToolResult:
     from nucleo import dispatch
-    from nucleo.conversation_host import routing
     which = str(args.get("task") or "").strip()
     if not which:
         return ToolResult("failed", {"reason": "which_task"})
     row = numbered(which)
     if row is None and which.lower() not in ("all", "*"):
         return _not_open(which)
+    # A worker that accepted this intervention owns its interpretation until the next turn.
+    handed = (observation.get() or {}).get("recorded_rows")
+    if handed and (row is None or row["id"] in handed):
+        return ToolResult("refused", {"reason": "already_handed", "task": which, "stopped": []})
     from nucleo.circuit import later
     if row is not None and later.mine(row):        # a timed row: its receipt is the row and its clock, read back
         got = later.stop(str(row["id"]))
@@ -143,7 +144,9 @@ def _stop(args: dict) -> ToolResult:
     if row is not None and not (key := _session_of(str(row["id"]))):   # nothing runs it: it leaves the queue now
         ok = __import__("nucleo.dispatch.control", fromlist=["x"]).cancel_row(str(row["id"])) == "cancelled"
         return ToolResult("ok" if ok else "failed", {"stopped": [f"#{row['num']}"]} if ok else {"reason": "refused"})
-    tids = dispatch.cancel_soon(key if row is not None else which)
+    sessions = {} if row else {k: getattr(r, "uid", "") for k, r in list(dispatch._SESSIONS.items())}
+    tids = dispatch.cancel_soon(key, expected=row["id"]) if row else dispatch.cancel_soon(which)
+    routing.stopped(tids, row, sessions)
     __import__("nucleo.request.stop_row", fromlist=["x"]).stopped_by_his_turn(tids, words=routing.said())
     if not tids and row is None:                 # «all» with nothing running: a fact to say, never a failure
         return ToolResult("ok", {"stopped": [], "nothing_running": True})
@@ -163,7 +166,6 @@ def _sign_in(args: dict) -> ToolResult:
 
 def _note(args: dict) -> ToolResult:
     """Return the support row receipt so the timeline can track amendments."""
-    from nucleo.conversation_host import routing
     from nucleo.input import support_note
     note = str(args.get("note") or "").strip() or routing.said()
     sent = support_note.spoken(note, said=routing.said(), kind=str(args.get("kind") or "issue").strip().lower(),
@@ -200,14 +202,16 @@ def _say(args: dict) -> ToolResult:
 
 
 def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResult:
-    from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _ended_row(row)            # words to an ENDED task relaunch nothing: only `reopen` does (INI-083 N17/N18)
-    keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}   # no row: only the [key]
+    key = str(row["id"]) if row else which.lstrip("#")  # Only the row survives a session or question change.
     procs = selected if selected is not None else board.open_processes()
-    p = next((p for p in procs if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
+    p = next((p for p in procs if p.get("key") == key), None)
+    uid = key if row or p else None
+    if uid and uid in (observation.get() or {}).get("stopped_rows", ()):
+        return ToolResult("refused", {"reason": "already_stopped", "task": which, "delivered": False})
     from nucleo.circuit import asker
     art = asker.artefact(str(p["key"])) if p and p.get("ask_id") else {}
     # Question controls have no target on a running row. Preserve a directed revision, never a batch mute.
@@ -222,14 +226,16 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     if not revision and args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
         if not (p and p.get("question")):
             return _not_open(which)
-        return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **_asked_last().again(p)})
+        return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **asked_last.again(p)})
+    if uid and uid in (observation.get() or {}).get("recorded_rows", ()):
+        return ToolResult("ok", {"task": which, "delivered": True, "says": COVER})
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
         if row is not None and row.get("phase") == __import__("nucleo.queue", fromlist=["x"]).FOLLOWING:
             return ToolResult("ok", {"task": f"#{row['num']}", "title": row.get("title"), "already_approved": True})
         from nucleo import dispatch      # an open task no process carries right now: his words go to its ROW (Q4) —
         if row is None or row.get("owner") not in __import__("nucleo.queue.sweep", fromlist=["x"]).CARRIED:
             return _not_open(which)
-        ok = dispatch.relay_his_words(str(row["id"]), routing.said() or str(args.get("text") or ""))   # not yet to
+        ok = dispatch.relay_his_words(str(row["id"]), routing.said())
         routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
@@ -262,12 +268,7 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    return ToolResult("failed", {**out, **_asked_last().again(p)})     # still open: its gate says its question again, by its id
-
-
-def _asked_last():
-    from nucleo.circuit import asked_last
-    return asked_last
+    return ToolResult("failed", {**out, **asked_last.again(p)})     # still open: its gate says its question again, by its id
 
 
 def _ended_row(row: dict) -> ToolResult:

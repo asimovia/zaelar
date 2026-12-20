@@ -94,11 +94,11 @@ def _open_row(which) -> dict | None:
     return row if row and row.get("owner") in sweep.CARRIED and row.get("state") not in queue.ARCHIVED else None
 
 
-async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
+async def to_row(row: dict, message: str, *, his: bool, line=None) -> list[str]:
     """Write first. Only operator input can revive an unattended row. Waiting rows keep their own trigger."""
     from nucleo.queue import sweep
     uid, source = str(row["id"]), "operator" if his else "system"
-    line = task_record.said(uid, message, source)
+    line = line or task_record.said(uid, message, source)
     if his and not line:
         return []
     keys = [k for k, r in list(_d._SESSIONS.items()) if str(getattr(r, "uid", "") or "") == uid]

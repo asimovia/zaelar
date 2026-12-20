@@ -1,7 +1,9 @@
 """Keep ONE incoming batch: nothing decides his words before the model. A reply can accept only the suggestion it directly follows, taken once, so a later batch or another run of ours carries none."""
 from __future__ import annotations
 
+import asyncio
 import logging
+from conversation.manager.before_model import observation
 
 _last = dict(said="")     # a record of the batch in course, never a table
 
@@ -24,41 +26,30 @@ class HostRoute:
         self._suggestion = (account, run)
 
     def remember(self, account: str, text: str) -> None:
-        from nucleo.conversation_host import route
+        from nucleo.conversation_host import look_now, route
         ref, self._suggestion = self._suggestion, None
         _last.update(said=text, suggestion=route.suggestion(ref[1]) if ref and ref[0] == account else "")
-        from nucleo.conversation_host import look_now
         look_now.heard_him()                  # a look-now question waits no more on its clock: the turn decides (INI-042 H5)
 
     async def take(self, account: str, text: str) -> str | None:
-        import asyncio
         self.remember(account, text)
         return await asyncio.to_thread(answered, text)
 
     def heard_open(self, account: str) -> str:
-        """`#n` of the task whose consent question he heard last and still waits ("" none): the same reading as
-        `answered`, without deciding anything."""
+        """Return the task number of the last presented consent question still waiting."""
         from nucleo.circuit import ledger
         p = _heard_last()
         return f"#{ledger.number_of(p['key']) or p['key']}" if p else ""
 
     async def shortcut(self, account: str, text: str):
-        """Its first stage that can act (`shortcut.call`): his whole utterance as the declared act it is verbatim, when
-        the manifest and the screen allow it now — the shipped rows and the ones this account learned; the manager runs
-        it through its gateway; None, the model's."""
-        import asyncio
+        """Try an exact declared action allowed by the manifest and screen. Otherwise defer to the model."""
         from nucleo.conversation_host import shortcut
         return await asyncio.to_thread(shortcut.call, text, account)
 
 
 def answered(text: str) -> str | None:
-    """His words ARE one of the two declared answers (`consent_ask.declared_answer`) of the OPEN consent question he
-    was told last (`asked_last.last`): the host delivers them to that row through the one answer door
-    (`switchboard.act.deliver`, as `task_say` would) before any model, and the line said is the acknowledgement
-    `task_say` gets — on our own one-step question, the receipt of what it did (P4); on a worker's held act (any consent
-    question, `asker.kind_of`), his no as nothing done, his yes as the act under way (`acted_running`: never «done»
-    before the act's receipt, never a cover picked by likeness to his words), its receipt saying how it ends. None — no such question, other
-    words, or the door did not take them — and the model answers as always (V2-950 P6)."""
+    """Bind a declared answer only to the last presented open consent question through the normal answer door.
+    Return the inline receipt or acknowledge a held action without claiming completion. Defer uncertainty to the model."""
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
     from nucleo.switchboard import act
@@ -68,7 +59,6 @@ def answered(text: str) -> str | None:
         inline = bool(entry.get("inline"))
         if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S, observed=entry):
             return None
-        from conversation.manager.before_model import observation
         if state := observation.get():
             trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
@@ -100,7 +90,6 @@ def _heard_last() -> dict | None:
     it (`asked_last.last`); None when there is none."""
     from nucleo.circuit import asked_last, asker
     from nucleo.switchboard import board
-    from conversation.manager.before_model import observation
     run = observation.get() or {}
     target = binding(run) if "origin" in run else None
     if "origin" in run and not target:
@@ -113,12 +102,22 @@ def _heard_last() -> dict | None:
     return None
 
 
+def stopped(targets, row, sessions):
+    """Keep the original row identities while cancellation runs on the registry loop."""
+    state = observation.get()
+    if targets and state is not None:
+        state.setdefault("stopped_rows", set()).update(
+            {row["id"]} if row else {sessions.get(key) or key for key in targets})
+
+
 def handed(uid, accepted):
     """One link per destination selected by the conversation, independent of the worker's later acknowledgement."""
+    state = observation.get()
+    if accepted and state is not None:
+        state.setdefault("recorded_rows", set()).add(uid)
     try:
-        from conversation.manager.before_model import observation
         from voice import observer
-        if state := observation.get():
+        if state:
             observer.emit("task", "task input route", role="system", extra={
                 "run": state["run"], "task_id": uid, "intervention_id": state["iv"],
                 "stage": "handoff", "result": "submitted" if accepted else "refused"})
