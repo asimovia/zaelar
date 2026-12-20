@@ -340,3 +340,34 @@ def test_the_map_keeps_its_spoken_aliases_in_both_languages(monkeypatch, languag
     item = registry.widget_identity(json.loads((ENGINE / "widgets/map/manifest.json").read_text()))
     assert item["name"] == label
     assert {"map", "mapa"}.issubset(item["aliases"])
+
+
+@pytest.mark.parametrize("outcome", ["declined", "offline", "accepted", "replaced"])
+def test_stop_waits_for_the_matching_trip_receipt(card_page, outcome):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:nav")
+    pg.evaluate("""() => {
+      window.phases = [];
+      window.__ctx.state = patch => phases.push(patch.navigation);
+      window.trip = name => window.__mod.render(document.getElementById('w'),
+        {places:[], guidance:{name, lat:2, lon:1, trip:name}}, window.__ctx);
+      window.__ctx.action = (action, payload) => new Promise((resolve, reject) => {
+        window.reply = result => result === 'offline' ? reject(new Error('offline')) :
+          resolve({ok: result !== 'declined' && action === 'stop_navigation' && payload.trip === 'Garden'});
+      });
+      trip('Garden');
+    }""")
+    stop = pg.get_by_role("button", name="Stop")
+    stop.click(timeout=1500)
+    assert "idle" not in pg.evaluate("phases")
+    assert stop.is_disabled()
+    if outcome == "replaced":
+        pg.evaluate("trip('Park')")
+    pg.evaluate("result => reply(result)", outcome)
+    if outcome == "accepted":
+        assert pg.evaluate("phases.at(-1)") == "idle"
+        assert not pg.locator(".mapguide").count()
+    else:
+        assert "idle" not in pg.evaluate("phases")
+        assert pg.evaluate("phases.at(-1)") == ("ready" if outcome == "replaced" else "unavailable")
+        assert stop.is_enabled()
