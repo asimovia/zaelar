@@ -62,6 +62,8 @@ class Verdict:
 #: by its own reader in his language. The row's `outcome` keeps only the fact the writer had (an error, his words, the
 #: other row), never a sentence of the core. `no_ack` (V2-884 A6): asked, never said as done nor as failed.
 REASONS = {
+    "retry_refused": "the dispatch door refused the delayed retry",
+    "retry_failed": "the delayed retry could not be dispatched",
     "no_ack": "asked; the widget has not confirmed it happened",
     "no_visible_change": "no visible change: the widget already was so",
     "no_send_echo": "no echo of the send arrived within its grace",

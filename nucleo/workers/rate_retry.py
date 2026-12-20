@@ -78,19 +78,19 @@ def relaunch_after_rate(rec, relay_cap: int, *, schedule=None) -> bool:
         def _go():
             try:
                 from nucleo.acts import errand
+                from i18n.langs import words
+                from nucleo.pulse import say_soon
+                # Linearize the synchronous dispatch with pause and cancellation. The bus delivers later.
                 with queue._lock:
                     if uid and not current():
                         return
-                from i18n.langs import words
-                from nucleo.pulse import say_soon
-                try:
-                    if errand.escalate_to_slowbrain(goal, context=ctx):
-                        return
-                    reason = "retry_refused"  # The refusal door already issued its notice.
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(f"worker[{tid}]: dispatch failed: {type(exc).__name__}")
-                    reason = "retry_failed"
-                with queue._lock:
+                    try:
+                        if errand.escalate_to_slowbrain(goal, context=ctx):
+                            return
+                        reason = "retry_refused"  # The refusal door already issued its notice.
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning(f"worker[{tid}]: dispatch failed: {type(exc).__name__}")
+                        reason = "retry_failed"
                     if not uid or not current():
                         return
                     circuit.settle(row=uid, state="failed", why=reason, outcome=words("circuit.gave_up"))

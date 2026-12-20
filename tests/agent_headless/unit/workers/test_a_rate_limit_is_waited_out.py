@@ -135,7 +135,20 @@ def test_a_delayed_retry_still_belongs_to_the_same_attempt(tmp_path, monkeypatch
         if change == "exception":
             dispatch.side_effect = RuntimeError("unavailable")
         if change == "accepted":
-            dispatch.return_value = 7
+            from concurrent.futures import ThreadPoolExecutor
+
+            def concurrent_pause():
+                if not queue._lock.acquire(blocking=False):
+                    return False
+                try:
+                    return queue.signal(uid, "wait", by="owner", waiting_for="user")
+                finally:
+                    queue._lock.release()
+
+            def accept(*a, **kw):
+                with ThreadPoolExecutor(1) as pool:
+                    return 0 if pool.submit(concurrent_pause).result(timeout=1) else 7
+            dispatch.side_effect = accept
         if change == "changed_during_refusal":
             def refuse(*a, **kw):
                 queue.signal(uid, "wait", by="owner", waiting_for="user")
@@ -152,6 +165,8 @@ def test_a_delayed_retry_still_belongs_to_the_same_attempt(tmp_path, monkeypatch
         if change in ("exception", "stopped"):
             from i18n.langs import words
             assert row["state"] == "failed" and row["outcome"] == words("circuit.gave_up")
+            expected = "retry_failed" if change == "exception" else "retry_refused"
+            assert circuit.ending_of(uid)["why"] == expected
         elif change == "changed_during_refusal":
             assert row["state"] == "waiting"
         else:
