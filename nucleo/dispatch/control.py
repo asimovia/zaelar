@@ -210,7 +210,8 @@ def pause_row(uid: str, *, go_on: bool = False) -> str:
     if go_on:
         if not paused:
             return "not_paused"
-        queue.signal(uid, "back", by="him")
+        if not queue.signal(uid, "back", by="him", **ended.pause_evidence(row, resume=True)):
+            return "not_paused"
         if not recs:
             _on_loop(lambda: __import__("nucleo.cli.worker_api_resume", fromlist=["x"]).resume_soon(
                 uid, {"paused": True}, src="his_go_on"))

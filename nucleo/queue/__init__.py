@@ -12,7 +12,6 @@ ID_PREFIXES = {"tsk": "a queue task (its #n the label)", "q-": "legacy: the queu
 OWNERS = ("worker", "send", "processor", "errand", "manager")
 #: the conversation's own orders: reached only through the conversation (his words go to it), never by a `#n` or OPEN
 CONVERSATION = "manager"
-#: who may send a signal
 SENDERS = ("pulse", "owner", "him")
 PENDING, RUNNING, WAITING = "pending", "running", "waiting"
 #: the task leaves the queue (`done`/`failed`/`cancelled`): its row is archived in the state it ended in
@@ -189,10 +188,11 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
             _say("refused", row, by, signal=what, why=f"«{fields.get('before')}» is not a pending task of its lane")
             return False, None
         put["priority"], put["position"] = got
-    guard = fields.get("_receipt") if what in ("back", "follow", "wait") else None
-    evidence = {"_receipt": guard} if guard else {}
+    evidence = {"_receipt": fields["_receipt"]} if what in ("back", "follow", "wait") and fields.get("_receipt") else {}
     if what == "wait" and "_opening" in fields:
         evidence["_opening"] = fields["_opening"]
+    if what in ("wait", "back") and "_artifact" in fields and not evidence:
+        evidence["_artifact"] = fields["_artifact"]
     if not _store().queue_patch(tid, state=to, **put, **evidence) and evidence:
         return False, None
     if row["owner"] == "worker" and by == "him" and (
