@@ -193,6 +193,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         _set(row["id"], state="dropped", channel="", delivered_at=_now())
         _observe(row, "dropped", "")
         return {"id": row["id"], "state": "dropped", "channel": "", "duplicate": False}
+    shown = painted and someone_looking()
     accepted = 0
     if push_ and not ephemeral:
         try:
@@ -200,7 +201,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         except Exception as e:  # noqa: BLE001
             logger.warning(f"notices: push failed: {e!r}")
     if accepted:
-        ch = "voice+push" if said else "push"
+        ch = "voice+push" if said else "screen+push" if shown and "relay_gen" in detail else "push"
         _set(row["id"], state="pushed", channel=ch, delivered_at=_now())
         _observe(row, "pushed", ch)
         return {"id": row["id"], "state": "pushed", "channel": ch, "duplicate": False}
@@ -208,7 +209,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         _set(row["id"], state="spoken", channel="voice", delivered_at=_now())
         _observe(row, "spoken", "voice")
         return {"id": row["id"], "state": "spoken", "channel": "voice", "duplicate": False}
-    if painted and someone_looking():
+    if shown:
         # Not said, but painted on the screen he is in front of: voice if quiet, else the screen — never owed twice.
         _set(row["id"], state="shown", channel="screen", delivered_at=_now())
         _observe(row, "shown", "screen")

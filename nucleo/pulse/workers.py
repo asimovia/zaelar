@@ -198,7 +198,7 @@ class WorkersPulse:
             line = await __import__("asyncio").to_thread(relay_line, self._say, a["question"], goal)
             if a in worker_api.pending_asks() and (not a.get("gen") or notice_ask.current(detail, time.time())):
                 out = await self._deliver_keyed("zaelar", line, key, a["task_id"], ask_id=a["ask_id"], detail=detail)
-                if isinstance(out, dict) and (out.get("state") in ("spoken", "shown") or out.get("channel") == "voice+push"):
+                if isinstance(out, dict) and (out.get("state") in ("spoken", "shown") or out.get("channel") in ("voice+push", "screen+push")):
                     notice_ask.delivered(detail)
         from nucleo.pulse import ask_remind, still_on_it   # (2b) a question unanswered is re-told while he is there;
         await ask_remind.beat(now, self._say)                 # nobody talking while an errand runs: told it goes on

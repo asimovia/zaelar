@@ -176,7 +176,7 @@ def test_a_question_claimed_for_the_voice_and_answered_before_it_sounds_is_never
     assert port.next("w").key == "ask:w_a-3" and three["state"] == "claimed"
 
 
-@pytest.mark.parametrize("event", ["compose", "claimed", "replaced", "released", "owed", "shown", "spoken", "failed", "reserved"])
+@pytest.mark.parametrize("event", ["compose", "claimed", "replaced", "released", "owed", "shown", "screen_push", "push", "spoken", "failed", "reserved"])
 def test_the_relay_credits_only_the_delivered_generation(ledger, monkeypatch, event):
     import time
     from nucleo import dispatch
@@ -191,7 +191,8 @@ def test_the_relay_credits_only_the_delivered_generation(ledger, monkeypatch, ev
     monkeypatch.setattr(dispatch, "active_sessions", lambda: [])
     monkeypatch.setattr(dispatch, "sync_state", lambda: None)
     monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: event in ("claimed", "replaced", "released"))
-    monkeypatch.setattr(notices, "someone_looking", lambda: event in ("shown", "spoken"))
+    monkeypatch.setattr(notices, "someone_looking", lambda: event in ("shown", "spoken", "screen_push"))
+    monkeypatch.setattr(notices, "push", lambda row: int(event in ("screen_push", "push")))
     lines = []
 
     def replace():
@@ -206,7 +207,7 @@ def test_the_relay_credits_only_the_delivered_generation(ledger, monkeypatch, ev
 
     async def voice(title, text, **kw):
         lines.append(text)
-        if event in ("shown", "replaced"):
+        if event in ("shown", "screen_push", "replaced"):
             kw["screen_receipt"].append(True)
         return event == "spoken"
 
@@ -221,6 +222,11 @@ def test_the_relay_credits_only_the_delivered_generation(ledger, monkeypatch, ev
         asyncio.run(lp._supervise_workers(time.time()))
     beat()
     art = asker.artefact(uid)
+    if event in ("screen_push", "push"):
+        assert notices.recent()[0]["state"] == "pushed"
+        if event == "push":
+            assert not art.get("said") and not art.get("told_at")
+            return
     if event in ("compose", "reserved", "failed"):
         assert not lines and not art.get("said") and not art.get("told_at")
         return
