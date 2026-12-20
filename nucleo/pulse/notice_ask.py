@@ -22,8 +22,7 @@ def asks(text: str, kind: str) -> bool:
 
 
 def open_question(title: str, text: str, detail: dict | None) -> str:
-    """The notice's question on its own row through the one asker. Returns its `ask_id` ("" when no row could be
-    written: the notice is still delivered)."""
+    """Keep a scheduled question on its own row. An empty id still permits the notice."""
     try:
         from nucleo.circuit import asker
         from nucleo.runtime_ids import next_seq
@@ -41,9 +40,7 @@ def open_question(title: str, text: str, detail: dict | None) -> str:
 
 
 def open_resume_question(question: str, key: str) -> tuple[str, str]:
-    """The yes/no a line asks after stopping what sounds (INI-042 H5): «look at it now?» on its own row through the one
-    asker, a CONSENT question with the pack's own yes/no as its declared answers, so the one reader of a yes/no takes
-    his answer (`routing.answered`). (ask_id, row) — ("", "") when no row could be written: the line is still said."""
+    """The resume offer is a consent question with the language pack’s declared answers."""
     try:
         from nucleo.circuit import asker
         from nucleo.request.consent_ask import yes_no
@@ -63,9 +60,7 @@ def open_resume_question(question: str, key: str) -> tuple[str, str]:
 
 
 def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "", by: str = "") -> None:
-    """A look-now question nobody answers any more: taken (a late answer does nothing) and its row ended, unsaid.
-    `why` is a code of `verdict.REASONS`; `said` is the only fact the row's outcome keeps (his decision), never a
-    sentence of the core (INI-083)."""
+    """Retire a resume offer silently. Keep only the decision and its reason on the row."""
     try:
         from nucleo import circuit
         from nucleo.request.inline_ask import take
@@ -81,9 +76,7 @@ def opened(title: str, text: str, kind: str, detail: dict | None, asks_: bool | 
 
 
 def answered(uid: str, entry: dict, text: str, choice: int | None = None, *, by: str = "") -> dict:
-    """His answer, bound to the notice's question (`inline_ask.rerun`): the row ends with it, once. A look-now question
-    (`retained.resumes`, INI-042 H5) takes only one of its two declared answers — yes: what it stopped stays stopped;
-    no: it comes back once the turn is over — anything else leaves it open, his words the model's."""
+    """Only a declared yes or no closes a resume offer. Other replies leave it open."""
     resumes = str((entry.get("retained") or {}).get("resumes") or "")
     if resumes:
         from nucleo.cli.worker_api_answer import decision
@@ -152,12 +145,21 @@ def delivered(detail):
         worker_api_asks.ask_said(detail)
 
 
+def valid(detail, ask):
+    if "return_asks" in detail:
+        from nucleo.pulse import notice_return
+        refs = detail["return_asks"]
+        return refs == [ref for _, ref in notice_return.waiting()][-len(refs):]
+    if "relay_gen" in detail or "reminder_round" in detail:
+        return bool(current(detail, time.time()))
+    return still_asked(ask)
+
+
 def closed_answered(row: dict) -> bool:
     """Retire stale questions and reminders before a deferred delivery."""
     detail = row.get("detail") or {}
     ask = detail.get("ask_id")
-    bound = "reminder_round" in detail or "relay_gen" in detail
-    if not ask or (current(detail, time.time()) if bound else still_asked(ask)):
+    if not ask or valid(detail, ask):
         return False
     from nucleo.pulse import notices
     if not notices._store.move(row["id"], row["state"], "answered", next_try_at=None):

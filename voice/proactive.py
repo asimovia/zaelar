@@ -1,13 +1,4 @@
-#
-# PROACTIVE DELIVERY — how zaelar reaches the operator on its OWN initiative (no user turn), e.g. when a scheduled
-# task fires. Two surfaces, brain-agnostic:
-#   • UI  — always: emit an SSE event ("notify") so the frontend shows it (chat wall + toast) whenever a browser
-#           is connected, even with no active voice turn.
-#   • VOICE— if a live voice session registered a speaker, speak the text through the TTS stage.
-#
-# The voice pipeline is per-session; this registry lets a PROCESS-LEVEL caller (the cron ticker) speak through
-# whatever session is live right now, and no-op the voice half when none is (the UI half still fires).
-#
+"""Paint out-of-turn notices even without a live speaker. A registered session supplies the voice."""
 import asyncio
 from contextvars import ContextVar
 import os
@@ -199,9 +190,7 @@ def _still_asks(key: str) -> bool:
         return True
     from nucleo.pulse import notice_ask, notices
     detail = (notices.by_key(key) or {}).get("detail") or {}
-    if "relay_gen" in detail or "reminder_round" in detail:
-        return bool(notice_ask.current(detail, time.time()))
-    return notice_ask.still_asked(ask)
+    return notice_ask.valid(detail, ask)
 
 
 def paint(title: str, text: str, *, key: str = "", task_id: str = "") -> None:

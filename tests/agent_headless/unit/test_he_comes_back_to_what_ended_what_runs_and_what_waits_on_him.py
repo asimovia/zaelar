@@ -49,8 +49,9 @@ def rows(tmp_path, monkeypatch):
 
 def test_the_digest_reads_the_rows_since_he_left_the_newest_question_last(rows):
     p = notice_return.parts(rows - 3600)
-    assert p == {"done": ["w_d1"], "running": ["w_r1"], "waiting": ["w_send it?", "w_archive them?"],
-                 "asks": ["a-1", "a-2"]}, p
+    refs = p.pop("asks")
+    assert [ref[:2] for ref in refs] == [["w1", "a-1"], ["w2", "a-2"]]
+    assert p == {"done": ["w_d1"], "running": ["w_r1"], "waiting": ["w_send it?", "w_archive them?"]}, p
     assert notice_return.line(p, _L) == "Away: done «w_d1». running «w_r1». waits w_send it? · w_archive them?"
 
 
@@ -104,3 +105,67 @@ def test_a_surface_back_after_every_one_was_gone_is_a_return_once(monkeypatch):
     assert back == [("phone-1", 10_000.0 + screens.GONE_AFTER_S / 2)], back
     screens.attach("tab-2")
     assert len(back) == 1, "one surface open: another joining is no return"
+
+
+@pytest.mark.parametrize("change", ["first", "last", "cancel", "reserved", "expired", "unreadable", "unchanged"])
+def test_a_deferred_digest_requires_every_original_question(rows, monkeypatch, change):
+    import asyncio
+    from nucleo.circuit import answer_claim, asker, ledger
+    from nucleo.pulse import notice_ask, notice_claim, notices
+    from voice import proactive
+
+    for n in (1, 2):
+        assert asker.ask(f"w{n}", {"ask_id": f"a-{n}", "question": f"Original {n}?"})
+        ledger.store().task_patch(f"w{n}", waiting_since=rows - 10 + n)
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: True)
+    got = asyncio.run(notice_return.tell("phone", rows - 3600))
+    assert got["state"] == "claimed"
+    row = notices.get(got["id"])
+    key = row["dedupe_key"]
+    assert key.startswith("ask:a-2:back") and "Original 1?" in row["body"]
+    if change in ("first", "last"):
+        n = 1 if change == "first" else 2
+        assert asker.ask(f"w{n}", {"ask_id": f"a-{n}", "question": "Replacement?"})
+    elif change == "cancel":
+        ledger.resumed("w1")
+    elif change == "reserved":
+        assert answer_claim.claim("w1", "a-1", channel="screen")[0]
+    elif change == "unreadable":
+        def unavailable(*a):
+            raise OSError("read failed")
+        monkeypatch.setattr(ledger.store(), "artifact_read", unavailable)
+    elif change == "expired":
+        ledger.store().task_patch("w1", deadline=rows - 1)
+    else:
+        assert asyncio.run(notice_return.tell("phone", rows - 3600))["duplicate"]
+    assert proactive._still_asks(key) == (change == "unchanged")
+    assert notice_ask.moot(row) == (change != "unchanged")
+    assert notices.by_key(key)["state"] == ("claimed" if change == "unchanged" else "answered")
+
+
+def test_a_long_digest_never_binds_an_answer_to_a_question_cut_from_the_notice(rows, monkeypatch):
+    import asyncio
+    from nucleo.circuit import ledger
+    from nucleo.pulse import notice_claim, notices
+
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: True)
+    for n in (1, 2):
+        ledger.store().task_patch(f"w{n}", ask="A" * 550 + f" End {n}?")
+    result = asyncio.run(notice_return.tell("phone", rows - 3600))
+    row = notices.get(result["id"])
+    assert "End 2?" in row["body"] and row["detail"]["ask_id"] == "a-2"
+    assert len(row["body"]) <= 1000 and not notices._ask.moot(row)
+
+
+def test_a_digest_without_a_complete_question_does_not_bind_a_reply(rows, monkeypatch):
+    import asyncio
+    from nucleo.circuit import ledger
+    from nucleo.pulse import notice_claim, notices
+
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: True)
+    ledger.resumed("w1")
+    ledger.store().task_patch("w2", ask="A" * 1100 + "?")
+    result = asyncio.run(notice_return.tell("phone", rows - 3600))
+    row = notices.get(result["id"])
+    assert row["dedupe_key"].startswith("return:") and "ask_id" not in row["detail"]
+    assert "w_d1" in row["body"] and "AAAA" not in row["body"]
