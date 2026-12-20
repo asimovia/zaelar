@@ -22,6 +22,13 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
         if observed is not None:
             if observed.get("ask_id") != p["ask_id"] or p.get("gen", observed.get("gen")) != observed.get("gen"):
                 return False
+            from nucleo.circuit import asked_last, asker
+            from nucleo.request import consent_ask
+            # A model-selected destination is not proof of where a bare answer belongs.
+            if ((asker.kind_of(observed) == asker.KIND_CONSENT or observed.get("decides"))
+                    and consent_ask.declared_answer(text, observed.get("options") or None)
+                    and not asked_last.last(p["ask_id"])):
+                return False
             kw["observed"] = (p["key"], observed)
         if reads == NEITHER and not proven and (sent := _aside(p, text)) is not None:
             return sent

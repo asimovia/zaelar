@@ -34,11 +34,14 @@ def _note(e: BaseException) -> None:
 
 
 def artefact(uid: str) -> dict:
-    """The question's artefact on row `uid` ({} when there is none)."""
+    return _slot(uid, ASK_SLOT)
+
+
+def _slot(uid: str, slot: str) -> dict:
     if not uid:
         return {}
     try:
-        got = ledger.store().artifact_get(uid, ASK_SLOT)
+        got = ledger.store().artifact_get(uid, slot)
         return got if isinstance(got, dict) else {}
     except Exception as e:  # noqa: BLE001
         _note(e)
@@ -59,14 +62,7 @@ def keep(uid: str, entry: dict, *, by: str = "", finish: str = "", waiting: bool
 
 def answered(uid: str) -> dict:
     """Every question of row `uid` he answered, by its `ask_id`: {question, answer, at}. {} when none (or no row)."""
-    if not uid:
-        return {}
-    try:
-        got = ledger.store().artifact_get(uid, ANSWERED_SLOT)
-        return dict(got) if isinstance(got, dict) else {}
-    except Exception as e:  # noqa: BLE001
-        _note(e)
-        return {}
+    return dict(_slot(uid, ANSWERED_SLOT))
 
 
 def event_of(entry) -> str:
@@ -240,11 +236,17 @@ def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None,
         except Exception as e:  # noqa: BLE001
             _note(e)
         return str(prev["ask_id"])
-    entry.update({"ask_id": str(prev["ask_id"]), "gen": prev.get("gen")} if uid and prev.get("aside") and same_question(prev, entry) else {"gen": runtime_ids.request_token()},
-                 as_asked=dict(entry.get("retained") or {}))   # words in between were no answer: it stands, same id and generation; else a new one. `as_asked`: what his answer may run (`answer_claim.start`)
+    if uid and prev.get("aside") and same_question(prev, entry):
+        entry.update(ask_id=prev["ask_id"], gen=prev.get("gen"))
+    else:
+        entry["gen"] = runtime_ids.request_token()
+    entry["as_asked"] = dict(entry.get("retained") or {})
     if kind_of(entry) == KIND_CONSENT and not [o for o in (entry.get("options") or []) if str(o or "").strip()]:
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()
+    # A replacement must never inherit the handle already on screen. Repeated questions keep their generation.
+    if prev.get("ask_id") and prev["ask_id"] == entry.get("ask_id") and prev.get("gen") != entry["gen"]:
+        entry.update(ask_id=entry["gen"], corr_id=entry["gen"])
     ask_id = str(entry.get("ask_id") or "")
     entry.setdefault("reminder", {"enabled": True, "round": 0})
     entry.setdefault("created", time.time())

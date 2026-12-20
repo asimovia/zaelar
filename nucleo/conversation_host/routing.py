@@ -103,7 +103,7 @@ def _heard_last() -> dict | None:
     from nucleo.switchboard import board
     for p in board.open_processes():
         entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
-        if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and asked_last.last(p["ask_id"]):
+        if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and entry.get("ask_id") == p["ask_id"] and asked_last.last(p["ask_id"]):
             return {**p, "observed": entry}
     return None
 
@@ -124,6 +124,8 @@ def handed(uid, accepted):
 def binding(state):
     try:
         from nucleo.circuit import asked_last
+        if "origin" in state:
+            return (asked_last.bound(origin=state["origin"]) or {}).get("ask_id")
         return (asked_last.bound(state["iv"]) or {}).get("ask_id")
     except Exception as exc:  # noqa: BLE001 — shadow cannot change a literal delivery
         logging.getLogger(__name__).debug("binding unavailable: %s", type(exc).__name__)

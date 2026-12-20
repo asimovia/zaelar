@@ -1,7 +1,7 @@
 """One attempt per presentation, from before its first effect to its first terminal receipt (V2-979).
 At entry onset, any overlapping attempt or missing evidence vetoes binding. Otherwise only a unique latest
 whole question on this conversation and screen ("" reaches all screens) can bind. Safe omissions do not displace.
-Legacy readers still compare closed lines across endpoints, independent of the new binding.
+Literal replies use the sealed input of this run. Telemetry may arrive late or describe another turn.
 """
 from __future__ import annotations
 
@@ -116,11 +116,12 @@ def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> d
     return None
 
 
-def bound(iv: str) -> dict | None:
-    """A missing interval can hide either an overlap or a newer line on this screen."""
+def bound(iv: str = "", *, origin=None) -> dict | None:
+    """Use the sealed input for decisions. Only diagnostic lookups by intervention use the event cache."""
+    entry = dict(onset=origin[0] / 1000, endpoint=origin[1] or "", conv=_conv()) if origin else None
     with _LOCK:
         _expire()
-        e = _ENTRY.get(str(iv or ""))
+        e = entry or (_ENTRY.get(str(iv)) if iv else None)
         if not e:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
@@ -143,7 +144,11 @@ def last(ask_id: str, *, any_line: bool = True) -> bool:
     delivered in this process (created only, or a restart: fail closed), when any line of ours came after it, or when
     his words were already on their way when it sounded. `any_line=False` (his longer yes the model declared, INI-042
     H2): only another QUESTION of ours after it displaces it."""
+    from conversation.manager.before_model import observation
     ask_id = str(ask_id or "")
+    run = observation.get()
+    if any_line and run is not None and "origin" in run:
+        return bool(ask_id) and (bound(origin=run["origin"]) or {}).get("ask_id") == ask_id
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
         began_at = _BEGAN[0]
