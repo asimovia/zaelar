@@ -460,21 +460,11 @@ def retitled(rec) -> None:
 
 
 def closed(rec, *, outcome: str = "") -> None:
-    """The commission is over: its state, its outcome, and its RESULT are recorded.
-
-    A relay is NOT over — `relevada` maps to `running`, so the row stays live while the baton is in the air,
-    which is what the operator is actually waiting on, and nothing is snapshotted yet.
-    """
+    """Keep live relays on their row. Settle terminal outcomes with their cause and retained result."""
     uid = str(getattr(rec, "uid", "") or "")
     if not uid:
         return
-    # THE FENCE. A reset kills the live workers and then wipes the board; a kill is a signal, so the dying
-    # worker's finish path lands MILLISECONDS LATER and used to write its own tombstone onto the fresh slate
-    # — the operator reset, and the one thing «Hechas» showed was the search his reset had just cancelled
-    # (seen live 2026-08-31, V2-084). The ledger fenced that with a stored «cleared at» timestamp and a
-    # comparison in every writer. Here the question is asked directly instead: does this task still exist?
-    # A row the reset deleted is not one to be closed, and reordering the reset would only narrow the
-    # window, never shut it, because the worker's death is not ours to sequence.
+    # A worker exiting after reset must never recreate a deleted task.
     before = _ts.task_get(uid)
     if before is None:
         return
@@ -497,7 +487,7 @@ def closed(rec, *, outcome: str = "") -> None:
     _settle(row=uid, state=state, outcome=said, extra={
         "error_class": str(getattr(rec, "error_class", "") or "") if state == "failed" else "",
         # V2-776 M3 — the circuit's verdict (`circuit.close` set it on the record), never the worker's word
-        "verdict": _ending_verdict(rec)}, why=cause)   # V2-968 C9: the cause the circuit named (a cut)
+        "verdict": _ending_verdict(rec)}, why=cause, by="him" if cause == "stopped" else "owner")
     if not before.get("owner"):          # a task of the queue left its ONE pill when it was archived (`queue`)
         remembered(rec, state=state, outcome=said)
 
