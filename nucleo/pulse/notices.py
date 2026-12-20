@@ -125,7 +125,7 @@ def identity(text: str, *, key: str = "", task_id: str = "", ask_id: str = "", g
 async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kind: str = "reminder",
                  url: str = "", covered_by: str = "", speak: bool = True, push_: bool = True,
                  detail: dict | None = None, ask_id: str = "", asks_: bool | None = None,
-                 ephemeral: bool = False, **voice_kw) -> dict:
+                 ephemeral: bool = False, require_receipt: bool = False, **voice_kw) -> dict:
     """Deliver by identity and record the receipt. Relay generations distinguish replacements.
     `covered_by` names another system that already rings for it (`google`): the row is closed, nothing delivered.
     `asks_`: it asks him (`notice_ask`). `ephemeral`: a courtesy worth nothing later («still on it») — said now if
@@ -145,7 +145,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     try:
         row, fresh = _claim(key, kind, title or "zaelar", text, url, detail or {})
     except Exception as e:  # noqa: BLE001 — a ledger that cannot write must not swallow the notice: say it anyway
-        if bound:  # no dedupe claim: the waiting worker retries on the next beat
+        if bound or require_receipt:  # The source retries until the ledger owns it.
             logger.warning(f"notices: relay deferred ({e!r})")
             return dict(id=None, state="", channel="", duplicate=False)
         logger.warning(f"notices: ledger unavailable ({e!r}) — delivering by voice only")

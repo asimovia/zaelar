@@ -150,7 +150,7 @@ def move(ev, before, state, route=None):
             if item.get("target", target) != target:
                 return False
             item["target"] = target
-        if state in ("done", "unknown", "delegated"):
+        if state in ("done", "unknown", "delegated", "superseded"):
             del rows[uid]
             records[receipt] = state
         else:

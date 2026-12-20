@@ -1,17 +1,5 @@
-"""The route of an EVENT — a request whose origin is a source, not his voice (V2-851 F4, §7).
-
-An event is a request whose origin is a source (`nucleo/events`). The question is the same as for his words — which
-open flow does it belong to — and the answers are three, in order:
-
-  1. a task WAITS for it: a row `waiting_for = event:<topic>` or `event:<topic>:<key>` (`RESUME`, the row), or a
-     CLAIMANT of the topic says the event is its own (an errand bound to that conversation, `RESUME` by the claimant);
-  2. a rule SUBSCRIBES to it (`rules.subscriptions`, matched on the event's declared fields, its pre-condition a
-     declared verdict) → the stream worker (`STREAM`);
-  3. else `NOTHING` — the source's own handling stands (the messaging triage, the cron's notice).
-
-Claimants register here (`claimant`) instead of subscribing to the bus themselves: there is ONE subscriber per topic,
-the pump, and one router. Never raises: an unreadable route is `NOTHING` and the source's handling stands.
-"""
+"""Route by exact wait, generic wait, claimant, then subscription. Otherwise return control to the source.
+A replay validates the original binding. Ambiguity or a failed read leaves the event pending."""
 from __future__ import annotations
 
 from loguru import logger
@@ -26,13 +14,15 @@ def claimant(topic: str, name: str, claim) -> None:
     lst[:] = [(n, c) for n, c in lst if n != name] + [(name, claim)]
 
 
-def _waiting_row(ev: dict) -> dict | None:
+def _waiting_row(ev: dict, bound=None) -> dict | None:
     from nucleo import events
     from nucleo.circuit import ledger
     topic, key = str(ev.get("origin") or ""), str(ev.get("key") or "")
     if topic in (events.MAIL_IN, events.CONNECTOR_MSG) and (account := ev["fields"].get("connector_account")):
         key = events.thread(ev["fields"]["platform"], ev["fields"]["chat"], account)
     for wait in ([events.waits_for(topic, key)] if key else []) + [events.waits_for(topic)]:
+        if bound and wait != bound:
+            continue
         rows = ledger.store().tasks_where(states=("waiting",), visible_only=False, waiting_for=wait,
                                           exclude_kinds=("stream",), limit=2, strict=True)
         if rows:
@@ -49,13 +39,17 @@ def _subscribed(ev: dict) -> list[dict]:
     return [r for r in hits if subs.precondition(r, ev)]
 
 
-def owner(ev):
-    row = _waiting_row(ev)
+def owner(ev, target=None):
+    """Choose once. On replay re-read only the source that accepted this occurrence."""
+    by = (target or {}).get("by")
+    row = _waiting_row(ev, (target or {}).get("wait")) if by in (None, "row") else None
     if row == {}:
         return {"as": NOTHING, "reason": "ambiguous"}
     if row is not None:
         return {"as": RESUME, "by": "row", "task": str(row["id"]), "row": row}
     for name, claim in list(_CLAIMANTS.get(str(ev.get("origin") or ""), ())):
+        if by and name != by:
+            continue
         got = claim(ev)
         if got:
             return {"as": RESUME, "by": name, "claim": got}

@@ -1,23 +1,6 @@
-"""The STREAM worker — one always-on session per stream (the mail, the messages), never a session per item (V2-851 §7).
-
-A rule subscribed to an event (`rules.subscriptions`) hands the event here, and the worker SESSION described below
-takes it, under what his rules GRANT (`mandate_of`). The stream is ONE `tasks` row,
-`mode=recurring`, `kind=stream`, id `stream-<name>`, born the first time a subscribed event arrives: between events it
-WAITS for its topic (`waiting_for = event:<topic>`), and each event resumes ITS worker session by id with a re-brief
-built from the row and the event (`nucleo/cli/worker_api_resume`'s door — the same path an answer takes). A run that
-ends is not the row's ending: `rests` puts the row back to waiting (called by `circuit.settle`, the one writer).
-
-  · ⏻ — like a cron: while the agent is stopped nothing runs; the events are HELD in the arrival ledger and delivered when it
-    starts again (`drain`);
-  · one event at a time — an event that arrives while the stream works waits in the same queue;
-  · a budget per event (`EVENT_BUDGET_S`): past it the run is cancelled (`supervise`), the row rests;
-  · the mandate — what his rules let it do without asking (`may`), on the channel and the party of the event — rides
-    in the context into `SessionRecord.mandate`; reading the item TAINTS the session, so an exit the mandate does not
-    cover asks him (`workers/exit_gate`);
-  · RECYCLING (§11.3, decided by developer): the session is resumed for at most `RECYCLE_EVENTS` events; the next one
-    starts a fresh session re-briefed from the row (its rules, its last outcome) — bounded context growth, and a
-    restart costs nothing because the row, never the session, is the truth.
-"""
+"""Each subscribed stream owns one recurring row. A busy or stopped stream holds events in the arrival ledger.
+Drain revalidates the original rules before launch. The worker receives only their scoped grants. Untrusted input
+still goes through the exit gate. Supervision limits each run, and recycling rebuilds context from the resting row."""
 from __future__ import annotations
 
 import time
