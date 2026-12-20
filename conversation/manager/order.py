@@ -133,15 +133,15 @@ async def _unconfirmed(conv, r) -> bool:
 
 
 async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, later: bool) -> bool:
-    """Use only the receipts for a failed correction (CRIT-CT18), an unconfirmed act (V2-968)
-    or a promise still outstanding after repair. If no line is available a promise still fails closed."""
+    """When receipts own the reply, missing words must never restore the model's claim."""
     made = _made_for_a_change(steps)
     unseen = await _unconfirmed(conv, r)
     if not r.facts or not (made or unseen or later):
         return False
     line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
     if not line:
-        return False
+        await _fail(conv, r, "promise_unstarted" if later else "unworded")
+        return True
     why = "correction" if made else "promise_unstarted" if later else "unconfirmed"
     _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts), why=why)
     r.origin = RECEIPT

@@ -188,6 +188,8 @@ async def _run_held(e: dict, rec) -> dict:
 def receipt(entry: dict) -> dict:
     """An incomplete dispatch or a legacy failure without a dispatch boundary requires verification."""
     res = entry.get("result")
+    if (entry.get("claim") or {}).get("state") == "unknown":
+        return _UNKNOWN.copy()
     if entry.get("state") == waits.APPROVED or not isinstance(res, dict) or res == {"ok": False, "error": "not run"}:
         return _UNKNOWN.copy()
     return res

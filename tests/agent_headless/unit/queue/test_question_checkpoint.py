@@ -113,3 +113,36 @@ def test_recount_after_exit(monkeypatch, tmp_path):
     assert not sent
     assert asyncio.run(worker_api.answer(new["ask_id"], "No", choice=1))
     assert len(sent) == 1 and sent[0]["resume"]["checkpoint"]["done"] == 1
+
+
+@pytest.mark.parametrize("source", ["answer", "boot", "priority", "question_released", "replacement"])
+def test_verify_an_uncertain_dispatch_at_its_checkpoint(monkeypatch, tmp_path, source):
+    uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
+    assert queue.signal(uid, "start", by="owner")
+    point = dict(at=42, plan=["compare", "check"], done=1, note="compared",
+                 next_step="check", refs=[], playbook="research", session="native", cwd=str(tmp_path))
+    ask = asker.ask(uid, dict(uid=uid, ask_id="dispatched", question="Do it?", options=["Yes", "No"],
+                              retained={"action": "sample", "payload": {}}), checkpoint=point)
+    calls, sent = [], []
+
+    async def lost(*args):
+        calls.append(True)
+        raise OSError("lost receipt")
+
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    monkeypatch.setattr(worker_api, "_exec_allow", lost)
+    monkeypatch.setattr("nucleo.workers.exit_risk.his_own_words", lambda *a: True)
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context: sent.append(context) or 42)
+    assert not asyncio.run(worker_api.answer(ask, "Yes", choice=0, resume=source == "answer"))
+    assert len(calls) == 1 and asker.artefact(uid)["claim"]["state"] == "unknown"
+    if source == "replacement":
+        assert asker.ask(uid, dict(uid=uid, ask_id="other", question="Which one?"))
+        assert not worker_api_resume.resume_soon(uid, {}, src="boot") and not sent
+        return
+    if source != "answer":
+        worker_api_resume.resume_soon(uid, {}, src=source, fresh=source == "boot")
+    assert len(sent) == 1
+    assert sent[0]["resume"]["checkpoint"]["done"] == 1
+    assert "do not send again" in sent[0]["resume"]["rebrief"]
+    assert not asyncio.run(worker_api.answer(ask, "Yes", choice=0))
+    assert len(calls) == len(sent) == 1

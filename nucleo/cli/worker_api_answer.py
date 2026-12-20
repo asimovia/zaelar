@@ -205,26 +205,26 @@ async def _inline(uid: str, e: dict, text: str, choice: int | None, said: str | 
         from nucleo.request import inline_ask
         e["decision"] = said
         e["result"] = await inline_ask.rerun(uid, e, text, choice)
-    except Exception as ex:  # noqa: BLE001 — reserved and cut: its claim says unknown, never answered
+    except Exception as ex:  # noqa: BLE001 — a reserved call can have crossed the boundary
         _note(ex)
-        return None
-    if isinstance(e.get("result"), dict) and e["result"].get("unclear"):
-        e.update(state="pending", answer="", decision=None, answered_at=None)   # not a decision: the question stays open
-        if _keep(uid, e, by=by):
-            claim.release(uid, corr_id, by=by, ran_nothing=True)
-        return False
-    e["state"] = "answered"
-    recorded = _receipt(uid, e, by)
-    owed = waits.ended((corr_id, e["gen"]))
+        recorded = False
+    else:
+        if isinstance(e.get("result"), dict) and e["result"].get("unclear"):
+            e.update(state="pending", answer="", decision=None, answered_at=None)   # not a decision: the question stays open
+            if _keep(uid, e, by=by):
+                claim.release(uid, corr_id, by=by, ran_nothing=True)
+            return False
+        e["state"] = "answered"
+        recorded = _receipt(uid, e, by)
     if not recorded:
         claim.unknown(uid, corr_id, by=by)
-        return False
-    if _artefact(uid).get("gen") != e["gen"]:
-        return True
-    _answered(corr_id, e)
-    if owed:
-        await owed()                         # said «under way»: its receipt, once, in the owed ledger (P4)
-    return True
+    owed = waits.ended((corr_id, e["gen"]))
+    if _artefact(uid).get("gen") == e["gen"]:
+        if recorded:
+            _answered(corr_id, e)
+        if owed:
+            await owed(unknown=not recorded)
+    return recorded
 
 
 async def answer_task(uid: str, ask_id: str, text: str) -> bool:

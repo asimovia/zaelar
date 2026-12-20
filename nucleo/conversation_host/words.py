@@ -1,9 +1,4 @@
-"""The `Words` port (V2-941, B7b): the few fixed lines the manager says itself, as they are, from the language pack of
-the person's language (`i18n.langs`) — a figure it could not confirm (`unverified_fact`), an answer it lost
-(`mute_lines`, its first variant), and what a run that lost its answer did (`acted`: the card, a removal, the
-verdict, the undo — worded by a model with the pack's line as the example and the last resort). The operator's pack first, then the English one: a pack that does not carry a key
-yet falls back, so the manager is never silent for a missing line — and never says a line of ours.
-"""
+"""Localize manager replies and receipt verdicts. Pack lines backstop generated wording."""
 from __future__ import annotations
 
 
@@ -42,9 +37,7 @@ class PackWords:
         return quantities.spoken(value, code, unit)
 
     def line(self, key: str, near: str = "") -> str:
-        """The pack of the language his words are in (`near`, when the engine can tell), else the operator's, then
-        English: a reply to an English line is never a Spanish one, and a pack without the key never makes the manager
-        silent."""
+        """Prefer the utterance language, then the operator's pack and finally English."""
         from i18n import langs, spoken_lang
         heard = spoken_lang.language_of(near) if near else ""
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
