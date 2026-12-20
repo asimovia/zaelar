@@ -14,6 +14,8 @@ English one by price, and the other cards still reading as before.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from memory import db as memdb
@@ -122,3 +124,128 @@ def test_every_command_the_goal_help_and_the_widget_usage_name_is_one_the_worker
     assert {"nucleo.cli.widget"} <= named, named
     missing = [m for m in named if importlib.util.find_spec(m) is None]
     assert not missing, f"the help names modules that do not exist: {missing}"
+
+
+@pytest.mark.parametrize("wid,key", [("map", "navigation"), ("generated", "stage")])
+def test_the_goal_reads_declared_surface_fields_apart_from_the_view(world, monkeypatch, wid, key):
+    from nucleo import dispatch, truth
+    from nucleo.circuit import spec_declares
+    from nucleo.cli import worker_api_exec
+    from nucleo.conversation_host import memory_read
+    from widgets import runtime, state_decl, state_render
+
+    card = runtime.get(wid) if wid == "map" else {"id": wid, "state": {"report": {key: "text:40"}}}
+    assert state_decl.problem(card) is None
+    monkeypatch.setattr(runtime, "catalog", lambda: [card])
+    monkeypatch.setattr(runtime, "get", lambda name: card if name == wid else None)
+    monkeypatch.setattr(state_decl, "_CACHE", {})
+    monkeypatch.setattr(truth, "widget_view", lambda w: {key: "ready", "private_key": "private_value"})
+    monkeypatch.setattr(memory_read, "widget_facts", lambda *a, **k: dict(holds="", fields="", actions=[]))
+    observed = {}
+    monkeypatch.setattr(state_render, "read", lambda *a: {"surfaces": [{"fields": observed}]})
+    rec = _worker(uid="u-863", sheet="")
+    monkeypatch.setitem(dispatch._SESSIONS, "3", rec)
+    dw = {"widget": wid, "field": f"report.{key}", "is": "ready"}
+    assert spec.session_goal("3", dw) == ""
+    assert verify.check(rec.done_when) is None, "the stored order is no evidence about the surface"
+    observed[key] = "idle"
+    assert verify.check(rec.done_when) is False
+    observed[key] = "ready"
+    assert verify.check(rec.done_when) is True
+    assert spec._sanitize({**dw, "field": "report.private_key"}) is None
+    assert "report." in spec_declares.SHAPE
+    offered = worker_api_exec._what_it_offers(wid, card, full=False)
+    prompt = spec._infer_messages("w")[0]["content"]
+    for text in (str(offered), prompt):
+        assert dw["field"] in text
+        assert "private_key" not in text and "private_value" not in text
+    if wid == "generated":
+        assert dw["field"] in spec_declares.said_of(wid)
+
+
+def test_a_generated_collection_still_reads_its_rows(world, monkeypatch):
+    from nucleo import truth
+    from widgets import runtime
+    card = {"id": "generated", "state": {"report": {"page": "id"}}, "collections": {"entries": {"from": "view", "fields": ["title"]}}}
+    monkeypatch.setattr(runtime, "get", lambda name: card if name == "generated" else None)
+    monkeypatch.setattr(truth, "widget_view", lambda w: {"entries": [{"title": "w"}]})
+    goal = spec._sanitize({"widget": "generated", "collection": "entries", "where": {"title": "w"}})
+    assert verify.check(goal) is True
+
+
+@pytest.mark.parametrize("value", [True, "false"])
+def test_a_boolean_report_needs_a_specific_goal(world, monkeypatch, value):
+    from nucleo.circuit import spec_declares
+    from widgets import state_decl, state_render
+
+    monkeypatch.setattr(state_decl, "_CACHE", {})
+    observed = {"playing_id": "video1"}
+    monkeypatch.setattr(state_render, "read", lambda *a: {"surfaces": [{"fields": observed}]})
+    flag = {"widget": "youtube", "field": "report.playing", "is": value}
+    which = {"widget": "youtube", "field": "report.playing_id", "is": "video1"}
+    assert spec._sanitize(flag) is None
+    assert spec._sanitize({"any": [flag, which]}) is None
+    goal = spec._sanitize({"all": [flag, which]})
+    assert goal and verify.check(goal) is None
+    observed["playing"] = value is not True
+    assert verify.check(goal) is False
+    observed["playing"] = value is True
+    assert verify.check(goal) is True
+    observed["playing_id"] = "previous"
+    assert verify.check(goal) is False
+    assert which["field"] in spec_declares.said_of("youtube") and rows.declared("youtube")
+
+
+@pytest.mark.parametrize("key", ["has_results", "available", "empty"])
+def test_an_old_flag_cannot_prove_a_new_search(world, monkeypatch, key):
+    from nucleo.circuit import spec_declares
+    from widgets import runtime, state_decl, state_render
+
+    card = {"id": "generated", "state": {"order": {"q": "query"},
+            "report": {key: {"type": "bool", "follows": "q"}}}}
+    assert state_decl.problem(card) is None
+    monkeypatch.setattr(state_decl, "_CACHE", {})
+    monkeypatch.setattr(runtime, "get", lambda _: card)
+    monkeypatch.setattr(state_render, "read", lambda *a: {"surfaces": [{"fields": {key: True}}]})
+    flag = {"widget": "generated", "field": "report." + key}
+    assert verify.check({**flag, "is": True}) is True
+    for condition in ({"is": True}, {"has": "tru"}, {"expect": "present"}):
+        assert spec._sanitize({**flag, **condition}) is None
+    assert flag["field"] not in spec_declares.report_paths(card)
+    assert flag["field"] not in spec_declares.said_of("generated")
+
+
+@pytest.mark.skipif(os.getenv("ZAELAR_CRITERIA_PROBE_LIVE") != "1", reason="opt-in live goal inference")
+@pytest.mark.parametrize("request_text,target", [
+    ("Start navigation on the map and leave it ready.", "report.navigation"),
+    ("Set the stage of the generated tracker to ready.", "report.stage"),
+    ("Add an entry titled Eclipse to the notebook.", "entries"),
+])
+def test_live_first_criterion(world, monkeypatch, request_text, target):
+    """One inference on isolated declarations. No worker, connector, or private screen data."""
+    import asyncio
+    from unittest.mock import patch
+    from nucleo import truth
+    from nucleo.request import title
+    from tests.conversation.benchmarks import stop_probe
+    from widgets import runtime, state_decl, state_render
+
+    cards = {"map": runtime.get("map"), "tracker": {"id": "tracker", "state": {"report": {"stage": "text:40"}}},
+             "notebook": {"id": "notebook", "state": {"report": {"page": "id"}},
+                          "collections": {"entries": {"from": "view", "fields": ["title"]}}}}
+    assert all(state_decl.problem(card) is None for card in cards.values())
+    monkeypatch.setattr(state_decl, "_CACHE", {})
+    monkeypatch.setattr(runtime, "catalog", lambda: list(cards.values()))
+    monkeypatch.setattr(runtime, "get", cards.get)
+    monkeypatch.setattr(spec, "_assistant_names", lambda: set())
+    with patch.dict(os.environ):
+        stop_probe.lend_keys()
+        monkeypatch.setattr(title, "spec_for_naming", stop_probe.seat)
+        goal = asyncio.run(spec.infer(request_text))
+    assert goal and any(c.get("field") == target or c.get("collection") == target for c in goal["all"]), goal
+    observed = {}
+    monkeypatch.setattr(truth, "widget_view", lambda w: observed.get(w, {}))
+    monkeypatch.setattr(state_render, "read", lambda w, *a: {"surfaces": [{"fields": observed.get(w, {})}]})
+    assert verify.check(goal) is not True
+    observed.update(map={"navigation": "ready"}, tracker={"stage": "ready"}, notebook={"entries": [{"title": "Eclipse"}]})
+    assert verify.check(goal) is True, goal
