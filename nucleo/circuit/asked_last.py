@@ -188,7 +188,7 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     from conversation.manager.before_model import observation
     ask_id = str(ask_id or "")
     run = observation.get()
-    if any_line and run is not None and "origin" in run:
+    if run is not None and "origin" in run and (any_line or run.get("typed")):
         seen = bound(origin=run["origin"], typed=run.get("typed")) or {}
         return bool(gen) and seen.get("ask_id") == ask_id and seen.get("gen") == gen
     with _LOCK:

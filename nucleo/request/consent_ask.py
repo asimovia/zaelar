@@ -62,7 +62,7 @@ def vouched_yes(p: dict, art: dict, said: str, declared: str, reads: str = "") -
     ask, opts = str(p.get("ask_id") or ""), art.get("options") or None
     yes_no = asker.kind_of(art) == asker.KIND_CONSENT or bool(art.get("decides"))   # what it declares, never its shape (options)
     if declared != "yes" or reads == "changes" or not ask or not yes_no or declared_answer(said, opts) \
-            or declared_answer(said, opts, lead=True) != "yes" or not asked_last.last(ask, any_line=False):
+            or declared_answer(said, opts, lead=True) != "yes" or not asked_last.last(ask, any_line=False, gen=art.get("gen")):
         return ""
     return "yes"
 

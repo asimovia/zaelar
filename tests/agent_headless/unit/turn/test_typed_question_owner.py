@@ -36,3 +36,27 @@ def test_unreadable_owner_cannot_accept_a_typed_reply(store, clock, lang, door, 
     monkeypatch.setattr(ledger.store(), "tasks_where", unavailable)
     _reply(store, clock, lang)
     assert not door
+
+
+@pytest.mark.parametrize("multiple", [True, False])
+def test_model_choice_needs_the_same_typed_owner(clock, lang, door, multiple):
+    from conversation.manager.before_model import observation
+    from nucleo.circuit import asked_last, asker
+    from nucleo.request import consent_ask
+    from nucleo.switchboard import act, board
+    if multiple:
+        _asked(*ASKED[1], told=False)
+    row, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    _say(clock, aid, endpoint=ENDPOINT)
+    clock.t += 1
+    asked_last.began(clock.t)
+    entry = asker.artefact(row)
+    target = dict(key=row, state=board.WAITING, ask_id=aid)
+    text = "Sí, adelante" if lang == "es" else "Yes, go ahead"
+    token = observation.set({"origin": (round(clock.t * 1000), "left"), "typed": True})
+    try:
+        assert consent_ask.vouched_yes(target, entry, text, "yes") == ("" if multiple else "yes")
+        assert act.deliver(target, text, observed=entry, proven="yes") is not multiple
+        assert bool(door) is not multiple
+    finally:
+        observation.reset(token)

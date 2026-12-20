@@ -3203,3 +3203,4 @@ _raise("nucleo/conversation_host", 3)  # Resolve the current presentation direct
 _raise("nucleo/circuit", 23)  # Require a single open owner and whole presentation across channels for typed replies.
 _raise("nucleo/conversation_host", 2)  # Abstain before scanning unrelated tasks when an input has no target.
 _raise("conversation", 1)  # Carry the sealed envelope kind into host routing.
+_raise("nucleo/switchboard", 2)  # Model-selected typed decisions require the same unique owner as literal options.
