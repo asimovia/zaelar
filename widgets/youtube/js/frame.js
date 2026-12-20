@@ -1,25 +1,17 @@
-// youtube widget — the player's frame: the element a render needs (our <video>, the YouTube embed, the «searching» or
-// empty face), and ONE live embed per card: a new video on a mounted embed is loaded INTO it (`swapVideo`), never a
-// new iframe. A new iframe has no gesture of his: on a phone it starts muted and its unmute can pause it, so the next
-// video of a queue would not play on its own. The card rebuilds the frame only when the KIND changes.
+// Reuse a playing embed across queue entries to preserve the gesture that allowed phone playback.
 import { Y } from "./state.js";
 import { el, halted, tt } from "./shared.js";
 import { reportState } from "./report.js";
 import { resumeAt, watchOf } from "./watched.js";
 import { post, heard, ownControls, startListening, applyState, applySound, applyCaptions, start } from "./player.js";
 
-// Whether this render's video can go into the mounted embed: both embeds, the new one not searching, the embed
-// already taking commands (a load posted before the player is ready would be lost — that case rebuilds, as before),
-// and the embed has STARTED once: one mounted paused that never played (a card restored after a reload) refuses a
-// scripted start on a phone, so it is rebuilt — a fresh embed starts on its own, muted (V2-968 C6).
+// An embed must accept commands and have played before. A restored idle embed needs a fresh muted start.
 export function canSwap(st, iframe, key, loading){
   return !!(st && iframe && iframe._hbReady && iframe._hbPlayed && iframe.isConnected && !loading && !st.loading
             && st.key !== key && st.key.length > 2 && st.key.slice(0, 2) === "y:" && key.slice(0, 2) === "y:" && key.length > 2);
 }
 
-// The new video, in the same player: loaded (it plays) or cued (paused, or the agent stopped). A load is a START
-// (`start`, player.js: muted until the new video says it plays, then the ordered sound — an unmuted embed on a phone
-// never started it, V2-968 C6); a cue only re-asserts the order's sound. Captions are re-asserted either way.
+// Cue paused orders. Start active orders muted, then restore sound once the new video plays.
 export function swapVideo(iframe, data, ctx, id){
   Y.pstate = ""; Y.ytLoaded = ""; Y.tcur = 0; Y.tdur = 0;           // the new video has said nothing yet
   Y.swapTo = id; Y.swapAt = Date.now();                              // its old video's words are dropped (player.js)
@@ -31,8 +23,39 @@ export function swapVideo(iframe, data, ctx, id){
   applyCaptions(iframe, data);
 }
 
-// The player element for the video being built: a <video> for our own streams, the YouTube embed otherwise,
-// or the «searching» / placeholder face (moved out of render(), refactor2710-12 T-03).
+// A native play request can fail without a media error. Only a policy refusal needs
+// a gesture. A later pause, play, or replacement owns the player even if the old promise settles last.
+function nativeStart(video, frame){
+  const tap = el("button", "hb-yt-unmute hb-yt-start");
+  tap.type = "button";
+  frame.appendChild(tap);
+  let attempt = 0, blocked = false;
+  const current = () => video === Y.plNow && video.isConnected && !halted(video._hbCtx);
+  video._hbReset = (patch) => {
+    attempt++;
+    tap.style.display = "none";
+    if(blocked) patch = {...patch, start_blocked: false};
+    blocked = false;
+    if(patch && video === Y.plNow) reportState(patch);
+  };
+  video._hbStart = async () => {
+    const mine = ++attempt;
+    try{ await video.play(); }
+    catch(error){
+      // A synchronous throw on first mount also needs the render to bind its reporter.
+      await Promise.resolve();
+      if(mine !== attempt || !current() || !error || error.name !== "NotAllowedError" || blocked) return;
+      blocked = true;
+      tap.textContent = tt("tap_play", null, "Toca para reproducir");
+      tap.style.display = "flex";
+      heard({pstate: "paused"});
+      reportState({playing: false, start_blocked: true});
+    }
+  };
+  tap.onclick = () => { if(current() && blocked) post(video, "playVideo", []); };
+}
+
+// Build one native stream, embed, loading indicator or empty view.
 export function buildFrame(data, ctx, loading, isStream, src, id){
   const frame = el("div", "hb-yt-frame");
   Y.pstate = ""; Y.pmuted = null; Y.pvol = null; Y.ytLoaded = ""; Y.swapTo = ""; Y.soundOnStart = null;   // a new player has said nothing yet (INI-042 #53)
@@ -45,10 +68,7 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     box.appendChild(el("div", "", data.loading_query ? tt("searching_q", {q:data.loading_query}, `Buscando «${data.loading_query}»…`) : tt("searching", null, "Buscando…")));
     frame.appendChild(box);
   } else if(isStream){
-    // V2-638 — a file we hold (library) or one still arriving (torrent). Same element either way: the
-    // difference is only which route serves the bytes, and both answer Range, so seeking works on both.
-    // The src is set ONCE here and never re-assigned on a re-render (the V2-124/4.19 rule) — the rebuild
-    // key above is what changes it, by rebuilding the card.
+    // Library and torrent routes support ranges. Assign the source only on rebuild to preserve position.
     video = document.createElement("video");
     video.className = "hb-yt-video";
     video.controls = !ownControls();
@@ -60,7 +80,7 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
     if(at) video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, {once: true});
     // Our own routes only — never an arbitrary origin (the mensajeria boundary, V2-620).
     if(src.startsWith("/api/library/") || src.startsWith("/api/torrent/")) video.src = src;
-    if(!data.paused && !halted(ctx)){ try{ video.play().catch(function(){}); }catch(_){} }
+    nativeStart(video, frame);
     const listen = (event, fn) => video.addEventListener(event, () => { if(video === Y.plNow) fn(); });
     listen("ended", () => { if(!halted(ctx)) ctx.action("ended", {videoId: id || src}); });
     // Report identity even when metadata arrives while paused.
@@ -69,25 +89,24 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
                               : video.readyState < 3 ? "buffering" : "playing", pmuted: !!video.muted,
                               pvol: Math.round((video.volume || 0) * 100)});
     listen("loadedmetadata", () => reportState({playing: !video.paused && !video.ended, ...(id ? {playing_id: id} : {}), ...sound()}));
-    listen("playing", () => reportState({playing: true, ...(id ? {playing_id: id} : {})}));
-    listen("error", () => reportState({playing: false}));
+    listen("playing", () => video._hbReset({playing: true, ...(id ? {playing_id: id} : {})}));
+    listen("error", () => video._hbReset({playing: false}));
+    // A queued pause event can belong to an earlier command. Only the pause order retires a start.
     listen("pause", () => reportState({playing: false}));
     listen("volumechange", () => reportState(sound()));
     ["loadedmetadata", "playing", "pause", "waiting", "ended", "error", "volumechange"].forEach((ev) => listen(ev, said));
     const clock = () => { Y.tcur = video.currentTime || 0; Y.tdur = isFinite(video.duration) ? video.duration : 0; if(Y.onTime) Y.onTime(); };
     ["timeupdate", "durationchange", "seeked"].forEach((ev) => listen(ev, clock));
     frame.appendChild(video);
+    if(!data.paused && !halted(ctx)) post(video, "playVideo", []);
   } else if(id){
     iframe = document.createElement("iframe");
     iframe.title = data.title || "YouTube";
     iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
     iframe.setAttribute("allowfullscreen", "");
-    // `autoplay` ONLY if the agent is running and the video was not paused. It used to be fixed to 1: when reloading
-    // with the agent stopped, the video started BEFORE any pause command arrived (the 700ms below) — the start was
-    // audible. Removing it from the `src` itself is the only way to avoid playing EVEN FOR AN INSTANT.
+    // Prevent autoplay at the source. A later pause would allow a burst of audio while stopped.
     const auto = (!data.paused && !halted(ctx)) ? 1 : 0;
-    // cc_load_policy only when captions are wanted: the param covers the LOAD case robustly (a module
-    // loaded before the player is ready can be ignored); the live toggle goes through applyCaptions.
+    // Set initial captions before the embed can accept commands.
     const cc = data.captions ? "&cc_load_policy=1" : "";
     const at = resumeAt(watchOf(data, id));            // V2-952: a half-watched video goes on where he left it
     // its own bar, keyboard and end-of-video overlays off when the card's are the controls; annotations off always
@@ -103,17 +122,14 @@ export function buildFrame(data, ctx, loading, isStream, src, id){
       setTimeout(function(){ applyState(iframe, d0, c0); iframe._hbReady = true; }, 700);   // now it takes commands
     });
     frame.appendChild(iframe);
-    // The browser requires a real TOUCH to give sound to an autoplay that started muted (voice-requested "unmute"
-    // does not count as a user gesture and audio may stay silently blocked). This button is a real click → unlock
-    // audio NOW, in the same gesture.
+    // Use a real gesture to unlock audio for muted autoplay.
     unmuteHint = el("div", "hb-yt-unmute", "");
     unmuteHint.appendChild(el("span", "", "🔊"));
     unmuteHint.appendChild(el("span", "", tt("tap_unmute", null, "Toca para activar el sonido")));
     frame.appendChild(unmuteHint);
   }
   else {
-    // V2-632 — the PLACEHOLDER: with no video the player tab still shows WHERE the video will live
-    // (operator: «que se vea que ese es el lugar donde eso se va a representar»).
+    // Keep the player destination visible before the first video.
     const ph = el("div", "hb-yt-empty");
     const inner = el("div", "");
     inner.appendChild(el("div", "hb-yt-empt-ico", "▶"));

@@ -32,7 +32,7 @@ function _paintFacts(facts){
   if(facts.indexOf("audio_blocked") >= 0 && typeof Y.armUnlock === "function") Y.armUnlock();
 }
 
-const P = playerReport({fields: PLAYER_FIELDS, forget: ["playing_id", "muted", "volume"], graceMs: APPLY_GRACE_MS,
+const P = playerReport({fields: PLAYER_FIELDS, forget: ["playing_id", "muted", "volume", "start_blocked"], graceMs: APPLY_GRACE_MS,
                         hand: (p) => ("muted" in p || "volume" in p) && _hand(), onFacts: _paintFacts,
                         silentMs: SILENT_MS});
 

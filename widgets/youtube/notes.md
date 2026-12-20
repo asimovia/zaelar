@@ -210,3 +210,9 @@ rides the new canvas `minimize` order (`desktop.shrink`).
 
 - 2026-12-15 · V2-952. Device buttons own the level. Zero mutes, enabling sound never writes a player level. Library videos and playable downloads use stable IDs across subscriptions, queue, lists, history, resume and playback reports. Only a known row supplies a stream route.
 - 2026-12-15 · V2-952. Home leads with vertical videos. Channels merges local and imported follows by identity. Unfollowing hides an imported channel locally. Views and voice share video metadata and ordering. The mounted card retains per-view positions and updates progress without replacing draggable rows. Covered by the Home, phone and queue browser tests.
+
+- Native playback uses the same state report as the embed. A browser policy refusal of the current start
+  reports `playing: false` and `start_blocked: true` and offers a tap on that video. This differs from
+  `audio_blocked`, which means playback is running silently. A retry stays on the same stream. A real
+  playing event clears the hint. Pausing or replacing the player retires the pending request, so a late
+  promise cannot claim a block on another order. No stream path is sent with the refusal.
