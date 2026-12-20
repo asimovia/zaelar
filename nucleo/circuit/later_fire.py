@@ -1,7 +1,4 @@
-"""nucleo/circuit/later_fire.py — a task for later at its TIME: claimed once, run through the door his yes uses, or it
-needs him; and the row as the registry of its clock (V2-953 #6). Moved by concern out of `later.py` (the seam and the
-park), which re-exports every name; module constants are read as `_l.<name>`.
-"""
+"""Timed tasks run through their original action door. A deferred fire must still own the clock at claim."""
 from __future__ import annotations
 
 import time
@@ -35,11 +32,12 @@ def on_claimed(row: dict, ev: dict, now: float) -> None:
     import asyncio
     try:
         from nucleo import dispatch
+        job = str(ev.get("key") or _job_of(row))
         loop = getattr(dispatch, "_LOOP", None)
         if loop is not None and loop.is_running():
-            asyncio.run_coroutine_threadsafe(fire(str(row["id"])), loop)
+            asyncio.run_coroutine_threadsafe(fire(str(row["id"]), job=job), loop)
         else:
-            asyncio.get_running_loop().create_task(fire(str(row["id"])))
+            asyncio.get_running_loop().create_task(fire(str(row["id"]), job=job))
     except Exception as e:  # noqa: BLE001 — unclaimed, the row still waits: the boot pass finds it
         logger.warning(f"later: the fire of {row.get('id')} could not start ({e!r})")
 
@@ -50,13 +48,13 @@ def record(uid: str):
     return _record_for({"task_id": uid, "uid": uid})
 
 
-async def fire(uid: str, now: float | None = None) -> dict:
+async def fire(uid: str, now: float | None = None, *, job: str | None = None) -> dict:
     """The row's time came: taken ONCE (a second `cron.due` or the boot pass finds it taken). A one-shot reached more
     than `LATE_S` after its time (the agent was off) follows its `if_late` (`late`); a repetition past its life ends;
     else what it DOES runs — a `say` row's sentence, a `goal` row's fire, an `act` row's held act."""
     from nucleo import circuit
     ts = _ts()
-    if not ts.task_claim(uid, "waiting", "running"):
+    if not ts.task_claim(uid, "waiting", "running", clock=(_l.TIME, job) if job is not None else None):
         return {"ok": False, "error": "taken"}               # a second cron.due, or the boot pass: never twice
     now = time.time() if now is None else now
     row, art = ts.task_get(uid) or {}, ts.artifact_get(uid, _l.SLOT) or {}

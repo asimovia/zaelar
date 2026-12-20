@@ -110,7 +110,7 @@ def _verified(uid, sch, spec, lives, does, what, late, *, existed=False):
     if previous and _sch().is_pending(previous):
         return {"ok": False, "error": "clock_still_pending", "task": uid}
     if not (_matches(clock, sch) and (sch["type"] != "once" or _l.if_late(art.get(_l.IF_LATE)) == _l.if_late(late))
-            and row.get("state") in ("waiting", "running") and row.get("mode") == _mode(sch)
+            and row.get("state") in ("waiting", "running") and row.get("waiting_for") == _l.TIME and row.get("mode") == _mode(sch)
             and int(row.get("lives_until") or 0) == int(lives) and (row.get("schedule") or {}).get("spec") == spec
             and art.get("when") == spec and art.get("does") == does and _sch().key_for(art.get(does)) == _sch().key_for(what)):
         return {"ok": False, "error": "schedule_mismatch", "task": uid}
@@ -237,8 +237,10 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
     if not str(when or "").strip() and not str(until or "").strip() and not what:
         return {"ok": False, "error": "nothing_to_change", **receipt(uid)}
     art = _ts().artifact_get(uid, _l.SLOT) or {}
-    if what and (art.get("does") != SAY or row.get("state") != "waiting"):   # an act or goal keeps its work
-        return {"ok": False, "error": "not_a_reminder" if art.get("does") != SAY else "in_course", **receipt(uid)}
+    if row.get("state") != "waiting" or row.get("waiting_for") != _l.TIME:  # A fire or a question owns it.
+        return {"ok": False, "error": "in_course", **receipt(uid)}
+    if what and art.get("does") != SAY:
+        return {"ok": False, "error": "not_a_reminder", **receipt(uid)}
     if art.get("retained") and str(when or "").strip():
         return {"ok": False, "error": "an act held for later keeps its instant: stop it and ask again", **receipt(uid)}
     old, key, when = _l._job_of(row), f"{_l.ORIGIN}:{uid}", str(when or "").strip()

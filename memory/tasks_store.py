@@ -105,14 +105,15 @@ def task_patch(task_id: str, **fields) -> bool | None:
     return _patch(task_id, fields, queued=False)
 
 
-def task_claim(task_id: str, frm: str, to: str, *, waiting_for: str = "") -> bool:
-    """Move a task from state `frm` to `to` ATOMICALLY: True for the one caller that moved it, False for every other
-    (a second firing of the same clock finds it taken). Never a task of the queue: its one writer is the queue."""
+def task_claim(task_id: str, frm: str, to: str, *, waiting_for: str = "", clock: tuple[str, str] | None = None) -> bool:
+    """Claim once. A clock guards the wait and its job without clearing the recurring wait marker."""
     try:
         with _db_mod.get_db().cursor() as cur:
             clear = ", waiting_for='', waiting_since=NULL" if waiting_for else ""
+            guard = " AND waiting_for=? AND COALESCE(CAST(json_extract(schedule, '$.job') AS TEXT),'')=?" if clock else ""
             cur.execute(f"UPDATE tasks SET state=?{clear} WHERE id=? AND state=? AND (owner IS NULL OR owner='') "
-                        "AND (?='' OR waiting_for=?)", (str(to), str(task_id or ""), str(frm), waiting_for, waiting_for))
+                        "AND (?='' OR waiting_for=?)" + guard,
+                        (str(to), str(task_id or ""), str(frm), waiting_for, waiting_for, *(clock or ())))
             return cur.rowcount == 1
     except Exception as e:  # noqa: BLE001 — not claimed: the caller does not run (never twice is the safe side)
         logger.warning(f"tasks_store: claim of {task_id} {frm}→{to} failed: {e!r}")
@@ -153,9 +154,9 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
                 values.extend((slot, gen, rev))
             if swap:
                 slot, previous, replacement, row = swap
-                guard += " AND state=? AND schedule=? AND lives_until IS ? AND due_at IS ? AND mode=? AND title IS ?"
+                guard += " AND state=? AND schedule=? AND lives_until IS ? AND due_at IS ? AND mode=? AND title IS ? AND waiting_for IS ?"
                 values.extend((row["state"], json.dumps(row["schedule"], ensure_ascii=False), row.get("lives_until"),
-                               row.get("due_at"), row["mode"], row.get("title")))
+                               row.get("due_at"), row["mode"], row.get("title"), row.get("waiting_for")))
             cur.execute(f"UPDATE tasks SET {', '.join(sets)} WHERE id=? AND "
                         + ("owner IS NOT NULL AND owner<>''" if queued else "(owner IS NULL OR owner='')") + guard,
                         (*args, tid, *values))
