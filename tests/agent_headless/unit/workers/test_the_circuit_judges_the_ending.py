@@ -211,3 +211,58 @@ def test_a_refused_op_is_settled_without_a_second_note(world, monkeypatch):
     e["reported"] = True
     circuit.tick(now=1000.0 + circuit.INLINE_GRACE_S)
     assert e["status"] == "unmet", "report_failure already said it"
+
+
+@pytest.mark.parametrize("mode", ["unreadable", "exception", "verified", "cancelled", "inferred"])
+@pytest.mark.parametrize("language, silent", [("en", True), ("es", False)])
+def test_the_close_keeps_an_unreadable_result_out_of_success_notices(world, monkeypatch, mode, language, silent):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import rules
+    from i18n import langs
+    from nucleo.circuit import verify
+    from nucleo.pulse import notices
+    from nucleo.workers import session_finish, spoken_delivery
+
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(language))
+    monkeypatch.setattr(spoken_delivery, "LIVE", False)
+    notify = AsyncMock()
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(T, "remembered", lambda *a, **k: None)
+    esc, parked = _stub(monkeypatch)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    rules.add("voice", "pref", "notify_on_task_success", not silent)
+    rec = _rec(done_when=THERE, result_summary="Completed successfully.", result_seen=True)
+    T.opened(rec, {"src": "voice"})
+    if mode == "exception":
+        def unavailable(*a):
+            raise RuntimeError("check unavailable")
+        monkeypatch.setattr(circuit, "verdict_of", unavailable)
+    elif mode == "unreadable":
+        monkeypatch.setattr(verify, "check", lambda *_: None)
+    elif mode == "inferred":
+        entry = circuit._entry_for(rec)
+        entry["source"] = "voice+inferred"
+        spec.persist(rec.uid, entry)
+        monkeypatch.setattr(verify, "check", lambda *_: False)
+    elif mode == "cancelled":
+        rec.status = "cancelled"
+    worker = SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None)
+    asyncio.run(session_finish._ending(worker, rec))
+    T.closed(rec)
+    row = T.store().task_get(rec.uid)
+    assert not esc and not parked
+    if mode == "cancelled":
+        assert row["state"] == "cancelled" and not notify.await_count
+    elif mode == "verified":
+        assert rec.verdict == "met" and row["state"] == "done"
+        assert notify.await_count == int(not silent)
+    else:
+        assert rec.verdict == circuit.ending_of(rec.uid)["verdict"] == "unverifiable"
+        assert spec.of_task(rec.uid)["status"] == "unverifiable"
+        assert rec.unverified_report == "Completed successfully."
+        assert notify.await_count == 1
+        line = notify.await_args.args[1]
+        assert line and line != "Completed successfully."
+        assert line == rec.result_summary == row["outcome"] == langs.words("circuit.unverifiable")

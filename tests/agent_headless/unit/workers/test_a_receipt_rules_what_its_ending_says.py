@@ -158,3 +158,29 @@ def test_only_a_met_end_carries_the_report_after_its_receipt_and_the_receipt_is_
     assert told and said.startswith(told) and ("Open it from the desktop." in said) is with_report, said
     assert sd.result(uid, "met", f"{told} And more.") == (told, told), "a report that already says it is not doubled"
     assert ledger.store().artifact_get(uid, acceptance.RECEIPT) == before
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_receipt_without_measurements_cannot_promote_an_unverified_ending(row, monkeypatch, lang):
+    from i18n.langs import words
+    _lang(monkeypatch, lang)
+    uid = row("no-measurement-" + lang, {})
+    monkeypatch.setattr(sd, "LIVE", False)
+    line = asyncio.run(sd.line("a widget", "All done.", row=uid, verdict="unverifiable"))
+    assert line == words("circuit.unverifiable")
+
+
+def test_a_later_read_of_an_unverified_task_never_promotes_its_empty_receipt(row, monkeypatch):
+    from i18n.langs import words
+    from nucleo.conversation_host import acts_reopen, open_block
+
+    uid = row("unverified-recall", {})
+    entry = dict(spec.of_task(uid), status="unverifiable")
+    monkeypatch.setattr(spec, "of_task", lambda _: entry)
+    outcome = words("circuit.unverifiable")
+    task = {"id": uid, "state": "done", "outcome": outcome, "title": "Widget"}
+    monkeypatch.setattr(ledger.store(), "task_get", lambda *_: task)
+    assert acts_reopen._ended(uid) == outcome
+    assert outcome in open_block.did(task)
+    entry.update(status="met", born=1500.0)
+    assert sd.told(uid) and sd.told(uid) != outcome

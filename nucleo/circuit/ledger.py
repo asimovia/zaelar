@@ -487,7 +487,8 @@ def closed(rec, *, outcome: str = "") -> None:
         _ts.task_patch(uid, state="waiting" if state == "waiting" else "pending" if state == "pending" else "running")
         _progress.changed(uid, "closed", before)
         return
-    said, cause = outcome or str(getattr(rec, "result_summary", "") or ""), str(getattr(rec, "ending_why", "") or "")
+    from nucleo.circuit import ending
+    said, cause = outcome or ending.outcome(rec), str(getattr(rec, "ending_why", "") or "")
     kept_result(rec)                     # BEFORE the ending: a task of the queue leaves a pill naming its artifacts
     _settle(row=uid, state=state, outcome=said, extra={
         "error_class": str(getattr(rec, "error_class", "") or "") if state == "failed" else "",

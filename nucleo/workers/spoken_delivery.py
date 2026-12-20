@@ -1,13 +1,6 @@
-"""nucleo/workers/spoken_delivery.py — what a finished errand SAYS, as opposed to what it wrote.
-
-Demo pass 36 (2026-09-29): the monitor errand's closing summary was read out verbatim — a full report with
-headings and bold, in Spanish, into an English session — about two and a half minutes of monologue. The next
-two replies waited behind it and came out a turn late. A worker writes its summary for the sheet and the
-brain; it is not a line to speak. The result is already on screen, so the voice says what came of it, briefly,
-in the language the personal agent was set up in — whatever language the worker happened to write in.
-
-The line is composed by the same fast model the conversation uses (one call, bounded). If that call does not
-come back in time, the voice says the summary's opening instead, clipped — never the whole report.
+"""Spoken endings use the current task's evidence in the session language.
+Unverified work gets a neutral line. A receipt can supply its own sentence.
+Otherwise a bounded composer shortens the report, with a clipped fallback.
 """
 from __future__ import annotations
 
@@ -36,7 +29,10 @@ def receipt_of(row: str) -> dict:
     wrote to be TOLD (`tell`: never ids or hashes) — or {}: then the verdict and the worker's report are said (N9)."""
     try:
         from nucleo.circuit import ledger, spec
-        dw = (spec.of_task(row) or {}).get("done_when") if row else None
+        entry = (spec.of_task(row) or {}) if row else {}
+        if entry.get("status") == "unverifiable":
+            return {}  # An empty receipt cannot promote a check the circuit could not read.
+        dw = entry.get("done_when")
         slot = str((dw or {}).get(spec.RECEIPT) or "") if isinstance(dw, dict) else ""
         got = ledger.store().artifact_get(row, slot) if slot else None
         if not isinstance(got, dict) or spec.receipt_owed(row, dw):
@@ -59,8 +55,7 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
     outcome = _circuit.outcome_line(verdict, ok)
     facts = {k: v for k, v in ((receipt or {}).get("facts") or {}).items() if k != "say"}   # `say`: its door's sentence
     rules = _circuit.voice_rules_line()
-    # Demo pass 62, T1: «johnny, plan a five day trip…» was delivered as «Johnny, the three trip plans…» — the
-    # errand opens with the ASSISTANT's name, and the composer took it for the person's.
+    # An opening address names the assistant, not the operator.
     names = ""
     try:
         from nucleo.self import presence as _presence
@@ -155,11 +150,12 @@ async def _composed(messages: list[dict], fallback: str, timeout: float) -> str:
 
 async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", row: str = "",
                timeout: float = _TIMEOUT_S) -> str:
-    """The spoken line for a FINISHED errand — composed in the agent's language, or `clipped(summary)`. Only an
-    ending is said through here: it carries the errand and the circuit's verdict — or, when its row `row` holds the
-    receipt its end declares, that receipt, which rules the facts and the tone (INI-083 N9)."""
+    """Speak the verdict first. A report alone never proves a declared action succeeded."""
     if not (summary or "").strip():
         return ""
+    if verdict == "unverifiable" and ok:
+        from nucleo.circuit.ending import words
+        return words("circuit.unverifiable")
     receipt = receipt_of(row)
     if receipt and (said := sentence(receipt)):   # its door named the sentence: the ONE source of this ending, as the
         if said not in summary:                    # circuit wrote it on the row (`result`), never recomposed

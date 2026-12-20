@@ -131,3 +131,10 @@ def words(key: str) -> str:
     """A line HE hears, in his language (the `voice` pack), never a sentence written in the core."""
     from i18n import langs
     return str(langs.words(key, default="") or "")
+
+
+def outcome(rec) -> str:
+    """Keep the original report on the session. A public result must also reflect the check."""
+    if getattr(rec, "verdict", "") == "unverifiable" and getattr(rec, "ok", False):
+        return words("circuit.unverifiable")
+    return str(getattr(rec, "result_summary", "") or "")
