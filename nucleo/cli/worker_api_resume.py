@@ -5,11 +5,7 @@ from loguru import logger
 
 
 def standing_answer(uid: str) -> str:
-    """What a session that did NOT come from his answer is told when the row still holds one no act has used: the
-    question, his words, and that it is not asked again. His answer lives on the row until the act it allows runs —
-    a session that died or went silent between his yes and that act spent nothing. "" when there is none: no answered
-    question, a no, a question that held something of its own (a start, an act the engine ran on his yes), or a yes
-    the act it asked for already used (its grant, `circuit/ask_trace.grant`)."""
+    """Carry unused answers across sessions. A retained act already owns its own answer."""
     try:
         from nucleo.circuit import asker, reopen
         e = asker.artefact(uid)
@@ -111,8 +107,7 @@ def rebrief(row: dict, entry: dict) -> str:
 
 
 def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | None = None) -> dict:
-    """The escalation context that resumes `row`: same row, same session id, same cwd, the re-brief, the verdicts
-    it started with — and the grant it runs under when it has one (an errand's mandate)."""
+    """Restore the saved step. A consumed but uncertain effect resumes for verification only."""
     uid = str(row.get("id") or "")
     from nucleo.dispatch.confirm import started_with     # the verdicts the row started with: never read anew
     from nucleo.queue import handoff
@@ -124,10 +119,12 @@ def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | Non
         from nucleo import dispatch
         from nucleo.circuit import asker
         saved = asker.artefact(uid)
+        status = (saved.get("claim") or {}).get("state")
+        consumed = status == "done" or (status == "unknown" and (saved.get("retained") or {}).get("action") and not saved.get("inline"))
         if (row.get("state") != "pending" or not point.get("gen")
                 or any(saved.get(k) != point[k] for k in ("ask_id", "gen"))
                 or (entry and entry.get("gen") != point["gen"])
-                or not (saved.get("state") == "answered" and (saved.get("claim") or {}).get("state") == "done"
+                or not (saved.get("state") == "answered" and consumed
                         or saved.get("state") == "pending" and saved.get("aside"))):
             return {}
         if uid in dispatch.unclosed_uids() and not saved.get("aside"):

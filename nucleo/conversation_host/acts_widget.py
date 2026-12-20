@@ -227,17 +227,18 @@ def receipt(card: str, res: dict, ok: bool, *, reserved=()) -> dict:
 
 
 def ran(key: str, asked: dict, verdict: str = "") -> dict:
-    """Read the generation last so a replacement during the wait cannot lend us its verdict."""
     from nucleo.circuit import asker, ending, ledger, waits
     aid, gen = asked.get("ask_id"), asked.get("gen")
     first = asker.artefact(key)
-    if (first.get("state") == waits.APPROVED and first.get("result") is None and (verdict or first.get("decision")) == "yes"
+    if ((first.get("claim") or {}).get("state") != "unknown" and first.get("state") == waits.APPROVED and first.get("result") is None and (verdict or first.get("decision")) == "yes"
             and (first.get("ask_id"), first.get("gen")) == (aid, gen) and waits.said_under_way((aid, gen), _owed(key, asked))):
         return {"answered": "yes", "done": "started"}
     done = (ledger.store().task_get(key) or {}).get("verdict")
     already = not done and ending.of(key).get("why") == "already_so"
     art = asker.artefact(key)
     replaced = art.get("ask_id") != aid or art.get("gen") != gen
+    if not replaced and (art.get("claim") or {}).get("state") == "unknown":
+        return {"answered": art.get("decision") or verdict, "done": "unverifiable", "outcome": "unknown"}
     if replaced and art.get("state") != "pending":
         return {"done": "unverifiable"}
     decided, changed = verdict or str(art.get("decision") or ""), __import__("nucleo.dispatch.confirm", fromlist=["x"]).CHANGED
@@ -268,18 +269,20 @@ def _owed(key: str, asked: dict):
     from nucleo.conversation_host import routing
     near = routing.said()
 
-    async def owed() -> None:
+    async def owed(*, unknown=False) -> None:
         from nucleo.pulse import notices
-        if (result := ran(key, asked, "yes")).get("answered"):
+        result = {"outcome": "unknown"} if unknown else ran(key, asked, "yes")
+        if unknown or result.get("answered"):
             line = ran_line(result, asked, near)
             await notices.notify("zaelar", line, key=f"answer_ran:{asked['ask_id']}:{asked['gen']}", task_id="", kind="info")
     return owed
 
 
 def ran_line(ran: dict, asked: dict, near: str, rest: str = "not_done") -> str:
-    """Word a direct answer from the same receipt as the task path."""
     from nucleo.conversation_host.words import PackWords
     ret = asked.get("retained") or {}
+    if ran.get("outcome") == "unknown":
+        return PackWords().line("effect_unknown", near).format(what=PackWords().line("acted_what", near))
     if ran.get("asked") or ran.get("done") == "cancelled":   # no act to tell: the question, said again — or his no, in
         return str(ran.get("asked") or "") or PackWords().line("said_no", near)   # its own line (never a lost answer)
     act = {"act": "widget_action", "args": {"widget": ret.get("widget"), "action": ret.get("action")},

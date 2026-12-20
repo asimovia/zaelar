@@ -256,6 +256,8 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     if ok and proven == "yes":                    # counted only once the answer door took it
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
+    if not ok and p.get("ask_id") and routing.uncertain(p, art):
+        return ToolResult("failed", {**out, "outcome": "unknown", "done": "unverifiable"})
     if ok and (unsure or (own and proven == "no")):                    # the act it held comes back to the model that drives it: never its question
         got = acts_widget.ran(str(p.get("key") or ""), art, "no")
         # A change also closes the old question as "no". Only an answer declines it for this turn.

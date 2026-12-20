@@ -394,3 +394,79 @@ def test_an_unreadable_question_cannot_take_a_recovered_yes(ran, monkeypatch):
     monkeypatch.setattr(worker_api, "answer_soon", recover)
     _say_to(p, YES["en"], monkeypatch)
     assert not ran and not read(p["key"]).get("claim")
+
+
+@pytest.mark.parametrize("failure", ["unknown", "exception", "write", "replacement", "unpromised"])
+def test_uncertain_inline_receipt(door, monkeypatch, failure):
+    from i18n import langs
+    from nucleo.circuit import asker, waits
+    from nucleo.conversation_host import acts_widget
+    from nucleo.pulse import notices
+    from nucleo.request import inline_ask
+    from nucleo.cli import worker_api_answer
+    _lang(monkeypatch, "en")
+    uid = _question(*ASKED[0])["key"]
+    asked = asker.artefact(uid)
+    key = asked["ask_id"], asked["gen"]
+    calls, left = [], []
+
+    async def notify(title, text, **kw):
+        if not kw["key"].startswith("answer_refused:"):
+            left.append((text, kw["key"]))
+
+    async def dispatch(uid, e, text, choice=None):
+        calls.append(True)
+        if failure != "unpromised":
+            assert waits.said_under_way(key, acts_widget._owed(uid, asked))
+        if failure == "replacement":
+            assert asker.ask(uid, dict(uid=uid, ask_id="next", question="Which one?"))
+        if failure == "exception":
+            raise OSError("lost")
+        return {"ok": False, "outcome": "unknown"}
+
+    if failure == "write":
+        monkeypatch.setattr(worker_api_answer, "_receipt", lambda *a: False)
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(inline_ask, "rerun", dispatch)
+    for _ in range(2):
+        assert not asyncio.run(worker_api.answer(key[0], "yes", choice=0))
+    assert calls == [True]
+    assert key not in waits._UNDER_WAY
+    if failure == "unpromised":
+        fast = acts_widget.ran(uid, asked, "yes")
+        assert fast["outcome"] == "unknown" and fast["done"] == "unverifiable"
+    if failure in ("replacement", "unpromised"):
+        assert not left
+    else:
+        assert len(left) == 1 and key[1] in left[0][1]
+        assert left[0][0] == langs.current_language().effect_unknown.format(what=langs.current_language().acted_what)
+
+
+@pytest.mark.parametrize("route", ["task", "literal"])
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_fast_uncertain_answer(door, monkeypatch, route, lang):
+    from i18n import langs
+    from nucleo.conversation_host import routing
+    from nucleo.switchboard import board
+    from nucleo.request import inline_ask
+    calls = []
+
+    async def lost(uid, entry, text, choice=None):
+        calls.append(True)
+        return {"ok": False, "outcome": "unknown"}
+
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    monkeypatch.setattr(inline_ask, "rerun", lost)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, **kw: asyncio.run(
+        worker_api.answer(a, t, choice=kw.get("choice"), observed=kw.get("observed"), addressed=True)))
+    p = _question(*ASKED[0])
+    monkeypatch.setattr(board, "open_processes", lambda: [p])
+    if route == "literal":
+        spec = langs.spec(lang)
+        assert routing.answered(YES[lang]) == spec.effect_unknown.format(what=spec.acted_what)
+    else:
+        result = _say_to(p, YES[lang], monkeypatch)
+        assert result.data.get("outcome") == "unknown" and "asked" not in result.data
+        assert result.data["done"] == "unverifiable"
+    assert calls == [True]

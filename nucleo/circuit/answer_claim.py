@@ -122,22 +122,21 @@ def _entry_id() -> str:
         return logger.debug(f"answer_claim: no entry id — {e!r}") or ""
 
 
-def _to(uid: str, ask_id: str, frm: tuple, state: str, by: str, *, waits: bool = False, checked: dict | None = None, **extra) -> bool | None:
+def _to(uid: str, ask_id: str, frm: tuple, state: str, by: str, *, waits: bool = False, checked: dict | None = None, fields=None, **extra) -> bool | None:
     """Move the claim of `by` from one of `frm` to `state` ("" = released) — over the generation and revision read."""
     art = checked if checked is not None else _read(uid)
     c = dict(art.get("claim") or {})
     if str(art.get("ask_id") or "") != str(ask_id) or c.get("state") not in frm or not by or holder(c) != by:
         return False
     c.update(extra, state=state, receipts={**(c.get("receipts") or {}), state or "released": time.time()})
-    if moved := _move(uid, art, c, waits=waits):
+    if moved := _move(uid, art, c, waits=waits, fields=fields):
         _emit(state or "released", uid, art)
     return moved
 
 
 def start(uid: str, ask_id: str, act: dict | None = None, *, by: str = "") -> str:
-    """The reservation of the act's effect, right before it runs, by its holder (`by`): "" it runs; else
-    CHANGED (not the act asked), GONE (the row no longer waits on it, past its deadline, or not this caller's) or
-    ERROR. The row's check and the reservation are ONE statement."""
+    """Atomically reserve the unchanged act on the generation still waiting for this holder.
+    Return an empty reason on success, otherwise CHANGED, GONE or ERROR."""
     from nucleo.request import consent_ask
     art = _read(uid)
     c = art.get("claim") or {}
@@ -161,9 +160,10 @@ def release(uid: str, ask_id: str, *, by: str, ran_nothing: bool = False) -> boo
     return _to(uid, ask_id, (ACCEPTED, STARTED) if ran_nothing else (ACCEPTED,), "", by)
 
 
-def unknown(uid: str, ask_id: str, *, by: str) -> bool | None:
-    """Reserved and cut, or its receipt lost: whether it ran is not known. Never run again blind."""
-    return _to(uid, ask_id, (STARTED,), UNKNOWN, by)
+def unknown(uid: str, ask_id: str, *, by: str, answered: dict | None = None) -> bool | None:
+    # Preserve the receipt owner even when the full result cannot be stored.
+    fields = {"state": "answered", "followed": bool(answered.get("followed"))} if answered else None
+    return _to(uid, ask_id, (STARTED,), UNKNOWN, by, fields=fields)
 
 
 def settle(uid: str, ask_id: str, by: str, took) -> None:

@@ -1,9 +1,4 @@
-"""The `Words` port (V2-941, B7b): the few fixed lines the manager says itself, as they are, from the language pack of
-the person's language (`i18n.langs`) — a figure it could not confirm (`unverified_fact`), an answer it lost
-(`mute_lines`, its first variant), and what a run that lost its answer did (`acted`: the card, a removal, the
-verdict, the undo — worded by a model with the pack's line as the example and the last resort). The operator's pack first, then the English one: a pack that does not carry a key
-yet falls back, so the manager is never silent for a missing line — and never says a line of ours.
-"""
+"""Localize manager replies and receipt verdicts. Pack lines backstop generated wording."""
 from __future__ import annotations
 
 
@@ -28,9 +23,7 @@ REST = {"not_done": "Whatever else he asked that these facts do not cover was NO
                     "he can ask for it again.",
         "let_go": "He stopped it: whatever else he asked that these facts do not cover was let go, not done — say so "
                   "in a few words."}
-#: a receipt's verdict, in the pack's three pieces: confirmed, confirmed removal, not confirmed
-#: `started` (an act still running or handed on) is said under way; `cancelled` (his no) as not done; `already` (P5: nothing
-#: was left to go) as it already was so. No receipt outside his answer carries `cancelled`.
+# Only a receipt can establish completion. An absent verdict stays unconfirmed.
 _PIECES = {"met": "acted_done", "remove": "acted_removed", "started": "acted_running", "cancelled": "acted_declined",
            "already": "acted_already"}
 
@@ -42,19 +35,14 @@ class PackWords:
         return quantities.spoken(value, code, unit)
 
     def line(self, key: str, near: str = "") -> str:
-        """The pack of the language his words are in (`near`, when the engine can tell), else the operator's, then
-        English: a reply to an English line is never a Spanish one, and a pack without the key never makes the manager
-        silent."""
+        """Prefer the utterance language, then the operator's pack and finally English."""
         from i18n import langs, spoken_lang
         heard = spoken_lang.language_of(near) if near else ""
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
 
     def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str:
-        """What landed, from declared data only: each act's card (`card_name`), whether its action is of the `remove`
-        class its manifest declares, its receipt's verdict (`done`: only `met` is done); «it can be undone» only when
-        every confirmed act's receipt carries `undo`; an act that only asked his yes (`asked`) is said as its question.
-        The pack's line is the model's example and the last resort."""
+        """Only a met verdict confirms completion. Preserve open questions and use localized fallback lines."""
         from nucleo import wording
         said, facts, met = [], [], []
         for act in acts:

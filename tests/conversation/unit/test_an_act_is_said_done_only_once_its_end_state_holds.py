@@ -130,3 +130,11 @@ def test_each_effect_keeps_its_own_verdict_across_a_read_gap():
     r = SimpleNamespace(relieved=set(), facts=[{"effect": e, "data": {"done": "started"}} for e in outcomes])
     assert asyncio.run(_unconfirmed(conv, r))
     assert [f["data"]["done"] for f in r.facts] == ["unverifiable", "met", "started"]
+
+
+@pytest.mark.parametrize("done", ["started", "unverifiable"])
+def test_missing_receipt_words_never_restore_the_model_claim(store, monkeypatch, done):
+    monkeypatch.setattr(PackWords, "acted", lambda *args: "")
+    h, said, reads = _run(store, ["unmet"], done=done)
+    assert reads and WRITTEN not in said
+    assert any(p.get("reason") == "unworded" for k, _, p in h.tel.events if k == "conv_run")

@@ -109,9 +109,7 @@ def _moved(uid: str, ask_id: str, e: dict, *, by: str) -> dict | None:
 
 
 async def _run_retained(e: dict, rec) -> dict:
-    """The held act, run with its PROVENANCE: a call his hand wrote on the screen (`approved: hand`, kept on the task
-    by the screen's route only) keeps its screen keys at the model's door (`field_types.his_hand`). Read here, ONCE,
-    for every caller: its time (`later_fire.fire`) or his yes at the answer door."""
+    """Only calls approved by hand on screen keep screen keys, including scheduled calls."""
     from contextlib import nullcontext
     from widgets import field_types
     uid = str(e.get("task_id") or e.get("uid") or getattr(rec, "uid", "") or "")
@@ -121,9 +119,7 @@ async def _run_retained(e: dict, rec) -> dict:
 
 
 async def _run_held(e: dict, rec) -> dict:
-    """His yes runs the act the question retained: it crosses the exit door again for the act's own refusal (the
-    question it would ask is the one he answered), runs, and its artefact lands on the task. A send that was queued is
-    FOLLOWED to the connector's receipt (`send_receipt.follow`): the engine says the one final line and ends the row."""
+    """Recheck the exit gate. A queued send follows its connector receipt to completion."""
     retained = e.get("retained") or {}
     from nucleo.request import consent_ask       # the count his yes authorised, counted again before it runs (P5)
     if (moved := consent_ask.recount(e, rec=rec)):
@@ -188,7 +184,8 @@ async def _run_held(e: dict, rec) -> dict:
 def receipt(entry: dict) -> dict:
     """An incomplete dispatch or a legacy failure without a dispatch boundary requires verification."""
     res = entry.get("result")
-    if entry.get("state") == waits.APPROVED or not isinstance(res, dict) or res == {"ok": False, "error": "not run"}:
+    if ((entry.get("claim") or {}).get("state") == "unknown" or entry.get("state") == waits.APPROVED
+            or not isinstance(res, dict) or res == {"ok": False, "error": "not run"}):
         return _UNKNOWN.copy()
     return res
 

@@ -584,3 +584,21 @@ def test_a_competing_claim_explains_the_revision_change_only_for_its_question(ro
     assert A.release(U, Q, by=A.holder(voice))
     assert A.claim(U, Q, channel="screen", observed=seen) == (None, {})
     assert not A.stage(Q, U)
+
+
+def test_failed_receipt_preserves_follow_owner(row, monkeypatch):
+    from nucleo.cli import worker_api_resume
+    from nucleo.request import errand_end
+    owners = []
+
+    async def dispatched(entry, rec):
+        entry["followed"] = True
+        return {"ok": True}
+
+    monkeypatch.setattr(wa, "_run_retained", dispatched)
+    monkeypatch.setattr(wa, "_receipt", lambda *a: False)
+    monkeypatch.setattr(errand_end, "resumes_on_receipt", lambda uid: owners.append(("receipt", uid)))
+    monkeypatch.setattr(worker_api_resume, "resume_soon", lambda uid, e: owners.append(("worker", uid)))
+    assert not asyncio.run(wa.answer(Q, "Yes", choice=0))
+    assert owners == [("receipt", U)]
+    assert asker.artefact(U)["followed"] and A.stage(Q, U) == A.UNKNOWN
