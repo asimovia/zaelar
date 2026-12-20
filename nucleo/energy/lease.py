@@ -147,19 +147,14 @@ _gauge_told = {"at": 0.0}
 
 
 def note_spend(energy: float) -> None:
-    """Debits the local counter, in the same gesture as the usage report but never waiting. Never raises."""
+    """Debit and finish the local write before reporting usage. Never raises."""
     if not enabled() or not energy or energy <= 0:
         return
     try:
         _load_once()
         with _state_lock:
             _state["spent"] = float(_state["spent"]) + float(energy)
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            _persist()
-        else:
-            loop.run_in_executor(None, _persist)
+        _persist()
         _tell_gauge()
         if remaining() <= 0:
             # THE SLICE IS SPENT, NOT THE ACCOUNT (V2-801): one worker charge can exceed it. Ask again now.

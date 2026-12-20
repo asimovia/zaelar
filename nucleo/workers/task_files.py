@@ -1,17 +1,7 @@
-"""nucleo/workers/task_files.py — what a worker produces is recorded on ITS task when produced, at the door (V2-851 F2,
-§3 P1-2).
-
-«Todo siempre está ahí disponible»: the session is a cache, the row and its artefacts are the truth. A mechanism,
-not a prompt rule: the worker door (`worker_api.worker_act`, and the retained act his yes runs) calls `record` after
-every act, so no act through the bridge leaves no trace on the task (`task_artifacts` slot `acts`, bounded). The
-worker's own files ride the same table (`file:<name>` slots, bridge acts `file_put` / `files`), and `verify` asks the
-circuit's verifier (`circuit/verify`) against the end state the task declared — it never closes: `circuit.settle`
-closes.
-
-Reached only through the ledger (`nucleo.circuit.ledger`), the task store's one importer.
-"""
+"""Task-local files and bounded action receipts. Only the circuit closes the task."""
 from __future__ import annotations
 
+import asyncio
 import time
 
 from loguru import logger
@@ -49,6 +39,28 @@ def _summary(action: str, payload: dict, res) -> dict:
     if isinstance(res, dict) and res.get("status") == "pending":
         out["asked"] = str(res.get("corr_id") or "")
     return out
+
+
+async def write(rec, action, payload, result=...):
+    """Only local writes finish through cancellation. Dispatch and permission checks remain cancellable."""
+    saving = result is ...
+    work = asyncio.to_thread(put, rec, payload) if saving else asyncio.to_thread(
+        record, rec, action, {} if action == "reviewed" else payload, result)
+    pending = asyncio.create_task(work)
+    cancelled = None
+    while not pending.done():
+        try:
+            await asyncio.shield(pending)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+    value = pending.result()
+    if not saving:
+        said(rec, action, payload, result)
+    elif cancelled:
+        await write(rec, action, payload, value)  # cancellation skips the caller's normal receipt
+    if cancelled:
+        raise cancelled
+    return value
 
 
 def record(rec, action: str, payload: dict, res) -> None:

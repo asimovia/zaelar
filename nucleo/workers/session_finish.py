@@ -2,6 +2,7 @@
 notice per close: a failure with nothing to say is the death's question, `task_record.owes_death_notice`). Part of nucleo.workers.session (names through _s)."""
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -53,12 +54,8 @@ def interrupted(rec) -> bool:
 
 
 def _kept_for_restart(rec) -> bool:
-    """A worker the host stopped mid-task: its row WAITS on the worker with a deadline, its phase and what it produced
-    kept — the state a died worker leaves (`ledger.worker_died`), so the pulse resumes it BY ID when the engine is
-    back. Not a death: no `attempts` is spent and no session id is required (a build resumes from its row's goal).
-    False when the row cannot wait (gone, or already ended): the ending then runs as before. HIS pause (`ended.PAUSED`,
-    V2-941 Q5) leaves it the same way, but waiting for HIM — the wait for his answer, with no question: its period,
-    its closing line and its sweep; his «go on» resumes it by id, as an answer does."""
+    """Keep the task and outputs without spending a crash retry. A host stop waits for a worker.
+    An explicit pause waits for the operator and only their resume can release it."""
     import time
     from nucleo.circuit import ledger
     from nucleo.workers import ended
@@ -137,21 +134,21 @@ async def _closing(self, rec) -> None:
     from nucleo.workers import missing_datum, task_record   # its transcript on the row; a hold ends with its session
     task_record.flush(rec)
     missing_datum.clear(rec)
-    # TOKENS ARE ALWAYS CHARGED, even when CANCELLED (2026-08-13): inside the UI-only `cancelled` `if`, a worker
-    # killed by budget was metered at ZERO (704 s, 256 steps, ~$0.20 → 0 Energy). Two concerns, separated.
+    # Charge even cancelled workers. Cached input is separate. Prefer the actual model over the alias.
     u = self._usage or self._usage_partial or {}
-    pt, ct = u.get("input_tokens"), u.get("output_tokens")
-    # CACHED input is a SEPARATE billable line, not `input_tokens`. Measured against Grok's CLI cost, ignoring it
-    # left 29% of the bill out (211k cached vs 74k input). The meter prices it at its own rate.
-    cached = u.get("cache_read_input_tokens")
+    pt, ct, cached = u.get("input_tokens"), u.get("output_tokens"), u.get("cache_read_input_tokens")
     if pt or ct or cached:
         from nucleo.energy import meter as _energy
-        # THE MODEL THAT ACTUALLY RAN (incident 2026-08-18): `claude-opus-4-8[1m]` was `glm-4.7`, billed at Opus
-        # prices since tariffs look up BY NAME. The alias prices only when the provider never said.
-        _energy.report_worker_usage(
+        usage = dict(
             base_url=self._base_url, model=(rec.real_model or self._model),
             prompt_tokens=pt, completion_tokens=ct, cached_tokens=cached,
         )
+        # Wait for the lease write off-loop. Without the server bridge, the POST and
+        # any renewal need this running loop, so keep the original synchronous path.
+        if _energy._loop is not None and _energy._loop.is_running():
+            await asyncio.to_thread(_energy.report_worker_usage, **usage)
+        else:
+            _energy.report_worker_usage(**usage)
     # a CANCELLED session has already emitted its end chip (ok=False) from dispatch.cancel_session — re-emitting
     # here produced TWO contradictory ends (ok=False and ok=True one second later, seen in the 2026-07-14 demo).
     if rec.status != "cancelled":

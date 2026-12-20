@@ -112,6 +112,22 @@ def test_a_spend_metered_in_a_worker_thread_still_asks_for_the_renewal(monkeypat
     assert asked == ["half_spent"], "a spend from a worker thread never asked for a renewal"
 
 
+def test_spend_returns_only_after_the_write(monkeypatch):
+    import asyncio
+    import threading
+
+    _con_arriendo(monkeypatch)
+    writes = []
+    monkeypatch.setattr(energy_lease, "_persist", lambda: writes.append(threading.get_ident()))
+    monkeypatch.setattr(energy_lease, "_tell_gauge", lambda: None)
+
+    async def probe():
+        energy_lease.note_spend(3)
+        assert writes == [threading.get_ident()]
+
+    asyncio.run(probe())
+
+
 def test_a_slow_lease_write_never_holds_the_loop_or_restores_an_old_grant(monkeypatch, tmp_path):
     import asyncio
     import threading
@@ -137,18 +153,40 @@ def test_a_slow_lease_write_never_holds_the_loop_or_restores_an_old_grant(monkey
     monkeypatch.setattr(energy_lease, "_persist", _REAL_PERSIST)
     monkeypatch.setattr(api, "kv_edit", delayed)
 
+    from nucleo.energy import meter
+    from nucleo.workers.session_finish import _closing
+    from tests.agent_headless.unit.workers import session_door
+
+    posts = []
+
+    async def post(energy, kind, meta):
+        posts.append((energy, kind, asyncio.get_running_loop()))
+
+    monkeypatch.setattr(meter, "enabled", lambda: True)
+    monkeypatch.setattr(meter, "llm_cost_to_energy", lambda **kw: 3)
+    monkeypatch.setattr(meter, "_post_usage", post)
+    monkeypatch.setattr(meter, "_observe_charge", lambda *args: None)
+    worker = session_door.session(monkeypatch, status="cancelled", ok=False)
+    worker._usage_partial = {"input_tokens": 1200, "output_tokens": 80}
+
     async def probe():
+        loop = asyncio.get_running_loop()
+        monkeypatch.setattr(meter, "_loop", loop)
+        closing = asyncio.create_task(_closing(worker, worker._rec))
         try:
-            energy_lease.note_spend(3)
-            assert not stalled.is_set() and energy_lease.remaining() == 97
             assert await asyncio.to_thread(ready.wait, 1)
-            energy_lease._state.update(lease_id="L2", spent=0.0)
-            energy_lease.note_spend(4)
+            assert not stalled.is_set() and not closing.done()
+            assert energy_lease.remaining() == 97 and not posts
+            with energy_lease._state_lock:
+                energy_lease._state.update(lease_id="L2", spent=0.0)
+            await asyncio.to_thread(energy_lease.note_spend, 4)
             assert energy_lease.remaining() == 96
-            await until(lambda: api.kv_get(energy_lease._KV_KEY) == energy_lease._state,
-                        "the new grant written before the first writer resumes", timeout_s=1)
+            assert api.kv_get(energy_lease._KV_KEY) == energy_lease._state
         finally:
             release.set()
+            await closing
+        await until(lambda: posts, "the cancelled worker's usage reaches the server loop", timeout_s=1)
+        assert posts == [(3, "worker", loop)]
 
     try:
         asyncio.run(probe())

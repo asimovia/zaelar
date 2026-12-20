@@ -9,7 +9,9 @@ import pytest
 
 from memory import api, db, lock_watch, tasks_store
 from nucleo.cli import worker_api
-from nucleo.energy import lease
+from nucleo.energy import lease, meter
+from nucleo.workers.session_finish import _closing
+from tests.agent_headless.unit.workers import session_door
 from nucleo.workers import task_files
 
 
@@ -45,10 +47,17 @@ def test_loop_progress_during_write_contention(tmp_path, monkeypatch, first, del
 
     monkeypatch.setattr(worker_api, "_one_act", outcome)
 
+    worker = session_door.session(monkeypatch, status="cancelled", ok=False)
+    worker._usage_partial = {"input_tokens": 100, "output_tokens": 1}
+    monkeypatch.setattr(meter, "enabled", lambda: True)
+    monkeypatch.setattr(meter, "llm_cost_to_energy", lambda **kw: 1)
+    monkeypatch.setattr(meter, "_post_usage", outcome)
+    monkeypatch.setattr(meter, "_observe_charge", lambda *args: None)
+
     async def invoke(kind):
         t = time.monotonic()
         if kind == "lease":
-            lease.note_spend(1)
+            await _closing(worker, worker._rec)
             assert lease.remaining() == 99
         else:
             result = await worker_api.worker_act("probe", "token", "observe", {})
@@ -57,6 +66,7 @@ def test_loop_progress_during_write_contention(tmp_path, monkeypatch, first, del
 
     async def probe():
         loop = asyncio.get_running_loop()
+        monkeypatch.setattr(meter, "_loop", loop)
         done = loop.create_future()
         start = time.monotonic()
         loop.call_later(.01, lambda: done.set_result(time.monotonic() - start - .01))

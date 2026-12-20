@@ -3,7 +3,6 @@ Wait for the task record off the event loop before reporting the result.
 """
 from __future__ import annotations
 
-import asyncio
 import time
 
 from nucleo.circuit import later, waits
@@ -179,8 +178,7 @@ async def _run_held(e: dict, rec) -> dict:
                 send_receipt.follow_soon(uid, wid, act, inner, result, dw, terms)
                 e["followed"] = True               # followed to its receipt; the worker resumes with it (`errand_end`)
         from nucleo.workers import task_files      # his yes ran it: its artefact on the task, at the door
-        await asyncio.to_thread(task_files.record, rec, str(retained["action"]), payload, result)
-        task_files.said(rec, str(retained["action"]), payload, result)
+        await task_files.write(rec, str(retained["action"]), payload, result)
     except Exception as ex:  # noqa: BLE001
         _note(ex)
         return _UNKNOWN.copy() if dispatched else {"ok": False, "error": "not run", "outcome": "not_run"}

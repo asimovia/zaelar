@@ -94,3 +94,40 @@ def test_two_completed_acts_append_to_one_task_without_blocking_its_loop(door, m
     asyncio.run(both())
     assert len(threads) == 4 and owner not in threads
     assert sorted(row["name"] for row in ledger.artifact(door.uid, "acts")) == ["a", "b"]
+
+
+@pytest.mark.parametrize("stage", ["put", "record"])
+def test_cancellation_waits_for_the_local_write_and_its_receipt(door, monkeypatch, stage):
+    import threading
+    from nucleo.workers import task_files
+
+    seen = []
+    release = threading.Event()
+    entered = threading.Event()
+    real = getattr(task_files, stage)
+
+    def hold(*args):
+        entered.set()
+        assert release.wait(3)
+        return real(*args)
+
+    monkeypatch.setattr(task_files, stage, hold)
+    monkeypatch.setattr(task_files, "said", lambda rec, action, payload, res: seen.append((action, res["ok"])))
+
+    async def cancel():
+        task = asyncio.create_task(door.api.worker_act("k1", "t", "file_put", {"name": "a", "text": "a"}))
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            for _ in range(2):
+                task.cancel()
+                await asyncio.sleep(0)
+                assert not task.done()
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert seen == [("file_put", True)]
+        assert ledger.artifact(door.uid, "file:a")["text"] == "a"
+        assert [row["name"] for row in ledger.artifact(door.uid, "acts")] == ["a"]
+
+    asyncio.run(cancel())
