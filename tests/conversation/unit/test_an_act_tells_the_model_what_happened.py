@@ -149,3 +149,15 @@ def test_clipping_an_amount_keeps_the_complete_figure_before_it():
 def test_a_null_field_does_not_hide_the_values_after_it():
     got = acts_widget.receipt("w", {"result": None, "count": 156}, True)
     assert got == {"result": None, "count": 156}
+
+
+@pytest.mark.parametrize("word", ["houses", "habitaciones", "minerals", "minas"])
+def test_a_partial_word_cannot_turn_a_count_into_a_duration(word):
+    from nucleo.conversation_host.tools_read import _text_evidence
+    for limit in (acts_widget.RECEIPT_CHARS, acts_widget.SHRUNK_CHARS):
+        for split in range(1, len(word)):
+            prefix = "x" * (limit - 5 - split) + " 12 "
+            shown = acts_widget._bounded(prefix + word, chars=limit)
+            assert _text_evidence("widget:w", shown)[0].numbers == (12,), shown
+        real = acts_widget._bounded("x" * (limit - 6) + " 12 h extra", chars=limit)
+        assert 720 in _text_evidence("widget:w", real)[0].numbers

@@ -30,6 +30,13 @@ def preview(text: str, chars: int, marker: str) -> str:
     if len(text) <= chars:
         return text
     end = chars - len(marker)
+    # A partial word after a number can look like a unit and invent a duration.
+    if text[end].isalpha():
+        start = end
+        while start and text[start - 1].isalpha():
+            start -= 1
+        if text[:start].rstrip(GROUP)[-1:].isdigit():
+            return text[:start] + marker
     # Look ahead past a possible grouping mark. Only a run crossing the cut is incomplete.
     sample = text[:end + 2]
     if runs := _runs(sample):
@@ -71,12 +78,8 @@ def _readings(run: str) -> set[float]:
     return {x for p in pieces.split("|") if p for x in _readings(p)}
 
 
-#: an IDENTIFIER: at least this many digits in groups joined as a phone is written — a space, a point, a dash, a
-#: parenthesis (`ID_JOINS`, at most `ID_GAP` of them between two groups) — that is not a number written as one
-#: («3.223.000 inhabitants», «1,5»: only points or commas, well formed), a date («2026-11-25», «25.11.2026») nor a
-#: range («1936-1939», «9.00-14.00»: one dash between two numbers — a phone with dashes carries two or more; a lone
-#: «611-000777» is lost, a known limit).
-#: A phone, an account, a code: never general knowledge. A run of its own, apart from `_runs`, which reads numbers.
+# Join digit groups up to ID_GAP apart. Exclude amounts, dates and ranges.
+# A lone dash may still look like a range. Identifiers need a source of their own.
 ID_DIGITS, ID_JOINS, ID_GAP = 7, " .-()\u00a0", 3
 
 
