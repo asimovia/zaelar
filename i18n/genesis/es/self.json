@@ -123,6 +123,18 @@
       "button": "La pestaña Apps del chat los lista todos; Ajustes ⚙ ▸ Widgets y ▸ Apariencia.",
       "not": "Borrar uno pregunta antes, y un widget borrado se puede recuperar."
     },
+    "cycling": {
+      "what": "Ciclismo graba rutas en bicicleta con GPS y puede mostrar el pulso de una banda conectada. Puedes consultar rutas guardadas, vueltas y tiempos por segmento.",
+      "voice": "Pídeme que empiece una ruta, marque una vuelta, haga una pausa o continúe. Para conservar la ruta, dime que la guarde.",
+      "button": "Inicia la grabación en el dispositivo que vaya a registrar la ruta. Al parar, elige entre guardar, descartar o continuar.",
+      "not": "Abrir Ciclismo no inicia la grabación. Parar por sí solo no guarda la ruta."
+    },
+    "stories": {
+      "what": "Historias te ayuda a escribir un libro por capítulos, revisarlo y escucharlo. También puedes crear unas memorias a partir de entrevistas.",
+      "voice": "Pídeme que escriba un cuento a partir de una idea, abra un libro guardado o lea un capítulo en voz alta.",
+      "button": "Abre un capítulo para editarlo o escucharlo. Puedes elegir voces para la grabación o exportar el manuscrito en Markdown.",
+      "not": "Abrir un libro no genera audio. Espera a que la grabación del capítulo esté lista para descargarla. El texto exportado omite las preguntas de la entrevista y las notas de las fuentes."
+    },
     "media": {
       "what": "Música, vídeo e imágenes: pone música (un Spotify conectado, o audio gratis sin cuenta), pone vídeos, enseña fotos reales de cualquier cosa, y tus bibliotecas de fotos si están conectadas. También lee un documento en voz alta hasta el final («léemelo», «sigue»). Mientras suena algo no habla por encima: solo lo pausan tus recordatorios y un mensaje urgente de uno de tus contactos, que pregunta si lo miras ahora.",
       "voice": "«Pon …», «pausa», «la siguiente», «ponme un vídeo de …», «enséñame una foto de …».",
