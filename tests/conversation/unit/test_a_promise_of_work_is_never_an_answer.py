@@ -59,13 +59,13 @@ def test_a_reply_that_promises_nothing_is_answered_as_ever(store):
     assert [o.text for o in h.mouth.orders] == ["w9"]
 
 
-def _after_a_start(store, result, words=None):
+def _after_a_start(store, result, words=None, request="w1"):
     h = Harness(store, grace=False)
     h.conv.words = words or _Words()
     h.tools.answers["task.start"] = result
     rounds = [[ToolCall("t1", "task.start", {"request": "w"})], [reply("w8 on it", later=True), Done()]]
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
-    h.typed("w1", 10)
+    h.typed(request, 10)
     h.settle(2000)
     return [o.text for o in h.mouth.orders]
 
@@ -97,7 +97,7 @@ def test_an_act_that_landed_met_keeps_the_promise(store):
                                   ToolResult("unknown", data={"done": "met", "started": "w"})])
 def test_a_start_that_did_not_land_still_blocks_the_promise(store, res):
     said = _after_a_start(store, res)
-    assert said == (["task.start:unknown"] if res.status == "refused" else ["task.start:unverifiable"])
+    assert said == ["task.start:unverifiable"]
 
 
 def test_another_receipt_cannot_pay_for_a_missing_start(store):
@@ -143,11 +143,47 @@ def test_a_repeated_promise_only_says_its_receipts_without_repeating_the_act(sto
 
 
 @pytest.mark.parametrize("status,expected", [("ok", "acted_already"), ("unknown", "acted_unconfirmed")])
-def test_an_outstanding_promise_cannot_invent_a_result_or_an_unfinished_act(store, monkeypatch, status, expected):
+def test_only_a_verified_receipt_can_say_already(store, monkeypatch, status, expected):
+    from conversation.manager.failed import landed
     from nucleo import wording
     from nucleo.conversation_host.words import PackWords
 
     monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
     monkeypatch.setattr(PackWords, "line", lambda self, key, near="": key)
     result = ToolResult(status, data={"outcome": "already", "done": "met"})
-    assert _after_a_start(store, result, PackWords()) == [expected]
+    h = Harness(store, grace=False)
+    facts = landed(h.conv, [(ToolCall("a", "task.start", {}), result)])
+    assert PackWords().acted(facts, rest="") == expected
+
+
+def test_a_single_unnamed_receipt_cannot_confirm_the_entire_request(store, monkeypatch):
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+
+    monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
+    words = PackWords()
+    request = "Pon un aviso y busca un vuelo"
+    result = ToolResult("ok", data={"done": "met", "undo": True})
+    expected = words.line("acted_unconfirmed", request).replace("{card}", words.line("acted_what", request))
+    assert _after_a_start(store, result, words, request) == [expected]
+
+
+def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store):
+    from conversation.config import Config
+
+    h = Harness(store, grace=False, config=Config(verdicts=("met", "unverifiable")))
+    h.conv.words = _Words()
+    h.tools.answers["task.start"] = ToolResult("unknown", data={"done": "met"})
+
+    def model(ids):
+        if len(h.model.calls) == 1:
+            return [ToolCall("a", "task.start", {"request": "w1"})]
+        if len(h.model.calls) == 2:
+            return [reply("pending", later=True), Done()]
+        raise RuntimeError("repair unavailable")
+
+    h.model.default = model
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert len(h.model.calls) >= 3
+    assert [o.text for o in h.mouth.orders] == ["task.start:unverifiable"]

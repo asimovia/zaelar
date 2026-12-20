@@ -57,11 +57,16 @@ class PackWords:
         every confirmed act's receipt carries `undo`; an act that only asked his yes (`asked`) is said as its question.
         The pack's line is the model's example and the last resort."""
         from nucleo import wording
-        said, facts = [], []
+        said, facts, met = [], [], []
         for act in acts:
             card, verdict, removal = _fact(act)
+            # An unnamed receipt cannot vouch for the entire request while a promise is still outstanding.
+            if rest == "partial" and not card:
+                verdict = "unverifiable"
+            if verdict == "met":
+                met.append(act)
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
-            if question and verdict != "met":
+            if question and _data(act).get("done") != "met":
                 piece, fact = question, f"«{card or 'what he asked'}»: waits for his yes to «{question}»"
             else:
                 key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
@@ -72,7 +77,6 @@ class PackWords:
             if piece not in said:
                 said.append(piece)
                 facts.append(fact)
-        met = [a for a in acts if _data(a).get("done") == "met"]
         if met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")

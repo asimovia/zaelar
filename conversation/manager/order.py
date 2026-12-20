@@ -145,7 +145,7 @@ async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, later: bo
     unseen = await _unconfirmed(conv, r)
     if not r.facts or not (made or unseen or later):
         return False
-    line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
+    line = await _acted(conv, r, r.facts, rest="not_done" if made else "partial" if later else "")
     if not line:
         return False
     why = "correction" if made else "promise_unstarted" if later else "unconfirmed"
