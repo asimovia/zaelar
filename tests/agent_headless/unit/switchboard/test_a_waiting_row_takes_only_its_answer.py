@@ -186,7 +186,7 @@ def test_muting_only_the_selected_question_keeps_it_pending(door, monkeypatch):
     monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
     from nucleo.switchboard import act
     monkeypatch.setattr(act, "deliver", lambda *a, **k: pytest.fail("muting delivered an answer"))
-    process = {"key": uid, "state": board.WAITING, "ask_id": aid, "question": "Proceed?"}
+    process = {"key": uid, "state": board.WAITING, "ask_id": aid, "gen": asker.artefact(uid)["gen"], "question": "Proceed?"}
     monkeypatch.setattr(board, "open_processes", lambda: [process])
     result = acts_tasks._say_one(uid, {"mute_reminders": True})
     assert result.data == {"muted": aid}
@@ -252,3 +252,66 @@ def test_the_answer_after_a_failed_aside_reaches_the_worker(door, monkeypatch, s
     brief = worker_api_resume.context_for(ts.task_get(key), entry)["resume"]["rebrief"]
     assert "w_answer" in brief and "w_progress" not in brief
     assert not asker.artefact(uid).get("aside")
+
+
+@pytest.mark.parametrize("fault", ["unreadable", "different", "claimed", "failed", "expired", "running", "queued"])
+def test_an_unavailable_mute_never_delivers_words(door, monkeypatch, fault):
+    from nucleo import dispatch
+    from nucleo.circuit import answer_claim
+    from nucleo.queue.sweep import CARRIED
+    from nucleo.switchboard import act
+    uid = "b0-1"
+    aid = _held(uid)
+    process = {"key": uid, "state": board.WAITING, "ask_id": aid, "gen": asker.artefact(uid)["gen"], "question": "Proceed?"}
+    monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
+    monkeypatch.setattr(board, "open_processes", lambda: [process])
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: pytest.fail("muting answered a question"))
+    monkeypatch.setattr(dispatch, "relay_his_words", lambda *a: pytest.fail("muting relayed an instruction"))
+    if fault == "unreadable":
+        monkeypatch.setattr(asker, "artefact", lambda key: {})
+    elif fault == "different":
+        process["ask_id"] = "w_old"
+    elif fault == "claimed":
+        assert answer_claim.claim(uid, aid, channel="screen")[0]
+    elif fault == "failed":
+        monkeypatch.setattr(ts, "artifact_move", lambda *a, **kw: None)
+    elif fault == "expired":
+        ts.task_patch(uid, deadline=1)
+    elif fault == "running":
+        process.update(state=board.RUNNING, ask_id="", question="", dispatch="w_work")
+    else:
+        row = dict(id=uid, num=1, owner=next(iter(CARRIED)), state="queued")
+        monkeypatch.setattr(acts_tasks, "numbered", lambda _: row)
+        monkeypatch.setattr(board, "open_processes", lambda: [])
+    result = acts_tasks._say_one(uid, {"mute_reminders": True})
+    assert result.status == "failed" and "muted" not in result.data
+    assert ts.artifact_get(uid, asker.ASK_SLOT)["reminder"]["enabled"]
+    assert not door.ran and not door.resumed
+
+
+def test_a_batch_mute_reports_only_saved_questions(door, monkeypatch):
+    from nucleo.switchboard import act
+    ids = {uid: _held(uid) for uid in ("b0-1", "b0-2")}
+    ts.task_patch("b0-2", deadline=1)
+    monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: pytest.fail("muting answered a question"))
+    result = acts_tasks._say({"task": list(ids), "mute_reminders": True})
+    assert result.status == "failed" and result.data["muted"] == [ids["b0-1"]]
+    assert not result.data.get("delivered") and result.data["not_taken"][0]["task"] == "b0-2"
+    assert not asker.artefact("b0-1")["reminder"]["enabled"]
+    assert asker.artefact("b0-2")["reminder"]["enabled"]
+
+
+@pytest.mark.parametrize("reuse", [False, True])
+def test_mute_all_cannot_follow_a_replacement(door, monkeypatch, reuse):
+    uid = "b0-1"
+    aid = _held(uid)
+    original = board.open_processes
+    selected = original()
+    assert asker.ask(uid, {"ask_id": aid if reuse else "w_other", "question": "Where?"})
+    views = [selected]
+    monkeypatch.setattr(board, "open_processes", lambda: views.pop() if views else original())
+    result = acts_tasks._say({"task": "all", "mute_reminders": True})
+    assert result.status == "failed" and "muted" not in result.data
+    assert asker.artefact(uid)["reminder"]["enabled"]
+    assert not door.ran and not door.resumed

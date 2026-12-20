@@ -28,7 +28,7 @@ def open_processes() -> list[dict]:
             if key:
                 out[key] = {"key": key, "dispatch": "", "title": str(a.get("title") or "")[:160], "state": WAITING,
                             "question": str(a.get("question") or "")[:300], "ask_id": str(a.get("ask_id") or ""),
-                            "since": int(a.get("since") or 0)}
+                            "since": int(a.get("since") or 0), "gen": a.get("gen")}
     except Exception as e:  # noqa: BLE001
         _note("waiting rows", e)
     try:

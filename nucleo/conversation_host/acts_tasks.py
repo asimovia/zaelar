@@ -7,9 +7,7 @@ from conversation.ports import COVER, ToolResult
 
 
 def errand_context(args: dict) -> dict:
-    """What the model's call decides about an errand, in the context its readers already respect (`request/kind`
-    reads `kind_of` and `sure_order` off it): its kind, its consent class, the surface he will look at, the NAME of
-    the declared action it starts with, and his words. The model's order IS the decision: carried at full confidence."""
+    """Carry the model's declared kind, consent class, surface and first action with the original words."""
     from nucleo.conversation_host import acts_life, routing, turns
     from nucleo.request import kind as _kind
     said = routing.said()
@@ -33,8 +31,7 @@ def errand_context(args: dict) -> dict:
 
 
 def _worker_may(wid: str, act: str) -> bool:
-    """A task's first act is one its worker may run: a card's act the bridge refuses a worker (the browser's clicks —
-    that work is done by its own tools) is never named to it."""
+    """The first action must be available to workers through the bridge."""
     from nucleo.cli import worker_policy as wp
     return wp.classify_act("widget_data", {"widget_id": wid.split("::", 1)[0], "action": act, "payload": {}}) != wp.DENY
 
@@ -101,8 +98,7 @@ def _start(args: dict) -> ToolResult:
 
 
 def numbered(which) -> dict | None:
-    """The task of the queue its `#n` (also `n`) or its row id names for good, open or ended (OPEN lists the ones ended
-    a moment ago, TIMELINE the rest); None otherwise (S3: never a guess) — an errand's internal id never resolves."""
+    """Resolve an open or ended row by number or row ID. Never guess from a dispatch key."""
     from nucleo.circuit import ledger
     w = str(which or "").strip().lstrip("#")       # a number is its #n, anything else its uid: never one tried as the other
     row = (ledger.store().task_by_num(w) if w.isdigit() else ledger.store().task_get(w)) if w else None
@@ -183,32 +179,44 @@ def _note(args: dict) -> ToolResult:
 
 
 def _say(args: dict) -> ToolResult:
-    """Deliver his words unchanged to one open task, several numbers or all waiting questions.
-    Inline consent: a decline holds further acts, a change returns `not_done` for revision (INI-042 E1)."""
+    """Freeze the selected waits for a mute. Only an ordinary delivery may answer a question."""
     import re
     from nucleo.switchboard import board
     asked = args.get("task")
     which = [str(w).strip() for w in (asked if isinstance(asked, list) else re.split(r"[\s,;]+", str(asked or ""))) if str(w).strip()]
+    selected = board.open_processes() if args.get("mute_reminders") else None
     if [w.lower() for w in which] in (["all"], ["*"]):
-        which = [str(p["key"]) for p in board.open_processes() if p.get("question")]
-    got = [_say_one(w, args) for w in which] or [_not_open(str(asked or ""))]
+        which = [str(p["key"]) for p in (selected if selected is not None else board.open_processes()) if p.get("question")]
+    got = [_say_one(w, args, selected) for w in which] or [_not_open(str(asked or ""))]
     if len(got) == 1:
         return got[0]
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
+    if args.get("mute_reminders"):
+        failed = [g.data for g in got if g not in ok]
+        return ToolResult("failed" if failed else "ok", {"muted": [g.data["muted"] for g in ok], "not_taken": failed})
     out = {"tasks": [g.data.get("task") for g in ok], "delivered": bool(ok),
            **({"declined": True} if any(g.data.get("declined") for g in got) else {}),
            **({"not_taken": [g.data for g in got if g not in ok]} if len(ok) < len(got) else {})}
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
 
 
-def _say_one(which: str, args: dict) -> ToolResult:
+def _say_one(which: str, args: dict, selected=None) -> ToolResult:
     from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _ended_row(row)            # words to an ENDED task relaunch nothing: only `reopen` does (INI-083 N17/N18)
     keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}   # no row: only the [key]
-    p = next((p for p in board.open_processes() if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
+    procs = selected if selected is not None else board.open_processes()
+    p = next((p for p in procs if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
+    from nucleo.circuit import asker
+    art = asker.artefact(str(p["key"])) if p and p.get("ask_id") else {}
+    if args.get("mute_reminders"):
+        if (p and p.get("state") == board.WAITING and p.get("ask_id") and p["ask_id"] == art.get("ask_id")
+                and (not row or p["key"] == row["id"]) and p.get("gen") == art.get("gen")
+                and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True)):
+            return ToolResult("ok", {"muted": p["ask_id"]})
+        return ToolResult("failed", {"task": which, "delivered": False})
     if args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
         if not (p and p.get("question")):
             return _not_open(which)
@@ -223,12 +231,7 @@ def _say_one(which: str, args: dict) -> ToolResult:
         routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
-    from nucleo.circuit import asker
     from nucleo.conversation_host import acts_widget
-    art = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
-    if args.get("mute_reminders") and art.get("ask_id") == p.get("ask_id") and art.get("state") == "pending":
-        asker.keep(str(p["key"]), {**art, "reminder": {"enabled": False}})
-        return ToolResult("ok", {"muted": art["ask_id"]})
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
     from nucleo.request import consent_ask
     proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
@@ -264,8 +267,7 @@ def _asked_last():
 
 
 def _ended_row(row: dict) -> ToolResult:
-    """An ended task his words were handed to: nothing is delivered and nothing runs again. It answers as a find does —
-    how it ended, from the row (`_ended`) — and names the one door that brings it back to work, as data."""
+    """Report the ending and the explicit reopen door without delivering anything."""
     tag = f"#{row['num']}"
     ended = _ended(str(row.get("id") or ""))
     return ToolResult("failed", {"task": tag, "title": row.get("title"), "delivered": False, "state": row.get("state"),
