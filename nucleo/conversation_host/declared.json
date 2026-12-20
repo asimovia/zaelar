@@ -985,6 +985,9 @@
  "task_acts": [
   "start_task"
  ],
+ "receipt_reserved": [
+  "done", "already", "on_screen", "repeat", "started", "says", "asked", "ask_id", "outcome", "declined"
+ ],
  "receipt_answer": [
   "result",
   "message",

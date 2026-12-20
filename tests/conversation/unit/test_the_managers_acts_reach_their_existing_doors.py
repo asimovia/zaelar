@@ -212,3 +212,80 @@ def test_front_actions_have_priority_when_the_request_fits_live_work(monkeypatch
     front = memory_read._front()
     assert "pause, resume, show" in front
     assert "views of the active widget" in front and "priority over an inactive widget" in front
+
+
+@pytest.mark.parametrize("card,action", [(NEW, "w_play"), ("w_other::w_instance", "w_refresh")])
+def test_widget_fields_cannot_replace_the_host_receipt(widget_door, monkeypatch, card, action):
+    from nucleo import circuit
+    from nucleo.acts import data_ops
+    from nucleo.conversation_host import acts_widget
+
+    async def dispatch(*args, **kwargs):
+        return {"ok": True, "widget": "w_link", "action": "w_next", "act_class": "remove", "act_handle": "w_wrong",
+                "says": "sound", "done": 8, "already": ["w_member"], "on_screen": True, "refused": "w_reason"}
+
+    monkeypatch.setattr(acts_widget, "_widget_target", lambda args: (card, action, {}))
+    monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
+    monkeypatch.setattr(circuit, "already_so", lambda *args: False)
+    monkeypatch.setattr(acts_widget, "_done", lambda *args: {"done": "unmet"})
+    got = widget_door({"widget": card, "action": action}).data
+    assert (got["widget"], got["action"]) == (card, action)
+    assert got["done"] == "unmet" and got["on_screen"] is False
+    assert not {"act_class", "act_handle", "refused", "already", "says"}.intersection(got)
+    assert got["card_done"] == 8
+    assert got["card_widget"] == "w_link" and got["card_action"] == "w_next"
+    assert got["card_already"] == ["w_member"]
+
+
+@pytest.mark.parametrize("verdict", [{}, {"done": "met"}])
+def test_a_playback_repeat_mode_is_not_a_replayed_operation(widget_door, monkeypatch, verdict):
+    from conversation.manager.failed import went
+    from conversation.ports import ToolResult
+    from nucleo.acts import data_ops
+    from nucleo.conversation_host import acts_widget
+
+    async def dispatch(*args, **kwargs):
+        return {"ok": True, "card_done": 6, "done": 4, "repeat": "all", "declined": True, "card_name": "w_track"}
+
+    monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
+    monkeypatch.setattr(acts_widget, "_done", lambda *args: verdict)
+    got = widget_door({"widget": NEW, "action": "w_play"})
+    assert went(got) and not went(ToolResult("ok", {"repeat": True}))
+    assert got.data.get("done") == verdict.get("done") and "declined" not in got.data
+    assert got.data["card_repeat"] == "all" and got.data["card_name"] == "w_track"
+    assert got.data["card_done"] == 4 and got.data["card_card_done"] == 6
+
+
+def test_a_widget_refusal_keeps_its_question_and_host_reason(widget_door, monkeypatch):
+    from nucleo.acts import data_ops
+    from nucleo.request import refusal_line
+    from nucleo.conversation_host import acts_widget
+
+    async def dispatch(*args, **kwargs):
+        return {"ok": False, "error": "w_need", "field": "w_when", "verdict": "asked", "say": "w_key",
+                "asked": 3, "says": "sound", "missing": "w_when", "asks": {"which": "w_one"}}
+
+    monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
+    monkeypatch.setattr(acts_widget, "_done", lambda *args: {"done": "unmet", "missing": ["w_check"]})
+    monkeypatch.setattr(refusal_line, "speakable", lambda card, res: "w_when?")
+    got = widget_door({"widget": NEW, "action": "w_play"})
+    assert got.status == "rejected" and got.data["says"] == "door" and got.data["why"] == "w_when?"
+    assert got.data["field"] == "w_when" and got.data["asks"] == {"which": "w_one"}
+    assert "asked" not in got.data and got.data["card_asked"] == 3 and got.data["verdict"] == "asked"
+    assert got.data["missing"] == ["w_check"] and got.data["card_missing"] == "w_when"
+
+
+def test_the_resolved_rows_and_the_returned_rows_remain_distinct(widget_door, monkeypatch):
+    from nucleo.acts import data_ops
+    from nucleo.conversation_host import acts_widget
+
+    async def dispatch(*args, **kwargs):
+        return {"ok": True, "rows": [79], "result": {"widget": "w_link", "done": 5}}
+
+    monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
+    monkeypatch.setattr(acts_widget, "_widget_target", lambda args: (NEW, "w_play", dict(args)))
+    got = widget_door({"_ref": [61]})
+    assert got.data["rows"] == [61] and got.data["card_rows"] == [79]
+    assert got.data["result"] == {"widget": "w_link", "done": 5}
+    assert set(got.evidence[0].numbers) == {61, 79, 5}
+    assert widget_door({}).data["rows"] == [79]

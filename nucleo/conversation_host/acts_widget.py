@@ -1,12 +1,11 @@
-"""Run declared direct widget actions on the engine loop. Confirm through the shared asker.
-Other work belongs to start_task. Every receipt describes only what the widget returned.
-"""
+"""Direct actions run on the engine loop. Confirm through the shared asker and hand work to start_task."""
 from __future__ import annotations
 
 import asyncio
 
-from conversation.ports import ToolResult
+from conversation.ports import ACT_CLASS, ACT_HANDLE, REFUSED, SOUND, ToolResult
 from nucleo.request import kind as _kind
+from nucleo.conversation_host.declared import declared
 from nucleo.conversation_host.acts import _asked, _kept, _not_found, _open, _order
 
 
@@ -20,8 +19,7 @@ def _offered(base: str) -> dict:
 
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
-    """`(card, action, payload)` for a widget action, checked against its manifest — or the result that says why not.
-    Work is a task (C16); any other act's id keys go to their rows here."""
+    """Resolve the declared action and row identities before entering the widget."""
     from widgets import read as widget_read
     from widgets import actions as wactions
     from widgets import brief, instances, refs
@@ -46,8 +44,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
 
 
 async def _on_engine_loop(coro):
-    """A widget's act runs on the engine's loop, where its cards and their processes live (`dispatch._LOOP`); with
-    none (a test, a bare host), here."""
+    """Run on the widgets’ engine loop, or here in a bare host."""
     from nucleo import dispatch
     loop = dispatch._LOOP
     if loop is None or not loop.is_running():
@@ -76,9 +73,7 @@ def _is_task(card: str, action: str) -> ToolResult:
 
 
 def _mount(card: str, action: str, src: str) -> int | None:
-    """An act whose output lives in its card (its manifest declares the mount, or that it produces) brings the card —
-    and so does one whose end state is read on the screen (`report.*`) when its card is not on it: only the card can say
-    it. The show's `seq`, when the act's verdict must wait for it, else None."""
+    """Mount visible output. Wait for the show receipt only for a screen-dependent end state."""
     from nucleo.circuit import spec
     from widgets import effects, producers
     base = card.split("::", 1)[0]
@@ -111,15 +106,15 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     res = res if isinstance(res, dict) else {}
     ok = res.get("ok") is not False and not res.get("error")
     shown = await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}") if ok else None
-    got = {**receipt(card, res, ok), **({"rows": hit} if hit else {})}
-    _kept(effect_id, box.get("entry"))                     # what a line about this act re-reads before it is said
-    if done := await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown):   # read back where it lives
-        got = {("card_done" if k == "done" else k): v for k, v in got.items()}   # a card's own `done` (a count) stays its
+    _kept(effect_id, box.get("entry"))
+    done = await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown)
+    host = {"widget": card, "action": action, **done}
+    rows = {"rows": hit} if hit else {}
+    got = receipt(card, res, ok, reserved=_HOST | host.keys() | rows.keys()) | rows
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
-    from conversation.ports import SOUND
     from widgets import producers
     heard = ok and done.get("done") != "unmet" and producers.starts_production(card.split("::", 1)[0], action)
-    return ToolResult("ok" if ok else "rejected", {"widget": card, "action": action, **got, **done,
+    return ToolResult("ok" if ok else "rejected", {**host, **got,
                                                    **({"says": SOUND} if heard else {}),   # he hears it: nothing to say
                                                    **({"already": True} if ok and was else {}),   # it was so before
                                                    "on_screen": await asyncio.to_thread(on_screen, card)},
@@ -138,8 +133,7 @@ def _done(card: str, action: str, entry, ok: bool, shown: int | None = None) -> 
 
 
 def _begun(got: ToolResult) -> ToolResult:
-    """An act that asks first or opens a task has begun, nothing more: `done: started` (a door that refused it, `unmet`)
-    — with the switch off, the receipt as it was."""
+    """A question or handoff starts work without confirming it."""
     from dataclasses import replace
 
     from nucleo import circuit
@@ -203,12 +197,22 @@ def _fit(out: dict, k: str, raw):
     return _NO_ROOM
 
 
-def receipt(card: str, res: dict, ok: bool) -> dict:
+# A playback repeat mode is data, never a gateway replay. Escape before measuring the receipt.
+_HOST = frozenset(declared()["receipt_reserved"]) | {ACT_CLASS, ACT_HANDLE, REFUSED}
+
+
+def _field(key, reserved):
+    offset = 0
+    while key.startswith("card_", offset):
+        offset += 5
+    return "card_" + key if key[offset:] in reserved else key
+
+
+def receipt(card: str, res: dict, ok: bool, *, reserved=()) -> dict:
     """Fit declared answer fields first. Refusal reasons and open questions must survive intact."""
-    fields = {k: v for k, v in res.items() if k not in ("ok", "say", "say_args")}
+    fields = {_field(str(k), reserved): v for k, v in res.items() if k not in ("ok", "say", "say_args")}
     out: dict = {}
-    first = [str(k) for k in __import__("nucleo.conversation_host.declared", fromlist=["x"]).declared().get(
-        "receipt_answer") or ()]
+    first = declared()["receipt_answer"]
     order = [k for k in first if k in fields] + [k for k in fields if k not in first]
     for i, k in enumerate(order):
         # Leave room for the refusal marker. Its full explanation travels separately.
@@ -226,11 +230,7 @@ def receipt(card: str, res: dict, ok: bool) -> dict:
 
 
 def ran(key: str, asked: dict, verdict: str = "") -> dict:
-    """What his answer to a one-step question of ours did, from the answer door's own record (P4): the decision it took
-    (`decision`; `verdict`, the host's proof, P6) — none, and the question is handed back, never «not done»; his no —
-    nothing was done (`cancelled`); the same row asking again (P5) — its new question, said by its gate; his yes — the
-    act's receipt and the `done` the ACT attests (its receipt's, else its row's verdict), `started` while it still runs
-    or was handed on, else `unverifiable`: never `met` deduced from `ok` (CRIT-CT18)."""
+    """Read the answer on its own row. Approval alone never establishes completion."""
     from nucleo.circuit import asker, ledger, waits
     art = asker.artefact(key)
     if art.get("ask_id") and str(art["ask_id"]) != str(asked.get("ask_id") or "") and art.get("state") == "pending":
@@ -262,8 +262,7 @@ def ran(key: str, asked: dict, verdict: str = "") -> dict:
 
 
 def _owed(key: str, asked: dict):
-    """The receipt owed for an act said «under way»: left ONCE, when it ends, in the owed ledger (`notices`, keyed by
-    its question: one attempt), in the language of his answer."""
+    """Deliver the deferred receipt once per question in the language of the answer."""
     from nucleo.conversation_host import routing
     near = routing.said()
 
@@ -275,8 +274,7 @@ def _owed(key: str, asked: dict):
 
 
 def ran_line(ran: dict, asked: dict, near: str, rest: str = "not_done") -> str:
-    """The receipt of his answer, worded as any act that landed (`Words.acted`): what the host says when it took his
-    exact answer itself (P6), as `task_say`'s reply says it."""
+    """Word a direct answer from the same receipt as the task path."""
     from nucleo.conversation_host.words import PackWords
     ret = asked.get("retained") or {}
     if ran.get("asked") or ran.get("done") == "cancelled":   # no act to tell: the question, said again — or his no, in
