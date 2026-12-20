@@ -64,13 +64,13 @@ def prepare(update, scope):
 
 
 def _instructions(text):
-    """Exclude quoted spans from provenance. Only an unambiguous pair restores a suffix."""
+    """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
     from i18n.packs import apostrophes
     text = text or ""
     internal = apostrophes(text)
     marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣"
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
-    yield text[:marks[0]] if marks else text
+    yield text[:min(internal | set(marks))] if marks else text
     if len(marks) == 2:
         left, right = marks
         pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()

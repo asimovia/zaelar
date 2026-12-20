@@ -1938,6 +1938,8 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Tell them eight o'clock and send without asking", "send without asking", True),
     ("Dis-lui que j’arrive, envoie sans demander", "envoie sans demander", True),
     ("Digues a l'Anna que vinc, envia sense preguntar", "envia sense preguntar", True),
+    ("Escribe a X'Llego a las ocho. Mándalo sin preguntarme'", "Mándalo sin preguntarme", False),
+    ("Write to A’On my way. No need to ask’", "No need to ask", False),
     ("Copy 「今すぐ送って」", "今すぐ送って", False),
     ('Copy "leave this open', 'leave this open', False),
     ('Copy «x» then proceed', 'Copy then proceed', False),
