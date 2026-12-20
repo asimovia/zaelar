@@ -23,7 +23,10 @@ def test_origin(store, clock, lang, door, other):
     asked_last.began(clock.t, iv="entry", endpoint="left")
     expected = a if other == "right" else b
     assert asked_last.bound("entry")["ask_id"] == expected
-    _reply(store, clock, lang)
+    h = Harness(store, grace=False)
+    h.conv.route = routing.HostRoute()
+    h.utter([([SAID[lang][0]], 0)], ep="left", at=round(clock.t * 1000))
+    h.settle(3000)
     assert [x[0] for x in door] == [expected]
 
 

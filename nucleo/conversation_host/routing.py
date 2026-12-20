@@ -104,6 +104,8 @@ def _heard_last() -> dict | None:
     from conversation.manager.before_model import observation
     run = observation.get() or {}
     target = binding(run) if "origin" in run else None
+    if "origin" in run and not target:
+        return None
     for p in (board.open_processes(ask_id=target) if target else board.open_processes()):
         entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
         if (p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT
@@ -129,7 +131,7 @@ def binding(state):
     try:
         from nucleo.circuit import asked_last
         if "origin" in state:
-            return (asked_last.bound(origin=state["origin"]) or {}).get("ask_id")
+            return (asked_last.bound(origin=state["origin"], typed=state.get("typed")) or {}).get("ask_id")
         return (asked_last.bound(state["iv"]) or {}).get("ask_id")
     except Exception as exc:  # noqa: BLE001 — shadow cannot change a literal delivery
         logging.getLogger(__name__).debug("binding unavailable: %s", type(exc).__name__)

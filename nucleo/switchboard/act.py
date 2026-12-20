@@ -24,9 +24,11 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
                 return False
             from nucleo.circuit import asked_last, asker
             from nucleo.request import consent_ask
-            # A model-selected destination is not proof of where a bare answer belongs.
+            from conversation.manager.before_model import observation
+            # A model verdict cannot supply the missing owner of typed consent.
+            typed_pick = proven and (observation.get() or {}).get("typed")
             if ((asker.kind_of(observed) == asker.KIND_CONSENT or observed.get("decides"))
-                    and consent_ask.declared_answer(text, observed.get("options") or None)
+                    and (typed_pick or consent_ask.declared_answer(text, observed.get("options") or None))
                     and not asked_last.last(p["ask_id"], gen=observed.get("gen"))):
                 return False
             kw["observed"] = (p["key"], observed)
