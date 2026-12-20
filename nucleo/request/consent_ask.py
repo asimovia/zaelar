@@ -1,8 +1,7 @@
-"""nucleo/request/consent_ask.py — the ONE entry of a consent question: an act waits for his yes ON ITS ROW.
+"""Consent belongs to one pending question and its retained act.
 
-`ask_consent` opens it through the one asker (`inline_ask.held` → `circuit/asker`): the row waits with its `ask_id`, the
-act is retained on it, its two answers are DECLARED (`#0` yes, `#1` no: the screen's buttons, the card's own button
-`widgets/confirm_answer.py`), and the yes re-runs the act through its own door once (`inline_ask.rerun`, `take`).
+The screen and voice share the same choices (#0 yes, #1 no). Only the owning row can claim a reply
+and rerun the held act once through inline_ask.rerun.
 """
 from __future__ import annotations
 
@@ -54,7 +53,9 @@ def interpreted(p, art, said, declared, reads):
         return "retry"
     if not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
-    if observation.get() is None and not evidence:
+    # A worker can take a side message without spending the question. Inline and start rows have no worker.
+    if (observation.get() is None and not evidence) or (
+            reads == "neither" and not art.get("inline") and (art.get("retained") or {}).get("kind") != "start"):
         return ""
     if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
             or not evidence.gen or evidence.gen != art.get("gen")):
@@ -62,9 +63,8 @@ def interpreted(p, art, said, declared, reads):
     literal = declared_answer(said, art.get("options"))
     if reads == "changes" and evidence.reading == "changes" and not literal:
         return ""
-    if reads != "answers" or (literal and literal != evidence.reading):
-        return "retry"
-    if not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen):
+    if (reads != "answers" or (literal and literal != evidence.reading)
+            or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen)):
         return "retry"
     if evidence.reading == "no" and declared != "yes":
         return "no"
