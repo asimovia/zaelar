@@ -382,7 +382,7 @@
    "act": "errand.stop", "done_when": {"door": "task", "reads": "the task row the cancel door re-reads"},
    "door": "task",
    "op": "stop",
-   "about": "stop a task by its #number in OPEN — the one HE names, by its number or by what it does — only when he asks to stop THAT task (hiding or closing a sheet is not stopping it) — or all of them (all)",
+   "about": "Permanently cancel an entire assignment identified in OPEN by number or goal, or all assignments if explicitly requested. Use only for an unambiguous decision to abandon the whole job. A veto, delay or correction of what the worker is doing belongs to the worker via a single task_say with the original words, even if it is the only remaining step. Closing a sheet leaves the job running.",
    "schema": {
     "type": "object",
     "required": [
