@@ -120,6 +120,7 @@ def _kept_for_restart(rec) -> bool:
 
 
 async def _finish(self) -> None:
+    from nucleo.workers import ended
     rec = self._rec
     try:
         # Recovery runs before the final check. A withdrawn goal must not spawn another worker.
@@ -129,7 +130,7 @@ async def _finish(self) -> None:
         elif parked(rec) and getattr(rec, "yielding", False):
             rec.status = "running"  # the queue owns the move back after cleanup, even on provider EOF
             self._bus("worker.yielding", {"id": rec.task_id, "uid": rec.uid})
-        elif parked(rec):
+        elif parked(rec) or (rec.status != "cancelled" and ended.park_reviewed(rec)):
             rec.phase = "waiting"
             event = "worker.park_failed" if getattr(rec, "question_reap_failed", False) else "worker.parked"
             self._bus(event, {"id": rec.task_id, "ask_id": getattr(rec, "parking_question", "") or rec.ask_corr})

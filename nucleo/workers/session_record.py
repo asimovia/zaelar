@@ -46,6 +46,7 @@ class SessionRecord:
     ask: str = ""                 # text of the active question (if waiting_on)
     ask_corr: str = ""            # corr_id of the active ask
     result_seen: bool = False     # V2-851: the backend's `result` arrived — an ending without it is a DEATH
+    resume_after_close: bool = False
     parked: bool = False          # the process ends but its task continues on the same row
     question_reap_failed: bool = False
     awaiting_exit: bool = False

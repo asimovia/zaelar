@@ -1482,3 +1482,66 @@ def test_the_loopback_transport_scopes_receipts_to_its_own_account():
         assert len(double.sent) == 1
     finally:
         double.stop()
+
+
+@pytest.mark.parametrize("event", ["wait", "status", "continue", "act", "stale", "read_failure", "unreadable"])
+def test_a_reviewed_task_pause_survives_provider_exit(world, monkeypatch, event):
+    from nucleo import queue
+    from nucleo.workers import ended, session_finish
+
+    rec = world.rec("session", "prepare a report")
+    rec.uid = queue.add("worker", rec.heard[0])
+    assert queue.signal(rec.uid, "start", by="pulse")
+    rec.status, rec.injects, rec.session, rec.result_seen = "running", [], None, True
+    rec.ask_corr, rec.parked = "", False
+    for decision in (["wait", event] if event in ("status", "continue") else ["wait"]):
+        task_record.said(rec.uid, "operator update")
+        line, = task_record.take(rec.uid, [])
+        scope = {"scope": "act", "act": {"action": "widget_data", "payload": SEND}} if event == "act" else {"scope": "task"}
+        assert task_record.review(rec, {**line, **scope, "decision": decision})["ok"]
+    if event in ("read_failure", "unreadable"):
+        read = ts.task_get
+        failures = [True] * (2 if event == "unreadable" else 1)
+
+        def transient(uid, *, strict=False):
+            if failures:
+                failures.pop()
+                if strict:
+                    raise OSError("task read interrupted")
+                return None
+            return read(uid, strict=strict)
+
+        monkeypatch.setattr(ts, "task_get", transient)
+        monkeypatch.setattr(session_finish.circuit, "goal_withdrawn", lambda rec: False)
+    close = AsyncMock()
+    monkeypatch.setattr(session_finish, "_ending", close)
+    monkeypatch.setattr(session_finish, "_closing", AsyncMock())
+    monkeypatch.setattr(session_finish._process_view, "keep", Mock())
+    if event == "unreadable":
+        with pytest.raises(OSError):
+            asyncio.run(session_finish._finish(Mock(_rec=rec)))
+        close.assert_not_awaited()
+        assert rec.parked and ts.task_get(rec.uid)["state"] == "running"
+        return
+    asyncio.run(session_finish._finish(Mock(_rec=rec)))
+    if event in ("continue", "act"):
+        close.assert_awaited_once()
+        return
+    close.assert_not_awaited()
+    assert rec.parked and ended.paused(ts.task_get(rec.uid))
+    monkeypatch.setattr(dispatch, "_SESSIONS", {rec.task_id: rec})
+    if event == "stale":
+        patch = ts.queue_patch
+
+        def intervene(*args, **kw):
+            task_record.said(rec.uid, "new input")
+            return patch(*args, **kw)
+
+        monkeypatch.setattr(ts, "queue_patch", intervene)
+        assert control.pause_row(rec.uid, go_on=True)
+        assert ended.paused(ts.task_get(rec.uid))
+        return
+    assert control.pause_row(rec.uid, go_on=True) == ""
+    assert not ended.paused(ts.task_get(rec.uid))
+    rows = ts.artifact_read(rec.uid, task_record.SAID_SLOT)
+    assert rows[0]["decision"] == "wait" and "task" not in task_record.latest(rows)["intents"]

@@ -101,7 +101,7 @@ def test_recount_after_exit(monkeypatch, tmp_path):
     assert first
     old = asker.artefact(uid)
     monkeypatch.setattr(dispatch, "_SESSIONS", {})
-    monkeypatch.setattr(confirm_gate, "decide", lambda *a: {"question": "Five?"})
+    monkeypatch.setattr(confirm_gate, "decide", lambda *a: {"kind": "ask", "question": "Five?"})
     monkeypatch.setattr(consent_ask, "_count_of", lambda a: 5)
     moved = consent_ask.recount(old, rec=worker_api_asks._record_for(old))
     assert moved["outcome"] == "asked_again"

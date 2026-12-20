@@ -1,5 +1,4 @@
-"""Reads of the session registry: which errands are live, what each one's sheet and progress say.
-Every package name is read through `_d`, so a patch of `dispatch.<name>` reaches the code here."""
+"""Session registry snapshots and the handoff of paused tasks to a new carrier."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -12,7 +11,20 @@ import json as _json
 from nucleo import dispatch as _d
 
 
-# ── proyeccion for ESTADO / prompt / /api/tasks (the sincroniza the LOOP ~1 Hz, §v2·C) ───────────────────────
+def resume_paused(uid):
+    """On the registry loop, a closing carrier owns the wake until it leaves. A queued one runs normally."""
+    from nucleo.circuit import ledger
+    from nucleo.cli import worker_api_resume
+    if (ledger.store().task_get(uid) or {}).get("state") != "pending":
+        return
+    for rec in _d._SESSIONS.values():
+        if getattr(rec, "uid", "") == uid:
+            if getattr(rec, "parked", False) or rec.status == "running":
+                rec.resume_after_close = True
+            return
+    worker_api_resume.resume_soon(uid, {"paused": True}, src="his_go_on")
+
+
 def unclosed_uids() -> set[str]:
     """The durable ids of every session whose run has not reached `tasks.closed()` yet — LIVE or not: a delivered
     session waits in `_SESSIONS` to SPEAK, and reading only live states settled its row as failed (demo pass S1)."""
@@ -31,31 +43,24 @@ def active_sessions(now: float | None = None) -> list[dict]:
             continue
         out.append({
             "id": r.task_id, "kind": r.kind, "backend": r.backend, "goal": r.goal[:120],
-            # V2-728 — the DURABLE id of the commission this session serves. `id` above is the per-process
-            # session counter and is what every existing consumer keys on, so it stays; this is what joins
-            # the hot detail to the row in `tasks`, and a relay carries the same one as its parent.
+            # The task uid survives relays. The process id changes.
             "uid": str(getattr(r, "uid", "") or ""),
-            # V2-530 — the NAME, beside the brief and never instead of it: `goal` still carries the
-            # operator's own words (dedup compares them, observability audits them) and `title` is what a
-            # human reads or hears. Falls back to the brief, so a consumer can use it unconditionally.
+            # Deduplication uses the original goal. The operator sees the title.
             "title": _d._sheets.title_of(r),
             "phase": r.phase, "status": r.status, "age_s": int(now - r.started), "paused": r.paused,
             # V2-935 — NOT started: the reason the gate holds it, and for how long (0 when it runs)
             "held": str(getattr(r, "held", "") or ""),
             "held_s": int(now - float(getattr(r, "held_since", 0) or now)) if getattr(r, "held", "") else 0,
-            # V2-227: where mira the operator. El frontend opens the sheet with esto ANTES of that haya a result,
-            # so that viaja in the proyeccion live and no in the entrega.
+            # The UI can open the sheet before delivery.
             "surface": r.surface,
-            # SILENCIO real from the ultimo evento of the worker. Es it that of truth says if esta stalled — `age_s`
-            # only says if lleva rato trabajando, that no es it same (ver the detector in nucleo/pulse/loop.py).
+            # The pulse detects stalls from silence since the last event, independent of session age.
             "silent_s": int(now - (r.last_event_at or r.started)),
             "waiting_on": r.waiting_on, "question_parked": bool(getattr(r, "parking_question", "") or getattr(r, "ask_corr", "")), "ask": r.ask[:160] if r.ask else "",
             # V2-059: observabilidad estructurada — plan + progreso + ultimos pasos reales.
             "plan": list(r.plan), "done": r.done, "total": len(r.plan), "pct": _d._progress_pct(r),
             "note": r.note, "steps": list(r.steps)[-6:],
             "considered": r.considered, "kept": r.kept,     # amplitud de una investigación (-1 = no aplica)
-            # V2-776 D1 — how long since the worker last reported ITSELF (`hbnote`), and when it last showed any
-            # sign of life. The pulse writes both into the durable row and enforces the first.
+            # The pulse tracks both self-reports and signs of life.
             "unreported_s": int(now - (getattr(r, "reported_at", 0.0) or r.started)),
             "reported": bool(getattr(r, "reported_at", 0.0)),
             "heartbeat_at": int(r.last_event_at or r.started),

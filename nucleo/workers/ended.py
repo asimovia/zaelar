@@ -1,35 +1,12 @@
-"""nucleo/workers/ended.py — an ENDING is a FACT: session states and the just-ended snapshot store.
-
-Extracted from `dispatch.py` on 2026-09-03 when paying the architecture ratchet (V2-566 added the sheet to the
-snapshot plus the follow-up inheritance and the file exceeded its ceiling: the table calls for extracting a
-concern, not increasing the number — same payment as `workers/resume.py`, 2026-08-26). It is a COHESIVE concern:
-the two state enums, the `_ENDED_SESSIONS` snapshot store and the four operations on it — remember an ending
-(`_remember_ended`), list the recent ones (`recently_ended_sessions`), count the turns that already carried one
-forward (`mark_death_reported`) and the live-goal filter that keeps a running errand out of the ended block
-(`_live_goals`).
-
-`dispatch.py` retains ALIASES with the historical names (`dispatch._ENDED_SESSIONS` is THE SAME dict): external
-readers (`flash/prompt.py`, `flash/task_block.py`, `turn_marks.py`, the tests) keep working unchanged. What does
-NOT move here is `pending_summaries()`: it projects LIVE sessions for the prompt, and that belongs to the
-dispatcher's registry.
-"""
+"""Worker endings, pauses and recent session snapshots."""
 from __future__ import annotations
 
 import time
 
-# V2-198 — worker SESSION states, enumerated ONCE (four hand-written filters before). Finished/cancelled/failed
-# sessions vanished with no fact left — V2-150's hole one level up, hitting every escalation, not just `kind=web`.
 LIVE_SESSION_STATES = frozenset({"queued", "running"})
-# V2-238 — «relevada» is an ending of its own: the session is gone, but the ERRAND is not. It used to live as
-# `error`, and with that the engine announced to the operator a death that had not happened while the relay
-# worked.
+# A relay ends the session while the task continues.
 ENDED_SESSION_STATES = frozenset({"done", "error", "cancelled", "relevada"})
-# V2-877 #2 — WHY a running worker was stopped, declared once and read by its ending (`session_finish`) and by the
-# generator's keep-or-discard. HIS cancel (the default reason) ends the row `cancelled`. The HOST stopping
-# (`SHUTDOWN`: the idle stop, a SIGTERM, a platform stop) is NOT his cancel: measured 2026-11-11, a clean stop
-# mid-build settled the row `cancelled` and wiped the build's journal and folder, so nothing resumed and the chat
-# box said «Nothing was kept to open». Such a worker is left the way a crash leaves it — its row waits on the
-# worker with a deadline, resumable by id — and only his cancel (or the deadline) ends it.
+# Only an operator cancellation ends the task. Host stops preserve the worker checkpoint.
 OPERATOR, SHUTDOWN = "operator", "shutdown"
 PAUSED = "paused"      # his explicit pause waits for him (V2-941 Q5)
 PRIORITY = "priority"  # the owner saved a step and returns to the queue
@@ -42,6 +19,50 @@ def paused(row: dict | None) -> bool:
     from nucleo.circuit.waits import USER_ANSWER
     return bool(row) and row.get("state") == "waiting" and row.get("waiting_for") == USER_ANSWER \
         and not row.get("ask_id") and not row.get("ask")
+
+
+def pause_evidence(row, *, resume=False):
+    """Match the current projection atomically with the queue move. Keep the decision history and act holds."""
+    from copy import deepcopy
+    from nucleo.circuit import ledger
+    from nucleo.workers import task_record
+    rows = ledger.store().artifact_read(row["id"], task_record.SAID_SLOT) or []
+    updated = deepcopy(rows) if resume else rows
+    intents = next((r["intents"] for r in reversed(updated) if "intents" in r), {})
+    if intents.get("task", {}).get("decision") != "wait":
+        return {}
+    if resume:
+        del intents["task"]
+    return {"_artifact": (task_record.SAID_SLOT, rows, updated, row)}
+
+
+def park_reviewed(rec):
+    """At provider exit a task-wide pause takes precedence over recovery and goal verification."""
+    from nucleo import queue
+    from nucleo.circuit import ledger, waits
+    uid = getattr(rec, "uid", "")
+    for attempt in range(2):
+        try:
+            row = ledger.store().task_get(uid, strict=True) if uid else None
+            if not row or not row.get("owner") or row["state"] != queue.RUNNING:
+                return False
+            if row.get("session_id") and row["session_id"] != getattr(rec, "native_sid", ""):
+                return False
+            if not (guard := pause_evidence(row)):
+                return False
+            if queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER,
+                            deadline=int(time.time() + waits.answer_wait_s()), **guard):
+                break
+            raise RuntimeError("Could not checkpoint the reviewed task pause")
+        except Exception as exc:
+            from loguru import logger
+            logger.warning(f"Worker pause check failed ({type(exc).__name__}), attempt {attempt + 1}")
+            if attempt:
+                rec.parked = True  # Leave recovery to the queue. An unreadable row cannot authorize a relay.
+                raise
+    rec.waiting_on, rec.parked = waits.USER_ANSWER, True
+    ledger.kept_result(rec)
+    return True
 
 
 def his_cancel(reason: str) -> bool:
@@ -185,29 +206,7 @@ def _remember_ended(rec, resuming: bool = False) -> None:
 
 
 def recently_ended_sessions(now: float | None = None, limit: int = 3) -> list[dict]:
-    """Worker sessions that ended RECENTLY, and HOW they ended.
-
-    Mirror of `widgets/navegador/tasks.recently_finished()` (V2-150), whose lesson was: an ending is a FACT,
-    and a task that vanishes from the state when it finishes leaves the turn with its own memory of having
-    started it. Here the whole thing was missing.
-
-    V2-222 — and an errand that is RUNNING is not an errand that ended, whatever the registry says. Measured
-    by the harness on `hotel-under-15-days` (sandbox `20260820-194231`), reading the system prompt of all
-    eight turns: seven carried the SAME goal string twice, in the same prompt —
-
-        TAREAS DE FONDO EN CURSO (… NO reinicies ni digas que ya está): «Busca hoteles de 4 estrellas…»
-            — abriendo una página… [paso 2/5, 40%] (llevas 64s)
-        TAREAS DE FONDO — YA ACABADAS: «Busca hoteles de 4 estrellas…» FALLÓ … DÍSELO EN ESTE TURNO
-
-    — because the first attempt failed, `_remember_ended` archived it, and V2-049 relaunched the SAME errand
-    under another id. Both blocks told the truth about different sessions; the operator only had ONE errand.
-    The turn answered «sigo esperando resultados», which is the TRUE half: it was not disobeying the
-    imperative, it was resolving a contradiction, and no wording of either half could fix that.
-
-    `_remember_ended(resuming=True)` closes it at the source. This filter is the belt: auto-resume is not the
-    only way two sessions carry one goal (a repeated escalation does it too), and the failure mode is a prompt
-    that argues with itself — invisible unless someone reads it whole, as this one was read.
-    """
+    """Omit endings whose goal is running again. A new session can carry the same errand."""
     _bound()
     now = time.time() if now is None else now
     _live = _live_goals()

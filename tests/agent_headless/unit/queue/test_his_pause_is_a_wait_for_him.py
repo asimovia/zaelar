@@ -183,3 +183,48 @@ def test_go_on_said_while_the_paused_session_ends_brings_it_back_once(resumed, m
     rec.uid, rec.stop_reason = tid, ended.PAUSED
     assert session_finish._kept_for_restart(rec)
     assert ledger.store().task_get(tid)["state"] == "pending" and resumed == [(tid, "his_go_on")]
+
+
+@pytest.mark.parametrize("event", ["early", "cancel", "late_callback", "published"])
+def test_continue_during_close_resumes_once_after_registry_removal(resumed, monkeypatch, event):
+    import asyncio
+    from unittest.mock import AsyncMock
+    from nucleo.dispatch import session_steps
+
+    tid = _running()
+    rec = _with_session(monkeypatch, tid)
+    rec.status = "running"
+    if event == "published":
+        from nucleo.workers import task_record
+        task_record.said(tid, "hold")
+        line, = task_record.take(tid, [])
+        assert task_record.review(rec, {**line, "decision": "wait", "scope": "task"})["ok"]
+        signal = queue.signal
+
+        def publish(uid, what, **fields):
+            moved = signal(uid, what, **fields)
+            if what == "wait":
+                assert not rec.parked and control.pause_row(uid, go_on=True) == ""
+            return moved
+
+        monkeypatch.setattr(queue, "signal", publish)
+        assert ended.park_reviewed(rec)
+    else:
+        assert control.pause_row(tid) == ""
+        rec.parked, rec.waiting_on = True, waits.USER_ANSWER
+    monkeypatch.setattr(dispatch, "_remember_ended", lambda *a, **kw: None)
+    monkeypatch.setattr(dispatch, "sync_state", lambda: None)
+    callbacks = []
+    if event == "late_callback":
+        monkeypatch.setattr(control, "_on_loop", callbacks.append)
+    if event != "published":
+        assert control.pause_row(tid, go_on=True) == ""
+    assert not resumed
+    if event == "cancel":
+        assert queue.signal(tid, "cancelled", by="him")
+    asyncio.run(session_steps.run_it_to_its_delivery(
+        _dev=False, _dev_settings_path="", _wd="", brief=None, escalate=None, key="5", kind="research",
+        nav_tid="", prompt="", rec=rec, req="", resume={}, session=AsyncMock(), trusted=False))
+    for callback in callbacks:
+        callback()
+    assert resumed == ([] if event == "cancel" else [(tid, "his_go_on")])

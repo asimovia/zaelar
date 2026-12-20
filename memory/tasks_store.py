@@ -53,12 +53,7 @@ def _row(r) -> dict:
 
 # ── write ────────────────────────────────────────────────────────────────────────────────────────────────
 def task_put(row: dict, *, if_absent: bool = False) -> None:
-    """Insert or replace one task. The caller composes the row; this writes it and reindexes its text.
-
-    `INSERT … ON CONFLICT DO UPDATE` rather than a separate create/update pair because both the dispatcher
-    (which creates) and the worker (which closes) call it, and a caller that has to know which one it is
-    gets it wrong the first time a task is re-dispatched.
-    """
+    """Upsert and reindex a task, preserving any terminal state across redispatch."""
     now = int(time.time())
     tid = str(row.get("id") or "").strip()
     if not tid:
@@ -160,7 +155,11 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
                 if checkpoint:
                     guard += " AND session_id=? AND COALESCE(playbook,'')=? AND COALESCE(cwd,'')=?"
                     values.extend(checkpoint[1][k] for k in ("session", "playbook", "cwd"))
-            if swap:
+            if swap and queued:
+                slot, previous, replacement, row = swap
+                guard += " AND state=? AND owner=? AND waiting_for IS ? AND ask_id IS ? AND session_id IS ?"
+                values.extend(row.get(k) for k in ("state", "owner", "waiting_for", "ask_id", "session_id"))
+            elif swap:
                 slot, previous, replacement, row = swap
                 guard += " AND state=? AND schedule=? AND lives_until IS ? AND due_at IS ? AND mode=? AND title IS ? AND waiting_for IS ?"
                 values.extend((row["state"], json.dumps(row["schedule"], ensure_ascii=False), row.get("lives_until"),
