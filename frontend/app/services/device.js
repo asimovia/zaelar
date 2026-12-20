@@ -103,23 +103,31 @@ export async function activity({ sensors = ["location"], label = "", kind = "fit
     const stop = watchLocation((f) => { if (!f.error) onSample({ kind: "location", t: f.at, lat: f.lat, lon: f.lon, accuracy_m: f.accuracy, speed_mps: f.speed }); });
     return { stop, background: false };
   }
-  let last = -1, live = true;
+  let last = -1, live = true, stopped = false;
   const take = (x) => { if (x && x.seq > last) { last = x.seq; onSample(x); } };
-  const drain = async () => {
-    for (let more = true; more && live;) {
-      const r = await b.drain({ after: last }).catch(() => ({ samples: [] }));
-      (r.samples || []).forEach(take); more = !!r.more && (r.samples || []).length > 0;
+  const drain = async (final = false) => {
+    for (let more = true; more && (live || final);) {
+      const r = await b.drain({ after: last }).catch(() => null);
+      if (!Array.isArray(r?.samples)) return false;
+      r.samples.forEach(take); more = !!r.more && r.samples.length > 0;
     }
+    return true;
   };
   try { await b.startSession({ sensors, label, activity: kind, background: true }); } catch (e) { return why(e); }
   const subs = [await b.addListener("sample", take)];
   const back = () => { if (document.visibilityState === "visible") drain(); };
   document.addEventListener("visibilitychange", back);
   return { background: true, stop: async () => {
-    await drain(); live = false;
-    document.removeEventListener("visibilitychange", back);
-    subs.forEach((s) => s && s.remove && s.remove());
-    await b.stopSession().catch(() => {});
+    if (live) {
+      await drain();
+      live = false;
+      document.removeEventListener("visibilitychange", back);
+      subs.forEach((s) => s && s.remove && s.remove());
+    }
+    try { if (!stopped) await b.stopSession(); stopped = true; }
+    catch (error) { console.warn("device: session stop failed", error); return false; }
+    // The native buffer survives stop, including samples collected during a failed stop and retry.
+    return drain(true);
   } };
 }
 

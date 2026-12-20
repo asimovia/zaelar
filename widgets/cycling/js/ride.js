@@ -57,7 +57,7 @@ function restoreQueue(id) {
 // A failed release must not open another native recorder on top of the old one.
 async function release(session) {
   try {
-    await session.stop?.();
+    if (await session.stop?.() === false) throw new Error("session still active");
     S.unreleased = null;
     return true;
   } catch (error) {
@@ -183,7 +183,7 @@ export async function ensureSensors(cur, ctx, repaint) {
     const has = (k) => info.sensors && info.sensors[k] && info.sensors[k].available;
     const sensors = ["location", "heart_rate", "altitude"].filter(has);
     session = await dev.activity({ sensors: sensors.length ? sensors : ["location"], label: "", kind: "cycling" },
-      (sample) => { if (queue === S.queue) queue.push(sample); });
+      (sample) => { if (queue === S.queue && !(sample.t < cur.created_ms)) queue.push(sample); });
     if (queue !== S.queue) return;
     if (!session || session.error) {
       S.error = session?.error || "unavailable"; S.failedFor = cur.id;

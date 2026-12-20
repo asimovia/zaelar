@@ -355,7 +355,7 @@ for (const delayed of ["samples", "claim", "stop"]) {
     return { ok: true };
   };
   let id = 61;
-  const paint = () => R.recordRide({ id, owner: R.S.owner }, ctx, paint);
+  const paint = () => R.recordRide({ id, owner: R.S.owner, created_ms: id === 61 ? 1 : 3 }, ctx, paint);
   paint(); await tick();
   callbacks[0]({ t: 1 });
   if (delayed === "samples") R.flush();
@@ -370,6 +370,7 @@ for (const delayed of ["samples", "claim", "stop"]) {
   assert.deepEqual(stopped, [1]);
   assert.deepEqual(calls.filter(([op]) => op === "claim"), [["claim", 61], ["claim", 62]]);
   callbacks[0]({ t: 2 });
+  callbacks[1]({ t: 2 });  // A native drain still contains the previous ride.
   callbacks[1]({ t: 3 });
   if (delayed === "samples") { release({ ok: true }); await tick(); }
   assert.deepEqual(R.S.queue, [{ t: 3 }]);
@@ -422,7 +423,7 @@ for (const failure of ["offline", "refused"]) {
   let id = 91, stops = 0;
   const paint = () => R.recordRide({ id }, s.ctx, paint);
   paint(); await tick();
-  R.S.session.stop = async () => { if (++stops === 1) throw new Error("busy"); };
+  R.S.session.stop = async () => { if (++stops === 1) return false; };
   id++; paint(); await tick();
   assert.equal(s.started, 1);
   paint(); await tick();

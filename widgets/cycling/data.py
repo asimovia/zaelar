@@ -203,7 +203,7 @@ def _live(db: dict, cur: dict, now_ms: float) -> dict:
                            "start": [s["start_lat"], s["start_lng"]], "end": [s["end_lat"], s["end_lng"]],
                            "polyline": E.thin(G.polyline_for(s) or [], 100)})
     return {
-        "id": cur["id"], "owner": cur.get("owner"), "started_ms": cur["started_ms"],
+        "id": cur["id"], "owner": cur.get("owner"), "created_ms": cur.get("created_ms", 0), "started_ms": cur["started_ms"],
         "countdown_until_ms": cur["countdown_until_ms"], "paused": R.is_paused(cur), "held": bool(cur.get("held")), "elapsed_s": el,
         "distance_km": E.jround(cur["distance_km"], 3), "speed_kmh": cur.get("speed") or 0,
         "avg_speed_kmh": E.avg_kmh(cur.get("moving_km"), cur.get("moving_s"), 2),

@@ -61,6 +61,22 @@ const straps = await d.heartRateStraps();
 assert.deepEqual(straps.straps, [{ id: "H10", name: "Polar H10" }]);
 assert.deepEqual(await straps.pick("H10"), { saved: "H10" });
 
+// A failed native release is observable by the recording owner and can be retried.
+const received = [];
+const next = await d.activity({ sensors: ["location"] }, sample => received.push(sample.seq));
+plugin.stopSession = async () => { throw new Error("busy"); };
+assert.equal(await next.stop(), false);
+buffer.push({ seq: 4, kind: "location" });
+let stops = 0;
+plugin.stopSession = async () => { stops++; };
+const read = plugin.drain;
+plugin.drain = async () => { throw new Error("not ready"); };
+assert.equal(await next.stop(), false);
+plugin.drain = read;
+assert.equal(await next.stop(), true);
+assert.equal(received.at(-1), 4);
+assert.equal(stops, 1, "retry the failed read without ending another session");
+
 // A refusal is a value.
 plugin.startSession = async () => { throw new Error("Location permission was denied"); };
 assert.deepEqual(await d.activity({ sensors: ["location"] }), { error: "denied" });
