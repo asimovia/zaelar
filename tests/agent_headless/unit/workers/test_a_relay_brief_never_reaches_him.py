@@ -70,7 +70,7 @@ def world(monkeypatch):
     shown: list[str] = []
     monkeypatch.setattr("voice.observer.emit", lambda *a, **k: None, raising=False)
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
-                        lambda req, context=None: escalations.append((req, dict(context or {}))), raising=False)
+                        lambda req, context=None: escalations.append((req, dict(context or {}))) or 1, raising=False)
 
     async def _notify(title, text, **kw):
         shown.extend([str(title or ""), str(text or "")])

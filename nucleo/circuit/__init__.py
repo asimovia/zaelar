@@ -633,17 +633,15 @@ def _close(rec, relay_cap: int) -> str:
         if told:
             rec.result_summary = said
     if verdict == "unmet":
-        if missing.strip() and missing.strip() != (entry or {}).get("last_gap") and tries_left(rec, tries):
+        retry_failed = getattr(rec, "relay_failed", False)
+        if not retry_failed and missing.strip() and missing.strip() != (entry or {}).get("last_gap") and tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
             rec.goal_retried = True
             try:
                 from nucleo.runtime_ids import errand_key   # V2-868: the brief's key is the row's
                 from nucleo.workers.relay import relaunch   # the one relauncher: the same row, what it already passed
-                dispatch = relaunch(rec, "goal_unmet", caller_reports_refusal=True,
-                    request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
+                relaunch(rec, "goal_unmet", request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
                     **({"resume": {"brief_task": errand_key(rec)}} if gap else {}))
-                if not dispatch:
-                    raise RuntimeError("Goal retry refused")
                 rec.result_summary = ""            # no delivery: the relay takes it over, without noise
                 rec.ok = False
                 rec.handoff = f"objetivo sin cumplir → retomada ({missing[:80]})"
@@ -655,7 +653,7 @@ def _close(rec, relay_cap: int) -> str:
                 logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{retries()}) · {missing}")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"worker[{rec.task_id}]: no pude relanzar por objetivo: {e}")
-        elif entry is not None:
+        elif entry is not None and not retry_failed:
             entry["tries_left"] = 0
         if verdict == "unmet":
             # Keep the report for inspection. Only measured progress belongs in the outcome.

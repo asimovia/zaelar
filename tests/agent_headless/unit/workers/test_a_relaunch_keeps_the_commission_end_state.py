@@ -39,7 +39,7 @@ def world(tmp_path, monkeypatch):
     _spec.reset()
     sent = []
     from nucleo.acts import errand as escalate
-    monkeypatch.setattr(escalate, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)))
+    monkeypatch.setattr(escalate, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or 1)
     state = {"met": False}
     monkeypatch.setattr(_verify, "check", lambda dw, now=None: state["met"] if dw else None)
     yield sent, state

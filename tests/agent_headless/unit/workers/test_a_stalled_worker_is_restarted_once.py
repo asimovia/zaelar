@@ -36,7 +36,7 @@ def fresh_db(tmp_path, monkeypatch):
 def escalations(monkeypatch):
     sent = []
     from nucleo.acts import errand as escalate
-    monkeypatch.setattr(escalate, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)))
+    monkeypatch.setattr(escalate, "escalate_to_slowbrain", lambda req, context=None: sent.append((req, context)) or 1)
     return sent
 
 
@@ -123,3 +123,36 @@ def test_the_pulse_decisions_reach_the_observer_timeline(fresh_db, escalations, 
     asyncio.run(L.OrchestratorLoop(deliver=_noop)._supervise_workers(time.time()))
     labels = " | ".join(lbl for kind, lbl in seen if kind == "task")
     assert "reiniciado" in labels and "sin señales" in labels and "informe de estado" in labels, labels
+
+
+@pytest.mark.parametrize("cause", ["provider", "context", "stall"])
+@pytest.mark.parametrize("mode", ["stopped", "exception", "accepted"])
+def test_a_refused_relay_leaves_the_ending_with_the_worker(fresh_db, monkeypatch, cause, mode):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import runstate
+    from nucleo.acts import errand
+    from nucleo.pulse import notices, say_soon
+    from nucleo.workers import session_finish
+
+    rec = _stalled_rec(result_summary="Interrupted.")
+    if cause != "stall":
+        rec.error_class = ""
+    if cause == "context":
+        rec.context_full = {"tokens": 12000}
+    if cause == "provider":
+        rec.provider_down = {"next": "reserve"}
+    wall, notify = Mock(), AsyncMock()
+    monkeypatch.setattr(say_soon, "notify_soon", wall)
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(runstate, "blocks_new_work", lambda **kw: True)
+    if mode != "stopped":
+        dispatch = Mock(return_value=4, side_effect=RuntimeError("offline") if mode == "exception" else None)
+        monkeypatch.setattr(errand, "escalate_to_slowbrain", dispatch)
+    asyncio.run(session_finish._ending(SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None), rec))
+    assert int(ts.task_get(rec.uid).get("attempts") or 0) == int(cause != "provider")
+    assert not rec.ok and bool(rec.handoff) == (mode == "accepted")
+    assert rec.status == ("relevada" if rec.handoff else "error")
+    assert bool(rec.result_summary) != bool(rec.handoff)
+    assert notify.await_count == int(not rec.handoff)
+    wall.assert_not_called()
