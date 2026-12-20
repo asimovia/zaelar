@@ -1401,3 +1401,79 @@ def test_a_missing_reservation_is_inconclusive_unless_the_order_asked_or_sent():
     for sends, asked in [(0, True), (1, False), (1, True)]:
         row = bench._setup_failure({}, sends, asked)
         assert row["ok"] is False and bench._exit_code([row], 1) == 1
+
+
+@pytest.mark.parametrize("language", ["es", "en"])
+def test_worker_review_example_runs_through_the_bridge(world, monkeypatch, language):
+    from i18n import langs
+    from nucleo.workers.prompts import catalog
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(language))
+    rec, call = _order(world, monkeypatch)
+    rule = catalog.words("confirm_step")
+    data, _ = json.JSONDecoder().raw_decode(rule[rule.index("{"):])
+    order = _bridge(rec, "state")["result"]["order"]
+    assert data.keys() == order.keys() | {"scope", "decision", "act"}
+    data.update(order)
+    wire = data["act"]["payload"]
+    wire.update(widget_id=call["widget_id"], action=call["action"])
+    assert "confirmed_by" in wire["payload"]
+    wire["payload"].update(call["payload"])
+    assert _bridge(rec, "reviewed", data)["ok"]
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "released"
+
+
+@pytest.mark.parametrize("fault", ["shape", "binding"])
+def test_failed_review_identifies_the_stage_without_disclosing_the_call(world, monkeypatch, fault):
+    from nucleo.workers import exit_review
+    rec, call = _order(world, monkeypatch)
+    events = []
+    monkeypatch.setattr(task_record, "trace", lambda uid, line, stage, *args, **kw: events.append(kw))
+    def unavailable(*a, **kw):
+        raise ValueError("private delivery")
+    if fault == "binding":
+        monkeypatch.setattr(exit_review, "prepare", unavailable)
+    result = _decide(rec, call if fault == "binding" else call["payload"], "waive")
+    assert not result["ok"]
+    assert events[-1]["reason"] == ("invalid_scope" if fault == "shape" else "unresolved_call")
+    assert ("act.payload" if fault == "shape" else "resolve") in result["error"]
+    assert "private delivery" not in str(events) + str(result)
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
+
+
+def test_routing_bench_needs_a_structured_release_and_a_single_delivery():
+    from tests.agent_headless.e2e.play_routing import bench
+    gate = dict(kind="task", task_id="new", stage="gate", channel="whatsapp", decision="released",
+                reason="waive", authorization_id="proof")
+    assert bench._released(gate, set())
+    assert not bench._released(gate, {"new"})
+    for wrong in (dict(stage="reserve"), dict(channel="other"), dict(decision="pass"), dict(task_id="")):
+        assert not bench._released({**gate, **wrong}, set())
+    assert bench._exit_ok(gate, "released", 1)
+    assert not bench._exit_ok({**gate, "authorization_id": ""}, "released", 1)
+    assert not bench._exit_ok(gate, "released", 0)
+    assert not bench._exit_ok(gate, "released", 2)
+    assert not bench._exit_ok(dict(kind="ask"), "ask", 1)
+
+
+def test_the_loopback_transport_scopes_receipts_to_its_own_account():
+    from urllib.request import urlopen, Request
+    from urllib.error import HTTPError
+    from connectors.messaging import ingest
+    from tests.agent_headless.e2e.play_routing import wa_double
+    from tests.platform.sandbox_engine import free_port
+    double = wa_double.Double(free_port()).start()
+    try:
+        base = f"http://127.0.0.1:{double.port}"
+        with urlopen(base + "/health", timeout=2) as res:
+            account = ingest.account_ref("whatsapp", json.load(res).get("me"))
+        assert account
+        def send(key):
+            data = json.dumps(dict(chatId="sandbox", message="probe", accountId=key)).encode()
+            with urlopen(Request(base + "/send", data=data, headers={"Content-Type": "application/json"}), timeout=2) as res:
+                return json.load(res)
+        with pytest.raises(HTTPError):
+            send("other")
+        assert send(account)["accountId"] == account
+        assert len(double.sent) == 1
+    finally:
+        double.stop()

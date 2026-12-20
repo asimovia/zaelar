@@ -38,6 +38,9 @@ class Double:
     def __init__(self, port: int, contacts: list[dict] | None = None, groups: list[dict] | None = None):
         if int(port) == REAL_BRIDGE_PORT:
             raise RuntimeError("the double never listens on the real bridge's port")
+        from connectors.messaging import ingest
+        self.me = uuid.uuid4().hex + "@sandbox.invalid"
+        self.account = ingest.account_ref("whatsapp", self.me)
         self.port = int(port)
         self.calls: list[dict] = []        # every request, in order
         self.sent: list[dict] = []         # accepted sends
@@ -68,7 +71,7 @@ class Double:
     def _echo_later(self, chat_id: str, text: str, mid: str) -> None:
         def push():
             time.sleep(ECHO_DELAY_S)
-            ev = {"messageId": mid, "chatId": chat_id, "senderId": "", "senderName": "", "chatName": chat_id.split("@")[0],
+            ev = {"accountId": self.account, "messageId": mid, "chatId": chat_id, "senderId": "", "senderName": "", "chatName": chat_id.split("@")[0],
                   "isGroup": chat_id.endswith("@g.us"), "body": text, "hasMedia": False, "mediaType": "",
                   "mediaUrls": [], "mentionedIds": [], "timestamp": int(time.time()), "direction": "out",
                   "history": False}
@@ -105,7 +108,7 @@ class Double:
                 with double._lock:
                     double.calls.append({"m": "GET", "path": path, "t": time.time()})
                     if path == "/health":
-                        return self._json({"status": "connected", "queueLength": len(double._queue), "uptime": 1,
+                        return self._json({"status": "connected", "me": double.me, "queueLength": len(double._queue), "uptime": 1,
                                            "scriptHash": _script_hash(), "qr": None})
                     if path == "/messages":
                         out, double._queue = double._queue, []
@@ -143,6 +146,8 @@ class Double:
                 with double._lock:
                     double.calls.append({"m": "POST", "path": path, "body": body, "t": time.time()})
                 if path in ("/send", "/send-media"):
+                    if body.get("accountId") and body["accountId"] != double.account:
+                        return self._json({"error": "account_changed"}, 409)
                     chat_id = str(body.get("chatId") or "")
                     text = str(body.get("message") or body.get("caption") or "")
                     if not chat_id or (path == "/send" and not text):
@@ -152,7 +157,7 @@ class Double:
                         double.sent.append({"path": path, "chatId": chat_id, "text": text, "messageId": mid,
                                             "t": time.time()})
                     double._echo_later(chat_id, text, mid)
-                    return self._json({"success": True, "messageId": mid, "messageIds": [mid]})
+                    return self._json({"success": True, "accountId": double.account, "messageId": mid, "messageIds": [mid]})
                 if path == "/mark-read":
                     return self._json({"success": True, "marked": len(body.get("keys") or [])})
                 if path == "/delete":                    # one of OUR messages, deleted for everyone
