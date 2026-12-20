@@ -1,7 +1,6 @@
 """Consent belongs to one pending question and its retained act.
 
-The screen and voice share the same choices (#0 yes, #1 no). Only the owning row can claim a reply
-and rerun the held act once through inline_ask.rerun.
+Screen and voice share the choices (#0 yes, #1 no). Only the owning row can claim a reply and rerun the act once.
 """
 from __future__ import annotations
 
@@ -192,14 +191,15 @@ def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
 
 def ask_again(entry: dict, *, row: str = "", rec=None, n: int | None = None) -> dict | None:
     """Nothing runs: the same row asks again for the act its question holds NOW — another count (`recount`), or an act
-    whose terms moved between his answer and its run (V2-979 step 5). None when it holds no card act to ask about."""
+    whose terms moved between his answer and its run (V2-979 step 5). Only the gate can issue a replacement question."""
     retained = entry.get("retained") or {}
     wid, action, payload = act_of(retained)
     if not (wid and action):
         return None
     from widgets import confirm_gate
-    q = str((confirm_gate.decide(wid, action, payload) or {}).get("question")
-            or confirm_gate.own_question(wid, action, payload) or "")
+    verdict = confirm_gate.decide(wid, action, payload) or {}
+    if verdict.get("kind") != "ask" or not (q := str(verdict.get("question") or "").strip()):
+        return None
     source = (entry["gen"], entry["rev"]) if entry.get("gen") else None
     if rec is not None:
         _row, ask_id = ask_consent("", str(retained.get("action") or ""), retained.get("payload"), q, rec=rec, source=source)

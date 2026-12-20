@@ -128,14 +128,14 @@ def test_other_owner(row):
 
 
 def test_decline_after_supersession(row, monkeypatch):
-    orig = wa.refusal
+    orig = wa._refusal
 
     def swap(*a, **kw):
         verdict = orig(*a, **kw)
         q2()
         return verdict
 
-    monkeypatch.setattr(wa, "refusal", swap)
+    monkeypatch.setattr(wa, "_refusal", swap)
     accepted = asyncio.run(wa.answer(Q, "No", choice=1, resume=False))
     assert (accepted, asker.artefact(U)["ask_id"], ledger.store().task_get(U)["state"]) == (False, "q2", "waiting")
 
@@ -559,3 +559,15 @@ def test_first_legacy_inline_answer_owns_only_its_question(row, monkeypatch, can
     else:
         assert art["gen"] and A.stage(Q, U) == A.DONE and art["result"] == run.return_value
         run.assert_awaited_once()
+
+
+def test_a_competing_claim_explains_the_revision_change_only_for_its_question(row):
+    seen = asker.artefact(U)
+    won, voice = A.claim(U, Q, channel="words")
+    assert won and seen["rev"] != asker.artefact(U)["rev"]
+    assert A.claim(U, Q, channel="screen", observed=seen) == (False, voice)
+    for stale in (dict(seen, gen="previous"), dict(seen, retained={}), dict(seen, ask_id="previous")):
+        assert A.claim(U, Q, channel="screen", observed=stale) == (None, {})
+    assert A.release(U, Q, by=A.holder(voice))
+    assert A.claim(U, Q, channel="screen", observed=seen) == (None, {})
+    assert not A.stage(Q, U)
