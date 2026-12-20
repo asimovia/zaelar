@@ -5,9 +5,10 @@ import asyncio
 import errno
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
-from contextlib import contextmanager
+from contextlib import AsyncExitStack, contextmanager, nullcontext, suppress
 from pathlib import Path
 
 from config.profiles import tts_provider as provider
@@ -18,11 +19,8 @@ from voice import speech
 from . import PRESETS
 
 # Original, procedurally generated motifs. MIDI pitches, one note per beat.
-_SCORES = PRESETS["scores"]
-_EFFECTS = PRESETS["effects"]
-
-# Bound silence from the provider, never the duration of a phrase or book.
-STALL_SECONDS = 40
+_SCORES, _EFFECTS = PRESETS["scores"], PRESETS["effects"]
+STALL_SECONDS = 40  # Provider inactivity, never the duration of a phrase or book.
 
 
 def _language(lang):
@@ -81,8 +79,7 @@ def _sound(rate, name):
         return np.concatenate(notes)
     t = np.arange(rate) / rate
     if name == "rain":
-        noise = np.random.default_rng(0).normal(size=rate)
-        return 800 * np.sin(np.pi * t) * noise
+        return 800 * np.sin(np.pi * t) * np.random.default_rng(0).normal(size=rate)
     if name == "knock":
         pulse = np.sin(2 * np.pi * 126 * t) * np.exp(-39 * t)
         return 6000 * (pulse + np.roll(pulse, rate // 4))
@@ -105,8 +102,7 @@ class _Mix:
         import numpy as np
         samples = np.frombuffer(data, dtype="<i2").astype(float)
         if self.bed is not None:
-            start = self.frames
-            bed = self.bed[(start + np.arange(len(samples))) % len(self.bed)]
+            bed = self.bed[(self.frames + np.arange(len(samples))) % len(self.bed)]
             samples += bed * (0.42 if speaking else 1)
         if self.effect is not None:
             n = min(len(samples), len(self.effect))
@@ -120,6 +116,13 @@ class _Mix:
         self.write(bytes(2 * max(self.rate // 5, tail)), speaking=False)
 
 
+async def _close(operation):
+    """Cleanup has its own deadline and must not replace an external cancellation with a timeout."""
+    with suppress(Exception) if isinstance(sys.exception(), asyncio.CancelledError) else nullcontext():
+        async with asyncio.timeout(STALL_SECONDS):
+            await operation
+
+
 async def _record(tts, mix, lines, lang, assigned, seat):
     for line in lines:
         voice = assigned[line.get("speaker") or "narrator"]
@@ -128,15 +131,19 @@ async def _record(tts, mix, lines, lang, assigned, seat):
         if line.get("effect"):
             mix.cue(line["effect"])
         for text in _phrases(line["text"].strip()):
-            before = mix.frames
-            async with asyncio.timeout(STALL_SECONDS) as watch, tts.synthesize(text) as stream:
-                async for event in stream:
-                    frame = event.frame
-                    if frame.sample_rate != mix.rate or frame.num_channels != 1:
-                        raise RuntimeError("audio_format")
-                    if frame.data:
-                        mix.write(frame.data)
-                        watch.reschedule(asyncio.get_running_loop().time() + STALL_SECONDS)
+            before, stack = mix.frames, AsyncExitStack()
+            try:
+                async with asyncio.timeout(STALL_SECONDS) as watch:
+                    stream = await stack.enter_async_context(tts.synthesize(text))
+                    async for event in stream:
+                        frame = event.frame
+                        if frame.sample_rate != mix.rate or frame.num_channels != 1:
+                            raise RuntimeError("audio_format")
+                        if frame.data:
+                            mix.write(frame.data)
+                            watch.reschedule(asyncio.get_running_loop().time() + STALL_SECONDS)
+            finally:
+                await _close(stack.__aexit__(*sys.exc_info()))
             if watch.expired():
                 raise TimeoutError
             if mix.frames == before:
@@ -154,19 +161,16 @@ def _output(path, rate, encoder):
         return
     command = [encoder, "-nostdin", "-v", "error", "-xerror", "-f", "s16le", "-ar", str(rate),
                "-ac", "1", "-i", "pipe:0", "-f", "mp3", str(path)]
-    with tempfile.TemporaryFile() as errors:
-        with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors) as process:
-            try:
-                yield process.stdin.write
-            finally:
-                try:
-                    process.stdin.close()
-                finally:
-                    if process.wait():
-                        errors.seek(0)
-                        if b"No space left on device" in errors.read():
-                            raise OSError(errno.ENOSPC, "out_of_space")
-                        raise RuntimeError("encoding")
+    with tempfile.TemporaryFile() as errors, subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors) as process:
+        try:
+            with process.stdin as pipe:
+                yield pipe.write
+        finally:
+            if process.wait():
+                errors.seek(0)
+                if b"No space left on device" in errors.read():
+                    raise OSError(errno.ENOSPC, "out_of_space")
+                raise RuntimeError("encoding")
 
 
 async def render(lines, lang, cast, music, title="Story", seat=None):
@@ -186,9 +190,8 @@ async def render(lines, lang, cast, music, title="Story", seat=None):
                 with _output(path, tts.sample_rate, encoder) as write:
                     mix = _Mix(write, tts.sample_rate, music)
                     await _record(tts, mix, lines, lang, assigned, seat)
-                    seconds = mix.frames / mix.rate
             finally:
-                await asyncio.wait_for(tts.aclose(), STALL_SECONDS)
+                await _close(tts.aclose())
         result = index.file_into_place(path, name=stem + (".mp3" if encoder else ".wav"))
         if not result["ok"]:
             if result.get("errno") == errno.ENOSPC:
@@ -196,6 +199,6 @@ async def render(lines, lang, cast, music, title="Story", seat=None):
             raise RuntimeError("library")
     rel = result["rel"]
     return {"rel": rel, "src": index.stream_url(rel), "download": index.download_url(rel),
-            "seconds": seconds, "cast": assigned,
+            "seconds": mix.frames / mix.rate, "cast": assigned,
             "credits": {"speech": seat, "music": music, "source": "synthesized",
                         "effects": sorted({row["effect"] for row in lines if row.get("effect")})}}

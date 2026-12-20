@@ -137,8 +137,11 @@ def test_file_speech_uses_the_configured_seat(monkeypatch, profile, override, ex
     assert profiles.tts_provider() == audio.provider() == expected
 
 
-@pytest.mark.parametrize("partial", [False, True])
-def test_stalled_speech_releases_the_job_and_retry_finishes(studio, tmp_path, monkeypatch, partial):
+@pytest.mark.parametrize("partial,blocked_exit,cancel", [
+    (False, False, False), (True, False, False), (True, True, False),
+    (True, False, True), (True, True, True),
+])
+def test_stalled_speech_releases_the_job_and_retry_finishes(studio, tmp_path, monkeypatch, partial, blocked_exit, cancel):
     from widgets import store
     from widgets.stories import data
 
@@ -149,20 +152,41 @@ def test_stalled_speech_releases_the_job_and_retry_finishes(studio, tmp_path, mo
     monkeypatch.setattr(data, "_start", jobs.append)
     monkeypatch.setattr(audio, "STALL_SECONDS", 0.02)
 
+    waiting = asyncio.Event()
+    exited = []
+
     async def stalled(self):
         if partial:
             yield SimpleNamespace(frame=SimpleNamespace(sample_rate=self.sample_rate, num_channels=1, data=bytes(3200)))
+        waiting.set()
         await asyncio.Event().wait()
+
+    async def stuck_exit(self, *args):
+        exited.append(args[0])
+        await asyncio.Event().wait()
+
+    async def exercise():
+        task = asyncio.create_task(jobs.pop())
+        if cancel:
+            await waiting.wait()
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        else:
+            await task
 
     act = data.apply_action
     bid = act("create", {"title": "Retry"})["book_id"]
     assert act("write_chapter", dict(book_id=bid, lines=[dict(text="One")]))["ok"]
     with monkeypatch.context() as patch:
         patch.setattr(Speech, "__aiter__", stalled)
+        if blocked_exit:
+            patch.setattr(Speech, "__aexit__", stuck_exit)
         assert act("render_audio", dict(book_id=bid))["ok"]
-        asyncio.run(asyncio.wait_for(jobs.pop(), 1))
+        asyncio.run(asyncio.wait_for(exercise(), 1))
     job = act("inspect", dict(book_id=bid))["job"]
-    assert job["status"] == "error" and job["code"] == "TimeoutError"
+    assert exited == ([asyncio.CancelledError if cancel else TimeoutError] if blocked_exit else [])
+    assert job["status"] == "error" and job["code"] == ("Interrupted" if cancel else "TimeoutError")
     assert synth.closed and not usage and not any(paths.downloads_dir().iterdir())
     assert act("render_audio", dict(book_id=bid))["ok"]
     asyncio.run(jobs.pop())
@@ -199,3 +223,25 @@ def test_an_unresponsive_provider_close_cannot_hold_the_export(studio, monkeypat
 
     asyncio.run(asyncio.wait_for(attempt(), 1))
     assert not any(paths.downloads_dir().iterdir())
+
+
+def test_encoder_receives_eof_before_waiting_for_export(tmp_path, monkeypatch):
+    from io import BytesIO
+
+    class Encoder:
+        def __init__(self, *args, **kwargs):
+            self.stdin = BytesIO()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def wait(self):
+            assert self.stdin.closed
+            return 0
+
+    monkeypatch.setattr(audio.subprocess, "Popen", Encoder)
+    with audio._output(tmp_path / "chapter.part", Speech.sample_rate, "encoder") as write:
+        assert write(bytes(3200)) == 3200
