@@ -92,18 +92,15 @@ def sync(db: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
     `db["google"]` keeps the calendar list + per-calendar sync tokens). Returns
     {"ok", "changed", "new_ids": [googleId,...], "removed_ids": [...], "error"}.
 
-    "changed" and "new_ids" are what let the CALLER (agenda's `tick`) decide what to do about it — schedule a
-    reminder for a freshly-synced appointment, recompute the plan, persist — without this module knowing
-    anything about reminders or plans.
-
-    Two halves, callable apart: `fetch` is the network pass (seconds, no lock needed) and `merge` is the pure
-    merge into whatever rows `db` holds NOW. The agenda's tick runs them apart on purpose: a merge into a copy
-    loaded before the round trip erased the appointment the operator dictated in between, and then noticed the
-    same row a second time as «fresh from Google» (measured 2026-11-06, agenda-appointment-lifecycle EN)."""
+    The public summary lists provider ids. Agenda uses the calendar-qualified keys directly from
+    merge after fetching outside the write lock, so concurrent local edits survive the round trip."""
     pulled = fetch(db, provider_id)
     if not pulled.get("ok"):
         return {"ok": False, "error": pulled.get("error"), "changed": False, "new_ids": [], "removed_ids": []}
-    return merge(db, pulled)
+    result = merge(db, pulled)
+    result["new_ids"] = [gid for _, gid in result.pop("new_keys")]
+    result["removed_ids"] = [row["googleId"] for row in result.pop("removed")]
+    return result
 
 
 def fetch(db: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
@@ -153,56 +150,61 @@ def merge(db: dict, pulled: dict) -> dict:
     which is what makes it safe to run after the round trip, under the widget's own write lock."""
     g = db.setdefault("google", {"calendars": [], "defaultCalendarId": "", "syncTokens": {}, "lastSync": 0})
     changed = False
-    new_ids: list[str] = []
-    removed_ids: list[str] = []
+    new_keys: list[tuple[str, str]] = []
+    removed: list[dict] = []
     moved: list[dict] = []                   # a row whose day or hour changed outside: its notice, as it was
     g["calendars"] = pulled.get("calendars") or []
     if not g.get("defaultCalendarId"):
         primary = next((c["id"] for c in g["calendars"] if c.get("primary")), "")
         g["defaultCalendarId"] = primary or (g["calendars"][0]["id"] if g["calendars"] else "")
 
-    by_gid = {m.get("googleId"): m for m in db.get("meetings", []) if m.get("source") == "google"}
-    # A series WE pushed stays our row (the rule lives there); its instances coming back are not new rows.
-    ours = {m.get("googleSeriesId") for m in db.get("meetings", []) if m.get("source") != "google"
-            and m.get("googleSeriesId")}
+    # Provider ids are scoped to one calendar. Never guess the owner of an incomplete stored row.
+    kept, by_key, ours = [], {}, set()
+    for row in db.get("meetings", []):
+        cal, gid = row.get("googleCalendarId"), row.get("googleId")
+        if row.get("source") == "google" and cal and gid:
+            by_key[cal, gid] = row
+        else:
+            kept.append(row)
+            if row.get("source") != "google" and row.get("googleSeriesId"):
+                ours.add((cal, row["googleSeriesId"]))
     colors = {c["id"]: c.get("backgroundColor", "") for c in g["calendars"]}
     tokens = g.setdefault("syncTokens", {})
 
     for cid, res in pulled.get("pulled") or []:
         for ev in res.get("events") or []:
             m = _gc.event_to_meeting(ev, cid, colors.get(cid, ""))
-            if not m or (m.get("googleSeriesId") in ours) or (m.get("googleId") in ours):
+            if not cid or not m or not m.get("googleId"):
                 continue
-            gid = m["googleId"]
-            prev = by_gid.get(gid)
+            key = cid, m["googleId"]
+            if key in ours or (cid, m.get("googleSeriesId")) in ours:
+                continue
+            prev = by_key.get(key)
+            by_key[key] = m
             if prev is None:
-                new_ids.append(gid)
+                new_keys.append(key)
                 changed = True
-            elif prev.get("googleUpdated") != m.get("googleUpdated"):
+                continue
+            changed |= prev.get("googleUpdated") != m.get("googleUpdated")
+            m.update({k: prev[k] for k in ("meetingId", "fromSeries", "fromSeriesId") if k in prev})
+            keep = {k: prev[k] for k in ("reminder_id", "remindAt", "remindAsked") if k in prev}
+            if (prev.get("date"), prev.get("startTime")) == (m.get("date"), m.get("startTime")):
+                m.update(keep)
+            elif keep:
                 changed = True
-            if prev is not None:
-                if prev.get("googleCalendarId") == cid:
-                    m.update({k: prev[k] for k in ("meetingId", "fromSeries", "fromSeriesId") if k in prev})
-                # keep OUR bookkeeping (a local reminder scheduled against this row) across the refresh — unless
-                # the event moved: then the notice is the old hour's, handed back to move with it (X8)
-                keep = {k: prev[k] for k in ("reminder_id", "remindAt", "remindAsked") if k in prev}
-                if (prev.get("date"), prev.get("startTime")) == (m.get("date"), m.get("startTime")):
-                    m.update(keep)
-                elif keep:
-                    moved.append({"googleId": gid, "date": prev.get("date"), "startTime": prev.get("startTime"), **keep})
-            by_gid[gid] = m
+                moved.append({"googleCalendarId": cid, "googleId": m["googleId"], "date": prev.get("date"),
+                              "startTime": prev.get("startTime"), **keep})
         for gid in res.get("deleted") or []:
-            if by_gid.pop(gid, None) is not None:
-                removed_ids.append(gid)
+            if (row := by_key.pop((cid, gid), None)) is not None:
+                removed.append(row)
                 changed = True
         if res.get("next_sync_token"):
             tokens[cid] = res["next_sync_token"]
 
-    kept = [m for m in db.get("meetings", []) if m.get("source") != "google"]
-    kept.extend(by_gid.values())
+    kept.extend(by_key.values())
     db["meetings"] = kept
     g["lastSync"] = time.time()
-    return {"ok": True, "changed": changed, "new_ids": new_ids, "removed_ids": removed_ids, "moved": moved}
+    return {"ok": True, "changed": changed, "new_keys": new_keys, "removed": removed, "moved": moved}
 
 
 def create_event(meeting: dict, calendar_id: str = "", provider_id: str = _DEFAULT_PROVIDER) -> dict:

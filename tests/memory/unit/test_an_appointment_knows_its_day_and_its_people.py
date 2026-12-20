@@ -138,7 +138,8 @@ def test_the_graph_never_walks_a_relation(book):
 
 
 def test_ids_are_minted_once_and_a_reimport_keeps_them(book):
-    rows = _agenda({"title": "Reunión", "date": TUE, "startTime": "10:00", "googleId": "g1", "source": "google"},
+    rows = _agenda({"title": "Reunión", "date": TUE, "startTime": "10:00",
+                    "googleCalendarId": "a", "googleId": "g1", "source": "google"},
                    {"title": "Dentist", "date": WED})
     ids = {r["title"]: r["meetingId"] for r in rows}
     assert all(ids.values()) and len(set(ids.values())) == 2
@@ -242,3 +243,14 @@ def test_an_entry_with_her_and_no_day_is_read_last_never_dropped(book, before_tu
     got = memory.recall(who="Iris Vale")
     assert [x["text"].split(" · ")[0] for x in got["lines"]] == ["Review with Iris", "Call Iris"], got["text"]
     assert not got.get("before"), got
+
+
+def test_no_id_carries_from_an_incomplete_or_ambiguous_mirror(book):
+    event = {"title": "Lecture", "date": TUE, "googleId": "g1", "source": "google"}
+    old = _agenda(dict(event))[0]["meetingId"]
+    assert _agenda(dict(event))[0]["meetingId"] != old
+    event["googleCalendarId"] = "a"
+    single = _agenda(dict(event))[0]["meetingId"]
+    twins = _agenda(dict(event), dict(event))
+    assert single not in {r["meetingId"] for r in twins}
+    assert _agenda(dict(event))[0]["meetingId"] not in {r["meetingId"] for r in twins}

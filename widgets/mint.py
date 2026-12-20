@@ -1,9 +1,7 @@
 """A collection's own ids, minted by the store (INI-084 step 1).
 
-A collection declares `"mint": {"same": "<field>"}` beside its `id`: every row it saves without an id gets one, once,
-and keeps it — never a title, which he can change. `same` names the field a mirror re-imports a row by (a calendar's
-event id): a row that comes back without our id takes the id of the row that had that field, so importing twice
-neither duplicates an identity nor changes it. Idempotent: a row that has its id is never touched.
+A collection declares `mint.same` beside its `id`: a field or list of fields identifying a mirrored
+row. Carry an id only for a complete key unique on both sides. A row with an id keeps it unchanged.
 
 `fill` runs on every save (`store.save`); `backfill` brings a store written before the declaration up to date once,
 at the engine's start, so the record sync finds an id on every row.
@@ -13,19 +11,24 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from collections import Counter
 
 from loguru import logger
 
 
-def _minted(widget_id: str) -> list[tuple[str, str, str]]:
-    """(collection, id field, carry field) of every collection of `widget_id` that mints its ids."""
+def _minted(widget_id: str) -> list[tuple[str, str, tuple[str, ...]]]:
+    """(collection, id field, carry fields) of every collection of `widget_id` that mints its ids."""
     from widgets import runtime
     colls = (runtime.get(str(widget_id).split("::", 1)[0].split("--", 1)[0]) or {}).get("collections")
     out = []
     for coll, spec in (colls if isinstance(colls, dict) else {}).items():
         mint = spec.get("mint") if isinstance(spec, dict) else None
         if isinstance(mint, dict) and spec.get("id"):
-            out.append((str(coll), str(spec["id"]), str(mint.get("same") or "")))
+            same = mint.get("same") or []
+            fields = [same] if isinstance(same, str) else same
+            if not isinstance(fields, list) or not all(isinstance(f, str) and f for f in fields):
+                fields = []
+            out.append((str(coll), str(spec["id"]), tuple(fields)))
     return out
 
 
@@ -43,6 +46,10 @@ def _before(widget_id: str) -> dict:
     return got if isinstance(got, dict) else {}
 
 
+def _key(row: dict, fields: tuple[str, ...]) -> tuple:
+    return tuple(str(row[f]) for f in fields) if fields and all(row.get(f) for f in fields) else ()
+
+
 def fill(widget_id: str, data: dict) -> int:
     """Give every row of a minting collection of `data` its id (in place); returns how many were minted."""
     minted, before = 0, None
@@ -52,12 +59,16 @@ def fill(widget_id: str, data: dict) -> int:
         if not missing:
             continue
         before = _before(widget_id) if before is None else before
-        carry = {str(r[same]): str(r[idf]) for r in before.get(coll) or [] if isinstance(r, dict)
-                 and same and r.get(same) and r.get(idf)}
+        carry = {}
+        for old in before.get(coll) or []:
+            if isinstance(old, dict) and (key := _key(old, same)):
+                carry[key] = old.get(idf) if key not in carry else None
+        counts = Counter(_key(r, same) for r in rows if isinstance(r, dict))
         taken = {str(r.get(idf)) for r in rows if isinstance(r, dict) and r.get(idf)}
         for r in missing:
-            got = carry.get(str(r.get(same) or "")) if same else None
-            r[idf] = got if got and got not in taken else uuid.uuid4().hex[:12]
+            key = _key(r, same)
+            got = carry.get(key) if counts[key] == 1 else None
+            r[idf] = str(got) if got and str(got) not in taken else uuid.uuid4().hex[:12]
             taken.add(r[idf])
             minted += 1
     return minted

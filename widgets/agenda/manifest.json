@@ -645,7 +645,7 @@
       "his": ["title", "location"],
       "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
       "id": "meetingId",
-      "mint": {"same": "googleId"},
+      "mint": {"same": ["googleCalendarId", "googleId"]},
       "record": {"kind": "appointment", "text": ["title", "date", "startTime", "location"],
                  "time": {"clock": "wall", "day": "date", "start": "startTime", "end": "endTime", "allDay": "allDay",
                           "series": "repeat"},

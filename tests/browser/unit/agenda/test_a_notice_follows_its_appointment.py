@@ -78,7 +78,7 @@ class _Google:
 
     def create_event(self, m, calendar_id=""):
         gid = f"g{len(self.events) + 1}"
-        off = _dt.datetime.now().astimezone().strftime("%z")
+        off = _dt.datetime.fromisoformat(m["date"] + "T12:00").astimezone().strftime("%z")
         off = off[:3] + ":" + off[3:]
         self.events[gid] = {"id": gid, "summary": m["title"], "updated": "u1",
                             "start": {"dateTime": f"{m['date']}T{m['startTime']}:00{off}"},
@@ -142,7 +142,7 @@ def test_an_event_moved_in_google_moves_its_notice(agenda, _scheduler_never_touc
     jobs = _scheduler_never_touches_the_live_journal
     g = _Google()
     monkeypatch.setattr(ag_gcal, "svc", lambda: g)
-    off = _dt.datetime.now().astimezone().strftime("%z")
+    off = _dt.datetime.fromisoformat(DAY + "T12:00").astimezone().strftime("%z")
     off = off[:3] + ":" + off[3:]
 
     def put(gid, title, start, upd):
@@ -159,3 +159,96 @@ def test_an_event_moved_in_google_moves_its_notice(agenda, _scheduler_never_touc
     agenda.tick(_Ctx())
     assert _notices(jobs) == [f"{DAY} 15:00", f"{DAY} 15:00"], "a moved event's notice stayed at its old hour"
     assert _row("Dentista").get("remindAsked") is True, "the notice he asked for became the default one"
+
+
+def _event(title, hour):
+    off = _dt.datetime.fromisoformat(DAY + "T12:00").astimezone().strftime("%z")
+    zone = off[:3] + ":" + off[3:]
+    return {"id": "shared", "summary": title, "updated": str(hour),
+            "start": {"dateTime": f"{DAY}T{hour}:00:00{zone}"},
+            "end": {"dateTime": f"{DAY}T23:00:00{zone}"}}
+
+
+@pytest.mark.parametrize("order", [("a", "b"), ("b", "a")])
+def test_calendar_edits_do_not_cross_matching_event_ids(order):
+    db = {}
+    cal_service.merge(db, {"pulled": [(cid, {"events": [_event(cid, 10)]}) for cid in order]})
+    assert len(db["meetings"]) == 2
+    for m in db["meetings"]:
+        m.update(meetingId=m["title"], reminder_id="notice-" + m["title"])
+    result = cal_service.merge(db, {"pulled": [("b", {"events": [_event("changed", 12)]})]})
+    assert result["moved"][0]["googleCalendarId"] == "b"
+    assert result["moved"][0]["reminder_id"] == "notice-b"
+    assert {m["meetingId"]: m["title"] for m in db["meetings"]} == {"a": "a", "b": "changed"}
+    cal_service.merge(db, {"pulled": [("a", {"deleted": ["shared"]})]})
+    assert [m["meetingId"] for m in db["meetings"]] == ["b"]
+
+
+@pytest.mark.parametrize("move_again", [False, True])
+def test_each_calendar_schedules_its_own_event_and_moves_only_its_notice(
+        move_again, agenda, _scheduler_never_touches_the_live_journal, monkeypatch):
+    g = _Google()
+    monkeypatch.setattr(ag_gcal, "svc", lambda: g)
+    pulled = [("a", {"events": [_event("A", 10)]}), ("b", {"events": [_event("B", 15)]})]
+    monkeypatch.setattr(g, "fetch", lambda db: {"ok": True, "pulled": pulled})
+    agenda.tick(_Ctx())
+    jobs = _scheduler_never_touches_the_live_journal
+    assert _notices(jobs) == [f"{DAY} 08:00", f"{DAY} 13:00"]
+    kept = _row("B")["reminder_id"]
+    pulled[:] = [("a", {"events": [_event("A", 18)]})]
+    agenda.tick(_Ctx())
+    assert _notices(jobs) == [f"{DAY} 13:00", f"{DAY} 16:00"]
+    assert _row("B")["reminder_id"] == kept
+    pulled[:] = [("a", {"events": [_event("A", 19)] if move_again else [], "deleted": ["shared"]})]
+    agenda.tick(_Ctx())
+    assert _notices(jobs) == [f"{DAY} 13:00"]
+    assert _row("B")["reminder_id"] == kept
+
+
+def test_one_calendar_cannot_hide_another_calendars_series():
+    db = {"meetings": [{"googleSeriesId": "master", "googleCalendarId": "a"}]}
+    event = {**_event("Lesson", 11), "recurringEventId": "master"}
+    cal_service.merge(db, {"pulled": [(cid, {"events": [event]}) for cid in ("a", "b")]})
+    assert [m["googleCalendarId"] for m in db["meetings"]] == ["a", "b"]
+
+
+def test_same_time_and_name_are_not_copies_across_calendars():
+    from widgets.agenda import reminders, sweep
+    a = {"source": "google", "googleId": "shared", "googleCalendarId": "a", "title": "Choir", "date": DAY}
+    b = dict(a, googleCalendarId="b")
+    assert sweep.with_copies({"meetings": [a, b]}, [a]) == [a]
+    assert not reminders._same_row(a, b)
+
+
+def test_incomplete_keys_cannot_replace_or_delete_rows():
+    rows = [{"source": "google", "googleId": "shared", "title": name} for name in ("left", "right")]
+    db = {"meetings": list(rows)}
+    cal_service.merge(db, {"pulled": [("a", {"deleted": ["shared"]}),
+                                      ("b", {"events": [{**_event("invalid", 10), "id": None}]})]})
+    assert db["meetings"] == rows
+
+
+def test_sync_keeps_provider_ids_in_its_public_summary(monkeypatch):
+    db = {}
+    delta = {"events": [_event("Lesson", 11)]}
+    monkeypatch.setattr(cal_service, "fetch", lambda *_: {"ok": True, "pulled": [("a", delta)]})
+    summary = cal_service.sync(db)
+    assert summary["new_ids"] == ["shared"] and "new_keys" not in summary
+    delta = {"deleted": ["shared"]}
+    summary = cal_service.sync(db)
+    assert summary["removed_ids"] == ["shared"] and "removed" not in summary
+
+
+def test_a_replacement_from_another_calendar_cannot_inherit_a_saved_reference(
+        agenda, _scheduler_never_touches_the_live_journal, monkeypatch):
+    g = _Google()
+    monkeypatch.setattr(ag_gcal, "svc", lambda: g)
+    pulled = [("a", {"events": [_event("A", 10)]})]
+    monkeypatch.setattr(g, "fetch", lambda db: {"ok": True, "pulled": pulled})
+    agenda.tick(_Ctx())
+    saved = _row("A")["meetingId"]
+    pulled[:] = [("a", {"deleted": ["shared"]}), ("b", {"events": [_event("B", 10)]})]
+    agenda.tick(_Ctx())
+    rows = agenda.load_db()["meetings"]
+    assert len(rows) == 1 and rows[0]["googleCalendarId"] == "b"
+    assert rows[0]["meetingId"] != saved

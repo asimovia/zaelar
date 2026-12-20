@@ -313,15 +313,20 @@ def tick(ctx) -> None:
         res = s.merge(db, pulled) if pulled is not None else {"ok": False}
         if repush(s, db):                                  # what Google refused before, offered again (V2-880)
             res["changed"] = True
-        by_gid = {m.get("googleId"): m for m in db.get("meetings", []) if m.get("source") == "google"}
+        by_key = {(m.get("googleCalendarId"), m.get("googleId")): m
+                  for m in db.get("meetings", []) if m.get("source") == "google"}
+        for old in res.get("removed") or []:
+            ag._cancel_reminder(old, db)
         for old in res.get("moved") or []:                 # moved in Google: its notice moves with it (X8)
-            if (m := by_gid.get(old["googleId"])) is not None:
+            if (m := by_key.get((old["googleCalendarId"], old["googleId"]))) is not None:
                 ag.reminders.move_with(m, old, db)
-        if res.get("new_ids"):
+            else:                                         # moved and deleted in the same delta
+                ag._cancel_reminder(old, db)
+        if res.get("new_keys"):
             # A freshly-synced Google event gets Zaelar's own SPOKEN reminder, same ~2h-before policy as a
             # locally-dictated appointment — Google's own notification is a different, silent channel.
-            for gid in res["new_ids"]:
-                m = by_gid.get(gid)
+            for key in res["new_keys"]:
+                m = by_key.get(key)
                 if m and not m.get("allDay") and not m.get("reminder_id"):
                     jid, at = ag._schedule_reminder(m.get("title", "Cita"), m.get("date", ""), m.get("startTime", ""))
                     if jid:

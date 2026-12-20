@@ -152,13 +152,13 @@ def move_with(m: dict, old: dict, db: dict | None = None) -> None:
 
 
 def _same_row(a: dict, b: dict) -> bool:
-    """The same appointment, in memory or read back from the store: by `id` or `googleId` when either carries one,
-    else by what it says and when (a local row has no id of its own)."""
+    """Compare provider rows within their calendar, local rows by id or description."""
     if a is b:
         return True
-    keys = [k for k in ("id", "googleId") if a.get(k) not in (None, "") or b.get(k) not in (None, "")]
-    if keys:
-        return any(a.get(k) == b.get(k) for k in keys)
+    if a.get("googleId") or b.get("googleId"):
+        return all(a.get(k) and a[k] == b.get(k) for k in ("googleCalendarId", "googleId"))
+    if a.get("id") not in (None, "") or b.get("id") not in (None, ""):
+        return a.get("id") == b.get("id")
     return all(a.get(k) == b.get(k) for k in ("title", "date", "startTime"))
 
 
