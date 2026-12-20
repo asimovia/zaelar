@@ -256,6 +256,8 @@ def test_live_first_criterion(world, monkeypatch, request_text, target):
     {"desktop": "wallpaper"}, {"widget": "generated", "field": "title", "expect": ""},
     {"widget": "generated", "field": "title", "expect": " PRESENT ", "count": 5},
     {"widget": "generated", "collection": "entries", "count": {}},
+    {"widget": "generated", "collection": "entries", "count": {"min": 0}},
+    {"widget": "generated", "collection": "entries", "count": {"min": "-1"}},
     {"widget": "generated", "collection": "entries", "where": "ignored", "with": {"title": " "}},
     {"widget": "generated", "collection": "entries", "where": {}, "with": {}, "expect": None},
 ])

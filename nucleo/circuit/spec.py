@@ -635,7 +635,7 @@ def presence_only(done_when) -> bool:
         if kind == "rows":
             count, where = c.get("count"), c.get("where")
             if isinstance(count, dict):
-                return count.get("min") is None and count.get("max") is None
+                return count.get("max") is None and _verify._count_ok(0, count) is not False
             if count is not None or expect != "present" or (isinstance(where, dict) and where):
                 return False
             return not isinstance(c.get("with"), dict) or not _baseline.stated_values(c)

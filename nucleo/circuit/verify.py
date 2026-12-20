@@ -55,16 +55,14 @@ def _clauses(done_when) -> tuple[str, list]:
     return ("all", [c for c in done_when if isinstance(c, dict)]) if isinstance(done_when, list) else ("", [])
 
 
-def _count_ok(n: int, want) -> bool:
-    if isinstance(want, dict):
-        lo, hi = want.get("min"), want.get("max")
-        if lo is not None and n < int(lo):
-            return False
-        return not (hi is not None and n > int(hi))
+def _count_ok(n: int, want) -> bool | None:
     try:
-        return n == int(want)
-    except Exception:  # noqa: BLE001
-        return False
+        if not isinstance(want, dict):
+            return n == int(want)
+        lo, hi = want.get("min"), want.get("max")
+        return (lo is None or n >= int(lo)) and (hi is None or n <= int(hi))
+    except (TypeError, ValueError, OverflowError):
+        return None if isinstance(want, dict) else False
 
 
 def kind_of(clause: dict) -> str:
