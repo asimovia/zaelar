@@ -1,17 +1,8 @@
 """Playing a track that is a FILE in the agent's own library (V2-638).
 
-The music widget had exactly two ways to make sound: a Spotify device, or a hidden YouTube iframe. Both are
-somebody else's catalog. This is the third — a file we hold, in `library/audio/` — and it is what makes a
-playlist able to mix a Spotify link, a YouTube link and a local file, which is what the operator asked for.
-
-**A local track needs no new schema.** The track shape already carries `uri`, dispatched by `_play_track`, and
-YouTube-audio already uses a scheme there (`yt:<id>`). So a local track is just `uri = "local:<rel>"`, and every
-existing path — playlists, Recent, Top, dedup by title/artist — keeps working untouched.
-
-What IS new is that this provider plays in the PAGE rather than out of process: `db["local"]` carries the src
-and a sequence number, and `widget.js` mounts an `<audio>` for it, exactly as it mounts the hidden iframe for
-YouTube. The `seq` is what makes re-playing the SAME file work — without it the widget cannot tell "play this
-again" from "nothing changed" and the second request is silently ignored.
+A library track uses the same uri field as streamed tracks, with the local:<rel> scheme.
+The page mounts one audio element per play. Its sequence survives a stop so delayed events
+cannot close a replay of the same file.
 """
 from __future__ import annotations
 
@@ -56,7 +47,10 @@ def play(db: dict, track: dict) -> dict:
     rec = index.entry_for(rel) if rel else None
     if not rec or not rec.get("playable"):
         return {"ok": False, "message": "", "reason": say("musica", "say_file_gone", "that file is no longer in your library")}
-    cur = dict(db.get("local") or {})
+    from connectors import music
+    music.claim_start()
+    # Remember the last play across stop, even when the same file comes back.
+    db["local_seq"] = int(db.get("local_seq") or (db.get("local") or {}).get("seq") or 0) + 1
     db["local"] = {
         "src": rec["url"],
         "rel": rec["rel"],
@@ -64,17 +58,11 @@ def play(db: dict, track: dict) -> dict:
         "artist": track.get("artist") or "",
         "art": track.get("art") or "",
         "paused": False,
-        # Bumped on EVERY play, so asking for the same file twice is two events and not one silent no-op.
-        "seq": int(cur.get("seq") or 0) + 1,
+        "seq": db["local_seq"],
     }
     # The bar shows ONE thing. Leaving the YouTube block behind would have the card claiming two songs at once.
     db["yt"] = {}
     return {"ok": True, "message": "", "reason": ""}
-
-
-def stop(db: dict) -> None:
-    if db.get("local"):
-        db["local"] = {}
 
 
 def display(db: dict) -> dict:

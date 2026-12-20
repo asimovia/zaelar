@@ -222,3 +222,38 @@ def test_the_newest_request_is_the_one_that_sounds(world, monkeypatch):
     from widgets import store
     assert amy.ok and out["bruce"].reason == "superseded" and not out["bruce"].ok
     assert (store.load("musica", {}).get("yt") or {}).get("videoId") == "vidAmy00001", "the older start took the speaker"
+
+
+def test_a_confirmed_start_replaces_the_file_but_a_late_end_never_advances_it(world, monkeypatch):
+    from widgets import store
+    from widgets.musica import data
+    world(_Spotify([]))
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "seq": 7}})
+    result = music.control("play", "a song")
+    assert result.ok and result.provider == "youtube"
+    db = store.load("musica", {})
+    assert not db.get("local") and db["yt"]["videoId"]
+    calls = []
+    monkeypatch.setattr(music, "control", lambda *a, **k: calls.append(a))
+    data.apply_action("ended", {"local_seq": 7})
+    assert not calls
+
+
+def test_a_late_placement_cannot_retire_a_newer_file(world, monkeypatch):
+    from widgets import store
+    from widgets.musica import local_audio
+    from library import index
+    world(_Spotify([]))
+    monkeypatch.setattr(index, "entry_for", lambda rel: {"playable": True, "url": "/api/library/audio/b.mp3",
+                                                        "name": "b", "rel": rel})
+
+    @music._asked_start
+    def in_flight():
+        db = {}
+        assert local_audio.play(db, {"uri": "local:audio/b.mp3"})["ok"]
+        store.save("musica", db)
+        music.placement.record("youtube")
+        assert music.superseded()
+        assert store.load("musica", {})["local"]["src"].endswith("b.mp3")
+
+    in_flight()

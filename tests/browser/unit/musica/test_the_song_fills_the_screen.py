@@ -379,3 +379,30 @@ def test_a_library_with_something_in_it_is_still_the_library(_page):
     _mount(_page, _data(playlists=[{"id": "p", "name": "Disco", "art": "", "tracks": [_track("A")]}]))
     assert _page.query_selector(".hb-mus2-hero") is None
     assert _page.query_selector(".hb-mus2-pl") is not None
+
+
+def test_only_the_mounted_play_can_finish_or_report(_page):
+    _mount(_page, _data())
+    _page.evaluate("""async () => {
+        window.players = await import('/widgets/musica/js/players.js');
+        window.pauses = [];
+        HTMLMediaElement.prototype.play = () => Promise.resolve();
+        HTMLMediaElement.prototype.pause = function(){ pauses.push(this); };
+    }""")
+    _page.route("**/*youtube*/**", lambda route: route.abort())
+    for seq, name in enumerate(["a", "a", "b", None], 1):
+        loc = {"src": f"/api/library/audio/{name}.mp3", "seq": seq} if name else {}
+        _rerender(_page, _data(local=loc, mode="local") if name else _data(yt=_yt(), mode="youtube"))
+        if not name:
+            assert _page.locator("iframe").count() == 1
+        if seq > 1:
+            assert _page.evaluate("""() => {
+                old.dispatchEvent(new Event('playing'));
+                old.dispatchEvent(new Event('ended'));
+                return pauses.includes(old) && !old.hasAttribute('src') && !players.heard.playing;
+            }""")
+            assert not _calls(_page, "ended")
+        _page.evaluate("window.old = document.querySelector('audio')")
+    _rerender(_page, _data(local={"src": "/api/library/audio/b.mp3", "seq": 5}))
+    _page.evaluate("document.querySelector('audio').dispatchEvent(new Event('ended'))")
+    assert _calls(_page, "ended") == [{"local_seq": 5}]

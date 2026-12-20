@@ -59,9 +59,8 @@ if (typeof window !== "undefined" && !window.__hbMusicaYtBound){
   window.addEventListener("message", (ev) => {
     if (typeof ev.data !== "string" || ev.data.indexOf("\"event\"") < 0) return;
     let d; try{ d = JSON.parse(ev.data); }catch(_){ return; }
-    // Only OUR hidden player (the handshake id): the youtube WIDGET's player also emits onStateChange on this
-    // same window since V2-366, and without this filter a video ending would advance the MUSIC queue.
-    if (d.id !== "hb-musica") return;
+    if (d.id !== "hb-musica" || !_frameNow) return;
+    if (ev.source && ev.source !== window && ev.source !== _frameNow.contentWindow) return;
     if (d.event === "onReady" && _ytReady) _ytReady();
     else if (d.event === "onStateChange" && Number(d.info) === 0 && _ytEnded) _ytEnded();   // 0 = ENDED
     else if (d.event === "onError" && _ytRefused) _ytRefused(String(d.info));   // 101/150 = embedding refused
@@ -69,8 +68,6 @@ if (typeof window !== "undefined" && !window.__hbMusicaYtBound){
       const info = d.info, was = _ytClock.at ? _ytClock.t : null;
       if (typeof info.currentTime === "number"){ _ytClock.t = info.currentTime; _ytClock.at = Date.now(); }
       if (typeof info.duration === "number" && info.duration > 0) _ytClock.d = info.duration;
-      // a message still queued by a replaced player is not the current one's
-      if (_frameNow && ev.source && ev.source !== window && ev.source !== _frameNow.contentWindow) return;
       const p = {}, st = info.playerState, vid = info.videoData && info.videoData.video_id;
       if (st === 1 || st === 3) _frameStarted = true;
       // A player still loading (-1 unstarted, 5 cued) has not been refused anything: its muted «not yet» is not the
@@ -121,29 +118,19 @@ export function ytPosition(vid, playing){
 // explicit; a ctx without the field must not leave the player muted forever.
 export function halted(ctx){ return !!(ctx && ctx.running === false); }
 
-// V2-638 — a track that is a FILE we hold plays HERE, in the page, through a plain <audio> against our own
-// library route. It shares `_ytHost` with the hidden YouTube iframe because only one of the two can ever be
-// mounted (the server clears the yt block when a local track starts), and the same memo guards (`_hbSeq`)
-// keep a re-render from restarting the song — the reason the seq exists at all is that asking for the SAME
-// file twice must still be two events.
+// A play owns its element. Replaying a file retires the previous callbacks just like switching sources.
 export function syncLocalPlayer(el, data, ctx){
-  const loc = data.local || {};
-  const host = el._ytHost;
-  const stopped = halted(ctx);
-  if(!loc.src){
-    if(el._hbAudio){ host.textContent = ""; el._hbAudio = null; el._hbLocal = null; el._hbLocSeq = null; _replaced(ctx, false); }
-    return false;
-  }
-  if(el._hbLocal === loc.src && el._hbAudio){        // same file -> only apply the new command
-    applyPendingSeek(el, loc, () => el._hbAudio.currentTime,
-                     (secs) => { try{ el._hbAudio.currentTime = secs; }catch(_){} });
-    if(el._hbLocSeq !== loc.seq){
-      el._hbLocSeq = loc.seq;
-      if(loc.paused || stopped) el._hbAudio.pause();
-      else { try{ el._hbAudio.currentTime = 0; }catch(_){} const q = el._hbAudio.play(); if(q && q.catch) q.catch(function(){}); }
-    }
+  const loc = data.local || {}, host = el._ytHost, old = el._hbAudio;
+  if(old && loc.src && el._hbLocal === loc.src && el._hbLocSeq === loc.seq){
+    applyPendingSeek(el, loc, () => old.currentTime, (secs) => { try{ old.currentTime = secs; }catch(_){} });
     return true;
   }
+  if(old){
+    el._hbAudio = null;
+    old.pause(); old.removeAttribute("src"); old.load(); old.remove();
+    if(!loc.src) _replaced(ctx, false);
+  }
+  if(!loc.src) return false;
   host.textContent = "";
   el._hbFrame = null; el._hbVid = null; el._hbSeq = null;   // the iframe, if any, is gone with the innerHTML
   el._hbSeekN = Number((loc.seek || {}).n || 0);            // a seek asked of the PREVIOUS file is not asked here
@@ -152,16 +139,17 @@ export function syncLocalPlayer(el, data, ctx){
   a.preload = "metadata";
   // Our own library route only — never an arbitrary origin (the V2-620 boundary).
   if(String(loc.src).startsWith("/api/library/")) a.src = loc.src;
-  if(!(loc.paused || stopped)){ const q = a.play(); if(q && q.catch) q.catch(function(){}); }
-  a.addEventListener("ended", function(){ try{ ctx.action("ended"); }catch(_){} });
-  // V2-884 step 2 — our <audio> says what the embed says (it has no song id): all once it can, then each change
   _frameNow = null; _replaced(ctx);
-  a.addEventListener("loadedmetadata", () => _report({playing: !a.paused && !a.ended, ..._sound(a)}));
-  a.addEventListener("playing", () => _report({playing: true}));
-  a.addEventListener("pause", () => _report({playing: false}));
-  a.addEventListener("volumechange", () => _report(_sound(a)));
-  host.appendChild(a);
   el._hbAudio = a; el._hbLocal = loc.src; el._hbLocSeq = loc.seq;
+  if(old){ a.volume = old.volume; a.muted = old.muted; }
+  const on = (name, fn) => a.addEventListener(name, () => { if(el === _el && el._hbAudio === a) fn(); });
+  on("ended", () => ctx.action("ended", {local_seq: loc.seq}));
+  on("loadedmetadata", () => _report({playing: !a.paused && !a.ended, ..._sound(a)}));
+  on("playing", () => _report({playing: true}));
+  on("pause", () => _report({playing: false}));
+  on("volumechange", () => _report(_sound(a)));
+  host.appendChild(a);
+  if(!loc.paused && !halted(ctx)) a.play()?.catch(() => {});
   return true;
 }
 

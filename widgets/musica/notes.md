@@ -136,6 +136,10 @@ A seek asked by VOICE travels the other way: `seek {to|by}` leaves a numbered co
 - ⚠️ **`_bump(yt, "load")` drops a pending seek** — a new video is loaded IN PLACE in the same block, so an
   unapplied command would cross over and move the NEXT song by the seconds meant for the last one (the local
   block is rebuilt from scratch on every play and needs no equivalent);
+- A local play owns one audio element. Replacement releases its source and invalidates its listeners.
+  Files and connectors share the start order. A confirmed connector placement retires the file under the store lock.
+  The internal `ended` action carries `local_seq` for files only. The counter survives stop, so a delayed
+  finish cannot end a replay or skip the connector queue. An explicit `next` still skips the current file.
 - ⚠️ **a seek must not bump `local.seq`** — `seq` means «start this file again» (V2-638), so a seek that
   bumped it would restart the very song it was asked to move inside.
 

@@ -41,6 +41,13 @@ _LATEST = {"n": 0}
 _TICKET: "contextvars.ContextVar[int]" = contextvars.ContextVar("music_start_ticket", default=0)
 
 
+def claim_start() -> int:
+    """Page files and provider starts share the same order."""
+    with _START_LOCK:
+        _LATEST["n"] = next(_START_SEQ)
+        return _LATEST["n"]
+
+
 def _asked_start(fn):
     """A public start takes its number when it is asked; a start nested in another (a whole that falls back to its
     songs, a take-over replaying what was held) keeps the outer one's."""
@@ -50,10 +57,7 @@ def _asked_start(fn):
     def run(*a, **k):
         if _TICKET.get():
             return fn(*a, **k)
-        with _START_LOCK:
-            n = next(_START_SEQ)
-            _LATEST["n"] = n
-        tok = _TICKET.set(n)
+        tok = _TICKET.set(claim_start())
         try:
             return fn(*a, **k)
         finally:
@@ -205,16 +209,10 @@ def _start(prov: "MusicProvider", dev: "dict | None", screen: str, query: str, r
 def _after_start(prov: "MusicProvider", dev: "dict | None", screen: str, query: str, res: MusicResult) -> None:
     """A start sounded: the player it moved away from goes quiet (one sound), and where it went is recorded."""
     before = sounding_provider()
-    if before is not None and before.name != prov.name and not getattr(before, "plays_elsewhere", False):
+    if before is not None and before.name != prov.name:
         try:
-            before.pause()
-        except Exception as _e:  # noqa: BLE001
-            logger.debug("_after_start: degraded, carrying on without it: %s", _e)
-    elif before is not None and before.name != prov.name:
-        # The provider it moves away from plays on a device: pause it only when that device is OURS — another
-        # person's playback is never touched by a start of ours.
-        try:
-            if not _foreign_device(before):
+            # A device playing somebody else's selection is never ours to pause.
+            if not getattr(before, "plays_elsewhere", False) or not _foreign_device(before):
                 before.pause()
         except Exception as _e:  # noqa: BLE001
             logger.debug("_after_start: degraded, carrying on without it: %s", _e)
@@ -419,6 +417,7 @@ def elsewhere(playing_only: bool = True) -> dict:
     return {}
 
 
+@_asked_start
 def _take_over() -> MusicResult:
     """He chose to take the account's playback here. What he last asked for and was held (`placement.held`) starts
     now on our device; with nothing held, what sounds elsewhere moves here (the provider's transfer). Never without

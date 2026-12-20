@@ -487,7 +487,7 @@
       "desc": "interno: lo dispara el propio reproductor al terminar una canción para avanzar la cola — nunca una orden de voz, no invocar",
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "internal": true,
-      "payload": {}
+      "payload": {"local_seq": "Solo para archivos locales, número de la reproducción que terminó"}
     },
     "enrich_art": {
       "desc": "interno: lo dispara el propio widget para pedir la portada de una canción sin foto — nunca una orden de voz, no invocar",
