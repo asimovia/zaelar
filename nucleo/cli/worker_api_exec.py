@@ -46,15 +46,13 @@ def _without_protocol(man: dict) -> dict:
 
 
 def _what_it_offers(wid: str, man: dict, *, full: bool) -> dict:
-    """What a worker reads of a widget is what the manager's `read_widget` reads (`memory_read.widget_facts`): its state
-    line (V2-884: the one reader the turn uses) and digest (`holds`), every action grouped by the screen it is
-    offered on, with its hint, and their fields.
-    The whole manifest (mensajeria 34 KB, agenda 31 KB) only when it asks for it (`full: true`); its declaration
-    alone is `card`."""
+    """Share the manager's state and action digest. Offer declared report paths for verification.
+    Only an explicit full read includes the manifest."""
     from nucleo.conversation_host.memory_read import widget_facts
+    from nucleo.circuit import spec_declares
     f = widget_facts(wid, every_screen=True)
     return {"widget": wid, "holds": f["holds"], "actions": f["actions"], "fields": f["fields"],
-            **({"manifest": _without_protocol(man)} if full else {})}
+            "report_fields": spec_declares.report_paths(man), **({"manifest": _without_protocol(man)} if full else {})}
 
 
 async def _exec_allow(action: str, payload: dict, rec) -> dict:

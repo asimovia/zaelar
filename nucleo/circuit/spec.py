@@ -559,27 +559,23 @@ async def _tell_worker(rec, e: dict, *, wait_s: float = 90.0) -> None:
 _INFER_TIMEOUT_S = 12.0
 
 
-def _readable() -> dict[str, dict]:
-    """What each card DECLARES a spec can read — its collections (manifest) and whether it declares `empty`
-    (its view). Live pass 62, A1: the model wrote `results.view[title~=27]` for a monitor hunt — a collection no
-    card declares — and the spec was born unverifiable. It can only name what is here."""
-    out: dict[str, dict] = {}
+def _readable() -> str:
+    """Bound each list separately so collections cannot crowd out surface-only cards. Never probe live views."""
+    cards, reports = [], []
     try:
-        from widgets import rows as _rows, runtime as _rt
-        from nucleo import truth as _truth
-        for w in _rt.catalog():
-            base = str(w.get("id") or "").strip().lower()
-            if not base:
+        from widgets import rows, runtime
+        for man in runtime.catalog():
+            wid = str(man.get("id") or "").strip().lower()
+            if not wid:
                 continue
-            cols = sorted(_rows.declared(base))
-            view = _truth.widget_view(base) or {}
-            has_empty = isinstance(view, dict) and "empty" in view
-            if cols or has_empty:
-                out[base] = {"collections": cols, "empty": has_empty,
-                             "fields": {c: fs for c in cols if (fs := create_fields(base, c))}}
+            if len(cards) < 30 and (cols := sorted(rows.declared(wid))):
+                fields = [f"{c} fields {', '.join(fs)}" for c in cols if (fs := create_fields(wid, c))]
+                cards.append(f"  · {wid}: collections " + ", ".join(cols + fields))
+            if len(reports) < 30 and (paths := _spec_declares.report_paths(man)):
+                reports.append(f"  · {wid}: {', '.join(paths[:8])}")
     except Exception:  # noqa: BLE001
         pass
-    return out
+    return "\n".join(cards + reports) or "  (none)"
 
 
 def create_fields(wid: str, collection: str) -> list[str]:
@@ -591,17 +587,24 @@ def create_fields(wid: str, collection: str) -> list[str]:
 
 
 def _sanitize(done_when: dict) -> dict | None:
-    """Keep only the clauses the product can read (a DECLARED collection, a field the card's view carries). An
-    unreadable clause is DROPPED, never rewritten into «the card is not empty» (V2-852 T10): a card's state is evidence
-    for `verify`, never the request's end state. Nothing left → None: the worker states it at checkpoint 1."""
-    from nucleo.circuit import verify as _verify
+    """Reject undeclared surface fields. Drop other unreadable clauses without substituting mere presence.
+    Nothing left → None: the worker states the goal at checkpoint 1."""
+    from nucleo.circuit import reported, verify as _verify
     from widgets import acceptance as _acceptance, rows as _rows
     mode, clauses = _verify._clauses(done_when)
     kept: list[dict] = []
     for c in clauses:
         kind = _verify.kind_of(c)
         wid = str(c.get("widget") or "").strip().lower().split("::", 1)[0]
-        if kind == "field" and wid:
+        if kind == "field" and wid and str(c["field"]).startswith(reported.PREFIX):
+            field_type = _spec_declares.report_types(_manifest(wid)).get(c["field"])
+            if not field_type:
+                return None
+            # A flag can already be true before this errand. Only let it qualify a specific goal in ALL.
+            if field_type == "bool" and (mode != "all" or str(c.get("is")).lower() not in ("true", "false")
+                                         or {"has", "count", "where", "with"} & c.keys()):
+                return None
+        elif kind == "field" and wid:
             try:              # demo pass 78: `documento.content`, the view carries `body` — unreadable, dropped
                 from nucleo import truth as _truth
                 fview = _truth.widget_view(wid)
@@ -621,23 +624,26 @@ def _sanitize(done_when: dict) -> dict | None:
 
 
 def presence_only(done_when) -> bool:
-    """Every clause only says a card HAS something (not empty, visible, a bare collection): a card's state, never a
-    request's end state (V2-852 T10, I2) — «a GLC search» met by its first row. Pure; empty → False."""
+    """A card having something is no proof of the requested result (V2-852 T10)."""
     from nucleo.circuit import verify as _verify
     cl = _verify._clauses(done_when)[1]
 
-    def _flag(v) -> bool:
-        return isinstance(v, bool) or str(v).strip().lower() in ("true", "false")
-
-    def _field_presence(c) -> bool:
-        # a field clause that says only that the field is there or a boolean flag of it (`results.items PRESENT`, C13
-        # r5; `empty is false`) — never a value the request named (`status is booked`, `has «Rowan»`)
-        return ("field" in c and not ({"has", "count", "where", "with"} & set(c))
-                and (("is" not in c and c.get("expect", "present") == "present") or _flag(c.get("is"))))
-    return bool(cl) and all(
-        c.get("expect") == "visible" or _field_presence(c)
-        or (_verify.kind_of(c) == "rows" and not ({"where", "with", "count"} & set(c))
-            and c.get("expect", "present") == "present") for c in cl)
+    def _presence(c) -> bool:
+        kind, expect = _verify.kind_of(c), _verify.expectation(c)
+        if kind == "canvas":
+            return expect == "visible"
+        if kind == "rows":
+            count, where = c.get("count"), c.get("where")
+            if isinstance(count, dict):
+                return count.get("max") is None and _verify._count_ok(0, count) is not False
+            if count is not None or expect != "present" or (isinstance(where, dict) and where):
+                return False
+            return not isinstance(c.get("with"), dict) or not _baseline.stated_values(c)
+        # Scalar comparisons take precedence over expect. Row selectors have no effect on a scalar.
+        if "is" in c:
+            return str(c["is"]).strip().lower() in ("true", "false")
+        return "has" not in c and expect == "present"
+    return bool(cl) and all(_presence(c) for c in cl)
 
 
 from nucleo.circuit import spec_declares as _spec_declares  # noqa: E402 — split by concern (2026-11-06)
@@ -647,11 +653,6 @@ from nucleo.circuit.spec_names import _assistant_names, _without_the_assistants_
 def _infer_messages(goal: str) -> list[dict]:
     cat = catalogue()
     listing = "\n".join(f"  · {t} ({wa})" for t, wa in list(cat.items())[:40]) or "  (none)"
-    readable = _readable()
-    cards = "\n".join(
-        f"  · {w}: " + ", ".join(([f"collections {', '.join(d['collections'])}"] if d["collections"] else [])
-                                + [f"{c} fields {', '.join(fs)}" for c, fs in (d.get("fields") or {}).items()])
-        for w, d in list(readable.items())[:30] if d["collections"]) or "  (none)"
     return [
         {"role": "system",
          "content": (
@@ -666,11 +667,11 @@ def _infer_messages(goal: str) -> list[dict]:
              "  {\"desktop\": \"wallpaper\", \"has\": \"text\"} / \"expect\": \"changed\"\n"
              "  {\"canvas\": W, \"expect\": \"visible\"}\n"
              "Prefer \"expect\": \"changed\" when the errand only says WHICH by index or by «that one». Never invent "
-             "a target that is not listed. "
+             "a target that is not listed. Keep report. in declared paths and copy the requested final value verbatim. "
              + (f"The assistant is called {', '.join(sorted(_assistant_names()))}: when the errand addresses it by name, "
                 "that name is how he spoke to it, never a term to look for. " if _assistant_names() else "")
              + "Targets the widgets attest (target → widget:action):\n" + listing
-             + "\nWhat each widget declares a clause may read (only these collections and fields):\n" + cards)},
+             + "\nWhat each widget declares a clause may read (only these collections and fields):\n" + _readable())},
         {"role": "user", "content": (goal or "").strip()[:1200]},
     ]
 
