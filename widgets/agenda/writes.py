@@ -1,17 +1,6 @@
-"""widgets/agenda/writes.py — the agenda's own record of the meeting writes that LANDED.
-
-An action's end state (`manifest.json` `actions.<a>.done_when`) must describe what THIS call left true, never
-something an older row satisfies: «Dentist on the 12th is in the calendar» is already true when he had it there
-last week, and «the notice is set» is true of every row that got its default notice. A row of `meetings` alone
-cannot tell the two apart — meetings carry no id of their own, and the store is the operator's calendar, not a
-log.
-
-So every meeting write that lands appends one entry here, with an id: `{id, action, title, asked, askedId,
-meetingId, date, startTime, at}` — `askedIds` the whole batch a call named (`batch_of`), `askedId` the appointment the CALL named by its id (V2-965: a day moved out of a
-series lands on a new row, and the end state still reads the call's own id), `meetingId` the row it landed on.
-The end state pairs the REAL outcome (the meeting row, the occurrence gone) with `writes … expect: added` — an
-entry that did not exist when the request was born (`nucleo/circuit/baseline.py`). Bounded: only the last
-`KEEP` entries stay; the baseline only ever needs the ones that match a title right now.
+"""Each landed write gets a fresh receipt, even when it settles an existing appointment.
+The baseline excludes older receipts. askedId identifies the original target when moving
+one occurrence creates a separate meetingId. Only the latest KEEP receipts survive.
 """
 from __future__ import annotations
 
@@ -40,6 +29,12 @@ def batch_of(payload: dict) -> str:
     return str(raw or "").strip()
 
 
+def schedule(row: dict) -> str:
+    """Compare the actual rule, including interval, weekdays and limit, in its calendar format."""
+    from . import recur
+    return recur.to_rrule(row.get("repeat")) or row.get("endDate") or "once"
+
+
 def note(db: dict, action: str, row: dict | None = None, *, title: str = "", asked: str = "", mid: str = "",
          batch: str = "") -> dict:
     """Record that `action` landed on `row` (or on `title` when the row is gone, as in a cancel). `asked` is the
@@ -53,6 +48,8 @@ def note(db: dict, action: str, row: dict | None = None, *, title: str = "", ask
              "title": str(r.get("title") or title or ""), "asked": str(ASKED.get() or asked or "")[:160],
              "date": str(r.get("date") or ""),
              "startTime": str(r.get("startTime") or ""), "at": round(time.time(), 3)}
+    if action == "add_meeting":
+        entry.update(schedule=schedule(r), allDay=r.get("allDay") is True, endTime=r.get("endTime", ""))
     log = db.get(KEY) if isinstance(db.get(KEY), list) else []
     db[KEY] = (log + [entry])[-KEEP:]
     return entry

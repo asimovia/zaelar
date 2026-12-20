@@ -24,6 +24,46 @@ def _a_drop_project(action, payload, db, _extra) -> dict:
     return _d._Continue(_extra)
 
 
+def booking(db: dict, payload: dict) -> dict:
+    """Resolve explicit hours before considering a suggested slot."""
+    from . import free
+    if "allDay" not in payload and payload.get("all_day") is True:
+        payload = {**payload, "allDay": True}
+    moment = _d.re.match(r"^\s*(\d{4}-\d{2}-\d{2})[T ]+(\d{1,2}:\d{2})\s*$", str(payload.get("date") or ""))
+    if moment:
+        payload = {**payload, "date": moment[1]}
+        if not str(payload.get("startTime") or payload.get("time") or "").strip():
+            payload["startTime"] = moment[2]
+    return free.with_the_slot_found(db, _tw.said_when(payload), _d._resolve_date)
+
+
+def meeting_shape(payload: dict, title: str) -> tuple[dict, str]:
+    """Resolve the same first occurrence for the write and its pre-write check."""
+    _rawdate = str(payload.get("date", "") or "")
+    _rawtime = str(payload.get("startTime", "") or payload.get("time", "") or "")
+    date = _d._resolve_date(_rawdate, at=_d._resolve_time(_rawtime) if _rawtime.strip() else "")
+    if not _rawtime.strip():
+        # No hour means all day. A later timed twin can supply the hour.
+        _new = {"title": title, "date": date, "allDay": True}
+    else:
+        start = _d._resolve_time(_rawtime)
+        end = payload.get("endTime", "")
+        if not _d.re.match(r"^\d{1,2}[:h]\d{2}$|^\d{2}:\d{2}$", str(end)):
+            # A DURATION is how he says the end («a 45-minute slot»): the model sent `duration: 45` and
+            # the card answered «no sé guardar duration», wrote a one-hour row and told him so (V2-773
+            # final pass, C3). The same keys `move_meeting` already reads (`edit._DUR_KEYS`).
+            _dur = next((str(payload.get(k) or "") for k in _d.edit._DUR_KEYS if str(payload.get(k) or "").strip()), "")
+            _m = _d.re.search(r"\b\d{1,4}(?!\d)", _dur)
+            if _m and 0 < int(_m.group()) <= 24 * 60:
+                _t = int(start[:2]) * 60 + int(start[3:5]) + int(_m.group())
+                end = f"{(_t // 60) % 24:02d}:{_t % 60:02d}"
+            else:
+                eh = (int(start[:2]) + 1) % 24         # no explicit end -> +1h
+                end = f"{eh:02d}:{start[3:5]}"
+        _new = {"title": title, "date": date, "startTime": start, "endTime": end}
+    return _new, _d.series.attach(_new, payload, _d._today())
+
+
 def _a_add_meeting(action, payload, db, _extra) -> dict:
     # V2-473 — the write does not INVENT. Measured in `dentist-appointment-into-agenda` round 1
     # (2026-08-29): an empty payload wrote «Cita, today, 17:00» — every field a default wearing the
@@ -51,54 +91,11 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
                 "error": "la cita no lleva título — vuelve a llamar a add_meeting con `title`, además "
                          "del día (YYYY-MM-DD) y la hora (HH:MM); NO inventes un título genérico",
                 "message": _d._spoken("agenda_no_title")}
-    # V2-026: normalize spoken date/time into date=+1d and startTime='17:00' when appropriate, so the meeting
-    # lands correctly even if the model does not calculate the date itself.
-    _rawdate = str(payload.get("date", "") or "")
-    # V2-473 round 3: three probe samples in a row sent `time`, not the manifest's `startTime`, and the
-    # hour fell to the default AGAIN. The unambiguous natural alias must not cost the fact (V2-341).
-    _rawtime = str(payload.get("startTime", "") or payload.get("time", "") or "")
-    # V2-473 — the model's natural datetime shape («2026-09-08 15:00», or with a T) is BOTH fields in
-    # one: the date resolver kept the date and silently dropped the hour, so «a las tres de la tarde»
-    # became the 17:00 default. The glued hour fills startTime only when none was given explicitly.
-    _m = _d.re.match(r"^\s*(\d{4}-\d{2}-\d{2})[T ]+(\d{1,2}:\d{2})\s*$", _rawdate)
-    if _m:
-        _rawdate = _m.group(1)
-        if not _rawtime.strip():
-            _rawtime = _m.group(2)
-    date = _d._resolve_date(_rawdate, at=_d._resolve_time(_rawtime) if _rawtime.strip() else "")
-    if not _rawtime.strip():
-        # V2-652 — a missing hour is a FACT, never a slot for a default. The old `default="17:00"`
-        # dressed absence up as an afternoon appointment: the promise backstop wrote title+date, the
-        # agenda invented 17:00, and the operator read it as us copying his «hoy tengo reunión a las
-        # cinco» (session 7f77e2cc). No hour given → an all-day entry, which the calendar already
-        # renders honestly («todo el día»); the hour arrives later through the timed twin settlement
-        # below or through update_meeting.
-        _new = {"title": title, "date": date, "allDay": True}
-    else:
-        start = _d._resolve_time(_rawtime)
-        end = payload.get("endTime", "")
-        if not _d.re.match(r"^\d{1,2}[:h]\d{2}$|^\d{2}:\d{2}$", str(end)):
-            # A DURATION is how he says the end («a 45-minute slot»): the model sent `duration: 45` and
-            # the card answered «no sé guardar duration», wrote a one-hour row and told him so (V2-773
-            # final pass, C3). The same keys `move_meeting` already reads (`edit._DUR_KEYS`).
-            _dur = next((str(payload.get(k) or "") for k in _d.edit._DUR_KEYS if str(payload.get(k) or "").strip()), "")
-            _m = _d.re.search(r"\d{1,3}", _dur)
-            if _m and 0 < int(_m.group()) <= 24 * 60:
-                _t = int(start[:2]) * 60 + int(start[3:5]) + int(_m.group())
-                end = f"{(_t // 60) % 24:02d}:{_t % 60:02d}"
-            else:
-                eh = (int(start[:2]) + 1) % 24         # no explicit end -> +1h
-                end = f"{eh:02d}:{start[3:5]}"
-        _new = {"title": title, "date": date, "startTime": start, "endTime": end}
-    # V2-639 — the operator asks WHAT an appointment is («qué es ese punto del dentista»); a title is
-    # a label, the substance travels in `notes` (place, who with, what to bring…), shown in the digest.
-    # V2-643 adds the rest of what a calendar entry is: who is coming, where, which category, and
-    # whether the other side has confirmed.
-    _d._apply_details(_new, payload)
-    # V2-769 — the RULE travels with the row (`recur.py`), and a key nothing reads is reported, not dropped.
-    if (_why := _d.series.attach(_new, payload, _d._today())):
+    _new, _why = meeting_shape(payload, title)
+    if _why:
         return {"ok": False, "error": _why}
-    date = str(_new.get("date") or date)
+    _d._apply_details(_new, payload)
+    date = _new["date"]
     _extra = {"ignored": _d.series.ignored_keys(payload), "stored": dict(_new),
               "revert": {"action": "cancel_meeting", "payload": {}}}   # its id, once the row has one (notice_actions)
     _d.default_status(_new)

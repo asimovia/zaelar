@@ -1,12 +1,4 @@
-"""widgets/agenda/spec_call.py — the end state an agenda call owes, as the card STORES it (V2-886 fila 5).
-
-`nucleo.circuit.spec.render` asks every card's data module for `spec_call(action, payload)` before it fills the
-action's `done_when`. Here: the dates and hours a call carries in his words («jueves», «a las 8 de la tarde») are
-resolved by the same resolvers the act uses, so the clause compares like with like; and an `update_meeting` that
-carries a WHEN owes the end state of the move that `data.apply_action` hands it to (V2-770). Measured 2026-11-11 in a
-scratch store: a move to «jueves» landed on the right day and the spec `date=jueves` judged it unmet; the circuit then
-said «could not be completed» over a move that had happened.
-"""
+"""Render end states using the same dates, hours and identities the agenda stores."""
 from __future__ import annotations
 
 from . import edit
@@ -16,6 +8,16 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
     if action in ("clear_list", "delete_list"):
         return _the_list(action, p)
+    if action == "add_meeting":
+        from . import actions, data, series, writes
+        # Preview on a copy: only the booking may spend the proposed slot.
+        p = actions.booking(dict(data.load_db()), series.normalize(p, instant=True))
+        row, why = actions.meeting_shape(p, str(p.get("title") or "").strip())
+        if not any(p.get(k) for k in ("endTime", *edit._DUR_KEYS)):
+            row.pop("endTime", None)  # a default hour is not a request to resize an existing twin
+        # An omitted hour allows a richer timed twin. An explicit all-day request does not.
+        return action, {**row, "allDay": True if p.get("allDay") is True else None,
+                        "schedule": "invalid" if why else writes.schedule(row)}
     if action == "add_reminder":
         return action, _the_notice(p)
     if action == "update_task":

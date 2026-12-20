@@ -125,9 +125,12 @@ def with_the_slot_found(db: dict, payload: dict, resolve_date) -> dict:
     said = str(payload.get("date") or "").strip()
     if said and str(resolve_date(said)) != str(p.get("date")):
         return payload
+    from . import edit
     db.pop("proposed", None)
-    return {**payload, "date": p["date"], "startTime": p["startTime"],
-            "endTime": str(payload.get("endTime") or "") or p["endTime"]}
+    booked = {**payload, "date": p["date"], "startTime": p["startTime"]}
+    if not any(payload.get(k) for k in ("endTime", *edit._DUR_KEYS)):
+        booked["endTime"] = p["endTime"]
+    return booked
 
 
 def clashes(db: dict, row: dict | None) -> list[dict]:

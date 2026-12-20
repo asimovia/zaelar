@@ -153,3 +153,100 @@ def test_the_record_is_bounded(ag):
         writes.note(db, "add_meeting", {"title": f"t{i}"})
     assert len(db["writes"]) == writes.KEEP and db["writes"][-1]["title"] == f"t{writes.KEEP + 14}"
     assert len({e["id"] for e in db["writes"]}) == writes.KEEP
+
+
+@pytest.mark.parametrize("difference", [{"repeat": "yearly"}, {"startTime": "11:00"}, {"repeat": "monthly"}])
+def test_an_add_requires_the_properties_that_were_ordered(ag, difference):
+    actual = {"title": "Inspection", "date": AHEAD, "startTime": "10:00"}
+    asked = _born("add_meeting", {**actual, **difference})
+    expected = _born("add_meeting", actual)
+    ag.apply_action("add_meeting", actual)
+    assert _met(expected) is True
+    assert _met(asked) is False
+
+
+def test_a_series_owes_its_first_occurrence_and_its_whole_rule(ag):
+    first = _dt.date.fromisoformat(AHEAD) + _dt.timedelta(days=1)
+    day = first.weekday()
+    actual = {"title": "Training", "date": AHEAD + "T11:00", "repeat": "weekly", "days": [day],
+              "interval": 2, "until": (first + _dt.timedelta(days=60)).isoformat()}
+    expected = _born("add_meeting", actual)
+    others = [_born("add_meeting", {**actual, **change}) for change in
+              ({"interval": 1}, {"days": [day, (day + 1) % 7]}, {"until": ""})]
+    ag.apply_action("add_meeting", actual)
+    assert ag.load_db()["meetings"][0]["date"] == first.isoformat()
+    assert _met(expected) is True
+    assert all(_met(dw) is False for dw in others)
+
+
+def test_an_old_matching_meeting_and_a_new_write_elsewhere_cannot_combine(ag):
+    actual = {"title": "Training", "date": AHEAD, "time": "11:00"}
+    ag.apply_action("add_meeting", actual)
+    expected = _born("add_meeting", actual)
+    ag.apply_action("add_meeting", {**actual, "time": "14:00"})
+    assert len(ag.load_db()["writes"]) == 2
+    assert _met(expected) is False
+
+
+@pytest.mark.parametrize("change", [{"endTime": "12:00"}, {"duration": 120}])
+def test_an_existing_twin_cannot_attest_a_longer_slot(ag, change):
+    actual = {"title": "Training", "date": AHEAD, "startTime": "10:00"}
+    ag.apply_action("add_meeting", actual)
+    expected = _born("add_meeting", {**actual, **change})
+    ag.apply_action("add_meeting", {**actual, **change})
+    assert ag.load_db()["meetings"][0]["endTime"] == "11:00"
+    assert _met(expected) is False
+
+
+def test_a_suggestion_cannot_replace_an_explicit_instant(ag):
+    import time
+    slot = {"date": AHEAD, "startTime": "09:00", "endTime": "09:45", "at": time.time()}
+    ag.store.save("agenda", {**ag.load_db(), "proposed": slot})
+    actual = {"title": "Practice", "date": AHEAD + "T11:00"}
+    expected = _born("add_meeting", actual)
+    ag.apply_action("add_meeting", actual)
+    assert ag.load_db()["meetings"][0]["startTime"] == "11:00"
+    assert _met(expected) is True
+    suggested = {"title": "Training"}
+    expected = _born("add_meeting", suggested)
+    assert ag.load_db()["proposed"] == slot
+    ag.apply_action("add_meeting", suggested)
+    assert "proposed" not in ag.load_db()
+    assert _met(expected) is True
+
+
+def test_a_suggested_end_yields_to_an_explicit_duration(ag):
+    import time
+    slot = {"date": AHEAD, "startTime": "09:00", "endTime": "09:45", "at": time.time()}
+    ag.store.save("agenda", {**ag.load_db(), "proposed": slot})
+    actual = {"title": "Training", "duration": 30}
+    expected = _born("add_meeting", actual)
+    original = _born("add_meeting", {"title": "Training"})
+    ag.apply_action("add_meeting", actual)
+    assert ag.load_db()["meetings"][0]["endTime"] == "09:30"
+    assert _met(expected) is True
+    assert _met(original) is False
+
+
+def test_a_long_duration_keeps_every_digit(ag):
+    actual = {"title": "Shift", "date": AHEAD, "startTime": "01:00", "duration": 1080}
+    expected = _born("add_meeting", actual)
+    ag.apply_action("add_meeting", actual)
+    assert ag.load_db()["meetings"][0]["endTime"] == "19:00"
+    assert _met(expected) is True
+
+
+@pytest.mark.parametrize("flag", ["allDay", "all_day"])
+def test_an_explicit_all_day_request_is_stronger_than_an_omitted_hour(ag, flag):
+    actual = {"title": "Training", "date": AHEAD}
+    ag.apply_action("add_meeting", {**actual, "startTime": "10:00"})
+    explicit = {**actual, flag: True}
+    required = _born("add_meeting", explicit)
+    unspecified = _born("add_meeting", actual)
+    ag.apply_action("add_meeting", explicit)
+    assert _met(unspecified) is True
+    assert _met(required) is False
+    distinct = {**explicit, "title": "Closure"}
+    expected = _born("add_meeting", distinct)
+    ag.apply_action("add_meeting", distinct)
+    assert _met(expected) is True
