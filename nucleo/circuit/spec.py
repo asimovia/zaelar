@@ -1,8 +1,5 @@
 """nucleo/circuit/spec.py — a request is born with its END STATE (V2-776 L1).
 
-Nothing knew what «done» meant for a request (demo pass 60, B1: a wallpaper search whose end state — the desktop
-wallpaper has changed — was written nowhere, so the next order completed as a choice on the wrong sheet).
-
 ## The split (principles.md, the Brain Worker doctrine §2)
 
 **The model writes the CONTENT of the spec; the engine owns the grammar, the check, the bound and the report.**
@@ -154,12 +151,17 @@ def render(wid: str, action: str, payload: dict | None) -> dict | None:
     tpl = template_of(wid, action)
     if tpl is None:
         return None
-    filled = _picked(wid, action, payload, _fill(tpl, dict(payload or {})))
+    if isinstance(payload, list):
+        # A batch owes every row. Never drop an unreadable member or nest a compound template.
+        if not payload or not isinstance(tpl, dict) or not tpl.get("collection"):
+            return None
+        clauses = [_fill(tpl, row) if isinstance(row, dict) else None for row in payload]
+        filled = {"all": clauses} if all(clauses) else None
+    else:
+        filled = _picked(wid, action, payload, _fill(tpl, payload))
     if not filled:
         return None
-    # Demo pass 70, S2/S3: «compare them side by side» and «open the best deal» ran on `results::9642d4-ls1` and the
-    # template's clauses — written over the BASE card — read the bare `results` sheet, empty: both read «unmet» over
-    # an op that worked, and the circuit would have said so out loud. The op's own instance is what it changed.
+    # Bind base clauses to the sheet the operation actually changed.
     base, _, inst = str(wid or "").partition("::")
     if inst:
         from nucleo.circuit import verify as _verify
