@@ -178,3 +178,84 @@ def _drive(monkeypatch, *, parked: tuple[str, str] | None, request: str, context
     dispatch._SESSIONS.clear()
     return rows, task_event.drain()
 
+
+
+@pytest.mark.parametrize("race", ["replace", "edit", "claim", "reserved", "resume", "expired", "failure"])
+def test_a_parked_detail_needs_its_own_wait(fresh_db, monkeypatch, race):
+    from nucleo.circuit import answer_claim, asker, ledger
+    from nucleo.dispatch import confirm
+
+    aid = dispatch.remember_confirm("3", HIS_WORDS, _Task())
+    uid = _only()["uid"]
+    store = ledger.store()
+    find = confirm._find
+
+    def change(tid):
+        if race == "reserved":
+            assert answer_claim.claim(uid, aid, channel="screen")[0]
+            return find(tid)
+        p = find(tid)
+        entry = asker.artefact(uid)
+        if race == "replace":
+            assert asker.ask(uid, {"ask_id": aid, "question": "Other?", "retained": {"kind": "start",
+                                   "pending": {"request": OTHER}}}) == aid
+            assert asker.artefact(uid)["gen"] != entry["gen"]
+        elif race == "edit":
+            entry["retained"]["pending"]["refinements"] = ["w_first"]
+            assert asker.keep(uid, entry)
+        elif race == "claim":
+            assert answer_claim.claim(uid, aid, channel="screen")[0]
+        elif race == "expired":
+            store.task_patch(uid, deadline=1)
+        elif race == "resume":
+            store.task_patch(uid, state="running")
+            assert store.task_get(uid)["state"] == "running"
+        else:
+            monkeypatch.setattr(store, "artifact_move", lambda *a, **k: None)
+        return p
+    monkeypatch.setattr(confirm, "_find", change)
+    receipt = dispatch.absorb_refinement("3", "w_late")
+    saved = asker.artefact(uid)["retained"]["pending"]
+    assert saved.get("refinements", []) == (["w_first"] if race == "edit" else [])
+    assert not receipt
+
+
+def test_failed_context_update_does_not_forward_an_amendment(fresh_db, monkeypatch):
+    from nucleo.circuit import ledger
+    from nucleo.conversation_host import acts_amend, acts_tasks
+    dispatch.remember_confirm("3", HIS_WORDS, _Task())
+    uid = _only()["uid"]
+    monkeypatch.setattr(ledger.store(), "artifact_move", lambda *a, **k: None)
+    monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: pytest.fail("forwarded after failed write"))
+    r = acts_amend.amend(uid, {}, "w_detail")
+    assert r.status == "failed" and r.data["delivered"] is False
+
+
+def test_a_parked_context_is_saved_before_delivery(fresh_db, monkeypatch):
+    from nucleo.conversation_host import acts_amend, acts_tasks
+    dispatch.remember_confirm("3", HIS_WORDS, _Task(context={"initial": True}))
+    uid = _only()["uid"]
+    monkeypatch.setattr(acts_tasks, "errand_context", lambda args: {"detail": "w_new"})
+    monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: _only()["context"])
+    context = acts_amend.amend(uid, {}, "w_detail")
+    assert context["initial"] and context["detail"] == "w_new"
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_a_known_wait_never_loses_its_context_to_a_missing_listing(fresh_db, monkeypatch, unreadable):
+    from nucleo.circuit import asker, ledger
+    from nucleo.cli import worker_api
+    from nucleo.conversation_host import acts_amend, acts_tasks
+    dispatch.remember_confirm("3", HIS_WORDS, _Task())
+    uid = _only()["uid"]
+    row = ledger.store().task_get(uid)
+    monkeypatch.setattr(acts_tasks, "numbered", lambda which: row)
+    monkeypatch.setattr(worker_api, "open_asks", lambda: [])
+    monkeypatch.setattr(acts_tasks, "errand_context", lambda args: {"detail": "w_new"})
+    if unreadable:
+        monkeypatch.setattr(asker, "artefact", lambda key: {})
+        monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: pytest.fail("unreadable wait"))
+        assert acts_amend.amend("#3", {}, "w_detail").status == "failed"
+    else:
+        monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: asker.artefact(uid)["retained"]["pending"])
+        assert acts_amend.amend("#3", {}, "w_detail")["context"]["detail"] == "w_new"

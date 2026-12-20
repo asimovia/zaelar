@@ -28,32 +28,35 @@ def _of(uid: str, ask_id: str, art: dict) -> dict:
 
 def parked() -> list[dict]:
     """Every errand parked on its start question, oldest first — read from the rows that wait on it (the one asker)."""
-    out = []
+    return [p for p, _ in _parked()]
+
+
+def _parked():
+    """Keep the original revision for edits without exposing the private question to readers."""
     try:
         from nucleo.circuit import asker
         from nucleo.cli import worker_api
         for a in worker_api.open_asks():
             art = asker.artefact(a["task_id"])
-            if (art.get("retained") or {}).get("kind") == START:
-                out.append(_of(a["task_id"], a["ask_id"], art))
-    except Exception as e:  # noqa: BLE001 — unreadable rows: nothing is said to be parked, nothing is invented
+            if art.get("ask_id") == a["ask_id"] and (art.get("retained") or {}).get("kind") == START:
+                yield _of(a["task_id"], a["ask_id"], art), art
+    except Exception as e:  # noqa: BLE001
         logger.debug(f"parked: rows unreadable ({e!r})")
-    return out
 
 
 def _find(task_id: str) -> dict | None:
-    """The parked errand `task_id` names — its dispatch key or its row id."""
+    """A dispatch key or row id must identify a single parked errand."""
     tid = str(task_id or "")
-    return next((p for p in parked() if tid in (p["task_id"], p["uid"])), None) if tid else None
+    matches = [dict(p, source=art) for p, art in _parked() if tid and tid in (p["task_id"], p["uid"])]
+    return matches[0] if len(matches) == 1 else None
 
 
-def _write(p: dict, **fields) -> None:
-    """What changes about a parked errand while it waits is written on its row's question, never beside it."""
+def _write(p: dict, **fields) -> bool:
+    """Commit against the question that supplied the prior fields, never a fresh read of its row."""
     from nucleo.circuit import asker
-    art = asker.artefact(p["uid"])
-    art.setdefault("retained", {}).setdefault("pending", {}).update(fields)
-    asker.keep(p["uid"], art)
-    p.update(fields)
+    art = p["source"]
+    art["retained"].setdefault("pending", {}).update(fields)
+    return bool(asker.keep(p["uid"], art, waiting=True))
 
 
 def _ask(task_id: str, p: dict, uid: str = "") -> str:
@@ -86,17 +89,8 @@ def _ask(task_id: str, p: dict, uid: str = "") -> str:
 
 # ── the gates park ─────────────────────────────────────────────────────────────────────────────────────────────
 def remember_confirm(task_id: str, request: str, task: "Task", *, sheet: str = "", cls: str = "", uid: str = "") -> str:
-    """Park the errand on the question the gate asks, so a later «si» has somewhere to go — on row `uid`.
-
-    …AND the SHEET it had already opened (V2-508). The gate parks the errand and pops its record, but the
-    sheet is on the operator's screen by then: `run_listener` opens it at the moment of the errand, on
-    purpose, so nobody stares at a blank canvas. Without carrying it, the «si» relaunches through the normal
-    door with no sheet in its context, mints a SECOND box beside the first, and leaves the first one empty
-    for good — measured 2026-08-30 (`cheapest-monitor__us`, `results::101c0f-1` abandoned, `-2` filled).
-
-    A CONFIRMED ERRAND IS A CONTINUATION, exactly like the provider relay and the context handoff that
-    `_sheet_open` already inherits for: same errand, same request, and the operator is already looking at
-    its box. Returns the `ask_id`."""
+    """Park the order and its open sheet on the row. Confirmation continues that sheet so the user
+    sees the result on the original canvas even if the worker has been released."""
     from nucleo import danger as _danger
     return _ask(task_id, {
         "request": request, "kind": (task.kind or "generic"), "trusted": bool(task.trusted),
@@ -208,8 +202,7 @@ def absorb_refinement(task_id: str, text: str) -> str:
     t = (text or "").strip()
     if t and t not in refs and t != p.get("request"):
         refs.append(t[:REFINEMENT_CHARS])
-    _write(p, refinements=refs[-REFINEMENTS_KEPT:])
-    return str(p.get("question") or "")
+    return str(p.get("question") or "") if _write(p, refinements=refs[-REFINEMENTS_KEPT:]) else ""
 
 
 #: The row's artefact slot that holds what its START passed (V2-877 #2): how the gates let it through (`by`: his
@@ -375,11 +368,19 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None, *, 
 CHANGED = "changed"     # what a change to a parked start leaves on its question (`acts_widget.ran`): his new order
 
 
-def restate(uid: str, context: dict) -> None:
-    """`start_task{amends}` named parked start `uid`: that call's verdicts and words are its context now, before the
-    answer door takes his words (`amend_start` judges the start with them). Nothing for a row that is no parked start."""
-    if (p := _find(uid)):
-        _write(p, context={**(p.get("context") or {}), **(context or {})})
+def restate(uid: str, context: dict, row: dict | None = None) -> bool | None:
+    """An amendment names a row, not a dispatch key. Never infer absence from the bounded OPEN list.
+    None means no parked start, False means the waiting question could not safely receive this update."""
+    from nucleo.circuit import asker, ledger
+    row = row or ledger.get(uid) or {}
+    if row.get("state") != "waiting" or row.get("waiting_for") != ledger.USER_ANSWER:
+        return None
+    art = asker.artefact(uid)
+    if not art.get("ask_id") or art["ask_id"] != row.get("ask_id"):
+        return False
+    if (art.get("retained") or {}).get("kind") == START:
+        p = _of(uid, art["ask_id"], art)
+        return _write(dict(p, source=art), context={**(p.get("context") or {}), **(context or {})})
 
 
 def amend_start(uid: str, entry: dict, text: str, *, by: str = "") -> dict | None:
