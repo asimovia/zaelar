@@ -52,9 +52,8 @@ def _is_orphan(tid: str, token: str) -> bool:
 
 
 def _owner(tid: str, token: str) -> bool:
-    """V2-851 F2 — the GOAL is the one report that is not narration: `done_when` is what the circuit judges the task's
-    end against, so it is written only by the session's owner, token present and matching. Progress, phase, plan
-    and notes stay fail-open (`_is_orphan`): they describe, they decide nothing."""
+    """Only the current owner can set the goal, name the playbook or yield a turn.
+    Ordinary progress remains advisory and tolerates a missing token."""
     try:
         import secrets
 
@@ -74,6 +73,7 @@ async def agent_report(tid: str = Body(..., embed=True), token: str = Body("", e
                        note: str = Body("", embed=True), plan: str = Body("", embed=True),
                        progress: str | None = Body(None, embed=True),
                        done: int | None = Body(None, embed=True), pct: int | None = Body(None, embed=True),
+                       next_step: str = Body("", embed=True), refs: list[str] | None = Body(None, embed=True),
                        considered: int | None = Body(None, embed=True), kept: int | None = Body(None, embed=True),
                        done_when: dict | None = Body(None, embed=True),
                        playbook: str = Body("", embed=True)):
@@ -105,14 +105,18 @@ async def agent_report(tid: str = Body(..., embed=True), token: str = Body("", e
             dispatch.session_plan(tid, plan.strip())
         if progress is not None or done is not None or pct is not None:
             dispatch.session_progress(tid, (progress or "").strip(), done=done, pct=pct)
+            if (isinstance(next_step, str) and next_step.strip() and done is not None and progress
+                    and _owner(tid, token) and (rec := dispatch._SESSIONS.get(str(tid))) is not None):
+                from nucleo.queue import handoff
+                if await handoff.offer(rec, done=done, note=progress, next_step=next_step, refs=refs or []):
+                    return {"ok": True, "parked": True}
         if considered is not None or kept is not None:
             dispatch.session_considered(tid, considered=considered, kept=kept)
         # V2-707 F2 — HOW SUCCESS IS MEASURED, declared by the worker itself at the start. `_finish` reads
         # it against the product's own truth before delivering, so a task cannot end by SAYING it is done.
         if isinstance(playbook, str) and playbook.strip() and _owner(tid, token):   # V2-852 T19b — the worker names the playbook this task is
-            from nucleo import dispatch as _dpb
             from nucleo.workers.prompts import playbook as _pbk
-            _rec = _dpb._SESSIONS.get(str(tid))
+            _rec = dispatch._SESSIONS.get(str(tid))
             goal_refused = _pbk.chosen(_rec, playbook) if _rec is not None else "no live session"
         if isinstance(done_when, dict) and done_when and _owner(tid, token):
             from nucleo.circuit.spec import session_goal
@@ -137,11 +141,7 @@ async def agent_report(tid: str = Body(..., embed=True), token: str = Body("", e
             emit("task", "note" if not orphan else "note (huérfano)", text=note.strip()[:200], extra=extra)
         except Exception:
             pass
-    # AND IT IS SAID TO IT, which is the other half. `/api/worker/act`'s 403 said «task/token not valid»
-    # and nothing else, and the worker that was measured spent 45 s retrying the publish, convinced the
-    # engine was failing intermittently («intermittent 403», «persistent 403»): an error that does not
-    # name its cause sends you back to retry the same thing. With this it knows the errand is no longer
-    # its own, and that whatever it has must be delivered by voice, not through the sheet.
+    # Name the relief explicitly. A bare 403 made the replaced worker retry a publish for 45 seconds.
     if goal_refused:
         return {"ok": False, "error": goal_refused}
     if orphan:

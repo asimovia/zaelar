@@ -76,18 +76,11 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
                 refuse_stopped(request, ctx)
                 _unborn(ctx)
                 continue
-            # NOTHING IS FOLDED (INI-078 segregation S2): the model of the conversation decided this is a NEW task, and a
-            # new task it is — the one decider. A word table that folded it into a live or a parked one undid that
-            # decision in silence («a hotel in Rome» into «a flight to Rome»). A new task that looks very much like an
-            # open one is only RECORDED (`route/near`, both rows) for the auditor; he cancels it if it is one too many.
+            # Similar requests are evidence for review. Only an explicit binding resumes a row.
             _bound = bool(ctx.get("answers") or (ctx.get("resume") or {}).get("rebrief"))   # its own row coming back
             if not (_bound or ctx.get("confirmed")):
                 _near(request, kind if kind != "generic" else _d._kind_of(ctx.get("errand_kind")), key, ctx)
-            # V2-566/V2-570 — A FOLLOW-UP IS NOT A NEW ERRAND, and a follow-up of a DELIVERED listing fast
-            # pass does not spawn a parallel worker. Both decisions live in `nucleo/request/append.py`
-            # (extracted: dispatch sat one line under its ratchet ceiling): the escalation may come back with
-            # an inherited sheet, or redirected entirely to a refined fast re-run in the same box — in which
-            # case there is no session to open and the module already owns the errand's next step.
+            # The continuity owner can inherit a sheet or redirect an unbound follow-up.
             ctx, _redirected = (ctx, False) if _bound else _d._continuity.inherit_and_maybe_rerun(
                 request, kind if kind != "generic" else _d._kind_of(ctx.get("errand_kind")), ctx, key)
             if _redirected:
@@ -99,25 +92,26 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             rec = _d.SessionRecord(task_id=key, goal=request[:200], kind=task.kind,
                                 parent_task_id=str(ctx.get("parent_task_id", "")),
                                 depth=int(ctx.get("depth", 0) or 0),
-                                # La GENERACIÓN of relevo viaja with the cadena. Sin esto the cap of `_finish` no
-                                # exists: each relevo estrena record and su contador vuelve a cero.
+                                # Preserve the relay budget, sheet and completion criterion across sessions.
                                 relay_gen=int(ctx.get("relay_gen", 0) or 0),
-                                # …and the SHEET with it, for the same reason: a relay continues the errand, so
-                                # it keeps writing where the operator is already looking instead of opening a
-                                # second box beside it.
                                 sheet=str(ctx.get("sheet", "") or ""), uid=str(ctx.get("task_uid", "") or ""),
-                                # …and HOW SUCCESS IS MEASURED (V2-707 F2): a relay that dropped the condition
-                                # would deliver the half-done work the harness had just caught.
                                 done_when=dict(ctx.get("done_when") or {}),
                                 trace_id=str(ctx.get("trace", "") or ""), heard=str(ctx.get("heard", "") or ""),
                                 run=str(ctx.get("run", "") or ""))
-            # V2-227 — the SURFACE is sealed here, the one point EVERY door into the dispatcher passes (the brain with its
-            # `surface`, auto-resume, the confirm gate, the cluster). What the brain declared rules; with nothing
-            # declared (or a word outside the vocabulary) it derives from the kind. Sealing later would open the sheet
-            # once the answer is already there — exactly what this exists to prevent.
+            # Seal the declared surface before opening a sheet, including after a handoff.
             from nucleo.circuit import ledger as _tasks
             rec.uid = rec.uid or _tasks.task_uid(key)    # V2-852 I1: named by its ROW, registered before its first act
-            _d._SESSIONS[key] = rec
+            checkpoint = ctx.get("src") == "priority" or bool((ctx.get("resume") or {}).get("checkpoint"))
+            if checkpoint:
+                from nucleo.queue import handoff
+                try:
+                    if not handoff.accept(rec, ctx):
+                        continue
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(f"dispatch: resume deferred ({type(exc).__name__})")
+                    continue
+            else:
+                _d._SESSIONS[key] = rec
             _note_screen(key, ctx, rec)   # V2-792: its cards open on the screen that commissioned it
             _d.surfaces.set_once(rec, ctx.get("surface"))
             # …and a sheet surface OPENS NOW, empty, on its process tab: here, not at delivery, his blank screen ends.
@@ -128,7 +122,8 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             # V2-728 — the DURABLE row (a restart empties `_SESSIONS`), written at the same single door.
             # Best-effort: a failed store must not lose the worker.
             try:
-                _tasks.opened(rec, ctx)
+                if not checkpoint:
+                    _tasks.opened(rec, ctx)
             except Exception as e:  # noqa: BLE001 — W14a: the worker still runs (it carries the order and says its
                 _unrowed(key, request, e)           # end); its row is missing, said where the console shows it
             __import__("nucleo.chat_refs", fromlist=["x"]).opened(rec, ctx)   # V2-862: its box on his chat wall, or why not

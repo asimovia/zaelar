@@ -79,7 +79,10 @@ def _kept_for_restart(rec) -> bool:
 
 async def _finish(self) -> None:
     rec = self._rec
-    if parked(rec):
+    if parked(rec) and getattr(rec, "yielding", False):
+        rec.status = "running"  # the queue owns the move back after cleanup, even on provider EOF
+        self._bus("worker.yielding", {"id": rec.task_id, "uid": rec.uid})
+    elif parked(rec):
         rec.phase = "waiting"
         self._bus("worker.parked", {"id": rec.task_id, "ask_id": str(getattr(rec, "ask_corr", "") or "")})
     elif interrupted(rec) and _kept_for_restart(rec):
@@ -180,7 +183,9 @@ async def _account(self, rec) -> None:
             pass
         # Keep the raw failure here. Only speech uses operator_safe_summary.
         extra["status"] = "waiting" if parked(rec) else str(rec.status or "")
-        if parked(rec):
+        if parked(rec) and getattr(rec, "yielding", False):
+            extra["status"] = "yielding"
+        elif parked(rec):
             lbl = f"{lbl} · " + ("died, resumed by id" if rec.waiting_on == "worker" else "waiting for his answer")
             lbl = lbl.strip(" ·")
         elif rec.handoff:

@@ -76,9 +76,15 @@ async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("",
     if rec is None:
         return JSONResponse({"ok": False, "error": "task/token no válido", "injections": []}, status_code=403)
 
-    res = await _one_act(rec, action, payload)
-    from nucleo.workers import task_files      # every act leaves its artefact on its task, at the door (§3 P1-2)
-    await task_files.write(rec, action, payload, res)
+    from nucleo.queue import handoff
+    from nucleo.workers import task_files
+    if not handoff.enter(rec):
+        return JSONResponse({"ok": False, "error": "worker yielding", "injections": []}, status_code=409)
+    try:
+        res = await _one_act(rec, action, payload)
+        await task_files.write(rec, action, payload, res)
+    finally:
+        handoff.leave(rec)
     # V2-886 fila 9: a note to the worker rides AFTER an answer that worked, never inside a failure — read in front of an
     # error it was taken as the answer («run report» for «read the widget»); unserved, it stays pending for the next.
     deliver = res.get("ok") is not False and not res.get("denied") and _verify(task_id, token) is rec

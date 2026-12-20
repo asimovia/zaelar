@@ -1129,6 +1129,15 @@ _raise("widgets", 95)    # 2026-12-15 V2-952: merge account subscriptions by ID 
 _TOTAL_MAX -= 360  # Retired independent question and retry paths.
 
 
+_raise("nucleo/queue", 196)  # Durable playbook handoff, receipt and orphan recovery for explicit priority.
+_raise("nucleo/workers", 29)  # Reap and account for a checkpointed worker across repeated cancellation.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 3  # Existing room.
+_raise("nucleo/cli", 4)  # Carry the verified cursor and guard the bridge while the owner yields.
+_PACKAGE_CEILINGS["nucleo/cli"] -= 4  # Existing room.
+_raise("nucleo/dispatch", 1)  # Register one carrier for the current cursor before opening the task.
+_PACKAGE_CEILINGS["nucleo/dispatch"] -= 53  # Existing room.
+
+
 def test_the_total_only_shrinks():
     total = sum(_package_totals().values())
     assert total <= _TOTAL_MAX, f"the product grew to {total} lines (ceiling {_TOTAL_MAX}) — raise it only for a declared new mechanism, cause beside it (modularity §8), or split the code"

@@ -105,6 +105,9 @@ def bring_back(r: dict, carried: set, now: float | None = None, budget: float | 
     tid = str(r.get("id") or "")
     if r.get("owner") not in CARRIED or r.get("state") not in (_q.RUNNING, _q.PENDING) or carries(r, carried, now, budget):
         return False
+    from nucleo.queue import handoff
+    if handoff.recover(r, time.time() if now is None else now, ORPHAN_S if budget is None else budget):
+        return True
     from nucleo.workers import task_record
     line = task_record.waiting_his(tid, now=now)
     if not line or _brought.get(tid) == line:
