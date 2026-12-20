@@ -156,14 +156,15 @@ def recent_failure(now: float | None = None) -> dict:
 _REPEAT_TTL_S = 120
 #: Bounded: this lives in the engine process; it is not a data store.
 _REPEAT_MAX = 64
-_recent: dict[str, tuple[float, dict, int]] = {}
+_recent: dict[tuple[str, str], tuple[float, dict, int]] = {}
 
 
-def _norm_q(q: str) -> str:
-    return " ".join((q or "").lower().split())
+def _cache_key(mode: str, query: str) -> tuple[str, str]:
+    """A literal query may start with any mode name, so keep the two fields separate."""
+    return mode, " ".join(query.lower().split())
 
 
-def _recent_answer(q: str, now: float | None = None) -> tuple[dict, int] | None:
+def _recent_answer(key: tuple[str, str], now: float | None = None) -> tuple[dict, int] | None:
     """The answer we ALREADY fetched for this same query, if it is still fresh.
 
     Measured in `weekend-plan-barcelona__es` (2026-08-28): **56 web searches, 31 queries, 0 verified candidates**,
@@ -180,19 +181,18 @@ def _recent_answer(q: str, now: float | None = None) -> tuple[dict, int] | None:
     lasts longer than a person's patience serves stale data to someone who asked for the opposite.
     """
     now = _time.time() if now is None else now
-    hit = _recent.get(_norm_q(q))
+    hit = _recent.get(key)
     if not hit:
         return None
     ts, res, n = hit
     if now - ts > _REPEAT_TTL_S:
-        _recent.pop(_norm_q(q), None)
+        _recent.pop(key, None)
         return None
     return res, n
 
 
-def _remember_answer(q: str, res: dict, now: float | None = None) -> None:
+def _remember_answer(key: tuple[str, str], res: dict, now: float | None = None) -> None:
     now = _time.time() if now is None else now
-    key = _norm_q(q)
     n = (_recent.get(key) or (0.0, {}, 0))[2]
     if len(_recent) >= _REPEAT_MAX and key not in _recent:
         _recent.pop(min(_recent, key=lambda k: _recent[k][0]), None)   # the oldest
@@ -214,12 +214,13 @@ def search(query: str, k: int = _MAX_RESULTS, mode: str = "answer") -> dict:
     if not q:
         return {"query": q, "answer": "", "results": [], "source": "none", "ai": False}
     # HAVE WE ALREADY ANSWERED THIS? Before spending network, quota, and client seconds again (see `_recent_answer`).
-    _ya = _recent_answer(q if mode == "answer" else f"{mode}:{q}")
+    key = _cache_key(mode, q)
+    _ya = _recent_answer(key)
     if _ya is not None:
         _res, _veces = _ya
         _out = dict(_res)
         _out["repeated"] = {"n": _veces, "ttl_s": _REPEAT_TTL_S}
-        _remember_answer(q if mode == "answer" else f"{mode}:{q}", _res)
+        _remember_answer(key, _res)
         return _out
     _why: list[str] = []
     held: dict | None = None   # rows without an answer, kept while ONE more rung is asked for the answer
@@ -238,7 +239,7 @@ def search(query: str, k: int = _MAX_RESULTS, mode: str = "answer") -> dict:
                     continue
                 if mode == "answer" and not r["answer"]:
                     break
-                _remember_answer(q if mode == "answer" else f"{mode}:{q}", r)
+                _remember_answer(key, r)
                 return r
             _why.append(f"{src}: sin resultados")
         except Exception as e:  # noqa: BLE001
@@ -248,7 +249,7 @@ def search(query: str, k: int = _MAX_RESULTS, mode: str = "answer") -> dict:
         if held is not None:
             break
     if held is not None:   # no rung answered: the first rows come back with the answer empty
-        _remember_answer(q, held)
+        _remember_answer(key, held)
         return held
     # THE CHAIN COLLAPSED. Recorded, not just logged — see `note_failure`. An empty result on its own cannot tell
     # the brain whether the world has nothing or our searching is broken, and those two deserve opposite replies.

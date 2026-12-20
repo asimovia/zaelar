@@ -153,3 +153,53 @@ def test_other_search_subtitles_are_clipped_only_for_display(monkeypatch):
         shown, = search.SearchResult("shop", candidates=[candidate]).shown({}, 1000)["candidates"]
         assert shown["fact"]["value"] == "1299.99"
         assert shown["subtitle_clipped"] and len(shown["subtitle"]) == width
+
+
+@pytest.fixture
+def provider_queries(monkeypatch, request):
+    queries = []
+
+    def provider(query, k):
+        queries.append(query)
+        answer = getattr(request, "param", "Clear")
+        pages = [] if answer else [{"title": "Forecast", "url": "https://example.org"}]
+        return {"query": query, "answer": answer, "results": pages, "source": "fixture"}
+
+    monkeypatch.setattr(web, "_recent", {})
+    monkeypatch.setattr(web, "_order", lambda *args: ["fixture"])
+    monkeypatch.setattr(web, "_BACKENDS", {"fixture": provider})
+    monkeypatch.setattr(web, "_meter_search", lambda *_: None)
+    monkeypatch.setattr(web, "_answered", lambda *_: None)
+    monkeypatch.setattr(web, "note_success", lambda: None)
+    return queries
+
+
+@pytest.mark.parametrize("provider_queries", ["Clear", ""], indirect=True, ids=["direct", "pages_only"])
+@pytest.mark.parametrize("first", ["answer", "results"])
+def test_query_text_cannot_cross_search_modes(provider_queries, first):
+    requests = {"answer": "results:São Paulo", "results": "São Paulo"}
+    other = next(mode for mode in requests if mode != first)
+    for mode in (first, other):
+        query = requests[mode]
+        assert web.search(query, mode=mode)["query"] == query
+        assert web.search(query.upper(), mode=mode)["repeated"]["n"] == 1
+    assert provider_queries == [requests[first], requests[other]]
+
+
+@pytest.mark.parametrize("query,other", [("Tiempo mañana en A Coruña", "Tiempo mañana en Zürich"),
+                                         ("Weather tomorrow in São Paulo", "Weather tomorrow in Kraków")])
+def test_both_search_callers_preserve_the_place_at_the_provider(provider_queries, monkeypatch, query, other):
+    import asyncio
+    from types import SimpleNamespace
+    from nucleo.conversation_host import tools_read
+    from nucleo.workers import findings, web_search_bridge
+
+    monkeypatch.setattr(findings, "hand_web_finding", lambda *_: None)
+    monkeypatch.setattr(findings, "hand_search_rows", lambda *_: None)
+    read = tools_read.ReadTools()
+    result = asyncio.run(read.call("web_search", {"query": query}, effect_id=None,
+                                   idempotency_key=None, deadline_mono_ms=10 ** 12))
+    assert result.status == "ok" and result.data["state"] == "ok"
+    worker = asyncio.run(web_search_bridge.run({"args": {"query": other}}, SimpleNamespace()))
+    assert worker["ok"]
+    assert provider_queries == [query, other]
