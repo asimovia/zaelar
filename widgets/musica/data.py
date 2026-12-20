@@ -99,15 +99,16 @@ def view_data(q: str = "") -> dict:
     return d
 
 
-def _persist(db: dict) -> None:
-    """Save the compound state, preserving yt + playlists + counts and reflecting connection; triggers SSE re-render."""
+def _persist(db: dict) -> bool:
+    """Report the save to library edits. A view refresh cannot undo playback already delivered."""
     # `yt` AS STORED, never the card's display copy: written back, one song's split artist outlived it on the next
     try:
         mint_track_ids(db)
         store.save(WID, {**_compose(db), "yt": db.get("yt") or {}})
+        return True
     except Exception as _e:
-        _log.debug("_persist: degraded, carrying on without it: %s", _e)
-        pass
+        _log.warning("Music state save failed (%s)", type(_e).__name__)
+        return False
 
 
 def _save_view() -> None:

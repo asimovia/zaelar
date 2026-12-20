@@ -36,6 +36,13 @@ def _a_enrich_art(action: str, p: dict) -> dict:
 
 
 # Lists (V2-058, Phase 1).
+def _save_list(db: dict, **result) -> dict:
+    """A list may already match the screen criterion. Only a successful save earns this edit's receipt."""
+    if not _d._persist(db):
+        return {"ok": False, "error": "playlist_save_failed"}
+    return {"ok": True, **result}
+
+
 def _a_create_playlist(action: str, p: dict) -> dict:
     name = (p.get("name") or p.get("playlist") or "").strip() or "Nueva lista"
     db = _d._load_db()
@@ -43,10 +50,9 @@ def _a_create_playlist(action: str, p: dict) -> dict:
     pid = _ids.new_id("pls", used)                       # never its name (§18): a rename, two alike
     db["playlists"].append({"id": pid, "name": name, "art": "", "tracks": []})
     db["view"] = {"kind": "playlist", "id": pid}          # screen adapts to the new playlist
-    _d._persist(db)
     # An empty list is the whole request: keeping what plays in a list is add_to_playlist's (its desc says so), and a
     # hint here made «create a list» also save the song playing, a task nobody asked for (circuit C03, 2026-11-25).
-    return {"ok": True, "playlist": pid, "name": name, "empty": True}
+    return _save_list(db, playlist=pid, name=name, empty=True)
 
 
 def _a_add_to_playlist(action: str, p: dict) -> dict:
@@ -70,9 +76,8 @@ def _a_add_to_playlist(action: str, p: dict) -> dict:
     if not any(_d._norm((t.get("title") or "") + "|" + (t.get("artist") or "")) == dupe_key for t in tracks):
         tracks.append(tr)
     db["view"] = {"kind": "playlist", "id": pl["id"]}
-    _d._persist(db)
-    return {"ok": True, "playlist": pl["id"], "name": pl.get("name"), "created": created,
-            "track": tr.get("title"), "count": len(tracks)}
+    return _save_list(db, playlist=pl["id"], name=pl.get("name"), created=created,
+                      track=tr.get("title"), count=len(tracks))
 
 
 def _a_add_tracks(action: str, p: dict) -> dict:
@@ -101,9 +106,8 @@ def _a_add_tracks(action: str, p: dict) -> dict:
             have.append(tr)
             added += 1
     db["view"] = {"kind": "playlist", "id": pl["id"]}
-    _d._persist(db)
-    return {"ok": True, "playlist": pl["id"], "name": pl.get("name"), "created": created, "added": added,
-            "resolved": resolved, "count": len(have)}
+    return _save_list(db, playlist=pl["id"], name=pl.get("name"), created=created, added=added,
+                      resolved=resolved, count=len(have))
 
 
 def _a_remove_from_playlist(action: str, p: dict) -> dict:
@@ -113,8 +117,7 @@ def _a_remove_from_playlist(action: str, p: dict) -> dict:
         return {"ok": False, "error": "track_not_found", "trackId": p.get("trackId")}
     removed = pl["tracks"].pop(idx)
     db["view"] = {"kind": "playlist", "id": pl["id"]}
-    _d._persist(db)
-    return {"ok": True, "playlist": pl["id"], "removed": removed.get("title")}
+    return _save_list(db, playlist=pl["id"], removed=removed.get("title"))
 
 
 def _a_favorite_current(action: str, p: dict) -> dict:
@@ -135,8 +138,7 @@ def _a_favorite_current(action: str, p: dict) -> dict:
     if not any(_d._norm((t.get("title") or "") + "|" + (t.get("artist") or "")) == key for t in tracks):
         tracks.append(cur)
     db["view"] = {"kind": "playlist", "id": pl["id"]}
-    _d._persist(db)
-    return {"ok": True, "playlist": pl["id"], "track": cur.get("title")}
+    return _save_list(db, playlist=pl["id"], track=cur.get("title"))
 
 
 def play_sequence(tracks: list) -> dict:
@@ -218,8 +220,7 @@ def _a_rename_playlist(action: str, p: dict) -> dict:
     old = pl.get("name")
     pl["name"] = name
     db["view"] = {"kind": "playlist", "id": pl["id"]}
-    _d._persist(db)
-    return {"ok": True, "playlist": pl["id"], "old": old, "name": name}
+    return _save_list(db, playlist=pl["id"], old=old, name=name)
 
 
 def _a_delete_playlist(action: str, p: dict) -> dict:
@@ -230,8 +231,7 @@ def _a_delete_playlist(action: str, p: dict) -> dict:
     db["playlists"] = [x for x in db["playlists"] if x is not pl]
     if (db.get("view") or {}).get("id") == pl["id"]:
         db["view"] = {"kind": "library", "id": ""}
-    _d._persist(db)
-    return {"ok": True, "deleted": pl.get("name"), "tracks": len(pl.get("tracks") or [])}
+    return _save_list(db, deleted=pl.get("name"), tracks=len(pl.get("tracks") or []))
 
 
 def _a_move_track(action: str, p: dict) -> dict:
@@ -247,8 +247,7 @@ def _a_move_track(action: str, p: dict) -> dict:
     t = tracks.pop(i)
     tracks.insert(to, t)
     db["view"] = {"kind": "playlist", "id": pl["id"]}
-    _d._persist(db)
-    return {"ok": True, "playlist": pl["id"], "track": t.get("title"), "position": to + 1}
+    return _save_list(db, playlist=pl["id"], track=t.get("title"), position=to + 1)
 
 
 def _which_playlist(db: dict, ref) -> dict:
