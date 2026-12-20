@@ -1,9 +1,4 @@
-"""nucleo/acts/errand.py — the errand door (refactor2710-06 T-03, moved from nucleo/flash/escalate.py; V2-004/V2-007).
-
-The ONE gateway every escalation passes through: it records the intent (live status can say «still on it») and
-publishes `escalate.requested` on the bus; `nucleo.dispatch` runs the worker and delivers through `voice/proactive`
-and a `[SISTEMA]` note, then calls `finish()`.
-"""
+"""Register worker dispatches and observe publication separately from listener receipt."""
 from __future__ import annotations
 
 import time
@@ -14,7 +9,7 @@ from nucleo.acts.errand_birth import born, row_write, rows_settled, whole_reques
 
 _tasks: dict[int, dict] = {}      # id → {request, started_at, done, summary}
 # Ids are per-process (F5): anything DURABLE keyed on them composes `runtime_ids.boot_id()` in (the `32c7dc6` wipe).
-from nucleo.runtime_ids import next_seq as _next_seq, reset_seq as _reset_seq
+from nucleo.runtime_ids import next_seq as _next_seq, reset_seq as _reset_seq, request_token
 _MAX = 12                          # keep the most recent; discard old ones (never grows without limit)
 
 
@@ -23,21 +18,38 @@ def _emit_bus(topic: str, payload: dict) -> None:
     try:
         import bus
         bus.emit_sync(topic, payload)
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"dispatch: {topic} publication uncertain ({type(exc).__name__})")
+        if topic == "escalate.requested":
+            dispatch_stage(payload, "publish_uncertain")
 
 
-# System notes that PREPENDED the turn (the notes mailbox, gone in V2-851 F5) were CONTEXT, never what he asked for — yet every
-# escalation path falls back to the turn's text, notes included (V2-118: three of seven tasks had «[SISTEMA] … Tarea
-# completada» as their objective). Cleaned HERE, the single gateway, so a new caller inherits it.
+def dispatch_stage(payload: dict, stage: str) -> bool:
+    """Observe the original dispatch, never the request text. A reused id cannot settle its successor."""
+    ctx, tid = payload.get("context") or {}, payload.get("id")
+    identity = payload.get("dispatch_id")
+    _emit("worker dispatch", "", {"dispatch_stage": stage, "id": str(tid), "trace": ctx.get("trace", ""),
+                                  "uid": ctx.get("task_uid") or ctx.get("born_uid", ""),
+                                  "dispatch_id": identity, "published_at": payload.get("ts")})
+    item = _tasks.get(tid) if isinstance(tid, int) else None
+    if stage == "received" and item and (item["done"] or item["dispatch_id"] != identity):
+        dispatch_stage(payload, "stale")
+        return False
+    if stage == "received" and item:
+        claim = object()
+        if item.setdefault("receiver", claim) is not claim:
+            dispatch_stage(payload, "duplicate")
+            return False
+    if stage in ("stopped", "redirected", "deferred") and identity:
+        finish(tid, identity=identity)
+    return True
+
+
 _SYSTEM_NOTE_PREFIX = "[SISTEMA]"
 
 
 def strip_system_notes(text: str) -> str:
-    """The turn's text without the `[SISTEMA] …` notes glued in front of it; "" when there were ONLY notes (a note
-    never becomes work). A note is a BLOCK, not a line (session 651cd038: the late-recall note lists what it
-    recovered, and its second line became the goal of a worker nobody asked for); the boundary is the blank line
-    the turn put between the notes and his words. Kept as a guard: a list step or a kickoff may still carry one."""
+    """Strip whole leading system note blocks, including multiline notes."""
     lines = (text or "").split("\n")
     i = 0
     in_note = False
@@ -57,9 +69,7 @@ def strip_system_notes(text: str) -> str:
 
 
 def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id: int = 0) -> int:
-    """Queue a Brain Worker errand for `request` (records it, publishes `escalate.requested`); its task id, 0 if refused.
-    `task_id` is one `born()` gave, its row in `context["born_uid"]`; without it the errand is born here. Either way the
-    request is the turn's WHOLE request when his words were only its fragment (`whole_request`)."""
+    """Return a dispatch id, or zero on refusal. Only the listener can confirm receipt."""
     req = whole_request(strip_system_notes(request), part=(context or {}).get("part") is not None)
     if not req:
         # Only system notes: he asked for nothing, so there is no task (it was the worker chasing the worker).
@@ -81,7 +91,8 @@ def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id:
         refuse_stopped(req, ctx0, notify=notify)
         return 0
     tid = int(task_id) if task_id else _next_seq("escalate.task")
-    _tasks[tid] = {"request": req[:200], "started_at": time.time(), "done": False, "summary": ""}
+    identity = request_token()
+    _tasks[tid] = {"request": req[:200], "started_at": time.time(), "dispatch_id": identity, "done": False, "summary": ""}
     if len(_tasks) > _MAX:
         for k in sorted(_tasks)[: len(_tasks) - _MAX]:
             del _tasks[k]
@@ -112,14 +123,16 @@ def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id:
         ctx["born_uid"] = _ledger.born(tid, req, ctx)     # V2-844 F1a: the errand exists before the bus carries it
     from nucleo.acts import surface_owner as _own
     _own.errand_born(tid, req, ctx)   # V2-844 F0: a launch of its turn; a fragment for a goal?
-    _emit_bus("escalate.requested", {"id": tid, "request": req, "context": ctx, "ts": time.time()})
+    payload = {"id": tid, "request": req, "context": ctx, "dispatch_id": identity, "ts": time.time()}
+    dispatch_stage(payload, "publishing")
+    _emit_bus("escalate.requested", payload)
     return tid
 
 
-def finish(tid: int, summary: str = "") -> None:
+def finish(tid: int, summary: str = "", *, identity: str = "") -> None:
     """Mark an escalation as resolved."""
     t = _tasks.get(tid)
-    if t:
+    if t and not t["done"] and (not identity or identity == t["dispatch_id"]):
         t["done"] = True
         t["summary"] = (summary or "").strip()[:160]
         _emit_bus("escalate.done", {"id": tid, "summary": t["summary"]})
@@ -148,10 +161,7 @@ _CLASSES = (
 
 
 def class_of(verdict: dict | None, request: str) -> str:
-    """The errand's consent class: the model's `start_task(class)` at the licence, else «none» (V2-857 phase 4). The money
-    vocabulary (`danger`) no longer fills it: his WORDS do not decide what an errand does in the world — «mira cuánto
-    pago de luz» was parked as a payment — and where money really leaves (a payment click, `payment.authorize`) the
-    exit door asks by its own declared class. Said once as a `task` event: the class, and whether a verdict gave it."""
+    """Read the licensed class. The exit of a concrete action owns its own consent."""
     from nucleo import jev
     choice, conf = str((verdict or {}).get("choice") or ""), float((verdict or {}).get("confidence") or 0.0)
     cls = choice if choice and conf >= jev.MIN_CONFIDENCE else "none"
@@ -162,10 +172,7 @@ def class_of(verdict: dict | None, request: str) -> str:
 
 
 def asks_first(cls: str, *, confirmed: bool, verdict: dict | None = None) -> bool:
-    """Does an errand ask BEFORE it starts? Only a CRITICAL class that DECLARES it (`EventType.asks_first`: money, whose
-    act has no row to name), read SURE (`jev.VETO`; V2-873: a 0.51 `moves_money` parked «open the best deal»), through
-    the one act-or-ask rule on its row unless his yes is here — his «never» still refuses. Every other class is decided
-    at its EXIT, never twice: an irreversible one asks there naming the row it found, or says there is none (H5c)."""
+    """Only declared critical classes ask here, subject to the same licence and consent rules."""
     from nucleo import consent
     from nucleo import jev
     from nucleo.events import vocabulary as _evoc

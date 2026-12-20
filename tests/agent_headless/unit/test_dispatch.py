@@ -791,3 +791,95 @@ def test_listener_does_not_touch_the_sheet_for_an_errand_that_is_only_spoken(fre
     asyncio.run(run())
     assert "results" not in opened
     assert begun == []
+
+
+@pytest.mark.parametrize("route", ["late_birth", "stopped", "redirected", "opened", "absent", "uncertain", "replaced", "duplicate", "deferred"])
+def test_dispatch_distinguishes_publication_receipt_and_adoption(fresh_db, monkeypatch, route):
+    import threading
+    from unittest.mock import AsyncMock, Mock
+    release = threading.Event()
+    from nucleo import runstate
+    from nucleo.acts import errand
+    from nucleo.circuit import ledger
+    from nucleo.dispatch import listener
+    from nucleo.pulse import say_soon
+
+    local = bus.Bus()
+    wall, launch = Mock(), AsyncMock()
+    events, published = [], []
+    local.add_sink(published.append)
+    monkeypatch.setattr(bus, "subscribe", local.subscribe)
+    monkeypatch.setattr(bus, "emit_sync", local.emit_sync)
+    if route == "uncertain":
+        monkeypatch.setattr(bus, "emit_sync", Mock(side_effect=RuntimeError("unavailable")))
+    monkeypatch.setattr(runstate, "blocks_new_work", lambda **kw: kw["who"] == "dispatch" and route in ("stopped", "replaced", "late_birth"))
+    monkeypatch.setattr(say_soon, "notify_soon", wall)
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    monkeypatch.setattr(dispatch, "_run_session", launch)
+    monkeypatch.setattr(dispatch, "_name_errand", Mock())
+    monkeypatch.setattr(dispatch, "sync_state", Mock())
+    monkeypatch.setattr(dispatch._continuity, "inherit_and_maybe_rerun", lambda req, kind, ctx, key: (ctx, route == "redirected"))
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: events.append(k.get("extra") or {}))
+    errand.reset()
+
+    async def probe():
+        listener_task = None
+        if route not in ("absent", "uncertain"):
+            listener_task = asyncio.create_task(listener.run_listener())
+            await asyncio.wait_for(listener.subscribed().wait(), 1)
+        try:
+            ctx = {"trace": "flow-one"}
+            if route == "deferred":
+                ctx.update(task_uid="task-one", src="priority")
+            task_id = 0
+            if route == "late_birth":
+                errand.row_write(release.wait, 2)
+                task_id, ctx["born_uid"] = errand.born("private goal")
+            tid = errand.escalate_to_slowbrain("private goal", context=ctx, task_id=task_id)
+            if route == "duplicate":
+                local.emit_sync("escalate.requested", next(e["payload"] for e in published if e["topic"] == "escalate.requested"))
+            original = ledger.task_uid(tid)
+            if route == "replaced":
+                errand.reset()
+                monkeypatch.setattr(bus, "emit_sync", Mock())
+                assert errand.escalate_to_slowbrain("another goal", context={"trace": "flow-two"}) == tid
+            if listener_task:
+                terminal = {"replaced": "stale", "late_birth": "stopped"}.get(route, route)
+                await until(lambda: any(e.get("dispatch_stage") == terminal for e in events)
+                            and (route not in ("duplicate", "opened") or launch.called),
+                            "listener disposition", timeout_s=1)
+            release.set()
+            errand.rows_settled()
+            return tid, ctx.get("task_uid") or original
+        finally:
+            if listener_task:
+                listener_task.cancel()
+                await asyncio.gather(listener_task, return_exceptions=True)
+
+    try:
+        tid, original = asyncio.run(probe())
+        if route == "late_birth":
+            route = "stopped"
+        uid = ledger.task_uid(tid)
+        row = ledger.get(uid)
+        assert launch.await_count == int(route in ("opened", "duplicate"))
+        assert bool(errand.pending()) == (route in ("absent", "uncertain", "opened", "replaced", "duplicate"))
+        assert wall.call_count == int(route == "stopped")
+        assert bool(row) == (route not in ("stopped", "redirected", "deferred"))
+        stages = [e for e in events if e.get("dispatch_stage")]
+        expected = ["publishing"]
+        if route == "uncertain":
+            expected.append("publish_uncertain")
+        elif route == "duplicate":
+            expected.extend(["received", "opened", "received", "duplicate"])
+        elif route != "absent":
+            expected.extend(["received", route if route != "replaced" else "stale"])
+        assert [e["dispatch_stage"] for e in stages if e.get("trace") == "flow-one"] == expected
+        assert all(e["uid"] == original for e in stages if e["trace"] == "flow-one")
+        assert all(e["id"] == str(tid) and "private goal" not in repr(e) for e in stages)
+        assert len({e["dispatch_id"] for e in stages}) == (2 if route == "replaced" else 1)
+        assert sum(e["topic"] == "escalate.done" for e in published) == int(route in ("stopped", "redirected", "deferred"))
+    finally:
+        release.set()
+        errand.rows_settled()
+        errand.reset()
