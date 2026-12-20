@@ -175,12 +175,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
     later = isinstance(cmd, commands.Reply) and cmd.later
     unsaid = _unsayable(cmd)
-    # Landed facts are append-only and exclude repeats. Rewording alone adds no receipt.
-    if later:
-        r.promise_pending = len(r.facts)
-    elif r.promise_pending and isinstance(cmd, commands.Reply) and not unsaid:
-        if any(f["data"].get("done") in ("started", "met") for f in r.facts[r.promise_pending:]):
-            r.promise_pending = 0
+    # Receipts prove individual effects, never that a repair covered every promised action.
+    r.promise_pending |= later
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
@@ -194,7 +190,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
         return False
-    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, later=later or bool(r.promise_pending)):
+    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, later=r.promise_pending):
         return True
     if later:
         await _fail(conv, r, "promise_unstarted")

@@ -111,7 +111,8 @@ def test_another_receipt_cannot_pay_for_a_missing_start(store):
     h.typed("w1 w2", 10)
     h.settle(2000)
     assert [name for name, _, _ in h.tools.calls] == ["agenda_add", "task.start"]
-    assert [o.text for o in h.mouth.orders] == ["backed"]
+    # Both receipts are available, but no link proves they cover every outstanding request.
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met task.start:started"]
 
 
 def test_a_handoff_does_not_close_the_turn_over_another_order(store):
@@ -196,7 +197,7 @@ def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store, voice):
         assert [o.text for o in h.mouth.orders] == ["task.start:unverifiable"]
 
 
-@pytest.mark.parametrize("rephrased", [False, True])
+@pytest.mark.parametrize("rephrased", [False, True, "extra"])
 @pytest.mark.parametrize("moved", [False, True])
 def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store, monkeypatch, moved, rephrased):
     from conversation.ports import COVER
@@ -212,7 +213,10 @@ def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store,
     rounds = [[ToolCall(k, "agenda_add", {"widget": "agenda", "action": "add", "payload": {"what": k}})]
               for k in ("a", "b")[:2 if moved else 1]]
     count = len(rounds)
+    extra = rounds.pop() if rephrased == "extra" else None
     rounds.append([reply("pending", later=True), Done()])
+    if extra:
+        rounds.append(extra)
     if rephrased:
         rounds.append([reply("all done"), Done()])
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
