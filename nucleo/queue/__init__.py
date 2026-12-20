@@ -1,9 +1,8 @@
-"""One writer for the task queue. Every allowed jump, position and event is serialized by signal.
-Archived rows keep their outcomes. Only explicit operator reordering may displace a live worker.
-"""
+"""Serialize queue transitions, positions and events. Archived outcomes remain available for recall."""
 from __future__ import annotations
 
 import threading
+import weakref
 import time
 
 from loguru import logger
@@ -47,6 +46,8 @@ BIRTH = FIELDS["progress"] + ("surface", "visible", "parent_id", "started_at")
 
 #: reentrant: a listener of a `queue/*` event that sends a signal of its own queues behind, never deadlocks
 _lock = threading.RLock()
+# A timer lives only as long as its callback. Even a pause followed by an immediate resume retires it.
+deferred = weakref.WeakValueDictionary()
 _first = ""  # One live handoff request. Persistent order alone never interrupts another task.
 
 
@@ -133,11 +134,13 @@ def add(owner: str, title: str, *, goal: str = "", kind: str = "", origin: str =
 
 
 def signal(task_id: str, what: str, *, by: str, **fields) -> bool:
-    """Apply one signal to one task of the queue. True when applied; False (and `queue/refused`) when refused."""
+    """Apply one signal. Only an accepted transition or a new worker retires the previous timer."""
     left = None
     try:
         with _lock:
             applied, left = _apply(str(task_id or ""), what, by, fields)
+            if applied and (what not in ("priority", "move", "progress") or {"sheet", "attempts", "session_id"} & fields.keys()):
+                deferred.pop(str(task_id), None)
     finally:
         if left is not None:                     # outside the lock: the pill never holds the queue
             _remember(*left)
@@ -145,7 +148,6 @@ def signal(task_id: str, what: str, *, by: str, **fields) -> bool:
 
 
 def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | None]:
-    """One signal, applied under the lock; returns (applied, what a task that ended leaves in memory)."""
     global _first
     row = _store().task_get(tid) if tid else None
     if not row or not row.get("owner"):
@@ -212,9 +214,7 @@ def wrote(task_id: str, what: str, **fields) -> bool:
 
 
 def _remember(row: dict, what: str, outcome: str) -> None:
-    """What his memory keeps of a task that ended: ONE short-lived pill — what it was and how it ended — naming its
-    row and the result kept in its artifacts, so plain recall («did you find any flats?») reaches it. The row itself
-    stays archived for the queue (reopen, the search). Never raises."""
+    """Keep one short-lived record of the archived task for recall."""
     tid = str(row.get("id") or "")
     try:
         from memory import api as _memory
