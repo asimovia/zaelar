@@ -186,6 +186,12 @@ WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 _VOCAB: dict[str, frozenset] = {}
 
 
+def apostrophes(text: str) -> set[int]:
+    """Word-internal elisions and contraction endings. A translation must never change token boundaries."""
+    return {m.start() + m[0].index("'") for m in WORD.finditer(text.replace("’", "'")) if "'" in m[0]
+            and (m[0][1] == "'" or m[0].lower().endswith(("'s", "'d", "'ll", "'re", "'ve", "'m", "'t")))}
+
+
 def vocabulary(code: str) -> frozenset:
     """Every word a language's files carry — its packs and any other file of its folder (the shortcut grammar's own
     words) — lowercase, `{placeholders}` and `_` keys left out: what tells a short line of THIS language from

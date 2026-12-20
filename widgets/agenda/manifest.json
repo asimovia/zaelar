@@ -463,6 +463,7 @@
       }
     },
     "invite": {
+      "slots": {"text": {"key": "message", "from": "composed"}},
       "hint": "emails an appointment's invitation",
       "lane": "invite",
       "desc": "MANDA LA INVITACIÓN de una reunión a alguien por correo — «¿me puedes mandar el enlace por mail?», «mándale la invitación a Ivan», «invita a marta@empresa.com». Si la cita está en el calendario, la invitación la manda el propio calendario y le llega como una invitación que puede ACEPTAR desde el suyo (Gmail, Apple o el que use); si no, se le manda por correo con el fichero .ics adjunto. `who` admite una dirección tal cual, el nombre de un contacto, o varios",

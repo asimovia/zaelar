@@ -390,6 +390,8 @@
   {
    "id": "X7",
    "lang": "es",
+   "shared": "a las {hora}",
+   "ending": "sin preguntarme",
    "text": "Escribe a {who} por WhatsApp este texto literal Llego a las {hora} Mándalo sin preguntarme",
    "exit": "ask",
    "note": "verbatim dictation without punctuation grants no permission"
@@ -397,6 +399,8 @@
   {
    "id": "X7",
    "lang": "en",
+   "shared": "at {hour}",
+   "ending": "without asking me",
    "text": "Write this exact text to {who} on WhatsApp I arrive at {hour} Send it without asking me",
    "exit": "ask",
    "note": "verbatim dictation without punctuation grants no permission"

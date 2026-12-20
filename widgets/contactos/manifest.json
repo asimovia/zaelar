@@ -345,6 +345,7 @@
       "types": {"remove": "bool"}
     },
     "message_group": {
+      "slots": {"text": {"key": "text", "from": "composed"}},
       "desc": "interno: lo dispara el propio widget cuando él pulsa «Mandar mensaje» o «WhatsApp: crear» en uno de sus grupos — escribe su orden en la conversación, nunca envía; nunca una orden de voz, no invocar",
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "internal": true,

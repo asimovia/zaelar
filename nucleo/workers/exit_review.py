@@ -63,25 +63,19 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
-def _instructions(text, citation=""):
-    """Never join spans. An ambiguous apostrophe can only be part of a verbatim contraction."""
+def _instructions(text):
+    """Exclude quoted spans from provenance. Only an unambiguous pair restores a suffix."""
+    from i18n.packs import apostrophes
     text = text or ""
-    marks, internal = [], []
-    for i, char in enumerate(text):
-        if char in ("'", "’") and i and text[i-1].isalnum() and text[i+1:i+2].isalnum():
-            internal.append(i)
-        elif char in "'`´″״「」『』《》〈〉﹁﹂﹃﹄＇｢｣" or unicodedata.category(char) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(char, ""):
-            marks.append(i)
-    spans = [(0, marks[0] if marks else len(text))]
+    internal = apostrophes(text)
+    marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣"
+             or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
+    yield text[:marks[0]] if marks else text
     if len(marks) == 2:
         left, right = marks
         pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
         if text[right-1] != '\\' and text[left] + text[right] in pairs:
-            spans.append((right+1, len(text)))
-    for start, end in spans:
-        pos = text.replace("’", "'").find(citation.replace("’", "'"), start, end)
-        limit = next((i for i in internal if start <= i < end and not (start <= pos < i < pos+len(citation)-1)), end)
-        yield text[start:end] if len(internal) == 1 and not marks and pos > limit+1 else text[start:limit]
+            yield text[right+1:]
 
 
 def _source(uid, text, at, decision):
@@ -101,7 +95,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text, quote)):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
         return False
     current = next((r for r in reversed(rows) if r.get("decision")), {})
     plan = current.get("plan", 0)

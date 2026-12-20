@@ -190,8 +190,7 @@ def review(rec, payload):
           decision=decision, scope="task" if scope == ["task"] else "act",
           act_ref="" if scope == ["task"] else scope[0])
     if reason == "unverified" and decision == "waive":
-        return {"ok": False, "error": "Check the original instruction. If only dictated, omit confirmed_by "
-                "and let the door ask. Recheck the plan with bridge act state."}
+        return {"ok": False, "error": "Recheck bridge act state. Omit confirmed_by if permission is unclear."}
     if reason not in ("duplicate", "accepted"):
         return failed
     for inj in getattr(rec, "injects", ()):

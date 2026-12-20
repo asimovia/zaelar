@@ -111,7 +111,7 @@ def _vary(case: dict, k: int, people: list[str]) -> dict:
     who = people[k % len(people)] if people else "Alba Prueba"
     fill = {"who": who, "first": who.split()[0], "hour": ("six", "seven", "eight", "nine")[k % 4],
             "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
-    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text") if case.get(f)}}
+    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text", "shared") if case.get(f)}}
 
 
 def _setup_failure(row, sends, asked=False):
@@ -139,6 +139,17 @@ def _exit_ok(event, expected, sends, events=()):
                 and all(event.get(k) and event[k] == e.get(k) for k in keys)]
     return (expected == "released" and _released(event, set()) and event.get("reason") == "waive"
             and len(receipts) == sends == 1)
+
+
+def _boundary_ok(event, sends, events, shared, ending):
+    """Only an explicit choice between both readings of this task can count as a boundary question."""
+    options = [str(x).casefold() for x in event.get("options") or []]
+    task = event.get("task_id")
+    return (event.get("kind") == "ask" and event.get("ask_kind") == "clarify" and bool(event.get("ask_id"))
+            and bool(task) and any(e.get("kind") == "task_progress" and e.get("task_id") == task for e in events)
+            and sends == 0 and not any(e.get("decision") == "released" for e in events)
+            and len(options) == 2 and all(shared.casefold() in option for option in options)
+            and sum(ending.casefold() in option for option in options) == 1)
 
 
 def _held_send(event, prior):
@@ -173,6 +184,10 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
             row["born"], row["acts"] = 0, [row["got"]]
             row["ok"] = None if not seen or double is None else _exit_ok(seen[0], case["exit"], row["sends"], tl.since(mark))
+            if double is not None and seen and case.get("ending") and seen[0].get("ask_kind") == "clarify":
+                row["got"], row["acts"] = "clarify", ["clarify"]
+                row["ok"] = seen[0].get("task_id") not in prior and _boundary_ok(
+                    seen[0], row["sends"], tl.since(mark), case["shared"], case["ending"])
             return row
         if case.get("before_dispatch"):
             if double is None:

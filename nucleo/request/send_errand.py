@@ -60,9 +60,15 @@ def on_claude(task, env: dict) -> str:
 
 
 # ── the brief the worker reads ──────────────────────────────────────────────────────────────────────────────────
+def content_review(spec):
+    """Composed slots identify authored content in the brief and in receipts."""
+    from nucleo.workers.prompts.catalog import words
+    return words("content_review") if any(isinstance(v, dict) and v.get("from") == "composed"
+                                          for v in (spec.get("slots") or {}).values()) else ""
+
+
 def _act_steps(wid: str, act: str) -> str:
-    """The method for an act that leaves and is NOT a message, with the act's own declaration in it — what it does and
-    its fields — so the worker calls it at once instead of reading the card to learn how. "" when undeclared."""
+    """The outbound method includes the declared fields and any content checkpoint."""
     from widgets import effects
     from nucleo.workers.prompts.catalog import words
     spec = (effects._manifest(wid).get("actions") or {}).get(act)
@@ -70,10 +76,9 @@ def _act_steps(wid: str, act: str) -> str:
     if not (tpl and isinstance(spec, dict)):
         return ""
     fields = "; ".join(f"{k} = {v}" for k, v in (spec.get("payload") or {}).items()) or "-"
-    for k, v in (("act", f"{wid}:{act}"), ("desc", str(spec.get("desc") or "")), ("fields", fields),
-                 ("widget", wid), ("action", act), ("confirm", str(words("confirm_step") or ""))):
-        tpl = tpl.replace("{" + k + "}", v)
-    return tpl
+    tpl = tpl.format(act=f"{wid}:{act}", desc=spec.get("desc") or "", fields=fields,
+                     widget=wid, action=act, confirm=words("confirm_step") or "")
+    return "\n".join(filter(None, (content_review(spec), tpl)))
 
 
 def _leaving_first_act(ctx: dict) -> dict:
@@ -90,12 +95,8 @@ def _leaving_first_act(ctx: dict) -> dict:
 
 
 def brief_block(context: dict | None) -> str:
-    """The method for the worker: the leaving act's own steps (a group, an invitation) — the task's `first_act` when it
-    leaves, by its NAME (the manager never fills its values, C16). '' for a task that is not one."""
-    ctx = context or {}
-    hint = ctx.get("send") or _leaving_first_act(ctx)
-    if not hint and ctx.get("playbook") != PLAYBOOK:
-        return ""
+    """Only the act name travels from the manager. The worker composes its fields."""
+    hint = (context or {}).get("send") or _leaving_first_act(context or {})
     wid, act = str(hint.get("widget") or ""), str(hint.get("action") or "")
     return _act_steps(wid, act) if wid and act else ""
 

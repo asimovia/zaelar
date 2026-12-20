@@ -761,3 +761,23 @@ def test_displaced_dispatch_still_guards_its_own_exit(world, monkeypatch, result
     assert exit_gate.leave(rec, "widget_data", same).verdict == "refused"
     assert during == ["refused"]
     assert exit_gate.leave(rec, "widget_data", other).verdict == "released"
+
+
+def test_only_composed_fields_get_a_content_review(monkeypatch):
+    from nucleo.workers.prompts import catalog, first_act
+    from widgets import effects
+    rule = catalog.words("content_review")
+    from nucleo.workers.prompts import playbook
+    unnamed = {"errand_class": {"choice": "sends_for_him", "confidence": 1.0}}
+    assert rule and playbook.block(playbook.ERRAND, "", task_context=unnamed).count(rule) == 1
+    assert rule not in playbook.block(playbook.ERRAND, "")
+    for wid, act in (("mensajeria", "send_to"), ("mensajeria", "reply"), ("agenda", "invite")):
+        method = send_errand._act_steps(wid, act)
+        assert method.count(rule) == 1 and method.index(rule) < method.index("confirmed_by")
+    assert rule not in send_errand._act_steps("mensajeria", "unsend")
+    assert rule in first_act.act_block({}, {"heard": "continue", "first_act": {"widget": "documento", "action": "append"}})
+    action = {"payload": {"prose": "string"}, "slots": {"body": {"key": "prose", "from": "composed"}}}
+    monkeypatch.setattr(effects, "_manifest", lambda wid: {"actions": {"publish": action}})
+    assert rule in send_errand._act_steps("custom", "publish")
+    action["slots"]["body"]["from"] = "card"
+    assert rule not in send_errand._act_steps("custom", "publish")

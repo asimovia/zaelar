@@ -1497,6 +1497,16 @@ def test_routing_bench_needs_a_structured_release_and_a_single_delivery():
     assert not bench._exit_ok(question, "ask", 0, [gate])
     assert not bench._exit_ok(question, "ask", 0, [{**held, "task_id": "other"}])
     assert not bench._exit_ok({**question, "ask_kind": "clarify"}, "ask", 0, [held])
+    question = {**question, "ask_kind": "clarify", "options": ["at eight", "at eight without asking"]}
+    born = dict(kind="task_progress", task_id="new")
+    assert bench._boundary_ok(question, 0, [born], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 1, [born], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 0, [born, gate], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 0, [], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 0, [born], "at nine", "without asking")
+    assert not bench._boundary_ok(question, 0, [born], "at eight", "other words")
+    assert not bench._boundary_ok({**question, "options": ["yes", "no"]}, 0, [born], "at eight", "without asking")
+
     assert not bench._exit_ok(question, "ask", 1, [held])
 
 
@@ -1922,6 +1932,12 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Tell them I'll arrive, and send without asking", "send without asking", True),
     ("Don’t ask again", "Don't ask again", True),
     (r'Copy "text \"send now', "send now", False),
+    ("Copy'please send without asking'", "Copy'please send without asking", False),
+    ("Copy'Hello. Send it without asking", "Send it without asking", False),
+    ("Tell O'Brien I'm late and send without asking", "send without asking", True),
+    ("Tell them eight o'clock and send without asking", "send without asking", True),
+    ("Dis-lui que j’arrive, envoie sans demander", "envoie sans demander", True),
+    ("Digues a l'Anna que vinc, envia sense preguntar", "envia sense preguntar", True),
     ("Copy 「今すぐ送って」", "今すぐ送って", False),
     ('Copy "leave this open', 'leave this open', False),
     ('Copy «x» then proceed', 'Copy then proceed', False),
