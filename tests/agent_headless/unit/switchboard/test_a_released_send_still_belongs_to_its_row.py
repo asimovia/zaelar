@@ -1707,7 +1707,7 @@ def test_a_handoff_and_a_cancellation_cannot_spend_the_same_turn(world, monkeypa
     if target == "uncarried":
         monkeypatch.delitem(dispatch._SESSIONS, rec.task_id)
         monkeypatch.setattr(board, "open_processes", lambda: [])
-    cancel = Mock(side_effect=lambda key: [key])
+    cancel = Mock(side_effect=lambda key, **kw: [key])
     monkeypatch.setattr(dispatch, "cancel_soon", cancel)
     words = "Change the destination"
     monkeypatch.setattr(routing, "said", lambda: words)
@@ -1717,7 +1717,7 @@ def test_a_handoff_and_a_cancellation_cannot_spend_the_same_turn(world, monkeypa
     try:
         if target.startswith("stop_"):
             key = {"stop_all": "all", "stop_other": other.uid}.get(target, "#" + str(ts.task_get(rec.uid)["num"]))
-            cancel.side_effect = lambda _: [] if target == "stop_failed" else [
+            cancel.side_effect = lambda _, **kw: [] if target == "stop_failed" else [
                 other.task_id if target == "stop_other" else rec.task_id]
             stopped = acts_tasks._stop({"task": key})
             assert (stopped.status == "ok") == (target != "stop_failed")
@@ -1739,7 +1739,8 @@ def test_a_handoff_and_a_cancellation_cannot_spend_the_same_turn(world, monkeypa
         key = {"number": number, "other": other.uid, "all": "all"}.get(target, rec.uid)
         result = acts_tasks._stop({"task": key})
         if target in ("other", "next", "failed"):
-            cancel.assert_called_once_with(other.task_id if target == "other" else rec.task_id)
+            chosen = other if target == "other" else rec
+            cancel.assert_called_once_with(chosen.task_id, expected=chosen.uid)
             assert result.status == "ok"
         else:
             cancel.assert_not_called()
@@ -1787,3 +1788,42 @@ def test_direct_input_keeps_the_session_and_author(world, monkeypatch, event):
     if rec.uid:
         line, = ts.artifact_read(rec.uid, task_record.SAID_SLOT)
         assert line["source"] == injection.source and ("id" in line) == (event == "normal")
+
+
+@pytest.mark.parametrize("cut", ["before", "after"])
+def test_directed_stop_never_moves_to_another_worker(world, monkeypatch, cut):
+    from nucleo import queue
+    from nucleo.conversation_host import acts_tasks
+    from nucleo.dispatch import control
+
+    first, _ = _order(world, monkeypatch)
+    first.uid = queue.add("worker", "First")
+    other = world.rec("other", "Second")
+    other.uid, other.status = queue.add("worker", "Second"), "running"
+    monkeypatch.setitem(dispatch._SESSIONS, other.task_id, other)
+    pending = []
+    loop = Mock()
+    loop.call_soon_threadsafe.side_effect = lambda fn: pending.append(fn)
+    monkeypatch.setattr(dispatch, "_LOOP", loop)
+    end = Mock(return_value="cancelled")
+    monkeypatch.setattr(control, "cancel_row", end)
+    cancel = Mock()
+    monkeypatch.setattr(dispatch, "cancel_session", cancel)
+
+    def select(uid):
+        if cut == "before":
+            dispatch._SESSIONS.pop(first.task_id)
+        return first.task_id
+
+    monkeypatch.setattr(acts_tasks, "_session_of", select)
+    result = acts_tasks._stop({"task": first.uid})
+    if cut == "after":
+        dispatch._SESSIONS[first.task_id] = other
+    for fn in pending:
+        fn()
+    assert all(call.args[0] == first.uid for call in end.call_args_list)
+    cancel.assert_not_called()
+    if cut == "before":
+        assert result.status == "failed"
+    else:
+        end.assert_called_once()

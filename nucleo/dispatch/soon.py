@@ -6,8 +6,10 @@ from loguru import logger
 from nucleo import consequence
 
 
-def _resolve(which: str, *_a, **_k) -> list[str]:
+def _resolve(which: str, *_a, expected="", **_k) -> list[str]:
     from nucleo import dispatch
+    if expected:
+        return [which] if getattr(dispatch.get_record(which), "uid", "") == expected else []
     return dispatch.resolve_sessions(which)
 
 
@@ -46,7 +48,6 @@ def inject_soon(which: str, message: str, *, his: bool = False, expected: str = 
 
 
 def his_words_may_reach_an_errand() -> bool:
-    """A turn already handled by a widget or music belongs to it."""
     return not consequence.reached("widget.data", "music")
 
 
@@ -72,32 +73,30 @@ def settle_soon(which: str, words: str) -> list[str]:
 
 
 @consequence.door("worker.stop", neutral=_resolve)
-def cancel_soon(which: str) -> list[str]:
-    """Resolve now, cancel on the owning loop via cancel_row. A dry turn only names the targets."""
+def cancel_soon(which: str, *, expected: str = "") -> list[str]:
     from nucleo import dispatch
-    tids, waiting = dispatch.resolve_sessions(which), _rows_only_waiting(which)
-    if dispatch._LOOP is not None and (tids or waiting):
+    tids = _resolve(which, expected=expected)
+    waiting = [] if expected else _rows_only_waiting(which)
+    # A session key can be reused before the callback runs. Cancel the selected rows, never their replacements.
+    targets = [(t, r, getattr(r, "uid", "")) for t in tids if (r := dispatch.get_record(t))
+               and (not expected or r.uid == expected)]
+    if dispatch._LOOP is not None and (targets or waiting):
         def _do():
             from nucleo.dispatch import control
-            for t in tids:
-                r = dispatch.get_record(t)
-                uid, why = str(getattr(r, "uid", "") or ""), str(getattr(r, "result_summary", "") or "")
-                if not (uid and _ends_row(control, uid, why)):
-                    dispatch.cancel_session(t)          # a session with no row yet
-            for uid in waiting:
-                _ends_row(control, uid, "")
+            for t, r, uid in targets + [("", None, uid) for uid in waiting]:
+                try:
+                    if uid:
+                        control.cancel_row(uid, outcome=str(getattr(r, "result_summary", "") or ""))
+                    elif r and dispatch.get_record(t) is r and not getattr(r, "uid", ""):
+                        dispatch.cancel_session(t)
+                except Exception as exc:  # noqa: BLE001 — independent rows still receive the stop
+                    logger.warning(f"cancel_soon: row stop failed ({type(exc).__name__})")
         try:
             dispatch._LOOP.call_soon_threadsafe(_do)
         except Exception as e:  # noqa: BLE001 — fire-and-forget, but never in silence
             logger.warning(f"cancel_soon({which!r}): could not reach the registry loop: {e!r}")
-    return tids + waiting
-
-
-def _ends_row(control, uid: str, why: str) -> bool:
-    try:
-        return control.cancel_row(uid, outcome=why) == "cancelled"
-    except Exception as e:  # noqa: BLE001 — no row to end: the caller stops the session itself
-        return bool(logger.debug(f"cancel_soon: row {uid} not ended by its door — {e!r}"))
+            return []
+    return [t for t, _, _ in targets] + waiting
 
 
 def _rows_only_waiting(which: str) -> list[str]:

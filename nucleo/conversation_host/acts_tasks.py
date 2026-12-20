@@ -145,7 +145,7 @@ def _stop(args: dict) -> ToolResult:
         ok = __import__("nucleo.dispatch.control", fromlist=["x"]).cancel_row(str(row["id"])) == "cancelled"
         return ToolResult("ok" if ok else "failed", {"stopped": [f"#{row['num']}"]} if ok else {"reason": "refused"})
     sessions = {} if row else {k: getattr(r, "uid", "") for k, r in list(dispatch._SESSIONS.items())}
-    tids = dispatch.cancel_soon(key if row is not None else which)
+    tids = dispatch.cancel_soon(key, expected=row["id"]) if row else dispatch.cancel_soon(which)
     routing.stopped(tids, row, sessions)
     __import__("nucleo.request.stop_row", fromlist=["x"]).stopped_by_his_turn(tids, words=routing.said())
     if not tids and row is None:                 # «all» with nothing running: a fact to say, never a failure
