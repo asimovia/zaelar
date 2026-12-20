@@ -196,7 +196,8 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         and a host that froze and resumed must never be read as a host that refused to freeze."""
         try:
             from nucleo import idle_stop
-            idle_stop.note_tick(now, mono, self.tick_s)
+            if idle_stop.note_tick(now, mono, self.tick_s):
+                self._reminder_tick = now  # Never replay pre-suspend activity.
         except Exception as e:  # noqa: BLE001
             logger.debug(f"loop: resume check failed: {e!r}")
 

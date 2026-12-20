@@ -1,7 +1,4 @@
-"""The pulse's worker supervision: project the registry, relay a question, beat, ask for a report.
-
-No clock ends a task (V2-852 R2): it runs until its `done_when` is met, he stops it, or it fails hard with its reason
-(the stall watchdog's dead provider, a died worker). Age is never a cause, and nothing here asks «stop or keep going?»."""
+"""Supervise worker progress and apply task deadlines only to waits, never to running work."""
 from __future__ import annotations
 
 import time
@@ -164,6 +161,7 @@ class WorkersPulse:
             import nucleo.dispatch as dispatch, nucleo.cli.worker_api as worker_api
         except Exception:
             return
+        previous, self._reminder_tick = getattr(self, "_reminder_tick", now), now
         # (1) coalesced projection RAM → STATE (source of truth = RAM; not per-event).
         try:
             dispatch.sync_state()
@@ -202,8 +200,8 @@ class WorkersPulse:
                 out = await self._deliver_keyed("zaelar", line, key, a["task_id"], ask_id=a["ask_id"], detail=detail)
                 if isinstance(out, dict) and (out.get("state") in ("spoken", "shown") or out.get("channel") in ("voice+push", "screen+push")):
                     notice_ask.delivered(detail)
-        from nucleo.pulse import ask_remind, still_on_it   # (2b) a question unanswered is re-told while he is there;
-        await ask_remind.beat(now, self._say)                 # nobody talking while an errand runs: told it goes on
+        from nucleo.pulse import ask_remind, still_on_it
+        await ask_remind.beat(now, self._say, since=previous)
         await still_on_it.beat(sessions, now, self._say)
         # (3) beat + report demand + stuck (silence, said). No age-based question and no budget kill (V2-852 R2).
         for s in sessions:

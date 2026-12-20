@@ -1,4 +1,4 @@
-"""The pulse reminds him of the question a worker waits on — only the newest, only while an interface is open
+"""The pulse reminds him of the question a worker waits on — only the newest, only on fresh input with an open interface
 (T-pulse-tells-him §5, operator 2026-12-11; node 4.848).
 
 Measured on a cloud session: a worker asked, the line went out with no channel to take it, and the question sat
@@ -96,13 +96,14 @@ def test_the_beat_retells_it_once_per_round_never_pushed_never_owed(monkeypatch)
     screens_open = [[{"dev": "d1"}]]
     monkeypatch.setattr(screens, "open_screens", lambda: screens_open[0])
     say = lambda key, **kw: f"{key}: {kw['question']}"           # noqa: E731
-    asyncio.run(ask_remind.beat(NOW, say))
+    monkeypatch.setattr(screens, "last_input_ms", lambda: NOW * 1000)
+    asyncio.run(ask_remind.beat(NOW, say, since=NOW - 1))
     (text, kw), = sent
     assert text == "worker_ask_reminder: w_archive the three mails?" and kw["key"] == f"ask:a-new:r1:{int(NOW - 100)}"
     assert kw["detail"] == dict(ask_id="a-new", task_id="t-2", reminder_gen=None, reminder_round=1) and kw["asks_"] is False, "the same question: none new is opened"
     assert kw["push_"] is False and kw["ephemeral"] is True, "never pushed, never owed"
     screens_open[0] = []
-    assert asyncio.run(ask_remind.beat(NOW + 500, say)) is None and len(sent) == 1, "closed: nothing"
+    assert asyncio.run(ask_remind.beat(NOW + 500, say, since=NOW - 1)) is None and len(sent) == 1, "closed: nothing"
 
 
 def test_a_typed_line_marks_its_surface_present(monkeypatch):
@@ -161,7 +162,8 @@ def test_a_reminder_belongs_to_the_live_wait_and_its_receipt(door, monkeypatch, 
             replace()
         return {"state": event if event in ("dropped", "claimed") else "shown"}
     monkeypatch.setattr(notices, "notify", notify)
-    asyncio.run(ask_remind.beat(NOW, say))
+    monkeypatch.setattr(screens, "last_input_ms", lambda: NOW * 1000)
+    asyncio.run(ask_remind.beat(NOW, say, since=NOW - 1))
     assert len(sent) == int(event in ("reading", "during", "dropped", "claimed", "shown"))
     assert asker.artefact(uid)["reminder"].get("round", 0) == int(event in ("reading", "shown"))
 
@@ -211,7 +213,8 @@ def test_a_new_attempt_never_borrows_a_prior_notice(door, monkeypatch, event):
         return len(sent) > 1 or event != "drop"
     monkeypatch.setattr(proactive, "notify", speak)
     def beat(at):
-        return asyncio.run(ask_remind.beat(at, lambda key, **kw: kw["question"]))
+        monkeypatch.setattr(screens, "last_input_ms", lambda: at * 1000)
+        return asyncio.run(ask_remind.beat(at, lambda key, **kw: kw["question"], since=at - 1))
     first = beat(NOW)
     if event == "reuse":
         assert first["state"] == "spoken"
@@ -276,3 +279,31 @@ def test_reasking_after_a_cut_preserves_mute_but_not_delivery(door, enabled):
     new = asker.artefact(uid)
     assert new["ask_id"] != old and not new.get("told_at")
     assert new["reminder"] == dict(enabled=enabled, round=0)
+
+
+@pytest.mark.parametrize("offset", [None, -200, -15, -1, 5])
+def test_an_open_screen_cannot_trigger_a_reminder_without_eligible_input(monkeypatch, offset):
+    from nucleo import style_policy
+    from nucleo.circuit import asked_last
+    from nucleo.cli import worker_api_asks
+    from voice import screens
+    monkeypatch.setattr(asked_last, "told_at", _told(TOLD))
+    monkeypatch.setattr(worker_api_asks, "open_asks", lambda: [NEW])
+    monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90)
+    monkeypatch.setattr(screens, "open_screens", lambda: ["visible"])
+    monkeypatch.setattr(screens, "last_input_ms", lambda: None if offset is None else (NOW + offset) * 1000)
+    asyncio.run(ask_remind.beat(NOW, lambda *a, **k: pytest.fail("idle pulse tried to compose a reminder"),
+                                since=NOW - (20 if offset == -15 else 1)))
+
+
+def test_resume_discards_pre_sleep_input(monkeypatch):
+    from nucleo import idle_stop
+    from nucleo.pulse.loop import OrchestratorLoop
+    from voice import screens
+    loop = OrchestratorLoop()
+    loop._reminder_tick = NOW - 500
+    monkeypatch.setattr(idle_stop, "note_tick", lambda *args: True)
+    monkeypatch.setattr(screens, "last_input_ms", lambda: (NOW - 100) * 1000)
+    monkeypatch.setattr(screens, "open_screens", lambda: pytest.fail("stale input reached a surface"))
+    loop._note_resume(NOW, 123)
+    assert asyncio.run(ask_remind.beat(NOW, None, since=loop._reminder_tick)) is None

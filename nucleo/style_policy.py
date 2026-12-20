@@ -87,7 +87,7 @@ def progress_every_min() -> float:
 
 
 def remind_after_s() -> float:
-    """After how long with no answer the pulse re-tells the newest open question while an interface is open
+    """Minimum delay before fresh user activity can prompt the newest pending question again
     (`nucleo/pulse/ask_remind.py`), doubling each round; 0: never. His to change: «remind me sooner», «don't remind me»."""
     try:
         return max(0.0, float(policy().get("remind_after_s", 90)))
