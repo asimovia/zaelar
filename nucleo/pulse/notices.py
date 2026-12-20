@@ -1,18 +1,7 @@
-"""nucleo/pulse/notices.py — the ONE door for a notice the agent owes the operator, and the ledger of how it ended (V2-796).
+"""One ledger for out-of-turn notices. A unique key owns each delivery, including the generation of a relay.
 
-A reminder that rings, a commission that finished, an approval the agent is waiting on: each is a ROW in `notices`
-(`memory/schema.py`), keyed by a `dedupe_key`, and each row ends in exactly one state:
-
-    spoken   said by voice while he was in front of a screen
-    pushed   accepted by the push service for ≥ 1 of his devices (Web Push)
-    covered  another system he uses rings for it (a Google Calendar alarm) — we stay quiet on purpose
-    shown    painted on a screen that connected later (the owed list drains there)
-    answered a question (`ask_id`) closed before it could be delivered — never delivered after (V2-852 T09)
-    seen     he opened it (notification click)
-    dropped  an EPHEMERAL line («still on it») not said when due; or one whose fact no longer stands (`asserts`)
-    owed     nobody could take it yet: retried with backoff, and drained to the next screen that opens
-
-The unique key includes the generation for worker relays. Owed rows retry independently of the worker.
+Owed notices retry by push or drain on a screen. A voice claim waits for the manager's receipt.
+Spoken, shown, pushed and seen record distinct outcomes. Covered, answered and dropped end without delivery.
 """
 from __future__ import annotations
 
@@ -26,6 +15,7 @@ logger = logging.getLogger("zaelar.notices")
 
 #: A spoken notice counts as HEARD only if a screen was touched this recently; past it, the phone is told too.
 PRESENT_S = 15 * 60
+BODY_LIMIT = 1000
 #: Retry schedule for an owed notice (seconds after each failed attempt), then it waits for a screen.
 _BACKOFF_S = (60, 300, 900, 1800, 3600)
 _RETRY_FOR_S = 24 * 3600
@@ -71,7 +61,7 @@ def _claim(key: str, kind: str, title: str, body: str, url: str, detail: dict) -
             return dict(existing, state="owed"), True
         return existing, False
     try:
-        nid = _store.insert(key, kind, title[:200], body[:1000], url[:300], _now(),
+        nid = _store.insert(key, kind, title[:200], body[:BODY_LIMIT], url[:300], _now(),
                             json.dumps(detail or {}, ensure_ascii=False))
     except Exception:  # noqa: BLE001 — a concurrent claim of the same key lost the race: the winner delivers
         row = by_key(key)
@@ -151,17 +141,18 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     detail = {**(detail or {}), **({"task_id": task_id} if task_id else {}), **({"ephemeral": True} if ephemeral else {})}
     if task_id:                                # `ephemeral`: a claim of it that did not sound is dropped, never owed
         voice_kw["task_id"] = task_id
+    bound = "relay_gen" in detail or "return_asks" in detail
     try:
         row, fresh = _claim(key, kind, title or "zaelar", text, url, detail or {})
     except Exception as e:  # noqa: BLE001 — a ledger that cannot write must not swallow the notice: say it anyway
-        if "relay_gen" in detail:  # no dedupe claim: the waiting worker retries on the next beat
+        if bound:  # no dedupe claim: the waiting worker retries on the next beat
             logger.warning(f"notices: relay deferred ({e!r})")
             return dict(id=None, state="", channel="", duplicate=False)
         logger.warning(f"notices: ledger unavailable ({e!r}) — delivering by voice only")
         from voice import proactive
         await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)
         return {"id": None, "state": "", "channel": "voice", "duplicate": False}
-    if not fresh or ("relay_gen" in detail and _ask.closed_answered(row)) or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
+    if not fresh or (bound and _ask.closed_answered(row)) or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
         return {"id": row["id"], "state": row["state"], "channel": row.get("channel") or "", "duplicate": not fresh}
     if covered_by:
         _set(row["id"], state="covered", channel=covered_by, delivered_at=_now())
