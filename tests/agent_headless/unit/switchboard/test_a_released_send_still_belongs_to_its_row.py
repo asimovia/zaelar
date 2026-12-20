@@ -1623,3 +1623,27 @@ def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
     ledger.closed(rec)
     assert ts.task_get(rec.uid)["state"] == "cancelled"
     assert circuit.ending.of(rec.uid)["by"] == "him"
+
+
+@pytest.mark.parametrize("reused", [False, True])
+def test_an_obsolete_dispatch_cannot_redirect_a_revision(world, monkeypatch, reused):
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.switchboard import board
+
+    old, other = world.rec("previous", "First"), world.rec("remaining", "Second")
+    other.status, other.injects, other.session = "running", [], None
+    key = old.task_id if reused else other.task_id
+    monkeypatch.setattr(dispatch, "_SESSIONS", {key: other})
+    monkeypatch.setattr(board, "open_processes", lambda: [
+        dict(key=old.uid, dispatch=old.task_id, state=board.RUNNING, ask_id="", question="")])
+    monkeypatch.setattr(routing, "said", lambda: "Change destination")
+
+    async def run():
+        monkeypatch.setattr(dispatch, "_LOOP", asyncio.get_running_loop())
+        result = acts_tasks._say(dict(task=old.uid, reads="changes"))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert not ts.artifact_read(other.uid, task_record.SAID_SLOT) and not other.injects
+        assert result.status == "failed" and not result.data["delivered"]
+
+    asyncio.run(run())

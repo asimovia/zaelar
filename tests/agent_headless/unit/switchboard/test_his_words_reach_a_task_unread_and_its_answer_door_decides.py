@@ -195,7 +195,7 @@ def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeyp
     monkeypatch.setattr(board, "open_processes", lambda: procs)
     monkeypatch.setattr(asker, "artefact", lambda uid: {"state": "pending", "ask_id": next(p["ask_id"] for p in procs if p["key"] == uid)})
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: got.append(a) or True)
-    monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: got.append(which) or True)
+    monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words, *, expected: expected == "k3" and (got.append(which) or True))
     monkeypatch.setitem(routing._last, "said", "yes to all of them")
     r = acts_tasks._say({"task": task, "reads": "answers"})
     assert r.status == "ok" and got == reached and r.data["says"] == "cover", (r.data, got)

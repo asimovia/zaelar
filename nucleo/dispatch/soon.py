@@ -12,13 +12,16 @@ def _resolve(which: str, *_a, **_k) -> list[str]:
 
 
 @consequence.door("worker.inject")
-def inject_soon(which: str, message: str, *, his: bool = False) -> bool:
+def inject_soon(which: str, message: str, *, his: bool = False, expected: str = "") -> bool:
     """Record addressed operator input before scheduling. A sleeping loop cannot lose the pending review."""
     from nucleo import dispatch
     from nucleo.dispatch import control
     from nucleo.workers import task_record
     rec = dispatch.get_record(which) if his else None
-    if uid := getattr(rec, "uid", ""):
+    uid = getattr(rec, "uid", "")
+    if expected and (not rec or expected != (uid or f"session:{which}")):
+        return False
+    if uid:
         from conversation.manager.before_model import observation
         turn = observation.get()
         recorded = turn.setdefault("recorded_rows", set()) if turn and turn.get("iv") and turn.get("words") == message else set()
@@ -30,7 +33,7 @@ def inject_soon(which: str, message: str, *, his: bool = False) -> bool:
     if (loop := dispatch._LOOP) is None:
         return bool(uid)
     def notify():
-        if uid and dispatch.get_record(which) is not rec:
+        if rec and dispatch.get_record(which) is not rec:
             return  # the next session reads the outstanding line from its row
         job = control._push(which, rec, message, "operator", line) if uid else dispatch.inject(which, message, his=his)
         loop.create_task(job)
@@ -47,7 +50,7 @@ def his_words_may_reach_an_errand() -> bool:
     return not consequence.reached("widget.data", "music")
 
 
-def relay_his_words(which: str, words: str) -> bool:
+def relay_his_words(which: str, words: str, *, expected: str = "") -> bool:
     """Relay operator words through the owner check. System notes use inject_soon directly."""
     from nucleo import dispatch
     if not his_words_may_reach_an_errand():
@@ -55,7 +58,7 @@ def relay_his_words(which: str, words: str) -> bool:
             "brain", "🃏 his words stay with the app that owns the turn — not relayed to the errand", role="system",
             text=f"{which}: {words}"[:160], extra={"cat": "flash", "kind_diag": "relay_refused", "to": which})
         return False
-    return bool(dispatch.inject_soon(which, words, his=True))
+    return bool(dispatch.inject_soon(which, words, his=True, expected=expected))
 
 
 @consequence.door("worker.settle", neutral=_resolve)
@@ -72,8 +75,7 @@ def settle_soon(which: str, words: str) -> list[str]:
 def cancel_soon(which: str) -> list[str]:
     """Resolve now, cancel on the owning loop via cancel_row. A dry turn only names the targets."""
     from nucleo import dispatch
-    tids = dispatch.resolve_sessions(which)   # a dict read (cheap); the real cancellation goes to the owning loop
-    waiting = _rows_only_waiting(which)
+    tids, waiting = dispatch.resolve_sessions(which), _rows_only_waiting(which)
     if dispatch._LOOP is not None and (tids or waiting):
         def _do():
             from nucleo.dispatch import control
