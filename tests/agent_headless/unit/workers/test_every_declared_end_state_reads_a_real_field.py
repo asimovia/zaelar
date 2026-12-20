@@ -78,3 +78,52 @@ def test_an_add_that_found_nothing_new_is_not_declared_a_failure(seeded):
     from widgets.imagenes import data as imagenes
     assert imagenes.apply_action("add", {"items": [{"url": "https://pic.invalid/a.jpg", "title": "a"}]})["ok"]
     assert verify.check(spec.render("imagenes", "add", {"items": []})) is not False
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+def test_picture_add_reads_the_requested_identity(seeded, mixed):
+    from nucleo.circuit import spec
+    from widgets.imagenes import data as images
+    old = {"url": "https://pic.invalid/a.jpg", "title": "Sky"}
+    assert images.apply_action("show", {"items": [old]})["ok"]
+    wanted = {"image": " https://pic.invalid/A.jpg ", "title": "Sky"}
+    payload = {"items": ([{}, old] if mixed else []) + [wanted]}
+    goal = spec.render("imagenes", "add", payload)
+    assert verify.check(goal) is False
+    assert images.apply_action("add", {"items": [{"url": "/widgets/other.jpg"}]})["ok"]
+    assert verify.check(goal) is False
+    assert images.apply_action("add", payload)["ok"]
+    assert verify.check(goal) is True
+    assert not images.apply_action("add", payload)["ok"]
+    assert spec.render("imagenes", "add", payload) is None
+
+
+@pytest.mark.parametrize("items", [[], [{"url": "invalid"}]])
+def test_picture_add_needs_a_readable_target(seeded, items):
+    from nucleo.circuit import spec
+    from widgets.imagenes import data as images
+    assert images.apply_action("show", {"items": [{"url": "/widgets/old.jpg"}]})["ok"]
+    assert verify.check(spec.render("imagenes", "add", {"items": items})) is None
+
+
+def test_a_partial_batch_does_not_complete_the_goal(seeded):
+    from nucleo.circuit import spec
+    from widgets.imagenes import data as images
+    rows = [{"url": f"/widgets/{i}.jpg"} for i in range(images._MAX + 1)]
+    assert images.apply_action("show", {"items": rows[:-2]})["ok"]
+    payload = {"items": rows[-2:]}
+    goal = spec.render("imagenes", "add", payload)
+    assert images.apply_action("add", payload)["added"] == 1
+    assert verify.check(goal) is False
+    assert images.apply_action("show", payload)["ok"]
+    assert verify.check(goal) is True
+
+
+def test_an_oversized_batch_cannot_claim_a_truncated_goal(seeded):
+    from nucleo.circuit import spec
+    from widgets.imagenes import data as images
+    rows = [{"url": f"/widgets/{i}.jpg"} for i in range(images._MAX + 1)]
+    assert spec.render("imagenes", "add", {"items": rows}) is None
+    goal = spec.render("imagenes", "add", {"items": rows[:-1] + rows[:1]})
+    assert images.apply_action("add", {"items": rows[:-1]})["added"] == images._MAX
+    assert verify.check(goal) is True

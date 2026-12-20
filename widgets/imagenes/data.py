@@ -59,17 +59,23 @@ def _clean(it) -> dict:
     }
 
 
-def _rows(raw) -> list:
-    out, seen = [], set()
+def _rows(raw, limit=_MAX) -> list:
+    rows = {}
     for it in raw if isinstance(raw, list) else ():
-        r = _clean(it)
-        if not r or r["url"] in seen:
-            continue
-        seen.add(r["url"])
-        out.append(r)
-        if len(out) >= _MAX:
-            break
-    return out
+        if row := _clean(it):
+            rows.setdefault(row["url"], row)
+            if len(rows) >= limit:
+                break
+    return list(rows.values())
+
+
+def spec_call(action, payload):
+    """An append needs room for at least one new picture. Verify the whole request, even on partial delivery."""
+    if action == "add":
+        rows = _rows(payload.get("items"), _MAX + 1)
+        held = {row["url"] for row in _load().get("items") or []}
+        return action, rows if len(rows) <= _MAX and any(r["url"] not in held for r in rows) else []
+    return action, payload
 
 
 def _clamp(db: dict) -> dict:
@@ -149,17 +155,12 @@ def _local_files() -> list:
     write, and `/widgets/<id>/asset/<name>` is the existing route that serves it (path-safe, basename only).
     """
     d = store.data_dir(WIDGET_ID)
-    out = []
     try:
         names = sorted(n for n in os.listdir(d) if n.lower().endswith(_EXT))
     except OSError:
         return []
-    for n in names:
-        out.append({"url": f"/widgets/{WIDGET_ID}/asset/{n}", "title": os.path.splitext(n)[0],
-                    "site": "en este equipo", "page": ""})
-        if len(out) >= _MAX:
-            break
-    return out
+    return [{"url": f"/widgets/{WIDGET_ID}/asset/{n}", "title": os.path.splitext(n)[0],
+             "site": "en este equipo", "page": ""} for n in names[:_MAX]]
 
 
 def _refused(what: str, error: str, n: int = 0) -> dict:
