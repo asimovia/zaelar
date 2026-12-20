@@ -1020,3 +1020,27 @@ def test_an_edit_does_not_confirm_two_ringing_clocks(monkeypatch):
     monkeypatch.setattr(scheduler, "cancel", lambda *a, **kw: False)
     got = later.change(uid, when="every 2h")
     assert not got["ok"] and got["error"]
+
+
+def test_a_retry_must_finish_retiring_the_previous_clock(monkeypatch):
+    uid = _say("every 1h", "Check the oven")["task"]
+    old, cancel = _job(uid), scheduler.cancel
+    monkeypatch.setattr(scheduler, "cancel", lambda *a, **kw: False)
+    assert not later.change(uid, when="every 2h")["ok"]
+    assert not later.change(uid, when="every 2h")["ok"]
+    assert not later.schedule("say", "every 2h", say="Check the oven")["ok"]
+    monkeypatch.setattr(scheduler, "cancel", cancel)
+    assert later.change(uid, when="every 2h")["ok"]
+    assert not scheduler.is_pending(old) and _jobs() == {_job(uid)}
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_stop_includes_a_clock_still_awaiting_retirement(monkeypatch, recover):
+    uid = _say("every 1h", "Check the oven")["task"]
+    old, cancel = _job(uid), scheduler.cancel
+    monkeypatch.setattr(scheduler, "cancel", lambda ref, **kw: False if ref == old else cancel(ref, **kw))
+    assert not later.change(uid, when="every 2h")["ok"]
+    if recover:
+        monkeypatch.setattr(scheduler, "cancel", cancel)
+    assert later.stop(uid)["ok"] is recover
+    assert _jobs() == (set() if recover else {old})

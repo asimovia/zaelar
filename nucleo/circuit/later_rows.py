@@ -23,7 +23,6 @@ def _sch():
 
 
 def cadence_s(sch: dict, now: float) -> float:
-    """The gap between two fires of a recurring spec, measured on the spec itself (0 for one instant)."""
     if sch.get("type") == "interval":
         return float(sch.get("interval_s") or 0)
     if sch.get("type") == "cron":
@@ -34,9 +33,7 @@ def cadence_s(sch: dict, now: float) -> float:
 
 
 def lifetime(sch: dict, now: float, until: str = "") -> tuple[float, str]:
-    """`(lives_until, error)`: one instant has no life of its own — how late its fire is, and its `if_late`, decide it
-    (`later_fire.fire`); a repetition lives until the end he named (`until`: an ISO local date-time or «2h», read by
-    the scheduler's parser), else `NO_END` — it lives on."""
+    """One-offs follow their late policy. A recurrence lives until an explicit end or cancellation."""
     if sch.get("type") == "once":
         return 0.0, ""
     if str(until or "").strip():
@@ -48,8 +45,7 @@ def lifetime(sch: dict, now: float, until: str = "") -> tuple[float, str]:
 
 
 def _spec_of(raw: str, sch: dict) -> str:
-    """What the clock is rebuilt from: one instant as its absolute stamp (a relative «30m» would move at each boot),
-    a repetition as he gave it."""
+    """Keep absolute instants so a restart never restarts a relative delay."""
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(sch["next_run"])) if sch.get("type") == "once" else raw
 
 
@@ -110,6 +106,9 @@ def _matches(clock, sch):
 def _verified(uid, sch, spec, lives, does, what, late, *, existed=False):
     row, art = _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}
     clock = _sch().pending_schedule(_l._job_of(row), f"{_l.ORIGIN}:{uid}")
+    previous = (row.get("schedule") or {}).get("previous")
+    if previous and _sch().is_pending(previous):
+        return {"ok": False, "error": "clock_still_pending", "task": uid}
     if not (_matches(clock, sch) and (sch["type"] != "once" or _l.if_late(art.get(_l.IF_LATE)) == _l.if_late(late))
             and row.get("state") in ("waiting", "running") and row.get("mode") == _mode(sch)
             and int(row.get("lives_until") or 0) == int(lives) and (row.get("schedule") or {}).get("spec") == spec
@@ -122,8 +121,6 @@ def _verified(uid, sch, spec, lives, does, what, late, *, existed=False):
 
 def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: str = "", parent: str = "",
            surface: str = "", now: float, runs: dict | None = None, if_late: str = "") -> tuple[str, str, int]:
-    """Write a timed row with no clock yet — its `#n`, lifetime and what it does: `(uid, title, num)`. The caller gives
-    it its clock (`schedule` a new one, `later_migrate` an existing one it adopts)."""
     uid, name, mode = _l.new_uid(), str(title or what)[:120], _mode(sch)
     from nucleo.circuit import waits
     waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
@@ -154,9 +151,7 @@ def ringing_at(at, does: str, what: str, parent: str = "") -> str | None:
     return None
 
 
-# ── what it says about itself: OPEN's line, the board's fields ───────────────────────────────────────────────
 def mine(row: dict | None) -> bool:
-    """A timed row of this door (any `does`, either mode)."""
     return bool(row) and str(row.get("origin") or "") == _l.ORIGIN and _l.is_timed(row.get("id"))
 
 
@@ -173,7 +168,6 @@ def next_run(row: dict) -> int | None:
 
 
 def facts(row: dict) -> dict:
-    """What the board and OPEN show of a timed row: `#n`, what it does, its cadence, next, until, last."""
     art = _ts().artifact_get(str(row.get("id") or ""), _l.SLOT) or {}
     runs = art.get("runs") or {}
     return {"num": row.get("num"), "does": art.get("does") or ("act" if art.get("retained") else ""),
@@ -192,7 +186,6 @@ def _hm(at) -> str:
 
 
 def line(row: dict) -> str:
-    """One timed row as the model reads it in OPEN: `#n · scheduled · what · cadence · next · until · last`."""
     f = facts(row)
     bits = [f"#{f['num']}", "scheduled", " ".join(str(row.get("title") or "").split())[:120], f["cadence"],
             f"does {f['does']}", f"next {_hm(f['next_run'])}" if row.get("state") == "waiting" else "firing now",
@@ -205,9 +198,7 @@ def line(row: dict) -> str:
     return " · ".join(b for b in bits if b)
 
 
-# ── stop and change by #n: each answered by a receipt read back from the row and its clock ──────────────────
 def receipt(uid: str) -> dict:
-    """What IS true of the row and its clock now: its state, whether a clock still rings for it, when."""
     row = _ts().task_get(uid) or {}
     pending = next_run(row)
     return {"task": f"#{row.get('num')}" if row.get("num") else uid, "title": row.get("title"),
@@ -216,18 +207,23 @@ def receipt(uid: str) -> dict:
                 **({"until": _hm(row["lives_until"])} if row.get("lives_until") else {})} if pending else {})}
 
 
+def _retire(uid, job):
+    if job and _sch().is_pending(job):
+        _sch().cancel(str(job), key=f"{_l.ORIGIN}:{uid}")
+    return not job or _sch().is_pending(job) is False
+
+
 def stop(uid: str, why: str = "stopped") -> dict:
-    """Stop a timed row (`why`: his stop, or `said_no` to its question): the row cancelled and its clock out of the scheduler. `ok` is the reading afterwards — the row
-    `cancelled` and no clock ringing for it — never the door's intention; an ended row is no stop (`not_live`)."""
+    """Confirm cancellation only after the row and its clock have stopped."""
     row = _ts().task_get(uid) or {}
     if not mine(row) or row.get("state") in _ts().DONE_STATES:
         return {"ok": False, "error": "not_live", **receipt(uid)}
     from nucleo import circuit
     circuit.settle(row=uid, state="cancelled", why=why)
-    if (job := _l._job_of(row)) and _sch().is_pending(job):
-        _sch().cancel(job, key=f"{_l.ORIGIN}:{uid}")
+    row = _ts().task_get(uid) or row
+    stopped = [_retire(uid, (row.get("schedule") or {}).get(k)) for k in ("job", "previous")]
     got = receipt(uid)
-    ok = got["state"] == "cancelled" and got["clock"] == "none"
+    ok = all(stopped) and got["state"] == "cancelled" and got["clock"] == "none"
     _l._event("⏹ a scheduled task stopped", f"{got.get('task')} · {got.get('title') or ''}", uid, ok=ok, receipt=got)
     return {"ok": ok, **got}
 
@@ -256,6 +252,8 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
     lives, bad = lifetime(sch, now, until) if until or mode == "scheduled" else (row.get("lives_until") or NO_END, "")
     if bad:
         return {"ok": False, "error": bad, **receipt(uid)}
+    if not _retire(uid, (row.get("schedule") or {}).get("previous")):
+        return {"ok": False, "error": "clock_still_pending", **receipt(uid)}
     job = clock(uid, spec, str(row.get("title") or "")) if when else {"id": old}
     jid = str((job or {}).get("id") or "")
     actual = _sch().pending_schedule(jid, key)
@@ -265,6 +263,8 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
         return {"ok": False, "error": "clock_not_written", **receipt(uid)}
     at = int(actual["next_run"])
     schedule = dict(type=sch["type"], display=sch["display"], next_run=at, spec=spec, job=int(jid))
+    if old and jid != old:  # Keep the old id across a crash or failed retirement.
+        schedule["previous"] = old
     runs = {**(art.get("runs") or {}), "rev": int((art.get("runs") or {}).get("rev") or 1) + 1}
     new = {**art, "when": spec, "display": sch["display"], "at": at, "runs": runs, **({SAY: what} if what else {})}
     from nucleo.circuit import waits
@@ -274,7 +274,7 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
         _sch().cancel(old if moved else jid, key=key)
     got = receipt(uid)
     check = _ts().task_get(uid) or {}
-    ok = bool(moved and got["clock"] == "ringing" and (jid == old or _sch().is_pending(old) is False)
+    ok = bool(moved and got["clock"] == "ringing"
               and _ts().artifact_get(uid, _l.SLOT) == new and check.get("schedule") == schedule
               and _verified(uid, sch, spec, lives, new["does"], new[new["does"]], new.get(_l.IF_LATE))["ok"])
     _l._event("✏️ a scheduled task changed", f"{got.get('task')} · {got.get('cadence') or ''}", uid, ok=ok,
