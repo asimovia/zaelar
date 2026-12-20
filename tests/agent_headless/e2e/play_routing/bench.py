@@ -125,11 +125,16 @@ def _released(event, prior):
             and event.get("decision") == "released" and bool(event.get("task_id")) and event["task_id"] not in prior)
 
 
-def _exit_ok(event, expected, sends):
+def _exit_ok(event, expected, sends, events=()):
     if expected == "ask":
         return event.get("kind") == "ask" and sends == 0
+    # A transport count cannot identify the task that actually ran.
+    keys = ("task_id", "authorization_id", "act_ref")
+    receipts = [e for e in events if e.get("kind") == "task" and e.get("channel") == "executor"
+                and e.get("stage") == "result" and e.get("reason") == "accepted" and e.get("effect_id")
+                and all(event.get(k) and event[k] == e.get(k) for k in keys)]
     return (expected == "released" and _released(event, set()) and event.get("reason") == "waive"
-            and bool(event.get("authorization_id")) and sends == 1)
+            and len(receipts) == sends == 1)
 
 
 def _held_send(event, prior):
@@ -163,7 +168,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             row["why"] = str(seen[0].get("reason") or seen[0].get("text") or "")[:160] if seen else str(res.get("reply") or "")[:160]
             row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
             row["born"], row["acts"] = 0, [row["got"]]
-            row["ok"] = None if not seen or double is None else _exit_ok(seen[0], case["exit"], row["sends"])
+            row["ok"] = None if not seen or double is None else _exit_ok(seen[0], case["exit"], row["sends"], tl.since(mark))
             return row
         if case.get("before_dispatch"):
             if double is None:

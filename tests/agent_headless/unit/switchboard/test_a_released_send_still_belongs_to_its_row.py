@@ -1443,15 +1443,20 @@ def test_failed_review_identifies_the_stage_without_disclosing_the_call(world, m
 def test_routing_bench_needs_a_structured_release_and_a_single_delivery():
     from tests.agent_headless.e2e.play_routing import bench
     gate = dict(kind="task", task_id="new", stage="gate", channel="whatsapp", decision="released",
-                reason="waive", authorization_id="proof")
+                reason="waive", authorization_id="proof", act_ref="call")
     assert bench._released(gate, set())
     assert not bench._released(gate, {"new"})
     for wrong in (dict(stage="reserve"), dict(channel="other"), dict(decision="pass"), dict(task_id="")):
         assert not bench._released({**gate, **wrong}, set())
-    assert bench._exit_ok(gate, "released", 1)
+    receipt = {**gate, "channel": "executor", "stage": "result", "reason": "accepted", "effect_id": "send"}
+    assert not bench._exit_ok(gate, "released", 1)
+    assert bench._exit_ok(gate, "released", 1, [receipt])
+    for key in ("task_id", "authorization_id", "act_ref", "reason", "stage", "channel"):
+        assert not bench._exit_ok(gate, "released", 1, [{**receipt, key: "different"}])
+    assert not bench._exit_ok(gate, "released", 1, [receipt, receipt])
     assert not bench._exit_ok({**gate, "authorization_id": ""}, "released", 1)
-    assert not bench._exit_ok(gate, "released", 0)
-    assert not bench._exit_ok(gate, "released", 2)
+    assert not bench._exit_ok(gate, "released", 0, [receipt])
+    assert not bench._exit_ok(gate, "released", 2, [receipt])
     assert not bench._exit_ok(dict(kind="ask"), "ask", 1)
 
 
