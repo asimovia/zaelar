@@ -43,8 +43,13 @@
   pause, resume, stop, show and create_segment stay global. Fixed against the source and against Activity:
   - Start's pre-flight asks for a real GPS fix (10 s), as the source did, and says «not allowed» and «no signal»
     apart; a screen with no GPS at all says so. Before, only the capability was checked.
-  - The screen token is per tab (`sessionStorage`), the sensors start BEFORE the claim and a failure is per ride —
-    the same three fixes Activity got in V2-898: a reloaded phone web view no longer orphans its own ride.
+  - The recorder token survives reloads in local storage. A screen starts its sensors before claiming a ride.
+    Claims and sample batches carry the recording ID. On replacement the screen waits for sensor release,
+    and callbacks and receipts from the previous queue cannot write to or drain the new queue.
+    Native samples carry the recording identity across view reloads. The device bridge consumes that field locally
+    and skips other recordings even when their times overlap. Older bridges only expose the session start time,
+    so they cannot recover samples from before a reload with the same certainty. Both screen and recorder
+    exclude samples older than ride creation.
   - A batch the engine did not take (no coverage on the road, a thrown request) is kept and sent with the next one,
     also in `localStorage` (`hb-cycling-queue`, ≤ 20,000 samples) so a reload of the web view does not lose it — the
     role of the source's IndexedDB queue. Dropped when the ride is over.

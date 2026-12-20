@@ -236,7 +236,8 @@ def take(cur: dict, samples: list, segments: list, pr_paths: dict | None = None)
     last = cur.setdefault("last_of", {})
     for s in sorted((x for x in samples or [] if isinstance(x, dict)), key=lambda x: (x.get("t") or 0)):
         kind, t = s.get("kind"), float(s.get("t") or 0)
-        if t <= float(last.get(kind, -1)):
+        # A native drain can span recordings. Countdown samples belong to this ride too.
+        if t < cur.get("created_ms", 0) or t <= float(last.get(kind, -1)):
             continue
         last[kind] = t
         taken += 1

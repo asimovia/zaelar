@@ -250,3 +250,32 @@ def test_a_save_request_is_a_control_token_compared_with_its_owner_by_equality(c
     samples = ride_samples(cur["warmup_until_ms"] + 1000, 15)[0]
     assert cyc.apply_action("samples", {"owner": owner, "samples": samples})["ok"]
     assert cyc.apply_action("save", {"owner": dict(reply, request=old)})["saved"]
+
+
+@pytest.mark.parametrize("action", ["claim", "samples"])
+def test_a_replaced_ride_cannot_claim_or_feed_its_successor(cyc, clock, action):
+    old = _start(cyc)
+    assert cyc.apply_action("discard", {"recording": old["id"]})["ok"]
+    assert cyc.apply_action("start", {})["ok"]
+    current = cyc._load()["current"]
+    claim = {"owner": "phone", "recording": current["id"]}
+    if action == "samples":
+        assert cyc.apply_action("claim", claim)["ok"]
+    payload = dict(claim)
+    if action == "samples":
+        payload["samples"] = ride_samples(current["warmup_until_ms"] + 1000, 10)[0]
+    before = cyc._load()
+    assert not cyc.apply_action(action, dict(payload, recording=old["id"]))["ok"]
+    assert cyc._load() == before
+    assert cyc.apply_action(action, payload)["ok"]
+
+
+def test_buffered_samples_obey_the_ride_boundary(cyc, clock):
+    cur = _start(cyc)
+    start = cur["created_ms"]
+    batch = [{"kind": "heart_rate", "t": start - 1, "bpm": 120},
+             {"kind": "altitude", "t": start - 2, "relative_m": 42},
+             {"kind": "heart_rate", "t": start, "bpm": 83}]
+    r = cyc.apply_action("samples", {"owner": "phone", "recording": cur["id"], "samples": batch})
+    assert r["taken"] == 1
+    assert cyc._load()["current"]["last_of"] == {"heart_rate": start}

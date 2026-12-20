@@ -156,8 +156,8 @@ def a_lap(action: str, p: dict) -> dict:
 
 
 def a_claim(action: str, p: dict) -> dict:
-    db = _d._load()
-    cur, owner = db.get("current"), str(p.get("owner") or "")[:64]
+    db, cur = _recording(p)
+    owner = str(p.get("owner") or "")[:64]
     if not cur or not owner:
         return {"ok": False, "error": "no ride to claim" if not cur else "owner is required"}
     if cur.get("owner") and cur["owner"] != owner:
@@ -173,8 +173,7 @@ def a_claim(action: str, p: dict) -> dict:
 
 
 def a_samples(action: str, p: dict) -> dict:
-    db = _d._load()
-    cur = db.get("current")
+    db, cur = _recording(p)
     if not cur:
         return {"ok": False, "error": "no ride is being recorded", "ride_over": True}
     if cur.get("owner") != str(p.get("owner") or ""):

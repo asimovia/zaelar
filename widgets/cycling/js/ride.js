@@ -25,22 +25,26 @@ function keepQueue() {
 // The sensor session of THIS screen (module state: it outlives the re-renders every data push causes).
 const kept = loadQueue();
 export const S = { owner: screenToken(), session: null, starting: false, queue: [], kept, ride: null, flush: null, flushing: null, max: 0,
-  tapped: false, ctx: null, error: null, failedFor: null, want: null, zoom: "mid", endPrompt: null, answered: null, seenEv: null, toast: null, notice: null };
+  tapped: false, ctx: null, error: null, failedFor: null, zoom: "mid", endPrompt: null, answered: null, seenEv: null, toast: null, notice: null };
 
 // Share one in-flight flush between timer and stop. Only acknowledged batches leave a live ride’s queue.
 export function flush() {
-  if (!S.flushing) S.flushing = sendQueue().finally(() => { S.flushing = null; });
+  if (!S.flushing) {
+    const queue = S.queue;
+    S.flushing = sendQueue(queue).finally(() => { if (queue === S.queue) S.flushing = null; });
+  }
   return S.flushing;
 }
-async function sendQueue() {
+async function sendQueue(queue) {
   S.queue.sort((a, b) => (a.t || 0) - (b.t || 0));   // in time order: the engine takes what is LATER than it has
   while (S.queue.length && S.ctx) {
     const piece = S.queue.slice(0, S.max || S.queue.length);
     let r = null;
-    try { r = await S.ctx.action("samples", { owner: S.owner, samples: piece }); } catch (_) { r = null; }
+    try { r = await S.ctx.action("samples", { recording: S.ride, owner: S.owner, samples: piece }); } catch (_) { r = null; }
+    if (queue !== S.queue) return;  // A receipt cannot consume a replacement recording’s samples.
     if (r && r.ok) S.queue.splice(0, piece.length);
     else if (r && r.too_many && r.max > 0 && r.max < piece.length) { S.max = r.max; continue; }
-    else if (r && (r.owned_by_another_screen || r.ride_over)) S.queue = [];
+    else if (r && (r.owned_by_another_screen || r.ride_over)) S.queue.length = 0;
     else { keepQueue(); return; }
     keepQueue();
   }
@@ -50,13 +54,32 @@ function restoreQueue(id) {
   if (S.kept?.ride === id) S.queue.unshift(...S.kept.samples);
   S.kept = null; S.ride = id;
 }
+// A failed release must not open another native recorder on top of the old one.
+async function release(session) {
+  try {
+    if (await session.stop?.() === false) throw new Error("session still active");
+    S.unreleased = null;
+    return true;
+  } catch (error) {
+    console.warn("cycling: sensor release failed", error);
+    S.unreleased = session;
+    S.error = "unavailable";
+    return false;
+  }
+}
 export async function stopSensors() {
   clearInterval(S.flush); S.flush = null;
   keepQueue();
-  await S.session?.stop?.();
-  S.session = null;
+  const queue = S.queue;
+  if (!S.stopping && (S.session || S.unreleased)) {
+    const session = S.session || S.unreleased;
+    S.session = null;
+    S.stopping = release(session).finally(() => { S.stopping = null; });
+  }
+  if (await S.stopping === false || queue !== S.queue) return false;
   keepQueue();
   await flush();
+  return true;
 }
 
 // Button and remote requests share the same barrier. A failed save leaves the choice open for retry or resume.
@@ -67,7 +90,7 @@ export async function finishRide(cur, ctx, act, notice, repaint, request = null)
   try {
     if (S.starting) return;
     if (S.kept?.ride === cur.id) restoreQueue(cur.id);
-    await stopSensors();
+    if (!await stopSensors()) return;
     if (S.viewRide !== cur.id || (act === "save" && S.queue.length)) return;
     const owner = { token: S.owner, ride: cur.id, request };
     const r = await ctx.action(act, act === "save" ? { owner } : { recording: cur.id });
@@ -92,6 +115,14 @@ export async function finishRide(cur, ctx, act, notice, repaint, request = null)
 export function recordRide(cur, ctx, repaint) {
   S.ctx = ctx;
   // Every screen follows the store, even off the live page. A new ride can arrive without an idle push.
+  if (S.viewRide != null && S.viewRide !== cur.id) {
+    if (S.session) stopSensors();
+    forgetRide();
+  }
+  if (S.unreleased || S.stopping) {
+    (S.stopping || stopSensors()).then(ok => { if (ok) repaint(); });
+    return;
+  }
   if (S.viewRide !== cur.id || (S.heldSeen && !cur.held)) resetChoice(cur.id);
   S.heldSeen = !!cur.held;
   if (cur.held && !S.endPrompt && S.answered !== cur.id) S.endPrompt = "main";
@@ -130,7 +161,7 @@ function resetChoice(id) {
 // The ride is over (saved or thrown away, here or elsewhere): what this screen still held for it goes too.
 export function forgetRide() {
   resetChoice(null);
-  S.queue = []; S.ride = null; S.kept = null; S.want = null; keepQueue();
+  S.queue = []; S.flushing = null; S.ride = null; S.kept = null; keepQueue();
 }
 
 // The phone stores the strap, the widget stores its name.
@@ -141,30 +172,41 @@ export async function ensureSensors(cur, ctx, repaint) {
   S.max = cur.batch_max || S.max;                    // the engine's own piece size, said in the live row
   if (S.session || S.starting || S.failedFor === cur.id) return;
   if (cur.owner && cur.owner !== S.owner) return;
-  S.starting = true;
-  S.want = cur.id;
+  const queue = S.queue, tapped = S.tapped;
+  S.starting = true; S.tapped = false;
+  let session;
   try {
     const dev = await ctx.device();
+    if (queue !== S.queue) return;
     const info = await dev.details();
-    if (cur.owner !== S.owner && !S.tapped && !info.background_sessions) return;
+    if (queue !== S.queue || (cur.owner !== S.owner && !tapped && !info.background_sessions)) return;
     const has = (k) => info.sensors && info.sensors[k] && info.sensors[k].available;
     const sensors = ["location", "heart_rate", "altitude"].filter(has);
-    const r = await dev.activity({ sensors: sensors.length ? sensors : ["location"], label: "", kind: "cycling" },
-      (sample) => S.queue.push(sample));
-    if (!r || r.error) { S.error = (r && r.error) || "unavailable"; S.failedFor = cur.id; }
-    else if (S.want !== cur.id) { if (r.stop) await r.stop(); }          // the ride ended while the sensors were starting
-    else {
-      const hr = info.sensors && info.sensors.heart_rate;   // a strap chosen on this phone: the card looks for it
-      const c = await ctx.action("claim", { owner: S.owner, final_batch: true, strap: hr && hr.available && hr.saved_strap ? { name: strapName() } : null });
-      if (!c || !c.ok) { if (r.stop) await r.stop(); }                   // another screen took it first: it records
-      else {
-        restoreQueue(cur.id);
-        S.session = r; S.error = null; S.flush = setInterval(flush, 5000);
-      }
+    const recording = JSON.stringify(["cycling", cur.id, cur.created_ms]);
+    session = await dev.activity({ recording, sensors: sensors.length ? sensors : ["location"], label: "", kind: "cycling" },
+      (sample) => { if (queue === S.queue && !(sample.t < cur.created_ms)) queue.push(sample); });
+    if (queue !== S.queue) return;
+    if (!session || session.error) {
+      S.error = session?.error || "unavailable"; S.failedFor = cur.id;
+    } else {
+      const hr = info.sensors?.heart_rate;
+      const c = await ctx.action("claim", { recording: cur.id, owner: S.owner, final_batch: true,
+        strap: hr?.available && hr.saved_strap ? { name: strapName() } : null });
+      if (queue !== S.queue || !c?.ok) return;
+      restoreQueue(cur.id);
+      S.session = session; S.error = null; S.flush = setInterval(flush, 5000);
     }
+  } catch (error) {
+    console.warn("cycling: sensor claim failed", error);
+    if (queue === S.queue) S.error = "unavailable";
+    return;
+  } finally {
+    if (session && session !== S.session) await release(session);
     S.starting = false;
-    repaint();
-  } finally { S.starting = false; S.tapped = false; }
+    // A replacement may have skipped its start while the old claim was in flight.
+    if (queue !== S.queue && !S.unreleased) repaint();
+  }
+  repaint();
 }
 
 export function recorderOf(cur) {

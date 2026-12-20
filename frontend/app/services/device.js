@@ -96,30 +96,66 @@ export async function details() {
  *  motion_activity · altitude. Samples `{kind, t, …}` reach `onSample` while the screen is on; with the screen locked
  *  the native app keeps reading and hands the missed samples over when it comes back. Returns {stop} or {error}.
  *  In a browser only `location` runs, and only while the screen is on. */
-export async function activity({ sensors = ["location"], label = "", kind = "fitness" } = {}, onSample = () => {}) {
+export async function activity({ sensors = ["location"], label = "", kind = "fitness", recording } = {}, onSample = () => {}) {
   const b = bridge();
   if (!b) {
     if (!sensors.includes("location")) return { error: "unsupported" };
     const stop = watchLocation((f) => { if (!f.error) onSample({ kind: "location", t: f.at, lat: f.lat, lon: f.lon, accuracy_m: f.accuracy, speed_mps: f.speed }); });
     return { stop, background: false };
   }
-  let last = -1, live = true;
-  const take = (x) => { if (x && x.seq > last) { last = x.seq; onSample(x); } };
-  const drain = async () => {
-    for (let more = true; more && live;) {
-      const r = await b.drain({ after: last }).catch(() => ({ samples: [] }));
-      (r.samples || []).forEach(take); more = !!r.more && (r.samples || []).length > 0;
-    }
+  let last = -1, live = true, stopped = false;
+  let session;
+  const take = (x) => {
+    if (!x || !(x.seq > last)) return;
+    last = x.seq; // Advance past foreign pages too, or the next drain repeats them.
+    if (x.recording !== session?.recording) return;
+    if (recording && !session?.recording && x.t < Math.floor(session?.started_at)) return;
+    const { recording: source, ...sample } = x;
+    onSample(sample);
   };
-  try { await b.startSession({ sensors, label, activity: kind, background: true }); } catch (e) { return why(e); }
-  const subs = [await b.addListener("sample", take)];
-  const back = () => { if (document.visibilityState === "visible") drain(); };
+  const read = async (final) => {
+    for (let more = true; more && (live || final);) {
+      const r = await b.drain({ after: last }).catch(() => null);
+      if (!Array.isArray(r?.samples)) return false;
+      r.samples.forEach(take); more = !!r.more && r.samples.length > 0;
+    }
+    return true;
+  };
+  try { session = (await b.startSession({ sensors, label, activity: kind, recording, background: true }))?.session; } catch (e) { return why(e); }
+  // Native reads acknowledge everything up to the cursor. A live event must never skip an unread page.
+  let reading, recovering = !!recording, again = false;
+  const drain = (final = false) => {
+    if (reading) return reading;
+    recovering = true;
+    reading = Promise.resolve().then(async () => {
+      do {
+        again = false;
+        if (!await read(final)) return false;
+      } while (again);
+      recovering = false;
+      return true;
+    }).finally(() => { reading = null; });
+    return reading;
+  };
+  const subs = [await b.addListener("sample", sample => {
+    if (!recovering && !(last >= 0 && sample.seq > last + 1)) take(sample);
+    else if (reading) again = true; // The plugin buffers before notifying.
+    else drain();
+  })];
+  if (recording) await drain();
+  const back = () => { if (document.visibilityState === "visible") drain(); else recovering = true; };
   document.addEventListener("visibilitychange", back);
   return { background: true, stop: async () => {
-    await drain(); live = false;
-    document.removeEventListener("visibilitychange", back);
-    subs.forEach((s) => s && s.remove && s.remove());
-    await b.stopSession().catch(() => {});
+    if (live) {
+      await drain();
+      live = false;
+      document.removeEventListener("visibilitychange", back);
+      subs.forEach((s) => s && s.remove && s.remove());
+    }
+    try { if (!stopped) await b.stopSession(); stopped = true; }
+    catch (error) { console.warn("device: session stop failed", error); return false; }
+    // The native buffer survives stop, including samples collected during a failed stop and retry.
+    return drain(true);
   } };
 }
 
