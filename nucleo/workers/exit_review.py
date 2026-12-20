@@ -67,14 +67,16 @@ def _instructions(text):
     """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
     from i18n.packs import apostrophes
     internal = apostrophes(text or "")
-    marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>—―"
+    marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>"
+             or (unicodedata.category(c) == "Pd" and (c != "-" or text.startswith("--", i)))
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
-    prefix = internal.union(marks) if len(marks) != 2 and any(text[i] in "'’" for i in marks) else marks
+    paired = len(marks) == 2 and not text[marks[1]+1:marks[1]+2].isalnum()
+    prefix = internal.union(marks) if not paired and any(text[i] in "'’" for i in marks) else marks
     yield text[:min(prefix)] if prefix else text
-    if len(marks) == 2:
+    if paired:
         left, right = marks
         pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
-        if not text[right+1:right+2].isalnum() and text[right-1] != '\\' and text[left] + text[right] in pairs:
+        if text[right-1] != '\\' and text[left] + text[right] in pairs:
             yield text[right+1:]
 
 
