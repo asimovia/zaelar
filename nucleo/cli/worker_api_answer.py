@@ -9,13 +9,13 @@ from nucleo.circuit import waits
 from nucleo.cli.worker_api_asks import _answered, _artefact, _keep, _note, _record_for, open_ask, open_asks  # noqa: F401
 
 
-def decision(question: str, text: str, choice: int | None = None, options=None, ask_id: str = "") -> str | None:
+def decision(question: str, text: str, choice: int | None = None, options=None, ask_id: str = "", gen=None) -> str | None:
     """Only a named pick or the last heard question’s declared answer decides."""
     if choice is not None:
         return {0: "yes", 1: "no"}.get(int(choice))
     from nucleo.circuit import asked_last
     from nucleo.request import consent_ask as _ca
-    return _ca.declared_answer(text, options) if not ask_id or asked_last.last(ask_id) else None
+    return _ca.declared_answer(text, options) if not ask_id or asked_last.last(ask_id, gen=gen) else None
 
 
 def _says_yes(question: str, text: str, options=None) -> bool:
@@ -73,7 +73,7 @@ def _refusal(e, corr_id, text, choice, changes, addressed, reading=None):
             if choice is None and text and decision("", text, options=e.get("options")):
                 holds = True  # a displaced bare yes is never this row's
         if text is not None and holds:
-            said = reading[1] if reading else decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id)
+            said = reading[1] if reading else decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id, gen=e.get("gen"))
             if said is None:
                 return UNDECIDED
     except Exception as ex:  # noqa: BLE001
@@ -126,7 +126,7 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
     e.update(answer=text or "", aside="", state="answered", answered_at=time.time())
     e["changes"] = bool(changes)               # what the manager's verdict took them as: kept on the row's record
     retained = e.get("retained") or {}
-    said = reading[1] if reading else decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
+    said = reading[1] if reading else decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id, gen=e.get("gen")) if (
         retained.get("action") or e.get("decides") or e.get("inline")) else None
     if e.get("inline"):
         return await _inline(uid, claim.Reserved(e, by), text, choice, said)

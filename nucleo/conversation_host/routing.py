@@ -103,7 +103,8 @@ def _heard_last() -> dict | None:
     from nucleo.switchboard import board
     for p in board.open_processes():
         entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
-        if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and entry.get("ask_id") == p["ask_id"] and asked_last.last(p["ask_id"]):
+        if (p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT
+                and entry.get("ask_id") == p["ask_id"] and asked_last.last(p["ask_id"], gen=entry.get("gen"))):
             return {**p, "observed": entry}
     return None
 

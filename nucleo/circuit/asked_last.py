@@ -49,10 +49,21 @@ def pending(key: str) -> bool:
         return any(r["key"] == key and r["end"] is None for r in _ROWS)
 
 
+def _generation(ask_id: str):
+    """The public handle can be reused. Snapshot its owner before delivery, outside the presentation lock."""
+    if ask_id:
+        try:
+            from nucleo.cli.worker_api_answer import _entry
+            return (_entry(ask_id) or {}).get("gen")
+        except Exception as exc:  # noqa: BLE001 — no identity, no implicit answer
+            __import__("logging").getLogger("zaelar.circuit").debug("Presentation unavailable: %s", type(exc).__name__)
+    return None
+
+
 def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
     """Open before the first effect. Each attempt gets its own key and wall-clock interval."""
     row = {"deadline": time.monotonic() + _MAX_OPEN_S, "key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""),
-           "conv": _conv(), "endpoint": str(endpoint or ""),
+           "conv": _conv(), "endpoint": str(endpoint or ""), "gen": _generation(ask_id),
            "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
         _expire()
@@ -112,7 +123,7 @@ def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> d
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
-        return dict(ask_id=winner["ask_id"], conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
+        return dict(ask_id=winner["ask_id"], gen=winner.get("gen"), conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
     return None
 
 
@@ -139,7 +150,7 @@ def told_at(ask_id: str, *, since: float = 0) -> float:
         return max((r["end"] for r in _told(str(ask_id)) if r["start"] >= since), default=0.0) if ask_id else 0.0
 
 
-def last(ask_id: str, *, any_line: bool = True) -> bool:
+def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     """Is `ask_id` the last thing we delivered, and did his words begin after it ended? False when it was never
     delivered in this process (created only, or a restart: fail closed), when any line of ours came after it, or when
     his words were already on their way when it sounded. `any_line=False` (his longer yes the model declared, INI-042
@@ -148,7 +159,8 @@ def last(ask_id: str, *, any_line: bool = True) -> bool:
     ask_id = str(ask_id or "")
     run = observation.get()
     if any_line and run is not None and "origin" in run:
-        return bool(ask_id) and (bound(origin=run["origin"]) or {}).get("ask_id") == ask_id
+        seen = bound(origin=run["origin"]) or {}
+        return bool(gen) and seen.get("ask_id") == ask_id and seen.get("gen") == gen
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
         began_at = _BEGAN[0]

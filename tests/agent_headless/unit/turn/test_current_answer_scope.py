@@ -7,11 +7,11 @@ from tests.agent_headless.unit.turn.test_an_entry_is_bound_to_the_question_prese
 from tests.agent_headless.unit.turn.test_his_exact_answer_answers_before_the_model import lang, door, store, _asked, ASKED, SAID
 
 
-def _reply(store, clock, lang):
-    h = Harness(store, grace=False)
+def _reply(store, clock, lang, h=None):
+    h = h or Harness(store, grace=False)
     h.conv.route = routing.HostRoute()
     h.typed(SAID[lang][0], round(clock.t * 1000), ep="left")
-    h.settle(3000)
+    return h.settle(3000)
 
 
 @pytest.mark.parametrize("other", ["left", "right"])
@@ -27,7 +27,8 @@ def test_origin(store, clock, lang, door, other):
     assert [x[0] for x in door] == [expected]
 
 
-def test_a_replacement_cannot_inherit_the_presented_question(store, clock, lang, door):
+@pytest.mark.parametrize("count", [1, 2])
+def test_a_replacement_cannot_inherit_the_presented_question(store, clock, lang, door, count):
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
     row, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
@@ -37,9 +38,16 @@ def test_a_replacement_cannot_inherit_the_presented_question(store, clock, lang,
     before = asker.artefact(row)
     replacement = {**before, "question": "Second?", "retained": {**before["retained"], "payload": {"n": 7}}}
     assert asker.ask(row, replacement)
+    if count == 2:
+        assert asker.ask(row, {**before, "question": "Third?", "retained": {**before["retained"], "payload": {"n": 8}}})
+    assert asker.artefact(row)["ask_id"] == aid
     assert asker.artefact(row)["gen"] != before["gen"]
-    _reply(store, clock, lang)
+    h = _reply(store, clock, lang)
     assert not door
+    _say(clock, aid, endpoint="left")
+    clock.t += 1
+    _reply(store, clock, lang, h)
+    assert [x[0] for x in door] == [aid]
 
 
 @pytest.mark.parametrize("reason", ["cut", "overlap", "elsewhere", "intervening"])
