@@ -13,29 +13,19 @@ export function ytEnsureAudible(iframe, vol){
   // never a level: the music plays at its own volume, the device's buttons are the only control (operator 2026-11-28)
 }
 
-// YouTube player events (V2-047 F4/F10): `listening` handshake -> onReady/onStateChange(ENDED).
-//
-// V2-717 — the SAME handshake already delivers the clock. Once `listening` is sent the embed posts
-// `infoDelivery` frames carrying `currentTime` and `duration`; nothing extra is asked of it and no network
-// call of ours is involved. Kept as a stamped sample (`at`) rather than a running counter so the bar can
-// interpolate between frames instead of stepping, and thrown away whenever the video changes — a position
-// belonging to the PREVIOUS song, painted for a quarter of a second on the new one, is a lie the eye catches.
+// The handshake supplies both events and clock samples. Reset the clock on replacement.
 export let _ytReady = null, _ytEnded = null;
-// V2-812 / V2-884 step 2 — what the page players REALLY do: a phone browser may keep a muted-autoplay start silent
-// (refuse the unmute, or never start) until a tap on the page. The embed says it in its own `infoDelivery`
-// (`playerState`, `muted`, `volume`, the video it delivered) and our <audio> in its events; both are said through the
-// card's one state door with the protocol every card's player shares, and the engine answers the fact
-// `audio_blocked`: the tap row and the gesture unlock follow it.
+// The embed reports sound through infoDelivery. Native audio reports its own events.
 let _el = null, _frameNow = null, _blocked = false, _frameBorn = 0, _frameStarted = false;
 const SILENT_MS = 5000;
 function _paintFacts(facts){
   const was = _blocked;
   _blocked = facts.indexOf("audio_blocked") >= 0;
   if(was === _blocked || !_el) return;
-  if(_blocked) armSoundUnlock(_el, _el._hbData); else disarmSoundUnlock(_el);   // the tap is owed only while it lasts
+  if(_blocked && _el._hbFrame) armSoundUnlock(_el, _el._hbData); else disarmSoundUnlock(_el);   // the tap is owed only while it lasts
   if(typeof _el._hbRedraw === "function") _el._hbRedraw();
 }
-const _P = playerReport({fields: ["playing", "playing_id", "muted", "volume"], forget: ["playing_id", "muted", "volume"],
+const _P = playerReport({fields: ["playing", "playing_id", "muted", "volume", "start_blocked"], forget: ["start_blocked", "playing_id", "muted", "volume"],
                          onFacts: _paintFacts, silentMs: SILENT_MS, quiet: () => !!_el && halted(_el._hbCtx)});
 const _sound = (a) => ({muted: !!a.muted, volume: Math.round((a.volume || 0) * 100)});
 // INI-042 #53 — whether the page player PLAYS, as it says it (never the order): the bar's play face reads it, and a
@@ -110,18 +100,14 @@ export function ytPosition(vid, playing){
   return {pos: dur ? Math.min(pos, dur) : pos, dur};
 }
 
-// The hidden player lives in a persistent host (`el._ytHost`) that is NOT rebuilt when the view re-renders, so
-// reorder/navigation never restarts the song. The iframe is recreated only if videoId changes.
-// Is the agent STOPPED? (V2-092): when power is off, music should not play, and especially should not start by
-// itself on page reload. The bug was that saved state said "playing" and the iframe was born with `autoplay=1`.
-// `ctx.running` is a live canvas getter reflecting server truth (nucleo/runstate.py). Treat it as stopped only when
-// explicit; a ctx without the field must not leave the player muted forever.
+// Only an explicit stop suppresses playback. The host exposes running as a live getter.
 export function halted(ctx){ return !!(ctx && ctx.running === false); }
 
 // A play owns its element. Replaying a file retires the previous callbacks just like switching sources.
 export function syncLocalPlayer(el, data, ctx){
   const loc = data.local || {}, host = el._ytHost, old = el._hbAudio;
   if(old && loc.src && el._hbLocal === loc.src && el._hbLocSeq === loc.seq){
+    old._hbOrder(!!loc.paused || halted(ctx));
     applyPendingSeek(el, loc, () => old.currentTime, (secs) => { try{ old.currentTime = secs; }catch(_){} });
     return true;
   }
@@ -142,14 +128,39 @@ export function syncLocalPlayer(el, data, ctx){
   _frameNow = null; _replaced(ctx);
   el._hbAudio = a; el._hbLocal = loc.src; el._hbLocSeq = loc.seq;
   if(old){ a.volume = old.volume; a.muted = old.muted; }
-  const on = (name, fn) => a.addEventListener(name, () => { if(el === _el && el._hbAudio === a) fn(); });
-  on("ended", () => ctx.action("ended", {local_seq: loc.seq}));
-  on("loadedmetadata", () => _report({playing: !a.paused && !a.ended, ..._sound(a)}));
-  on("playing", () => _report({playing: true}));
+  const current = () => el === _el && el._hbAudio === a && a.isConnected;
+  const on = (name, fn) => a.addEventListener(name, () => { if(current()) fn(); });
+  let attempt = 0, paused;
+  const allowed = () => current() && !paused && !halted(el._hbCtx);
+  function state(playing, blocked = false){
+    attempt++;
+    const changed = !!a._hbBlocked !== blocked;
+    a._hbBlocked = blocked;
+    _report({playing, start_blocked: blocked});
+    if(changed) el._hbRedraw?.();
+  }
+  a._hbOrder = (stop) => {
+    if(stop === paused) return;
+    paused = stop;
+    if(!stop) return a._hbStart();
+    a.pause(); state(false);
+  };
+  a._hbStart = async () => {
+    if(!allowed()) return;
+    const mine = ++attempt;
+    try{ await a.play(); }
+    catch(error){
+      if(mine === attempt && allowed()) state(false, error?.name === "NotAllowedError");
+    }
+  };
+  on("ended", () => el._hbCtx.action("ended", {local_seq: loc.seq}));
+  on("loadedmetadata", () => _report({playing: allowed() && !a.paused && !a.ended, ..._sound(a)}));
+  on("playing", () => { if(allowed()) state(true); else a.pause(); });
+  on("error", () => state(false));
   on("pause", () => _report({playing: false}));
   on("volumechange", () => _report(_sound(a)));
   host.appendChild(a);
-  if(!loc.paused && !halted(ctx)) a.play()?.catch(() => {});
+  a._hbOrder(!!loc.paused || halted(ctx));
   return true;
 }
 
@@ -186,9 +197,10 @@ export function disarmSoundUnlock(el){
 }
 export function soundRow(el, data){
   const yt = data.yt || {};
-  if(data.mode !== "youtube" || !_blocked || yt.paused || yt.muted) return null;   // the engine's fact, from the report
+  const audio = el._hbAudio;
+  if(audio ? (!audio._hbBlocked || data.local?.paused) : (data.mode !== "youtube" || !_blocked || yt.paused || yt.muted)) return null;
   const b = h("button", "hb-mus2-tapsound", "🔈 " + tt("tap_sound", null, "Toca aquí para que suene en esta pantalla"));
-  b.onclick = () => unlockSound(el, data);
+  b.onclick = () => audio ? audio._hbStart() : unlockSound(el, data);
   return b;
 }
 
@@ -201,7 +213,7 @@ export function syncYtPlayer(el, data, ctx){
   // the ack of a new revision, once the current player has spoken (`/frontend/app/lib/player-report.js`)
   _P.rendered(ctx, data._rev, !!(yt.videoId || (data.local || {}).src));
   bindSoundReport(el, data, ctx);
-  if(_blocked && !yt.paused && !stopped) armSoundUnlock(el, data);
+  if(_blocked && yt.videoId && !yt.paused && !stopped) armSoundUnlock(el, data);
   // A local file and a YouTube track can never sound at once: if one is mounted the other releases.
   if(syncLocalPlayer(el, data, ctx)) return;
   if(!yt.videoId){                                   // nothing playing through YouTube -> release the frame
