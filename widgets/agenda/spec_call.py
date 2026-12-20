@@ -15,7 +15,9 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         row, why = actions.meeting_shape(p, str(p.get("title") or "").strip())
         if not any(p.get(k) for k in ("endTime", *edit._DUR_KEYS)):
             row.pop("endTime", None)  # a default hour is not a request to resize an existing twin
-        return action, {**row, "schedule": "invalid" if why else writes.schedule(row)}
+        # An omitted hour allows a richer timed twin. An explicit all-day request does not.
+        return action, {**row, "allDay": True if p.get("allDay") is True else None,
+                        "schedule": "invalid" if why else writes.schedule(row)}
     if action == "add_reminder":
         return action, _the_notice(p)
     if action == "update_task":

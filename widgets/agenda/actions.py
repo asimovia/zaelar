@@ -27,6 +27,8 @@ def _a_drop_project(action, payload, db, _extra) -> dict:
 def booking(db: dict, payload: dict) -> dict:
     """Resolve explicit hours before considering a suggested slot."""
     from . import free
+    if "allDay" not in payload and payload.get("all_day") is True:
+        payload = {**payload, "allDay": True}
     moment = _d.re.match(r"^\s*(\d{4}-\d{2}-\d{2})[T ]+(\d{1,2}:\d{2})\s*$", str(payload.get("date") or ""))
     if moment:
         payload = {**payload, "date": moment[1]}

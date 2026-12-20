@@ -234,3 +234,19 @@ def test_a_long_duration_keeps_every_digit(ag):
     ag.apply_action("add_meeting", actual)
     assert ag.load_db()["meetings"][0]["endTime"] == "19:00"
     assert _met(expected) is True
+
+
+@pytest.mark.parametrize("flag", ["allDay", "all_day"])
+def test_an_explicit_all_day_request_is_stronger_than_an_omitted_hour(ag, flag):
+    actual = {"title": "Training", "date": AHEAD}
+    ag.apply_action("add_meeting", {**actual, "startTime": "10:00"})
+    explicit = {**actual, flag: True}
+    required = _born("add_meeting", explicit)
+    unspecified = _born("add_meeting", actual)
+    ag.apply_action("add_meeting", explicit)
+    assert _met(unspecified) is True
+    assert _met(required) is False
+    distinct = {**explicit, "title": "Closure"}
+    expected = _born("add_meeting", distinct)
+    ag.apply_action("add_meeting", distinct)
+    assert _met(expected) is True

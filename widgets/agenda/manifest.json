@@ -115,6 +115,7 @@
               "title~": "{title}",
               "date": "{date}",
               "startTime": "{startTime?}",
+              "allDay": "{allDay?}",
               "endTime": "{endTime?}"
             }
           },
@@ -126,6 +127,7 @@
               "title|asked~": "{title}",
               "date": "{date}",
               "startTime": "{startTime?}",
+              "allDay": "{allDay?}",
               "endTime": "{endTime?}",
               "schedule": "{schedule}"
             },

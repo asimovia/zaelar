@@ -49,7 +49,7 @@ def note(db: dict, action: str, row: dict | None = None, *, title: str = "", ask
              "date": str(r.get("date") or ""),
              "startTime": str(r.get("startTime") or ""), "at": round(time.time(), 3)}
     if action == "add_meeting":
-        entry.update(schedule=schedule(r), endTime=r.get("endTime", ""))
+        entry.update(schedule=schedule(r), allDay=r.get("allDay") is True, endTime=r.get("endTime", ""))
     log = db.get(KEY) if isinstance(db.get(KEY), list) else []
     db[KEY] = (log + [entry])[-KEEP:]
     return entry
