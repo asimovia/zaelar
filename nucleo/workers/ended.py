@@ -152,22 +152,10 @@ def _live_goals() -> set[str]:
 
 
 def _remember_ended(rec, resuming: bool = False) -> None:
-    """Snapshot of a session that just ENDED, kept for `JUST_ENDED_S`.
-
-    `resuming` means the caller is about to relaunch this very errand (V2-049 auto-resume), so it did NOT end —
-    and recording it as ended is what put two contradictory statements about the SAME errand in one prompt. See
-    V2-222 and the measurement in `recently_ended_sessions`.
-
-    V2-199 — V2-198 read `_SESSIONS` for the ended ones and **`_run_session` pops the record in its `finally`**,
-    so in a real dispatch there was never anything left to find. Its unit tests placed records by hand and
-    never popped, which is why they passed while the production path did nothing: **a test that never walks the
-    real path proves the code compiles, not that it works.** Caught by running one real escalation end to end —
-    the worker answered, the brain-note went out, and `recently_ended_sessions()` returned zero.
-
-    A light dict on purpose, not the record: `SessionRecord` holds the worker handles, and keeping it alive
-    five minutes past the end would keep those alive too.
+    """Keep lightweight endings for the conversation. Withdrawn goals stay in the archive
+    for explicit retrieval, outside automatic follow-ups and death notices.
     """
-    if resuming:
+    if resuming or getattr(rec, "ending_why", "") == "said_no":
         return
     from nucleo.workers import task_record   # the death's ONE notice: before the pool's fence, which only bounds
     task_record.tell_death(rec)              # the snapshot (an errand older than the conversation still died)

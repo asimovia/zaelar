@@ -453,3 +453,79 @@ def test_web_cleanup_respects_the_workers_final_decision(world, monkeypatch, rea
         kind="web", nav_tid="tab", prompt="", rec=rec, req=rec.goal, resume={}, session=AsyncMock(), trusted=True))
     assert timer.call_count == int(reason == "interrupted")
     finish.assert_awaited_once_with(rec, keep_open=reason in ("interrupted", "handoff", "question"))
+
+
+@pytest.mark.parametrize("event", ["report", "cancelled", "died", "context", "provider", "stall", "late", "voice", "cut", "other", "renewed"])
+def test_a_withdrawn_goal_never_reappears_at_session_close(world, monkeypatch, event):
+    import asyncio
+    import time
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import queue
+    from nucleo.acts import errand
+    from nucleo.workers import ended, session_finish
+    from widgets import acceptance
+
+    rec = _rec(done_when=acceptance.done_when("w-report"), result_seen=True, status="running",
+               result_summary="Installed.", ok=True)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    T.opened(rec, {"src": "voice"})
+    monkeypatch.setattr(queue, "_remember", Mock())
+    monkeypatch.setattr(queue, "_next", Mock())
+    monkeypatch.setattr(ended, "_ENDED_SESSIONS", {})
+    monkeypatch.setattr(circuit, "verdict_of", lambda *a, **k: ("met", ""))
+    publish, deliver, close = Mock(return_value=7), AsyncMock(), AsyncMock()
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", publish)
+    from nucleo.pulse import notices
+    from nucleo.workers import spoken_delivery
+    notify = AsyncMock()
+    monkeypatch.setattr(notices, "notify", notify)
+    if event != "voice":
+        monkeypatch.setattr(session_finish._s, "_deliver", deliver)
+    monkeypatch.setattr(session_finish, "_closing", close)
+    refusal = {"at": time.time(), "action": "widget_build", "ask_id": "q1",
+               "writes": "another" if event == "other" else acceptance.RECEIPT}
+
+    async def decline(*args, **kwargs):
+        T.store().artifact_put(rec.uid, circuit.DECLINED_SLOT, refusal)
+
+        return "Installed."
+
+    if event == "voice":
+        import rules
+        monkeypatch.setattr(rules, "value", lambda *a, **k: True)
+        monkeypatch.setattr(spoken_delivery, "line", decline)
+    elif event in ("late", "cut"):
+        if event == "cut":
+            from nucleo.circuit import ending
+            rec.cut = ending.OUT_OF_ENERGY
+        monkeypatch.setattr(session_finish._breadth, "judge", decline)
+    else:
+        asyncio.run(decline())
+    if event == "renewed":
+        T.card_written(rec.uid, renewed_ask=["q1"])
+    if event == "cancelled":
+        rec.status = "cancelled"
+    elif event == "died":
+        rec.result_seen, rec.native_sid = False, "native"
+    elif event == "context":
+        rec.context_full = {"tokens": 12000}
+    elif event == "provider":
+        rec.provider_down = {"next": "reserve"}
+    elif event == "stall":
+        rec.ok, rec.error_class = False, "stalled"
+    session = SimpleNamespace(_rec=rec, _RELAY_CAP=2, _bus=Mock())
+    asyncio.run(session_finish._finish(session))
+    close.assert_awaited_once()
+    publish.assert_not_called()
+    if event in ("other", "renewed"):
+        deliver.assert_awaited_once()
+        assert rec.ok and rec.status == "done"
+        return
+    deliver.assert_not_called()
+    notify.assert_not_called()
+    assert not rec.ok and rec.status == "cancelled" and not rec.result_summary
+    T.closed(rec)
+    assert T.get(rec.uid)["state"] == "cancelled"
+    ended._remember_ended(rec)
+    assert rec.task_id not in ended._ENDED_SESSIONS

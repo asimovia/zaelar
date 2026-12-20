@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 from loguru import logger
 
-from nucleo import process_view as _process_view   # module level, like the next: lazily inside an ending it hung
+from nucleo import circuit, process_view as _process_view   # module level, like the next: lazily inside an ending it hung
 from nucleo.circuit import breadth as _breadth   # module level: imported lazily inside a worker's ending it hung
 
 
@@ -42,8 +42,7 @@ def _left_its_place(rec) -> bool:
 
 
 def interrupted(rec) -> bool:
-    """Was this session stopped by the HOST stopping (`ended.SHUTDOWN`), not by him, before it finished (V2-877 #2)?
-    Then it is not cancelled: it leaves its place the way a crash does (`_kept_for_restart`)."""
+    """Keep the worker's place on host shutdown, never on an operator cancellation."""
     from nucleo.workers import ended
     reason = str(getattr(rec, "stop_reason", "") or "")
     return bool(reason) and not ended.his_cancel(reason) and not getattr(rec, "result_seen", False)
@@ -79,22 +78,28 @@ def _kept_for_restart(rec) -> bool:
 
 async def _finish(self) -> None:
     rec = self._rec
-    if parked(rec) and getattr(rec, "yielding", False):
-        rec.status = "running"  # the queue owns the move back after cleanup, even on provider EOF
-        self._bus("worker.yielding", {"id": rec.task_id, "uid": rec.uid})
-    elif parked(rec):
-        rec.phase = "waiting"
-        self._bus("worker.parked", {"id": rec.task_id, "ask_id": str(getattr(rec, "ask_corr", "") or "")})
-    elif interrupted(rec) and _kept_for_restart(rec):
-        self._bus("worker.interrupted", {"id": rec.task_id, "uid": str(getattr(rec, "uid", "") or ""),
-                                         "reason": str(rec.stop_reason)})
-    elif died(rec) and _left_its_place(rec):
-        self._bus("worker.died", {"id": rec.task_id, "uid": str(getattr(rec, "uid", "") or "")})
-    else:
-        await _ending(self, rec)
-    if getattr(rec, "parked", False):          # its task goes on: the story the panel showed stays on its row
-        _process_view.keep(rec)
-    await _closing(self, rec)
+    try:
+        # Recovery runs before the final check. A withdrawn goal must not spawn another worker.
+        if circuit.goal_withdrawn(rec):
+            rec.parked = False
+            _done(self, rec)
+        elif parked(rec) and getattr(rec, "yielding", False):
+            rec.status = "running"  # the queue owns the move back after cleanup, even on provider EOF
+            self._bus("worker.yielding", {"id": rec.task_id, "uid": rec.uid})
+        elif parked(rec):
+            rec.phase = "waiting"
+            self._bus("worker.parked", {"id": rec.task_id, "ask_id": str(getattr(rec, "ask_corr", "") or "")})
+        elif interrupted(rec) and _kept_for_restart(rec):
+            self._bus("worker.interrupted", {"id": rec.task_id, "uid": str(getattr(rec, "uid", "") or ""),
+                                             "reason": str(rec.stop_reason)})
+        elif died(rec) and _left_its_place(rec):
+            self._bus("worker.died", {"id": rec.task_id, "uid": str(getattr(rec, "uid", "") or "")})
+        else:
+            await _ending(self, rec)
+        if getattr(rec, "parked", False):          # its task goes on: the story the panel showed stays on its row
+            _process_view.keep(rec)
+    finally:
+        await _closing(self, rec)
 
 
 async def _ending(self, rec) -> None:
@@ -128,6 +133,10 @@ async def _ending(self, rec) -> None:
     # DELIVERY through voice+UI + [SYSTEM] + memory, except on cancellation (the operator already knows they stopped it).
     if rec.status != "cancelled" and rec.result_summary.strip():
         await _s._deliver(rec)
+    _done(self, rec)
+
+
+def _done(self, rec) -> None:
     self._bus("worker.done", {"id": rec.task_id, "ok": rec.ok, "status": rec.status,
                                "occurrence": f"{rec.uid}:{rec.started}"})
 
@@ -231,6 +240,8 @@ async def _deliver(rec: "SessionRecord") -> None:
         _close = int(float(getattr(rec, "started", 0) or 0) * 1000) or rec.task_id
         # …but a task of the queue ends ONCE, whatever relaunched it: its line is keyed by its row alone (INI-078 Q-8)
         _key = f"notice:{_row}:done" if getattr(rec, "queued", False) else f"notice:{_row}:{_close}"
+        if circuit.goal_withdrawn(rec):  # His decision can arrive while the voice line is composed.
+            return
         await _notices.notify("zaelar", _line, kind="done", key=_key, task_id=_row)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"worker[{rec.task_id}]: entrega proactiva falló: {e}")

@@ -1,13 +1,5 @@
-"""nucleo/circuit/ — what «done» means for a request, owned in one place (V2-776 L3, refactor2710-02).
-
-  · `verdict.py` — the one vocabulary a request ends in; `spec.py` — its end state (inline actions and errands);
-  · `verify.py` — the readers of the product's truth; `harness.py` — the card-content goals a reply claims;
-  · `ledger.py` — the durable task rows; `deliverable.py` — an errand opens only its deliverable;
-  · here — the pulse and a worker's ending: re-verify every open spec, JUDGE an ending (never the worker's word),
-    relaunch within the operator's bound (genesis `circuit.retries`), and say the VERDICT.
-
-`None` (unreadable) is never failure and never opens a retry: the cure for unreadable is a readable widget, not a
-guess. An ending that cannot be read is `unverifiable`, and the mouth says it as such.
+"""Judge requests by their declared end state and receipts. Only an unmet goal can justify
+another attempt within the shared budget. Unreadable evidence never proves success or failure.
 """
 from __future__ import annotations
 
@@ -584,19 +576,28 @@ def active_decline(got, card):
     return got if float(got.get("at") or 0) >= float(card.get("renewed_at") or 0) else {}
 
 
+def goal_withdrawn(rec) -> bool:
+    """A refusal ends only the current goal it withdraws. Silence any stale worker report."""
+    from nucleo.circuit import spec
+    if not (no := spec.his_no(str(getattr(rec, "uid", "") or ""), getattr(rec, "done_when", None))):
+        return False
+    rec.ok, rec.status, rec.result_summary = False, "cancelled", ""
+    rec.verdict, rec.ending_why = "skipped", "said_no"
+    _emit(rec, rec.verdict, missing=no)
+    return True
+
+
 def _close(rec, relay_cap: int) -> str:
     from nucleo.circuit import spec as _spec
     if getattr(rec, "status", "") == "cancelled" or getattr(rec, "handoff", "") or getattr(rec, "parked", False):
         rec.verdict = "skipped"          # stopped, relayed, or its row waits: this ending is not the task's
         return "skipped"
+    if goal_withdrawn(rec):
+        return rec.verdict
     if (why := _ending.cut(rec)):        # V2-968 C9: cut, not finished — `cannot` with its cause, never by its spec
         if (entry := _ending.cut_ending(rec, why, _entry_for(rec))) is not None:
             settle(entry, verdict="cannot", outcome=rec.result_summary, why=why)
         return "cannot"
-    if no := _spec.his_no(str(getattr(rec, "uid", "") or ""), getattr(rec, "done_when", None)):
-        rec.verdict = "skipped"
-        _emit(rec, "skipped", missing=no)
-        return "skipped"
     if __import__("nucleo.request.errand_end", fromlist=["x"]).session_closed(str(getattr(rec, "uid", "") or "")):
         rec.result_summary = ""      # …and the final line is the receipt's: the session's own closing words are not said
         rec.verdict = "skipped"      # its send is followed to the connector's receipt: THAT is the verdict, and it ends
