@@ -78,8 +78,7 @@ async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("",
 
     res = await _one_act(rec, action, payload)
     from nucleo.workers import task_files      # every act leaves its artefact on its task, at the door (§3 P1-2)
-    task_files.record(rec, action, {} if action == "reviewed" else payload, res)
-    task_files.said(rec, action, payload, res)
+    await task_files.write(rec, action, payload, res)
     # V2-886 fila 9: a note to the worker rides AFTER an answer that worked, never inside a failure — read in front of an
     # error it was taken as the answer («run report» for «read the widget»); unserved, it stays pending for the next.
     deliver = res.get("ok") is not False and not res.get("denied") and _verify(task_id, token) is rec

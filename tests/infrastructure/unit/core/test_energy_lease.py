@@ -64,7 +64,7 @@ def test_un_arriendo_caducado_no_sirve_aunque_le_quede_saldo(monkeypatch):
 _REAL_PERSIST = energy_lease._persist
 
 
-def test_the_lease_really_persists_to_sys_kv(monkeypatch):
+def test_the_lease_really_persists_to_sys_kv(monkeypatch, tmp_path):
     """The durable counter is what stops a restart LOOP from being uncapped spend: without it every boot
     puts `spent` back to zero and asks for a fresh lease.
 
@@ -76,13 +76,15 @@ def test_the_lease_really_persists_to_sys_kv(monkeypatch):
     `_persist` swallows everything on purpose (saving must never break a turn), so asserting "it did not
     raise" proves nothing at all. The only assertion worth making is that the write LANDED.
     """
-    from memory import api as memapi
-    written = {}
-    monkeypatch.setattr(memapi, "kv_set", lambda k, v: written.update({k: v}))
-    energy_lease._state.update({"lease_id": "L1", "granted": 100.0, "spent": 3.0})
-    _REAL_PERSIST()
-    assert energy_lease._KV_KEY in written, "the lease never reached sys_kv: a restart would forget it"
-    assert written[energy_lease._KV_KEY]["spent"] == 3.0
+    from memory import api, db
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "lease.db"))
+    db.reset_db()
+    try:
+        energy_lease._state.update({"lease_id": "L1", "granted": 100.0, "spent": 3.0})
+        _REAL_PERSIST()
+        assert api.kv_get(energy_lease._KV_KEY)["spent"] == 3.0
+    finally:
+        db.reset_db()
 
 
 def test_a_spend_metered_in_a_worker_thread_still_asks_for_the_renewal(monkeypatch):
@@ -108,3 +110,146 @@ def test_a_spend_metered_in_a_worker_thread_still_asks_for_the_renewal(monkeypat
         await until(lambda: asked, "a renewal asked from a worker thread", timeout_s=2)
     asyncio.run(main())
     assert asked == ["half_spent"], "a spend from a worker thread never asked for a renewal"
+
+
+def test_spend_returns_only_after_the_write(monkeypatch):
+    import asyncio
+    import threading
+
+    _con_arriendo(monkeypatch)
+    writes = []
+    monkeypatch.setattr(energy_lease, "_persist", lambda: writes.append(threading.get_ident()))
+    monkeypatch.setattr(energy_lease, "_tell_gauge", lambda: None)
+
+    async def probe():
+        energy_lease.note_spend(3)
+        assert writes == [threading.get_ident()]
+
+    asyncio.run(probe())
+
+
+def test_a_slow_lease_write_never_holds_the_loop_or_restores_an_old_grant(monkeypatch, tmp_path):
+    import asyncio
+    import threading
+    from memory import api, db
+
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "lease.db"))
+    db.reset_db()
+    _con_arriendo(monkeypatch)
+    monkeypatch.setattr(energy_lease, "_tell_gauge", lambda: None)
+    from contextlib import contextmanager
+    ready, release, stalled = threading.Event(), threading.Event(), threading.Event()
+    real_edit = api.kv_edit
+
+    @contextmanager
+    def delayed(key):
+        if not ready.is_set():
+            ready.set()
+            if not release.wait(2):
+                stalled.set()
+        with real_edit(key) as values:
+            yield values
+
+    monkeypatch.setattr(energy_lease, "_persist", _REAL_PERSIST)
+    monkeypatch.setattr(api, "kv_edit", delayed)
+
+    from nucleo.energy import meter
+    from nucleo.workers.session_finish import _closing
+    from tests.agent_headless.unit.workers import session_door
+
+    posts = []
+
+    async def post(energy, kind, meta):
+        posts.append((energy, kind, asyncio.get_running_loop()))
+
+    monkeypatch.setattr(meter, "enabled", lambda: True)
+    monkeypatch.setattr(meter, "llm_cost_to_energy", lambda **kw: 3)
+    monkeypatch.setattr(meter, "_post_usage", post)
+    monkeypatch.setattr(meter, "_observe_charge", lambda *args: None)
+    worker = session_door.session(monkeypatch, status="cancelled", ok=False)
+    worker._usage_partial = {"input_tokens": 1200, "output_tokens": 80}
+
+    async def probe():
+        loop = asyncio.get_running_loop()
+        monkeypatch.setattr(meter, "_loop", loop)
+        closing = asyncio.create_task(_closing(worker, worker._rec))
+        try:
+            assert await asyncio.to_thread(ready.wait, 1)
+            assert not stalled.is_set() and not closing.done()
+            assert energy_lease.remaining() == 97 and not posts
+            with energy_lease._state_lock:
+                energy_lease._state.update(lease_id="L2", spent=0.0)
+            await asyncio.to_thread(energy_lease.note_spend, 4)
+            assert energy_lease.remaining() == 96
+            assert api.kv_get(energy_lease._KV_KEY) == energy_lease._state
+        finally:
+            release.set()
+            await closing
+        await until(lambda: posts, "the cancelled worker's usage reaches the server loop", timeout_s=1)
+        assert posts == [(3, "worker", loop)]
+
+    try:
+        asyncio.run(probe())
+        assert api.kv_get(energy_lease._KV_KEY) == energy_lease._state
+    finally:
+        db.reset_db()
+
+
+def test_cancel_while_the_worker_charge_waits_for_a_thread(monkeypatch):
+    import asyncio
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from nucleo.energy import meter
+    from nucleo.workers.session_finish import _closing
+    from tests.agent_headless.unit.workers import session_door
+
+    events = []
+    worker = session_door.session(monkeypatch, status="cancelled", ok=False)
+    worker._usage_partial = {"input_tokens": 40}
+
+    async def probe():
+        loop = asyncio.get_running_loop()
+        monkeypatch.setattr(meter, "_loop", loop)
+        monkeypatch.setattr(meter, "report_worker_usage", lambda **kw: events.append(kw["prompt_tokens"]))
+        queued, stopping, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        release = threading.Event()
+
+        async def stop():
+            stopping.set()
+            await stopped.wait()
+            events.append("closed")
+
+        monkeypatch.setattr(worker._b, "stop", stop)
+        pool = ThreadPoolExecutor(max_workers=1)
+        loop.set_default_executor(pool)
+        busy = pool.submit(release.wait, 5)
+        submit = pool.submit
+
+        def signal(*args, **kwargs):
+            result = submit(*args, **kwargs)
+            queued.set()
+            return result
+
+        monkeypatch.setattr(pool, "submit", signal)
+        closing = asyncio.create_task(_closing(worker, worker._rec))
+        try:
+            await asyncio.wait_for(queued.wait(), 2)
+            assert not busy.done()
+            closing.cancel()
+            await asyncio.sleep(0)
+            assert not closing.done() and not events
+            release.set()
+            await asyncio.wait_for(stopping.wait(), 2)
+            assert events == [40]
+            closing.cancel()
+            await asyncio.sleep(0)
+            assert not closing.done()
+        finally:
+            release.set()
+            stopped.set()
+            with pytest.raises(asyncio.CancelledError):
+                await closing
+        assert events == [40, "closed"]
+
+    asyncio.run(probe())

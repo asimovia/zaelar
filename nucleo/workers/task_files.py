@@ -1,17 +1,7 @@
-"""nucleo/workers/task_files.py — what a worker produces is recorded on ITS task when produced, at the door (V2-851 F2,
-§3 P1-2).
-
-«Todo siempre está ahí disponible»: the session is a cache, the row and its artefacts are the truth. A mechanism,
-not a prompt rule: the worker door (`worker_api.worker_act`, and the retained act his yes runs) calls `record` after
-every act, so no act through the bridge leaves no trace on the task (`task_artifacts` slot `acts`, bounded). The
-worker's own files ride the same table (`file:<name>` slots, bridge acts `file_put` / `files`), and `verify` asks the
-circuit's verifier (`circuit/verify`) against the end state the task declared — it never closes: `circuit.settle`
-closes.
-
-Reached only through the ledger (`nucleo.circuit.ledger`), the task store's one importer.
-"""
+"""Task-local files and bounded action receipts. Only the circuit closes the task."""
 from __future__ import annotations
 
+import asyncio
 import time
 
 from loguru import logger
@@ -51,17 +41,46 @@ def _summary(action: str, payload: dict, res) -> dict:
     return out
 
 
+async def finish_local(work):
+    """Finish an owed write or cleanup exactly once. Return cancellation for the caller to propagate."""
+    pending = asyncio.create_task(work)
+    cancelled = None
+    while not pending.done():
+        try:
+            await asyncio.shield(pending)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+    return pending.result(), cancelled
+
+
+async def write(rec, action, payload, result=...):
+    """Only local writes finish through cancellation. Dispatch and permission checks remain cancellable."""
+    saving = result is ...
+    work = asyncio.to_thread(put, rec, payload) if saving else asyncio.to_thread(
+        record, rec, action, {} if action == "reviewed" else payload, result)
+    value, cancelled = await finish_local(work)
+    if not saving:
+        said(rec, action, payload, result)
+    elif cancelled:
+        await write(rec, action, payload, value)  # cancellation skips the caller's normal receipt
+    if cancelled:
+        raise cancelled
+    return value
+
+
 def record(rec, action: str, payload: dict, res) -> None:
     """The act's artefact on its task. Never raises: the act already happened."""
     uid = _uid(rec)
     if not uid:
         return
     try:
-        ts = _store()
-        got = ts.artifact_get(uid, ACTS_SLOT)
-        rows = list(got) if isinstance(got, list) else []
-        rows.append(_summary(action, payload, res))
-        ts.artifact_put(uid, ACTS_SLOT, rows[-ACTS_KEPT:])
+        summary = _summary(action, payload, res)
+        # Completions can overlap off the voice loop. Append and trim under one writer lock.
+        with _store().artifact_edit(uid, ACTS_SLOT) as (_, slots):
+            prior = slots.get(ACTS_SLOT)
+            rows = prior if isinstance(prior, list) else []
+            rows.append(summary)
+            slots[ACTS_SLOT] = rows[-ACTS_KEPT:]
     except Exception as e:  # noqa: BLE001
         logger.debug(f"task_files: act not recorded on {uid} ({e!r})")
 
@@ -78,7 +97,8 @@ def put(rec, payload: dict) -> dict:
     if len(text) > FILE_CHARS:
         return {"ok": False, "error": f"the file is {len(text)} chars; a task file holds at most {FILE_CHARS}"}
     try:
-        _store().artifact_put(uid, FILE_PREFIX + name, {"name": name, "text": text, "at": time.time()})
+        with _store().artifact_edit(uid, FILE_PREFIX + name) as (_, slots):
+            slots[FILE_PREFIX + name] = {"name": name, "text": text, "at": time.time()}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": f"the file was not kept: {type(e).__name__}"}
     return {"ok": True, "result": {"ref": f"task:{uid}/{name}", "chars": len(text)}}

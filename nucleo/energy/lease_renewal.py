@@ -38,14 +38,15 @@ async def _renew_or_blow(reason: str = "expired") -> None:
     if not _m.allowed():
         if _m._state.get("cause") != _m.CAUSE_DENIED:
             _m._state["cause"] = _m.CAUSE_UNRENEWED
-            _m._persist()
+            await asyncio.to_thread(_m._persist)
+            if _m.allowed():  # a renewal may have completed during persistence
+                return
         logger.warning(f"energy_lease: lease not renewed after {len(_m._RECOVER_DELAYS) or 1} attempt(s) ({reason})")
         _m._blow_fuse()
 
 
 def _server_loop():
-    """The loop for lease work when the spend happens in a thread (`asyncio.to_thread`): dropping the renewal
-    there once stopped an account with 200 Energy left."""
+    """Route renewals from metering threads to the server loop."""
     try:
         from nucleo.energy import meter as energy_meter
         return energy_meter._loop
@@ -67,10 +68,7 @@ def _schedule(coro) -> None:
 
 
 def _blow_fuse(*, verdict: bool = False) -> None:
-    """No lease and none coming: the account is OUT OF CREDIT — a state of the lease, never of `runstate` (⏻ belongs
-    to the person alone; wiring this to it stopped every widget and made ⏻ bounce). Records the state for the
-    screen, closes the voice session, and keeps asking. Never while a request is IN FLIGHT (booting is not
-    exhausted). `verdict` = the cloud ANSWERED no, which runs inside the request itself (2026-10-22)."""
+    """Close voice and retry when recovery fails. Only an explicit denial can interrupt renewal."""
     if _m._in_flight() and not verdict:
         logger.debug("energy_lease: a lease request is in flight — no out-of-credit decision yet")
         return
@@ -178,15 +176,17 @@ async def _request(reason: str) -> bool:
             logger.warning(f"energy_lease: renewal DENIED ({motivo}, {reason}) — spending the {_m.remaining():.2f} left")
             return True
         logger.warning(f"energy_lease: the lease is DENIED ({motivo}) — out of credit, thinking work refused")
-        _m._state.update({"granted": 0.0, "spent": 0.0, "expires_at": 0.0, "at": time.time(), "cause": _m.CAUSE_DENIED})
-        _m._persist()
+        with _m._state_lock:
+            _m._state.update({"granted": 0.0, "spent": 0.0, "expires_at": 0.0, "at": time.time(), "cause": _m.CAUSE_DENIED})
+        await asyncio.to_thread(_m._persist)
         _m._blow_fuse(verdict=True)
         return False
 
     ttl = float(data.get("ttl_s") or 1800)
-    _m._state.update({"lease_id": data.get("lease_id"), "granted": granted, "spent": 0.0,
-                   "expires_at": time.time() + ttl, "at": time.time(), "cause": None})
-    _m._persist()
+    with _m._state_lock:
+        _m._state.update({"lease_id": data.get("lease_id"), "granted": granted, "spent": 0.0,
+                          "expires_at": time.time() + ttl, "at": time.time(), "cause": None})
+    await asyncio.to_thread(_m._persist)
     logger.info(f"energy_lease: arriendo de {granted:.2f} Energy por {ttl:.0f}s ({reason}), "
                 f"user={cloud_account.my_user_id()}")
     try:
@@ -199,9 +199,7 @@ async def _request(reason: str) -> bool:
 
 
 def _maybe_resume() -> None:
-    """MIGRATION: an engine that ran out of credit used to STOP itself through ⏻'s switch (src `energy_lease`), and that
-    stop is persisted. Out of credit no longer touches ⏻, so a stop WE caused is undone at boot; one the person made
-    by hand never is."""
+    """Undo a legacy lease stop at boot. Preserve a manual stop."""
     try:
         from nucleo import runstate
         if runstate.stopped() and runstate.snapshot().get("src") == _m.STOP_SRC:
