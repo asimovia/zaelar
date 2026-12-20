@@ -159,3 +159,19 @@ await republishMic({ room, track: pubTrack.mediaStreamTrack, closed: false, wrap
 assert.deepEqual(ops, [["unpublish", true, false], ["publish", "cap"]], "unpublish without stopping, then publish");
 
 console.log("ok — an interruption waits, a revive is proved, the analyser hears one capture");
+
+// A transient source mute, including a released track during Bluetooth reacquisition, is not a busy device.
+const { captureAlarm } = await import("../../../../frontend/app/services/visualizer.js?v=1");
+const alarm = captureAlarm(), original = new FakeTrack("a"), replacement = new FakeTrack("b");
+original.muted = true;
+assert.equal(alarm(original, 0), false);
+original.muted = false;
+assert.equal(alarm(original, 800), false);
+original.stop();
+assert.equal(alarm(original, 1000), false);
+replacement.muted = true;
+assert.equal(alarm(replacement, 2200), false);
+assert.equal(alarm(replacement, 2400), false);
+assert.equal(alarm(replacement, 2200 + health.MUTE_GRACE_MS), true);
+assert.equal(alarm(null, 4100), false);
+assert.equal(alarm(replacement, 4200), false);
