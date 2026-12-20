@@ -115,3 +115,78 @@ def test_a_real_model_in_the_replay_thinks_in_its_own_wall_time():
     got = measures(from_telemetry(rep.tel.events), {})
     assert got["answered"] == 2 and got["unanswered"] == 0
     assert got["first_sound_p50_ms"] >= 300                  # the port's own time, not a scripted one
+
+
+def test_widget_routes_one_case_separates_requests_from_shows_and_receipts(monkeypatch, capsys):
+    import json
+    from unittest.mock import Mock
+    from tests.conversation.benchmarks import widget_routes as probe
+
+    client = Mock()
+    client.live.return_value = ["private-task"]
+    client.say.return_value = {"conv": {"close": "private-content"}}
+    engine = Mock()
+    monkeypatch.setattr(probe, "boot", lambda *_: (engine, None))
+    monkeypatch.setattr(probe.sandbox, "port_of", lambda _: 0)
+    monkeypatch.setattr(probe, "Sandbox", lambda _: client)
+    monkeypatch.setattr(probe, "sandbox_engine", Mock())
+    monkeypatch.setattr(probe, "time", Mock(time=lambda: 1))
+    events = [
+        dict(kind="conv_effect", label="claimed", tool="show_widget", args=dict(widget="search", q="private-query")),
+        dict(kind="widget", label="show", id="map", q="private-query"),
+        dict(kind="conv_effect", label="claimed", refs=dict(effect="private-effect"), tool="widget_action",
+             args=dict(widget="private-widget", action="private-action", payload={"q": "private-query"})),
+        dict(kind="conv_effect", label="claimed", refs=dict(effect="private-pending"), tool="widget_action",
+             args=dict(widget="map", action="navigate")),
+        dict(kind="conv_effect", label="receipt", refs=dict(effect="private-effect"), status="ok", done="unmet"),
+        dict(kind="conv_effect", label="receipt", refs=dict(effect="private-other"), status="ok", done="met"),
+        dict(kind="conv_effect", label="read", tool="web_search", args=dict(query="private-query")),
+    ]
+    monkeypatch.setattr(probe, "turn_events", lambda *_: [{"payload": e} for e in events])
+    assert probe.main(["--lang", "es", "--case", "search"]) == 0
+    client.say.assert_called_once_with(probe.CASES[1][1], "probe-es-search")
+    probe.sandbox_engine.stop_engine.assert_called_once_with(engine)
+    out = capsys.readouterr().out
+    assert "private" not in out
+    row = json.loads(out)
+    assert row["requested"] == ["search"] and row["host_show"] == ["map"]
+    assert row["reads"] == 1 and row["pending"] == 1 and row["search"] == []
+    assert row["actions"] == [
+        dict(widget="other", action="other", status="ok", done="unmet"),
+        dict(widget="map", action="navigate", status="no_receipt"),
+    ]
+    assert row["close"] is None
+    client.say.return_value = {"conv": {"close": "handed_off"}}
+    assert probe.main(["--lang", "es", "--case", "search"]) == 0
+    assert json.loads(capsys.readouterr().out)["close"] == "handed_off"
+
+
+def test_widget_routes_reads_only_search_handoffs(monkeypatch):
+    import json
+    import time
+    from observability.evidence import exchange
+    from nucleo.conversation_host.tools_read import _search
+    from nucleo.workers import web_search_bridge
+    from tests.conversation.benchmarks.widget_routes import summary
+
+    events = []
+
+    def emit(kind, label, *, role, extra):
+        events.append({"payload": json.dumps(dict(kind=kind, label=label, **extra))})
+
+    monkeypatch.setattr("voice.observer.emit", emit)
+    start = time.monotonic()
+    exchange("page", "worker", "ok", start, "private-page")
+    exchange("search", "conversation", "ok", start, "private-detail", candidate="private-selection")
+    web_search_bridge.exchange("search", "worker", "partial", start, "private-set", task="private-task", count=2)
+    exchange("search", "conversation", "ok", start, "private-answer")
+    exchange("search", "conversation", "empty", start, "private-empty")
+    exchange("search", "worker", "error", start, "private-error")
+    web_search_bridge.exchange("worker", "search", "budget", start, "private-budget")
+    _search({}, find=None, history={})
+    events.append({"payload": dict(reason="provider:private", kind="search", label="other", result="ok")})
+    report = summary(events)
+    assert report["unavailable"] and "private" not in json.dumps(report)
+    assert report["search"] == [("worker", "partial", 2), ("conversation", "ok", 0),
+                                ("conversation", "empty", 0), ("worker", "error", 0), ("worker", "budget", 0),
+                                ("conversation", "invalid", 0)]
