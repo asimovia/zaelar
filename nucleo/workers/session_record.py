@@ -56,6 +56,7 @@ class SessionRecord:
     # V2-852 — the commissioning turn's reading: the verdicts its acts need with no turn
     reading: dict = field(default_factory=dict)
     result_summary: str = ""
+    unverified_report: str = field(default="", init=False, repr=False)  # session only, never a delivery
     settled: str = ""             # V2-831 T-29: his words that MET its goal — its end is done, not cancelled
     ok: bool = True
     parent_task_id: str = ""

@@ -113,8 +113,11 @@ async def _ending(self, rec) -> None:
     # V2-840 H2 — did it LOOK enough against its brief's own target? One model question, read by the harness below.
     await _breadth.judge(rec)
     # V2-707 F2 — THE HARNESS: a task does not end because the worker SAYS it ended.
-    # `workers/goal.py` carries the rule, the incident and the relay.
     _s._harness(rec, self._RELAY_CAP)
+    # Downstream consumers (including the session history) see only the checked public outcome.
+    if rec.ok and getattr(rec, "verdict", "") == "unverifiable":
+        from nucleo.circuit import ending
+        rec.unverified_report, rec.result_summary = rec.result_summary, ending.outcome(rec)
 
     if rec.status not in ("cancelled",):
         rec.status = "done" if rec.ok else ("relevada" if rec.handoff else "error")

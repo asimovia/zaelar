@@ -489,10 +489,7 @@ def still_owed_by(asserts: dict | None) -> bool:
 def _entry_for(rec):
     from nucleo.circuit import spec as _spec
     uid = str(getattr(rec, "uid", "") or "")
-    for e in _spec.open_specs():
-        if uid and e.get("task_id") == uid:
-            return e
-    return None
+    return next((e for e in _spec.open_specs() if e.get("task_id") == uid), None) if uid else None
 
 
 def _emit(rec, verdict: str, *, missing: str = "", tries: int = 0) -> None:
@@ -519,9 +516,7 @@ def verdict_of(rec, now: float | None = None) -> tuple[str, str]:
     from nucleo.circuit import verify as _verify
     dw = getattr(rec, "done_when", None) or {}
     if not dw:
-        # Demo pass 62, T1: a trip plan's end state is the REPORT — nothing a widget attests — and «unverifiable»
-        # made the delivery say «I couldn't verify the prices myself». An errand whose spec could not be written is
-        # one whose result is its words: undeclared. «Unverifiable» is a DECLARED clause the product cannot read.
+        # A report may itself be the product. Only a declared check can be unreadable.
         return "undeclared", ""
     try:
         from nucleo.circuit import spec as _spec
@@ -547,22 +542,23 @@ def verdict_of(rec, now: float | None = None) -> tuple[str, str]:
 
 
 def close(rec, relay_cap: int) -> str:
-    """Judge a worker's ending against its spec and act on it. Returns the verdict; mutates `rec` (`ok`,
-    `result_summary`, `handoff`, `verdict`). Never raises.
-
-    The shape `workers/goal.py` had, with the bound made explicit and its own: `tries` lives on the spec
-    (persisted on the task row), `genesis.circuit.retries` says how many, and a record that already spent its
-    retry (`goal_retried`, the legacy flag a relay carries) counts as one try spent."""
+    """Judge the worker against its declared end. The persisted spec counts retries across relays."""
     try:
         return _close(rec, relay_cap)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"circuit: could not judge the ending of {getattr(rec, 'task_id', '?')}: {e}")
-        # the verdict it returns is the one the row and the memory gate read: «done» only for what the worker said
-        # it delivered, a failure stays one (`undeclared`'s own words are «It is done.»)
-        v = "undeclared" if bool(getattr(rec, "ok", False)) else "unmet"
-        if not str(getattr(rec, "verdict", "") or ""):
-            rec.verdict = v
-        return v
+        # Only a report without a declared check may stand on its own. Never replay a possibly completed act.
+        if getattr(rec, "ok", False) and getattr(rec, "done_when", None):
+            rec.verdict = "unverifiable"
+            _emit(rec, rec.verdict, missing="ending check failed")
+            try:
+                if entry := _entry_for(rec):
+                    settle(entry, verdict=rec.verdict, outcome=_ending.outcome(rec))
+            except Exception as error:  # noqa: BLE001 — the check store itself may be unavailable
+                logger.warning(f"circuit: could not settle the unreadable check: {error}")
+        elif not getattr(rec, "verdict", ""):
+            rec.verdict = "undeclared" if getattr(rec, "ok", False) else "unmet"
+        return rec.verdict
 
 
 #: The task artefact slot that records his «no» to the act a task asked about (V2-857).
@@ -613,9 +609,7 @@ def _close(rec, relay_cap: int) -> str:
     verdict, missing = ("met", "") if parked else verdict_of(rec)
     entry = _entry_for(rec)
     tries = int((entry or {}).get("tries") or 0) + (1 if getattr(rec, "goal_retried", False) else 0)
-    # An INFERRED spec is the model's guess at the end state, never the operator's words (demo pass 64: the INIT list
-    # was given «contactos.contacts[title~=Richard]»). A guess may say «unverified»; it may never relaunch an errand
-    # — a relaunch repeats side effects — nor tell him the errand failed.
+    # A model-inferred target cannot justify a relaunch: it could repeat a real side effect.
     _src_entry = entry or _spec.of_task(str(getattr(rec, "uid", "") or "")) or {}
     if verdict == "unmet" and "inferred" in str(_src_entry.get("source") or ""):
         verdict, missing = "unverifiable", ""
@@ -626,16 +620,14 @@ def _close(rec, relay_cap: int) -> str:
         verdict, missing = "unmet", gap
     elif verdict in ("met", "unverifiable", "undeclared"):
         gap = ""
-        # INI-071 B3 — …and so is what the errand DELIVERED: a search that found nothing satisfies a card's end state
-        # («the query is on the page») and still handed over nothing. Read AFTER the target's gap, which carries the
-        # judge's next step and the brief to resume; empty is a shortfall, never `met`.
+        # A visible page alone does not deliver results. A scheduled reminder is already a delivery.
         timed = parked or __import__("nucleo.circuit.later", fromlist=["x"]).reminded(rec)   # INI-090 S1: a delivery
         if not timed and (empty := _breadth.delivered_nothing(rec)):
             verdict, missing = "unmet", empty
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back
     told, said = __import__("nucleo.workers.spoken_delivery", fromlist=["x"]).result(str(getattr(rec, "uid", "") or ""), verdict, rec.result_summary)
-    rec.result_summary = said if told and verdict != "unmet" else rec.result_summary   # N9: its receipt's sentence, first
+    rec.result_summary = said if told and verdict == "met" else rec.result_summary   # N9: its receipt's sentence, first
     if verdict == "unmet":
         if missing.strip() and missing.strip() != (entry or {}).get("last_gap") and tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
@@ -671,13 +663,11 @@ def _close(rec, relay_cap: int) -> str:
     _emit(rec, verdict, missing=missing, tries=tries)
     _v = _verdict.of(verdict)   # EVERY ending closes its entry, or the pulse re-reads it for its TTL (T-19 R6)
     if entry is not None and (verdict == "unmet" or (_v and _v.ending and _verdict.of(entry.get("status")) is _verdict.STARTED)):
-        settle(entry, verdict=verdict, outcome=rec.result_summary)   # the entry, persisted, and its one verdict event
+        settle(entry, verdict=verdict, outcome=_ending.outcome(rec))   # the entry, persisted, and its one verdict event
     else:
         _verdict.emit(_verdict.of(verdict) or _verdict.UNDECLARED, text=missing,
                       trace=str(getattr(rec, "trace_id", "") or ""), uid=str(getattr(rec, "uid", "") or ""), tries=tries)
     return verdict
-
-
 
 
 # ── the mouth ──────────────────────────────────────────────────────────────────────────────────────────────

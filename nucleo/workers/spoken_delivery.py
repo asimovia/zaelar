@@ -1,13 +1,6 @@
-"""nucleo/workers/spoken_delivery.py — what a finished errand SAYS, as opposed to what it wrote.
-
-Demo pass 36 (2026-09-29): the monitor errand's closing summary was read out verbatim — a full report with
-headings and bold, in Spanish, into an English session — about two and a half minutes of monologue. The next
-two replies waited behind it and came out a turn late. A worker writes its summary for the sheet and the
-brain; it is not a line to speak. The result is already on screen, so the voice says what came of it, briefly,
-in the language the personal agent was set up in — whatever language the worker happened to write in.
-
-The line is composed by the same fast model the conversation uses (one call, bounded). If that call does not
-come back in time, the voice says the summary's opening instead, clipped — never the whole report.
+"""Spoken endings use the current task's evidence in the session language.
+Unverified work gets a neutral line. A receipt can supply its own sentence.
+Otherwise a bounded composer shortens the report, with a clipped fallback.
 """
 from __future__ import annotations
 
@@ -35,11 +28,18 @@ def receipt_of(row: str) -> dict:
     """The receipt row `row`'s end declares, written after that end was born: the end it rules and the facts its door
     wrote to be TOLD (`tell`: never ids or hashes) — or {}: then the verdict and the worker's report are said (N9)."""
     try:
-        from nucleo.circuit import ledger, spec
-        dw = (spec.of_task(row) or {}).get("done_when") if row else None
+        from nucleo.circuit import ending, ledger, spec
+        entry = (spec.of_task(row) or {}) if row else {}
+        if entry.get("status") == "unverifiable":
+            return {}  # An empty receipt cannot promote a check the circuit could not read.
+        dw = entry.get("done_when")
         slot = str((dw or {}).get(spec.RECEIPT) or "") if isinstance(dw, dict) else ""
         got = ledger.store().artifact_get(row, slot) if slot else None
         if not isinstance(got, dict) or spec.receipt_owed(row, dw):
+            return {}
+        # A long-running check may have left the live registry before the row closed.
+        closed = ending.of(row)
+        if closed.get("verdict") == "unverifiable" and closed.get("at", 0) >= entry.get("born", 0):
             return {}
         end = spec.by_receipt(row, dw)
         return {"verdict": end[0] if end else "met", "facts": got.get("tell") or {}}   # what its door wrote to be told
@@ -59,8 +59,7 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
     outcome = _circuit.outcome_line(verdict, ok)
     facts = {k: v for k, v in ((receipt or {}).get("facts") or {}).items() if k != "say"}   # `say`: its door's sentence
     rules = _circuit.voice_rules_line()
-    # Demo pass 62, T1: «johnny, plan a five day trip…» was delivered as «Johnny, the three trip plans…» — the
-    # errand opens with the ASSISTANT's name, and the composer took it for the person's.
+    # An opening address names the assistant, not the operator.
     names = ""
     try:
         from nucleo.self import presence as _presence
@@ -155,11 +154,12 @@ async def _composed(messages: list[dict], fallback: str, timeout: float) -> str:
 
 async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", row: str = "",
                timeout: float = _TIMEOUT_S) -> str:
-    """The spoken line for a FINISHED errand — composed in the agent's language, or `clipped(summary)`. Only an
-    ending is said through here: it carries the errand and the circuit's verdict — or, when its row `row` holds the
-    receipt its end declares, that receipt, which rules the facts and the tone (INI-083 N9)."""
+    """Speak the verdict first. A report alone never proves a declared action succeeded."""
     if not (summary or "").strip():
         return ""
+    if verdict == "unverifiable" and ok:
+        from nucleo.circuit.ending import words
+        return words("circuit.unverifiable")
     receipt = receipt_of(row)
     if receipt and (said := sentence(receipt)):   # its door named the sentence: the ONE source of this ending, as the
         if said not in summary:                    # circuit wrote it on the row (`result`), never recomposed
@@ -174,8 +174,7 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
 
 
 def told(row: str) -> str:
-    """The sentence of the receipt row `row` holds, with its numbers, or "" (none, or its door named none): the ONE
-    source of what the row says it did — its result (`circuit._close`), its spoken ending and its line in OPEN (N9)."""
+    """One receipt sentence for the row, its spoken ending and later questions (N9)."""
     receipt = receipt_of(row)
     said = sentence(receipt) if receipt else ""
     if said and _stopped_after(row):     # INI-083 N20: done by its receipt, then HIS stop took what was left
@@ -190,9 +189,7 @@ def _stopped_after(row: str) -> bool:
 
 
 def result(row: str, verdict: str, report: str) -> tuple[str, str]:
-    """(its receipt's sentence, the row's result): the sentence alone, whole — and on a MET end the worker's report after
-    it, as context (INI-083 N9-met). Which of the two is right where they disagree is not read here (no reader of words
-    decides it): the receipt is said first and never changed; what the report says is its playbook's (step REPORT)."""
+    """Keep the receipt first and unchanged. Only a met end carries the report as context (N9)."""
     said = told(row)
     extra = str(report or "").strip()
     if not said or verdict != "met" or not extra or said in extra:
@@ -213,8 +210,7 @@ def sentence(receipt: dict) -> str:
 
 
 def _told(receipt: dict) -> str:
-    """A receipt said without the model: its door's sentence (`sentence`). A door that named none: an unmet end is
-    still said as unmet (`circuit.gave_up`), never the report; a met one gives "" and the report is said (R5)."""
+    """Without a named sentence, only a met receipt can fall back to the report."""
     from i18n.langs import words
     if (line := sentence(receipt)) or receipt.get("verdict") == "met":
         return line

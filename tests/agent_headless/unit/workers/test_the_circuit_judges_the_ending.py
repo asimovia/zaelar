@@ -211,3 +211,86 @@ def test_a_refused_op_is_settled_without_a_second_note(world, monkeypatch):
     e["reported"] = True
     circuit.tick(now=1000.0 + circuit.INLINE_GRACE_S)
     assert e["status"] == "unmet", "report_failure already said it"
+
+
+@pytest.mark.parametrize("mode", ["unreadable", "exception", "verified", "cancelled", "inferred"])
+@pytest.mark.parametrize("language, silent", [("en", True), ("es", False)])
+def test_the_close_keeps_an_unreadable_result_out_of_success_notices(world, monkeypatch, mode, language, silent):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import rules
+    from i18n import langs
+    from nucleo.circuit import verify
+    from nucleo.pulse import notices
+    from nucleo.workers import session_finish, spoken_delivery
+
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(language))
+    monkeypatch.setattr(spoken_delivery, "LIVE", False)
+    notify = AsyncMock()
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(T, "remembered", lambda *a, **k: None)
+    esc, parked = _stub(monkeypatch)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    rules.add("voice", "pref", "notify_on_task_success", not silent)
+    rec = _rec(done_when=THERE, result_summary="Completed successfully.", result_seen=True)
+    T.opened(rec, {"src": "voice"})
+    if mode == "exception":
+        def unavailable(*a):
+            raise RuntimeError("check unavailable")
+        monkeypatch.setattr(circuit, "verdict_of", unavailable)
+    elif mode == "unreadable":
+        monkeypatch.setattr(verify, "check", lambda *_: None)
+    elif mode == "inferred":
+        entry = circuit._entry_for(rec)
+        entry["source"] = "voice+inferred"
+        spec.persist(rec.uid, entry)
+        monkeypatch.setattr(verify, "check", lambda *_: False)
+    elif mode == "cancelled":
+        rec.status = "cancelled"
+    worker = SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None)
+    asyncio.run(session_finish._ending(worker, rec))
+    T.closed(rec)
+    row = T.store().task_get(rec.uid)
+    assert not esc and not parked
+    if mode == "cancelled":
+        assert row["state"] == "cancelled" and not notify.await_count
+    elif mode == "verified":
+        assert rec.verdict == "met" and row["state"] == "done"
+        assert notify.await_count == int(not silent)
+    else:
+        assert rec.verdict == circuit.ending_of(rec.uid)["verdict"] == "unverifiable"
+        assert spec.of_task(rec.uid)["status"] == "unverifiable"
+        assert rec.unverified_report == "Completed successfully."
+        assert notify.await_count == 1
+        line = notify.await_args.args[1]
+        assert line and line != "Completed successfully."
+        assert line == rec.result_summary == row["outcome"] == langs.words("circuit.unverifiable")
+
+
+def test_recall_uses_the_persisted_ending_after_the_live_spec_was_evicted(world, monkeypatch):
+    import time
+    from nucleo.conversation_host import acts_reopen, open_block
+    from nucleo.workers import spoken_delivery
+    from widgets import acceptance, install
+
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    rec = _rec(done_when=acceptance.done_when("w-expenses"))
+    T.opened(rec, {"src": "voice"})
+    uid = rec.uid
+    T.store().artifact_put(uid, acceptance.RECEIPT, {"criteria": {}, "at": time.time(), "tell": install.tellable([])})
+    assert spoken_delivery.told(uid)
+    spec.reset()
+    assert not circuit._entry_for(rec)
+    monkeypatch.setattr(circuit, "verdict_of", lambda _: ("unverifiable", ""))
+    assert circuit.close(rec, 1) == "unverifiable"
+    rec.status = "done"
+    T.closed(rec)
+    assert circuit.ending_of(uid)["verdict"] == "unverifiable"
+    outcome = circuit._words("circuit.unverifiable")
+    assert acts_reopen._ended(uid) == outcome
+    assert outcome in open_block.did(T.store().task_get(uid))
+    # A new goal on the same row must not inherit that old verdict.
+    spec.open(rec.done_when, task_id=uid, now=circuit.ending_of(uid)["at"] + 1)
+    T.store().artifact_put(uid, acceptance.RECEIPT, {"criteria": {}, "at": time.time() + 2, "tell": install.tellable([])})
+    assert spoken_delivery.told(uid)
