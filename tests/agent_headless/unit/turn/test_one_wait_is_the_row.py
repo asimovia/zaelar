@@ -166,8 +166,7 @@ def test_one_firing_owns_one_question_even_if_the_notice_write_is_retried(clean,
     row = quiet_notice.get(result["id"])
     assert row["detail"]["ask_id"] == first["ask_id"]
     assert sum(a["question"] == question for a in worker_api.open_asks()) == int(not answer_first)
-    if answer_first:
-        assert row["state"] == "answered"
+    assert (row["state"] == "answered") is answer_first
 
 
 def test_a_stored_firing_waits_for_a_writable_question_and_distinguishes_the_next_firing(clean, quiet_notice, monkeypatch):

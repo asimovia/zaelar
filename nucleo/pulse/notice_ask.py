@@ -22,7 +22,7 @@ def asks(text: str, kind: str) -> bool:
 
 
 def open_question(title: str, text: str, detail: dict | None, identity: str = "") -> str:
-    """Keep a scheduled question on its own row. An empty id still permits the notice."""
+    """Keep a scheduled question on its own row. The caller defers a stored firing on an empty id."""
     try:
         from nucleo.circuit import asker
         from nucleo.runtime_ids import next_seq
