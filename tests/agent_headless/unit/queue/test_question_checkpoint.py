@@ -115,7 +115,7 @@ def test_recount_after_exit(monkeypatch, tmp_path):
     assert len(sent) == 1 and sent[0]["resume"]["checkpoint"]["done"] == 1
 
 
-@pytest.mark.parametrize("source", ["answer", "boot", "priority", "question_released", "replacement"])
+@pytest.mark.parametrize("source", ["answer", "boot", "priority", "question_released", "replacement", "write"])
 def test_verify_an_uncertain_dispatch_at_its_checkpoint(monkeypatch, tmp_path, source):
     uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
     assert queue.signal(uid, "start", by="owner")
@@ -129,6 +129,15 @@ def test_verify_an_uncertain_dispatch_at_its_checkpoint(monkeypatch, tmp_path, s
         calls.append(True)
         raise OSError("lost receipt")
 
+    if source == "write":
+        from nucleo.cli import worker_api_retained
+        keep = worker_api_retained._keep
+        def fail_once(*args, **kw):
+            if kw.get("finish"):
+                monkeypatch.setattr(worker_api_retained, "_keep", keep)
+                return False
+            return keep(*args, **kw)
+        monkeypatch.setattr(worker_api_retained, "_keep", fail_once)
     monkeypatch.setattr(dispatch, "_SESSIONS", {})
     monkeypatch.setattr(worker_api, "_exec_allow", lost)
     monkeypatch.setattr("nucleo.workers.exit_risk.his_own_words", lambda *a: True)
@@ -140,7 +149,7 @@ def test_verify_an_uncertain_dispatch_at_its_checkpoint(monkeypatch, tmp_path, s
         assert not worker_api_resume.resume_soon(uid, {}, src="boot") and not sent
         return
     if source != "answer":
-        worker_api_resume.resume_soon(uid, {}, src=source, fresh=source == "boot")
+        worker_api_resume.resume_soon(uid, {}, src="boot" if source == "write" else source, fresh=source in ("boot", "write"))
     assert len(sent) == 1
     assert sent[0]["resume"]["checkpoint"]["done"] == 1
     assert "do not send again" in sent[0]["resume"]["rebrief"]

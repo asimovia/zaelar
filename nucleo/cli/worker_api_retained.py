@@ -77,7 +77,8 @@ def _receipt(uid: str, e: dict, by: str) -> bool:
     result = receipt(e) if dispatched else e.get("result")
     uncertain = isinstance(result, dict) and result.get("outcome") == claim.UNKNOWN
     state = claim.UNKNOWN if uncertain else claim.DONE
-    if not _keep(uid, e, by=by, finish=state):
+    # Retry only the revision-bound write, never the dispatch. Replacement cannot inherit it.
+    if not _keep(uid, e, by=by, finish=state) and not (dispatched and _keep(uid, e, by=by, finish=state)):
         return claim._store().archive_receipt(uid, claim.GENS_SLOT, by, state,
                                               {"state": e["state"], "result": e.get("result")}) and not uncertain
     return not uncertain
@@ -188,9 +189,8 @@ async def _run_held(e: dict, rec) -> dict:
 def receipt(entry: dict) -> dict:
     """An incomplete dispatch or a legacy failure without a dispatch boundary requires verification."""
     res = entry.get("result")
-    if (entry.get("claim") or {}).get("state") == "unknown":
-        return _UNKNOWN.copy()
-    if entry.get("state") == waits.APPROVED or not isinstance(res, dict) or res == {"ok": False, "error": "not run"}:
+    if ((entry.get("claim") or {}).get("state") == "unknown" or entry.get("state") == waits.APPROVED
+            or not isinstance(res, dict) or res == {"ok": False, "error": "not run"}):
         return _UNKNOWN.copy()
     return res
 

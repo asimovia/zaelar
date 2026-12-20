@@ -284,7 +284,7 @@ def ran_line(ran: dict, asked: dict, near: str, rest: str = "not_done") -> str:
     from nucleo.conversation_host.words import PackWords
     ret = asked.get("retained") or {}
     if ran.get("outcome") == "unknown":
-        return PackWords().line("effect_unknown", near).format(what=ret.get("action") or "")
+        return PackWords().line("effect_unknown", near).format(what=PackWords().line("acted_what", near))
     if ran.get("asked") or ran.get("done") == "cancelled":   # no act to tell: the question, said again — or his no, in
         return str(ran.get("asked") or "") or PackWords().line("said_no", near)   # its own line (never a lost answer)
     act = {"act": "widget_action", "args": {"widget": ret.get("widget"), "action": ret.get("action")},

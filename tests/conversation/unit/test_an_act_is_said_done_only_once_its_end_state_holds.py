@@ -137,3 +137,4 @@ def test_missing_receipt_words_never_restore_the_model_claim(store, monkeypatch,
     monkeypatch.setattr(PackWords, "acted", lambda *args: "")
     h, said, reads = _run(store, ["unmet"], done=done)
     assert reads and WRITTEN not in said
+    assert any(p.get("reason") == "unworded" for k, _, p in h.tel.events if k == "conv_run")

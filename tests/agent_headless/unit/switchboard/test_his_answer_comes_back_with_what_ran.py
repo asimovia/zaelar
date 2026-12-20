@@ -439,4 +439,4 @@ def test_uncertain_inline_receipt(door, monkeypatch, failure):
         assert not left
     else:
         assert len(left) == 1 and key[1] in left[0][1]
-        assert left[0][0] == langs.current_language().effect_unknown.format(what=asked["retained"]["action"])
+        assert left[0][0] == langs.current_language().effect_unknown.format(what=langs.current_language().acted_what)
