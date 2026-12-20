@@ -45,14 +45,14 @@ def artefact(uid: str) -> dict:
         return {}
 
 
-def keep(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool:
+def keep(uid: str, entry: dict, *, by: str = "", finish: str = "", waiting: bool = False) -> bool:
     """The row's question as it stands (`answer_claim.write`); one he ANSWERED is also filed on the row's record
     (`answered`), which a later question never overwrites."""
     if not uid:
         return
     try:
         from nucleo.circuit import answer_claim
-        return bool(answer_claim.write(uid, entry, by=by, finish=finish))
+        return bool(answer_claim.write(uid, entry, by=by, finish=finish, waiting=waiting))
     except Exception as e:  # noqa: BLE001
         _note(e)
 

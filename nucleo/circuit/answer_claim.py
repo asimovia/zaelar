@@ -1,12 +1,7 @@
-"""nucleo/circuit/answer_claim.py — his answer is a STATE of its own question (V2-979 step 5).
-
-The ONE authority is the question's artefact (`asker.ASK_SLOT`): `gen` (minted when asked), `rev` (grows on EVERY
-write) and `claim` (none → ACCEPTED by <channel, entry, id, process> → STARTED, reserved BEFORE the act runs → DONE |
-UNKNOWN; released → none). Every write is ONE compare-and-set on the `gen` and `rev` read (`tasks_store.artifact_move`);
-taking and reserving also need, in the same statement, the row still waiting on it within its deadline. Only the
-holder moves its claim or marks the question answered (`write` = `asker.keep`). A generation replaced while its effect
-ran or is unknown is filed first, in the same transaction. A failed store runs nothing and is never «already
-answered». `reconcile` settles only an EARLIER boot's claims, and only while this process holds the one-engine lock.
+"""A question owns one durable claim. Only the holder reserves its effect and records the result.
+Every update compares generation and revision. Taking, editing a wait and starting also check the row
+and deadline atomically. Replacement archives started or uncertain effects. Boot recovery only handles
+claims of earlier processes under the single-engine lock. A store failure never means already answered.
 """
 from __future__ import annotations
 
@@ -221,12 +216,14 @@ def _protected(entry: dict, cur: dict) -> bool:
             or any(entry.get(k) != cur.get(k) for k in ("answer", "result", "declined", "decision", "handed_gen")))
 
 
-def write(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool | None:
+def write(uid: str, entry: dict, *, by: str = "", finish: str = "", waiting: bool = False) -> bool | None:
     """Apply changes only against their source revision. Never promote a stale snapshot to a fresh question."""
     cur = _read(uid)
     if not cur or any(cur.get(k) != entry.get(k) for k in ("ask_id", "gen", "rev")):
         return False
     c = cur.get("claim") or {}
+    if waiting and (cur.get("state") != "pending" or c.get("state")):
+        return False
     if finish or _protected(entry, cur):
         if not by or by != holder(c) or c.get("state") not in (ACCEPTED, STARTED):
             return False
@@ -234,7 +231,7 @@ def write(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool | No
     if finish:
         c = {**c, "state": finish, "receipts": {**c["receipts"], finish: time.time()}}
     archive = _answer_archive(entry) if finish and (entry.get("answer") or entry.get("retained")) else None
-    moved = _move(uid, cur, c, waits=bool(finish == DONE and STARTED not in c["receipts"]), fields=changes, archive=archive)
+    moved = _move(uid, cur, c, waits=waiting or bool(finish == DONE and STARTED not in c["receipts"]), fields=changes, archive=archive)
     if moved:
         entry.update(cur)
         if finish:
