@@ -115,9 +115,11 @@ def test_the_reminder_and_the_return_digest_are_one_record_each(rows, monkeypatc
     monkeypatch.setattr(notices, "notify", notify)
     now = time.time()
     from nucleo.circuit import asker
+    from nucleo.circuit import ledger
+    monkeypatch.setattr(ledger, "get", lambda uid: dict(state="waiting", waiting_for=ledger.USER_ANSWER, ask_id="a-1"))
     art = {"ask_id": "a-1", "state": "pending"}
     monkeypatch.setattr(asker, "artefact", lambda uid: art)
-    monkeypatch.setattr(asker, "keep", lambda uid, a: art.update(a))
+    monkeypatch.setattr(asker, "keep", lambda uid, a, **kw: art.update(a))
     monkeypatch.setattr(worker_api_asks, "open_asks",
                         lambda: [{**art, "task_id": "t-1", "question": "w_q?", "since": now - 500}])
     monkeypatch.setattr(asked_last, "told_at", lambda ask_id: now - 100)

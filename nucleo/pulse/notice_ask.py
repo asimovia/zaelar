@@ -1,10 +1,4 @@
-"""nucleo/pulse/notice_ask.py — a scheduled notice that ASKS him something waits on a row (V2-878 §4).
-
-A reminder he set as a question («¿has tomado la pastilla?») used to be delivered and forgotten: its answer reached the
-turn as conversation, it was no open question the model could hand his words to, no thread for the flow judge, and a
-restart lost it. Now its question goes through the one asker (`nucleo/circuit/asker`): a `waiting_for=user_answer` row
-with its `ask_id`, answered like every durable question, ended by its own `deadline` (CRIT-T4), never by a wall clock.
-"""
+"""Scheduled questions use the durable asker. Their row and deadline govern every delivery."""
 from __future__ import annotations
 
 import json
@@ -107,9 +101,7 @@ def answered(uid: str, entry: dict, text: str, choice: int | None = None, *, by:
 
 
 def bind_ask(key: str, ask_id: str) -> bool:
-    """The notice `key` said the question `ask_id`, which existed only after it was delivered (an errand's start
-    question is spoken first and made durable after): it is bound now, so an ANSWERED question settles it
-    (`closed_answered`) instead of leaving it owed and painted on the next screen (V2-877 #2 N2)."""
+    """Bind an already voiced notice to its newly durable question."""
     from nucleo.pulse import notices
     row = notices.by_key(str(key or "")) if key and ask_id else None
     if not row:
@@ -134,10 +126,12 @@ def still_asked(ask_id: str) -> bool:
 
 
 def closed_answered(row: dict) -> bool:
-    """A question notice whose ask is no longer open is closed `answered`: never pushed nor painted later. Unreadable
-    asks: delivered, as before. (Moved from `notices.py` beside the rest of a notice's question.)"""
-    ask = str((row.get("detail") or {}).get("ask_id") or "")
-    if not ask or still_asked(ask):
+    """Retire stale questions and reminders before a deferred delivery."""
+    import time
+    from nucleo.pulse import ask_remind
+    detail = row.get("detail") or {}
+    ask = detail.get("ask_id")
+    if not ask or (ask_remind.current(detail, time.time()) if "reminder_round" in detail else still_asked(ask)):
         return False
     from nucleo.pulse import notices
     notices._set(row["id"], state="answered", next_try_at=None)
@@ -147,9 +141,7 @@ def closed_answered(row: dict) -> bool:
 
 
 def entry_settled(row: dict) -> bool:
-    """A line that tells him an entry of his failed (`conv:failed:r_<iv>`, its key names the entry) whose entry was
-    answered since (`turns.answered`) is closed `answered`: «I lost that» never sounds after the answer. Only with the
-    conversation's host loaded: switched off, no such line exists."""
+    """Settle a failure notice when its original turn has answered."""
     import sys
     turns = sys.modules.get("nucleo.conversation_host.turns")
     key = str(row.get("dedupe_key") or "")
@@ -163,17 +155,12 @@ def entry_settled(row: dict) -> bool:
 
 
 def moot(row: dict) -> bool:
-    """Is this notice no longer his to hear, read right before it would reach him (its first delivery, claimed for the
-    voice, said by the mouth, pushed, painted)? A question he already answered (`closed_answered`), a line about an
-    entry since answered (`entry_settled`) or a line whose asserted fact no longer stands (`no_longer_so`). The ONE
-    check of every door of the out-of-turn mouth."""
+    """Every delivery door rechecks the question, entry and asserted facts."""
     return closed_answered(row) or entry_settled(row) or no_longer_so(row)
 
 
 def no_longer_so(row: dict) -> bool:
-    """A line that asserts an act's end state (`detail.asserts`, `spec.asserting`) whose fact no longer stands, read
-    NOW (`circuit.still_owed_by`: he changed it since, it came good, it reads otherwise) is closed `dropped`, never
-    said. No assertion, or unreadable: said, as before."""
+    """Drop a notice only if the asserted end state has been disproved."""
     asserts = (row.get("detail") or {}).get("asserts")
     if not asserts:
         return False

@@ -20,6 +20,8 @@ import asyncio
 
 import pytest
 
+from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import door  # noqa: F401
+
 from nucleo.pulse import ask_remind
 
 NOW = 100_000.0
@@ -83,6 +85,10 @@ def test_the_beat_retells_it_once_per_round_never_pushed_never_owed(monkeypatch)
         sent.append((text, kw))
         return {"state": "shown"}
     monkeypatch.setattr(notices, "notify", _notify)
+    from nucleo.circuit import asker, ledger
+    monkeypatch.setattr(ledger, "get", lambda uid: dict(state="waiting", waiting_for=ledger.USER_ANSWER, ask_id="a-new"))
+    monkeypatch.setattr(asker, "artefact", lambda uid: dict(NEW, state="pending"))
+    monkeypatch.setattr(asker, "keep", lambda *a, **k: True)
     monkeypatch.setattr(worker_api_asks, "open_asks", lambda: [OLD, NEW])
     monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90.0)
     from nucleo.circuit import asked_last
@@ -93,7 +99,7 @@ def test_the_beat_retells_it_once_per_round_never_pushed_never_owed(monkeypatch)
     asyncio.run(ask_remind.beat(NOW, say))
     (text, kw), = sent
     assert text == "worker_ask_reminder: w_archive the three mails?" and kw["key"] == f"ask:a-new:r1:{int(NOW - 100)}"
-    assert kw["detail"] == {"ask_id": "a-new"} and kw["asks_"] is False, "the same question: none new is opened"
+    assert kw["detail"] == dict(ask_id="a-new", task_id="t-2", reminder_gen=None, reminder_round=1) and kw["asks_"] is False, "the same question: none new is opened"
     assert kw["push_"] is False and kw["ephemeral"] is True, "never pushed, never owed"
     screens_open[0] = []
     assert asyncio.run(ask_remind.beat(NOW + 500, say)) is None and len(sent) == 1, "closed: nothing"
@@ -110,3 +116,108 @@ def test_a_typed_line_marks_its_surface_present(monkeypatch):
     except Exception:  # noqa: BLE001 — no conversation in a unit test: only its presence is read here
         pass
     assert any(s["dev"] == "phone-1" for s in screens.open_screens())
+
+
+@pytest.mark.parametrize("event", ["muted", "expired", "reserved", "replaced", "during", "dropped", "claimed", "shown"])
+def test_a_reminder_belongs_to_the_live_wait_and_its_receipt(door, monkeypatch, event):
+    from nucleo import style_policy
+    from nucleo.circuit import answer_claim, asked_last, asker, ledger
+    from nucleo.pulse import notices
+    from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import _held
+    from voice import screens
+    uid = "b0-1"
+    aid = _held(uid)
+    monkeypatch.setattr(asked_last, "told_at", lambda ask_id: NOW - 100)
+    monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90)
+    monkeypatch.setattr(screens, "open_screens", lambda: ["w_screen"])
+    sent = []
+
+    def replace():
+        assert asker.ask(uid, {"ask_id": aid, "question": "Next?"}) == aid
+
+    def say(key, **kw):
+        if event == "muted":
+            assert asker.keep(uid, {**asker.artefact(uid), "reminder": {"enabled": False}})
+        elif event == "expired":
+            ledger.store().task_patch(uid, deadline=1)
+        elif event == "reserved":
+            assert answer_claim.claim(uid, aid, channel="screen")[0]
+        elif event == "replaced":
+            replace()
+        return kw["question"]
+
+    async def notify(*a, **kw):
+        sent.append(kw)
+        if event == "during":
+            replace()
+        return {"state": event if event in ("dropped", "claimed") else "shown"}
+    monkeypatch.setattr(notices, "notify", notify)
+    asyncio.run(ask_remind.beat(NOW, say))
+    assert len(sent) == int(event in ("during", "dropped", "claimed", "shown"))
+    assert asker.artefact(uid)["reminder"].get("round", 0) == int(event == "shown")
+
+
+@pytest.mark.parametrize("muted", [True, False])
+def test_a_deferred_reminder_counts_only_after_speech(door, monkeypatch, muted):
+    from nucleo.circuit import asker
+    from nucleo.pulse import notice_ask, notice_claim, notices
+    from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import _held
+    uid = "b0-1"
+    aid = _held(uid)
+    art = asker.artefact(uid)
+    detail = dict(task_id=uid, ask_id=aid, reminder_gen=art["gen"], reminder_round=1)
+    row = dict(id=1, state="claimed", detail=detail)
+    monkeypatch.setattr(notices, "by_key", lambda key: row)
+    monkeypatch.setattr(notices, "_set", lambda *a, **kw: None)
+    monkeypatch.setattr(notices._store, "move", lambda *a, **k: True)
+    if muted:
+        assert asker.keep(uid, {**art, "reminder": {"enabled": False}})
+    assert notice_ask.closed_answered(row) is muted
+    if not muted:
+        assert notice_claim.spoken("w_key")
+        assert notice_claim.spoken("w_key")
+    assert asker.artefact(uid)["reminder"].get("round", 0) == int(not muted)
+
+
+@pytest.mark.parametrize("event", ["drop", "reuse", "release"])
+def test_a_new_attempt_never_borrows_a_prior_notice(door, monkeypatch, event):
+    from nucleo import runstate, style_policy
+    from nucleo.circuit import asked_last, asker
+    from nucleo.conversation_host.mouth import ask_of
+    from nucleo.pulse import notice_claim, notices
+    from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import _held
+    from voice import proactive, screens
+    uid = "b0-1"
+    aid = _held(uid)
+    monkeypatch.setattr(asked_last, "told_at", lambda ask_id: NOW - 100)
+    monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90)
+    monkeypatch.setattr(screens, "open_screens", lambda: ["w_screen"])
+    monkeypatch.setattr(runstate, "stopped", lambda: False)
+    monkeypatch.setattr(notices, "someone_looking", lambda: True)
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: event == "release")
+    sent = []
+
+    async def speak(*a, **kw):
+        sent.append(kw["key"])
+        return len(sent) > 1 or event != "drop"
+    monkeypatch.setattr(proactive, "notify", speak)
+    def beat(at):
+        return asyncio.run(ask_remind.beat(at, lambda key, **kw: kw["question"]))
+    first = beat(NOW)
+    if event == "reuse":
+        assert first["state"] == "spoken"
+        assert asker.ask(uid, {"ask_id": aid, "question": "Next?"}) == aid
+    elif event == "release":
+        assert first["state"] == "claimed"
+        key = notices.get(first["id"])["dedupe_key"]
+        notice_claim.release(key)
+        monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: False)
+        beat(NOW + 1)
+        assert not sent
+    else:
+        assert first["state"] == "dropped"
+        beat(NOW + 1)
+        assert len(sent) == 1
+    second = beat(NOW + 100)
+    assert second["state"] == "spoken" and second["id"] != first["id"]
+    assert ask_of(sent[-1]) == aid and asker.artefact(uid)["reminder"]["round"] == 1
