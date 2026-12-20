@@ -88,12 +88,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args(argv)
     from tests.conversation.benchmarks.complete_bench import load_credentials
-    load_credentials()
-    from nucleo.memory_agent.processor import llm_rungs as rungs
-    from nucleo.request import asked
-    asked._ask = asked._model                  # the suite's offline seam is not this process's: the real seat
-    chain = [model for _url, model, _key, _off in rungs.chain(asked.SEAT)]
-    rows = run(a.lang, a.reps)
+    with load_credentials():
+        from nucleo.memory_agent.processor import llm_rungs as rungs
+        from nucleo.request import asked
+        asked._ask = asked._model                  # the suite's offline seam is not this process's: the real seat
+        chain = [model for _url, model, _key, _off in rungs.chain(asked.SEAT)]
+        rows = run(a.lang, a.reps)
     s = {"seat": asked.SEAT, "chain": chain, **score(rows)}
     out = a.out or Path(__file__).resolve().parents[2] / "runs" / "conversation" / f"asked-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -36,13 +36,9 @@ What makes the isolation real (each of these was verified against the code that 
     (`server/__init__.py`, `!= "livekit"`). The probe channel does not need LiveKit at all: `/api/flash/say`
     mounts on `active_brain() == "nucleo"` alone, which is what makes a headless sandbox possible.
 
-Credentials are deliberately NOT isolated: the sandbox uses the operator's real API keys. That's intended — the
-point is a clean DATABASE, not a crippled engine that can't call a model. Since 2026-10-26 the server reads the
-credential store the WRITER uses (`config.credentials.STORE`), which follows `ZAELAR_WORKSPACE` — so a sandbox
-read an empty store, every provider key resolved to its «local» sentinel, DeepSeek answered 401 and every round
-measured the relay instead of the product. `lend_credentials` now copies the operator's store into the sandbox's
-own `credentials/zaelar.env` (mode 600, same precedence over `.env` as on his engine) and `stop_engine` takes it
-back, so no key outlives the engine in a workspace kept for inspection.
+The sandbox borrows only the model keys declared in the model table from the main checkout's runtime store.
+Its private workspace uses the engine's own store layout and precedence. The decision layer has a separate
+test credential. Startup failure and shutdown both return the loan, even for a retained workspace.
 
 ⚠️ KNOWN LEAK (worked around, not fixed) — generated widget CODE. `widgets/store.py` honours the workspace (widget *data* is
 isolated), but `widgets/generator.py` and `widgets/lifecycle.py` write the widget's code to
@@ -253,24 +249,26 @@ def spawn_engine(*, workspace: Path, port: int, log_path: Path | None = None,
 
     (workspace / "memory" / "_data").mkdir(parents=True, exist_ok=True)
     lent = lend_credentials(workspace)
-    relay = titular_keys_missing(env, lent)
-
-    # NOT a `with`: the child inherits the descriptor, so closing the parent's copy right away is correct and
-    # keeps the log writable for as long as the engine lives — including after this process is gone.
-    log = log_path.open("ab")
-    if relay:                              # said where the round is read, never a silent stand-in
-        log.write(f"SANDBOX ON THE RELAY — no key for the titular of: {', '.join(relay)}\n".encode())
-        log.flush()
+    eng = None
     try:
-        process = subprocess.Popen([sys.executable, "-m", module], cwd=str(ENGINE), env=env,
-                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-    finally:
-        log.close()
-    eng = SandboxEngine(base_url=f"http://127.0.0.1:{port}", workspace=workspace,
-                        log_path=log_path, process=process,
-                        widgets_before=frozenset(_widget_dirs()), relay=tuple(relay))
-    if wait:
-        _wait_ready(eng, boot_timeout)
+        relay = titular_keys_missing(env, lent)
+        before = frozenset(_widget_dirs())
+        with log_path.open("ab") as log:
+            if relay:
+                log.write(f"SANDBOX ON THE RELAY — no key for the titular of: {', '.join(relay)}\n".encode())
+                log.flush()
+            process = subprocess.Popen([sys.executable, "-m", module], cwd=str(ENGINE), env=env,
+                                       stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            eng = SandboxEngine(base_url=f"http://127.0.0.1:{port}", workspace=workspace,
+                                log_path=log_path, process=process, widgets_before=before, relay=tuple(relay))
+        if wait:
+            _wait_ready(eng, boot_timeout)
+    except BaseException:
+        if eng is not None:
+            stop_engine(eng, clean_widgets=False)
+        elif lent:
+            take_back_credentials(workspace)
+        raise
     return eng
 
 
@@ -287,19 +285,43 @@ def _main_checkout() -> Path:
         return ENGINE
 
 
-OPERATOR_STORE = _main_checkout() / ".meshkore" / "credentials" / "zaelar.env"
-DECISION_KEY_FILE = OPERATOR_STORE.parent / "jev.md"
+_MAIN = _main_checkout()
+OPERATOR_STORE = _MAIN / "credentials" / "zaelar.env"
+DECISION_KEY_FILE = _MAIN / ".meshkore" / "credentials" / "jev.md"
+
+
+_LOAN_MARK = "# Temporary model credentials lent by the sandbox\n"
+
+
+def model_credentials() -> list[str]:
+    """Filter before parsing as dotenv so an unrelated secret cannot be interpolated."""
+    from config import models
+    if not OPERATOR_STORE.is_file():
+        return []
+    names = {rung["key_env"] for service in models.services()
+             for rung in [models.lead(service), *models.rungs(service)] if rung and rung.get("key_env")}
+    return [line for line in OPERATOR_STORE.read_text(encoding="utf-8").splitlines()
+             if "=" in line and line.split("=", 1)[0].strip() in names]
 
 
 def lend_credentials(workspace: Path) -> Path | None:
-    """Copy the operator's credential store into the sandbox's own store. The path returned is the copy, or None
-    when he has none (a clean clone): then the sandbox runs on `.env` alone, as his engine would."""
-    if not OPERATOR_STORE.is_file():
-        return None
+    """Keep deployment and connector secrets out of the model sandbox, including on worktrees."""
     dest = Path(workspace) / "credentials" / "zaelar.env"
+    if dest.exists():
+        raise FileExistsError(dest)
+    lines = model_credentials()
+    if not lines:
+        return None
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(OPERATOR_STORE, dest)
-    dest.chmod(0o600)
+    # Private from the first byte. Never overwrite an existing store in a caller-supplied workspace.
+    stream = open(dest, "x", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600))
+    try:
+        with stream:
+            stream.write(_LOAN_MARK)
+            stream.writelines(line + "\n" for line in lines)
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
     return dest
 
 
@@ -400,7 +422,13 @@ def lend_decision_key(env: dict) -> None:
 def take_back_credentials(workspace: Path) -> None:
     """Remove the lent store: a workspace kept for inspection must not keep his keys."""
     try:
-        (Path(workspace) / "credentials" / "zaelar.env").unlink(missing_ok=True)
+        dest = Path(workspace) / "credentials" / "zaelar.env"
+        if dest.is_symlink() or not dest.is_file():
+            return
+        with dest.open("r", encoding="utf-8", errors="replace") as stream:
+            if stream.readline() != _LOAN_MARK:
+                return
+        dest.unlink(missing_ok=True)
     except OSError as exc:
         print(f"  ⚠️ no pude retirar las credenciales prestadas del sandbox: {exc}")
 
@@ -409,14 +437,16 @@ def stop_engine(eng: SandboxEngine, *, clean_widgets: bool = True) -> None:
     """Terminate the engine, take back the credentials it was lent and (by default) remove the widget CODE it
     generated — see the leak note above."""
     proc = eng.process
-    if proc is not None:
-        proc.terminate()
-        try:
-            proc.wait(12)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(5)
-    take_back_credentials(eng.workspace)
+    try:
+        if proc is not None:
+            proc.terminate()
+            try:
+                proc.wait(12)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(5)
+    finally:
+        take_back_credentials(eng.workspace)
     if not clean_widgets:
         return
     # Remove the widget CODE this sandbox generated. Not doing so was measured to CORRUPT later runs, not just

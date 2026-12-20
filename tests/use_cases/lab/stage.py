@@ -38,7 +38,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from tests.platform.sandbox_engine import ENGINE, SandboxEngine, spawn_engine, stop_engine
+from tests.platform.sandbox_engine import ENGINE, SandboxEngine, spawn_engine, stop_engine, take_back_credentials
 from tests.use_cases.e2e.agent.run import seed_provider_chain
 from tests.use_cases.lab.profiles import LabProfile
 
@@ -445,6 +445,9 @@ def up(profile: LabProfile, *, voice: bool = True, fresh: bool = False,
         return None, st
 
     ws = workspace_of(profile)
+    # A previous lab process may have died before down() could return its loan.
+    if st.pid:
+        take_back_credentials(ws)
     ws.mkdir(parents=True, exist_ok=True)
     seeded = fresh or not (ws / "memory" / "_data" / "sandbox.db").exists()
     carried = wipe(profile) if fresh else {}
@@ -461,20 +464,29 @@ def up(profile: LabProfile, *, voice: bool = True, fresh: bool = False,
     # so there is something to ask. On a seeded (brand new) workspace there is nothing to clear, but it is
     # asked anyway: a boot that behaves differently depending on the history of the disk is a boot nobody
     # can reason about, and the answer is what the CLI prints either way.
-    cleaned = clean_session(profile)
-    _meta_path(profile).write_text(json.dumps({
-        "pid": eng.process.pid, "port": profile.port, "voice": voice,
-        "started_at": time.time(), "workspace": str(ws), "seeded": seeded, "chain": chain, "relay": list(eng.relay),
-        "cleaned": bool(cleaned), "session": (cleaned or {}).get("session", ""),
-    }, indent=2), encoding="utf-8")
-    return eng, status(profile)
+    try:
+        cleaned = clean_session(profile)
+        _meta_path(profile).write_text(json.dumps({
+            "pid": eng.process.pid, "port": profile.port, "voice": voice,
+            "started_at": time.time(), "workspace": str(ws), "seeded": seeded, "chain": chain, "relay": list(eng.relay),
+            "cleaned": bool(cleaned), "session": (cleaned or {}).get("session", ""),
+        }, indent=2), encoding="utf-8")
+        return eng, status(profile)
+    except BaseException:
+        # A failed handoff still belongs to this launcher. Never look up a process by port.
+        stop_engine(eng, clean_widgets=False)
+        raise
 
 
 def down(profile: LabProfile, *, clean_widgets: bool = True) -> bool:
     """Stop the agent. Returns whether there was one to stop."""
     st = status(profile)
     mp = _meta_path(profile)
+    if st.foreign:
+        return False
     if not st.running:
+        if st.pid:
+            take_back_credentials(workspace_of(profile))
         mp.unlink(missing_ok=True)
         return False
     # Reattached from another process, so there is no Popen to wait on — the same terminate/kill ladder
@@ -493,10 +505,9 @@ def down(profile: LabProfile, *, clean_widgets: bool = True) -> bool:
         except OSError:
             pass
         time.sleep(1.0)
-    if clean_widgets:
-        shim = SandboxEngine(base_url=f"http://127.0.0.1:{profile.port}", workspace=workspace_of(profile),
-                             log_path=_log_path(profile), process=None)
-        stop_engine(shim)
+    shim = SandboxEngine(base_url=f"http://127.0.0.1:{profile.port}", workspace=workspace_of(profile),
+                         log_path=_log_path(profile), process=None)
+    stop_engine(shim, clean_widgets=clean_widgets)
     mp.unlink(missing_ok=True)
     return True
 
