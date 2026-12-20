@@ -587,9 +587,8 @@ def create_fields(wid: str, collection: str) -> list[str]:
 
 
 def _sanitize(done_when: dict) -> dict | None:
-    """Keep only readable clauses. An undeclared surface field invalidates the goal. Any other
-    unreadable clause is DROPPED, never rewritten into «the card is not empty» (V2-852 T10): a card's state is evidence
-    for `verify`, never the request's end state. Nothing left → None: the worker states it at checkpoint 1."""
+    """Reject undeclared surface fields. Drop other unreadable clauses without substituting mere presence.
+    Nothing left → None: the worker states the goal at checkpoint 1."""
     from nucleo.circuit import reported, verify as _verify
     from widgets import acceptance as _acceptance, rows as _rows
     mode, clauses = _verify._clauses(done_when)
@@ -625,21 +624,26 @@ def _sanitize(done_when: dict) -> dict | None:
 
 
 def presence_only(done_when) -> bool:
-    """Every clause only says a card HAS something (not empty, visible, a bare collection): a card's state, never a
-    request's end state (V2-852 T10, I2) — «a GLC search» met by its first row. Pure; empty → False."""
+    """A card having something is no proof of the requested result (V2-852 T10)."""
     from nucleo.circuit import verify as _verify
     cl = _verify._clauses(done_when)[1]
 
-    def _field_presence(c) -> bool:
-        # A boolean alone can describe the previous result. It cannot identify this errand's result.
-        if "field" not in c or {"has", "count", "where", "with"} & c.keys():
-            return False
-        return (str(c["is"]).strip().lower() in ("true", "false") if "is" in c
-                else c.get("expect", "present") == "present")
-    return bool(cl) and all(
-        c.get("expect") == "visible" or _field_presence(c)
-        or (_verify.kind_of(c) == "rows" and not ({"where", "with", "count"} & set(c))
-            and c.get("expect", "present") == "present") for c in cl)
+    def _presence(c) -> bool:
+        kind, expect = _verify.kind_of(c), _verify.expectation(c)
+        if kind == "canvas":
+            return expect == "visible"
+        if kind == "rows":
+            count, where = c.get("count"), c.get("where")
+            if isinstance(count, dict):
+                return count.get("min") is None and count.get("max") is None
+            if count is not None or expect != "present" or (isinstance(where, dict) and where):
+                return False
+            return not isinstance(c.get("with"), dict) or not _baseline.stated_values(c)
+        # Scalar comparisons take precedence over expect. Row selectors have no effect on a scalar.
+        if "is" in c:
+            return str(c["is"]).strip().lower() in ("true", "false")
+        return "has" not in c and expect == "present"
+    return bool(cl) and all(_presence(c) for c in cl)
 
 
 from nucleo.circuit import spec_declares as _spec_declares  # noqa: E402 — split by concern (2026-11-06)

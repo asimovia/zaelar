@@ -249,3 +249,32 @@ def test_live_first_criterion(world, monkeypatch, request_text, target):
     assert verify.check(goal) is not True
     observed.update(map={"navigation": "ready"}, tracker={"stage": "ready"}, notebook={"entries": [{"title": "Eclipse"}]})
     assert verify.check(goal) is True, goal
+
+
+@pytest.mark.parametrize("presence", [
+    {"canvas": "generated"}, {"canvas": "generated", "expect": None}, {"canvas": "generated", "expect": " VISIBLE "},
+    {"desktop": "wallpaper"}, {"widget": "generated", "field": "title", "expect": ""},
+    {"widget": "generated", "field": "title", "expect": " PRESENT ", "count": 5},
+    {"widget": "generated", "collection": "entries", "count": {}},
+    {"widget": "generated", "collection": "entries", "where": "ignored", "with": {"title": " "}},
+    {"widget": "generated", "collection": "entries", "where": {}, "with": {}, "expect": None},
+])
+def test_default_presence_cannot_turn_an_old_flag_into_a_new_goal(world, monkeypatch, presence):
+    from nucleo import truth
+    from widgets import runtime, state_decl, state_render
+
+    card = {"id": "generated", "state": {"report": {"has_results": "bool"}},
+            "collections": {"entries": {"from": "view", "fields": ["title"]}}}
+    monkeypatch.setattr(runtime, "get", lambda _: card)
+    monkeypatch.setattr(state_decl, "_CACHE", {})
+    monkeypatch.setattr(state_render, "read", lambda *a: {"surfaces": [{"fields": {"has_results": True}}]})
+    monkeypatch.setattr(truth, "canvas_state", lambda w: "visible")
+    monkeypatch.setattr(truth, "desktop_wallpaper", lambda: "old")
+    monkeypatch.setattr(truth, "widget_field", lambda *a: "old")
+    monkeypatch.setattr(truth, "widget_view", lambda w: {"title": "old", "entries": [{"title": "old"}]})
+    flag = {"widget": "generated", "field": "report.has_results", "is": True}
+    goal = {"all": [flag, presence]}
+    assert verify.check(goal) is True
+    assert spec._sanitize(goal) is None
+    goal["all"].append({"widget": "generated", "collection": "entries", "where": {"title": "new"}})
+    assert spec._sanitize(goal) and verify.check(goal) is False
