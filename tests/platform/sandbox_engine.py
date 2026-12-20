@@ -290,26 +290,37 @@ OPERATOR_STORE = _MAIN / "credentials" / "zaelar.env"
 DECISION_KEY_FILE = _MAIN / ".meshkore" / "credentials" / "jev.md"
 
 
+_LOAN_MARK = "# Temporary model credentials lent by the sandbox\n"
+
+
+def model_credentials() -> list[str]:
+    """Filter before parsing as dotenv so an unrelated secret cannot be interpolated."""
+    from config import models
+    if not OPERATOR_STORE.is_file():
+        return []
+    names = {rung["key_env"] for service in models.services()
+             for rung in [models.lead(service), *models.rungs(service)] if rung and rung.get("key_env")}
+    return [line for line in OPERATOR_STORE.read_text(encoding="utf-8").splitlines()
+             if "=" in line and line.split("=", 1)[0].strip() in names]
+
+
 def lend_credentials(workspace: Path) -> Path | None:
     """Keep deployment and connector secrets out of the model sandbox, including on worktrees."""
-    from config import models
     dest = Path(workspace) / "credentials" / "zaelar.env"
     if dest.exists():
         raise FileExistsError(dest)
-    if not OPERATOR_STORE.is_file():
+    lines = model_credentials()
+    if not lines:
         return None
-    names = {rung["key_env"] for service in models.services()
-             for rung in [models.lead(service), *models.rungs(service)] if rung and rung.get("key_env")}
-    lines = [line for line in OPERATOR_STORE.read_text(encoding="utf-8").splitlines()
-             if "=" in line and line.split("=", 1)[0].strip() in names]
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Private from the first byte. Never overwrite an existing store in a caller-supplied workspace.
     stream = open(dest, "x", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600))
     try:
         with stream:
+            stream.write(_LOAN_MARK)
             stream.writelines(line + "\n" for line in lines)
     except BaseException:
-        take_back_credentials(workspace)
+        dest.unlink(missing_ok=True)
         raise
     return dest
 
@@ -411,7 +422,13 @@ def lend_decision_key(env: dict) -> None:
 def take_back_credentials(workspace: Path) -> None:
     """Remove the lent store: a workspace kept for inspection must not keep his keys."""
     try:
-        (Path(workspace) / "credentials" / "zaelar.env").unlink(missing_ok=True)
+        dest = Path(workspace) / "credentials" / "zaelar.env"
+        if dest.is_symlink() or not dest.is_file():
+            return
+        with dest.open("r", encoding="utf-8", errors="replace") as stream:
+            if stream.readline() != _LOAN_MARK:
+                return
+        dest.unlink(missing_ok=True)
     except OSError as exc:
         print(f"  ⚠️ no pude retirar las credenciales prestadas del sandbox: {exc}")
 

@@ -54,7 +54,7 @@ def test_the_store_the_sandbox_reads_holds_his_keys_and_is_private(monkeypatch, 
     monkeypatch.setattr(SE, "_wait_ready", lambda eng, timeout: None)
     with SE.sandbox_engine(keep_workspace=ws):
         assert Path(child_store).is_file(), f"the sandbox's engine would read an empty store: {child_store}"
-        assert Path(child_store).read_text(encoding="utf-8").startswith("DEEPSEEK_API_KEY=sk-test-"), child_store
+        assert Path(child_store).read_text(encoding="utf-8").startswith(SE._LOAN_MARK + "DEEPSEEK_API_KEY=sk-test-"), child_store
         assert stat.S_IMODE(Path(child_store).stat().st_mode) == 0o600
     assert not (ws / "credentials" / "zaelar.env").exists(), "a kept workspace must not keep his keys"
 
@@ -101,7 +101,7 @@ def test_only_declared_model_keys_are_lent(monkeypatch, tmp_path):
     monkeypatch.setattr(models, "rungs", lambda _: [{"key_env": "PRIMARY_KEY"}, {"key_env": "BACKUP_KEY"}])
     store.write_text('FIRST_KEY=a\nPRIMARY_KEY="b=c"\nBACKUP_KEY=d\nOTHER_TOKEN=private\n', encoding="utf-8")
     lent = SE.lend_credentials(tmp_path / "ws")
-    assert lent.read_text(encoding="utf-8") == 'FIRST_KEY=a\nPRIMARY_KEY="b=c"\nBACKUP_KEY=d\n'
+    assert lent.read_text(encoding="utf-8") == SE._LOAN_MARK + 'FIRST_KEY=a\nPRIMARY_KEY="b=c"\nBACKUP_KEY=d\n'
 
 
 def test_a_failed_boot_returns_the_loan_and_leaves_existing_stores_alone(monkeypatch, tmp_path):
@@ -120,3 +120,53 @@ def test_a_failed_boot_returns_the_loan_and_leaves_existing_stores_alone(monkeyp
     with pytest.raises(FileExistsError):
         SE.spawn_engine(workspace=ws, port=12345)
     assert dest.read_text(encoding="utf-8") == "unrelated"
+
+
+def test_standalone_readers_lend_only_model_keys_for_the_run(monkeypatch, tmp_path):
+    import pytest
+    from tests.conversation.benchmarks.complete_bench import load_credentials
+    store = _store(tmp_path)
+    store.write_text('DEEPSEEK_API_KEY="test=only"\nOPENAI_API_KEY=unused\nOTHER_TOKEN=private\n')
+    monkeypatch.setattr(SE, "OPERATOR_STORE", store)
+    monkeypatch.delenv("OTHER_TOKEN", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "exported")
+    with pytest.raises(TimeoutError), load_credentials():
+        assert os.environ["DEEPSEEK_API_KEY"] == "test=only"
+        assert os.environ["OPENAI_API_KEY"] == "exported"
+        assert "OTHER_TOKEN" not in os.environ
+        raise TimeoutError
+    assert "DEEPSEEK_API_KEY" not in os.environ
+    assert os.environ["OPENAI_API_KEY"] == "exported"
+
+
+def test_a_dead_lab_returns_only_its_own_loan_before_restart(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from tests.use_cases.lab import stage
+    monkeypatch.setattr(SE, "OPERATOR_STORE", _store(tmp_path))
+    monkeypatch.setattr(stage, "LAB_ROOT", tmp_path)
+    profile = SimpleNamespace(key="test")
+    ws = stage.workspace_of(profile)
+    dest = SE.lend_credentials(ws)
+    monkeypatch.setattr(stage, "status", lambda _: stage.LabState(profile, False, pid=123))
+    # Reboot directly, without calling down(). Stop at the launch boundary.
+    import pytest
+    monkeypatch.setattr(stage, "seed_profile", lambda _: None)
+    monkeypatch.setattr(stage, "_restore_kv", lambda *args: None)
+    monkeypatch.setattr(stage, "seed_provider_chain", lambda _: None)
+    monkeypatch.setattr(stage, "env_for", lambda *a, **k: {})
+    profile.port = 12345
+
+    def restart(**kwargs):
+        assert SE.lend_credentials(kwargs["workspace"]) == dest
+        raise TimeoutError
+
+    monkeypatch.setattr(stage, "spawn_engine", restart)
+    with pytest.raises(TimeoutError):
+        stage.up(profile)
+    assert not stage.down(profile)
+    assert not dest.exists()
+    assert SE.lend_credentials(ws) == dest
+    dest.write_text("OTHER_TOKEN=keep\n")
+    assert not stage.down(profile)
+    assert dest.read_text() == "OTHER_TOKEN=keep\n"

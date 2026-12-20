@@ -25,6 +25,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
+from contextlib import contextmanager
+from io import StringIO
 import random
 import time
 from pathlib import Path
@@ -141,12 +144,19 @@ async def run(model, langs: list[str], n_incomplete: int, n_complete: int, seed:
     return results
 
 
-def load_credentials() -> bool:
-    """The model keys a bare process does not have: the operator's credential store, from the MAIN checkout (a
-    worktree never holds it) — loaded into this process's environment, never printed. False when there is none."""
-    from dotenv import load_dotenv
-    from tests.platform.sandbox_engine import OPERATOR_STORE
-    return OPERATOR_STORE.is_file() and bool(load_dotenv(OPERATOR_STORE, override=False))
+@contextmanager
+def load_credentials():
+    """Lend the bench the model table's keys only. Explicit exports keep precedence."""
+    from dotenv import dotenv_values
+    from tests.platform.sandbox_engine import model_credentials
+    values = dotenv_values(stream=StringIO("\n".join(model_credentials())), interpolate=False)
+    added = {k: v for k, v in values.items() if v and k not in os.environ}
+    try:
+        os.environ.update(added)
+        yield
+    finally:
+        for key in added:
+            os.environ.pop(key, None)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -160,9 +170,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--set", dest="labelled", default=None,
                     help="a frozen labelled set, `fixtures/complete/<version>` (e.g. v3), instead of the corpus cut")
     a = ap.parse_args(argv)
-    load_credentials()
-    from nucleo.conversation_host.model import FastModel
-    results = asyncio.run(run(FastModel(), a.lang, a.incomplete, a.complete, a.seed, a.labelled, a.samples))
+    with load_credentials():
+        from nucleo.conversation_host.model import FastModel
+        results = asyncio.run(run(FastModel(), a.lang, a.incomplete, a.complete, a.seed, a.labelled, a.samples))
     s = score(results)
     out = a.out or Path(__file__).resolve().parents[2] / "runs" / "conversation" / f"complete-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
