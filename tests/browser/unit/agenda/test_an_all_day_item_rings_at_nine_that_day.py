@@ -7,6 +7,8 @@ synced from Google keep theirs silent (holidays, birthdays), and an asked notice
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 
@@ -23,25 +25,31 @@ def ag(tmp_path, monkeypatch):
     return d, made
 
 
+@pytest.fixture
+def next_october():
+    """Only future items get notices. Keep the requested month and days in the next calendar year."""
+    return f"{date.today().year + 1}-10"
+
+
 def _row(title):
     from widgets import store
     return next(m for m in store.load("agenda")["meetings"] if m["title"] == title)
 
 
-def test_an_all_day_item_gets_a_notice_at_nine(ag):
+def test_an_all_day_item_gets_a_notice_at_nine(ag, next_october):
     d, made = ag
-    d.apply_action("add_meeting", {"title": "Dexter premiere", "date": "2027-10-30", "allDay": True})
-    assert made == ["2027-10-30 09:00"] and _row("Dexter premiere").get("remindAt") == "2027-10-30 09:00"
+    d.apply_action("add_meeting", {"title": "Dexter premiere", "date": f"{next_october}-30", "allDay": True})
+    assert made == [f"{next_october}-30 09:00"] and _row("Dexter premiere").get("remindAt") == f"{next_october}-30 09:00"
 
 
-def test_an_asked_notice_still_wins(ag):
+def test_an_asked_notice_still_wins(ag, next_october):
     d, made = ag
-    d.apply_action("add_meeting", {"title": "Dexter premiere", "date": "2027-10-30", "allDay": True,
-                                   "remind": "2027-10-29 20:00"})
-    assert _row("Dexter premiere").get("remindAt") == "2027-10-29 20:00"
+    d.apply_action("add_meeting", {"title": "Dexter premiere", "date": f"{next_october}-30", "allDay": True,
+                                   "remind": f"{next_october}-29 20:00"})
+    assert _row("Dexter premiere").get("remindAt") == f"{next_october}-29 20:00"
 
 
-def test_a_timed_item_keeps_two_hours_before(ag):
+def test_a_timed_item_keeps_two_hours_before(ag, next_october):
     d, made = ag
-    d.apply_action("add_meeting", {"title": "Dentista", "date": "2027-10-15", "startTime": "10:00"})
-    assert _row("Dentista").get("remindAt") == "2027-10-15 08:00"
+    d.apply_action("add_meeting", {"title": "Dentista", "date": f"{next_october}-15", "startTime": "10:00"})
+    assert _row("Dentista").get("remindAt") == f"{next_october}-15 08:00"

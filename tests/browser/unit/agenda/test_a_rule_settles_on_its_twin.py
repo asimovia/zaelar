@@ -14,13 +14,23 @@ def ag(tmp_path, monkeypatch):
     return _d
 
 
+@pytest.fixture
+def span_view(ag, monkeypatch):
+    """The view expands a moving window. Keep the whole year-end span inside it."""
+    from datetime import datetime
+    from unittest.mock import Mock
+    clock = Mock(wraps=ag.time)
+    clock.time.return_value = datetime(2027, 3, 30, 12).timestamp()
+    monkeypatch.setattr(ag, "time", clock)
+
+
 def _rows(ag, title):
     """The STORED rows — `view_data` unrolls a series into its occurrences, which is the point: one row, many days."""
     from widgets import store
     return [m for m in store.load("agenda", {}).get("meetings", []) if m["title"] == title]
 
 
-def test_the_all_day_twin_becomes_the_span(ag):
+def test_the_all_day_twin_becomes_the_span(ag, span_view):
     assert ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "startTime": "00:00",
                                            "endTime": "23:59", "allDay": True}).get("ok") is not False
     r = ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "endDate": "2027-01-04",
@@ -54,7 +64,7 @@ def test_a_rule_the_row_already_has_is_not_overwritten_by_a_twin(ag):
     assert len(rows) == 1 and rows[0]["repeat"]["freq"] == "weekly", "changing a rule is update_meeting's, with his words"
 
 
-def test_a_stay_of_several_days_is_declared_so_the_model_can_ask_for_it(ag):
+def test_a_stay_of_several_days_is_declared_so_the_model_can_ask_for_it(ag, span_view):
     """Demo pass 2026-09-28 (full13 INIT): «December 20, 2026 through January 4, 2027: Anna vacation» — the model
     answered «I can't make a single event span two weeks» and wrote nothing. The card has taken a span since V2-771
     (`until` with no rule); the manifest only described `until` as the end of a REPETITION, so a stay was a thing
