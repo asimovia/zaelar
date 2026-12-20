@@ -276,7 +276,7 @@ def detach(db: dict, series: dict, day: str) -> dict | None:
         return None
     one = {k: v for k, v in series.items()
            if k not in ("repeat", "googleSeriesId", "googleId", "reminder_id", "remindAt", "remindFor", "meetingId")}
-    one["date"], one["fromSeries"] = day, str(series.get("date") or "")
+    one.update(date=day, fromSeries=series.get("date"), fromSeriesId=series.get("meetingId"))
     return one
 
 

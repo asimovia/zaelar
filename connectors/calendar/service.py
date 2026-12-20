@@ -181,6 +181,8 @@ def merge(db: dict, pulled: dict) -> dict:
             elif prev.get("googleUpdated") != m.get("googleUpdated"):
                 changed = True
             if prev is not None:
+                if prev.get("googleCalendarId") == cid:
+                    m.update({k: prev[k] for k in ("meetingId", "fromSeries", "fromSeriesId") if k in prev})
                 # keep OUR bookkeeping (a local reminder scheduled against this row) across the refresh — unless
                 # the event moved: then the notice is the old hour's, handed back to move with it (X8)
                 keep = {k: prev[k] for k in ("reminder_id", "remindAt", "remindAsked") if k in prev}

@@ -236,13 +236,13 @@ def with_copies(db: dict, rows: list[dict]) -> list[dict]:
     return list(rows) + [m for m in db.get("meetings", []) if id(m) not in seen and dup_key(m) in keys]
 
 
-def dup_key(m: dict) -> tuple[str, str, str]:
-    """WHAT MAKES TWO ROWS THE SAME APPOINTMENT: title, day, hour. One function, because two readers decide from
-    it — `index.ref_index` publishes a group as ONE row (so «which of the eleven?» is never asked; its id names the
-    group, and `cancel_meeting` takes every copy, `with_copies`) and `dedupe_meetings` keeps one member of the group. If they ever grouped
-    differently, one of them would be folding rows the other calls distinct."""
+def dup_key(m: dict) -> tuple:
+    """The index, dedupe and cancellation share this identity. A detached day cannot be
+    a copy of a different parent's day or of a standalone appointment at the same time."""
+    owner = ("series", m.get("meetingId")) if m.get("repeat") else (
+        m.get("fromSeriesId") or (m.get("meetingId") if m.get("fromSeries") else None))
     return (str(m.get("title") or "").strip().lower(), str(m.get("date") or ""),
-            str(m.get("startTime") or ""))
+            str(m.get("startTime") or ""), owner)
 
 
 def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:
@@ -350,8 +350,8 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
         return cancel_every(db, hits, plural=True)
     _sers = [m for m in hits if isinstance(m.get("repeat"), dict)]
     if _sers and (payload.get("whole") or any(str(payload.get(k) or "").strip() for k in ("from", "fromDate", "since"))):
-        # V2-770 — «the whole series» is the series AND the days moved out of it (`edit.detach` stamps them
-        # `fromSeries`): its own days by record, not rows a word looked like.
+        if uncertain := series_days.uncertain(db["meetings"], _sers):
+            return {"ok": False, "error": "ambiguous", "options": [label(m) for m in _sers + uncertain]}, []
         hits += [m for m in db.get("meetings", []) if m not in hits and series_days.series_of(m, _sers) is not None]
     # V2-769 — WITH a date, one day of a series is cancelled and the rest of the series stays («este jueves no
     # hay flauta»). Without one — or with `whole` — the series goes entirely, like any appointment.

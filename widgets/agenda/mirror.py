@@ -159,6 +159,12 @@ def _settled(m: dict, ok: bool) -> bool:
     return ok
 
 
+def series_event(m: dict) -> dict:
+    """Creation and edits send the same recurrence rule, including days moved out of the series."""
+    from . import recur
+    return {**m, "rrule": recur.to_rrule(m["repeat"]), "exdates": list(m["repeat"].get("skip") or [])}
+
+
 def _patch_series(m: dict) -> bool:
     """V2-770 — mirror an edit of OUR series onto its one Google master: the rule, the days it skips (EXDATE),
     title, hours, details. The echo is NOT folded back — Google answers with the master's first instance,
@@ -167,10 +173,8 @@ def _patch_series(m: dict) -> bool:
     s = svc()
     if s is None or not isinstance(m.get("repeat"), dict):
         return s is not None
-    from . import recur
     try:
-        r = s.patch_event({**m, "googleId": m["googleSeriesId"]},
-                          {**m, "rrule": recur.to_rrule(m["repeat"]), "exdates": list(m["repeat"].get("skip") or [])})
+        r = s.patch_event({**m, "googleId": m["googleSeriesId"]}, series_event(m))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"agenda: patch of the series {m.get('title')!r} on Google failed: {e!r}")
         return False
