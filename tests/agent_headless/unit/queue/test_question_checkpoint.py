@@ -11,7 +11,7 @@ from nucleo.cli import worker_api, worker_api_resume
 from nucleo.queue import handoff
 
 
-@pytest.mark.parametrize("event", ["early", "late", "silence", "replacement", "boot", "retry", "declined", "aside"])
+@pytest.mark.parametrize("event", ["early", "stop_failure", "late", "silence", "replacement", "boot", "retry", "declined", "aside"])
 def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
     uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
     assert queue.signal(uid, "start", by="owner")
@@ -25,7 +25,7 @@ def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context: sent.append(context) or 42)
     monkeypatch.setattr(dispatch, "_SESSIONS", {})
     old = dispatch.SessionRecord(task_id="old", goal="research", kind="research", uid=uid)
-    if event == "early":
+    if event in ("early", "stop_failure"):
         dispatch._SESSIONS["old"] = old
     if event == "silence":
         assert not worker_api_resume.resume_soon(uid, {}, src="question_released")
@@ -33,18 +33,28 @@ def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
         return
     if event == "late":
         assert not worker_api_resume.resume_soon(uid, {}, src="question_released")
-    if event in ("early", "late"):
+    if event in ("early", "stop_failure", "late"):
         assert asyncio.run(worker_api.answer_task(uid, ask, "second"))
-        if event == "early":
+        if event in ("early", "stop_failure"):
             assert not sent
             from nucleo.dispatch import session_steps
             from unittest.mock import AsyncMock
+            if event == "stop_failure":
+                from types import SimpleNamespace
+                old.session = SimpleNamespace(_b=SimpleNamespace(alive=True))
+                old.question_reap_failed = True
             old.parked, old.parking_question, old.status = True, ask, "running"
             monkeypatch.setattr(dispatch, "_remember_ended", lambda *a, **kw: None)
             monkeypatch.setattr(dispatch, "sync_state", lambda: None)
             asyncio.run(session_steps.run_it_to_its_delivery(
                 _dev=False, _dev_settings_path="", _wd="", brief=None, escalate=None, key="old", kind="research",
                 nav_tid="", prompt="", rec=old, req="", resume={}, session=AsyncMock(), trusted=False))
+            if event == "stop_failure":
+                assert uid in dispatch.unclosed_uids()
+                assert not worker_api_resume.resume_soon(uid, {}, src="question_released")
+                assert not sent
+                old.session._b.alive = False
+                handoff.reconcile_exits(dispatch._SESSIONS)
             assert not dispatch._SESSIONS
     else:
         if event == "aside":
@@ -75,3 +85,31 @@ def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
     new = dispatch.SessionRecord(task_id="new", goal="research", kind="research", uid=uid)
     assert handoff.accept(new, sent[0])
     assert not handoff.accept(new, sent[0])
+
+
+def test_recount_after_exit(monkeypatch, tmp_path):
+    from nucleo.request import consent_ask
+    from nucleo.cli import worker_api_asks
+    from widgets import confirm_gate
+    uid = queue.add("worker", "compare", playbook="compare", session_id="native", cwd=str(tmp_path))
+    assert queue.signal(uid, "start", by="owner")
+    point = dict(at=42, plan=["compare", "check"], done=1, note="compared",
+                 next_step="check", refs=[], playbook="compare", session="native", cwd=str(tmp_path))
+    retained = {"action": "widget_data", "payload": {"widget_id": "agenda", "action": "clear_all", "payload": {}}, "n": 3}
+    first = asker.ask(uid, {"uid": uid, "task_id": "closed", "ask_id": "old", "question": "Three?",
+                           "retained": retained}, checkpoint=point)
+    assert first
+    old = asker.artefact(uid)
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    monkeypatch.setattr(confirm_gate, "decide", lambda *a: {"question": "Five?"})
+    monkeypatch.setattr(consent_ask, "_count_of", lambda a: 5)
+    moved = consent_ask.recount(old, rec=worker_api_asks._record_for(old))
+    assert moved["outcome"] == "asked_again"
+    new = asker.artefact(uid)
+    assert new["ask_id"] != first and new["gen"] != old["gen"] and new["retained"]["n"] == 5
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context: sent.append(context) or 42)
+    assert not asyncio.run(worker_api.answer_task(uid, first, "Yes"))
+    assert not sent
+    assert asyncio.run(worker_api.answer(new["ask_id"], "No", choice=1))
+    assert len(sent) == 1 and sent[0]["resume"]["checkpoint"]["done"] == 1

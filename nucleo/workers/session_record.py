@@ -48,6 +48,7 @@ class SessionRecord:
     result_seen: bool = False     # V2-851: the backend's `result` arrived — an ending without it is a DEATH
     parked: bool = False          # the process ends but its task continues on the same row
     question_reap_failed: bool = False
+    awaiting_exit: bool = False
     parking_question: str = ""  # the old carrier drains even if the answer already reached the row
     yielding: bool = False        # the queue resumes it, without waiting for an answer
     missing_datum: dict | None = None   # a card refused its act for a datum only he gives: one question (missing_datum)

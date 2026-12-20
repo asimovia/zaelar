@@ -182,7 +182,7 @@ def stage(ask_id: str, uid: str) -> str:
     return str(held(uid, ask_id).get("state") or "")
 
 
-def opening(uid: str, prev: dict, entry: dict, checkpoint: dict | None) -> tuple:
+def opening(uid: str, prev: dict, entry: dict, checkpoint: dict | None, source: tuple | None) -> tuple:
     """Only ask creates a generation. Replacing a running act archives its own receipt slot atomically."""
     same = prev and entry["gen"] == prev.get("gen")
     entry.update(rev=int(prev.get("rev") or 0) + 1, claim=prev.get("claim", {}) if same else {})
@@ -196,6 +196,8 @@ def opening(uid: str, prev: dict, entry: dict, checkpoint: dict | None) -> tuple
         if "terms" not in saved:
             archive = _answer_archive(prev, saved)
     from nucleo.queue import handoff
+    if source and not checkpoint:
+        checkpoint = handoff.replacement_point(uid, prev)
     cursor = (handoff.SLOT, dict(checkpoint, ask_id=entry["ask_id"], gen=entry["gen"])) if checkpoint else None
     return _slot(), entry, _expected(prev) if prev else None, archive, cursor
 

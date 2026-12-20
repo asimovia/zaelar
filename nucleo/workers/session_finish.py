@@ -197,7 +197,7 @@ async def _settle(self, rec) -> None:
     try:
         await _account(self, rec)
     finally:
-        if not self._stopped:
+        if not self._stopped and not getattr(rec, "question_reap_failed", False):
             try:
                 await self._b.stop()
             except Exception:

@@ -252,8 +252,8 @@ def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None,
     entry.setdefault("event", event_of(entry))
     from nucleo.circuit import answer_claim
     if uid:
-        opening = answer_claim.opening(uid, prev, entry, checkpoint)
         try:
+            opening = answer_claim.opening(uid, prev, entry, checkpoint, source)
             saved = ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""),
                                    cls=entry["event"], opening=opening)
         except Exception as e:  # noqa: BLE001 — the commit may have succeeded before its acknowledgement failed

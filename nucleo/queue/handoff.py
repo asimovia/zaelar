@@ -67,6 +67,35 @@ def question_point(rec):
                 playbook=row.get("playbook") or "", cwd=row.get("cwd") or "", mandate=dict(rec.mandate or {}))
 
 
+def replacement_point(uid, previous):
+    """Only the verified source generation can transfer its playbook position to a renewed question."""
+    point = queue._store().artifact_read(uid, SLOT) or {}
+    if point.get("gen") and all(point.get(k) == previous.get(k) for k in ("ask_id", "gen")):
+        return {**point, "at": time.time()}
+    return None
+
+
+def reconcile_exits(sessions):
+    """A failed stop retains the carrier until the pulse observes the provider's exit."""
+    from nucleo.cli import worker_api_resume
+    from nucleo.workers.session_finish import retire_after_question
+    for key, rec in list(sessions.items()):
+        if not getattr(rec, "awaiting_exit", False):
+            continue
+        backend = rec.session._b
+        job = getattr(rec.session, "_retiring", None)
+        if job is not None and not job.done():
+            continue
+        process = getattr(backend, "_proc", None)
+        if (process.returncode is None if process is not None else backend.alive):
+            retire_after_question(rec)
+            continue
+        if sessions.get(key) is rec:
+            sessions.pop(key)
+            queue._say("provider_exited", {"id": rec.uid}, "owner")
+            worker_api_resume.resume_soon(rec.uid, {}, src="question_released")
+
+
 def _safe(rec):
     from nucleo.request import send_receipt
     return (rec.status == "running" and rec.native_sid and not rec.parked

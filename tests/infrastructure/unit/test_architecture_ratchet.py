@@ -3187,3 +3187,8 @@ _raise("nucleo/circuit", 13)  # Verify the committed wait after a missing acknow
 _raise("nucleo/cli", 46)  # Drain bridge responses and rebuild the pending turn from its exact answer.
 _raise("nucleo/queue", 44)  # Fence the carrier and persist the playbook position for an unanswered question.
 _raise("nucleo/workers", 43)  # Reap a parked provider, including silent streams and failed terminations.
+_raise("nucleo/queue", 29)  # Transfer the cursor only from the verified source and retain carriers until provider exit.
+_raise("nucleo/circuit", 2)  # Reissue the new generation from the matching saved position.
+_raise("nucleo/pulse", 2)  # Reconcile failed stops with the existing orphan sweep.
+_raise("nucleo/workers", 1)  # Track failed cleanup independently from receipt of an answer.
+_raise("nucleo/dispatch", 3)  # Keep the old owner registered until its actual exit.
