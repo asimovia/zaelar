@@ -4,8 +4,7 @@
 // door, the phone's padlock and the desk's widget chips (`slot`). Where each control sits is the bar's ONE declaration
 // (lib/bar-order.js); how much shows is the CONTAINER's width: a wide dock also carries the switches the narrow one
 // leaves to the ☰ (`BAR.wide`: «only my voice», the camera), and `dockShows` tells the ☰ which it need not repeat.
-//   · the MIC is the raised centre disc: lilac when live, grey when muted, red and slashed with no usable mic, amber and
-//     crossed while media holds it, the cyan phone in call quality; it scales with his real level. Stopped → the big ⏻.
+//   · the MIC is the raised centre disc: lilac when live, grey when muted, red and slashed with no usable mic; it scales with his real level. Stopped → the big ⏻.
 //   · when HE mutes it a ⏻ rises over it for 5 s (two taps to stop, his cost); opening the mic hides it. Both centre
 //     faces are built ONCE and swapped by visibility (V2-124, node 4.19).
 //   · the agent's voice is the bar on the dock's top edge (visualizer.js writes --lv), never his own level.
@@ -19,15 +18,12 @@ import * as api from "../services/api.js?v=2";
 import * as mic from "../services/mic.js?v=1";
 import { t } from "../core/i18n.js?v=1";
 import * as power from "../services/power.js?v=1";
-import * as mediaHold from "../services/media-hold.js?v=1";
 import * as consent from "../services/ai-consent.js?v=1";   // V2-870: in the app the voice asks first
 import * as wake from "../services/wake.js?v=1";
 import { lockNote, pressLock } from "../services/voice-train.js?v=1";
 import { voiceLock, lockWaits, lockTitleKey } from "../services/voice-lock.js?v=1";
 import { lookCamera, setLookCamera, cameraLive, cameraProblem, CAMERA_PROBLEM } from "../presence/look-state.js?v=1";
 import { CAMERA_ICON, CAMERA_OFF_ICON, MIC_OFF_ICON, MIC_OPEN_ICON, VOICE_LOCK_ICON } from "../lib/icons.js?v=2";
-import { onSounding, soundingNow } from "../widgets/state-reporter.js?v=1";
-import { externalOut } from "../services/native-audio.js?v=1";
 import { createSignal } from "../core/reactive.js?v=2";
 import { problemTitleKey } from "../services/device-health.js?v=1";
 import { creditAction, noCredit, noticeKind } from "../core/account-link.js?v=3";
@@ -40,7 +36,6 @@ const SW = `viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="curre
 const SPK_ON  = `<svg ${SW}><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
 const SPK_OFF = `<svg ${SW}><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>`;
 const PWR     = `<svg ${SW}><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>`;
-const PHONE   = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>`;
 const BOT     = `<svg ${SW}><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M9 13v2"/><path d="M15 13v2"/></svg>`;
 
 // The dock brings its own sheet (core/dock.css) wherever it is mounted, both shells alike; a page that links it keeps that one.
@@ -62,11 +57,6 @@ const STOP_MS = 5000;
 const [stopShown, setStopShown] = createSignal(false);
 let _stopT = 0;
 function offerStop(on) { clearTimeout(_stopT); setStopShown(on); if (on) _stopT = setTimeout(() => setStopShown(false), STOP_MS); }
-
-// Something sounds on a Bluetooth output while he listens (V2-956 B): the audio is a call, and the mic says so.
-const [_sounding, _setSounding] = createSignal(false);
-onSounding(() => _setSounding(soundingNow().length > 0));
-const inCall = () => !store.mediaHeld() && _sounding() && externalOut() && store.started() && mediaHold.listening();
 
 /** `own`: the shell's controls by bar id (menu, chat, apps, uilock…); `slot`: what the shell puts beside the ☰ (the
  *  desk's widget chips); `extra`: the shell's own classes on the dock (the phone's lock). */
@@ -164,19 +154,17 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
       }, raw(PWR)),
       h("button", {
         // RED and slashed with no usable microphone (a tap recovers it), never the grey of his own mute; the glyph, class
-        // and tap read the WIRE (services/mic.js::iconOpen). Amber and crossed while media holds it (V2-956 B).
+        // and tap read the WIRE (services/mic.js::iconOpen).
         class: () => live(store.agentLive() && micOn()) + " zm-mic pwr-" + store.agentState()
-          + (store.mediaHeld() ? " held" : store.micHealth().ok ? "" : " problem")
-          + (inCall() ? " callq" : "") + (store.audioBlocked() ? " zm-blocked" : "")
+          + (store.micHealth().ok ? "" : " problem")
+          + (store.audioBlocked() ? " zm-blocked" : "")
           + (store.screenState() === "off" ? " zm-hide" : "") + " zm-thinks",
         "data-ctl": "mic", "data-bar": "mic",
         style: { "--vu": () => (store.agentLive() && mic.shownOpen() ? String(Math.min(1, store.micLevel() * 6)) : "0") },
         "aria-pressed": () => String(store.agentLive() && micOn()),
-        "aria-label": () => (store.mediaHeld() ? t("orb.centre_held")
-                             : !store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
+        "aria-label": () => (!store.micHealth().ok && !micOn() ? t(problemTitleKey("mic", store.micHealth().reason))
                              : micOn() ? t("camera.mic_mute") : t("camera.mic_unmute")),
         onClick: () => {   // opening the mic by hand brings the voice to this surface; closing it is local
-          if (store.mediaHeld()) { offerStop(false); consent.gate(() => mediaHold.listen("dock-mic")); return; }
           if (micOn()) return mute("dock");   // off wins
           offerStop(false);
           if (!store.micHealth().ok && session.recoverMic) { consent.gate(() => session.recoverMic("dock")); return; }
@@ -184,14 +172,9 @@ export function Dock({ own = {}, slot = null, extra = () => "" } = {}) {
           else mic.setMuted(false, "dock");
           api.uiEvent("dock:mic", { state: store.micMuted() ? "muted" : "unmuted" });
         },
-      }, () => raw(micOn() && !store.mediaHeld() ? MIC_OPEN_ICON : MIC_OFF_ICON), h("span", { class: "zm-callq", "aria-hidden": "true" }, raw(PHONE))),
-      // What the mic's state means, in one line over the dock: held by media, in call quality, the red mic's reason, and
-      // the voice training's sentence and its outcome.
-      h("div", { class: () => "zm-micnote zm-thinks" + (store.mediaHeld() ? " held show" : inCall() ? " callq show"
-          : store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
-        () => (store.mediaHeld() ? t("mobile.mic_held_by_media") : inCall() ? t("mobile.mic_call")
-          : store.micBlocked().show ? store.micBlocked().msg : lockNote()),
-        h("small", null, () => (store.mediaHeld() ? t("mobile.mic_held_sub") : inCall() ? t("mobile.mic_call_sub") : ""))),
+      }, () => raw(micOn() ? MIC_OPEN_ICON : MIC_OFF_ICON)),
+      h("div", { class: () => "zm-micnote zm-thinks" + (store.micBlocked().show || lockNote() ? " show" : ""), role: "status" },
+        () => store.micBlocked().show ? store.micBlocked().msg : lockNote()),
     ),
     // ── RIGHT of the mic: the speaker beside it, out to the widgets' door at the edge. ──
     h("div", { class: "zm-side zm-right" }, ...at.right.map(seat)),

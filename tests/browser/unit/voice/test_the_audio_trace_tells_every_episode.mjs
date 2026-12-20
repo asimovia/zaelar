@@ -75,10 +75,10 @@ assert.equal(native.watch(), true, "inside the app the bridge is watched");
 // ══ 1 · NAME: port types, never what the device is called ═══════════════════════════════════════════════════════
 await section("name", async () => {
   emit("audioRoute", "route", { reason: "device_added", output: "bluetooth", out: "bt_hfp", in: "bt_hfp", prev_out: "speaker",
-                                name: "Pat's AirPods", inputName: "Pat's AirPods", by: "Pat's AirPods", sampleRate: 16000 });
+                                name: "Pat's AirPods", inputName: "Pat's AirPods", by: "Pat's AirPods", sampleRate: 16000, outputChannels: 1 });
   const r = rows().find((p) => p.step === "route");
   assert.ok(r, "a route change is a row");
-  assert.equal(r.out, "bt_hfp"); assert.equal(r.in, "bt_hfp"); assert.equal(r.prev_out, "speaker"); assert.equal(r.rate, 16000);
+  assert.equal(r.out, "bt_hfp"); assert.equal(r.in, "bt_hfp"); assert.equal(r.prev_out, "speaker"); assert.equal(r.rate, 16000); assert.equal(r.channels, 1);
   assert.ok(!JSON.stringify(posts).includes("Pat"), "what a device is called never leaves the phone");
 });
 

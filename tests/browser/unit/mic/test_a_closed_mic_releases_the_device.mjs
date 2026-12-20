@@ -56,6 +56,20 @@ const fakeStream = () => {
   assert.equal(createMicDevice({ acquire: async () => null, adopt: async () => {} }).release(silent), false);
 }
 
+// A mute during an asynchronous sender swap and a rejected swap both release the new track.
+for (const reject of [false, true]) {
+  const fresh = fakeStream();
+  let closed = false;
+  const device = createMicDevice({
+    acquire: async () => fresh,
+    adopt: async () => { if (reject) throw new Error("sender closed"); closed = true; },
+  });
+  device.release(fakeStream());
+  assert.equal(await device.reacquire(() => closed), false);
+  assert.equal(fresh.tr.readyState, "ended");
+  assert.equal(device.released(), true);
+}
+
 // ── 4. two opens in a row share one request ────────────────────────────────────────────────────────────────────
 {
   let n = 0;
@@ -66,3 +80,23 @@ const fakeStream = () => {
 }
 
 console.log("ok — a closed mic releases the device");
+
+// The previous room's pending acquisition cannot satisfy or clear the next room's request.
+{
+  const requests = [], adopted = [];
+  const d = createMicDevice({ acquire: () => new Promise(resolve => requests.push(resolve)), adopt: s => adopted.push(s) });
+  d.release(fakeStream());
+  const a = d.reacquire();
+  d.reset();
+  d.release(fakeStream());
+  const b = d.reacquire();
+  assert.notEqual(a, b);
+  const old = fakeStream(), fresh = fakeStream();
+  requests[0](old);
+  assert.equal(await a, false);
+  assert.equal(old.tr.readyState, "ended");
+  assert.equal(d.reacquire(), b);
+  requests[1](fresh);
+  assert.equal(await b, true);
+  assert.deepEqual(adopted, [fresh]);
+}

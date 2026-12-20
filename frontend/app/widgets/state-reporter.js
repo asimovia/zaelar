@@ -27,17 +27,10 @@ import { DEVICE } from "../services/api.js?v=2";
 const COALESCE_MS = 100;
 const _live = new Set();
 
-// What SOUNDS on this screen (music, video) — audio that is not our voice, the reading that switches his mic off
-// during media (services/media-hold.js). It is the engine's declaration read the engine's way: a reported field whose
+// Media playback is reported independently of microphone intent. A reported field whose
 // manifest declares a stop (`state.report.<field>.stop = {act, when}`, `state_decl.stop_of`) is at its `when`, on an
 // app whose production contract takes the audio output (`runtime.output`, with its `suspend`: `producers.spec`).
 // `tests/browser/unit/mobile/what_sounds_cases.json` pins both readers to the same cases.
-// THREE questions, kept apart on purpose — merging them would mute his mic while the agent reads him a document:
-//   · what sounds that is not our voice (this one) → holds the phone's mic;
-//   · what PRODUCES (`producers.producing`, H5's owed lines) → includes the document read aloud by our own voice;
-//   · what he ORDERED to sound (`active_when`, the phone deck's marker, `shell/Deck.js`).
-// The manifest is read once per app; a failed read is logged and retried (1 s, doubling to 30 s) — until it lands the
-// app does not sound, so a read that never landed would bring back the agent hearing the video.
 const _soundCbs = new Set();
 const _soundChanged = () => { for (const cb of _soundCbs) { try { cb(); } catch (_) {} } };
 export function onSounding(cb) { _soundCbs.add(cb); return () => _soundCbs.delete(cb); }
@@ -186,7 +179,7 @@ export function stateReporter(baseId, instance, opts = {}) {
     get app() { return baseId; },
     // How many revisions this mount has been pushed: a card his turn changed is one that moved past a count kept.
     get revs() { return revs; },
-    // The card's own action door, the one its buttons use: an order like his hand's (services/media-hold.js).
+    // The card's own action door, the one its buttons use: an order like his hand's.
     act(name) {
       return post(`/widgets/${baseId}/action`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: name, payload: {} }) }).then((r) => r.json()).catch(() => null);

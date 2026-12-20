@@ -45,7 +45,7 @@ export const VERIFY_STEP_MS = 250;
 export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Date.now(), current = () => null,
                                   probe = null, republish = null, restart = null, soften = null, roomUp = () => false,
                                   wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  let released = false, pending = null, reviving = null, revives = [];
+  let generation = 0, released = false, pending = null, reviving = null, revives = [];
   async function flows() {
     for (let t = 0; ; t += VERIFY_STEP_MS) {
       const p = await probe();
@@ -67,7 +67,11 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
   return {
     released: () => released,
     /** A new capture (a session start) owns the device again. */
-    reset() { released = false; },
+    reset() {
+      generation++;
+      pending = reviving = null;
+      released = !!current()?.__placeholder;
+    },
     /** Stop the capture tracks: the browser releases the device. A chat-only session's silent stream holds none. */
     release(stream) {
       if (released || !stream || stream.__silent) return false;
@@ -77,9 +81,10 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
       return true;
     },
     /** The system lost the track: take the device again (bounded). `force` = his tap, which always gets a try. */
-    revive(isStale = () => false, { force = false } = {}) {
+    revive(stale = () => false, { force = false } = {}) {
       if (reviving) return reviving;   // one revive at a time: a second loss while one is being proved is the same loss
       if (pending) return pending;
+      const gen = generation, isStale = () => gen !== generation || stale();
       const t = now();
       revives = revives.filter((at) => t - at < REVIVE_WINDOW_MS);
       if (!force && revives.length >= REVIVE_MAX) { log("revive_bounded"); return Promise.resolve(false); }
@@ -88,26 +93,30 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
         try {
           // the track in place first: no new capture (on iOS a new capture interrupts the audio session again)
           if (soften && !isStale() && await soften() && (!probe || await flows())) { log("revived_in_place"); return true; }
+          if (isStale()) return false;
           const old = current();
           if (old && !old.__silent) { try { old.getAudioTracks().forEach((tr) => tr.stop()); } catch (_) {} }
           released = true;
           log("revive");
           return await this.reacquire(isStale, { prove: true });
-        } finally { reviving = null; }
+        } finally { if (gen === generation) reviving = null; }
       })();
       return reviving;
     },
     /** Ask for the device again and adopt it. `isStale()` is read once the browser answered: a session stopped, or
      *  the mic closed again, meanwhile — the fresh stream is closed at once and the device stays released. */
-    reacquire(isStale = () => false, { prove = false } = {}) {
+    reacquire(stale = () => false, { prove = false } = {}) {
       if (!released) return Promise.resolve(false);
       if (pending) return pending;
+      const gen = generation, isStale = () => gen !== generation || stale();
       const prev = current();
       pending = (async () => {
         try {
           const fresh = await boundedAcquire(acquire());
           if (isStale()) { try { fresh.getTracks().forEach((tr) => tr.stop()); } catch (_) {} return false; }
-          await adopt(fresh);
+          try { await adopt(fresh, isStale); }
+          catch (error) { _close(fresh); throw error; }
+          if (isStale()) { _close(fresh); return false; }
           released = false;
           // a chat-only session's silent stream, replaced by the real capture in the same room: close it now
           if (prev && prev.__silent) { try { prev.getTracks().forEach((tr) => tr.stop()); } catch (_) {} }
@@ -119,10 +128,10 @@ export function createMicDevice({ acquire, adopt, log = () => {}, now = () => Da
           await restart();
           return true;
         } catch (e) {
-          log("reopen_failed", e);
+          if (!isStale()) log("reopen_failed", e);
           return false;
         } finally {
-          pending = null;
+          if (gen === generation) pending = null;
         }
       })();
       return pending;

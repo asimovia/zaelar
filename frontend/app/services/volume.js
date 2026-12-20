@@ -77,17 +77,10 @@ export function bind(el) {
 }
 
 let _honours = null;
-// iOS WebKit KEEPS the value written to an element's `volume` and reads it back, yet plays at full (measured on an
-// iPhone, iOS 18.7, in the app's WKWebView, 2026-11-17): a read-back probe cannot see it, so iOS is told by its
-// platform (every browser there is WebKit; an iPad asks for the desktop site as a touch «MacIntel»).
-const _iosWebKit = () => {
-  try { const n = navigator; return /iPad|iPhone|iPod/.test(n.userAgent || "") || (n.platform === "MacIntel" && n.maxTouchPoints > 1); }
-  catch (_) { return false; }
-};
 /** Does this platform play an element at the volume the page sets? False on iOS WebKit. */
 export function elementHonoursVolume() {
   if (_honours !== null) return _honours;
-  if (_iosWebKit()) return (_honours = false);
+  if (store.iosWebKit()) return (_honours = false);
   try { const a = document.createElement("audio"); a.volume = 0.5; _honours = Math.abs(a.volume - 0.5) < 0.01; }
   catch (_) { _honours = true; }
   return _honours;

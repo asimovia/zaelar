@@ -70,7 +70,8 @@ export class Room {
   }
   on(ev, fn) { (this.h[ev] ||= []).push(fn); return this; }
   emit(ev, ...a) { for (const fn of this.h[ev] || []) fn(...a); }
-  async connect() {
+  async connect(url, token, options) {
+    this.options = options;
     this.state = 'connected'; this.remoteParticipants.set(AGENT.identity, AGENT);
     this.emit('connectionStateChanged', 'connected');
   }
@@ -130,3 +131,52 @@ def test_the_real_session_comes_back_once_and_a_sleeping_tab_does_not_wake_the_h
         pg.wait_for_timeout(2500)
         assert _rooms(pg) == 3, "a start armed before the tab slept must not open a room (it would wake the host)"
         assert not pg._errors, pg._errors
+
+
+def test_muting_on_ios_closes_the_room_until_the_next_explicit_open():
+    from tests.browser.unit.mobile.phone_page import open_phone
+    ios = "Object.defineProperty(navigator, 'platform', {value:'MacIntel'}); Object.defineProperty(navigator, 'maxTouchPoints', {value:5});"
+    with open_phone(ios + SESSION, routes=_routes()) as pg:
+        _up(pg, 1)
+        for n in (1, 2):
+            pg.evaluate("""async () => {
+                const mic = await import('/frontend/app/services/mic.js?v=1');
+                window.beforeMute = window.__rooms.at(-1).localParticipant.audioTrackPublications.get('mic').track.mediaStreamTrack;
+                window.__session.setTapParked(true);
+                mic.setMuted(true, 'voice');
+                document.dispatchEvent(new Event('visibilitychange'));
+                await window.__session.start();
+            }""")
+            pg.wait_for_function("() => window.__rooms.at(-1).state === 'disconnected'", timeout=2500)
+            assert pg.evaluate("() => window.beforeMute.readyState") == "ended"
+            assert _rooms(pg) == n
+            pg.evaluate("() => window.__session.openMicHere('dock')")
+            _up(pg, n + 1)
+
+
+def test_typing_while_muted_on_ios_needs_no_audio_tracks():
+    from tests.browser.unit.mobile.phone_page import open_phone
+    calls = []
+
+    def chat(route):
+        calls.append(route.request.post_data_json["cid"])
+        route.fulfill(json={"ok": len(calls) > 1, "reason": "no_session"})
+
+    setup = SESSION.replace("localStorage.setItem('hb_mic_muted', '0');",
+                            "(await import('/frontend/app/services/mic.js?v=1')).setMuted(true, 'dock');").replace(
+        "const c = new AudioContext()", "window.captures++; const c = new AudioContext()")
+    with open_phone("window.captures = 0; Object.defineProperty(navigator, 'userAgent', {value:'iPhone'});" + setup,
+                    routes=[*_routes(), ("**/api/chat", chat)]) as pg:
+        assert _rooms(pg) == 0
+        pg.evaluate("() => window.__session.sendText('hello', 'typed-1')")
+        _up(pg, 1)
+        assert pg.evaluate("() => window.__rooms[0].options.autoSubscribe") is False
+        assert pg.evaluate("() => window.__rooms[0].localParticipant.audioTrackPublications.size") == 0
+        assert pg.evaluate("() => window.captures") == 0
+        pg.evaluate("() => window.__rooms[0].emit('dataReceived', new TextEncoder().encode(JSON.stringify({type:'ready'})), null, null, 'vl2')")
+        pg.wait_for_function("() => !window.__session.micConnecting()", timeout=3000)
+        pg.wait_for_timeout(1700)
+        assert calls == ["typed-1", "typed-1"]
+        pg.evaluate("() => window.__session.openMicHere('dock')")
+        _up(pg, 2)
+        assert pg.evaluate("() => window.captures") == 1
