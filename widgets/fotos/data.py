@@ -1,12 +1,6 @@
 """Fotos — a Google-Photos-style gallery fed by the Picker (V2-564).
 
-The operator asked for a photo gallery «like Google Photos, browse by year, and ask by voice for last year's
-Morocco trip photos». Google shut off third-party read access to a user's EXISTING library in March 2025 —
-the old `photoslibrary.readonly` scope now answers every call with a 403 — so there is no "browse the whole
-library" here: the operator picks a batch through Google's own Picker UI, and everything this widget shows
-comes from OUR OWN local index of what has been picked (`connectors/photos/store.py`), never a live call to
-Google. Apple Photos and Amazon Photos have no equivalent (no public API / no official API at all) and are
-catalog-only entries, not connectors.
+Only batches explicitly imported through the Picker are indexed. Search runs locally, without library access.
 
 ## Why the network never happens in `view_data`
 
@@ -22,14 +16,7 @@ the moment the session resolves (imported or expired) there is nothing left to p
 have standing access to a library it could otherwise watch. A gallery with nothing pending costs nothing per
 tick beyond a local-file check.
 
-## Voice search — the honest v1 scope, stated so nobody assumes more
-
-`search` matches a date range (parsed by `connectors.photos.service`, PAST-oriented — `nucleo/pulse/scheduler.py`'s
-parser is FUTURE-only, built for reminders) and a trip label the operator gave a batch, or a filename. It does
-NOT recognize what is IN a photo — no "this is Morocco" from pixels. The manifest's `usage` says so, so the
-FlashBrain never claims a capability this widget does not have (V2-547's "an undeclared capability is invented
-anyway" lesson, applied here in the opposite direction: a capability that IS declared but doesn't exist gets
-narrated as real).
+Search covers dates, batch labels and filenames. It does not recognize image content.
 """
 from __future__ import annotations
 
@@ -45,6 +32,7 @@ logger = logging.getLogger("zaelar.widgets.fotos")
 WIDGET_ID = "fotos"
 DB_VERSION = 1
 PAGE_SIZE = 120
+_QUERY_LIMIT = 200
 
 
 def _seed() -> dict:
@@ -77,6 +65,18 @@ def _svc():
 
 def _text(raw, cap: int = 200) -> str:
     return " ".join(str(raw or "").split())[:cap]
+
+
+def _query(payload, cap=_QUERY_LIMIT):
+    return _text(payload.get("query") or payload.get("q"), cap)
+
+
+def spec_call(action, payload):
+    """Match the applied filter. A shortened request cannot attest the original query."""
+    if action == "search":
+        query = _query(payload, _QUERY_LIMIT + 1)
+        payload["query"] = query if len(query) <= _QUERY_LIMIT else None
+    return action, payload
 
 
 def _err(msg: str, **extra) -> dict:
@@ -222,7 +222,7 @@ def apply_action(action: str, payload: dict | None = None):
         return {"ok": True, "count": len(db["items"]), "has_more": db["has_more"]}
 
     if act == "search":
-        q = _text(payload.get("query") or payload.get("q"), 200)
+        q = _query(payload)
         if not q:
             return _err("dime qué fotos busco: una fecha, un viaje, o los dos")
         res = svc.search(q)
@@ -275,7 +275,7 @@ def _offer_text() -> str:
 def _search_offline(payload: dict) -> dict:
     """`search` with the connector package unavailable: the local index first, then the card's own cached items.
     Filename / batch-label matching only (the date parser lives in the connector)."""
-    q = _text(payload.get("query") or payload.get("q"), 200)
+    q = _query(payload)
     if not q:
         return _err("dime qué fotos busco: una fecha, un viaje, o los dos")
     db = _load()

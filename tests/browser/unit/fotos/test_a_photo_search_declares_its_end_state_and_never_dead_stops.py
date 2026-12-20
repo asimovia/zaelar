@@ -128,3 +128,33 @@ def test_a_pick_with_nothing_connected_offers_the_alternatives(data, monkeypatch
     assert {("imagenes", "local"), ("archivos", "open_folder"), ("show_panel", None)} <= targets
     for w in words:
         assert w in out["message"], (w, out["message"])
+
+
+@pytest.mark.parametrize("offline", [False, True])
+@pytest.mark.parametrize("next_query", ["café azul", "  sun   path  "])
+def test_the_applied_filter_distinguishes_index_keys(data, monkeypatch, offline, next_query):
+    from connectors.photos import store
+    from nucleo.circuit import verify
+    items = [{"id": str(i), "filename": name + ".jpg"}
+             for i, name in enumerate(("cafe azul", "café azul", "sun path"))]
+    monkeypatch.setattr(store, "load", lambda: {"items": {it["id"]: it for it in items}})
+    monkeypatch.setattr(data, "_svc", lambda: None if offline else _Svc(items=items))
+    assert data.apply_action("search", {"query": "cafe azul"})["matches"][0]["id"] == "0"
+    goal = _dw("search", {"query": next_query})
+    assert verify.check(goal) is False
+    result = data.apply_action("search", {"query": next_query})
+    assert [it["id"] for it in result["matches"]] == ["1" if next_query == "café azul" else "2"]
+    assert verify.check(goal) is True
+    assert verify.check({"widget": "fotos", "field": "query", "is": result["query"].upper()}) is True
+    assert data.apply_action("search", {"query": "unmatched"})["matches"] == []
+    assert verify.check(goal) is False
+    assert verify.check(_dw("search", {"query": "unmatched"})) is True
+
+
+def test_a_truncated_filter_does_not_confirm_a_longer_query(data, monkeypatch):
+    from nucleo.circuit import verify
+    monkeypatch.setattr(data, "_svc", lambda: _Svc(items=[]))
+    limit = "x" * data._QUERY_LIMIT
+    assert data.apply_action("search", {"query": limit + "y"})["query"] == limit
+    assert verify.check(_dw("search", {"q": limit})) is True
+    assert _dw("search", {"query": limit + "y"}) is None

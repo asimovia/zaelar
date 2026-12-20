@@ -79,7 +79,8 @@
       "done_when": {
         "widget": "fotos",
         "field": "query",
-        "is": "{query}"
+        "is": "{query}",
+        "exact": true
       }
     },
     "clear_search": {

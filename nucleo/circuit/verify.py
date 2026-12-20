@@ -17,9 +17,7 @@ every caller. Closed in OPERATORS, open in CONTENT.
 
 `where` is `widgets/rows.py`'s expression (`field`, `field~`, `>=` `<=` `>` `<`, `field!`, a list = any; folded).
 
-V2-776 L1 — clause kinds beyond rows (the row grammar alone reached 3 of ~18 widgets):
-
-    {"widget": "results", "field": "layout", "is": "compare"}          a scalar of the widget's view_data
+    {"widget": "results", "field": "layout", "is": "compare"}          folded by default, add "exact": true for literal keys
     {"widget": "documento", "field": "focus", "has": "proof of work"}  …contains (folded)
     {"widget": "youtube", "field": "videoId", "expect": "changed"}     …differs from `baseline` (taken at birth)
     {"widget": "results", "field": "view", "is": "detail", "absent_is": "list"}   a key the view omits until set
@@ -110,6 +108,8 @@ def _scalar(clause: dict) -> bool | None:
     if cur is None:
         return None
     if "is" in clause:
+        if clause.get("exact") is True:
+            return type(cur) is type(clause["is"]) and cur == clause["is"]
         return _truth.fold(_truth.scalar_text(cur)) == _truth.fold(clause["is"])
     if "has" in clause:
         want = _truth.fold(clause["has"])
