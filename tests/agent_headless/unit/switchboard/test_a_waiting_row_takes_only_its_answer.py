@@ -34,7 +34,7 @@ def waiting(monkeypatch):
         p = {"key": "r-1", "dispatch": "", "title": "a table", "state": board.WAITING, "question": question,
              "ask_id": "ask-1", "since": 1}
         monkeypatch.setattr(board, "open_processes", lambda: [p])
-        monkeypatch.setattr(asker, "artefact", lambda key: {"ask_id": "ask-1", "question": question,
+        monkeypatch.setattr(asker, "artefact", lambda key: {"ask_id": "ask-1", "state": "pending", "question": question,
                                                             **({"options": options} if options else {})})
 
         def say(words: str, **verdict):

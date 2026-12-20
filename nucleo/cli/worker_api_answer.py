@@ -227,12 +227,13 @@ async def _inline(uid: str, e: dict, text: str, choice: int | None, said: str | 
 
 
 async def answer_task(uid: str, ask_id: str, text: str) -> bool:
-    """The screen's answer: it names its task and its question. False (→ 409) when that question is not open. A
-    screen option IS a declared candidate: picking it is its index, never a reading of words."""
-    a = open_ask(uid)
-    if a is None or a["ask_id"] != str(ask_id or ""):
+    """A screen label must identify at most one option on the same pending question."""
+    a, art = open_ask(uid), _artefact(uid)
+    if not a or a["ask_id"] != ask_id or art.get("ask_id") != ask_id or art.get("state") != "pending":
         return False
-    opts = [str(o) for o in (_artefact(uid).get("options") or [])]
+    opts = [str(o) for o in (art.get("options") or [])]
+    if opts.count(str(text)) > 1:
+        return False
     choice = opts.index(str(text)) if str(text) in opts else None
     return await _m.answer(a["ask_id"], text, choice=choice, addressed=True, by="screen")
 

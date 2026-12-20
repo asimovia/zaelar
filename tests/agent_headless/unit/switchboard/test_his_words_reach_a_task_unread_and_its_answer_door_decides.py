@@ -163,12 +163,20 @@ def _say_to(p: dict, his: str, monkeypatch, **model_args):
     return acts_tasks._say({"task": p["key"], **model_args})
 
 
+def _clarifications(monkeypatch, rows):
+    from nucleo.circuit import asker
+    snapshots = {p["key"]: {"ask_id": p["ask_id"], "kind": asker.KIND_CLARIFY, "state": "pending"}
+                 for p in rows if p.get("ask_id")}
+    monkeypatch.setattr(asker, "artefact", lambda key: snapshots.get(key, {}))
+
+
 @pytest.mark.parametrize("his", ["sí", "sure, send it", "a las nueve y media"])
 def test_task_say_hands_over_his_words_never_the_models_and_never_a_reading(door, monkeypatch, his):
     taken = []
     monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: taken.append((a, k)) or True)
     p = {"key": "b0-1", "dispatch": "", "title": "Group Trip", "state": board.WAITING, "question": "Shall I?",
          "ask_id": "ask-1", "since": 1}
+    _clarifications(monkeypatch, [p])
     r = _say_to(p, his, monkeypatch, text="Yes", reads="answers")
     assert r.status == "ok" and r.data["delivered"] is True
     assert taken == [(("ask-1", his), {"changes": False})], "his words, as he said them, with no pick and no verdict"
@@ -190,6 +198,7 @@ def test_yes_to_all_is_the_same_act_with_more_than_one_destination(door, monkeyp
              {"key": "k2", "dispatch": "", "title": "w2", "state": board.WAITING, "question": "And this?", "ask_id": "a-2"},
              {"key": "k3", "dispatch": "d3", "title": "w3", "state": board.RUNNING, "question": "", "ask_id": ""}]
     got = []
+    _clarifications(monkeypatch, procs)
     monkeypatch.setattr(board, "open_processes", lambda: procs)
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **_k: got.append(a) or True)
     monkeypatch.setattr(dispatch, "relay_his_words", lambda which, words: got.append(which) or True)
@@ -580,3 +589,32 @@ def test_revisions_and_status_stay_with_their_own_question(door, monkeypatch, re
     if own:
         _interpret(p, words, monkeypatch, reading=reading, reads=reads)
         assert delivered == [(p["key"], words, {"reads": reads})]
+
+
+@pytest.mark.parametrize("snapshot", [{}, {"ask_id": "other", "state": "pending"}])
+def test_unreadable_question_never_falls_through_to_literal_delivery(door, monkeypatch, snapshot):
+    from nucleo.circuit import asker
+    from nucleo.switchboard import act
+    p = _to_held(monkeypatch, door, "en")
+    real = asker.artefact
+    first = [snapshot]
+    monkeypatch.setattr(asker, "artefact", lambda key: first.pop() if first else real(key))
+    delivered = []
+    monkeypatch.setattr(act, "deliver", lambda *a, **kw: delivered.append(kw) or True)
+    result = _interpret(p, "Yes", monkeypatch, bound="another")
+    assert result.status == "failed" and not delivered
+    assert worker_api._ACTS[p["ask_id"]]["state"] == "pending"
+
+
+@pytest.mark.parametrize("case", ["duplicate", "missing", "replaced"])
+def test_a_screen_needs_a_unique_choice_on_the_same_pending_question(door, monkeypatch, case):
+    from nucleo.cli import worker_api_answer
+    ask = _held("b0-1")
+    art = worker_api_answer._artefact("b0-1")
+    snapshot = {"duplicate": {**art, "options": ["Yes", "Yes"]}, "missing": {},
+                "replaced": {**art, "ask_id": "other"}}[case]
+    monkeypatch.setattr(worker_api_answer, "_artefact", lambda uid: snapshot)
+    async def unexpected(*args, **kwargs):
+        pytest.fail("unverified screen choice reached the answer door")
+    monkeypatch.setattr(worker_api, "answer", unexpected)
+    assert not asyncio.run(worker_api.answer_task("b0-1", ask, "Yes"))

@@ -5,6 +5,7 @@ act is retained on it, its two answers are DECLARED (`#0` yes, `#1` no: the scre
 `widgets/confirm_answer.py`), and the yes re-runs the act through its own door once (`inline_ask.rerun`, `take`).
 """
 from __future__ import annotations
+import unicodedata
 
 from nucleo.request import base, note
 from nucleo.request.inline_ask import held
@@ -24,14 +25,12 @@ def yes_no() -> list[str]:
 
 
 def _flat(text) -> str:
-    import unicodedata
     n = unicodedata.normalize("NFKD", str(text or ""))
     return " ".join("".join(c for c in n if not unicodedata.combining(c)).casefold().split())
 
 
 def _label(text: str) -> str:
     """Preserve accents, quotations, questions and hesitation for the semantic reader."""
-    import unicodedata
     label = unicodedata.normalize("NFC", str(text or "").strip().casefold())
     return label[:-1] if label.endswith((".", "!", "。", "！")) else label
 
@@ -49,12 +48,16 @@ def interpreted(p: dict, art: dict, said: str, reads: str = "") -> str:
     from nucleo.circuit import asker
     evidence = answer.get()
     ask = p.get("ask_id")
-    if not ask or not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+    if not ask:
+        return ""
+    # A missing snapshot cannot turn a consent gate into an ordinary worker question.
+    if art.get("ask_id") != ask or art.get("state") != "pending":
+        return "retry"
+    if not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
     if not evidence:
         return "retry" if observation.get() is not None else ""
-    if (ask != evidence.ask_id or not said or evidence.words != said
-            or art.get("ask_id") != ask or art.get("state") != "pending"):
+    if ask != evidence.ask_id or not said or evidence.words != said:
         return "retry"
     literal = declared_answer(said, art.get("options") or None)
     if literal and (literal != evidence.reading or reads != "answers"):
