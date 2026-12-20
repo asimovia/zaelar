@@ -418,3 +418,17 @@ def test_old_offer_numbers_still_match_exact_decimal_claims():
         assert not claims.mismatch(claims.Claim.from_args({**fact, "value": value}), ev)
     for value in (True, "12.5000000000000001", "invalid"):
         assert claims.mismatch(claims.Claim.from_args({**fact, "value": value}), ev) == "value"
+
+
+def test_the_task_controls_have_their_own_guide_in_both_languages(monkeypatch):
+    from i18n import langs, packs
+    from nucleo.self import about
+    guide = about.entry("tasks")
+    assert {"tool:task_priority", "tool:task_move", "tool:task_pause"} <= set(guide["covers"])
+    assert guide["id"] == "tasks"
+    for code in packs.PRESET:
+        monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[code])
+        result = _call(tools_read.ReadTools(), "about_self", {"topic": "tasks"})
+        assert result.status == "ok" and result.data["topic"] == "tasks"
+        assert result.data["card"] == packs.preset("self", code)["topics"]["tasks"]
+        assert packs.preset("ui", code)["chat.tabTasks"] in result.data["card"]["button"]

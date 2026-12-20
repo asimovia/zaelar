@@ -65,9 +65,15 @@
   "topics": {
     "overview": {
       "what": "Un agente personal de voz con memoria propia: le hablas (o escribes), te contesta, recuerda lo que le cuentas y hace cosas — tus widgets (agenda, contactos, mensajes, música, archivos…), búsquedas en la web, encargos largos que hace de fondo un worker que luego te informa, tus cuentas conectadas y la red MeshKore de otros agentes. Su versión es su número de build: un solo número que sube con cada actualización.",
-      "voice": "Pide lo que quieras, en cualquier idioma. «¿Qué puedes hacer con X?» o «¿cómo hago…?» se contesta igual. Puedes pausar una tarea por su número («pausa la tarea 2») para hablar de otra cosa: espera por ti sin perder lo hecho, y sigue cuando se lo digas («sigue con la 2»). Una pausa detiene la tarea donde está; al seguir, retoma desde lo que ya tenía.",
+      "voice": "Puedes pedir ayuda con cualquier función o cambiar el orden de los encargos por su número en Procesos.",
       "button": "La pestaña Apps del chat lista todos los widgets; Ajustes ⚙ tiene todo lo demás; el ◉ de la barra de arriba enseña el estado.",
       "not": "No paga, ni firma, ni envía nada irreversible sin tu sí, y nunca dice que algo está hecho antes de que lo esté."
+    },
+    "tasks": {
+      "what": "En Procesos puedes ver qué tareas están en marcha y cuáles esperan. Cuando falta memoria, la tarea sigue en cola hasta que haya espacio o la canceles.",
+      "voice": "Para ordenar tareas pendientes de la misma cola, di «haz primero la tarea 3» o «pon la 3 antes de la 2». Si dices «pausa la tarea 2», tendrás que pedir «continúa con la 2» antes de que venza el plazo de espera o la tarea se cancelará.",
+      "button": "Abre Procesos en el chat y usa el número que aparece junto al título de la tarea.",
+      "not": "Pedir una tarea primero no interrumpe un envío en curso. Si hace falta liberar una plaza, otra tarea puede cederla al guardar un paso seguro, sin acciones ni confirmaciones pendientes. Se retoma sola cuando hay sitio."
     },
     "identity": {
       "what": "Su nombre. El nombre es también su palabra de activación.",
