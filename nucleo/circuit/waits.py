@@ -212,29 +212,29 @@ APPROVED = "approved"
 
 #: An answer whose act was said «under way» before it ended (V2-950 P4): its end is owed ONCE, by the answer door. One
 #: lock decides which came first — the turn saying «under way», or the act ending — so the receipt is never lost nor twice.
-_UNDER_WAY: dict[str, object] = {}
-_ENDED: set[str] = set()
+_UNDER_WAY: dict[tuple[str, str], object] = {}
+_ENDED: set[tuple[str, str]] = set()
 _LOCK = __import__("threading").Lock()
 
 
-def said_under_way(ask_id: str, owed) -> bool:
-    """The turn is about to say the act of `ask_id` is under way: True — its end is owed (`owed`, an async callable that
+def said_under_way(question: tuple[str, str], owed) -> bool:
+    """The turn is about to say the act of `question` is under way: True — its end is owed (`owed`, an async callable that
     leaves the receipt); False — it has already ended, and the turn reads its result instead."""
     with _LOCK:
-        if ask_id in _ENDED:
+        if question in _ENDED:
             return False
-        _UNDER_WAY[ask_id] = owed
+        _UNDER_WAY[question] = owed
         return True
 
 
-def ended(ask_id: str):
-    """The act of `ask_id` has ended (its result is on the row): what is owed for it, if the turn said «under way»."""
+def ended(question: tuple[str, str]):
+    """The act of `question` has ended (its result is on the row): what is owed for it, if the turn said «under way»."""
     with _LOCK:
-        _ENDED.add(ask_id)
+        _ENDED.add(question)
         if len(_ENDED) > 256:
             _ENDED.clear()
-            _ENDED.add(ask_id)
-        return _UNDER_WAY.pop(ask_id, None)
+            _ENDED.add(question)
+        return _UNDER_WAY.pop(question, None)
 
 
 def _cut(art: dict, born: float | None) -> bool:

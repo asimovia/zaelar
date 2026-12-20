@@ -306,3 +306,46 @@ def test_the_approved_widget_cannot_supply_its_own_verdict(door, monkeypatch, ve
     r = _say_to(_question(*ASKED[0]), YES["en"], monkeypatch)
     assert r.data["answered"] == "yes"
     assert r.data["done"] == (verdict or "unverifiable")
+
+
+def test_only_the_holder_can_stamp_a_handoff(door):
+    from nucleo.circuit import asker
+    key = _question(*ASKED[0])["key"]
+    entry = asker.artefact(key)
+    assert not asker.keep(key, {**entry, "handed_gen": entry["gen"]})
+    assert not asker.artefact(key).get("handed_gen")
+
+
+@pytest.mark.parametrize("when", ["before", "during", "same_id"])
+def test_a_late_answer_cannot_borrow_a_replacement(door, monkeypatch, when):
+    from nucleo.circuit import asker, ledger, waits
+    from nucleo.conversation_host import acts_widget
+    from nucleo.pulse import notices
+    key = _question(*ASKED[0])["key"]
+    asked = asker.artefact(key)
+    old = {**asked, "state": waits.APPROVED, "decision": "yes", "result": None}
+    new = {**old, "gen": "w_other", "state": "answered", "result": {"ok": True, "removed": 9},
+           "ask_id": asked["ask_id"] if when == "same_id" else "w_other"}
+    reads = [old] if when == "during" else []
+    monkeypatch.setattr(asker, "artefact", lambda uid: reads.pop() if reads else new)
+    monkeypatch.setattr(waits, "said_under_way", lambda *a: False)
+    monkeypatch.setattr(ledger.store(), "task_get", lambda uid: {"verdict": "met"})
+    result = acts_widget.ran(key, asked, "yes")
+    assert result.get("done") == "unverifiable" and "ran" not in result, result
+    monkeypatch.setattr(notices, "notify", lambda *a, **kw: pytest.fail("notice for another question"))
+    asyncio.run(acts_widget._owed(key, asked)())
+
+
+def test_an_ended_answer_does_not_spend_the_next_wait(ran, monkeypatch):
+    from nucleo.circuit import asker, waits
+    from nucleo.conversation_host import acts_widget
+    _lang(monkeypatch, "en")
+    monkeypatch.setattr(waits, "_UNDER_WAY", {})
+    monkeypatch.setattr(waits, "_ENDED", set())
+    p = _question(*ASKED[0])
+    entry = asker.artefact(p["key"])
+    assert _say_to(p, YES["en"], monkeypatch).data["done"] == "met"
+    again = {**entry, "gen": "w_next", "decision": "yes", "state": waits.APPROVED, "result": None}
+    monkeypatch.setattr(asker, "artefact", lambda uid: again)
+    assert acts_widget.ran(p["key"], again)["done"] == "started"
+    assert len(waits._UNDER_WAY) == 1

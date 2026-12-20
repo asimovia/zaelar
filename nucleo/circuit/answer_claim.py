@@ -218,7 +218,7 @@ def record_veto(uid: str, entry: dict, no: dict) -> bool:
 
 def _protected(entry: dict, cur: dict) -> bool:
     return (entry.get("state") != cur.get("state") and entry.get("state") != "closed"
-            or any(entry.get(k) != cur.get(k) for k in ("answer", "result", "declined", "decision")))
+            or any(entry.get(k) != cur.get(k) for k in ("answer", "result", "declined", "decision", "handed_gen")))
 
 
 def write(uid: str, entry: dict, *, by: str = "", finish: str = "") -> bool | None:

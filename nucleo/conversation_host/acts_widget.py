@@ -148,11 +148,8 @@ def on_screen(card: str) -> bool:
     return any(i.split("::", 1)[0] == base for i in _open())
 
 
-#: how much of a card's answer goes back to the model (a list cut to its first items, a text to its first characters)
-RECEIPT_ITEMS, RECEIPT_CHARS = 8, 400
-#: the whole receipt, serialized: each level is bounded, and so is the sum (a card's answer, every step of the run)
-RECEIPT_MAX = 1200
-#: what the model reads first of a card's answer — what it said and did — is declared (`declared.json` `receipt_answer`)
+# Bound each level and the complete receipt after ordering by receipt_answer.
+RECEIPT_ITEMS, RECEIPT_CHARS, RECEIPT_MAX = 8, 400, 1200
 CUT = "…"
 _NO_ROOM = object()  # None is a valid result, even before other fields
 _PLAIN = (str, int, float, bool, type(None))   # a value a receipt carries as it is (a row's fields at its last level)
@@ -230,30 +227,33 @@ def receipt(card: str, res: dict, ok: bool, *, reserved=()) -> dict:
 
 
 def ran(key: str, asked: dict, verdict: str = "") -> dict:
-    """Read the answer on its own row. Approval alone never establishes completion."""
+    """Read the generation last so a replacement during the wait cannot lend us its verdict."""
     from nucleo.circuit import asker, ending, ledger, waits
+    aid, gen = asked.get("ask_id"), asked.get("gen")
+    first = asker.artefact(key)
+    if (first.get("state") == waits.APPROVED and first.get("result") is None and (verdict or first.get("decision")) == "yes"
+            and (first.get("ask_id"), first.get("gen")) == (aid, gen) and waits.said_under_way((aid, gen), _owed(key, asked))):
+        return {"answered": "yes", "done": "started"}
+    done = (ledger.store().task_get(key) or {}).get("verdict")
+    already = not done and ending.of(key).get("why") == "already_so"
     art = asker.artefact(key)
-    renewed = art.get("ask_id") and art["ask_id"] != asked.get("ask_id") and art.get("state") == "pending"
+    replaced = art.get("ask_id") != aid or art.get("gen") != gen
+    if replaced and art.get("state") != "pending":
+        return {"done": "unverifiable"}
     decided, changed = verdict or str(art.get("decision") or ""), __import__("nucleo.dispatch.confirm", fromlist=["x"]).CHANGED
-    if renewed or decided not in ("yes", "no", changed):
-        question = art if renewed else asked
+    if replaced or decided not in ("yes", "no", changed):
+        question = art if replaced else asked
         return {"asked": str(question.get("question") or ""), "ask_id": str(question.get("ask_id") or ""),
                 "says": "door", "answers": list(question.get("options") or [])}
     if decided == "no" or decided == changed:    # his no, or his words as a parked start's new order (started)
         return {"answered": decided, "done": "cancelled" if decided == "no" else "started"}
-    res = art.get("result")
-    if res is None and art.get("state") == waits.APPROVED and waits.said_under_way(str(asked.get("ask_id") or ""),
-                                                                                   _owed(key, asked)):
-        return {"answered": "yes", "done": "started"}
-    art = asker.artefact(key) if res is None else art
     res = art["result"] if isinstance(art.get("result"), dict) else {}
     retained = asked.get("retained") or {}
     if retained.get("kind") == "start" and res.get("ok"):
         return {"answered": "yes", "done": "started", "errand": True}
-    done = (ledger.store().task_get(key) or {}).get("verdict")
-    if not done and res.get("outcome") == "already" and ending.of(key).get("why") == "already_so":
+    if already and res.get("outcome") == "already":
         return {"answered": "yes", "outcome": "already", "done": "met"}
-    if not done and art.get("gen") and art.get("handed_gen") == art["gen"] == asked.get("gen"):
+    if not done and gen and art.get("handed_gen") == gen:
         return {"answered": "yes", "done": "started"}
     # A widget returns raw data, including counts called done. Only its circuit row attests the write.
     card = str(retained.get("widget") or "")
@@ -265,14 +265,14 @@ def ran(key: str, asked: dict, verdict: str = "") -> dict:
 
 
 def _owed(key: str, asked: dict):
-    """Deliver the deferred receipt once per question in the language of the answer."""
     from nucleo.conversation_host import routing
     near = routing.said()
 
     async def owed() -> None:
         from nucleo.pulse import notices
-        line = ran_line(ran(key, asked, "yes"), asked, near)
-        await notices.notify("zaelar", line, key=f"answer_ran:{asked.get('ask_id') or key}", task_id="", kind="info")
+        if (result := ran(key, asked, "yes")).get("answered"):
+            line = ran_line(result, asked, near)
+            await notices.notify("zaelar", line, key=f"answer_ran:{asked['ask_id']}:{asked['gen']}", task_id="", kind="info")
     return owed
 
 

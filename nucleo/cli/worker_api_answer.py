@@ -215,20 +215,21 @@ async def _inline(uid: str, e: dict, text: str, choice: int | None, said: str | 
             claim.release(uid, corr_id, by=by, ran_nothing=True)
         return False
     e["state"] = "answered"
-    if not _receipt(uid, e, by):
+    recorded = _receipt(uid, e, by)
+    owed = waits.ended((corr_id, e["gen"]))
+    if not recorded:
         claim.unknown(uid, corr_id, by=by)
         return False
     if _artefact(uid).get("gen") != e["gen"]:
         return True
     _answered(corr_id, e)
-    if (owed := waits.ended(str(e.get("ask_id") or corr_id))):
+    if owed:
         await owed()                         # said «under way»: its receipt, once, in the owed ledger (P4)
     return True
 
 
 async def answer_task(uid: str, ask_id: str, text: str) -> bool:
-    """The screen's answer: it names its task and its question. False (→ 409) when that question is not open. A
-    screen option IS a declared candidate: picking it is its index, never a reading of words."""
+    """Reject stale screen answers (409). A declared option selects its index without interpreting the text."""
     a = open_ask(uid)
     if a is None or a["ask_id"] != str(ask_id or ""):
         return False
