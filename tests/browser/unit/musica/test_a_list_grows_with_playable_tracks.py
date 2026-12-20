@@ -121,7 +121,7 @@ def test_the_list_grows_call_after_call_without_repeating_a_song(monkeypatch):
               for batch in SCENARIO]
     assert counts == [3, 6, 8], "each batch is appended to the SAME list — he watches it grow"
     again = md.apply_action("add_tracks", {"playlist": "cumple 45-55", "tracks": SCENARIO[0]})
-    assert again["added"] == 0 and again["count"] == 8
+    assert again["ok"] and again["added"] == 0 and again["count"] == 8
     assert md._load_db()["view"] == {"kind": "playlist", "id": again["playlist"]}, "the app shows the list"
 
 
@@ -166,6 +166,35 @@ def test_the_end_state_holds_once_the_list_exists(monkeypatch):
     _providers(monkeypatch, _Fake("youtube", "yt"))
     md.apply_action("add_tracks", {"playlist": "Cumple", "tracks": SCENARIO[0]})
     assert verify.check(spec.render("musica", "add_tracks", {"playlist": "Cumple"})) is True
+
+
+@pytest.mark.parametrize("action", [
+    "add_tracks", "create_playlist", "add_to_playlist", "remove_from_playlist",
+    "favorite_current", "rename_playlist", "delete_playlist", "move_track",
+])
+def test_playlist_changes_require_a_successful_save(monkeypatch, action):
+    from nucleo import circuit
+    from nucleo.circuit import spec, verify
+
+    _providers(monkeypatch, _Fake("youtube", "yt"))
+    assert md.apply_action("add_tracks", {"playlist": "Mix", "tracks": SCENARIO[0]})["ok"]
+    before = md._load_db()["playlists"]
+    payload = {"playlist": "Mix", "name": "New", "tracks": SCENARIO[1], "track": SCENARIO[1][0],
+               "trackId": before[0]["tracks"][0]["trackId"], "to": 2}
+
+    def refuse(wid, data):
+        raise OSError("write refused")
+
+    monkeypatch.setattr(md, "_current_track", lambda db: SCENARIO[1][0].copy())
+    monkeypatch.setattr(md.store, "save", refuse)
+    result = md.apply_action(action, payload)
+    assert md._load_db()["playlists"] == before
+    if action == "add_tracks":
+        condition = spec.render("musica", action, payload)
+        assert verify.check(condition) is True  # The old list already matches by name.
+        monkeypatch.setattr(circuit, "receipt_waits", lambda: True)
+        assert circuit.receipt_done({"done_when": condition}, result["ok"], wait_s=0)["done"] == "unmet"
+    assert result == {"ok": False, "error": "playlist_save_failed"}
 
 
 def test_a_worker_reaches_the_op_through_its_widget_door(monkeypatch):
