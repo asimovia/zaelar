@@ -40,9 +40,9 @@ def _aside(p: dict, text: str) -> bool | None:
         return False
     if e.get("inline") or (e.get("retained") or {}).get("kind") == "start":
         return None
-    row = ledger.get(uid) or {}
+    row = ledger.get(uid)
     e["aside"] = text.strip()[:600]
-    if not _a._keep(uid, e, waiting=True) or not ledger.resumed(uid, receipt=e):
+    if not row or not _a._keep(uid, e, waiting=True) or not ledger.resumed(uid, receipt=e):
         return False
     if _res.resume_soon(uid, {**e, "answer": ""}):
         return True

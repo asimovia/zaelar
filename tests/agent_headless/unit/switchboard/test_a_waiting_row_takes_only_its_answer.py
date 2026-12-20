@@ -196,7 +196,7 @@ def test_muting_only_the_selected_question_keeps_it_pending(door, monkeypatch):
     assert not door.ran and not door.resumed
 
 
-@pytest.mark.parametrize("fault", ["read", "write", "claimed", "replace", "launch"])
+@pytest.mark.parametrize("fault", ["read", "row", "write", "claimed", "replace", "launch"])
 def test_failed_progress_input_is_never_an_answer(door, monkeypatch, fault):
     from nucleo.circuit import answer_claim, ledger
     from nucleo.cli import worker_api_answer, worker_api_resume
@@ -209,6 +209,8 @@ def test_failed_progress_input_is_never_an_answer(door, monkeypatch, fault):
     monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: pytest.fail("progress treated as an answer"))
     if fault == "read":
         monkeypatch.setattr(worker_api_answer, "_entry", lambda *a: None)
+    elif fault == "row":
+        monkeypatch.setattr(ledger, "get", lambda uid: None)
     elif fault == "write":
         monkeypatch.setattr(ts, "artifact_move", lambda *a, **k: None)
     elif fault == "claimed":
