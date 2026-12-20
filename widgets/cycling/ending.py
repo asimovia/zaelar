@@ -13,7 +13,7 @@ from . import segments as SG
 from . import recorder as R
 from . import ride_edit as RE
 from . import tracks as T
-from .actions import _derive, _drop_ride, _now, _ui
+from .actions import _derive, _drop_ride, _now, _recording, _ui
 
 _log = logging.getLogger(__name__)
 
@@ -21,8 +21,7 @@ _log = logging.getLogger(__name__)
 def a_stop(action: str, p: dict) -> dict:
     """Stop ENDS NOTHING (§12.4): it holds the clock — the pause, his, so moving never ends it — and opens ONE choice,
     Save · Discard · Continue. A misheard «stop» costs one word, never a saved ride."""
-    db = _d._load()
-    cur = db.get("current")
+    db, cur = _recording(p)
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
     already = bool(cur.get("held"))
@@ -53,7 +52,7 @@ def _request_flush(db, cur):
 def _save_caller(cur, owner):
     if not isinstance(owner, dict):
         return str(owner or "")  # legacy screen token or a voice request
-    if owner.get("ride") != cur["id"]:
+    if type(owner.get("ride")) is not int or owner["ride"] != cur["id"]:
         return None
     token = owner.get("token") or ""
     request = owner.get("request")
@@ -68,8 +67,7 @@ def a_save(action: str, p: dict) -> dict:
     track is saved, moving or not, with distance or not (a walk, a trainer with the phone on the bars: 0 km,
     `moving_sec` None — he can delete it). Only a ride that holds NOTHING — no distance and no trackpoint on disk (a
     fix or a heart rate is kept as a trackpoint) — is not kept, and its result says `saved: false`, a word of its own."""
-    db = _d._load()
-    cur = db.get("current")
+    db, cur = _recording(p)
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
     caller = _save_caller(cur, p.get("owner"))
@@ -123,8 +121,7 @@ def _cut_still(rid) -> tuple[dict | None, dict | None]:
 
 def a_discard(action: str, p: dict) -> dict:
     """Throw the ride away: its record, its trackpoints, nothing kept."""
-    db = _d._load()
-    cur = db.get("current")
+    db, cur = _recording(p)
     if not cur:
         return {"ok": True, "status": "idle", "note": "no ride was being recorded"}
     _drop_ride(db, cur["id"])

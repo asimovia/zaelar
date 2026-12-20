@@ -70,7 +70,7 @@ export async function finishRide(cur, ctx, act, notice, repaint, request = null)
     await stopSensors();
     if (S.viewRide !== cur.id || (act === "save" && S.queue.length)) return;
     const owner = { token: S.owner, ride: cur.id, request };
-    const r = await ctx.action(act, act === "save" ? { owner } : {});
+    const r = await ctx.action(act, act === "save" ? { owner } : { recording: cur.id });
     if (S.viewRide !== cur.id || !r || !r.ok) return;
     if (r.pending) { pending = true; return; }
     S.finished = cur.id;

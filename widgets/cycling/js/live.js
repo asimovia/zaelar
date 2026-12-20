@@ -292,16 +292,29 @@ function patchGhost(h, cur, now) {
 // Stop ends nothing: it holds the ride and its choice opens (§12.4).
 function controls(h) {
   const acts = txt("div", "cy-actions"); acts.setAttribute("data-strip", "1");
-  h.pause = btn("cy-xl cy-pause", "", () => { const c = h.a.d.current || {}; h.a.ctx.action(c.paused ? "resume" : "pause", {}); });
+  // The host can replace a ride in place between pointerdown and click.
+  const control = (cls, action) => {
+    let press;
+    const key = btn(cls, "", e => {
+      const current = h.a.d.current, origin = e?.detail ? press : current;
+      if (origin?.id === current.id) h.a.ctx.action(action(origin), { recording: current.id });
+    });
+    key.onpointerdown = () => { press = h.a.d.current; };
+    return key;
+  };
+  h.pause = control("cy-xl cy-pause", c => c.paused ? "resume" : "pause");
   const stop = h.stop = btn("cy-xl cy-end", tt("hold_finish", null, "■ Hold to finish"), (e) => { if (e && e.detail === 0) askEnd(h); });
-  stop.onpointerdown = () => { stop.classList.add("is-holding"); clearTimeout(h.hold); h.hold = setTimeout(() => { stop.classList.remove("is-holding"); askEnd(h); }, HOLD_MS); };
+  stop.onpointerdown = () => { const id = h.a.d.current.id; stop.classList.add("is-holding"); clearTimeout(h.hold); h.hold = setTimeout(() => { stop.classList.remove("is-holding"); askEnd(h, id); }, HOLD_MS); };
   stop.onpointerup = stop.onpointerleave = stop.onpointercancel = () => { clearTimeout(h.hold); stop.classList.remove("is-holding"); };
-  h.lapBtn = btn("cy-xl cy-lap", "", () => h.a.ctx.action("lap", {}));
+  h.lapBtn = control("cy-xl cy-lap", () => "lap");
   acts.appendChild(h.pause); acts.appendChild(h.lapBtn); acts.appendChild(stop);
   return acts;
 }
 
-const askEnd = (h) => { S.endPrompt = "main"; tick(h); h.a.ctx.action("stop", {}); };
+function askEnd(h, recording = h.a.d.current.id) {
+  if (recording !== h.a.d.current.id) return;
+  S.endPrompt = "main"; tick(h); h.a.ctx.action("stop", { recording });
+}
 
 // The countdown and the end question: the only thing in sight while they are up (they cover the whole screen).
 // A silent ride has no face of its own (§12.5): the screen that owns it re-attaches by itself, any other one is a viewer
@@ -327,7 +340,7 @@ function overlay(h, cur, now) {
     box.appendChild(txt("div", "cy-end-q", tt("save_q", null, "Save the ride?")));
     box.appendChild(btn("cy-end-btn cy-end-save", tt("save", null, "SAVE"), () => end("save", savedNotice)));
     box.appendChild(btn("cy-end-btn cy-end-discard", tt("discard", null, "DISCARD"), () => { S.endPrompt = "confirm"; again(); }));
-    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.retry = false; S.endPrompt = null; S.answered = cur.id; again(); ctx.action("resume", {}); }));
+    box.appendChild(btn("cy-end-cancel cy-end-continue", tt("continue", null, "Continue"), () => { S.retry = false; S.endPrompt = null; S.answered = cur.id; again(); ctx.action("resume", { recording: cur.id }); }));
   } else if (key === "confirm") {
     box.appendChild(txt("div", "cy-end-q", tt("discard_q", null, "Are you sure you want to discard it?")));
     box.appendChild(txt("div", "cy-end-sub", tt("discard_sub", null, "The recording will be deleted and cannot be recovered.")));

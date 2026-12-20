@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import time
 
+import pytest
+
 from tests.browser.unit.cycling.conftest import T0, ride_samples
 
 
@@ -159,3 +161,26 @@ def test_start_on_a_ride_on_hold_never_answers_for_a_clock_it_leaves_off(cyc, mo
     assert cyc.apply_action("stop", {})["held"]
     r = cyc.apply_action("start", {})                        # held: the choice is his, start neither picks it nor says ok
     assert not r["ok"] and r["held"] and "resume" in r["error"] and cyc.view_data()["held"] is True, r
+
+
+@pytest.mark.parametrize("action", ["pause", "lap", "stop", "resume", "discard", "save"])
+def test_a_delayed_control_cannot_change_the_next_ride(cyc, monkeypatch, action):
+    _, old = _riding(cyc, monkeypatch, seconds=4)
+    assert cyc.apply_action("discard", {"recording": old})["discarded"] == old
+    _, new = _riding(cyc, monkeypatch, seconds=6)
+    assert old != new
+    if action in ("resume", "discard"):
+        assert cyc.apply_action("stop", {"recording": new})["held"]
+    before = cyc._load()
+    payload = {"owner": {"ride": old, "token": "phone"}} if action == "save" else {"recording": old}
+    assert not cyc.apply_action(action, payload)["ok"]
+    assert cyc._load() == before
+    assert cyc.apply_action(action, {"recording": new})["ok"]
+
+
+@pytest.mark.parametrize("invalid", [True, 1.0])
+def test_a_non_integer_cannot_identify_the_recording(cyc, monkeypatch, invalid):
+    _, rid = _riding(cyc, monkeypatch, seconds=4)
+    assert rid == 1
+    assert not cyc.apply_action("save", {"owner": {"ride": invalid, "token": "phone"}})["ok"]
+    assert cyc._load()["current"]["id"] == rid

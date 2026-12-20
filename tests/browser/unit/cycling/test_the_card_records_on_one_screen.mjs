@@ -78,6 +78,18 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
     m.render(el, d, s.ctx);
   };
   const button = (name) => find(el, (n) => n.classList.contains("cy-end-" + name));
+  for (const [control, action] of [["cy-pause", "pause"], ["cy-lap", "lap"]]) {
+    paint(29, false);
+    const key = find(el, n => n.classList.contains(control));
+    const count = s.calls.length;
+    key.onpointerdown?.();
+    paint(30, false);
+    key.onclick({ detail: 1 });
+    assert.equal(s.calls.length, count, "a press on a previous ride must not affect its successor");
+    key.onpointerdown?.();
+    key.onclick({ detail: 1 });
+    assert.deepEqual(s.calls.at(-1), [action, { recording: 30 }]);
+  }
   paint(31, true);
   button("discard").onclick();
   paint(31, true);
@@ -88,6 +100,7 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   paint(33, true);
   button("continue").onclick();
   assert.equal(S.answered, 33);
+  assert.deepEqual(s.calls.at(-1), ["resume", { recording: 33 }]);
   paint(33, true);
   assert.equal(S.endPrompt, null);
   paint(33, false);
@@ -102,6 +115,10 @@ const running = (owner) => ({ status: "running", ui: { view: "recording", n: 1 }
   assert.equal(S.endPrompt, null, "a late failure belongs to the previous ride");
   paint(34, true);
   assert.ok(button("save"));
+  s.ctx.action = async (act, p) => { s.calls.push([act, p]); return { ok: false }; };
+  button("discard").onclick();
+  await button("discard").onclick();
+  assert.deepEqual(s.calls.at(-1), ["discard", { recording: 34 }]);
   m.render(el, { status: "idle", ui: { view: "history", n: 2 }, rides: [], segments: [] }, s.ctx);
   assert.equal(S.endPrompt, null);
 }
