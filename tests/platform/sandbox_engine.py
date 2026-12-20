@@ -437,14 +437,16 @@ def stop_engine(eng: SandboxEngine, *, clean_widgets: bool = True) -> None:
     """Terminate the engine, take back the credentials it was lent and (by default) remove the widget CODE it
     generated — see the leak note above."""
     proc = eng.process
-    if proc is not None:
-        proc.terminate()
-        try:
-            proc.wait(12)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(5)
-    take_back_credentials(eng.workspace)
+    try:
+        if proc is not None:
+            proc.terminate()
+            try:
+                proc.wait(12)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(5)
+    finally:
+        take_back_credentials(eng.workspace)
     if not clean_widgets:
         return
     # Remove the widget CODE this sandbox generated. Not doing so was measured to CORRUPT later runs, not just

@@ -464,21 +464,28 @@ def up(profile: LabProfile, *, voice: bool = True, fresh: bool = False,
     # so there is something to ask. On a seeded (brand new) workspace there is nothing to clear, but it is
     # asked anyway: a boot that behaves differently depending on the history of the disk is a boot nobody
     # can reason about, and the answer is what the CLI prints either way.
-    cleaned = clean_session(profile)
-    _meta_path(profile).write_text(json.dumps({
-        "pid": eng.process.pid, "port": profile.port, "voice": voice,
-        "started_at": time.time(), "workspace": str(ws), "seeded": seeded, "chain": chain, "relay": list(eng.relay),
-        "cleaned": bool(cleaned), "session": (cleaned or {}).get("session", ""),
-    }, indent=2), encoding="utf-8")
-    return eng, status(profile)
+    try:
+        cleaned = clean_session(profile)
+        _meta_path(profile).write_text(json.dumps({
+            "pid": eng.process.pid, "port": profile.port, "voice": voice,
+            "started_at": time.time(), "workspace": str(ws), "seeded": seeded, "chain": chain, "relay": list(eng.relay),
+            "cleaned": bool(cleaned), "session": (cleaned or {}).get("session", ""),
+        }, indent=2), encoding="utf-8")
+        return eng, status(profile)
+    except BaseException:
+        # A failed handoff still belongs to this launcher. Never look up a process by port.
+        stop_engine(eng, clean_widgets=False)
+        raise
 
 
 def down(profile: LabProfile, *, clean_widgets: bool = True) -> bool:
     """Stop the agent. Returns whether there was one to stop."""
     st = status(profile)
     mp = _meta_path(profile)
+    if st.foreign:
+        return False
     if not st.running:
-        if st.pid and not st.foreign:
+        if st.pid:
             take_back_credentials(workspace_of(profile))
         mp.unlink(missing_ok=True)
         return False
