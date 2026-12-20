@@ -168,7 +168,7 @@ def tick() -> list[str]:
                     why = _gates[lane]() if lane in _gates else ""
                 except Exception as e:  # noqa: BLE001
                     logger.debug(f"queue: the {lane} lane's gate unread ({e!r})")
-                    why = ""
+                    why = "waiting_host"  # No sample is not permission to consume memory.
                 if why:
                     _held(tid, why)
                     break

@@ -133,13 +133,21 @@ class WorkerSession(SessionNotes):
             rec.ok = False
             rec.result_summary = rec.result_summary or "No pude completar la tarea."
         finally:
-            # A provider may emit done before stop has reaped its process group.
-            if self._reaped is not None:
-                await self._reaped.wait()
-                process = getattr(self._b, "_proc", None)
-                if process is not None and process.returncode is None:
-                    await process.wait()
-            await self._finish()
+            if self._reaped is None:
+                await self._finish()
+            else:
+                from nucleo.workers.task_files import finish_local
+                _, cancelled = await finish_local(self._finish_transfer())
+                if cancelled:
+                    raise cancelled
+
+    async def _finish_transfer(self):
+        # EOF can precede process exit. Reaping and accounting are one obligation even on cancellation.
+        await self._reaped.wait()
+        process = getattr(self._b, "_proc", None)
+        if process is not None and process.returncode is None:
+            await process.wait()
+        await self._finish()
 
     _on_event = _sev._on_event
 

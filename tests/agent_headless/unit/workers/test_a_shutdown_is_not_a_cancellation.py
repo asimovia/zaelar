@@ -132,7 +132,11 @@ def test_reopening_it_says_it_was_interrupted_never_that_nothing_was_kept(world,
     assert 'r.interrupted' in js and 't("chat.ref.interrupted")' in js, "the box paints the truth it is handed"
 
 
-def test_priority_waits_for_backend_cleanup_then_resumes_the_same_playbook(world, monkeypatch):
+@pytest.mark.parametrize("cancel", [False, True])
+def test_priority_waits_for_backend_cleanup_then_resumes_the_same_playbook(world, monkeypatch, cancel):
+    from nucleo.energy import meter
+    charges = []
+    monkeypatch.setattr(meter, "report_worker_usage", lambda **kw: charges.append(kw))
     from nucleo import dispatch
     from nucleo.acts import errand
     from nucleo.cli import worker_api_resume
@@ -166,14 +170,25 @@ def test_priority_waits_for_backend_cleanup_then_resumes_the_same_playbook(world
             kind="generic", nav_tid="", prompt="test", rec=rec, req=SPEC, resume={}, session=session, trusted=True))
         await until(lambda: backend.alive, "the owner to start")
         rec.parked = rec.yielding = True
+        rec.task = task
+        session._usage = {"input_tokens": 15}
         stopping = asyncio.create_task(session.stop(reason="priority"))
         await closing.wait()
         await until(lambda: backend._q.empty(), "the worker to consume EOF")
+        if cancel:
+            assert dispatch.cancel_session(rec.task_id)
+            await asyncio.sleep(0)
+            task.cancel()
+            await asyncio.sleep(0)
         finish.set()
         await asyncio.gather(task, stopping)
 
     asyncio.run(asyncio.wait_for(run(), 5))
+    assert len(charges) == 1
     assert events[-1] == (True, True, False) and "worker.cancelled" not in events
+    if cancel:
+        assert rec.status == "cancelled"
+        return
     assert rec.status != "cancelled" and ts.task_get(rec.uid)["state"] == "running"
     ts.task_patch(rec.uid, cwd="work", playbook="errand", session_id="native")
     grant = {"channels": ["test"]}

@@ -512,3 +512,27 @@ def test_a_lost_priority_resume_is_retried_but_never_opens_twice_or_after_cancel
     assert queue.signal(uid, "cancelled", by="him")
     assert not handoff.accept(rec, sent[0])
     assert ts.task_get(uid)["state"] == "cancelled"
+
+
+def test_an_unreadable_gate_never_grants_a_slot():
+    def unavailable():
+        raise OSError("no sample")
+
+    async def go():
+        uid = queue.add("worker", "resume")
+        held = []
+        lanes.gate("worker", unavailable)
+        waiter = asyncio.create_task(lanes.my_turn(uid, held=held.append))
+        try:
+            await asyncio.sleep(0)
+            assert ts.task_get(uid)["state"] == "pending" and held == ["waiting_host"]
+            lanes.gate("worker", lambda: "")
+            lanes.tick()
+            await asyncio.wait_for(waiter, 1)
+            assert ts.task_get(uid)["state"] == "running"
+        finally:
+            lanes.gate("worker", lambda: "")
+            waiter.cancel()
+            await asyncio.gather(waiter, return_exceptions=True)
+
+    asyncio.run(go())

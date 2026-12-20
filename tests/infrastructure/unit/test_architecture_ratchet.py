@@ -1130,7 +1130,12 @@ _TOTAL_MAX -= 360  # Retired independent question and retry paths.
 
 
 _raise("nucleo/queue", 196)  # Durable playbook handoff, receipt and orphan recovery for explicit priority.
-_raise("nucleo/workers", 18)  # Wait for provider shutdown before releasing a checkpointed worker.
+_raise("nucleo/workers", 29)  # Reap and account for a checkpointed worker across repeated cancellation.
+_PACKAGE_CEILINGS["nucleo/workers"] -= 3  # Existing room.
+_raise("nucleo/cli", 4)  # Carry the verified cursor and guard the bridge while the owner yields.
+_PACKAGE_CEILINGS["nucleo/cli"] -= 4  # Existing room.
+_raise("nucleo/dispatch", 1)  # Register one carrier for the current cursor before opening the task.
+_PACKAGE_CEILINGS["nucleo/dispatch"] -= 53  # Existing room.
 
 
 def test_the_total_only_shrinks():
