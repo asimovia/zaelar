@@ -1,10 +1,5 @@
-"""The `Tools` port's widget door (INI-078 F2 step 2, D-2): ONE generic act, `widget_action(widget, action, payload)` —
-one of a widget's DECLARED actions, checked against its manifest. WHO runs it is read from that manifest
-(`widgets/actions.direct`, CRIT-T2e): an act it declares `direct` runs here, through the door every tap takes
-(`data_ops.dispatch_and_report`) on the engine's loop — a `confirm` act asks his yes on its row through the one asker
-first; an act its manifest does not declare `direct` (one call that ends in itself) is WORK: a TASK, never begun
-here — the door answers that it is one and the model opens it by `start_task`, the ONE place a task is born (C16) —
-its worker locates, asks at its exit, acts and ends by the real call's end state. Output in a card brings the card.
+"""Run declared direct widget actions on the engine loop. Confirm through the shared asker.
+Other work belongs to start_task. Every receipt describes only what the widget returned.
 """
 from __future__ import annotations
 
@@ -75,10 +70,7 @@ def _ask(card: str, action: str, payload: dict) -> ToolResult:
 
 
 def _is_task(card: str, action: str) -> ToolResult:
-    """An act its manifest makes WORK (C16) is never begun here: a task opens in ONE place, `start_task`, where the
-    model decides his words are a NEW task (not one already in OPEN) and words the request its row is read by. The
-    answer names that call and the act's NAME — never its fields — and says nothing was started (the mirror of
-    `acts_tasks.direct_instead`). A task is never started in two places."""
+    """Only start_task can open work. Return the action name without executing it here."""
     return ToolResult("failed", {"reason": "this_is_a_task", "started": False, "call": "start_task",
                                  "widget": card, "action": action})
 
@@ -131,14 +123,11 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
                                                    **({"says": SOUND} if heard else {}),   # he hears it: nothing to say
                                                    **({"already": True} if ok and was else {}),   # it was so before
                                                    "on_screen": await asyncio.to_thread(on_screen, card)},
-                      _text_evidence(f"widget:{card}", got) if ok else ())
+                      _text_evidence(f"widget:{card}", _values(got)) if ok else ())
 
 
 def _done(card: str, action: str, entry, ok: bool, shown: int | None = None) -> dict:
-    """The verdict of a direct act: its end state read back (`circuit.receipt_done`), or — an act whose manifest declares
-    its door as the truth (`{"door": …}`: a read whose answer is the product) — the door's own answer: met when it
-    answered, unmet when it refused. A card the act brought (`shown`) is on screen first: its clock starts there, and a
-    card the screen refused to show is unmet at once."""
+    """Require screen acceptance if mounted. A read answers at the door, a write by its end state."""
     from nucleo import circuit
     from nucleo.circuit import spec
     if spec.door_only(spec.template_of(card.split("::", 1)[0], action)) and circuit.receipt_waits():
@@ -160,9 +149,7 @@ def _begun(got: ToolResult) -> ToolResult:
 
 
 def on_screen(card: str) -> bool:
-    """Is the widget still open on his screen after its act? An act that stops what a card plays («close YouTube» ran
-    `youtube:close`) leaves the card open: the model reads it here and closes the widget with `close_widget` when he
-    asked to close it — never a word table."""
+    """Closing playback may leave the widget open. Report the actual canvas state."""
     base = card.split("::", 1)[0]
     return any(i.split("::", 1)[0] == base for i in _open())
 
@@ -173,16 +160,25 @@ RECEIPT_ITEMS, RECEIPT_CHARS = 8, 400
 RECEIPT_MAX = 1200
 #: what the model reads first of a card's answer — what it said and did — is declared (`declared.json` `receipt_answer`)
 CUT = "…"
+_NO_ROOM = object()  # None is a valid result, even before other fields
 _PLAIN = (str, int, float, bool, type(None))   # a value a receipt carries as it is (a row's fields at its last level)
+
+
+def _values(v):
+    """Field labels and omitted-item counts describe the envelope, never the result."""
+    if isinstance(v, dict):
+        return [_values(x) for k, x in v.items() if k != CUT]
+    return [_values(x) for x in v] if isinstance(v, list) else v
 
 
 def _bounded(v, depth: int = 0, items: int = RECEIPT_ITEMS, chars: int = RECEIPT_CHARS, deep: int = 3):
     """`v` bounded level by level; at the last level a row keeps its plain fields as fields, the rest counted (C2)."""
+    from nucleo.conversation_host.figures import preview
     if isinstance(v, _PLAIN):
-        return v[:chars] if isinstance(v, str) else v
+        return preview(v, chars, CUT) if isinstance(v, str) else v
     seq = list(v.items()) if isinstance(v, dict) else list(v) if isinstance(v, (list, tuple)) else None
     if seq is None:
-        return str(v)[:chars]
+        return preview(str(v), chars, CUT)
     kept = [x for x in seq if depth < deep or isinstance(x[1] if isinstance(v, dict) else x, _PLAIN)][:items]
     if isinstance(v, dict):
         out = {str(k): _bounded(x, depth + 1, items, chars, deep) for k, x in kept}
@@ -190,8 +186,7 @@ def _bounded(v, depth: int = 0, items: int = RECEIPT_ITEMS, chars: int = RECEIPT
     return [_bounded(x, depth + 1, items, chars, deep) for x in kept] + ([CUT] if len(v) > len(kept) else [])
 
 
-#: a field that does not fit is shrunk, never dropped: fewer items, shorter texts, a level deeper (a view's rows keep
-#: their own first fields), then its JSON cut to the room left
+# Reduce the visible rows and text together. Never turn a structured result into partial JSON.
 SHRUNK_ITEMS, SHRUNK_CHARS, SHRUNK_DEEP = 3, 60, 4
 
 
@@ -201,31 +196,23 @@ def _size(d: dict) -> int:
 
 
 def _fit(out: dict, k: str, raw):
-    """`raw` bounded to the room `out` leaves: as it is, shrunk, or its JSON cut to the room — None when none is left."""
-    import json
-    for v in (_bounded(raw, 1), _bounded(raw, 1, SHRUNK_ITEMS, SHRUNK_CHARS, SHRUNK_DEEP)):
+    for shape in ((), (SHRUNK_ITEMS, SHRUNK_CHARS, SHRUNK_DEEP), (2, 30, SHRUNK_DEEP), (1, 15, SHRUNK_DEEP)):
+        v = _bounded(raw, 1, *shape)
         if _size(out | {k: v, CUT: 999}) <= RECEIPT_MAX:
             return v
-    text = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, default=str)
-    room = RECEIPT_MAX - _size(out | {k: "", CUT: 999})
-    while room > 40 and _size(out | {k: text[:room - 1] + CUT, CUT: 999}) > RECEIPT_MAX:
-        room -= 20                                     # an escaped character takes more than one
-    return text[:room - 1] + CUT if room > 40 else None
+    return _NO_ROOM
 
 
 def receipt(card: str, res: dict, ok: bool) -> dict:
-    """What the card's door answered, back to the model (C4): what it did — its answer's fields first (`receipt_answer`),
-    then the rest, each bounded and the whole under `RECEIPT_MAX`, `…` naming how many fields were cut — and, refused,
-    WHY, whole: the card's own sentence when it has one (`refusal_line.speakable`, marked `says: door`: only that one
-    may be said to him as it is), else its reason as the door gave it.
-    Acting blind, the model repeated a refused act to its step cap."""
+    """Fit declared answer fields first. Refusal reasons and open questions must survive intact."""
     fields = {k: v for k, v in res.items() if k not in ("ok", "say", "say_args")}
     out: dict = {}
     first = [str(k) for k in __import__("nucleo.conversation_host.declared", fromlist=["x"]).declared().get(
         "receipt_answer") or ()]
     order = [k for k in first if k in fields] + [k for k in fields if k not in first]
     for i, k in enumerate(order):
-        if (v := _fit(out, k, fields[k])) is None:
+        # Leave room for the refusal marker. Its full explanation travels separately.
+        if (v := _fit(out if ok else out | {"says": "door"}, k, fields[k])) is _NO_ROOM:
             out[CUT] = len(order) - i                  # no room left for this field or any after it
             break
         out[k] = v

@@ -1,11 +1,5 @@
-"""The figures a tool's output carries, as numbers (V2-941, v3.1 §1.10 bis): what a TEXT evidence holds, so a claim
-against an unstructured read can be checked by value. It reads a tool's output, never what the person said; it walks
-characters — no regular expression, no word table.
-
-A run of digits with its separators is read both ways a language writes numbers — a point or a comma as the decimal
-mark, the other one (or a space, an apostrophe) grouping thousands — and every reading that is well formed counts:
-`1.234` is 1.234 and 1234, `22,5` is 22.5, `1,234.5` is 1234.5. A source in another language than his is read too.
-A figure written in words is not a figure here.
+"""Figures in tool output, read by digits and separators irrespective of the speaker's language.
+Keep each well-formed reading (1.234 can mean 1.234 or 1234). Words are not numeric evidence.
 """
 from __future__ import annotations
 
@@ -29,6 +23,28 @@ def _runs(text: str) -> list[tuple[str, bool]]:
         out.append((text[i:j], neg))
         i = j
     return out
+
+
+def preview(text: str, chars: int, marker: str) -> str:
+    """A clipped number could otherwise become evidence for its prefix."""
+    if len(text) <= chars:
+        return text
+    end = chars - len(marker)
+    # A partial word after a number can look like a unit and invent a duration.
+    if text[end].isalpha():
+        start = end
+        while start and text[start - 1].isalpha():
+            start -= 1
+        if text[:start].rstrip(GROUP)[-1:].isdigit():
+            return text[:start] + marker
+    # Look ahead past a possible grouping mark. Only a run crossing the cut is incomplete.
+    sample = text[:end + 2]
+    if runs := _runs(sample):
+        run, negative = runs[-1]
+        start = sample.rfind(run)
+        if start < end < start + len(run):
+            end = start - int(negative)
+    return text[:end] + marker
 
 
 def _read(run: str, decimal: str) -> float | None:
@@ -62,12 +78,8 @@ def _readings(run: str) -> set[float]:
     return {x for p in pieces.split("|") if p for x in _readings(p)}
 
 
-#: an IDENTIFIER: at least this many digits in groups joined as a phone is written — a space, a point, a dash, a
-#: parenthesis (`ID_JOINS`, at most `ID_GAP` of them between two groups) — that is not a number written as one
-#: («3.223.000 inhabitants», «1,5»: only points or commas, well formed), a date («2026-11-25», «25.11.2026») nor a
-#: range («1936-1939», «9.00-14.00»: one dash between two numbers — a phone with dashes carries two or more; a lone
-#: «611-000777» is lost, a known limit).
-#: A phone, an account, a code: never general knowledge. A run of its own, apart from `_runs`, which reads numbers.
+# Join digit groups up to ID_GAP apart. Exclude amounts, dates and ranges.
+# A lone dash may still look like a range. Identifiers need a source of their own.
 ID_DIGITS, ID_JOINS, ID_GAP = 7, " .-()\u00a0", 3
 
 

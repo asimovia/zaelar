@@ -64,13 +64,16 @@ def test_what_an_act_answered_backs_a_figure_as_a_read_does(monkeypatch):
     monkeypatch.setattr(acts_widget, "_widget_target", lambda a: ("w_mensajeria", "show_view", {}))
     monkeypatch.setattr(frontend, "action_mode_now", lambda *a: wactions.FAST)
     async def answer(*a, **k):
-        return {"ok": True, "result": {"count": 4, "chats": [{"name": "w_group a", "count": 1}]}}
+        return {"ok": True, "result": {"count": 4, "chats": [{"name": "w_group a", "count": 1}],
+                                       "details": {f"field{i}": "x" for i in range(25)}}}
     monkeypatch.setattr(data_ops, "dispatch_and_report", answer)
     monkeypatch.setattr(acts_widget, "_on_engine_loop", lambda coro: coro)
     monkeypatch.setattr(acts_widget, "_mount", lambda *a: None)
     monkeypatch.setattr(acts_widget, "on_screen", lambda card: True)
     res = asyncio.run(acts_widget.widget_act({}, "x1"))
     (ev,) = res.evidence
+    assert res.data["result"]["details"][acts_widget.CUT] == 17
+    assert set(ev.numbers) == {1, 4}, "packing counts and field names are not observations"
     for said in (4, 1):
         assert claims.mismatch(claims.Claim("", "", "", "", said, ev.id), ev) is None, said
 
@@ -109,3 +112,52 @@ def test_a_cards_own_question_keeps_its_mark_as_the_host_hands_it_over():
     assert asks.data.get("says") == "door"
     done_line = acts._unsaid(ToolResult("refused", data={"why": "w", "say": "w_set", "says": "door", "done": "unmet"}))
     assert "says" not in done_line.data and "say" not in done_line.data
+
+
+@pytest.mark.parametrize("amount", ["12345.67", "12.345,67", "12,345.67", "12\u202f345,67", "12’345.67"])
+def test_a_partial_amount_never_becomes_a_different_observation(amount):
+    from nucleo.conversation_host.tools_read import _text_evidence
+    for limit in (acts_widget.RECEIPT_CHARS, acts_widget.SHRUNK_CHARS):
+        for split in range(1, len(amount)):
+            text = "87% " + "x" * (limit - split - 5) + " " + amount
+            shown = acts_widget._bounded({"rows": [{"text": text}]}, chars=limit)
+            evidence, = _text_evidence("widget:w", shown)
+            assert evidence.numbers == (87,), (amount, split, shown)
+            assert evidence.percents == (87,)
+        complete = "x" * (limit - len(amount) - 1) + " " + amount
+        assert acts_widget._bounded(complete, chars=limit) == complete
+        assert 12345.67 in _text_evidence("widget:w", complete)[0].numbers
+
+
+def test_a_tight_receipt_keeps_structured_values_whole(monkeypatch):
+    # Force the final packing pass with just enough room for the first item.
+    monkeypatch.setattr(acts_widget, "RECEIPT_MAX", 105)
+    rows = [{"value": 81234567, "text": "x" * 50}, {"value": 98765432}]
+    got = acts_widget.receipt("w", {"result": rows}, True)
+    assert acts_widget._size(got) <= 105
+    assert got["result"][0]["value"] == 81234567
+    assert got["result"][-1] == acts_widget.CUT or got["result"][1]["value"] == 98765432
+
+
+def test_clipping_an_amount_keeps_the_complete_figure_before_it():
+    from nucleo.conversation_host.tools_read import _text_evidence
+    for separator in (", ", ". ", "  "):
+        shown = acts_widget._bounded("Price 123" + separator + "456789", chars=15)
+        assert _text_evidence("widget:w", shown)[0].numbers == (123,), shown
+
+
+def test_a_null_field_does_not_hide_the_values_after_it():
+    got = acts_widget.receipt("w", {"result": None, "count": 156}, True)
+    assert got == {"result": None, "count": 156}
+
+
+@pytest.mark.parametrize("word", ["houses", "habitaciones", "minerals", "minas"])
+def test_a_partial_word_cannot_turn_a_count_into_a_duration(word):
+    from nucleo.conversation_host.tools_read import _text_evidence
+    for limit in (acts_widget.RECEIPT_CHARS, acts_widget.SHRUNK_CHARS):
+        for split in range(1, len(word)):
+            prefix = "x" * (limit - 5 - split) + " 12 "
+            shown = acts_widget._bounded(prefix + word, chars=limit)
+            assert _text_evidence("widget:w", shown)[0].numbers == (12,), shown
+        real = acts_widget._bounded("x" * (limit - 6) + " 12 h extra", chars=limit)
+        assert 720 in _text_evidence("widget:w", real)[0].numbers
