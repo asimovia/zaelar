@@ -1,5 +1,4 @@
-"""One durable claim per question. Writes compare generation and revision, and taking or starting
-also checks the wait and deadline atomically. Only the holder reserves an effect or records its result."""
+"""One durable claim per question. Only its holder can reserve the effect or record its receipt."""
 from __future__ import annotations
 
 import time
@@ -66,7 +65,6 @@ def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, fields: dict
         art.update(new)
     return moved
 
-
 def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None, observed: dict | None = None) -> tuple[bool | None, dict]:
     """Take the ONE answer of `ask_id`: (True, claim) for the caller that moved it, (False, holder's claim) when the
     SAME generation was taken, (None, {}) when the store failed or the question is not the row's or no longer waits."""
@@ -74,11 +72,13 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None, obse
     art = _read(uid)
     if str(art.get("ask_id") or "") != str(ask_id):
         return None, {}
-    if observed is not None and any(art.get(k) != observed.get(k) for k in ("ask_id", "gen", "rev", "retained")):
+    if observed is not None and any(art.get(k) != observed.get(k) for k in ("ask_id", "gen", "retained")):
         return None, {}
     gen = art.get("gen")
-    if (art.get("claim") or {}).get("state"):
+    if (art.get("claim") or {}).get("state"):  # A competing claim itself advances the revision.
         return False, dict(art["claim"])
+    if observed is not None and art.get("rev") != observed.get("rev"):
+        return None, {}
     entry = _entry_id() if entry is None else str(entry)
     mine = {"state": ACCEPTED, "by": {"channel": str(channel), "entry": entry, "id": token(), "process": process_token()},
             "receipts": {ACCEPTED: time.time()}}

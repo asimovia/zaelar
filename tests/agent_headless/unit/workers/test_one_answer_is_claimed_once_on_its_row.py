@@ -38,12 +38,12 @@ _REAL_TO = A._to
 
 @pytest.fixture
 def two_processes(world, monkeypatch):
-    """Two answerers that share only the row. Each reads the question at the door (`refusal`: «pending») and is held
+    """Two answerers that share only the row. Each reads the question at the door (`_refusal`: «pending») and is held
     right AFTER that read, before anything is marked, until the other has read it too or has ended — so without the
     claim both ALWAYS read «pending» and run, and with it the loser never reaches the door. No clock decides."""
     cv, met = threading.Condition(), threading.local()
     world["at_door"], world["ended"] = 0, 0
-    real = wa.refusal
+    real = wa._refusal
 
     def _refusal(*a, **k):
         why = real(*a, **k)
@@ -54,7 +54,7 @@ def two_processes(world, monkeypatch):
                 cv.notify_all()
                 assert cv.wait_for(lambda: world["at_door"] >= 2 or world["ended"] >= 1, timeout=60), "a thread hung"
         return why
-    monkeypatch.setattr(wa, "refusal", _refusal)
+    monkeypatch.setattr(wa, "_refusal", _refusal)
     world["cv"] = cv
     return world
 
@@ -79,12 +79,19 @@ def _at_once(world, *calls) -> list:
     return out
 
 
+def _disarm_inline_reservation(monkeypatch):
+    """The inline decision write also checks the reservation. Disable both checks only in negative controls."""
+    from nucleo.request import inline_answer
+    monkeypatch.setattr(wa, "_approve", lambda *a: True)
+    monkeypatch.setattr(ia, "take", lambda *a, **k: True)
+    monkeypatch.setattr(inline_answer, "_decided", lambda *a: True)
+
+
 def _no_claim(monkeypatch):
     """Disarm: the claim of the old door — every caller wins it."""
     monkeypatch.setattr(A, "claim", lambda uid, ask_id, **k: (True, {}))
     monkeypatch.setattr(A, "holder", lambda c: "disarmed")
-    monkeypatch.setattr(wa, "_approve", lambda *a: True)
-    monkeypatch.setattr(ia, "take", lambda *a, **k: True)
+    _disarm_inline_reservation(monkeypatch)
     monkeypatch.setattr(A, "start", lambda uid, ask_id, act=None, **k: "")
 
 
@@ -273,7 +280,7 @@ def _blind_start(monkeypatch, *, waits: bool = True):
     """Disarm: the reservation without the act checked again (and, `waits=False`, without the row read with it)."""
     monkeypatch.setattr(A, "start", lambda uid, a, act=None, by="": "" if _REAL_TO(
         uid, a, (A.ACCEPTED,), A.STARTED, by, waits=waits) else A.GONE)
-    monkeypatch.setattr(wa, "_approve", lambda *a: True)
+    _disarm_inline_reservation(monkeypatch)
 
 
 LISTS = {"es": ("vacía la lista del trabajo", "¿Vacío la lista del trabajo?"),
@@ -292,7 +299,17 @@ def _ask_list(world, lang: str) -> tuple[str, str]:
 
 
 @pytest.mark.parametrize("lang", sorted(TURNS))
-def test_an_act_whose_destination_moved_after_the_question_does_not_run_and_is_asked_again(world, monkeypatch, lang):
+def test_an_act_whose_destination_moved_after_the_question_does_not_run_and_is_asked_again(world, monkeypatch, lang, tmp_path):
+    from i18n import langs
+    from widgets import store
+    from widgets.agenda import data as agenda
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    db = agenda.load_db()
+    for key in ("work", "home"):
+        db.setdefault("taskLists", []).append({"id": key, "name": key.title()})
+        db.setdefault("tasks", []).append({"id": "t-" + key, "title": key, "listId": key})
+    store.save("agenda", db)
     row, ask_id = _ask_list(world, lang)
     with monkeypatch.context() as m:
         _between_yes_and_act(m, lambda uid: _moved_to(uid, list="home"))
@@ -301,6 +318,7 @@ def test_an_act_whose_destination_moved_after_the_question_does_not_run_and_is_a
     again = asker.artefact(row)
     assert again.get("ask_id") != ask_id and again.get("state") == "pending", "the row does not ask again"
     worker_api._ACTS.clear()
+    assert again["question"].strip()
     assert asyncio.run(worker_api.answer(str(again["ask_id"]), TURNS[lang][2], choice=0)) is True
     assert [d[2].get("list") for d in world["dispatched"]] == ["home"], "his yes to it now does not run it as it is"
 
@@ -432,8 +450,7 @@ def test_answer_soon_true_is_accepted_never_done_until_its_act_ran(world, monkey
 def test_disarm_a_reservation_written_done_reads_done_before_its_act_ended(world, monkeypatch):
     monkeypatch.setattr(A, "start", lambda uid, a, act=None, by="": "" if _REAL_TO(
         uid, a, (A.ACCEPTED,), A.DONE, by) else A.GONE)
-    monkeypatch.setattr(wa, "_approve", lambda *a: True)
-    monkeypatch.setattr(ia, "take", lambda *a, **k: True)            # its door reads the claim it holds as its own
+    _disarm_inline_reservation(monkeypatch)
     _took, seen, _stages = _soon_then_stages(world, monkeypatch, "en")
     assert seen["while_it_runs"] == A.DONE, "the stage test cannot see «done» said too early"
 
@@ -677,3 +694,19 @@ def test_a_question_cancelled_while_its_act_is_reserved_runs_nothing(world, monk
     row, ask_id, why = _cancelled_between_check_and_reservation(world, monkeypatch)
     assert why == A.GONE, "a reservation written after the row was cancelled lets its act run"
     assert A.stage(ask_id, row) == A.ACCEPTED, "the reservation of an act that may not run was kept"
+
+
+@pytest.mark.parametrize("kind", ["which", "refused", "mismatch", "empty", "blank"])
+def test_only_a_complete_new_consent_question_can_replace_the_original(world, monkeypatch, kind):
+    from widgets import confirm_gate
+    row, aid = _ask_list(world, "en")
+    original = asker.artefact(row)
+    verdict = {"kind": "ask", "question": "  "} if kind == "blank" else {"kind": kind}
+    monkeypatch.setattr(confirm_gate, "decide", lambda *args: verdict)
+    monkeypatch.setattr(confirm_gate, "own_question", lambda *args: "Generic fallback?")
+    _between_yes_and_act(monkeypatch, lambda uid: _moved_to(uid, list="missing"))
+    assert not asyncio.run(worker_api.answer(aid, TURNS["en"][2], choice=0))
+    assert not world["dispatched"]
+    current = asker.artefact(row)
+    assert all(current[k] == original[k] for k in ("ask_id", "gen", "question", "state"))
+    assert not A.stage(aid, row)
