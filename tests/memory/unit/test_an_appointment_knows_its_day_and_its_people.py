@@ -30,6 +30,15 @@ TUE, WED, MON = "2027-03-09", "2027-03-10", "2027-03-08"     # a Tuesday, the ne
 
 
 @pytest.fixture
+def before_tuesday(monkeypatch):
+    """Undated person queries only return upcoming entries. Keep the fixture week ahead."""
+    from datetime import date
+    from types import SimpleNamespace
+    from memory.api import relations
+    monkeypatch.setattr(relations, "_time", SimpleNamespace(strftime=date.fromisoformat(MON).strftime))
+
+
+@pytest.fixture
 def zone():
     """Set his zone; restored after."""
     before = os.environ.get("TZ")
@@ -68,7 +77,7 @@ def test_a_wall_time_is_the_same_day_from_any_zone(book, zone, title, allday):
 
 
 @pytest.mark.parametrize("title", ["Café con Odile", "Coffee with Odile"])
-def test_who_finds_the_appointment_through_a_contact_renamed_since(book, title):
+def test_who_finds_the_appointment_through_a_contact_renamed_since(book, before_tuesday, title):
     cid = add(book, name="Odile Lund")
     _agenda({"title": title, "date": TUE, "startTime": "09:00", "attendees": ["Odile Lund"]})
     got = memory.recall(who="Odile Lund")
@@ -79,7 +88,7 @@ def test_who_finds_the_appointment_through_a_contact_renamed_since(book, title):
     assert [x["text"].split(" · ")[0] for x in got["lines"]] == [title], got
 
 
-def test_an_attendee_taken_off_loses_the_relation(book):
+def test_an_attendee_taken_off_loses_the_relation(book, before_tuesday):
     add(book, name="Rowan Pike")
     rows = _agenda({"title": "Catch up", "date": TUE, "startTime": "12:00", "attendees": ["Rowan Pike"]})
     assert memory.recall(who="Rowan Pike")["lines"]
@@ -88,7 +97,7 @@ def test_an_attendee_taken_off_loses_the_relation(book):
     assert not got["lines"] and "nothing found" in got["text"], got
 
 
-def test_a_loose_match_is_deduced_and_an_ambiguous_one_ties_nobody(book):
+def test_a_loose_match_is_deduced_and_an_ambiguous_one_ties_nobody(book, before_tuesday):
     add(book, name="Quinn Ashdown")
     add(book, name="Sam Ortiz")
     add(book, name="Sam Reyes")
@@ -225,7 +234,7 @@ def test_an_appointment_saved_a_moment_ago_is_read_by_who_and_on(book, title):
     assert [x["text"].split(" · ")[0] for x in memory.recall(on=TUE)["lines"]] == [title]
 
 
-def test_an_entry_with_her_and_no_day_is_read_last_never_dropped(book):
+def test_an_entry_with_her_and_no_day_is_read_last_never_dropped(book, before_tuesday):
     """A row with her and no day has no `starts`: the from-today bound must not drop it uncounted (#636 R1)."""
     add(book, name="Iris Vale")
     _agenda({"title": "Call Iris", "date": "", "startTime": "", "attendees": ["Iris Vale"]},
