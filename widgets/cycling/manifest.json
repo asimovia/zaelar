@@ -190,7 +190,7 @@
     "claim": {
       "desc": "The screen that reads the sensors claims the ride (sent by the widget itself).",
       "payload": {
-        "owner": "screen-token", "final_batch": "true if this screen flushes its samples before acknowledging a save request",
+        "recording": "Current ride id", "owner": "screen-token", "final_batch": "true if this screen flushes its samples before acknowledging a save request",
         "strap": "{name} of the strap chosen on this phone, or null"
       },
       "internal": true
@@ -198,7 +198,7 @@
     "samples": {
       "desc": "A batch of sensor samples from the screen that owns the ride (sent by the widget itself).",
       "payload": {
-        "owner": "screen-token",
+        "recording": "Current ride id", "owner": "screen-token",
         "samples": []
       },
       "internal": true

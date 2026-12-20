@@ -335,4 +335,100 @@ for (const pushed of [false, true]) {
   assert.equal(reads, pushed ? 0 : 1);
 }
 
+// A replacement can arrive without idle, even while the old screen has a request in flight.
+for (const delayed of ["samples", "claim", "stop"]) {
+  const R = await import(join(ROOT, "widgets/cycling/js/ride.js") + "?handoff=" + delayed);
+  const callbacks = [], stopped = [], calls = [];
+  let release;
+  const ctx = screen(true).ctx;
+  const dev = await ctx.device();
+  dev.activity = async (_, receive) => {
+    const index = callbacks.push(receive);
+    return { stop: async () => {
+      stopped.push(index);
+      if (delayed === "stop" && index === 1) await new Promise(resolve => { release = resolve; });
+    } };
+  };
+  ctx.action = async (name, payload) => {
+    calls.push([name, payload.recording]);
+    if (name === delayed && !release) return new Promise(resolve => { release = resolve; });
+    return { ok: true };
+  };
+  let id = 61;
+  const paint = () => R.recordRide({ id, owner: R.S.owner }, ctx, paint);
+  paint(); await tick();
+  callbacks[0]({ t: 1 });
+  if (delayed === "samples") R.flush();
+  id++;
+  paint();
+  if (delayed === "stop") {
+    assert.equal(callbacks.length, 1, "the native session has not stopped yet");
+    release();
+  }
+  if (delayed === "claim") release({ ok: true });
+  await tick();
+  assert.deepEqual(stopped, [1]);
+  assert.deepEqual(calls.filter(([op]) => op === "claim"), [["claim", 61], ["claim", 62]]);
+  callbacks[0]({ t: 2 });
+  callbacks[1]({ t: 3 });
+  if (delayed === "samples") { release({ ok: true }); await tick(); }
+  assert.deepEqual(R.S.queue, [{ t: 3 }]);
+  await R.flush();
+  assert.deepEqual(calls.at(-1), ["samples", 62]);
+  assert.equal(R.S.queue.length, 0);
+  await R.stopSensors();
+}
+
+// An old desktop eligibility check finishing after a replacement must wake the new owner.
+{
+  const R = await import(join(ROOT, "widgets/cycling/js/ride.js") + "?details");
+  const ctx = screen(false).ctx, dev = await ctx.device();
+  let release, current = { id: 71 };
+  ctx.device = () => new Promise(resolve => { release = resolve; });
+  const paint = () => R.recordRide(current, ctx, paint);
+  paint();
+  current = { id: 72 };
+  R.S.tapped = true;
+  ctx.device = async () => dev;
+  paint();
+  release(dev);
+  await tick();
+  assert.equal(R.S.ride, 72);
+  await R.stopSensors();
+}
+
+// A refused or disconnected claim releases the candidate and waits for another host update.
+for (const failure of ["offline", "refused"]) {
+  const R = await import(join(ROOT, "widgets/cycling/js/ride.js") + "?failure=" + failure);
+  const s = screen(true);
+  let attempts = 0, paints = 0;
+  s.ctx.action = async () => {
+    attempts++;
+    if (failure === "offline") throw new Error("offline");
+    return null;
+  };
+  R.recordRide({ id: 81 }, s.ctx, () => { paints++; });
+  await tick();
+  assert.equal(attempts, 1);
+  assert.equal(s.stopped, 1);
+  assert.equal(paints, 0);
+  assert.equal(R.S.starting, false);
+}
+
+// A failed native stop must be retried before starting the replacement recorder.
+{
+  const R = await import(join(ROOT, "widgets/cycling/js/ride.js") + "?release");
+  const s = screen(true);
+  let id = 91, stops = 0;
+  const paint = () => R.recordRide({ id }, s.ctx, paint);
+  paint(); await tick();
+  R.S.session.stop = async () => { if (++stops === 1) throw new Error("busy"); };
+  id++; paint(); await tick();
+  assert.equal(s.started, 1);
+  paint(); await tick();
+  assert.equal(stops, 2);
+  assert.equal(R.S.ride, 92);
+  await R.stopSensors();
+}
+
 process.exit(0);   // the card's 1 s clock and 5 s flush intervals would keep node alive

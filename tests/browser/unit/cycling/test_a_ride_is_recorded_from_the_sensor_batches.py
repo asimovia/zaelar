@@ -250,3 +250,21 @@ def test_a_save_request_is_a_control_token_compared_with_its_owner_by_equality(c
     samples = ride_samples(cur["warmup_until_ms"] + 1000, 15)[0]
     assert cyc.apply_action("samples", {"owner": owner, "samples": samples})["ok"]
     assert cyc.apply_action("save", {"owner": dict(reply, request=old)})["saved"]
+
+
+@pytest.mark.parametrize("action", ["claim", "samples"])
+def test_a_replaced_ride_cannot_claim_or_feed_its_successor(cyc, clock, action):
+    old = _start(cyc)
+    assert cyc.apply_action("discard", {"recording": old["id"]})["ok"]
+    assert cyc.apply_action("start", {})["ok"]
+    current = cyc._load()["current"]
+    claim = {"owner": "phone", "recording": current["id"]}
+    if action == "samples":
+        assert cyc.apply_action("claim", claim)["ok"]
+    payload = dict(claim)
+    if action == "samples":
+        payload["samples"] = ride_samples(current["warmup_until_ms"] + 1000, 10)[0]
+    before = cyc._load()
+    assert not cyc.apply_action(action, dict(payload, recording=old["id"]))["ok"]
+    assert cyc._load() == before
+    assert cyc.apply_action(action, payload)["ok"]
