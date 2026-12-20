@@ -33,7 +33,7 @@ TOLD = {"a-old": NOW - 900, "a-new": NOW - 100}
 
 
 def _told(table):
-    return lambda ask_id: table.get(ask_id, 0.0)
+    return lambda ask_id, *, since: table.get(ask_id, 0.0)
 
 
 def test_never_when_his_value_is_zero():
@@ -127,7 +127,7 @@ def test_a_reminder_belongs_to_the_live_wait_and_its_receipt(door, monkeypatch, 
     from voice import screens
     uid = "b0-1"
     aid = _held(uid)
-    monkeypatch.setattr(asked_last, "told_at", lambda ask_id: NOW - 100)
+    monkeypatch.setattr(asked_last, "told_at", lambda ask_id, *, since: NOW - 100)
     monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90)
     monkeypatch.setattr(screens, "open_screens", lambda: ["w_screen"])
     sent = []
@@ -198,7 +198,7 @@ def test_a_new_attempt_never_borrows_a_prior_notice(door, monkeypatch, event):
     from voice import proactive, screens
     uid = "b0-1"
     aid = _held(uid)
-    monkeypatch.setattr(asked_last, "told_at", lambda ask_id: NOW - 100)
+    monkeypatch.setattr(asked_last, "told_at", lambda ask_id, *, since: NOW - 100)
     monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90)
     monkeypatch.setattr(screens, "open_screens", lambda: ["w_screen"])
     monkeypatch.setattr(runstate, "stopped", lambda: False)
@@ -230,3 +230,49 @@ def test_a_new_attempt_never_borrows_a_prior_notice(door, monkeypatch, event):
     second = beat(NOW + 100)
     assert second["state"] == "spoken" and second["id"] != first["id"]
     assert ask_of(sent[-1]) == aid and asker.artefact(uid)["reminder"]["round"] == 1
+
+
+@pytest.mark.parametrize("event", ["before", "overlap", "current", "restart"])
+def test_a_reused_id_needs_its_own_presentation_clock(door, monkeypatch, event):
+    import time
+    from nucleo.circuit import asked_last, asker
+    from nucleo.cli import worker_api_asks
+    from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import _held
+
+    monkeypatch.setattr(asked_last, "_ROWS", [])
+    uid = "b0-1"
+    aid = _held(uid)
+    key = asked_last.deliver(aid)
+    if event == "before":
+        asked_last.close(key, asked_last.WHOLE, end=time.time())
+    assert asker.ask(uid, {"ask_id": aid, "question": "Next?"}) == aid
+    if event == "overlap":
+        asked_last.close(key, asked_last.WHOLE, end=time.time())
+    if event == "current":
+        asked_last.close(asked_last.deliver(aid), asked_last.WHOLE, end=time.time())
+    if event == "restart":
+        asker.said(uid, aid)
+        asked_last._ROWS.clear()
+    a = worker_api_asks.open_ask(uid)
+    got = ask_remind.due([a], time.time() + 100, 90, True, asked_last.told_at)
+    assert bool(got) == (event in ("current", "restart"))
+
+
+def test_a_stale_durable_clock_does_not_count_as_delivery():
+    a = dict(NEW, created=NOW - 120, told_at=NOW - 150)
+    assert ask_remind.due([a], NOW, 90, True, _told({})) is None
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_reasking_after_a_cut_preserves_mute_but_not_delivery(door, enabled):
+    from nucleo.circuit import asker, waits
+    from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import _held
+
+    uid = "b0-1"
+    old = _held(uid)
+    art = dict(asker.artefact(uid), state=waits.APPROVED, answered_at=NOW - 10, told_at=NOW - 100,
+               reminder=dict(enabled=enabled, round=3, at=NOW - 20))
+    waits.again_if_cut(dict(task_id=uid, ask_id=old), art, NOW)
+    new = asker.artefact(uid)
+    assert new["ask_id"] != old and not new.get("told_at")
+    assert new["reminder"] == dict(enabled=enabled, round=0)

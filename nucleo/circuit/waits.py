@@ -268,8 +268,9 @@ def again_if_cut(a: dict, art: dict, born: float | None) -> dict:
     q = str(langs.current_language().asked_again_unconfirmed or "{question}").format(
         question=str(art.get("question") or a.get("question") or ""))
     new = f"{a['task_id']}-q{boot_id()}-{next_seq('inline.ask')}"
-    entry = {k: v for k, v in art.items() if k not in ("created", "event", "answered_at", "confirmed")}
+    entry = {k: v for k, v in art.items() if k not in ("created", "event", "answered_at", "confirmed", "told_at")}
     entry.update(ask_id=new, corr_id=new, question=q, state="pending", answer="", result=None, said=False)
+    entry["reminder"] = {"enabled": (art.get("reminder") or {}).get("enabled", True), "round": 0}
     got = asker.ask(a["task_id"], entry, bus_id=str(art.get("task_id") or ""))
     return {**a, "ask_id": got or new, "question": q, "shown": True}
 

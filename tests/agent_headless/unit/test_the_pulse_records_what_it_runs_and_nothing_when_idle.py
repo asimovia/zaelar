@@ -122,7 +122,7 @@ def test_the_reminder_and_the_return_digest_are_one_record_each(rows, monkeypatc
     monkeypatch.setattr(asker, "keep", lambda uid, a, **kw: art.update(a))
     monkeypatch.setattr(worker_api_asks, "open_asks",
                         lambda: [{**art, "task_id": "t-1", "question": "w_q?", "since": now - 500}])
-    monkeypatch.setattr(asked_last, "told_at", lambda ask_id: now - 100)
+    monkeypatch.setattr(asked_last, "told_at", lambda ask_id, *, since: now - 100)
     monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90.0)
     monkeypatch.setattr(screens, "open_screens", lambda: ["phone-1"])
     asyncio.run(ask_remind.beat(now, lambda t, **kw: f"{t}: {kw.get('question')}"))
