@@ -240,3 +240,29 @@ def test_an_open_save_to_follows_the_store_and_its_action_is_a_thumbs_target(pho
     assert phone.locator(".hb-yt-sheet").count() == 1, "it names its video by id: the rows under it do not matter"
     assert phone.get_attribute(".hb-yt-sheetlist[data-list=L1]", "aria-checked") == "true"
 
+
+
+@pytest.mark.parametrize("gesture", ["scroll", "move", "cancel"])
+def test_scroll_or_move_by_touch(phone, gesture):
+    items = [{"videoId": f"AAAAAAAA{i:03}", "title": f"Clip {i}"} for i in range(25)]
+    _mount(phone, _playing(videoId="", list=items, pos=-1, search_query="", search_results=[], blocked_notice={}))
+    _go(phone, "cola")
+    # Browser input exercises native panning and pointer capture. DOM events alone cannot scroll.
+    rows = phone.locator(".hb-yt-qnext .hb-yt-mrow")
+    grip = gesture != "scroll"
+    source = rows.nth(3).locator(".hb-yt-grip" if grip else ".hb-yt-mrtext").bounding_box(timeout=1500)
+    x, y = source["x"] + source["width"] / 2, source["y"] + source["height"] / 2
+    distance = 2 * (rows.nth(4).bounding_box()["y"] - rows.nth(3).bounding_box()["y"])
+    session = phone.context.new_cdp_session(phone)
+    phone.evaluate("window.__calls = []")
+    for step in range(9):
+        session.send("Input.dispatchTouchEvent", {"type": "touchMove" if step else "touchStart",
+                     "touchPoints": [{"x": x, "y": y - distance * step / 8}]})
+    if grip:
+        assert rows.nth(3).evaluate("row => row.classList.contains('drag')")
+    session.send("Input.dispatchTouchEvent", {"type": "touchCancel" if gesture == "cancel" else "touchEnd", "touchPoints": []})
+    session.detach()
+    if not grip:
+        phone.wait_for_function("document.querySelector('.hb-yt-body').scrollTop > 30", timeout=1500)
+    assert not phone.locator(".hb-yt-mrow.drag").count()
+    assert _calls(phone) == ([["move", {"videoId": items[3]["videoId"], "to": "2"}]] if gesture == "move" else [])
