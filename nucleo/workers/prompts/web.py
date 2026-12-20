@@ -31,29 +31,17 @@ def driving_block(py: str, *, in_brief: bool = False) -> str:
 
 
 def _driving_nav(py: str) -> str:
+    # Keep executable examples within the brief budget, including the shared review step.
     return (
-    # V2-277 — esta línea decía «desde la raíz del repo», y desde V2-117 es FALSA: el worker corre con el
-    # cwd CONFINADO a su propio directorio temporal. Así que le estábamos DICIENDO dónde estaba, mal, y
-    # luego bloqueando el `cd` con el que iba a llegar. Medido en `search-secondhand-monitor__es`
-    # (2026-08-24 00:56): TRES `cd in '<engine>' was blocked` seguidos en el worker web, a los 42 s, y una
-    # ronda que acabó entregando cero. No era el modelo cabezota: hacía lo que aquí ponía.
-    "CÓMO CONDUCIR (los comandos funcionan DESDE DONDE ESTÁS —el intérprete es absoluto y el resto viaja en "
-    "el entorno—; el navegador ya tiene su pestaña asignada):\n"
-    f"• VER la página como un humano (VISIÓN): {py} -m nucleo.cli.nav look\n"
-    "     → imprime la ruta de un PNG; ÁBRELO con tu tool Read para VER la página, y actúa por coordenadas:\n"
-    f"• Click por coordenadas (visión):  {py} -m nucleo.cli.nav click_at <x> <y>\n"
-    f"• Escribir por coordenadas:        {py} -m nucleo.cli.nav type_at <x> <y> \"<texto>\" --submit\n"
-    f"• (alternativa DOM) elementos:     {py} -m nucleo.cli.nav snapshot   → luego click <ref> / type <ref> \"<txt>\"\n"
-    f"• Ir a una URL:                    {py} -m nucleo.cli.nav navigate \"<url>\"\n"
-    f"• Desplazar / extraer:             {py} -m nucleo.cli.nav scroll 800   ·   {py} -m nucleo.cli.nav extract\n"
-    # VALORAR FICHA A FICHA sin perder el listado. Antes había que `navigate` a la ficha —que se lleva la
-    # ÚNICA pestaña— y volver a buscar el listado: dos navegaciones por ficha, con los filtros de por
-    # medio. `visit` abre la suya, la lee y la cierra. Se le dice PARA QUÉ sirve porque un verbo que el
-    # prompt no explica se queda sin usar (misma lección que V2-219).
-    f"• MIRAR UNA FICHA sin perder el listado: {py} -m nucleo.cli.nav visit \"<url del anuncio>\"\n"
-    "  → devuelve título + descripción de ESA ficha. Es como abrirla en otra pestaña y cerrarla: el\n"
-    "    listado y tus filtros siguen donde estaban. Úsalo para COMPARAR candidatos uno a uno en vez de\n"
-    "    decidir con el título de la lista; `navigate` a un anuncio te deja sin listado.\n"
+        'CÓMO CONDUCIR · From this directory in your assigned tab:\n'
+        f'{py} -m nucleo.cli.nav look → Read the PNG for coordinates\n'
+        f'{py} -m nucleo.cli.nav click_at <x> <y>\n'
+        f'{py} -m nucleo.cli.nav type_at <x> <y> "<text>" --submit\n'
+        f'{py} -m nucleo.cli.nav snapshot → click <ref> or type <ref> "<text>"\n'
+        f'{py} -m nucleo.cli.nav navigate "<url>" (replaces page)\n'
+        f'{py} -m nucleo.cli.nav scroll 800\n'
+        f'{py} -m nucleo.cli.nav extract [--limit N]\n'
+        f'{py} -m nucleo.cli.nav visit "<url>" → compare title and description without losing the filtered list\n'
     )
 
 
@@ -75,11 +63,9 @@ def _driving_tail(py: str) -> str:
     # GUARDA» (V2-344). Dejar aquí también un motivo («para no volver a pedirlo») era media instrucción
     # suelta, y dos mitades en dos sitios es como una decisión se separa de sí misma sin avisar.
     f"• GUARDAR un dato que reúnas: {py} -m nucleo.cli.mem remember \"<dato>\" --slot task.<algo>\n\n"
-    "⚠️ ESOS son TODOS los subcomandos de `cli.nav` que existen — snapshot, look, navigate, click, type, "
-    "select_option, click_at, type_at, scroll, press, extract, visit. NO existen `automate`, `act` ni otro; "
-    "invocarlos falla con «invalid choice» y quema un turno entero sin avanzar. `extract` NO lleva texto "
-    "de argumento (solo `--limit N` opcional) y `scroll` lleva un número de píxeles, nunca la palabra "
-    "'down'/'up'. Usa la sintaxis exacta de arriba, no la que te parezca natural.\n\n"
+    "Only cli.nav verbs: snapshot, look, navigate, click, type, select_option, click_at, type_at, scroll, "
+    "press, extract, visit. Other verbs such as automate or act fail with invalid choice. "
+    "Use pixels for scroll, never down/up. No text argument for extract.\n\n"
     )
 
 
@@ -236,7 +222,7 @@ def close_block(native: str) -> str:
 
 
 def _web_prompt(goal: str, context: str, brief: dict | None = None, *, vision: bool = True,
-                playbook: str = _playbook.ERRAND) -> str:
+                playbook: str = _playbook.ERRAND, task_context: dict | None = None) -> str:
     """Prompt of the WEB worker: the browser with a closing criterion (extract → conclude → deliver).
 
     With `brief` (nucleo/workers/brief.py) a SEARCH is no longer «filter and take the first 2-3»: the research brief's
@@ -251,7 +237,7 @@ def _web_prompt(goal: str, context: str, brief: dict | None = None, *, vision: b
         lang_code = None
     stable = [_drawer_rules().rstrip(), str(catalog.words("header")),
               _playbook.block(playbook, _playbook.done_when(playbook), with_a_party=False,   # a site, not a person
-                              results=_owes_sheet),
+                              results=_owes_sheet, task_context=task_context),
               driving_block(py, in_brief=True).rstrip(),
               # V2-868 D3 — the sheet is named only to an errand that owes one: a site errand with no research brief
               # (a sign-in, a chat with a seller's bot) once filled it with its own status as a «finding».

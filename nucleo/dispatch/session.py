@@ -159,7 +159,7 @@ async def _run_session(task: "Task") -> None:
             # no reads imagenes eso es a orden imposible: the descubre haciendo `Read` of a PNG of medio mega and
             # narrando the failure. Who can ver it resuelve the catalogo of escalones, that es the only that sabe
             # who sirve the session (`providers.worker_sees`, fail-open a SÍ ve).
-            prompt = _d._web_prompt(req, ctx, brief, vision=_d._worker_sees(), playbook=_pb)
+            prompt = _d._web_prompt(req, ctx, brief, vision=_d._worker_sees(), playbook=_pb, task_context=task.context)
         else:
             prompt = _d._build_prompt(req, ctx, trusted, brief, playbook=_pb, task_context=task.context)
         # V2-644 (a REPORT flips the delivery contract) + V2-661 (his FILES): a trusted worker's blocks, in one place.

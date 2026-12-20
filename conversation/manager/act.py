@@ -95,7 +95,7 @@ ORDERS_ID, CLAIMS_ID, READS_ID, STEPS_ID = "orders", "claims", "reads", "steps"
 PSEUDO = frozenset({ORDERS_ID, CLAIMS_ID, READS_ID, STEPS_ID})
 
 
-READS_DONE = "no more reads in this answer: reply with what you have, and say what is missing"
+READS_DONE = "no more reads this turn. Actions remain available under their usual rules. Hand off requested work with the original words. For information, answer from evidence and say what is missing."
 
 
 STEPS_DONE = "last step of this answer: no more calls — reply now: say what you did and what is still to do"

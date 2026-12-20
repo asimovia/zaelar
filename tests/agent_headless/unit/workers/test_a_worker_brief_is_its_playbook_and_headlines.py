@@ -173,6 +173,9 @@ def test_the_web_brief_gives_each_bridge_once_and_the_browser_family_keeps_all(l
     assert {b: prompt.count(b) for b in _ONCE} == dict.fromkeys(_ONCE, 1)
     family = catalog.full("browser")
     assert all(b in family for b in _ONCE) and "nucleo.cli.nav visit" in prompt
+    for verb in ("look", "click_at", "type_at", "snapshot", "navigate", "scroll", "extract", "visit"):
+        command = f"{web._py()} -m nucleo.cli.nav {verb}"
+        assert command in prompt and command in family
 
 
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
@@ -191,12 +194,21 @@ def test_the_confirmation_step_reaches_each_worker_that_can_choose_a_send_once(l
     for name in playbook.NAMES + playbook.ENGINE_NAMED:
         prompt = build._build_prompt("w_request", "", True, playbook=name)
         assert prompt.count(rule) == int(name in playbook.NAMES), name
+        browser = web._web_prompt("w_request", "", playbook=name)
+        assert browser.count(rule) == int(name in playbook.NAMES), name
+        for brief in (prompt, browser):
+            if name in playbook.NAMES:
+                assert brief.index("\n6 ") < brief.index(rule) < brief.index("\n7 ")
+    carried = {"confirm_step_in_note": True}
+    assert web._web_prompt(rule, "", task_context=carried).count(rule) == 1
+    assert build._build_prompt(rule, "", True, task_context=carried).count(rule) == 1
     assert rule not in build._build_prompt("w_request", "", False)
     for key in ("first_act", "send"):
         for act in ("send_to", "create_group"):
             ctx = {key: {"widget": "mensajeria", "action": act}}
             prompt = build._build_prompt("w_request", "", True, playbook=playbook.MESSAGE, task_context=ctx)
             assert prompt.count(rule) == 1, (key, act)
+            assert prompt.index(rule) < prompt.index(f"widget data mensajeria {act}"), (key, act)
 
 
 def test_the_manifest_points_to_the_confirmation_step_instead_of_teaching_it():

@@ -175,13 +175,16 @@ def _durable(rec) -> tuple[str, dict]:
         return "", {}
 
 
-def block(name: str, end_state: str, *, with_a_party: bool = True, results: bool = True) -> str:
+def block(name: str, end_state: str, *, with_a_party: bool = True, results: bool = True,
+          task_context: dict | None = None) -> str:
     """The method block for a playbook, or '' when the language pack has none. `results=False` (V2-868 D3): the errand
     owes no results sheet (`results_contract`), so checkpoint 1 is not told that its end state is read on one."""
     tpl = str(_words("playbook") or "")
     if not tpl:
         return ""
-    out = tpl.format(name=name, attempts=ATTEMPTS, done_when=end_state)
+    # All trusted routes share checkpoint six. A reopened task can already carry it in its note.
+    review = _words("confirm_step") if name in NAMES and not (task_context or {}).get("confirm_step_in_note") else ""
+    out = tpl.format(name=name, attempts=ATTEMPTS, done_when=end_state, review=f" {review}" if review else "")
     if name in ENGINE_NAMED:  # named and ended by the engine: what its checkpoints mean, no playbook to pick, no goal
         return out + "\n" + str(_words(f"playbook_{name}") or "")
     cat = catalogue(name, with_a_party=with_a_party)

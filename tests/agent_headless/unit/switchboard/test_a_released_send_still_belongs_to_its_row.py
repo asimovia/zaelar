@@ -1860,3 +1860,28 @@ def test_a_reused_session_never_takes_another_rows_revision(world, monkeypatch, 
             write.assert_called_once_with(first, "Change the destination", "operator")
     finally:
         observation.reset(token)
+
+
+@pytest.mark.parametrize("mandated", [False, True])
+def test_a_review_cannot_overrule_a_prohibited_class(world, monkeypatch, mandated):
+    from nucleo import consent
+    from rules import defaults
+
+    rec, call = _order(world, monkeypatch)
+    assert _decide(rec, call, "waive")["ok"]
+    cls = exit_gate.klass(call["widget_id"], call["action"], call["payload"])
+    monkeypatch.setattr(exit_gate, "under_mandate", lambda *a: mandated)
+    original = defaults.rows()
+    prohibited = defaults._build({"consent": {"classes": {cls: "never"}}}, 0)
+    monkeypatch.setattr(defaults, "rows", lambda: prohibited + [r for r in original if r["scope"] != prohibited[0]["scope"]])
+    assert consent.class_policy(cls) == "never" and not exit_gate.his_rule(cls)
+    assert exit_gate.leave(rec, "widget_data", call).refused
+
+
+def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch):
+    from nucleo import consent
+
+    rec, call = _order(world, monkeypatch)
+    assert _decide(rec, call, "waive")["ok"]
+    monkeypatch.setattr(consent, "class_policy", Mock(side_effect=OSError()))
+    assert exit_gate.leave(rec, "widget_data", call).refused

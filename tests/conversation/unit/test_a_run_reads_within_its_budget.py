@@ -105,3 +105,17 @@ def test_a_call_on_the_last_step_is_refused_with_the_reason(store):
     h.typed("w1", 0)
     h.settle(3000)
     assert len(h.tools.calls) == 1, "the call of the last step is never made"
+
+
+def test_after_the_last_read_a_task_can_still_start_but_a_send_stays_held(store):
+    h = Harness(store, grace=False, config=Config(max_reads=1))
+    rounds = iter([[ToolCall("r", "search", {"q": "w1"}), Done()],
+                   [ToolCall("t", "task.start", {"request": "w1"}), ToolCall("s", "send_message", {"to": "w2"}), Done()],
+                   [reply("w9"), Done()]])
+    h.model.default = lambda ids: next(rounds)
+    h.typed("w1", 0)
+    h.settle(2000)
+    assert _commands(h) == [("reads_capped", 1)]
+    assert [c[0] for c in h.tools.calls] == ["search", "task.start"]
+    assert any(c.call_id == "s" and res.status == "refused" and res.data["reason"] == "held"
+               for c, res in h.model.calls[-1].prompt.steps)
