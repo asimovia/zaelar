@@ -1,9 +1,7 @@
 """The page player's SOUND: what was ordered, and what the browser actually let through (V2-812, V2-884 step 2).
 
-Music that plays in the page (the hidden YouTube audio) starts muted, because muted autoplay is the only autoplay
-every browser allows, and is unmuted a moment later. A phone browser may refuse that unmute — or refuse to start at
-all — until a real tap on the page. The store said «playing», the card drew the song, the agent said «suena», and
-the phone was silent.
+A hidden embed may start muted. A local file needs a gesture only when the browser
+explicitly rejects play for lack of permission. Neither case is persisted as an order.
 
 So the card's players REPORT what they really do through the card's one state door (`ctx.state`, `widgets/state.py`;
 the protocol shared with the video card, `/frontend/app/lib/player-report.js`), never into this store: whether the page
@@ -27,6 +25,8 @@ def facts(order: dict, report: dict, store: dict | None = None) -> dict:
     plays = (bool(order.get("video")) and not order.get("paused") and not order.get("refused")) or \
         (bool(order.get("file")) and not order.get("file_paused"))       # what was ORDERED to sound (plan estado-UI N1)
     out = {"audio_blocked": wanted and (report.get("muted") is True or report.get("playing") is False), "playing": plays}
+    if order.get("file"):
+        out["audio_blocked"] = not order.get("file_paused") and report.get("start_blocked") is True
     if store is not None and not _np.surface_acts(store):     # Spotify plays it, not the page: its last reading (X1)
         seen = store.get("spotify_seen") or {}
         out.pop("playing")

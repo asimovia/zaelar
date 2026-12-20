@@ -136,6 +136,9 @@ A seek asked by VOICE travels the other way: `seek {to|by}` leaves a numbered co
 - ⚠️ **`_bump(yt, "load")` drops a pending seek** — a new video is loaded IN PLACE in the same block, so an
   unapplied command would cross over and move the NEXT song by the seconds meant for the last one (the local
   block is rebuilt from scratch on every play and needs no equivalent);
+- Native audio reports `start_blocked` through the state door when the browser denies play permission.
+  The tap retries the same element at its current position. Only a new order may resume a paused file.
+  A media error or an interrupted load alone does not establish a gesture requirement.
 - A local play owns one audio element. Replacement releases its source and invalidates its listeners.
   Files and connectors share the start order. A confirmed connector placement retires the file under the store lock.
   The internal `ended` action carries `local_seq` for files only. The counter survives stop, so a delayed

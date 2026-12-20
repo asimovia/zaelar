@@ -261,3 +261,113 @@ def test_only_a_tap_on_the_card_gives_the_page_player_sound(_page):
     assert "unMute" not in _tap_sends(_page, "#orb"), "a tap on the orb gave the page player sound"
     assert "unMute" in _tap_sends(_page), "a tap on the card did not give it sound"
     _page.unroute("**/*youtube-nocookie*/**")
+
+
+def test_a_local_file_needs_a_gesture_only_after_a_policy_refusal(store_tmp, monkeypatch):
+    md._persist({"local": {"src": "/api/library/audio/a.mp3", "seq": 1, "paused": False}})
+    says = page_player(monkeypatch)
+    assert says(playing=False)["facts"] == []
+    assert says(playing=False, start_blocked=True)["facts"] == ["audio_blocked"]
+    assert says(playing=True, start_blocked=False)["facts"] == []
+
+
+@pytest.fixture
+def local_page(_page):
+    # Synthetic playback must not race a real fetch and decoder failure.
+    _page.add_init_script("Object.defineProperty(HTMLMediaElement.prototype, 'src', {set() {}})")
+    return _page
+
+
+@pytest.mark.parametrize("reason", ["NotAllowedError", "AbortError", "NotSupportedError"])
+def test_a_tap_retries_only_the_blocked_file_at_its_position(local_page, reason):
+    local_page.add_init_script("""
+        window.starts = [];
+        HTMLMediaElement.prototype.play = function(){
+            starts.push(this.currentTime);
+            if(starts.length === 1){
+                window.__facts = ['audio_blocked'];
+                return Promise.reject(new DOMException('test', %s));
+            }
+            window.__facts = [];
+            this.dispatchEvent(new Event('playing'));
+            return Promise.resolve();
+        };
+    """ % json.dumps(reason))
+    data = dict(_data(), mode="local", yt={}, local={"src": "/api/library/audio/a.mp3", "seq": 1})
+    _mount(local_page, data)
+    tap = local_page.locator(".hb-mus2-tapsound")
+    if reason != "NotAllowedError":
+        assert True not in _said(local_page, "start_blocked") and not tap.count()
+        return
+    assert _said(local_page, "start_blocked")[-1:] == [True]
+    local_page.evaluate("document.querySelector('audio').currentTime = 31")
+    tap.first.click(timeout=1500)
+    assert local_page.evaluate("starts") == [0, 31]
+    assert _said(local_page, "start_blocked")[-1:] == [False]
+    assert not tap.count()
+
+
+def test_pause_and_replacement_retire_pending_local_starts(local_page):
+    local_page.add_init_script("""
+        window.rejects = [];
+        HTMLMediaElement.prototype.play = function(){
+            return new Promise((_, reject) => rejects.push(() => reject(new DOMException('test', 'NotAllowedError'))));
+        };
+    """)
+    data = dict(_data(), mode="local", yt={}, local={"src": "/api/library/audio/a.mp3", "seq": 1})
+    _mount(local_page, data)
+
+    def update(seq, paused):
+        data["local"].update(seq=seq, paused=paused)
+        local_page.evaluate("""async data => {
+            const mod = await import('/widgets/musica/widget.js');
+            mod.render(document.querySelector('#w'), data, __ctx);
+        }""", data)
+
+    update(1, True)
+    update(1, False)
+    update(1, False)
+    assert local_page.evaluate("rejects.length") == 2
+    update(2, False)
+    local_page.evaluate("rejects[0](); rejects[1]()")
+    assert True not in _said(local_page, "start_blocked")
+    local_page.evaluate("rejects[2]()")
+    assert _said(local_page, "start_blocked")[-1:] == [True]
+    update(2, True)
+    assert _said(local_page, "start_blocked")[-1:] == [False]
+    assert not local_page.locator(".hb-mus2-tapsound").count()
+
+
+@pytest.mark.parametrize("failure", ["error", "retry"])
+def test_a_local_media_failure_retires_the_gesture(local_page, failure):
+    local_page.add_init_script("""
+        let first = true;
+        HTMLMediaElement.prototype.play = function(){
+            const reason = first ? 'NotAllowedError' : 'NotSupportedError';
+            first = false;
+            throw new DOMException('test', reason);
+        };
+    """)
+    _mount(local_page, dict(_data(), mode="local", yt={}, local={"src": "/api/library/audio/b.mp3", "seq": 1}))
+    tap = local_page.locator(".hb-mus2-tapsound")
+    assert tap.count()
+    if failure == "error":
+        local_page.evaluate("document.querySelector('audio').dispatchEvent(new Event('error'))")
+    else:
+        tap.first.click(timeout=1500)
+    assert not tap.count()
+    assert _said(local_page, "start_blocked")[-1:] == [False]
+
+
+@pytest.mark.parametrize("pause", [True, False])
+def test_late_playing_does_not_override_a_stop(local_page, pause):
+    local_page.add_init_script("HTMLMediaElement.prototype.play = () => Promise.resolve()")
+    data = dict(_data(), mode="local", yt={}, local={"src": "/api/library/audio/a.mp3", "seq": 1})
+    _mount(local_page, data)
+    data["local"]["paused"] = pause
+    local_page.evaluate("""async data => {
+        const mod = await import('/widgets/musica/widget.js');
+        mod.render(document.querySelector('#w'), data, {...__ctx, running: data.local.paused});
+        document.querySelector('audio').dispatchEvent(new Event('playing'));
+    }""", data)
+    assert _said(local_page, "playing")[-1:] == [False]
