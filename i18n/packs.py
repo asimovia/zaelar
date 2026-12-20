@@ -187,9 +187,11 @@ _VOCAB: dict[str, frozenset] = {}
 
 
 def apostrophes(text: str) -> set[int]:
-    """Word-internal elisions and contraction endings. A translation must never change token boundaries."""
-    return {m.start() + m[0].index("'") for m in WORD.finditer(text.replace("’", "'")) if "'" in m[0]
-            and (m[0][1] == "'" or m[0].lower().endswith(("'s", "'d", "'ll", "'re", "'ve", "'m", "'t")))}
+    """Paired possible elisions are delimiters. Tokenization never depends on the proposed citation."""
+    words = list(WORD.finditer(text.replace("’", "'")))
+    leading = {m.start()+1 for m in words if m[0][1:2] == "'"}
+    endings = {m.start()+m[0].index("'") for m in words if m[0].lower().endswith(("'s", "'d", "'ll", "'re", "'ve", "'m", "'t"))}
+    return endings - leading if len(leading) > 1 else endings | leading
 
 
 def vocabulary(code: str) -> frozenset:

@@ -63,14 +63,12 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
-def _instructions(text, citation=""):
+def _instructions(text):
     """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
     from i18n.packs import apostrophes
     internal = apostrophes(text or "")
     marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣"
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
-    if len(internal) > 1 and (not citation or exit_risk.quoted(text[min(internal)+1:max(internal)], citation)):
-        return
     prefix = internal.union(marks) if any(text[i] in "'’" for i in marks) else marks
     yield text[:min(prefix)] if prefix else text
     if len(marks) == 2:
@@ -97,7 +95,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text, quote)):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
         return False
     plan = next((r.get("plan", 0) for r in reversed(rows) if r.get("decision")), 0)
     if update.get("plan") != plan or (not line["seq"] and plan):
