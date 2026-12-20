@@ -108,7 +108,7 @@
     "voice": {
       "what": "Its spoken voice, its volume on each screen, the speaker, the microphone and the power button. If you speak while I am doing something you asked for, what was left is not lost: I wait until you finish, do it together with what you just said, without repeating what was already done, and while it waits it shows in your task list, where you can cancel it.",
       "voice": "«Use a male / female voice», «what voices are there?», «louder / quieter / volume 40», «mute» / «speak again», «close the mic», «switch off».",
-      "button": "Settings ⚙ ▸ Voice chooses the voice; on the computer the 🔊, the mic and the ⏻ are under the orb; on the phone the mic is in the centre of the bottom bar and, when you mute it, a ⏻ rises over it for five seconds to switch me off. «Stick to my voice» (beside the orb, and Settings ⚙ ▸ Voice recognition, where «Train my voice» learns it again) lets only your learned voice through.",
+      "button": "Settings ⚙ ▸ Voice chooses the voice; on the computer the 🔊, the mic and the ⏻ are under the orb; on the phone the mic is in the centre of the bottom bar and, when you mute it, a ⏻ rises over it for five seconds to switch me off. Without a saved voice, «Only my voice» opens setup. In Settings ⚙ ▸ Voice recognition, choose «Train my voice» and save the profile. On mobile the switch is also in the menu. Until calibration is complete, everyone can speak. When enabled and calibrated, the filter ignores voices identified as someone else’s. Check the status on that screen.",
       "not": "Its volume is its own voice on that screen, never the device's system volume. Once the mic is closed or it is switched off, it cannot hear you: the way back is the button."
     },
     "language": {
